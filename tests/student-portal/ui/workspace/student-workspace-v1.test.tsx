@@ -496,7 +496,7 @@ describe('student portal grade workspace', () => {
     expect(
       within(screen.getByRole('list', { name: 'Disciplinas em recuperação' }))
         .getAllByRole('listitem')
-        .map((item) => item.textContent),
+        .map((item) => item.querySelector('.chip')?.textContent),
     ).toEqual([first!.label, second!.label]);
     expect(screen.getByText('Em recuperação final')).toBeTruthy();
     expect(screen.getAllByText('Em recuperação').length).toBeGreaterThanOrEqual(2);

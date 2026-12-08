@@ -169,6 +169,18 @@ function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 }
 // 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
 type SummaryKeyV1 = PeriodIdV1 | 'REC' | 'ANO';
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 20 });
+const TERM_LIST_V1 = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+/**
+ * "1º e 3º trimestres": the trimesters whose recovery the student sits, those below the minimum
+ * by the BN's own verdict on each mark (never worked out here); null when none says so.
+ */
+function recoveryTermsTextV1(subject: SubjectV1) {
+  const terms = (['T1', 'T2', 'T3'] as const)
+    .filter((term) => scoreOfV1(subjectPeriodV1(subject, term))?.meetsMinimum === false)
+    .map((term) => term.slice(1) + 'º');
+  if (!terms.length) return null;
+  return `${TERM_LIST_V1.format(terms)} ${terms.length > 1 ? 'trimestres' : 'trimestre'}`;
+}
 // Trimester marks read with one decimal at least: "27,0".
 const trimesterNumber = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -411,6 +423,7 @@ function FinalResultCardV1({
                   <Chip size="sm" variant="soft" color="danger">
                     {subject.label}
                   </Chip>
+                  <span>{recoveryTermsTextV1(subject)}</span>
                 </li>
               ))}
             </ul>

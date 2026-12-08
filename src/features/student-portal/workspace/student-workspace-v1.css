@@ -437,13 +437,25 @@
   font-size: 0.85rem;
   line-height: 1.4;
 }
+/* Two columns: the subject's chip, then its trimesters, every line starting at the same edge. */
 .pa-final-result-subjects {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.3rem 0 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.4rem 0.6rem;
+  margin: 0.45rem 0 0;
   padding: 0;
   list-style: none;
+}
+.pa-final-result-subjects > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  color: #475569;
+  font-size: 0.85rem;
+}
+.pa-final-result-subjects > li > .chip {
+  justify-self: start;
 }
 
 .pa-final-result-content {
