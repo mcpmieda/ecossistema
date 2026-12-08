@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { PerformanceGridV2 } from '../../../src/features/gradebook/performance/performance-grid-v2';
+import {
+  PerformanceGridV2,
+  YearResultChipV2,
+} from '../../../src/features/gradebook/performance/performance-grid-v2';
 import { yearResultV2 } from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
 
 afterEach(cleanup);
@@ -76,4 +79,17 @@ it('gives the result only for the whole year, the Conselho decision before the c
   expect(
     yearResultV2('annual', { formalCouncilDecision: null, calculatedAnnual: null }),
   ).toBeNull();
+});
+
+it("shows the student's result of the year in the detail only once there is one", () => {
+  const { container, rerender } = render(<YearResultChipV2 result={null} />);
+  expect(container.textContent).toBe('');
+  rerender(<YearResultChipV2 result="EM CURSO" />);
+  expect(container.textContent).toBe('');
+  rerender(<YearResultChipV2 result="APROVADO PELO CONSELHO" />);
+  expect(
+    screen
+      .getByLabelText('Resultado final: Aprovado pelo conselho')
+      .classList.contains('performance-status-chip--approved-council'),
+  ).toBe(true);
 });

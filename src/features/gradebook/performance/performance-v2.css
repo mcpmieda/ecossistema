@@ -203,8 +203,9 @@
   width: 2.75rem;
 }
 
-/* A mark of the matrix, filled in its level's colour as the Conselho's table fills it. */
-.performance-grid .performance-grade {
+/* A mark of the matrix, filled in its level's colour as the Conselho's table fills it (the
+   student's grades by trimester too). */
+:is(.performance-grid, .performance-detail-table) .performance-grade {
   display: inline-block;
   min-width: 2.35rem;
   padding: 0.12rem 0.1rem;
@@ -213,12 +214,12 @@
   line-height: 1.2;
 }
 
-.performance-grid .performance-grade[data-level='at-or-above'] {
+:is(.performance-grid, .performance-detail-table) .performance-grade[data-level='at-or-above'] {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
 }
 
-.performance-grid .performance-grade[data-level='below'] {
+:is(.performance-grid, .performance-detail-table) .performance-grade[data-level='below'] {
   background: color-mix(in oklab, var(--danger) 15%, transparent);
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
@@ -230,12 +231,24 @@
   }
 }
 
-/* Components where the student under the pointer is below the minimum. Colour only: a change of
-   weight changes the header's width and makes the whole table lay out again on every row. */
-.performance-grid__head[data-below],
-.performance-grid__head[data-below] button,
-.performance-grid-pin__track > span[data-below] {
-  color: var(--danger);
+/* A component's name stands in a box of a grade's size, over the grades of its column (the copy
+   pinned under the top bar too), so it can take the chip below without moving anything. */
+.performance-grid__head.performance-grid__mark > *,
+.performance-grid-pin__track > .performance-grid-pin__value > span {
+  display: block;
+  width: 2.35rem;
+  margin-inline: auto;
+  padding: 0.12rem 0;
+  border-radius: 0.45rem;
+}
+
+/* Components where the student under the pointer is below the minimum: the name in a chip of the
+   grade's own colour. Colour only: a change of size makes the whole table lay out again on every
+   row. */
+.performance-grid__head[data-below] > *,
+.performance-grid-pin__track > span[data-below] > span {
+  background: color-mix(in oklab, var(--danger) 15%, transparent);
+  color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
 /* What React Aria's press handling gave the column headers: no double-tap zoom on touch and no
@@ -267,6 +280,7 @@
 }
 
 .performance-grid-pin__track > .performance-grid-pin__value {
+  padding-inline: 0;
   font-weight: 600;
   text-align: center;
 }
@@ -962,6 +976,27 @@
   overflow-y: hidden;
 }
 
+/* The student's grades by trimester in short lines, so every component is in sight: each line as
+   tall as a grade's chip and its button. */
+.performance-detail-table .table__body .table__cell {
+  padding-block: 0.2rem;
+}
+
+.performance-detail-table .table__cell .button {
+  min-height: 1.75rem;
+  height: auto;
+}
+
+.performance-detail-table .performance-detail-table__grade {
+  min-width: 0;
+  padding: 0.15rem 0.25rem;
+}
+
+/* The year's result beside the class: as tall as the class' line, never taller. */
+.performance-result-chip {
+  font-size: 0.75rem;
+}
+
 @media (min-width: 1000px) {
   .performance-workspace .performance-notes-bar > .tabs__list-container .tabs__tab {
     padding-inline: 0.5rem;
@@ -1273,4 +1308,146 @@
 
 .performance-widget--panorama .performance-donut__center span {
   font-size: 0.72rem;
+}
+
+/* A wide page: every choice in a panel at the right that stays in sight as the page goes down,
+   one card as the Conselho's: the title and the year, the period, the classes, the perspectives
+   and, in Notas, the lenses and the mode. Each group is a grid of an even number of columns, all
+   on the same edges. */
+.performance-workspace[data-control] {
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  align-items: start;
+}
+
+.performance-workspace[data-control] > :not(.performance-control) {
+  grid-column: 1;
+}
+
+/* On the top line of what the perspective shows (its panel starts 0.25rem lower), and there as the
+   page goes down. shortcut: 4.5rem stands for the bars above the sheet and a gap under it, as the
+   Conselho's column; measure them if the shell changes. */
+.performance-control {
+  position: sticky;
+  top: 0.25rem;
+  display: flex;
+  max-height: calc(100dvh - 4.5rem);
+  flex-direction: column;
+  grid-row: 1 / span 4;
+  grid-column: 2;
+  gap: 0.65rem;
+  overflow: hidden auto;
+  padding: 0.75rem;
+  border: var(--performance-card-border);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+  scrollbar-width: thin;
+}
+
+.performance-control > * {
+  flex: none;
+}
+
+.performance-control__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.performance-control__head .gradebook-year-current p {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  line-height: 1.15;
+}
+
+/* The groups apart by a line, as the rows of the Conselho's card. */
+.performance-control__classes,
+.performance-control__perspectives,
+.performance-control__notes {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--separator);
+}
+
+.performance-control__notes {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* Every set of tabs as wide as the card, its tabs in even columns of one width (over the rules
+   of the workspace's tabs, which keep them as narrow as their words). */
+.performance-workspace.performance-workspace .performance-control .tabs,
+.performance-workspace.performance-workspace .performance-control .tabs__list-container,
+.performance-workspace.performance-workspace
+  .performance-control
+  .tabs__list-container
+  > .tabs__list-container__scroller {
+  width: 100%;
+  height: auto;
+  max-width: none;
+  overflow: visible;
+}
+
+.performance-workspace.performance-workspace
+  .performance-control
+  .tabs__list-container
+  > .tabs__list-container__scroller
+  > .tabs__list[data-orientation='horizontal'] {
+  display: grid;
+  width: 100%;
+  height: auto;
+  grid-template-columns: repeat(var(--control-columns, 2), minmax(0, 1fr));
+  gap: 0.15rem;
+}
+
+.performance-workspace.performance-workspace
+  .performance-control
+  .tabs__list-container
+  > .tabs__list-container__scroller
+  > .tabs__list[data-orientation='horizontal']
+  > .tabs__tab {
+  width: 100%;
+  min-width: 0;
+  height: 1.85rem;
+  padding-inline: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.performance-control > .performance-period-tabs,
+.performance-control__classes {
+  --control-columns: 4;
+}
+
+/* The classes as they are over the page: round, the chosen one in the accent's tint, with no
+   box around them; inset as the tabs of the boxes, so their columns meet the period's. */
+.performance-workspace.performance-workspace .performance-control__classes .tabs__list-container {
+  background: transparent;
+}
+
+.performance-workspace.performance-workspace
+  .performance-control__classes
+  .tabs__list-container
+  > .tabs__list-container__scroller
+  > .tabs__list[data-orientation='horizontal'] {
+  padding: 0.25rem;
+  background: transparent;
+}
+
+.performance-control__classes .tabs__tab {
+  border-radius: 999px;
+}
+
+.performance-control__classes .tabs__tab[data-selected='true'] {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.performance-control__classes .tabs__indicator {
+  border-radius: 999px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.performance-control__perspectives .tabs__tab[data-selected='true'] {
+  font-weight: 650;
 }

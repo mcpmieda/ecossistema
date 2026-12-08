@@ -1118,6 +1118,17 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(sent('classes')).toHaveLength(2);
   }, 15_000);
 
+  it('offers no vote while the classes are still being read', async () => {
+    const reading = deferred();
+    classesGate = reading.promise;
+    await mount();
+    expect(meeting()).toBeNull();
+    expect(host.querySelector('.council-side')).toBeNull();
+    await act(async () => reading.resolve());
+    await waitFor(() => meeting() !== null);
+    expect(meeting()?.textContent).toContain('Iniciar votação');
+  }, 15_000);
+
   it('reopens after a reload the class that was open in the tab', async () => {
     keepView({ year, classId: 10 });
     await mount();

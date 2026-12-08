@@ -75,6 +75,22 @@ function annualTone(annual: string): string | null {
   if (annual === 'EM RECUPERAÇÃO') return 'recovery';
   return annual === 'EM CURSO' ? 'deceased' : null;
 }
+/** A student's result of the year in its chip, with the colours of the grid's: none while the
+ * year is still under way. */
+export function YearResultChipV2({ result }: Readonly<{ result: string | null }>) {
+  if (result === null || result === 'EM CURSO') return null;
+  const label = result.charAt(0) + result.slice(1).toLocaleLowerCase('pt-BR');
+  return (
+    <Chip
+      size="sm"
+      variant="soft"
+      aria-label={`Resultado final: ${label}`}
+      className={`performance-status-chip performance-status-chip--${annualTone(result) ?? 'regular'} performance-result-chip`}
+    >
+      <Chip.Label className="whitespace-nowrap">{label}</Chip.Label>
+    </Chip>
+  );
+}
 /** The student's chip: the year's result when the grid has it, the enrolment status otherwise. */
 function statusChip(row: PerformanceGridRowV2): {
   label: string;
@@ -409,7 +425,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
                       header.id.startsWith('value-') ? 'performance-grid-pin__value' : undefined
                     }
                   >
-                    {header.label}
+                    <span>{header.label}</span>
                   </span>
                 ))}
               </div>

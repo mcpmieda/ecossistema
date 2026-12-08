@@ -8,14 +8,20 @@ import type {
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import { GradeValue, gradeText } from './performance-display-v2';
+import { YearResultChipV2 } from './performance-grid-v2';
+import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
   openComponent,
+  yearResult = null,
 }: {
   readonly detail: Detail;
+  /** The student's result of the year, for the breakdown of one component (the whole student's
+   * detail has it in its own row). */
+  readonly yearResult?: string | null;
   readonly focusPeriod: PerformancePeriodV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
   readonly openComponent: (studentId: number, offerId: number, term?: 1 | 2 | 3) => void;
@@ -82,8 +88,15 @@ export function PerformanceStudentDetailV2({
             <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
               {student.name}
             </Drawer.Heading>
-            <p className="mt-1 text-lg font-semibold">
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
+              <YearResultChipV2
+                result={
+                  detail.operation === 'student-detail'
+                    ? yearResultV2('annual', detail.row)
+                    : yearResult
+                }
+              />
             </p>
             {detail.operation === 'cell-detail' ? (
               <p className="mt-1 text-sm">
@@ -102,9 +115,6 @@ export function PerformanceStudentDetailV2({
               <span>Nº {student.number}</span>
               {student.status !== null ? <span>{student.statusLabel}</span> : null}
             </div>
-            {detail.row.formalCouncilDecision ? (
-              <p className="text-sm font-medium">{detail.row.formalCouncilDecision.label}</p>
-            ) : null}
             {visibleTerms.length ? (
               <Table className="performance-detail-table">
                 <Table.ScrollContainer>
@@ -141,7 +151,7 @@ export function PerformanceStudentDetailV2({
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-auto min-h-8 min-w-0 px-1 py-0.5"
+                                className="performance-detail-table__grade"
                                 aria-label={`${detail.offers[index]!.subject.label}, ${term + 1}º trimestre`}
                                 onPress={() =>
                                   openComponent(
@@ -151,7 +161,7 @@ export function PerformanceStudentDetailV2({
                                   )
                                 }
                               >
-                                <GradeValue cell={offering.terms[term]} />
+                                <GradeValue cell={offering.terms[term]} partialAsMarker />
                               </Button>
                             </Table.Cell>
                           ))}
