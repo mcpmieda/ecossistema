@@ -281,3 +281,30 @@
   --council-kind: var(--muted);
   cursor: default;
 }
+
+/* A component's marks, one trimester to a card: its name and mark on a tinted strip, the
+   assessments under it and the recovery apart under a line. */
+.council-term {
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+}
+
+.council-term__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+}
+
+.council-term__body {
+  padding: 0.65rem 0.85rem;
+}
+
+.council-term__recovery {
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid var(--separator);
+}
