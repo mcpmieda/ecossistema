@@ -224,12 +224,11 @@ describe('Conselho ao vivo', () => {
       tiebreak: 'reject',
       tiebreakMine: false,
     });
-    // The director who gave it corrects it; the other director still cannot.
+    // Given, the tie-break is final like the result: not even its director changes it.
     expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
-    expect((await davi.vote(1, 'approve', true)).status).toBe(200);
-    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'approve', tiebreakMine: true });
+    expect((await davi.vote(1, 'approve', true)).status).toBe(409);
+    expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
     expect((await eva.seat()).seat.tiebreakMine).toBe(false);
-    await davi.vote(1, 'reject', true);
     // Another student and back: the tie-break comes back as it was, never as a vote by hand.
     await live.show(2);
     await live.show(1, { approve: 1, reject: 2 });
@@ -367,6 +366,11 @@ describe('Conselho ao vivo', () => {
     await live.clear(10);
     await live.show(1);
     expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
+    // Each clearing goes to the phones in order, so they drop the results they saw of it.
+    const { cleared } = (await ana.seat()).seat;
+    expect(cleared.at(-1)).toEqual({ n: cleared.length, classId: 10, studentId: null });
+    expect(cleared.at(-2)).toMatchObject({ classId: 10, studentId: null });
+    expect(cleared[0]).toEqual({ n: 1, classId: 10, studentId: 1 });
   });
 
   it('brings a student back shown: as the room left it, or with the counts the Conselho has', async () => {
