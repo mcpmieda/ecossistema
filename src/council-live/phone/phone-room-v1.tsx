@@ -555,7 +555,7 @@ export function RoomV1({
   const arrival = useRef(onArrival);
   /** Each walk and sparkle by its own ticket, so a chair taken again never ends the new one. */
   const ticket = useRef(0);
-  const [walking, setWalking] = useState<readonly { id: number; slot: number }[]>([]);
+  const [walking, setWalking] = useState<readonly { id: number; slot: number; key: string }[]>([]);
   const [waiting, setWaiting] = useState<ReadonlySet<number>>(new Set());
   const [sparkles, setSparkles] = useState<readonly { id: number; slot: number }[]>([]);
   const [door, setDoor] = useState(0);
@@ -613,11 +613,17 @@ export function RoomV1({
       const name = named.current.get(slot);
       if (!name) return;
       const id = ++ticket.current;
-      setWalking((current) => [...current.filter((item) => item.slot !== slot), { id, slot }]);
+      // The walk is this person's: one who left meanwhile neither sits nor sparkles.
+      const key = [...(committed.current ?? new Map<string, number>())].find(
+        ([, chair]) => chair === slot,
+      )?.[0];
+      if (key === undefined) return;
+      setWalking((current) => [...current.filter((item) => item.slot !== slot), { id, slot, key }]);
       setDoor((count) => count + 1);
       arrival.current(name);
       later(WALK_MS_V1, () => {
         setWalking((current) => current.filter((item) => item.id !== id));
+        if (committed.current?.get(key) !== slot) return;
         setSparkles((current) => [...current.filter((item) => item.slot !== slot), { id, slot }]);
         later(1300, () => setSparkles((current) => current.filter((item) => item.id !== id)));
       });
@@ -640,14 +646,14 @@ export function RoomV1({
       {ROWS_V1.map((_, row) => (
         <g key={row}>
           {walking
-            .filter(({ slot }) => seatOf(slot).row === row && names.has(slot))
+            .filter(({ slot, key }) => seatOf(slot).row === row && chairs.get(key) === slot)
             .map(({ id, slot }) => (
               <WalkerV1 key={`w${id}`} slot={slot} name={names.get(slot)!} />
             ))}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
             const name = slot === MINE_V1 ? mine : names.get(slot);
-            const walks = walking.some((item) => item.slot === slot);
+            const walks = walking.some((item) => item.slot === slot && chairs.get(item.key) === slot);
             if (name && !walks && !waiting.has(slot) && !coming.has(slot))
               return (
                 <SeatedV1
@@ -664,7 +670,7 @@ export function RoomV1({
             );
           })}
           {sparkles
-            .filter(({ slot }) => seatOf(slot).row === row)
+            .filter(({ slot }) => seatOf(slot).row === row && names.has(slot))
             .map(({ id, slot }) => (
               <SparkleV1 key={`s${id}`} slot={slot} />
             ))}

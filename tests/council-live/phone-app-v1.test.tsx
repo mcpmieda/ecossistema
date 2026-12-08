@@ -425,3 +425,26 @@ it('lets a vice-director in as a voter', async () => {
   });
   expect(screen.getByText('Você vota')).toBeTruthy();
 });
+
+it('takes the seat the room made when the answer to joining was lost, without a second one', async () => {
+  location.hash = '#ABC234';
+  let joined = false;
+  answers = {
+    seat: () =>
+      joined
+        ? { status: 200, body: { state: 'ready', seat: LOBBY } }
+        : { status: 401, body: { state: 'not-authorized' } },
+    // The room seats the phone, but its answer never arrives whole.
+    join: () => {
+      joined = true;
+      return { status: 502, body: null };
+    },
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Professora Sintetica');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(requests.filter((request) => request.path === 'join')).toHaveLength(1);
+});

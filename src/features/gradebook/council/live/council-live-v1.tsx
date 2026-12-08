@@ -527,20 +527,24 @@ export function useLiveCouncilBridgeV1({
       });
       return room !== null;
     };
-    void (async () => {
-      // A refused or lost show is sent again: the phones must not stay on the student before.
+    // A refused or lost show is sent again: the phones must not stay on the student before, nor
+    // without the trimesters or the photo.
+    const showUntilSent = async () => {
       for (let attempt = 0; !(await show()) && attempt < 5 && !cancelled; attempt++)
         await new Promise((resolve) => setTimeout(resolve, 2_000));
+    };
+    void (async () => {
+      await showUntilSent();
       // The trimesters and the photo arrive after the card: the phones get each once it is there.
       void studentDetail.then((read) => {
         if (cancelled || !read.size || detail === read) return;
         detail = read;
-        void show();
+        void showUntilSent();
       });
       for (let attempt = 0; !photo && attempt < 10 && !cancelled; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         photo = cancelled ? null : screenPhotoV1(student.id);
-        if (photo) await show();
+        if (photo) await showUntilSent();
       }
     })();
     return () => {

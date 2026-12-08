@@ -215,7 +215,7 @@ async function askSeatRoomV1(
   headers: Record<string, string>,
 ): Promise<Response> {
   if (action === 'seat' && request.method === 'GET') {
-    // Which photo the phone has (class:student:size), so the room does not send it again.
+    // Which extras the phone has (their key), so the room does not send them again.
     const known = new URL(request.url).searchParams.get('known') ?? '';
     const query = COUNCIL_LIVE_EXTRAS_KEY_V1.test(known) ? `?known=${known}` : '';
     return room.fetch(`https://room/seat${query}`, { headers });
@@ -242,7 +242,9 @@ async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
       headers: { ...headers, Upgrade: 'websocket' },
     });
   const answer = await askSeatRoomV1(room, request, action, headers);
-  // A seat the room no longer knows (removed, or the room is gone): the phone starts again.
-  const gone = answer.status === 401 || answer.status === 404 || action === 'leave';
+  // A seat the room no longer knows (removed, or the room is gone), or one it let go: the phone
+  // starts again. A leave the room did not answer keeps the seat, so the phone leaves again.
+  const gone =
+    answer.status === 401 || answer.status === 404 || (action === 'leave' && answer.ok);
   return relayV1(answer, gone ? { 'Set-Cookie': clearSeatV1 } : {});
 }

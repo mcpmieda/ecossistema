@@ -332,7 +332,7 @@ export class CouncilRoomHostV1 {
 
   /** Each socket gets its own view: the coordinator the room, a phone its seat. A phone whose seat
    * was removed, or a room that ended, is told so and closed. */
-  private send(socket: WebSocket, room: RoomV1): void {
+  private send(socket: WebSocket, room: RoomV1, extras = extrasKeyV1(room.card)): void {
     const attached = attachmentV1.safeParse(socket.deserializeAttachment());
     if (!attached.success) return socket.close(1008, 'unknown');
     try {
@@ -354,7 +354,7 @@ export class CouncilRoomHostV1 {
       // before the result, a count by hand) sends nothing that would tell it happened.
       // The student's photo goes once to each phone, not with every vote.
       const view = seatViewV1(room, seat);
-      const photo = extrasKeyV1(room.card);
+      const photo = extras;
       const sent = this.lastExtras.get(socket) === photo ? withoutExtrasV1(view) : view;
       const { revision: _revision, ...seen } = withoutExtrasV1(view);
       const shown = `${photo}|${JSON.stringify(seen)}`;
@@ -368,12 +368,14 @@ export class CouncilRoomHostV1 {
   }
 
   private broadcast(room: RoomV1, only?: 'coordinator'): void {
+    // The extras key once for all the phones, not once a socket.
+    const extras = extrasKeyV1(room.card);
     for (const socket of this.ctx.sockets()) {
       if (only) {
         const attached = attachmentV1.safeParse(socket.deserializeAttachment());
         if (!attached.success || attached.data.role !== only) continue;
       }
-      this.send(socket, room);
+      this.send(socket, room, extras);
     }
   }
 }

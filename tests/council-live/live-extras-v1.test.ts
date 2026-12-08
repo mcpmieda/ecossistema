@@ -69,6 +69,20 @@ describe('what a school day was', () => {
     expect(year?.days.slice(0, 3)).toBe('oa-');
   });
 
+  it('calls a past school day without lessons "sem aula" once the diary was read after it', () => {
+    const year = yearDaysV1({
+      days: [{ date: '2026-03-04', shift: 'MATUTINO', slots: [1, 2], complete: true }],
+      marks: [],
+      today: '2026-03-10',
+      schoolDays: new Set(['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05']),
+      first: '2026-03-02',
+      last: '2026-03-05',
+      readOn: '2026-03-04',
+    });
+    // Mon and Tue before the last reading: no lesson; Wed ok; Thu after it: not counted yet.
+    expect(year?.days).toBe('--o.');
+  });
+
   it('has nothing to say of an empty year', () => {
     expect(
       yearDaysV1({

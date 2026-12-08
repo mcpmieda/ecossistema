@@ -81,12 +81,18 @@ function linkedCodeV1() {
 }
 
 /** The screen stays on during the meeting; a browser that refuses just lets it sleep. */
+let awakeV1: WakeLockSentinel | null = null;
 async function keepAwake() {
   try {
-    await navigator.wakeLock?.request('screen');
+    awakeV1 = (await navigator.wakeLock?.request('screen')) ?? null;
   } catch {
     // Refused (battery saver, no user gesture): nothing to show.
   }
+}
+/** Out of the room, the screen sleeps as the phone says again. */
+function letSleepV1() {
+  void awakeV1?.release().catch(() => undefined);
+  awakeV1 = null;
 }
 
 /** Which extras the screen has (photo, trimesters, the year), as the room counts them: it does
@@ -122,7 +128,11 @@ const sameStudent = (a: CouncilLiveSeatV1['card'], b: CouncilLiveSeatV1['card'])
 function slideV1(apply: () => void) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!document.startViewTransition || still || document.visibilityState !== 'visible') apply();
-  else document.startViewTransition(() => flushSync(apply));
+  else {
+    // Both pictures at the top of the page, so the cards move only along the pile.
+    window.scrollTo(0, 0);
+    document.startViewTransition(() => flushSync(apply));
+  }
 }
 
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
@@ -143,6 +153,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   /** The newest seat on its way to the screen: what a later answer is compared with, before
    * React has drawn it. */
   const target = useRef<CouncilLiveSeatV1 | null>(null);
+  /** This phone's vote on its way, kept across the ballot's screens of the same student. */
+  const queue = useRef<VoteQueueV1>({ student: '', wanted: null, sending: false, show: null });
   const apply = useCallback((result: PhoneResultV1) => {
     const update = () =>
       setView((current) => {
@@ -206,8 +218,11 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
       if (stopped) return;
       const linked = linkedCodeV1();
       if (result.state !== 'ready') setView({ kind: 'entry' });
-      else if (!linked || linked === result.seat.code) setView({ kind: 'seat', seat: result.seat });
-      else setView({ kind: 'entry', leaveFirst: true });
+      else if (!linked || linked === result.seat.code) {
+        decidedRoom.current = result.seat.code;
+        target.current = result.seat;
+        setView({ kind: 'seat', seat: result.seat });
+      } else setView({ kind: 'entry', leaveFirst: true });
     })();
     return () => {
       stopped = true;
@@ -264,6 +279,11 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     };
   }, [seated, apply, askSeat]);
 
+  const over = view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended');
+  useEffect(() => {
+    if (over) letSleepV1();
+  }, [over]);
+
   if (view.kind === 'loading') return <SplashV1 />;
   if (view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended'))
     return (
@@ -297,9 +317,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const code = view.seat.code;
   const leave = async () => {
     setView({ kind: 'loading' });
-    const out = await leaveV1();
+    const left = await leaveV1();
     target.current = null;
-    setView({ kind: 'entry', code, leaveFirst: out.state === 'offline' });
+    letSleepV1();
+    setView({ kind: 'entry', code, leaveFirst: !left });
   };
   const card = view.seat.card;
   return (
@@ -316,6 +337,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           <BallotV1
             key={`${card.classId}:${card.studentId}:${view.seat.ballot}:${view.seat.tiebreak === 'ask'}:${view.seat.tiebreakMine}`}
             seat={view.seat}
+            queue={queue.current}
             apply={apply}
             askSeat={askSeat}
           />
@@ -356,9 +378,10 @@ function StudentV1({ seat }: { readonly seat: CouncilLiveSeatV1 }) {
       />
       <SubjectSheetV1
         component={card.components.find((item) => item.subject === subject) ?? null}
+        name={seat.me.name}
         onClose={() => setSubject(null)}
       />
-      <YearSheetV1 card={card} open={year} onClose={() => setYear(false)} />
+      <YearSheetV1 card={card} open={year} name={seat.me.name} onClose={() => setYear(false)} />
     </>
   );
 }
@@ -401,15 +424,24 @@ function EntryV1({
     setError(null);
     // The seat of the meeting before goes first, so its cookie never wipes this one's.
     if (stale.current) {
-      if ((await leaveV1()).state === 'offline') {
+      if (!(await leaveV1())) {
+        letSleepV1();
         setBusy(false);
         setError('Sem conexão. Tente de novo.');
         return;
       }
       stale.current = false;
     }
-    const result = await joinV1(code, name.trim(), role);
+    let result = await joinV1(code, name.trim(), role);
+    // The room may have taken the seat while its answer was lost: the seat's cookie says so, and
+    // trying again would make a second seat.
+    if (result.state === 'offline' || result.state === 'unavailable') {
+      const mine = await fetchSeatV1();
+      if (mine.state === 'ready' && mine.seat.code === code && mine.seat.me.role === role)
+        result = mine;
+    }
     setBusy(false);
+    if (result.state !== 'ready') letSleepV1();
     if (result.state === 'ready') {
       rememberRoleV1(role);
       return onSeat(result.seat);
@@ -477,7 +509,7 @@ function EntryV1({
           />
         </TextField>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 p-0 text-sm font-medium">Você vai</legend>
+          <legend className="mb-2 p-0 text-sm font-medium">Quem é você</legend>
           <div className="grid gap-2">
             {ROLES_V1.map(({ role: each, label, hint, Icon }) => {
               const on = role === each;
@@ -537,68 +569,77 @@ function measureSheetV1(node: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
+type VoteV1 = { readonly choice: CouncilLiveChoiceV1; readonly tiebreak: boolean };
+/** The vote on its way for one student: the choice to send (as a vote or as the tie-break), while
+ * one is being sent, and the ballot on screen to tell when it arrived. */
+type VoteQueueV1 = {
+  student: string;
+  wanted: VoteV1 | null;
+  sending: boolean;
+  show: ((choice: CouncilLiveChoiceV1 | null) => void) | null;
+};
+
 /**
- * Remounted for each student, each ballot state and the tie-break asked, so a vote still being
- * sent stops there. Each phone sees how many voted, and the counts only once everyone did: nobody
- * votes following the others. Even votes ask the director for the tie-break.
+ * Remounted for each student, each ballot state and the tie-break asked; the vote on its way stays
+ * with the student (`queue`), so the new screen shows it and a new tap joins it. Each phone sees
+ * how many voted, and the counts only once everyone did: nobody votes following the others. Even
+ * votes ask the director for the tie-break.
  */
 function BallotV1({
   seat,
+  queue,
   apply,
   askSeat,
 }: {
   readonly seat: CouncilLiveSeatV1;
+  readonly queue: VoteQueueV1;
   readonly apply: (result: PhoneResultV1) => void;
   readonly askSeat: () => Promise<PhoneResultV1>;
 }) {
-  const [pending, setPending] = useState<CouncilLiveChoiceV1 | null>(null);
-  /** The choice to send, as a vote or as the tie-break; `sending` while one is on its way. */
-  const wanted = useRef<{ readonly choice: CouncilLiveChoiceV1; readonly tiebreak: boolean } | null>(
-    null,
-  );
-  const sending = useRef(false);
-  const gone = useRef(false);
-  useEffect(
-    () => () => {
-      gone.current = true;
-    },
-    [],
-  );
   const studentId = seat.card?.studentId ?? 0;
   const classId = seat.card?.classId ?? 0;
+  const student = `${classId}:${studentId}`;
+  // Another student: what was on its way for the one before stops there.
+  if (queue.student !== student) Object.assign(queue, { student, wanted: null, sending: false });
+  const [pending, setPending] = useState<CouncilLiveChoiceV1 | null>(() =>
+    queue.sending ? (queue.wanted?.choice ?? null) : null,
+  );
+  useEffect(() => {
+    queue.show = setPending;
+    return () => {
+      if (queue.show === setPending) queue.show = null;
+    };
+  }, [queue]);
   const votes = seat.me.role !== 'observer';
   const asked = seat.tiebreak === 'ask';
   // The director who broke the tie changes the tie-break, not their vote.
   const breaking = asked || seat.tiebreakMine;
   // The vote opened, or the tie-break is asked: a phone on the table calls its owner.
-  const calls = seat.ballot === 'open' && ((votes && !seat.mine) || asked);
+  const calls = seat.ballot === 'open' && ((votes && !seat.mine && !seat.tiebreakMine) || asked);
   useEffect(() => {
     if (calls) navigator.vibrate?.([40, 70, 40]);
   }, [calls]);
 
   // One vote on its way at a time, the last choice sent after it: a quick change of mind never
   // reaches the room before the choice it replaces. The vote is idempotent: sending the same
-  // choice again after a network failure counts once. A change of mind made while the screen
-  // moved on (the first vote made the tie) is still sent.
+  // choice again after a network failure counts once.
   const vote = async (choice: CouncilLiveChoiceV1) => {
     navigator.vibrate?.(18);
-    wanted.current = { choice, tiebreak: breaking };
+    queue.wanted = { choice, tiebreak: breaking };
     setPending(choice);
-    if (sending.current) return;
-    sending.current = true;
-    for (;;) {
-      const sent: { readonly choice: CouncilLiveChoiceV1; readonly tiebreak: boolean } =
-        wanted.current ?? { choice, tiebreak: breaking };
+    if (queue.sending) return;
+    queue.sending = true;
+    for (let sent = queue.wanted; ; sent = queue.wanted) {
       const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
+      if (queue.student !== student || !queue.wanted) return;
       if (result.state === 'offline' || result.state === 'unavailable') {
-        if (gone.current) return;
         await new Promise((resolve) => setTimeout(resolve, 1_000));
-        if (gone.current) return;
+        if (queue.student !== student || !queue.wanted) return;
         continue;
       }
-      if (wanted.current !== sent) continue;
-      sending.current = false;
-      if (!gone.current) setPending(null);
+      if (queue.wanted !== sent) continue;
+      queue.sending = false;
+      queue.show?.(null);
       // Refused (another student meanwhile): the seat as the server has it.
       apply(result.state === 'invalid-request' ? await askSeat() : result);
       return;

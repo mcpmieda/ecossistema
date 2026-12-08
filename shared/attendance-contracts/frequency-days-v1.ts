@@ -117,7 +117,8 @@ const addDays = (date: string, days: number) =>
  * The year day by day in one letter a day, from the first school day to the last (o sem falta,
  * s algumas aulas, a o dia todo, j justificado, - sem aula, . not counted yet: today on, or a day
  * not read in full). A school day is the calendar's (a Saturday of lessons included); without it,
- * a day with lessons.
+ * a day with lessons. A past school day with no lesson before the diary's last reading (`readOn`)
+ * had none for the student: "sem aula", as the Portal says.
  */
 export function yearDaysV1(input: {
   readonly days: readonly FrequencyLessonDayV1[];
@@ -126,6 +127,7 @@ export function yearDaysV1(input: {
   readonly schoolDays: ReadonlySet<string> | undefined;
   readonly first: string;
   readonly last: string;
+  readonly readOn?: string | null;
 }): { readonly first: string; readonly days: string } | null {
   // No school day known (a student without lessons yet): nothing to draw.
   if (!input.first || !input.last || input.first > input.last) return null;
@@ -135,7 +137,8 @@ export function yearDaysV1(input: {
   for (let date = input.first; date <= input.last && text.length < 400; date = addDays(date, 1)) {
     const lessons = lessonsByDay.get(date) ?? [];
     const school = input.schoolDays ? input.schoolDays.has(date) : lessons.length > 0;
-    if (!school) text += '-';
+    const read = Boolean(input.readOn) && date < input.today && date < input.readOn!;
+    if (!school || (!lessons.length && read)) text += '-';
     else if (!lessons.length || !settledDayV1(date, input.today, lessons)) text += '.';
     else text += LETTERS_V1[dayKindV1(missedOfDayV1(lessons, marksByDay.get(date) ?? []))];
   }

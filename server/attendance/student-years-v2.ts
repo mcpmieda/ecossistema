@@ -305,6 +305,9 @@ export async function readStudentYearsV2(
         schoolDays,
         first,
         last: dates.at(-1) ?? '',
+        // The year counts in full here (summary.year), so its last lesson day is the diary's
+        // last reading for this student.
+        readOn: lessonDays.at(-1)?.date ?? null,
       }),
       months,
       terms: termsOfV2(summary.months, read.today, terms),

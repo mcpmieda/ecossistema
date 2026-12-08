@@ -89,7 +89,7 @@ body {
   padding-bottom: calc(var(--ballot-room, 16rem) + 1.5rem);
 }
 
-.ph-page--seat > :not(.ph-watermark, .ph-ballot) {
+.ph-page--seat > :not(.ph-watermark, .ph-ballot, .sr-only) {
   position: relative;
   z-index: 1;
 }
@@ -128,10 +128,6 @@ body {
   animation: ph-bump 0.45s var(--ease-spring);
 }
 
-.ph-offline-region:empty {
-  display: none;
-}
-
 .ph-offline {
   position: fixed;
   z-index: 40;
@@ -164,14 +160,19 @@ body {
 }
 
 .ph-watermark > div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   display: flex;
-  width: 220%;
+  width: 160vmax;
   flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
   gap: 2.4rem 1.4rem;
   color: rgb(27 31 94 / 0.06);
   font-size: 0.72rem;
   font-weight: 700;
-  transform: translate(-25%, -10%) rotate(-24deg);
+  transform: translate(-50%, -50%) rotate(-24deg);
   white-space: nowrap;
 }
 
@@ -387,13 +388,13 @@ body {
    to the right, breathing slowly; it comes in with a light pulse. */
 @property --ph-bg {
   syntax: '<color>';
-  inherits: true;
+  inherits: false;
   initial-value: transparent;
 }
 
 @property --ph-bg-end {
   syntax: '<color>';
-  inherits: true;
+  inherits: false;
   initial-value: transparent;
 }
 
@@ -418,7 +419,7 @@ body {
   --ph-bg-end: color-mix(in oklab, var(--ph-outcome) var(--ph-rest-end), var(--surface));
   animation:
     ph-comes 1.2s cubic-bezier(0.22, 1, 0.36, 1),
-    ph-breathes 4.5s ease-in-out 1.2s infinite alternate;
+    ph-breathes 4.5s steps(9) 1.2s infinite alternate;
 }
 
 .ph-deck__card[data-outcome] .ph-marks__row:not([data-low]) {
@@ -713,7 +714,20 @@ body {
 /* ---------- The sheets: a component's trimesters, the year ---------- */
 
 .ph-sheet {
+  position: relative;
   max-height: 85dvh;
+  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+}
+
+.ph-sheet > .ph-watermark {
+  position: absolute;
+  z-index: 0;
+}
+
+.ph-sheet > :not(.ph-watermark, .ph-sheet__close) {
+  position: relative;
+  z-index: 1;
 }
 
 .ph-sheet__body {
@@ -901,7 +915,7 @@ body {
 }
 
 /* A month with a Saturday of lessons has the Saturday column. */
-.ph-year__grid[data-six] {
+.ph-year[data-six] .ph-year__grid {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
@@ -968,6 +982,9 @@ body {
 }
 
 .ph-year__picked {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
   min-height: 2.6rem;
   align-items: center;
@@ -1475,7 +1492,7 @@ body {
 .ph-room__coordinator {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: ph-glance 7s ease-in-out infinite;
+  animation: ph-glance 7s steps(3) infinite;
 }
 .ph-room__eyes {
   transform-box: fill-box;
@@ -1531,7 +1548,7 @@ body {
 .ph-room__look {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: ph-look 9s ease-in-out infinite;
+  animation: ph-look 9s steps(3) infinite;
 }
 .ph-room__sit {
   animation: ph-sit 0.5s var(--ease-spring);
@@ -1752,10 +1769,24 @@ body {
   }
 }
 
+@keyframes ph-arrival-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ph-room *,
-  .ph-lobby__arrival-pop,
   .ph-lobby__count > strong {
     animation: none !important;
+  }
+
+  .ph-lobby__arrival-pop {
+    animation: ph-arrival-still 2.2s linear both;
   }
 }

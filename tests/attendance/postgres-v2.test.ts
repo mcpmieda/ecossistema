@@ -2131,6 +2131,14 @@ describe('frequency V2 private PostgreSQL service', () => {
     });
     expect(marked.get(uid)?.months[0]).toBe(1);
     expect((await whole([uid])).schoolDays).toBe(1);
+    // A school day before the student's first one is not theirs: the map starts on their day.
+    await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
+      JSON.stringify([
+        { date: '2026-01-02', kind: 'letivo' },
+        { date: '2026-01-05', kind: 'letivo' },
+      ]),
+    ]);
+    expect((await years([uid])).get(uid)?.days).toEqual({ first: '2026-01-05', days: 's' });
     await pg.query('UPDATE student_portal.school_calendar_v1 SET days_json=$1::jsonb', [
       JSON.stringify([{ date: '2026-01-06', kind: 'letivo' }]),
     ]);

@@ -82,8 +82,8 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
   return readAnswerV1(await response.json().catch(() => null));
 }
 
-/** The seat; `known` (class:student:size) is the photo this phone has, which the room does not send
- * again. */
+/** The seat; `known` is the key of the extras this phone has (its photo, trimesters and year),
+ * which the room does not send again. */
 export const fetchSeatV1 = (known = '') =>
   request(known ? `seat?known=${encodeURIComponent(known)}` : 'seat');
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
@@ -98,7 +98,24 @@ export const voteV1 = (
     'vote',
     tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice },
   );
-export const leaveV1 = () => request('leave', {});
+/** True once the room no longer holds this phone's seat (it left, or the seat or room is gone);
+ * false when it may still hold it (no network, no service): the seat is left again before the next
+ * entry. */
+export async function leaveV1(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/council-live/leave', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: timeoutV1(),
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return response.ok || [401, 404, 410].includes(response.status);
+  } catch {
+    return false;
+  }
+}
 
 /** The seat's live line (see `connectLiveV1`). */
 export function connectSeatV1(on: {

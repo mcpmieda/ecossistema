@@ -357,11 +357,12 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(result.trajectory.length).toBeGreaterThan(0);
     for (const offer of result.trajectory) {
       expect(offer.detail?.map((term) => term.term)).toEqual([1, 2, 3]);
-      for (const term of offer.detail ?? [])
-        for (const item of term.instruments) expect(item.label).toBeTruthy();
+      // Each assessment by the name its teacher gave it, never a default one.
+      for (const term of offer.detail ?? []) {
+        expect(term.instruments.length).toBeGreaterThan(0);
+        for (const item of term.instruments) expect(item.label).toBe('AVALIACAO SINTETICA');
+      }
     }
-    // The descriptions are read as for one cell, never left for the default names.
-    expect(queries.at(-1)).toContain('i.descricao AS descricao');
     // Without the option, the reading stays as it was.
     const plain = await service().execute({ ...request, detail: undefined });
     if (plain.state !== 'ready' || plain.operation !== 'student-detail') throw new Error('ready');

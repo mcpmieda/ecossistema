@@ -249,7 +249,7 @@ export function EndedV1({
 }
 
 /** The teacher's name and the time over the student: a screenshot says who took it. */
-function WatermarkV1({ name }: { readonly name: string }) {
+export function WatermarkV1({ name }: { readonly name: string }) {
   const [time, setTime] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 30_000);
@@ -259,7 +259,8 @@ function WatermarkV1({ name }: { readonly name: string }) {
   return (
     <div className="ph-watermark" aria-hidden="true">
       <div>
-        {Array.from({ length: 48 }, (_, index) => (
+        {/* Enough copies to fill the turned box whatever the name's length. */}
+        {Array.from({ length: Math.min(600, Math.ceil(40_000 / (text.length * 7 + 22))) }, (_, index) => (
           <span key={index}>{text}</span>
         ))}
       </div>
@@ -590,9 +591,7 @@ export function SeatV1({
   return (
     <main className="ph-page ph-page--seat">
       <TopV1 subtitle={`${card.classLabel} · ${seat.me.name}`} onLeave={onLeave} />
-      <p className="sr-only" role="status">
-        {status}
-      </p>
+      <output className="sr-only">{status}</output>
       <WatermarkV1 name={seat.me.name} />
       {children}
     </main>

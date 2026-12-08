@@ -5,7 +5,7 @@ import type {
   CouncilLiveCardV1,
   CouncilLiveTermV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
-import { numberOf } from './phone-views-v1';
+import { numberOf, WatermarkV1 } from './phone-views-v1';
 
 /*
  * What a teacher opens from the card: a component's three trimesters, and one trimester's
@@ -25,10 +25,13 @@ function shareOf(mark: string | null, max: string | null) {
 
 function SheetV1({
   open,
+  name,
   onClose,
   children,
 }: {
   readonly open: boolean;
+  /** Who this phone is: the sheet carries the watermark too. */
+  readonly name: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -36,6 +39,7 @@ function SheetV1({
     <Drawer.Backdrop isOpen={open} onOpenChange={(next) => !next && onClose()}>
       <Drawer.Content placement="bottom">
         <Drawer.Dialog className="ph-sheet">
+          <WatermarkV1 name={name} />
           <Drawer.CloseTrigger className="ph-sheet__close" aria-label="Fechar" />
           {children}
         </Drawer.Dialog>
@@ -64,9 +68,11 @@ function TermRowV1({ term, label }: { readonly term: CouncilLiveTermV1; readonly
 /** A component's trimesters; one tapped shows its assessments, and back shows the three again. */
 export function SubjectSheetV1({
   component,
+  name,
   onClose,
 }: {
   readonly component: ComponentV1 | null;
+  readonly name: string;
   readonly onClose: () => void;
 }) {
   const [at, setAt] = useState<number | null>(null);
@@ -75,7 +81,10 @@ export function SubjectSheetV1({
   if (component) last.current = component;
   const shown = component ?? last.current;
   const subject = shown?.subject ?? null;
-  useEffect(() => setAt(null), [subject]);
+  // Each opening starts from the three trimesters.
+  useEffect(() => {
+    if (!component) setAt(null);
+  }, [component]);
   const terms = shown?.terms ?? [];
   const term = at === null ? null : (terms[at] ?? null);
   const low = term ? term.low : shown?.below;
@@ -103,7 +112,7 @@ export function SubjectSheetV1({
       </button>
     ));
   return (
-    <SheetV1 open={component !== null} onClose={onClose}>
+    <SheetV1 open={component !== null} name={name} onClose={onClose}>
       <Drawer.Header className="pr-14">
         {term ? (
           <button type="button" className="ph-sheet__back" onClick={() => setAt(null)}>
@@ -147,6 +156,9 @@ function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
       ))}
       {term.items?.length === 0 ? (
         <p className="m-0 text-sm text-muted">Sem avaliações lançadas.</p>
+      ) : null}
+      {term.items === null ? (
+        <p className="m-0 text-sm text-muted">As avaliações não chegaram a este celular.</p>
       ) : null}
       {term.rec ? (
         <div className="ph-term__item ph-term__rec">
@@ -235,10 +247,12 @@ function daysOfV1(attendance: NonNullable<CouncilLiveCardV1['attendance']>) {
 export function YearSheetV1({
   card,
   open,
+  name,
   onClose,
 }: {
   readonly card: CouncilLiveCardV1;
   readonly open: boolean;
+  readonly name: string;
   readonly onClose: () => void;
 }) {
   const [picked, setPicked] = useState<DayV1 | null>(null);
@@ -248,7 +262,7 @@ export function YearSheetV1({
   const count = (kinds: string) => days.filter((day) => kinds.includes(day.kind)).length;
   const months = [...new Set(days.map((day) => day.month))];
   return (
-    <SheetV1 open={open} onClose={onClose}>
+    <SheetV1 open={open} name={name} onClose={onClose}>
       <Drawer.Header className="pr-14">
         <Drawer.Heading className="text-lg leading-6 font-semibold">
           Frequência do ano
@@ -284,16 +298,13 @@ export function YearSheetV1({
           )}
         </p>
         <div className="ph-year__wrap">
-          <div className="ph-year">
+          <div className="ph-year" data-six={days.some((day) => day.weekday === 6) || undefined}>
             {months.map((month) => {
               const list = days.filter((day) => day.month === month);
               return (
                 <section key={month}>
                   <p className="ph-year__name">{MONTHS_V1[month]}</p>
-                  <div
-                    className="ph-year__grid"
-                    data-six={list.some((day) => day.weekday === 6) || undefined}
-                  >
+                  <div className="ph-year__grid">
                     {list.map((day) => (
                       <button
                         key={day.day}
