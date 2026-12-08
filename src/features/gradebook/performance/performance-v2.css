@@ -242,10 +242,6 @@
   border-radius: 0.45rem;
 }
 
-.performance-grid-pin__track > .performance-grid-pin__value {
-  padding-inline: 0;
-}
-
 /* Components where the student under the pointer is below the minimum: the name in a chip of the
    grade's own colour. Colour only: a change of size makes the whole table lay out again on every
    row. */
@@ -284,6 +280,7 @@
 }
 
 .performance-grid-pin__track > .performance-grid-pin__value {
+  padding-inline: 0;
   font-weight: 600;
   text-align: center;
 }
