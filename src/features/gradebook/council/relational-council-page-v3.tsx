@@ -1133,7 +1133,7 @@ function CouncilStudentV3({
               // A reason replaces the votes: the room stops recording them before it is written.
               // Clearing goes to the room first, so a vote arriving meanwhile brings nothing back.
               if (reason !== null) {
-                ballot.hold(at, selected.id, true);
+                ballot.hold(at, selected.id);
                 void state.setReason(selected.id, reason);
               } else
                 void ballot

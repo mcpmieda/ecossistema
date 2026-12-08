@@ -984,3 +984,20 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 - Foto, trimestres e o ano vão uma vez por aluno a cada celular.
 - O ano de frequência só existe onde a Ficha tem frequência (2026). Começa no primeiro dia do aluno na turma; sábado letivo entra no mapa.
 - Uma aba do Conselho aberta antes desta publicação precisa ser recarregada antes da reunião: a versão antiga não reconhece os perfis novos.
+
+## BN-DEC-065 - Conselho ao vivo: a sala na tela cheia do Centro e quem vota escolhido pela coordenação
+
+**Data:** 2026-12-08. **Origem:** pedidos do responsável na conversa de 08/12/2026.
+
+**Substitui** apenas o perfil como definição final de quem vota e desempata: na revisão de 07/12 da BN-DEC-062 ("o perfil define quem vota") e na BN-DEC-064, item Entrada ("Professor, diretor, vice-diretor e coordenador votam; quem acompanha só assiste. Só o diretor desempata."). O perfil escolhido no celular continua sendo o ponto de partida, e a coordenação pode mudá-lo pessoa a pessoa; só desempata o diretor que vota. O resto da BN-DEC-062 e da BN-DEC-064 continua.
+
+**Decisão.**
+- **Tela cheia com o QR:** a tela inteira mostra a sala desenhada que os celulares veem na sala de espera, com quem entra chegando pela porta e o aviso "Fulano entrou". Por cima ficam o QR grande, com o endereço e o código, e a lista de quem está na sala, com os botões. Fora da tela cheia, a tela do QR continua como era.
+- **Quem vota:** cada pessoa da lista tem a chave **Vota**, que a coordenação marca ou desmarca, por cima do perfil escolhido no celular. Quem é desmarcado perde o voto e o desempate do aluno em tela, e os votos que deu antes continuam. O celular passa a votar ou só acompanhar na hora. Diretor desmarcado não desempata. A escolha acompanha a pessoa: quem sai e volta com o mesmo nome e perfil, ou entra por outro celular, continua como a coordenação deixou.
+
+**Contratos alterados:** `council-live-v1`: `participants[].votes`, `seat.me.votes`, `room.year` (o ano da sala na tela da coordenação) e a operação `voter`.
+
+**Consequências.**
+- Sem migration: a escolha fica na sala, que some 1 h depois de encerrada.
+- Uma aba do Conselho aberta antes desta publicação precisa ser recarregada.
+

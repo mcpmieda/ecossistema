@@ -1,0 +1,516 @@
+/*
+ * The waiting room drawn (phone-room-v1.tsx), on the teachers' phones and on the Centro's full
+ * screen: plain CSS, no Tailwind, so both pages load it as it is.
+ */
+
+.ph-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.ph-scene__arrival {
+  position: absolute;
+  top: 0.75rem;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ph-scene__arrival-pop {
+  animation: ph-arrival 2.2s ease both;
+}
+
+.ph-scene__arrival .chip {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--overlay-shadow);
+  font-weight: 600;
+}
+
+/* The drawing. Slow decorations change in steps: a phone repaints a few times a second, not
+   sixty. */
+.ph-room {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ph-room__wall {
+  fill: #eef3fb;
+}
+.ph-room__plank {
+  stroke: rgb(143 95 51 / 0.22);
+  stroke-width: 1;
+}
+.ph-room__rug {
+  fill: rgb(180 83 42 / 0.16);
+}
+.ph-room__rug-line {
+  fill: none;
+  stroke: #e8b04a;
+  stroke-dasharray: 6 6;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+}
+.ph-room__cord {
+  stroke: rgb(20 23 53 / 0.3);
+  stroke-width: 1.2;
+}
+.ph-room__lamp {
+  fill: #2d3290;
+}
+.ph-room__bulb {
+  fill: #fde68a;
+}
+.ph-room__clock {
+  fill: #2d3290;
+}
+.ph-room__hand {
+  stroke: #1f2433;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+.ph-room__hand--hour {
+  transform: rotate(-60deg);
+}
+.ph-room__hand--minute {
+  stroke-width: 1.4;
+  animation: ph-tick 60s steps(60) infinite;
+}
+.ph-room__door-frame {
+  fill: #8f5f33;
+}
+.ph-room__door-panel {
+  fill: #b07a45;
+}
+.ph-room__door-inset {
+  fill: none;
+  stroke: #8f5f33;
+  stroke-width: 1.5;
+}
+.ph-room__door {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.ph-room__door--opens {
+  animation: ph-door 1.7s ease-in-out both;
+}
+.ph-room__window {
+  fill: #fff;
+  stroke: #d5dbe6;
+  stroke-width: 2;
+}
+.ph-room__window-bar {
+  stroke: #d5dbe6;
+  stroke-width: 2;
+}
+.ph-room__cloud {
+  animation: ph-cloud 16s steps(48) infinite;
+}
+.ph-room__cloud--late {
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+.ph-room__leaves {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-sway 3.2s steps(8) infinite alternate;
+}
+.ph-room__board-frame {
+  fill: #cbd5e1;
+}
+.ph-room__glow {
+  fill: #e0f2fe;
+  opacity: 0.7;
+}
+.ph-room__halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-halo 3.5s steps(7) infinite alternate;
+}
+.ph-room__title {
+  fill: #fff;
+  font:
+    650 12.5px 'Geist Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.ph-room__subtitle {
+  fill: rgb(255 255 255 / 0.72);
+  font:
+    500 9px 'Geist Variable',
+    system-ui,
+    sans-serif;
+}
+.ph-room__dot {
+  fill: #fff;
+  animation: ph-room-dot 1.2s steps(4) infinite;
+}
+.ph-room__beam-edge {
+  stroke: #fbbf24;
+  stroke-opacity: 0.55;
+  stroke-width: 0.8;
+}
+.ph-room__dust {
+  fill: #f59e0b;
+  opacity: 0;
+  animation: ph-dust 4.5s steps(27) infinite;
+}
+.ph-room__laptop {
+  fill: #cbd5e1;
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__typing {
+  animation: ph-type 0.32s steps(2) infinite;
+}
+.ph-room__typing--late {
+  animation-delay: -0.16s;
+}
+.ph-room__cable {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 1.2;
+}
+.ph-room__projector {
+  fill: #e5e7eb;
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__vent {
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__lens {
+  fill: #dbeafe;
+}
+.ph-room__led {
+  fill: #4ade80;
+  animation: ph-room-led 1.4s steps(2) infinite;
+}
+.ph-room__mug-handle {
+  fill: none;
+  stroke: #ef6f6c;
+  stroke-width: 1.6;
+}
+.ph-room__steam {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+  animation: ph-steam 2.6s steps(13) infinite;
+}
+.ph-room__steam--late {
+  animation-delay: -1.3s;
+}
+.ph-room__coordinator {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-glance 7s steps(3) infinite;
+}
+.ph-room__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-blink 4.5s steps(1) infinite;
+}
+.ph-room__shine {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.22;
+  stroke-width: 2;
+}
+.ph-room__shade {
+  fill: #000;
+  opacity: 0.13;
+}
+.ph-room__collar {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.45;
+  stroke-width: 1.6;
+}
+.ph-room__seam {
+  fill: none;
+  stroke: #000;
+  stroke-opacity: 0.13;
+  stroke-width: 1;
+}
+.ph-room__stripes {
+  stroke: #fff;
+  stroke-opacity: 0.22;
+  stroke-width: 1.2;
+}
+.ph-room__chair {
+  fill: #4b5563;
+}
+.ph-room__chair--empty {
+  fill: none;
+  stroke: rgb(20 23 53 / 0.22);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.5;
+}
+.ph-room__chair-shine {
+  fill: #fff;
+  opacity: 0.14;
+}
+.ph-room__me {
+  fill: var(--accent);
+  opacity: 0.18;
+}
+.ph-room__look {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-look 9s steps(3) infinite;
+}
+.ph-room__sit {
+  animation: ph-sit 0.5s var(--ease-spring, cubic-bezier(0.3, 1.45, 0.5, 1));
+}
+.ph-room__tag > rect {
+  fill: rgb(20 23 53 / 0.78);
+}
+.ph-room__tag > text {
+  fill: #fff;
+  font:
+    600 7px 'Geist Variable',
+    system-ui,
+    sans-serif;
+}
+.ph-room__tag--me > rect {
+  fill: var(--accent);
+}
+.ph-room__tag--me > text {
+  font-size: 9px;
+  font-weight: 700;
+}
+.ph-room__walker {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation-name: ph-walk;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.ph-room__stride {
+  animation: ph-step 0.36s steps(2) infinite;
+}
+.ph-room__leg {
+  animation: ph-stride 0.36s steps(2) infinite;
+}
+.ph-room__leg--late {
+  animation-delay: -0.18s;
+}
+.ph-room__shoe {
+  fill: #22252f;
+}
+.ph-room__belt {
+  fill: #3a2a1e;
+}
+.ph-room__sparkle {
+  fill: #fbbf24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-burst 1.3s ease-out both;
+}
+
+@keyframes ph-walk {
+  0% {
+    translate: var(--x0) var(--y0);
+    scale: var(--s0);
+    opacity: 0;
+  }
+  10% {
+    translate: var(--x0) calc(var(--y0) + 14px);
+    scale: var(--s0);
+    opacity: 1;
+  }
+  86% {
+    translate: var(--x1) var(--yb);
+    scale: var(--s1);
+  }
+  100% {
+    translate: var(--x1) var(--y1);
+    scale: var(--s1);
+    opacity: 1;
+  }
+}
+@keyframes ph-step {
+  50% {
+    translate: 0 -1.6px;
+  }
+}
+@keyframes ph-stride {
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes ph-door {
+  12%,
+  70% {
+    transform: scaleX(0.16);
+  }
+}
+@keyframes ph-tick {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ph-cloud {
+  from {
+    translate: -14px 0;
+  }
+  to {
+    translate: 56px 0;
+  }
+}
+@keyframes ph-sway {
+  from {
+    rotate: -4deg;
+  }
+  to {
+    rotate: 4deg;
+  }
+}
+@keyframes ph-halo {
+  to {
+    opacity: 0.45;
+    scale: 0.9;
+  }
+}
+@keyframes ph-room-led {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes ph-room-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes ph-dust {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+  }
+}
+@keyframes ph-type {
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+@keyframes ph-steam {
+  0% {
+    opacity: 0;
+    translate: 0 2px;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -9px;
+  }
+}
+@keyframes ph-glance {
+  0%,
+  62%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  68%,
+  86% {
+    translate: 1.5px 0;
+    rotate: 6deg;
+  }
+}
+@keyframes ph-blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes ph-look {
+  0%,
+  86%,
+  100% {
+    rotate: 0deg;
+  }
+  90% {
+    rotate: 9deg;
+  }
+  95% {
+    rotate: -7deg;
+  }
+}
+@keyframes ph-sit {
+  from {
+    translate: 0 -5px;
+  }
+}
+@keyframes ph-burst {
+  from {
+    opacity: 1;
+    scale: 0.4;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+
+@keyframes ph-arrival {
+  0% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  12%,
+  80% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ph-arrival-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-room * {
+    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
+  }
+
+  .ph-scene__arrival-pop {
+    animation: ph-arrival-still 2.2s linear both !important; /* NOSONAR the arrival still shows */
+  }
+}

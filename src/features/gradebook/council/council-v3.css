@@ -120,8 +120,7 @@ fieldset:where(
   color: var(--muted);
 }
 
-/* One thin strip: the class's counts at the left; the meeting and, until it opens, the button
-   that opens it at the right. */
+/* One thin strip: the class's counts at the left; the meeting and its button at the right. */
 .council-summary {
   display: flex;
   min-height: 3.25rem;
@@ -1127,7 +1126,7 @@ fieldset:where(
     line-height: 1.1;
   }
 
-  /* The meeting in one line: where it stands and, until it opens, the button beside it. */
+  /* The meeting where it stands, with its button beside it. */
   .council-side .council-session {
     margin-left: 0;
   }
