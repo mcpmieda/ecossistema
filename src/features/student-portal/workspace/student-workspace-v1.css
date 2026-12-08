@@ -574,6 +574,15 @@
   white-space: normal;
 }
 
+.pa-final-result-note {
+  margin: 0.45rem 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: pretty;
+}
+
 .pa-final-result-content {
   container-type: inline-size;
   display: grid;

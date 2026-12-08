@@ -455,9 +455,15 @@ function FinalResultCardV1({
               </ul>
             </div>
             {recoveryExamsTextV1(inRecovery) ? (
-              <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
-                {recoveryExamsTextV1(inRecovery)}
-              </Chip>
+              <>
+                <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
+                  {recoveryExamsTextV1(inRecovery)}
+                </Chip>
+                <p className="pa-final-result-note">
+                  Verifique a data das provas com os professores. Se o aluno faltar em qualquer
+                  prova, será <strong>automaticamente reprovado</strong>.
+                </p>
+              </>
             ) : null}
           </>
         ) : null}
