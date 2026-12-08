@@ -156,7 +156,7 @@ const finalResultLabelsV1 = {
 } as const;
 
 const RECOVERY_CHIP_V1: { label: string; tone: ToneV1 } = {
-  label: 'Em recuperação',
+  label: 'Em recuperação final',
   tone: 'danger',
 };
 /**
