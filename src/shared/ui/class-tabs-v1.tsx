@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Tabs } from '@heroui/react/tabs';
 import './workspace-tabs-v1.css';
 
@@ -10,6 +11,7 @@ export function ClassTabsV1({
   children,
   allLabel,
   label = 'Turmas',
+  listTarget,
 }: Readonly<{
   items: readonly { id: number; label: string }[];
   selectedId: number | null;
@@ -17,8 +19,31 @@ export function ClassTabsV1({
   children?: ReactNode;
   allLabel?: string;
   label?: string;
+  /** Where the classes stand when not above the content: a panel of the page (null while it is
+   * not there yet). */
+  listTarget?: Element | null;
 }>) {
   const selected = selectedId === null ? 'all' : String(selectedId);
+  const list = (
+    <Tabs.ListContainer>
+      <Tabs.List aria-label={label}>
+        {allLabel ? (
+          <Tabs.Tab id="all">
+            {allLabel}
+            <Tabs.Indicator />
+          </Tabs.Tab>
+        ) : null}
+        {items.map((item) => (
+          <Tabs.Tab key={item.id} id={String(item.id)}>
+            {item.label}
+            <Tabs.Indicator />
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+    </Tabs.ListContainer>
+  );
+  let placed: ReactNode = list;
+  if (listTarget !== undefined) placed = listTarget ? createPortal(list, listTarget) : null;
   return (
     <Tabs
       className="school-class-tabs"
@@ -31,22 +56,7 @@ export function ClassTabsV1({
         else if (items.some((item) => String(item.id) === key)) onChange(Number(key));
       }}
     >
-      <Tabs.ListContainer>
-        <Tabs.List aria-label={label}>
-          {allLabel ? (
-            <Tabs.Tab id="all">
-              {allLabel}
-              <Tabs.Indicator />
-            </Tabs.Tab>
-          ) : null}
-          {items.map((item) => (
-            <Tabs.Tab key={item.id} id={String(item.id)}>
-              {item.label}
-              <Tabs.Indicator />
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
-      </Tabs.ListContainer>
+      {placed}
       <Tabs.Panel id={selected} className="school-class-content">
         {children}
       </Tabs.Panel>

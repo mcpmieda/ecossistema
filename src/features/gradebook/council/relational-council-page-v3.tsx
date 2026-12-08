@@ -676,6 +676,9 @@ function CouncilSideV3({
 }>) {
   const workspace = state.workspace;
   const reset = resetOfV3(state, ballot, live.room);
+  // Nothing before the page has read the classes (or failed to): a vote is never offered while it
+  // is still loading. A room already open stays, with the way out of the full screen.
+  if (!state.classes.length && !state.failure && !live.room) return null;
   return (
     <aside className="council-side min-w-0">
       {state.classes.length ? (
@@ -913,7 +916,7 @@ export function RelationalCouncilPageV3() {
           Conselho de Classe
         </h2>
         <div className="council-layout">
-          {/* Always: the meeting and the way out of the full screen are in it, also when the
+          {/* Once read: the meeting and the way out of the full screen are in it, also when the
               classes could not be read. */}
           <CouncilSideV3
             state={state}
