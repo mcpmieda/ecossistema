@@ -8,7 +8,12 @@ import {
   DEMO_FREQUENCY_COMMENTS_V3,
   type DemoCommentChoiceV3,
 } from './demo-data-v3';
-import { selfResponseV1, type SelfResponseV1 } from '../../shared/student-portal-contracts/self-v1';
+import {
+  earlyAnnualSituationV1,
+  earlySubjectSituationV1,
+  selfResponseV1,
+  type SelfResponseV1,
+} from '../../shared/student-portal-contracts/self-v1';
 import '../features/student-portal/shared/styles.css';
 
 const previewPortrait = new URL('./assets/demo-student-boy.webp', import.meta.url).href;
@@ -867,10 +872,14 @@ function datasetOfV1(admin: AdminSimulationV1) {
 }
 
 function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfResponseV1 {
+  // The same two steps as the server: the result before the recoveries with the T3, the rest only
+  // after the recoveries ("Divulgar resultado final").
   const final = admin.finalDisclosed && admin.accessEnabled;
-  const recoveryDisclosed = admin.accessEnabled && admin.periods.includes('T3');
-  const visible = (value: string | undefined, early: string) =>
-    value !== undefined && (final || (recoveryDisclosed && value === early));
+  const early = !final && admin.accessEnabled && admin.periods.includes('T3');
+  const shown = <T,>(value: T | undefined, earlyOf: (item: T) => T) => {
+    if (value === undefined || final) return value;
+    return early ? earlyOf(value) : undefined;
+  };
   const assisted = admin.academicState === 'assisted';
   const situation = admin.situation === 'none' || assisted ? undefined : admin.situation;
   const shownSubjects = admin.singleSubject ? 1 : undefined;
@@ -880,14 +889,13 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
         .map((subject) => {
           const subjectSituation = subjectSituationFor(admin.situation, subject.label);
           const outcome = officialOutcomeV1(subjectSituation);
+          const shownSituation = shown(subjectSituation, earlySubjectSituationV1);
           return {
             subjectId: subject.subjectId,
             label: subject.label,
             order: subject.order,
             ...(final && outcome ? { officialOutcome: outcome } : {}),
-            ...(visible(subjectSituation, 'recovery-pending')
-              ? { annualSituation: subjectSituation }
-              : {}),
+            ...(shownSituation === undefined ? {} : { annualSituation: shownSituation }),
             periods: subject.periods
               .filter((period) => admin.periods.includes(period.period))
               .map(({ partials, ...period }) =>
@@ -941,6 +949,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
     };
   });
   const result = profileResultV1(admin, assisted, final);
+  const profileSituation = shown(situation, earlyAnnualSituationV1);
   return selfResponseV1.parse({
     ...data,
     state: withClosings.length > 0 ? 'ready' : 'no-publication',
@@ -953,7 +962,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       ...(admin.studentName === 'ALUNO ARTIFICIAL' ? { classLabel: 'TURMA ARTIFICIAL' } : {}),
       academicState: admin.academicState,
       result,
-      ...(visible(situation, 'in-recovery') ? { annualSituation: situation } : {}),
+      ...(profileSituation === undefined ? {} : { annualSituation: profileSituation }),
     },
     subjects: withClosings,
     showFrequency: admin.showFrequency,

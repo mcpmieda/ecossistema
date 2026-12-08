@@ -1,17 +1,14 @@
 import { z } from 'zod';
 import {
+  earlyAnnualSituationV1,
+  earlySubjectSituationV1,
   selfResponseV1,
   type SelfResponseV1,
 } from '../../../shared/student-portal-contracts/self-v1';
 import { academicVersionSchemaV1 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
 import { AcademicStudentReaderPostgresV1, academicToSelfV1 } from '../academic/academic-reader-v1';
-import {
-  accessGateV1,
-  applyPublishedVisibilityV1,
-  earlyAnnualSituationV1,
-  earlySubjectSituationV1,
-} from '../policies/calendar-v1';
+import { accessGateV1, applyPublishedVisibilityV1 } from '../policies/calendar-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import type { publicationContextV1 } from './self-projection-reader-v1';
 import { dataVectorV1, PERIODS_V1, publicationDigestV1 } from './state-v1';

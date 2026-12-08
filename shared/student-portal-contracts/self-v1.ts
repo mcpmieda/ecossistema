@@ -162,3 +162,26 @@ export const selfResponseV1 = z
       });
   });
 export type SelfResponseV1 = z.infer<typeof selfResponseV1>;
+
+type AnnualSituationV1 = NonNullable<SelfResponseV1['profile']['annualSituation']>;
+type SubjectSituationV1 = NonNullable<SelfResponseV1['subjects'][number]['annualSituation']>;
+const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
+  'in-recovery',
+  'approved-direct',
+  'approved-special',
+]);
+const EARLY_SUBJECT_V1: ReadonlySet<SubjectSituationV1> = new Set([
+  'recovery-pending',
+  'approved-direct',
+]);
+/**
+ * The result as it stands before the recoveries. Every other situation comes from the recoveries
+ * or the Council, so the student went to recovery: until the result after it is released they
+ * read EM RECUPERAÇÃO, never a "reprovado" while the year can still change (owner, 08/12/2026).
+ */
+export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
+  return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
+}
+export function earlySubjectSituationV1(situation: SubjectSituationV1): SubjectSituationV1 {
+  return EARLY_SUBJECT_V1.has(situation) ? situation : 'recovery-pending';
+}
