@@ -1,3 +1,4 @@
+import { COUNCIL_LIVE_ROLES_V1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import { connectLiveV1 } from '../live-line-v1';
 import type {
   CouncilLiveChoiceV1,
@@ -21,7 +22,7 @@ const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
 ]);
 const PHASES_V1: ReadonlySet<unknown> = new Set(['lobby', 'running', 'ended']);
 const BALLOTS_V1: ReadonlySet<unknown> = new Set(['idle', 'open']);
-const ROLES_V1: ReadonlySet<unknown> = new Set(['teacher', 'director', 'observer']);
+const ROLES_V1: ReadonlySet<unknown> = new Set(COUNCIL_LIVE_ROLES_V1);
 
 type LooseV1 = Record<string, unknown> | undefined;
 // shortcut: checks the seat's shape, not every field (the server builds it from the contract with
@@ -81,7 +82,10 @@ async function request(path: string, body?: unknown): Promise<PhoneResultV1> {
   return readAnswerV1(await response.json().catch(() => null));
 }
 
-export const fetchSeatV1 = () => request('seat');
+/** The seat; `known` (class:student:size) is the photo this phone has, which the room does not send
+ * again. */
+export const fetchSeatV1 = (known = '') =>
+  request(known ? `seat?known=${encodeURIComponent(known)}` : 'seat');
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
 export const voteV1 = (

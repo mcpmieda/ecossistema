@@ -17,6 +17,16 @@ export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
   hours: 8,
 });
 
+/** Who is in a room: who votes (everyone but who only follows) and the director, who also breaks a
+ * tie. */
+export const COUNCIL_LIVE_ROLES_V1 = [
+  'teacher',
+  'director',
+  'vice',
+  'coordinator',
+  'observer',
+] as const;
+
 const CODE_V1 = new RegExp(`^[${COUNCIL_LIVE_ALPHABET_V1}]{6}$`, 'u');
 /** Whether a trimmed, upper-cased text is a room's code. */
 export const isCouncilLiveCodeV1 = (value: string) => CODE_V1.test(value);

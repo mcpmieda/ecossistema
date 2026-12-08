@@ -15,10 +15,12 @@ import {
   liveCardV1,
   qrPathV1,
   readClassRecordsV1,
+  readStudentDetailV1,
   roomLinkV1,
   screenPhotoV1,
   type LiveRecordV1,
 } from './council-live-client-v1';
+import { useGradebookYear } from '../../../../platform/gradebook-year-context';
 import type { CouncilLiveV1 } from './use-council-live-v1';
 
 type VotesV1 = { readonly approve: number; readonly reject: number };
@@ -50,9 +52,10 @@ function FullscreenButtonV1() {
 
 /** Opens the room. */
 export function CouncilLiveStartV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
+  const year = useGradebookYear()?.year ?? null;
   return (
     <div className="council-live-start">
-      <Button variant="secondary" isDisabled={live.busy} onPress={() => void live.open()}>
+      <Button variant="secondary" isDisabled={live.busy} onPress={() => void live.open(year)}>
         <Smartphone size={16} aria-hidden="true" />
         Votação pelo celular
       </Button>
@@ -68,6 +71,8 @@ export function CouncilLiveStartV1({ live }: Readonly<{ live: CouncilLiveV1 }>) 
 const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
   teacher: 'Professor',
   director: 'Diretor',
+  vice: 'Vice-diretor',
+  coordinator: 'Coordenador',
   observer: 'Acompanha',
 };
 
@@ -354,6 +359,7 @@ export function useLiveCouncilBridgeV1({
   const latest = useRef({ live, votes, onVote, workspace });
   latest.current = { live, votes, onVote, workspace };
   const records = useRef(new Map<string, Promise<ReadonlyMap<number, LiveRecordV1>>>());
+  const details = useRef(new Map<string, ReturnType<typeof readStudentDetailV1>>());
   /** The counts last recorded of each student (year:class:student → "approve:reject"). */
   const written = useRef(new Map<string, string>());
   /** Students whose counts the room no longer records (a reason chosen, votes being cleared). */
@@ -477,8 +483,16 @@ export function useLiveCouncilBridgeV1({
     }
     const studentKey = `${at}:${workspace.classGroup.id}:${student.id}`;
     if (votable) held.current.delete(studentKey);
+    // Each trimester in full, read once per student; the card goes without it until it arrives.
+    let studentDetail = details.current.get(studentKey);
+    if (!studentDetail) {
+      studentDetail = readStudentDetailV1(at, workspace.classGroup.id, student.id);
+      details.current.set(studentKey, studentDetail);
+    }
+    let detail: Awaited<typeof studentDetail> | undefined;
+    let photo = screenPhotoV1(student.id);
     /** True once the room shows it. */
-    const show = async (photo: string | null) => {
+    const show = async () => {
       const record = (await classRecords).get(student.id);
       if (cancelled) return true;
       const { live: current, votes: counted } = latest.current;
@@ -496,6 +510,7 @@ export function useLiveCouncilBridgeV1({
           situation,
           record,
           photo,
+          detail,
         }),
         votable,
         counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },
@@ -503,15 +518,19 @@ export function useLiveCouncilBridgeV1({
       return room !== null;
     };
     void (async () => {
-      let photo = screenPhotoV1(student.id);
       // A refused or lost show is sent again: the phones must not stay on the student before.
-      for (let attempt = 0; !(await show(photo)) && attempt < 5 && !cancelled; attempt++)
+      for (let attempt = 0; !(await show()) && attempt < 5 && !cancelled; attempt++)
         await new Promise((resolve) => setTimeout(resolve, 2_000));
-      // The photo arrives on the card after it: the phones get it once it is there.
+      // The trimesters and the photo arrive after the card: the phones get each once it is there.
+      void studentDetail.then((read) => {
+        if (cancelled || !read.size) return;
+        detail = read;
+        void show();
+      });
       for (let attempt = 0; !photo && attempt < 10 && !cancelled; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         photo = cancelled ? null : screenPhotoV1(student.id);
-        if (photo) await show(photo);
+        if (photo) await show();
       }
     })();
     return () => {

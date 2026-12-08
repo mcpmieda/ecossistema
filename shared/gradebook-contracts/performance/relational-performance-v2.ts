@@ -64,7 +64,16 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
     })
     .strict(),
   matrixRequest,
-  z.object({ ...scope, operation: z.literal('student-detail'), studentId: id }).strict(),
+  z
+    .object({
+      ...scope,
+      operation: z.literal('student-detail'),
+      studentId: id,
+      /** Every trimester of every component in full, as `cell-detail` gives one (the Conselho's
+       * phones). */
+      detail: z.literal(true).optional(),
+    })
+    .strict(),
   z
     .object({
       ...scope,
@@ -264,7 +273,15 @@ export const performanceResponseSchemaV2 = z.union([
       row,
       offers: z.array(offer).max(PERFORMANCE_LIMITS_V2.offers),
       trajectory: z
-        .array(z.object({ offerId: id, terms: z.tuple([cell, cell, cell]) }).strict())
+        .array(
+          z
+            .object({
+              offerId: id,
+              terms: z.tuple([cell, cell, cell]),
+              detail: z.tuple([termDetail, termDetail, termDetail]).optional(),
+            })
+            .strict(),
+        )
         .max(PERFORMANCE_LIMITS_V2.offers),
     })
     .strict(),

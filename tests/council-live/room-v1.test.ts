@@ -41,7 +41,7 @@ const sessionOf = async (oid: string) =>
   )}`;
 
 /** A sitting of the Conselho through the Centro's doors, rooms in memory. */
-async function sitting(extra: Partial<RuntimeEnv> = {}) {
+async function sitting(extra: Partial<RuntimeEnv> = {}, year?: number) {
   const env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1(), ...extra } as RuntimeEnv;
   const session = await sessionOf('00000000-0000-4000-8000-000000000001');
   const call = async (path: string, body?: unknown, cookie = '') => {
@@ -62,7 +62,7 @@ async function sitting(extra: Partial<RuntimeEnv> = {}) {
       body: (await response.json()) as { room: CouncilLiveRoomV1 },
     };
   };
-  const opened = await command({ operation: 'open' });
+  const opened = await command(year ? { operation: 'open', year } : { operation: 'open' });
   const code = opened.body.room.code;
   const phone = async (name: string, role = 'teacher') => {
     const joined = await call('/api/council-live/join', { code, name, role });
@@ -279,6 +279,22 @@ describe('Conselho ao vivo', () => {
     expect((await bia2.seat()).seat.mine).toBe('reject');
     await bia2.vote(1, 'reject');
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1 });
+  });
+
+  it('shows each phone the year and who is in the room, by first name only', async () => {
+    const live = await sitting({}, 2025);
+    const ana = await live.phone('Ana Maria Professora');
+    await live.phone('Caio Coordenação', 'observer');
+    expect((await ana.seat()).seat).toMatchObject({
+      year: 2025,
+      people: [
+        { name: 'Ana', role: 'teacher', me: true },
+        { name: 'Caio', role: 'observer', me: false },
+      ],
+    });
+    // A room opened without a year shows none.
+    const plain = await sitting();
+    expect((await (await plain.phone('Bia Professora')).seat()).seat.year).toBeNull();
   });
 
   it('lets a late teacher straight in and takes a seat out, even one already gone', async () => {

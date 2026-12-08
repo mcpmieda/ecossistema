@@ -1,34 +1,46 @@
 /*
- * The phone page of the Conselho ao vivo: a page of its own, used a few minutes once a year by
- * someone who never saw it. Plain CSS and the phone's own font, so it paints at once; motion says
- * what changed (and stops for whoever asks the system for less motion).
+ * The phone page of the Conselho ao vivo: a page of its own, used a few hours a year by someone
+ * who may never have seen it. HeroUI's own look (only the components the page uses, and the
+ * utilities its files write), the school's blue as the accent, the vote's green and red. Motion
+ * only moves and fades, and stops for whoever asks the system for less.
  */
-:root {
-  --navy: #1b1f5e;
-  --navy-2: #2d3290;
-  --ink: #171a3b;
-  --muted: #6a6e8c;
-  --line: #dfe1ee;
-  --soft: #f4f5fb;
-  --bg: #eef0f8;
-  --approve: #16a34a;
-  --approve-ink: #15803d;
-  --reject: #dc2626;
-  --reject-ink: #b91c1c;
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+@layer theme, base, components, utilities;
+@import 'tailwindcss' source(none);
+@source './*.tsx';
+@import '@fontsource-variable/geist/wght.css';
+@import '@heroui/styles/base' layer(base);
+@import '@heroui/styles/components/button.css' layer(components);
+@import '@heroui/styles/components/avatar.css' layer(components);
+@import '@heroui/styles/components/card.css' layer(components);
+@import '@heroui/styles/components/chip.css' layer(components);
+@import '@heroui/styles/components/close-button.css' layer(components);
+@import '@heroui/styles/components/drawer.css' layer(components);
+@import '@heroui/styles/components/progress-circle.css' layer(components);
+@import '@heroui/styles/components/input.css' layer(components);
+@import '@heroui/styles/components/label.css' layer(components);
+@import '@heroui/styles/components/textfield.css' layer(components);
+@import '@heroui/styles/components/spinner.css' layer(components);
+@import '@heroui/styles/themes/default' layer(theme);
+@import '@heroui/styles/utilities';
+@import '@heroui/styles/variants';
 
-  background: var(--navy);
-  color: var(--ink);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
-  font-size: 17px;
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+  /* HeroUI in the school's blue. */
+  --accent: #2d3290;
+  --accent-foreground: #fff;
+  --focus: #4249c4;
+  /* Where a card behind sits on the pile, as on the Centro (council-v3.css). */
+  --ph-behind-x: 2%;
+  --ph-behind-turn: 2deg;
+  --ph-behind-scale: 0.96;
+
+  color-scheme: light;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  font-size: 16px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -41,22 +53,8 @@
 body {
   min-height: 100svh;
   margin: 0;
-}
-
-body:has(.phone--seat) {
-  background: var(--bg);
-}
-
-button,
-input {
-  color: inherit;
-  font: inherit;
-}
-
-h1,
-h2,
-p {
-  margin: 0;
+  background: var(--background);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .sr-only {
@@ -68,878 +66,71 @@ p {
   white-space: nowrap;
 }
 
-.phone {
+/* Every screen: the page's margins, clear of the phone's notch and bars. */
+.ph-page {
   position: relative;
-  display: flex;
-  max-width: 34rem;
   min-height: 100svh;
-  flex-direction: column;
-  margin: 0 auto;
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
 }
 
-/* The blue face: crest, title and a slow light behind them. */
-.phone-hero {
+@media (max-width: 370px) {
+  .ph-page {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+  }
+}
+
+/* The student's page leaves room under the card for the vote, which stays at the bottom. */
+.ph-page--seat {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding-bottom: calc(var(--ballot-room, 16rem) + 1.5rem);
+}
+
+.ph-page--seat > :not(.ph-watermark, .ph-ballot) {
   position: relative;
+  z-index: 1;
+}
+
+.ph-splash {
   display: grid;
   min-height: 100svh;
-  align-content: center;
+  place-content: center;
   justify-items: center;
-  gap: 0.85rem;
-  overflow: hidden;
-  padding: calc(2rem + env(safe-area-inset-top)) 1.5rem 2rem;
-  background: linear-gradient(160deg, var(--navy-2) 0%, var(--navy) 55%, #12153f 100%);
-  color: #fff;
-  text-align: center;
+  gap: 0.75rem;
 }
 
-.phone-hero[data-small] {
-  min-height: 0;
-  padding-bottom: 4.25rem;
-}
-
-.phone-hero__glow {
-  position: absolute;
-  inset: -40%;
-  background:
-    radial-gradient(circle at 30% 35%, rgb(120 130 255 / 0.35), transparent 32%),
-    radial-gradient(circle at 72% 65%, rgb(220 38 38 / 0.22), transparent 30%);
-  animation: phone-drift 14s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-.phone-hero > :not(.phone-hero__glow) {
-  position: relative;
-}
-
-/* The crest is a round seal on white: cut round, with a soft ring. */
-.phone-hero__crest {
-  width: 6rem;
-  height: 6rem;
+.ph-splash__crest {
+  width: 4.5rem;
+  height: 4.5rem;
+  /* The icon is the round seal on white: the circle leaves the white out. */
   border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    0 0 0 0.3rem rgb(255 255 255 / 0.14),
-    0 14px 26px -8px rgb(0 0 0 / 0.5);
-  animation: phone-crest 0.7s var(--ease-spring) both;
 }
 
-.phone-hero[data-small] .phone-hero__crest {
-  width: 4.25rem;
-  height: 4.25rem;
-}
-
-/* Waiting for the first answer: the crest breathes. */
-.phone[aria-busy='true'] .phone-hero__crest {
-  animation:
-    phone-crest 0.7s var(--ease-spring) both,
-    phone-breathe 1.8s 0.7s ease-in-out infinite;
-}
-
-.phone-hero__title {
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  animation: phone-rise 0.6s 0.08s var(--ease-out) both;
-}
-
-/* The white sheet the form sits on, coming up over the blue. */
-.phone-sheet {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1.3rem;
-  margin-top: -2.5rem;
-  padding: 1.75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
-  border-radius: 1.75rem 1.75rem 0 0;
-  background: var(--bg);
-  animation: phone-sheet 0.55s var(--ease-out) both;
-}
-
-.phone-rise {
-  animation: phone-rise 0.5s var(--ease-out) both;
-  animation-delay: calc(0.18s + var(--i, 0) * 70ms);
-}
-
-.phone-field {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.phone-field__label {
-  padding: 0;
-  color: var(--ink);
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.phone-input {
-  width: 100%;
-  height: 3.6rem;
-  padding: 0 1rem;
-  border: 2px solid var(--line);
-  border-radius: 1rem;
-  outline: none;
-  background: #fff;
-  font-size: 1.2rem;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-}
-
-.phone-input:focus {
-  border-color: var(--navy-2);
-  box-shadow: 0 0 0 4px rgb(45 50 144 / 0.16);
-}
-
-.phone-input--code {
-  font-size: 1.6rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: 0.35em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-/* Teacher, director or only following: three big tiles. */
-.phone-choice {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+.ph-splash__title {
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.phone-tile {
-  position: relative;
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 0.55rem;
-  min-height: 8rem;
-  padding: 1.2rem 0.25rem 1rem;
-  border: 2px solid var(--line);
-  border-radius: 1.25rem;
-  background: #fff;
-  cursor: pointer;
-  font-weight: 750;
-  line-height: 1.2;
-  text-align: center;
-  transition:
-    transform 0.15s,
-    border-color 0.25s,
-    background-color 0.25s,
-    color 0.25s,
-    box-shadow 0.25s;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Three side by side on the narrowest phone too. */
-.phone-tile__label {
-  font-size: clamp(0.82rem, 4.2vw, 1rem);
-}
-
-.phone-tile > input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.phone-tile:active {
-  transform: scale(0.97);
-}
-
-.phone-tile:has(:focus-visible),
-.phone-vote__option:focus-visible {
-  outline: 3px solid var(--navy-2);
-  outline-offset: 3px;
-}
-
-.phone-tile[data-checked] {
-  border-color: var(--navy);
-  background: var(--navy);
-  box-shadow: 0 14px 26px -14px rgb(27 31 94 / 0.85);
-  color: #fff;
-  animation: phone-pop 0.35s var(--ease-spring);
-}
-
-.phone-tile__icon {
-  display: grid;
-  width: 3.1rem;
-  height: 3.1rem;
-  place-items: center;
-  border-radius: 50%;
-  background: #eef0fb;
-  color: var(--navy-2);
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.phone-tile[data-checked] .phone-tile__icon {
-  background: #3f4379;
-  color: #fff;
-}
-
-.phone-tile__mark {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--navy);
-  transform: scale(0);
-  transition: transform 0.3s var(--ease-spring);
-}
-
-.phone-tile[data-checked] .phone-tile__mark {
-  transform: scale(1);
-}
-
-.phone-error {
-  color: var(--reject-ink);
-  font-weight: 700;
-  text-align: center;
-  animation: phone-shake 0.4s;
-}
-
-.phone-enter {
-  position: relative;
-  height: 3.8rem;
-  overflow: hidden;
-  border: 0;
-  border-radius: 1.15rem;
-  background: linear-gradient(135deg, var(--navy-2), var(--navy));
-  box-shadow: 0 16px 28px -16px rgb(27 31 94 / 0.9);
-  color: #fff;
-  cursor: pointer;
-  font-size: 1.2rem;
-  font-weight: 800;
-  transition:
-    transform 0.15s,
-    opacity 0.25s,
-    box-shadow 0.25s;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.phone-enter:disabled {
-  box-shadow: none;
-  cursor: default;
-  opacity: 0.38;
-}
-
-.phone-enter:not(:disabled):active {
-  transform: scale(0.98);
-}
-
-/* Ready to go: a light runs across the button once. */
-.phone-enter:not(:disabled)::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgb(255 255 255 / 0.35) 50%,
-    transparent 70%
-  );
-  content: '';
-  transform: translateX(-100%);
-  animation: phone-shine 0.9s 0.1s var(--ease-out) both;
-}
-
-.phone-spinner {
-  display: inline-block;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 3px solid rgb(255 255 255 / 0.35);
-  border-top-color: #fff;
-  border-radius: 50%;
-  vertical-align: middle;
-  animation: phone-spin 0.7s linear infinite;
-}
-
-/* In the room, waiting. */
-.phone-wait {
-  display: grid;
-  justify-items: center;
-  gap: 0.8rem;
-  margin-top: 1.25rem;
-  animation: phone-rise 0.5s 0.15s var(--ease-out) both;
-}
-
-.phone-wait__title {
-  font-size: 1.35rem;
-  font-weight: 750;
-}
-
-.phone-wait__name {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.45rem 0.45rem 1rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
-  font-weight: 650;
-}
-
-.phone-wait__name > span {
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.2);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.phone-wait__status {
-  display: flex;
-  align-items: baseline;
-  gap: 0.15rem;
-  color: rgb(255 255 255 / 0.75);
-}
-
-.phone-drawn {
-  width: 4.25rem;
-  height: 4.25rem;
-  fill: none;
-  stroke: #4ade80;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3.5;
-}
-
-.phone-drawn > circle {
-  stroke-dasharray: 151;
-  animation: phone-draw 0.7s 0.2s var(--ease-out) both;
-  --from: 151;
-}
-
-.phone-drawn > path {
-  stroke-dasharray: 36;
-  animation: phone-draw 0.45s 0.75s var(--ease-out) both;
-  --from: 36;
-}
-
-.phone-dots {
-  display: inline-flex;
-  gap: 0.22rem;
-  margin-left: 0.15rem;
-}
-
-.phone-dots > span {
-  width: 0.35rem;
-  height: 0.35rem;
-  border-radius: 50%;
-  background: currentcolor;
-  animation: phone-dot 1.2s infinite ease-in-out both;
-}
-
-.phone-dots > span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.phone-dots > span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-.phone-leave {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: #383c76;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.9rem;
-  font-weight: 650;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.phone-leave--hero {
-  position: absolute;
-  top: calc(0.75rem + env(safe-area-inset-top));
-  right: 0.75rem;
-}
-
-/* The student: a blue band under the bar, the card over it. */
-.phone--seat {
-  padding: 0 1rem calc(var(--ballot-room, 16rem) + 1rem);
-  background: linear-gradient(var(--navy) 0 8.5rem, var(--bg) 8.5rem);
-}
-
-.phone-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: calc(0.75rem + env(safe-area-inset-top)) 0 0.85rem;
-  color: #fff;
-}
-
-.phone-bar > img {
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 50%;
-}
-
-.phone-bar__name {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  font-weight: 650;
-  opacity: 0.9;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.phone-card {
-  position: relative;
-  display: grid;
-  gap: 1rem;
-  padding: 1.1rem;
-  border-radius: 1.5rem;
-  background: #fff;
-  box-shadow: 0 20px 40px -26px rgb(23 26 59 / 0.5);
-  animation: phone-card 0.5s var(--ease-out) both;
-
-  --tone-bg: #fef3c7;
-  --tone-ink: #92400e;
-  --tone: #f59e0b;
-}
-
-.phone-card[data-tone='approve'] {
-  --tone-bg: #dcfce7;
-  --tone-ink: #166534;
-  --tone: var(--approve);
-}
-
-.phone-card[data-tone='reject'] {
-  --tone-bg: #fee2e2;
-  --tone-ink: #991b1b;
-  --tone: var(--reject);
-}
-
-.phone-card__head {
-  display: grid;
-  grid-template-columns: 4.75rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.95rem;
-}
-
-.phone-card__photo {
-  display: grid;
-  width: 4.75rem;
-  height: 4.75rem;
-  place-items: center;
-  border-radius: 50%;
-  background: #eef0fb;
-  box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 5.5px var(--tone);
-  color: var(--navy-2);
-  font-size: 1.35rem;
-  font-weight: 800;
-  object-fit: cover;
-  animation: phone-pop 0.5s 0.15s var(--ease-spring) both;
-}
-
-.phone-card__who {
-  display: grid;
-  justify-items: start;
-  gap: 0.2rem;
-}
-
-.phone-card__name {
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.phone-card__class {
-  color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 1.25rem;
   font-weight: 600;
 }
 
-.phone-card__situation {
-  margin-top: 0.2rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  background: var(--tone-bg);
-  color: var(--tone-ink);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.ph-live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ph-live 1.6s steps(2) infinite;
 }
 
-.phone-marks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The subject over its mark: the whole width for the name, no word cut in two. */
-.phone-marks > li {
-  display: grid;
-  align-content: center;
-  gap: 0.1rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.9rem;
-  background: var(--soft);
-  animation: phone-rise 0.4s var(--ease-out) both;
-  animation-delay: calc(0.15s + var(--i, 0) * 35ms);
-}
-
-.phone-marks__subject {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.phone-marks__mark {
-  font-size: 1.3rem;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-}
-
-.phone-marks > li.is-below {
-  background: #fee2e2;
-}
-
-.phone-marks > li.is-below > span {
-  color: var(--reject-ink);
-}
-
-.phone-presence {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: 0.9rem;
-  background: var(--soft);
-  font-size: 0.85rem;
-
-  --level: var(--approve);
-}
-
-.phone-presence[data-low] {
-  --level: var(--reject);
-}
-
-.phone-presence > p {
-  display: grid;
-  color: var(--muted);
-  font-weight: 650;
-  line-height: 1.2;
-}
-
-.phone-presence > p:last-child {
-  text-align: right;
-}
-
-.phone-presence strong {
-  color: var(--ink);
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.phone-presence__track {
-  height: 0.55rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e2e4f0;
-}
-
-.phone-presence__track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--level);
-  animation: phone-fill 0.9s 0.3s var(--ease-out) both;
-}
-
-/* The teacher's name over the student, faint: a screenshot says who took it. */
-.phone-watermark {
-  position: fixed;
-  z-index: 2;
-  inset: 0;
-  overflow: hidden;
-  opacity: 0.07;
-  pointer-events: none;
-}
-
-.phone-watermark > div {
-  display: flex;
-  width: 200%;
-  flex-wrap: wrap;
-  gap: 2.2rem 1.5rem;
-  color: var(--navy);
-  font-size: 0.85rem;
-  font-weight: 700;
-  transform: translate(-25%, -10%) rotate(-24deg);
-  white-space: nowrap;
-}
-
-/* The vote, fixed at the bottom. */
-.phone-ballot {
-  position: fixed;
-  z-index: 3;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  max-width: 34rem;
-  max-height: calc(100svh - 3rem);
-  overflow-y: auto;
-  gap: 0.9rem;
-  margin: 0 auto;
-  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
-  border-radius: 1.6rem 1.6rem 0 0;
-  background: rgb(255 255 255 / 0.97);
-  box-shadow: 0 -14px 34px -18px rgb(23 26 59 / 0.4);
-  animation: phone-sheet 0.45s var(--ease-out) both;
-}
-
-.phone-ballot__wait {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.15rem;
-  padding: 0.35rem 0;
-  color: var(--muted);
-  font-weight: 650;
-}
-
-.phone-ballot__open {
-  color: var(--navy);
-  font-size: 1.1rem;
-  font-weight: 800;
-  text-align: center;
-}
-
-.phone-ballot__mine {
-  color: var(--muted);
-  font-weight: 650;
-  text-align: center;
-}
-
-.phone-vote {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.phone-vote__option {
-  position: relative;
-  display: grid;
-  min-height: 7.5rem;
-  align-content: center;
-  justify-items: center;
-  gap: 0.3rem;
-  border: 2px solid var(--choice-line);
-  border-radius: 1.4rem;
-  background: var(--choice-bg);
-  color: var(--choice-ink);
-  cursor: pointer;
-  font-size: 1.2rem;
-  font-weight: 800;
-  transition:
-    transform 0.15s,
-    background-color 0.25s,
-    color 0.25s,
-    opacity 0.25s,
-    box-shadow 0.25s;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.phone-vote__option[data-choice='approve'] {
-  --choice: var(--approve);
-  --choice-ink: var(--approve-ink);
-  --choice-bg: #f0fdf4;
-  --choice-line: #bbf7d0;
-  --choice-glow: rgb(22 163 74 / 0.9);
-}
-
-.phone-vote__option[data-choice='reject'] {
-  --choice: var(--reject);
-  --choice-ink: var(--reject-ink);
-  --choice-bg: #fef2f2;
-  --choice-line: #fecaca;
-  --choice-glow: rgb(220 38 38 / 0.9);
-}
-
-.phone-vote__option:active {
-  transform: scale(0.96);
-}
-
-.phone-vote__option[data-checked] {
-  border-color: var(--choice);
-  background: var(--choice);
-  box-shadow: 0 16px 28px -16px var(--choice-glow);
-  color: #fff;
-  animation: phone-pop 0.4s var(--ease-spring);
-}
-
-.phone-vote__option[data-checked] > svg {
-  animation: phone-wiggle 0.55s var(--ease-out);
-}
-
-/* With the result above, the buttons stay to change the vote, smaller. */
-.phone-vote[data-compact] > .phone-vote__option {
-  min-height: 4.25rem;
-  grid-auto-flow: column;
-  gap: 0.5rem;
-  font-size: 1.05rem;
-}
-
-.phone-vote[data-compact] .phone-vote__mine {
-  display: none;
-}
-
-.phone-vote__option[data-other] {
-  opacity: 0.45;
-  transform: scale(0.97);
-}
-
-.phone-vote__mine {
-  min-height: 1.1em;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* The counts as they go: both sides of one bar. */
-.phone-counts {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.phone-counts__numbers {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.phone-counts__numbers > [data-choice='approve'] {
-  color: var(--approve-ink);
-}
-
-.phone-counts__numbers > [data-choice='reject'] {
-  color: var(--reject-ink);
-}
-
-.phone-counts__numbers strong {
+.ph-bump {
   display: inline-block;
-  font-size: 1.4rem;
-  font-variant-numeric: tabular-nums;
-  animation: phone-bump 0.4s var(--ease-spring);
+  animation: ph-bump 0.45s var(--ease-spring);
 }
 
-.phone-counts__bar {
-  display: flex;
-  height: 0.65rem;
-  gap: 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e8eaf3;
-}
-
-.phone-counts__bar > span {
-  flex-basis: 0;
-  border-radius: 999px;
-  transition: flex-grow 0.5s var(--ease-out);
-}
-
-.phone-counts__bar > [data-choice='approve'] {
-  background: var(--approve);
-}
-
-.phone-counts__bar > [data-choice='reject'] {
-  background: var(--reject);
-}
-
-.phone-counts__progress {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  text-align: center;
-}
-
-/* The result, stamped. */
-.phone-verdict {
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-  padding: 0.95rem;
-  border-radius: 1.3rem;
-  background: linear-gradient(135deg, var(--from), var(--to));
-  box-shadow: 0 16px 30px -18px var(--to);
-  color: #fff;
-  animation: phone-stamp 0.55s var(--ease-spring) both;
-
-  --from: #f59e0b;
-  --to: #b45309;
-}
-
-.phone-verdict[data-tone='approve'] {
-  --from: #22c55e;
-  --to: var(--approve-ink);
-}
-
-.phone-verdict[data-tone='reject'] {
-  --from: #ef4444;
-  --to: var(--reject-ink);
-}
-
-.phone-verdict__text {
-  font-size: 1.65rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.phone-verdict__score {
-  font-size: 1.1rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  opacity: 0.92;
-}
-
-/* Over the page, so nothing moves when the line drops. */
-.phone-offline {
+.ph-offline {
   position: fixed;
-  z-index: 10;
-  top: calc(0.5rem + env(safe-area-inset-top));
+  z-index: 40;
+  top: calc(0.6rem + env(safe-area-inset-top));
   right: 0;
   left: 0;
   display: flex;
@@ -947,151 +138,1570 @@ p {
   align-items: center;
   gap: 0.4rem;
   margin: 0 auto;
-  padding: 0.4rem 0.85rem;
+  padding: 0.45rem 0.95rem;
   border-radius: 999px;
   background: #fef3c7;
-  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.4);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.45);
   color: #78350f;
   font-size: 0.85rem;
   font-weight: 700;
-  animation: phone-drop 0.3s var(--ease-out) both;
+  animation: ph-drop 0.3s var(--ease-out) both;
 }
 
-@keyframes phone-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
+.ph-watermark {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ph-watermark > div {
+  display: flex;
+  width: 220%;
+  flex-wrap: wrap;
+  gap: 2.4rem 1.4rem;
+  color: rgb(27 31 94 / 0.06);
+  font-size: 0.72rem;
+  font-weight: 700;
+  transform: translate(-25%, -10%) rotate(-24deg);
+  white-space: nowrap;
+}
+
+/* ---------- Entry ---------- */
+
+.ph-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-top: calc(1.5rem + env(safe-area-inset-top));
+}
+
+.ph-entry__crest {
+  width: 4.25rem;
+  height: 4.25rem;
+  margin-bottom: 0.4rem;
+  filter: drop-shadow(0 10px 18px rgb(27 31 94 / 0.25));
+}
+
+.ph-entry__input {
+  width: 100%;
+  /* 16px: a phone does not zoom into the field. */
+  font-size: 16px;
+}
+
+.ph-entry__input--code {
+  font-weight: 650;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
+.ph-entry__ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--default);
+}
+
+.ph-role {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  border: 1.5px solid var(--separator);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    scale 120ms;
+}
+
+.ph-role:active {
+  scale: 0.98;
+}
+
+.ph-role:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ph-role[data-on] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+}
+
+.ph-role__icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--default);
+  color: var(--accent);
+}
+
+.ph-role[data-on] .ph-role__icon {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.ph-role__mark {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid var(--separator);
+  border-radius: 50%;
+  color: var(--accent-foreground);
+}
+
+.ph-role[data-on] .ph-role__mark {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ph-error {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--danger-soft);
+  color: var(--danger-soft-foreground);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- The student: the card on a pile, as on the Centro ---------- */
+
+.ph-deck {
+  position: relative;
+  display: grid;
+  padding: 0 0.6rem;
+}
+
+.ph-deck__card,
+.ph-deck__behind {
+  border: 1px solid var(--separator);
+  border-radius: 1.6rem;
+  grid-area: 1 / 1;
+}
+
+.ph-deck__card {
+  --ph-bg: var(--surface);
+  --ph-bg-end: var(--surface);
+  position: relative;
+  z-index: 3;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--ph-bg) 5rem, var(--ph-bg-end));
+  box-shadow:
+    0 1px 0 color-mix(in oklab, var(--surface) 80%, transparent) inset,
+    0 30px 60px -38px var(--foreground);
+  view-transition-name: ph-top;
+}
+
+.ph-deck__behind {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 0 16px 32px -28px var(--foreground);
+  transform-origin: 50% 100%;
+}
+
+.ph-deck__behind[data-side='before'] {
+  transform: translateX(calc(-1 * var(--ph-behind-x))) rotate(calc(-1 * var(--ph-behind-turn)))
+    scale(var(--ph-behind-scale));
+  view-transition-name: ph-before;
+}
+
+.ph-deck__behind[data-side='after'] {
+  transform: translateX(var(--ph-behind-x)) rotate(var(--ph-behind-turn))
+    scale(var(--ph-behind-scale));
+  view-transition-name: ph-after;
+}
+
+.ph-deck__card[data-tone='warning'] {
+  --ph-tone: var(--warning);
+  --ph-tone-soft: var(--warning-soft);
+  --ph-tone-ink: var(--warning-soft-foreground);
+}
+
+.ph-deck__card[data-tone='success'] {
+  --ph-tone: var(--success);
+  --ph-tone-soft: var(--success-soft);
+  --ph-tone-ink: var(--success-soft-foreground);
+}
+
+.ph-deck__card[data-tone='danger'] {
+  --ph-tone: var(--danger);
+  --ph-tone-soft: var(--danger-soft);
+  --ph-tone-ink: var(--danger-soft-foreground);
+}
+
+.ph-deck__photo.avatar {
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  background: linear-gradient(145deg, #7dd3fc, #6366f1 60%, #a855f7);
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px color-mix(in oklab, var(--ph-tone) 55%, transparent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.ph-deck__photo > .avatar__fallback {
+  background: transparent;
+  color: inherit;
+}
+
+.ph-deck__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--ph-tone-soft);
+  color: var(--ph-tone-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* The Conselho's decision on the card, as on the Centro: green or red strong at the left, fading
+   to the right, breathing slowly; it comes in with a light pulse. */
+@property --ph-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ph-bg-end {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.ph-deck__card[data-outcome='approved'] {
+  --ph-outcome: color-mix(in oklab, var(--success) 78%, black);
+  --ph-rest: 30%;
+  --ph-rest-end: 6%;
+  --ph-peak: 38%;
+  --ph-peak-end: 9%;
+}
+
+.ph-deck__card[data-outcome='rejected'] {
+  --ph-outcome: color-mix(in oklab, var(--danger) 80%, black);
+  --ph-rest: 24%;
+  --ph-rest-end: 4%;
+  --ph-peak: 31%;
+  --ph-peak-end: 7%;
+}
+
+.ph-deck__card[data-outcome] {
+  --ph-bg: color-mix(in oklab, var(--ph-outcome) var(--ph-rest), var(--surface));
+  --ph-bg-end: color-mix(in oklab, var(--ph-outcome) var(--ph-rest-end), var(--surface));
+  animation:
+    ph-comes 1.2s cubic-bezier(0.22, 1, 0.36, 1),
+    ph-breathes 4.5s ease-in-out 1.2s infinite alternate;
+}
+
+.ph-deck__card[data-outcome] .ph-marks__row:not([data-low]) {
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+}
+
+/* Three counts side by side. */
+.ph-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0.4rem 0;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--default) 60%, transparent);
+  text-align: center;
+}
+
+.ph-stats > * + * {
+  border-left: 1px solid var(--separator);
+}
+
+.ph-stats__tap {
+  border: 0;
+  border-left: 1px solid var(--separator);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ph-stats__tap:active {
+  scale: 0.96;
+}
+
+.ph-stats__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The marks: below the minimum first, then the others, in one grid. */
+.ph-marks {
+  container-type: inline-size;
+}
+
+.ph-marks + .ph-marks {
+  margin-top: 0.5rem;
+}
+
+.ph-marks__title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ph-marks__title > span {
+  padding: 0 0.42rem;
+  border-radius: 99px;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  font-size: 0.7rem;
+}
+
+.ph-marks__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.25rem;
+}
+
+@container (width < 300px) {
+  .ph-marks__more {
+    display: none;
   }
 }
 
-@keyframes phone-sheet {
-  from {
-    transform: translateY(2.5rem);
-    opacity: 0;
+@container (width < 250px) {
+  .ph-marks__grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@keyframes phone-crest {
-  from {
-    opacity: 0;
-    transform: scale(0.6) rotate(-8deg);
+.ph-marks__row {
+  display: grid;
+  min-height: 1.75rem;
+  align-items: center;
+  padding: 0.15rem 0.35rem 0.15rem 0.55rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: var(--default);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.25rem;
+  transition: scale 120ms ease-out;
+}
+
+.ph-marks__row > b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ph-marks__row[data-low] {
+  background: var(--danger-soft);
+  color: var(--danger-soft-foreground);
+}
+
+.ph-marks__row:active {
+  scale: 0.97;
+}
+
+.ph-marks__row:focus-visible,
+.ph-stats__tap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ph-marks__name {
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.ph-marks__more {
+  opacity: 0.45;
+}
+
+/* ---------- The vote, at the bottom, always over the card ---------- */
+
+.ph-ballot {
+  position: fixed;
+  z-index: 20;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 2.5rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--background) 70%, transparent);
+}
+
+.ph-vote {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ph-vote__option {
+  display: flex;
+  height: 6rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 0;
+  border-radius: 1.5rem;
+  color: #fff;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity 150ms,
+    scale 120ms,
+    box-shadow 150ms;
+}
+
+.ph-vote__option[data-choice='approve'] {
+  background: var(--success);
+  color: var(--success-foreground);
+}
+
+.ph-vote__option[data-choice='reject'] {
+  background: var(--danger);
+  color: var(--danger-foreground);
+}
+
+.ph-vote__option:active {
+  scale: 0.97;
+}
+
+.ph-vote__option:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ph-vote__option[data-checked][data-choice='approve'] {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--success) 30%, transparent);
+}
+
+.ph-vote__option[data-checked][data-choice='reject'] {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger) 30%, transparent);
+}
+
+.ph-vote__option[data-other] {
+  opacity: 0.35;
+}
+
+.ph-vote__check {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ph-vote__option[data-choice='approve'] .ph-vote__check {
+  color: var(--success);
+}
+
+.ph-vote__option[data-choice='reject'] .ph-vote__check {
+  color: var(--danger);
+}
+
+.ph-vote__mine {
+  margin-top: -0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+/* After the result the vote stays open, small. */
+.ph-vote[data-compact] .ph-vote__option {
+  height: 2.75rem;
+  flex-direction: row;
+  border-radius: 999px;
+  font-size: 0.95rem;
+}
+
+.ph-vote[data-compact] .ph-vote__check {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+@media (max-height: 780px) {
+  .ph-vote__option {
+    height: 5rem;
+    font-size: 1rem;
   }
 }
 
-@keyframes phone-breathe {
-  50% {
-    transform: scale(1.05);
+.ph-result {
+  animation: ph-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ph-tiebreak {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.9rem;
+  background: var(--warning-soft);
+  color: var(--warning-soft-foreground);
+  font-weight: 600;
+  text-align: center;
+}
+
+.ph-tiebreak[data-asked] {
+  animation: ph-glow 1.6s ease-in-out infinite alternate;
+}
+
+/* ---------- The sheets: a component's trimesters, the year ---------- */
+
+.ph-sheet {
+  max-height: 85dvh;
+}
+
+.ph-sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
+.ph-sheet__close {
+  width: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+  height: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+}
+
+.ph-sheet__close svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.ph-sheet__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.15rem;
+  margin: 0 0 0.35rem -0.35rem;
+  padding: 0.35rem 0.6rem 0.35rem 0.3rem;
+  border: 0;
+  border-radius: 99px;
+  background: var(--default);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ph-term {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.8rem;
+  background: var(--default);
+}
+
+.ph-term--pick {
+  position: relative;
+  width: 100%;
+  padding-right: 2rem;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: scale 120ms ease-out;
+}
+
+.ph-term--pick:active {
+  scale: 0.98;
+}
+
+.ph-term__more {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  opacity: 0.5;
+  translate: 0 -50%;
+}
+
+.ph-term__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.92rem;
+}
+
+.ph-term__bar {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  margin: 0.05rem 0 0.1rem;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+.ph-term__bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--success);
+  transform-origin: left;
+  animation: ph-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ph-term__bar[data-low] > i {
+  background: var(--danger);
+}
+
+.ph-term__line {
+  display: grid;
+  align-items: center;
+  padding: 0.3rem 0;
+  font-size: 0.88rem;
+  grid-template-columns: minmax(0, 1fr) 4rem auto;
+  gap: 0.6rem;
+}
+
+.ph-term__line + .ph-term__line {
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+.ph-term__line > .ph-term__bar {
+  margin: 0;
+}
+
+.ph-term__item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.86rem;
+}
+
+.ph-term__rec {
+  padding-top: 0.25rem;
+  border-top: 1px dashed var(--separator);
+  color: var(--warning-soft-foreground);
+  font-weight: 600;
+}
+
+/* The year: one small calendar a month, each day in its colour. */
+.ph-year__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  list-style: none;
+}
+
+.ph-year__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ph-year__swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  border-radius: 0.2rem;
+}
+
+.ph-year__wrap {
+  container-type: inline-size;
+}
+
+.ph-year {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem 0.5rem;
+}
+
+@container (width >= 330px) {
+  .ph-year {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.55rem 0.45rem;
+  }
+
+  .ph-year__day {
+    font-size: 0.52rem;
   }
 }
 
-@keyframes phone-drift {
-  to {
-    transform: translate(6%, -4%) rotate(12deg);
-  }
+.ph-year__name {
+  margin: 0 0 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 650;
 }
 
-@keyframes phone-pop {
-  40% {
-    transform: scale(1.05);
-  }
+.ph-year__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
 }
 
-@keyframes phone-card {
-  from {
-    opacity: 0;
-    transform: translateX(1.75rem) scale(0.98);
-  }
+.ph-year__day {
+  display: grid;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  aspect-ratio: 1;
+  font: inherit;
+  font-size: 0.56rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  place-items: center;
+  cursor: pointer;
 }
 
-@keyframes phone-fill {
-  from {
-    width: 0;
-  }
+.ph-year__day[data-on] {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
 
-@keyframes phone-bump {
-  from {
-    transform: scale(1.5);
-  }
+.ph-year__day[data-kind='o'],
+.ph-year__swatch[data-kind='o'] {
+  background: color-mix(in oklab, var(--success) 22%, var(--surface));
+  color: color-mix(in oklab, var(--success) 70%, black);
 }
 
-@keyframes phone-stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.35);
-  }
+.ph-year__day[data-kind='s'],
+.ph-year__swatch[data-kind='s'] {
+  background: var(--warning);
+  color: #3b2a00;
 }
 
-@keyframes phone-wiggle {
-  30% {
-    transform: rotate(-14deg) scale(1.15);
-  }
-
-  60% {
-    transform: rotate(8deg);
-  }
+.ph-year__day[data-kind='a'],
+.ph-year__swatch[data-kind='a'] {
+  background: var(--danger);
+  color: #fff;
 }
 
-@keyframes phone-shake {
-  25%,
+.ph-year__day[data-kind='j'],
+.ph-year__swatch[data-kind='j'] {
+  background: #60a5fa;
+  color: #fff;
+}
+
+.ph-year__day[data-kind='-'],
+.ph-year__swatch[data-kind='-'],
+.ph-year__day[data-kind='.'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent);
+  color: var(--muted);
+}
+
+.ph-year__day[data-kind='.'] {
+  opacity: 0.55;
+}
+
+.ph-year__picked {
+  display: flex;
+  min-height: 2.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.8rem;
+  background: var(--default);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.ph-year__picked[data-kind] {
+  color: var(--foreground);
+}
+
+/* ---------- The end of the meeting ---------- */
+
+.ph-ended__seal {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+  animation: ph-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ph-ended__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.75rem;
+  background: var(--default);
+}
+
+/* ---------- Another student: the pile moves as on the Centro ---------- */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(ph-top),
+::view-transition-group(ph-before),
+::view-transition-group(ph-after) {
+  animation-duration: 520ms;
+}
+
+::view-transition-group(ph-top) {
+  z-index: 1;
+}
+
+::view-transition-old(ph-top),
+::view-transition-new(ph-top) {
+  transform-origin: 50% 100%;
+}
+
+::view-transition-old(ph-top) {
+  animation: ph-to-pile 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+::view-transition-new(ph-top) {
+  animation: ph-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-old(ph-before),
+::view-transition-old(ph-after) {
+  animation: none;
+}
+
+::view-transition-new(ph-after) {
+  animation: ph-pile-shows 130ms ease-out both;
+}
+
+::view-transition-new(ph-before) {
+  animation: ph-pile-lands 520ms linear both;
+}
+
+@keyframes ph-to-pile {
   75% {
-    transform: translateX(-5px);
+    opacity: 1;
   }
 
-  50% {
-    transform: translateX(5px);
-  }
-}
-
-@keyframes phone-shine {
   to {
-    transform: translateX(100%);
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--ph-behind-x))) rotate(calc(-1 * var(--ph-behind-turn)))
+      scale(var(--ph-behind-scale));
   }
 }
 
-@keyframes phone-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-@keyframes phone-draw {
+@keyframes ph-from-pile {
   from {
-    stroke-dashoffset: var(--from);
+    opacity: 0;
+    transform: translateX(var(--ph-behind-x)) rotate(var(--ph-behind-turn))
+      scale(var(--ph-behind-scale));
   }
 
-  to {
-    stroke-dashoffset: 0;
+  10% {
+    opacity: 1;
   }
 }
 
-@keyframes phone-dot {
+@keyframes ph-pile-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ph-pile-lands {
   0%,
-  80%,
+  60% {
+    opacity: 0;
+  }
+
+  90%,
   100% {
-    opacity: 0.3;
-    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ph-comes {
+  from {
+    scale: 0.97;
   }
 
   40% {
-    opacity: 1;
-    transform: translateY(-0.3rem);
+    scale: 1.015;
   }
 }
 
-@keyframes phone-drop {
+@keyframes ph-breathes {
+  to {
+    --ph-bg: color-mix(in oklab, var(--ph-outcome) var(--ph-peak), var(--surface));
+    --ph-bg-end: color-mix(in oklab, var(--ph-outcome) var(--ph-peak-end), var(--surface));
+  }
+}
+
+@keyframes ph-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+
+@keyframes ph-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes ph-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+@keyframes ph-glow {
+  to {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--warning) 35%, transparent);
+  }
+}
+
+@keyframes ph-bump {
+  40% {
+    transform: scale(1.3);
+  }
+}
+
+@keyframes ph-drop {
   from {
     opacity: 0;
     transform: translateY(-1rem);
   }
 }
 
+@keyframes ph-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .ph-page *,
+  .ph-offline,
+  .ph-live,
+  .ph-bump {
+    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
+  }
+}
+
+/* ---------- The waiting room (before the first student): HeroUI's own look. ---------- */
+
+.ph-lobby {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: calc(0.9rem + env(safe-area-inset-top)) 0.9rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  font-size: 1rem;
+}
+
+/* The room takes the height left; a taller phone shows more of the wall. */
+.ph-lobby__scene.card {
+  position: relative;
+  min-height: min(18rem, 48svh);
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+}
+
+.ph-lobby__arrival {
+  position: absolute;
+  top: 0.75rem;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: ph-arrival 2.2s ease both;
+}
+
+.ph-lobby__arrival .chip {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--overlay-shadow);
+  font-weight: 600;
+}
+
+.ph-lobby__waiting {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ph-lobby__spinner {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--accent-soft);
+}
+
+.ph-lobby__status .card__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ph-lobby__footer.card__footer {
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--separator);
+}
+
+.ph-lobby__count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ph-lobby__count > strong {
+  display: inline-block;
+  margin-right: 0.3rem;
+  color: var(--foreground);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  animation: ph-bump 0.45s var(--ease-spring);
+}
+
+/* A phone on its side: the room on the left, the waiting on the right, nothing to scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ph-lobby {
+    display: grid;
+    height: 100svh;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ph-lobby__top {
+    grid-column: 1 / -1;
+  }
+
+  .ph-lobby__scene.card {
+    min-height: 0;
+  }
+
+  .ph-lobby__status.card {
+    align-self: end;
+  }
+}
+
+/* The drawing. Slow decorations change in steps: a phone repaints a few times a second, not
+   sixty. */
+.ph-room {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ph-room__wall {
+  fill: #eef3fb;
+}
+.ph-room__plank {
+  stroke: rgb(143 95 51 / 0.22);
+  stroke-width: 1;
+}
+.ph-room__rug {
+  fill: rgb(180 83 42 / 0.16);
+}
+.ph-room__rug-line {
+  fill: none;
+  stroke: #e8b04a;
+  stroke-dasharray: 6 6;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+}
+.ph-room__cord {
+  stroke: rgb(20 23 53 / 0.3);
+  stroke-width: 1.2;
+}
+.ph-room__lamp {
+  fill: #2d3290;
+}
+.ph-room__bulb {
+  fill: #fde68a;
+}
+.ph-room__clock {
+  fill: #2d3290;
+}
+.ph-room__hand {
+  stroke: #1f2433;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+.ph-room__hand--hour {
+  transform: rotate(-60deg);
+}
+.ph-room__hand--minute {
+  stroke-width: 1.4;
+  animation: ph-tick 60s steps(60) infinite;
+}
+.ph-room__door-frame {
+  fill: #8f5f33;
+}
+.ph-room__door-panel {
+  fill: #b07a45;
+}
+.ph-room__door-inset {
+  fill: none;
+  stroke: #8f5f33;
+  stroke-width: 1.5;
+}
+.ph-room__door {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.ph-room__door--opens {
+  animation: ph-door 1.7s ease-in-out both;
+}
+.ph-room__window {
+  fill: #fff;
+  stroke: #d5dbe6;
+  stroke-width: 2;
+}
+.ph-room__window-bar {
+  stroke: #d5dbe6;
+  stroke-width: 2;
+}
+.ph-room__cloud {
+  animation: ph-cloud 16s steps(48) infinite;
+}
+.ph-room__cloud--late {
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+.ph-room__leaves {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-sway 3.2s steps(8) infinite alternate;
+}
+.ph-room__board-frame {
+  fill: #cbd5e1;
+}
+.ph-room__glow {
+  fill: #e0f2fe;
+  opacity: 0.7;
+}
+.ph-room__halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-halo 3.5s steps(7) infinite alternate;
+}
+.ph-room__title {
+  fill: #fff;
+  font:
+    650 12.5px 'Geist Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.ph-room__subtitle {
+  fill: rgb(255 255 255 / 0.72);
+  font:
+    500 9px 'Geist Variable',
+    system-ui,
+    sans-serif;
+}
+.ph-room__dot {
+  fill: #fff;
+  animation: ph-room-dot 1.2s steps(4) infinite;
+}
+.ph-room__beam-edge {
+  stroke: #fbbf24;
+  stroke-opacity: 0.55;
+  stroke-width: 0.8;
+}
+.ph-room__dust {
+  fill: #f59e0b;
+  opacity: 0;
+  animation: ph-dust 4.5s steps(27) infinite;
+}
+.ph-room__laptop {
+  fill: #cbd5e1;
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__typing {
+  animation: ph-type 0.32s steps(2) infinite;
+}
+.ph-room__typing--late {
+  animation-delay: -0.16s;
+}
+.ph-room__cable {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 1.2;
+}
+.ph-room__projector {
+  fill: #e5e7eb;
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__vent {
+  stroke: #94a3b8;
+  stroke-width: 0.8;
+}
+.ph-room__lens {
+  fill: #dbeafe;
+}
+.ph-room__led {
+  fill: #4ade80;
+  animation: ph-live 1.4s steps(2) infinite;
+}
+.ph-room__mug-handle {
+  fill: none;
+  stroke: #ef6f6c;
+  stroke-width: 1.6;
+}
+.ph-room__steam {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+  animation: ph-steam 2.6s steps(13) infinite;
+}
+.ph-room__steam--late {
+  animation-delay: -1.3s;
+}
+.ph-room__coordinator {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-glance 7s ease-in-out infinite;
+}
+.ph-room__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-blink 4.5s steps(1) infinite;
+}
+.ph-room__shine {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.22;
+  stroke-width: 2;
+}
+.ph-room__shade {
+  fill: #000;
+  opacity: 0.13;
+}
+.ph-room__collar {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.45;
+  stroke-width: 1.6;
+}
+.ph-room__seam {
+  fill: none;
+  stroke: #000;
+  stroke-opacity: 0.13;
+  stroke-width: 1;
+}
+.ph-room__stripes {
+  stroke: #fff;
+  stroke-opacity: 0.22;
+  stroke-width: 1.2;
+}
+.ph-room__chair {
+  fill: #4b5563;
+}
+.ph-room__chair--empty {
+  fill: none;
+  stroke: rgb(20 23 53 / 0.22);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.5;
+}
+.ph-room__chair-shine {
+  fill: #fff;
+  opacity: 0.14;
+}
+.ph-room__me {
+  fill: var(--accent);
+  opacity: 0.18;
+}
+.ph-room__look {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-look 9s ease-in-out infinite;
+}
+.ph-room__sit {
+  animation: ph-sit 0.5s var(--ease-spring);
+}
+.ph-room__tag > rect {
+  fill: rgb(20 23 53 / 0.78);
+}
+.ph-room__tag > text {
+  fill: #fff;
+  font:
+    600 7px 'Geist Variable',
+    system-ui,
+    sans-serif;
+}
+.ph-room__tag--me > rect {
+  fill: var(--accent);
+}
+.ph-room__tag--me > text {
+  font-size: 9px;
+  font-weight: 700;
+}
+.ph-room__walker {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation-name: ph-walk;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.ph-room__stride {
+  animation: ph-step 0.36s steps(2) infinite;
+}
+.ph-room__leg {
+  animation: ph-stride 0.36s steps(2) infinite;
+}
+.ph-room__leg--late {
+  animation-delay: -0.18s;
+}
+.ph-room__shoe {
+  fill: #22252f;
+}
+.ph-room__belt {
+  fill: #3a2a1e;
+}
+.ph-room__sparkle {
+  fill: #fbbf24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ph-burst 1.3s ease-out both;
+}
+
+@keyframes ph-walk {
+  0% {
+    translate: var(--x0) var(--y0);
+    scale: var(--s0);
+    opacity: 0;
+  }
+  10% {
+    translate: var(--x0) calc(var(--y0) + 14px);
+    scale: var(--s0);
+    opacity: 1;
+  }
+  86% {
+    translate: var(--x1) var(--yb);
+    scale: var(--s1);
+  }
+  100% {
+    translate: var(--x1) var(--y1);
+    scale: var(--s1);
+    opacity: 1;
+  }
+}
+@keyframes ph-step {
+  50% {
+    translate: 0 -1.6px;
+  }
+}
+@keyframes ph-stride {
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes ph-door {
+  12%,
+  70% {
+    transform: scaleX(0.16);
+  }
+}
+@keyframes ph-tick {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ph-cloud {
+  from {
+    translate: -14px 0;
+  }
+  to {
+    translate: 56px 0;
+  }
+}
+@keyframes ph-sway {
+  from {
+    rotate: -4deg;
+  }
+  to {
+    rotate: 4deg;
+  }
+}
+@keyframes ph-halo {
+  to {
+    opacity: 0.45;
+    scale: 0.9;
+  }
+}
+@keyframes ph-room-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes ph-dust {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+  }
+}
+@keyframes ph-type {
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+@keyframes ph-steam {
+  0% {
+    opacity: 0;
+    translate: 0 2px;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -9px;
+  }
+}
+@keyframes ph-glance {
+  0%,
+  62%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  68%,
+  86% {
+    translate: 1.5px 0;
+    rotate: 6deg;
+  }
+}
+@keyframes ph-blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes ph-look {
+  0%,
+  86%,
+  100% {
+    rotate: 0deg;
+  }
+  90% {
+    rotate: 9deg;
+  }
+  95% {
+    rotate: -7deg;
+  }
+}
+@keyframes ph-sit {
+  from {
+    translate: 0 -5px;
+  }
+}
+@keyframes ph-burst {
+  from {
+    opacity: 1;
+    scale: 0.4;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+
+@keyframes ph-arrival {
+  0% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  12%,
+  80% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-room *,
+  .ph-lobby__arrival,
+  .ph-lobby__count > strong {
+    animation: none !important;
   }
 }

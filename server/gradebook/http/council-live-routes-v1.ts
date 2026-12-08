@@ -118,7 +118,11 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
         post(command.data, owner),
       ),
     );
-  return accountRoomV1(env, session.oid, operation === 'open');
+  return accountRoomV1(
+    env,
+    session.oid,
+    command.data.operation === 'open' ? (command.data.year ?? null) : undefined,
+  );
 }
 
 /**
@@ -126,7 +130,12 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
  * reload, the menu, another computer) finds it (`mine`), and opening while it lasts gives the same
  * room instead of a second code.
  */
-async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promise<Response> {
+/** `year`: the year to open a new room in; `undefined` only looks for the room already open. */
+async function accountRoomV1(
+  env: RuntimeEnv,
+  oid: string,
+  year: number | null | undefined,
+): Promise<Response> {
   const owner = { 'x-council-owner': oid };
   const account = roomOfV1(env, `owner:${oid}`);
   const kept = (await (await account.fetch('https://room/pointer')).json()) as {
@@ -142,13 +151,13 @@ async function accountRoomV1(env: RuntimeEnv, oid: string, open: boolean): Promi
     } | null;
     if (current.status === 200 && body?.room?.phase !== 'ended') return noStoreJsonV1(body);
   }
-  if (!open) return noStoreJsonV1({ state: 'not-found' }, 404);
+  if (year === undefined) return noStoreJsonV1({ state: 'not-found' }, 404);
   // A new room under a code no room in use has; a few draws are always enough.
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCodeV1();
     const created = await roomOfV1(env, code).fetch(
       'https://room/create',
-      post({ code, owner: oid }),
+      post({ code, owner: oid, year }),
     );
     if (created.status === 409) continue;
     if (created.status === 201) await account.fetch('https://room/pointer', post({ code }));
@@ -204,8 +213,12 @@ async function askSeatRoomV1(
   action: string,
   headers: Record<string, string>,
 ): Promise<Response> {
-  if (action === 'seat' && request.method === 'GET')
-    return room.fetch('https://room/seat', { headers });
+  if (action === 'seat' && request.method === 'GET') {
+    // Which photo the phone has (class:student:size), so the room does not send it again.
+    const known = new URL(request.url).searchParams.get('known') ?? '';
+    const query = /^\d{1,10}:\d{1,10}(?::\d{1,6}){3}$/u.test(known) ? `?known=${known}` : '';
+    return room.fetch(`https://room/seat${query}`, { headers });
+  }
   if (action === 'leave' && request.method === 'POST')
     return room.fetch('https://room/leave', post({}, headers));
   if (action !== 'vote' || request.method !== 'POST') throw new HttpError(404, 'Not found');

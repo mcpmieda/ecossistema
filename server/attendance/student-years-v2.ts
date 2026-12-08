@@ -1,3 +1,4 @@
+import { yearDaysV1 } from '../../shared/attendance-contracts/frequency-days-v1';
 import { z } from 'zod';
 import type { FrequencySummaryV2 } from '../../shared/attendance-contracts/frequency-v2';
 import { officialSubjectV1 } from '../../shared/student-portal-contracts/official-subjects-v1';
@@ -14,6 +15,8 @@ type Row = Record<string, unknown>;
 /** A student's school year so far: lessons, absences and the absences of each month (January to
  * December; null for a month with no lesson, not reached or not known in full). */
 export type StudentYearV2 = {
+  /** The year day by day, one letter a day (yearDaysV1), for the Conselho's phones. */
+  readonly days: { readonly first: string; readonly days: string } | null;
   readonly lessons: number;
   readonly absences: number;
   readonly months: (number | null)[];
@@ -287,8 +290,18 @@ export async function readStudentYearsV2(
     const months: (number | null)[] = Array.from({ length: 12 }, () => null);
     for (const month of summary.months)
       months[Number(month.month.slice(5)) - 1] = month.absences ?? null;
+    const lessonDays = summary.months.flatMap((month) => month.days ?? []);
+    const dates = [...(schoolDays ?? new Set(lessonDays.map((day) => day.date)))].sort();
     years.set(uid, {
       ...summary.year,
+      days: yearDaysV1({
+        days: lessonDays,
+        marks: summary.months.flatMap((month) => month.marks),
+        today: read.today,
+        schoolDays,
+        first: dates[0] ?? '',
+        last: dates.at(-1) ?? '',
+      }),
       months,
       terms: termsOfV2(summary.months, read.today, terms),
       // The class's grid says nothing of a day the student had lessons in another class (a day

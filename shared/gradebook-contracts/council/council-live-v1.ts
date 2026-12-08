@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   COUNCIL_LIVE_LIMITS_V1,
+  COUNCIL_LIVE_ROLES_V1,
   isCouncilLiveCodeV1,
   isCouncilLiveNameV1,
 } from './council-live-basics-v1';
@@ -29,6 +30,39 @@ const id = z.number().int().min(1).max(2_147_483_647);
 const voteCount = z.number().int().min(0).max(99);
 const participantId = z.string().regex(/^[A-Za-z0-9_-]{16}$/u);
 export const councilLiveNameV1 = z.string().trim().refine(isCouncilLiveNameV1);
+const meetingYear = z.number().int().min(2000).max(2100);
+/** What the other phones see of a person's name: the first word only. */
+const COUNCIL_LIVE_FIRST_NAME_V1 = 16;
+export const councilLiveFirstNameV1 = (name: string) =>
+  (name.trim().split(/\s+/u)[0] ?? '').slice(0, COUNCIL_LIVE_FIRST_NAME_V1);
+
+/** A mark as the report card writes it ("24,0"), or none. */
+const markText = z.string().max(12).nullable();
+/** One trimester of a component: its mark of how much, its recovery, whether it fell short, and
+ * each assessment (`value` null: not done, or not marked yet). */
+const councilLiveTermSchemaV1 = z
+  .object({
+    mark: markText,
+    max: markText,
+    rec: markText,
+    low: z.boolean(),
+    items: z.array(z.object({ label: label(40), max: markText, value: markText }).strict()).max(16),
+  })
+  .strict();
+export type CouncilLiveTermV1 = z.infer<typeof councilLiveTermSchemaV1>;
+/** One character a day from `first` to the year's last school day: o no absence, s missed some
+ * lessons, a missed the whole day, j justified, - no class (weekend, holiday, recess), . not yet
+ * counted. */
+export const COUNCIL_LIVE_DAY_KINDS_V1 = 'osaj-.';
+const attendance = z
+  .object({
+    first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+    days: z
+      .string()
+      .max(400)
+      .regex(/^[osaj.-]*$/u),
+  })
+  .strict();
 
 /** What the phones see of the student on the coordinator's screen: only this student, only what
  * the Conselho reads (no filiation, address or birth date). */
@@ -36,7 +70,7 @@ export const councilLiveCardSchemaV1 = z
   .object({
     studentId: id,
     classId: id,
-    year: z.number().int().min(2000).max(2100),
+    year: meetingYear,
     classLabel: label(40),
     name: label(200),
     /** The student's number in the class, when the Ficha could be read. */
@@ -53,12 +87,22 @@ export const councilLiveCardSchemaV1 = z
      * year's minimum. */
     components: z
       .array(
-        z.object({ subject: label(80), mark: z.string().max(12), below: z.boolean() }).strict(),
+        z
+          .object({
+            subject: label(80),
+            mark: z.string().max(12),
+            below: z.boolean(),
+            /** The three trimesters, when the Centro could read them. */
+            terms: z.array(councilLiveTermSchemaV1).max(3).optional(),
+          })
+          .strict(),
       )
       .max(COUNCIL_LIVE_LIMITS_V1.components),
     /** The year's attendance as the Ficha prints it ("92,0%"), or none. */
     presence: z.string().max(12).nullable(),
     absences: z.number().int().min(0).max(100_000).nullable(),
+    /** The year day by day, when the Centro could read it. */
+    attendance: attendance.nullable().optional(),
   })
   .strict();
 export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;
@@ -67,7 +111,8 @@ export const councilLiveChoiceV1 = z.enum(['approve', 'reject']);
 export type CouncilLiveChoiceV1 = z.infer<typeof councilLiveChoiceV1>;
 /** Who a person is in the meeting, said at the door: teachers and the director vote, the director
  * breaks a tie, and who only follows does not vote. */
-export const councilLiveRoleV1 = z.enum(['teacher', 'director', 'observer']);
+/** Who votes: everyone but who only follows; the director also breaks a tie. */
+export const councilLiveRoleV1 = z.enum(COUNCIL_LIVE_ROLES_V1);
 export type CouncilLiveRoleV1 = z.infer<typeof councilLiveRoleV1>;
 
 /** lobby: people join; running: the meeting goes on (whoever arrives late joins as well); ended. */
@@ -133,6 +178,21 @@ export const councilLiveSeatSchemaV1 = z
     mine: councilLiveChoiceV1.nullable(),
     voted: z.number().int().min(0),
     voters: z.number().int().min(0),
+    /** The year the coordinator opened the meeting in, for the room's screen. */
+    year: meetingYear.nullable(),
+    /** Everyone in the room in the order they came, the ones who only follow included: first
+     * names only, and which one is this phone. */
+    people: z
+      .array(
+        z
+          .object({
+            name: label(COUNCIL_LIVE_FIRST_NAME_V1),
+            role: councilLiveRoleV1,
+            me: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(COUNCIL_LIVE_LIMITS_V1.participants),
     result: votes.nullable(),
     /** Even votes with a director in the room: the tie-break asked of a director (`ask`), awaited by
      * the others (`wait`), or the director's. */
@@ -145,7 +205,7 @@ const counts = z.object({ approve: voteCount, reject: voteCount }).strict();
 /** The coordinator's commands (signed in, with Desempenho). */
 export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
   // The room this account has open, or a new one: one sitting, one code.
-  z.object({ operation: z.literal('open') }).strict(),
+  z.object({ operation: z.literal('open'), year: meetingYear.optional() }).strict(),
   // The room this account has open, if any: the Conselho opened again finds it.
   z.object({ operation: z.literal('mine') }).strict(),
   z.object({ operation: z.literal('state'), code: councilLiveCodeV1 }).strict(),

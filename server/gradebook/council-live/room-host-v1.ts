@@ -16,9 +16,11 @@ import {
   revealV1,
   roomViewV1,
   seatViewV1,
+  extrasKeyV1,
   showV1,
   startV1,
   voteV1,
+  withoutExtrasV1,
   type RoomFailureV1,
   type RoomV1,
 } from './room-state-v1';
@@ -88,8 +90,10 @@ export class CouncilRoomHostV1 {
   private loading: Promise<void> | null = null;
   /** Seat id → last request, for phones without a socket; memory only. */
   private readonly heard = new Map<string, number>();
-  /** What each phone's socket was last sent, but its revision; memory only. */
+  /** What each phone's socket was last sent, but its revision, and the photo it has; memory
+   * only (after a hibernation, each phone gets the photo once more). */
   private readonly lastSeen = new WeakMap<WebSocket, string>();
+  private readonly lastExtras = new WeakMap<WebSocket, string>();
 
   constructor(private readonly ctx: RoomContextV1) {}
 
@@ -138,13 +142,20 @@ export class CouncilRoomHostV1 {
     if (!seat) return json({ state: 'not-authorized' }, 401);
     this.heard.set(seat.id, Date.now());
     if (room.phase === 'ended') return failed('ended');
-    if (path === '/seat') return json({ state: 'ready', seat: seatViewV1(room, seat) });
+    if (path === '/seat') {
+      // The phone says which photo it has (`known`): it is not sent again.
+      const view = seatViewV1(room, seat);
+      const known = new URL(request.url).searchParams.get('known');
+      const has = known !== null && known === extrasKeyV1(room.card);
+      return json({ state: 'ready', seat: has ? withoutExtrasV1(view) : view });
+    }
     if (path === '/leave') return this.apply(removeSeatV1(room, seat.id), () => json({}));
     if (path === '/vote') {
       const body = councilLiveVoteSchemaV1.safeParse(input);
       if (!body.success) return failed('invalid-request');
+      // The phone that votes has the student's photo already.
       return this.apply(voteV1(room, seat.id, body.data), (next) =>
-        json({ state: 'ready', seat: seatViewV1(next, seat) }),
+        json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) }),
       );
     }
     return failed('not-found');
@@ -162,11 +173,17 @@ export class CouncilRoomHostV1 {
   /** A new room under this code; a code still in use is refused, so the Centro draws another. */
   private async create(input: unknown): Promise<Response> {
     const code = z
-      .object({ code: councilLiveCodeV1, owner: z.string().min(1).max(200) })
+      .object({
+        code: councilLiveCodeV1,
+        owner: z.string().min(1).max(200),
+        year: z.number().int().min(2000).max(2100).nullable(),
+      })
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
-    const room = await this.save(createRoomV1(code.data.code, code.data.owner, Date.now()));
+    const room = await this.save(
+      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year),
+    );
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
@@ -334,11 +351,16 @@ export class CouncilRoomHostV1 {
       }
       // A phone hears only what it sees changing: a change it cannot see (another teacher's vote
       // before the result, a count by hand) sends nothing that would tell it happened.
-      const { revision: _revision, ...seen } = seatViewV1(room, seat);
+      // The student's photo goes once to each phone, not with every vote.
+      const view = seatViewV1(room, seat);
+      const photo = extrasKeyV1(room.card);
+      const sent = this.lastExtras.get(socket) === photo ? withoutExtrasV1(view) : view;
+      const { revision: _revision, ...seen } = sent;
       const shown = JSON.stringify(seen);
       if (this.lastSeen.get(socket) === shown) return;
       this.lastSeen.set(socket, shown);
-      socket.send(JSON.stringify({ type: 'seat', seat: seatViewV1(room, seat) }));
+      this.lastExtras.set(socket, photo);
+      socket.send(JSON.stringify({ type: 'seat', seat: sent }));
     } catch {
       // A socket closing meanwhile: the next change reaches the others.
     }
