@@ -259,6 +259,25 @@ describe('calendar and session policy', () => {
     expect(
       situations(applyPublishedVisibilityV1(failed, withT3(withFinal), afterFinal, true)),
     ).toEqual(['failed-after-recovery', 'not-approved']);
+    // Approved by the Council: only after the release, never with the result before the recoveries.
+    const council = {
+      ...projection('approved-by-council', 'not-approved'),
+      profile: {
+        ...projection('approved-by-council', 'not-approved').profile,
+        result: 'approved' as const,
+      },
+    };
+    const councilEarly = applyPublishedVisibilityV1(council, withT3(withFinal), afterT3, true);
+    expect(situations(councilEarly)).toEqual(['in-recovery', 'recovery-pending']);
+    expect(councilEarly.profile.result).toBe('in-progress');
+    const councilReleased = applyPublishedVisibilityV1(
+      council,
+      withT3(withFinal),
+      afterFinal,
+      true,
+    );
+    expect(situations(councilReleased)).toEqual(['approved-by-council', 'not-approved']);
+    expect(councilReleased.profile.result).toBe('approved');
     // Off unless a scope turns it on (owner, 08/12/2026): nothing until the final disclosure.
     expect(situations(applyPublishedVisibilityV1(recovery, value(), afterT3, false))).toEqual([
       undefined,

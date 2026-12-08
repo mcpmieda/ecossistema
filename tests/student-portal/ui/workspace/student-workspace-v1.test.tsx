@@ -506,11 +506,19 @@ describe('student portal grade workspace', () => {
     data.profile.annualSituation = 'approved-after-recovery';
     first!.annualSituation = 'approved-after-recovery';
     delete second!.annualSituation;
-    render(<StudentPortalWorkspaceV1 data={data} />);
+    const { unmount: unmount2 } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Resultado final 2026')).toBeTruthy();
-    // The card says it; beside the subject the chip only ever says "Em recuperação final".
+    // The card says it; a subject approved by the recovery carries no chip.
     expect(screen.getAllByText('Aprovado pela recuperação')).toHaveLength(1);
     expect(screen.queryByText('Em recuperação final')).toBeNull();
+    unmount2();
+
+    // A subject lost after the recovery says "Não aprovado".
+    first!.annualSituation = 'not-approved';
+    data.profile.annualSituation = 'failed-after-recovery';
+    data.profile.result = 'failed';
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    expect(screen.getAllByText('Não aprovado').length).toBeGreaterThan(0);
   });
 
   it('shows the Meta do ano only on the 2º tri tab, from marks already on screen', async () => {

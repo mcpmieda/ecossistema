@@ -155,16 +155,21 @@ const finalResultLabelsV1 = {
   'failed-attendance': { label: 'Reprovado por falta', tone: 'failed' },
 } as const;
 
-const RECOVERY_CHIP_V1: { label: string; tone: ToneV1 } = {
-  label: 'Em recuperação final',
-  tone: 'danger',
-};
 /**
- * The only chip beside a subject is "Em recuperação" (owner, 08/12/2026): approved, it never has
- * one; after the recoveries it leaves, passed or not (how a failed subject shows is still open).
+ * The chips beside a subject (owner, 08/12/2026): "Em recuperação final" while its recovery is on;
+ * once the result after it is released, "Não aprovado" if the subject was lost (below the minimum,
+ * no show, R/R) and nothing if approved, directly or by the recovery.
  */
+const SUBJECT_CHIPS_V1: Partial<
+  Record<NonNullable<SubjectV1['annualSituation']>, { label: string; tone: ToneV1 }>
+> = {
+  'recovery-pending': { label: 'Em recuperação final', tone: 'danger' },
+  'not-approved': { label: 'Não aprovado', tone: 'failed' },
+  'failed-no-show': { label: 'Não aprovado', tone: 'failed' },
+  'failed-repeat': { label: 'Não aprovado', tone: 'failed' },
+};
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
-  return subject.annualSituation === 'recovery-pending' ? RECOVERY_CHIP_V1 : null;
+  return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
 // 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
 type SummaryKeyV1 = PeriodIdV1 | 'REC' | 'ANO';
