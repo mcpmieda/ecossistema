@@ -457,8 +457,34 @@
 .pa-final-result-subjects > li > .chip {
   justify-self: start;
 }
+/* Too narrow for the two columns (high zoom or the phone's large text): each subject's trimesters
+   go under its chip. In rem, so the line follows the text size, not only the screen. */
+@container (max-width: 15rem) {
+  .pa-final-result-subjects {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.55rem;
+  }
+  .pa-final-result-subjects > li {
+    row-gap: 0.15rem;
+  }
+}
+/* The count of exams fills the card's width at its foot, its words centred and free to wrap. */
+.chip.pa-final-result-exams {
+  justify-self: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  height: auto;
+  min-height: 2.25rem;
+  margin-top: 0.6rem;
+  padding-block: 0.4rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: normal;
+}
 
 .pa-final-result-content {
+  container-type: inline-size;
   display: grid;
   gap: 0.15rem;
   padding: 0.9rem 1rem;

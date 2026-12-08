@@ -174,12 +174,21 @@ const TERM_LIST_V1 = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
  * "1º e 3º trimestres": the trimesters whose recovery the student sits, those below the minimum
  * by the BN's own verdict on each mark (never worked out here); null when none says so.
  */
+function recoveryTermsOfV1(subject: SubjectV1) {
+  return (['T1', 'T2', 'T3'] as const).filter(
+    (term) => scoreOfV1(subjectPeriodV1(subject, term))?.meetsMinimum === false,
+  );
+}
 function recoveryTermsTextV1(subject: SubjectV1) {
-  const terms = (['T1', 'T2', 'T3'] as const)
-    .filter((term) => scoreOfV1(subjectPeriodV1(subject, term))?.meetsMinimum === false)
-    .map((term) => term.slice(1) + 'º');
+  const terms = recoveryTermsOfV1(subject).map((term) => term.slice(1) + 'º');
   if (!terms.length) return null;
   return `${TERM_LIST_V1.format(terms)} ${terms.length > 1 ? 'trimestres' : 'trimestre'}`;
+}
+/** "O aluno fará 06 provas": one exam per trimester listed above. */
+function recoveryExamsTextV1(subjects: readonly SubjectV1[]) {
+  const exams = subjects.reduce((total, subject) => total + recoveryTermsOfV1(subject).length, 0);
+  if (!exams) return null;
+  return `O aluno fará ${String(exams).padStart(2, '0')} ${exams > 1 ? 'provas' : 'prova'}`;
 }
 // Trimester marks read with one decimal at least: "27,0".
 const trimesterNumber = new Intl.NumberFormat('pt-BR', {
@@ -427,6 +436,11 @@ function FinalResultCardV1({
                 </li>
               ))}
             </ul>
+            {recoveryExamsTextV1(inRecovery) ? (
+              <Chip size="lg" variant="soft" color="danger" className="pa-final-result-exams">
+                {recoveryExamsTextV1(inRecovery)}
+              </Chip>
+            ) : null}
           </>
         ) : null}
       </Card.Content>
