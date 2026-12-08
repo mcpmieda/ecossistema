@@ -60,8 +60,8 @@ export const subjectV1 = z
       .max(6)
       .refine((v) => new Set(v.map((p) => p.period)).size === v.length, 'Duplicate period'),
     officialOutcome: z.enum(['approved', 'failed', 'failed-attendance']).optional(),
-    // Official per-subject classification. Before the final disclosure only
-    // `recovery-pending` may be present (released together with T3).
+    // Official per-subject classification. Before the final disclosure only the result before
+    // the recoveries may be present (`recovery-pending`, `approved-direct`), with the T3.
     annualSituation: z
       .enum([
         'recovery-pending',
@@ -101,7 +101,8 @@ export const selfResponseV1 = z
           'not-applicable',
         ]),
         // Official annual situation with its exact institutional wording. Optional so legacy
-        // projections stay valid; before the final disclosure only `in-recovery` may appear.
+        // projections stay valid; before the final disclosure only the result before the
+        // recoveries may appear (`in-recovery`, `approved-direct`, `approved-special`).
         annualSituation: z
           .enum([
             'in-recovery',

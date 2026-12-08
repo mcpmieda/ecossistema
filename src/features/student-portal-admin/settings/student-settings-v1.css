@@ -464,6 +464,10 @@
   margin: 0;
   font-weight: 650;
 }
+/* Mostrar, Oculto, Ligado, Desligado: one width, so every switch of the tab sits in one column. */
+.pa-grade-show-now .switch__content > .label {
+  min-width: 4.25rem;
+}
 .pa-grade-show .pa-access-row {
   grid-template-columns: minmax(0, 1fr) auto;
 }

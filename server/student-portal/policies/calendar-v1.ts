@@ -311,6 +311,29 @@ export function portalNoticesForPolicyV1(input: PolicyValueV1, now: Date): Porta
   });
 }
 
+type AnnualSituationV1 = NonNullable<SelfResponseV1['profile']['annualSituation']>;
+type SubjectSituationV1 = NonNullable<SelfResponseV1['subjects'][number]['annualSituation']>;
+const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
+  'in-recovery',
+  'approved-direct',
+  'approved-special',
+]);
+const EARLY_SUBJECT_V1: ReadonlySet<SubjectSituationV1> = new Set([
+  'recovery-pending',
+  'approved-direct',
+]);
+/**
+ * The result as it stands before the recoveries. Every other situation comes from the recoveries
+ * or the Council, so the student went to recovery: until the result after it is released they
+ * read EM RECUPERAÇÃO, never a "reprovado" while the year can still change (owner, 08/12/2026).
+ */
+export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
+  return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
+}
+export function earlySubjectSituationV1(situation: SubjectSituationV1): SubjectSituationV1 {
+  return EARLY_SUBJECT_V1.has(situation) ? situation : 'recovery-pending';
+}
+
 export function mayDiscloseFinalV1(
   input: PolicyValueV1,
   now: Date,
@@ -334,13 +357,18 @@ export function applyPublishedVisibilityV1(
 ): SelfResponseV1 {
   const projection = selfResponseV1.parse(input);
   const value = settingsValueV1.parse(policy);
+  // The Resultado anual agenda releases the result after the recoveries and the Council. Before
+  // it, the result as it stands before the recoveries shows with the 3º trimestre, unless the
+  // scope turned that off (calendar.finalWithT3).
   const final = mayDiscloseFinalV1(value, now, officialSourceAuthorized);
-  // EM RECUPERAÇÃO (and which subjects are pending) follows the T3 disclosure so the student
-  // learns it before the recovery week; every other situation waits for the final disclosure.
-  // Pending (student-portal): a dedicated admin control replaces this once the branch is merged.
-  const recoveryDisclosed = periodDisclosureV1(value, 'T3', now) === 'allowed';
-  const situationVisible = (situation: string | undefined, earlyValue: string) =>
-    situation !== undefined && (final || (recoveryDisclosed && situation === earlyValue));
+  const early =
+    !final &&
+    value.calendar.finalWithT3 !== false &&
+    periodDisclosureV1(value, 'T3', now) === 'allowed';
+  const shown = <T>(situation: T | undefined, earlyOf: (item: T) => T) => {
+    if (situation === undefined || final) return situation;
+    return early ? earlyOf(situation) : undefined;
+  };
   const accessOn = accessGateV1(value, now);
   const shownPeriods = new Set(
     periodV1.options.filter((period) => periodDisclosureV1(value, period, now) === 'allowed'),
@@ -349,10 +377,11 @@ export function applyPublishedVisibilityV1(
     ? projection.subjects
         .map((subject) => {
           const { officialOutcome, annualSituation, ...base } = subject;
+          const situation = shown(annualSituation, earlySubjectSituationV1);
           return {
             ...base,
             ...(final && officialOutcome !== undefined ? { officialOutcome } : {}),
-            ...(situationVisible(annualSituation, 'recovery-pending') ? { annualSituation } : {}),
+            ...(situation === undefined ? {} : { annualSituation: situation }),
             periods: subject.periods
               .filter((period) => shownPeriods.has(period.period))
               .map((period) => {
@@ -366,11 +395,11 @@ export function applyPublishedVisibilityV1(
         })
         .filter((subject) => subject.periods.length > 0)
     : [];
-  const { annualSituation, ...profile } = projection.profile;
-  const showSituation =
-    accessOn &&
-    projection.profile.academicState !== 'assisted' &&
-    situationVisible(annualSituation, 'in-recovery');
+  const { annualSituation: ownSituation, ...profile } = projection.profile;
+  const annualSituation =
+    accessOn && projection.profile.academicState !== 'assisted'
+      ? shown(ownSituation, earlyAnnualSituationV1)
+      : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
   else if (!(final && accessOn)) result = 'in-progress';
@@ -379,7 +408,7 @@ export function applyPublishedVisibilityV1(
     state: subjects.length > 0 ? 'ready' : 'no-publication',
     profile: {
       ...profile,
-      ...(showSituation ? { annualSituation } : {}),
+      ...(annualSituation === undefined ? {} : { annualSituation }),
       result,
     },
     subjects,

@@ -100,7 +100,7 @@ Nenhum item técnico é pergunta institucional automaticamente reaberta. G-C nã
 
 O DTO estudantil passa a repassar, sem regra nova, a situação anual que o BN já calcula (`resolveSimplifiedAnnualOutcomeV1`) ou a decisão formal do Conselho, com a redação institucional: EM RECUPERAÇÃO, APROVADO DIRETO, APROVADO PELA RECUPERAÇÃO, APROVADO (especial), APROVADO/REPROVADO PELO CONSELHO, REPROVADO APÓS RECUPERAÇÃO, REPROVADO POR NÃO COMPARECIMENTO, REPROVADO (R/R), REPROVADO POR FALTA e aguardando Conselho. Por componente, repassa a classificação oficial (inclusive recuperação pendente). Os campos `profile.annualSituation` e `subjects[].annualSituation` são opcionais; `result`/`officialOutcome` continuam como resumo para consumidores existentes. ASSISTIDO nunca recebe situação.
 
-Divulgação: EM RECUPERAÇÃO e as disciplinas em recuperação acompanham a divulgação do T3, para o aluno saber antes da semana de recuperação; as demais situações exigem a divulgação do resultado final e a mesma autoridade de `officialOutcome`. Pendência: substituir o acoplamento ao T3 por um controle próprio no ADM após o merge desta branch.
+Divulgação: substituída em 08/12/2026 (seção "Resultado anual em duas etapas").
 
 A redação "Reprovado por frequência" foi alinhada ao termo oficial do Conselho: "Reprovado por falta".
 ## Login estável no Portal (22/09/2026, pedido do responsável)
@@ -110,3 +110,13 @@ Sintoma em produção: o aluno entrava e, cerca de um minuto depois ou ao voltar
 Regra vigente: no vencimento da licença, o cliente verifica apenas `/session` (nunca `/me`). Incerteza de rede mantém o conteúdo e repete a verificação a cada 15 segundos. Somente revogação confirmada pelo servidor (401/403) ou vencimento da sessão retira o conteúdo, e o aluno volta direto ao login, sem mensagem de erro. Ao retornar do histórico, o conteúdo continua descartado no `pagehide` e é recarregado após nova verificação, sem botão manual. Notas novas durante o uso continuam exigindo atualização manual.
 
 Também nesta entrega: o edge do Portal passa a servir `.webp` (logo e arte da capa retornavam 404) e a barra de disciplinas rola até a disciplina escolhida.
+
+## Resultado anual em duas etapas (08/12/2026, decisão do responsável)
+
+Substitui a regra de divulgação de 22/09/2026, que mostrava só EM RECUPERAÇÃO junto com o T3, sem controle no ADM. Pedido do responsável: "ser possível ver o resultado final junto com a liberação do terceiro trimestre, mas com opção simples, fácil e prática de desligar"; "todo o resultado"; "uma chave para liberar resultados após recuperação, para ligar quando houver a votação do conselho. antes disso ele só vê seu resultado. se o aluno for reprovado mas tiver direito a recuperação, ele não aparece reprovado e sim em recuperação".
+
+- **Antes da recuperação** (`calendar.finalWithT3`, chave "Junto com o 3º trimestre" no Resultado anual da aba Notas, por escola, turno, turma ou aluno; ausente vale ligada): com o T3 visível, o aluno vê o resultado como está antes das recuperações: APROVADO DIRETO, EM RECUPERAÇÃO ou APROVADO (especial), e por disciplina aprovado direto ou em recuperação.
+- **Depois da recuperação** (a agenda "Mostrar o resultado anual" que já existia, com a mesma autoridade de `officialOutcome`): o resultado das recuperações e do Conselho.
+- Até essa liberação, toda situação vinda das recuperações ou do Conselho (aprovado ou reprovado após a recuperação, não comparecimento, R/R, decisões do Conselho) aparece como EM RECUPERAÇÃO, e a disciplina como em recuperação: o aluno nunca lê "reprovado" enquanto o ano ainda pode mudar.
+- Uma regra, um lugar: `earlyAnnualSituationV1`/`earlySubjectSituationV1` em `server/student-portal/policies/calendar-v1.ts`, usadas pela publicação (`scoped-self-v2.ts`) e pelo filtro de visibilidade. Sem migration: a chave fica no calendário da política, ao lado de `finalAgenda`.
+
