@@ -286,8 +286,11 @@ describe('Phone pile', () => {
     const show = async (next: Partial<CouncilLiveSeatV1>, name: string) => {
       seat = { ...base, revision: ++revision, ...next };
       const before = asked;
-      document.dispatchEvent(new Event('visibilitychange'));
-      await waitFor(() => expect(asked).toBeGreaterThan(before));
+      // Said again on each try: right after drawing the seat the page may not be listening yet.
+      await waitFor(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(asked).toBeGreaterThan(before);
+      });
       expect(await screen.findAllByText(name)).toBeTruthy();
     };
     const pile = (selector: string) =>

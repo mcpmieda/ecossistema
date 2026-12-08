@@ -495,6 +495,28 @@ describe('relational Council V3 hook: votes and reasons', () => {
     expect(hook.result.current.busy).toEqual(IDLE);
   });
 
+  it('says a reason landed when it was recorded after another class was chosen', async () => {
+    const first = held();
+    answering({
+      classes: () => catalog(10, 11),
+      workspace: (request) => read(classId(request)),
+      reason: () => first.answer,
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    let landed: Promise<boolean> | undefined;
+    act(() => {
+      landed = hook.result.current.setReason(1, 'absence', { year, classId: 10 });
+    });
+    await act(async () => {});
+    // The phone's back button changes the class while the reason is on its way.
+    await choose(hook, 11);
+    await act(async () => first.give({ ...OPEN_10, operation: 'reason' }));
+    await settle();
+    expect(await landed).toBe(true);
+    expect(written()).toEqual(['10 reason 1: absence']);
+  });
+
   it('drops what waits on a class whose write failed, and shows the failure', async () => {
     const first = held();
     answering({

@@ -96,7 +96,9 @@ function TopV1({
       )}
       <div className="min-w-0 flex-1">
         <h1 className="m-0 text-sm leading-5 font-semibold">Conselho de Classe</h1>
-        <p className="m-0 flex min-w-0 text-xs leading-4 whitespace-pre text-muted">{subtitle}</p>
+        <p className="m-0 flex min-w-0 overflow-hidden text-xs leading-4 whitespace-pre text-muted">
+          {subtitle}
+        </p>
       </div>
       {ended ? (
         <Chip variant="soft" size="sm">
@@ -141,7 +143,11 @@ export function WaitV1({
 }) {
   return (
     <main className="ph-lobby">
-      <TopV1 look={seat.me.look} subtitle={seat.me.name} onLeave={onLeave} />
+      <TopV1
+        look={seat.me.look}
+        subtitle={<span className="min-w-0 truncate">{seat.me.name}</span>}
+        onLeave={onLeave}
+      />
       <Card className="ph-lobby__scene">
         <RoomSceneV1 people={seat.people} year={seat.year} />
       </Card>
@@ -202,7 +208,11 @@ export function EndedV1({
   const rejected = decided.length - approved;
   return (
     <main className="ph-page flex flex-col gap-5">
-      <TopV1 look={me?.look ?? null} subtitle={me?.name ?? ''} ended />
+      <TopV1
+        look={me?.look ?? null}
+        subtitle={<span className="min-w-0 truncate">{me?.name}</span>}
+        ended
+      />
       <Card className="items-center gap-2 px-5 pt-7 pb-6 text-center">
         <span className="ph-ended__seal" aria-hidden="true">
           <Check size={34} strokeWidth={2.6} />
@@ -331,13 +341,13 @@ export function StudentCardV1({
           key={item.key}
           className="ph-deck__behind ph-deck__decided"
           data-outcome={item.outcome}
-          // The card that just left the top lands here (`slideV1`'s view transition).
-          data-sent={(index === pile.length - 1 && !leaving) || undefined}
+          data-key={item.key}
           style={layerV1(index + 1)}
         />
       ))}
       <article
         className="ph-deck__card"
+        data-key={`${card.classId}:${card.studentId}`}
         data-outcome={outcome ?? undefined}
         data-tone={status.tone}
         style={layerV1(0)}
@@ -623,8 +633,12 @@ export function SeatV1({
         look={seat.me.look}
         subtitle={
           <>
-            <span className="truncate">{card.classLabel}</span>
-            <span className="shrink-0"> · {seat.me.name}</span>
+            <span className="min-w-0 truncate">{card.classLabel}</span>
+            {/* The name gives way only after the class (whitespace-pre keeps the space). */}
+            <span className="min-w-0 shrink-[0.2] overflow-hidden text-ellipsis">
+              {' '}
+              · {seat.me.name}
+            </span>
           </>
         }
         onLeave={onLeave}

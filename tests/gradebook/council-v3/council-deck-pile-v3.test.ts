@@ -14,7 +14,7 @@ const student = (id: number): RelationalCouncilStudentV3 => ({
   votes: null,
   components: [],
 });
-const queue = [student(1), student(2), student(3)];
+let queue = [student(1), student(2), student(3)];
 let host: HTMLDivElement;
 let root: Root;
 const draw = (position: number, liveOutcomes: ReadonlyMap<number, 'approved' | 'rejected'>) =>
@@ -44,6 +44,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async () => new Response(null, { status: 404 })),
   );
+  queue = [student(1), student(2), student(3)];
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -72,5 +73,12 @@ describe('Conselho pile of cards', () => {
     // Landed: the deepest edge, green, though nothing is recorded yet.
     expect(host.querySelector('[data-leave]')).toBeNull();
     expect(edges()).toEqual(['2:approved', '1:white']);
+  });
+
+  it('gives way to the record once it says otherwise (a write refused, a reason)', async () => {
+    queue = [student(1), { ...student(2), decision: { code: 3 } }, student(3)];
+    // The room revealed 2 approved, but the Conselho recorded it rejected for absence.
+    await draw(0, new Map([[2, 'approved']]));
+    expect(edges()).toEqual(['2:rejected', '1:white']);
   });
 });

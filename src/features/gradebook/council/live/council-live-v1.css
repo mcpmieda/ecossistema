@@ -92,7 +92,7 @@
 
 /* Who is in the room, opened from the panel: a 13-letter name fits whole. */
 .council-meeting__popover {
-  width: min(19rem, calc(100vw - 1.5rem));
+  width: min(20rem, calc(100vw - 1.5rem));
 }
 
 .council-meeting__popover .popover__dialog {

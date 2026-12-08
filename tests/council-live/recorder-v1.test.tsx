@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useLiveCouncilBridgeV1,
   type RecordedV1,
 } from '../../src/features/gradebook/council/live/council-live-bridge-v1';
 import type { CouncilLiveV1 } from '../../src/features/gradebook/council/live/use-council-live-v1';
 import type { CouncilLiveRoomV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
-import type { RelationalCouncilWorkspaceV3 } from '../../shared/gradebook-contracts/council/relational-council-v3';
+import type {
+  RelationalCouncilStudentV3,
+  RelationalCouncilWorkspaceV3,
+} from '../../shared/gradebook-contracts/council/relational-council-v3';
 
 type Tally = Partial<CouncilLiveRoomV1['tally']>;
 const roomOf = (
@@ -177,9 +180,10 @@ it('keeps trying a failed write after another class is chosen and after the meet
   hook.rerender({ live: liveOf(shown(1, 2, 0)), workspace: other });
   await wait(3_000);
   expect(onVote).toHaveBeenCalledTimes(2);
-  hook.rerender({ live: liveOf({ ...shown(2, 2, 0), phase: 'ended' }), workspace: other });
   onVote.mockResolvedValue('done');
-  await wait(6_000);
+  // The meeting ended: what waits is sent at once.
+  hook.rerender({ live: liveOf({ ...shown(2, 2, 0), phase: 'ended' }), workspace: other });
+  await wait(10);
   expect(onVote).toHaveBeenCalledTimes(3);
   expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT);
   await wait(120_000);
@@ -269,4 +273,103 @@ it('records a result shown also after React mounts the page twice (its developme
   hook.rerender({ live: liveOf(shown(2, 2, 1)), workspace });
   await wait(1_000);
   expect(onVote).toHaveBeenCalledWith(7, 2, 1, AT);
+});
+
+it('never brings back the colour or records the result of a student held for a reason', async () => {
+  const hook = mount({ live: liveOf(roomOf(1)), workspace: workspaceOf('open') });
+  act(() => hook.result.current.hold(AT, 7));
+  hook.rerender({ live: liveOf(shown(2, 2, 0)), workspace: workspaceOf('open') });
+  hook.rerender({ live: liveOf(shown(3, 2, 0)), workspace: workspaceOf('open') });
+  await wait(5_000);
+  expect(onVote).not.toHaveBeenCalled();
+  expect(hook.result.current.outcomes.size).toBe(0);
+});
+
+it('opens the class itself for a result waiting on it, and sends it once the meeting ends', async () => {
+  onVote.mockResolvedValueOnce('refused').mockResolvedValue('done');
+  const workspace = workspaceOf('not-opened');
+  const hook = mount({ live: liveOf(shown(1, 1, 2)), workspace });
+  await wait(10);
+  // The screen's own opening failed: the bridge asks again while the result waits.
+  expect(onOpen).toHaveBeenCalledWith(AT);
+  expect(onVote).not.toHaveBeenCalled();
+  hook.rerender({ live: liveOf({ ...shown(2, 1, 2), phase: 'ended' }), workspace });
+  await wait(10);
+  // Refused (still not open), opened, and recorded.
+  expect(onVote).toHaveBeenCalledTimes(2);
+  expect(onVote).toHaveBeenLastCalledWith(7, 1, 2, AT);
+});
+
+it('counts the votes the room has for a student, until its class is cleared', async () => {
+  const hook = mount({
+    live: liveOf(roomOf(1, { voted: 2, approve: 2 })),
+    workspace: workspaceOf('open'),
+  });
+  expect([...hook.result.current.touched]).toEqual(['2025:3:7']);
+  await act(async () => {
+    await hook.result.current.clear(AT);
+  });
+  expect(hook.result.current.touched.size).toBe(0);
+});
+
+describe('the student on screen', () => {
+  const student = {
+    id: 9,
+    name: 'ALUNA EXEMPLO',
+    eligibility: { eligible: true, code: 'eligible', failedComponentCount: 1 },
+    decision: { code: 1 },
+    votes: { approve: 3, reject: 1 },
+    components: [],
+  } as unknown as RelationalCouncilStudentV3;
+  type StudentProps = Props & { votes: { approve: number; reject: number } };
+  const show = (send: ReturnType<typeof vi.fn<SendV1>>) =>
+    send.mock.calls
+      .map(([command]) => command as { operation: string; counted?: unknown })
+      .filter((command) => command.operation === 'show');
+  function mountStudent(props: StudentProps) {
+    return renderHook(
+      ({ live, workspace, votes }: StudentProps) =>
+        useLiveCouncilBridgeV1({
+          live,
+          workspace,
+          student,
+          queue: [student],
+          situation: 'Aprovado pelo Conselho',
+          votable: true,
+          votes,
+          onVote,
+          onOpen,
+        }),
+      { initialProps: props },
+    );
+  }
+
+  it('starts from nothing while a clearing of its class is on its way to the Conselho', async () => {
+    const send = vi.fn<SendV1>(async () => roomOf(2));
+    const live = liveOf(roomOf(1), send);
+    const hook = mountStudent({ live, workspace: null, votes: { approve: 3, reject: 1 } });
+    await act(async () => {
+      await hook.result.current.clear(AT);
+    });
+    // The class shown after the clearing, before the Conselho answers it: still 3:1 there.
+    hook.rerender({ live, workspace: workspaceOf('open'), votes: { approve: 3, reject: 1 } });
+    await wait(10);
+    expect(show(send).at(-1)?.counted).toEqual({ approve: 0, reject: 0 });
+  });
+
+  it('sends the card again until the room has it, the PC offline for a while', async () => {
+    let online = false;
+    const send = vi.fn<SendV1>(async () => (online ? roomOf(5) : null));
+    const live = liveOf(roomOf(1), send);
+    mountStudent({ live, workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } });
+    await wait(30_000);
+    const tried = show(send).length;
+    expect(tried).toBeGreaterThan(5);
+    online = true;
+    await wait(10_000);
+    expect(show(send).length).toBeGreaterThan(tried);
+    const sent = show(send).length;
+    await wait(60_000);
+    expect(show(send).length).toBe(sent);
+  });
 });

@@ -162,16 +162,18 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
 
 type CoverPropsV1 = Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; full: boolean }>;
 
+/** Starts with who came in: the vote shows, not the QR asked for before. */
+function startV1(live: CouncilLiveV1) {
+  live.setShowingCode(false);
+  void live.send({ operation: 'start' });
+}
+
 function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
   const lobby = room.phase === 'lobby';
   return (
     <div className="council-live-full__actions">
       {lobby ? (
-        <Button
-          variant="primary"
-          isDisabled={live.busy}
-          onPress={() => void live.send({ operation: 'start' })}
-        >
+        <Button variant="primary" isDisabled={live.busy} onPress={() => startV1(live)}>
           Iniciar com os presentes
         </Button>
       ) : (
@@ -371,7 +373,8 @@ function RoomControlsV1({
           className="council-meeting__qr"
           onPress={() => {
             enterFullscreenV1();
-            live.setShowingCode(true);
+            // In the lobby the full screen already shows it; during the vote it is asked for.
+            if (!lobby) live.setShowingCode(true);
           }}
         >
           <QrCode size={16} aria-hidden="true" />
@@ -380,12 +383,7 @@ function RoomControlsV1({
       </div>
       {lobby ? (
         <>
-          <Button
-            variant="primary"
-            fullWidth
-            isDisabled={live.busy}
-            onPress={() => void live.send({ operation: 'start' })}
-          >
+          <Button variant="primary" fullWidth isDisabled={live.busy} onPress={() => startV1(live)}>
             Iniciar com os presentes
           </Button>
           <Button
@@ -470,12 +468,18 @@ export function CouncilMeetingV1({
     if (wasFull.current && !full) live.setShowingCode(false);
     wasFull.current = full;
   }, [full, live.setShowingCode]);
-  // The cover gone, the focus left on it comes back here.
-  const wasCovered = useRef(covered);
+  // A control gone with the focus on it (the cover, Zerar turma, the room's buttons when it starts
+  // or ends): the focus comes back here, never taken from elsewhere nor on the first render.
+  const phase = room?.phase ?? null;
+  const hasReset = reset !== null;
+  const before = useRef({ phase, hasReset, covered });
   useEffect(() => {
-    if (wasCovered.current && !covered) self.current?.focus();
-    wasCovered.current = covered;
-  }, [covered]);
+    const was = before.current;
+    before.current = { phase, hasReset, covered };
+    const uncovered = was.covered && !covered;
+    const removed = (was.hasReset && !hasReset) || (was.phase !== null && was.phase !== phase);
+    if (uncovered || (removed && document.activeElement === document.body)) self.current?.focus();
+  }, [phase, hasReset, covered]);
   return (
     <section ref={self} tabIndex={-1} className="council-meeting" aria-label="Votação">
       {room ? (

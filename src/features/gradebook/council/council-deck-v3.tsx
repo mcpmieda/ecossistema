@@ -625,7 +625,7 @@ function TopCardV3({
   /** How it leaves the top, and to which depth of the pile. */
   leave?: StepV3;
   to?: number;
-  /** It reached its place at the back: its edge shows from now on. */
+  /** Its motion ended: at the back its edge shows from now on; to the side it is out of sight. */
   onLanded?: () => void;
 }>) {
   const shown = shownStudentV3(student, live);
@@ -640,7 +640,7 @@ function TopCardV3({
       style={{ '--i': 0, '--to': to, '--end': to && to > EDGES_V3 ? 0 : undefined } as CardStyleV3}
       inert={leave ? true : undefined}
       onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && leave === 'back') onLanded?.();
+        if (event.target === event.currentTarget && leave) onLanded?.();
       }}
     >
       <article
@@ -689,9 +689,15 @@ type PileDataV3 = {
 };
 /** What the room shows of a student: the card on top's own state first, then what the room has
  * revealed of it in this meeting, which counts before the Conselho has it recorded. */
-const liveOfV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
-  (student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined) ??
-  data.liveOutcomes?.get(student.id);
+function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
+  const own = student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined;
+  if (own !== undefined) return own;
+  // Only until the record has it: a record that says otherwise (a write refused or given up, a
+  // reason) wins.
+  const revealed = data.liveOutcomes?.get(student.id);
+  const recorded = outcomeV3(student);
+  return recorded === undefined || recorded === revealed ? revealed : undefined;
+}
 /** The colour of a student's card in the pile. */
 const pileOutcomeV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
   outcomeV3(shownStudentV3(student, liveOfV3(data, student)));
@@ -1009,7 +1015,14 @@ export function StudentDeckV3({
       {children}
       {queue.length > 1 ? (
         // A shortcut for the mouse; by keyboard and by voice the queue does it.
-        <div className="council-pager" aria-hidden="true">
+        // While another class is read, its dots stay in place but take no click: the class
+        // leaving must not send one of its students to the room.
+        <div
+          className="council-pager"
+          aria-hidden="true"
+          data-loading={loading || undefined}
+          inert={loading || undefined}
+        >
           {queue.map((student, index) => (
             <button
               key={student.id}

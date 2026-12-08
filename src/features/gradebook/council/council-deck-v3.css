@@ -1,6 +1,7 @@
 /* A class's pile: the card on top and the edges of the cards under it share one place. A pile
    leaving floats over the one coming in, so the page under it does not move. */
 .council-pile {
+  position: relative;
   display: grid;
   min-width: 0;
   /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
@@ -25,9 +26,15 @@
   display: grid;
 }
 
+/* A card leaving the top is out of the flow, in the top card's place and size: the pile keeps
+   the new card's height, so nothing under it moves. Taller than it, its foot is cut. */
 .council-deck__slot[data-leave] {
+  position: absolute;
   z-index: 2;
+  overflow: clip;
+  border-radius: var(--radius-3xl);
   pointer-events: none;
+  inset: 0;
 }
 
 /* The edge of a card under the top one: a few px lower and a little narrower for each card
@@ -262,7 +269,15 @@
 .council-photo__image {
   display: block;
   width: 100%;
-  max-height: min(78dvh, 44rem);
+  /* The height the window has: the modal's margins (2 × 2.5rem) and this padding (5rem). */
+  min-height: 0;
+  max-height: min(100dvh - 10rem, 44rem);
   border-radius: var(--radius-2xl);
   object-fit: contain;
+}
+
+/* While another class is read, the dots of the class leaving stay in place, neutral. */
+.council-pager[data-loading] > button {
+  --council-kind: var(--muted);
+  cursor: default;
 }

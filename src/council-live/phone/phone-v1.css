@@ -341,7 +341,7 @@ body {
   transform: translateY(calc(var(--i) * 0.45rem)) scale(calc(1 - var(--i) * 0.03));
 }
 
-/* Where the card that just left the top lands, at the back (`slideV1`). */
+/* Where the decided card that just left the top lands in the pile (`slideV1`). */
 .ph-deck__decided[data-sent] {
   view-transition-name: ph-sent;
 }

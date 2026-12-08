@@ -75,19 +75,26 @@ beforeEach(() => {
   );
 });
 /** Brings the phone back to the page, which asks the room again (answered with the seat `set`
- * gives), and waits for the question. */
+ * gives), and waits for the question; said again on each try, as the page may not be listening
+ * yet right after it drew the seat. */
 function wakerOf(set: (seat: CouncilLiveSeatV1) => void) {
   return async (next: CouncilLiveSeatV1) => {
     set(next);
     const asked = requests.length;
-    document.dispatchEvent(new Event('visibilitychange'));
-    await waitFor(() => expect(requests.length).toBeGreaterThan(asked), { timeout: 3_000 });
+    await waitFor(
+      () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(requests.length).toBeGreaterThan(asked);
+      },
+      { timeout: 3_000 },
+    );
   };
 }
 
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(document, 'visibilityState');
+  Reflect.deleteProperty(document, 'startViewTransition');
   vi.unstubAllGlobals();
   location.hash = '';
   localStorage.clear();
@@ -511,7 +518,7 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
 });
 
-it('puts the card decided last at the back of the pile, as the Centro does', async () => {
+it('piles the class’s decided cards in the order decided, the card leaving landing on its own', async () => {
   const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
   let seat: CouncilLiveSeatV1 = {
     ...OPEN,
@@ -524,12 +531,26 @@ it('puts the card decided last at the back of the pile, as the Centro does', asy
   expect(await screen.findByText('ALUNO 1')).toBeTruthy();
   const wake = wakerOf((next) => (seat = next));
   await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
-  await wake({ ...OPEN, revision: 3, card: student(5) });
+  // The first student shown again, still decided, keeps its place.
+  await wake({ ...seat, revision: 3, card: student(1), result: { approve: 3, reject: 1 } });
+  expect(await screen.findByText('ALUNO 1')).toBeTruthy();
+  // The browser's view transition, run at once: where the card leaving the top lands.
+  const landed: (string | undefined)[] = [];
+  Object.defineProperty(document, 'startViewTransition', {
+    configurable: true,
+    value: (update: () => void) => {
+      update();
+      landed.push(document.querySelector<HTMLElement>('.ph-deck__decided[data-sent]')?.dataset.key);
+      return { finished: Promise.resolve() };
+    },
+  });
+  await wake({ ...OPEN, revision: 4, card: student(5) });
   expect(await screen.findByText('ALUNO 5')).toBeTruthy();
   const layers = [...document.querySelectorAll<HTMLElement>('.ph-deck__decided')];
   expect(layers.map((layer) => layer.dataset.outcome)).toEqual(['approved', 'rejected']);
-  // The view transition lands the card that just left the top on the deepest edge.
-  expect(layers.map((layer) => layer.dataset.sent)).toEqual([undefined, 'true']);
+  expect(landed).toEqual(['3:1']);
+  // The landing is only for the move.
+  await waitFor(() => expect(document.querySelector('[data-sent]')).toBeNull());
 });
 
 it('drops from the pile and the end the decisions the coordinator cleared', async () => {

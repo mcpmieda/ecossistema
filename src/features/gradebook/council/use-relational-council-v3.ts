@@ -141,6 +141,7 @@ export function useRelationalCouncilV3() {
     loadedClass.current = null;
     setClassId(null);
     setWorkspace(null);
+    setWorkspaceStale(false);
   }
   /** The class saved for this year reopens once, if nothing was chosen meanwhile and it is listed. */
   function restoreStoredClass(list: readonly CouncilClassViewV3[], currentYear: number) {
@@ -318,7 +319,14 @@ export function useRelationalCouncilV3() {
         setFailure(null);
         return true;
       } catch (error) {
-        if (!abortedV3(error) && ticket === sequence.current) return failed('unavailable');
+        if (!abortedV3(error) && ticket === sequence.current) {
+          // As a refused reading: the class before does not stay on screen in its place.
+          if (!background) {
+            loadedClass.current = null;
+            setWorkspace(null);
+          }
+          return failed('unavailable');
+        }
       } finally {
         // A read cut short with no other in its place leaves nothing in progress.
         if (workspaceController.current === controller) {
@@ -385,6 +393,7 @@ export function useRelationalCouncilV3() {
     selectedClass.current = next;
     setClassId(next);
     setFailure(null);
+    setWorkspaceStale(false);
     if (year !== null) writeSessionViewV1(VIEW_KEY_V3, { year, classId: next });
     if (next === null) {
       loadedClass.current = null;
@@ -416,7 +425,9 @@ export function useRelationalCouncilV3() {
       if (replacesReading && chosen() && loadedClass.current !== targetClass)
         void loadWorkspace(targetClass);
     };
-    setFailure(null);
+    // Only a write on the class on screen speaks for its failure: a result recorded in the
+    // background for another class leaves the screen's alert as it is.
+    if (chosen()) setFailure(null);
     try {
       const response = await requestRelationalCouncilV3({
         contractVersion: 3,
@@ -527,7 +538,10 @@ export function useRelationalCouncilV3() {
     /** The class's Conselho from nothing, its meeting not started. */
     resetSession: (at?: CouncilAtV3) => shown({ operation: 'reset' }, at),
     vote,
-    setReason: (studentId: number, reason: CouncilReasonV3) =>
-      shown({ operation: 'reason', studentId, reason }),
+    /** True once the Conselho has the reason, whatever class is on screen by then. */
+    setReason: (studentId: number, reason: CouncilReasonV3, at?: CouncilAtV3) =>
+      write({ operation: 'reason', studentId, reason }, at).then(
+        (outcome) => outcome === 'shown' || outcome === 'recorded',
+      ),
   };
 }

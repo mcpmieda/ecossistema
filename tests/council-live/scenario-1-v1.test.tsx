@@ -411,11 +411,14 @@ describe('Zerar turma no meio da votação', () => {
     );
     render(<PhoneAppV1 />);
     expect(await screen.findByText('ALUNO SINTETICO OITO')).toBeTruthy();
+    // Said again on each try: right after drawing the seat the page may not be listening yet.
     const wake = async (next: CouncilLiveSeatV1) => {
       seat = next;
       const before = asked;
-      document.dispatchEvent(new Event('visibilitychange'));
-      await waitForPhone(() => expect(asked).toBeGreaterThan(before));
+      await waitForPhone(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(asked).toBeGreaterThan(before);
+      });
     };
     await wake({
       ...base,

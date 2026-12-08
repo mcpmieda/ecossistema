@@ -638,7 +638,9 @@ function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: Council
     (room?.card?.year === at.year &&
       room.card.classId === at.classId &&
       voted + hand.approve + hand.reject > 0) ||
-    [...ballot.outcomes.keys()].some((key) => key.startsWith(`${at.year}:${at.classId}:`));
+    [...ballot.outcomes.keys(), ...ballot.touched].some((key) =>
+      key.startsWith(`${at.year}:${at.classId}:`),
+    );
   const recorded = workspace.students.some(
     (student) => student.decision !== null || student.votes !== null,
   );
@@ -646,7 +648,11 @@ function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: Council
   return {
     classLabel: workspace.classGroup.label,
     busy: state.busy.command || state.loading,
-    onReset: () => void ballot.clear(at).then((go) => go && state.resetSession(at)),
+    onReset: () =>
+      void ballot
+        .clear(at)
+        .then((go) => go && state.resetSession(at))
+        .finally(() => ballot.settle(at)),
   };
 }
 
@@ -801,12 +807,13 @@ function CouncilStudentV3({
               if (reason !== null) {
                 ballot.hold(at, selected.id);
                 void state
-                  .setReason(selected.id, reason)
+                  .setReason(selected.id, reason, at)
                   .then((done) => done || ballot.release(at, selected.id));
               } else
                 void ballot
                   .clear(at, selected.id)
-                  .then((go) => go && state.setReason(selected.id, null));
+                  .then((go) => go && state.setReason(selected.id, null, at))
+                  .finally(() => ballot.settle(at, selected.id));
             }}
           />
         ) : null}
@@ -906,17 +913,17 @@ export function RelationalCouncilPageV3() {
           Conselho de Classe
         </h2>
         <div className="council-layout">
-          {state.classes.length || workspace ? (
-            <CouncilSideV3
-              state={state}
-              live={live}
-              board={board}
-              selectedId={selected?.id}
-              votable={votable.length}
-              onChoose={choose}
-              ballot={ballot}
-            />
-          ) : null}
+          {/* Always: the meeting and the way out of the full screen are in it, also when the
+              classes could not be read. */}
+          <CouncilSideV3
+            state={state}
+            live={live}
+            board={board}
+            selectedId={selected?.id}
+            votable={votable.length}
+            onChoose={choose}
+            ballot={ballot}
+          />
           <div className="council-main">
             {state.failure ? (
               <Button

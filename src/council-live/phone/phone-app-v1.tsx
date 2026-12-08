@@ -137,17 +137,29 @@ function slideV1(apply: () => void) {
     '.ph-deck:not([data-leaving]) > .ph-deck__card[data-outcome]',
   );
   const root = document.documentElement;
+  // One name per picture: a landing left from a transition cut short goes.
+  for (const node of document.querySelectorAll<HTMLElement>('.ph-deck__decided[data-sent]'))
+    delete node.dataset.sent;
   if (sent) {
-    // One name per picture: the decided card takes the name of the pile's last place, where it
-    // lands (the old deck goes with the student, so nothing is left to restore).
-    document
-      .querySelector<HTMLElement>('.ph-deck__decided[data-sent]')
-      ?.style.setProperty('view-transition-name', 'none');
     sent.style.viewTransitionName = 'ph-sent';
     root.dataset.phSent = '';
   }
-  const transition = document.startViewTransition(() => flushSync(apply));
-  if (sent) void transition.finished.finally(() => root.removeAttribute('data-ph-sent'));
+  let landing: HTMLElement | null = null;
+  const transition = document.startViewTransition(() => {
+    flushSync(apply);
+    // The decided card lands on its own place in the new pile (its key there).
+    landing = sent
+      ? document.querySelector<HTMLElement>(
+          `.ph-deck:not([data-leaving]) > .ph-deck__decided[data-key="${sent.dataset.key}"]`,
+        )
+      : null;
+    if (landing) landing.dataset.sent = '';
+  });
+  if (sent)
+    void transition.finished.finally(() => {
+      root.removeAttribute('data-ph-sent');
+      if (landing) delete landing.dataset.sent;
+    });
 }
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 900;
@@ -173,7 +185,7 @@ function nextViewV1(current: ViewV1, result: PhoneResultV1): ViewV1 {
 
 const keyOfV1 = (card: { readonly classId: number; readonly studentId: number }) =>
   `${card.classId}:${card.studentId}`;
-/** What this phone saw decided, the last one last, for the pile and the end of the meeting
+/** What this phone saw decided, in the order decided, for the pile and the end of the meeting
  * (nothing kept once the page closes). The room's clearings newer than `applied` take their
  * student, or their whole class, off the list; the student on screen stays on it only while
  * decided (one still decided always comes back revealed). Gives the newest clearing applied. */
@@ -194,11 +206,11 @@ function trackDecidedV1(
     const key = keyOfV1(card);
     const outcome = outcomeOf(seat.result, seat.tiebreak);
     const photo = card.photo ?? decided.get(key)?.photo ?? null;
-    decided.delete(key);
     if (outcome) {
+      // A decided student shown again keeps its place in the pile (`set` keeps a key's place).
       const { classId, classLabel, name } = card;
       decided.set(key, { key, classId, classLabel, name, photo, outcome });
-    }
+    } else decided.delete(key);
   }
   return Math.max(applied, ...seat.cleared.map((item) => item.n));
 }

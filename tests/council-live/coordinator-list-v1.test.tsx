@@ -194,3 +194,54 @@ it('keeps the focus left on the reveal button in the result’s box', async () =
   expect(box.className).toBe('council-live-ballot__outcome');
   expect(within(box as HTMLElement).getByRole('status').textContent).toContain('Aprovado');
 });
+
+it('brings the focus back to the meeting when Zerar turma or the room’s buttons go away', () => {
+  const live = {
+    room,
+    busy: false,
+    connected: true,
+    failure: null,
+    showingCode: false,
+    setShowingCode: vi.fn(),
+    send: vi.fn(async () => null),
+    open: vi.fn(async () => null),
+  } as unknown as CouncilLiveV1;
+  const reset = { classLabel: '6º A', busy: false, onReset: () => {} };
+  const { rerender } = render(<CouncilMeetingV1 live={live} year={2026} reset={reset} />);
+  const meeting = screen.getByRole('region', { name: 'Votação' });
+  // Nothing taken on the first render.
+  expect(document.activeElement).toBe(document.body);
+  screen.getByRole('button', { name: 'Zerar turma' }).focus();
+  rerender(<CouncilMeetingV1 live={live} year={2026} reset={null} />);
+  expect(document.activeElement).toBe(meeting);
+  screen.getByRole('button', { name: 'Encerrar votação' }).focus();
+  rerender(<CouncilMeetingV1 live={{ ...live, room: null }} year={2026} reset={null} />);
+  expect(document.activeElement).toBe(meeting);
+});
+
+it('in the lobby out of the full screen, the QR asks for nothing the start would keep up', async () => {
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+  try {
+    const setShowingCode = vi.fn();
+    const send = vi.fn(async () => null);
+    const live = {
+      room: { ...room, phase: 'lobby' as const },
+      busy: false,
+      connected: true,
+      failure: null,
+      showingCode: false,
+      setShowingCode,
+      send,
+    } as unknown as CouncilLiveV1;
+    render(<CouncilMeetingV1 live={live} year={2026} reset={null} />);
+    // Out of the full screen there is no cover: the lobby's buttons are in the panel.
+    expect(screen.queryByRole('region', { name: 'Entre pelo celular' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar o QR' }));
+    expect(setShowingCode).not.toHaveBeenCalledWith(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar com os presentes' }));
+    expect(setShowingCode).toHaveBeenLastCalledWith(false);
+    expect(send).toHaveBeenCalledWith({ operation: 'start' });
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenEnabled');
+  }
+});

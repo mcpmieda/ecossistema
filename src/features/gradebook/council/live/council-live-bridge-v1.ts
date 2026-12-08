@@ -29,6 +29,8 @@ type PendingV1 = {
   readonly votes: VotesV1;
   readonly revision: number;
   readonly opened?: boolean;
+  /** Times it waited for its class's meeting to open. */
+  readonly waits?: number;
 };
 /** The colour of a result shown in the room: none for a tie the director has not broken. */
 export type LiveOutcomeV1 = 'approved' | 'rejected' | 'none';
@@ -46,13 +48,10 @@ type KeptV1<T> = { readonly promise: Promise<T>; read?: T; readonly data?: strin
 type DetailV1 = Awaited<ReturnType<typeof readStudentDetailV1>>;
 type RecordsV1 = ReadonlyMap<number, LiveRecordV1>;
 
-/** A result waits this long before it is recorded: a director's tie-break right after it makes one
- * write. */
-const RECORD_AFTER_MS_V1 = 300;
 /** A write that failed on its way (the PC's network, the Centro's limit) is tried again 3 s after,
- * then a little later each time up to 30 s, about half an hour, whatever class is on screen and
- * after the meeting ends, while the page is open: the room showed it, so it must reach the
- * Conselho. */
+ * then a little later each time up to 30 s, about half an hour, whatever class is on screen, after
+ * the meeting ends and after the Conselho's page is left (the browser tab still open): the room
+ * showed it, so it must reach the Conselho. A result is sent as soon as it is shown. */
 const RECORD_RETRY_MS_V1 = 3_000;
 const RECORD_TRIES_V1 = 60;
 /** Trimester readings of a class at a time, read ahead while the meeting goes on. */
@@ -116,8 +115,16 @@ export function useLiveCouncilBridgeV1({
       const kept = [...current].filter(([key]) => !inScope(key));
       return kept.length === current.size ? current : new Map(kept);
     });
+  /** The students with votes in the room (cast, counted by hand or shown), so the class has
+   * something to clear; a clearing takes them away. */
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   /** A student let go (a reason that did not land) is recorded again on the room's next view. */
   const [released, setReleased] = useState(0);
+  /** What was cleared in the room and not yet in the Conselho (year:class: or year:class:student):
+   * a student shown meanwhile starts from nothing, not from the counts being erased. */
+  const settling = useRef(new Set<string>());
+  /** Sends the student on screen to the room again, unless it is being sent. */
+  const resend = useRef<(() => void) | undefined>(undefined);
   const room = live.room;
 
   /** The class's Ficha, read once for the meeting; a reading that failed is tried again later. */
@@ -165,7 +172,7 @@ export function useLiveCouncilBridgeV1({
     );
   };
   const later = (ms: number) => {
-    if (!left.current) timer.current ??= setTimeout(flush, ms);
+    timer.current ??= setTimeout(flush, ms);
   };
   /** Each result waiting is sent. One that failed on its way is tried again until it is
    * recorded; one refused because its class's meeting was not open is tried once more after
@@ -177,8 +184,14 @@ export function useLiveCouncilBridgeV1({
     const due = [...pending.current];
     pending.current.clear();
     for (const [key, entry] of due) {
-        if (opening(entry.at)) {
-        pending.current.set(key, entry);
+      // Waiting for its class's meeting: opened from here too (the screen's own opening may have
+      // failed), and looked at again in a while; once the meeting ends, the class leaves the
+      // screen or the page goes, it is sent.
+      if (!left.current && opening(entry.at)) {
+        const waits = (entry.waits ?? 0) + 1;
+        pending.current.set(key, { ...entry, waits });
+        void latest.current.onOpen(entry.at).catch(() => undefined);
+        later(Math.min(30_000, RECORD_RETRY_MS_V1 * waits));
         continue;
       }
       const count = `${entry.votes.approve}:${entry.votes.reject}`;
@@ -189,13 +202,13 @@ export function useLiveCouncilBridgeV1({
         .then(async (outcome) => {
           const tried = (tries.current.get(key) ?? 0) + 1;
           if (outcome === 'done') return tries.current.delete(key);
-          if (outcome === 'refused' && !entry.opened && !left.current && current()) {
+          if (outcome === 'refused' && !entry.opened && current()) {
             await latest.current.onOpen(entry.at).catch(() => undefined);
             if (!current()) return;
             pending.current.set(key, { ...entry, opened: true });
             return flush();
           }
-          if (outcome === 'refused' || tried >= RECORD_TRIES_V1 || left.current || !current()) {
+          if (outcome === 'refused' || tried >= RECORD_TRIES_V1 || !current()) {
             tries.current.delete(key);
             // Given up: the student shown again records what the room kept.
             if (written.current.get(key) === count && !pending.current.has(key))
@@ -208,7 +221,7 @@ export function useLiveCouncilBridgeV1({
         });
     }
   }
-  // Whatever waits is recorded when the page goes, and nothing is tried again after it.
+  // Whatever waits is sent when the page goes (and tried again while the tab is open).
   useEffect(() => {
     // Mounted again (React's development check mounts twice): recording goes on.
     left.current = false;
@@ -225,6 +238,11 @@ export function useLiveCouncilBridgeV1({
     const card = room?.card;
     if (room?.phase !== 'running' || room.ballot !== 'open' || !card) return;
     const key = `${card.year}:${card.classId}:${card.studentId}`;
+    // A reason on its way: neither its colour nor its counts.
+    if (held.current.has(key)) return forgetOutcomes((item) => item === key);
+    const { voted, hand } = room.tally;
+    if (voted + hand.approve + hand.reject > 0)
+      setTouched((current) => (current.has(key) ? current : new Set(current).add(key)));
     const outcome = room.tally.revealed ? liveOutcomeV1(room.tally) : undefined;
     setOutcomes((current) => {
       if (current.get(key) === outcome) return current;
@@ -235,7 +253,7 @@ export function useLiveCouncilBridgeV1({
     });
     if (!room.tally.revealed) return;
     const { approve, reject } = room.tally;
-    if (held.current.has(key) || written.current.get(key) === `${approve}:${reject}`) return;
+    if (written.current.get(key) === `${approve}:${reject}`) return;
     written.current.set(key, `${approve}:${reject}`);
     pending.current.set(key, {
       studentId: card.studentId,
@@ -243,13 +261,14 @@ export function useLiveCouncilBridgeV1({
       votes: { approve, reject },
       revision: room.revision,
     });
-    later(RECORD_AFTER_MS_V1);
+    flush();
   }, [room, released]);
-  // The class on screen opened: what waited for it goes.
+  // The class on screen opened, or the meeting ended: what waited for it goes.
   const session = workspace?.session.state;
+  const running = room?.phase === 'running';
   useEffect(() => {
-    if (session === 'open' && pending.current.size) flush();
-  }, [session]);
+    if ((session === 'open' || !running) && pending.current.size) flush();
+  }, [session, running]);
 
   /** The coordinator's + and − on the student shown, for someone without a phone: sent to the room
    * as a change (two quick taps are two votes), until the result is shown. The Conselho records
@@ -295,8 +314,13 @@ export function useLiveCouncilBridgeV1({
   const clear = async (at: AtV1, studentId?: number) => {
     const current = latest.current.live;
     const prefix = `${at.year}:${at.classId}:`;
+    const scope = studentId === undefined ? prefix : `${prefix}${studentId}`;
     const inScope = (key: string) =>
       key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`);
+    settling.current.add(scope);
+    setTouched((keys) =>
+      [...keys].some(inScope) ? new Set([...keys].filter((key) => !inScope(key))) : keys,
+    );
     const forget = (upTo: number) => {
       for (const [key, entry] of pending.current)
         if (inScope(key) && entry.revision <= upTo) pending.current.delete(key);
@@ -318,6 +342,12 @@ export function useLiveCouncilBridgeV1({
     if (cardKey && inScope(cardKey) && !pending.current.has(cardKey))
       written.current.set(cardKey, '0:0');
     return true;
+  };
+  /** The Conselho has the clearing (or it did not happen): the students shown start from its
+   * counts again. */
+  const settle = (at: AtV1, studentId?: number) => {
+    const prefix = `${at.year}:${at.classId}:`;
+    settling.current.delete(studentId === undefined ? prefix : `${prefix}${studentId}`);
   };
   const reveal = () => void latest.current.live.send({ operation: 'reveal' });
 
@@ -367,7 +397,6 @@ export function useLiveCouncilBridgeV1({
     // A new reading of the class (a mark changed) reads again only what changed.
   }, [meeting, workspace]);
 
-  const running = room?.phase === 'running';
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
   const key =
@@ -388,7 +417,11 @@ export function useLiveCouncilBridgeV1({
     let photo = screenPhotoV1(student.id);
     /** True once the room shows it. */
     const show = async () => {
-      const { live: current, votes: counted } = latest.current;
+      const { live: current } = latest.current;
+      const erased = [...settling.current].some(
+        (scope) => studentKey === scope || (scope.endsWith(':') && studentKey.startsWith(scope)),
+      );
+      const counted = erased ? { approve: 0, reject: 0 } : latest.current.votes;
       const shown = current.room?.card;
       // Another student starts from the Conselho's counts: they are what is recorded.
       if (shown?.studentId !== student.id || shown.classId !== workspace.classGroup.id)
@@ -410,11 +443,18 @@ export function useLiveCouncilBridgeV1({
       });
       return answer !== null;
     };
-    // A refused or lost show is sent again: the phones must not stay on the student before, nor
-    // without what arrived after it.
+    // A refused or lost show is sent again, a little later each time, for as long as the student
+    // is on screen: the phones must not stay on the student before (the PC offline for a while),
+    // nor without what arrived after it.
+    let sending = 0;
     const showUntilSent = async () => {
-      for (let attempt = 0; !cancelled && !(await show()) && attempt < 5; attempt++)
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      sending += 1;
+      for (let attempt = 1; !cancelled && !(await show()); attempt++)
+        await new Promise((resolve) => setTimeout(resolve, Math.min(10_000, 2_000 * attempt)));
+      sending -= 1;
+    };
+    resend.current = () => {
+      if (!sending && !cancelled) void showUntilSent();
     };
     void (async () => {
       await showUntilSent();
@@ -439,9 +479,19 @@ export function useLiveCouncilBridgeV1({
     })();
     return () => {
       cancelled = true;
+      resend.current = undefined;
     };
     // The key holds all the effect reads of the student and class on screen.
   }, [key]);
+  // The room without the student on screen (the PC back online, a room restored) gets it again.
+  const card = room?.card;
+  const onCard =
+    !student ||
+    !workspace ||
+    (!!card && card.year === year && card.classId === classId && card.studentId === student.id);
+  useEffect(() => {
+    if (running && !onCard) resend.current?.();
+  }, [room, live.connected]);
 
-  return { hand, hold, release, clear, reveal, outcomes };
+  return { hand, hold, release, clear, settle, reveal, outcomes, touched };
 }
