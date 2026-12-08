@@ -60,8 +60,11 @@ export const subjectV1 = z
       .max(6)
       .refine((v) => new Set(v.map((p) => p.period)).size === v.length, 'Duplicate period'),
     officialOutcome: z.enum(['approved', 'failed', 'failed-attendance']).optional(),
+    // The subject's total for the year (annualTotalV1): the three trimesters before the release
+    // after the recoveries, the official U after it.
+    annualTotal: markV1.optional(),
     // Official per-subject classification. Before the final disclosure only `recovery-pending`
-    // may be present, with the T3.
+    // and `approved-direct` may be present, with the T3; the Portal shows a chip only for the first.
     annualSituation: z
       .enum([
         'recovery-pending',
@@ -181,9 +184,49 @@ export const approvedEarlyV1 = (situation: AnnualSituationV1 | undefined) =>
 export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
   return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
 }
-/** A subject shows only its recovery before then: no "Aprovado direto" beside it (08/12/2026). */
-export function earlySubjectSituationV1(
-  situation: SubjectSituationV1,
-): SubjectSituationV1 | undefined {
-  return situation === 'approved-direct' ? undefined : 'recovery-pending';
+export function earlySubjectSituationV1(situation: SubjectSituationV1): SubjectSituationV1 {
+  return situation === 'approved-direct' ? situation : 'recovery-pending';
+}
+
+type MarkV1 = z.infer<typeof markV1>;
+type SubjectPeriodV1 = SelfResponseV1['subjects'][number]['periods'][number];
+const YEAR_TERMS_V1 = ['T1', 'T2', 'T3'] as const;
+/**
+ * The subject's total for the year, on the Boletim's "Ano" tab (owner, 08/12/2026). Before the
+ * release after the recoveries, the three trimesters added up (the BN's own total before the
+ * recoveries); after it, the official U. Whether it reaches the minimum is the BN's own
+ * classification of the subject, never worked out here; unknown without one.
+ */
+export function annualTotalV1(input: {
+  /** The trimesters the student sees. */
+  periods: readonly SubjectPeriodV1[];
+  /** The official U, with its authority; used only once released. */
+  official: MarkV1 | undefined;
+  situation: SubjectSituationV1 | undefined;
+  released: boolean;
+}): MarkV1 | undefined {
+  const terms = YEAR_TERMS_V1.map(
+    (term) => input.periods.find((period) => period.period === term)?.final,
+  );
+  const scores = terms.filter(
+    (mark): mark is Extract<MarkV1, { kind: 'score' }> => mark?.kind === 'score',
+  );
+  const maximum =
+    scores.length === 3 && scores.every((mark) => mark.maximum !== null)
+      ? scores.reduce((total, mark) => total + mark.maximum!, 0)
+      : null;
+  let meetsMinimum: boolean | null = null;
+  if (input.situation === 'approved-direct' || input.situation === 'approved-after-recovery')
+    meetsMinimum = true;
+  else if (input.situation !== undefined) meetsMinimum = false;
+  if (input.released) {
+    const official = input.official;
+    return official?.kind === 'score'
+      ? { kind: 'score', value: official.value, maximum, meetsMinimum }
+      : undefined;
+  }
+  if (scores.length !== 3) return undefined;
+  // Thousandths, as the BN adds them, so 18.5 + 16.3 never reads 34.800000000000004.
+  const value = scores.reduce((total, mark) => total + Math.round(mark.value * 1000), 0) / 1000;
+  return { kind: 'score', value, maximum, meetsMinimum };
 }

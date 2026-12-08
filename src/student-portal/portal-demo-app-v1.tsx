@@ -9,6 +9,7 @@ import {
   type DemoCommentChoiceV3,
 } from './demo-data-v3';
 import {
+  annualTotalV1,
   approvedEarlyV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
@@ -802,6 +803,19 @@ function geographyFailedV1(
   return recovered ? 'approved-after-recovery' : 'approved-direct';
 }
 
+/**
+ * An invented official U: the three trimesters added up, or the 60 points of a subject the
+ * recovery approved (the sample data has no recovery marks that would make it).
+ */
+function demoOfficialTotalV1(
+  periods: SelfResponseV1['subjects'][number]['periods'],
+  situation: SubjectSituationV1 | undefined,
+): SelfResponseV1['subjects'][number]['annualTotal'] {
+  const sum = annualTotalV1({ periods, official: undefined, situation, released: false });
+  if (sum?.kind !== 'score' || situation !== 'approved-after-recovery') return sum;
+  return { ...sum, value: Math.max(sum.value, 60) };
+}
+
 /** Approved or failed once the subject's situation is decided; nothing while it is pending. */
 function officialOutcomeV1(subjectSituation: SubjectSituationV1 | undefined) {
   if (subjectSituation === 'approved-direct' || subjectSituation === 'approved-after-recovery')
@@ -810,14 +824,23 @@ function officialOutcomeV1(subjectSituation: SubjectSituationV1 | undefined) {
   return undefined;
 }
 
-// Invented per-subject classifications consistent with each annual situation. Língua
-// Portuguesa and Geografia are the subjects that went to recovery in the sample data.
+// Invented per-subject classifications consistent with each annual situation: the subjects
+// below 60 points in the year went to recovery (Português and Geografia when a trimester is
+// missing from the sample data).
 function subjectSituationFor(
   situation: AdminSimulationV1['situation'],
-  label: string,
+  subject: Pick<SelfResponseV1['subjects'][number], 'label' | 'periods'>,
 ): SubjectSituationV1 | undefined {
-  const key = label.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
-  const recovered = key.includes('portugues') || key === 'geografia';
+  const key = subject.label.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
+  // With the three trimesters, a year below 60 points goes to recovery, as in the gradebook.
+  const sum = annualTotalV1({
+    periods: subject.periods,
+    official: undefined,
+    situation: undefined,
+    released: false,
+  });
+  const recovered =
+    sum?.kind === 'score' ? sum.value < 60 : key.includes('portugues') || key === 'geografia';
   switch (situation) {
     case 'none':
     case 'approved-special':
@@ -888,20 +911,29 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
     ? data.subjects
         .slice(0, shownSubjects)
         .map((subject) => {
-          const subjectSituation = subjectSituationFor(admin.situation, subject.label);
+          const subjectSituation = subjectSituationFor(admin.situation, subject);
           const outcome = officialOutcomeV1(subjectSituation);
           const shownSituation = shown(subjectSituation, earlySubjectSituationV1);
+          const periods = subject.periods.filter((period) => admin.periods.includes(period.period));
+          const total =
+            final || early
+              ? annualTotalV1({
+                  periods,
+                  official: demoOfficialTotalV1(subject.periods, subjectSituation),
+                  situation: shownSituation,
+                  released: final,
+                })
+              : undefined;
           return {
             subjectId: subject.subjectId,
             label: subject.label,
             order: subject.order,
             ...(final && outcome ? { officialOutcome: outcome } : {}),
             ...(shownSituation === undefined ? {} : { annualSituation: shownSituation }),
-            periods: subject.periods
-              .filter((period) => admin.periods.includes(period.period))
-              .map(({ partials, ...period }) =>
-                admin.showPartials && partials !== undefined ? { ...period, partials } : period,
-              ),
+            ...(total === undefined ? {} : { annualTotal: total }),
+            periods: periods.map(({ partials, ...period }) =>
+              admin.showPartials && partials !== undefined ? { ...period, partials } : period,
+            ),
           };
         })
         .filter((subject) => subject.periods.length > 0)

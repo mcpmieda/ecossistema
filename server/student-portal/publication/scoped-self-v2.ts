@@ -173,6 +173,9 @@ function orderedSubjectsV2(
         ...(finalAuthority && hasAuthority && outcome !== undefined
           ? { officialOutcome: outcome }
           : {}),
+        ...(finalAuthority && hasAuthority && official?.annualTotal !== undefined
+          ? { annualTotal: official.annualTotal }
+          : {}),
         ...(situation === undefined ? {} : { annualSituation: situation }),
       };
     });

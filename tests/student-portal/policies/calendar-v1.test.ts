@@ -241,7 +241,7 @@ describe('calendar and session policy', () => {
           false,
         ),
       ),
-    ).toEqual(['approved-direct', undefined]);
+    ).toEqual(['approved-direct', 'approved-direct']);
     // Approved direct: the whole result already, "Aprovado" included.
     expect(
       applyPublishedVisibilityV1(

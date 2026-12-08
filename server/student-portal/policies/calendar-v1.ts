@@ -6,6 +6,7 @@ import {
 } from '../../../shared/student-portal-contracts/policy-v1';
 import { periodV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
+  annualTotalV1,
   approvedEarlyV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
@@ -356,14 +357,19 @@ export function applyPublishedVisibilityV1(
   const subjects = accessOn
     ? projection.subjects
         .map((subject) => {
-          const { officialOutcome, annualSituation, ...base } = subject;
+          const { officialOutcome, annualSituation, annualTotal: official, ...base } = subject;
           const situation = shown(annualSituation, earlySubjectSituationV1);
+          const periods = subject.periods.filter((period) => shownPeriods.has(period.period));
+          const total =
+            final || early
+              ? annualTotalV1({ periods, official, situation, released: final })
+              : undefined;
           return {
             ...base,
             ...(final && officialOutcome !== undefined ? { officialOutcome } : {}),
             ...(situation === undefined ? {} : { annualSituation: situation }),
-            periods: subject.periods
-              .filter((period) => shownPeriods.has(period.period))
+            ...(total === undefined ? {} : { annualTotal: total }),
+            periods: periods
               .map((period) => {
                 const { partials, ...basePeriod } = period;
                 return {
