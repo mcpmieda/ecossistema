@@ -1,5 +1,7 @@
 /* ---- The area on screen ---- */
 .records-page {
+  /* A chip's height, taller under a finger. */
+  --records-chip-height: 1.75rem;
   display: grid;
   gap: 0.75rem;
   min-width: 0;
@@ -82,7 +84,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 1.75rem;
+  min-height: var(--records-chip-height);
   padding: 0 0.35rem 0 0.7rem;
   border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
   border-radius: 999px;
@@ -493,6 +495,9 @@
   }
   .records-situations {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Room for two lines of situations whatever the class: another class, with more of them,
+       does not push the sheet down when it arrives. */
+    min-height: calc(2 * var(--records-chip-height) + 0.3rem);
   }
 }
 @container records (width < 36rem) {
@@ -508,8 +513,8 @@
   }
 }
 @media (pointer: coarse) {
-  .records-chip {
-    min-height: 2.1rem;
+  .records-page {
+    --records-chip-height: 2.1rem;
   }
   .records-classes > .records-chip {
     min-width: 2.75rem;
