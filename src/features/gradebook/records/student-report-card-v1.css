@@ -252,17 +252,19 @@
 .report-table tbody th[scope='row'] {
   width: 3.2cqw;
 }
-.report-table tbody tr:first-child > * {
+/* A faint line between every two rows, as in the Desempenho. */
+.report-table tbody tr > * {
   border-top: 0.1cqw solid var(--report-grid);
 }
+/* A mark's pill as wide as its column leaves, as the Desempenho's grid draws it. */
 .report-table td > span {
-  display: inline-block;
-  min-width: min(2.6em, 100%);
-  max-width: 100%;
+  display: block;
+  width: calc(100% - 0.4em);
+  margin-inline: auto;
   box-sizing: border-box;
-  padding: 0.14em 0.1em;
+  padding: 0.14em 0;
   border-radius: 0.45em;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.2;
 }
 .report-table td > [data-level='at-or-above'] {
@@ -272,10 +274,6 @@
 .report-table td > [data-level='below'] {
   background: color-mix(in oklab, var(--report-danger) 15%, transparent);
   color: color-mix(in oklab, var(--report-danger) 82%, var(--report-ink));
-}
-.report-table tbody tr:nth-child(2) td > span {
-  font-size: 0.9em;
-  font-weight: 550;
 }
 /* The component the student did not pass: its whole column, from the name to the last row. */
 .report-table [data-failed] {
@@ -294,7 +292,7 @@
   text-transform: uppercase;
 }
 .report-table tr[data-kind='needed'] td {
-  font-weight: 650;
+  font-weight: 600;
 }
 /* In black and white the marks reaching the minimum are plain; the others stay red. */
 .report-page[data-mono] .report-table td > [data-level='at-or-above'] {
