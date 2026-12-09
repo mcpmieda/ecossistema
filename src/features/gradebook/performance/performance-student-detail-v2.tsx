@@ -13,6 +13,8 @@ import { YearResultChipV2 } from './performance-grid-v2';
 import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
+type TermV2 = 1 | 2 | 3;
+type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2) => void;
 
 /** A component's total of the year, as the matrix of the year shows it; a dash without one. */
 function YearTotalV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
@@ -25,7 +27,7 @@ function YearTableV2({
   openComponent,
 }: Readonly<{
   detail: Extract<Detail, { operation: 'student-detail' }>;
-  openComponent: (studentId: number, offerId: number, term?: 1 | 2 | 3) => void;
+  openComponent: OpenComponentV2;
 }>) {
   const student = detail.row.student;
   const visibleTerms = ([0, 1, 2] as const).filter((index) =>
@@ -70,7 +72,7 @@ function YearTableV2({
                       className="performance-detail-table__grade"
                       aria-label={`${detail.offers[index]!.subject.label}, ${term + 1}º trimestre`}
                       onPress={() =>
-                        openComponent(student.id, offering.offerId, (term + 1) as 1 | 2 | 3)
+                        openComponent(student.id, offering.offerId, (term + 1) as TermV2)
                       }
                     >
                       <GradeValue cell={offering.terms[term]} partialAsMarker />
@@ -116,7 +118,7 @@ export function PerformanceStudentDetailV2({
   readonly onYear?: () => void;
   readonly focusPeriod: PerformancePeriodV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
-  readonly openComponent: (studentId: number, offerId: number, term?: 1 | 2 | 3) => void;
+  readonly openComponent: OpenComponentV2;
 }) {
   const drawerBody = useRef<HTMLDivElement | null>(null);
   const focusedTerm = useRef<HTMLElement | null>(null);
@@ -209,9 +211,7 @@ export function PerformanceStudentDetailV2({
       </Drawer.Header>
       <Drawer.Body ref={drawerBody} className="flex min-w-0 flex-col gap-5 pt-5">
         {detail.operation === 'student-detail' ? (
-          <>
-            <YearTableV2 detail={detail} openComponent={openComponent} />
-          </>
+          <YearTableV2 detail={detail} openComponent={openComponent} />
         ) : (
           <>
             {shownTerms.map((term) => {
