@@ -286,25 +286,26 @@ function statusOf(card: CouncilLiveCardV1, outcome: OutcomeV1 | null) {
   return { tone: 'warning', text: card.situation, Icon: Clock3 } as const;
 }
 
-/** A card on the screen's pile: the student on top, and the class's students decided behind. */
+/** A card on the screen's pile: the student on top and, behind it as on the Centro, the student
+ * before it and the next one. */
 export type DeckV1 = {
   readonly card: CouncilLiveCardV1;
   readonly outcome: OutcomeV1 | null;
   readonly result: VotesV1 | null;
-  /** The class's students decided before, the one decided last at the back. */
-  readonly pile: DecidedV1;
+  /** The student before it in the class, in its colour once decided; undefined: none seen. */
+  readonly before: OutcomeV1 | null | undefined;
 };
-/** Where a layer is in the pile (0 on top), for its place and when it moves. */
+/** Where a layer is in the pile (0 on top), for when it moves. */
 const layerV1 = (index: number) => ({ '--i': index }) as CSSProperties;
 
 /**
- * The student as the coordinator's screen shows it: the card on a pile (the class's decided ones
- * behind, their colour at the edge), the photo in the colour of the year's end, the counts, and
+ * The student as the coordinator's screen shows it: the card on a pile (the student before it and
+ * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the counts, and
  * the marks with the ones below the minimum first. The photo opens big, a component its
  * trimesters, the attendance the year. A pile `leaving` (another class came) only moves away.
  */
 export function StudentCardV1({
-  deck: { card, outcome, result, pile },
+  deck: { card, outcome, result, before },
   leaving,
   onPhoto,
   onSubject,
@@ -333,22 +334,23 @@ export function StudentCardV1({
       data-leaving={leaving || undefined}
       aria-hidden={leaving || undefined}
       inert={leaving}
-      style={{ '--ph-pile': pile.length } as CSSProperties}
+      style={{ '--n': before === undefined ? 1 : 2 } as CSSProperties}
     >
-      <div className="ph-deck__behind" data-side="before" style={layerV1(pile.length + 2)} />
-      <div className="ph-deck__behind" data-side="after" style={layerV1(pile.length + 1)} />
-      {pile.map((item, index) => (
+      {before === undefined ? null : (
         <div
-          key={item.key}
-          className="ph-deck__behind ph-deck__decided"
-          data-outcome={item.outcome}
-          data-key={item.key}
-          style={layerV1(index + 1)}
+          className="ph-deck__behind"
+          data-side="before"
+          data-outcome={before ?? undefined}
+          style={layerV1(1)}
         />
-      ))}
+      )}
+      <div
+        className="ph-deck__behind"
+        data-side="after"
+        style={layerV1(before === undefined ? 1 : 2)}
+      />
       <article
         className="ph-deck__card"
-        data-key={`${card.classId}:${card.studentId}`}
         data-outcome={outcome ?? undefined}
         data-tone={status.tone}
         style={layerV1(0)}

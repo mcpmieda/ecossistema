@@ -9,7 +9,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
 import {
-  pileEdgesV3,
   StudentDeckV3,
   type LiveOutcomeV3,
 } from '../../src/features/gradebook/council/council-deck-v3';
@@ -27,9 +26,6 @@ const student = (id: number, code?: 1 | 2): RelationalCouncilStudentV3 => ({
   votes: null,
   components: [],
 });
-const edges = (queue: RelationalCouncilStudentV3[], position: number) =>
-  pileEdgesV3(queue, position).map((edge) => `${edge.id}${edge.outcome?.[0] ?? 'w'}`);
-
 beforeEach(() => {
   reduced = false;
   vi.stubGlobal('matchMedia', (media: string) => ({
@@ -59,38 +55,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(document, 'visibilityState');
-});
-
-describe('pileEdgesV3', () => {
-  it('goes round the queue: two white cards nearest, then the decided ones, the last decided deepest', () => {
-    const queue = [student(1), student(2, 1), student(3), student(4), student(5), student(6, 2)];
-    // On top: 3. Behind it, in round order: 4, 5, 6r, 1, 2a → white 4 and 5 (1 is a third white,
-    // left out), then 6r and 2a.
-    expect(edges(queue, 2)).toEqual(['4w', '5w', '6r', '2a']);
-    // On top: the first; nothing before it.
-    expect(edges(queue, 0)).toEqual(['3w', '4w', '2a', '6r']);
-  });
-
-  it('caps the pile at eight with two white (six decided) and at eight decided without white', () => {
-    const decided = Array.from({ length: 10 }, (_, index) => student(index + 1, 1));
-    expect(edges([...decided, student(11), student(12), student(13)], 10)).toEqual([
-      '12w',
-      '13w',
-      '5a',
-      '6a',
-      '7a',
-      '8a',
-      '9a',
-      '10a',
-    ]);
-    expect(edges([...decided, student(11)], 10)).toHaveLength(8);
-  });
-
-  it('colours the card on top with what the caller says (the room result before the database)', () => {
-    const queue = [student(1), student(2)];
-    const live = pileEdgesV3(queue, 1, (item) => (item.id === 1 ? 'rejected' : undefined));
-    expect(live).toEqual([{ id: 1, outcome: 'rejected' }]);
-  });
 });
 
 /** The Centro's pile, as the page renders it. */
@@ -145,7 +109,7 @@ describe('Centro pile', () => {
     await screen1.unmount();
   });
 
-  it('sends a revealed card to the back of the pile and a white one to the side', async () => {
+  it('sends the card on top to the pile at the left, the next rising from the right, the fan coloured', async () => {
     vi.useFakeTimers();
     const view = centro();
     const queue = [student(1), student(2), student(3), student(4, 2)];
@@ -153,58 +117,77 @@ describe('Centro pile', () => {
     // The room showed 1 approved; the coordinator goes on to 2 before the database has it.
     await view.draw({ queue, position: 1, liveOutcome: 'none' });
     const leaving = view.onScreen().querySelector<HTMLElement>('.council-deck__slot[data-leave]')!;
-    expect(leaving.dataset.leave).toBe('back');
+    expect(leaving.dataset.leave).toBe('next');
     expect(leaving.querySelector<HTMLElement>('.council-card')?.dataset.outcome).toBe('approved');
-    // Behind 2: 3 white, then 4r, then 1a, the deepest.
-    expect(leaving.style.getPropertyValue('--to')).toBe('3');
-    expect(view.top()?.closest<HTMLElement>('.council-deck__slot')?.dataset.step).toBe('back');
-    // The database records 1 approved; once landed, its edge is the deepest, in green.
+    expect(view.top()?.closest<HTMLElement>('.council-deck__slot')?.dataset.step).toBe('next');
+    const fan = () =>
+      [...view.onScreen().querySelectorAll<HTMLElement>('.council-deck__behind')].map((card) => [
+        card.dataset.side,
+        card.dataset.outcome,
+      ]);
+    // The database records 1 approved; once landed, only the fan stays: 1 green at the left.
     const recorded = [student(1, 1), student(2), student(3), student(4, 2)];
     await view.draw({ queue: recorded, position: 1, liveOutcome: 'none' });
-    await act(async () => vi.advanceTimersByTime(1000));
+    await act(async () => vi.advanceTimersByTime(1300));
     expect(view.onScreen().querySelector('[data-leave]')).toBeNull();
-    const behind = [...view.onScreen().querySelectorAll<HTMLElement>('.council-deck__edge')];
-    // Drawn deepest first.
-    expect(
-      behind.map((edge) => [edge.style.getPropertyValue('--d'), edge.dataset.outcome]),
-    ).toEqual([
-      ['3', 'approved'],
-      ['2', 'rejected'],
-      ['1', undefined],
+    expect(fan()).toEqual([
+      ['before', 'approved'],
+      ['after', undefined],
     ]);
-    // A white card going on slides to the side.
+    // Up the queue: the card on top goes to the pile at the right.
+    await view.draw({ queue: recorded, position: 0, liveOutcome: 'none' });
+    expect(view.onScreen().querySelector<HTMLElement>('[data-leave]')?.dataset.leave).toBe(
+      'previous',
+    );
     await view.draw({ queue: recorded, position: 2, liveOutcome: 'none' });
-    expect(view.onScreen().querySelector<HTMLElement>('[data-leave]')?.dataset.leave).toBe('next');
+    await act(async () => vi.advanceTimersByTime(1300));
+    expect(fan()).toEqual([
+      ['before', undefined],
+      ['after', 'rejected'],
+    ]);
     await view.unmount();
   });
 
-  it('changes class: the pile leaves, the white card comes while read, then the new pile comes in', async () => {
+  it('changes class: the pile stays still while read, then falls as the new pile comes in', async () => {
     vi.useFakeTimers();
     const view = centro();
     const classA = [student(1, 1), student(2)];
     const classB = [student(7), student(8, 2)];
     await view.draw({ queue: classA, position: 1 });
-    await view.draw({ queue: classA, position: 1, loading: true });
-    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      ['enter', true],
-      ['leave', false],
-    ]);
-    // The pile that leaves is class A's, staggered card by card from the top one.
-    const out = view.piles()[1]!;
-    expect(out.querySelector('[data-student-id="2"]')).not.toBeNull();
-    expect(
-      [...out.children].map((child) => (child as HTMLElement).style.getPropertyValue('--i')),
-    ).toEqual(['1', '0']);
+    const pileA = view.piles()[0]!;
+    // While B is read, A stays as it was, not moving and out of reach: no white card between.
+    await view.draw({ queue: [student(9)], position: 0, loading: true });
+    expect(view.piles()).toEqual([pileA]);
+    expect(pileA.dataset.motion).toBeUndefined();
+    expect(pileA.hasAttribute('inert')).toBe(true);
+    expect(view.top()?.dataset.studentId).toBe('2');
     await view.draw({ queue: classB, position: 0, classKey: `${YEAR}:4` });
+    // B comes in from the right as A falls to the left, card by card from the top one.
     expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      ['enter', false],
       ['leave', false],
-      ['leave', true],
+      ['enter', false],
     ]);
+    expect(view.piles()[0]).toBe(pileA);
+    expect(
+      [...pileA.children].map((child) => (child as HTMLElement).style.getPropertyValue('--i')),
+    ).toEqual(['1', '0']);
     expect(view.top()?.dataset.studentId).toBe('7');
-    await act(async () => vi.advanceTimersByTime(1000));
+    await act(async () => vi.advanceTimersByTime(1300));
     expect(view.piles()).toHaveLength(1);
     expect(view.piles()[0]!.dataset.motion).toBeUndefined();
+    await view.unmount();
+  });
+
+  it('shows a white card only while the first class is read', async () => {
+    vi.useFakeTimers();
+    const view = centro();
+    await view.draw({ queue: [], position: 0, loading: true });
+    expect(view.piles().map((pile) => 'skeleton' in pile.dataset)).toEqual([true]);
+    await view.draw({ queue: [student(7)], position: 0, classKey: `${YEAR}:4` });
+    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
+      ['leave', true],
+      ['enter', false],
+    ]);
     await view.unmount();
   });
 
@@ -217,7 +200,7 @@ describe('Centro pile', () => {
     expect(view.host.querySelector('[data-leave], [data-step]')).toBeNull();
     await view.draw({ queue: classA, position: 1, loading: true });
     expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      [undefined, true],
+      [undefined, false],
     ]);
     await view.draw({ queue: [student(7)], position: 0, classKey: `${YEAR}:4` });
     expect(view.piles()).toHaveLength(1);
@@ -293,53 +276,36 @@ describe('Phone pile', () => {
       });
       expect(await screen.findAllByText(name)).toBeTruthy();
     };
-    const pile = (selector: string) =>
-      [...document.querySelectorAll<HTMLElement>(`${selector} > .ph-deck__decided`)].map(
-        (edge) => `${edge.style.getPropertyValue('--i')}${edge.dataset.outcome?.[0]}`,
+    /** The cards behind the one on top, by side: white (w), approved (a) or rejected (r). */
+    const fan = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(`${selector} > .ph-deck__behind`)].map(
+        (card) => `${card.dataset.side}:${card.dataset.outcome?.[0] ?? 'w'}`,
       );
-    return { show, pile };
+    return { show, fan };
   }
   const onTop = '.ph-stage > .ph-deck:not([data-leaving])';
   const leaving = '.ph-stage > .ph-deck[data-leaving]';
 
-  it('keeps each class its own decided cards, and the pile of the class before leaves', async () => {
-    const { show, pile } = await phone();
+  it('fans out the student before in its colour, as on the Centro, and the class before leaves', async () => {
+    const { show, fan } = await phone();
     await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
-    expect(pile(onTop)).toEqual(['1a']);
+    expect(fan(onTop)).toEqual(['before:a', 'after:w']);
     await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    const colours = (selector: string) =>
-      pile(selector)
-        .map((edge) => edge.slice(1))
-        .sort();
-    expect(colours(onTop)).toEqual(['a', 'r']);
+    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
     await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
-    // Class B has nothing decided; class A's pile goes away to the left.
-    expect(pile(onTop)).toEqual([]);
-    expect(colours(leaving)).toEqual(['a', 'r']);
+    // Nobody of class B seen before it; class A's pile falls away to the left.
+    expect(fan(onTop)).toEqual(['after:w']);
+    expect(fan(leaving)).toEqual(['before:r', 'after:w']);
+    // Back in class A, its order is still known.
     await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    expect(colours(onTop)).toEqual(['a', 'r']);
-  }, 15_000);
-
-  it('puts the card just decided at the back of the pile, as the Centro does', async () => {
-    // Student 1 approved, then student 2 rejected, then student 5 on top. On the Centro the last
-    // decided (2) is the deepest edge (`pileEdgesV3`); the phone must stack them the same way.
-    const { show, pile } = await phone();
-    await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
-    await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    const centro = pileEdgesV3([student(1, 1), student(2, 2), student(5)], 2);
-    expect(centro).toEqual([
-      { id: 1, outcome: 'approved' },
-      { id: 2, outcome: 'rejected' },
-    ]);
-    // Nearest first: approved (1) right under the top card, rejected (2) the deepest.
-    expect(pile(onTop)).toEqual(['1a', '2r']);
+    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
   }, 15_000);
 
   it('changes class at once for whoever asks for less motion', async () => {
     reduced = true;
-    const { show, pile } = await phone();
+    const { show, fan } = await phone();
     await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
     expect(document.querySelector(leaving)).toBeNull();
-    expect(pile(onTop)).toEqual([]);
+    expect(fan(onTop)).toEqual(['after:w']);
   }, 15_000);
 });

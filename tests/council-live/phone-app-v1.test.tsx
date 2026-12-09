@@ -100,6 +100,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The card behind the one on top at the left: the student before it. */
+const BEFORE = '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="before"]';
+
 it('joins with the code of the link once the role is chosen, and remembers the role', async () => {
   location.hash = '#ABC234';
   answers = {
@@ -487,23 +490,19 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   render(<PhoneAppV1 />);
   expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
   const wake = wakerOf((next) => (seat = next));
-  // Another student decided, then the first one shown again with its votes cleared.
+  // Another student decided: the first one stands behind it at the left, in its colour.
   await wake({ ...OPEN, revision: 2, card: other, voted: 4, result: { approve: 1, reject: 3 } });
   expect(await screen.findByText('ALUNO SINTETICO DOIS')).toBeTruthy();
-  await wake({ ...OPEN, revision: 3, voted: 4, result: { approve: 4, reject: 0 } });
-  // The decided one stands in the pile, in its colour.
   await waitFor(() =>
-    expect(document.querySelector('.ph-deck__decided')?.getAttribute('data-outcome')).toBe(
-      'rejected',
-    ),
+    expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('approved'),
   );
+  // Then the first one shown again with its votes cleared.
+  await wake({ ...OPEN, revision: 3, voted: 4, result: { approve: 4, reject: 0 } });
   await wake({ ...OPEN, revision: 4, voted: 0 });
-  // Another class: its pile starts empty.
+  // Another class: nobody of it seen before, nobody behind at the left.
   await wake({ ...OPEN, revision: 5, card: later, voted: 4, result: { approve: 3, reject: 0 } });
   expect(await screen.findByText('ALUNA SINTETICA TRES')).toBeTruthy();
-  expect(
-    document.querySelector('.ph-stage > .ph-deck:not([data-leaving]) .ph-deck__decided'),
-  ).toBeNull();
+  expect(document.querySelector(BEFORE)).toBeNull();
   await wake({ ...OPEN, revision: 6, phase: 'ended', card: null, ballot: 'idle', voted: 0 });
   expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
   const classes = [...document.querySelectorAll('.ph-ended__class')].map(
@@ -518,7 +517,7 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
 });
 
-it('piles the class’s decided cards in the order decided, the card leaving landing on its own', async () => {
+it('goes up and down the queue as the Centro does, the student before at the left in its colour', async () => {
   const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
   let seat: CouncilLiveSeatV1 = {
     ...OPEN,
@@ -529,28 +528,35 @@ it('piles the class’s decided cards in the order decided, the card leaving lan
   answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
   render(<PhoneAppV1 />);
   expect(await screen.findByText('ALUNO 1')).toBeTruthy();
-  const wake = wakerOf((next) => (seat = next));
-  await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
-  // The first student shown again, still decided, keeps its place.
-  await wake({ ...seat, revision: 3, card: student(1), result: { approve: 3, reject: 1 } });
-  expect(await screen.findByText('ALUNO 1')).toBeTruthy();
-  // The browser's view transition, run at once: where the card leaving the top lands.
-  const landed: (string | undefined)[] = [];
+  // The browser's view transition, run at once: which way the pile moves.
+  const steps: (string | undefined)[] = [];
   Object.defineProperty(document, 'startViewTransition', {
     configurable: true,
     value: (update: () => void) => {
+      steps.push(document.documentElement.dataset.phStep);
       update();
-      landed.push(document.querySelector<HTMLElement>('.ph-deck__decided[data-sent]')?.dataset.key);
-      return { finished: Promise.resolve() };
+      return { finished: Promise.resolve(), ready: Promise.resolve() };
     },
   });
+  const wake = wakerOf((next) => (seat = next));
+  await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
+  // Back to the first one, which keeps its decision: the pile moves the other way.
+  await wake({ ...seat, revision: 3, card: student(1), result: { approve: 3, reject: 1 } });
+  expect(await screen.findByText('ALUNO 1')).toBeTruthy();
+  expect(document.querySelector(BEFORE)).toBeNull();
   await wake({ ...OPEN, revision: 4, card: student(5) });
   expect(await screen.findByText('ALUNO 5')).toBeTruthy();
-  const layers = [...document.querySelectorAll<HTMLElement>('.ph-deck__decided')];
-  expect(layers.map((layer) => layer.dataset.outcome)).toEqual(['approved', 'rejected']);
-  expect(landed).toEqual(['3:1']);
-  // The landing is only for the move.
-  await waitFor(() => expect(document.querySelector('[data-sent]')).toBeNull());
+  expect(steps).toEqual(['next', 'previous', 'next']);
+  // Behind 5 at the left, the one seen before it (2), red; at the right, the next one, white.
+  expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('rejected');
+  expect(
+    document
+      .querySelector(
+        '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="after"]',
+      )
+      ?.hasAttribute('data-outcome'),
+  ).toBe(false);
+  Reflect.deleteProperty(document, 'startViewTransition');
 });
 
 it('drops from the pile and the end the decisions the coordinator cleared', async () => {
@@ -567,7 +573,9 @@ it('drops from the pile and the end the decisions the coordinator cleared', asyn
   const wake = wakerOf((next) => (seat = next));
   await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
   await wake({ ...OPEN, revision: 3, card: student(5) });
-  await waitFor(() => expect(document.querySelectorAll('.ph-deck__decided')).toHaveLength(2));
+  await waitFor(() =>
+    expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('rejected'),
+  );
   // Zerar turma with another student on screen.
   await wake({
     ...OPEN,
@@ -575,7 +583,9 @@ it('drops from the pile and the end the decisions the coordinator cleared', asyn
     card: student(5),
     cleared: [{ n: 1, classId: 3, studentId: null }],
   });
-  await waitFor(() => expect(document.querySelectorAll('.ph-deck__decided')).toHaveLength(0));
+  await waitFor(() =>
+    expect(document.querySelector(BEFORE)?.hasAttribute('data-outcome')).toBe(false),
+  );
   // A student decided again after the clearing stays, while the clearing is still listed.
   await wake({
     ...OPEN,

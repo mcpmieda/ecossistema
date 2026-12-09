@@ -352,10 +352,12 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   const dois = cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS');
   await command({ operation: 'show', card: dois, votable: true, counted: NONE });
   expect(await screen.findByText('ALUNA SINTETICA DOIS')).toBeTruthy();
-  // The one decided before stands at the back of the pile in its colour.
+  // The one decided before stands behind at the left in its colour, as on the Centro.
   expect(
     document
-      .querySelector('.ph-stage > .ph-deck:not([data-leaving]) .ph-deck__decided')
+      .querySelector(
+        '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="before"]',
+      )
       ?.getAttribute('data-outcome'),
   ).toBe('approved');
   await user.click(await screen.findByRole('button', { name: 'Aprovar' }));

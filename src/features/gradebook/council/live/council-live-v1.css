@@ -247,10 +247,14 @@
   white-space: nowrap;
 }
 
+/* The person's figure in a round badge, whole inside the chip's rounded end. */
 .council-live-ballot__face {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1rem;
+  height: 1rem;
   flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
 }
 
 /* The button and the result take each other's place in a box of one height. */

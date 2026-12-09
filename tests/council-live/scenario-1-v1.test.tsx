@@ -437,10 +437,13 @@ describe('Zerar turma no meio da votação', () => {
       cleared: [{ n: 1, classId: 3, studentId: null }],
     });
     expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeTruthy();
-    // The Centro's pile has no decided edge any more (the class has no decision): neither may the phone.
-    expect
-      .soft(document.querySelector('.ph-stage > .ph-deck:not([data-leaving]) .ph-deck__decided'))
-      .toBeNull();
+    // The class has no decision any more: the student before (8) is behind at the left, white, as on
+    // the Centro.
+    const before = document.querySelector(
+      '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="before"]',
+    );
+    expect(before).not.toBeNull();
+    expect(before?.hasAttribute('data-outcome')).toBe(false);
     await wake({
       ...base,
       revision: 4,

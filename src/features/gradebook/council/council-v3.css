@@ -378,20 +378,21 @@ fieldset:where(
   overflow-x: clip;
 }
 
-/* The student under discussion on top of its class's pile, the edges of the cards under it
-   showing below it (council-deck-v3.css). */
+/* The student under discussion on top of its class's pile; behind it, fanned out, the student
+   before it at the left and the one after it at the right (council-deck-v3.css). */
 .council-deck {
-  --council-edge-step: 6px;
-  --council-edge-shrink: 0.012;
+  /* Where a card behind sits, from the one on top; the motion between students reads it too. */
+  --council-behind-x: 3%;
+  --council-behind-turn: 3deg;
+  --council-behind-scale: 0.95;
   position: relative;
   display: grid;
   width: 100%;
   /* On a wide screen the card stops growing and stays in the middle: the columns keep the width
      of a notebook's. */
   max-width: 48rem;
-  /* Room for the deepest edge the pile shows (EDGES_V3), whatever the pile has, so the page under
-     it never moves. */
-  margin-bottom: calc(8 * var(--council-edge-step));
+  /* Clear of the fanned corners of the cards behind, which reach under the card. */
+  margin-bottom: 1.1rem;
   padding: 0 1.25rem;
 }
 
@@ -1097,6 +1098,9 @@ fieldset:where(
   }
 
   .council-deck {
+    --council-behind-x: 2%;
+    --council-behind-turn: 2deg;
+    --council-behind-scale: 0.96;
     padding: 0 0.9rem;
   }
 

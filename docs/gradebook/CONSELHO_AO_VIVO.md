@@ -32,8 +32,10 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    celulares mostram só o resultado. Só **Limpar votação** (o aluno) ou **Zerar turma** reabrem.
 7. **Empate:** com diretor que vota na sala, o celular dele pede o desempate depois do resultado; sem
    diretor, o empate não decide.
-8. **Pilha:** os alunos decididos vão para o fundo da pilha, com a borda verde ou vermelha à vista.
-   Trocar de turma tira a pilha para a esquerda e traz a nova pela direita (no PC e nos celulares).
+8. **Pilha:** no PC, atrás do cartão ficam o aluno anterior (à esquerda) e o próximo (à direita),
+   em leque, verdes ou vermelhos quando já decididos. Trocar de turma derruba os cartões para a
+   esquerda, um após o outro, e traz os da nova turma pela direita do mesmo jeito, no mesmo
+   movimento (no PC e nos celulares).
    Uma turma deixada com alunos por decidir pisca.
 9. **Encerrar votação** (vermelho, no painel) fecha a sala: os celulares mostram o relatório dos
    alunos que cada um viu decididos, por turma, com a foto. **Zerar turma** só aparece quando há o
