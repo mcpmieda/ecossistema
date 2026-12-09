@@ -276,48 +276,36 @@ describe('Phone pile', () => {
       });
       expect(await screen.findAllByText(name)).toBeTruthy();
     };
-    const pile = (selector: string) =>
-      [...document.querySelectorAll<HTMLElement>(`${selector} > .ph-deck__decided`)].map(
-        (edge) => `${edge.style.getPropertyValue('--i')}${edge.dataset.outcome?.[0]}`,
+    /** The cards behind the one on top, by side: white (w), approved (a) or rejected (r). */
+    const fan = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(`${selector} > .ph-deck__behind`)].map(
+        (card) => `${card.dataset.side}:${card.dataset.outcome?.[0] ?? 'w'}`,
       );
-    return { show, pile };
+    return { show, fan };
   }
   const onTop = '.ph-stage > .ph-deck:not([data-leaving])';
   const leaving = '.ph-stage > .ph-deck[data-leaving]';
 
-  it('keeps each class its own decided cards, and the pile of the class before leaves', async () => {
-    const { show, pile } = await phone();
+  it('fans out the student before in its colour, as on the Centro, and the class before leaves', async () => {
+    const { show, fan } = await phone();
     await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
-    expect(pile(onTop)).toEqual(['1a']);
+    expect(fan(onTop)).toEqual(['before:a', 'after:w']);
     await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    const colours = (selector: string) =>
-      pile(selector)
-        .map((edge) => edge.slice(1))
-        .sort();
-    expect(colours(onTop)).toEqual(['a', 'r']);
+    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
     await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
-    // Class B has nothing decided; class A's pile goes away to the left.
-    expect(pile(onTop)).toEqual([]);
-    expect(colours(leaving)).toEqual(['a', 'r']);
+    // Nobody of class B seen before it; class A's pile falls away to the left.
+    expect(fan(onTop)).toEqual(['after:w']);
+    expect(fan(leaving)).toEqual(['before:r', 'after:w']);
+    // Back in class A, its order is still known.
     await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    expect(colours(onTop)).toEqual(['a', 'r']);
-  }, 15_000);
-
-  it('puts the card just decided at the back of the pile', async () => {
-    // Student 1 approved, then student 2 rejected, then student 5 on top: the last decided (2) is
-    // the deepest.
-    const { show, pile } = await phone();
-    await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
-    await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    // Nearest first: approved (1) right under the top card, rejected (2) the deepest.
-    expect(pile(onTop)).toEqual(['1a', '2r']);
+    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
   }, 15_000);
 
   it('changes class at once for whoever asks for less motion', async () => {
     reduced = true;
-    const { show, pile } = await phone();
+    const { show, fan } = await phone();
     await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
     expect(document.querySelector(leaving)).toBeNull();
-    expect(pile(onTop)).toEqual([]);
+    expect(fan(onTop)).toEqual(['after:w']);
   }, 15_000);
 });

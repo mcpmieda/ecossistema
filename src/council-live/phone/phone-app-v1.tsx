@@ -126,46 +126,18 @@ const sameStudent = (a: CouncilLiveSeatV1['card'], b: CouncilLiveSeatV1['card'])
   a?.classId === b?.classId && a?.studentId === b?.studentId;
 const movesV1 = () =>
   !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible';
-/** Another student of the class, as on the Centro: the card on top goes to the pile (a decided
- * one to its back, where its colour shows at the edge) and the next rises from the pile at the
- * right (the browser's view transition; at once without it). */
-function slideV1(apply: () => void) {
+/** Another student of the class, as on the Centro: going down the queue, the card on top goes to
+ * the pile at the left and the next rises from the pile at the right; going `back` up, the other
+ * way (the browser's view transition; at once without it). */
+function slideV1(apply: () => void, back: boolean) {
   if (!document.startViewTransition || !movesV1()) return apply();
   // Both pictures at the top of the page, so the cards move only along the pile.
   window.scrollTo(0, 0);
-  const sent = document.querySelector<HTMLElement>(
-    '.ph-deck:not([data-leaving]) > .ph-deck__card[data-outcome]',
-  );
-  const root = document.documentElement;
-  // One name per picture: a landing left from a transition cut short goes.
-  for (const node of document.querySelectorAll<HTMLElement>('.ph-deck__decided[data-sent]'))
-    delete node.dataset.sent;
-  if (sent) {
-    sent.style.viewTransitionName = 'ph-sent';
-    root.dataset.phSent = '';
-  }
-  let landing: HTMLElement | null = null;
-  const transition = document.startViewTransition(() => {
-    flushSync(apply);
-    // The decided card lands on its own place in the new pile (its key there).
-    landing = sent
-      ? document.querySelector<HTMLElement>(
-          `.ph-deck:not([data-leaving]) > .ph-deck__decided[data-key="${sent.dataset.key}"]`,
-        )
-      : null;
-    if (landing) landing.dataset.sent = '';
-  });
-  if (sent)
-    void transition.finished.finally(() => {
-      delete root.dataset.phSent;
-      if (landing) delete landing.dataset.sent;
-    });
+  document.documentElement.dataset.phStep = back ? 'previous' : 'next';
+  document.startViewTransition(() => flushSync(apply));
 }
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 1200;
-/** How many of the class's decided cards show their edge behind the one on top, as on the Centro
- * (its pile's edges but the white ones). */
-const PILE_V1 = 6;
 
 /** What the room says reaches the screen only while in the room: an answer still on its way after
  * leaving (or after the end) never brings the room back. A seat older than the one on screen
@@ -215,18 +187,40 @@ function trackDecidedV1(
   return Math.max(applied, ...seat.cleared.map((item) => item.n));
 }
 
-/** The seat's card on its pile: the class's students decided before, as on the Centro: the one
- * decided last at the back. */
+/** The class's students in the order this phone saw them, by class: the queue as far as the phone
+ * knows it (the room sends only the student on screen). */
+type SeenV1 = Map<number, string[]>;
+function seeV1(seen: SeenV1, card: { readonly classId: number; readonly studentId: number }) {
+  const keys = seen.get(card.classId) ?? [];
+  if (!keys.includes(keyOfV1(card))) seen.set(card.classId, [...keys, keyOfV1(card)]);
+}
+/** Whether the next student comes before the one on screen in the class's queue. */
+function goesBackV1(
+  seen: SeenV1,
+  from: { readonly classId: number; readonly studentId: number },
+  to: { readonly classId: number; readonly studentId: number },
+) {
+  const keys = seen.get(from.classId) ?? [];
+  const at = keys.indexOf(keyOfV1(to));
+  return at >= 0 && at < keys.indexOf(keyOfV1(from));
+}
+
+/** The seat's card on its pile, as on the Centro: behind it, the student before it at the left
+ * (in its colour once decided) and the next one at the right. */
 function deckOfV1(
   seat: CouncilLiveSeatV1,
   decided: ReadonlyMap<string, DecidedV1[number]>,
+  seen: SeenV1,
 ): DeckV1 {
   const card = seat.card!;
-  const key = keyOfV1(card);
-  const pile = [...decided.values()]
-    .filter((item) => item.classId === card.classId && item.key !== key)
-    .slice(-PILE_V1);
-  return { card, outcome: outcomeOf(seat.result, seat.tiebreak), result: seat.result, pile };
+  const keys = seen.get(card.classId) ?? [];
+  const previous = keys[keys.indexOf(keyOfV1(card)) - 1];
+  return {
+    card,
+    outcome: outcomeOf(seat.result, seat.tiebreak),
+    result: seat.result,
+    before: previous === undefined ? undefined : (decided.get(previous)?.outcome ?? null),
+  };
 }
 
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
@@ -237,6 +231,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
 
   /** The students this phone saw decided (`trackDecidedV1`). */
   const decided = useRef(new Map<string, DecidedV1[number]>());
+  /** The students this phone saw, by class (`seeV1`). */
+  const seen = useRef<SeenV1>(new Map());
   /** The room the list above is of, and the newest of its clearings the list took in. */
   const decidedRoom = useRef<string | null>(null);
   const clearedSeen = useRef(0);
@@ -263,11 +259,12 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     if (older || !shown?.card || !next || sameStudent(shown.card, next)) return update();
     clearTimeout(switching.current);
     setLeaving(null);
-    if (shown.card.classId === next.classId) return slideV1(update);
+    if (shown.card.classId === next.classId)
+      return slideV1(update, goesBackV1(seen.current, shown.card, next));
     // Another class: the whole pile leaves to the left while the new one comes from the right.
     const drawn = seatRef.current;
     if (drawn?.card && movesV1()) {
-      setLeaving(deckOfV1(drawn, decided.current));
+      setLeaving(deckOfV1(drawn, decided.current, seen.current));
       switching.current = setTimeout(() => setLeaving(null), SWITCH_MS_V1);
     }
     update();
@@ -276,6 +273,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   if (view.kind === 'seat') {
     named.current = view.seat.me;
     clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
+    if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
@@ -372,6 +370,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           // Back in the same room (after Sair), the list goes on.
           if (decidedRoom.current !== seat.code) {
             decided.current.clear();
+            seen.current.clear();
             clearedSeen.current = 0;
           }
           decidedRoom.current = seat.code;
@@ -411,7 +410,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
                 onYear={noopV1}
               />
             ) : null}
-            <StudentV1 key={keyOfV1(card)} deck={deckOfV1(view.seat, decided.current)} />
+            <StudentV1
+              key={keyOfV1(card)}
+              deck={deckOfV1(view.seat, decided.current, seen.current)}
+            />
           </div>
           <BallotV1
             key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}`}

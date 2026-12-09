@@ -288,11 +288,12 @@ body {
   display: grid;
 }
 
-/* The class's decided cards stand out under the card on top, one edge each. */
+/* Behind the card on top, fanned out as on the Centro: the student before it at the left and the
+   next one at the right. */
 .ph-deck {
   position: relative;
   display: grid;
-  padding: 0 0.6rem calc(var(--ph-pile, 0) * 0.45rem);
+  padding: 0 0.6rem;
   isolation: isolate;
 }
 
@@ -336,24 +337,15 @@ body {
   view-transition-name: ph-after;
 }
 
-.ph-deck__decided {
-  z-index: calc(20 - var(--i));
-  transform: translateY(calc(var(--i) * 0.45rem)) scale(calc(1 - var(--i) * 0.03));
-}
-
-/* Where the decided card that just left the top lands in the pile (`slideV1`). */
-.ph-deck__decided[data-sent] {
-  view-transition-name: ph-sent;
-}
-
-.ph-deck__decided[data-outcome='approved'] {
-  border-color: color-mix(in oklab, var(--success) 70%, black);
+/* White while undecided, green or red once decided, as on the Centro. */
+.ph-deck__behind[data-outcome='approved'] {
+  border-color: color-mix(in oklab, var(--success) 70%, var(--foreground));
   background: color-mix(in oklab, var(--success) 72%, var(--surface));
 }
 
-.ph-deck__decided[data-outcome='rejected'] {
-  border-color: color-mix(in oklab, var(--danger) 70%, black);
-  background: color-mix(in oklab, var(--danger) 72%, var(--surface));
+.ph-deck__behind[data-outcome='rejected'] {
+  border-color: color-mix(in oklab, var(--danger) 70%, var(--foreground));
+  background: color-mix(in oklab, var(--danger) 66%, var(--surface));
 }
 
 .ph-deck__card[data-tone='warning'] {
@@ -1067,36 +1059,19 @@ body {
   animation: none;
 }
 
+/* Going up the queue, the pile moves the other way (`slideV1`). */
+:root[data-ph-step='previous'] {
+  --ph-step: -1;
+}
+
 ::view-transition-group(ph-top),
 ::view-transition-group(ph-before),
-::view-transition-group(ph-after),
-::view-transition-group(ph-sent) {
+::view-transition-group(ph-after) {
   animation-duration: 520ms;
 }
 
 ::view-transition-group(ph-top) {
   z-index: 1;
-}
-
-/* A decided card going to the back shrinks to its place there as itself, then fades; its edge is
-   the page's own, drawn behind the others once the move ends. */
-:root[data-ph-sent]::view-transition-old(ph-sent) {
-  animation: ph-sent-out 520ms linear both;
-}
-
-:root[data-ph-sent]::view-transition-new(ph-sent) {
-  animation: none;
-  opacity: 0;
-}
-
-@keyframes ph-sent-out {
-  70% {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
 }
 
 ::view-transition-group(ph-ballot),
@@ -1133,16 +1108,33 @@ body {
   animation: none;
 }
 
-::view-transition-new(ph-after) {
+/* The pile the next card rises from shows the card under it at once; the one the card on top goes
+   to shows it once it lands. */
+::view-transition-new(ph-after),
+:root[data-ph-step='previous']::view-transition-new(ph-before) {
   animation: ph-pile-shows 130ms ease-out both;
 }
 
-::view-transition-new(ph-before) {
+::view-transition-new(ph-before),
+:root[data-ph-step='previous']::view-transition-new(ph-after) {
   animation: ph-pile-lands 520ms linear both;
 }
 
-/* Another class: the cards on screen fall to the left one after the other, the one on top first
-   (`--i`), and go; the new class's come in from the right the same way, the one on top last. */
+/* A pile with no card left: the last one leaves it. */
+::view-transition-old(ph-before):only-child,
+::view-transition-old(ph-after):only-child {
+  animation: ph-pile-empties 130ms ease-out both;
+}
+
+@keyframes ph-pile-empties {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Another class, as on the Centro (council-deck-v3.css): the cards on screen fall to the left one
+   after the other, the one on top first (`--i`), and go; the new class's come in from the right the
+   same way, the one on top last (`--n`: how many are behind it). */
 .ph-deck[data-leaving] {
   position: absolute;
   inset: 0 0 auto;
@@ -1151,12 +1143,12 @@ body {
 
 .ph-deck[data-leaving] > * {
   view-transition-name: none;
-  animation: ph-pile-falls 520ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i) * 70ms) both;
+  animation: ph-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i) * 110ms) both;
 }
 
 .ph-stage[data-switch] > .ph-deck:not([data-leaving]) > * {
-  animation: ph-pile-arrives 600ms cubic-bezier(0.15, 0.85, 0.3, 1)
-    calc(180ms + (var(--ph-pile, 0) + 2 - var(--i)) * 70ms) both;
+  animation: ph-pile-arrives 620ms cubic-bezier(0.15, 0.85, 0.3, 1)
+    calc(220ms + (var(--n, 0) - var(--i)) * 110ms) both;
 }
 
 @keyframes ph-pile-falls {
@@ -1166,7 +1158,7 @@ body {
 
   to {
     opacity: 0;
-    translate: -60% 22%;
+    translate: -45% 22%;
     rotate: -18deg;
   }
 }
@@ -1174,7 +1166,7 @@ body {
 @keyframes ph-pile-arrives {
   from {
     opacity: 0;
-    translate: 60% -16%;
+    translate: 45% -16%;
     rotate: 18deg;
   }
 
@@ -1190,16 +1182,16 @@ body {
 
   to {
     opacity: 0;
-    transform: translateX(calc(-1 * var(--ph-behind-x))) rotate(calc(-1 * var(--ph-behind-turn)))
-      scale(var(--ph-behind-scale));
+    transform: translateX(calc(var(--ph-step, 1) * -1 * var(--ph-behind-x)))
+      rotate(calc(var(--ph-step, 1) * -1 * var(--ph-behind-turn))) scale(var(--ph-behind-scale));
   }
 }
 
 @keyframes ph-from-pile {
   from {
     opacity: 0;
-    transform: translateX(var(--ph-behind-x)) rotate(var(--ph-behind-turn))
-      scale(var(--ph-behind-scale));
+    transform: translateX(calc(var(--ph-step, 1) * var(--ph-behind-x)))
+      rotate(calc(var(--ph-step, 1) * var(--ph-behind-turn))) scale(var(--ph-behind-scale));
   }
 
   10% {

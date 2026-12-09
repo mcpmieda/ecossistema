@@ -1028,6 +1028,9 @@ continua.
   de antes; só a troca de turma muda: os cartões caem para a esquerda em cascata e somem, e os da
   nova turma chegam pela direita do mesmo jeito, no Centro e no celular. Enquanto a nova turma é
   lida, a pilha da anterior fica parada; as duas se movem juntas, sem cartão branco entre elas.
+  O celular do professor faz igual ao Centro: o leque com o aluno anterior na cor da decisão, a
+  mesma troca de aluno (nos dois sentidos da fila) e a mesma queda na troca de turma; sai a pilha
+  de decididos sob o cartão.
 - **Painel:** sem código da sala; pessoas num balão; Encerrar votação em destaque; Zerar turma só com
   algo a zerar; a troca de turma muda só os dados.
 - **Celular:** nome de até 13 caracteres; cada pessoa tem um bonequinho fixo, também no topo do
