@@ -285,6 +285,7 @@
 /* A component's marks, one trimester to a card: its name and mark on a tinted strip, the
    assessments under it and the recovery apart under a line. */
 .council-term {
+  container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--separator);
   border-radius: var(--radius-2xl);
@@ -307,4 +308,30 @@
 .council-term__recovery {
   padding: 0.55rem 0.85rem;
   border-top: 1px solid var(--separator);
+}
+
+/* An assessment: its name, its bar and its mark, in columns of one width in every trimester, so
+   the bars and the marks stand in straight lines. */
+.council-term__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 6rem;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+/* The bar alone in its meter (no row for a label above it): in the middle of the mark's line. */
+.council-term__item > .meter {
+  gap: 0;
+}
+
+/* A narrow card (a phone): the name on a line of its own, whole, and the bar with the mark under
+   it. */
+@container (width < 26rem) {
+  .council-term__item {
+    grid-template-columns: minmax(0, 1fr) 6rem;
+  }
+
+  .council-term__item > :first-child {
+    grid-column: 1 / -1;
+  }
 }
