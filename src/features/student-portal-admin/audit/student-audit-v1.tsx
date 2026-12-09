@@ -169,7 +169,15 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
     }, 250);
     return () => clearTimeout(timer);
   }, [from, until, event, result, detailReader]);
-  const data = read.state.state === 'ready' ? read.state.data : null;
+  // Other filters being read: the events on screen stay, as placeholders, until theirs arrive.
+  const ready = read.state.state === 'ready' ? read.state.data : null;
+  const [lastReady, setLastReady] = useState(ready);
+  useEffect(() => {
+    if (ready) setLastReady(ready);
+    else if (read.state.state === 'error') setLastReady(null);
+  }, [ready, read.state.state]);
+  const held = read.state.state === 'loading' && lastReady !== null;
+  const data = ready ?? (held ? lastReady : null);
   return (
     <Card className="pa-operations-card pa-rise">
       <Card.Header>
@@ -263,7 +271,7 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
           </Button>
         </div>
         {invalid && <p role="alert">Confira a ordem das datas.</p>}
-        {read.state.state === 'loading' && (
+        {read.state.state === 'loading' && !held && (
           <p>
             <output className="contents">Consultando auditoria…</output>
           </p>
@@ -276,7 +284,7 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
           />
         )}
         {data && (
-          <>
+          <div className="pa-audit-results" data-held={held || undefined} inert={held}>
             {data.items.length === 0 && !data.nextCursor ? (
               <p>Nenhum evento encontrado para os filtros aplicados.</p>
             ) : (
@@ -287,7 +295,7 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
                 end={eventsEnd}
               />
             )}
-          </>
+          </div>
         )}
         {opened && (
           <Modal.Backdrop

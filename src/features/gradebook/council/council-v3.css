@@ -1188,3 +1188,8 @@ fieldset:where(
     transform: translateY(1.1px);
   }
 }
+
+/* Another class on its way: the note under the cards keeps its room, unseen. */
+.council-board__cards[data-loading] > .council-board__empty {
+  visibility: hidden;
+}

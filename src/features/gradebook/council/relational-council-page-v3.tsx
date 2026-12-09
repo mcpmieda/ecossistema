@@ -505,7 +505,7 @@ function QueueColumnV3({
           )}
         </span>
       </header>
-      <div className="council-board__cards">
+      <div className="council-board__cards" data-loading={loading || undefined}>
         {students.map((student) =>
           loading ? (
             <QueueSkeletonV3 key={student.id} />
@@ -519,7 +519,8 @@ function QueueColumnV3({
             />
           ),
         )}
-        {loading ? null : children}
+        {/* What is said under the cards keeps its place while another class is read. */}
+        {children}
       </div>
     </section>
   );

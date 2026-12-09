@@ -1,7 +1,7 @@
 import './student-records-v1.css';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { Alert, Button, Checkbox, ProgressBar, SearchField } from '@heroui/react';
+import { Alert, Button, Checkbox, ProgressBar, SearchField, Skeleton } from '@heroui/react';
 import { Printer } from 'lucide-react';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
@@ -198,6 +198,25 @@ function StudentRowsV1({
     </ul>
   );
 }
+/** The students' lines while the class is read: as tall as theirs, so nothing moves when they come. */
+function StudentRowsSkeletonV1() {
+  return (
+    <ul aria-hidden="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <li key={index} className="records-row records-row--skeleton">
+          <Skeleton className="records-row__check-skeleton" />
+          <span className="records-row__open">
+            <Skeleton className="pa-student-avatar rounded-full" />
+            <span className="records-row__text">
+              <Skeleton className="records-row__name-skeleton" />
+              <Skeleton className="records-row__detail-skeleton" />
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 const batchLabelV1 = (chosen: number, listed: number) =>
   chosen ? `${chosen} de ${listed} no lote` : `Todos os ${listed} no lote`;
 /** How the search in the other classes goes: still reading, or some class could not be read. */
@@ -224,7 +243,16 @@ function SheetPileV1({
       <output className="records-preview">
         <span className="sr-only">Lendo as fichas</span>
         <div className="records-preview__paper">
-          <div className="record-page" />
+          {/* The sheet's parts in place while they are read: the letterhead, the student, the
+              grades, the chart and the attendance. */}
+          <div className="record-page records-sheet-skeleton" aria-hidden="true">
+            <Skeleton className="records-sheet-skeleton__band" />
+            <Skeleton className="records-sheet-skeleton__title" />
+            <Skeleton className="records-sheet-skeleton__student" />
+            <Skeleton className="records-sheet-skeleton__grades" />
+            <Skeleton className="records-sheet-skeleton__chart" />
+            <Skeleton className="records-sheet-skeleton__attendance" />
+          </div>
         </div>
       </output>
     );
@@ -337,6 +365,13 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   }, [state.sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
+  // The class still on its way, with nothing of it on screen yet: its parts wait as placeholders,
+  // the situations as many as the class before had, so the card keeps its height.
+  const reading = state.waiting > 0 && state.sheets.length === 0;
+  const [situationsBefore, setSituationsBefore] = useState(2);
+  useEffect(() => {
+    if (!reading && counts.length) setSituationsBefore(counts.length);
+  }, [reading, counts.length]);
   const position = current ? shown.indexOf(current) : -1;
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
@@ -393,7 +428,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
           ) : null}
           <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
-            <fieldset className="records-situations" aria-label="Situação">
+            <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
+              {reading
+                ? Array.from({ length: situationsBefore }, (_, index) => (
+                    <Skeleton key={index} className="records-chip records-chip--skeleton" />
+                  ))
+                : null}
               {counts.map(([group, count]) => (
                 <button
                   key={group}
@@ -426,7 +466,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                 onPress={() => setPrinting(batch)}
               >
                 <Printer className="size-4" />
-                Imprimir lote · {batch.length}
+                {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}
               </Button>
             </div>
           </div>
@@ -451,12 +491,17 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                     <Checkbox.Control>
                       <Checkbox.Indicator />
                     </Checkbox.Control>
-                    <span>{batchLabelV1(chosen.length, shown.length)}</span>
+                    {reading ? (
+                      <Skeleton className="records-list__label-skeleton" />
+                    ) : (
+                      <span>{batchLabelV1(chosen.length, shown.length)}</span>
+                    )}
                   </Checkbox.Content>
                 </Checkbox>
               </div>
               <div className="records-list__rows">
                 {apart ? <p className="records-list__group">{classLabel}</p> : null}
+                {reading ? <StudentRowsSkeletonV1 /> : null}
                 <StudentRowsV1
                   sheets={listed}
                   current={current}

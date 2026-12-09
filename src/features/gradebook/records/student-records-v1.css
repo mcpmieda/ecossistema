@@ -1190,3 +1190,72 @@
     break-inside: avoid;
   }
 }
+
+/* ---- While a class is read: its parts in place, as placeholders, so nothing moves when it comes ---- */
+.records-sheet-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqw;
+  padding: 4cqw;
+}
+.records-sheet-skeleton > * {
+  flex: none;
+  border-radius: 1.2cqw;
+}
+.records-sheet-skeleton__band {
+  height: 10cqw;
+}
+.records-sheet-skeleton__title {
+  width: 45%;
+  height: 3.5cqw;
+}
+.records-sheet-skeleton__student {
+  height: 14cqw;
+}
+.records-sheet-skeleton__grades {
+  height: 30cqw;
+}
+.records-sheet-skeleton__chart {
+  height: 12cqw;
+}
+.records-sheet-skeleton__attendance {
+  flex: 1 1 auto;
+}
+/* As tall as a situation's chip (taller under a finger), with no frame. */
+.records-chip--skeleton {
+  border-color: transparent;
+}
+.records-list__label-skeleton {
+  width: 7rem;
+  height: 0.8rem;
+  /* As tall as the label's line (1.25rem). */
+  margin-block: 0.225rem;
+  border-radius: 999px;
+}
+.records-row--skeleton {
+  pointer-events: none;
+}
+.records-row__check-skeleton {
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.75rem;
+  border-radius: 0.3rem;
+}
+.records-row--skeleton .pa-student-avatar {
+  flex: none;
+}
+.records-row__name-skeleton {
+  width: 9rem;
+  max-width: 100%;
+  height: 0.75rem;
+  /* As tall as the name's line (0.78rem at 1.5). */
+  margin-block: 0.21rem;
+  border-radius: 999px;
+}
+.records-row__detail-skeleton {
+  width: 5rem;
+  height: 0.6rem;
+  /* As tall as the detail's line (0.68rem at 1.5). */
+  margin-block: 0.21rem;
+  border-radius: 999px;
+}
