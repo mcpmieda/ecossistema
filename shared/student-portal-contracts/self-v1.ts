@@ -184,6 +184,17 @@ const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
 /** Approved before the recoveries: the whole result is already there, "Aprovado" included. */
 export const approvedEarlyV1 = (situation: AnnualSituationV1 | undefined) =>
   situation === 'approved-direct' || situation === 'approved-special';
+/** The coarse result before the final disclosure: failed by the regimento, approved directly, or
+ * still in progress. */
+export function earlyResultV1(situation: AnnualSituationV1 | undefined) {
+  if (situation === 'failed-repeat') return 'failed' as const;
+  return approvedEarlyV1(situation) ? ('approved' as const) : ('in-progress' as const);
+}
+/** The year's limit goes with the regimento's situation only, for the sentence under it. */
+export const regimentLimitOfV1 = (
+  situation: AnnualSituationV1 | undefined,
+  limit: number | undefined,
+) => (situation === 'failed-repeat' && limit !== undefined ? { regimentLimit: limit } : {});
 export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSituationV1 {
   return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
 }

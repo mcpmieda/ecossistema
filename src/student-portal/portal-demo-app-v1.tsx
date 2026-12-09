@@ -11,6 +11,7 @@ import {
 import {
   annualTotalV1,
   approvedEarlyV1,
+  regimentLimitOfV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -999,7 +1000,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       academicState: admin.academicState,
       result,
       ...(profileSituation === undefined ? {} : { annualSituation: profileSituation }),
-      ...(profileSituation === 'failed-repeat' ? { regimentLimit: 18 } : {}),
+      ...regimentLimitOfV1(profileSituation, 18),
     },
     subjects: withClosings,
     showFrequency: admin.showFrequency,

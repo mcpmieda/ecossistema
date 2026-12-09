@@ -305,8 +305,8 @@ function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
 function comingBackV1(entry: BallotV1 | undefined, counted: VotesV1): BallotV1 {
   if (entry) return entry;
   const choices = [
-    ...Array<CouncilLiveChoiceV1>(atMostV1(counted.approve)).fill('approve'),
-    ...Array<CouncilLiveChoiceV1>(atMostV1(counted.reject)).fill('reject'),
+    ...new Array<CouncilLiveChoiceV1>(atMostV1(counted.approve)).fill('approve'),
+    ...new Array<CouncilLiveChoiceV1>(atMostV1(counted.reject)).fill('reject'),
   ];
   const unknown = choices.map((choice, index) => ({ n: index + 1, choice }));
   return unknown.length

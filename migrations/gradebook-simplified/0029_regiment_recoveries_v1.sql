@@ -10,7 +10,7 @@ ALTER TABLE gradebook.ano_letivo
   ADD COLUMN max_recuperacoes_regimento smallint NOT NULL DEFAULT 0,
   ADD CONSTRAINT ano_letivo_max_recuperacoes_regimento_ck
     CHECK (max_recuperacoes_regimento BETWEEN 0 AND 999);
-UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento = 18;
+UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento = 18 WHERE max_recuperacoes_regimento = 0;
 DELETE FROM gradebook.conselho_decisao WHERE decisao = 5;
 ALTER TABLE gradebook.conselho_decisao DROP CONSTRAINT conselho_decisao_codigo_ck;
 ALTER TABLE gradebook.conselho_decisao

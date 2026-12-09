@@ -7,7 +7,8 @@ import {
 import { periodV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   annualTotalV1,
-  approvedEarlyV1,
+  earlyResultV1,
+  regimentLimitOfV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -389,19 +390,14 @@ export function applyPublishedVisibilityV1(
       : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
-  else if (!(final && accessOn)) {
-    if (annualSituation === 'failed-repeat') result = 'failed';
-    else result = approvedEarlyV1(annualSituation) ? 'approved' : 'in-progress';
-  }
+  else if (!(final && accessOn)) result = earlyResultV1(annualSituation);
   return selfResponseV1.parse({
     ...projection,
     state: subjects.length > 0 ? 'ready' : 'no-publication',
     profile: {
       ...profile,
       ...(annualSituation === undefined ? {} : { annualSituation }),
-      ...(annualSituation === 'failed-repeat' && regimentLimit !== undefined
-        ? { regimentLimit }
-        : {}),
+      ...regimentLimitOfV1(annualSituation, regimentLimit),
       result,
     },
     subjects,
