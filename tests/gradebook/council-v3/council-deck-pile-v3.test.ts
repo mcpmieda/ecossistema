@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RelationalCouncilStudentV3 } from '../../../shared/gradebook-contracts/council/relational-council-v3';
 import { StudentDeckV3 } from '../../../src/features/gradebook/council/council-deck-v3';
 
-// The order and the cap of the edges are in tests/council-live/scenario-8-v1.test.tsx; here, what
-// the room revealed colouring the pile before the Conselho's record has it.
+// What the room revealed colouring the cards behind before the Conselho's record has it.
 const student = (id: number): RelationalCouncilStudentV3 => ({
   id,
   name: `ALUNO EXEMPLO ${id}`,
@@ -32,9 +31,10 @@ const draw = (position: number, liveOutcomes: ReadonlyMap<number, 'approved' | '
       }),
     ),
   );
-const edges = () =>
-  [...host.querySelectorAll<HTMLElement>('.council-deck__edge')].map(
-    (edge) => `${edge.style.getPropertyValue('--d')}:${edge.dataset.outcome ?? 'white'}`,
+/** The cards fanned out behind the one on top, by side, white or in their colour. */
+const behind = () =>
+  [...host.querySelectorAll<HTMLElement>('.council-deck__behind')].map(
+    (card) => `${card.dataset.side}:${card.dataset.outcome ?? 'white'}`,
   );
 
 beforeEach(() => {
@@ -56,29 +56,37 @@ afterEach(async () => {
 });
 
 describe('Conselho pile of cards', () => {
-  it('keeps the colour the room revealed, and shows the edge as soon as the card lands', async () => {
+  it('keeps the colour the room revealed on the card that goes to the pile at the left', async () => {
     await draw(0, new Map([[1, 'approved']]));
     expect(host.querySelector('.council-card')?.getAttribute('data-outcome')).toBe('approved');
-    // On to 2 before the record arrives: 1 goes to the back, its edge hidden until it lands.
-    const revealed = new Map([[1, 'approved' as const]]);
-    await draw(1, revealed);
-    const leaving = host.querySelector<HTMLElement>('.council-deck__slot[data-leave="back"]')!;
-    expect(leaving.style.getPropertyValue('--to')).toBe('2');
-    expect(edges()).toEqual(['1:white']);
+    expect(behind()).toEqual(['after:white']);
+    // On to 2 before the record arrives: 1 goes to the pile at the left, 2 rises from the right.
+    await draw(1, new Map([[1, 'approved']]));
+    const leaving = host.querySelector<HTMLElement>('.council-deck__slot[data-leave]')!;
+    expect(leaving.dataset.leave).toBe('next');
+    expect(leaving.querySelector('.council-card')?.getAttribute('data-outcome')).toBe('approved');
+    expect(host.querySelector<HTMLElement>('.council-deck__slot[data-step]')?.dataset.step).toBe(
+      'next',
+    );
+    // Green at the left though nothing is recorded yet.
+    expect(behind()).toEqual(['before:approved', 'after:white']);
     // jsdom has no AnimationEvent, so React may listen under the prefixed name: send both.
     await act(async () => {
       for (const name of ['animationend', 'webkitAnimationEnd'])
         leaving.dispatchEvent(new Event(name, { bubbles: true }));
     });
-    // Landed: the deepest edge, green, though nothing is recorded yet.
     expect(host.querySelector('[data-leave]')).toBeNull();
-    expect(edges()).toEqual(['2:approved', '1:white']);
+    // Back up the queue: 2 goes to the pile at the right.
+    await draw(0, new Map([[1, 'approved']]));
+    expect(host.querySelector<HTMLElement>('.council-deck__slot[data-leave]')?.dataset.leave).toBe(
+      'previous',
+    );
   });
 
   it('gives way to the record once it says otherwise (a write refused, a reason)', async () => {
     queue = [student(1), { ...student(2), decision: { code: 3 } }, student(3)];
     // The room revealed 2 approved, but the Conselho recorded it rejected for absence.
     await draw(0, new Map([[2, 'approved']]));
-    expect(edges()).toEqual(['2:rejected', '1:white']);
+    expect(behind()).toEqual(['after:rejected']);
   });
 });

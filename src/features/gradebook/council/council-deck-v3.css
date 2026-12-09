@@ -1,7 +1,9 @@
-/* A class's pile: the card on top and the edges of the cards under it share one place. A pile
-   leaving floats over the one coming in, so the page under it does not move. */
+/* A class's pile: the card on top and the cards fanned out behind it share one place. A pile
+   leaving floats out of the flow, so the page under it does not move; each pile is drawn whole,
+   the one coming in over the ones leaving. */
 .council-pile {
   position: relative;
+  isolation: isolate;
   display: grid;
   min-width: 0;
   /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
@@ -24,6 +26,7 @@
   position: relative;
   z-index: 3;
   display: grid;
+  transform-origin: 50% 100%;
 }
 
 /* A card leaving the top is out of the flow, in the top card's place and size: the pile keeps
@@ -37,41 +40,49 @@
   inset: 0;
 }
 
-/* The edge of a card under the top one: a few px lower and a little narrower for each card
-   deeper; white while undecided, green or red once decided. */
-.council-deck__edge {
+/* Behind the card on top, fanned out: the student before it at the left and the one after it at
+   the right, a little raised on the diagonal; white while undecided, green or red once decided. */
+.council-deck__behind {
   position: relative;
   z-index: 1;
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
   background: var(--surface);
-  box-shadow: 0 8px 18px -16px var(--foreground);
-  transform: translateY(calc(var(--d) * var(--council-edge-step)))
-    scale(calc(1 - var(--d) * var(--council-edge-shrink)));
+  box-shadow: 0 16px 32px -28px var(--foreground);
   transform-origin: 50% 100%;
-  transition:
-    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 300ms ease;
 }
 
-.council-deck__edge[data-outcome='approved'] {
+.council-deck__behind[data-side='before'] {
+  transform: translateX(calc(-1 * var(--council-behind-x)))
+    rotate(calc(-1 * var(--council-behind-turn))) scale(var(--council-behind-scale));
+}
+
+.council-deck__behind[data-side='after'] {
+  transform: translateX(var(--council-behind-x)) rotate(var(--council-behind-turn))
+    scale(var(--council-behind-scale));
+}
+
+.council-deck__behind[data-outcome='approved'] {
   border-color: color-mix(in oklab, var(--success) 70%, var(--foreground));
   background: color-mix(in oklab, var(--success) 72%, var(--surface));
 }
 
-.council-deck__edge[data-outcome='rejected'] {
+.council-deck__behind[data-outcome='rejected'] {
   border-color: color-mix(in oklab, var(--danger) 70%, var(--foreground));
   background: color-mix(in oklab, var(--danger) 66%, var(--surface));
 }
 
-/* Another class: the pile leaves to the left and the new one comes in from the right, card by
-   card (`--i`: the top card first). Only transform and opacity move. */
+/* Another class: the cards fall to the left one after the other, the one on top first (`--i`),
+   and go; the new class's come in from the right the same way, the one on top last (`--n`: how
+   many are behind it). Only transform and opacity move. */
 .council-pile[data-motion='leave'] > * {
-  animation: council-pile-out 380ms cubic-bezier(0.4, 0, 1, 1) calc(var(--i, 0) * 45ms) both;
+  animation: council-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i, 0) * 110ms)
+    both;
 }
 
 .council-pile[data-motion='enter'] > * {
-  animation: council-pile-in 420ms cubic-bezier(0, 0, 0.2, 1) calc(140ms + var(--i, 0) * 45ms) both;
+  animation: council-pile-arrives 620ms cubic-bezier(0.15, 0.85, 0.3, 1)
+    calc(220ms + (var(--n, 0) - var(--i, 0)) * 110ms) both;
 }
 
 /* The white card while a class is read fades in place. */
@@ -83,17 +94,27 @@
   animation: council-pile-hides 200ms ease-in both;
 }
 
-@keyframes council-pile-out {
+@keyframes council-pile-falls {
+  60% {
+    opacity: 1;
+  }
+
   to {
     opacity: 0;
-    translate: -40% 0;
+    translate: -45% 22%;
+    rotate: -18deg;
   }
 }
 
-@keyframes council-pile-in {
+@keyframes council-pile-arrives {
   from {
     opacity: 0;
-    translate: 40% 0;
+    translate: 45% -16%;
+    rotate: 18deg;
+  }
+
+  40% {
+    opacity: 1;
   }
 }
 
@@ -109,82 +130,77 @@
   }
 }
 
-/* Another student of the class (after the rules above, so it wins over a pile coming in): a
-   decided card goes down out of the top and under the pile to its back (`--to`: its depth there),
-   while the next one rises from the pile; otherwise the cards slide the way the queue goes. */
-/* From the foot, as the edges: a card lands exactly on its edge. */
-.council-deck__slot:is([data-step='back'], [data-leave='back']) {
-  transform-origin: 50% 100%;
-}
-
-.council-deck__slot[data-step='back'] {
-  animation: council-card-rises 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.council-deck__slot[data-leave='back'] {
-  animation: council-card-to-back 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-.council-deck__slot:is([data-step='next'], [data-step='previous']) {
-  animation: council-card-slides-in 360ms cubic-bezier(0, 0, 0.2, 1) both;
-}
-
-.council-deck__slot:is([data-leave='next'], [data-leave='previous']) {
-  animation: council-card-slides-out 300ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-
+/* Another student of the class (after the rules above, so it wins over a pile coming in): going
+   down the queue, the card on top goes onto the pile at the left and lands there, while the next
+   rises from the pile at the right, over it, and that pile shows at once the card under it.
+   Going up, the other way. */
 .council-deck__slot:is([data-step='previous'], [data-leave='previous']) {
-  --council-side: -1;
+  --council-step: -1;
 }
 
-@keyframes council-card-rises {
-  from {
-    transform: translateY(var(--council-edge-step)) scale(calc(1 - var(--council-edge-shrink)));
-  }
+.council-deck__slot[data-leave] {
+  animation: council-to-pile 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-@keyframes council-card-to-back {
-  0% {
-    z-index: 4;
-    transform: none;
-  }
-
-  45% {
-    z-index: 4;
-    transform: translateY(28%) scale(0.97);
-  }
-
-  50% {
-    z-index: 0;
-  }
-
-  100% {
-    z-index: 0;
-    opacity: var(--end, 1);
-    transform: translateY(calc(var(--to) * var(--council-edge-step)))
-      scale(calc(1 - var(--to) * var(--council-edge-shrink)));
-  }
+.council-deck__slot[data-step] {
+  animation: council-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes council-card-slides-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(var(--council-side, 1) * 24%));
-  }
+.council-deck__behind:is(
+    [data-side='after'][data-step='next'],
+    [data-side='before'][data-step='previous']
+  ) {
+  animation: council-pile-shows 130ms ease-out both;
 }
 
-@keyframes council-card-slides-out {
+.council-deck__behind:is(
+    [data-side='before'][data-step='next'],
+    [data-side='after'][data-step='previous']
+  ) {
+  animation: council-pile-lands 520ms linear both;
+}
+
+@keyframes council-to-pile {
+  75% {
+    opacity: 1;
+  }
+
   to {
     opacity: 0;
-    transform: translateX(calc(var(--council-side, 1) * -24%));
+    transform: translateX(calc(var(--council-step, 1) * -1 * var(--council-behind-x)))
+      rotate(calc(var(--council-step, 1) * -1 * var(--council-behind-turn)))
+      scale(var(--council-behind-scale));
+  }
+}
+
+@keyframes council-from-pile {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--council-step, 1) * var(--council-behind-x)))
+      rotate(calc(var(--council-step, 1) * var(--council-behind-turn)))
+      scale(var(--council-behind-scale));
+  }
+
+  10% {
+    opacity: 1;
+  }
+}
+
+@keyframes council-pile-lands {
+  0%,
+  60% {
+    opacity: 0;
+  }
+
+  90%,
+  100% {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-pile > *,
-  .council-deck__edge {
+  .council-pile > * {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
-    transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 }
 

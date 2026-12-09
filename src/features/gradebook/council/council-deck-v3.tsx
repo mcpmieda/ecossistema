@@ -591,15 +591,9 @@ function useOutcomeChangeV3(outcome: string | undefined) {
   return change;
 }
 
-/** How a card comes to the top or leaves it: to the back of the pile (a decided card, going down
- * the queue), or sliding to the side the queue goes. */
-type StepV3 = 'back' | 'next' | 'previous';
-type CardStyleV3 = CSSProperties & {
-  '--i'?: number;
-  '--d'?: number;
-  '--to'?: number;
-  '--end'?: number;
-};
+/** How a card comes to the top or leaves it: the way the queue goes. */
+type StepV3 = 'next' | 'previous';
+type CardStyleV3 = CSSProperties & { '--i'?: number; '--n'?: number };
 
 /** The card of the student under discussion, in the colour of what the Conselho decided (or of
  * what the room has just shown). The card leaving the top keeps its place among the pile's
@@ -612,7 +606,6 @@ function TopCardV3({
   className,
   step,
   leave,
-  to,
   onLanded,
 }: Readonly<{
   student: RelationalCouncilStudentV3;
@@ -622,10 +615,9 @@ function TopCardV3({
   className: string;
   /** How it came to the top. */
   step?: StepV3 | null;
-  /** How it leaves the top, and to which depth of the pile. */
+  /** How it leaves the top. */
   leave?: StepV3;
-  to?: number;
-  /** Its motion ended: at the back its edge shows from now on; to the side it is out of sight. */
+  /** Its motion ended: it is on the pile at the side, out of sight. */
   onLanded?: () => void;
 }>) {
   const shown = shownStudentV3(student, live);
@@ -636,8 +628,7 @@ function TopCardV3({
       className="council-deck__slot"
       data-step={leave ? undefined : (step ?? undefined)}
       data-leave={leave}
-      // Deeper than the pile shows, it goes out of sight.
-      style={{ '--i': 0, '--to': to, '--end': to && to > EDGES_V3 ? 0 : undefined } as CardStyleV3}
+      style={{ '--i': 0 } as CardStyleV3}
       inert={leave ? true : undefined}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget && leave) onLanded?.();
@@ -656,26 +647,6 @@ function TopCardV3({
       </article>
     </div>
   );
-}
-
-/** How many cards the pile shows behind the one on top, and how many of them still white. */
-const EDGES_V3 = 8;
-const WHITE_EDGES_V3 = 2;
-
-/** The cards behind the one on top, from the nearest: up to two still to be decided, white, then
- * the decided ones in their colours. The queue goes round as a pile whose top card goes to its
- * back, so the last one decided is the deepest. */
-export function pileEdgesV3(
-  queue: readonly RelationalCouncilStudentV3[],
-  position: number,
-  outcomeOf: (student: RelationalCouncilStudentV3) => OutcomeV3 | undefined = outcomeV3,
-): { readonly id: number; readonly outcome: OutcomeV3 | undefined }[] {
-  const behind = [...queue.slice(position + 1), ...queue.slice(0, Math.max(position, 0))].map(
-    (student) => ({ id: student.id, outcome: outcomeOf(student) }),
-  );
-  const white = behind.filter((edge) => !edge.outcome).slice(0, WHITE_EDGES_V3);
-  const decided = behind.filter((edge) => edge.outcome).slice(white.length - EDGES_V3);
-  return [...white, ...decided];
 }
 
 type PileDataV3 = {
@@ -698,18 +669,18 @@ function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
   const recorded = outcomeV3(student);
   return recorded === undefined || recorded === revealed ? revealed : undefined;
 }
-/** The colour of a student's card in the pile. */
+/** The colour of a student's card behind the one on top. */
 const pileOutcomeV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
   outcomeV3(shownStudentV3(student, liveOfV3(data, student)));
 type LeavingCardV3 = {
   readonly student: RelationalCouncilStudentV3;
   readonly live: LiveOutcomeV3 | undefined;
   readonly step: StepV3;
-  readonly to: number;
 };
 type MotionV3 = 'enter' | 'leave' | undefined;
 
-/** A class's pile: the card on top and, behind it, the edges of the cards under it. */
+/** A class's pile: the card on top and, behind it, fanned out, the student before it at the left
+ * and the one after it at the right, white or in the colour of what was decided. */
 function PileV3({
   data,
   motion,
@@ -725,18 +696,12 @@ function PileV3({
 }>) {
   const top = data.queue[data.position];
   if (!top) return null;
-  // A card going to the back is drawn as itself until it lands, then as its edge.
-  const backs = new Map(
-    cards
-      .filter((card) => card.step === 'back')
-      .map((card) => [card.student.id, outcomeV3(shownStudentV3(card.student, card.live))]),
-  );
-  const edges = pileEdgesV3(data.queue, data.position, (student) =>
-    backs.has(student.id) ? backs.get(student.id) : pileOutcomeV3(data, student),
-  )
-    .map((edge, index) => ({ ...edge, depth: index + 1 }))
-    .filter((edge) => !backs.has(edge.id))
-    .reverse();
+  const behind = (
+    [
+      ['before', data.queue[data.position - 1]],
+      ['after', data.queue[data.position + 1]],
+    ] as const
+  ).flatMap(([side, student]) => (student ? [{ side, student }] : []));
   const leaving = motion === 'leave';
   return (
     <div
@@ -744,13 +709,17 @@ function PileV3({
       data-motion={motion}
       aria-hidden={leaving || undefined}
       inert={leaving || undefined}
+      style={{ '--n': behind.length } as CardStyleV3}
     >
-      {edges.map((edge) => (
+      {behind.map(({ side, student }, index) => (
+        // A new student behind is a new card: it comes in with the step.
         <div
-          key={`e${edge.id}`}
-          className="council-deck__edge"
-          data-outcome={edge.outcome}
-          style={{ '--d': edge.depth, '--i': edge.depth } as CardStyleV3}
+          key={`${side}${student.id}`}
+          className="council-deck__behind"
+          data-side={side}
+          data-step={step ?? undefined}
+          data-outcome={pileOutcomeV3(data, student)}
+          style={{ '--i': index + 1 } as CardStyleV3}
           aria-hidden="true"
         />
       ))}
@@ -772,7 +741,6 @@ function PileV3({
           classId={data.classId}
           className={data.className}
           leave={card.step}
-          to={card.to}
           onLanded={() => onLanded?.(card.student.id)}
         />
       ))}
@@ -861,7 +829,7 @@ function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
 const reducedMotionV3 = () =>
   typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Long enough for the last card of a pile to finish leaving or coming in. */
-const SETTLE_MS_V3 = 950;
+const SETTLE_MS_V3 = 1200;
 
 type ViewV3 = {
   /** The class on screen, or `loading` while another is read. */
@@ -875,33 +843,28 @@ type ViewV3 = {
   readonly cards: readonly LeavingCardV3[];
 };
 
-/** Another student of the same class on top: how the card that was there leaves. */
+/** Another student of the same class on top: the card that was there goes to the pile at the
+ * left going down the queue, at the right going up, while the new one rises from the other. */
 function stepOfV3(before: PileDataV3, now: PileDataV3, cards: readonly LeavingCardV3[]) {
   const top = now.queue[now.position]!;
   const left = before.queue[before.position];
   if (!left || reducedMotionV3()) return { step: null, cards: [] };
   const at = now.queue.findIndex((student) => student.id === left.id);
-  const forward = at < now.position;
-  const live = liveOfV3(before, left);
-  const colour = outcomeV3(shownStudentV3(left, live));
-  let step: StepV3 = 'previous';
-  if (forward) step = colour ? 'back' : 'next';
-  const depth = pileEdgesV3(now.queue, now.position, (student) =>
-    student.id === left.id ? colour : pileOutcomeV3(now, student),
-  ).findIndex((edge) => edge.id === left.id);
+  const step: StepV3 = at < now.position ? 'next' : 'previous';
   return {
     step,
     cards: [
       ...cards.filter((card) => card.student.id !== top.id && card.student.id !== left.id),
-      { student: left, live, step, to: depth < 0 ? EDGES_V3 + 1 : depth + 1 },
+      { student: left, live: liveOfV3(before, left), step },
     ],
   };
 }
 
 /** The student under discussion as a card on top of its class's pile; under it, a dot for each
  * student of the queue shows where the Conselho is. Another student of the class: the card on
- * top goes to the back of the pile when decided, or slides away. Another class: the whole pile
- * leaves to the left and the new one comes in from the right; while it is read, a white card. */
+ * top goes to the pile at one side and the next rises from the other. Another class: the cards
+ * fall to the left one after the other and the new class's come in from the right the same way;
+ * while it is read, a white card. */
 export function StudentDeckV3({
   queue,
   position,
@@ -988,11 +951,12 @@ export function StudentDeckV3({
       ...current,
       cards: current.cards.filter((card) => card.student.id !== studentId),
     }));
-  // The pile on screen first, then the ones leaving, each with the key it had, so a pile that
-  // leaves is not drawn again.
+  // The piles leaving first, oldest first, and the pile on screen last, each with the key it
+  // had: no pile ever changes place among the others, since a pile moved in the page would start
+  // its motion again. The one on screen is drawn over them.
   const piles: { id: number; data: PileDataV3 | null; motion: MotionV3 }[] = [
-    { id: view.id, data: loading ? null : data, motion: view.enter ? 'enter' : undefined },
     ...view.layers.map((layer) => ({ ...layer, motion: 'leave' as const })),
+    { id: view.id, data: loading ? null : data, motion: view.enter ? 'enter' : undefined },
   ];
   return (
     <div className="council-stage">

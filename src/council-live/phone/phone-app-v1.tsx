@@ -162,7 +162,7 @@ function slideV1(apply: () => void) {
     });
 }
 /** How long the pile of the class before takes to leave. */
-const SWITCH_MS_V1 = 900;
+const SWITCH_MS_V1 = 1200;
 /** How many of the class's decided cards show their edge behind the one on top, as on the Centro
  * (its pile's edges but the white ones). */
 const PILE_V1 = 6;
