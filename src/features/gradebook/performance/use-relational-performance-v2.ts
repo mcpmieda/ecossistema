@@ -47,14 +47,19 @@ const storedFiltersV2 = z.object({
 });
 /** The reading always brings every situation; which ones are listed is chosen on screen. */
 const EVERY_STATUS_V2: PerformanceStatusV2[] = [null, 1, 2, 3, 4, 5, 7];
-/** What makes a reading of its own kind: another class or trimester changes only its content. */
-const READING_KIND_V2 = ['lens', 'mode', 'offerId'] as const;
 const filtersKeyV2 = (year: number) => `gradebook-performance-filters:${year}`;
 const parseFiltersV2 = (value: unknown) => {
   const parsed = storedFiltersV2.safeParse(value);
   return parsed.success ? (parsed.data as Filters) : null;
 };
 const readStoredFiltersV2 = (year: number) => readSessionViewV1(filtersKeyV2(year), parseFiltersV2);
+/** Whether the detail read is the step asked for: the same student, and the same component or
+ * the whole year. */
+function showsStepV2(detail: Detail, step: { studentId: number; offerId?: number }) {
+  if (detail.operation === 'student-detail')
+    return step.offerId === undefined && detail.row.student.id === step.studentId;
+  return detail.student.id === step.studentId && detail.offer.id === step.offerId;
+}
 export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = true) {
   const shared = useGradebookYear();
   const year = shared?.year ?? null;
@@ -90,6 +95,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const [offers, setOffers] = useState<PerformanceMatrixV2['offers']>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  // The step asked for in the open panel: until it arrives, the one before stays as placeholders.
+  const [detailFor, setDetailFor] = useState<{ studentId: number; offerId?: number } | null>(null);
   const detailTarget = useRef<{
     studentId: number;
     offerId?: number;
@@ -110,6 +117,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     detailTarget.current = null;
     gates.detail.invalidate();
     setDetail(null);
+    setDetailFor(null);
     setDetailOpen(false);
     setDetailFailure(null);
     setBusy((value) => ({ ...value, detail: false }));
@@ -335,14 +343,15 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       setFilters(selected);
       return;
     }
-    // Only a real context/filter change closes the detail. Another class or trimester of the same
-    // kind of reading keeps the one on screen until its own arrives; any other change clears it.
+    // Only a real context/filter change closes the detail. Another class, trimester, mode, lens or
+    // component keeps the reading on screen, as placeholders, until its own arrives: nothing on
+    // the page goes away meanwhile. Only the assessments with no component chosen read nothing.
     const loading = dashboardEnabled || forceDashboard;
     const keep =
       loading &&
       matrix !== null &&
       selected.classId !== null &&
-      READING_KIND_V2.every((key) => selected[key] === filters[key]);
+      (selected.lens !== 'assessments' || selected.offerId !== null);
     setFilters(selected);
     closeDetail();
     gates.matrix.invalidate();
@@ -360,7 +369,9 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       mode: dashboardEnabled ? filters.mode : ('regular' as const),
     };
     detailTarget.current = target;
-    setDetail(null);
+    // A new panel starts empty; another step of the open one keeps the step before on screen.
+    if (!detailOpen) setDetail(null);
+    setDetailFor({ studentId, offerId });
     setDetailOpen(true);
     await readDetail(target);
   }
@@ -389,6 +400,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     offers,
     detail,
     detailOpen,
+    /** The detail on screen is the step before the one asked for, still on its way. */
+    detailHeld: detail !== null && detailFor !== null && !showsStepV2(detail, detailFor),
     busy,
     held,
     failure,

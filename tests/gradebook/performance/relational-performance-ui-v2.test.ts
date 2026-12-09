@@ -640,6 +640,32 @@ describe('real shell, shared year and rendered performance journey', () => {
       lens: 'quantitative',
     });
   });
+  it('keeps the grades in place while the recovery marks are read, then fills them', async () => {
+    const original = mock.getMockImplementation()!;
+    const held: { release?: () => void } = {};
+    mock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'dashboard' && body.mode === 'recovery')
+        await new Promise<void>((resolve) => {
+          held.release = resolve;
+        });
+      return original(url, init);
+    });
+    await loaded();
+    const grid = host.querySelector('[aria-label="Matriz de Desempenho"]');
+    expect(grid).not.toBeNull();
+    const panel = () => grid?.closest('.performance-lens-panel');
+    await click('Recuperação');
+    await waitFor(() => held.release !== undefined);
+    // Another mode of the same class: nothing goes away while it is read.
+    expect(host.querySelector('[aria-label="Matriz de Desempenho"]')).toBe(grid);
+    expect(panel()?.hasAttribute('data-held')).toBe(true);
+    await act(async () => held.release!());
+    await waitFor(() => panel()?.hasAttribute('data-held') === false);
+    expect(requests.filter((value) => value.operation === 'dashboard').at(-1)).toMatchObject({
+      mode: 'recovery',
+    });
+  });
   it('does not leave the class before on screen when the other class cannot be read', async () => {
     const held = secondClass('dashboard', true);
     await loaded();

@@ -994,7 +994,10 @@ export function RelationalPerformancePageV2({
         }}
       >
         <Drawer.Content placement="right">
-          <Drawer.Dialog className="performance-detail-drawer w-full max-w-full sm:w-[min(52rem,90vw)]">
+          <Drawer.Dialog
+            className="performance-detail-drawer w-full max-w-full sm:w-[min(52rem,90vw)]"
+            data-held={state.detailHeld || undefined}
+          >
             <Drawer.CloseTrigger aria-label="Fechar detalhe" className="performance-detail-close" />
             {/* Back to the screen behind (or to the indicator list it came from), at the top so it is
                 always in reach without scrolling the detail. */}

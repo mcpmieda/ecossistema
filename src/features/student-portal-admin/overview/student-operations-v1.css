@@ -518,3 +518,15 @@
     animation: none;
   }
 }
+
+/* Other filters of the audit on their way: the events on screen stay, their words as
+   placeholders, so the table does not go and come back. */
+.pa-audit-results[data-held] :is(td, td *) {
+  color: transparent;
+}
+
+.pa-audit-results[data-held] td > * {
+  border-radius: 0.4rem;
+  background: var(--surface-secondary);
+  animation: var(--animate-pulse);
+}

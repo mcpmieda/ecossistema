@@ -1492,3 +1492,17 @@
 .performance-control__perspectives .tabs__tab[data-selected='true'] {
   font-weight: 650;
 }
+
+/* Another step of the student's panel on its way: the step before stays, its labels still and
+   only its data (the cells, the marks) as placeholders, so the panel does not empty and fill
+   again. */
+.performance-detail-drawer[data-held] .drawer__body td {
+  color: transparent;
+}
+
+.performance-detail-drawer[data-held] .drawer__body :is(td .performance-grade, td .chip) {
+  border-color: transparent;
+  background: var(--surface-secondary);
+  color: transparent;
+  animation: var(--animate-pulse);
+}

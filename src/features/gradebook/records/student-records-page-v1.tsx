@@ -1,7 +1,7 @@
 import './student-records-v1.css';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { Alert, Button, Checkbox, ProgressBar, SearchField } from '@heroui/react';
+import { Alert, Button, Checkbox, ProgressBar, SearchField, Skeleton } from '@heroui/react';
 import { Printer } from 'lucide-react';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
@@ -198,12 +198,214 @@ function StudentRowsV1({
     </ul>
   );
 }
+/** Printing the sheet on top, or the batch: the students chosen, else all those listed. */
+function PrintButtonsV1({
+  current,
+  batch,
+  reading,
+  busy,
+  onPrint,
+}: Readonly<{
+  current: StudentSheetV1 | undefined;
+  batch: readonly StudentSheetV1[];
+  reading: boolean;
+  busy: boolean;
+  onPrint: (sheets: readonly StudentSheetV1[]) => void;
+}>) {
+  return (
+    <div className="records-bar__print">
+      <Button
+        size="sm"
+        variant="primary"
+        isDisabled={!current || busy}
+        onPress={() => current && onPrint([current])}
+      >
+        <Printer className="size-4" />
+        Imprimir ficha
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        isDisabled={!batch.length || busy}
+        onPress={() => onPrint(batch)}
+      >
+        <Printer className="size-4" />
+        {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}
+      </Button>
+    </div>
+  );
+}
+/** The situations of the classes on screen, to list only some; while a class is read, as many
+ * placeholders as the class before had, so the card keeps its height. */
+function SituationsV1({
+  counts,
+  groups,
+  reading,
+  placeholders,
+  onToggle,
+}: Readonly<{
+  counts: readonly (readonly [string, number])[];
+  groups: ReadonlySet<string>;
+  reading: boolean;
+  placeholders: number;
+  onToggle: (group: string) => void;
+}>) {
+  return (
+    <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
+      {reading
+        ? Array.from({ length: placeholders }, (_, index) => (
+            <Skeleton key={index} className="records-chip records-chip--skeleton" />
+          ))
+        : null}
+      {counts.map(([group, count]) => (
+        <button
+          key={group}
+          type="button"
+          className="records-chip"
+          data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
+          aria-pressed={groups.has(group)}
+          title={group}
+          onClick={() => onToggle(group)}
+        >
+          <span>{group}</span>
+          <b>{count}</b>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+/** The students' lines while the class is read: as tall as theirs, so nothing moves when they come. */
+function StudentRowsSkeletonV1() {
+  return (
+    <ul aria-hidden="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <li key={index} className="records-row records-row--skeleton">
+          <Skeleton className="records-row__check-skeleton" />
+          <span className="records-row__open">
+            <Skeleton className="pa-student-avatar rounded-full" />
+            <span className="records-row__text">
+              <Skeleton className="records-row__name-skeleton" />
+              <Skeleton className="records-row__detail-skeleton" />
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 const batchLabelV1 = (chosen: number, listed: number) =>
   chosen ? `${chosen} de ${listed} no lote` : `Todos os ${listed} no lote`;
+/** The whole list in the batch, or the students chosen: how many, and a box for all of them. */
+function BatchHeadV1({
+  chosen,
+  listed,
+  reading,
+  onAll,
+}: Readonly<{ chosen: number; listed: number; reading: boolean; onAll: (all: boolean) => void }>) {
+  return (
+    <div className="records-list__head">
+      <Checkbox
+        isSelected={chosen === listed && listed > 0}
+        isIndeterminate={chosen > 0 && chosen < listed}
+        isDisabled={!listed}
+        onChange={onAll}
+      >
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+          {reading ? (
+            <Skeleton className="records-list__label-skeleton" />
+          ) : (
+            <span>{batchLabelV1(chosen, listed)}</span>
+          )}
+        </Checkbox.Content>
+      </Checkbox>
+    </div>
+  );
+}
 /** How the search in the other classes goes: still reading, or some class could not be read. */
 function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; missed: boolean }>) {
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
+}
+/** Reading every class: a thin line over the card's top edge, which moves nothing on the page. */
+function ReadingProgressV1({ total, waiting }: Readonly<{ total: number; waiting: number }>) {
+  if (total <= 1 || !waiting) return null;
+  return (
+    <ProgressBar
+      className="records-progress"
+      aria-label="Lendo as turmas"
+      value={total - waiting}
+      maxValue={total}
+    >
+      <ProgressBar.Track>
+        <ProgressBar.Fill />
+      </ProgressBar.Track>
+    </ProgressBar>
+  );
+}
+/** How many students each situation has, in the classes on screen (a situation chosen stays). */
+function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySet<string>) {
+  const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
+  for (const sheet of sheets) {
+    const group = groupOfV1(sheet.student.situation);
+    result.set(group, (result.get(group) ?? 0) + 1);
+  }
+  return [...result].filter(([group, count]) => count > 0 || groups.has(group));
+}
+
+/** While a class is read, as many situations as the class before had: the card keeps its height. */
+function useSituationsBeforeV1(reading: boolean, shown: number) {
+  const [before, setBefore] = useState(2);
+  useEffect(() => {
+    if (!reading && shown) setBefore(shown);
+  }, [reading, shown]);
+  return before;
+}
+
+/** Whether a student is listed: of a situation chosen (or any), and with the name searched. */
+function listedV1(sheet: StudentSheetV1, groups: ReadonlySet<string>, wanted: string) {
+  return (
+    (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
+    (!wanted || plainV1(sheet.student.name).includes(wanted))
+  );
+}
+/** A search in one class: the students found in the other classes, under it, as they are read. */
+function OtherClassesV1({
+  sheets,
+  current,
+  picked,
+  searching,
+  missed,
+  onOpen,
+  onToggle,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  current: StudentSheetV1 | undefined;
+  picked: ReadonlySet<string>;
+  searching: boolean;
+  missed: boolean;
+  onOpen: (key: string) => void;
+  onToggle: (key: string) => void;
+}>) {
+  if (!sheets.length && !searching && !missed) return null;
+  return (
+    <>
+      <p className="records-list__group">
+        Outras turmas
+        <SearchStateV1 searching={searching} missed={missed} />
+      </p>
+      <StudentRowsV1
+        sheets={sheets}
+        current={current}
+        picked={picked}
+        withClass
+        onOpen={onOpen}
+        onToggle={onToggle}
+      />
+    </>
+  );
 }
 /** The sheet on top; behind it, fanned out, the students before it at the left and after it at
  * the right. While the class is read, a blank sheet holds its place: nothing moves when it comes. */
@@ -224,7 +426,16 @@ function SheetPileV1({
       <output className="records-preview">
         <span className="sr-only">Lendo as fichas</span>
         <div className="records-preview__paper">
-          <div className="record-page" />
+          {/* The sheet's parts in place while they are read: the letterhead, the student, the
+              grades, the chart and the attendance. */}
+          <div className="record-page records-sheet-skeleton" aria-hidden="true">
+            <Skeleton className="records-sheet-skeleton__band" />
+            <Skeleton className="records-sheet-skeleton__title" />
+            <Skeleton className="records-sheet-skeleton__student" />
+            <Skeleton className="records-sheet-skeleton__grades" />
+            <Skeleton className="records-sheet-skeleton__chart" />
+            <Skeleton className="records-sheet-skeleton__attendance" />
+          </div>
         </div>
       </output>
     );
@@ -320,23 +531,16 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
 
-  // How many students each situation has, in the classes on screen.
-  const counts = useMemo(() => {
-    const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
-    for (const sheet of state.sheets) {
-      const group = groupOfV1(sheet.student.situation);
-      result.set(group, (result.get(group) ?? 0) + 1);
-    }
-    return [...result].filter(([group, count]) => count > 0 || groups.has(group));
-  }, [state.sheets, groups]);
+  const counts = useMemo(() => situationCountsV1(state.sheets, groups), [state.sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
-    const matches = (sheet: StudentSheetV1) =>
-      (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
-      (!wanted || plainV1(sheet.student.name).includes(wanted));
+    const matches = (sheet: StudentSheetV1) => listedV1(sheet, groups, wanted);
     return [state.sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [state.sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
+  // The class still on its way, with nothing of it on screen yet: its parts wait as placeholders.
+  const reading = state.waiting > 0 && state.sheets.length === 0;
+  const situationsBefore = useSituationsBeforeV1(reading, counts.length);
   const position = current ? shown.indexOf(current) : -1;
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
@@ -379,56 +583,23 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         )}
 
         <div className="records-side">
-          {state.total > 1 && state.waiting ? (
-            <ProgressBar
-              className="records-progress"
-              aria-label="Lendo as turmas"
-              value={state.total - state.waiting}
-              maxValue={state.total}
-            >
-              <ProgressBar.Track>
-                <ProgressBar.Fill />
-              </ProgressBar.Track>
-            </ProgressBar>
-          ) : null}
+          <ReadingProgressV1 total={state.total} waiting={state.waiting} />
           <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
-            <fieldset className="records-situations" aria-label="Situação">
-              {counts.map(([group, count]) => (
-                <button
-                  key={group}
-                  type="button"
-                  className="records-chip"
-                  data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
-                  aria-pressed={groups.has(group)}
-                  title={group}
-                  onClick={() => setGroups(toggleV1(groups, group))}
-                >
-                  <span>{group}</span>
-                  <b>{count}</b>
-                </button>
-              ))}
-            </fieldset>
-            <div className="records-bar__print">
-              <Button
-                size="sm"
-                variant="primary"
-                isDisabled={!current || printing !== null}
-                onPress={() => current && setPrinting([current])}
-              >
-                <Printer className="size-4" />
-                Imprimir ficha
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                isDisabled={!batch.length || printing !== null}
-                onPress={() => setPrinting(batch)}
-              >
-                <Printer className="size-4" />
-                Imprimir lote · {batch.length}
-              </Button>
-            </div>
+            <SituationsV1
+              counts={counts}
+              groups={groups}
+              reading={reading}
+              placeholders={situationsBefore}
+              onToggle={(group) => setGroups(toggleV1(groups, group))}
+            />
+            <PrintButtonsV1
+              current={current}
+              batch={batch}
+              reading={reading}
+              busy={printing !== null}
+              onPrint={setPrinting}
+            />
           </div>
 
           {state.selected === null ? null : (
@@ -440,23 +611,15 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
-              <div className="records-list__head">
-                <Checkbox
-                  isSelected={chosen.length === shown.length && shown.length > 0}
-                  isIndeterminate={chosen.length > 0 && chosen.length < shown.length}
-                  isDisabled={!shown.length}
-                  onChange={(all) => setPicked(all ? new Set(shown.map(sheetKeyV1)) : new Set())}
-                >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <span>{batchLabelV1(chosen.length, shown.length)}</span>
-                  </Checkbox.Content>
-                </Checkbox>
-              </div>
+              <BatchHeadV1
+                chosen={chosen.length}
+                listed={shown.length}
+                reading={reading}
+                onAll={(all) => setPicked(all ? new Set(shown.map(sheetKeyV1)) : new Set())}
+              />
               <div className="records-list__rows">
                 {apart ? <p className="records-list__group">{classLabel}</p> : null}
+                {reading ? <StudentRowsSkeletonV1 /> : null}
                 <StudentRowsV1
                   sheets={listed}
                   current={current}
@@ -465,21 +628,16 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                   onOpen={open}
                   onToggle={toggleInBatch}
                 />
-                {apart && (elsewhere.length || state.searching || state.missed) ? (
-                  <>
-                    <p className="records-list__group">
-                      Outras turmas
-                      <SearchStateV1 searching={state.searching > 0} missed={state.missed > 0} />
-                    </p>
-                    <StudentRowsV1
-                      sheets={elsewhere}
-                      current={current}
-                      picked={picked}
-                      withClass
-                      onOpen={open}
-                      onToggle={toggleInBatch}
-                    />
-                  </>
+                {apart ? (
+                  <OtherClassesV1
+                    sheets={elsewhere}
+                    current={current}
+                    picked={picked}
+                    searching={state.searching > 0}
+                    missed={state.missed > 0}
+                    onOpen={open}
+                    onToggle={toggleInBatch}
+                  />
                 ) : null}
               </div>
             </aside>

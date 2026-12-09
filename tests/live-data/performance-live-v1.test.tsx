@@ -24,10 +24,18 @@ beforeEach(() => {
   mocks.read.mockReset();
   mocks.dashboard.mockReset();
   mocks.clear.mockReset();
-  mocks.read.mockImplementation(async (request: { operation: string }) =>
-    request.operation === 'classes'
-      ? { state: 'ready', operation: 'classes', classes: [], nextOffset: null }
-      : { state: 'ready', operation: request.operation },
+  mocks.read.mockImplementation(
+    async (request: { operation: string; studentId?: number; offerId?: number }) =>
+      request.operation === 'classes'
+        ? { state: 'ready', operation: 'classes', classes: [], nextOffset: null }
+        : {
+            state: 'ready',
+            operation: request.operation,
+            // Which step the detail is: the student asked for, and the component when there is one.
+            row: { student: { id: request.studentId } },
+            student: { id: request.studentId },
+            offer: { id: request.offerId },
+          },
   );
   mocks.dashboard.mockResolvedValue(snapshot('first'));
 });
