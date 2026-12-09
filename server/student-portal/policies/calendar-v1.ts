@@ -332,6 +332,18 @@ export function mayDiscloseFinalV1(
   );
 }
 
+/** The annual situation the student sees: all of it once final; before that, the result before
+ * the recoveries with the 3º trimestre, except the regimento's, which "Antes da recuperação" alone
+ * shows, whatever trimester is shown (owner, 09/12/2026). */
+function profileSituationV1(
+  situation: SelfResponseV1['profile']['annualSituation'],
+  shows: { readonly final: boolean; readonly beforeRecovery: boolean; readonly withT3: boolean },
+) {
+  if (situation === undefined || shows.final) return situation;
+  if (situation === 'failed-repeat') return shows.beforeRecovery ? situation : undefined;
+  return shows.withT3 ? earlyAnnualSituationV1(situation) : undefined;
+}
+
 /** Filters an already published projection; it never promotes an unpublished academic fact. */
 export function applyPublishedVisibilityV1(
   input: SelfResponseV1,
@@ -386,7 +398,11 @@ export function applyPublishedVisibilityV1(
   const { annualSituation: ownSituation, regimentLimit, ...profile } = projection.profile;
   const annualSituation =
     accessOn && projection.profile.academicState !== 'assisted'
-      ? shown(ownSituation, earlyAnnualSituationV1)
+      ? profileSituationV1(ownSituation, {
+          final,
+          beforeRecovery: value.calendar.finalWithT3 === true,
+          withT3: early,
+        })
       : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
