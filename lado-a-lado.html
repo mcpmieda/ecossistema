@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Preview · Centro e celular</title>
+    <!-- Local preview only (npm run dev:admin-preview opens here): the Centro and a teacher's
+         phone side by side, the phone following the room the Centro opened. Never built. -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #e9ebf2;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        gap: 16px;
+        padding: 12px;
+        box-sizing: border-box;
+      }
+      .centro {
+        flex: 1;
+        border: 0;
+        border-radius: 12px;
+        background: #fff;
+      }
+      .side {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .phone {
+        width: 375px;
+        height: 760px;
+        border: 10px solid #1d1f2b;
+        border-radius: 36px;
+        background: #fff;
+      }
+      .toggle {
+        padding: 6px 14px;
+        border: 1px solid #c9ccd8;
+        border-radius: 999px;
+        background: #fff;
+        color: #1d1f2b;
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+      }
+      body[data-phone='hidden'] .phone {
+        display: none;
+      }
+      body[data-phone='hidden'] .side {
+        justify-content: flex-start;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe class="centro" src="/adm-preview.html#/banco-de-notas?area=council" title="Centro"></iframe>
+    <div class="side">
+      <button class="toggle" id="toggle" type="button"></button>
+      <iframe class="phone" id="phone" title="Celular do professor"></iframe>
+    </div>
+    <script>
+      const phone = document.getElementById('phone');
+      const toggle = document.getElementById('toggle');
+
+      // Hide or show the phone; the choice stays for the next time.
+      const show = (hidden) => {
+        document.body.dataset.phone = hidden ? 'hidden' : 'shown';
+        toggle.textContent = hidden ? 'Mostrar celular' : 'Ocultar celular';
+        try {
+          localStorage.setItem('preview-phone-hidden', hidden ? '1' : '');
+        } catch {}
+      };
+      let hidden = false;
+      try {
+        hidden = localStorage.getItem('preview-phone-hidden') === '1';
+      } catch {}
+      show(hidden);
+      toggle.addEventListener('click', () => show(document.body.dataset.phone !== 'hidden'));
+
+      // The phone follows the room the Centro has open (Iniciar votação): a new room, a new link.
+      const waiting = `<p style="font:15px system-ui;color:#555;text-align:center;margin-top:45%">
+        Inicie a votação no Centro<br />e o celular entra na sala.</p>`;
+      let code = null;
+      phone.srcdoc = waiting;
+      async function follow() {
+        const answer = await fetch('/api/gradebook/council-live', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ operation: 'mine' }),
+        })
+          .then((response) => response.json())
+          .catch(() => null);
+        const now = answer?.state === 'ready' ? (answer.room?.code ?? null) : null;
+        if (now !== code) {
+          code = now;
+          if (now) {
+            phone.removeAttribute('srcdoc');
+            phone.src = `/conselho.html#${now}`;
+          } else phone.srcdoc = waiting;
+        }
+        setTimeout(follow, 3000);
+      }
+      follow();
+    </script>
+  </body>
+</html>

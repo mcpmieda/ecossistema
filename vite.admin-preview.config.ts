@@ -42,8 +42,22 @@ function localPreviewPhotos(): Plugin {
   };
 }
 
+/** The preview opens on the Centro and a teacher's phone side by side (lado-a-lado.html). */
+function sideBySideHome(): Plugin {
+  return {
+    name: 'side-by-side-home',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url !== '/') return next();
+        response.writeHead(302, { Location: '/lado-a-lado.html' }).end();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    sideBySideHome(),
     localPreviewPhotos(),
     admPreviewGradebookV1(),
     react(),
