@@ -341,7 +341,9 @@
   html.record-printing .record-print--reports {
     page: report-sheet;
   }
+  /* Square corners on paper. */
   .record-print--reports .report-page {
+    border-radius: 0;
     width: 198mm;
     height: 68mm;
     margin-bottom: 4mm;
