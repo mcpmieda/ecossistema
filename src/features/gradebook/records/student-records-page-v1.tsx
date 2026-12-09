@@ -329,6 +329,13 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
 }
+/** Whether a student is listed: of a situation chosen (or any), and with the name searched. */
+function listedV1(sheet: StudentSheetV1, groups: ReadonlySet<string>, wanted: string) {
+  return (
+    (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
+    (!wanted || plainV1(sheet.student.name).includes(wanted))
+  );
+}
 /** A search in one class: the students found in the other classes, under it, as they are read. */
 function OtherClassesV1({
   sheets,
@@ -499,9 +506,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     return [...result].filter(([group, count]) => count > 0 || groups.has(group));
   }, [state.sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
-    const matches = (sheet: StudentSheetV1) =>
-      (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
-      (!wanted || plainV1(sheet.student.name).includes(wanted));
+    const matches = (sheet: StudentSheetV1) => listedV1(sheet, groups, wanted);
     return [state.sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [state.sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
