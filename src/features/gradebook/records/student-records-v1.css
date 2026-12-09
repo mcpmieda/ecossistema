@@ -461,6 +461,10 @@
   .records-classes {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* "Todas" on a line of its own, so each grade's classes share a line, as in the Desempenho. */
+  .records-classes > .records-chip--all {
+    grid-column: 1 / -1;
+  }
   .records-situations,
   .records-bar__print {
     grid-template-columns: minmax(0, 1fr);
