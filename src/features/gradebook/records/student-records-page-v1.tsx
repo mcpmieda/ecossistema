@@ -329,6 +329,25 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
 }
+/** How many students each situation has, in the classes on screen (a situation chosen stays). */
+function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySet<string>) {
+  const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
+  for (const sheet of sheets) {
+    const group = groupOfV1(sheet.student.situation);
+    result.set(group, (result.get(group) ?? 0) + 1);
+  }
+  return [...result].filter(([group, count]) => count > 0 || groups.has(group));
+}
+
+/** While a class is read, as many situations as the class before had: the card keeps its height. */
+function useSituationsBeforeV1(reading: boolean, shown: number) {
+  const [before, setBefore] = useState(2);
+  useEffect(() => {
+    if (!reading && shown) setBefore(shown);
+  }, [reading, shown]);
+  return before;
+}
+
 /** Whether a student is listed: of a situation chosen (or any), and with the name searched. */
 function listedV1(sheet: StudentSheetV1, groups: ReadonlySet<string>, wanted: string) {
   return (
@@ -496,28 +515,16 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
 
-  // How many students each situation has, in the classes on screen.
-  const counts = useMemo(() => {
-    const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
-    for (const sheet of state.sheets) {
-      const group = groupOfV1(sheet.student.situation);
-      result.set(group, (result.get(group) ?? 0) + 1);
-    }
-    return [...result].filter(([group, count]) => count > 0 || groups.has(group));
-  }, [state.sheets, groups]);
+  const counts = useMemo(() => situationCountsV1(state.sheets, groups), [state.sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
     const matches = (sheet: StudentSheetV1) => listedV1(sheet, groups, wanted);
     return [state.sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [state.sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
-  // The class still on its way, with nothing of it on screen yet: its parts wait as placeholders,
-  // the situations as many as the class before had, so the card keeps its height.
+  // The class still on its way, with nothing of it on screen yet: its parts wait as placeholders.
   const reading = state.waiting > 0 && state.sheets.length === 0;
-  const [situationsBefore, setSituationsBefore] = useState(2);
-  useEffect(() => {
-    if (!reading && counts.length) setSituationsBefore(counts.length);
-  }, [reading, counts.length]);
+  const situationsBefore = useSituationsBeforeV1(reading, counts.length);
   const position = current ? shown.indexOf(current) : -1;
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
