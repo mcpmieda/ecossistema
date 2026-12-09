@@ -532,3 +532,24 @@
 .pa-policy-edit-bar__note {
   flex: 1 1 18rem;
 }
+
+/* Another scope chosen: its policies are read out of sight while the scope before stays in its
+   place, locked, with only its values (switches, choices, dates, chips) as placeholders; the cards,
+   titles and labels stay still. The wrappers add no box of their own. */
+.pa-settings-now,
+.pa-settings-before {
+  display: contents;
+}
+.pa-settings-next {
+  display: none;
+}
+.pa-settings-before[data-held]
+  :is(.switch__control, .select__trigger, .date-input-group, .chip, .pa-access-status-next) {
+  border-color: transparent;
+  background: var(--surface-secondary);
+  color: transparent;
+  animation: var(--animate-pulse);
+}
+.pa-settings-before[data-held] :is(.switch__thumb, .select__trigger *, .date-input-group *) {
+  visibility: hidden;
+}

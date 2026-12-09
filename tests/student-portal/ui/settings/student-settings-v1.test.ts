@@ -229,6 +229,40 @@ describe('administrative settings UI', () => {
     expect(screen.getByText(/Turmas e alunos podem ter a própria chave/u)).toBeTruthy();
     expect(screen.queryByText('Padrão da escola')).toBeNull();
   });
+  it('keeps the scope before on screen, locked, while another scope is read', async () => {
+    let resolve!: (value: Response) => void;
+    const client = createPortalAdminClientV1({
+      fetch: async (_path, init) => {
+        const query: AdminQueryV1 = JSON.parse(String(init.body));
+        if (query.scope.kind === 'class')
+          return new Promise<Response>((done) => {
+            resolve = done;
+          });
+        return json({ ...base, state: 'settings', settings: settingsFixtureV1() });
+      },
+    });
+    const view = render(
+      createElement(StudentSettingsV1, { client, scope: SETTINGS_SCHOOL_V1, canWrite: true }),
+    );
+    await ready();
+    const heading = screen.getAllByRole('heading', { name: 'Entrada no Portal' })[0]!;
+    view.rerender(
+      createElement(StudentSettingsV1, { client, scope: SETTINGS_CLASS_V1, canWrite: true }),
+    );
+    await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
+    // The school's cards stay where they were, locked, with no loading line in their place.
+    expect(heading.isConnected).toBe(true);
+    expect(heading.closest('.pa-settings-before[inert]')).not.toBeNull();
+    // The new scope is read out of sight (the page's styles hide it): its loading line too.
+    expect(
+      screen.getByText('Carregando configurações').closest('.pa-settings-next'),
+    ).not.toBeNull();
+    await act(async () => {
+      resolve(json({ ...base, state: 'settings', settings: settingsFixtureV1(SETTINGS_CLASS_V1) }));
+    });
+    await vi.waitFor(() => expect(heading.isConnected).toBe(false));
+    expect(document.querySelector('.pa-settings-before')).toBeNull();
+  });
   it('has no editing or dangerous preview for a read-only operator, and no invented settings on failure', async () => {
     const mock = setup(settingsFixtureV1());
     const view = render(createElement(StudentSettingsV1, { ...mock.props, canWrite: false }));

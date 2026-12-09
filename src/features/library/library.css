@@ -853,3 +853,24 @@ button.lib-row:hover {
   align-items: end;
   gap: 0.5rem;
 }
+
+/* A list read again for another filter or class: it keeps its place and its headers, and only its
+   data turn into placeholders until the new reading arrives. */
+/* The wrapper of a block adds no box of its own. */
+.lib-held--wrap {
+  display: contents;
+}
+.lib-held[data-held] :is(td, .lib-row, .lib-book__open, .lib-class__row:not(.lib-class__head)),
+.lib-held[data-held] > p {
+  color: transparent;
+}
+.lib-held[data-held]
+  :is(td > *, .lib-row > *, .lib-book__open > *, .lib-class__row:not(.lib-class__head) > *),
+.lib-held[data-held] > p {
+  border-radius: 0.4rem;
+  background: var(--surface-secondary);
+  animation: var(--animate-pulse);
+}
+.lib-held[data-held] img {
+  visibility: hidden;
+}

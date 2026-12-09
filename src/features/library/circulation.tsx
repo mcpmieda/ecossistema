@@ -49,7 +49,7 @@ function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>)
   const { version } = useLibrary();
   const [classId, setClassId] = useState<string | null>(null);
   const classes = useLoad<ClassRow[]>('classes', version);
-  const { data } = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version);
+  const { data, held } = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version, true);
   return (
     <div className="grid gap-1">
       <Choice
@@ -59,7 +59,11 @@ function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>)
         onChange={setClassId}
       />
       {data && (
-        <ul className="lib-rows lib-rows--scroll">
+        <ul
+          className="lib-rows lib-rows--scroll lib-held"
+          data-held={held || undefined}
+          inert={held}
+        >
           {data.students.map((student) => (
             <li key={student.uid}>
               <button

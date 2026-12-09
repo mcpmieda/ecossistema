@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Button, Card, Chip, Label, ListBox, Modal, Select, Spinner } from '@heroui/react';
 import { GRADE_LABELS_V1 } from './grades-agenda-v1';
 import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
@@ -792,9 +800,15 @@ function SettingsScopeV1({
   onCommitted,
   onOpenCustomization,
   initialCategory,
-}: StudentSettingsPropsV1) {
+  onSettled,
+}: StudentSettingsPropsV1 & { readonly onSettled?: () => void }) {
   const [fixedScope] = useState(() => ({ ...scope }));
   const [load, setLoad] = useState<PortalLoadStateV1<EffectiveSettingsV1>>({ state: 'idle' });
+  // Read (or failed): a scope shown in the place of the one before can take its place.
+  const settled = load.state === 'ready' || load.state === 'error';
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
   const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
   const [review, setReview] = useState<ReviewV1 | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -981,9 +995,41 @@ function SettingsScopeV1({
     </section>
   );
 }
-/** The scope key remounts before paint: stale data/drafts/previews cannot flash in a new scope. */
+/** Each scope has its own instance (its data, drafts and previews never pass to another). Another
+ * scope chosen is read out of sight while the one before stays on screen, locked and with its data
+ * as placeholders; once read, it takes its place: nothing goes away meanwhile. */
 export function StudentSettingsV1(props: StudentSettingsPropsV1) {
+  const key = settingsScopeKeyV1(props.scope) + ':' + props.canWrite;
+  const last = useRef({ key, props });
+  const [kept, setKept] = useState<{ key: string; props: StudentSettingsPropsV1 } | null>(null);
+  // The scope drawn so far stays while the new one is read (the first one kept, when the choice
+  // changes again before it is read); back to the scope kept, it is simply that one again.
+  if (last.current.key !== key && kept === null) setKept(last.current);
+  if (kept?.key === key) setKept(null);
+  useLayoutEffect(() => {
+    last.current = { key, props };
+  });
+  const settle = useCallback(() => setKept(null), []);
+  const shown = kept && kept.key !== key ? [kept, { key, props }] : [{ key, props }];
   return (
-    <SettingsScopeV1 key={settingsScopeKeyV1(props.scope) + ':' + props.canWrite} {...props} />
+    <>
+      {shown.map((item) => {
+        const before = item.key !== key;
+        let place = 'pa-settings-now';
+        if (before) place = 'pa-settings-before';
+        else if (shown.length > 1) place = 'pa-settings-next';
+        return (
+          <div
+            key={item.key}
+            className={place}
+            data-held={before || undefined}
+            inert={before}
+            aria-hidden={place === 'pa-settings-next' || undefined}
+          >
+            <SettingsScopeV1 {...item.props} onSettled={before ? undefined : settle} />
+          </div>
+        );
+      })}
+    </>
   );
 }

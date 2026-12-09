@@ -110,6 +110,16 @@ export function Problem({ message }: Readonly<{ message?: string | null }>) {
   );
 }
 
+/** A list read again for another filter or class: the one before stays, its data as placeholders
+ * and not to be acted on, until the new one arrives. */
+export function Held({ held, children }: Readonly<{ held: boolean; children: ReactNode }>) {
+  return (
+    <div className="lib-held lib-held--wrap" data-held={held || undefined} inert={held}>
+      {children}
+    </div>
+  );
+}
+
 /** Shown only when the wait is long enough to notice: a quick answer does not flash it. */
 export function Loading({ label = 'Carregando…' }: Readonly<{ label?: string }>) {
   const [late, setLate] = useState(false);

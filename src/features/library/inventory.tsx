@@ -9,7 +9,16 @@ import {
 } from '../../../shared/library/library';
 import { api, errorText, useLoad } from './api';
 import { Scanner } from './scanner';
-import { Choice, ConditionPicker, Loading, plural, Problem, StatusChip, useLibrary } from './ui';
+import {
+  Choice,
+  ConditionPicker,
+  Held,
+  Loading,
+  plural,
+  Problem,
+  StatusChip,
+  useLibrary,
+} from './ui';
 
 type Item = {
   id: number;
@@ -40,9 +49,10 @@ export function InventorySection() {
   const [place, setPlace] = useState<string | null>(null);
   const [step, setStep] = useState<'choose' | 'check' | 'end'>('choose');
   const key = place ?? 'all';
-  const { data, error, loading } = useLoad<Item[]>(
+  const { data, error, loading, held } = useLoad<Item[]>(
     `inventory${place ? '?place=' + place : ''}`,
     version,
+    true,
   );
   const [marks, setMarks] = useState<Marks>({});
   const [scanning, setScanning] = useState(false);
@@ -127,10 +137,12 @@ export function InventorySection() {
                 setPlace(value);
               }}
             />
-            <p className="text-sm text-muted">
-              {plural(shelf, 'livro', 'livros')} para conferir
-              {begun && ` · ${found} já ${found === 1 ? 'achado' : 'achados'}`}
-            </p>
+            <Held held={held}>
+              <p className="text-sm text-muted">
+                {plural(shelf, 'livro', 'livros')} para conferir
+                {begun && ` · ${found} já ${found === 1 ? 'achado' : 'achados'}`}
+              </p>
+            </Held>
             <div className="lib-start__actions">
               {begun && (
                 <Button variant="ghost" onPress={() => update(() => ({}))}>
