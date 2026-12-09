@@ -80,11 +80,14 @@ export function useSearch<T>(path: string | null) {
   };
 }
 
-/** Reads a path (null: nothing yet) and reads it again when `version` changes. */
-export function useLoad<T>(path: string | null, version = 0) {
+/** Reads a path (null: nothing yet) and reads it again when `version` changes. `keep`: a list
+ * whose other filter or class is read keeps the one before on screen, `held`, until it arrives. */
+export function useLoad<T>(path: string | null, version = 0, keep = false) {
   const [state, setState] = useState<{
     path: string | null;
     data?: T;
+    /** The address the data shown came from. */
+    from?: string | null;
     error?: string;
     loading: boolean;
   }>({ path, loading: path !== null });
@@ -92,14 +95,19 @@ export function useLoad<T>(path: string | null, version = 0) {
   useEffect(() => {
     if (path === null) return setState({ path, loading: false });
     let live = true;
-    // A refresh of the same address keeps what is shown; another address starts empty.
-    setState((current) => ({
-      path,
-      data: current.path === path ? current.data : undefined,
-      loading: true,
-    }));
+    // A refresh of the same address keeps what is shown; another address starts empty, unless the
+    // list keeps the one before until its own arrives.
+    setState((current) => {
+      const kept = current.from === path || keep;
+      return {
+        path,
+        data: kept ? current.data : undefined,
+        from: kept ? current.from : undefined,
+        loading: true,
+      };
+    });
     api<T>(path).then(
-      (data) => live && setState({ path, data, loading: false }),
+      (data) => live && setState({ path, data, from: path, loading: false }),
       (error: unknown) => live && setState({ path, error: errorText(error), loading: false }),
     );
     return () => {
@@ -107,10 +115,13 @@ export function useLoad<T>(path: string | null, version = 0) {
     };
   }, [path, version, again]);
   const reload = useCallback(() => setAgain((value) => value + 1), []);
-  // Never the data of another address while the new one loads.
-  const data = state.path === path ? state.data : undefined;
+  // Never the data of another address while the new one loads, but for a list that keeps it:
+  // then it is held, shown as placeholders and not to be acted on.
+  const held = keep && path !== null && state.data !== undefined && state.from !== path;
+  const data = state.from === path || held ? state.data : undefined;
   return {
     data,
+    held,
     error: state.path === path ? state.error : undefined,
     loading: state.loading || state.path !== path,
     reload,

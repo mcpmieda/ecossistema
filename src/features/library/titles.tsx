@@ -26,6 +26,7 @@ import { photoUrl, printLabels } from './files';
 import { DataTable } from './table';
 import { gradeItems, TitleForm } from './title-form';
 import {
+  Held,
   Choice,
   Done,
   ConditionPicker,
@@ -94,7 +95,11 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
   if (q.trim()) query.set('q', q.trim());
   if (place) query.set('place', place);
   if (status) query.set('status', status);
-  const { data, error, loading } = useLoad<TitleRow[]>('titles?' + query.toString(), version);
+  const { data, error, loading, held } = useLoad<TitleRow[]>(
+    'titles?' + query.toString(),
+    version,
+    true,
+  );
   const rows = (data ?? []).filter((title) => !grade || String(title.grade) === grade);
   const ids = [...selected].map(Number).filter((id) => rows.some((title) => title.id === id));
 
@@ -173,7 +178,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
 
         {loading && !data && <Loading />}
         {data && view === 'cards' && (
-          <div className="lib-books">
+          <div className="lib-books lib-held" data-held={held || undefined} inert={held}>
             {rows.length === 0 && <p className="text-sm text-muted">Nenhum livro.</p>}
             {rows.map((title) => (
               <div
@@ -223,32 +228,40 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
           </div>
         )}
         {data && view === 'table' && (
-          <DataTable
-            label="Livros"
-            rows={rows}
-            rowKey={(title) => title.id}
-            selected={selected}
-            onSelect={setSelected}
-            onOpen={(title) => openTitle(title.id)}
-            empty="Nenhum livro."
-            columns={[
-              ...(kind === 'did'
-                ? [{ id: 'code', label: 'Sigla', render: (title: TitleRow) => codeOf(title) }]
-                : []),
-              { id: 'name', label: 'Livro', render: (title) => title.name },
-              kind === 'lit'
-                ? { id: 'author', label: 'Autor', render: (title) => title.authors.join(', ') }
-                : { id: 'grade', label: 'Série', render: (title) => `${title.grade}º ANO` },
-              ...(kind === 'lit'
-                ? [{ id: 'place', label: 'Local', render: (title: TitleRow) => title.place ?? '—' }]
-                : []),
-              {
-                id: 'stock',
-                label: kind === 'lit' ? 'Na estante' : 'Na escola',
-                render: (title) => `${title.available}/${title.copies}`,
-              },
-            ]}
-          />
+          <Held held={held}>
+            <DataTable
+              label="Livros"
+              rows={rows}
+              rowKey={(title) => title.id}
+              selected={selected}
+              onSelect={setSelected}
+              onOpen={(title) => openTitle(title.id)}
+              empty="Nenhum livro."
+              columns={[
+                ...(kind === 'did'
+                  ? [{ id: 'code', label: 'Sigla', render: (title: TitleRow) => codeOf(title) }]
+                  : []),
+                { id: 'name', label: 'Livro', render: (title) => title.name },
+                kind === 'lit'
+                  ? { id: 'author', label: 'Autor', render: (title) => title.authors.join(', ') }
+                  : { id: 'grade', label: 'Série', render: (title) => `${title.grade}º ANO` },
+                ...(kind === 'lit'
+                  ? [
+                      {
+                        id: 'place',
+                        label: 'Local',
+                        render: (title: TitleRow) => title.place ?? '—',
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'stock',
+                  label: kind === 'lit' ? 'Na estante' : 'Na escola',
+                  render: (title) => `${title.available}/${title.copies}`,
+                },
+              ]}
+            />
+          </Held>
         )}
         <div className="lib-float">
           <Problem message={action.problem ?? error} />

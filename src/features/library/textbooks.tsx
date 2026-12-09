@@ -40,9 +40,10 @@ function ClassWork() {
   const { version, changed, openCopy, openReader } = useLibrary();
   const classes = useLoad<ClassRow[]>('classes');
   const [classId, setClassId] = useState<string | null>(null);
-  const { data, error, loading } = useLoad<ClassDetail>(
+  const { data, error, loading, held } = useLoad<ClassDetail>(
     classId ? `classes/${classId}` : null,
     version,
+    true,
   );
   const [current, setCurrent] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -162,7 +163,7 @@ function ClassWork() {
         </div>
         <Problem message={classes.error ?? error ?? problem} />
         <Done message={done} />
-        {loading && <Loading />}
+        {loading && !data && <Loading />}
         {data && !data.kit.length && (
           <Warning>
             Nenhum didático do {data.grade}º ano no ciclo deste ano. Cadastre em “Livros e
@@ -190,7 +191,12 @@ function ClassWork() {
           </div>
         )}
         {data && (
-          <div className="lib-class" style={{ '--kit': data.kit.length } as React.CSSProperties}>
+          <div
+            className="lib-class lib-held"
+            data-held={held || undefined}
+            inert={held}
+            style={{ '--kit': data.kit.length } as React.CSSProperties}
+          >
             <div className="lib-class__row lib-class__head">
               <span>Aluno</span>
               {returning ? (

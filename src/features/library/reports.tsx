@@ -5,7 +5,7 @@ import type { ReportRow } from '../../../shared/library/library';
 import { errorText, useLoad } from './api';
 import { toExcel, toPdf } from './files';
 import { DataTable } from './table';
-import { Choice, Field, Loading, Problem, todayIso } from './ui';
+import { Choice, Field, Held, Loading, Problem, todayIso } from './ui';
 
 const REPORTS = [
   { id: 'local', name: 'Acervo por local' },
@@ -28,7 +28,7 @@ export function ReportsSection() {
   const [problem, setProblem] = useState<string | null>(null);
   const chosen = REPORTS.find((item) => item.id === report)!;
   const query = chosen.period ? `?from=${from}&to=${to}` : '';
-  const { data, error, loading } = useLoad<ReportRow[]>(`reports/${report}${query}`);
+  const { data, error, loading, held } = useLoad<ReportRow[]>(`reports/${report}${query}`, 0, true);
   const rows = data ?? [];
   const table = { title: chosen.name, rows };
   const save = (write: (value: typeof table) => Promise<void>) =>
@@ -83,13 +83,15 @@ export function ReportsSection() {
         {loading && !data ? (
           <Loading />
         ) : (
-          <DataTable
-            label={chosen.name}
-            rows={rows}
-            rowKey={(row) => JSON.stringify(row)}
-            columns={columns}
-            empty="Sem linhas."
-          />
+          <Held held={held}>
+            <DataTable
+              label={chosen.name}
+              rows={rows}
+              rowKey={(row) => JSON.stringify(row)}
+              columns={columns}
+              empty="Sem linhas."
+            />
+          </Held>
         )}
       </Card.Content>
     </Card>
