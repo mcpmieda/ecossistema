@@ -123,7 +123,7 @@ function ClassChipsV1({
       {classes?.length ? (
         <button
           type="button"
-          className="records-chip"
+          className="records-chip records-chip--all"
           aria-pressed={selected === 'all'}
           onClick={() => onSelect('all')}
         >

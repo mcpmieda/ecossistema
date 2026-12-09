@@ -300,8 +300,7 @@ function AssessmentV3({
   if (item.notDone) value = 'Não fez';
   else if (item.valueMilli !== null) value = reportNumberV3(item.valueMilli);
   return (
-    // Columns of one width in every trimester: the bars and the marks stand in straight lines.
-    <li className="grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-center gap-3 text-sm">
+    <li className="council-term__item text-sm">
       <span className="min-w-0 break-words">{item.label}</span>
       {item.maximumMilli ? (
         <Meter
