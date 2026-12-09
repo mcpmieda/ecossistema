@@ -274,13 +274,6 @@
   background: color-mix(in oklab, var(--report-danger) 15%, transparent);
   color: color-mix(in oklab, var(--report-danger) 82%, var(--report-ink));
 }
-/* The component the student did not pass: its whole column, from the name to the last row. */
-.report-table [data-failed] {
-  background: color-mix(in oklab, var(--report-danger) 7%, transparent);
-}
-.report-table thead th[data-failed] {
-  color: var(--report-danger);
-}
 .report-table tfoot > tr > * {
   height: 2.1em;
   border-top: 0.1cqw solid var(--report-grid-strong);

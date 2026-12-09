@@ -4,7 +4,6 @@ import { Megaphone } from 'lucide-react';
 import { SCHOOL_NAME_V1 } from '../../../shared/brand/school-name-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import {
-  FAILED_RESULTS_V3,
   finalGradeV3,
   reportMarkV3,
   reportNumberV3,
@@ -63,17 +62,10 @@ function neededV1(component: CouncilComponentV3, minimumMilli: number, upTo: num
 }
 
 /** A mark in its cell: its colour says whether it reaches the minimum. */
-function Mark({
-  grade,
-  shown,
-  failed,
-}: Readonly<{ grade: CouncilGradeV3; shown: boolean; failed: true | undefined }>) {
+function Mark({ grade, shown }: Readonly<{ grade: CouncilGradeV3; shown: boolean }>) {
   const text = shown ? reportMarkV3(grade) : '';
-  return <td data-failed={failed}>{text ? <span data-level={grade.level}>{text}</span> : null}</td>;
+  return <td>{text ? <span data-level={grade.level}>{text}</span> : null}</td>;
 }
-/** The column of a component not passed, or with its recovery still to come, is tinted. */
-const failedV1 = (component: CouncilComponentV3) =>
-  FAILED_RESULTS_V3.has(component.result) || undefined;
 
 /** A term's ring: the share of its components at or above the minimum, the rest in red. */
 function Ring({ label, share }: Readonly<{ label: string; share: number | null }>) {
@@ -162,12 +154,7 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
                     Aproveitamento escolar {year}
                   </th>
                   {components.map((component) => (
-                    <th
-                      key={component.offerId}
-                      scope="col"
-                      className="report-table__subject"
-                      data-failed={failedV1(component)}
-                    >
+                    <th key={component.offerId} scope="col" className="report-table__subject" data->
                       <span>{subjectLabelV1(component.subject)}</span>
                     </th>
                   ))}
@@ -185,7 +172,6 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
                         key={component.offerId}
                         grade={component.terms[term]!}
                         shown={term < upTo}
-                        failed={failedV1(component)}
                       />
                     ))}
                   </tr>
@@ -196,7 +182,6 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
                         key={component.offerId}
                         grade={component.termRecoveries[term]!}
                         shown={term < upTo}
-                        failed={failedV1(component)}
                       />
                     ))}
                   </tr>
@@ -209,17 +194,10 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
                   </th>
                   {components.map((component) => {
                     if (final)
-                      return (
-                        <Mark
-                          key={component.offerId}
-                          grade={finalGradeV3(component)}
-                          shown
-                          failed={failedV1(component)}
-                        />
-                      );
+                      return <Mark key={component.offerId} grade={finalGradeV3(component)} shown />;
                     const needed = neededV1(component, minimumMilli, upTo);
                     return (
-                      <td key={component.offerId} data-failed={failedV1(component)}>
+                      <td key={component.offerId} data->
                         {needed === null ? '' : reportNumberV3(needed)}
                       </td>
                     );
