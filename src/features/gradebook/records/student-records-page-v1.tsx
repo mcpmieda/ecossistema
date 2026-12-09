@@ -748,6 +748,36 @@ function PrintJobV1({
   );
 }
 
+/** Ficha or Boletim, kept in the browser: how each student is drawn, and the report card's choices. */
+function useDocumentV1() {
+  const [kind, setKind] = useStoredV1<KindV1>(KIND_KEY_V1, 'sheet', isKindV1);
+  const [options, setOptions] = useStoredV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, isReportOptionsV1);
+  const [allReports, setAllReports] = useState(false);
+  const report = kind === 'report';
+  const render = useCallback(
+    (sheet: StudentSheetV1) =>
+      report ? (
+        <StudentReportCardV1 sheet={sheet} options={options} />
+      ) : (
+        <StudentRecordSheetV1 sheet={sheet} />
+      ),
+    [report, options],
+  );
+  return {
+    kind,
+    setKind,
+    options,
+    setOptions,
+    allReports,
+    setAllReports,
+    /** Every report card on screen at once. */
+    reportsAll: report && allReports,
+    render,
+    /** What the first print button prints. */
+    one: report ? 'Imprimir boletim' : 'Imprimir ficha',
+  };
+}
+
 export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: boolean } = {}) {
   const [search, setSearch] = useState('');
   const wanted = plainV1(search.trim());
@@ -758,19 +788,8 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
-  const [kind, setKind] = useStoredV1<KindV1>(KIND_KEY_V1, 'sheet', isKindV1);
-  const [options, setOptions] = useStoredV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, isReportOptionsV1);
-  const [allReports, setAllReports] = useState(false);
-  const reportsAll = kind === 'report' && allReports;
-  const render = useCallback(
-    (sheet: StudentSheetV1) =>
-      kind === 'report' ? (
-        <StudentReportCardV1 sheet={sheet} options={options} />
-      ) : (
-        <StudentRecordSheetV1 sheet={sheet} />
-      ),
-    [kind, options],
-  );
+  const { kind, setKind, options, setOptions, allReports, setAllReports, reportsAll, render, one } =
+    useDocumentV1();
 
   const counts = useMemo(() => situationCountsV1(state.sheets, groups), [state.sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
@@ -874,7 +893,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               batch={batch}
               reading={reading}
               busy={printing !== null}
-              one={kind === 'report' ? 'Imprimir boletim' : 'Imprimir ficha'}
+              one={one}
               onPrint={setPrinting}
             />
           </div>
