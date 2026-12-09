@@ -267,18 +267,21 @@ async function createBackend(server: ViteDevServer) {
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
-    // The Conselho ao vivo's rooms in memory, without sockets: the screens ask for the room.
     // The Portal's report card QR, invented: a well-formed login that opens nothing.
     PORTAL_SERVICE: {
       reportCardQrs: async (_context: unknown, input: { studentIds: number[] }) => ({
         contractVersion: 1,
         state: 'ready',
-        cards: input.studentIds.map((studentId) => ({
-          studentId,
-          qr: `https://aluno.escolaieda.com/access#v1.${`previewboletim${studentId}`.padEnd(40, '0')}.1.${'0'.repeat(43)}`,
-        })),
+        cards: input.studentIds.map((studentId) => {
+          const credential = ('previewboletim' + studentId).padEnd(40, '0');
+          return {
+            studentId,
+            qr: `https://aluno.escolaieda.com/access#v1.${credential}.1.${'0'.repeat(43)}`,
+          };
+        }),
       }),
     },
+    // The Conselho ao vivo's rooms in memory, without sockets: the screens ask for the room.
     COUNCIL_ROOM: (
       (await load('/server/gradebook/council-live/memory-rooms-v1.ts'))
         .memoryCouncilRoomsV1 as () => unknown
