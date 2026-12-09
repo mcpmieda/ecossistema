@@ -148,37 +148,46 @@ describe('Centro pile', () => {
     await view.unmount();
   });
 
-  it('changes class: the pile leaves, the white card comes while read, then the new pile comes in', async () => {
+  it('changes class: the pile stays still while read, then falls as the new pile comes in', async () => {
     vi.useFakeTimers();
     const view = centro();
     const classA = [student(1, 1), student(2)];
     const classB = [student(7), student(8, 2)];
     await view.draw({ queue: classA, position: 1 });
-    await view.draw({ queue: classA, position: 1, loading: true });
-    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      ['leave', false],
-      ['enter', true],
-    ]);
-    // The pile that leaves is class A's, falling card by card from the top one.
-    const out = view.piles()[0]!;
-    expect(out.querySelector('[data-student-id="2"]')).not.toBeNull();
-    expect(
-      [...out.children].map((child) => (child as HTMLElement).style.getPropertyValue('--i')),
-    ).toEqual(['1', '0']);
-    // Moved in the page, a pile would start falling again: it keeps its place, the same node.
-    const before = out.previousSibling;
+    const pileA = view.piles()[0]!;
+    // While B is read, A stays as it was, not moving and out of reach: no white card between.
+    await view.draw({ queue: [student(9)], position: 0, loading: true });
+    expect(view.piles()).toEqual([pileA]);
+    expect(pileA.dataset.motion).toBeUndefined();
+    expect(pileA.hasAttribute('inert')).toBe(true);
+    expect(view.top()?.dataset.studentId).toBe('2');
     await view.draw({ queue: classB, position: 0, classKey: `${YEAR}:4` });
+    // B comes in from the right as A falls to the left, card by card from the top one.
     expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
       ['leave', false],
-      ['leave', true],
       ['enter', false],
     ]);
-    expect(view.piles()[0]).toBe(out);
-    expect(out.previousSibling).toBe(before);
+    expect(view.piles()[0]).toBe(pileA);
+    expect(
+      [...pileA.children].map((child) => (child as HTMLElement).style.getPropertyValue('--i')),
+    ).toEqual(['1', '0']);
     expect(view.top()?.dataset.studentId).toBe('7');
     await act(async () => vi.advanceTimersByTime(1300));
     expect(view.piles()).toHaveLength(1);
     expect(view.piles()[0]!.dataset.motion).toBeUndefined();
+    await view.unmount();
+  });
+
+  it('shows a white card only while the first class is read', async () => {
+    vi.useFakeTimers();
+    const view = centro();
+    await view.draw({ queue: [], position: 0, loading: true });
+    expect(view.piles().map((pile) => 'skeleton' in pile.dataset)).toEqual([true]);
+    await view.draw({ queue: [student(7)], position: 0, classKey: `${YEAR}:4` });
+    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
+      ['leave', true],
+      ['enter', false],
+    ]);
     await view.unmount();
   });
 
@@ -191,7 +200,7 @@ describe('Centro pile', () => {
     expect(view.host.querySelector('[data-leave], [data-step]')).toBeNull();
     await view.draw({ queue: classA, position: 1, loading: true });
     expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      [undefined, true],
+      [undefined, false],
     ]);
     await view.draw({ queue: [student(7)], position: 0, classKey: `${YEAR}:4` });
     expect(view.piles()).toHaveLength(1);

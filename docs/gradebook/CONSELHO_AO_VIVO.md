@@ -34,8 +34,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    diretor, o empate não decide.
 8. **Pilha:** no PC, atrás do cartão ficam o aluno anterior (à esquerda) e o próximo (à direita),
    em leque, verdes ou vermelhos quando já decididos. Trocar de turma derruba os cartões para a
-   esquerda, um após o outro, e traz os da nova turma pela direita do mesmo jeito (no PC e nos
-   celulares).
+   esquerda, um após o outro, e traz os da nova turma pela direita do mesmo jeito, no mesmo
+   movimento (no PC e nos celulares).
    Uma turma deixada com alunos por decidir pisca.
 9. **Encerrar votação** (vermelho, no painel) fecha a sala: os celulares mostram o relatório dos
    alunos que cada um viu decididos, por turma, com a foto. **Zerar turma** só aparece quando há o

@@ -1026,7 +1026,8 @@ continua.
   *Correção do responsável em 09/12/2026:* no Centro, dentro da mesma turma, voltam o leque
   (anterior inclinado à esquerda, próximo à direita, na cor do que foi decidido) e a troca de aluno
   de antes; só a troca de turma muda: os cartões caem para a esquerda em cascata e somem, e os da
-  nova turma chegam pela direita do mesmo jeito, no Centro e no celular.
+  nova turma chegam pela direita do mesmo jeito, no Centro e no celular. Enquanto a nova turma é
+  lida, a pilha da anterior fica parada; as duas se movem juntas, sem cartão branco entre elas.
 - **Painel:** sem código da sala; pessoas num balão; Encerrar votação em destaque; Zerar turma só com
   algo a zerar; a troca de turma muda só os dados.
 - **Celular:** nome de até 13 caracteres; cada pessoa tem um bonequinho fixo, também no topo do

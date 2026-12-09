@@ -686,11 +686,14 @@ function PileV3({
   motion,
   step = null,
   cards = [],
+  held = false,
   onLanded,
 }: Readonly<{
   data: PileDataV3;
   motion: MotionV3;
   step?: StepV3 | null;
+  /** Kept on screen, still, while another class is read. */
+  held?: boolean;
   cards?: readonly LeavingCardV3[];
   onLanded?: (studentId: number) => void;
 }>) {
@@ -708,7 +711,7 @@ function PileV3({
       className="council-pile"
       data-motion={motion}
       aria-hidden={leaving || undefined}
-      inert={leaving || undefined}
+      inert={leaving || held || undefined}
       style={{ '--n': behind.length } as CardStyleV3}
     >
       {behind.map(({ side, student }, index) => (
@@ -832,13 +835,13 @@ const reducedMotionV3 = () =>
 const SETTLE_MS_V3 = 1200;
 
 type ViewV3 = {
-  /** The class on screen, or `loading` while another is read. */
+  /** The class on screen, or `loading` while the first one is read. */
   readonly identity: string;
   readonly id: number;
   readonly topId: number | undefined;
   readonly step: StepV3 | null;
   readonly enter: boolean;
-  /** Piles still leaving (null: the white card shown while a class was read). */
+  /** Piles still leaving (null: the white card shown while the first class was read). */
   readonly layers: readonly { readonly id: number; readonly data: PileDataV3 | null }[];
   readonly cards: readonly LeavingCardV3[];
 };
@@ -863,8 +866,9 @@ function stepOfV3(before: PileDataV3, now: PileDataV3, cards: readonly LeavingCa
 /** The student under discussion as a card on top of its class's pile; under it, a dot for each
  * student of the queue shows where the Conselho is. Another student of the class: the card on
  * top goes to the pile at one side and the next rises from the other. Another class: the cards
- * fall to the left one after the other and the new class's come in from the right the same way;
- * while it is read, a white card. */
+ * fall to the left one after the other and the new class's come in from the right the same way,
+ * both at once: while it is read, the pile on screen stays still (a white card only when there is
+ * none yet). */
 export function StudentDeckV3({
   queue,
   position,
@@ -903,12 +907,18 @@ export function StudentDeckV3({
     liveOutcome,
     liveOutcomes,
   };
-  const identity = loading ? 'loading' : classKey;
-  const top = loading ? undefined : queue[position];
+  // The last class read: while another is read it stays on screen as it was, so that it leaves
+  // only when the new one can come in with it.
+  const ready = useRef<{ readonly key: string; readonly data: PileDataV3 } | null>(null);
+  const held = loading ? ready.current : null;
+  const onScreen = held?.data ?? (loading ? null : data);
+  const identity = held?.key ?? (loading ? 'loading' : classKey);
+  const top = onScreen?.queue[onScreen.position];
   // What is on screen, for the pile or the card that leaves it.
   const shown = useRef(data);
   useLayoutEffect(() => {
-    shown.current = data;
+    if (onScreen) shown.current = onScreen;
+    if (!loading) ready.current = { key: classKey, data };
   });
   const [view, setView] = useState<ViewV3>(() => ({
     identity,
@@ -956,7 +966,7 @@ export function StudentDeckV3({
   // its motion again. The one on screen is drawn over them.
   const piles: { id: number; data: PileDataV3 | null; motion: MotionV3 }[] = [
     ...view.layers.map((layer) => ({ ...layer, motion: 'leave' as const })),
-    { id: view.id, data: loading ? null : data, motion: view.enter ? 'enter' : undefined },
+    { id: view.id, data: onScreen, motion: view.enter ? 'enter' : undefined },
   ];
   return (
     <div className="council-stage">
@@ -969,6 +979,7 @@ export function StudentDeckV3({
               motion={pile.motion}
               step={pile.id === view.id ? view.step : null}
               cards={pile.id === view.id ? view.cards : undefined}
+              held={pile.id === view.id && held !== null}
               onLanded={landed}
             />
           ) : (
