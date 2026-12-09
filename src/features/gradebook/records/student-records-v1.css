@@ -227,14 +227,13 @@
 }
 /* A report card is a wide strip: the pile takes the column's width. */
 .records-preview[data-kind='report'] {
-  max-width: 64rem;
+  max-width: none;
 }
 /* Every report card listed, one under the other; one far from the screen costs no drawing. */
 .records-reports {
   display: grid;
   gap: 0.9rem;
   width: 100%;
-  max-width: 64rem;
   justify-self: center;
   min-width: 0;
 }

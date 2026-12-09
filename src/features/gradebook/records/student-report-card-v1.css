@@ -20,7 +20,7 @@
   background: var(--report-body);
   color: #111;
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 1cqw;
+  font-size: 1.22cqw;
   line-height: 1.2;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -42,10 +42,10 @@
   display: flex;
   align-items: center;
   gap: 1.2em;
-  padding: 0.55em 0 0.55em 13cqw;
+  padding: 0.35em 0 0.35em 13cqw;
   background: var(--report-band);
   color: #fff;
-  font-size: 2.35em;
+  font-size: 1.95em;
   font-weight: 800;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -56,19 +56,19 @@
 }
 .report-card__student {
   display: grid;
-  padding: 0.35em 0 0.35em 13cqw;
+  padding: 0.2em 0 0.25em 13cqw;
   background: var(--report-name);
   color: #fff;
   font-weight: 700;
 }
 .report-card__student > strong {
   overflow: hidden;
-  font-size: 1.55em;
+  font-size: 1.35em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .report-card__student > span {
-  font-size: 1.3em;
+  font-size: 1.1em;
 }
 
 .report-card__body {
@@ -200,7 +200,7 @@
 }
 .report-table th,
 .report-table td {
-  height: 1.7em;
+  height: 1.5em;
   padding: 0.1em 0.08em;
   white-space: nowrap;
 }
@@ -208,13 +208,13 @@
   height: 6.2cqw;
   padding: 0.3em 0;
   color: var(--report-muted);
-  font-size: 0.78em;
+  font-size: 0.64em;
   font-weight: 600;
   letter-spacing: 0.04em;
   vertical-align: bottom;
 }
 .report-table__title {
-  width: 11.5cqw;
+  width: 13.5cqw;
   padding-inline: 0.5em !important; /* NOSONAR the headings' padding above */
   color: var(--report-ink) !important; /* NOSONAR the headings' grey above */
   font-weight: 700 !important; /* NOSONAR the headings' weight above */
@@ -244,10 +244,9 @@
 }
 .report-table tbody th[scope='rowgroup'] {
   color: var(--report-ink);
-  font-size: 0.8em;
+  font-size: 0.78em;
   line-height: 1.1;
   text-transform: uppercase;
-  white-space: normal;
 }
 .report-table tbody th[scope='row'] {
   width: 3.2cqw;
