@@ -23,15 +23,9 @@ const label = z
   .min(1)
   .max(500)
   .refine((value) => !value.includes('\0'));
-// 1 approved, 2 rejected, 3 rejected for absence: the decisions. 4 and 5 are what the Conselho
-// recorded for the recoveries the sheet left blank: missed (N/C) and the school's rules (R/R).
-const decisionCode = z.union([
-  z.literal(1),
-  z.literal(2),
-  z.literal(3),
-  z.literal(4),
-  z.literal(5),
-]);
+// 1 approved, 2 rejected, 3 rejected for absence: the decisions. 4 is what the Conselho recorded
+// for the recoveries the sheet left blank: missed (N/C).
+const decisionCode = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 // How many of the Conselho voted for and against the student.
 const voteCount = z.number().int().min(0).max(99);
 const votes = z.object({ approve: voteCount, reject: voteCount }).strict();
@@ -63,8 +57,8 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
       reject: voteCount,
     })
     .strict(),
-  // With the meeting open: rejected for absence, or a blank recovery missed (N/C) or failed by the
-  // school's rules (R/R), in place of the votes; none clears what was recorded.
+  // With the meeting open: rejected for absence, or a blank recovery missed (N/C), in place of the
+  // votes; none clears what was recorded.
   z
     .object({
       contractVersion: z.literal(3),
@@ -72,7 +66,7 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
       year,
       classId: id,
       studentId: id,
-      reason: z.enum(['absence', 'no-show', 'repeat']).nullable(),
+      reason: z.enum(['absence', 'no-show']).nullable(),
     })
     .strict(),
 ]);
@@ -123,6 +117,8 @@ const eligibility = z
     // Why the student is before the Conselho; the other students of the class are not sent.
     code: z.enum(['eligible', 'recovery-pending', 'failed-no-show', 'failed-repeat']),
     failedComponentCount: count,
+    // With `failed-repeat` (reprovado pelo regimento): the year's recoveries and its limit.
+    regiment: z.object({ count, limit: count }).strict().optional(),
   })
   .strict();
 type EligibilityOfV3 = {
@@ -132,8 +128,8 @@ type EligibilityOfV3 = {
  * to be recorded, since the sheet cannot always say they missed it and the Conselho then does. */
 export const relationalCouncilVotableV3 = (student: EligibilityOfV3): boolean =>
   student.eligibility.eligible || student.eligibility.code === 'recovery-pending';
-/** Students the Conselho only takes notice of: the ones the sheet already fails, for missing a
- * recovery (N/C) or by the school's rules (R/R). The Conselho sees their year to confirm it;
+/** Students the Conselho only takes notice of: the ones already failed, for missing a recovery
+ * (N/C) or by the regimento (R/R). The Conselho sees their year to confirm it;
  * they are not deliberated on and do not enter the counts of the class. */
 export const relationalCouncilInformedV3 = (student: EligibilityOfV3): boolean =>
   student.eligibility.code === 'failed-no-show' || student.eligibility.code === 'failed-repeat';

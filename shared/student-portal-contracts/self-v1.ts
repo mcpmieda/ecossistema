@@ -121,6 +121,8 @@ export const selfResponseV1 = z
             'failed-by-absence',
           ])
           .optional(),
+        // With `failed-repeat` (reprovado pelo regimento): how many recoveries the year allows.
+        regimentLimit: z.number().int().min(1).max(999).optional(),
       })
       .strict(),
     revisions: revisionsV1,
@@ -172,6 +174,7 @@ const EARLY_ANNUAL_V1: ReadonlySet<AnnualSituationV1> = new Set([
   'in-recovery',
   'approved-direct',
   'approved-special',
+  'failed-repeat',
 ]);
 /**
  * The result as it stands before the recoveries. Every other situation comes from the recoveries
@@ -185,7 +188,9 @@ export function earlyAnnualSituationV1(situation: AnnualSituationV1): AnnualSitu
   return EARLY_ANNUAL_V1.has(situation) ? situation : 'in-recovery';
 }
 export function earlySubjectSituationV1(situation: SubjectSituationV1): SubjectSituationV1 {
-  return situation === 'approved-direct' ? situation : 'recovery-pending';
+  return situation === 'approved-direct' || situation === 'failed-repeat'
+    ? situation
+    : 'recovery-pending';
 }
 
 type MarkV1 = z.infer<typeof markV1>;

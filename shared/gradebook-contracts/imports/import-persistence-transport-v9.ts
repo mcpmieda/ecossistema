@@ -69,8 +69,8 @@ export interface GradebookImportManifestV9 {
 
 /** number = canonical INTEGER x1000; null = explicit empty/clear; ['u'] = unreadable/unavailable, preserve prior value. */
 export type GradebookImportCellV9 = number | null | readonly ['u'];
-/** Recovery additionally accepts ['n'] for N/C and ['r'] for terminal R/R. */
-export type GradebookImportRecoveryCellV9 = GradebookImportCellV9 | readonly ['n'] | readonly ['r'];
+/** Recovery additionally accepts ['n'] for N/C. */
+export type GradebookImportRecoveryCellV9 = GradebookImportCellV9 | readonly ['n'];
 
 export type GradebookRelationStudentV9 = readonly [
   numero: number,
@@ -265,10 +265,7 @@ function validCell(value: unknown): value is GradebookImportCellV9 {
 }
 
 function validRecoveryCell(value: unknown): value is GradebookImportRecoveryCellV9 {
-  return (
-    validCell(value) ||
-    (Array.isArray(value) && value.length === 1 && (value[0] === 'n' || value[0] === 'r'))
-  );
+  return validCell(value) || (Array.isArray(value) && value.length === 1 && value[0] === 'n');
 }
 
 /** One student row: a new number, a name, a status 0–7, and the related class only for 6 and 7. */

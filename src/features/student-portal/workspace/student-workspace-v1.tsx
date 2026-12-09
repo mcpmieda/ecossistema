@@ -149,7 +149,7 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   'approved-by-council': { label: 'Aprovado pelo Conselho', tone: 'success' },
   'failed-after-recovery': { label: 'Reprovado após recuperação', tone: 'failed' },
   'failed-no-show': { label: 'Reprovado por não comparecimento', tone: 'failed' },
-  'failed-repeat': { label: 'Reprovado', tone: 'failed' },
+  'failed-repeat': { label: 'Reprovado pelo regimento', tone: 'failed' },
   'failed-by-council': { label: 'Reprovado pelo Conselho', tone: 'failed' },
   'failed-by-absence': { label: 'Reprovado por falta', tone: 'failed' },
 };
@@ -436,6 +436,13 @@ function FinalResultCardV1({
           {data.profile.link.academicYear}
         </p>
         <p className="pa-final-result-label">{finalResult.label}</p>
+        {situation === 'failed-repeat' && data.profile.regimentLimit ? (
+          <p className="pa-final-result-note">
+            De acordo com o regimento municipal, o aluno que obtiver {data.profile.regimentLimit}{' '}
+            notas abaixo do mínimo durante o ano é automaticamente reprovado. Procure a secretaria
+            da escola para saber mais.
+          </p>
+        ) : null}
         {situation === 'in-recovery' && inRecovery.length ? (
           <>
             <p className="pa-final-result-detail">O aluno fará prova de recuperação final em:</p>

@@ -23,6 +23,7 @@ import {
 import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
+  resolveSimplifiedRegimentV1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
   type SimplifiedInstrumentSlotV1,
@@ -58,7 +59,6 @@ const closureSchema = z.object({
   rec2: milli.nullable(),
   rec3: milli.nullable(),
   nc: z.number().int().min(0).max(7),
-  rr: z.number().int().min(0).max(7),
   annual: milli.nullable(),
 });
 const offerSchema = z.object({
@@ -150,7 +150,7 @@ const VISIBLE_ANNUAL_SITUATION_V1: Partial<
   APROVADO: 'approved-special',
   'REPROVADO APÓS RECUPERAÇÃO': 'failed-after-recovery',
   'REPROVADO POR NÃO COMPARECIMENTO': 'failed-no-show',
-  REPROVADO: 'failed-repeat',
+  'REPROVADO PELO REGIMENTO': 'failed-repeat',
 };
 const COUNCIL_SITUATION_V1: Record<1 | 2 | 3, AnnualSituationV1> = {
   1: 'approved-by-council',
@@ -221,6 +221,9 @@ export function academicToSelfV1(
     ...(source.profile.annualSituation === undefined
       ? {}
       : { annualSituation: source.profile.annualSituation }),
+    ...(source.profile.regimentLimit === undefined
+      ? {}
+      : { regimentLimit: source.profile.regimentLimit }),
   });
   const subjects = selfResponseV1.shape.subjects.parse(
     source.subjects.map((subject) => ({
@@ -277,6 +280,11 @@ export class AcademicStudentReaderPostgresV1 {
     const minimum = minimumApprovalSchema.parse(row.minimum_approval);
     const names = assessmentNamesSchemaV1.parse(row.assessment_names ?? {});
     const maxCouncil = milli.parse(row.max_council_components);
+    // Editions prepared before the regimento carry neither: the rule stays off for them.
+    const regiment = {
+      limit: milli.parse(row.regiment_limit ?? 0),
+      ready: row.regiment_ready === true,
+    };
     const { decision, missingRecovery } = councilRecordV1(
       councilDecisionSchema.parse(row.decision),
     );
@@ -288,8 +296,9 @@ export class AcademicStudentReaderPostgresV1 {
           a.subjectId - b.subjectId ||
           a.offerId - b.offerId,
       );
-    const projections = offers.map((offer, order) => {
-      const terms = ([1, 2, 3] as const).map((term) =>
+    type OfferV1 = (typeof offers)[number];
+    const termsOf = (offer: OfferV1) =>
+      ([1, 2, 3] as const).map((term) =>
         resolveSimplifiedTermV1({
           term,
           instruments: offer.instruments
@@ -301,24 +310,31 @@ export class AcademicStudentReaderPostgresV1 {
             })),
         }),
       ) as unknown as Parameters<typeof resolveSimplifiedComponentRecoveryV1>[0]['terms'];
+    const recoveryOf = (
+      offer: OfferV1,
+      terms: ReturnType<typeof termsOf>,
+      failsRegiment: boolean,
+    ) => {
       const recoveryValue = (term: SimplifiedAcademicTermV1) => {
         const closure = offer.closure;
         if (closure === null) return null;
-        const bit = 1 << (term - 1);
-        if ((closure.rr & bit) !== 0) {
-          return 'RR' as const;
-        }
-        if ((closure.nc & bit) !== 0) {
-          return 'NC' as const;
-        }
-        return closure[`rec${term}`];
+        return (closure.nc & (1 << (term - 1))) === 0 ? closure[`rec${term}`] : ('NC' as const);
       };
-      const recovery = resolveSimplifiedComponentRecoveryV1({
+      return resolveSimplifiedComponentRecoveryV1({
         terms,
         minimumApprovalMilli: minimum,
         recovery: { 1: recoveryValue(1), 2: recoveryValue(2), 3: recoveryValue(3) },
         missingRecovery,
+        regiment: failsRegiment,
       });
+    };
+    const regimentOutcome = resolveSimplifiedRegimentV1(
+      offers.map((offer) => recoveryOf(offer, termsOf(offer), false)),
+      regiment,
+    );
+    const projections = offers.map((offer, order) => {
+      const terms = termsOf(offer);
+      const recovery = recoveryOf(offer, terms, regimentOutcome.fails);
       const periods: AcademicStudentV1['subjects'][number]['periods'] = ([1, 2, 3] as const).map(
         (term) => ({
           period: `T${term}`,
@@ -421,7 +437,6 @@ export class AcademicStudentReaderPostgresV1 {
       components: projections.map((item) => item.recovery),
       maxCouncilComponents: maxCouncil,
     });
-    const hasRepeat = projections.some((item) => item.recovery.classification === 'failed-repeat');
     const formal = effectiveCouncilDecisionV1(annual, decision);
     let result: 'not-applicable' | 'approved' | 'failed' | 'failed-attendance' | 'in-progress';
     if (status === 2) {
@@ -451,6 +466,7 @@ export class AcademicStudentReaderPostgresV1 {
         academicState: academicStateV1(status),
         result,
         ...(annualSituation === undefined ? {} : { annualSituation }),
+        ...(annualSituation === 'failed-repeat' ? { regimentLimit: regiment.limit } : {}),
       },
       subjects: projections.map((item) => item.subject),
     });
@@ -466,7 +482,9 @@ export class AcademicStudentReaderPostgresV1 {
           status === 1 ||
           (projections.length > 0 &&
             projections.every((item) => item.sourceComplete) &&
-            (formal !== null || hasRepeat || projections.every((item) => item.sourceAgrees))),
+            (formal !== null ||
+              regimentOutcome.fails ||
+              projections.every((item) => item.sourceAgrees))),
         subjectIds: projections
           .filter((item) => item.sourceAgrees)
           .map((item) => item.subject.subjectId),

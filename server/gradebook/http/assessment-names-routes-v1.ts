@@ -77,8 +77,8 @@ export function createAssessmentNamesRequestHandlerV1() {
       if (
         value.state === 'ready' &&
         parsed.success &&
-        parsed.data.operation === 'save' &&
-        value.version > parsed.data.expectedVersion
+        (parsed.data.operation === 'save-regiment' ||
+          (parsed.data.operation === 'save' && value.version > parsed.data.expectedVersion))
       )
         afterCommit?.(session);
       return response(value, statusFor(value));

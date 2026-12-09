@@ -27,10 +27,11 @@ import {
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
-import type {
-  SimplifiedInstrumentSlotV1,
-  SimplifiedAcademicTermV1,
-  SimplifiedRecoveryValueV1,
+import {
+  resolveSimplifiedRegimentV1,
+  type SimplifiedInstrumentSlotV1,
+  type SimplifiedAcademicTermV1,
+  type SimplifiedRecoveryValueV1,
 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   type GradebookPostgresWritePortV1,
@@ -119,10 +120,8 @@ function orderOffers(left: PerformanceOfferV2, right: PerformanceOfferV2): numbe
 }
 function closing(row: Row): PerformanceClosingV2 {
   const nc = integer(row.rec_nc_mask ?? 0);
-  const rr = integer(row.rec_rr_mask ?? 0);
   const rec = TERMS.map((term): SimplifiedRecoveryValueV1 => {
     const bit = 1 << (term - 1);
-    if ((rr & bit) !== 0) return 'RR';
     if ((nc & bit) !== 0) return 'NC';
     return nullable(row[`rec${term}`]);
   }) as unknown as PerformanceClosingV2['rec'];
@@ -321,8 +320,7 @@ async function readGroupedFactsV2(
     db,
     `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
     ${description} AS descricao,
-    f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,
-    f.rec_rr_mask,f.u_fonte
+    f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,f.u_fonte
     FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
     LEFT JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
@@ -394,6 +392,25 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2, includeRawSum: b
   }) as Extract<PerformanceResponseV2, { operation: 'cell-detail' }>['terms'];
 }
 
+/** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
+ * moment the regimento starts to count (owner decision of 09/12/2026). */
+async function classThirdTermReadyV2(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+): Promise<boolean> {
+  const [row] = await all(
+    db,
+    `SELECT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.ano=$1 AND o.turma_id=$2)
+      AND NOT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.ano=$1 AND o.turma_id=$2
+        AND NOT EXISTS (SELECT 1 FROM gradebook.instrumento i
+          JOIN gradebook.nota n ON n.instrumento_id=i.id
+          WHERE i.oferta_id=o.id AND i.trimestre=3 AND n.valor IS NOT NULL)) AS ready`,
+    [year, classId],
+  );
+  return row?.ready === true || row?.ready === 1;
+}
+
 export async function readRelationalPerformanceV2(
   db: GradebookPostgresReadPortV1,
   request: PerformanceRequestV2,
@@ -409,6 +426,7 @@ export async function readRelationalPerformanceV2(
     db,
     `SELECT ano, minimo_aprovacao, max_componentes_conselho,
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
+    COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(request.year)}`,
     yearQuery.values,
@@ -464,20 +482,33 @@ export async function readRelationalPerformanceV2(
     students.length && offers.length
       ? await readGroupedFactsV2(db, request, options, assessmentNames)
       : new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
+  const regiment = {
+    limit: integer(year.regiment_limit),
+    ready: await classThirdTermReadyV2(db, request.year, request.classId),
+  };
   const project = (value: Row) => {
-    // A recovery the sheet left blank and the Conselho recorded as missed (N/C) or failed by the
-    // school's rules (R/R) enters the calculation of every component of the student.
+    // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the
+    // calculation of every component of the student.
     const { missingRecovery } = councilRecordV1(nullable(value.decisao));
-    return offers.map((offering) => {
-      const group = grouped.get(`${integer(value.id)}:${offering.id}`);
-      return projectPerformanceFactsV2(
-        offering.id,
-        group?.facts ?? [],
-        group?.closing ?? EMPTY_PERFORMANCE_CLOSING_V2,
-        common.context.minimumApprovalMilli,
-        missingRecovery,
-      );
-    });
+    const projectAll = (failsRegiment: boolean) =>
+      offers.map((offering) => {
+        const group = grouped.get(`${integer(value.id)}:${offering.id}`);
+        return projectPerformanceFactsV2(
+          offering.id,
+          group?.facts ?? [],
+          group?.closing ?? EMPTY_PERFORMANCE_CLOSING_V2,
+          common.context.minimumApprovalMilli,
+          missingRecovery,
+          failsRegiment,
+        );
+      });
+    const projections = projectAll(false);
+    return resolveSimplifiedRegimentV1(
+      projections.map((item) => item.recovery),
+      regiment,
+    ).fails
+      ? projectAll(true)
+      : projections;
   };
   if (request.operation === 'cell-detail') {
     const projection = project(students[0]!)[0]!;

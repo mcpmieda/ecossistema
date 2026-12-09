@@ -61,7 +61,8 @@ export function projectPerformanceFactsV2(
   facts: readonly PerformanceFactV2[],
   closing: PerformanceClosingV2,
   minimumApprovalMilli: number,
-  missingRecovery?: 'NC' | 'RR',
+  missingRecovery?: 'NC',
+  regiment = false,
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
     const instruments = facts.filter((fact) => fact.term === term);
@@ -81,6 +82,7 @@ export function projectPerformanceFactsV2(
           recovery: { 1: closing.rec[0], 2: closing.rec[1], 3: closing.rec[2] },
           minimumApprovalMilli,
           missingRecovery,
+          regiment,
         })
       : null;
   return { offerId, facts, closing, terms, recovery, minimumApprovalMilli };
@@ -117,7 +119,7 @@ function regularResultV2(
   };
 }
 
-/** The recovery result: R/R first, then not applicable, then the recovery's own value. */
+/** The recovery result: R/R (regimento) first, then not applicable, then the recovery's own value. */
 function recoveryResultV2(
   projection: PerformanceProjectionV2,
   period: PerformancePeriodV2,
@@ -145,7 +147,7 @@ function annualRecoveryResultV2(
   return { state: 'complete', valueMilli: recovery.postRecoveryTotalMilli };
 }
 
-/** A term's REC source: R/R, N/C, still to come, or its grade. */
+/** A term's REC source: R/R (regimento), N/C, still to come, or its grade. */
 function termRecoveryResultV2(value: number | 'RR' | 'NC' | null): CellResultV2 {
   if (value === 'RR') return { state: 'repeat-failure', valueMilli: null };
   if (value === 'NC') return { state: 'no-show', valueMilli: null };

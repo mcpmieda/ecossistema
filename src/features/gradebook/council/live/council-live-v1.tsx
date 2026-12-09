@@ -64,9 +64,7 @@ function FullscreenToggleV1({ full, onToggle }: Readonly<{ full: boolean; onTogg
 const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
   teacher: 'Professor',
   director: 'Diretor',
-  vice: 'Vice-diretor',
-  coordinator: 'Coordenador',
-  observer: 'Acompanha',
+  observer: 'Visita',
 };
 
 /** The room could not be opened, or did not answer a command. */
@@ -211,6 +209,7 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
         name: councilLiveFirstNameV1(person.name),
         role: person.role,
         look: person.look,
+        chair: person.chair,
         me: false,
       })),
     [room.participants],
@@ -537,15 +536,22 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
   );
 }
 
-/** The vote on the phones for the student on screen: how many voted and who, and the result,
- * shown to every screen at once when the coordinator asks for it. */
+/** The vote for the student on screen: how many voted and who (each of the Centro's votes as
+ * "Desconhecido", with its × for one given by mistake), and the result, shown to every screen at
+ * once when the coordinator asks for it. */
 export function CouncilLiveBallotV1({
   room,
   busy,
   onReveal,
-}: Readonly<{ room: CouncilLiveRoomV1; busy: boolean; onReveal: () => void }>) {
+  onDrop,
+}: Readonly<{
+  room: CouncilLiveRoomV1;
+  busy: boolean;
+  onReveal: () => void;
+  onDrop: (n: number) => void;
+}>) {
   if (room.ballot !== 'open') return null;
-  const { voted, voters, approve, reject } = room.tally;
+  const { voted, voters, approve, reject, unknown } = room.tally;
   const people = room.participants.filter((person) => person.votes);
   const director = people.some((person) => person.role === 'director');
   const everyone = voters > 0 && voted >= voters;
@@ -556,7 +562,7 @@ export function CouncilLiveBallotV1({
           {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
         </output>
         <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
-        {people.length ? (
+        {people.length || unknown.length ? (
           <ul className="council-live-ballot__people" aria-label="Quem vota">
             {people.map((person) => (
               <li key={person.id}>
@@ -576,6 +582,23 @@ export function CouncilLiveBallotV1({
                 </Chip>
               </li>
             ))}
+            {unknown.map((vote) => (
+              <li key={`u${vote.n}`}>
+                <Chip size="sm" variant="soft" color="success">
+                  <UnknownFaceV1 />
+                  <Chip.Label>Desconhecido</Chip.Label>
+                  <button
+                    type="button"
+                    className="council-live-ballot__drop"
+                    aria-label="Apagar este voto de Desconhecido"
+                    disabled={busy}
+                    onClick={() => onDrop(vote.n)}
+                  >
+                    <X size={13} strokeWidth={3} aria-hidden="true" />
+                  </button>
+                </Chip>
+              </li>
+            ))}
           </ul>
         ) : null}
       </div>
@@ -587,6 +610,16 @@ export function CouncilLiveBallotV1({
         onReveal={onReveal}
       />
     </div>
+  );
+}
+
+/** A figure without a face of its own, for a vote of the Centro. */
+function UnknownFaceV1() {
+  return (
+    <svg viewBox="0 0 24 24" className="council-live-ballot__face" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="5" className="council-live-ballot__unknown" />
+      <path d="M3 23 C3 16 7.5 14 12 14 S21 16 21 23 Z" className="council-live-ballot__unknown" />
+    </svg>
   );
 }
 

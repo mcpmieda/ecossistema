@@ -79,7 +79,7 @@ export async function loadRelationalImportReadSetV11(
   const closings = (
     await database.executeNative<Row>(
       `SELECT f.oferta_id, f.aluno_id, f.am1_fonte, f.am2_fonte, f.am3_fonte,
-       f.rec1, f.rec2, f.rec3, f.rec_nc_mask, f.rec_rr_mask, f.u_fonte
+       f.rec1, f.rec2, f.rec3, f.rec_nc_mask, f.u_fonte
      FROM gradebook.fechamento f JOIN gradebook.oferta o ON o.id = f.oferta_id
      WHERE o.ano = $1 AND o.id IN (${offersSql}) /* import-read-set:closings */`,
       values,
@@ -161,7 +161,6 @@ function addClosingRowsV11(
         nullableInteger(row.rec3, 'rec3'),
       ],
       ncMask: importReadIntegerV11(row.rec_nc_mask, 'nc-mask'),
-      rrMask: importReadIntegerV11(row.rec_rr_mask, 'rr-mask'),
       u: nullableInteger(row.u_fonte, 'u'),
     });
   }

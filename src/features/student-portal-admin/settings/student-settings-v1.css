@@ -419,7 +419,11 @@
 }
 .pa-grade-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  /* Two columns at most, kept even when a card has one step (a recovery), so the steps align. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, 19rem), calc((100% - 0.75rem) / 2)), 1fr)
+  );
   gap: 0.75rem;
 }
 .pa-grade-step {

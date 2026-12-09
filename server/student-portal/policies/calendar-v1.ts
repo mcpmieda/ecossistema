@@ -22,6 +22,7 @@ import {
   disclosurePairPlanV1,
   finalPlanV1,
   nextAccessChangeV1,
+  periodPlanV1,
   periodStartV1,
   type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
@@ -191,9 +192,10 @@ export function periodDisclosureV1(
   if (!Number.isFinite(now.getTime())) throw new Error('student-portal-clock-invalid');
   const calendar = value.calendar;
   const disclosure = calendar.disclosure;
-  if (disclosure.mode === 'agenda') {
-    // Aba Notas: only the period's own switch and schedule decide.
-    const plan = disclosure.periods[period];
+  if (disclosure.mode === 'agenda' || period.startsWith('REC')) {
+    // Aba Notas: only the period's own switch and schedule decide; the recoveries follow the
+    // Resultado anual's (owner decision of 09/12/2026).
+    const plan = periodPlanV1(value, period);
     if (accessOpenAtV1(plan, now.getTime())) return 'allowed';
     return nextAccessChangeV1(plan, now.getTime(), true) !== null ? 'not-yet' : 'disabled';
   }
@@ -380,21 +382,26 @@ export function applyPublishedVisibilityV1(
         })
         .filter((subject) => subject.periods.length > 0)
     : [];
-  const { annualSituation: ownSituation, ...profile } = projection.profile;
+  const { annualSituation: ownSituation, regimentLimit, ...profile } = projection.profile;
   const annualSituation =
     accessOn && projection.profile.academicState !== 'assisted'
       ? shown(ownSituation, earlyAnnualSituationV1)
       : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
-  else if (!(final && accessOn))
-    result = approvedEarlyV1(annualSituation) ? 'approved' : 'in-progress';
+  else if (!(final && accessOn)) {
+    if (annualSituation === 'failed-repeat') result = 'failed';
+    else result = approvedEarlyV1(annualSituation) ? 'approved' : 'in-progress';
+  }
   return selfResponseV1.parse({
     ...projection,
     state: subjects.length > 0 ? 'ready' : 'no-publication',
     profile: {
       ...profile,
       ...(annualSituation === undefined ? {} : { annualSituation }),
+      ...(annualSituation === 'failed-repeat' && regimentLimit !== undefined
+        ? { regimentLimit }
+        : {}),
       result,
     },
     subjects,

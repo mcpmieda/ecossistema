@@ -11,8 +11,9 @@ import {
   clearV1,
   createRoomV1,
   endV1,
-  handV1,
+  dropUnknownVoteV1,
   joinRoomV1,
+  unknownVoteV1,
   removeSeatV1,
   voterV1,
   revealV1,
@@ -219,8 +220,10 @@ export class CouncilRoomHostV1 {
           ),
           ready,
         );
-      case 'hand':
-        return this.apply(handV1(room, command, command.change), ready);
+      case 'unknown':
+        return this.apply(unknownVoteV1(room, command, command.choice), ready);
+      case 'unknown-drop':
+        return this.apply(dropUnknownVoteV1(room, command, command.n), ready);
       case 'reveal':
         return this.apply(revealV1(room), ready);
       case 'clear':
@@ -397,8 +400,8 @@ export class CouncilRoomHostV1 {
         socket.send(JSON.stringify({ type: 'removed' }));
         return socket.close(1000, 'removed');
       }
-      // A phone hears only what it sees changing: a change it cannot see (another teacher's vote
-      // before the result, a count by hand) sends nothing that would tell it happened.
+      // A phone hears only what it sees changing: a change it cannot see (which way someone voted
+      // before the result) sends nothing that would tell it happened.
       // The student's extras (photo, trimesters, year) go once to each phone, not with every vote.
       const view = seatViewV1(room, seat);
       const has = attached.data.extras === extras;

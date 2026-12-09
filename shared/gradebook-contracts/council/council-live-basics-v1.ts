@@ -19,12 +19,12 @@ export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
 
 /** Who is in a room: who votes (everyone but who only follows) and the director, who also breaks a
  * tie. */
-export const COUNCIL_LIVE_ROLES_V1 = [
-  'teacher',
-  'director',
-  'vice',
-  'coordinator',
-  'observer',
+export const COUNCIL_LIVE_ROLES_V1 = ['teacher', 'director', 'observer'] as const;
+
+/** The room's chairs (0–21: three rows, back to front) in the order people take them, spread out,
+ * the middle of the front row last. The room gives each person one, the same on every screen. */
+export const COUNCIL_LIVE_CHAIRS_V1 = [
+  3, 10, 6, 0, 13, 19, 8, 1, 15, 11, 4, 20, 7, 12, 2, 16, 9, 14, 5, 21, 17, 18,
 ] as const;
 
 const CODE_V1 = new RegExp(`^[${COUNCIL_LIVE_ALPHABET_V1}]{6}$`, 'u');

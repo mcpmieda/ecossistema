@@ -150,7 +150,8 @@ function PublicationPeriodV1({
   status?: ReactNode;
   extra?: ReactNode;
 }>) {
-  // Aba Notas: two steps side by side, publish then show. A period without any data is one line.
+  // Aba Notas: two steps side by side, publish then show (a recovery shows with the Resultado
+  // anual, so it has the first only). A period without any data is one line.
   if (extra !== undefined) {
     const empty = item.state === 'no-data' && item.publishedRevision === null;
     return (
@@ -185,10 +186,15 @@ function PublicationPeriodV1({
                 />
               ) : null}
             </section>
-            <section className="pa-grade-step" aria-label={`Mostrar ${periodLabelV1(item.period)}`}>
-              <p className="pa-grade-step-title">2 · Mostrar para os alunos</p>
-              {extra}
-            </section>
+            {extra === null ? null : (
+              <section
+                className="pa-grade-step"
+                aria-label={`Mostrar ${periodLabelV1(item.period)}`}
+              >
+                <p className="pa-grade-step-title">2 · Mostrar para os alunos</p>
+                {extra}
+              </section>
+            )}
           </Card.Content>
         )}
       </Card>

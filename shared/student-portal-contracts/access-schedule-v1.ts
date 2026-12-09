@@ -171,6 +171,8 @@ export function disclosurePairPlanV1(at: number | null, end: number | null): Acc
  * Liberar/Ocultar pair and only from the period's start (an Ocultar before it keeps it hidden).
  */
 export function periodPlanV1(value: PolicyValueV1, period: PeriodV1): AccessPlanV1 {
+  // The recoveries show all at once with the Resultado anual (owner decision of 09/12/2026).
+  if (period.startsWith('REC')) return finalPlanV1(value);
   const { calendar, allowedPeriods } = value;
   const disclosure = calendar.disclosure;
   if (disclosure.mode === 'agenda') return disclosure.periods[period];

@@ -43,7 +43,7 @@ const SITUATION_V3 = {
   3: ['Reprovado por falta', 'danger'],
 } as const;
 /** What the card and the queue say of a student out of the ordinary: the one shown only for
- * information (N/C or R/R in the sheet) and the one voted on with a recovery still to be
+ * information (N/C in the sheet, or the regimento) and the one voted on with a recovery still to be
  * recorded. `reason`, when there is one, goes in small words under the seal of the year's end. */
 const NOTICE_V3 = {
   'failed-no-show': {
@@ -243,7 +243,12 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     const [situation, tone] = SITUATION_V3[code];
     return { situation, tone, reason: null, queue: null };
   }
-  return noticeV3(student) ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+  const notice = noticeV3(student);
+  const regiment = student.eligibility.regiment;
+  // The regimento says how far the year went: its recoveries against the year's limit.
+  if (notice && regiment)
+    return { ...notice, reason: `${regiment.count} recuperações (limite ${regiment.limit})` };
+  return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 
 type OutcomeV3 = 'approved' | 'rejected';
