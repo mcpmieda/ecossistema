@@ -284,9 +284,11 @@
 
 /* A component's marks, one trimester to a card: its name and mark on a tinted strip, the
    assessments under it and the recovery apart under a line. */
+/* Clipped to its corners, never shrunk: a card of the window's scrolling list keeps all its
+   assessments (with `hidden` it could be squeezed to the window's height and lose some). */
 .council-term {
   container-type: inline-size;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--separator);
   border-radius: var(--radius-2xl);
   background: var(--surface);
@@ -324,14 +326,12 @@
   gap: 0;
 }
 
-/* A narrow card (a phone): the name on a line of its own, whole, and the bar with the mark under
-   it. */
+/* A narrow card (a phone): the same line as on a computer, smaller, so the whole trimester is in
+   sight; a long name wraps between its words. */
 @container (width < 26rem) {
   .council-term__item {
-    grid-template-columns: minmax(0, 1fr) 6rem;
-  }
-
-  .council-term__item > :first-child {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 2.75rem 4.75rem;
+    column-gap: 0.6rem;
+    font-size: 0.75rem;
   }
 }
