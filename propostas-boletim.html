@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Propostas · Boletim</title>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Inter:wght@400;500;600;700;800;900&display=swap" />
     <!-- Local preview only: report card designs to choose from, with invented data. -->
     <style>
       :root {
@@ -1615,14 +1615,20 @@
       .p3 .situation {
         gap: 0.1em;
       }
-      /* Darker marks: a stronger blue and red, fill and number. */
-      [data-tbl='hero'] .p3 .grades .ok {
-        background: #cfe0fb !important;
-        color: #0b3f99 !important;
+      /* The marks as the Desempenho's grade chips: Geist semibold, tabular figures, the chip
+         as wide as the column leaves, its height and corners in the same proportions. */
+      [data-tbl='hero'] .p3 .grades td > span {
+        width: calc(100% - 0.3em);
+        padding: 0.16em 0.13em;
+        border-radius: 0.6em;
+        font-family: 'Geist Variable', 'Geist', system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        line-height: 1.2;
       }
-      [data-tbl='hero'] .p3 .grades .bad {
-        background: #fbcaca !important;
-        color: #a50f15 !important;
+      [data-tbl='hero'] .p3 .grades tbody tr:not(.rec) td > span {
+        padding: 0.16em 0.13em;
+        font-size: 0.92em;
       }
       /* Inter is the report card's font everywhere, the print sheet included. */
       :root {
