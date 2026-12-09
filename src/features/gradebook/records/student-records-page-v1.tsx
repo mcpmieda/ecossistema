@@ -329,6 +329,42 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
 }
+/** A search in one class: the students found in the other classes, under it, as they are read. */
+function OtherClassesV1({
+  sheets,
+  current,
+  picked,
+  searching,
+  missed,
+  onOpen,
+  onToggle,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  current: StudentSheetV1 | undefined;
+  picked: ReadonlySet<string>;
+  searching: boolean;
+  missed: boolean;
+  onOpen: (key: string) => void;
+  onToggle: (key: string) => void;
+}>) {
+  if (!sheets.length && !searching && !missed) return null;
+  return (
+    <>
+      <p className="records-list__group">
+        Outras turmas
+        <SearchStateV1 searching={searching} missed={missed} />
+      </p>
+      <StudentRowsV1
+        sheets={sheets}
+        current={current}
+        picked={picked}
+        withClass
+        onOpen={onOpen}
+        onToggle={onToggle}
+      />
+    </>
+  );
+}
 /** The sheet on top; behind it, fanned out, the students before it at the left and after it at
  * the right. While the class is read, a blank sheet holds its place: nothing moves when it comes. */
 function SheetPileV1({
@@ -575,21 +611,16 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                   onOpen={open}
                   onToggle={toggleInBatch}
                 />
-                {apart && (elsewhere.length || state.searching || state.missed) ? (
-                  <>
-                    <p className="records-list__group">
-                      Outras turmas
-                      <SearchStateV1 searching={state.searching > 0} missed={state.missed > 0} />
-                    </p>
-                    <StudentRowsV1
-                      sheets={elsewhere}
-                      current={current}
-                      picked={picked}
-                      withClass
-                      onOpen={open}
-                      onToggle={toggleInBatch}
-                    />
-                  </>
+                {apart ? (
+                  <OtherClassesV1
+                    sheets={elsewhere}
+                    current={current}
+                    picked={picked}
+                    searching={state.searching > 0}
+                    missed={state.missed > 0}
+                    onOpen={open}
+                    onToggle={toggleInBatch}
+                  />
                 ) : null}
               </div>
             </aside>
