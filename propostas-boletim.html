@@ -460,7 +460,7 @@
       /* ---- 3: an ID card at the left, navy, the table at the right ---- */
       .p3 {
         display: grid;
-        grid-template-columns: 24% minmax(0, 1fr) 1.7em;
+        grid-template-columns: 29% minmax(0, 1fr) 1.35em;
       }
       /* When it was printed, standing at the right edge, read from the bottom up. */
       .printed-side {
@@ -478,7 +478,7 @@
       }
       .p3 .id {
         display: grid;
-        grid-template-rows: auto auto auto 1fr auto;
+        grid-template-rows: auto auto 1fr auto;
         gap: 0.45em;
         padding: 0.7em 1em;
         background: var(--navy);
@@ -892,7 +892,9 @@
         gap: 0;
         width: 200mm;
       }
+      /* A faint dashed line over every card: where to cut. */
       .print-sheet .frame {
+        border-top: 0.2mm dashed #c3c8d4;
         width: 200mm;
         height: 71.75mm;
         aspect-ratio: auto;
@@ -1331,9 +1333,8 @@
         align-items: center;
       }
       [data-tbl='hero'] .p3 .table > .grades {
-        height: auto;
-        max-height: 100%;
-        font-size: 0.86em;
+        height: 100%;
+        font-size: 0.92em;
       }
       [data-tbl='hero'] .p3 .grades td > span {
         padding: 0.12em 0;
@@ -1405,6 +1406,206 @@
         font-weight: 600;
         line-height: 1;
       }
+      /* A red band across the top, beside the card: the school's red. */
+      .p3 {
+        grid-template-rows: 5cqw minmax(0, 1fr);
+      }
+      .p3 > .id {
+        grid-row: 2;
+        grid-column: 1;
+      }
+      .p3 > .red-band {
+        grid-row: 1;
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 0.7em;
+        padding: 0 1em;
+        background: linear-gradient(90deg, #a50f15, #d81d23 45%, #b8151b);
+        color: #fff;
+        font-size: 1.45em;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+      }
+      .p3 > .red-band img {
+        width: 1.9em;
+        height: 1.9em;
+        object-fit: contain;
+      }
+      .p3 > .main {
+        grid-row: 2;
+        grid-column: 2;
+        min-height: 0;
+      }
+      .p3 > .printed-side {
+        grid-row: 2;
+        grid-column: 3;
+      }
+      /* ---- The four points: short REC rows, fewer colours, the situation in sight, readable
+         subjects ---- */
+      /* 1. REC rows half as tall: the room goes to the marks. */
+      [data-tbl='hero'] .p3 .grades tbody tr.rec {
+        height: 12%;
+      }
+      [data-tbl='hero'] .p3 .grades tbody tr:not(.rec) {
+        height: 18%;
+      }
+      [data-tbl='hero'] .p3 .grades tbody tr.rec > * {
+        padding-block: 0;
+      }
+      [data-tbl='hero'] .p3 .grades .rec td > span {
+        padding: 0.08em 0;
+        font-size: 0.86em;
+      }
+      [data-tbl='hero'] .p3 .grades tbody tr:not(.rec) td > span {
+        font-size: 1.08em;
+        padding: 0.18em 0;
+      }
+      /* 2. Fewer colours: the messages neutral, their titles navy. */
+      .msg,
+      .msg--notice {
+        border-left: 0;
+        background: #f3f5fa;
+      }
+      .msg > b,
+      .msg--notice > b {
+        color: var(--navy);
+      }
+      /* 3. The situation in the card's free space, big. */
+      .p3 .id {
+        grid-template-rows: auto auto auto 1fr !important;
+      }
+      .p3 .situation {
+        display: grid;
+        align-content: center;
+        gap: 0.2em;
+        text-align: center;
+      }
+      .p3 .situation small {
+        color: rgb(255 255 255 / 65%);
+        font-size: 0.62em;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .p3 .situation strong {
+        padding: 0.35em 0;
+        border: 0.12cqw solid rgb(255 255 255 / 45%);
+        border-radius: 0.5em;
+        color: #fff;
+        font-size: 1.15em;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      /* 4. The subjects' names navy and a little bigger. */
+      [data-tbl='hero'][data-head] .p3 .grades thead th:not(:first-child) {
+        color: var(--navy) !important;
+      }
+      [data-tbl='hero'] .p3 .grades thead th > span {
+        font-size: 1.12em;
+        font-weight: 700;
+      }
+      /* The band navy, one with the card: an L of navy (top and left), the school's name in white,
+         a thin red line under the band. */
+      .p3 > .red-band {
+        background:
+          linear-gradient(#d61f26, #d61f26) bottom / 100% 0.45cqw no-repeat,
+          var(--navy);
+      }
+      .p3 > .id {
+        border-top: 0;
+      }
+      /* "Boletim · Ano letivo" at the band's right end. */
+      .band-title {
+        display: grid;
+        margin-left: auto;
+        font-size: 0.78em;
+        line-height: 1.05;
+        text-align: right;
+      }
+      .band-title small {
+        color: #f3c64b;
+        font-size: 0.72em;
+        letter-spacing: 0.04em;
+      }
+      .p3 .id {
+        grid-template-rows: auto auto 1fr !important;
+      }
+      /* The student's QR code, in the card's middle, on a white square. */
+      .p3 .id {
+        grid-template-rows: auto auto 1fr auto !important;
+      }
+      .p3 .qr {
+        place-self: center;
+        width: 9.6cqw;
+        aspect-ratio: 1;
+        padding: 0.45cqw;
+        border-radius: 0.6cqw;
+        background: #fff;
+      }
+      .p3 .qr svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .p3 .situation strong {
+        line-height: 1.1;
+      }
+      .p3 .situation[data-tone='good'] strong {
+        border-color: #1f9d55;
+        background: #1f9d55;
+        color: #fff;
+      }
+      .p3 .situation[data-tone='mid'] strong {
+        border-color: #f3c64b;
+        background: #f3c64b;
+        color: #3d2a00;
+      }
+      .p3 .situation[data-tone='bad'] strong {
+        border-color: #d61f26;
+        background: #d61f26;
+        color: #fff;
+      }
+      /* The name level with the photo's top; the class and the parents under it, beside the photo. */
+      .p3 .row {
+        align-items: flex-start;
+      }
+      .p3 .name .parents {
+        margin-top: 0.5em;
+        font-size: 0.6em;
+      }
+      .p3 .id {
+        grid-template-rows: auto 1fr auto !important;
+      }
+      .p3 .qr {
+        width: 10.5cqw !important;
+      }
+      /* A bigger photo; beside it the name at the top and the parents' last line level with the
+         photo's foot. */
+      .p3 .row {
+        align-items: stretch;
+      }
+      .p3 .row .photo {
+        width: 7.4cqw;
+        height: 9.6cqw;
+      }
+      .p3 .row .name {
+        display: flex;
+        flex-direction: column;
+      }
+      .p3 .name .parents {
+        margin-top: auto;
+        padding-top: 0.4em;
+      }
+      /* "Nota necessária" on one line; the table reaching further right. */
+      .p3 .grades tfoot th {
+        white-space: nowrap !important;
+      }
+      [data-tbl='hero'] .p3 .table {
+        padding-right: 0.15em !important;
+      }
     </style>
   </head>
   <body>
@@ -1442,6 +1643,14 @@
       <div class="seg" role="group" aria-label="Disciplinas">
         <button type="button" data-stand="0" aria-pressed="false">Deitadas</button>
         <button type="button" data-stand="1" aria-pressed="true">Em pé</button>
+      </div>
+      <div class="seg" role="group" aria-label="Situação">
+        <button type="button" data-sit="auto" aria-pressed="true">Em curso</button>
+        <button type="button" data-sit="direct" aria-pressed="false">Aprovado</button>
+        <button type="button" data-sit="recovery" aria-pressed="false">Após recuperação</button>
+        <button type="button" data-sit="council" aria-pressed="false">Pelo conselho</button>
+        <button type="button" data-sit="failed" aria-pressed="false">Reprovado</button>
+        <button type="button" data-sit="absence" aria-pressed="false">Por falta</button>
       </div>
       <div class="seg" role="group" aria-label="Momento do ano">
         <button type="button" data-term="2" aria-pressed="true">Durante o ano</button>
@@ -1482,7 +1691,25 @@
           share: t < state.upTo ? shareOf(values, MIN[t]) : null,
         }));
       const pct = (s) => (s == null ? '–' : `${Math.round(s * 100)}%`);
-      const situation = () => (state.upTo === 3 ? 'Aprovado' : 'Em curso');
+      const SITUATIONS = {
+        auto: null,
+        direct: 'Aprovado',
+        recovery: 'Aprovado após recuperação',
+        council: 'Aprovado pelo conselho',
+        failed: 'Reprovado',
+        absence: 'Reprovado por falta',
+      };
+      const situation = () =>
+        SITUATIONS[state.sit ?? 'auto'] ?? (state.upTo === 3 ? 'Aprovado' : 'Em curso');
+      /* The situation's colour: green straight through, yellow through recovery or the
+         Conselho, red for any failure; in progress, no colour. */
+      const toneOf = (text) => {
+        const t = text.toLowerCase();
+        if (t.startsWith('reprovado')) return 'bad';
+        if (t.startsWith('aprovado após') || t.startsWith('aprovado pelo')) return 'mid';
+        if (t.startsWith('aprovado')) return 'good';
+        return 'none';
+      };
 
       /* The subjects as rows, in two blocks side by side; the terms (mark and REC) as columns. */
       function rowsTable() {
@@ -1529,7 +1756,7 @@
           .map((label, t) => {
             const main = `<tr><th>${label}</th>${SUBJECTS.map((_, i) => (shown(t) ? pill(terms[t][i], MIN[t]) : '<td><span class="none">·</span></td>')).join('')}</tr>`;
             const rec = recRows
-              ? `<tr class="rec"><th>REC</th>${SUBJECTS.map((_, i) => (shown(t) && recs[t][i] != null ? pill(recs[t][i], MIN[t]) : '<td><span class="none">·</span></td>')).join('')}</tr>`
+              ? `<tr class="rec"><th>Recuperação</th>${SUBJECTS.map((_, i) => (shown(t) && recs[t][i] != null ? pill(recs[t][i], MIN[t]) : '<td><span class="none">·</span></td>')).join('')}</tr>`
               : '';
             return main + rec;
           })
@@ -1542,6 +1769,10 @@
         }).join('');
         return `<table class="grades">${head}<tbody>${rows}</tbody><tfoot><tr><th>${final ? 'Nota final' : 'Nota necessária'}</th>${last}</tr></tfoot></table>`;
       }
+      /* An example QR code (the qrcode package, as the system makes them); invented content. */
+      const QR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h21v21H0z"/><path stroke="#19215a" d="M0 0.5h7m1 0h2m1 0h1m2 0h7M0 1.5h1m5 0h1m1 0h1m2 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m2 0h4m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m3 0h3m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h7M9 7.5h4M0 8.5h1m2 0h7m2 0h2m2 0h1m1 0h3M1 9.5h2m1 0h2m2 0h2m2 0h1m4 0h3M1 10.5h6m2 0h2m2 0h1m1 0h2m1 0h3M0 11.5h1m4 0h1m3 0h3m2 0h2m1 0h3M6 12.5h4m6 0h1m1 0h2M8 13.5h3m1 0h4m3 0h1M0 14.5h7m1 0h2m2 0h1m4 0h3M0 15.5h1m5 0h1m1 0h1m3 0h1m2 0h2m1 0h1m1 0h1M0 16.5h1m1 0h3m1 0h1m1 0h5m1 0h3m1 0h1M0 17.5h1m1 0h3m1 0h1m1 0h1m2 0h3m2 0h1M0 18.5h1m1 0h3m1 0h1m3 0h2m1 0h5m1 0h2M0 19.5h1m5 0h1m4 0h1m1 0h4m2 0h1M0 20.5h7m1 0h1m3 0h2m1 0h2m2 0h1"/></svg>`;
+      /* Four working QR codes with random content, one for each card of the test sheet. */
+      const QR_SVGS = ["<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 25 25\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h25v25H0z\"/><path stroke=\"#19215a\" d=\"M0 0.5h7m1 0h4m1 0h2m3 0h7M0 1.5h1m5 0h1m2 0h1m1 0h4m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m2 0h1m5 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m1 0h3m3 0h1m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m2 0h1m6 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h1m3 0h2M0 8.5h1m3 0h1m1 0h3m1 0h4m2 0h6m2 0h1M0 9.5h6m1 0h3m1 0h1m1 0h2m6 0h3M0 10.5h1m1 0h1m3 0h2m1 0h1m8 0h1M0 11.5h2m2 0h2m3 0h4m1 0h1m2 0h1m1 0h2m1 0h1m1 0h1M1 12.5h1m1 0h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h2m2 0h1m2 0h2M0 13.5h1m1 0h2m3 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h2m1 0h2M2 14.5h2m1 0h2m4 0h4m1 0h1m4 0h1M3 15.5h3m2 0h1m1 0h2m1 0h1m2 0h1m2 0h2m2 0h1M0 16.5h3m1 0h3m1 0h2m2 0h2m2 0h5m1 0h1m1 0h1M8 17.5h1m1 0h1m2 0h4m3 0h1M0 18.5h7m1 0h1m6 0h2m1 0h1m1 0h5M0 19.5h1m5 0h1m3 0h1m1 0h1m1 0h3m3 0h4M0 20.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h11M0 21.5h1m1 0h3m1 0h1m5 0h1m3 0h1m2 0h2m1 0h1m1 0h1M0 22.5h1m1 0h3m1 0h1m3 0h5m2 0h1m3 0h3M0 23.5h1m5 0h1m2 0h3m1 0h1m3 0h1m2 0h1m1 0h3M0 24.5h7m1 0h3m1 0h2m1 0h1m2 0h2m1 0h1m2 0h1\"/></svg>\n", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 25 25\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h25v25H0z\"/><path stroke=\"#19215a\" d=\"M0 0.5h7m1 0h3m2 0h2m3 0h7M0 1.5h1m5 0h1m1 0h1m4 0h2m1 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h6m2 0h1m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m2 0h4m1 0h3m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h4m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m2 0h6m3 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 7.5h1m1 0h1m2 0h3M0 8.5h1m2 0h6m1 0h2m1 0h2m1 0h2m2 0h1m1 0h3M1 9.5h2m4 0h3m1 0h2m1 0h2m3 0h1m1 0h1m1 0h1M0 10.5h1m4 0h5m1 0h1m2 0h2m4 0h1m1 0h1m1 0h1M3 11.5h3m4 0h1m3 0h1m1 0h7M5 12.5h3m3 0h1m1 0h3m4 0h3m1 0h1M0 13.5h4m3 0h4m1 0h1m4 0h1m1 0h2m1 0h2M0 14.5h2m2 0h1m1 0h1m1 0h1m1 0h1m3 0h1m2 0h3m1 0h1m1 0h2M0 15.5h1m1 0h4m2 0h1m3 0h8m1 0h1m2 0h1M0 16.5h1m2 0h1m1 0h2m2 0h4m2 0h10M8 17.5h4m4 0h1m3 0h1m1 0h2M0 18.5h7m1 0h3m1 0h5m1 0h1m1 0h4M0 19.5h1m5 0h1m1 0h2m1 0h1m1 0h1m2 0h1m3 0h1m3 0h1M0 20.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m2 0h5m2 0h1M0 21.5h1m1 0h3m1 0h1m1 0h3m1 0h2m6 0h1m3 0h1M0 22.5h1m1 0h3m1 0h1m2 0h3m1 0h1m2 0h3m1 0h2m1 0h2M0 23.5h1m5 0h1m4 0h3m2 0h3m1 0h4M0 24.5h7m1 0h1m2 0h3m1 0h1m1 0h3m2 0h3\"/></svg>\n", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 25 25\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h25v25H0z\"/><path stroke=\"#19215a\" d=\"M0 0.5h7m1 0h7m1 0h1m1 0h7M0 1.5h1m5 0h1m2 0h2m1 0h1m2 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h7m1 0h1m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m5 0h1m2 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m4 0h1m2 0h2m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h3m2 0h2m3 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 7.5h1m1 0h2M0 8.5h1m1 0h1m3 0h2m2 0h2m1 0h1m2 0h1m2 0h1m2 0h1m1 0h1M1 9.5h1m2 0h1m3 0h1m3 0h1m2 0h2m1 0h7M1 10.5h1m1 0h1m2 0h3m1 0h1m2 0h2m4 0h2m3 0h1M0 11.5h3m2 0h1m2 0h2m4 0h2m3 0h3m1 0h2M0 12.5h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m5 0h3m1 0h1M1 13.5h1m2 0h1m3 0h3m2 0h2m1 0h3m3 0h3M0 14.5h3m3 0h2m2 0h2m3 0h2m1 0h4m2 0h1M3 15.5h3m3 0h2m2 0h1m1 0h1m1 0h1m1 0h4M0 16.5h2m1 0h2m1 0h1m3 0h4m2 0h6m1 0h2M8 17.5h3m1 0h1m3 0h1m3 0h1m3 0h1M0 18.5h7m1 0h1m3 0h3m1 0h1m1 0h1m1 0h4M0 19.5h1m5 0h1m3 0h3m1 0h1m1 0h1m3 0h1M0 20.5h1m1 0h3m1 0h1m2 0h2m2 0h2m1 0h5M0 21.5h1m1 0h3m1 0h1m2 0h1m3 0h2m1 0h1m1 0h1m3 0h1M0 22.5h1m1 0h3m1 0h1m1 0h4m5 0h8M0 23.5h1m5 0h1m2 0h2m2 0h1m1 0h1m4 0h2m2 0h1M0 24.5h7m1 0h1m2 0h3m1 0h1m1 0h3m2 0h3\"/></svg>\n", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 25 25\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h25v25H0z\"/><path stroke=\"#19215a\" d=\"M0 0.5h7m2 0h1m2 0h1m1 0h3m1 0h7M0 1.5h1m5 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h2m3 0h3m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m2 0h3m2 0h2m2 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 7.5h1m1 0h1m4 0h1M0 8.5h1m1 0h1m1 0h1m1 0h1m3 0h3m3 0h1m3 0h1m2 0h1M1 9.5h2m1 0h1m3 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1M0 10.5h1m4 0h2m1 0h1m1 0h2m2 0h4m2 0h2m1 0h2M1 11.5h1m5 0h1m1 0h6m2 0h1m2 0h1m3 0h1M1 12.5h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h4m1 0h2m1 0h3M1 13.5h3m3 0h1m1 0h3m2 0h3m1 0h2m1 0h2m1 0h1M0 14.5h1m2 0h1m2 0h1m1 0h2m3 0h1m2 0h3m1 0h1m2 0h2M1 15.5h1m2 0h2m1 0h1m3 0h1m8 0h1m1 0h2M0 16.5h1m3 0h1m1 0h1m5 0h1m3 0h5m3 0h1M8 17.5h6m2 0h1m3 0h2m1 0h2M0 18.5h7m3 0h3m1 0h3m1 0h1m1 0h1m1 0h1M0 19.5h1m5 0h1m2 0h2m1 0h3m1 0h1m3 0h2m1 0h1M0 20.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h6m1 0h1M0 21.5h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h6m1 0h3M0 22.5h1m1 0h3m1 0h1m1 0h1m4 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1M0 23.5h1m5 0h1m2 0h1m1 0h1m5 0h1m1 0h2m2 0h2M0 24.5h7m1 0h3m1 0h1m2 0h1m5 0h2m1 0h1\"/></svg>\n"];
       const NAMES = {
         short: ['ALUNA EXEMPLO DA SILVA', ['Maria Eduarda da Silva', 'José Carlos da Silva']],
         long: [
@@ -1588,14 +1819,13 @@
       function p3() {
         return `<div class="card p3">
           <div class="id">
-            <div class="school"><img src="/src/student-portal/assets/school-logo.webp" alt="" /><span>ESCOLA MUNICIPAL PROFª<br>IÊDA ALVES DE OLIVEIRA MCPM</span></div>
-            <div class="title">BOLETIM<small>ANO LETIVO 2026</small></div>
-            <div class="row"><div class="photo">${photo}</div><div class="name"><span class="student" ${NAMES[state.names][0].length > 32 ? 'data-long' : ''}>${NAMES[state.names][0]}</span><small>6º ANO A</small></div></div>
-            <div class="parents">${NAMES[state.names][1].map((p) => `<span>${p}</span>`).join('')}</div>
-            <div class="state">${situation()}</div>
+            <div class="row"><div class="photo">${photo}</div><div class="name"><span class="student" ${NAMES[state.names][0].length > 32 ? 'data-long' : ''}>${NAMES[state.names][0]}</span><small>6º ANO A</small><div class="parents">${NAMES[state.names][1].map((p) => `<span>${p}</span>`).join('')}</div></div></div>
+            <div class="qr">${QR_SVGS[state.card ?? 0]}</div>
+            <div class="situation" data-tone="${toneOf(situation())}"><small>Situação</small><strong>${situation()}</strong></div>
           </div>
+          <div class="red-band"><img src="/src/student-portal/assets/school-logo.webp" alt="" /><span>ESCOLA MUNICIPAL PROFª IÊDA ALVES DE OLIVEIRA MCPM</span><span class="band-title">BOLETIM<small>ANO LETIVO 2026</small></span></div>
           <div class="main">
-            <div class="table">${state.tbl === 'rows' ? rowsTable() : table('13%')}</div>
+            <div class="table">${state.tbl === 'rows' ? rowsTable() : table('16.5%')}</div>
             ${foot(false)}
           </div>
           <div class="printed-side">Impresso em 09/12/2026</div>
@@ -1621,6 +1851,7 @@
         ['term', (b) => (state.upTo = Number(b.dataset.term))],
         ['stand', (b) => (state.stand = b.dataset.stand === '1')],
         ['tbl', (b) => (state.tbl = b.dataset.tbl)],
+        ['sit', (b) => (state.sit = b.dataset.sit)],
         ['head', (b) => (state.head = b.dataset.head)],
         ['texts', (b) => (state.texts = b.dataset.texts)],
         ['names', (b) => (state.names = b.dataset.names)],
@@ -1644,8 +1875,8 @@
         document.body.dataset.tbl = state.tbl;
         document.body.dataset.head = state.head;
         document.body.innerHTML = `<div class="sheet">${cases
-          .map((c) => {
-            Object.assign(state, c);
+          .map((c, card) => {
+            Object.assign(state, c, { card });
             return `<div class="frame">${p3()}</div>`;
           })
           .join('')}</div>`;
