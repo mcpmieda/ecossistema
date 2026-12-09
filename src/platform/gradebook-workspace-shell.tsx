@@ -22,7 +22,7 @@ import { notesSectionCapabilityV1 } from './notes-module';
 export const GRADEBOOK_WORKSPACE_SURFACES = [
   { id: 'importacao', label: 'Importação' },
   { id: 'performance', label: 'Desempenho' },
-  { id: 'records', label: 'Ficha do aluno' },
+  { id: 'records', label: 'Boletim e Ficha do aluno' },
   { id: 'council', label: 'Conselho' },
   { id: 'audit', label: 'Auditoria' },
   { id: 'onedrive', label: 'OneDrive' },

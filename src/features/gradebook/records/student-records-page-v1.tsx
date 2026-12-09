@@ -568,7 +568,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   return (
     <section aria-labelledby="records-heading" className="records-page">
       <h2 id="records-heading" className="sr-only">
-        Ficha do aluno
+        Boletim e Ficha do aluno
       </h2>
       {state.failure ? <FailureV1 failure={state.failure} onRetry={state.retry} /> : null}
 
