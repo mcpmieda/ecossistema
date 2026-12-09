@@ -147,6 +147,8 @@ student_records_1608:
     qr: active-portal-login-on-paper-only (reportCardQrs, read-only, no audit); fake-qr-on-screen
     notice: school-wide-text-and-letter-size-in-database (/api/gradebook/report-card-notice)
     migration: admin-preferences/0003_report_card_notice_v1.sql
+    production_migration_applied: true
+    production_migration_version: 20261209160254
     screen_choices: per-person-profile (view-preferences)
     real_use_validation: pending-responsible-after-publication
   term_absences:

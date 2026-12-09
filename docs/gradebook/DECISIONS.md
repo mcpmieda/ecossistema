@@ -1081,7 +1081,7 @@ BN-DEC-060, o lugar das escolhas da tela no navegador (agora no perfil). O resto
 
 **Consequências.**
 - Migration `admin-preferences/0003_report_card_notice_v1.sql`, só aditiva, autorizada pelo
-  responsável em 09/12/2026. Antes dela, o recado aparece vazio e não se guarda.
+  responsável e aplicada em produção em 09/12/2026 (versão `20261209160254`).
 - As escolhas antigas guardadas só no navegador não passam para o perfil: na primeira abertura a tela
   volta ao padrão.
 
