@@ -548,6 +548,18 @@ function storeV1(key: string, value: unknown) {
     // A browser that keeps nothing still shows the page.
   }
 }
+/** A choice kept in the browser: read once, written at each change. */
+function useStoredV1<T>(key: string, fallback: T, valid: (value: unknown) => value is T) {
+  const [value, setValue] = useState<T>(() => readStoredV1(key, fallback, valid));
+  const change = useCallback(
+    (next: T) => {
+      setValue(next);
+      storeV1(key, next);
+    },
+    [key],
+  );
+  return [value, change] as const;
+}
 const isKindV1 = (value: unknown): value is KindV1 => value === 'sheet' || value === 'report';
 const isReportOptionsV1 = (value: unknown): value is ReportCardOptionsV1 => {
   const item = value as Partial<ReportCardOptionsV1> | null;
@@ -561,6 +573,23 @@ const isReportOptionsV1 = (value: unknown): value is ReportCardOptionsV1 => {
     typeof item.printedOn === 'string'
   );
 };
+
+/** The students on screen: every report card one under the other, or the pile. */
+function SheetsV1({
+  all,
+  ...pile
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  position: number;
+  current: StudentSheetV1 | undefined;
+  waiting: boolean;
+  kind: KindV1;
+  all: boolean;
+  render: (sheet: StudentSheetV1) => ReactNode;
+}>) {
+  if (all) return <ReportListV1 sheets={pile.sheets} waiting={pile.waiting} render={pile.render} />;
+  return <SheetPileV1 {...pile} />;
+}
 
 /** The texts every report card carries, written once, always in sight over the cards. */
 function ReportTextsV1({
@@ -593,6 +622,9 @@ function ReportTextsV1({
     </div>
   );
 }
+
+/** The last term shown by each "Ocultar" button; none pressed shows the three. */
+const UP_TO_V1: Readonly<Record<string, 1 | 2>> = { '1': 1, '2': 2 };
 
 /** The report card's own choices: colour, one card or all of them, the terms shown, the texts. */
 function ReportToolsV1({
@@ -635,10 +667,9 @@ function ReportToolsV1({
         size="sm"
         selectionMode="single"
         selectedKeys={options.upTo === 3 ? [] : [String(options.upTo)]}
-        onSelectionChange={(keys) => {
-          const key = [...keys][0];
-          onOptions({ ...options, upTo: key === '1' ? 1 : key === '2' ? 2 : 3 });
-        }}
+        onSelectionChange={(keys) =>
+          onOptions({ ...options, upTo: UP_TO_V1[String([...keys][0])] ?? 3 })
+        }
       >
         <ToggleButton id="1">Ocultar II tri</ToggleButton>
         <ToggleButton id="2">Ocultar III tri</ToggleButton>
@@ -727,20 +758,8 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
-  const [kind, setKindState] = useState<KindV1>(() =>
-    readStoredV1(KIND_KEY_V1, 'sheet' as KindV1, isKindV1),
-  );
-  const setKind = (next: KindV1) => {
-    setKindState(next);
-    storeV1(KIND_KEY_V1, next);
-  };
-  const [options, setOptionsState] = useState<ReportCardOptionsV1>(() =>
-    readStoredV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, isReportOptionsV1),
-  );
-  const setOptions = useCallback((next: ReportCardOptionsV1) => {
-    setOptionsState(next);
-    storeV1(REPORT_KEY_V1, next);
-  }, []);
+  const [kind, setKind] = useStoredV1<KindV1>(KIND_KEY_V1, 'sheet', isKindV1);
+  const [options, setOptions] = useStoredV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, isReportOptionsV1);
   const [allReports, setAllReports] = useState(false);
   const reportsAll = kind === 'report' && allReports;
   const render = useCallback(
@@ -814,15 +833,14 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               onAll={setAllReports}
             />
           ) : null}
-          {state.selected === null ? null : reportsAll ? (
-            <ReportListV1 sheets={shown} waiting={state.waiting > 0} render={render} />
-          ) : (
-            <SheetPileV1
+          {state.selected === null ? null : (
+            <SheetsV1
               sheets={shown}
               position={position}
               current={current}
               waiting={state.waiting > 0}
               kind={kind}
+              all={reportsAll}
               render={render}
             />
           )}
