@@ -1,0 +1,365 @@
+/* ---- The report card: a quarter of an A4 page (198 × 68 mm on paper), every measure following
+   the card's width ---- */
+.report-page {
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 198 / 68;
+  overflow: hidden;
+}
+/* The school's red and the student's blue; in black and white, greys. */
+.report-card {
+  --report-band: linear-gradient(90deg, #7d0a0a, #e3141b 30%, #c40f15 75%, #8a0b0b);
+  --report-name: linear-gradient(90deg, #1d3f8f, #3d63c4 45%, #26499f);
+  --report-body: linear-gradient(90deg, #b9c2d2, #e8ebf2 60%, #dfe3ec);
+  --report-bad: #e3141b;
+  --report-strip: #d3d9e5;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  box-sizing: border-box;
+  height: 100%;
+  background: var(--report-body);
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 1cqw;
+  line-height: 1.2;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.report-page[data-mono] .report-card {
+  --report-band: #383838;
+  --report-name: #6a6a6a;
+  --report-body: #c6c6c6;
+  --report-strip: #b5b5b5;
+}
+.report-card p,
+.report-card dl,
+.report-card dd,
+.report-card figure {
+  margin: 0;
+}
+
+.report-card__school {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  padding: 0.55em 0 0.55em 13cqw;
+  background: var(--report-band);
+  color: #fff;
+  font-size: 2.35em;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.report-card__school > span {
+  font-size: 0.7em;
+  letter-spacing: 0.15em;
+}
+.report-card__student {
+  display: grid;
+  padding: 0.35em 0 0.35em 13cqw;
+  background: var(--report-name);
+  color: #fff;
+  font-weight: 700;
+}
+.report-card__student > strong {
+  overflow: hidden;
+  font-size: 1.55em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-card__student > span {
+  font-size: 1.3em;
+}
+
+.report-card__body {
+  display: grid;
+  grid-template-columns: 37cqw minmax(0, 1fr) 2.2cqw;
+  gap: 1.4cqw;
+  min-height: 0;
+  padding: 1cqw 0.8cqw 0.8cqw 1.4cqw;
+}
+.report-card__left {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.8cqw;
+  min-width: 0;
+}
+/* The photo at the left and, beside it, small, who the student is. */
+.report-card__who {
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+  min-width: 0;
+}
+/* The photo as the Ficha's: upright, its corners a little round, in a white frame. */
+.report-card .report-card__photo {
+  flex: none;
+  width: 6.2cqw;
+  height: 8.3cqw;
+  border-radius: 0.7cqw !important; /* NOSONAR the avatar is round by default */
+  background: #fff;
+  box-shadow: 0 0 0 0.25cqw #fff;
+}
+.report-card .report-card__photo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+.report-card .report-card__photo [data-slot='avatar-fallback'] {
+  border-radius: 0;
+  background: #fff;
+}
+.report-card__who dl {
+  display: grid;
+  gap: 0.35em;
+  min-width: 0;
+  font-size: 0.92em;
+}
+.report-card__who dt {
+  color: #3a4256;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.report-card__who dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-card__rings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+/* A term's ring: navy for the components at or above the minimum, red for the others. */
+.report-ring {
+  display: grid;
+  justify-items: center;
+  gap: 0.6cqw;
+}
+.report-ring > figcaption {
+  font-size: 1.15em;
+  text-transform: uppercase;
+}
+.report-ring > span {
+  display: grid;
+  place-items: center;
+  width: 6.6cqw;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background:
+    radial-gradient(closest-side, var(--report-ring-hole, #dfe3ec) 72%, transparent 73%),
+    conic-gradient(
+      var(--report-ring-good, #172a62) calc(var(--share) * 360deg),
+      var(--report-bad) 0
+    );
+  color: #3b3b3b;
+  font-size: 1.45em;
+}
+.report-page[data-mono] .report-ring > span {
+  --report-ring-good: #2e2e2e;
+  --report-ring-hole: #cfcfcf;
+}
+.report-ring[data-empty] > span {
+  background: none;
+}
+.report-card__situation {
+  font-size: 1.15em;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.report-card__right {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  min-width: 0;
+}
+.report-table {
+  /* The system's tables (Conselho, Desempenho): faint grid, the names standing in grey, each mark
+     in its own tinted pill. The theme's colours are fixed here: paper has no dark mode. */
+  --report-accent: oklch(0.6204 0.195 253.83);
+  --report-danger: oklch(0.6532 0.2328 25.74);
+  --report-ink: oklch(0.2103 0.0059 285.89);
+  --report-muted: oklch(0.5517 0.0138 285.94);
+  --report-grid: color-mix(in oklab, var(--report-ink) 10%, transparent);
+  --report-grid-strong: color-mix(in oklab, var(--report-ink) 18%, transparent);
+  width: 100%;
+  overflow: hidden;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0.8cqw;
+  background: #fff;
+  color: var(--report-ink);
+  font-size: 0.95em;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+  text-align: center;
+}
+.report-table th,
+.report-table td {
+  height: 1.7em;
+  padding: 0.1em 0.08em;
+  white-space: nowrap;
+}
+.report-table thead th {
+  height: 6.2cqw;
+  padding: 0.3em 0;
+  color: var(--report-muted);
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: bottom;
+}
+.report-table__title {
+  width: 11.5cqw;
+  padding-inline: 0.5em !important; /* NOSONAR the headings' padding above */
+  color: var(--report-ink) !important; /* NOSONAR the headings' grey above */
+  font-weight: 700 !important; /* NOSONAR the headings' weight above */
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: middle !important; /* NOSONAR the headings' alignment above */
+  white-space: normal !important; /* NOSONAR the cells' wrapping above */
+}
+/* A component's name stands up over its column. */
+.report-table__subject > span {
+  display: inline-block;
+  overflow: hidden;
+  max-height: 5.7cqw;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transform: rotate(180deg);
+  writing-mode: vertical-rl;
+}
+/* The row labels in grey, the term's in the ink. */
+.report-table tbody th,
+.report-table tfoot th {
+  padding-left: 0.5em;
+  color: var(--report-muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  text-align: left;
+}
+.report-table tbody th[scope='rowgroup'] {
+  color: var(--report-ink);
+  font-size: 0.8em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: normal;
+}
+.report-table tbody th[scope='row'] {
+  width: 3.2cqw;
+}
+.report-table tbody tr:first-child > * {
+  border-top: 0.1cqw solid var(--report-grid);
+}
+.report-table td > span {
+  display: inline-block;
+  min-width: min(2.6em, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.14em 0.1em;
+  border-radius: 0.45em;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.report-table td > [data-level='at-or-above'] {
+  background: color-mix(in oklab, var(--report-accent) 14%, transparent);
+  color: color-mix(in oklab, var(--report-accent) 78%, var(--report-ink));
+}
+.report-table td > [data-level='below'] {
+  background: color-mix(in oklab, var(--report-danger) 15%, transparent);
+  color: color-mix(in oklab, var(--report-danger) 82%, var(--report-ink));
+}
+.report-table tbody tr:nth-child(2) td > span {
+  font-size: 0.9em;
+  font-weight: 550;
+}
+/* The component the student did not pass: its whole column, from the name to the last row. */
+.report-table [data-failed] {
+  background: color-mix(in oklab, var(--report-danger) 7%, transparent);
+}
+.report-table thead th[data-failed] {
+  color: var(--report-danger);
+}
+.report-table tfoot > tr > * {
+  height: 2.1em;
+  border-top: 0.1cqw solid var(--report-grid-strong);
+}
+.report-table tfoot th {
+  color: var(--report-ink);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.report-table tr[data-kind='needed'] td {
+  font-weight: 650;
+}
+/* In black and white the marks reaching the minimum are plain; the others stay red. */
+.report-page[data-mono] .report-table td > [data-level='at-or-above'] {
+  background: none;
+  color: var(--report-ink);
+}
+.report-card__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1em;
+  padding: 0.35em 0.4em;
+  background: var(--report-strip);
+  font-size: 0.85em;
+  text-transform: uppercase;
+}
+.report-card__footer > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.report-card__footer svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+.report-card__notice {
+  overflow: hidden;
+  padding-top: 0.7em;
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* When it was printed, standing up at the card's right edge. */
+.report-card__printed {
+  align-self: center;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* ---- On paper: four cards to an A4 page ---- */
+@page report-sheet {
+  size: A4;
+  margin: 6mm;
+}
+@media print {
+  html.record-printing .record-print--reports {
+    page: report-sheet;
+  }
+  .record-print--reports .report-page {
+    width: 198mm;
+    height: 68mm;
+    margin-bottom: 4mm;
+    aspect-ratio: auto;
+    break-inside: avoid;
+  }
+  .record-print--reports .report-page:nth-child(4n) {
+    margin-bottom: 0;
+    break-after: page;
+  }
+}
