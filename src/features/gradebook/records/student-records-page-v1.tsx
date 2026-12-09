@@ -295,6 +295,35 @@ function StudentRowsSkeletonV1() {
 }
 const batchLabelV1 = (chosen: number, listed: number) =>
   chosen ? `${chosen} de ${listed} no lote` : `Todos os ${listed} no lote`;
+/** The whole list in the batch, or the students chosen: how many, and a box for all of them. */
+function BatchHeadV1({
+  chosen,
+  listed,
+  reading,
+  onAll,
+}: Readonly<{ chosen: number; listed: number; reading: boolean; onAll: (all: boolean) => void }>) {
+  return (
+    <div className="records-list__head">
+      <Checkbox
+        isSelected={chosen === listed && listed > 0}
+        isIndeterminate={chosen > 0 && chosen < listed}
+        isDisabled={!listed}
+        onChange={onAll}
+      >
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+          {reading ? (
+            <Skeleton className="records-list__label-skeleton" />
+          ) : (
+            <span>{batchLabelV1(chosen, listed)}</span>
+          )}
+        </Checkbox.Content>
+      </Checkbox>
+    </div>
+  );
+}
 /** How the search in the other classes goes: still reading, or some class could not be read. */
 function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; missed: boolean }>) {
   if (searching) return <span>Buscando…</span>;
@@ -529,25 +558,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
-              <div className="records-list__head">
-                <Checkbox
-                  isSelected={chosen.length === shown.length && shown.length > 0}
-                  isIndeterminate={chosen.length > 0 && chosen.length < shown.length}
-                  isDisabled={!shown.length}
-                  onChange={(all) => setPicked(all ? new Set(shown.map(sheetKeyV1)) : new Set())}
-                >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    {reading ? (
-                      <Skeleton className="records-list__label-skeleton" />
-                    ) : (
-                      <span>{batchLabelV1(chosen.length, shown.length)}</span>
-                    )}
-                  </Checkbox.Content>
-                </Checkbox>
-              </div>
+              <BatchHeadV1
+                chosen={chosen.length}
+                listed={shown.length}
+                reading={reading}
+                onAll={(all) => setPicked(all ? new Set(shown.map(sheetKeyV1)) : new Set())}
+              />
               <div className="records-list__rows">
                 {apart ? <p className="records-list__group">{classLabel}</p> : null}
                 {reading ? <StudentRowsSkeletonV1 /> : null}
