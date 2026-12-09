@@ -15,6 +15,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const MIGRATIONS = path.join(ROOT, 'migrations/gradebook-simplified');
 const PORTAL_MIGRATIONS = path.join(ROOT, 'migrations/student-portal');
 const LIBRARY_MIGRATIONS = path.join(ROOT, 'migrations/library');
+const PREFERENCES_MIGRATIONS = path.join(ROOT, 'migrations/admin-preferences');
 const LINEAGE = 'tests/student-portal/year-reset/schema-fixture.ts';
 const STORE = path.join(ROOT, 'node_modules/.cache/adm-preview-gradebook');
 /** The database this process has open: a restarted server lets go of it before opening it again. */
@@ -88,6 +89,8 @@ const ROUTES = [
   ['performance-routes-v1', 'handlePerformanceRequestV1'],
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
   ['student-records-routes-v1', 'handleStudentRecordsRequestV1'],
+  ['student-records-routes-v1', 'handleReportCardQrRequestV1'],
+  ['student-records-routes-v1', 'handleReportCardNoticeRequestV1'],
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
 ] as const;
 
@@ -95,7 +98,7 @@ const ROUTES = [
  * starts a new database instead of reading one built for another schema. */
 function storeKey(plan: readonly string[]): string {
   const hash = createHash('sha256').update(plan.join('|')).update(SEED);
-  for (const folder of [MIGRATIONS, PORTAL_MIGRATIONS, LIBRARY_MIGRATIONS])
+  for (const folder of [MIGRATIONS, PORTAL_MIGRATIONS, LIBRARY_MIGRATIONS, PREFERENCES_MIGRATIONS])
     for (const file of readdirSync(folder).sort())
       hash.update(file).update(readFileSync(path.join(folder, file)));
   return hash
@@ -165,6 +168,11 @@ async function buildDatabase(
     .filter((name) => name.endsWith('.sql'))
     .sort())
     await pg.exec(readFileSync(path.join(LIBRARY_MIGRATIONS, file), 'utf8'));
+  // The Centro's shared preferences: the report cards' notice.
+  for (const file of readdirSync(PREFERENCES_MIGRATIONS)
+    .filter((name) => name.endsWith('.sql'))
+    .sort())
+    await pg.exec(readFileSync(path.join(PREFERENCES_MIGRATIONS, file), 'utf8'));
 }
 
 async function createBackend(server: ViteDevServer) {
@@ -260,6 +268,17 @@ async function createBackend(server: ViteDevServer) {
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
     // The Conselho ao vivo's rooms in memory, without sockets: the screens ask for the room.
+    // The Portal's report card QR, invented: a well-formed login that opens nothing.
+    PORTAL_SERVICE: {
+      reportCardQrs: async (_context: unknown, input: { studentIds: number[] }) => ({
+        contractVersion: 1,
+        state: 'ready',
+        cards: input.studentIds.map((studentId) => ({
+          studentId,
+          qr: `https://aluno.escolaieda.com/access#v1.${`previewboletim${studentId}`.padEnd(40, '0')}.1.${'0'.repeat(43)}`,
+        })),
+      }),
+    },
     COUNCIL_ROOM: (
       (await load('/server/gradebook/council-live/memory-rooms-v1.ts'))
         .memoryCouncilRoomsV1 as () => unknown

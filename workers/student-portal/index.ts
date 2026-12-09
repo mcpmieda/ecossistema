@@ -6,6 +6,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { serveObservedPortalSelfV1 } from '../../server/student-portal/composition/observed-self-v1';
 import { portalAdminRpcV1 } from '../../server/student-portal/composition/admin-v1';
 import { portalReconciliationCredentialsRpcV1 } from '../../server/student-portal/composition/reconciliation-v1';
+import { portalReportCardQrRpcV1 } from '../../server/student-portal/composition/report-card-qr-v1';
 import { portalMonitoringRpcV1 } from '../../server/student-portal/composition/monitoring-v1';
 import {
   portalHistoryRpcV1,
@@ -113,6 +114,10 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
   }
   async prepareReconciliationCredentials(context: unknown, request: unknown) {
     return portalReconciliationCredentialsRpcV1(this.env, context, request);
+  }
+  /** The Banco's printed report cards: the students' active QR, read only. */
+  async reportCardQrs(context: unknown, request: unknown) {
+    return portalReportCardQrRpcV1(this.env, context, request);
   }
   async command(context: unknown, request: unknown) {
     const result = await portalAdminRpcV1(this.env, 'command', context, request);

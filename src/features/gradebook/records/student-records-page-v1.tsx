@@ -20,17 +20,26 @@ import {
   ProgressBar,
   SearchField,
   Skeleton,
+  Tabs,
+  TextArea,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
 import { Printer } from 'lucide-react';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
+import { reportCardQrResultV1 } from '../../../../shared/student-portal-contracts/report-card-qr-v1';
+import {
+  REPORT_CARD_NOTICE_MAX_V1,
+  reportCardNoticeResponseSchemaV1,
+  type ReportCardNoticeSizeV1,
+} from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
 import { useStudentRecordsV1, type StudentSheetV1 } from './use-student-records-v1';
+import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 
 const FAILURE_V1: Record<StudentRecordsFailureV1, string> = {
   'invalid-request': 'A leitura não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -523,56 +532,101 @@ function ReportListV1({
 
 /** Ficha or Boletim: the same students, the same reading. */
 type KindV1 = 'sheet' | 'report';
-const KIND_KEY_V1 = 'records-kind-v1';
-const REPORT_KEY_V1 = 'records-report-options-v1';
-const REPORT_DEFAULT_V1: ReportCardOptionsV1 = {
-  mono: false,
-  upTo: 3,
-  notice: '',
-  footer: '',
-  printedOn: '',
+/** The choices of this page, kept with the person's profile (session-view-v1), on any computer:
+ * Ficha or Boletim, and the report card's colour, terms, cards on screen and print date. The
+ * notice is the school's, in the database. */
+const KIND_KEY_V1 = 'records-kind';
+const REPORT_KEY_V1 = 'records-report';
+type ProfileOptionsV1 = Omit<ReportCardOptionsV1, 'notice' | 'noticeSize'> & {
+  readonly all: boolean;
 };
-/** What this computer chose last: kept in the browser only. */
-function readStoredV1<T>(key: string, fallback: T, valid: (value: unknown) => value is T): T {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return valid(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
+const REPORT_DEFAULT_V1: ProfileOptionsV1 = { mono: false, upTo: 3, printedOn: '', all: false };
+const kindOfV1 = (value: unknown): KindV1 | null =>
+  value === 'sheet' || value === 'report' ? value : null;
+function reportOptionsOfV1(value: unknown): ProfileOptionsV1 | null {
+  const item = value as Partial<ProfileOptionsV1> | null;
+  if (
+    typeof item !== 'object' ||
+    item === null ||
+    typeof item.mono !== 'boolean' ||
+    (item.upTo !== 1 && item.upTo !== 2 && item.upTo !== 3) ||
+    typeof item.printedOn !== 'string'
+  )
+    return null;
+  return { mono: item.mono, upTo: item.upTo, printedOn: item.printedOn, all: item.all === true };
 }
-function storeV1(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // A browser that keeps nothing still shows the page.
-  }
-}
-/** A choice kept in the browser: read once, written at each change. */
-function useStoredV1<T>(key: string, fallback: T, valid: (value: unknown) => value is T) {
-  const [value, setValue] = useState<T>(() => readStoredV1(key, fallback, valid));
+/** A choice of the person's profile: read once, written at each change. */
+function useProfileViewV1<T>(key: string, fallback: T, parse: (value: unknown) => T | null) {
+  const [value, setValue] = useState<T>(() => readSessionViewV1(key, parse) ?? fallback);
   const change = useCallback(
     (next: T) => {
       setValue(next);
-      storeV1(key, next);
+      writeSessionViewV1(key, next);
     },
     [key],
   );
   return [value, change] as const;
 }
-const isKindV1 = (value: unknown): value is KindV1 => value === 'sheet' || value === 'report';
-const isReportOptionsV1 = (value: unknown): value is ReportCardOptionsV1 => {
-  const item = value as Partial<ReportCardOptionsV1> | null;
-  return (
-    typeof item === 'object' &&
-    item !== null &&
-    typeof item.mono === 'boolean' &&
-    (item.upTo === 1 || item.upTo === 2 || item.upTo === 3) &&
-    typeof item.notice === 'string' &&
-    typeof item.footer === 'string' &&
-    typeof item.printedOn === 'string'
+
+const NOTICE_ROUTE_V1 = '/api/gradebook/report-card-notice';
+type NoticeV1 = { readonly notice: string; readonly size: ReportCardNoticeSizeV1 };
+/** The report cards' "Avisos e informações" and its letter size: read once from the database, the
+ * school's for every operator, and kept there a moment after the last change. */
+function useReportNoticeV1(wanted: boolean) {
+  const [value, setValue] = useState<NoticeV1>({ notice: '', size: 'medium' });
+  const pending = useRef<{ timer: number; value: NoticeV1 } | null>(null);
+  const save = useCallback((next: NoticeV1) => {
+    void fetch(NOTICE_ROUTE_V1, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ contractVersion: 1, ...next }),
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    void fetch(NOTICE_ROUTE_V1, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    })
+      .then((response) => response.json())
+      .then((body: unknown) => {
+        const read = reportCardNoticeResponseSchemaV1.safeParse(body);
+        if (read.success && read.data.state === 'ready' && !pending.current)
+          setValue({ notice: read.data.notice, size: read.data.size });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [wanted]);
+  // Whatever is still waiting goes when the page closes.
+  useEffect(
+    () => () => {
+      if (!pending.current) return;
+      window.clearTimeout(pending.current.timer);
+      save(pending.current.value);
+    },
+    [save],
   );
-};
+  const change = useCallback(
+    (next: NoticeV1) => {
+      setValue(next);
+      if (pending.current) window.clearTimeout(pending.current.timer);
+      pending.current = {
+        value: next,
+        timer: window.setTimeout(() => {
+          pending.current = null;
+          save(next);
+        }, 700),
+      };
+    },
+    [save],
+  );
+  return [value, change] as const;
+}
 
 /** The students on screen: every report card one under the other, or the pile. */
 function SheetsV1({
@@ -599,26 +653,29 @@ function ReportTextsV1({
   options: ReportCardOptionsV1;
   onChange: (next: ReportCardOptionsV1) => void;
 }>) {
-  const field = (
-    label: string,
-    key: 'notice' | 'footer' | 'printedOn',
-    placeholder: string,
-    maxLength: number,
-  ) => (
-    <TextField
-      className={`records-report__field records-report__field--${key}`}
-      value={options[key]}
-      onChange={(value) => onChange({ ...options, [key]: value })}
-    >
-      <Label className="text-xs text-muted">{label}</Label>
-      <Input placeholder={placeholder} maxLength={maxLength} />
-    </TextField>
-  );
   return (
     <div className="records-report__texts">
-      {field('Informações e recados', 'notice', 'I trimestre: mínimo de 18 pontos…', 160)}
-      {field('Texto do rodapé', 'footer', 'Atenção: o período de férias…', 120)}
-      {field('Data de impressão', 'printedOn', 'Hoje', 10)}
+      {/* The box grows with the text, so all of it is in sight. */}
+      <TextField
+        className="records-report__field records-report__field--notice"
+        value={options.notice}
+        onChange={(notice) => onChange({ ...options, notice })}
+      >
+        <Label className="text-xs text-muted">Avisos e informações</Label>
+        <TextArea
+          rows={1}
+          placeholder="Atenção: o período de férias…"
+          maxLength={REPORT_CARD_NOTICE_MAX_V1}
+        />
+      </TextField>
+      <TextField
+        className="records-report__field records-report__field--printedOn"
+        value={options.printedOn}
+        onChange={(printedOn) => onChange({ ...options, printedOn })}
+      >
+        <Label className="text-xs text-muted">Data de impressão</Label>
+        <Input placeholder="Hoje" maxLength={10} />
+      </TextField>
     </div>
   );
 }
@@ -674,6 +731,20 @@ function ReportToolsV1({
         <ToggleButton id="1">Ocultar II tri</ToggleButton>
         <ToggleButton id="2">Ocultar III tri</ToggleButton>
       </ToggleButtonGroup>
+      <ToggleButtonGroup
+        aria-label="Tamanho da letra dos avisos"
+        size="sm"
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={[options.noticeSize]}
+        onSelectionChange={(keys) =>
+          onOptions({ ...options, noticeSize: [...keys][0] as ReportCardNoticeSizeV1 })
+        }
+      >
+        <ToggleButton id="small">Letra pequena</ToggleButton>
+        <ToggleButton id="medium">Média</ToggleButton>
+        <ToggleButton id="large">Grande</ToggleButton>
+      </ToggleButtonGroup>
       <ReportTextsV1 options={options} onChange={onOptions} />
     </div>
   );
@@ -681,16 +752,134 @@ function ReportToolsV1({
 
 /** Another student: the sheet on top goes onto the pile at one side and the next rises from the
  * other, the way the list goes, as the Conselho's cards do (the browser's view transition; at once
- * without it or for whoever asked for less motion). */
+ * without it). It moves even where the system asks for less motion (owner decision of 09/12/2026). */
 function slideV1(forward: boolean, apply: () => void) {
   document.documentElement.dataset.recordsStep = forward ? 'next' : 'previous';
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
-    apply();
+  if (!document.startViewTransition) apply();
   else document.startViewTransition(() => flushSync(apply));
 }
 
+/* Um a um ↔ Todos: the report cards in sight fly to their places in the other view, the first to
+   the top of the pile and the ones under it to the sheets behind it (and back), as the browser's
+   view transition moves pictures of them; only these few, the rest of the page changes at once. */
+const FOLD_NAMES_V1 = 4;
+const FOLD_PREFIX_V1 = 'records-fold-';
+const inSightV1 = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return box.bottom > 0 && box.top < window.innerHeight;
+};
+/** The report cards listed in sight, from the top. */
+const listedInSightV1 = () =>
+  [...document.querySelectorAll('.records-reports__item')]
+    .filter(inSightV1)
+    .slice(0, FOLD_NAMES_V1);
+/** The pile, top first, then the sheets after it, nearest first. */
+const pileV1 = () =>
+  [
+    document.querySelector('.records-preview__paper'),
+    document.querySelector(".records-deck__behind[data-side='after'][data-depth='1']"),
+    document.querySelector(".records-deck__behind[data-side='after'][data-depth='2']"),
+  ].filter((element) => element !== null);
+function nameFoldV1(elements: readonly Element[]) {
+  elements.forEach((element, index) => {
+    (element as HTMLElement).style.viewTransitionName = FOLD_PREFIX_V1 + index;
+  });
+}
+/** What scrolls the list: the nearest scrolling box around it, or the page. */
+function scrollerOfV1(start: Element | null): Element {
+  for (let element = start?.parentElement; element && element !== document.body;) {
+    const overflow = getComputedStyle(element).overflowY;
+    if (
+      (overflow === 'auto' || overflow === 'scroll') &&
+      element.scrollHeight > element.clientHeight
+    )
+      return element;
+    element = element.parentElement;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+/** Back to the top, smoothly; resolves once there (or after a while, whatever happened). */
+function scrollTopV1(scroller: Element) {
+  return new Promise<void>((resolve) => {
+    const target = scroller === document.scrollingElement ? document : scroller;
+    const done = () => {
+      window.clearTimeout(timer);
+      target.removeEventListener('scrollend', done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, 900);
+    target.addEventListener('scrollend', done);
+    scroller.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+/** Even where the system asks for less motion (owner decision of 09/12/2026). */
+async function foldV1(toAll: boolean, apply: () => void) {
+  if (!document.startViewTransition) {
+    apply();
+    return;
+  }
+  if (!toAll) {
+    const scroller = scrollerOfV1(document.querySelector('.records-reports'));
+    if (scroller.scrollTop > 0) await scrollTopV1(scroller);
+  }
+  nameFoldV1(toAll ? pileV1() : listedInSightV1());
+  const root = document.documentElement;
+  root.dataset.recordsFold = toAll ? 'out' : 'in';
+  const transition = document.startViewTransition(() => {
+    flushSync(apply);
+    nameFoldV1(toAll ? listedInSightV1() : pileV1());
+  });
+  void transition.finished.finally(() => {
+    delete root.dataset.recordsFold;
+    for (const element of document.querySelectorAll<HTMLElement>('.records-page [style]'))
+      if (element.style.viewTransitionName.startsWith(FOLD_PREFIX_V1))
+        element.style.viewTransitionName = '';
+  });
+}
+
+type RenderV1 = (sheet: StudentSheetV1, qr?: string | null) => ReactNode;
+
+/** The report cards' QR for paper: each student's Portal login, read only when printing (the
+ * screen shows a QR that opens nothing). A student without one, or a Portal that does not answer,
+ * goes to paper without it. Kept only while the print is open. */
+async function requestReportQrsV1(sheets: readonly StudentSheetV1[], signal: AbortSignal) {
+  const qrs = new Map<number, string>();
+  const ids = [...new Set(sheets.map((sheet) => sheet.student.id))];
+  for (let start = 0; start < ids.length; start += 200) {
+    const response = await fetch('/api/gradebook/report-card-qr', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ contractVersion: 1, studentIds: ids.slice(start, start + 200) }),
+    });
+    const parsed = reportCardQrResultV1.safeParse(await response.json().catch(() => null));
+    if (parsed.success) for (const card of parsed.data.cards) qrs.set(card.studentId, card.qr);
+  }
+  return qrs;
+}
+
+/** The QR of the report cards going to paper; undefined while they are read. */
+function usePrintQrsV1(sheets: readonly StudentSheetV1[], wanted: boolean) {
+  const [qrs, setQrs] = useState<ReadonlyMap<number, string> | undefined>(() =>
+    wanted ? undefined : new Map(),
+  );
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    requestReportQrsV1(sheets, controller.signal).then(
+      (read) => setQrs(read),
+      () => controller.signal.aborted || setQrs(new Map()),
+    );
+    return () => controller.abort();
+  }, [sheets, wanted]);
+  return qrs;
+}
+
 /** The sheets going to paper. They are laid out apart from the screen, and the print opens once
- * every photo is in place (or after a while, without the ones that did not come). */
+ * every photo is in place (or after a while, without the ones that did not come); report cards
+ * first wait for their QR. */
 function PrintJobV1({
   sheets,
   kind,
@@ -699,7 +888,26 @@ function PrintJobV1({
 }: Readonly<{
   sheets: readonly StudentSheetV1[];
   kind: KindV1;
-  render: (sheet: StudentSheetV1) => ReactNode;
+  render: RenderV1;
+  onDone: () => void;
+}>) {
+  const qrs = usePrintQrsV1(sheets, kind === 'report');
+  return qrs ? (
+    <PrintSheetsV1 sheets={sheets} kind={kind} render={render} qrs={qrs} onDone={onDone} />
+  ) : null;
+}
+
+function PrintSheetsV1({
+  sheets,
+  kind,
+  render,
+  qrs,
+  onDone,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  kind: KindV1;
+  render: RenderV1;
+  qrs: ReadonlyMap<number, string>;
   onDone: () => void;
 }>) {
   const root = useRef<HTMLDivElement>(null);
@@ -741,7 +949,9 @@ function PrintJobV1({
       className={kind === 'report' ? 'record-print record-print--reports' : 'record-print'}
     >
       {sheets.map((sheet) => (
-        <Fragment key={sheetKeyV1(sheet)}>{render(sheet)}</Fragment>
+        <Fragment key={sheetKeyV1(sheet)}>
+          {render(sheet, qrs.get(sheet.student.id) ?? null)}
+        </Fragment>
       ))}
     </div>,
     document.body,
@@ -750,14 +960,36 @@ function PrintJobV1({
 
 /** Ficha or Boletim, kept in the browser: how each student is drawn, and the report card's choices. */
 function useDocumentV1() {
-  const [kind, setKind] = useStoredV1<KindV1>(KIND_KEY_V1, 'sheet', isKindV1);
-  const [options, setOptions] = useStoredV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, isReportOptionsV1);
-  const [allReports, setAllReports] = useState(false);
+  const [kind, setKind] = useProfileViewV1<KindV1>(KIND_KEY_V1, 'sheet', kindOfV1);
+  const [stored, setStored] = useProfileViewV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, reportOptionsOfV1);
   const report = kind === 'report';
-  const render = useCallback(
-    (sheet: StudentSheetV1) =>
+  const [notice, setNotice] = useReportNoticeV1(report);
+  const options = useMemo<ReportCardOptionsV1>(
+    () => ({
+      mono: stored.mono,
+      upTo: stored.upTo,
+      printedOn: stored.printedOn,
+      notice: notice.notice,
+      noticeSize: notice.size,
+    }),
+    [stored, notice],
+  );
+  const setOptions = useCallback(
+    ({ notice: text, noticeSize: size, ...rest }: ReportCardOptionsV1) => {
+      setStored({ ...rest, all: stored.all });
+      if (text !== notice.notice || size !== notice.size) setNotice({ notice: text, size });
+    },
+    [setStored, setNotice, notice, stored.all],
+  );
+  const allReports = stored.all;
+  const setAllReports = useCallback(
+    (all: boolean) => setStored({ ...stored, all }),
+    [setStored, stored],
+  );
+  const render = useCallback<RenderV1>(
+    (sheet, qr) =>
       report ? (
-        <StudentReportCardV1 sheet={sheet} options={options} />
+        <StudentReportCardV1 sheet={sheet} options={options} qr={qr} />
       ) : (
         <StudentRecordSheetV1 sheet={sheet} />
       ),
@@ -849,7 +1081,13 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               options={options}
               all={allReports}
               onOptions={setOptions}
-              onAll={setAllReports}
+              onAll={(all) =>
+                void foldV1(all, () => {
+                  // Folding, the first card listed goes on top of the pile.
+                  if (!all && shown[0]) setCurrentKey(sheetKeyV1(shown[0]));
+                  setAllReports(all);
+                })
+              }
             />
           ) : null}
           {state.selected === null ? null : (
@@ -867,18 +1105,24 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
 
         <div className="records-side">
           <ReadingProgressV1 total={state.total} waiting={state.waiting} />
-          <ToggleButtonGroup
+          <Tabs
             className="records-kind"
-            aria-label="Documento"
-            size="sm"
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[kind]}
-            onSelectionChange={(keys) => setKind([...keys][0] === 'report' ? 'report' : 'sheet')}
+            selectedKey={kind}
+            onSelectionChange={(key) => setKind(key === 'report' ? 'report' : 'sheet')}
           >
-            <ToggleButton id="sheet">Ficha</ToggleButton>
-            <ToggleButton id="report">Boletim</ToggleButton>
-          </ToggleButtonGroup>
+            <Tabs.ListContainer>
+              <Tabs.List aria-label="Documento" className="w-full">
+                <Tabs.Tab id="sheet" className="flex-1">
+                  Ficha
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+                <Tabs.Tab id="report" className="flex-1">
+                  Boletim
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              </Tabs.List>
+            </Tabs.ListContainer>
+          </Tabs>
           <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
             <SituationsV1

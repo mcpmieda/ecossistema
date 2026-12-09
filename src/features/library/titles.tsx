@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readSessionViewV1, writeSessionViewV1 } from '../../shared/ui/session-view-v1';
 import {
   Button,
   Card,
@@ -56,25 +57,17 @@ function whereIs(copy: CopyRow): string {
 }
 const codeOf = (title: TitleRow) => (title.kind === 'did' ? `${title.subject}${title.grade}` : '');
 
-/** Cards or table, as last chosen in this browser. */
+/** Cards or table, as last chosen, kept with the person's profile. */
 function useView(kind: Kind) {
-  const key = `library-view:${kind}`;
-  const [view, setView] = useState<'cards' | 'table'>(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved === 'cards' || saved === 'table') return saved;
-    } catch {
-      // Without storage the default view is used.
-    }
-    return kind === 'lit' ? 'cards' : 'table';
-  });
+  const key = `library-view-${kind}`;
+  const [view, setView] = useState<'cards' | 'table'>(
+    () =>
+      readSessionViewV1(key, (value) => (value === 'cards' || value === 'table' ? value : null)) ??
+      (kind === 'lit' ? 'cards' : 'table'),
+  );
   const choose = (next: 'cards' | 'table') => {
     setView(next);
-    try {
-      localStorage.setItem(key, next);
-    } catch {
-      // Not remembered, still shown.
-    }
+    writeSessionViewV1(key, next);
   };
   return [view, choose] as const;
 }

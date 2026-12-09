@@ -1317,8 +1317,7 @@
       [data-tbl='hero'].stand .p3 .grades thead th {
         height: 5.6cqw;
       }
-      /* The messages: two boxes of a fixed height side by side, each with its title and up to two
-         lines of text; the student's number at the right end. The table above never moves. */
+      /* The messages: two boxes of a fixed height side by side, each with up to four lines of text; the student's number at the right end. The table above never moves. */
       .p3 .foot.foot--boxes {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1341,16 +1340,6 @@
       }
       .msg--notice {
         border-left-color: #d61f26;
-      }
-      .msg > b {
-        color: var(--navy);
-        font-size: 0.82em;
-        font-weight: 800;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-      }
-      .msg--notice > b {
-        color: #b4161b;
       }
       .msg > p {
         display: -webkit-box;
@@ -1437,15 +1426,11 @@
         font-size: 1.08em;
         padding: 0.18em 0;
       }
-      /* 2. Fewer colours: the messages neutral, their titles navy. */
+      /* 2. Fewer colours: the messages neutral. */
       .msg,
       .msg--notice {
         border-left: 0;
         background: #f3f5fa;
-      }
-      .msg > b,
-      .msg--notice > b {
-        color: var(--navy);
       }
       /* 3. The situation in the card's free space, big. */
       .p3 .id {
@@ -1609,7 +1594,7 @@
         line-height: 0.92;
       }
       /* Beside the photo: the name in the middle of the photo's height, the class under it in a
-         gold chip, the band title's gold. */
+         white chip. */
       .p3 .row .name {
         justify-content: center;
         gap: 0.45em;
@@ -1623,21 +1608,37 @@
         margin: 0;
         padding: 0.2em 0.7em;
         border-radius: 999px;
-        background: #f3c64b;
+        background: #fff;
         color: var(--navy);
         font-size: 0.72em;
         font-weight: 800;
         letter-spacing: 0.04em;
         opacity: 1;
       }
-      /* The situation as one block: the label and the result inside the same rounded box, a
-         light glass on the navy while in progress, filled in the result's colour after. */
+      /* The situation as a thin strip near the foot of the card's column, edge to edge, the navy under it too: the
+         label and the result on one line (a long result takes a second), a lighter blue while in progress, the result's colour after. */
+      .p3 > .id {
+        padding-bottom: 1.36em !important;
+      }
       .p3 .situation {
-        gap: 0.15em;
-        padding: 0.45em 0.6em 0.5em;
-        border: 0.1cqw solid rgb(255 255 255 / 22%);
-        border-radius: 0.7em;
-        background: rgb(255 255 255 / 10%);
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0 0.5em;
+        min-width: 0;
+        margin: 0 -1em;
+        text-align: center;
+        padding: 0.4em 0.6em 0.45em;
+        background: #2f6fd6;
+        color: #fff;
+        line-height: 1.1;
+      }
+      .p3 .situation small {
+        flex: none;
+        color: inherit;
+        font-size: 0.58em;
+        opacity: 0.7;
       }
       .p3 .situation strong,
       .p3 .situation[data-tone] strong {
@@ -1645,23 +1646,38 @@
         border: 0;
         background: none;
         color: inherit;
-        font-size: 1.2em;
+        font-size: 0.95em;
       }
       .p3 .situation[data-tone='good'] {
-        border-color: #1f9d55;
         background: #1f9d55;
+        color: #fff;
       }
       .p3 .situation[data-tone='mid'] {
-        border-color: #f3c64b;
         background: #f3c64b;
         color: #3d2a00;
       }
-      .p3 .situation[data-tone='mid'] small {
-        color: rgb(61 42 0 / 70%);
-      }
       .p3 .situation[data-tone='bad'] {
-        border-color: #d61f26;
         background: #d61f26;
+        color: #fff;
+      }
+      /* The messages without titles, in the table's own frame: the same grey, the same round
+         corners, their outer edges on the table's; the text in the middle of its box. */
+      .p3 .foot.foot--boxes {
+        gap: 0.45em;
+        height: 5.6em;
+        padding: 0 0.21em 0.45em 0.63em;
+      }
+      .msg,
+      .msg--notice {
+        grid-template-rows: none;
+        align-content: center;
+        padding: 0.3em 0.8em;
+        border-radius: 0.92em;
+        background: #f4f4f5;
+      }
+      .msg > p {
+        color: #3f3f46;
+        line-height: 1.22;
       }
     </style>
   </head>
@@ -1845,7 +1861,7 @@
       };
       const foot = () => {
         const [notice, info] = TEXTS[state.texts];
-        return `<div class="foot foot--boxes"><div class="msg msg--notice"><b>📢 Aviso</b><p>${notice}</p></div><div class="msg msg--info"><b>✪ Informações</b><p>${info}</p></div></div>`;
+        return `<div class="foot foot--boxes"><div class="msg msg--notice"><p>${notice}</p></div><div class="msg msg--info"><p>${info}</p></div></div>`;
       };
 
       function p1() {

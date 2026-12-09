@@ -57,6 +57,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },
+  '/api/gradebook/report-card-qr': { methods: ['POST'], operation: 'export', bodyBytes: 4096 },
+  '/api/gradebook/report-card-notice': { methods: ['GET', 'PUT'], operation: 'write' },
   '/api/gradebook/council-workspace': { methods: ['POST'], operation: 'write', bodyBytes: 16384 },
   // The Conselho ao vivo's coordinator: a command (a card carries a small photo) and the socket.
   '/api/gradebook/council-live': { methods: ['POST'], operation: 'write', bodyBytes: 96_000 },

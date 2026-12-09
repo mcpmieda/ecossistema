@@ -35,7 +35,12 @@ import {
 } from './platform/platform-identity-v1';
 import { LiveRefreshAutomaticV1Provider } from './shared/live-data/live-refresh-scope-v1';
 import { DraftUpdatesNoticeV1 } from './shared/forms/draft-navigation-v1';
-import { rememberAddressV1, startAccountViewsV1 } from './shared/ui/session-view-v1';
+import {
+  readSessionViewV1,
+  rememberAddressV1,
+  startAccountViewsV1,
+  writeSessionViewV1,
+} from './shared/ui/session-view-v1';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
 
@@ -89,26 +94,17 @@ function addressAllowedV1(
     (route !== 'banco-de-notas' || open.sections.some((item) => item.id === section))
   );
 }
-/** The side column collapsed to its icons, remembered in this browser. */
-const SIDE_COLLAPSED_KEY_V1 = 'centro.side-collapsed.v1';
+/** The side column collapsed to its icons, kept with the person's profile. */
+const SIDE_COLLAPSED_KEY_V1 = 'side-collapsed';
 function useSideCollapsedV1(): [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem(SIDE_COLLAPSED_KEY_V1) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const toggle = () =>
-    setCollapsed((current) => {
-      // Storage can be unavailable (private window, blocked data): the choice then lasts for the visit.
-      try {
-        window.localStorage.setItem(SIDE_COLLAPSED_KEY_V1, current ? '0' : '1');
-      } catch {
-        /* kept in memory */
-      }
-      return !current;
-    });
+  const [collapsed, setCollapsed] = useState(
+    () =>
+      readSessionViewV1(SIDE_COLLAPSED_KEY_V1, (value) => (value === true ? true : null)) ?? false,
+  );
+  const toggle = () => {
+    writeSessionViewV1(SIDE_COLLAPSED_KEY_V1, !collapsed);
+    setCollapsed(!collapsed);
+  };
   return [collapsed, toggle];
 }
 function MicrosoftMark() {
