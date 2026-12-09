@@ -535,7 +535,7 @@ it('goes up and down the queue as the Centro does, the student before at the lef
     value: (update: () => void) => {
       steps.push(document.documentElement.dataset.phStep);
       update();
-      return { finished: Promise.resolve() };
+      return { finished: Promise.resolve(), ready: Promise.resolve() };
     },
   });
   const wake = wakerOf((next) => (seat = next));

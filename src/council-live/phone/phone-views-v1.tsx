@@ -351,7 +351,6 @@ export function StudentCardV1({
       />
       <article
         className="ph-deck__card"
-        data-key={`${card.classId}:${card.studentId}`}
         data-outcome={outcome ?? undefined}
         data-tone={status.tone}
         style={layerV1(0)}

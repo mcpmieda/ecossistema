@@ -134,7 +134,8 @@ function slideV1(apply: () => void, back: boolean) {
   // Both pictures at the top of the page, so the cards move only along the pile.
   window.scrollTo(0, 0);
   document.documentElement.dataset.phStep = back ? 'previous' : 'next';
-  document.startViewTransition(() => flushSync(apply));
+  // A next student before this move ends skips it (the update still runs): no error to report.
+  document.startViewTransition(() => flushSync(apply)).ready.catch(() => undefined);
 }
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 1200;
