@@ -76,8 +76,7 @@
    and go; the new class's come in from the right the same way, the one on top last (`--n`: how
    many are behind it). Only transform and opacity move. */
 .council-pile[data-motion='leave'] > * {
-  animation: council-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i, 0) * 110ms)
-    both;
+  animation: council-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i, 0) * 110ms) both;
 }
 
 .council-pile[data-motion='enter'] > * {
@@ -138,25 +137,25 @@
   --council-step: -1;
 }
 
-.council-deck__slot[data-leave] {
+.council-pile > .council-deck__slot[data-leave] {
   animation: council-to-pile 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-.council-deck__slot[data-step] {
+.council-pile > .council-deck__slot[data-step] {
   animation: council-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .council-deck__behind:is(
-    [data-side='after'][data-step='next'],
-    [data-side='before'][data-step='previous']
-  ) {
+  [data-side='after'][data-step='next'],
+  [data-side='before'][data-step='previous']
+) {
   animation: council-pile-shows 130ms ease-out both;
 }
 
 .council-deck__behind:is(
-    [data-side='before'][data-step='next'],
-    [data-side='after'][data-step='previous']
-  ) {
+  [data-side='before'][data-step='next'],
+  [data-side='after'][data-step='previous']
+) {
   animation: council-pile-lands 520ms linear both;
 }
 
