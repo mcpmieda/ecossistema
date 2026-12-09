@@ -198,6 +198,82 @@ function StudentRowsV1({
     </ul>
   );
 }
+/** Printing the sheet on top, or the batch: the students chosen, else all those listed. */
+function PrintButtonsV1({
+  current,
+  batch,
+  reading,
+  busy,
+  onPrint,
+}: Readonly<{
+  current: StudentSheetV1 | undefined;
+  batch: readonly StudentSheetV1[];
+  reading: boolean;
+  busy: boolean;
+  onPrint: (sheets: readonly StudentSheetV1[]) => void;
+}>) {
+  return (
+    <div className="records-bar__print">
+      <Button
+        size="sm"
+        variant="primary"
+        isDisabled={!current || busy}
+        onPress={() => current && onPrint([current])}
+      >
+        <Printer className="size-4" />
+        Imprimir ficha
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        isDisabled={!batch.length || busy}
+        onPress={() => onPrint(batch)}
+      >
+        <Printer className="size-4" />
+        {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}
+      </Button>
+    </div>
+  );
+}
+/** The situations of the classes on screen, to list only some; while a class is read, as many
+ * placeholders as the class before had, so the card keeps its height. */
+function SituationsV1({
+  counts,
+  groups,
+  reading,
+  placeholders,
+  onToggle,
+}: Readonly<{
+  counts: readonly (readonly [string, number])[];
+  groups: ReadonlySet<string>;
+  reading: boolean;
+  placeholders: number;
+  onToggle: (group: string) => void;
+}>) {
+  return (
+    <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
+      {reading
+        ? Array.from({ length: placeholders }, (_, index) => (
+            <Skeleton key={index} className="records-chip records-chip--skeleton" />
+          ))
+        : null}
+      {counts.map(([group, count]) => (
+        <button
+          key={group}
+          type="button"
+          className="records-chip"
+          data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
+          aria-pressed={groups.has(group)}
+          title={group}
+          onClick={() => onToggle(group)}
+        >
+          <span>{group}</span>
+          <b>{count}</b>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
 /** The students' lines while the class is read: as tall as theirs, so nothing moves when they come. */
 function StudentRowsSkeletonV1() {
   return (
@@ -428,47 +504,20 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
           ) : null}
           <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
-            <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
-              {reading
-                ? Array.from({ length: situationsBefore }, (_, index) => (
-                    <Skeleton key={index} className="records-chip records-chip--skeleton" />
-                  ))
-                : null}
-              {counts.map(([group, count]) => (
-                <button
-                  key={group}
-                  type="button"
-                  className="records-chip"
-                  data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
-                  aria-pressed={groups.has(group)}
-                  title={group}
-                  onClick={() => setGroups(toggleV1(groups, group))}
-                >
-                  <span>{group}</span>
-                  <b>{count}</b>
-                </button>
-              ))}
-            </fieldset>
-            <div className="records-bar__print">
-              <Button
-                size="sm"
-                variant="primary"
-                isDisabled={!current || printing !== null}
-                onPress={() => current && setPrinting([current])}
-              >
-                <Printer className="size-4" />
-                Imprimir ficha
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                isDisabled={!batch.length || printing !== null}
-                onPress={() => setPrinting(batch)}
-              >
-                <Printer className="size-4" />
-                {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}
-              </Button>
-            </div>
+            <SituationsV1
+              counts={counts}
+              groups={groups}
+              reading={reading}
+              placeholders={situationsBefore}
+              onToggle={(group) => setGroups(toggleV1(groups, group))}
+            />
+            <PrintButtonsV1
+              current={current}
+              batch={batch}
+              reading={reading}
+              busy={printing !== null}
+              onPrint={setPrinting}
+            />
           </div>
 
           {state.selected === null ? null : (
