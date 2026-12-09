@@ -892,9 +892,7 @@
         gap: 0;
         width: 200mm;
       }
-      /* A faint dashed line over every card: where to cut. */
       .print-sheet .frame {
-        border-top: 0.2mm dashed #c3c8d4;
         width: 200mm;
         height: 71.75mm;
         aspect-ratio: auto;
@@ -1401,7 +1399,7 @@
         position: absolute;
         right: 0.35em;
         bottom: 0.2em;
-        color: #b8bdcb;
+        color: #5d6478;
         font-size: 0.55em;
         font-weight: 600;
         line-height: 1;
@@ -1580,7 +1578,7 @@
         grid-template-rows: auto 1fr auto !important;
       }
       .p3 .qr {
-        width: 10.5cqw !important;
+        width: 11.8cqw !important;
       }
       /* A bigger photo; beside it the name at the top and the parents' last line level with the
          photo's foot. */
@@ -1605,6 +1603,36 @@
       }
       [data-tbl='hero'] .p3 .table {
         padding-right: 0.15em !important;
+      }
+      /* Room for a bigger QR: tighter gaps in the card. */
+      .p3 > .id {
+        gap: 0.3em !important;
+        padding-block: 0.55em 0.5em !important;
+      }
+      .p3 .qr {
+        padding: 0.35cqw !important;
+      }
+      .p3 .situation {
+        gap: 0.1em;
+      }
+      /* Darker marks: a stronger blue and red, fill and number. */
+      [data-tbl='hero'] .p3 .grades .ok {
+        background: #cfe0fb !important;
+        color: #0b3f99 !important;
+      }
+      [data-tbl='hero'] .p3 .grades .bad {
+        background: #fbcaca !important;
+        color: #a50f15 !important;
+      }
+      /* Inter is the report card's font everywhere, the print sheet included. */
+      :root {
+        --card-font: 'Inter', system-ui, sans-serif;
+      }
+      /* "Boletim" as wide as "Ano letivo 2026" under it. */
+      .band-title b {
+        font-size: 1.53em;
+        letter-spacing: 0;
+        line-height: 0.92;
       }
     </style>
   </head>
@@ -1651,6 +1679,7 @@
         <button type="button" data-sit="council" aria-pressed="false">Pelo conselho</button>
         <button type="button" data-sit="failed" aria-pressed="false">Reprovado</button>
         <button type="button" data-sit="absence" aria-pressed="false">Por falta</button>
+        <button type="button" data-sit="councilFailed" aria-pressed="false">Reprovado pelo conselho</button>
       </div>
       <div class="seg" role="group" aria-label="Momento do ano">
         <button type="button" data-term="2" aria-pressed="true">Durante o ano</button>
@@ -1698,6 +1727,7 @@
         council: 'Aprovado pelo conselho',
         failed: 'Reprovado',
         absence: 'Reprovado por falta',
+        councilFailed: 'Reprovado pelo conselho',
       };
       const situation = () =>
         SITUATIONS[state.sit ?? 'auto'] ?? (state.upTo === 3 ? 'Aprovado' : 'Em curso');
@@ -1823,7 +1853,7 @@
             <div class="qr">${QR_SVGS[state.card ?? 0]}</div>
             <div class="situation" data-tone="${toneOf(situation())}"><small>Situação</small><strong>${situation()}</strong></div>
           </div>
-          <div class="red-band"><img src="/src/student-portal/assets/school-logo.webp" alt="" /><span>ESCOLA MUNICIPAL PROFª IÊDA ALVES DE OLIVEIRA MCPM</span><span class="band-title">BOLETIM<small>ANO LETIVO 2026</small></span></div>
+          <div class="red-band"><img src="/src/student-portal/assets/school-logo.webp" alt="" /><span>ESCOLA MUNICIPAL PROFª IÊDA ALVES DE OLIVEIRA MCPM</span><span class="band-title"><b>BOLETIM</b><small>ANO LETIVO 2026</small></span></div>
           <div class="main">
             <div class="table">${state.tbl === 'rows' ? rowsTable() : table('16.5%')}</div>
             ${foot(false)}
