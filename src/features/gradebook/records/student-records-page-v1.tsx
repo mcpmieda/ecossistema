@@ -329,6 +329,22 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
 }
+/** Reading every class: a thin line over the card's top edge, which moves nothing on the page. */
+function ReadingProgressV1({ total, waiting }: Readonly<{ total: number; waiting: number }>) {
+  if (total <= 1 || !waiting) return null;
+  return (
+    <ProgressBar
+      className="records-progress"
+      aria-label="Lendo as turmas"
+      value={total - waiting}
+      maxValue={total}
+    >
+      <ProgressBar.Track>
+        <ProgressBar.Fill />
+      </ProgressBar.Track>
+    </ProgressBar>
+  );
+}
 /** How many students each situation has, in the classes on screen (a situation chosen stays). */
 function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySet<string>) {
   const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
@@ -567,18 +583,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         )}
 
         <div className="records-side">
-          {state.total > 1 && state.waiting ? (
-            <ProgressBar
-              className="records-progress"
-              aria-label="Lendo as turmas"
-              value={state.total - state.waiting}
-              maxValue={state.total}
-            >
-              <ProgressBar.Track>
-                <ProgressBar.Fill />
-              </ProgressBar.Track>
-            </ProgressBar>
-          ) : null}
+          <ReadingProgressV1 total={state.total} waiting={state.waiting} />
           <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
           <div className="records-side__tools">
             <SituationsV1
