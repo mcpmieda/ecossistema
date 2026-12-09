@@ -198,9 +198,16 @@
 }
 
 /* A column of marks is as wide as a mark needs, so the marks stand close together and the room
-   left goes to the student's name. */
+   left goes to the student's name. On a wide table the marks (and their chips) grow a little, up
+   to 4rem, and come closer to the names: what is left after about 30rem for the number, the
+   situation and the name, shared among the columns. */
+.performance-grid {
+  container-type: inline-size;
+  --performance-mark: clamp(2.75rem, calc((100cqi - 30rem) / var(--performance-marks, 12)), 4rem);
+}
+
 .performance-grid .performance-grid__mark {
-  width: 2.75rem;
+  width: var(--performance-mark);
 }
 
 /* A mark of the matrix, filled in its level's colour as the Conselho's table fills it (the
@@ -231,12 +238,25 @@
   }
 }
 
+/* The chip of a mark as wide as its column leaves. */
+.performance-grid .performance-grade {
+  min-width: calc(var(--performance-mark) - 0.4rem);
+}
+
 /* A component's name stands in a box of a grade's size, over the grades of its column (the copy
-   pinned under the top bar too), so it can take the chip below without moving anything. */
+   pinned under the top bar too, whose columns take the table's widths), so it can take the chip
+   below without moving anything. */
+.performance-grid__head.performance-grid__mark > * {
+  width: calc(var(--performance-mark) - 0.4rem);
+}
+
+.performance-grid-pin__track > .performance-grid-pin__value > span {
+  width: calc(100% - 0.4rem);
+}
+
 .performance-grid__head.performance-grid__mark > *,
 .performance-grid-pin__track > .performance-grid-pin__value > span {
   display: block;
-  width: 2.35rem;
   margin-inline: auto;
   padding: 0.12rem 0;
   border-radius: 0.45rem;
@@ -496,13 +516,25 @@
   .performance-detail-table td {
     padding-inline: 0.3rem;
   }
+  /* The component and, beside it, the three trimesters and the year's total in sight at once. */
   .performance-detail-table th:first-child,
   .performance-detail-table td:first-child {
-    width: 40%;
+    width: 37%;
   }
   .performance-detail-table th:not(:first-child),
   .performance-detail-table td:not(:first-child) {
     text-align: center;
+  }
+  /* The student's panel with narrower sides on a phone, so the table has the room. */
+  .performance-detail-drawer.drawer__dialog {
+    padding-inline: 0.75rem;
+  }
+  .performance-detail-drawer .drawer__body {
+    padding-right: 0.25rem;
+  }
+  /* The grade's button no wider than its chip, so it stays in the middle of its column. */
+  .performance-detail-table td .performance-detail-table__grade {
+    padding-inline: 0;
   }
   .performance-detail-table td:first-child .button {
     padding-inline: 0.25rem;
@@ -992,6 +1024,14 @@
   padding: 0.15rem 0.25rem;
 }
 
+/* The photo in a component's breakdown: from the top of the name's letters to the foot of the
+   component and its teacher (one line of name; measured in the browser). */
+.pa-student-avatar.performance-detail-photo {
+  width: 4.85rem;
+  height: 4.85rem;
+  margin-top: 0.4rem;
+}
+
 /* The year's result beside the class: as tall as the class' line, never taller. */
 .performance-result-chip {
   font-size: 0.75rem;
@@ -1315,7 +1355,8 @@
    and, in Notas, the lenses and the mode. Each group is a grid of an even number of columns, all
    on the same edges. */
 .performance-workspace[data-control] {
-  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  /* As wide as the Conselho's column and the Ficha's on a wide page. */
+  grid-template-columns: minmax(0, 1fr) 18rem;
   align-items: start;
 }
 

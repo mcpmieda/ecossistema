@@ -300,7 +300,8 @@ function AssessmentV3({
   if (item.notDone) value = 'Não fez';
   else if (item.valueMilli !== null) value = reportNumberV3(item.valueMilli);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-3 text-sm">
+    // Columns of one width in every trimester: the bars and the marks stand in straight lines.
+    <li className="grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-center gap-3 text-sm">
       <span className="min-w-0 break-words">{item.label}</span>
       {item.maximumMilli ? (
         <Meter
@@ -346,8 +347,8 @@ function TermDetailV3({
   // As the Desempenho and the phones show them: the parallel test only where it applies.
   const items = term?.instruments.filter((item) => item.slot !== 3 || term.showParallel === true);
   return (
-    <section className="grid gap-2">
-      <header className="flex items-baseline justify-between gap-3">
+    <section className="council-term" aria-label={name}>
+      <header className="council-term__head">
         <h4 className="m-0 text-sm font-semibold">{name}</h4>
         <span className="text-sm tabular-nums">
           <b className={low ? 'text-danger' : undefined}>{reportMarkV3(grade) || '—'}</b>
@@ -357,24 +358,24 @@ function TermDetailV3({
         </span>
       </header>
       {state === 'loading' ? (
-        <div className="grid gap-2" aria-hidden="true">
+        <div className="council-term__body grid gap-2" aria-hidden="true">
           <Skeleton className="h-4 rounded-lg" />
           <Skeleton className="h-4 w-4/5 rounded-lg" />
           <Skeleton className="h-4 w-3/5 rounded-lg" />
         </div>
       ) : null}
       {items?.length ? (
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="council-term__body m-0 grid list-none gap-2">
           {items.map((item, index) => (
             <AssessmentV3 key={`${item.slot}:${index}`} item={item} low={low} />
           ))}
         </ul>
       ) : null}
       {state === 'ready' && !items?.length ? (
-        <p className="m-0 text-sm text-muted">Sem avaliações lançadas.</p>
+        <p className="council-term__body m-0 text-sm text-muted">Sem avaliações lançadas.</p>
       ) : null}
       {rec ? (
-        <p className="m-0 flex justify-between gap-3 text-sm">
+        <p className="council-term__recovery m-0 flex justify-between gap-3 text-sm">
           <span>Recuperação</span>
           <span className="tabular-nums">{rec}</span>
         </p>
@@ -417,7 +418,7 @@ function ComponentDetailV3({
               </b>
             </p>
           </Modal.Header>
-          <Modal.Body className="grid gap-5">
+          <Modal.Body className="grid gap-3">
             {state === 'failed' ? (
               <p className="m-0 text-sm text-danger">Não foi possível carregar as avaliações.</p>
             ) : null}

@@ -178,6 +178,8 @@ beforeEach(() => {
       return reply({
         ...common,
         ...selected,
+        period: body.period,
+        mode: body.mode,
         operation: 'student-detail',
         row,
         offers: [offering],
@@ -506,6 +508,32 @@ describe('real shell, shared year and rendered performance journey', () => {
       );
     },
   );
+  it('opens the whole year from a component, and goes back to it when the year came before', async () => {
+    await loaded();
+    const grade = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${student.name}, ${offering.subject.label}"]`,
+    );
+    await act(async () => grade!.click());
+    await waitFor(() => requests.some((value) => value.operation === 'cell-detail'));
+    const years = () => requests.filter((value) => value.operation === 'student-detail').length;
+    await click('Ver ano completo');
+    await waitFor(() => years() === 1);
+    await waitFor(
+      () => document.querySelector('[aria-label="Notas do aluno por trimestre"]') !== null,
+    );
+    // From the year to a component and back to the year: the step before, not a new one.
+    const term = document.querySelector<HTMLButtonElement>(
+      `button[aria-label="${offering.subject.label}, 1º trimestre"]`,
+    );
+    await act(async () => term!.click());
+    await waitFor(() => document.body.textContent?.includes('Ver ano completo') === true);
+    await click('Ver ano completo');
+    await waitFor(
+      () => document.querySelector('[aria-label="Notas do aluno por trimestre"]') !== null,
+    );
+    expect(document.body.textContent).not.toContain('Voltar às notas do ano');
+    await closeDetail();
+  });
   it('updates the matrix immediately from the situations menu', async () => {
     await loaded();
     // The situations sit behind the filter icon at the end of the matrix header.

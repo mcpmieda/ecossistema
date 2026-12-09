@@ -3,6 +3,7 @@ import { Button, Drawer, Table } from '@heroui/react';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import type {
+  PerformanceCellV2,
   PerformancePeriodV2,
   PerformanceReadyV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
@@ -12,35 +13,123 @@ import { YearResultChipV2 } from './performance-grid-v2';
 import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
+type TermV2 = 1 | 2 | 3;
+type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2) => void;
+
+/** A component's total of the year, as the matrix of the year shows it; a dash without one. */
+function YearTotalV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
+  if (!cell) return <span className="performance-grade">—</span>;
+  return <GradeValue cell={cell} partialAsMarker />;
+}
+/** The student's whole year: each component's trimesters and its total of the year. */
+function YearTableV2({
+  detail,
+  openComponent,
+}: Readonly<{
+  detail: Extract<Detail, { operation: 'student-detail' }>;
+  openComponent: OpenComponentV2;
+}>) {
+  const student = detail.row.student;
+  const visibleTerms = ([0, 1, 2] as const).filter((index) =>
+    detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
+  );
+  return visibleTerms.length ? (
+    <Table className="performance-detail-table">
+      <Table.ScrollContainer>
+        <Table.Content aria-label="Notas do aluno por trimestre">
+          <Table.Header>
+            <Table.Column id="component" isRowHeader>
+              Componente
+            </Table.Column>
+            {visibleTerms.map((index) => (
+              <Table.Column key={index} id={`term-${index}`}>
+                {index + 1}º <span className="performance-detail-table__long">trimestre</span>
+                <span className="performance-detail-table__short" aria-hidden="true">
+                  tri
+                </span>
+              </Table.Column>
+            ))}
+            <Table.Column id="total">Total</Table.Column>
+          </Table.Header>
+          <Table.Body>
+            {detail.trajectory.map((offering, index) => (
+              <Table.Row id={offering.offerId} key={offering.offerId}>
+                <Table.Cell>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-auto whitespace-normal text-left"
+                    onPress={() => openComponent(student.id, offering.offerId)}
+                  >
+                    {detail.offers[index]!.subject.label}
+                  </Button>
+                </Table.Cell>
+                {visibleTerms.map((term) => (
+                  <Table.Cell key={term}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="performance-detail-table__grade"
+                      aria-label={`${detail.offers[index]!.subject.label}, ${term + 1}º trimestre`}
+                      onPress={() =>
+                        openComponent(student.id, offering.offerId, (term + 1) as TermV2)
+                      }
+                    >
+                      <GradeValue cell={offering.terms[term]} partialAsMarker />
+                    </Button>
+                  </Table.Cell>
+                ))}
+                <Table.Cell>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="performance-detail-table__grade"
+                    aria-label={`${detail.offers[index]!.subject.label}, total do ano`}
+                    onPress={() => openComponent(student.id, offering.offerId)}
+                  >
+                    <YearTotalV2
+                      cell={detail.row.cells.find((item) => item.offerId === offering.offerId)}
+                    />
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table.Body>
+        </Table.Content>
+      </Table.ScrollContainer>
+    </Table>
+  ) : (
+    <p className="text-sm text-muted">Nenhuma nota lançada.</p>
+  );
+}
+
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
   openComponent,
   yearResult = null,
+  onYear,
 }: {
   readonly detail: Detail;
   /** The student's result of the year, for the breakdown of one component (the whole student's
    * detail has it in its own row). */
   readonly yearResult?: string | null;
+  /** The whole year of the student, from the breakdown of one component. */
+  readonly onYear?: () => void;
   readonly focusPeriod: PerformancePeriodV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
-  readonly openComponent: (studentId: number, offerId: number, term?: 1 | 2 | 3) => void;
+  readonly openComponent: OpenComponentV2;
 }) {
   const drawerBody = useRef<HTMLDivElement | null>(null);
   const focusedTerm = useRef<HTMLElement | null>(null);
   const focusSpacer = useRef<HTMLDivElement | null>(null);
   const student = detail.operation === 'student-detail' ? detail.row.student : detail.student;
-  const visibleTerms =
-    detail.operation === 'student-detail'
-      ? ([0, 1, 2] as const).filter((index) =>
-          detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
-        )
-      : [];
   const shownTerms =
     detail.operation === 'cell-detail'
       ? detail.terms.filter((term) => term.hasGrades === true)
       : [];
   const operation = detail.operation;
+  const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
   useEffect(() => {
     if (operation !== 'cell-detail' || focusPeriod === 'annual') return;
@@ -72,11 +161,13 @@ export function PerformanceStudentDetailV2({
   return (
     <>
       <Drawer.Header className="border-b border-separator pb-5 pr-10">
-        <div className="flex min-w-0 items-center gap-4">
+        {/* In a component's breakdown the photo is as tall as the lines beside it, from the name
+            to the component and its teacher. */}
+        <div className={`flex min-w-0 gap-4 ${cell ? 'items-start' : 'items-center'}`}>
           <LinkedStudentPhotoAvatarV1
             decorative
             size="lg"
-            className="pa-student-avatar size-16 shrink-0"
+            className={`pa-student-avatar shrink-0 ${cell ? 'performance-detail-photo' : 'size-16'}`}
             fallbackTone={student.id % 6}
             subject={{
               source: 'gradebook',
@@ -84,10 +175,17 @@ export function PerformanceStudentDetailV2({
               studentIds: [student.id],
             }}
           />
-          <div className="min-w-0">
-            <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
-              {student.name}
-            </Drawer.Heading>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
+                {student.name}
+              </Drawer.Heading>
+              {cell && onYear ? (
+                <Button size="sm" variant="secondary" className="shrink-0" onPress={onYear}>
+                  Ver ano completo
+                </Button>
+              ) : null}
+            </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
               <YearResultChipV2
@@ -97,6 +195,9 @@ export function PerformanceStudentDetailV2({
                     : yearResult
                 }
               />
+              {student.status === null ? null : (
+                <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
+              )}
             </p>
             {detail.operation === 'cell-detail' ? (
               <p className="mt-1 text-sm">
@@ -110,71 +211,7 @@ export function PerformanceStudentDetailV2({
       </Drawer.Header>
       <Drawer.Body ref={drawerBody} className="flex min-w-0 flex-col gap-5 pt-5">
         {detail.operation === 'student-detail' ? (
-          <>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-              <span>Nº {student.number}</span>
-              {student.status !== null ? <span>{student.statusLabel}</span> : null}
-            </div>
-            {visibleTerms.length ? (
-              <Table className="performance-detail-table">
-                <Table.ScrollContainer>
-                  <Table.Content aria-label="Notas do aluno por trimestre">
-                    <Table.Header>
-                      <Table.Column id="component" isRowHeader>
-                        Componente
-                      </Table.Column>
-                      {visibleTerms.map((index) => (
-                        <Table.Column key={index} id={`term-${index}`}>
-                          {index + 1}º{' '}
-                          <span className="performance-detail-table__long">trimestre</span>
-                          <span className="performance-detail-table__short" aria-hidden="true">
-                            tri
-                          </span>
-                        </Table.Column>
-                      ))}
-                    </Table.Header>
-                    <Table.Body>
-                      {detail.trajectory.map((offering, index) => (
-                        <Table.Row id={offering.offerId} key={offering.offerId}>
-                          <Table.Cell>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-auto whitespace-normal text-left"
-                              onPress={() => openComponent(student.id, offering.offerId)}
-                            >
-                              {detail.offers[index]!.subject.label}
-                            </Button>
-                          </Table.Cell>
-                          {visibleTerms.map((term) => (
-                            <Table.Cell key={term}>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="performance-detail-table__grade"
-                                aria-label={`${detail.offers[index]!.subject.label}, ${term + 1}º trimestre`}
-                                onPress={() =>
-                                  openComponent(
-                                    student.id,
-                                    offering.offerId,
-                                    (term + 1) as 1 | 2 | 3,
-                                  )
-                                }
-                              >
-                                <GradeValue cell={offering.terms[term]} partialAsMarker />
-                              </Button>
-                            </Table.Cell>
-                          ))}
-                        </Table.Row>
-                      ))}
-                    </Table.Body>
-                  </Table.Content>
-                </Table.ScrollContainer>
-              </Table>
-            ) : (
-              <p className="text-sm text-muted">Nenhuma nota lançada.</p>
-            )}
-          </>
+          <YearTableV2 detail={detail} openComponent={openComponent} />
         ) : (
           <>
             {shownTerms.map((term) => {

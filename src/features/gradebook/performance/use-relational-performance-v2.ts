@@ -253,7 +253,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     } as const;
     return run(
       target.offerId === undefined
-        ? { ...scope, operation: 'student-detail' }
+        ? // The whole year of the student: its row brings each component's total of the year.
+          { ...scope, period: 'annual', mode: 'regular', operation: 'student-detail' }
         : { ...scope, operation: 'cell-detail', offerId: target.offerId },
       'detail',
       (value) => {

@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -410,6 +411,8 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     <div
       ref={root}
       className="performance-grid min-w-0"
+      // How many columns of marks share the room the table has left for them.
+      style={{ '--performance-marks': columns.length || 1 } as CSSProperties}
       onPointerOver={point}
       onPointerLeave={leave}
     >
