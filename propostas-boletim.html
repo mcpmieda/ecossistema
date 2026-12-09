@@ -1630,6 +1630,39 @@
         letter-spacing: 0.04em;
         opacity: 1;
       }
+      /* The situation as one block: the label and the result inside the same rounded box, a
+         light glass on the navy while in progress, filled in the result's colour after. */
+      .p3 .situation {
+        gap: 0.15em;
+        padding: 0.45em 0.6em 0.5em;
+        border: 0.1cqw solid rgb(255 255 255 / 22%);
+        border-radius: 0.7em;
+        background: rgb(255 255 255 / 10%);
+      }
+      .p3 .situation strong,
+      .p3 .situation[data-tone] strong {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font-size: 1.2em;
+      }
+      .p3 .situation[data-tone='good'] {
+        border-color: #1f9d55;
+        background: #1f9d55;
+      }
+      .p3 .situation[data-tone='mid'] {
+        border-color: #f3c64b;
+        background: #f3c64b;
+        color: #3d2a00;
+      }
+      .p3 .situation[data-tone='mid'] small {
+        color: rgb(61 42 0 / 70%);
+      }
+      .p3 .situation[data-tone='bad'] {
+        border-color: #d61f26;
+        background: #d61f26;
+      }
     </style>
   </head>
   <body>
