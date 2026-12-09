@@ -996,6 +996,8 @@ export function RelationalPerformancePageV2({
         <Drawer.Content placement="right">
           <Drawer.Dialog
             className="performance-detail-drawer w-full max-w-full sm:w-[min(52rem,90vw)]"
+            // Another step on its way: the one on screen stays as it is (it is not stale, it is
+            // about to give way), only locked, until the next one replaces it.
             data-held={state.detailHeld || undefined}
           >
             <Drawer.CloseTrigger aria-label="Fechar detalhe" className="performance-detail-close" />
