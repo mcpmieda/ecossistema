@@ -82,7 +82,8 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0027_council_recovery_records_v1.sql',
   '0028_council_unused_v1.sql',
   '0029_regiment_recoveries_v1.sql',
-  '0030_drop_recovery_rr_mask_v1.sql',
+  // 0030 drops the R/R mask the Portal lineage still reads until its 0045: it is applied after
+  // that, not in this replay of the Banco alone.
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 
