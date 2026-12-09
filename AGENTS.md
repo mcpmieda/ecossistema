@@ -98,6 +98,7 @@ Antes de escrever código, entenda o problema e leia o código afetado. Depois p
 5. Cabe numa linha ou numa alteração pequena do código existente?
 6. Só então: o mínimo que resolve a tarefa inteira, com um teste pequeno quando houver lógica nova (ramo, laço, parser, cálculo acadêmico, segurança).
 
+- **Substituir, não sobrepor** (orientação do responsável em 09/12/2026, PR #1640): ao mudar uma tela, um componente ou um estilo, reescreva o código que existe no lugar dele. Não acrescente regras, `!important`, classes ou componentes por cima do que já existe para mudar o resultado; uma camada que desfaz outra é código antigo que devia ter saído. O que muda fica escrito uma vez só, como se fosse o original.
 - Apagar vence acrescentar. Ao substituir algo, remova a versão antiga e os chamadores, testes, CSS e documentos que só existiam por ela; não deixe `-v1` e `-v2` convivendo sem motivo registrado.
 - Nada de abstração, camada, opção, flag, configuração ou código "para depois" que ninguém pediu.
 - Nunca corte validação nas fronteiras de confiança, autorização no servidor, tratamento de erro que evita perda de dados, segurança, acessibilidade nem os gates de CI.

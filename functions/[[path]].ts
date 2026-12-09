@@ -52,7 +52,11 @@ import { handleCouncilWorkspaceRequestV1 } from '../server/gradebook/http/counci
 import { handleCouncilLiveRequestV1 } from '../server/gradebook/http/council-live-routes-v1';
 import { handleOperationalWorkspaceRequestV1 } from '../server/gradebook/http/operational-workspace-routes-v1';
 import { handlePerformanceRequestV1 } from '../server/gradebook/http/performance-routes-v1';
-import { handleStudentRecordsRequestV1 } from '../server/gradebook/http/student-records-routes-v1';
+import {
+  handleReportCardNoticeRequestV1,
+  handleReportCardQrRequestV1,
+  handleStudentRecordsRequestV1,
+} from '../server/gradebook/http/student-records-routes-v1';
 import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessment-names-routes-v1';
 import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-preferences-routes-v1';
 import { handleYearResetRequestV1 } from '../server/gradebook/http/year-reset-routes-v1';
@@ -211,6 +215,12 @@ async function routeOfficialGradebookRequestV1(
 
   const studentRecordsResponse = await handleStudentRecordsRequestV1(request, env);
   if (studentRecordsResponse) return studentRecordsResponse;
+
+  const reportCardQrResponse = await handleReportCardQrRequestV1(request, env);
+  if (reportCardQrResponse) return reportCardQrResponse;
+
+  const reportCardNoticeResponse = await handleReportCardNoticeRequestV1(request, env);
+  if (reportCardNoticeResponse) return reportCardNoticeResponse;
 
   return null;
 }

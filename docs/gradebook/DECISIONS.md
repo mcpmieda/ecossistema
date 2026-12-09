@@ -1051,3 +1051,37 @@ ainda é lido e abre de novo). Mensagem `vote`/`voted` no WebSocket do celular.
 - Causa do aviso "Operação não concluída" de 08/12: ao Zerar, a contagem vazia da própria sala era
   gravada numa turma recém-zerada, recusada e repetida por meia hora. Agora nada se grava antes do
   resultado, uma recusa não se repete e a turma abre de novo sozinha.
+
+## BN-DEC-067 - Boletim na guia "Boletim e ficha", com o QR do Portal só no papel
+
+**Data:** 2026-12-09. **Origem:** pedidos do responsável na conversa de 09/12/2026 (PR #1640).
+
+**Substitui**: na BN-DEC-056, o nome da guia "Ficha do aluno" (agora "Boletim e ficha"); na
+BN-DEC-060, o lugar das escolhas da tela no navegador (agora no perfil). O resto continua.
+
+**Decisão.**
+- **Boletim** ao lado da Ficha, com os mesmos alunos, filtros, lote e impressão (4 por A4, colados,
+  margem de 5 mm). Desenho escolhido pelo responsável: faixa azul-marinho com fio vermelho,
+  carteirinha com foto, nome, turma e QR, situação numa faixa colorida (azul em curso e situações da
+  matrícula, amarelo em recuperação ou aprovado pela recuperação ou pelo conselho, verde aprovado,
+  vermelho reprovado), tabela no estilo do sistema, **Nota necessária** até o II trimestre e **Nota
+  final** com o III. Nenhuma consulta acadêmica nova: o boletim usa a leitura da Ficha.
+- **QR:** na tela, um QR que não abre nada; no papel, o QR ativo do aluno no Portal, lido na hora
+  da impressão por quem abre a guia. A leitura não cria nem muda credencial e não vai para a
+  auditoria do Painel do Aluno; aluno sem QR ativo sai sem QR.
+- **Avisos e informações:** um texto da escola, o mesmo para todos, com o tamanho da letra,
+  guardado no banco (`admin-preferences/0003`).
+- **Escolhas da tela no perfil** de cada pessoa, em qualquer computador, também no resto do Centro
+  (menu lateral, visualização da Biblioteca).
+- **Movimento:** Um a um ↔ Todos e a troca de aluno animam sempre, mesmo com "reduzir movimento".
+- **Código:** substituir, não sobrepor (regra no `AGENTS.md`).
+
+**Contratos alterados:** novos `report-card-qr-v1` (Portal, método interno `reportCardQrs`) e
+`records/report-card-notice-v1` (Banco).
+
+**Consequências.**
+- Migration `admin-preferences/0003_report_card_notice_v1.sql`, só aditiva, autorizada pelo
+  responsável e aplicada em produção em 09/12/2026 (versão `20261209160254`).
+- As escolhas antigas guardadas só no navegador não passam para o perfil: na primeira abertura a tela
+  volta ao padrão.
+

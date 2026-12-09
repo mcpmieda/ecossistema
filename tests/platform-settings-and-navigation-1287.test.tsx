@@ -236,7 +236,7 @@ it('supports focus-only arrow keys and guarded mouse and native Enter activation
     await user.keyboard('{Home}');
     expect(document.activeElement).toBe(first);
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Ficha do aluno' }));
+    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Boletim e ficha' }));
     await user.keyboard('{End}');
     expect(document.activeElement).toBe(last);
     expect(last.getAttribute('href')).toBe('#/banco-de-notas?area=settings');

@@ -6,6 +6,7 @@ import { officialBells2026V1 } from '../../../shared/student-portal-contracts/sc
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
+import { readReportCardQrsV1 } from '../../../server/student-portal/composition/report-card-qr-v1';
 import { readAccountOriginV1 } from '../../../server/student-portal/admin/account-closure-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
@@ -961,6 +962,37 @@ describe('private administrative API with real persistence', () => {
         )
       ).state,
     ).toBe('conflict');
+  });
+  it("reads the report cards' QR: the active one only, nothing created and nothing audited", async () => {
+    const [active, revoked] = accounts;
+    const credential = 'B'.repeat(40);
+    await pg.query(
+      `INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state,revoked_at)
+      VALUES ($1,$2,1,'active',NULL),($3,$4,1,'revoked',now())`,
+      [credential, active!.id, 'C'.repeat(40), revoked!.id],
+    );
+    const count = async (table: string) =>
+      (await pg.query<{ n: number }>(`SELECT count(*)::integer AS n FROM ${table}`)).rows[0]!.n;
+    const before = [
+      await count('student_portal.qr_credential'),
+      await count('student_portal.audit_event'),
+    ];
+
+    const read = await readReportCardQrsV1(sql, cryptography, [
+      active!.student,
+      revoked!.student,
+      987654,
+    ]);
+
+    expect(read.cards.map((card) => card.studentId)).toEqual([active!.student]);
+    const [, payload] = read.cards[0]!.qr.split('#');
+    const [, id, key, signature] = payload!.split('.');
+    expect(id).toBe(credential);
+    expect(await cryptography.verifyQr(id!, Number(key), signature!)).toBe(true);
+    expect([
+      await count('student_portal.qr_credential'),
+      await count('student_portal.audit_event'),
+    ]).toEqual(before);
   });
   it('accepts the full one-hundred-card boundary with bounded SQL rather than per-account round trips', async () => {
     await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)

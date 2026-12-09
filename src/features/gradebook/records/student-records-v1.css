@@ -11,7 +11,7 @@
    print, then the students. */
 .records-side {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   overflow: hidden;
   min-width: 0;
   border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
@@ -50,6 +50,42 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Ficha or Boletim, at the card's top, as wide as it. */
+.records-kind {
+  margin: 0.55rem 0.55rem 0;
+}
+/* The sheet's column: the report card's bar over the pile or the list. */
+.records-main {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-width: 0;
+}
+/* The report card's choices, in a bar over it: the buttons, then the texts every card carries. */
+.records-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+}
+.records-report__texts {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 10rem);
+  gap: 0.5rem;
+}
+/* The notice's box grows with its text, so all of it is in sight. */
+.records-report__field--notice textarea {
+  field-sizing: content;
+  min-height: 0;
+  resize: none;
+}
+@container records (width < 48rem) {
+  .records-report__texts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .records-side__tools {
   display: grid;
@@ -180,33 +216,73 @@
   display: grid;
   justify-self: center;
   width: 100%;
-  /* The whole page in one screen: as wide as its height (A4, and its 2px of border) lets it be. */
-  max-width: min(45.5rem, max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem)));
   min-width: 0;
   /* Room for the corners of the sheets behind, fanned out: they stay clear of the page's edge and of
      the card at the right. */
   padding-inline: 1.75rem;
+}
+/* A report card is short: the card at the right takes the screen's height, so its list of
+   students keeps its room. */
+.records-body[data-kind='report'] > .records-side {
+  min-height: var(--records-room);
+}
+/* The Ficha: the whole page in one screen, as wide as its height (A4, and its 2px of border) lets
+   it be; on top and behind, plain white pages with a grey edge. */
+.records-preview[data-kind='sheet'] {
+  max-width: min(45.5rem, max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem)));
+}
+.records-preview[data-kind='sheet'] > .records-preview__paper,
+.records-preview[data-kind='sheet'] > .records-deck__behind {
+  border: 1px solid var(--separator);
+  background: #fff;
+}
+/* The Boletim: a wide strip taking the column's width, a little below the bar, with no grey edge;
+   the sheets behind it are report cards too: the navy band with its red line on top (5 of the
+   card's 71.75 high, the line its last 0.45), the navy column at the left (29 %), the rest white;
+   grey when the cards are in black and white. */
+.records-preview[data-kind='report'] {
+  margin-top: 1.5rem;
+}
+.records-preview[data-kind='report'] > .records-deck__behind {
+  background:
+    linear-gradient(#19215a 0 12.69%, #d61f26 12.69% 13.94%, transparent 13.94%),
+    linear-gradient(#19215a, #19215a) left / 29% 100% no-repeat,
+    #fff;
+}
+.records-preview[data-kind='report']:has(.report-page[data-mono]) > .records-deck__behind {
+  filter: grayscale(1);
+}
+/* Every report card listed, one under the other; one far from the screen costs no drawing. */
+.records-reports {
+  display: grid;
+  gap: 0.9rem;
+  width: 100%;
+  justify-self: center;
+  min-width: 0;
+}
+.records-reports__item {
+  overflow: hidden;
+  border-radius: var(--radius-2xl);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 22rem;
+  scroll-margin-block: 1rem;
 }
 .records-preview__paper {
   position: relative;
   z-index: 3;
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--separator);
   /* As round as the Conselho's cards. */
   border-radius: var(--radius-3xl);
-  background: #fff;
   grid-area: 1 / 1;
   view-transition-name: records-top;
 }
-/* Each sheet behind is a plain white page. */
+/* Each sheet behind, the same page as the one on top (its look is the Ficha's or the Boletim's). */
 .records-deck__behind {
   position: relative;
   z-index: 1;
-  border: 1px solid var(--separator);
   /* As round as the Conselho's cards. */
   border-radius: var(--radius-3xl);
-  background: #fff;
   grid-area: 1 / 1;
   /* A page is tall: turned from its middle, not its foot, its top corners stay close to it. */
   transform-origin: 50% 50%;
@@ -289,6 +365,27 @@
 ::view-transition-old(records-before):only-child,
 ::view-transition-old(records-after):only-child {
   animation: records-pile-empties 130ms ease-out both;
+}
+/* Um a um ↔ Todos: the cards in sight fly between the list and the pile, the first above the rest;
+   the page around them changes at once (its old picture is not kept over the new one). */
+:root[data-records-fold]::view-transition-old(root) {
+  display: none;
+}
+::view-transition-group(records-fold-0),
+::view-transition-group(records-fold-1),
+::view-transition-group(records-fold-2),
+::view-transition-group(records-fold-3) {
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-group(records-fold-0) {
+  z-index: 4;
+}
+::view-transition-group(records-fold-1) {
+  z-index: 3;
+}
+::view-transition-group(records-fold-2) {
+  z-index: 2;
 }
 @keyframes records-to-pile {
   75% {
@@ -486,8 +583,8 @@
   .records-list__rows {
     max-height: 14rem;
   }
-  /* One column (a phone, or a narrow window): the sheet keeps the width; the page goes by. */
-  .records-preview {
+  /* One column (a phone, or a narrow window): the Ficha keeps the width; the page goes by. */
+  .records-preview[data-kind='sheet'] {
     max-width: 45.5rem;
   }
   .records-classes {

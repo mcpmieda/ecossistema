@@ -26,6 +26,10 @@ Diretriz do responsável em 23/09/2026 (#1128): **estratégia e escopo final →
 
 Evitar ambientes paralelos e baterias sintéticas extensas que dupliquem trabalho. Reutilizar verificações técnicas essenciais e gates existentes, sem remover controles de segurança ou testar destrutivamente em dados reais. **Implementação concluída e validação real concluída são registros separados.** A orientação completa está em [`AGENTS.md`](AGENTS.md#entrega-completa-e-validação-real).
 
+## Código: substituir, não sobrepor
+
+Orientação do responsável em 09/12/2026 (PR #1640): uma mudança reescreve o código que existe no lugar dele, como se fosse o original. Não se acrescentam regras, `!important`, classes ou componentes por cima do que já existe para mudar o resultado. A regra completa, junto com a escada de simplicidade, está em [`AGENTS.md`](AGENTS.md#código-mínimo-escada-de-simplicidade).
+
 ## Banco de Notas — programa final
 
 Mesmo repositório, shell, identidade e autorização do Centro. A #613 concluiu a reconstrução e o cutover da persistência simplificada; isso não equivale a homologar todos os painéis.
