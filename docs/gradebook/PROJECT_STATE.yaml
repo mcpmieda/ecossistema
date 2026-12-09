@@ -139,6 +139,16 @@ student_records_1608:
     adds: [card-at-right-edge, sheet-pile-view-transition, search-in-every-class, batch-empty-prints-all, final-mark-lollipop-chart, attendance-figures-with-charts, enrollment-line-under-situation, black-and-white-print]
     contract_change: student-records-v1 student.enrollment
     migration: none
+  report_card:
+    pull_request: 1640
+    decision: BN-DEC-067
+    tab_label: Boletim e ficha
+    component: src/features/gradebook/records/student-report-card-v1.tsx
+    qr: active-portal-login-on-paper-only (reportCardQrs, read-only, no audit); fake-qr-on-screen
+    notice: school-wide-text-and-letter-size-in-database (/api/gradebook/report-card-notice)
+    migration: admin-preferences/0003_report_card_notice_v1.sql
+    screen_choices: per-person-profile (view-preferences)
+    real_use_validation: pending-responsible-after-publication
   term_absences:
     decision: BN-DEC-057
     source: portal-calendar-main-dates (student_portal.setting, school calendar value)
