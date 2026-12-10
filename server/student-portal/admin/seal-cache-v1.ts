@@ -1,16 +1,17 @@
 import { z } from 'zod';
+import { academicVersionSchemaV1 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import type {
   StudentPortalPostgresQueryV1,
   StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import type { publicationContextV1 } from '../publication/self-projection-reader-v1';
-import { PERIODS_V1, publicationDigestV1 } from '../publication/state-v1';
-import { accessGateV1, periodDisclosureV1 } from '../policies/calendar-v1';
-import { endedPeriodsV1, termClosingTargetsV1 } from '../publication/term-closing-self-v1';
+import { publicationDigestV1 } from '../publication/state-v1';
+import { sealCalendarV1 } from './school-seals-v1';
 
 type ContextV1 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
-// Bump whenever Self interpretation or the shared seal rule changes without a data revision.
-const RULE_VERSION_V1 = 'self-seals:1';
+// Bump whenever the Self conversion or the shared seal rule changes without a new edition.
+// 'school-seals:2' (10/12/2026): every prepared mark, no longer the family's published view.
+const RULE_VERSION_V1 = 'school-seals:2';
 const writeV1 = z.object({
   accountId: z.uuid(),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/u),
@@ -23,109 +24,68 @@ type SealCachePlanV1 = {
   write: Omit<SealCacheWriteV1, 'seals'>;
   hit: { seals: number | null } | null;
 };
-const globalV1 = z.object({
-  academicGeneration: z.string().regex(/^[a-f0-9]{32}$/u),
-  academicCounter: z.string().regex(/^\d+$/u),
-  linkGeneration: z.string().regex(/^[a-f0-9]{32}$/u),
-  linkCounter: z.string().regex(/^\d+$/u),
-  sourceGeneration: z.string().regex(/^[a-f0-9]{32}$/u),
-  sourceRevision: z.string().regex(/^\d+$/u),
-  controlVersion: z.string().regex(/^\d+$/u),
-  enabled: z.literal(true),
-  policyEpoch: z.string().regex(/^\d+$/u),
-});
-type GlobalV1 = z.infer<typeof globalV1>;
 const accountIdsV1 = z.array(z.uuid()).max(400);
 const writesV1 = z.array(writeV1).max(400);
+const revisionV1 = academicVersionSchemaV1.nullable();
 
-/** Dates only set a conservative deadline; all state decisions stay in the canonical helpers. */
-export function sealCacheTemporalV1(context: ContextV1) {
-  const value = context.policy.enforcedValue;
-  const now = context.now.getTime();
-  const times: number[] = [];
-  const dates = (input: unknown) => {
-    if (typeof input === 'string') {
-      const at = Date.parse(input);
-      if (Number.isFinite(at) && at > now) times.push(at);
-    } else if (Array.isArray(input)) input.forEach(dates);
-    else if (input && typeof input === 'object') Object.values(input).forEach(dates);
-  };
-  dates(value.calendar);
-  dates(value.accessSchedule);
-  return {
-    signature: [
-      accessGateV1(value, context.now),
-      PERIODS_V1.map((period) => periodDisclosureV1(value, period, context.now)),
-      endedPeriodsV1(value, context.now),
-      termClosingTargetsV1(value, context.profile.academicState, context.now),
-    ],
-    expiresAt: times.length ? new Date(Math.min(...times)).toISOString() : null,
-  };
-}
-
-export function sealCacheFingerprintV1(global: GlobalV1, context: ContextV1) {
-  const temporal = sealCacheTemporalV1(context);
+/**
+ * One student's total holds while the newest prepared edition, the class and the trimester ends
+ * stay the same: a teacher's mark for another student, a policy or a release changes nothing here.
+ */
+export function sealCacheFingerprintV1(context: ContextV1, revision: string | null) {
+  const calendar = sealCalendarV1(context);
   return {
     fingerprint: publicationDigestV1([
       RULE_VERSION_V1,
-      global,
       context.account.id,
-      context.account.version,
-      context.account.link,
-      context.account.state,
-      context.account.eligibility,
-      context.account.blocked,
-      context.account.closedAt,
-      context.eligibility.dataVersion,
-      context.eligibility.current,
+      context.account.link?.studentId ?? null,
       context.policy.classId,
-      context.policy.policyVersion,
-      context.profile.academicState,
-      context.profile.result,
-      temporal.signature,
+      revision,
+      calendar.ends,
+      calendar.ended,
     ]),
-    expiresAt: temporal.expiresAt,
+    expiresAt: calendar.expiresAt,
   };
 }
 
-/** No academic payload is selected on a hit. Fresh authorization/policy contexts are mandatory. */
+/**
+ * The stored totals with the newest edition of each student, in one statement and without any
+ * academic payload. Fresh authorization/policy contexts are mandatory.
+ */
 export async function readSealCacheV1(
   tx: StudentPortalPostgresQueryV1,
   contexts: readonly ContextV1[],
 ) {
   const plans = new Map<string, SealCachePlanV1>();
   if (!contexts.length) return plans;
-  const metadata =
-    await tx.unsafe(`SELECT to_regclass('student_portal.seal_count_cache_v1')::text AS cache_table,
-    jsonb_build_object('academicGeneration',r.academic_generation,'academicCounter',r.academic_counter::text,
-      'linkGeneration',r.portal_link_generation,'linkCounter',r.portal_link_counter::text,
-      'sourceGeneration',h.generation,'sourceRevision',h.revision::text,
-      'controlVersion',c.version::text,'enabled',c.enabled,
-      'policyEpoch',(SELECT max(version)::text FROM student_portal.setting WHERE scope_key='school:2026')) AS revisions
-    FROM student_portal.academic_revision r
-    LEFT JOIN student_portal.publication_source_head_v2 h ON h.academic_year=r.academic_year
-    LEFT JOIN student_portal.publication_control_v2 c ON c.academic_year=r.academic_year
-    WHERE r.academic_year=2026`);
-  const global = globalV1.safeParse(metadata[0]?.revisions);
-  // The legacy release model has no complete cheap token; it intentionally bypasses this cache.
-  if (metadata.length !== 1 || !metadata[0]?.cache_table || !global.success) return plans;
   const ids = accountIdsV1.parse(contexts.map((context) => context.account.id));
   const rows = await tx.unsafe(
-    `SELECT account_id,fingerprint,seals,computed_at,expires_at
-    FROM student_portal.seal_count_cache_v1
-    WHERE account_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))`,
+    `SELECT a.id AS account_id,h.generation||':'||s.revision::text AS revision,
+      c.fingerprint,c.seals,c.computed_at,c.expires_at
+    FROM student_portal.account a
+    CROSS JOIN student_portal.publication_source_head_v2 h
+    LEFT JOIN LATERAL (SELECT revision FROM student_portal.publication_source_v2
+      WHERE academic_year=2026 AND student_id=a.gradebook_student_id AND generation=h.generation
+        AND revision<=h.revision ORDER BY revision DESC LIMIT 1) s ON true
+    LEFT JOIN student_portal.seal_count_cache_v1 c ON c.account_id=a.id
+    WHERE h.academic_year=2026
+      AND a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))`,
     [JSON.stringify(ids)],
   );
   const stored = new Map(rows.map((row) => [row.account_id, row]));
   for (const context of contexts) {
-    const { fingerprint, expiresAt } = sealCacheFingerprintV1(global.data, context);
+    const row = stored.get(context.account.id);
+    // No publication head yet: nothing is prepared, nothing is cached.
+    if (!row) continue;
+    const revision = revisionV1.safeParse(row.revision ?? null);
+    if (!revision.success) continue;
+    const { fingerprint, expiresAt } = sealCacheFingerprintV1(context, revision.data);
     const write = {
       accountId: context.account.id,
       fingerprint,
       computedAt: context.now.toISOString(),
       expiresAt,
     };
-    const row = stored.get(context.account.id);
     const instant = (input: unknown) => {
       if (input === null) return null;
       let value;
@@ -138,15 +98,16 @@ export async function readSealCacheV1(
       }
       return value && Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
     };
-    const saved = row
-      ? writeV1.safeParse({
-          accountId: row.account_id,
-          fingerprint: row.fingerprint,
-          seals: row.seals,
-          computedAt: instant(row.computed_at),
-          expiresAt: instant(row.expires_at),
-        })
-      : null;
+    const saved =
+      row.fingerprint === null || row.fingerprint === undefined
+        ? null
+        : writeV1.safeParse({
+            accountId: row.account_id,
+            fingerprint: row.fingerprint,
+            seals: row.seals,
+            computedAt: instant(row.computed_at),
+            expiresAt: instant(row.expires_at),
+          });
     const hit =
       saved?.success &&
       saved.data.fingerprint === fingerprint &&
