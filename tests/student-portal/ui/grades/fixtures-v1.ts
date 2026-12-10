@@ -29,7 +29,7 @@ export function gradesFixtureV1(detailed = true): SelfResponseV1 {
             ? {
                 partials: [
                   { assessmentId: 900001, label: 'I AVALIAÇÃO', mark: score(0, 10, false) },
-                  { assessmentId: 900002, label: 'II AVALIAÇÃO', mark: { kind: 'nc' } },
+                  { assessmentId: 900002, label: 'II AVALIAÇÃO', mark: score(5, 10, false) },
                   ...Array.from({ length: 10 }, (_, activity) => ({
                     assessmentId: 900003 + activity,
                     label:
@@ -38,7 +38,7 @@ export function gradesFixtureV1(detailed = true): SelfResponseV1 {
                         : `Atividade ${activity + 1}`,
                     mark:
                       activity === 0
-                        ? { kind: 'rr' }
+                        ? score(2, 2, true)
                         : activity === 1
                           ? { kind: 'absent' }
                           : score(1.5, activity === 2 ? null : 2, activity === 2 ? null : true),

@@ -208,6 +208,39 @@ it('lays the batch out apart from the screen, prints it once and clears it after
   expect(document.documentElement.classList.contains('record-printing')).toBe(false);
 }, 30_000);
 
+it('keeps the print buttons ready while the class is read and prints when it comes', async () => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (!String(url).endsWith('/student-records')) return Response.json(CLASSES);
+      await arrived;
+      return Response.json(RECORDS);
+    }),
+  );
+  vi.stubGlobal('print', vi.fn());
+  render(
+    <GradebookYearContext.Provider value={YEAR}>
+      <StudentRecordsPageV1 />
+    </GradebookYearContext.Provider>,
+  );
+  const batch = await screen.findByRole('button', { name: 'Imprimir lote' });
+  expect(batch.hasAttribute('disabled')).toBe(false);
+  expect(screen.getByRole('button', { name: 'Imprimir ficha' }).hasAttribute('disabled')).toBe(
+    false,
+  );
+  fireEvent.click(batch);
+  expect(document.querySelector('body > .record-print')).toBeNull();
+  arrive();
+  await waitFor(() =>
+    expect(document.querySelectorAll('body > .record-print .record-sheet')).toHaveLength(3),
+  );
+  fireEvent(window, new Event('afterprint'));
+}, 30_000);
+
 it('reads the classes again when it was their reading that failed', async () => {
   let failing = true;
   const fetcher = vi.fn(async (url: string) => {

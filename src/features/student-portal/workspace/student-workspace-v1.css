@@ -225,8 +225,7 @@
   .pa-workspace-list .pa-list-band > .pa-workspace-list-copy {
     flex-basis: 100%;
   }
-  .pa-workspace-list .pa-list-band > strong,
-  .pa-workspace-list .pa-list-band > .pa-recovery-marks {
+  .pa-workspace-list .pa-list-band > strong {
     margin-left: auto;
   }
 }
@@ -463,6 +462,12 @@
   color: #fff;
 }
 
+.pa-final-result-cheer {
+  margin: 0.25rem 0 0;
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1.35;
+}
 .pa-final-result-detail {
   margin: 0.2rem 0 0;
   color: #475569;
@@ -603,24 +608,6 @@
 
 .pa-list-outcome {
   font-size: 0.66rem;
-}
-
-.pa-recovery-marks {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 0.75rem;
-}
-
-.pa-recovery-mark {
-  display: grid;
-  justify-items: end;
-  gap: 0.05rem;
-}
-
-.pa-recovery-mark-label {
-  color: #64748b;
-  font-size: 0.66rem;
-  font-weight: 600;
 }
 
 .pa-tab-motion {
@@ -1452,7 +1439,7 @@
   > .tabs__panel {
   padding-block-start: 0;
 }
-/* Full names ("REC 1º Trimestre") share the width and wrap on narrow phones instead of scrolling. */
+/* Full names ("1º Trimestre") share the width and wrap on narrow phones instead of scrolling. */
 .pa-student-workspace
   .pa-period-tabs.tabs[data-orientation='horizontal']
   > .tabs__list-container
@@ -1466,9 +1453,7 @@
   line-height: 1.15;
   text-wrap: balance;
 }
-/* No scroll arrows on the period cards. With six of them a phone row scrolls sideways (full names,
-   see below), so the same thin edge fade as the subject bar says "more this way" — only on the
-   side where more cards are, and none when they all fit. */
+/* No scroll arrows or edge fade on the period cards: the three trimesters always fit. */
 .pa-student-workspace .pa-period-tabs .tabs__list-container__scroll-prev,
 .pa-student-workspace .pa-period-tabs .tabs__list-container__scroll-next {
   display: none;
@@ -1476,36 +1461,6 @@
 .pa-student-workspace .pa-period-tabs .tabs__list-container__scroller {
   mask-image: none;
   -webkit-mask-image: none;
-}
-.pa-student-workspace
-  .pa-period-tabs
-  .tabs__list-container__scroller[data-left-right-scroll='true'] {
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 1.25rem,
-    #000 calc(100% - 1.25rem),
-    transparent
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 1.25rem,
-    #000 calc(100% - 1.25rem),
-    transparent
-  );
-}
-.pa-student-workspace
-  .pa-period-tabs
-  .tabs__list-container__scroller[data-left-scroll='true'][data-right-scroll='false'] {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
-  mask-image: linear-gradient(90deg, transparent, #000 1.25rem);
-}
-.pa-student-workspace
-  .pa-period-tabs
-  .tabs__list-container__scroller[data-left-scroll='false'][data-right-scroll='true'] {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
 }
 
 /* Excelente: light blue that celebrates once — it pops in, one shine sweeps across and the star
@@ -2376,22 +2331,6 @@
 .pa-subject-bar .tabs__list-container__scroller[data-right-scroll='true'] {
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
-}
-
-/* Recovery marks on a phone: two or three marks beside the subject's
-   name would cover it, so they move to a second line under the name, right-aligned with the
-   arrow kept on the first line. A single mark still fits beside the name. */
-@media (max-width: 560px) {
-  .pa-workspace-list .pa-list-band--recovery {
-    flex-wrap: wrap;
-    row-gap: 0.35rem;
-  }
-  .pa-workspace-list .pa-list-band--recovery .pa-recovery-marks {
-    order: 1;
-    flex: 1 0 100%;
-    justify-content: flex-end;
-    padding-right: 1.6rem;
-  }
 }
 
 /* The sliding content keeps its own margins inside it: otherwise the

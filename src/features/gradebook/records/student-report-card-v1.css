@@ -399,7 +399,7 @@
   line-height: 1;
 }
 
-/* ---- On paper: four cards to an A4 page, one against the other ---- */
+/* ---- On paper: four cards to an A4 page, one against the other, a cut line between ---- */
 @page report-sheet {
   size: A4;
   margin: 5mm;
@@ -409,10 +409,19 @@
     page: report-sheet;
   }
   .record-print--reports .report-page {
+    position: relative;
     width: 200mm;
     height: 71.75mm;
     aspect-ratio: auto;
     break-inside: avoid;
+  }
+  /* Where two cards meet on the page, a light line to cut along. */
+  .record-print--reports .report-page:not(:nth-child(4n + 1))::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    border-top: 0.25mm solid #c3c8d4;
   }
   .record-print--reports .report-page:nth-child(4n) {
     break-after: page;

@@ -6,8 +6,8 @@ import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-porta
 import { gradesFixtureV1 } from '../grades/fixtures-v1';
 
 /*
- * Review 13/11/2026: A8 (N/C and R/R on a recovery), A10 (scroll on Boletim ⇄ Disciplina), A16
- * (meter percent in integers) and A17 (a drop of exactly 10 points).
+ * Review 13/11/2026: A10 (scroll on Boletim ⇄ Disciplina), A16 (meter percent in integers) and
+ * A17 (a drop of exactly 10 points).
  */
 beforeEach(() => {
   window.history.replaceState(null, '', window.location.href);
@@ -35,29 +35,11 @@ async function openFirstOn(periods: PeriodsV1, tab: number) {
   await user.click(within(bar).getAllByRole('tab')[tab]!);
 }
 
-it.each([
-  ['nc', 'Não compareceu à recuperação'],
-  ['rr', 'Reprovado'],
-] as const)(
-  'A8: a recovery marked %s reads as final, never "Nota em análise"',
-  async (kind, label) => {
-    await openFirstOn(
-      [
-        { period: 'T1', final: scoreOf(12, 30) },
-        { period: 'REC1', final: { kind } },
-      ],
-      1,
-    );
-    expect(screen.queryByText('Nota em análise')).toBeNull();
-    expect(screen.getByText(label)).toBeTruthy();
-  },
-);
-
 it('A16: 23,4 of 30 fills the meter to 78%, not 77%', async () => {
   await openFirstOn(
     [
       { period: 'T1', final: scoreOf(12, 30) },
-      { period: 'REC1', final: scoreOf(23.4, 30) },
+      { period: 'T2', final: scoreOf(23.4, 30) },
     ],
     1,
   );
