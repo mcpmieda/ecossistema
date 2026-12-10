@@ -30,9 +30,9 @@ export function PinesV1({
 }: Readonly<{ trees: readonly TreeV1[]; href: string; className: string }>) {
   return (
     <g className={className}>
-      {trees.map((tree, index) => (
+      {trees.map((tree) => (
         <use
-          key={index}
+          key={`${tree.x}:${tree.y.toFixed(1)}:${tree.scale.toFixed(2)}`}
           href={href}
           transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale.toFixed(2)})`}
         />
@@ -49,6 +49,10 @@ export function seededV1(seed: number) {
     return state / 2147483647;
   };
 }
+
+/** "x y L x y L …": the points of a polyline, for an SVG path. */
+export const pointsPathV1 = (points: readonly PointV1[]) =>
+  points.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join(' L ');
 
 /** A smooth line through the points (Catmull-Rom as cubic Béziers). */
 export function smoothV1(points: readonly PointV1[]): string {
@@ -83,7 +87,7 @@ export function sampleV1(points: readonly PointV1[], perStretch = 10) {
       out.push([at(0), at(1)]);
     }
   }
-  out.push([...points[points.length - 1]!]);
+  out.push([...points.at(-1)!]);
   return out;
 }
 
@@ -117,9 +121,10 @@ export function roadV1(waypoints: readonly PointV1[], near: number, far: number)
       });
     }
   });
+  const back = [...sides[1]].reverse();
   return {
-    band: `M ${sides[0].join(' L ')} L ${sides[1].reverse().join(' L ')} Z`,
-    lane: `M ${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L ')}`,
+    band: 'M ' + sides[0].join(' L ') + ' L ' + back.join(' L ') + ' Z',
+    lane: 'M ' + pointsPathV1(line),
     stones,
   };
 }

@@ -3,6 +3,7 @@ import { Star } from 'lucide-react';
 import {
   PineDefV1,
   PinesV1,
+  pointsPathV1,
   roadV1,
   sampleV1,
   seededV1,
@@ -70,7 +71,7 @@ function facesV1(points: readonly PointV1[]): string {
     })!;
     const ridge = line.filter(([x]) => x >= point[0] && x <= low[0]);
     const foot = point[0] + (low[0] - point[0]) * 0.45;
-    path += ` M ${ridge.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L ')} L ${foot.toFixed(1)} ${H} Z`;
+    path += ' M ' + pointsPathV1(ridge) + ` L ${foot.toFixed(1)} ${H} Z`;
   });
   return path.trim();
 }
@@ -385,7 +386,7 @@ export function YearLandscapeV1({
             {
               left: `${(top.x / W) * 100}%`,
               // Never above the cover's top edge: the label is as tall in a narrow cover.
-              top: `max(${((top.y - (flag && top.term === flag.term ? POLE_V1 : 0)) / H) * 100}%, 2.4rem)`,
+              top: `max(${((top.y - (flag?.term === top.term ? POLE_V1 : 0)) / H) * 100}%, 2.4rem)`,
             } as CSSProperties
           }
         >

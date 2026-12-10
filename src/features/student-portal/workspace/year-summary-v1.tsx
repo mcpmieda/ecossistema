@@ -157,11 +157,14 @@ const BAND_CHIP_V1: Record<PartialBandV1, 'warning' | 'accent' | 'danger'> = {
   'needs-work': 'danger',
 };
 
+/** "10,0 de 10", or the mark alone when it has no maximum. */
+function outOfV1(score: ScoreMarkV1) {
+  return mark.format(score.value) + (score.maximum ? ' de ' + whole.format(score.maximum) : '');
+}
 function partialReadingV1(partial: PartialV1) {
   if (partial.notDone) return 'Não fez';
   const score = scoreOfV1(partial.mark);
-  if (!score) return '—';
-  return `${mark.format(score.value)}${score.maximum ? ` de ${whole.format(score.maximum)}` : ''}`;
+  return score ? outOfV1(score) : '—';
 }
 
 /** The trimester's activities as thin columns; tapping one reads it below. */
@@ -189,11 +192,8 @@ function ActivitiesV1({
   const seal = band === 'brilliant' && sealed(current);
   return (
     <div className="pa-year-acts">
-      <div
-        className="pa-year-acts-plot"
-        role="group"
-        aria-label={`Atividades do ${ORDINAL_V1[term]} trimestre`}
-      >
+      <fieldset className="pa-year-acts-plot">
+        <legend className="pa-visually-hidden">Atividades do {ORDINAL_V1[term]} trimestre</legend>
         {partials.map((partial, index) => {
           const percent = percentOfV1(scoreOfV1(partial.mark));
           return (
@@ -214,7 +214,7 @@ function ActivitiesV1({
             </button>
           );
         })}
-      </div>
+      </fieldset>
       <p className="pa-year-acts-readout" aria-live="polite">
         <span className="pa-year-acts-name">{current.label}</span>
         <b>{partialReadingV1(current)}</b>
@@ -250,6 +250,68 @@ function trendV1(current: ScoreMarkV1 | null, previous: ScoreMarkV1 | null) {
   return { Icon: MoveRight, kind: 'same', text: `Manteve ${now}%` };
 }
 
+/** The trimester's closing line, when its closing is released: the recognition, or its strength. */
+function closingLineV1(subject: SubjectV1, term: TermV1) {
+  const closing = subject.closings?.find((item) => item.period === term);
+  if (!closing) return null;
+  const message =
+    closing.level === 'good' ? closing.conclusion : (closing.strength ?? closing.conclusion);
+  return {
+    good: closing.level === 'good',
+    text: renderTermClosingMessageV1(message, { period: term }),
+  };
+}
+
+/** The trimester's mark beside its meter, with the minimum marked on it. */
+function TermScoreV1({ score }: Readonly<{ score: ScoreMarkV1 | null }>) {
+  const percent = percentOfV1(score);
+  return (
+    <div className="pa-year-score">
+      <p className="pa-year-score-mark">
+        <strong>{score ? mark.format(score.value) : '—'}</strong>
+        {score?.maximum ? <span>de {whole.format(score.maximum)} pontos</span> : null}
+      </p>
+      {percent === null ? null : (
+        <span
+          className="pa-year-meter"
+          role="img"
+          aria-label={`${percent}% dos pontos; o mínimo é 60%`}
+        >
+          <span className="pa-year-meter-track" aria-hidden="true">
+            <span className="pa-year-meter-fill" style={{ width: `${percent}%` }} />
+            <span className="pa-year-meter-minimum" />
+          </span>
+          <b aria-hidden="true">{percent}%</b>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The trimester's assessment seals and the activities not done. */
+function TermNotesV1({
+  sealed,
+  missing,
+}: Readonly<{ sealed: readonly PartialV1[]; missing: number }>) {
+  if (!sealed.length && !missing) return null;
+  return (
+    <ul className="pa-year-notes">
+      {sealed.map((partial) => (
+        <li key={partial.assessmentId} data-tone="gold">
+          <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+          Selo Brilhante: {partial.label}
+        </li>
+      ))}
+      {missing ? (
+        <li data-tone="below">
+          <CircleAlert size={13} strokeWidth={2.4} aria-hidden="true" />
+          {missing > 1 ? `${missing} atividades não feitas` : '1 atividade não feita'}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 function TermStopV1({
   subject,
   term,
@@ -265,23 +327,13 @@ function TermStopV1({
 }>) {
   const period = periodOfV1(subject, term);
   const score = scoreOfV1(period?.final);
-  const percent = percentOfV1(score);
   const band = period ? markBandV1(period.final, true) : null;
   const trend = previous ? trendV1(score, scoreOfV1(periodOfV1(subject, previous)?.final)) : null;
   const partials = period?.partials ?? [];
-  const sealedAssessments = partials.filter(
-    (partial) => partialBandV1(partial) === 'brilliant' && assessmentSealed(term, partial),
-  );
-  const missing = partials.filter((partial) => partial.notDone).length;
-  const closing = subject.closings?.find((item) => item.period === term);
-  const closingText = closing
-    ? renderTermClosingMessageV1(
-        closing.level === 'good' ? closing.conclusion : (closing.strength ?? closing.conclusion),
-        { period: term },
-      )
-    : null;
+  const closing = closingLineV1(subject, term);
+  const stopBand = sealed ? 'brilliant' : band;
   return (
-    <li className="pa-year-stop" data-band={sealed ? 'brilliant' : (band ?? undefined)}>
+    <li className="pa-year-stop" data-band={stopBand ?? undefined}>
       <span className="pa-year-sign" data-milestone="">
         {sealed ? <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" /> : null}
         {ORDINAL_V1[term]}
@@ -295,25 +347,7 @@ function TermStopV1({
             </Chip>
           ) : null}
         </header>
-        <div className="pa-year-score">
-          <p className="pa-year-score-mark">
-            <strong>{score ? mark.format(score.value) : '—'}</strong>
-            {score?.maximum ? <span>de {whole.format(score.maximum)} pontos</span> : null}
-          </p>
-          {percent === null ? null : (
-            <span
-              className="pa-year-meter"
-              role="img"
-              aria-label={`${percent}% dos pontos; o mínimo é 60%`}
-            >
-              <span className="pa-year-meter-track" aria-hidden="true">
-                <span className="pa-year-meter-fill" style={{ width: `${percent}%` }} />
-                <span className="pa-year-meter-minimum" />
-              </span>
-              <b aria-hidden="true">{percent}%</b>
-            </span>
-          )}
-        </div>
+        <TermScoreV1 score={score} />
         {trend ? (
           <p className="pa-year-trend" data-kind={trend.kind}>
             <trend.Icon size={15} strokeWidth={2.4} aria-hidden="true" />
@@ -327,30 +361,20 @@ function TermStopV1({
             sealed={(partial) => assessmentSealed(term, partial)}
           />
         ) : null}
-        {sealedAssessments.length || missing ? (
-          <ul className="pa-year-notes">
-            {sealedAssessments.map((partial) => (
-              <li key={partial.assessmentId} data-tone="gold">
-                <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                Selo Brilhante: {partial.label}
-              </li>
-            ))}
-            {missing ? (
-              <li data-tone="below">
-                <CircleAlert size={13} strokeWidth={2.4} aria-hidden="true" />
-                {missing > 1 ? `${missing} atividades não feitas` : '1 atividade não feita'}
-              </li>
-            ) : null}
-          </ul>
-        ) : null}
-        {closingText ? (
-          <p className="pa-year-closing" data-level={closing!.level}>
-            {closing!.level === 'good' ? (
+        <TermNotesV1
+          sealed={partials.filter(
+            (partial) => partialBandV1(partial) === 'brilliant' && assessmentSealed(term, partial),
+          )}
+          missing={partials.filter((partial) => partial.notDone).length}
+        />
+        {closing ? (
+          <p className="pa-year-closing" data-level={closing.good ? 'good' : 'point'}>
+            {closing.good ? (
               <Sparkles size={15} strokeWidth={2.2} aria-hidden="true" />
             ) : (
               <Compass size={15} strokeWidth={2.2} aria-hidden="true" />
             )}
-            {closingText}
+            {closing.text}
           </p>
         ) : null}
       </article>
@@ -399,6 +423,94 @@ function RecoveryStopV1({
   );
 }
 
+type YearPartV1 = { key: string; name: string; value: number };
+
+/** The year as one bar: each part its block (its value inside where it fits), the minimum across. */
+function YearSumBarV1({
+  parts,
+  maximum,
+  minimum,
+}: Readonly<{ parts: readonly YearPartV1[]; maximum: number; minimum: number | null }>) {
+  const share = (value: number) => (value / maximum) * 100;
+  const label =
+    parts.map((part) => part.name + ': ' + mark.format(part.value)).join('; ') +
+    (minimum === null ? '' : '; mínimo do ano: ' + whole.format(minimum));
+  return (
+    <div className="pa-year-sum">
+      <div className="pa-year-sum-bar" role="img" aria-label={label}>
+        {parts.map((part, index) => (
+          <span
+            key={part.key}
+            className="pa-year-sum-part"
+            data-part={part.key}
+            style={{ width: `${share(part.value)}%`, '--pa-year-part': index } as CSSProperties}
+          >
+            {/* Inside only where it fits, even on the narrowest phone. */}
+            {share(part.value) >= 18 ? mark.format(part.value) : null}
+          </span>
+        ))}
+        {minimum === null ? null : (
+          <span className="pa-year-sum-minimum" style={{ left: `${share(minimum)}%` }}>
+            <small>mínimo {whole.format(minimum)}</small>
+          </span>
+        )}
+      </div>
+      <ul className="pa-year-sum-legend" aria-hidden="true">
+        {parts.map((part) => (
+          <li key={part.key} data-part={part.key}>
+            {part.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The year's highlights: seals, the minimum reached in every trimester or not, the best one. */
+function YearNotesV1({
+  scores,
+  seals,
+}: Readonly<{ scores: Record<TermV1, ScoreMarkV1 | null>; seals: number }>) {
+  const percents = TERMS_V1.map((term) => [term, percentOfV1(scores[term])] as const).filter(
+    (entry): entry is readonly [TermV1, number] => entry[1] !== null,
+  );
+  const best =
+    percents.length === 3
+      ? percents.reduce((top, entry) => (entry[1] > top[1] ? entry : top), percents[0]!)
+      : null;
+  const bestIsUnique = best && percents.filter((entry) => entry[1] === best[1]).length === 1;
+  const below = TERMS_V1.filter((term) => scores[term]?.meetsMinimum === false).length;
+  const graded = TERMS_V1.filter((term) => typeof scores[term]?.meetsMinimum === 'boolean').length;
+  return (
+    <ul className="pa-year-notes pa-year-notes--year">
+      {seals > 0 ? (
+        <li data-tone="gold">
+          <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+          {seals > 1 ? `${seals} selos Brilhante no ano` : '1 selo Brilhante no ano'}
+        </li>
+      ) : null}
+      {graded === 3 && !below ? (
+        <li data-tone="good">
+          <CircleCheck size={13} strokeWidth={2.4} aria-hidden="true" />
+          Atingiu o mínimo nos 3 trimestres
+        </li>
+      ) : null}
+      {below ? (
+        <li data-tone="below">
+          <CircleAlert size={13} strokeWidth={2.4} aria-hidden="true" />
+          Abaixo do mínimo em {below} {below > 1 ? 'trimestres' : 'trimestre'}
+        </li>
+      ) : null}
+      {best && bestIsUnique ? (
+        <li>
+          <Trophy size={13} strokeWidth={2.4} aria-hidden="true" />
+          Melhor: {ORDINAL_V1[best[0]]} trimestre ({best[1]}%)
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 function ResultStopV1({
   scores,
   total,
@@ -413,8 +525,7 @@ function ResultStopV1({
   seals: number;
 }>) {
   const maximum = total?.maximum ?? null;
-  const share = (value: number) => (maximum ? (value / maximum) * 100 : 0);
-  const parts = [
+  const parts: YearPartV1[] = [
     ...TERMS_V1.map((term) => ({
       key: term,
       name: `${ORDINAL_V1[term]} tri`,
@@ -422,16 +533,6 @@ function ResultStopV1({
     })),
     ...(recovery > 0 ? [{ key: 'REC', name: 'Recuperação', value: recovery }] : []),
   ].filter((part) => part.value > 0);
-  const percents = TERMS_V1.map((term) => [term, percentOfV1(scores[term])] as const).filter(
-    (entry): entry is readonly [TermV1, number] => entry[1] !== null,
-  );
-  const best =
-    percents.length === 3
-      ? percents.reduce((top, entry) => (entry[1] > top[1] ? entry : top))
-      : null;
-  const bestIsUnique = best && percents.filter((entry) => entry[1] === best[1]).length === 1;
-  const below = TERMS_V1.filter((term) => scores[term]?.meetsMinimum === false).length;
-  const graded = TERMS_V1.filter((term) => typeof scores[term]?.meetsMinimum === 'boolean').length;
   return (
     <li className="pa-year-stop" data-band="result">
       <span className="pa-year-sign" data-milestone="">
@@ -447,70 +548,8 @@ function ResultStopV1({
             </span>
           ) : null}
         </header>
-        {maximum ? (
-          <div className="pa-year-sum">
-            <div
-              className="pa-year-sum-bar"
-              role="img"
-              aria-label={
-                parts.map((part) => `${part.name}: ${mark.format(part.value)}`).join('; ') +
-                (minimum === null ? '' : `; mínimo do ano: ${whole.format(minimum)}`)
-              }
-            >
-              {parts.map((part, index) => (
-                <span
-                  key={part.key}
-                  className="pa-year-sum-part"
-                  data-part={part.key}
-                  style={
-                    { width: `${share(part.value)}%`, '--pa-year-part': index } as CSSProperties
-                  }
-                >
-                  {/* Inside only where it fits, even on the narrowest phone. */}
-                  {share(part.value) >= 18 ? mark.format(part.value) : null}
-                </span>
-              ))}
-              {minimum === null ? null : (
-                <span className="pa-year-sum-minimum" style={{ left: `${share(minimum)}%` }}>
-                  <small>mínimo {whole.format(minimum)}</small>
-                </span>
-              )}
-            </div>
-            <ul className="pa-year-sum-legend" aria-hidden="true">
-              {parts.map((part) => (
-                <li key={part.key} data-part={part.key}>
-                  {part.name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <ul className="pa-year-notes pa-year-notes--year">
-          {seals > 0 ? (
-            <li data-tone="gold">
-              <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-              {seals > 1 ? `${seals} selos Brilhante no ano` : '1 selo Brilhante no ano'}
-            </li>
-          ) : null}
-          {graded === 3 && !below ? (
-            <li data-tone="good">
-              <CircleCheck size={13} strokeWidth={2.4} aria-hidden="true" />
-              Atingiu o mínimo nos 3 trimestres
-            </li>
-          ) : null}
-          {below ? (
-            <li data-tone="below">
-              <CircleAlert size={13} strokeWidth={2.4} aria-hidden="true" />
-              Abaixo do mínimo em {below} {below > 1 ? 'trimestres' : 'trimestre'}
-            </li>
-          ) : null}
-          {best && bestIsUnique ? (
-            <li>
-              <Trophy size={13} strokeWidth={2.4} aria-hidden="true" />
-              Melhor: {ORDINAL_V1[best[0]]} trimestre ({best[1]}%)
-            </li>
-          ) : null}
-        </ul>
+        {maximum ? <YearSumBarV1 parts={parts} maximum={maximum} minimum={minimum} /> : null}
+        <YearNotesV1 scores={scores} seals={seals} />
       </article>
     </li>
   );
@@ -599,11 +638,7 @@ export function YearSummaryV1({
           </div>
           <p
             className="pa-year-total"
-            aria-label={
-              total
-                ? `${mark.format(total.value)}${total.maximum ? ` de ${whole.format(total.maximum)}` : ''} pontos`
-                : 'Nota final ainda não lançada'
-            }
+            aria-label={total ? outOfV1(total) + ' pontos' : 'Nota final ainda não lançada'}
           >
             <strong aria-hidden="true">{total ? mark.format(shown) : '—'}</strong>
             {total?.maximum ? (
