@@ -1,5 +1,5 @@
-/* Nota final of a discipline. Green for an approval, red while in recovery, a deeper red when not
-   approved, the portal's blue otherwise; the same cover as the Meta do ano. */
+/* Nota final of a discipline. Green for an approval, a deep red when not approved, the portal's blue
+   otherwise; the same cover as the Meta do ano. */
 .pa-year {
   --pa-year-head: linear-gradient(125deg, #0b2a6b, #1d4ed8);
   --pa-year-glow: rgb(125 180 255 / 0.55);
@@ -11,6 +11,8 @@
   --pa-year-t3: #1d4ed8;
   width: 100%;
   max-width: 40rem;
+  /* The same space under the discipline bar as the trimester cards have. */
+  margin-top: 0.5rem;
   overflow: hidden;
   border: 1px solid var(--pa-year-border);
   border-radius: 1.25rem;
@@ -29,13 +31,6 @@
   --pa-year-t1: #86efac;
   --pa-year-t2: #22c55e;
   --pa-year-t3: #15803d;
-}
-.pa-year--danger {
-  --pa-year-head: linear-gradient(125deg, #7f1d1d, #c03a3a);
-  --pa-year-glow: rgb(252 165 165 / 0.5);
-  --pa-year-border: #f7c1c1;
-  --pa-year-ink: #791f1f;
-  --pa-year-soft: #fdf2f2;
 }
 .pa-year--failed {
   --pa-year-head: linear-gradient(125deg, #3b0d0d, #8a2424);

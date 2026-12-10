@@ -16,7 +16,7 @@ type SubjectV1 = SelfResponseV1['subjects'][number];
 type PeriodV1 = SubjectV1['periods'][number];
 type ScoreMarkV1 = Extract<PeriodV1['final'], { kind: 'score' }>;
 type TermV1 = 'T1' | 'T2' | 'T3';
-type ToneV1 = 'success' | 'danger' | 'failed' | 'neutral';
+type ToneV1 = 'success' | 'failed' | 'neutral';
 
 const TERMS_V1: readonly TermV1[] = ['T1', 'T2', 'T3'];
 const ORDINAL_V1: Record<TermV1, string> = { T1: '1º', T2: '2º', T3: '3º' };
@@ -64,12 +64,6 @@ function verdictV1(
         tone: 'success',
         title: 'Aprovado na recuperação',
         line: belowText ? `Recuperou o ${belowText}.` : null,
-      };
-    case 'recovery-pending':
-      return {
-        tone: 'danger',
-        title: 'Em recuperação final',
-        line: belowText ? `Fará a prova de recuperação do ${belowText}.` : null,
       };
     case 'not-approved':
       return {

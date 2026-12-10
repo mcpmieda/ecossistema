@@ -1414,28 +1414,6 @@
     0 6px 16px -10px rgb(186 117 23 / 0.6);
   color: #633806;
 }
-/* The Nota final card: the school's blue, as in the Boletim. */
-.pa-student-workspace
-  .pa-period-tabs.tabs[data-orientation='horizontal']
-  > .tabs__list-container
-  > .tabs__list-container__scroller
-  > .tabs__list[data-orientation='horizontal']
-  > .pa-period-tab[data-tone='year'] {
-  border-color: #b5d4f4;
-  background: white;
-  color: #185fa5;
-}
-.pa-student-workspace
-  .pa-period-tabs.tabs[data-orientation='horizontal']
-  > .tabs__list-container
-  > .tabs__list-container__scroller
-  > .tabs__list[data-orientation='horizontal']
-  > .pa-period-tab[aria-selected='true'][data-tone='year'] {
-  border-color: #185fa5;
-  background: #185fa5;
-  box-shadow: 0 6px 16px -10px rgb(24 95 165 / 0.7);
-  color: white;
-}
 @media (prefers-reduced-motion: reduce) {
   .pa-student-workspace
     .pa-period-tabs.tabs[data-orientation='horizontal']

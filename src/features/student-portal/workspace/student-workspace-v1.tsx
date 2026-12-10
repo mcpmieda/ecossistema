@@ -185,6 +185,9 @@ const SUBJECT_CHIPS_V1: Partial<
   'failed-no-show': { label: 'Não aprovado', tone: 'failed' },
   'failed-repeat': { label: 'Não aprovado', tone: 'failed' },
 };
+/** EM RECUPERAÇÃO: the year is still open, so its subjects have no year summary to open. */
+const inRecoveryV1 = (profile: SelfResponseV1['profile']) =>
+  profile.annualSituation === 'in-recovery' || profile.annualSituation === 'awaiting-council';
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
   return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
@@ -236,17 +239,13 @@ function visibleMainPeriodsV1(subjects: readonly SubjectV1[]) {
 function closingOfV1(subject: SubjectV1, period: PeriodIdV1) {
   return subject.closings?.find((closing) => closing.period === period);
 }
-/** The tab a discipline shows: the one chosen if it has it, else its first. */
-function shownPeriodV1(subject: SubjectV1, selected: SummaryKeyV1 | undefined): SummaryKeyV1 {
-  const available = subjectTabsV1(subject);
+/** The period a discipline shows: the one chosen if it has it, else its first. */
+function shownPeriodV1(subject: SubjectV1, selected: PeriodIdV1 | undefined): PeriodIdV1 {
+  const available = subjectPeriodsV1(subject);
   return selected && available.includes(selected) ? selected : (available[0] ?? 'T1');
 }
-/** A discipline's tabs: its released trimesters, then its Nota final once the year has a total. */
-function subjectTabsV1(subject: SubjectV1): SummaryKeyV1[] {
-  return [
-    ...MAIN_PERIODS_V1.filter((period) => subjectPeriodV1(subject, period) !== undefined),
-    ...(subject.annualTotal === undefined ? [] : (['ANO'] as const)),
-  ];
+function subjectPeriodsV1(subject: SubjectV1): PeriodIdV1[] {
+  return MAIN_PERIODS_V1.filter((period) => subjectPeriodV1(subject, period) !== undefined);
 }
 function scoreToneV1(mark: ScoreMarkV1 | null) {
   if (mark?.meetsMinimum === true) return 'positive' as const;
@@ -626,7 +625,13 @@ function SummaryV1({
                   data-slide-live=""
                   className={slideClassV1(listMotion, 'pa-list-enter')}
                 >
-                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                  <BulletinListV1
+                    subjects={subjects}
+                    period={item}
+                    onOpenSubject={
+                      item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
+                    }
+                  />
                 </div>
               ) : (
                 <div
@@ -635,7 +640,13 @@ function SummaryV1({
                   aria-hidden="true"
                   inert
                 >
-                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                  <BulletinListV1
+                    subjects={subjects}
+                    period={item}
+                    onOpenSubject={
+                      item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
+                    }
+                  />
                 </div>
               ),
             )}
@@ -667,7 +678,8 @@ const BulletinListV1 = memo(function BulletinListV1({
 }: Readonly<{
   subjects: readonly SubjectV1[];
   period: SummaryKeyV1;
-  onOpenSubject: (subjectId: number, period?: SummaryKeyV1) => void;
+  /** Null: the rows open nothing (the Nota final of a student in recovery). */
+  onOpenSubject: ((subjectId: number, period?: SummaryKeyV1) => void) | null;
 }>) {
   const markOf = (subject: SubjectV1) =>
     active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active)?.final;
@@ -677,10 +689,8 @@ const BulletinListV1 = memo(function BulletinListV1({
     <ListBox
       aria-label="Disciplinas publicadas"
       selectionMode="none"
-      onAction={(key) => {
-        // Open the discipline on the tab being browsed: the Nota final opens its year summary.
-        onOpenSubject(Number(key), active);
-      }}
+      // Open the discipline on the tab being browsed: the Nota final opens its year summary.
+      onAction={onOpenSubject ? (key) => onOpenSubject(Number(key), active) : undefined}
       className="pa-workspace-list"
     >
       {published.map((subject, index) => {
@@ -734,7 +744,9 @@ const BulletinListV1 = memo(function BulletinListV1({
               </strong>
               {/* Each row opens its discipline. Inside the band, so a red or gold row runs to the
                 arrow. */}
-              <ChevronRight className="pa-list-chevron" size={18} aria-hidden="true" />
+              {onOpenSubject ? (
+                <ChevronRight className="pa-list-chevron" size={18} aria-hidden="true" />
+              ) : null}
             </span>
           </ListBox.Item>
         );
@@ -1445,24 +1457,21 @@ function SubjectV1View({
   profile,
   sealed,
   assessmentSealed,
-  yearMinimum,
 }: Readonly<{
   subject: SubjectV1;
-  /** The year's passing mark in points, for the Nota final (yearMinimumV1). */
-  yearMinimum: number | null;
   /** Whether the student holds the selo brilhante of the trimester being read. */
   sealed: (period: PeriodIdV1) => boolean;
   /** Whether that activity (AV1/AV2) earned its own seal (see earnsAssessmentSealV1). */
   assessmentSealed: (period: PeriodIdV1, partial: PartialV1) => boolean;
   /** Chosen period, kept across subjects; a subject without it falls back to its first one. */
-  selected: SummaryKeyV1 | undefined;
-  onSelect: (period: SummaryKeyV1) => void;
+  selected: PeriodIdV1 | undefined;
+  onSelect: (period: PeriodIdV1) => void;
   accountId: string;
   /** What the Meta do ano needs from the profile: the student's state and published result. */
   profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
 }>) {
   const active = shownPeriodV1(subject, selected);
-  const available = subjectTabsV1(subject);
+  const available = subjectPeriodsV1(subject);
   // Direction follows tab order (3º → 1º slides back); null until the first switch, since the
   // whole view already slides in when it opens.
   const [periodMotion, setPeriodMotion] = useState<SlideV1 | null>(null);
@@ -1489,7 +1498,7 @@ function SubjectV1View({
         className="pa-period-tabs"
         selectedKey={active}
         onSelectionChange={(key) => {
-          const next = String(key) as SummaryKeyV1;
+          const next = String(key) as PeriodIdV1;
           // The library reports a tap on the tab already chosen too: nothing changes, nothing moves.
           if (next === active) return;
           const direction =
@@ -1507,27 +1516,17 @@ function SubjectV1View({
                 id={item}
                 key={item}
                 className="pa-period-tab"
-                // Each card wears its trimester's band; gold shines. The Nota final is blue.
-                data-tone={
-                  item === 'ANO'
-                    ? 'year'
-                    : (periodStatusV1(subjectPeriodV1(subject, item)).band ?? undefined)
-                }
+                // Each card wears its trimester's band; gold shines.
+                data-tone={periodStatusV1(subjectPeriodV1(subject, item)).band ?? undefined}
               >
                 {/* Always the full name, as in production ("1º Trimestre"). */}
-                <span className="pa-period-tab-label">
-                  {item === 'ANO' ? 'Nota final' : PERIOD_LABELS_V1[item]}
-                </span>
+                <span className="pa-period-tab-label">{PERIOD_LABELS_V1[item]}</span>
                 {/* The chosen trimester's mark heads the card below; the others stay here so a
                     parent can compare. */}
                 {item === active ? null : (
                   <span className="pa-period-tab-mark">
                     <StudentMarkV1
-                      mark={
-                        (item === 'ANO'
-                          ? subject.annualTotal
-                          : subjectPeriodV1(subject, item)?.final) ?? { kind: 'absent' }
-                      }
+                      mark={subjectPeriodV1(subject, item)?.final ?? { kind: 'absent' }}
                       oneDecimal
                     />
                   </span>
@@ -1553,30 +1552,15 @@ function SubjectV1View({
                 shouldForceMount
                 className={place === 'live' ? liveClass : 'pa-swipe-peek pa-swipe-peek--' + place}
               >
-                {item === 'ANO' ? (
-                  <YearSummaryV1
-                    // Each visit replays the year's entrance (the ring fills, the columns grow).
-                    key={place}
-                    subject={subject}
-                    minimum={yearMinimum}
-                    sealed={sealed}
-                    onOpenTerm={(term) => {
-                      periodStage.leave('back');
-                      setPeriodMotion('back');
-                      onSelect(term);
-                    }}
-                  />
-                ) : (
-                  <PeriodCardsV1
-                    subject={subject}
-                    active={item}
-                    accountId={accountId}
-                    profile={profile}
-                    sealed={sealed}
-                    assessmentSealed={assessmentSealed}
-                    preview={place !== 'live'}
-                  />
-                )}
+                <PeriodCardsV1
+                  subject={subject}
+                  active={item}
+                  accountId={accountId}
+                  profile={profile}
+                  sealed={sealed}
+                  assessmentSealed={assessmentSealed}
+                  preview={place !== 'live'}
+                />
               </Tabs.Panel>
             ))}
           </div>
@@ -1644,6 +1628,12 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   const previousArea = useRef<WorkspaceAreaV1>('summary');
   const selectedSubject =
     subjects.find((subject) => subject.subjectId === selectedSubjectId) ?? subjects[0];
+  // Opened from the Boletim's Nota final: the discipline's year on one screen, without the
+  // trimester cards. A subject with no total yet, or a student in recovery, shows the trimesters.
+  const yearView =
+    subjectPeriod === 'ANO' &&
+    selectedSubject?.annualTotal !== undefined &&
+    !inRecoveryV1(data.profile);
   const current = {
     area,
     subjectId: selectedSubjectId,
@@ -1826,28 +1816,42 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
               <div className="pa-slide-stage" ref={subjectStage.stage}>
                 <div className="pa-slide-ghosts" ref={subjectStage.ghostLayer} aria-hidden="true" />
                 <div
-                  key={'subject-' + selectedSubject.subjectId}
+                  key={'subject-' + selectedSubject.subjectId + (yearView ? '-year' : '')}
                   data-slide-live=""
                   className={subjectSlide ? 'pa-slide-in pa-slide-in--' + subjectSlide : undefined}
                 >
-                  <SubjectV1View
-                    subject={selectedSubject}
-                    selected={subjectPeriod}
-                    onSelect={(period) => remember({ period })}
-                    accountId={data.profile.accountId}
-                    profile={data.profile}
-                    yearMinimum={yearMinimumV1(subjects)}
-                    sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                    assessmentSealed={(period, partial) =>
-                      earnsAssessmentSealV1(
-                        subjects,
-                        selectedSubject,
-                        period,
-                        partial,
-                        data.endedPeriods,
-                      )
-                    }
-                  />
+                  {yearView ? (
+                    <div className="pa-subject-body">
+                      <YearSummaryV1
+                        subject={selectedSubject}
+                        minimum={yearMinimumV1(subjects)}
+                        sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                        // A trimester opens as its own step: Back returns to the year.
+                        onOpenTerm={(period) => {
+                          subjectStage.leave('forward');
+                          go({ period }, 'forward', 'forward', 'still');
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <SubjectV1View
+                      subject={selectedSubject}
+                      selected={subjectPeriod === 'ANO' ? undefined : subjectPeriod}
+                      onSelect={(period) => remember({ period })}
+                      accountId={data.profile.accountId}
+                      profile={data.profile}
+                      sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                      assessmentSealed={(period, partial) =>
+                        earnsAssessmentSealV1(
+                          subjects,
+                          selectedSubject,
+                          period,
+                          partial,
+                          data.endedPeriods,
+                        )
+                      }
+                    />
+                  )}
                 </div>
               </div>
             </div>
