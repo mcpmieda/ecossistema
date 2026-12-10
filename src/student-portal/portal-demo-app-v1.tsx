@@ -27,8 +27,7 @@ const previewPortrait = new URL('./assets/demo-student-boy.webp', import.meta.ur
  * - meetsMinimum = value / maximum >= 60% (resolveStudentMarkPresentationV1 with the
  *   synthetic minimum used in tests); no maximum → null (neutral);
  * - notDone only for an observed blank (mark absent); numeric 0 stays a score ("Tirou zero");
- * - generatedAt is in September, so T3 is in progress: some partials, final not yet released;
- * - REC exists only for terms below the minimum, pending or scored against the term maximum.
+ * - generatedAt is in September, so T3 is in progress: some partials, final not yet released.
  */
 const MINIMUM_PERCENT = 60;
 const TERM_MAXIMUM = { T1: 30, T2: 30, T3: 40 } as const;
@@ -61,16 +60,6 @@ const term = (period: 'T1' | 'T2', final: number, partials: PartialV1[]) => ({
   partials,
 });
 const ongoingT3 = (partials: PartialV1[]) => ({ period: 'T3' as const, final: absent, partials });
-const recovery = (period: 'REC1' | 'REC2', value?: number) => {
-  const term = period === 'REC1' ? 'T1' : 'T2';
-  return {
-    period,
-    final:
-      value === undefined
-        ? { kind: 'recovery-pending' as const }
-        : score(value, TERM_MAXIMUM[term]),
-  };
-};
 
 const previewData = selfResponseV1.parse({
   contractVersion: 1,
@@ -122,7 +111,6 @@ const previewData = selfResponseV1.parse({
           partial('Avaliação 1', 6, 15),
           partial('Lista de exercícios: função quadrática', 2, 3),
         ]),
-        recovery('REC1', 19),
       ],
     },
     {
@@ -145,7 +133,6 @@ const previewData = selfResponseV1.parse({
           partial('Participação em sala', 2.5, 3),
         ]),
         ongoingT3([partial('Redação: artigo de opinião', 3, 4)]),
-        recovery('REC2'),
       ],
     },
     {
@@ -168,7 +155,6 @@ const previewData = selfResponseV1.parse({
           partial('Participação em sala', 2, 3),
         ]),
         ongoingT3([partial('Avaliação 1', 9, 15)]),
-        recovery('REC2', 21),
       ],
     },
     {
@@ -191,7 +177,6 @@ const previewData = selfResponseV1.parse({
           partial('Participação em sala', 2, 3),
         ]),
         ongoingT3([notDone('Atividade 1')]),
-        recovery('REC1', 16),
       ],
     },
     {
@@ -214,7 +199,6 @@ const previewData = selfResponseV1.parse({
           partial('Participação em sala', 1.5, 3),
         ]),
         ongoingT3([partial('Avaliação 1', 12, 15)]),
-        recovery('REC2'),
       ],
     },
     {
@@ -447,9 +431,8 @@ const showcasePreviewData = (thirdTerm: ThirdTermStateV1) => {
 };
 /*
  * "Recuperação nos 3 trimestres": MATEMÁTICA falls below the minimum in the 1º, 2º and 3º
- * trimestres and takes REC1, REC2 and REC3, each scored against its trimester maximum (30/30/40).
- * The other subjects pass every trimester, so only one row carries recoveries. All three
- * trimesters are closed, as at the end of the year.
+ * trimestres; the other subjects pass every trimester. All three trimesters are closed, as at the
+ * end of the year.
  */
 const half = (value: number) => Math.round(value * 2) / 2;
 // Two assessments (10/10, or 15/15 in the 3º) and participation (10) adding up to the term mark.
@@ -466,11 +449,6 @@ const recoveryTerm = (period: 'T1' | 'T2' | 'T3', final: number) => {
     ],
   };
 };
-const RECOVERED_TERM = { REC1: 'T1', REC2: 'T2', REC3: 'T3' } as const;
-const recoveryScore = (period: 'REC1' | 'REC2' | 'REC3', value: number) => ({
-  period,
-  final: score(value, TERM_MAXIMUM[RECOVERED_TERM[period]]),
-});
 const RECOVERY_CASES_V1: readonly [label: string, t1: number, t2: number, t3: number][] = [
   ['MATEMÁTICA', 12, 14.5, 18],
   ['PORTUGUÊS', 21, 22.5, 30],
@@ -491,9 +469,6 @@ const recoveryPreviewData = () =>
         recoveryTerm('T1', t1),
         recoveryTerm('T2', t2),
         recoveryTerm('T3', t3),
-        ...(order === 0
-          ? [recoveryScore('REC1', 19.5), recoveryScore('REC2', 18), recoveryScore('REC3', 26)]
-          : []),
       ],
     })),
   }));
@@ -777,8 +752,6 @@ const PREVIEW_NAMES_V1 = [
   'MARIA EDUARDA DOS SANTOS FERREIRA DA SILVA XAVIER',
   'ÂNGELA GONÇALVES DE ÁVILA JOÃO',
 ] as const;
-const ALL_PERIODS_V1: readonly PeriodIdV1[] = ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'];
-/** The three trimesters only; recoveries come by their checkboxes or their own dataset. */
 const TERM_PERIODS_V1: readonly PeriodIdV1[] = ['T1', 'T2', 'T3'];
 const SITUATION_OPTIONS_V1: readonly [AdminSimulationV1['situation'], string][] = [
   ['none', 'Em curso'],
@@ -1072,7 +1045,7 @@ function AdminSimulatorPanelV1({
             onChange({
               ...value,
               dataset,
-              periods: dataset === 'recovery' ? ALL_PERIODS_V1 : TERM_PERIODS_V1,
+              periods: TERM_PERIODS_V1,
             });
           }}
         >
@@ -1168,7 +1141,7 @@ function AdminSimulatorPanelV1({
       </div>
       <div style={rowStyle}>
         <span style={{ opacity: 0.7 }}>Períodos liberados:</span>
-        {ALL_PERIODS_V1.map((period) => (
+        {TERM_PERIODS_V1.map((period) => (
           <label key={period}>
             <input
               type="checkbox"
@@ -1234,7 +1207,7 @@ export function PortalDemoAppV1({ simulator = true }: Readonly<{ simulator?: boo
     showSchedule: true,
     showIncidents: true,
     frequencyComment: 'auto',
-    periods: ALL_PERIODS_V1,
+    periods: TERM_PERIODS_V1,
     finalDisclosed: false,
     hasPortrait: true,
     studentName: PREVIEW_NAMES_V1[0]!,

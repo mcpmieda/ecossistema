@@ -1,4 +1,3 @@
-import { Chip } from '@heroui/react/chip';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import './student-grades-v1.css';
 
@@ -35,21 +34,13 @@ export function StudentMarkV1({
   showMaximum = false,
   oneDecimal = false,
 }: StudentMarkPropsV1) {
-  if (mark.kind === 'recovery-pending')
+  // N/C, R/R and a pending recovery belong to the recoveries alone, which the Portal does not show.
+  if (mark.kind !== 'score')
     return (
-      // Red: a pending recovery is the below-minimum side of the portal's two colours.
-      <Chip size="sm" color="danger" variant="soft" aria-label="Recuperação pendente de nota">
-        REC
-      </Chip>
-    );
-  if (mark.kind !== 'score') {
-    const label = { absent: 'Ainda não lançado', nc: 'N/C', rr: 'R/R' }[mark.kind];
-    return (
-      <span className="pa-mark-neutral" aria-label={label}>
-        {mark.kind === 'absent' ? '—' : label}
+      <span className="pa-mark-neutral" aria-label="Ainda não lançado">
+        —
       </span>
     );
-  }
   const classification = classificationV1(mark.meetsMinimum);
   const value = (oneDecimal ? oneDecimalNumber : number).format(mark.value);
   const total = showMaximum && mark.maximum !== null ? number.format(mark.maximum) : null;
