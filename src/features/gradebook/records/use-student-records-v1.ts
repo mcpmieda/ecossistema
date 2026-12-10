@@ -216,39 +216,6 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     canRefresh: () => waiting === 0,
   });
 
-  /** The classes going to paper, read again from the database: printing never uses what the
-   * screen read before. Null when one of them could not be read (the failure is shown). */
-  const readAgain = useCallback(
-    async (classIds: readonly number[], signal: AbortSignal) => {
-      if (year === null) return null;
-      const queue = [...new Set(classIds)];
-      const fresh = new Map<number, StudentRecordsReadyV1>();
-      const next = async (): Promise<boolean> => {
-        const classId = queue.shift();
-        if (classId === undefined) return true;
-        const response = await requestStudentRecordsV1(year, classId, signal).catch(() => null);
-        if (response?.state !== 'ready') return false;
-        fresh.set(classId, response);
-        return next();
-      };
-      const done = await Promise.all(
-        Array.from({ length: Math.min(TOGETHER_V1, queue.length) }, () => next()),
-      );
-      if (signal.aborted) return null;
-      if (!done.every(Boolean)) {
-        setFailure('unavailable');
-        return null;
-      }
-      setRead((current) => {
-        const updated = new Map(current);
-        for (const [classId, response] of fresh) updated.set(classId, response);
-        return updated;
-      });
-      return new Map([...fresh].map(([classId, response]) => [classId, sheetsOfV1(response)]));
-    },
-    [year],
-  );
-
   // A search reads the classes not read yet, once the class on screen is read and while the area
   // is open, without stopping that class; what it read stays for the next search.
   const [searching, setSearching] = useState(0);
@@ -303,7 +270,6 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     prefer: useCallback((classId: number | null) => {
       first.current = classId;
     }, []),
-    readAgain,
     sheets,
     /** The other classes' sheets read for a search. */
     others: elsewhere,

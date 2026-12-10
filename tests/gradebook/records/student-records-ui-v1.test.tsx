@@ -176,7 +176,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO TRES' })).toBeTruthy();
 });
 
-it('reads the batch again, lays it out apart from the screen, prints it once and clears it', async () => {
+it('lays the batch out apart from the screen, prints it once and clears it after the print', async () => {
   const fetcher = vi.fn(async (url: string) =>
     Response.json(String(url).endsWith('/student-records') ? RECORDS : CLASSES),
   );
@@ -194,9 +194,9 @@ it('reads the batch again, lays it out apart from the screen, prints it once and
   const before = reads();
   fireEvent.click(button);
   const paper = () => document.querySelector('body > .record-print');
-  // What goes to paper is read again from the database, never what the screen read before.
+  // What goes to paper is what the screen last read: printing reads nothing again.
   await waitFor(() => expect(paper()?.querySelectorAll('.record-sheet')).toHaveLength(3));
-  expect(reads()).toBe(before + 1);
+  expect(reads()).toBe(before);
   // While the sheets are prepared nothing else is sent to the printer.
   expect(screen.getByRole('button', { name: 'Imprimir ficha' }).hasAttribute('disabled')).toBe(
     true,
