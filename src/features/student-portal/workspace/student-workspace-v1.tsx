@@ -36,7 +36,6 @@ import { StudentMarkV1 } from '../grades/student-mark-v1';
 import {
   earnsAssessmentSealV1,
   earnsSealV1,
-  isBrilliantMarkV1,
 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { BrilliantSealBadgeV1 } from '../grades/brilliant-seal-badge-v1';
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
@@ -44,6 +43,14 @@ import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
 import { YearSummaryV1 } from './year-summary-v1';
+import {
+  agreesWithSixtyPercentV1,
+  markBandV1,
+  METER_MINIMUM_PERCENT_V1,
+  PARTIAL_BANDS_V1,
+  partialBandV1,
+  type PartialBandV1,
+} from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
 import {
   useDragSwipeV1,
@@ -78,16 +85,6 @@ function termValueV1(subjects: readonly SubjectV1[], period: PeriodIdV1): number
     if (final?.kind === 'score' && final.maximum) return final.maximum;
   }
   return TERM_VALUE_V1[period] ?? null;
-}
-/**
- * The school's minimum is the server's (`meetsMinimum`), not a constant here. The 60% line is only
- * stated while the published marks agree with it; one that does not (a school with another
- * minimum) hides it rather than give a wrong passing mark.
- */
-function agreesWithSixtyPercentV1(final: PeriodV1['final'] | undefined): boolean {
-  if (final?.kind !== 'score' || !final.maximum || final.meetsMinimum === null) return true;
-  const reaches = final.value * 100 >= final.maximum * METER_MINIMUM_PERCENT_V1 - 1e-9;
-  return reaches === final.meetsMinimum;
 }
 function minimumIsSixtyPercentV1(subjects: readonly SubjectV1[], period: PeriodIdV1): boolean {
   return subjects.every((subject) =>
@@ -805,29 +802,6 @@ function PartialLabelV1({ label, feedback }: Readonly<{ label: string; feedback?
  * mark's colour; only the split inside each side is computed here, by exact cross-multiplication.
  * Não fez and Tirou zero have their own tags, and a mark without a classification or maximum gets nothing.
  */
-type PartialBandV1 = 'needs-work' | 'below' | 'good' | 'excellent' | 'brilliant';
-const PARTIAL_BANDS_V1: Record<PartialBandV1, { label: string }> = {
-  'needs-work': { label: 'Precisa melhorar' },
-  below: { label: 'Não foi muito bem' },
-  good: { label: 'Foi bem' },
-  excellent: { label: 'Excelente' },
-  brilliant: { label: 'Brilhante' },
-};
-/** The band of any score: an activity, a trimester or a recovery. None without a classification. */
-function markBandV1(mark: PeriodV1['final'], brilliantAllowed = false): PartialBandV1 | null {
-  if (mark.kind !== 'score') return null;
-  const { value, maximum, meetsMinimum } = mark;
-  if (meetsMinimum === null || !maximum) return null;
-  const milli = (amount: number) => Math.round(amount * 1000);
-  // Brilhante is the seal's own rule; ≥ 80% ⇔ 5·value ≥ 4·maximum; < 40% ⇔ 5·value < 2·maximum.
-  if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';
-  if (meetsMinimum) return milli(value) * 5 >= milli(maximum) * 4 ? 'excellent' : 'good';
-  return milli(value) * 5 < milli(maximum) * 2 ? 'needs-work' : 'below';
-}
-function partialBandV1(partial: PartialV1): PartialBandV1 | null {
-  if (partial.notDone || (partial.mark.kind === 'score' && partial.mark.value === 0)) return null;
-  return markBandV1(partial.mark, partial.assessment === true);
-}
 
 /**
  * `calm`: the trimester mark is below the minimum, so an Excelente stays still — the celebration
@@ -914,8 +888,6 @@ function StatusEmblemV1({ band }: Readonly<{ band: PartialBandV1 | null }>) {
     );
   return null;
 }
-/** The minimum line of the meter: 60% (the server's meetsMinimum decides the colours). */
-const METER_MINIMUM_PERCENT_V1 = 60;
 function ScoreMeterV1({ mark }: Readonly<{ mark: ScoreMarkV1 }>) {
   if (!mark.maximum || mark.meetsMinimum === null) return null;
   // Floor, never round: 59,8% must not read as the minimum's 60%. Integer thousandths, so 23,4 of
@@ -1824,8 +1796,18 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                     <div className="pa-subject-body">
                       <YearSummaryV1
                         subject={selectedSubject}
+                        year={data.profile.link.academicYear}
                         minimum={yearMinimumV1(subjects)}
                         sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                        assessmentSealed={(period, partial) =>
+                          earnsAssessmentSealV1(
+                            subjects,
+                            selectedSubject,
+                            period,
+                            partial,
+                            data.endedPeriods,
+                          )
+                        }
                       />
                     </div>
                   ) : (
