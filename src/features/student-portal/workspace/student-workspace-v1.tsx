@@ -559,7 +559,14 @@ function SummaryV1({
             <Tabs.ListContainer>
               <Tabs.List aria-label="Período das notas">
                 {available.map((period) => (
-                  <Tabs.Tab id={period} key={period} className="pa-boletim-period-tab">
+                  <Tabs.Tab
+                    id={period}
+                    key={period}
+                    className={
+                      'pa-boletim-period-tab' +
+                      (period === 'ANO' ? ' pa-boletim-period-tab--year' : '')
+                    }
+                  >
                     {period === 'ANO' ? (
                       <>
                         <span>Nota final</span>

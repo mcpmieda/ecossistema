@@ -429,6 +429,19 @@
   gap: 0.05rem;
   line-height: 1.15;
 }
+/* Nota final: the school's blue, so the year's result stands apart from the trimesters. */
+.pa-student-workspace .pa-boletim-period-tab--year {
+  color: #185fa5;
+}
+.pa-student-workspace .pa-boletim-period-tab--year[aria-selected='true'] {
+  color: #ffffff;
+}
+.pa-student-workspace .pa-boletim-period-tab--year .tabs__indicator {
+  background-color: #185fa5;
+}
+.pa-student-workspace .pa-boletim-period-tab--year[aria-selected='true'] .pa-term-value {
+  color: #d6e7f8;
+}
 .pa-period-tab-mark {
   font-size: 0.86rem;
   font-weight: 750;
