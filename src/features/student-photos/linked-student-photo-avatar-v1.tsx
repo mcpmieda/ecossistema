@@ -33,10 +33,11 @@ export function LinkedStudentPhotoAvatarV1(props: Readonly<LinkedStudentPhotoAva
     <LinkedAvatarSessionV1 key={photoSubjectKeyV1(parsed.data)} {...props} subject={parsed.data} />
   );
 }
-/** Whether the row is on, or about to enter, the screen: its photo downloads before the others. */
-function useNearScreenV1(eager: boolean) {
+/** Whether the row is on, or about to enter, the screen: its photo downloads before the others
+ * (and the Boletim's list draws a report card only then). */
+export function useNearScreenV1(eager: boolean) {
   const [near, setNear] = useState(eager || typeof IntersectionObserver === 'undefined');
-  const [node, setNode] = useState<HTMLSpanElement | null>(null);
+  const [node, setNode] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (near || !node) return;
     const observer = new IntersectionObserver(

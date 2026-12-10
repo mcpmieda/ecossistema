@@ -69,12 +69,23 @@ function Mark({ grade, shown }: Readonly<{ grade: CouncilGradeV3; shown: boolean
   return <td>{text ? <span data-level={grade.level}>{text}</span> : null}</td>;
 }
 
+function qrDrawingV1(value: string) {
+  const matrix = QRCode.create(value, { errorCorrectionLevel: 'M' }).modules;
+  return { size: matrix.size + 2, layers: qrLayerPathsV1(matrix, 1) };
+}
+/** The screen's QR is the same on every card: drawn once. */
+let sampleQrV1: ReturnType<typeof qrDrawingV1> | undefined;
+function sampleQrDrawingV1() {
+  sampleQrV1 ??= qrDrawingV1(SAMPLE_QR_V1);
+  return sampleQrV1;
+}
+
 /** The QR drawn as vectors, sharp at any size on paper. */
 function ReportQrV1({ value }: Readonly<{ value: string }>) {
-  const { size, layers } = useMemo(() => {
-    const matrix = QRCode.create(value, { errorCorrectionLevel: 'M' }).modules;
-    return { size: matrix.size + 2, layers: qrLayerPathsV1(matrix, 1) };
-  }, [value]);
+  const { size, layers } = useMemo(
+    () => (value === SAMPLE_QR_V1 ? sampleQrDrawingV1() : qrDrawingV1(value)),
+    [value],
+  );
   return (
     <svg className="report-card__qr" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       {layers.map((layer) => (
