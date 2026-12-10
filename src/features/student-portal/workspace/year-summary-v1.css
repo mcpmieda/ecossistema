@@ -3,7 +3,8 @@
    the portal's night blue otherwise. Below, the road runs down the left, one stop per part of the
    year, across a trail map, to the summit or the camp. */
 .pa-year {
-  --pa-year-road: rgb(226 232 240 / 0.3);
+  /* One road colour from the cover down the page: the pale road laid on the ground's colour. */
+  --pa-year-road: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
   --pa-year-page-pine: #c4d1e6;
   --pa-year-sky: linear-gradient(180deg, #0a1a3a 0%, #16336e 58%, #2c5596 100%);
   --pa-year-far: #3a5f9c;
@@ -83,6 +84,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* The ground and the road run on under the result band, which covers them. */
+  overflow: visible;
 }
 .pa-year-scene-front-top {
   stop-color: var(--pa-year-front-top);
@@ -190,11 +193,6 @@
   stroke-width: 1.2;
   stroke-dasharray: 4 5;
 }
-.pa-year-scene-minimum {
-  stroke: rgb(255 255 255 / 0.85);
-  stroke-width: 1.4;
-  stroke-dasharray: 5 4;
-}
 .pa-year-scene-flag line {
   stroke: white;
   stroke-width: 1.6;
@@ -206,25 +204,6 @@
   fill: white;
   stroke: var(--pa-year-front-top);
   stroke-width: 2;
-}
-/* The key of the cover's dashed line, at the top of the result band, on the text's edge. */
-.pa-year-legend {
-  position: absolute;
-  top: 0.45rem;
-  left: calc(0.4rem + 44px + 0.45rem);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-  font-size: 0.66rem;
-  font-weight: 750;
-  opacity: 0.9;
-  white-space: nowrap;
-}
-.pa-year-legend line {
-  stroke: rgb(255 255 255 / 0.85);
-  stroke-width: 1.4;
-  stroke-dasharray: 5 4;
 }
 .pa-year-scene-label {
   position: absolute;
@@ -259,20 +238,22 @@
   align-items: end;
   gap: 0.75rem;
   margin-top: -1px;
-  padding: 1.55rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
+  padding: 0.15rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
   background: var(--pa-year-ground);
 }
+/* The band's stretch of road starts a little above the band, over the same road on the cover, so
+   the band's edge never draws a line across it. */
 .pa-year-ground::before,
 .pa-year-ground::after {
   content: '';
   position: absolute;
-  top: 0;
+  top: -2px;
   bottom: 0;
 }
 .pa-year-ground::before {
   left: calc(0.4rem + 22px - 7px);
   width: 14px;
-  background: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
+  background: var(--pa-year-road);
 }
 .pa-year-ground::after {
   left: calc(0.4rem + 22px - 0.6px);
@@ -363,7 +344,7 @@
 }
 /* The stretch already travelled wears the cover's road: its pale tone laid on the ground colour. */
 .pa-year-road-trail {
-  stroke: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
+  stroke: var(--pa-year-road);
   stroke-width: 14;
 }
 .pa-year-road-lane {
@@ -769,7 +750,7 @@
 .pa-year-sum {
   display: grid;
   gap: 0.55rem;
-  padding-top: 1.05rem;
+  padding-top: 1.35rem;
 }
 .pa-year-sum-bar {
   position: relative;
@@ -812,10 +793,11 @@
 .pa-year-sum-part[data-part='REC'] {
   color: #3d2603;
 }
+/* The minimum: a short tick above the bar, under its name, never across the values in the bar. */
 .pa-year-sum-minimum {
   position: absolute;
-  top: -0.3rem;
-  bottom: -0.3rem;
+  top: -0.45rem;
+  height: 0.45rem;
   width: 2px;
   margin-left: -1px;
   border-radius: 1px;

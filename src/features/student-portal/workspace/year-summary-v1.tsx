@@ -104,28 +104,6 @@ function verdictV1(
 const reducedMotionV1 = () =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
 
-/** The total counts up from zero once; still under reduced motion. */
-function useCountUpV1(target: number) {
-  const [value, setValue] = useState(() => (reducedMotionV1() ? target : 0));
-  useEffect(() => {
-    if (reducedMotionV1() || typeof requestAnimationFrame !== 'function') {
-      setValue(target);
-      return;
-    }
-    const start = performance.now();
-    let frame = 0;
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / 1200);
-      const eased = 1 - (1 - progress) ** 3;
-      setValue(progress === 1 ? target : Math.round(target * eased * 10) / 10);
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return value;
-}
-
 /** Each stop rises into place the first time it scrolls into view; all visible without it. */
 function useRevealV1() {
   const list = useRef<HTMLOListElement>(null);
@@ -582,7 +560,6 @@ export function YearSummaryV1({
   };
   const below = TERMS_V1.filter((term) => scores[term]?.meetsMinimum === false);
   const verdict = verdictV1(subject.annualSituation, total, minimum, below);
-  const shown = useCountUpV1(total?.value ?? 0);
   const sumMilli = TERMS_V1.reduce((sum, term) => sum + milli(scores[term]?.value ?? 0), 0);
   const allThree = TERMS_V1.every((term) => scores[term]);
   // An official total above the three trimesters added up: the difference came from the recovery.
@@ -613,19 +590,10 @@ export function YearSummaryV1({
             reading: scores[term] ? mark.format(scores[term].value) : '—',
             brilliant: sealed(term),
           }))}
-          minimumPercent={minimum === null ? null : 60}
           summit={verdict.tone === 'success'}
           night={verdict.tone !== 'success'}
         />
         <div className="pa-year-ground">
-          {minimum === null ? null : (
-            <p className="pa-year-legend" aria-hidden="true">
-              <svg width="22" height="4">
-                <line x1="0" x2="22" y1="2" y2="2" />
-              </svg>
-              mínimo 60%
-            </p>
-          )}
           <div className="pa-year-verdict">
             <p className="pa-year-eyebrow">Nota final de {year}</p>
             <h3 id="pa-year-title" className="pa-year-title">
@@ -640,7 +608,7 @@ export function YearSummaryV1({
             className="pa-year-total"
             aria-label={total ? outOfV1(total) + ' pontos' : 'Nota final ainda não lançada'}
           >
-            <strong aria-hidden="true">{total ? mark.format(shown) : '—'}</strong>
+            <strong aria-hidden="true">{total ? mark.format(total.value) : '—'}</strong>
             {total?.maximum ? (
               <span aria-hidden="true">de {whole.format(total.maximum)}</span>
             ) : null}
