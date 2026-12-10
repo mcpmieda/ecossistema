@@ -88,14 +88,14 @@ describe('simplified annual outcome v1', () => {
     });
   });
 
-  it('makes any R/R component REPROVADO and ineligible even while another recovery is pending', () => {
+  it('makes the regimento (R/R) REPROVADO PELO REGIMENTO and ineligible even while another recovery is pending', () => {
     expect(
       resolve({ components: [component('recovery-pending'), component('failed-repeat')] }),
     ).toMatchObject({
       state: 'final',
-      visibleResult: 'REPROVADO',
+      visibleResult: 'REPROVADO PELO REGIMENTO',
       councilEligibility: 'not-eligible',
-      reasons: ['component:failed-repeat'],
+      reasons: ['regiment'],
     });
   });
 
@@ -192,7 +192,7 @@ describe('simplified annual outcome v1', () => {
       { decision: 2, missingRecovery: undefined },
       { decision: 3, missingRecovery: undefined },
       { decision: null, missingRecovery: 'NC' },
-      { decision: null, missingRecovery: 'RR' },
+      { decision: null, missingRecovery: undefined },
     ]);
   });
 });

@@ -43,7 +43,7 @@ const roomOf = (
     reject: 0,
     voted: 0,
     voters: 5,
-    hand: { approve: 0, reject: 0 },
+    unknown: [],
     tiebreak: null,
     revealed: false,
     ...tally,
@@ -245,26 +245,34 @@ it('records nothing of a class cleared while its result waits, even when the cle
   expect(onVote).toHaveBeenCalledTimes(1);
 });
 
-it("sends the coordinator's taps to the room as a change, and records nothing of them", async () => {
-  const room = roomOf(1, { hand: { approve: 1, reject: 0 } });
+it("sends the Centro's votes and their removal to the room, and records nothing of them", async () => {
+  const room = roomOf(1, { approve: 1, voted: 1, unknown: [{ n: 1, choice: 'approve' }] });
   const live = liveOf(room);
   const hook = mount({ live, workspace: workspaceOf('open') });
-  act(() => hook.result.current.hand(7, 2, 0));
+  act(() => hook.result.current.unknown(7, 'reject'));
   expect(live.send).toHaveBeenLastCalledWith({
-    operation: 'hand',
+    operation: 'unknown',
     classId: 3,
     studentId: 7,
-    change: { approve: 1, reject: 0 },
+    choice: 'reject',
   });
-  // Nothing below zero, and nothing once the result is shown.
-  act(() => hook.result.current.hand(7, -1, 0));
-  expect(live.send).toHaveBeenCalledTimes(1);
+  act(() => hook.result.current.dropUnknown(7, 1));
+  expect(live.send).toHaveBeenLastCalledWith({
+    operation: 'unknown-drop',
+    classId: 3,
+    studentId: 7,
+    n: 1,
+  });
+  // Only for the student on screen.
+  act(() => hook.result.current.unknown(8, 'approve'));
+  expect(live.send).toHaveBeenCalledTimes(2);
   await wait(5_000);
   expect(onVote).not.toHaveBeenCalled();
-  const after = liveOf(shown(2, 1, 0));
+  // After the result too: a vote of the Centro can still break a tie.
+  const after = liveOf(shown(2, 1, 1));
   hook.rerender({ live: after, workspace: workspaceOf('open') });
-  act(() => hook.result.current.hand(7, 2, 0));
-  expect(after.send).not.toHaveBeenCalled();
+  act(() => hook.result.current.unknown(7, 'approve'));
+  expect(after.send).toHaveBeenCalledTimes(1);
 });
 
 it('records a result shown also after React mounts the page twice (its development check)', async () => {

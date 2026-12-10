@@ -20,8 +20,8 @@ describe('current Gradebook recovery catalog V1', () => {
   it('pins the current physical catalog measured by the native PostgreSQL gate', () => {
     expect(GRADEBOOK_CURRENT_CATALOG_V1).toEqual({
       tables: 20,
-      columns: 129,
-      constraints: 123,
+      columns: 130,
+      constraints: 124,
       indexes: 42,
       foreignKeys: 35,
       sequences: 8,
@@ -82,6 +82,8 @@ describe('current Gradebook recovery catalog V1', () => {
       'gradebook-simplified/0018_smecel_only_source_v1.sql',
       'gradebook-simplified/0020_reconciliation_remove_student_v1.sql',
       'gradebook-simplified/0025_drop_granular_history_and_unused_indexes_v1.sql',
+      'student-portal/0045_regiment_publication_v1.sql',
+      'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql',
     ]);
     expect(GRADEBOOK_RECONCILIATION_TABLES_V1).toHaveLength(9);
     expect(new Set(GRADEBOOK_RECONCILIATION_TABLES_V1).size).toBe(9);

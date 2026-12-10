@@ -16,7 +16,7 @@ const LOBBY: CouncilLiveSeatV1 = {
   voted: 0,
   voters: 0,
   year: 2026,
-  people: [{ name: 'Mariana', role: 'teacher', look: 5, me: true }],
+  people: [{ name: 'Mariana', role: 'teacher', look: 5, chair: 3, me: true }],
   result: null,
   tiebreak: null,
   tiebreakMine: false,
@@ -173,9 +173,9 @@ it('draws who is in the room, by first name, with this phone as Você', async ()
         seat: {
           ...LOBBY,
           people: [
-            { name: 'Ana', role: 'teacher', look: 0, me: false },
-            { name: 'Mariana', role: 'teacher', look: 5, me: true },
-            { name: 'Wwwwwwwwwwwww', role: 'observer', look: 1, me: false },
+            { name: 'Ana', role: 'teacher', look: 0, chair: 3, me: false },
+            { name: 'Mariana', role: 'teacher', look: 5, chair: 18, me: true },
+            { name: 'Wwwwwwwwwwwww', role: 'observer', look: 1, chair: 10, me: false },
           ],
         },
       },
@@ -627,30 +627,15 @@ it('opens the student’s photo big, and closes it', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
-it('lets a vice-director in as a voter', async () => {
+it('offers only teacher, director and visitor to join as', async () => {
   location.hash = '#ABC234';
-  answers = {
-    seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
-    join: (body) => {
-      const { name, role } = body as { name: string; role: 'vice' };
-      return {
-        status: 200,
-        body: { state: 'ready', seat: { ...LOBBY, me: { name, role, look: 0, votes: true } } },
-      };
-    },
-  };
-  const user = userEvent.setup();
+  answers = { seat: () => ({ status: 401, body: { state: 'not-authorized' } }) };
   render(<PhoneAppV1 />);
-  await user.type(await screen.findByLabelText('Seu nome'), 'Ana');
-  await user.click(screen.getByRole('radio', { name: /^Sou vice-diretor/u }));
-  await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
-  expect(requests.find((request) => request.path === 'join')?.body).toEqual({
-    code: 'ABC234',
-    name: 'Ana',
-    role: 'vice',
-  });
-  expect(screen.getByText('Você vota')).toBeTruthy();
+  await screen.findByLabelText('Seu nome');
+  expect(screen.getAllByRole('radio')).toHaveLength(3);
+  for (const role of [/^Sou professor/u, /^Sou diretor/u, /^Sou visita/u])
+    expect(screen.getByRole('radio', { name: role })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: /vice|coordena/iu })).toBeNull();
 });
 
 it('takes the seat the room made when the answer to joining was lost, without a second one', async () => {

@@ -188,6 +188,7 @@ describe('observed granular facts and ecosystem names #817', () => {
       year: 2026,
       version: 0,
       names: {},
+      regimentLimit: 0,
     });
     const change = {
       contractVersion: 1,

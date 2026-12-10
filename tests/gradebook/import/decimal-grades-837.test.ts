@@ -47,7 +47,7 @@ it('does not manufacture a grade for an error or missing formula cache', () => {
   const value = request(decimalGradeBatch837({ R5: { f: '1/10' }, S5: { v: '#VALUE!', t: 'e' } }));
   expect(value.ofertas[0]!.trimestres[0].alunos[0]![1].slice(0, 2)).toEqual([['u'], ['u']]);
 });
-it('preserves decimals in REC/U while retaining NC/RR and the existing non-granular zero convention', () => {
+it('preserves decimals in REC/U, retains NC, reads R/R as blank and keeps the non-granular zero convention', () => {
   expect(request().ofertas[0]!.recuperacao![0]).toEqual([1, 100, 100, 100, 100]);
   const marked = request(
     decimalGradeBatch837(
@@ -55,7 +55,7 @@ it('preserves decimals in REC/U while retaining NC/RR and the existing non-granu
       { R5: { v: 'N/C' }, S5: { v: 'R/R' }, T5: { f: '1/10' }, U5: { v: 0 } },
     ),
   );
-  expect(marked.ofertas[0]!.recuperacao![0]).toEqual([1, ['n'], ['r'], ['u'], null]);
+  expect(marked.ofertas[0]!.recuperacao![0]).toEqual([1, ['n'], null, ['u'], null]);
 });
 it('reads a zero typed in a recovery column as the grade 0, while a zero in U stays blank', () => {
   const zeros = request(

@@ -141,14 +141,8 @@ const card: CouncilLiveCardV1 = {
 };
 
 describe('the card the phones see', () => {
-  it('takes the new roles as voters and the trimesters and the year in its contract', () => {
-    expect(councilLiveRoleV1.options).toEqual([
-      'teacher',
-      'director',
-      'vice',
-      'coordinator',
-      'observer',
-    ]);
+  it('takes only teacher, director and visitor, and the trimesters and the year in its contract', () => {
+    expect(councilLiveRoleV1.options).toEqual(['teacher', 'director', 'observer']);
     expect(councilLiveCardSchemaV1.safeParse(card).success).toBe(true);
     // A card from a Centro page older than this one (no trimesters, no year) still passes.
     const { attendance: _attendance, ...old } = card;

@@ -92,9 +92,6 @@ beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
-  await pg.exec(
-    'ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;',
-  );
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2),(2025,65000,3);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
@@ -266,34 +263,6 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     const noShow = recovery.rows.find((r) => r.student.id === 4)!;
     expect(noShow.cells[0]).toMatchObject({ valueMilli: null, state: 'no-show' });
     expect(noShow.cells[1]).toMatchObject({ state: 'recovery-pending' });
-  });
-  it('keeps terminal R/R in the annual recovery matrix even when a recovery exam is not applicable', async () => {
-    await pg.exec(`
-      INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,justificativa,registrado_por)
-        VALUES (1,1,'DECISAO ANTERIOR SINTETICA','11111111-1111-4111-8111-111111111111');
-      UPDATE gradebook.fechamento SET rec_rr_mask=1 WHERE oferta_id=10 AND aluno_id=1;
-    `);
-    try {
-      const recovery = await matrix({ mode: 'recovery', period: 'annual' });
-      const row = recovery.rows.find((value) => value.student.id === 1);
-      expect(row).toBeDefined();
-      expect(row?.calculatedAnnual).toMatchObject({ label: 'REPROVADO' });
-      expect(row?.formalCouncilDecision).toBeNull();
-      expect(row?.cells[0]).toMatchObject({
-        state: 'repeat-failure',
-        level: 'below',
-        recoveryApplicable: false,
-      });
-      const result = await analysis({ mode: 'recovery', period: 'annual' });
-      const resultRow = result.rows.find((value) => value.studentId === 1);
-      expect(resultRow?.values[0]).toMatchObject({ state: 'repeat-failure', bucket: 'below' });
-      expect(result.columns[0]?.summary.groups.below).toContain(1);
-    } finally {
-      await pg.exec(`
-        DELETE FROM gradebook.conselho_decisao WHERE aluno_id=1;
-        UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=10 AND aluno_id=1;
-      `);
-    }
   });
   it('does not promote statuses and ignores a decision while the student is not at the Council', async () => {
     const result = await matrix({ period: 'annual' });
@@ -1000,7 +969,7 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
     ).toBe(true);
     expect(t3.summary.timeline.map((item) => item.term)).toEqual([1, 2, 3]);
   });
-  it('does not confuse recovery pending, N/C, unknown eligibility or terminal R/R', async () => {
+  it('does not confuse recovery pending, N/C or unknown eligibility', async () => {
     const result = await analytics();
     expect(result.summary.recovery).toMatchObject({
       applicable: 8,
@@ -1012,20 +981,6 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
         .find((item) => item.student.id === 4)!
         .cells.map((cell) => cell.recoveryState),
     ).toEqual(['no-show', 'pending']);
-    await pg.exec(
-      'UPDATE gradebook.fechamento SET rec_rr_mask=1 WHERE oferta_id=10 AND aluno_id=1',
-    );
-    try {
-      const rr = await analytics();
-      expect(rr.summary.recovery.repeatFailure).toBe(1);
-      expect(rr.students.find((item) => item.student.id === 1)!.cells[0]!.recoveryState).toBe(
-        'repeat-failure',
-      );
-    } finally {
-      await pg.exec(
-        'UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=10 AND aluno_id=1',
-      );
-    }
   });
   it('keeps independent imported references and descriptive calculations distinct', async () => {
     const result = await analytics();

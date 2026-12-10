@@ -55,7 +55,7 @@ function notesRequestV9(): GradebookNotesImportRequestV9 {
           ],
           alunos: [[1, [7250, null, ['u'] as const], null]],
         })) as unknown as GradebookNotesImportRequestV9['ofertas'][number]['trimestres'],
-        recuperacao: [[1, ['n'], ['r'], ['u'], 60000]],
+        recuperacao: [[1, ['n'], null, ['u'], 60000]],
       },
     ],
   };
@@ -337,7 +337,7 @@ describe('gradebook relational import v9', () => {
       withFirstTerm({ trimestre: 2 }),
       withOffer({
         recuperacao: [
-          [1, ['n'], ['r'], ['u'], 60000],
+          [1, ['n'], null, ['u'], 60000],
           [1, null, null, null, null],
         ],
       }),

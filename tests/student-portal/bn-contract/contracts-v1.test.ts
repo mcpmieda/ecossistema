@@ -231,7 +231,7 @@ describe('official academic values and PA compatibility', () => {
     ).toBe(true);
   });
   it.each([
-    ['failed-repeat', 'REPROVADO', 'not-eligible'],
+    ['failed-repeat', 'REPROVADO PELO REGIMENTO', 'not-eligible'],
     ['failed-no-show', 'REPROVADO POR NÃO COMPARECIMENTO', 'not-eligible'],
     ['approved-direct', 'APROVADO DIRETO', 'not-applicable'],
     ['recovery-pending', 'EM RECUPERAÇÃO', 'not-applicable'],

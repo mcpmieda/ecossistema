@@ -23,7 +23,7 @@ import { testEnv } from '../fixtures';
 
 /*
  * "Limpar votação" of one student after the result is shown and before it is, then a new vote
- * from the phones and by hand, shown again: the Conselho (the `vote` write) gets the new counts
+ * from the phones and the Centro, shown again: the Conselho (the `vote` write) gets the new counts
  * once. The real room (in memory, through the Centro's doors) and the real bridge of the screen.
  */
 
@@ -174,11 +174,12 @@ it('clears a student after and before the result, votes again and records the ne
   expect(room.card?.studentId).toBe(1);
   expect(room.ballot).toBe('open');
 
-  const voteRound = async (a: 'approve' | 'reject', b: 'approve' | 'reject', hand: VotesV1) => {
+  type ChoiceV1 = 'approve' | 'reject';
+  const voteRound = async (a: ChoiceV1, b: ChoiceV1, centro: ChoiceV1) => {
     expect(await ana.vote(a)).toBe(200);
     expect(await bia.vote(b)).toBe(200);
     await sync();
-    act(() => hook.result.current.hand(1, hand.approve, hand.reject));
+    act(() => hook.result.current.unknown(1, centro));
     await sync();
   };
   const reveal = async () => {
@@ -198,8 +199,8 @@ it('clears a student after and before the result, votes again and records the ne
     await sync();
   };
 
-  // 1. Two phones and one tap by hand, shown: recorded once.
-  await voteRound('approve', 'reject', { approve: 1, reject: 0 });
+  // 1. Two phones and one vote of the Centro, shown: recorded once.
+  await voteRound('approve', 'reject', 'approve');
   expect(onVote).not.toHaveBeenCalled();
   await reveal();
   expect(room.tally).toMatchObject({ approve: 2, reject: 1, revealed: true });
@@ -210,9 +211,9 @@ it('clears a student after and before the result, votes again and records the ne
   // 2. Limpar votação after the result: the phones vote again, nothing recorded meanwhile.
   await clear();
   expect(room.tally).toMatchObject({ approve: 0, reject: 0, voted: 0, revealed: false });
-  expect(room.tally.hand).toEqual({ approve: 0, reject: 0 });
+  expect(room.tally.unknown).toEqual([]);
   expect(await ana.seat()).toMatchObject({ ballot: 'open', mine: null, result: null });
-  await voteRound('reject', 'reject', { approve: 1, reject: 0 });
+  await voteRound('reject', 'reject', 'approve');
   await sync(500);
   expect(room.tally).toMatchObject({ approve: 1, reject: 2, revealed: false });
   expect(onVote).toHaveBeenCalledTimes(1);
@@ -225,7 +226,7 @@ it('clears a student after and before the result, votes again and records the ne
   expect(onVote).toHaveBeenCalledTimes(1);
 
   // 4. The same counts as the first time, shown again: recorded once more, and only once.
-  await voteRound('approve', 'approve', { approve: 0, reject: 1 });
+  await voteRound('approve', 'approve', 'reject');
   await reveal();
   expect(room.tally).toMatchObject({ approve: 2, reject: 1, revealed: true });
   expect(onVote).toHaveBeenCalledTimes(2);

@@ -139,9 +139,10 @@ describe('relational Council V3 contract', () => {
     const { reject: _reject, ...withoutReject } = vote;
     expect(accepts(withoutReject)).toBe(false);
     const reason = { ...open, operation: 'reason', studentId: 2 };
-    for (const value of ['absence', 'no-show', 'repeat', null])
+    for (const value of ['absence', 'no-show', null])
       expect(accepts({ ...reason, reason: value })).toBe(true);
-    for (const value of ['approved', 3, undefined])
+    // R/R is the regimento's now, calculated: the Conselho no longer records it.
+    for (const value of ['repeat', 'approved', 3, undefined])
       expect(accepts({ ...reason, reason: value })).toBe(false);
     expect(accepts({ ...reason, reason: 'absence', approve: 1 })).toBe(false);
   });

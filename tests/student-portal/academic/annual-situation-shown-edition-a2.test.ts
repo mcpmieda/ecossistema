@@ -47,7 +47,6 @@ function editionA2({ terms, rec1, rec2 }: Omit<PublishedA2, 'revision'>) {
         rec2: rec2 ?? null,
         rec3: null,
         nc: 0,
-        rr: 0,
         annual,
       },
     })),
@@ -131,7 +130,8 @@ it('A2: a REC1 published in May (older revision) does not outrank the T3 publish
     rec1: 25000,
   };
   const self = await selfEditionsA2({ T1: may, REC1: may, T2: december, T3: december });
-  expect(showsRec1(self)).toBe(true);
+  // The recoveries show with the Resultado anual, still hidden here (owner, 09/12/2026).
+  expect(showsRec1(self)).toBe(false);
   expect(t3Of(self)).toMatchObject({ value: 30, maximum: 40, meetsMinimum: true });
   expect(self.profile.annualSituation).not.toBe('in-recovery');
   expect(self.subjects[0]!.annualSituation).not.toBe('recovery-pending');
@@ -147,7 +147,8 @@ it('A2 passo 4: a REC1 published on a newer revision keeps EM RECUPERAÇÃO from
     rec2: 25000,
   };
   const self = await selfEditionsA2({ T1: t3, T2: t3, T3: t3, REC1: rec1 });
-  expect(showsRec1(self)).toBe(true);
+  // The recoveries show with the Resultado anual, still hidden here (owner, 09/12/2026).
+  expect(showsRec1(self)).toBe(false);
   expect(t3Of(self)).toMatchObject({ value: 14, maximum: 40, meetsMinimum: false });
   expect(self.profile.annualSituation).toBe('in-recovery');
   expect(self.subjects[0]!.annualSituation).toBe('recovery-pending');

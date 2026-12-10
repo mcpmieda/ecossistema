@@ -139,7 +139,7 @@ it('returns an unavailable shift to the owner so the unsaved-draft guard can run
   await vi.waitFor(() => expect(onShiftChange).toHaveBeenCalledWith(null));
 });
 
-it('edits all six grade agendas at shift scope without publication commands and refreshes its warning', async () => {
+it('edits the trimesters and the annual result at shift scope without publication commands and refreshes its warning', async () => {
   const user = userEvent.setup();
   const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
   const { reader, fetch } = readerOf();
@@ -170,7 +170,8 @@ it('edits all six grade agendas at shift scope without publication commands and 
   expect(screen.getByText('Este turno')).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'Políticas personalizadas' })).toBeNull();
   await user.click(await screen.findByRole('tab', { name: 'Notas' }));
-  expect(screen.getAllByRole('switch', { name: /^Mostrar/ })).toHaveLength(7);
+  // Three trimesters and the Resultado anual; the recoveries show with the latter.
+  expect(screen.getAllByRole('switch', { name: /^Mostrar/ })).toHaveLength(4);
   await user.click(screen.getByRole('switch', { name: 'Mostrar as notas do 1º trimestre agora' }));
   fetch.mockImplementation(async () => shiftsRead(bothSuspended));
   await user.click(

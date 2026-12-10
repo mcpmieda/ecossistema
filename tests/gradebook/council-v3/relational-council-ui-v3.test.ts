@@ -83,12 +83,18 @@ const noShow = cased(4, 'ALUNA AUSENTE', 'failed-no-show', {
     portuguese,
   ],
 });
-// Failed by the school's rules (R/R in the sheet).
+// Failed by the regimento: R/R in each trimester recovery it counted.
 const repeat = cased(5, 'ALUNO DO REGIMENTO', 'failed-repeat', {
+  eligibility: {
+    eligible: false,
+    code: 'failed-repeat',
+    failedComponentCount: 1,
+    regiment: { count: 21, limit: 18 },
+  },
   components: [
     {
       ...mathematics,
-      termRecoveries: [grade(null, 'below', 'repeat-failure'), none(), none('recovery-pending')],
+      termRecoveries: [grade(null, 'below', 'repeat-failure'), none(), none()],
       recovery: grade(null, 'below', 'repeat-failure'),
       result: 'failed-repeat',
     },
@@ -178,9 +184,7 @@ function recorded(
   body: Record<string, unknown>,
 ): RelationalCouncilStudentV3 {
   if (body.operation === 'reason') {
-    const code = ({ absence: 3, 'no-show': 4, repeat: 5 } as const)[
-      body.reason as 'absence' | 'no-show' | 'repeat'
-    ];
+    const code = ({ absence: 3, 'no-show': 4 } as const)[body.reason as 'absence' | 'no-show'];
     return { ...item, votes: null, decision: code ? { code } : null };
   }
   const approve = Number(body.approve);
@@ -252,7 +256,7 @@ function runningRoom(): CouncilLiveRoomV1 {
       reject: 0,
       voted: 0,
       voters: 0,
-      hand: { approve: 0, reject: 0 },
+      unknown: [],
       tiebreak: null,
       revealed: false,
     },
@@ -270,25 +274,31 @@ function liveCommand(body: Record<string, unknown>) {
     const same = room.card?.studentId === card.studentId && room.card.classId === card.classId;
     room.card = card;
     room.ballot = body.votable ? 'open' : 'idle';
-    if (!same)
+    // The Conselho's counts come back as the Centro's votes, as the room does.
+    if (!same) {
+      const unknown = [
+        ...Array.from({ length: counted.approve }, () => 'approve' as const),
+        ...Array.from({ length: counted.reject }, () => 'reject' as const),
+      ].map((choice, index) => ({ n: index + 1, choice }));
       room.tally = {
         ...NO_TALLY,
         ...counted,
-        hand: counted,
-        revealed: counted.approve + counted.reject > 0,
+        voted: unknown.length,
+        voters: unknown.length,
+        unknown,
+        revealed: unknown.length > 0,
       };
+    }
   }
-  if (body.operation === 'hand') {
-    const change = body.change as { approve: number; reject: number };
-    const hand = {
-      approve: tally.hand.approve + change.approve,
-      reject: tally.hand.reject + change.reject,
-    };
+  if (body.operation === 'unknown') {
+    const choice = body.choice as 'approve' | 'reject';
+    const n = tally.unknown.reduce((last, vote) => Math.max(last, vote.n), 0) + 1;
     room.tally = {
       ...tally,
-      hand,
-      approve: tally.approve + change.approve,
-      reject: tally.reject + change.reject,
+      unknown: [...tally.unknown, { n, choice }],
+      [choice]: tally[choice] + 1,
+      voted: tally.voted + 1,
+      voters: tally.voters + 1,
     };
   }
   if (body.operation === 'reveal') room.tally = { ...tally, revealed: true };
@@ -813,7 +823,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(button('Zerar turma')).toBeDefined();
   }, 15_000);
 
-  it('shows for information the students the sheet already fails, and deliberates on a recovery still to be recorded', async () => {
+  it('shows for information the students already failed (N/C, the regimento), and deliberates on a recovery still to be recorded', async () => {
     // Even a decision that came with a student the sheet fails would not show.
     const repeated = { ...repeat, decision: { code: 1 as const } };
     current = workspace([student, noShow, repeated, recoveryPending]);
@@ -864,7 +874,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(spoken()).not.toContain('N/C (abaixo do mínimo)');
 
     await press(queueCard(repeated.name));
-    expect(situation()).toEqual(['strong:Reprovado', 'span:Pelo regimento']);
+    // The regimento says how far the year went: its recoveries against the year's limit.
+    expect(situation()).toEqual(['strong:Reprovado', 'span:21 recuperações (limite 18)']);
     expect(card()?.getAttribute('data-tone')).toBe('danger');
     expect(report()[2]).toEqual(['REC', 'R/R', '']);
     expect(marks()).toContain('below:R/R');
@@ -1259,8 +1270,6 @@ describe('relational Council V3 votes', () => {
     all('.council-vote__reasons > button:not(.council-vote__clear)').map(
       (item) => item.textContent,
     );
-  const fewer = () =>
-    host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a menos para aprovar"]');
   const counted = () => all('.council-vote__counter output').map((item) => item.textContent);
 
   it('votes only while the room goes on, and records the result only once it is shown', async () => {
@@ -1271,11 +1280,13 @@ describe('relational Council V3 votes', () => {
     // The student on top is deliberated on: the two counts, and absence among the reasons.
     expect(reasons()).toEqual(['Reprovado por falta']);
     expect(host.querySelector('.council-vote__clear')).toBeNull();
-    // Two taps in a row are two votes, sent to the room; nothing is written to the Conselho.
+    // Two taps in a row are two votes of the Centro, sent to the room; nothing is written to the
+    // Conselho.
     await press(more());
     await press(more());
     await waitFor(() => counted()[0] === '2');
-    expect(liveRequests.filter((item) => item.operation === 'hand')).toHaveLength(2);
+    expect(liveRequests.filter((item) => item.operation === 'unknown')).toHaveLength(2);
+    expect(host.querySelector('button[aria-label="Um voto a menos para aprovar"]')).toBeNull();
     expect(sent('vote')).toHaveLength(0);
     // Not shown yet: the card has no colour and there is no tie to say.
     expect(card()?.hasAttribute('data-outcome')).toBe(false);
@@ -1292,9 +1303,12 @@ describe('relational Council V3 votes', () => {
       reject: 0,
     });
     await waitFor(() => card()?.getAttribute('data-outcome') === 'approved');
-    // Shown, the counts are closed.
-    expect(more()?.disabled).toBe(true);
-    expect(fewer()?.disabled).toBe(true);
+    // Shown, the Centro still votes (someone without a phone, a tie without a director), and the
+    // new result is recorded.
+    expect(more()?.disabled).toBe(false);
+    await press(more());
+    await waitFor(() => sent('vote').length === 2);
+    expect(sent('vote').at(-1)).toMatchObject({ studentId: 1, approve: 3, reject: 0 });
     // Decided, the student keeps its place at the top of the queue, in its colour.
     await waitFor(() => queueCard(student.name)?.getAttribute('data-outcome') === 'approved');
     expect(all('.council-queue-card')[0]?.textContent).toContain(student.name);
@@ -1311,14 +1325,11 @@ describe('relational Council V3 votes', () => {
       reason: null,
     });
     await waitFor(() => card()?.hasAttribute('data-outcome') === false);
-    expect(sent('vote')).toHaveLength(1);
-    // A student whose recovery is blank may also be recorded as missed or failed by the rules.
+    expect(sent('vote')).toHaveLength(2);
+    // A student whose recovery is blank may also be recorded as missed; the regimento is
+    // calculated, never recorded.
     await press(queueCard(recoveryPending.name));
-    await waitFor(() => reasons().length === 3);
-    expect(reasons()).toEqual([
-      'Reprovado por falta',
-      'Reprovado por não comparecimento',
-      'Reprovado pelo regimento',
-    ]);
+    await waitFor(() => reasons().length === 2);
+    expect(reasons()).toEqual(['Reprovado por falta', 'Reprovado por não comparecimento']);
   }, 15_000);
 });

@@ -289,10 +289,10 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
           },
         };
       case 'closingInsert':
-        assertLength(values, 11, 'closing-insert');
+        assertLength(values, 10, 'closing-insert');
         return { category, row: this.closingRow(values, false) };
       case 'closingUpdate':
-        assertLength(values, 11, 'closing-update');
+        assertLength(values, 10, 'closing-update');
         return { category, row: this.closingRow(values, true) };
       case 'closingDelete':
         assertLength(values, 2, 'closing-delete');

@@ -88,7 +88,18 @@ describe('calendar and session policy', () => {
     expect(periodDisclosureV1(current, 'T2', new Date('2026-05-16T03:00:00Z'))).toBe('not-yet');
     expect(periodDisclosureV1(current, 'T2', new Date('2026-05-18T03:00:00Z'))).toBe('allowed');
     expect(periodDisclosureV1(current, 'T3', new Date('2026-05-01T03:00:00Z'))).toBe('not-yet');
-    expect(periodDisclosureV1(current, 'REC1', new Date('2026-05-01T03:00:00Z'))).toBe('not-yet');
+    // The recoveries follow the Resultado anual's agenda (owner, 09/12/2026).
+    expect(periodDisclosureV1(current, 'REC1', new Date('2026-05-01T03:00:00Z'))).toBe('disabled');
+    expect(
+      periodDisclosureV1(
+        {
+          ...current,
+          calendar: { ...current.calendar, finalAgenda: { enabled: true, schedule: [] } },
+        },
+        'REC1',
+        new Date('2026-05-01T03:00:00Z'),
+      ),
+    ).toBe('allowed');
     expect(
       periodDisclosureV1(
         { ...current, allowedPeriods: [] },

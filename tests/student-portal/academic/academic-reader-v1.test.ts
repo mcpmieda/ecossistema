@@ -5,7 +5,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 import { ACADEMIC_FIXTURE_SQL_V1 } from './academic-fixture-v1';
-import { readOfficialInTransactionV1, readOfficialV1 } from './live-academic-source-fixture-v1';
+import {
+  ACADEMIC_STUDENT_QUERY_V1,
+  readOfficialInTransactionV1,
+  readOfficialV1,
+} from './live-academic-source-fixture-v1';
+import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 
 let pg: PGlite;
 let sql: StudentPortalPostgresQueryV1;
@@ -160,18 +165,48 @@ describe('official academic snapshot and self allowlist', () => {
     );
   });
 
-  it('preserves NC and RR in applicable recovery and gives RR precedence over a council approval', async () => {
-    await pg.exec(`UPDATE gradebook.fechamento SET rec_nc_mask=1,rec_rr_mask=2,rec3=0 WHERE oferta_id=910001;
+  it('preserves N/C in an applicable recovery, over a council approval', async () => {
+    await pg.exec(`UPDATE gradebook.fechamento SET rec_nc_mask=1,rec3=0 WHERE oferta_id=910001;
       INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,1,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111');`);
     const result = await readOfficialInTransactionV1(sql, link, revision);
-    expect(result!.subjects[1]!.periods.slice(3).map((period) => period.final)).toEqual([
-      { kind: 'nc' },
-      { kind: 'rr' },
-      { kind: 'score', valueMilli: 0, maximumMilli: 40000, meetsMinimum: false },
-    ]);
-    expect(result!.profile.result).toBe('failed');
-    // R/R is exactly REPROVADO and overrides the Council approval.
-    expect(result!.profile.annualSituation).toBe('failed-repeat');
+    expect(result!.subjects[1]!.periods.slice(3)[0]!.final).toEqual({ kind: 'nc' });
+    // Another component's recovery is still to come: the year stays in recovery, the approval waits.
+    expect(result!.profile).toMatchObject({
+      result: 'in-progress',
+      annualSituation: 'in-recovery',
+    });
+  });
+
+  it('fails by the regimento with the year limit and the 3º trimestre in the class, over a council approval', async () => {
+    await pg.exec(
+      "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,1,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const read = (regiment: { regiment_limit: number; regiment_ready: boolean }) =>
+      new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(link, revision, {
+        ...row!,
+        ...regiment,
+      })!.student;
+    const failed = read({ regiment_limit: 3, regiment_ready: true });
+    expect(failed.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-repeat',
+      regimentLimit: 3,
+    });
+    expect(failed.subjects[1]!.periods.filter((period) => period.period.startsWith('REC'))).toEqual(
+      [
+        { period: 'REC1', final: { kind: 'rr' } },
+        { period: 'REC2', final: { kind: 'rr' } },
+        { period: 'REC3', final: { kind: 'rr' } },
+      ],
+    );
+    // Above the count, before the class has its 3º trimestre or with the rule off: no regimento.
+    for (const regiment of [
+      { regiment_limit: 99, regiment_ready: true },
+      { regiment_limit: 3, regiment_ready: false },
+      { regiment_limit: 0, regiment_ready: true },
+    ])
+      expect(read(regiment).profile.annualSituation).not.toBe('failed-repeat');
   });
 
   it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {
@@ -192,21 +227,16 @@ describe('official academic snapshot and self allowlist', () => {
     expect(approved?.profile.annualSituation).not.toBe('failed-by-council');
   });
 
-  it('takes a blank recovery the Council recorded as N/C or R/R, as the sheet would', async () => {
+  it('takes a blank recovery the Council recorded as N/C, as the sheet would', async () => {
     // The codes of 0027, inside this test's transaction.
     await pg.exec(`ALTER TABLE gradebook.conselho_decisao DROP CONSTRAINT conselho_decisao_codigo_ck,
-      ADD CONSTRAINT conselho_decisao_codigo_ck CHECK ((decisao = ANY (ARRAY[1, 2, 3, 4, 5])))`);
+      ADD CONSTRAINT conselho_decisao_codigo_ck CHECK ((decisao = ANY (ARRAY[1, 2, 3, 4])))`);
     await pg.exec(
       "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,4,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
     );
     expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
       result: 'failed',
       annualSituation: 'failed-no-show',
-    });
-    await pg.exec('UPDATE gradebook.conselho_decisao SET decisao=5 WHERE aluno_id=910001');
-    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
-      result: 'failed',
-      annualSituation: 'failed-repeat',
     });
     // Every recovery recorded in the sheet: the record changes nothing.
     await pg.exec(

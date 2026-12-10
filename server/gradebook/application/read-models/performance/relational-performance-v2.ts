@@ -393,23 +393,12 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2, includeRawSum: b
 }
 
 /** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
- * moment the regimento starts to count (owner decision of 09/12/2026). */
-async function classThirdTermReadyV2(
-  db: GradebookPostgresReadPortV1,
-  year: number,
-  classId: number,
-): Promise<boolean> {
-  const [row] = await all(
-    db,
-    `SELECT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.ano=$1 AND o.turma_id=$2)
-      AND NOT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.ano=$1 AND o.turma_id=$2
-        AND NOT EXISTS (SELECT 1 FROM gradebook.instrumento i
-          JOIN gradebook.nota n ON n.instrumento_id=i.id
-          WHERE i.oferta_id=o.id AND i.trimestre=3 AND n.valor IS NOT NULL)) AS ready`,
-    [year, classId],
-  );
-  return row?.ready === true || row?.ready === 1;
-}
+ * moment the regimento starts to count (owner decision of 09/12/2026). Read with the class. */
+const THIRD_TERM_READY_SQL_V2 = `EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
+  AND NOT EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id
+    AND NOT EXISTS (SELECT 1 FROM gradebook.instrumento i
+      JOIN gradebook.nota n ON n.instrumento_id=i.id
+      WHERE i.oferta_id=o.id AND i.trimestre=3 AND n.valor IS NOT NULL))`;
 
 export async function readRelationalPerformanceV2(
   db: GradebookPostgresReadPortV1,
@@ -450,7 +439,8 @@ export async function readRelationalPerformanceV2(
   const classIdParam = classQuery.param(request.classId);
   const [classRow] = await all(
     db,
-    `SELECT id, codigo, nome FROM gradebook.turma WHERE ano = ${classYearParam} AND id = ${classIdParam}`,
+    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready
+    FROM gradebook.turma t WHERE t.ano = ${classYearParam} AND t.id = ${classIdParam}`,
     classQuery.values,
   );
   if (!classRow) return fail('not-found');
@@ -484,7 +474,7 @@ export async function readRelationalPerformanceV2(
       : new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
   const regiment = {
     limit: integer(year.regiment_limit),
-    ready: await classThirdTermReadyV2(db, request.year, request.classId),
+    ready: classRow.third_term_ready === true || classRow.third_term_ready === 1,
   };
   const project = (value: Row) => {
     // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the

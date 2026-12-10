@@ -25,6 +25,7 @@ const activeInstrument = ACTIVE_INSTRUMENT_PREDICATE_V1.replace(
 export const ACADEMIC_STUDENT_QUERY_V1 = `WITH context AS (
   SELECT a.id AS account_id,s.name,r.academic_generation||':'||r.academic_counter::text AS data_version,
     y.minimum_approval,y.max_council_components,COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb) AS assessment_names,
+    COALESCE((to_jsonb(y)->>'regiment_limit')::integer,0) AS regiment_limit,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',b.academic_year,'studentId',b.student_id,
       'classId',b.class_id,'status',b.status,'classLabel',b.class_name)) FROM student_portal.academic_binding_v1 b
       WHERE b.academic_year=$1 AND b.student_id=$2 AND b.status IS DISTINCT FROM 6),'[]'::jsonb) AS bindings,
@@ -44,7 +45,7 @@ SELECT target.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
     LEFT JOIN student_portal.academic_mark_v1 n ON n.assessment_id=i.id AND n.student_id=$2
     WHERE i.oferta_id=o.offer_id AND ${activeInstrument}),'[]'::jsonb),
   'closure',(SELECT jsonb_build_object('am1',f.am1_fonte,'am2',f.am2_fonte,'am3',f.am3_fonte,
-    'rec1',f.rec1,'rec2',f.rec2,'rec3',f.rec3,'nc',f.rec_nc_mask,'rr',f.rec_rr_mask,'annual',f.u_fonte)
+    'rec1',f.rec1,'rec2',f.rec2,'rec3',f.rec3,'nc',f.rec_nc_mask,'annual',f.u_fonte)
     FROM student_portal.academic_closure_v1 f WHERE f.offer_id=o.offer_id AND f.student_id=$2)))
   FROM (SELECT * FROM student_portal.academic_offer_v1 WHERE academic_year=$1 AND class_id=target.class_id
     ORDER BY offer_id LIMIT 101) o),'[]'::jsonb) AS offers FROM target`;

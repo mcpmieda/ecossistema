@@ -21,6 +21,8 @@ function approvedSource848(
   const fixture = parallelFixture848();
   const source = {
     ...fixture.portalSource,
+    // R/R is the regimento's: three recoveries reach a limit of 3.
+    ...(kind === 'rr' ? { regiment_limit: 3, regiment_ready: true } : {}),
     offers: fixture.portalSource.offers.map((offer) => ({
       ...offer,
       instruments: offer.instruments.map((item) => ({
@@ -40,7 +42,6 @@ function approvedSource848(
         rec2: 18000,
         rec3: 24000,
         nc: kind === 'nc' ? 1 : 0,
-        rr: kind === 'rr' ? 1 : 0,
         annual: 60000,
       },
     })),

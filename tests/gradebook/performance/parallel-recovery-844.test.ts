@@ -33,7 +33,6 @@ beforeAll(async () => {
   // Local synthetic schema mirrors the nullable granular facts; no production SQL.
   await pg.exec(`
     ALTER TABLE gradebook.nota ALTER COLUMN valor DROP NOT NULL;
-    ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
       VALUES (844001,2026,'A844','TURMA SINTETICA',6,'M');
