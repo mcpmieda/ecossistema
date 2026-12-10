@@ -170,5 +170,8 @@ regiment_1641:
   portal: shown with "Antes da recuperacao" alone; Recuperacao 1-3 follow "Depois da recuperacao" (no own switch)
   council_live: Centro votes always ("Desconhecido" with X), login teacher/director/observer, chair decided by the server
   migrations: gradebook-simplified/0029, student-portal/0045, gradebook-simplified/0030 (after deploy)
-  production_migration_applied: pending
+  production_migration_applied: true
+  production_migration_versions: 0029=20261209225929, portal-0045=20261209230533, 0030=20261209230548
+  merged: 5248f0bb (published 2026-12-10)
+  report_card_screen: one size (46rem) for Um a um and Todos; cards behind fan out further; Todos unfolds one card after another
   real_use_validation: pending-responsible-after-publication
