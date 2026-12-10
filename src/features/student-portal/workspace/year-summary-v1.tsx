@@ -188,13 +188,11 @@ function TermColumnV1({
   score,
   sealed,
   index,
-  onOpen,
 }: Readonly<{
   term: TermV1;
   score: ScoreMarkV1 | null;
   sealed: boolean;
   index: number;
-  onOpen: (term: TermV1) => void;
 }>) {
   const percent = percentOfV1(score);
   let state = 'none';
@@ -206,39 +204,34 @@ function TermColumnV1({
   else if (score?.meetsMinimum === false) reading = 'abaixo do mínimo';
   const Icon = state === 'below' ? CircleAlert : CircleCheck;
   return (
-    <li>
-      <button
-        type="button"
-        className="pa-year-term"
-        data-state={state}
-        style={{ '--pa-year-term-index': index } as CSSProperties}
-        aria-label={
-          `${ORDINAL_V1[term]} trimestre: ` +
+    <li
+      className="pa-year-term"
+      data-state={state}
+      style={{ '--pa-year-term-index': index } as CSSProperties}
+    >
+      <span className="pa-visually-hidden">
+        {`${ORDINAL_V1[term]} trimestre: ` +
           (score
             ? `${mark.format(score.value)}${score.maximum ? ` de ${whole.format(score.maximum)}` : ''}, ${reading}`
             : reading) +
-          (sealed ? ', selo Brilhante' : '') +
-          '. Ver o trimestre'
-        }
-        onClick={() => onOpen(term)}
-      >
-        <span className="pa-year-term-value" aria-hidden="true">
-          {score ? mark.format(score.value) : '—'}
-        </span>
-        <span className="pa-year-term-track" aria-hidden="true">
-          <span className="pa-year-term-fill" style={{ height: `${percent ?? 0}%` }} />
-          {sealed ? (
-            <Star className="pa-year-term-star" size={14} fill="currentColor" strokeWidth={2} />
-          ) : null}
-        </span>
-        <span className="pa-year-term-name" aria-hidden="true">
-          {state === 'none' ? null : <Icon size={13} strokeWidth={2.6} />}
-          {ORDINAL_V1[term]} tri
-        </span>
-        <span className="pa-year-term-max" aria-hidden="true">
-          {score?.maximum ? `de ${whole.format(score.maximum)}` : ' '}
-        </span>
-      </button>
+          (sealed ? ', selo Brilhante' : '')}
+      </span>
+      <span className="pa-year-term-value" aria-hidden="true">
+        {score ? mark.format(score.value) : '—'}
+      </span>
+      <span className="pa-year-term-track" aria-hidden="true">
+        <span className="pa-year-term-fill" style={{ height: `${percent ?? 0}%` }} />
+        {sealed ? (
+          <Star className="pa-year-term-star" size={14} fill="currentColor" strokeWidth={2} />
+        ) : null}
+      </span>
+      <span className="pa-year-term-name" aria-hidden="true">
+        {state === 'none' ? null : <Icon size={13} strokeWidth={2.6} />}
+        {ORDINAL_V1[term]} tri
+      </span>
+      <span className="pa-year-term-max" aria-hidden="true">
+        {score?.maximum ? `de ${whole.format(score.maximum)}` : ' '}
+      </span>
     </li>
   );
 }
@@ -287,20 +280,18 @@ function highlightsV1(
 
 /**
  * Nota final of one discipline: the year at a glance for a student or parent. The ring is the
- * official total; the columns are the three trimesters (each opens its own tab); the bar adds them
+ * official total; the columns are the three trimesters; the bar adds them
  * up toward the minimum. Every verdict comes from the BN (`annualSituation`, `meetsMinimum`).
  */
 export function YearSummaryV1({
   subject,
   minimum,
   sealed,
-  onOpenTerm,
 }: Readonly<{
   subject: SubjectV1;
   /** The year's passing mark in points, only when the published marks agree with it. */
   minimum: number | null;
   sealed: (term: TermV1) => boolean;
-  onOpenTerm: (term: TermV1) => void;
 }>) {
   const total = subject.annualTotal?.kind === 'score' ? subject.annualTotal : null;
   const scores = {
@@ -347,7 +338,6 @@ export function YearSummaryV1({
               score={scores[term]}
               sealed={sealed(term)}
               index={index}
-              onOpen={onOpenTerm}
             />
           ))}
         </ol>

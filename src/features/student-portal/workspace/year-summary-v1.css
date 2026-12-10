@@ -178,7 +178,7 @@
 }
 
 /* Three columns, one per trimester; their height is the share of its points, the dashed line its
-   minimum. Each is a button to its trimester. */
+   minimum. Only to read: they open nothing. */
 .pa-year-terms {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -199,22 +199,6 @@
   border-radius: 0.9rem;
   background: #f8fafc;
   color: var(--pa-year-bar-ink);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out;
-}
-.pa-year-term:hover {
-  box-shadow: 0 8px 18px -14px rgb(15 46 101 / 0.6);
-  transform: translateY(-1px);
-}
-.pa-year-term:active {
-  transform: scale(0.97);
-}
-.pa-year-term:focus-visible {
-  outline: 2px solid #1d4ed8;
-  outline-offset: 2px;
 }
 .pa-year-term[data-state='good'] {
   --pa-year-bar: #185fa5;

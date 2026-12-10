@@ -1826,11 +1826,6 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                         subject={selectedSubject}
                         minimum={yearMinimumV1(subjects)}
                         sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                        // A trimester opens as its own step: Back returns to the year.
-                        onOpenTerm={(period) => {
-                          subjectStage.leave('forward');
-                          go({ period }, 'forward', 'forward', 'still');
-                        }}
                       />
                     </div>
                   ) : (
