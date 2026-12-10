@@ -5,10 +5,12 @@ import {
   CircleCheck,
   Compass,
   Flag,
+  MountainSnow,
   MoveRight,
   RotateCcw,
   Sparkles,
   Star,
+  Tent,
   Trophy,
   TrendingDown,
   TrendingUp,
@@ -17,6 +19,7 @@ import {
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import { renderTermClosingMessageV1 } from '../../../../shared/student-portal-contracts/term-closing-v1';
 import { markBandV1, PARTIAL_BANDS_V1, partialBandV1, type PartialBandV1 } from './mark-reading-v1';
+import { YearFinishSceneV1 } from './year-finish-v1';
 import { YearLandscapeV1 } from './year-landscape-v1';
 import { YearRoadV1 } from './year-road-v1';
 import './year-summary-v1.css';
@@ -575,6 +578,14 @@ export function YearSummaryV1({
           night={verdict.tone !== 'success'}
         />
         <div className="pa-year-ground">
+          {minimum === null ? null : (
+            <p className="pa-year-legend" aria-hidden="true">
+              <svg width="22" height="4">
+                <line x1="0" x2="22" y1="2" y2="2" />
+              </svg>
+              mínimo 60%
+            </p>
+          )}
           <div className="pa-year-verdict">
             <p className="pa-year-eyebrow">Nota final de {year}</p>
             <h3 id="pa-year-title" className="pa-year-title">
@@ -623,6 +634,16 @@ export function YearSummaryV1({
             recovery={recovery}
             seals={seals}
           />
+          <li className="pa-year-stop pa-year-finish" data-band="result">
+            <span className="pa-year-sign" data-milestone="">
+              {verdict.tone === 'success' ? (
+                <MountainSnow size={15} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <Tent size={15} strokeWidth={2.2} aria-hidden="true" />
+              )}
+            </span>
+            <YearFinishSceneV1 summit={verdict.tone === 'success'} />
+          </li>
         </ol>
       </YearRoadV1>
     </section>

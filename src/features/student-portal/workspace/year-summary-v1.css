@@ -1,13 +1,20 @@
-/* Nota final of a discipline: the year as a road. The cover is a range whose front peaks are the
-   three trimesters; green at dawn for an approval, wine at night when not approved, the portal's
-   night blue otherwise. Below, the road runs down the left with one stop per part of the year. */
+/* Nota final of a discipline: the year as a road. The cover is a national-park poster whose front
+   peaks are the three trimesters; green at dawn for an approval, wine at night when not approved,
+   the portal's night blue otherwise. Below, the road runs down the left, one stop per part of the
+   year, across a trail map, to the summit or the camp. */
 .pa-year {
   --pa-year-road: rgb(226 232 240 / 0.3);
-  --pa-year-sky: linear-gradient(180deg, #081a3d 0%, #12357a 62%, #1e4f9c 100%);
-  --pa-year-far: #2c5497;
-  --pa-year-mid: #1f427f;
+  --pa-year-page-pine: #c4d1e6;
+  --pa-year-sky: linear-gradient(180deg, #0a1a3a 0%, #16336e 58%, #2c5596 100%);
+  --pa-year-far: #3a5f9c;
+  --pa-year-far-pine: #31558f;
+  --pa-year-mid: #25487f;
+  --pa-year-mid-pine: #1d3d70;
   --pa-year-front-top: #163a78;
   --pa-year-ground: #0c2557;
+  --pa-year-ridge-pine: #0f2b5e;
+  --pa-year-near-pine: #071733;
+  --pa-year-mist: rgb(170 200 255 / 0.16);
   --pa-year-edge: rgb(170 200 255 / 0.55);
   --pa-year-accent: #1d4ed8;
   --pa-year-part-1: #6b93d6;
@@ -26,11 +33,17 @@
   animation: pa-year-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pa-year--success {
-  --pa-year-sky: linear-gradient(180deg, #0b2a5e 0%, #255f88 52%, #e9b872 100%);
-  --pa-year-far: #4f8a7c;
-  --pa-year-mid: #2f6b52;
+  --pa-year-sky: linear-gradient(180deg, #17396b 0%, #3d7896 24%, #e7b47e 44%, #e7b47e 100%);
+  --pa-year-far: #79a598;
+  --pa-year-far-pine: #6a978a;
+  --pa-year-mid: #457f63;
+  --pa-year-mid-pine: #386e55;
   --pa-year-front-top: #1f5a3b;
   --pa-year-ground: #123d27;
+  --pa-year-ridge-pine: #174a30;
+  --pa-year-near-pine: #0a2617;
+  --pa-year-mist: rgb(255 236 210 / 0.24);
+  --pa-year-page-pine: #b7d0c0;
   --pa-year-edge: rgb(210 245 200 / 0.6);
   --pa-year-accent: #16a34a;
   --pa-year-part-1: #5aa476;
@@ -39,10 +52,16 @@
 }
 .pa-year--failed {
   --pa-year-sky: linear-gradient(180deg, #14070d 0%, #3a111d 60%, #5c1c27 100%);
-  --pa-year-far: #5c2a35;
-  --pa-year-mid: #46202a;
+  --pa-year-far: #643040;
+  --pa-year-far-pine: #572a38;
+  --pa-year-mid: #4a222d;
+  --pa-year-mid-pine: #3e1d26;
   --pa-year-front-top: #3a1820;
   --pa-year-ground: #261016;
+  --pa-year-ridge-pine: #2c1218;
+  --pa-year-near-pine: #150608;
+  --pa-year-mist: rgb(255 200 200 / 0.08);
+  --pa-year-page-pine: #dcc6c6;
   --pa-year-edge: rgb(255 190 190 / 0.4);
   --pa-year-accent: #b42e2e;
   --pa-year-part-1: #c27a7a;
@@ -88,10 +107,37 @@
 }
 .pa-year-scene-far {
   fill: var(--pa-year-far);
-  opacity: 0.75;
 }
 .pa-year-scene-mid {
   fill: var(--pa-year-mid);
+}
+.pa-year-scene-far-pines {
+  fill: var(--pa-year-far-pine);
+}
+.pa-year-scene-mid-pines {
+  fill: var(--pa-year-mid-pine);
+}
+.pa-year-scene-ridge-pines {
+  fill: var(--pa-year-ridge-pine);
+}
+.pa-year-scene-near-pines {
+  fill: var(--pa-year-near-pine);
+}
+.pa-year-scene-mist {
+  stop-color: var(--pa-year-mist);
+}
+.pa-year-scene-mist-edge {
+  stop-color: var(--pa-year-mist);
+  stop-opacity: 0;
+}
+.pa-year-scene-moon {
+  fill: #eef2f7;
+}
+.pa-year-scene-birds {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 1.1;
+  stroke-linecap: round;
 }
 .pa-year-scene-edge {
   fill: none;
@@ -138,18 +184,21 @@
   stroke: var(--pa-year-front-top);
   stroke-width: 2;
 }
-.pa-year-scene-minimum-label {
+/* The key of the cover's dashed line, at the top right of the result band. */
+.pa-year-legend {
   position: absolute;
-  right: 0.85rem;
-  bottom: 0.45rem;
+  top: 0.45rem;
+  right: 1.1rem;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  margin: 0;
   font-size: 0.66rem;
   font-weight: 750;
+  opacity: 0.9;
   white-space: nowrap;
 }
-.pa-year-scene-minimum-label line {
+.pa-year-legend line {
   stroke: rgb(255 255 255 / 0.85);
   stroke-width: 1.4;
   stroke-dasharray: 5 4;
@@ -187,7 +236,7 @@
   align-items: end;
   gap: 0.75rem;
   margin-top: -1px;
-  padding: 0.15rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
+  padding: 1.55rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
   background: var(--pa-year-ground);
 }
 .pa-year-ground::before,
@@ -256,12 +305,25 @@
   padding: 1.1rem 0.9rem 1.2rem 0.4rem;
   background: linear-gradient(180deg, #f3f6fa, white 14rem);
 }
+.pa-year-road-map {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pa-year-road-map path {
+  fill: none;
+  stroke: #e3e9f0;
+  stroke-width: 1;
+}
 .pa-year-road-svg {
   position: absolute;
   top: 0;
   left: 0.4rem;
   overflow: visible;
   pointer-events: none;
+}
+.pa-year-road-pines {
+  fill: var(--pa-year-page-pine);
 }
 .pa-year-road-base,
 .pa-year-road-trail,
@@ -760,6 +822,90 @@
   width: 0.65rem;
   height: 0.65rem;
   border-radius: 3px;
+}
+
+/* The end of the road: the summit, or the camp. */
+.pa-year-finish {
+  --pa-year-finish-back: #e1e8f4;
+  --pa-year-finish-mount: #7d9bcf;
+  --pa-year-finish-front: #3c5f9e;
+  --pa-year-finish-pine: #2c4d84;
+}
+.pa-year--success .pa-year-finish {
+  --pa-year-finish-back: #dfece4;
+  --pa-year-finish-mount: #5c9a76;
+  --pa-year-finish-front: #2f6b4f;
+  --pa-year-finish-pine: #24563e;
+}
+.pa-year--failed .pa-year-finish {
+  --pa-year-finish-back: #f1e3e3;
+  --pa-year-finish-mount: #b58585;
+  --pa-year-finish-front: #7a3a44;
+  --pa-year-finish-pine: #5c2a35;
+}
+.pa-year-finish-scene {
+  padding-top: 0.6rem;
+}
+/* Its sign stands where the scene's road comes in, at the foot of the drawing. */
+.pa-year-finish .pa-year-sign {
+  align-self: end;
+  margin-bottom: 0.1rem;
+}
+.pa-year-finish-scene svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.pa-year-finish-back {
+  fill: var(--pa-year-finish-back);
+}
+.pa-year-finish-mount {
+  fill: var(--pa-year-finish-mount);
+}
+.pa-year-finish-snow {
+  fill: white;
+}
+.pa-year-finish-front {
+  fill: var(--pa-year-finish-front);
+}
+.pa-year-finish-pines {
+  fill: var(--pa-year-finish-pine);
+}
+.pa-year-finish-road,
+.pa-year-finish-lane {
+  fill: none;
+  stroke-linecap: round;
+}
+.pa-year-finish-road {
+  stroke: #e1e7ef;
+  stroke-width: 7;
+}
+.pa-year-finish-lane {
+  stroke: white;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+.pa-year-finish-flag line {
+  stroke: #0f2747;
+  stroke-width: 1.6;
+}
+.pa-year-finish-flag path {
+  fill: #e0a43a;
+}
+.pa-year-finish-tent {
+  fill: var(--pa-year-accent);
+}
+.pa-year-finish-door {
+  fill: color-mix(in srgb, var(--pa-year-accent) 55%, black);
+}
+.pa-year-finish-logs {
+  stroke: #6b4a2b;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.pa-year-finish-fire {
+  fill: #f59e0b;
 }
 
 @keyframes pa-year-in {

@@ -3,12 +3,47 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 /*
  * The road of the year: it runs down the left of the page from one stop to the next (each element
  * marked `data-milestone`), paints itself as the student scrolls and carries a dot that walks to
- * where they are reading. Stops already passed are marked `data-reached`. Layout-only: without
- * layout (tests, old browsers) the stops stay as they are and the road is not drawn.
+ * where they are reading. Stops already passed are marked `data-reached`. Behind it the page is a
+ * trail map (contour lines), and small pines stand beside the road on the side its bend leaves
+ * free. Layout-only: without layout (tests, old browsers) the stops stay as they are and nothing
+ * is drawn.
  */
 const GUTTER_V1 = 44;
 const LANE_X_V1 = 22;
 const BEND_V1 = 11;
+
+/** A pine 16px tall, its foot at (0, 0). */
+const PINE_V1 =
+  'M0 -16 L2 -11.6 L1.2 -11.6 L3 -7.4 L1.8 -7.4 L3.6 -2.4 L0.6 -2.4 L0.6 0 L-0.6 0 L-0.6 -2.4 L-3.6 -2.4 L-1.8 -7.4 L-3 -7.4 L-1.2 -11.6 L-2 -11.6 Z';
+/** Beside each stretch, on the side its bend leaves free: one pine and a smaller one above it. */
+function pinesV1(stops: readonly number[]) {
+  let from = 0;
+  return stops.flatMap((to, index) => {
+    const middle = (from + to) / 2;
+    const tall = to - from > 90;
+    const x = index % 2 ? 35 : 9;
+    from = to;
+    return tall
+      ? [
+          { x, y: middle + 10, scale: 1 },
+          { x: x + (index % 2 ? 3 : -2), y: middle - 14, scale: 0.7 },
+        ]
+      : [];
+  });
+}
+/** Contour lines across the whole page behind the cards, like a trail map. */
+function contoursV1(width: number, height: number) {
+  const lines: string[] = [];
+  for (let k = 0, y0 = 36; y0 < height; k += 1, y0 += 58) {
+    const points: string[] = [];
+    for (let x = -10; x <= width + 24; x += 24) {
+      const y = y0 + 9 * Math.sin(x / 70 + k * 1.3) + 5 * Math.sin(x / 29 + k * 2.1);
+      points.push(`${x} ${y.toFixed(1)}`);
+    }
+    lines.push(`M ${points.join(' L ')}`);
+  }
+  return lines;
+}
 
 function roadPathV1(stops: readonly number[]): string {
   let path = `M ${LANE_X_V1} 0`;
@@ -27,7 +62,12 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   const road = useRef<SVGPathElement>(null);
   const trail = useRef<SVGPathElement>(null);
   const walker = useRef<SVGGElement>(null);
-  const [shape, setShape] = useState<{ d: string; height: number } | null>(null);
+  const [shape, setShape] = useState<{
+    d: string;
+    height: number;
+    width: number;
+    stops: readonly number[];
+  } | null>(null);
 
   // Where the stops are: measured, and again whenever the page's width changes the cards' height.
   useLayoutEffect(() => {
@@ -40,10 +80,12 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
       );
       if (!stops.length) return;
       const d = roadPathV1(stops);
+      const height = element.offsetHeight;
+      const width = element.offsetWidth;
       setShape((previous) =>
-        previous?.d === d && previous.height === element.offsetHeight
+        previous?.d === d && previous.height === height && previous.width === width
           ? previous
-          : { d, height: element.offsetHeight },
+          : { d, height, width, stops },
       );
     };
     measure();
@@ -102,12 +144,34 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
     <div className="pa-year-road" ref={box}>
       {shape ? (
         <svg
+          className="pa-year-road-map"
+          width={shape.width}
+          height={shape.height}
+          viewBox={`0 0 ${shape.width} ${shape.height}`}
+          aria-hidden="true"
+        >
+          {contoursV1(shape.width, shape.height).map((line) => (
+            <path key={line.slice(0, 24)} d={line} />
+          ))}
+        </svg>
+      ) : null}
+      {shape ? (
+        <svg
           className="pa-year-road-svg"
           width={GUTTER_V1}
           height={shape.height}
           viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
           aria-hidden="true"
         >
+          <g className="pa-year-road-pines">
+            {pinesV1(shape.stops).map((pine) => (
+              <path
+                key={`${pine.x}-${pine.y.toFixed(1)}`}
+                d={PINE_V1}
+                transform={`translate(${pine.x} ${pine.y.toFixed(1)}) scale(${pine.scale})`}
+              />
+            ))}
+          </g>
           <path ref={road} className="pa-year-road-base" d={shape.d} />
           <path ref={trail} className="pa-year-road-trail" d={shape.d} strokeDasharray="0 1" />
           <path className="pa-year-road-lane" d={shape.d} />
