@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
+  studentRecordsStampResponseSchemaV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
   type StudentRecordsReadyV1,
@@ -44,6 +45,28 @@ export async function requestStudentRecordsV1(
     ? parsed.data
     : { contractVersion: 1, state: 'unavailable' };
 }
+
+/** The stamp of the data the Ficha reads; null when it could not be read. */
+async function requestStampV1(year: number): Promise<string | null> {
+  try {
+    const response = await fetch('/api/gradebook/student-records', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ contractVersion: 1, year, operation: 'stamp' }),
+    });
+    const parsed = studentRecordsStampResponseSchemaV1.safeParse(await response.json());
+    return parsed.success && parsed.data.state === 'stamp' ? parsed.data.stamp : null;
+  } catch {
+    return null;
+  }
+}
+/** The older of two stamps (digits, the shorter the smaller). */
+const olderV1 = (left: string | null, right: string) =>
+  left !== null && (left.length < right.length || (left.length === right.length && left <= right))
+    ? left
+    : right;
 
 async function requestClassesV1(year: number, signal: AbortSignal): Promise<ClassV1[] | null> {
   const classes: ClassV1[] = [];
@@ -96,6 +119,10 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     readRef.current = read;
   }, [read]);
   const [attempt, setAttempt] = useState(0);
+  // The stamp of the oldest reading on screen: the data has not changed while a new one matches it.
+  const seen = useRef<string | null>(null);
+  // The class of the student on screen: read first when the classes are read again.
+  const first = useRef<number | null>(null);
 
   useEffect(() => {
     if (year === null) return;
@@ -139,9 +166,10 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
           () => ({ contractVersion: 1, state: 'unavailable' }) as const,
         );
         if (controller.signal.aborted) return;
-        if (response.state === 'ready')
+        if (response.state === 'ready') {
+          seen.current = olderV1(seen.current, response.stamp);
           setRead((current) => new Map(current).set(classId, response));
-        else setFailure(response.state);
+        } else setFailure(response.state);
         setWaiting((count) => count - 1);
         return next();
       };
@@ -154,7 +182,72 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     load(false);
     return () => reading.current?.abort();
   }, [load]);
-  useLiveRefreshV1(() => load(true), { domains: ['gradebook'], active });
+  /** When the person comes back: the classes on screen are read again only if the data changed
+   * (or the stamp could not be read), the student's class first and then one at a time, with
+   * nothing on screen saying so. The data stays as it was meanwhile. */
+  const refresh = useCallback(async () => {
+    if (year === null || !wanted.length) return;
+    const stamp = await requestStampV1(year);
+    // "0" is a database that keeps no counts: as unknown as a stamp that could not be read.
+    if (stamp !== null && stamp !== '0' && stamp === seen.current) return;
+    const controller = new AbortController();
+    reading.current = controller;
+    const order = [...wanted].sort((left, right) =>
+      left === first.current ? -1 : Number(right === first.current),
+    );
+    let complete = true;
+    for (const classId of order) {
+      const response = await requestStudentRecordsV1(year, classId, controller.signal).catch(
+        () => null,
+      );
+      if (controller.signal.aborted) return;
+      if (response?.state === 'ready')
+        setRead((current) => new Map(current).set(classId, response));
+      else complete = false;
+    }
+    // Only a reading of every class takes the new stamp: otherwise the next one reads again.
+    if (complete && stamp !== null) seen.current = stamp;
+    return complete;
+  }, [year, wanted]);
+  useLiveRefreshV1(refresh, {
+    domains: ['gradebook'],
+    active,
+    // A class being read on screen goes first.
+    canRefresh: () => waiting === 0,
+  });
+
+  /** The classes going to paper, read again from the database: printing never uses what the
+   * screen read before. Null when one of them could not be read (the failure is shown). */
+  const readAgain = useCallback(
+    async (classIds: readonly number[], signal: AbortSignal) => {
+      if (year === null) return null;
+      const queue = [...new Set(classIds)];
+      const fresh = new Map<number, StudentRecordsReadyV1>();
+      const next = async (): Promise<boolean> => {
+        const classId = queue.shift();
+        if (classId === undefined) return true;
+        const response = await requestStudentRecordsV1(year, classId, signal).catch(() => null);
+        if (response?.state !== 'ready') return false;
+        fresh.set(classId, response);
+        return next();
+      };
+      const done = await Promise.all(
+        Array.from({ length: Math.min(TOGETHER_V1, queue.length) }, () => next()),
+      );
+      if (signal.aborted) return null;
+      if (!done.every(Boolean)) {
+        setFailure('unavailable');
+        return null;
+      }
+      setRead((current) => {
+        const updated = new Map(current);
+        for (const [classId, response] of fresh) updated.set(classId, response);
+        return updated;
+      });
+      return new Map([...fresh].map(([classId, response]) => [classId, sheetsOfV1(response)]));
+    },
+    [year],
+  );
 
   // A search reads the classes not read yet, once the class on screen is read and while the area
   // is open, without stopping that class; what it read stays for the next search.
@@ -206,6 +299,11 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     classes,
     selected,
     select: setSelected,
+    /** The class of the student on screen, read first when the classes are read again. */
+    prefer: useCallback((classId: number | null) => {
+      first.current = classId;
+    }, []),
+    readAgain,
     sheets,
     /** The other classes' sheets read for a search. */
     others: elsewhere,

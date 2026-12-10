@@ -924,10 +924,55 @@ function usePrintQrsV1(sheets: readonly StudentSheetV1[], wanted: boolean) {
   return qrs;
 }
 
-/** The sheets going to paper. They are laid out apart from the screen, and the print opens once
- * every photo is in place (or after a while, without the ones that did not come); report cards
- * first wait for their QR. */
+type ReadAgainV1 = (
+  classIds: readonly number[],
+  signal: AbortSignal,
+) => Promise<ReadonlyMap<number, readonly StudentSheetV1[]> | null>;
+
+/** The sheets going to paper, read again from the database first: what is printed is always what
+ * the database has now, not what the screen read before. When a class cannot be read, nothing is
+ * printed (the failure is on the page). */
 function PrintJobV1({
+  sheets,
+  kind,
+  render,
+  readAgain,
+  onDone,
+}: Readonly<{
+  sheets: readonly StudentSheetV1[];
+  kind: KindV1;
+  render: RenderV1;
+  readAgain: ReadAgainV1;
+  onDone: () => void;
+}>) {
+  const [fresh, setFresh] = useState<readonly StudentSheetV1[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void readAgain(
+      sheets.map((sheet) => sheet.classGroup.id),
+      controller.signal,
+    ).then((read) => {
+      if (controller.signal.aborted) return;
+      if (!read) {
+        onDone();
+        return;
+      }
+      setFresh(
+        sheets.flatMap((sheet) =>
+          (read.get(sheet.classGroup.id) ?? []).filter(
+            (item) => item.student.id === sheet.student.id,
+          ),
+        ),
+      );
+    });
+    return () => controller.abort();
+  }, [sheets, readAgain, onDone]);
+  return fresh ? <PrintPagesV1 sheets={fresh} kind={kind} render={render} onDone={onDone} /> : null;
+}
+
+/** The print opens once every photo is in place (or after a while, without the ones that did not
+ * come); report cards first wait for their QR. */
+function PrintPagesV1({
   sheets,
   kind,
   render,
@@ -1101,6 +1146,10 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const reading = state.waiting > 0 && state.sheets.length === 0;
   const situationsBefore = useSituationsBeforeV1(reading, counts.length);
   const position = current ? shown.indexOf(current) : -1;
+  // The class of the student on screen is the first read again when the data changes.
+  const prefer = state.prefer;
+  const currentClass = current?.classGroup.id ?? null;
+  useEffect(() => prefer(currentClass), [prefer, currentClass]);
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
   // Before the page is painted, so that a click never meets the order of the list before it.
@@ -1258,7 +1307,13 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         </div>
       </div>
       {printing ? (
-        <PrintJobV1 sheets={printing} kind={kind} render={render} onDone={endPrint} />
+        <PrintJobV1
+          sheets={printing}
+          kind={kind}
+          render={render}
+          readAgain={state.readAgain}
+          onDone={endPrint}
+        />
       ) : null}
     </section>
   );

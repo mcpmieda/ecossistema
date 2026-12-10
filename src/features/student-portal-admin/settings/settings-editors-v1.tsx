@@ -3,17 +3,8 @@ import { schoolShortDateMediumTimeTextV1 } from '../../../../shared/locale-forma
 import { useMemo, useState } from 'react';
 import { CalendarDateTime, parseDateTime, today } from '@internationalized/date';
 import { I18nProvider } from 'react-aria-components';
-import {
-  Calendar,
-  Checkbox,
-  CloseButton,
-  DateField,
-  DatePicker,
-  Input,
-  Label,
-  TextField,
-  Switch,
-} from '@heroui/react';
+import { Checkbox, DateField, DatePicker, Input, Label, TextField, Switch } from '@heroui/react';
+import { DatePickerCalendarV1, DatePickerSuffixV1 } from '../../../shared/ui/date-picker-parts-v1';
 import {
   riskPolicyV1,
   type EffectiveSettingsV1,
@@ -115,42 +106,12 @@ export function DateInputV1({
           >
             {(segment) => <DateField.Segment segment={segment} />}
           </DateField.Input>
-          <DateField.Suffix>
-            {value && !disabled ? (
-              <CloseButton
-                slot={null}
-                aria-label={`Limpar ${label}`}
-                onPress={() => onChange('')}
-              />
-            ) : null}
-            <DatePicker.Trigger aria-label={`Abrir calendário: ${label}`}>
-              <DatePicker.TriggerIndicator />
-            </DatePicker.Trigger>
-          </DateField.Suffix>
+          <DatePickerSuffixV1
+            label={label}
+            onClear={value && !disabled ? () => onChange('') : null}
+          />
         </DateField.Group>
-        <DatePicker.Popover>
-          <Calendar aria-label={label}>
-            <Calendar.Header>
-              <Calendar.YearPickerTrigger>
-                <Calendar.YearPickerTriggerHeading />
-                <Calendar.YearPickerTriggerIndicator />
-              </Calendar.YearPickerTrigger>
-              <Calendar.NavButton slot="previous" />
-              <Calendar.NavButton slot="next" />
-            </Calendar.Header>
-            <Calendar.Grid>
-              <Calendar.GridHeader>
-                {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
-              </Calendar.GridHeader>
-              <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
-            </Calendar.Grid>
-            <Calendar.YearPickerGrid>
-              <Calendar.YearPickerGridBody>
-                {({ year }) => <Calendar.YearPickerCell year={year} />}
-              </Calendar.YearPickerGridBody>
-            </Calendar.YearPickerGrid>
-          </Calendar>
-        </DatePicker.Popover>
+        <DatePickerCalendarV1 label={label} />
       </DatePicker>
     </I18nProvider>
   );

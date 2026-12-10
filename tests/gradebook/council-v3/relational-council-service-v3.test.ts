@@ -961,6 +961,18 @@ describe('student records (Ficha)', () => {
   const records = (classId: number, year = 2026) =>
     createStudentRecordsV1(database).execute({ contractVersion: 1, year, classId });
 
+  it('tells the stamp of the data it reads, alone and taken before the sheets', async () => {
+    const service = createStudentRecordsV1(database);
+    const alone = await service.stamp({ contractVersion: 1, year: 2026, operation: 'stamp' });
+    expect(alone).toMatchObject({ state: 'stamp', stamp: expect.stringMatching(/^\d+$/u) });
+    const response = await records(10);
+    expect(response.state === 'ready' && /^\d+$/u.test(response.stamp)).toBe(true);
+    expect(await service.stamp({ contractVersion: 1, year: 2026 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
   it('reads every student of the class, enrolled or not, with the year the Conselho reads', async () => {
     const response = await records(10);
     if (response.state !== 'ready') throw new Error('records-unavailable');
