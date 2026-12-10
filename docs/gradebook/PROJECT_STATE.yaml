@@ -175,3 +175,10 @@ regiment_1641:
   merged: 5248f0bb (published 2026-12-10)
   report_card_screen: one size (46rem) for Um a um and Todos; cards behind fan out further; Todos unfolds one card after another
   real_use_validation: pending-responsible-after-publication
+importer_asterisk_1644:
+  pull_request: 1644
+  decision: BN-DEC-069
+  rule: a qualitative column whose maximum is the template's * with no own name and no grade is erased; the import retires the old activity and its grades
+  proof: 18 workbooks of 2026 compared with production on 2026-12-10; only 4 stale activities differ (2 changed grades)
+  data_fix: re-import the affected workbook after publication (no manual database change)
+  real_use_validation: pending-responsible-after-publication
