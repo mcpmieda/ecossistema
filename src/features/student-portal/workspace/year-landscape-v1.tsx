@@ -17,8 +17,8 @@ export type LandscapePeakV1 = {
 };
 
 const W = 400;
-const H = 210;
-/** Where the range meets the near ground: the road always has this strip to climb. */
+const H = 214;
+/** Where the range meets the near ground, where the road winds. */
 const FOOT_V1 = 176;
 const PEAK_X_V1 = [70, 200, 330] as const;
 /** 0% sits low on the ground, 100% leaves room above for its label. */
@@ -98,43 +98,79 @@ function useSceneScaleV1() {
   }, []);
   return { box, ...scale };
 }
-/** The road as a band narrowing into the distance, and its centre line. */
-function roadShapeV1(x0: number, width: number, pass: { x: number; y: number }) {
-  const p = [
+/** Points along a smooth line through the waypoints (Catmull-Rom), several per stretch. */
+function sampleV1(points: readonly (readonly [number, number])[], perStretch = 10) {
+  const out: [number, number][] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const p0 = points[index - 1] ?? points[index]!;
+    const p1 = points[index]!;
+    const p2 = points[index + 1]!;
+    const p3 = points[index + 2] ?? p2;
+    for (let step = 0; step < perStretch; step += 1) {
+      const t = step / perStretch;
+      const at = (axis: 0 | 1) =>
+        0.5 *
+        (2 * p1[axis] +
+          (p2[axis] - p0[axis]) * t +
+          (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t ** 2 +
+          (3 * p1[axis] - p0[axis] - 3 * p2[axis] + p3[axis]) * t ** 3);
+      out.push([at(0), at(1)]);
+    }
+  }
+  out.push([...points[points.length - 1]!]);
+  return out;
+}
+/**
+ * The road winds up the range from the reader, in wide bends near and tighter ones far away, and
+ * turns into the first valley, where the second mountain's slope hides its end.
+ */
+function roadShapeV1(x0: number, width: number, valleyY: number) {
+  const at = (share: number) => H - share * (H - valleyY - 4);
+  const line = sampleV1([
     [x0, H + 1],
-    [x0, H - 30],
-    [pass.x - 48, pass.y + 12],
-    [pass.x, pass.y],
-  ] as const;
-  const point = (t: number, axis: 0 | 1) =>
-    (1 - t) ** 3 * p[0][axis] +
-    3 * (1 - t) ** 2 * t * p[1][axis] +
-    3 * (1 - t) * t ** 2 * p[2][axis] +
-    t ** 3 * p[3][axis];
-  const slope = (t: number, axis: 0 | 1) =>
-    3 * (1 - t) ** 2 * (p[1][axis] - p[0][axis]) +
-    6 * (1 - t) * t * (p[2][axis] - p[1][axis]) +
-    3 * t ** 2 * (p[3][axis] - p[2][axis]);
+    [x0, at(0.06)],
+    [x0 + 74, at(0.3)],
+    [x0 + 18, at(0.56)],
+    [x0 + 62, at(0.78)],
+    [118, at(0.93)],
+    [172, valleyY + 12],
+  ]);
   const sides: [string[], string[]] = [[], []];
-  for (let step = 0; step <= 24; step += 1) {
-    const t = step / 24;
-    const dx = slope(t, 0);
-    const dy = slope(t, 1);
+  line.forEach(([x, y], index) => {
+    const before = line[Math.max(0, index - 1)]!;
+    const after = line[Math.min(line.length - 1, index + 1)]!;
+    const dx = after[0] - before[0];
+    const dy = after[1] - before[1];
     const length = Math.hypot(dx, dy) || 1;
-    const half = (width / 2) * (1 - t) ** 1.4 + 0.7 * t;
-    const x = point(t, 0);
-    const y = point(t, 1);
+    const t = index / (line.length - 1);
+    const half = (width / 2) * (1 - t) ** 1.1 + 0.8 * t;
     sides[0].push(
       `${(x - (dy / length) * half).toFixed(1)} ${(y + (dx / length) * half).toFixed(1)}`,
     );
     sides[1].push(
       `${(x + (dy / length) * half).toFixed(1)} ${(y - (dx / length) * half).toFixed(1)}`,
     );
-  }
+  });
   return {
     band: `M ${sides[0].join(' L ')} L ${sides[1].reverse().join(' L ')} Z`,
-    lane: `M ${p[0].join(' ')} C ${p[1].join(' ')} ${p[2].join(' ')} ${p[3].join(' ')}`,
+    lane: `M ${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L ')}`,
   };
+}
+
+/** Contour lines down the front slope, like a trail map. */
+function YearSlopeV1({ ridge }: Readonly<{ ridge: string }>) {
+  return (
+    <>
+      {[14, 30].map((drop) => (
+        <path
+          key={drop}
+          className="pa-year-scene-contour"
+          d={ridge}
+          transform={`translate(0 ${drop})`}
+        />
+      ))}
+    </>
+  );
 }
 
 export function YearLandscapeV1({
@@ -171,9 +207,7 @@ export function YearLandscapeV1({
     [W + 10, Math.min(FOOT_V1, tops[2]!.y + 46)],
   ]);
   const front = closeV1(ridge);
-  // The road enters the range through the first valley; the sun rises behind the second.
-  const pass = { x: 135, y: left + 6 };
-  const road = roadShapeV1(scene.lane * scene.units, ROAD_WIDTH_PX_V1 * scene.units, pass);
+  const road = roadShapeV1(scene.lane * scene.units, ROAD_WIDTH_PX_V1 * scene.units, left);
   const minimumY = minimumPercent === null ? null : heightOf(minimumPercent);
   const flag = summit ? tops[2]! : null;
   return (
@@ -184,6 +218,10 @@ export function YearLandscapeV1({
             <stop offset="0" className="pa-year-scene-front-top" />
             <stop offset="1" className="pa-year-scene-front-base" />
           </linearGradient>
+          {/* The second mountain's slope below the first valley, drawn again over the road. */}
+          <clipPath id={id + 'beyond'}>
+            <path d={`M 136 0 L ${W} 0 L ${W} ${H} L 178 ${H} L 136 ${left} Z`} />
+          </clipPath>
           <radialGradient id={id + 'sun'}>
             <stop offset="0" className="pa-year-scene-sun-core" />
             <stop offset="1" className="pa-year-scene-sun-glow" />
@@ -205,18 +243,19 @@ export function YearLandscapeV1({
         <path className="pa-year-scene-far" d={FAR_V1} />
         <path className="pa-year-scene-mid" d={MID_V1} />
         <path d={front} fill={`url(#${id}front)`} />
-        {/* Contour lines down the front slope, like a trail map. */}
-        {[14, 30].map((drop) => (
-          <path
-            key={drop}
-            className="pa-year-scene-contour"
-            d={ridge}
-            transform={`translate(0 ${drop})`}
-          />
-        ))}
-        <path className="pa-year-scene-edge" d={ridge} />
+        <YearSlopeV1 ridge={ridge} />
         <path className="pa-year-scene-road" d={road.band} />
         <path className="pa-year-scene-lane" d={road.lane} />
+        <g clipPath={`url(#${id}beyond)`}>
+          <path d={front} fill={`url(#${id}front)`} />
+          <YearSlopeV1 ridge={ridge} />
+        </g>
+        {/* The edge of that slope, where the road goes out of sight. */}
+        <path
+          className="pa-year-scene-shoulder"
+          d={`M 136 ${left} Q 141 ${left + 16} 156 ${Math.min(H, left + 34)}`}
+        />
+        <path className="pa-year-scene-edge" d={ridge} />
         {minimumY === null ? null : (
           <line className="pa-year-scene-minimum" x1="0" x2={W} y1={minimumY} y2={minimumY} />
         )}

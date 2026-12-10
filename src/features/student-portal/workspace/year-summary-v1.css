@@ -2,6 +2,7 @@
    three trimesters; green at dawn for an approval, wine at night when not approved, the portal's
    night blue otherwise. Below, the road runs down the left with one stop per part of the year. */
 .pa-year {
+  --pa-year-road: rgb(226 232 240 / 0.3);
   --pa-year-sky: linear-gradient(180deg, #081a3d 0%, #12357a 62%, #1e4f9c 100%);
   --pa-year-far: #2c5497;
   --pa-year-mid: #1f427f;
@@ -56,7 +57,7 @@
 }
 .pa-year-scene {
   position: relative;
-  aspect-ratio: 400 / 210;
+  aspect-ratio: 400 / 214;
 }
 .pa-year-scene > svg {
   position: absolute;
@@ -97,16 +98,22 @@
   stroke: var(--pa-year-edge);
   stroke-width: 1.4;
 }
+.pa-year-scene-shoulder {
+  fill: none;
+  stroke: var(--pa-year-edge);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
 .pa-year-scene-contour {
   fill: none;
   stroke: var(--pa-year-edge);
   stroke-width: 0.8;
   opacity: 0.28;
 }
-/* The road already travelled: the accent, as the page's road is once reached. */
+/* A pale road on the dark ground, the same as it runs down the result band. */
 .pa-year-scene-road {
-  fill: var(--pa-year-accent);
-  opacity: 0.9;
+  fill: var(--pa-year-road);
 }
 .pa-year-scene-lane {
   fill: none;
@@ -193,8 +200,7 @@
 .pa-year-ground::before {
   left: calc(0.4rem + 22px - 7px);
   width: 14px;
-  background: var(--pa-year-accent);
-  opacity: 0.9;
+  background: var(--pa-year-road);
 }
 .pa-year-ground::after {
   left: calc(0.4rem + 22px - 0.6px);
