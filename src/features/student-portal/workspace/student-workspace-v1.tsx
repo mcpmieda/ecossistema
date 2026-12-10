@@ -43,6 +43,7 @@ import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
+import { YearSummaryV1 } from './year-summary-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
 import {
   useDragSwipeV1,
@@ -108,18 +109,28 @@ function TermValueV1({
     </span>
   );
 }
+/** What the year is worth, from the first total that says it. */
+function yearMaximumV1(subjects: readonly SubjectV1[]): number | null {
+  const total = subjects
+    .map((subject) => subject.annualTotal)
+    .find((mark) => mark?.kind === 'score' && mark.maximum !== null);
+  return total?.kind === 'score' ? total.maximum : null;
+}
+/** The year's 60% line in points, only when the trimesters' own marks say the school's line is 60%. */
+function yearMinimumV1(subjects: readonly SubjectV1[]): number | null {
+  const maximum = yearMaximumV1(subjects);
+  if (maximum === null) return null;
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  return sixty ? (maximum * METER_MINIMUM_PERCENT_V1) / 100 : null;
+}
 /** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
 function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>) {
-  const maximum = subjects
-    .map((subject) => subject.annualTotal)
-    .find((total) => total?.kind === 'score' && total.maximum !== null);
-  if (maximum?.kind !== 'score' || maximum.maximum === null) return null;
-  const passing = (maximum.maximum * METER_MINIMUM_PERCENT_V1) / 100;
-  // The minimum only when the trimesters' own marks say the school's line is 60%, as on their tabs.
-  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  const maximum = yearMaximumV1(subjects);
+  if (maximum === null) return null;
+  const passing = yearMinimumV1(subjects);
   return (
     <span className="pa-term-value">
-      {`${sixty ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(maximum.maximum)}`}
+      {`${passing === null ? '' : 'Mín. ' + number.format(passing) + ' · '}Máx. ${number.format(maximum)}`}
     </span>
   );
 }
@@ -225,13 +236,17 @@ function visibleMainPeriodsV1(subjects: readonly SubjectV1[]) {
 function closingOfV1(subject: SubjectV1, period: PeriodIdV1) {
   return subject.closings?.find((closing) => closing.period === period);
 }
-/** The period a discipline shows: the one chosen if it has it, else its first. */
-function shownPeriodV1(subject: SubjectV1, selected: PeriodIdV1 | undefined): PeriodIdV1 {
-  const available = subjectPeriodsV1(subject);
+/** The tab a discipline shows: the one chosen if it has it, else its first. */
+function shownPeriodV1(subject: SubjectV1, selected: SummaryKeyV1 | undefined): SummaryKeyV1 {
+  const available = subjectTabsV1(subject);
   return selected && available.includes(selected) ? selected : (available[0] ?? 'T1');
 }
-function subjectPeriodsV1(subject: SubjectV1): PeriodIdV1[] {
-  return MAIN_PERIODS_V1.filter((period) => subjectPeriodV1(subject, period) !== undefined);
+/** A discipline's tabs: its released trimesters, then its Nota final once the year has a total. */
+function subjectTabsV1(subject: SubjectV1): SummaryKeyV1[] {
+  return [
+    ...MAIN_PERIODS_V1.filter((period) => subjectPeriodV1(subject, period) !== undefined),
+    ...(subject.annualTotal === undefined ? [] : (['ANO'] as const)),
+  ];
 }
 function scoreToneV1(mark: ScoreMarkV1 | null) {
   if (mark?.meetsMinimum === true) return 'positive' as const;
@@ -498,7 +513,7 @@ function SummaryV1({
   subjects: readonly SubjectV1[];
   selected: SummaryKeyV1 | undefined;
   onSelect: (key: SummaryKeyV1) => void;
-  onOpenSubject: (subjectId: number, period?: PeriodIdV1) => void;
+  onOpenSubject: (subjectId: number, period?: SummaryKeyV1) => void;
 }>) {
   // Only periods present in the payload get a tab: the server already dropped what the admin
   // has not released.
@@ -537,7 +552,7 @@ function SummaryV1({
     openSubjectNow.current = onOpenSubject;
   });
   const openSubject = useCallback(
-    (subjectId: number, period?: PeriodIdV1) => openSubjectNow.current(subjectId, period),
+    (subjectId: number, period?: SummaryKeyV1) => openSubjectNow.current(subjectId, period),
     [],
   );
   // Each trimester tab shows its own summary, never another trimester's.
@@ -652,7 +667,7 @@ const BulletinListV1 = memo(function BulletinListV1({
 }: Readonly<{
   subjects: readonly SubjectV1[];
   period: SummaryKeyV1;
-  onOpenSubject: (subjectId: number, period?: PeriodIdV1) => void;
+  onOpenSubject: (subjectId: number, period?: SummaryKeyV1) => void;
 }>) {
   const markOf = (subject: SubjectV1) =>
     active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active)?.final;
@@ -663,8 +678,8 @@ const BulletinListV1 = memo(function BulletinListV1({
       aria-label="Disciplinas publicadas"
       selectionMode="none"
       onAction={(key) => {
-        // Open the discipline on the period being browsed.
-        onOpenSubject(Number(key), active === 'ANO' ? 'T3' : active);
+        // Open the discipline on the tab being browsed: the Nota final opens its year summary.
+        onOpenSubject(Number(key), active);
       }}
       className="pa-workspace-list"
     >
@@ -1430,21 +1445,24 @@ function SubjectV1View({
   profile,
   sealed,
   assessmentSealed,
+  yearMinimum,
 }: Readonly<{
   subject: SubjectV1;
+  /** The year's passing mark in points, for the Nota final (yearMinimumV1). */
+  yearMinimum: number | null;
   /** Whether the student holds the selo brilhante of the trimester being read. */
   sealed: (period: PeriodIdV1) => boolean;
   /** Whether that activity (AV1/AV2) earned its own seal (see earnsAssessmentSealV1). */
   assessmentSealed: (period: PeriodIdV1, partial: PartialV1) => boolean;
   /** Chosen period, kept across subjects; a subject without it falls back to its first one. */
-  selected: PeriodIdV1 | undefined;
-  onSelect: (period: PeriodIdV1) => void;
+  selected: SummaryKeyV1 | undefined;
+  onSelect: (period: SummaryKeyV1) => void;
   accountId: string;
   /** What the Meta do ano needs from the profile: the student's state and published result. */
   profile: Pick<SelfResponseV1['profile'], 'academicState' | 'result' | 'annualSituation'>;
 }>) {
   const active = shownPeriodV1(subject, selected);
-  const available = subjectPeriodsV1(subject);
+  const available = subjectTabsV1(subject);
   // Direction follows tab order (3º → 1º slides back); null until the first switch, since the
   // whole view already slides in when it opens.
   const [periodMotion, setPeriodMotion] = useState<SlideV1 | null>(null);
@@ -1471,7 +1489,7 @@ function SubjectV1View({
         className="pa-period-tabs"
         selectedKey={active}
         onSelectionChange={(key) => {
-          const next = String(key) as PeriodIdV1;
+          const next = String(key) as SummaryKeyV1;
           // The library reports a tap on the tab already chosen too: nothing changes, nothing moves.
           if (next === active) return;
           const direction =
@@ -1489,17 +1507,27 @@ function SubjectV1View({
                 id={item}
                 key={item}
                 className="pa-period-tab"
-                // Each card wears its trimester's band; gold shines.
-                data-tone={periodStatusV1(subjectPeriodV1(subject, item)).band ?? undefined}
+                // Each card wears its trimester's band; gold shines. The Nota final is blue.
+                data-tone={
+                  item === 'ANO'
+                    ? 'year'
+                    : (periodStatusV1(subjectPeriodV1(subject, item)).band ?? undefined)
+                }
               >
                 {/* Always the full name, as in production ("1º Trimestre"). */}
-                <span className="pa-period-tab-label">{PERIOD_LABELS_V1[item]}</span>
+                <span className="pa-period-tab-label">
+                  {item === 'ANO' ? 'Nota final' : PERIOD_LABELS_V1[item]}
+                </span>
                 {/* The chosen trimester's mark heads the card below; the others stay here so a
                     parent can compare. */}
                 {item === active ? null : (
                   <span className="pa-period-tab-mark">
                     <StudentMarkV1
-                      mark={subjectPeriodV1(subject, item)?.final ?? { kind: 'absent' }}
+                      mark={
+                        (item === 'ANO'
+                          ? subject.annualTotal
+                          : subjectPeriodV1(subject, item)?.final) ?? { kind: 'absent' }
+                      }
                       oneDecimal
                     />
                   </span>
@@ -1525,15 +1553,30 @@ function SubjectV1View({
                 shouldForceMount
                 className={place === 'live' ? liveClass : 'pa-swipe-peek pa-swipe-peek--' + place}
               >
-                <PeriodCardsV1
-                  subject={subject}
-                  active={item}
-                  accountId={accountId}
-                  profile={profile}
-                  sealed={sealed}
-                  assessmentSealed={assessmentSealed}
-                  preview={place !== 'live'}
-                />
+                {item === 'ANO' ? (
+                  <YearSummaryV1
+                    // Each visit replays the year's entrance (the ring fills, the columns grow).
+                    key={place}
+                    subject={subject}
+                    minimum={yearMinimum}
+                    sealed={sealed}
+                    onOpenTerm={(term) => {
+                      periodStage.leave('back');
+                      setPeriodMotion('back');
+                      onSelect(term);
+                    }}
+                  />
+                ) : (
+                  <PeriodCardsV1
+                    subject={subject}
+                    active={item}
+                    accountId={accountId}
+                    profile={profile}
+                    sealed={sealed}
+                    assessmentSealed={assessmentSealed}
+                    preview={place !== 'live'}
+                  />
+                )}
               </Tabs.Panel>
             ))}
           </div>
@@ -1546,7 +1589,7 @@ function SubjectV1View({
 type WorkspaceEntryV1 = {
   area: WorkspaceAreaV1;
   subjectId: number;
-  period?: PeriodIdV1;
+  period?: SummaryKeyV1;
   summary?: SummaryKeyV1;
 };
 const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([...MAIN_PERIODS_V1, 'ANO']);
@@ -1563,7 +1606,7 @@ function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {
   return {
     area,
     subjectId: Number(subjectId),
-    period: MAIN_PERIODS_V1.includes(period as PeriodIdV1) ? (period as PeriodIdV1) : undefined,
+    period: SUMMARY_KEYS_V1.has(period as SummaryKeyV1) ? (period as SummaryKeyV1) : undefined,
     summary: SUMMARY_KEYS_V1.has(summary as SummaryKeyV1) ? (summary as SummaryKeyV1) : undefined,
   };
 }
@@ -1578,7 +1621,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   // between Boletim and Disciplina, switching subjects, Back/Forward and a page reload.
   const [area, setArea] = useState<WorkspaceAreaV1>('summary');
   const [selectedSubjectId, setSelectedSubjectId] = useState(firstSubjectId);
-  const [subjectPeriod, setSubjectPeriod] = useState<PeriodIdV1 | undefined>();
+  const [subjectPeriod, setSubjectPeriod] = useState<SummaryKeyV1 | undefined>();
   const [summaryTab, setSummaryTab] = useState<SummaryKeyV1 | undefined>();
   const [motionDirection, setMotionDirection] = useState<'forward' | 'back'>('forward');
   // Set only while moving from one discipline to another: then the view slides across.
@@ -1793,6 +1836,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                     onSelect={(period) => remember({ period })}
                     accountId={data.profile.accountId}
                     profile={data.profile}
+                    yearMinimum={yearMinimumV1(subjects)}
                     sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
                     assessmentSealed={(period, partial) =>
                       earnsAssessmentSealV1(

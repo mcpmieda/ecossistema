@@ -1,0 +1,497 @@
+/* Nota final of a discipline. Green for an approval, red while in recovery, a deeper red when not
+   approved, the portal's blue otherwise; the same cover as the Meta do ano. */
+.pa-year {
+  --pa-year-head: linear-gradient(125deg, #0b2a6b, #1d4ed8);
+  --pa-year-glow: rgb(125 180 255 / 0.55);
+  --pa-year-border: #bfdbfe;
+  --pa-year-ink: #0c447c;
+  --pa-year-soft: #eef4fe;
+  --pa-year-t1: #93c5fd;
+  --pa-year-t2: #3b82f6;
+  --pa-year-t3: #1d4ed8;
+  width: 100%;
+  max-width: 40rem;
+  overflow: hidden;
+  border: 1px solid var(--pa-year-border);
+  border-radius: 1.25rem;
+  background: white;
+  box-shadow: 0 14px 30px -22px rgb(15 46 101 / 0.6);
+  color: #0f2747;
+  text-align: left;
+  animation: pa-year-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pa-year--success {
+  --pa-year-head: linear-gradient(125deg, #14532d, #16a34a);
+  --pa-year-glow: rgb(134 239 172 / 0.55);
+  --pa-year-border: #bbf7d0;
+  --pa-year-ink: #14532d;
+  --pa-year-soft: #ecfdf3;
+  --pa-year-t1: #86efac;
+  --pa-year-t2: #22c55e;
+  --pa-year-t3: #15803d;
+}
+.pa-year--danger {
+  --pa-year-head: linear-gradient(125deg, #7f1d1d, #c03a3a);
+  --pa-year-glow: rgb(252 165 165 / 0.5);
+  --pa-year-border: #f7c1c1;
+  --pa-year-ink: #791f1f;
+  --pa-year-soft: #fdf2f2;
+}
+.pa-year--failed {
+  --pa-year-head: linear-gradient(125deg, #3b0d0d, #8a2424);
+  --pa-year-glow: rgb(248 113 113 / 0.35);
+  --pa-year-border: #e89b9b;
+  --pa-year-ink: #501313;
+  --pa-year-soft: #fbefef;
+}
+
+/* Cover: the ring on the left, the verdict beside it. */
+.pa-year-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.15rem;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 30%, var(--pa-year-glow), transparent 55%),
+    radial-gradient(circle at 100% 100%, rgb(255 255 255 / 0.1), transparent 45%),
+    var(--pa-year-head);
+  color: white;
+}
+.pa-year-ring-holder {
+  position: relative;
+  flex: none;
+}
+.pa-year-ring {
+  position: relative;
+  width: 6.6rem;
+  height: 6.6rem;
+}
+.pa-year-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.pa-year-ring-track,
+.pa-year-ring-fill {
+  fill: none;
+  stroke-width: 11;
+}
+.pa-year-ring-track {
+  stroke: rgb(255 255 255 / 0.22);
+}
+.pa-year-ring-fill {
+  stroke: white;
+  stroke-linecap: round;
+  stroke-dashoffset: var(--pa-year-ring-rest);
+  animation: pa-year-ring 1100ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+.pa-year-ring-minimum {
+  stroke: #fde68a;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.pa-year-ring-value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.pa-year-ring-value strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.pa-year-ring-value small {
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  opacity: 0.85;
+}
+.pa-year-verdict {
+  min-width: 0;
+}
+.pa-year-eyebrow {
+  margin: 0;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.pa-year-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.2rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.pa-year-title svg {
+  flex: none;
+}
+.pa-year-line {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 550;
+  line-height: 1.35;
+  opacity: 0.95;
+}
+
+/* A few bits that fly out of the ring once. */
+.pa-year-confetti {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  pointer-events: none;
+}
+.pa-year-confetti i {
+  position: absolute;
+  width: 0.4rem;
+  height: 0.55rem;
+  border-radius: 0.1rem;
+  background: #fde68a;
+  opacity: 0;
+  animation: pa-year-confetti 950ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(700ms + var(--pa-confetti-delay));
+}
+.pa-year-confetti i:nth-child(3n) {
+  background: white;
+}
+.pa-year-confetti i:nth-child(3n + 1) {
+  background: #86efac;
+}
+
+.pa-year-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.95rem 1.15rem 1.1rem;
+}
+.pa-year-heading {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Three columns, one per trimester; their height is the share of its points, the dashed line its
+   minimum. Each is a button to its trimester. */
+.pa-year-terms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-year-term {
+  --pa-year-bar: #94a3b8;
+  --pa-year-bar-ink: #475569;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.45rem 0.3rem 0.4rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9rem;
+  background: #f8fafc;
+  color: var(--pa-year-bar-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.pa-year-term:hover {
+  box-shadow: 0 8px 18px -14px rgb(15 46 101 / 0.6);
+  transform: translateY(-1px);
+}
+.pa-year-term:active {
+  transform: scale(0.97);
+}
+.pa-year-term:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.pa-year-term[data-state='good'] {
+  --pa-year-bar: #185fa5;
+  --pa-year-bar-ink: #0c447c;
+  border-color: #cfe2f6;
+  background: #f3f8fd;
+}
+.pa-year-term[data-state='below'] {
+  --pa-year-bar: #c03a3a;
+  --pa-year-bar-ink: #791f1f;
+  border-color: #f2cfcf;
+  background: #fdf5f5;
+}
+.pa-year-term[data-state='brilliant'] {
+  --pa-year-bar: linear-gradient(180deg, #fac775, #ba7517);
+  --pa-year-bar-ink: #633806;
+  border-color: #fac775;
+  background: #fff8e8;
+}
+.pa-year-term-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.pa-year-term-track {
+  position: relative;
+  width: 2.1rem;
+  height: 5.2rem;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: rgb(148 163 184 / 0.18);
+}
+/* The minimum: 60% of the column. */
+.pa-year-term-track::after {
+  content: '';
+  position: absolute;
+  inset: auto -0.2rem 60% -0.2rem;
+  border-top: 2px dashed rgb(15 39 71 / 0.35);
+}
+.pa-year-term-fill {
+  position: absolute;
+  inset: auto 0 0 0;
+  border-radius: 0.55rem 0.55rem 0 0;
+  background: var(--pa-year-bar);
+  transform-origin: bottom;
+  animation: pa-year-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(250ms + var(--pa-year-term-index) * 120ms);
+}
+.pa-year-term-star {
+  position: absolute;
+  top: 0.3rem;
+  left: 50%;
+  translate: -50% 0;
+  color: white;
+  filter: drop-shadow(0 1px 1px rgb(99 56 6 / 0.5));
+}
+.pa-year-term-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+.pa-year-term-max {
+  margin-top: -0.2rem;
+  color: #64748b;
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+/* The year as one bar: the trimesters added up, with the minimum marked. */
+.pa-year-sum {
+  padding-top: 1.1rem;
+}
+.pa-year-sum-track {
+  position: relative;
+  display: flex;
+  height: 1rem;
+  border-radius: 999px;
+  background: #eef2f7;
+}
+.pa-year-sum-part {
+  height: 100%;
+  transform-origin: left;
+  animation: pa-year-stretch 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(500ms + var(--pa-year-term-index) * 180ms);
+}
+.pa-year-sum-part:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.pa-year-sum-part[data-term='T1'] {
+  background: var(--pa-year-t1);
+}
+.pa-year-sum-part[data-term='T2'] {
+  background: var(--pa-year-t2);
+}
+.pa-year-sum-part[data-term='T3'] {
+  background: var(--pa-year-t3);
+}
+.pa-year-sum-part--recovery {
+  background: repeating-linear-gradient(135deg, #16a34a 0 0.3rem, #4ade80 0.3rem 0.6rem);
+}
+.pa-year-sum-minimum {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  width: 0;
+  border-left: 2px solid #0f2747;
+}
+.pa-year-sum-minimum small {
+  position: absolute;
+  bottom: calc(100% + 0.1rem);
+  left: 0;
+  translate: -50% 0;
+  color: #0f2747;
+  font-size: 0.62rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* 27,0 + 25,0 + 35,0 = 87,0, each part in its trimester's colour. */
+.pa-year-equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.1rem 0 0;
+}
+.pa-year-equation > i {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  font-style: normal;
+  font-weight: 800;
+}
+.pa-year-equation-part {
+  display: grid;
+  justify-items: center;
+  min-width: 2.9rem;
+  padding: 0.3rem 0.45rem;
+  border-left: 4px solid var(--pa-year-part, #cbd5e1);
+  border-radius: 0.55rem;
+  background: #f8fafc;
+  line-height: 1.05;
+}
+.pa-year-equation-part b {
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pa-year-equation-part small {
+  color: #64748b;
+  font-size: 0.6rem;
+  font-weight: 650;
+}
+.pa-year-equation-part[data-term='T1'] {
+  --pa-year-part: var(--pa-year-t1);
+}
+.pa-year-equation-part[data-term='T2'] {
+  --pa-year-part: var(--pa-year-t2);
+}
+.pa-year-equation-part[data-term='T3'] {
+  --pa-year-part: var(--pa-year-t3);
+}
+.pa-year-equation-part[data-term='recovery'] {
+  --pa-year-part: #16a34a;
+}
+.pa-year-equation-total {
+  border-left: 0;
+  background: var(--pa-year-soft);
+  color: var(--pa-year-ink);
+  box-shadow: inset 0 0 0 1px var(--pa-year-border);
+}
+.pa-year-equation-total small {
+  color: inherit;
+}
+
+.pa-year-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-year-highlights li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 650;
+  animation: pa-year-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
+}
+.pa-year-highlights li[data-tone='good'] {
+  background: #e6f1fb;
+  color: #0c447c;
+}
+.pa-year-highlights li[data-tone='below'] {
+  background: #fcebeb;
+  color: #791f1f;
+}
+.pa-year-highlights li[data-tone='gold'] {
+  background: #fdf0d2;
+  color: #633806;
+}
+
+@keyframes pa-year-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@keyframes pa-year-ring {
+  from {
+    stroke-dashoffset: var(--pa-year-ring-start);
+  }
+}
+@keyframes pa-year-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes pa-year-stretch {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pa-year-confetti {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--pa-confetti-angle)) translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--pa-confetti-angle)) translateY(calc(-1 * var(--pa-confetti-reach)))
+      rotate(240deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa-year,
+  .pa-year-ring-fill,
+  .pa-year-term-fill,
+  .pa-year-sum-part,
+  .pa-year-highlights li {
+    animation: none;
+  }
+  .pa-year-confetti {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .pa-year-cover {
+    gap: 0.75rem;
+    padding: 1rem 0.9rem;
+  }
+  .pa-year-ring {
+    width: 5.6rem;
+    height: 5.6rem;
+  }
+  .pa-year-ring-value strong {
+    font-size: 1.45rem;
+  }
+  .pa-year-title {
+    font-size: 1.15rem;
+  }
+  .pa-year-body {
+    padding-inline: 0.9rem;
+  }
+}
