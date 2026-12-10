@@ -673,10 +673,14 @@ const BulletinListV1 = memo(function BulletinListV1({
       className="pa-workspace-list"
     >
       {published.map((subject, index) => {
-        const outcome = subjectSituationV1(subject);
         // Below the minimum on this trimester: a soft red band runs from the icon to the mark.
         const mark = markOf(subject);
         const below = mark?.kind === 'score' && mark.meetsMinimum === false;
+        // On a trimester tab, "Em recuperação final" only where that trimester sends it there.
+        const situation = subjectSituationV1(subject);
+        const termTab = active !== 'REC' && active !== 'ANO';
+        const outcome =
+          termTab && subject.annualSituation === 'recovery-pending' && !below ? null : situation;
         // A Brilhante trimester (90%+) earns a gold seal in the Boletim, to collect, unless
         // any subject is red in that trimester; a missing seal is simply not shown.
         const brilliant =
