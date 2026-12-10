@@ -466,7 +466,8 @@ function ResultStopV1({
                     { width: `${share(part.value)}%`, '--pa-year-part': index } as CSSProperties
                   }
                 >
-                  {share(part.value) >= 13 ? mark.format(part.value) : null}
+                  {/* Inside only where it fits, even on the narrowest phone. */}
+                  {share(part.value) >= 18 ? mark.format(part.value) : null}
                 </span>
               ))}
               {minimum === null ? null : (
@@ -635,6 +636,7 @@ export function YearSummaryV1({
             seals={seals}
           />
           <li className="pa-year-stop pa-year-finish" data-band="result">
+            <YearFinishSceneV1 summit={verdict.tone === 'success'} />
             <span className="pa-year-sign" data-milestone="">
               {verdict.tone === 'success' ? (
                 <MountainSnow size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -642,7 +644,6 @@ export function YearSummaryV1({
                 <Tent size={15} strokeWidth={2.2} aria-hidden="true" />
               )}
             </span>
-            <YearFinishSceneV1 summit={verdict.tone === 'success'} />
           </li>
         </ol>
       </YearRoadV1>

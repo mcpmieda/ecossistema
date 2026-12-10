@@ -111,6 +111,36 @@
 .pa-year-scene-mid {
   fill: var(--pa-year-mid);
 }
+/* Pieces shared by the whole drawing: the pine's lit side, the faces in the light, snow, stones. */
+.pa-year-pine-light {
+  fill: white;
+  fill-opacity: 0.14;
+}
+.pa-year-scene-snow {
+  fill: #f8fafc;
+  fill-opacity: 0.85;
+}
+.pa-year--neutral .pa-year-scene-snow,
+.pa-year--failed .pa-year-scene-snow {
+  fill-opacity: 0.45;
+}
+.pa-year-scene-cloud {
+  fill: #fff7ec;
+  fill-opacity: 0.6;
+}
+.pa-year-stone-body {
+  fill: var(--pa-year-stone, rgb(255 255 255 / 0.22));
+}
+.pa-year-stone-light {
+  fill: none;
+  stroke: white;
+  stroke-opacity: 0.35;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+.pa-year-scene-shrub {
+  fill: var(--pa-year-near-pine);
+}
 .pa-year-scene-far-pines {
   fill: var(--pa-year-far-pine);
 }
@@ -308,8 +338,10 @@
   stroke: #e3e9f0;
   stroke-width: 1;
 }
+/* Above the drawing at the end, so the road runs unbroken to its last sign (the signs stay above). */
 .pa-year-road-svg {
   position: absolute;
+  z-index: 1;
   top: 0;
   left: 0.4rem;
   overflow: visible;
@@ -318,11 +350,12 @@
 .pa-year-road-pines {
   fill: var(--pa-year-page-pine);
 }
+/* Square ends: the road comes out of the result band straight, with no bump at the seam. */
 .pa-year-road-base,
 .pa-year-road-trail,
 .pa-year-road-lane {
   fill: none;
-  stroke-linecap: round;
+  stroke-linecap: butt;
 }
 .pa-year-road-base {
   stroke: #e1e7ef;
@@ -817,32 +850,36 @@
   border-radius: 3px;
 }
 
-/* The end of the road: the summit, or the camp. */
+/* The end of the road: the summit, or the camp, across the whole width; its sign stands where the
+   drawing's road starts (100 of its 120 units down), on the page road's lane. */
 .pa-year-finish {
   --pa-year-finish-back: #e1e8f4;
-  --pa-year-finish-mount: #7d9bcf;
+  --pa-year-finish-far: #c9d5ea;
+  --pa-year-finish-mount: #6f8fc6;
   --pa-year-finish-front: #3c5f9e;
   --pa-year-finish-pine: #2c4d84;
+  position: relative;
+  display: block;
 }
 .pa-year--success .pa-year-finish {
   --pa-year-finish-back: #dfece4;
-  --pa-year-finish-mount: #5c9a76;
+  --pa-year-finish-far: #c5dccf;
+  --pa-year-finish-mount: #4f8f6a;
   --pa-year-finish-front: #2f6b4f;
   --pa-year-finish-pine: #24563e;
 }
 .pa-year--failed .pa-year-finish {
   --pa-year-finish-back: #f1e3e3;
-  --pa-year-finish-mount: #b58585;
+  --pa-year-finish-far: #e5cfcf;
+  --pa-year-finish-mount: #a87777;
   --pa-year-finish-front: #7a3a44;
   --pa-year-finish-pine: #5c2a35;
 }
-.pa-year-finish-scene {
-  padding-top: 0.6rem;
-}
-/* Its sign stands where the scene's road comes in, at the foot of the drawing. */
 .pa-year-finish .pa-year-sign {
-  align-self: end;
-  margin-bottom: 0.1rem;
+  position: absolute;
+  top: calc(100% * 100 / 120 - 1.125rem);
+  left: calc(22px - 1.125rem);
+  margin: 0;
 }
 .pa-year-finish-scene svg {
   display: block;
@@ -853,8 +890,15 @@
 .pa-year-finish-back {
   fill: var(--pa-year-finish-back);
 }
+.pa-year-finish-far {
+  fill: var(--pa-year-finish-far);
+}
 .pa-year-finish-mount {
   fill: var(--pa-year-finish-mount);
+}
+.pa-year-finish-light {
+  fill: white;
+  fill-opacity: 0.16;
 }
 .pa-year-finish-snow {
   fill: white;
@@ -865,19 +909,23 @@
 .pa-year-finish-pines {
   fill: var(--pa-year-finish-pine);
 }
-.pa-year-finish-road,
-.pa-year-finish-lane {
-  fill: none;
-  stroke-linecap: round;
+.pa-year-finish .pa-year-stone-body {
+  fill: rgb(255 255 255 / 0.3);
 }
 .pa-year-finish-road {
-  stroke: #e1e7ef;
-  stroke-width: 7;
+  fill: #e1e7ef;
 }
 .pa-year-finish-lane {
+  fill: none;
   stroke: white;
   stroke-width: 1.2;
   stroke-dasharray: 4 5;
+}
+.pa-year-finish-grass {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 .pa-year-finish-flag line {
   stroke: #0f2747;
@@ -889,8 +937,21 @@
 .pa-year-finish-tent {
   fill: var(--pa-year-accent);
 }
+.pa-year-finish-tent-shade {
+  fill: color-mix(in srgb, var(--pa-year-accent) 70%, black);
+}
 .pa-year-finish-door {
-  fill: color-mix(in srgb, var(--pa-year-accent) 55%, black);
+  fill: color-mix(in srgb, var(--pa-year-accent) 35%, black);
+}
+.pa-year-finish-pole,
+.pa-year-finish-guy {
+  fill: none;
+  stroke: #0f2747;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+.pa-year-finish-guy {
+  stroke-opacity: 0.5;
 }
 .pa-year-finish-logs {
   stroke: #6b4a2b;
@@ -899,6 +960,9 @@
 }
 .pa-year-finish-fire {
   fill: #f59e0b;
+}
+.pa-year-finish-flame {
+  fill: #fde68a;
 }
 
 @keyframes pa-year-in {

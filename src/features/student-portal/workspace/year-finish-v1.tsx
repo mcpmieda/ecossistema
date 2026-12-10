@@ -1,92 +1,153 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { PineDefV1, PinesV1, roadV1, StoneV1, type PointV1, type TreeV1 } from './year-art-v1';
+
 /*
- * The end of the year's road, drawn in the same poster style as the cover: for an approved year the
- * road climbs to a snowy summit with the flag on top; otherwise it ends at a camp below the
- * mountain, a tent and its fire, where the climb starts again. Decoration of the last stop only:
- * every fact is already written in the cards above.
+ * The end of the year's road, drawn in the cover's poster style across the whole width: the road
+ * leaves the last sign (where the page's road ends) and, for an approved year, zigzags up to the
+ * snowy summit with the flag; otherwise it ends at a camp at the foot of the mountain, a tent and
+ * its fire, where the climb starts again. Decoration of the last stop only: every fact is already
+ * written in the cards above.
  */
-const PINE_V1 =
-  'M0 -40 L5 -29 L3 -29 L7.5 -18.5 L4.5 -18.5 L9 -6 L1.6 -6 L1.6 0 L-1.6 0 L-1.6 -6 L-9 -6 L-4.5 -18.5 L-7.5 -18.5 L-3 -29 L-5 -29 Z';
-const PINES_V1 = [
-  { x: 24, y: 104, scale: 0.62 },
-  { x: 40, y: 108, scale: 0.85 },
-  { x: 60, y: 105, scale: 0.5 },
-  { x: 262, y: 106, scale: 0.7 },
-  { x: 282, y: 109, scale: 0.95 },
-  { x: 92, y: 70, scale: 0.3 },
-  { x: 104, y: 68, scale: 0.26 },
-  { x: 236, y: 64, scale: 0.28 },
+const W = 340;
+const H = 120;
+/** Where the page's road meets the drawing: its lane, 22px in, at the sign's height. */
+const LANE_PX_V1 = 22;
+const ROAD_Y_V1 = 100;
+
+function useUnitsV1() {
+  const box = useRef<HTMLDivElement>(null);
+  const [units, setUnits] = useState(W / 380);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver !== 'function') return;
+    const measure = () => {
+      if (element.clientWidth) setUnits(W / element.clientWidth);
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, []);
+  return { box, units };
+}
+
+/** Behind the road: small on the far hills, a grove on the meadow's far edge. */
+const BACK_PINES_V1: TreeV1[] = [
+  { x: 96, y: 62, scale: 0.26 },
+  { x: 106, y: 60, scale: 0.22 },
+  { x: 146, y: 58, scale: 0.2 },
+  { x: 66, y: 97, scale: 0.6 },
+  { x: 82, y: 98, scale: 0.82 },
+  { x: 98, y: 97, scale: 0.52 },
 ];
+/** In front, on the right, where the road does not pass. */
+const FRONT_PINES_V1: TreeV1[] = [
+  { x: 310, y: 110, scale: 0.72 },
+  { x: 324, y: 114, scale: 1.04 },
+  { x: 338, y: 112, scale: 0.8 },
+];
+const GRASS_V1 = [120, 132, 176, 194, 214, 288, 298];
 
 export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
+  const id = useId().replaceAll(':', '');
+  const { box, units } = useUnitsV1();
+  const x0 = LANE_PX_V1 * units;
+  const waypoints: PointV1[] = summit
+    ? [
+        [x0, ROAD_Y_V1],
+        [x0 + 40, ROAD_Y_V1 + 3],
+        [150, 101],
+        [204, 92],
+        [236, 78],
+        [214, 64],
+        [238, 50],
+        [228, 36],
+        [246, 16],
+      ]
+    : [
+        [x0, ROAD_Y_V1],
+        [x0 + 40, ROAD_Y_V1 + 3],
+        [150, 103],
+        [208, 101],
+        [226, 101],
+      ];
+  const road = roadV1(waypoints, 14 * units, summit ? 1.2 : 6);
+  const peak: PointV1 = summit ? [248, 12] : [250, 36];
+  const mountain = summit
+    ? 'M 150 120 C 186 92 220 44 248 12 C 274 46 306 92 340 110 L 340 120 Z'
+    : 'M 168 120 C 196 98 222 64 250 36 C 274 64 300 96 332 120 Z';
+  const light = `M ${peak[0]} ${peak[1]} L ${summit ? 300 : 292} ${summit ? 78 : 92} L 340 120 L ${peak[0] + 6} 120 Z`;
+  const [px, py] = peak;
+  const snow = `M ${px} ${py - 0.5} L ${px + 12} ${py + 14} L ${px + 7} ${py + 12} L ${px + 3} ${py + 17} L ${px - 1} ${py + 12.5} L ${px - 5} ${py + 17} L ${px - 8} ${py + 12} L ${px - 13} ${py + 15} Z`;
   return (
-    <div className="pa-year-finish-scene" aria-hidden="true">
-      <svg viewBox="0 0 300 112" preserveAspectRatio="xMidYMax meet">
+    <div className="pa-year-finish-scene" ref={box} aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`}>
+        <defs>
+          <PineDefV1 id={id + 'pine'} />
+          <clipPath id={id + 'mount'}>
+            <path d={mountain} />
+          </clipPath>
+          <radialGradient id={id + 'glow'}>
+            <stop offset="0" stopColor="#fbbf24" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#fbbf24" stopOpacity="0" />
+          </radialGradient>
+        </defs>
         <path
           className="pa-year-finish-back"
-          d="M 0 112 L 0 72 C 40 58 80 54 128 64 C 170 72 200 46 240 50 C 268 53 288 60 300 62 L 300 112 Z"
+          d="M 0 120 L 0 74 C 40 60 84 56 132 66 C 172 74 196 50 236 54 C 270 57 312 64 340 66 L 340 120 Z"
         />
         <path
-          className="pa-year-finish-mount"
-          d={
-            summit
-              ? 'M 112 112 C 146 86 172 44 202 12 C 226 40 258 84 296 112 Z'
-              : 'M 132 112 C 158 90 178 62 204 40 C 226 62 252 90 284 112 Z'
-          }
+          className="pa-year-finish-far"
+          d="M 150 120 C 168 96 186 70 204 52 C 220 70 238 96 256 120 Z"
         />
-        <path
-          className="pa-year-finish-snow"
-          d={
-            summit
-              ? 'M 202 12 L 215 28 L 208 25 L 201 31 L 194 25 L 188 28 Z'
-              : 'M 204 40 L 214 52 L 208 50 L 203 55 L 198 50 L 193 52 Z'
-          }
-        />
+        <path className="pa-year-finish-mount" d={mountain} />
+        <path className="pa-year-finish-light" d={light} clipPath={`url(#${id}mount)`} />
+        <path className="pa-year-finish-snow" d={snow} clipPath={`url(#${id}mount)`} />
         <path
           className="pa-year-finish-front"
-          d="M 0 112 L 0 92 C 50 84 110 100 170 96 C 222 92 262 100 300 96 L 300 112 Z"
+          d="M 0 120 L 0 100 C 60 94 120 106 190 101 C 250 97 296 104 340 100 L 340 120 Z"
         />
-        {/* The road arrives from the left, as the page's road does. */}
+        <PinesV1 trees={BACK_PINES_V1} href={`#${id}pine`} className="pa-year-finish-pines" />
+        <path className="pa-year-finish-road" d={road.band} />
+        <path className="pa-year-finish-lane" d={road.lane} />
+        {road.stones.map((stone) => (
+          <StoneV1 key={`${stone.x.toFixed(0)}-${stone.y.toFixed(0)}`} {...stone} />
+        ))}
         <path
-          className="pa-year-finish-road"
-          d={
-            summit
-              ? 'M -4 106 C 60 104 110 90 150 74 C 170 66 186 40 202 14'
-              : 'M -4 106 C 60 104 120 100 186 98'
-          }
-        />
-        <path
-          className="pa-year-finish-lane"
-          d={
-            summit
-              ? 'M -4 106 C 60 104 110 90 150 74 C 170 66 186 40 202 14'
-              : 'M -4 106 C 60 104 120 100 186 98'
-          }
+          className="pa-year-finish-grass"
+          d={GRASS_V1.map((x) => `M ${x} 112 l -2 -4 M ${x} 112 l 0 -5 M ${x} 112 l 2.2 -3.6`).join(
+            ' ',
+          )}
         />
         {summit ? (
           <g className="pa-year-finish-flag">
-            <line x1="202" x2="202" y1="12" y2="-6" />
-            <path d="M 202 -6 l 14 4.5 l -14 4.5 Z" />
+            <line x1={px} x2={px} y1={py} y2={py - 16} />
+            <path d={`M ${px} ${py - 16} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`} />
           </g>
         ) : (
           <g>
-            <path className="pa-year-finish-tent" d="M 176 100 L 200 68 L 224 100 Z" />
-            <path className="pa-year-finish-door" d="M 200 68 L 193 100 L 207 100 Z" />
-            <path className="pa-year-finish-logs" d="M 232 101 L 246 97 M 232 97 L 246 101" />
+            {/* The tent: a lit side, a side in the shade, the door, its poles and guy lines. */}
+            <path className="pa-year-finish-guy" d="M 230 76 L 214 102 M 254 76 L 272 102" />
+            <path className="pa-year-finish-tent" d="M 218 102 L 242 72 L 268 102 Z" />
+            <path className="pa-year-finish-tent-shade" d="M 218 102 L 242 72 L 238 102 Z" />
+            <path className="pa-year-finish-door" d="M 242 72 L 236 102 L 249 102 Z" />
+            <path className="pa-year-finish-pole" d="M 242 72 L 242 68" />
+            {/* The fire: its glow, logs crossed, two flames and the stones round it. */}
+            <circle cx="290" cy="98" r="18" fill={`url(#${id}glow)`} />
+            <path className="pa-year-finish-logs" d="M 282 103 L 298 98 M 282 98 L 298 103" />
             <path
               className="pa-year-finish-fire"
-              d="M 239 97 C 234 93 236 87 240 84 C 240 88 244 89 243 93 C 245 92 245 90 245 89 C 248 92 246 96 243 97 Z"
+              d="M 290 100 C 284 96 286 89 290 85 C 290 89 295 90 294 95 C 296 94 296 92 296 91 C 299 94 297 99 293 100 Z"
             />
+            <path
+              className="pa-year-finish-flame"
+              d="M 290 100 C 288 98 288 95 290 93 C 290 95 292 96 292 98 Z"
+            />
+            <StoneV1 x={280} y={104} r={2.4} />
+            <StoneV1 x={300} y={104} r={2.2} />
           </g>
         )}
-        <g className="pa-year-finish-pines">
-          {PINES_V1.map((pine) => (
-            <path
-              key={`${pine.x}-${pine.y}`}
-              d={PINE_V1}
-              transform={`translate(${pine.x} ${pine.y}) scale(${pine.scale})`}
-            />
-          ))}
-        </g>
+        <PinesV1 trees={FRONT_PINES_V1} href={`#${id}pine`} className="pa-year-finish-pines" />
       </svg>
     </div>
   );

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { PineDefV1 } from './year-art-v1';
 
 /*
  * The road of the year: it runs down the left of the page from one stop to the next (each element
@@ -12,9 +13,6 @@ const GUTTER_V1 = 44;
 const LANE_X_V1 = 22;
 const BEND_V1 = 11;
 
-/** A pine 16px tall, its foot at (0, 0). */
-const PINE_V1 =
-  'M0 -16 L2 -11.6 L1.2 -11.6 L3 -7.4 L1.8 -7.4 L3.6 -2.4 L0.6 -2.4 L0.6 0 L-0.6 0 L-0.6 -2.4 L-3.6 -2.4 L-1.8 -7.4 L-3 -7.4 L-1.2 -11.6 L-2 -11.6 Z';
 /** Beside each stretch, on the side its bend leaves free: one pine and a smaller one above it. */
 function pinesV1(stops: readonly number[]) {
   let from = 0;
@@ -25,8 +23,8 @@ function pinesV1(stops: readonly number[]) {
     from = to;
     return tall
       ? [
-          { x, y: middle + 10, scale: 1 },
-          { x: x + (index % 2 ? 3 : -2), y: middle - 14, scale: 0.7 },
+          { x, y: middle + 10, scale: 0.42 },
+          { x: x + (index % 2 ? 3 : -2), y: middle - 14, scale: 0.3 },
         ]
       : [];
   });
@@ -60,6 +58,7 @@ function roadPathV1(stops: readonly number[]): string {
 }
 
 export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
+  const pine = useId().replaceAll(':', '') + 'pine';
   const box = useRef<HTMLDivElement>(null);
   const road = useRef<SVGPathElement>(null);
   const trail = useRef<SVGPathElement>(null);
@@ -173,12 +172,15 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
           viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
           aria-hidden="true"
         >
+          <defs>
+            <PineDefV1 id={pine} />
+          </defs>
           <g className="pa-year-road-pines">
-            {pinesV1(shape.stops).map((pine) => (
-              <path
-                key={`${pine.x}-${pine.y.toFixed(1)}`}
-                d={PINE_V1}
-                transform={`translate(${pine.x} ${pine.y.toFixed(1)}) scale(${pine.scale})`}
+            {pinesV1(shape.stops).map((tree) => (
+              <use
+                key={`${tree.x}-${tree.y.toFixed(1)}`}
+                href={`#${pine}`}
+                transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale})`}
               />
             ))}
           </g>
