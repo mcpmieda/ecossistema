@@ -4,6 +4,13 @@ import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { requestAssessmentNamesV1 } from './assessment-names-client-v1';
+import type { AssessmentNamesResponseV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
+
+/** A request that never throws: a network failure reads as unavailable. */
+const askV1 = (
+  input: Parameters<typeof requestAssessmentNamesV1>[0],
+): Promise<AssessmentNamesResponseV1> =>
+  requestAssessmentNamesV1(input).catch(() => ({ contractVersion: 1, state: 'unavailable' }));
 
 type StateV1 =
   | { phase: 'loading' }
@@ -34,7 +41,7 @@ function RegimentLimitEditorV1({
   const load = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
-    const response = await requestAssessmentNamesV1({
+    const response = await askV1({
       contractVersion: 1,
       operation: 'read',
       year,
@@ -60,7 +67,7 @@ function RegimentLimitEditorV1({
     if ('saved' in state && state.saved === value) return;
     busy.current = true;
     setState({ phase: 'saving', saved: value });
-    const response = await requestAssessmentNamesV1({
+    const response = await askV1({
       contractVersion: 1,
       operation: 'save-regiment',
       year,

@@ -4,8 +4,8 @@ import { GRADEBOOK_CURRENT_TABLES_V1 } from '../../server/gradebook/recovery/cur
 /** Exact Gradebook catalog after the existing foundation and the cross-module identity migration. */
 const STUDENT_IDENTITY_GRADEBOOK_CATALOG_V1 = {
   tables: 21,
-  columns: 132,
-  constraints: 127,
+  columns: 133,
+  constraints: 128,
   indexes: 45,
   foreignKeys: 36,
   sequences: 8,
