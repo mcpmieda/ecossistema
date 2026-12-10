@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Chip } from '@heroui/react/chip';
 import {
   CircleAlert,
@@ -125,6 +125,67 @@ function useRevealV1() {
     return () => stops.disconnect();
   }, []);
   return list;
+}
+
+/**
+ * The year is the page: it reaches out to the sheet's edges and up to its top, behind the bar of
+ * disciplines, which stands on its sky. Read off where the page lays the section out (offsets, so
+ * a slide in progress does not count). Without layout nothing reaches out.
+ */
+type ReachV1 = { top: number; left: number; right: number; radius: string };
+function useSheetReachV1() {
+  const section = useRef<HTMLElement>(null);
+  const [reach, setReach] = useState<ReachV1 | null>(null);
+  useLayoutEffect(() => {
+    const box = section.current?.parentElement;
+    const sheet = box?.closest<HTMLElement>('.pa-shell-content');
+    if (!box || !sheet || typeof ResizeObserver !== 'function') return;
+    const measure = () => {
+      let top = sheet.clientTop;
+      let left = sheet.clientLeft;
+      let node: Element | null = box;
+      while (node instanceof HTMLElement && node !== sheet) {
+        top += node.offsetTop;
+        left += node.offsetLeft;
+        node = node.offsetParent;
+        if (node instanceof HTMLElement && node !== sheet) {
+          top += node.clientTop;
+          left += node.clientLeft;
+        }
+      }
+      if (node !== sheet) return;
+      // Offsets are whole pixels: half a pixel more on each side covers the sheet's edge exactly.
+      const next = {
+        top,
+        left: left + 0.5,
+        right: sheet.offsetWidth - left - box.offsetWidth + 0.5,
+        radius: getComputedStyle(sheet).borderTopLeftRadius,
+      };
+      setReach((last) =>
+        last &&
+        last.top === next.top &&
+        last.left === next.left &&
+        last.right === next.right &&
+        last.radius === next.radius
+          ? last
+          : next,
+      );
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(sheet);
+    sizes.observe(box);
+    return () => sizes.disconnect();
+  }, []);
+  const style = reach
+    ? ({
+        '--pa-year-reach-top': `${reach.top}px`,
+        '--pa-year-reach-left': `${reach.left}px`,
+        '--pa-year-reach-right': `${reach.right}px`,
+        '--pa-year-sheet-radius': reach.radius,
+      } as CSSProperties)
+    : undefined;
+  return { section, sky: reach?.top ?? 0, style };
 }
 
 const BAND_CHIP_V1: Record<PartialBandV1, 'warning' | 'accent' | 'danger'> = {
@@ -580,8 +641,14 @@ export function YearSummaryV1({
       0,
     );
   const stops = useRevealV1();
+  const reach = useSheetReachV1();
   return (
-    <section className={'pa-year pa-year--' + verdict.tone} aria-labelledby="pa-year-title">
+    <section
+      ref={reach.section}
+      className={'pa-year pa-year--' + verdict.tone}
+      style={reach.style}
+      aria-labelledby="pa-year-title"
+    >
       <header className="pa-year-cover">
         <YearLandscapeV1
           peaks={TERMS_V1.map((term) => ({
@@ -592,6 +659,7 @@ export function YearSummaryV1({
           }))}
           summit={verdict.tone === 'success'}
           night={verdict.tone !== 'success'}
+          sky={reach.sky}
         />
         <div className="pa-year-ground">
           <div className="pa-year-verdict">

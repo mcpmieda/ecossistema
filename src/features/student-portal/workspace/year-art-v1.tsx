@@ -5,6 +5,15 @@
  */
 export type PointV1 = readonly [number, number];
 
+/**
+ * Where the page's road runs, in pixels from the page's left edge: its gutter starts 0.4rem in and
+ * the lane is 22px into it. The cover's road comes down to it and the finish's road leaves from it.
+ */
+export function roadLanePxV1() {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return 0.4 * rem + 22;
+}
+
 /** A pine 40 tall with its foot at (0, 0): five tiers of drooping branches and a trunk. */
 const PINE_SHADE_V1 =
   'M0 -40 C1 -37 3 -34 5 -32 L2.6 -32 C4 -29 6.5 -26 8.5 -24 L4.6 -24 C6.5 -21 9 -17.5 11 -15.5 L6.4 -15.5 C8.5 -12 11.5 -8.5 13.5 -6.5 L1.8 -6.5 L1.8 0 L-1.8 0 L-1.8 -6.5 L-13.5 -6.5 C-11.5 -8.5 -8.5 -12 -6.4 -15.5 L-11 -15.5 C-9 -17.5 -6.5 -21 -4.6 -24 L-8.5 -24 C-6.5 -26 -4 -29 -2.6 -32 L-5 -32 C-3 -34 -1 -37 0 -40 Z';

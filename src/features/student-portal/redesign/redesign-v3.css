@@ -127,10 +127,14 @@
 .pa3-panel--grades .pa-workspace-nav-surface {
   display: none;
 }
-/* Inside the white sheet: only this stage's content moves; the sheet and the cover stay still. */
+/* Inside the white sheet: only this stage's content moves; the sheet and the cover stay still. The
+   sheet cuts what goes past its edges (a slide, a drawing that runs on to the foot of the page), so
+   a page can be drawn out to them without the page growing. */
 .pa3-stage {
   position: relative;
-  overflow-x: clip;
+}
+.pa3-app .pa-shell--with-hero .pa-shell-content {
+  overflow: clip;
 }
 /* The content not on screen stays laid out but invisible and out of the flow, so switching only
    slides (no first layout in the middle of the move) and it never takes space or focus. */

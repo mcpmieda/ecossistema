@@ -1089,11 +1089,14 @@ function SubjectHeaderV1({
   subjects,
   onSubjectChange,
   onBack,
+  result,
 }: Readonly<{
   subject: SubjectV1;
   subjects: readonly SubjectV1[];
   onSubjectChange: (id: number) => void;
   onBack: () => void;
+  /** Shows the official result chip; the year view tells it on its own cover. */
+  result: boolean;
 }>) {
   // Keep the chosen discipline in view inside the bar (inline only, so the page itself never
   // scrolls). On mount the panel is still being revealed and HeroUI's scroll shadow measures after
@@ -1127,7 +1130,7 @@ function SubjectHeaderV1({
     };
   }, [subject.subjectId]);
   // Only an official result earns a chip here; "Em curso" lives under the class in the hero.
-  const official = subjectSituationV1(subject);
+  const official = result ? subjectSituationV1(subject) : null;
   return (
     <div className="pa-subject-head">
       <h2 className="pa-visually-hidden" tabIndex={-1}>
@@ -1783,6 +1786,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                 // Switching subjects keeps the trimester being read.
                 onSubjectChange={changeSubject}
                 onBack={() => goArea({ area: 'summary', subjectId: selectedSubject.subjectId })}
+                result={!yearView}
               />
               {/* Only the body slides between disciplines; the header above stays. */}
               <div className="pa-slide-stage" ref={subjectStage.stage}>
@@ -1793,23 +1797,21 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                   className={subjectSlide ? 'pa-slide-in pa-slide-in--' + subjectSlide : undefined}
                 >
                   {yearView ? (
-                    <div className="pa-subject-body">
-                      <YearSummaryV1
-                        subject={selectedSubject}
-                        year={data.profile.link.academicYear}
-                        minimum={yearMinimumV1(subjects)}
-                        sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                        assessmentSealed={(period, partial) =>
-                          earnsAssessmentSealV1(
-                            subjects,
-                            selectedSubject,
-                            period,
-                            partial,
-                            data.endedPeriods,
-                          )
-                        }
-                      />
-                    </div>
+                    <YearSummaryV1
+                      subject={selectedSubject}
+                      year={data.profile.link.academicYear}
+                      minimum={yearMinimumV1(subjects)}
+                      sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                      assessmentSealed={(period, partial) =>
+                        earnsAssessmentSealV1(
+                          subjects,
+                          selectedSubject,
+                          period,
+                          partial,
+                          data.endedPeriods,
+                        )
+                      }
+                    />
                   ) : (
                     <SubjectV1View
                       subject={selectedSubject}
