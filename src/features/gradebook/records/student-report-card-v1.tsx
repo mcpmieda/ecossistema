@@ -75,11 +75,15 @@ function qrDrawingV1(value: string) {
 }
 /** The screen's QR is the same on every card: drawn once. */
 let sampleQrV1: ReturnType<typeof qrDrawingV1> | undefined;
+function sampleQrDrawingV1() {
+  sampleQrV1 ??= qrDrawingV1(SAMPLE_QR_V1);
+  return sampleQrV1;
+}
 
 /** The QR drawn as vectors, sharp at any size on paper. */
 function ReportQrV1({ value }: Readonly<{ value: string }>) {
   const { size, layers } = useMemo(
-    () => (value === SAMPLE_QR_V1 ? (sampleQrV1 ??= qrDrawingV1(value)) : qrDrawingV1(value)),
+    () => (value === SAMPLE_QR_V1 ? sampleQrDrawingV1() : qrDrawingV1(value)),
     [value],
   );
   return (
