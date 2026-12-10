@@ -260,14 +260,15 @@ function markUnavailableV9<T>(unavailable: boolean, slots: T[], slot: T) {
   if (unavailable) slots.push(slot);
 }
 
-/** An erased qualitative column: empty maximum, and no name or value, read or unreadable. */
+/** An erased qualitative column: empty maximum or the template's `*` (a column not in use), and no
+ * name (only its order number) or value, read or unreadable. */
 function columnErasedV9(
   maximumState: string,
   nameState: { present: boolean; unavailable: boolean },
   values: { observed: boolean; unavailable: boolean },
 ) {
   return (
-    maximumState === 'ambiguous-empty' &&
+    (maximumState === 'ambiguous-empty' || maximumState === 'ambiguous-marker') &&
     !nameState.present &&
     !nameState.unavailable &&
     !values.observed &&
@@ -306,14 +307,13 @@ function definitionSnapshotV1(sheet: GradeSheetRecognition): DefinitionSnapshotV
     const nameState = qualitativeNameState(qualitative);
     const values = qualitativeValueEvidence(sheet, source.studentValueColumn);
 
+    // A truly erased qualitative column never enters the canonical payload, and nothing of it
+    // counts as unread: the server retires the activity it held, with its grades.
+    if (columnErasedV9(maximumState, nameState, values)) continue;
+
     markUnavailableV9(maximumUnavailable, unavailableMaximumSlots, slot);
     markUnavailableV9(nameState.unavailable, unavailableDescriptionSlots, slot);
     markUnavailableV9(values.unavailable, unavailableValueSlots, slot);
-
-    const deleted = columnErasedV9(maximumState, nameState, values);
-
-    // A truly erased qualitative column never enters the canonical payload.
-    if (deleted) continue;
 
     const maximumValue = maximum(qualitative);
     const label = description(qualitative);

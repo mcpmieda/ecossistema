@@ -22,7 +22,7 @@ A unidade acadêmica de escrita e idempotência foi homologada na #613. Atualiza
 
 `GET/POST /api/gradebook/import-diagnostics` usa `gradebook.importacao_diagnostico` e resolve identificação do aluno por turma/vínculo/cadastro. A última observação de arquivo/ano substitui as ocorrências anteriores, conforme #629/#862; diagnósticos resolvidos e seus tratamentos humanos não permanecem como registros órfãos. A Auditoria monta somente a leitura desse estado corrente.
 
-A fotografia persistida e a apresentação operacional do preflight retêm apenas achados acionáveis para o usuário: `blocking-error` e o warning `above-maximum`. Avisos técnicos/esperados como recuperação sem resultado calculado salvo e máximo qualitativo `*` continuam existindo internamente para preservação/normalização fail-safe, mas não poluem a Auditoria nem a lista de avisos para revisar; nenhum deles altera fatos acadêmicos por si só.
+A fotografia persistida e a apresentação operacional do preflight retêm apenas achados acionáveis para o usuário: `blocking-error` e o warning `above-maximum`. Avisos técnicos/esperados como recuperação sem resultado calculado salvo e máximo qualitativo `*` continuam existindo internamente para preservação/normalização fail-safe, mas não poluem a Auditoria nem a lista de avisos para revisar; nenhum deles altera fatos acadêmicos por si só. A exceção é a coluna com `*` sem nome nem nota: é uma coluna sem uso, e a importação retira a atividade antiga desse lugar (BN-DEC-069).
 
 ## Provedor não é modelo de dados
 

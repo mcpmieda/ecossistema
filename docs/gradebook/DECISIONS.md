@@ -1131,3 +1131,28 @@ Centro. O resto continua.
   (`20261209230533`) e `gradebook-simplified/0030` (`20261209230548`).
 - O Portal usa o limite novo a partir da próxima publicação das notas.
 - Uma sala ao vivo aberta durante o deploy perde as cadeiras de quem já estava nela.
+
+## BN-DEC-069 - Coluna de atividade com `*` e sem uso apaga a atividade antiga
+
+**Data:** 2026-12-10. **Origem:** pedido do responsável em 10/12/2026 (PR #1644), depois de um
+aluno aparecer como aprovado direto com o III trimestre maior que o AM da planilha.
+
+**Substitui**: na BN-DEC-038, só a leitura do `*` no máximo de uma coluna sem nome e sem nota. O
+resto continua: campo que não pôde ser lido preserva o dado anterior.
+
+**Decisão.**
+- O modelo das planilhas marca com `*` o máximo das colunas de atividade sem uso. Uma coluna com
+  `*` no máximo, sem nome próprio (só o número de ordem) e sem nenhuma nota é uma coluna apagada:
+  a importação retira a atividade que o banco tinha nesse lugar, com as notas.
+- Um `*` numa coluna com nome ou com alguma nota continua sendo máximo não lido: o banco preserva
+  o que havia.
+
+**Contratos alterados:** nenhum campo; muda só a semântica do `*` sem nome nem nota no
+`import-persistence-transport-v9` (sai da lista `unavailableMaximumSlots`).
+
+**Consequências.**
+- Comprovação de 10/12/2026: as 18 planilhas de 2026 comparadas com a produção; o trimestre
+  calculado bate com o AM em todos os alunos ativos, exceto onde uma atividade antiga com `*` na
+  planilha seguia no banco (4 atividades; 2 mudavam notas). O leitor do importador, rodado nas
+  mesmas planilhas antes e depois, só passa a retirar essas 4; as colunas em uso ficam iguais.
+- Os dados corrigem-se reimportando a planilha afetada; não há correção manual no banco.

@@ -164,6 +164,32 @@ describe('authoritative import snapshot #862', () => {
     );
   });
 
+  it('retires a column the template marks with * when it has no name or grade', () => {
+    const value = result();
+    const sheet = value.summary.gradeSheets[0] as unknown as {
+      assessmentDefinitions: Array<Record<string, unknown>>;
+      snapshotCellsV8: Record<string, unknown>;
+    };
+    const activity = sheet.assessmentDefinitions[2]!;
+    const provenance = { sheetName: '6A1º', cellAddress: 'AA3' };
+    activity.maximumConfiguration = { state: 'ambiguous-marker', rawValue: '*', provenance };
+    // The template's header of an unused column is only its order number.
+    activity.name = { state: 'unrecognized', rawValue: 1, provenance };
+
+    const erased = createGradebookCanonicalImportRequestV9(value);
+    if (erased.operation !== 'persist-notas') throw new Error('notes expected');
+    const t1 = erased.ofertas[0]!.trimestres[0];
+    expect(t1.instrumentos.map(([slot]) => slot)).toEqual([1, 2, 3]);
+    expect(t1.unavailableMaximumSlots).not.toContain(11);
+    expect(t1.unavailableDescriptionSlots).not.toContain(11);
+
+    // A grade under the * keeps the column: its maximum is the one that could not be read.
+    sheet.snapshotCellsV8.AA5 = 4;
+    const graded = createGradebookCanonicalImportRequestV9(value);
+    if (graded.operation !== 'persist-notas') throw new Error('notes expected');
+    expect(graded.ofertas[0]!.trimestres[0].unavailableMaximumSlots).toContain(11);
+  });
+
   it('rejects unavailable-definition lists without snapshot version', () => {
     const request = createGradebookCanonicalImportRequestV9(result());
     if (request.operation !== 'persist-notas') throw new Error('notes expected');
