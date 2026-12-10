@@ -116,8 +116,9 @@
   stroke-dasharray: 5 5;
 }
 .pa-year-scene-minimum {
-  stroke: rgb(255 255 255 / 0.5);
-  stroke-width: 1;
+  stroke: rgb(255 255 255 / 0.85);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
 }
 .pa-year-scene-flag line {
   stroke: white;
@@ -133,10 +134,19 @@
 }
 .pa-year-scene-minimum-label {
   position: absolute;
-  translate: -50% -115%;
-  font-size: 0.62rem;
-  font-weight: 700;
-  opacity: 0.8;
+  right: 0.85rem;
+  bottom: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.pa-year-scene-minimum-label line {
+  stroke: rgb(255 255 255 / 0.85);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
 }
 .pa-year-scene-label {
   position: absolute;

@@ -169,12 +169,12 @@ export function YearLandscapeV1({
         ))}
       </svg>
       {minimumY === null ? null : (
-        // Above the first valley, where no peak's label ever stands.
-        <span
-          className="pa-year-scene-minimum-label"
-          style={{ left: `${(135 / W) * 100}%`, top: `${(minimumY / H) * 100}%` }}
-        >
-          mínimo
+        // The key of the dashed line, on the near ground where no label ever stands.
+        <span className="pa-year-scene-minimum-label">
+          <svg width="22" height="4" aria-hidden="true">
+            <line x1="0" x2="22" y1="2" y2="2" />
+          </svg>
+          mínimo 60%
         </span>
       )}
       {tops.map((top) => (
