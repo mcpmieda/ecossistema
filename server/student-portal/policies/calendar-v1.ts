@@ -7,7 +7,8 @@ import {
 import { periodV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   annualTotalV1,
-  approvedEarlyV1,
+  earlyResultV1,
+  regimentLimitOfV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -22,6 +23,7 @@ import {
   disclosurePairPlanV1,
   finalPlanV1,
   nextAccessChangeV1,
+  periodPlanV1,
   periodStartV1,
   type AccessPlanV1,
 } from '../../../shared/student-portal-contracts/access-schedule-v1';
@@ -191,9 +193,10 @@ export function periodDisclosureV1(
   if (!Number.isFinite(now.getTime())) throw new Error('student-portal-clock-invalid');
   const calendar = value.calendar;
   const disclosure = calendar.disclosure;
-  if (disclosure.mode === 'agenda') {
-    // Aba Notas: only the period's own switch and schedule decide.
-    const plan = disclosure.periods[period];
+  if (disclosure.mode === 'agenda' || period.startsWith('REC')) {
+    // Aba Notas: only the period's own switch and schedule decide; the recoveries follow the
+    // Resultado anual's (owner decision of 09/12/2026).
+    const plan = periodPlanV1(value, period);
     if (accessOpenAtV1(plan, now.getTime())) return 'allowed';
     return nextAccessChangeV1(plan, now.getTime(), true) !== null ? 'not-yet' : 'disabled';
   }
@@ -329,6 +332,18 @@ export function mayDiscloseFinalV1(
   );
 }
 
+/** The annual situation the student sees: all of it once final; before that, the result before
+ * the recoveries with the 3º trimestre, except the regimento's, which "Antes da recuperação" alone
+ * shows, whatever trimester is shown (owner, 09/12/2026). */
+function profileSituationV1(
+  situation: SelfResponseV1['profile']['annualSituation'],
+  shows: { readonly final: boolean; readonly beforeRecovery: boolean; readonly withT3: boolean },
+) {
+  if (situation === undefined || shows.final) return situation;
+  if (situation === 'failed-repeat') return shows.beforeRecovery ? situation : undefined;
+  return shows.withT3 ? earlyAnnualSituationV1(situation) : undefined;
+}
+
 /** Filters an already published projection; it never promotes an unpublished academic fact. */
 export function applyPublishedVisibilityV1(
   input: SelfResponseV1,
@@ -380,21 +395,25 @@ export function applyPublishedVisibilityV1(
         })
         .filter((subject) => subject.periods.length > 0)
     : [];
-  const { annualSituation: ownSituation, ...profile } = projection.profile;
+  const { annualSituation: ownSituation, regimentLimit, ...profile } = projection.profile;
   const annualSituation =
     accessOn && projection.profile.academicState !== 'assisted'
-      ? shown(ownSituation, earlyAnnualSituationV1)
+      ? profileSituationV1(ownSituation, {
+          final,
+          beforeRecovery: value.calendar.finalWithT3 === true,
+          withT3: early,
+        })
       : undefined;
   let result = projection.profile.result;
   if (projection.profile.academicState === 'assisted') result = 'not-applicable';
-  else if (!(final && accessOn))
-    result = approvedEarlyV1(annualSituation) ? 'approved' : 'in-progress';
+  else if (!(final && accessOn)) result = earlyResultV1(annualSituation);
   return selfResponseV1.parse({
     ...projection,
     state: subjects.length > 0 ? 'ready' : 'no-publication',
     profile: {
       ...profile,
       ...(annualSituation === undefined ? {} : { annualSituation }),
+      ...regimentLimitOfV1(annualSituation, regimentLimit),
       result,
     },
     subjects,

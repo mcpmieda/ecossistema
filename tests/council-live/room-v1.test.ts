@@ -79,8 +79,10 @@ async function sitting(extra: Partial<RuntimeEnv> = {}, year?: number) {
   const room = async () => (await command({ operation: 'state', code })).body.room;
   const show = (studentId: number, counted = NONE, votable = true) =>
     command({ operation: 'show', code, card: card(studentId), votable, counted });
-  const hand = (studentId: number, change: { approve: number; reject: number }) =>
-    command({ operation: 'hand', code, classId: 10, studentId, change });
+  const unknown = (studentId: number, choice: 'approve' | 'reject') =>
+    command({ operation: 'unknown', code, classId: 10, studentId, choice });
+  const drop = (studentId: number, n: number) =>
+    command({ operation: 'unknown-drop', code, classId: 10, studentId, n });
   const reveal = () => command({ operation: 'reveal', code });
   const clear = (classId: number, studentId?: number) =>
     command({ operation: 'clear', code, classId, studentId });
@@ -88,7 +90,21 @@ async function sitting(extra: Partial<RuntimeEnv> = {}, year?: number) {
     (await room()).participants.find((person) => person.name === name)!.id;
   const voter = async (name: string, votes: boolean) =>
     command({ operation: 'voter', code, participantId: await idOf(name), votes });
-  return { code, command, call, phone, room, show, hand, reveal, clear, idOf, voter, session };
+  return {
+    code,
+    command,
+    call,
+    phone,
+    room,
+    show,
+    unknown,
+    drop,
+    reveal,
+    clear,
+    idOf,
+    voter,
+    session,
+  };
 }
 
 describe('Conselho ao vivo', () => {
@@ -154,10 +170,9 @@ describe('Conselho ao vivo', () => {
         result: { approve: 1, reject: 1 },
         tiebreak: null,
       });
-    // Shown, the vote is closed: no phone changes its vote, no tap by hand.
+    // Shown, the vote is closed to the phones: none changes its vote.
     expect((await ana.vote(1, 'reject')).status).toBe(409);
-    expect((await live.hand(1, { approve: 1, reject: 0 })).status).toBe(409);
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, hand: NONE });
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, unknown: [] });
 
     // Another student and back: it comes back shown and closed, nothing counted twice.
     await live.show(2);
@@ -172,7 +187,7 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).tally).toMatchObject({
       approve: 1,
       reject: 1,
-      hand: NONE,
+      unknown: [],
       revealed: true,
     });
     expect((await bia.vote(1, 'approve')).status).toBe(409);
@@ -229,13 +244,13 @@ describe('Conselho ao vivo', () => {
     expect((await davi.vote(1, 'approve', true)).status).toBe(409);
     expect((await davi.seat()).seat).toMatchObject({ tiebreak: 'reject', tiebreakMine: true });
     expect((await eva.seat()).seat.tiebreakMine).toBe(false);
-    // Another student and back: the tie-break comes back as it was, never as a vote by hand.
+    // Another student and back: the tie-break comes back as it was, never as a vote of the Centro.
     await live.show(2);
     await live.show(1, { approve: 1, reject: 2 });
     expect((await live.room()).tally).toMatchObject({
       approve: 1,
       reject: 2,
-      hand: NONE,
+      unknown: [],
       tiebreak: 'reject',
       revealed: true,
     });
@@ -267,50 +282,57 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 1, tiebreak: 'approve' });
   });
 
-  it('adds the coordinator’s taps to the phones, each tap one vote, until the result is shown', async () => {
+  it("adds the Centro's votes to the phones', each one a vote, also after the result is shown", async () => {
     const live = await sitting();
     const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    expect((await live.hand(1, { approve: 2, reject: 0 })).status).toBe(200);
+    expect((await live.unknown(1, 'approve')).status).toBe(200);
+    expect((await live.unknown(1, 'approve')).status).toBe(200);
     await ana.vote(1, 'reject');
+    // They count among who voted, for the phones too.
     expect((await live.room()).tally).toMatchObject({
       approve: 2,
       reject: 1,
-      hand: { approve: 2, reject: 0 },
+      voted: 3,
+      voters: 3,
+      unknown: [
+        { n: 1, choice: 'approve' },
+        { n: 2, choice: 'approve' },
+      ],
       revealed: false,
     });
-    // Two quick taps are two votes, whatever the screen knew when it sent them.
-    await Promise.all([
-      live.hand(1, { approve: 1, reject: 0 }),
-      live.hand(1, { approve: 1, reject: 0 }),
-    ]);
+    expect((await ana.seat()).seat).toMatchObject({ voted: 3, voters: 3, result: null });
+    // Two quick taps are two votes.
+    await Promise.all([live.unknown(1, 'approve'), live.unknown(1, 'approve')]);
     expect((await live.room()).tally).toMatchObject({ approve: 4, reject: 1 });
-    expect((await ana.seat()).seat.result).toBeNull();
-    // A tap for a student no longer shown is refused, not given to the one shown.
-    expect((await live.hand(2, { approve: 1, reject: 0 })).status).toBe(409);
-    // Near the top, coming back gives the same counts.
-    await live.hand(1, { approve: 94, reject: 0 });
-    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1 });
+    // A vote for a student no longer shown is refused, not given to the one shown.
+    expect((await live.unknown(2, 'approve')).status).toBe(409);
+    // One given by mistake goes by its number; one already gone is no failure.
+    expect((await live.drop(1, 1)).status).toBe(200);
+    expect((await live.drop(1, 1)).status).toBe(200);
+    expect((await live.room()).tally).toMatchObject({ approve: 3, reject: 1, voted: 4 });
     await live.reveal();
-    expect((await ana.seat()).seat.result).toEqual({ approve: 98, reject: 1 });
-    expect((await live.hand(1, { approve: 1, reject: 0 })).status).toBe(409);
+    expect((await ana.seat()).seat.result).toEqual({ approve: 3, reject: 1 });
+    // After the result too: someone without a phone, or a tie without a director.
+    expect((await live.unknown(1, 'reject')).status).toBe(200);
+    expect((await ana.seat()).seat.result).toEqual({ approve: 3, reject: 2 });
     await live.show(2);
-    await live.show(1, { approve: 98, reject: 1 });
-    expect((await live.room()).tally).toMatchObject({ approve: 98, reject: 1, revealed: true });
+    await live.show(1, { approve: 3, reject: 2 });
+    expect((await live.room()).tally).toMatchObject({ approve: 3, reject: 2, revealed: true });
   });
 
-  it('shows a vote counted by hand alone, and nothing without any vote', async () => {
+  it("shows the Centro's vote alone, and nothing without any vote", async () => {
     const live = await sitting();
     const ana = await live.phone('Ana Lima');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
     expect((await live.reveal()).status).toBe(409);
-    // Taps that cancel out leave nothing to show.
-    await live.hand(1, { approve: 1, reject: 0 });
-    await live.hand(1, { approve: -1, reject: 0 });
+    // A vote taken away leaves nothing to show.
+    await live.unknown(1, 'approve');
+    await live.drop(1, 1);
     expect((await live.reveal()).status).toBe(409);
-    await live.hand(1, { approve: 0, reject: 1 });
+    await live.unknown(1, 'reject');
     expect((await live.reveal()).body.room.tally).toMatchObject({
       approve: 0,
       reject: 1,
@@ -349,12 +371,12 @@ describe('Conselho ao vivo', () => {
       approve: 0,
       reject: 0,
       voted: 0,
-      hand: NONE,
+      unknown: [],
       revealed: false,
     });
     expect((await ana.seat()).seat).toMatchObject({ mine: null, result: null, ballot: 'open' });
     expect((await ana.vote(1, 'approve')).status).toBe(200);
-    expect((await live.hand(1, { approve: 0, reject: 1 })).status).toBe(200);
+    expect((await live.unknown(1, 'reject')).status).toBe(200);
     // The class's cleared on the student shown opens it again too.
     await live.reveal();
     await live.clear(10);
@@ -386,12 +408,15 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).tally).toMatchObject({
       approve: 2,
       reject: 1,
-      hand: { approve: 2, reject: 1 },
+      unknown: [
+        { n: 1, choice: 'approve' },
+        { n: 2, choice: 'approve' },
+        { n: 3, choice: 'reject' },
+      ],
       revealed: true,
     });
     expect((await ana.seat()).seat.result).toEqual({ approve: 2, reject: 1 });
     expect((await ana.vote(3, 'reject')).status).toBe(409);
-    expect((await live.hand(3, { approve: 1, reject: 0 })).status).toBe(409);
     // Only what the Conselho had is not kept: cleared there (another computer), it comes back open.
     await live.show(2);
     await live.show(3, NONE);
@@ -573,7 +598,7 @@ describe('Conselho ao vivo', () => {
     await ana.vote(1, 'approve');
     await bia.vote(1, 'reject');
     await davi.vote(1, 'approve');
-    await live.hand(1, { approve: 0, reject: 1 });
+    await live.unknown(1, 'reject');
     expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 2, revealed: false });
     await live.reveal();
     expect((await engano.seat()).seat.tiebreak).toBe('wait');

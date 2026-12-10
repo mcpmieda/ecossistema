@@ -58,7 +58,7 @@ const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
 
 /** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
  * kept), so the next meeting has it ready. */
-const ROLE_KEY_V1 = 'council-live-role-v2';
+const ROLE_KEY_V1 = 'council-live-role-v3';
 function rememberedRoleV1(): CouncilLiveRoleV1 | null {
   try {
     const kept = localStorage.getItem(ROLE_KEY_V1);

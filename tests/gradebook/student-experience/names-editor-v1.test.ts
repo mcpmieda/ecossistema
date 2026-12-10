@@ -12,7 +12,14 @@ import type {
 const ready = (
   version = 0,
   names: AssessmentNamesReadyV1['names'] = {},
-): AssessmentNamesReadyV1 => ({ contractVersion: 1, state: 'ready', year: 2026, version, names });
+): AssessmentNamesReadyV1 => ({
+  contractVersion: 1,
+  state: 'ready',
+  year: 2026,
+  version,
+  names,
+  regimentLimit: 18,
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {

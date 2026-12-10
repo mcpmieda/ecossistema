@@ -257,6 +257,33 @@
   background: color-mix(in oklab, var(--accent) 14%, var(--surface));
 }
 
+/* A vote of the Centro: a figure in grey, and its × to take it away. */
+.council-live-ballot__unknown {
+  fill: var(--muted);
+}
+
+.council-live-ballot__drop {
+  display: grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  margin-right: -0.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.council-live-ballot__drop:hover {
+  background: color-mix(in oklab, currentcolor 14%, transparent);
+}
+
+.council-live-ballot__drop:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
 /* The button and the result take each other's place in a box of one height. */
 .council-live-ballot__outcome {
   display: grid;

@@ -27,6 +27,8 @@ export const assessmentNamesSchemaV1 = z
   .strict();
 export type AssessmentNamesV1 = z.infer<typeof assessmentNamesSchemaV1>;
 const version = z.number().int().nonnegative().safe();
+/** Reprovado pelo regimento: how many trimester recoveries fail a student; 0, no such rule. */
+const regimentLimit = z.number().int().min(0).max(999);
 export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', [
   z.object({ contractVersion: z.literal(1), operation: z.literal('read'), year }).strict(),
   z
@@ -38,6 +40,14 @@ export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', 
       names: assessmentNamesSchemaV1,
     })
     .strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('save-regiment'),
+      year,
+      regimentLimit,
+    })
+    .strict(),
 ]);
 export const assessmentNamesResponseSchemaV1 = z.union([
   z
@@ -47,6 +57,7 @@ export const assessmentNamesResponseSchemaV1 = z.union([
       year,
       version,
       names: assessmentNamesSchemaV1,
+      regimentLimit,
     })
     .strict(),
   z

@@ -38,17 +38,19 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             );
           else await lockResetWriterV1(db, request.year);
           const row = (
-            await db.query<{ ano: unknown; names: unknown; version: unknown }>(
+            await db.query<{ ano: unknown; names: unknown; version: unknown; regiment: unknown }>(
               `SELECT ano,
           y.nomes_avaliacoes AS names,
-          y.nomes_avaliacoes_versao::text AS version
-          FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'save' ? 'FOR UPDATE' : ''}`.trim(),
+          y.nomes_avaliacoes_versao::text AS version,
+          COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment
+          FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'read' ? '' : 'FOR UPDATE'}`.trim(),
               [request.year],
             )
           )[0];
           if (!row) return failure('not-found');
           const names = assessmentNamesSchemaV1.parse(row.names);
           const version = Number(row.version);
+          const regimentLimit = Number(row.regiment);
           if (!Number.isSafeInteger(version) || version < 0 || row.ano !== request.year)
             throw new Error('invalid-assessment-settings');
           const ready = {
@@ -57,7 +59,23 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             year: request.year,
             version,
             names,
+            regimentLimit,
           } as const;
+          if (request.operation === 'save-regiment') {
+            if (request.regimentLimit === regimentLimit)
+              return assessmentNamesResponseSchemaV1.parse(ready);
+            // shortcut: one number, last write wins without a version; give it one if two
+            // people ever edit it at the same time.
+            await db.executeNative(
+              'UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=$1 WHERE ano=$2',
+              [request.regimentLimit, request.year],
+            );
+            await recordResetWriteV1(db, request.year, 'academic-policy', { changed: true });
+            return assessmentNamesResponseSchemaV1.parse({
+              ...ready,
+              regimentLimit: request.regimentLimit,
+            });
+          }
           // Safe replay after a lost response; a concurrent different edit is never overwritten.
           if (request.operation === 'read' || sameAssessmentNamesV1(names, request.names))
             return assessmentNamesResponseSchemaV1.parse(ready);

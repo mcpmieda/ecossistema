@@ -8,7 +8,6 @@ export interface RelationalClosingStateV9 {
   readonly am: readonly [number | null, number | null, number | null];
   readonly rec: readonly [number | null, number | null, number | null];
   readonly ncMask: number;
-  readonly rrMask: number;
   readonly u: number | null;
 }
 
@@ -40,7 +39,6 @@ type MutableClosingStateV9 = {
   am: [number | null, number | null, number | null];
   rec: [number | null, number | null, number | null];
   ncMask: number;
-  rrMask: number;
   u: number | null;
 };
 
@@ -56,10 +54,6 @@ function isNc(value: GradebookImportRecoveryCellV9): value is readonly ['n'] {
   return Array.isArray(value) && value[0] === 'n';
 }
 
-function isRr(value: GradebookImportRecoveryCellV9): value is readonly ['r'] {
-  return Array.isArray(value) && value[0] === 'r';
-}
-
 function valueStateV9(value: number | null): number {
   return value === null ? 0 : 1;
 }
@@ -69,7 +63,6 @@ function mutableClosingStateV9(current: RelationalClosingStateV9): MutableClosin
     am: [...current.am],
     rec: [...current.rec],
     ncMask: current.ncMask,
-    rrMask: current.rrMask,
     u: current.u,
   };
 }
@@ -108,8 +101,7 @@ function applyAmPatchV9(
   }
 }
 
-function recoveryStateV9(value: number | null, nc: boolean, rr: boolean): number {
-  if (rr) return 3;
+function recoveryStateV9(value: number | null, nc: boolean): number {
   if (nc) return 2;
   return valueStateV9(value);
 }
@@ -122,9 +114,8 @@ function applyRecoveryTargetV9(
 ): void {
   const bit = 1 << index;
   const oldNc = (next.ncMask & bit) !== 0;
-  const oldRr = (next.rrMask & bit) !== 0;
   const oldValue = next.rec[index];
-  const oldState = recoveryStateV9(oldValue, oldNc, oldRr);
+  const oldState = recoveryStateV9(oldValue, oldNc);
 
   let newState: number;
   let newValue: number | null;
@@ -132,17 +123,10 @@ function applyRecoveryTargetV9(
     newState = 2;
     newValue = null;
     next.ncMask |= bit;
-    next.rrMask &= ~bit;
-  } else if (isRr(target)) {
-    newState = 3;
-    newValue = null;
-    next.rrMask |= bit;
-    next.ncMask &= ~bit;
   } else {
     newValue = target ?? null;
     newState = valueStateV9(newValue);
     next.ncMask &= ~bit;
-    next.rrMask &= ~bit;
   }
 
   if (oldState === newState && oldValue === newValue) return;
@@ -189,7 +173,6 @@ function closingIsEmptyV9(next: MutableClosingStateV9): boolean {
     next.am.every((value) => value === null) &&
     next.rec.every((value) => value === null) &&
     next.ncMask === 0 &&
-    next.rrMask === 0 &&
     next.u === null
   );
 }

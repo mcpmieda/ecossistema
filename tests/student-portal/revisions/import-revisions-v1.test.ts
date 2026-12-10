@@ -127,7 +127,7 @@ function notes2026(): GradebookNotesImportRequestV9 {
         turmaCodigo: 'T26',
         disciplina: 'COMPONENTE TESTE',
         trimestres: [term(1), term(2), term(3)],
-        recuperacao: [[1, ['r'], null, null, null]],
+        recuperacao: [[1, ['n'], null, null, null]],
       },
     ],
   };

@@ -15,7 +15,7 @@ const stateText: Record<PerformanceCellV2['state'], string> = {
   'not-applicable': 'Não se aplica',
   'recovery-pending': 'Pendente',
   'no-show': 'N/C',
-  'repeat-failure': 'Reprovado (R/R)',
+  'repeat-failure': 'Reprovado pelo regimento (R/R)',
 };
 export const subjectText = (offer: PerformanceOfferV2) =>
   offer.subject.abbreviation || offer.subject.label;

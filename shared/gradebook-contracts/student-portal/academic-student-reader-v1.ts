@@ -141,6 +141,8 @@ export const academicStudentSchemaV1 = z
             'failed-by-absence',
           ])
           .optional(),
+        // With `failed-repeat` (reprovado pelo regimento): how many recoveries the year allows.
+        regimentLimit: z.number().int().min(1).max(999).optional(),
       })
       .strict(),
     subjects: z.array(academicSubjectSchemaV1).max(100),

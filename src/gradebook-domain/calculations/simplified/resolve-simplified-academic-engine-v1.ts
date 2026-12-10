@@ -54,6 +54,7 @@ export interface SimplifiedTermOutcomeV1 {
   readonly coverage: SimplifiedCoverageV1;
 }
 
+/** A recovery's value: its grade, blank, N/C, or R/R (only the regimento sets it). */
 export type SimplifiedRecoveryValueV1 = number | null | 'NC' | 'RR';
 
 interface SimplifiedComponentRecoveryInputV1 {
@@ -64,10 +65,12 @@ interface SimplifiedComponentRecoveryInputV1 {
   ];
   readonly recovery: Readonly<Record<SimplifiedAcademicTermV1, SimplifiedRecoveryValueV1>>;
   readonly minimumApprovalMilli: number;
-  /** What the Conselho recorded for a recovery the sheet left blank: missed (N/C) or failed by
-   * the school's rules (R/R). It counts only where the recovery applies and is blank: a grade in
-   * the sheet always wins. */
-  readonly missingRecovery?: 'NC' | 'RR';
+  /** What the Conselho recorded for a recovery the sheet left blank: missed (N/C). It counts only
+   * where the recovery applies and is blank: a grade in the sheet always wins. */
+  readonly missingRecovery?: 'NC';
+  /** Failed by the school's rules (regimento): every recovery that applies reads R/R, whatever
+   * the sheet holds, since the student does not take them. */
+  readonly regiment?: boolean;
 }
 
 export const SIMPLIFIED_COMPONENT_CLASSIFICATIONS_V1 = [
@@ -297,8 +300,10 @@ export function resolveSimplifiedComponentRecoveryV1(
     const recorded = input.recovery[termNumber];
     if (typeof recorded === 'number') assertMilli(recorded, `recovery[${termNumber}]`);
     const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
-    const source =
-      recorded === null && applicable && input.missingRecovery ? input.missingRecovery : recorded;
+    let source: SimplifiedRecoveryValueV1 = recorded;
+    if (applicable && input.regiment) source = 'RR';
+    else if (recorded === null && applicable && input.missingRecovery)
+      source = input.missingRecovery;
     if (source === 'RR') hasRr = true;
     const replacement = recoveryReplacementV1(term, source, applicable);
 
@@ -338,4 +343,26 @@ export function resolveSimplifiedComponentRecoveryV1(
     postRecoveryTotalMilli: postRecoveryTotal,
     classification,
   };
+}
+
+/**
+ * The regimento: a student whose year leaves at least `limit` trimester recoveries (the terms
+ * below 60% in the components that closed the year below the minimum) fails without taking them.
+ * A limit of 0 means no such rule; it counts only once the class has every component's 3º
+ * trimestre (`ready`), since before that the year's totals are not closed.
+ */
+export function resolveSimplifiedRegimentV1(
+  components: readonly (SimplifiedComponentRecoveryOutcomeV1 | null)[],
+  rule: { readonly limit: number; readonly ready: boolean },
+): { readonly count: number; readonly fails: boolean } {
+  assertMilli(rule.limit, 'limit');
+  const count = components.reduce(
+    (total, component) =>
+      total +
+      (component
+        ? Object.values(component.recoveryTerms).filter((term) => term.applicable).length
+        : 0),
+    0,
+  );
+  return { count, fails: rule.ready && rule.limit > 0 && count >= rule.limit };
 }

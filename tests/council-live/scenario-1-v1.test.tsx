@@ -392,7 +392,7 @@ describe('Zerar turma no meio da votação', () => {
       voted: 4,
       voters: 4,
       year: YEAR,
-      people: [{ name: 'Mariana', role: 'teacher', look: 5, me: true }],
+      people: [{ name: 'Mariana', role: 'teacher', look: 5, chair: 3, me: true }],
       result: { approve: 1, reject: 3 },
       tiebreak: null,
       tiebreakMine: false,

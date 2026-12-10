@@ -17,7 +17,7 @@ const person = (
   role: 'teacher' | 'director',
   votes = true,
   voted = true,
-) => ({ id, name, role, look: Number(id.slice(1)), online: true, votes, voted });
+) => ({ id, name, role, look: Number(id.slice(1)), chair: null, online: true, votes, voted });
 const room: CouncilLiveRoomV1 = {
   code: 'ABC234',
   revision: 1,
@@ -34,7 +34,7 @@ const room: CouncilLiveRoomV1 = {
     reject: 0,
     voted: 0,
     voters: 1,
-    hand: { approve: 0, reject: 0 },
+    unknown: [],
     tiebreak: null,
     revealed: false,
   },
@@ -89,25 +89,61 @@ it('starts the vote from the panel and shows nothing of a room before', async ()
 
 it('keeps the reveal off until there is a vote, and calls for it once everyone voted', async () => {
   const onReveal = vi.fn();
-  const { rerender } = render(<CouncilLiveBallotV1 room={room} busy={false} onReveal={onReveal} />);
+  const { rerender } = render(
+    <CouncilLiveBallotV1 room={room} busy={false} onReveal={onReveal} onDrop={() => {}} />,
+  );
   const reveal = () => screen.getByRole('button', { name: 'Mostrar resultado' });
   expect(reveal().hasAttribute('disabled')).toBe(true);
-  // A vote counted by hand is enough, before every phone voted.
+  // A vote given on the Centro is enough, before every phone voted.
   rerender(
     <CouncilLiveBallotV1
-      room={tally({ approve: 1, hand: { approve: 1, reject: 0 } })}
+      room={tally({ approve: 1, voted: 1, voters: 2, unknown: [{ n: 1, choice: 'approve' }] })}
       busy={false}
       onReveal={onReveal}
+      onDrop={() => {}}
     />,
   );
   expect(reveal().hasAttribute('disabled')).toBe(false);
   expect(reveal().hasAttribute('data-ready')).toBe(false);
   rerender(
-    <CouncilLiveBallotV1 room={tally({ approve: 2, voted: 1 })} busy={false} onReveal={onReveal} />,
+    <CouncilLiveBallotV1
+      room={tally({ approve: 2, voted: 1 })}
+      busy={false}
+      onReveal={onReveal}
+      onDrop={() => {}}
+    />,
   );
   expect(reveal().hasAttribute('data-ready')).toBe(true);
   await userEvent.click(reveal());
   expect(onReveal).toHaveBeenCalledOnce();
+});
+
+it('lists each vote of the Centro as Desconhecido, with an X that takes that one away', async () => {
+  const onDrop = vi.fn();
+  render(
+    <CouncilLiveBallotV1
+      room={tally({
+        approve: 1,
+        reject: 1,
+        voted: 2,
+        voters: 3,
+        unknown: [
+          { n: 1, choice: 'approve' },
+          { n: 2, choice: 'reject' },
+        ],
+      })}
+      busy={false}
+      onReveal={() => {}}
+      onDrop={onDrop}
+    />,
+  );
+  expect(screen.getByText('2 de 3 votaram')).toBeTruthy();
+  const people = screen.getByRole('list', { name: 'Quem vota' });
+  expect(within(people).getAllByText('Desconhecido')).toHaveLength(2);
+  await userEvent.click(
+    within(people).getAllByRole('button', { name: 'Apagar este voto de Desconhecido' })[1]!,
+  );
+  expect(onDrop).toHaveBeenCalledWith(2);
 });
 
 it('shows the result in the button’s place once revealed', () => {
@@ -116,6 +152,7 @@ it('shows the result in the button’s place once revealed', () => {
       room={tally({ approve: 3, reject: 1, voted: 1, revealed: true })}
       busy={false}
       onReveal={() => {}}
+      onDrop={() => {}}
     />,
   );
   expect(screen.queryByRole('button', { name: 'Mostrar resultado' })).toBeNull();
@@ -127,7 +164,7 @@ it('shows the result in the button’s place once revealed', () => {
     ...tally({ approve: 1, reject: 1, voted: 1, revealed: true }),
     participants: [room.participants[0]!, director],
   };
-  rerender(<CouncilLiveBallotV1 room={even} busy={false} onReveal={() => {}} />);
+  rerender(<CouncilLiveBallotV1 room={even} busy={false} onReveal={() => {}} onDrop={() => {}} />);
   expect(screen.getByText('Empate')).toBeTruthy();
   expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
   rerender(
@@ -135,6 +172,7 @@ it('shows the result in the button’s place once revealed', () => {
       room={{ ...even, tally: { ...even.tally, reject: 2, tiebreak: 'reject' } }}
       busy={false}
       onReveal={() => {}}
+      onDrop={() => {}}
     />,
   );
   expect(screen.getByText('Reprovado')).toBeTruthy();
@@ -147,6 +185,7 @@ it('awaits no tie-break from a director who does not vote', () => {
       room={tally({ approve: 1, reject: 1, revealed: true })}
       busy={false}
       onReveal={() => {}}
+      onDrop={() => {}}
     />,
   );
   expect(screen.getByText('Empate')).toBeTruthy();
@@ -180,7 +219,7 @@ it('without a full screen, covers the page with the QR and keeps what is under i
 it('keeps the focus left on the reveal button in the result’s box', async () => {
   const voted = tally({ approve: 1, voted: 1 });
   const { rerender } = render(
-    <CouncilLiveBallotV1 room={voted} busy={false} onReveal={() => {}} />,
+    <CouncilLiveBallotV1 room={voted} busy={false} onReveal={() => {}} onDrop={() => {}} />,
   );
   screen.getByRole('button', { name: 'Mostrar resultado' }).focus();
   rerender(
@@ -188,6 +227,7 @@ it('keeps the focus left on the reveal button in the result’s box', async () =
       room={{ ...voted, tally: { ...voted.tally, revealed: true } }}
       busy={false}
       onReveal={() => {}}
+      onDrop={() => {}}
     />,
   );
   const box = document.activeElement!;

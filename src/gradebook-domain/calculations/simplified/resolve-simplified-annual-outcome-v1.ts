@@ -9,7 +9,7 @@ export const SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 = [
   'APROVADO PELA RECUPERAÇÃO',
   'REPROVADO APÓS RECUPERAÇÃO',
   'REPROVADO POR NÃO COMPARECIMENTO',
-  'REPROVADO',
+  'REPROVADO PELO REGIMENTO',
   'APROVADO',
   'DESISTENTE',
   'TRANSFERIDO',
@@ -95,14 +95,13 @@ export function effectiveCouncilDecisionV1<T>(
 
 /** What the Council recorded for a student, in two parts: a decision (1 approved, 2 rejected,
  * 3 rejected for absence) or what the sheet left blank in the recoveries, which the calculation
- * takes in (4 missed them: N/C, 5 failed by the school's rules: R/R). */
+ * takes in (4 missed them: N/C). */
 export function councilRecordV1(code: number | null): {
   readonly decision: 1 | 2 | 3 | null;
-  readonly missingRecovery: 'NC' | 'RR' | undefined;
+  readonly missingRecovery: 'NC' | undefined;
 } {
   if (code === 1 || code === 2 || code === 3) return { decision: code, missingRecovery: undefined };
   if (code === 4) return { decision: null, missingRecovery: 'NC' };
-  if (code === 5) return { decision: null, missingRecovery: 'RR' };
   return { decision: null, missingRecovery: undefined };
 }
 
@@ -135,9 +134,9 @@ export function resolveSimplifiedAnnualOutcomeV1(
     return {
       ...base,
       state: 'final',
-      visibleResult: 'REPROVADO',
+      visibleResult: 'REPROVADO PELO REGIMENTO',
       councilEligibility: 'not-eligible',
-      reasons: ['component:failed-repeat'],
+      reasons: ['regiment'],
     };
   }
 

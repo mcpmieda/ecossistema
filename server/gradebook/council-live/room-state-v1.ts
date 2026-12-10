@@ -1,4 +1,5 @@
 import {
+  COUNCIL_LIVE_CHAIRS_V1,
   COUNCIL_LIVE_LIMITS_V1,
   type CouncilLiveCardV1,
   type CouncilLiveChoiceV1,
@@ -24,14 +25,20 @@ export type SeatV1 = {
   readonly votes?: boolean;
   /** Which drawn figure it is on every screen (rooms opened before it: its place in the room). */
   readonly look?: number;
+  /** The chair it sits on, the same on every screen; none once the chairs are all taken. */
+  readonly chair?: number | null;
 };
 type VotesV1 = { readonly approve: number; readonly reject: number };
-/** Everything on one student: seat id → choice, the director's tie-break (and whose) and what
- * was counted by hand (someone without a phone). */
+/** A vote given on the Centro for someone without a phone: `n` names it, so the coordinator can
+ * take that one away. */
+type UnknownVoteV1 = { readonly n: number; readonly choice: CouncilLiveChoiceV1 };
+/** Everything on one student: seat id → choice, the director's tie-break (and whose) and the
+ * Centro's votes. */
 type BallotV1 = {
   readonly choices: Readonly<Record<string, CouncilLiveChoiceV1>>;
   readonly tiebreak: { readonly choice: CouncilLiveChoiceV1; readonly by: string } | null;
-  readonly byHand: VotesV1;
+  /** Absent in a room kept from before the Centro voted one by one. */
+  readonly unknown?: readonly UnknownVoteV1[];
   /** The coordinator showed the result: every screen sees it, and nobody votes again until it is
    * cleared (the director's tie-break aside). */
   readonly revealed?: boolean;
@@ -71,8 +78,8 @@ type ClearedV1 = {
 };
 /** Clearings remembered for the phones: more than any phone misses while reconnecting. */
 const CLEARED_KEPT_V1 = 20;
-const NO_VOTES_V1: VotesV1 = { approve: 0, reject: 0 };
-const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, byHand: NO_VOTES_V1 };
+const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, unknown: [] };
+const unknownOfV1 = (votes: BallotV1) => votes.unknown ?? [];
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
@@ -110,16 +117,24 @@ function freeLookV1(room: RoomV1): number {
   while (taken.has(look)) look += 1;
   return look;
 }
+/** The first chair nobody in the room sits on, in the order chairs are taken. */
+function freeChairV1(room: RoomV1): number | null {
+  const taken = new Set(room.seats.map((seat) => seat.chair));
+  return COUNCIL_LIVE_CHAIRS_V1.find((chair) => !taken.has(chair)) ?? null;
+}
 const votersV1 = (room: RoomV1) => room.seats.filter(votesV1);
 const onCardV1 = (room: RoomV1, classId: number, studentId: number) =>
   room.card?.classId === classId && room.card.studentId === studentId;
 
-/** The counts of a student: by hand, every phone's choice (one who left still counts on the
- * students it voted on before), and the director's tie-break while they are even. */
+/** The counts of a student: the Centro's votes, every phone's choice (one who left still counts on
+ * the students it voted on before), and the director's tie-break while they are even. */
 function totalV1(votes: BallotV1) {
-  let approve = votes.byHand.approve;
-  let reject = votes.byHand.reject;
-  for (const choice of Object.values(votes.choices))
+  let approve = 0;
+  let reject = 0;
+  for (const choice of [
+    ...Object.values(votes.choices),
+    ...unknownOfV1(votes).map((v) => v.choice),
+  ])
     if (choice === 'approve') approve += 1;
     else reject += 1;
   const even = approve > 0 && approve === reject;
@@ -141,10 +156,11 @@ function countsV1(room: RoomV1) {
   const total = totalV1(room.votes);
   const voters = votersV1(room);
   const voted = voters.filter((seat) => room.votes.choices[seat.id] !== undefined).length;
+  const unknown = unknownOfV1(room.votes).length;
   return {
     ...total,
-    voted,
-    voters: voters.length,
+    voted: voted + unknown,
+    voters: voters.length + unknown,
     revealed: room.ballot === 'open' && room.votes.revealed === true,
   };
 }
@@ -163,7 +179,14 @@ export function joinRoomV1(
   const { [key]: back, ...departed } = room.departed;
   const { [key]: votes, ...chosen } = room.chosen ?? {};
   const id = back && !room.seats.some((seat) => seat.id === back) ? back : ids.id;
-  const seat: SeatV1 = { id, secret: ids.secret, name, role: person.role, look: freeLookV1(room) };
+  const seat: SeatV1 = {
+    id,
+    secret: ids.secret,
+    name,
+    role: person.role,
+    look: freeLookV1(room),
+    chair: freeChairV1(room),
+  };
   return {
     ...room,
     seats: [...room.seats, votes === undefined ? seat : { ...seat, votes }],
@@ -260,15 +283,15 @@ export function startV1(room: RoomV1): ChangeV1 {
 
 /** The room is kept whole in one value of the Durable Object's storage (2 MB): the votes of this
  * many students are a few hundred kilobytes at most. shortcut: past this, the oldest go, and
- * coming back to one of them takes its phones' votes as counted by hand (a teacher voting on it
+ * coming back to one of them takes its phones' votes as the Centro's (a teacher voting on it
  * again would count twice); keep them apart if a sitting ever shows more students. */
 const KEPT_STUDENTS_V1 = 600;
 /** The student leaving the screen, kept while it has votes or its result was shown. */
 function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
   const key = keyV1(card.classId, card.studentId);
   const { [key]: _before, ...others } = room.kept;
-  const { choices, byHand, revealed, recorded, tiebreak } = room.votes;
-  const empty = !Object.keys(choices).length && !byHand.approve && !byHand.reject && !revealed;
+  const { choices, revealed, recorded, tiebreak } = room.votes;
+  const empty = !Object.keys(choices).length && !unknownOfV1(room.votes).length && !revealed;
   if (empty || (recorded && !Object.keys(choices).length && !tiebreak)) return others;
   const entries = Object.entries(others).slice(-(KEPT_STUDENTS_V1 - 1));
   return Object.fromEntries([...entries, [key, room.votes]]);
@@ -277,13 +300,18 @@ function keepV1(room: RoomV1, card: CouncilLiveCardV1): RoomV1['kept'] {
 /** What a student comes back with: as the room left it, when it has the student (the room is the
  * count's owner: a write to the Conselho that failed meanwhile, a session that expired, a PC
  * offline, is made good once the screen records it again; clearing the votes always goes through
- * the room first); otherwise the Conselho's counts (`counted`), as counted by hand and shown: the
- * Conselho records only results shown. */
+ * the room first); otherwise the Conselho's counts (`counted`), as the Centro's votes and shown:
+ * the Conselho records only results shown. */
 function comingBackV1(entry: BallotV1 | undefined, counted: VotesV1): BallotV1 {
   if (entry) return entry;
-  const byHand = { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) };
-  const revealed = byHand.approve + byHand.reject > 0;
-  return revealed ? { ...NO_BALLOT_V1, byHand, revealed, recorded: true } : NO_BALLOT_V1;
+  const choices = [
+    ...new Array<CouncilLiveChoiceV1>(atMostV1(counted.approve)).fill('approve'),
+    ...new Array<CouncilLiveChoiceV1>(atMostV1(counted.reject)).fill('reject'),
+  ];
+  const unknown = choices.map((choice, index) => ({ n: index + 1, choice }));
+  return unknown.length
+    ? { ...NO_BALLOT_V1, unknown, revealed: true, recorded: true }
+    : NO_BALLOT_V1;
 }
 
 /** The student on screen, the vote open on it when the Conselho can decide. The same student
@@ -307,26 +335,36 @@ export function showV1(
   };
 }
 
-/** The coordinator's + and − on the student shown, as a change: two quick taps are two votes.
- * Closed once the result is shown. */
-export function handV1(
+type AtV1 = { readonly classId: number; readonly studentId: number };
+/** The Centro's votes on the student shown, changed: open while the Conselho can decide on it,
+ * after its result is shown too (someone without a phone, the tie without a director). */
+function withUnknownV1(
   room: RoomV1,
-  at: { readonly classId: number; readonly studentId: number },
-  change: VotesV1,
+  at: AtV1,
+  change: (unknown: readonly UnknownVoteV1[]) => readonly UnknownVoteV1[] | null,
 ): ChangeV1 {
-  if (room.phase !== 'running' || !onCardV1(room, at.classId, at.studentId) || room.votes.revealed)
+  if (
+    room.phase !== 'running' ||
+    room.ballot !== 'open' ||
+    !onCardV1(room, at.classId, at.studentId)
+  )
     return 'invalid-request';
-  const { byHand } = room.votes;
-  return {
-    ...room,
-    votes: settledV1({
-      ...room.votes,
-      byHand: {
-        approve: atMostV1(byHand.approve + change.approve),
-        reject: atMostV1(byHand.reject + change.reject),
-      },
-    }),
-  };
+  const unknown = change(unknownOfV1(room.votes));
+  return unknown ? { ...room, votes: settledV1({ ...room.votes, unknown }) } : 'invalid-request';
+}
+
+/** A vote of the Centro ("Desconhecido"): each is its own, so a quick second tap is a second vote. */
+export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
+  return withUnknownV1(room, at, (unknown) => {
+    if (unknown.length >= 99) return null;
+    const n = unknown.reduce((last, vote) => Math.max(last, vote.n), 0) + 1;
+    return [...unknown, { n, choice }];
+  });
+}
+
+/** One of the Centro's votes taken away; one already gone is no failure. */
+export function dropUnknownVoteV1(room: RoomV1, at: AtV1, n: number): ChangeV1 {
+  return withUnknownV1(room, at, (unknown) => unknown.filter((vote) => vote.n !== n));
 }
 
 /** The result of the student shown, on every screen at once; there must be a vote to show. */
@@ -430,6 +468,7 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
       name: seat.name,
       role: seat.role,
       look: lookOfV1(room, seat),
+      chair: seat.chair ?? null,
       online: online.has(seat.id),
       votes: votesV1(seat),
       voted: room.votes.choices[seat.id] !== undefined,
@@ -441,7 +480,7 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
       reject: counts.reject,
       voted: counts.voted,
       voters: counts.voters,
-      hand: room.votes.byHand,
+      unknown: [...unknownOfV1(room.votes)],
       tiebreak: counts.tiebreak,
       revealed: counts.revealed,
     },
@@ -474,6 +513,7 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
       name: councilLiveFirstNameV1(item.name),
       role: item.role,
       look: lookOfV1(room, item),
+      chair: item.chair ?? null,
       me: item.id === seat.id,
     })),
     result: shown ? { approve: counts.approve, reject: counts.reject } : null,

@@ -142,10 +142,15 @@ describe('versioned private seal cache', () => {
           period,
           {
             enabled: true,
-            schedule: period === 'REC1' ? [{ at: '2026-03-31T23:59:59Z', action: 'close' }] : [],
+            schedule: [],
           },
         ]),
       ),
+    } as never;
+    // The recoveries show by the Resultado anual's agenda.
+    value.policy.enforcedValue.calendar.finalAgenda = {
+      enabled: true,
+      schedule: [{ at: '2026-03-31T23:59:59Z', action: 'close' }],
     } as never;
     const before = { ...value, now: new Date('2026-03-31T23:59:58Z') };
     expect(sealCacheFingerprintV1(global, before).fingerprint).not.toBe(

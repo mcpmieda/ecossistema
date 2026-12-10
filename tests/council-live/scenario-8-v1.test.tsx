@@ -235,7 +235,7 @@ describe('Phone pile', () => {
     voted: 3,
     voters: 3,
     year: YEAR,
-    people: [{ name: 'Professora', role: 'teacher', look: 2, me: true }],
+    people: [{ name: 'Professora', role: 'teacher', look: 2, chair: 3, me: true }],
     result: { approve: 3, reject: 0 },
     tiebreak: null,
     tiebreakMine: false,

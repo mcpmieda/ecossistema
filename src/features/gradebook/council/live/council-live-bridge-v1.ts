@@ -115,7 +115,7 @@ export function useLiveCouncilBridgeV1({
       const kept = [...current].filter(([key]) => !inScope(key));
       return kept.length === current.size ? current : new Map(kept);
     });
-  /** The students with votes in the room (cast, counted by hand or shown), so the class has
+  /** The students with votes in the room (cast, by the Centro or shown), so the class has
    * something to clear; a clearing takes them away. */
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   /** A student let go (a reason that did not land) is recorded again on the room's next view. */
@@ -240,8 +240,7 @@ export function useLiveCouncilBridgeV1({
     const key = `${card.year}:${card.classId}:${card.studentId}`;
     // A reason on its way: neither its colour nor its counts.
     if (held.current.has(key)) return forgetOutcomes((item) => item === key);
-    const { voted, hand } = room.tally;
-    if (voted + hand.approve + hand.reject > 0)
+    if (room.tally.voted > 0)
       setTouched((current) => (current.has(key) ? current : new Set(current).add(key)));
     const outcome = room.tally.revealed ? liveOutcomeV1(room.tally) : undefined;
     setOutcomes((current) => {
@@ -270,26 +269,28 @@ export function useLiveCouncilBridgeV1({
     if ((session === 'open' || !running) && pending.current.size) flush();
   }, [session, running]);
 
-  /** The coordinator's + and − on the student shown, for someone without a phone: sent to the room
-   * as a change (two quick taps are two votes), until the result is shown. The Conselho records
-   * the result, not the taps. */
-  const hand = (studentId: number, approve: number, reject: number) => {
+  /** The student on screen as the room has it, for a vote of the Centro on it. */
+  const onScreen = (studentId: number) => {
     const { live: current, workspace: on } = latest.current;
-    const open = current.room;
-    const card = open?.card;
-    if (
-      open?.phase !== 'running' ||
-      !card ||
-      on?.classGroup.id !== card.classId ||
-      card.studentId !== studentId ||
-      open.tally.revealed ||
-      approve < 0 ||
-      reject < 0
-    )
-      return;
-    const { hand: byHand } = open.tally;
-    const change = { approve: approve - byHand.approve, reject: reject - byHand.reject };
-    void current.send({ operation: 'hand', classId: card.classId, studentId, change });
+    const card = current.room?.card;
+    return current.room?.phase === 'running' &&
+      current.room.ballot === 'open' &&
+      card &&
+      on?.classGroup.id === card.classId &&
+      card.studentId === studentId
+      ? { send: current.send, classId: card.classId }
+      : null;
+  };
+  /** A vote of the Centro on the student shown, for someone without a phone ("Desconhecido"),
+   * after the result too. The Conselho records the result, not each vote. */
+  const unknown = (studentId: number, choice: 'approve' | 'reject') => {
+    const at = onScreen(studentId);
+    if (at) void at.send({ operation: 'unknown', classId: at.classId, studentId, choice });
+  };
+  /** One of the Centro's votes taken away (given by mistake). */
+  const dropUnknown = (studentId: number, n: number) => {
+    const at = onScreen(studentId);
+    if (at) void at.send({ operation: 'unknown-drop', classId: at.classId, studentId, n });
   };
   /** Stops recording a student's counts: a reason was chosen. */
   const hold = (at: AtV1, studentId: number) => {
@@ -496,5 +497,5 @@ export function useLiveCouncilBridgeV1({
     if (running && !onCard) resend.current?.();
   }, [room, live.connected]);
 
-  return { hand, hold, release, clear, settle, reveal, outcomes, touched };
+  return { unknown, dropUnknown, hold, release, clear, settle, reveal, outcomes, touched };
 }

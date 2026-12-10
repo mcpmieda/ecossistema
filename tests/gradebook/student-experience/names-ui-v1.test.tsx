@@ -25,6 +25,7 @@ const ready = (year = 2026, version = 0, names = {}) => ({
   year,
   version,
   names,
+  regimentLimit: 18,
 });
 afterEach(() => {
   cleanup();

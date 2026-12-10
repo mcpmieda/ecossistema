@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import {
+  COUNCIL_LIVE_CHAIRS_V1,
   COUNCIL_LIVE_LIMITS_V1,
   COUNCIL_LIVE_ROLES_V1,
   isCouncilLiveCodeV1,
   isCouncilLiveNameV1,
 } from './council-live-basics-v1';
 
-export { COUNCIL_LIVE_ALPHABET_V1, COUNCIL_LIVE_LIMITS_V1 } from './council-live-basics-v1';
+export {
+  COUNCIL_LIVE_ALPHABET_V1,
+  COUNCIL_LIVE_CHAIRS_V1,
+  COUNCIL_LIVE_LIMITS_V1,
+} from './council-live-basics-v1';
 
 /*
  * The Conselho ao vivo (BN-DEC-062): a room for one sitting of the Conselho. The coordinator
@@ -39,6 +44,13 @@ export const councilLiveFirstNameV1 = (name: string) =>
   (name.trim().split(/\s+/u)[0] ?? '').slice(0, COUNCIL_LIVE_FIRST_NAME_V1);
 /** Which drawn figure a person is (hair, skin, clothes), the same on every screen while in the room. */
 const look = z.number().int().min(0).max(COUNCIL_LIVE_LIMITS_V1.participants);
+/** The chair a person sits on, the same on every screen; none once the chairs are all taken. */
+const chair = z
+  .number()
+  .int()
+  .min(0)
+  .max(COUNCIL_LIVE_CHAIRS_V1.length - 1)
+  .nullable();
 
 /** A mark as the report card writes it ("24,0"), or none. */
 const markText = z.string().max(12).nullable();
@@ -142,6 +154,7 @@ const participant = z
     name: label(NAME_SENT_V1),
     role: councilLiveRoleV1,
     look,
+    chair,
     online: z.boolean(),
     /** Votes: as the profile chosen on the phone says, unless the coordinator changed it. */
     votes: z.boolean(),
@@ -150,13 +163,16 @@ const participant = z
   })
   .strict();
 export type CouncilLiveParticipantV1 = z.infer<typeof participant>;
-/** The counts on the student shown as they go: the phones', the ones counted by hand and the
- * director's tie-break added up; `hand` is what of them was counted by hand, `tiebreak` the
- * director's while it counts. */
+/** A vote given on the Centro for someone without a phone ("Desconhecido"): `n` names it, so the
+ * coordinator can take that one away. */
+const unknownVote = z.object({ n: id, choice: councilLiveChoiceV1 }).strict();
+/** The counts on the student shown as they go: the phones', the Centro's and the director's
+ * tie-break added up; `unknown` is each of the Centro's votes, `tiebreak` the director's while it
+ * counts. `voted` and `voters` count the Centro's votes too. */
 const tally = votes.extend({
   voted: z.number().int().min(0),
   voters: z.number().int().min(0),
-  hand: votes,
+  unknown: z.array(unknownVote).max(99),
   tiebreak: councilLiveChoiceV1.nullable(),
   /** The coordinator showed the result: every screen sees it, and the vote is closed until it is
    * cleared. */
@@ -213,6 +229,7 @@ export const councilLiveSeatSchemaV1 = z
             name: label(COUNCIL_LIVE_FIRST_NAME_V1),
             role: councilLiveRoleV1,
             look,
+            chair,
             me: z.boolean(),
           })
           .strict(),
@@ -251,24 +268,29 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       card: councilLiveCardSchemaV1,
       /** The Conselho can decide on this student now: the vote is open. */
       votable: z.boolean(),
-      /** The Conselho's counts for the student now: what of them the phones did not give was
-       * counted by hand. */
+      /** The Conselho's counts for the student now: what of them the phones did not give comes
+       * back as the Centro's votes. */
       counted: counts,
     })
     .strict(),
-  /** The coordinator's + or − (someone without a phone) on the student shown, as a change. */
+  /** A vote of the Centro on the student shown, for someone without a phone. */
   z
     .object({
-      operation: z.literal('hand'),
+      operation: z.literal('unknown'),
       code: councilLiveCodeV1,
       classId: id,
       studentId: id,
-      change: z
-        .object({
-          approve: z.number().int().min(-99).max(99),
-          reject: z.number().int().min(-99).max(99),
-        })
-        .strict(),
+      choice: councilLiveChoiceV1,
+    })
+    .strict(),
+  /** One of the Centro's votes on the student shown taken away (given by mistake). */
+  z
+    .object({
+      operation: z.literal('unknown-drop'),
+      code: councilLiveCodeV1,
+      classId: id,
+      studentId: id,
+      n: id,
     })
     .strict(),
   /** The result of the student shown, on every screen: the vote closes until it is cleared. */

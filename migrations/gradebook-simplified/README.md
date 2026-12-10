@@ -108,3 +108,11 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0028 — O que o Conselho deixou sem uso (03/12/2026)
 
 `0028_council_unused_v1.sql` apaga `gradebook.conselho_idempotencia` (chaves dos comandos antigos, sem uso desde 23/11/2026) e as colunas `conselho_sessao.versao`, `conselho_votacao.versao`, `conselho_votacao.justificativa` e `conselho_decisao.justificativa`, que o Conselho deixou de gravar (BN-DEC-049 e BN-DEC-052), com autorização do responsável de 03/12/2026. Nenhuma view, função ou gatilho as lê (a view de decisões do Portal lê só o aluno e o código); reset anual, exclusão de aluno e a lista de tabelas do esquema atual já não as citam. Em 04/12/2026 a produção tinha zero linhas em todas as tabelas do Conselho. **Aplicar depois do deploy**, junto com a `0023`. **Ainda não aplicada em produção.**
+
+## 0029 — Reprovado pelo regimento (09/12/2026)
+
+`0029_regiment_recoveries_v1.sql` (BN-DEC-068, PR #1641) acrescenta `gradebook.ano_letivo.max_recuperacoes_regimento` (padrão 18; 0 desliga a regra; o ano novo criado pela Relação também nasce com 18), apaga os registros R/R do Conselho (código 5) e volta o CHECK de `conselho_decisao.decisao` para 1–4. O código lê a coluna com padrão 0 enquanto ela não existe: aplicar antes ou depois do deploy.
+
+## 0030 — Sem a máscara R/R da planilha (09/12/2026)
+
+`0030_drop_recovery_rr_mask_v1.sql` (BN-DEC-068) apaga `gradebook.fechamento.rec_rr_mask` e seus CHECKs: o R/R deixa de vir da planilha e passa a ser só o texto das recuperações do regimento. Em 09/12/2026 só a massa de teste de 2025 tinha marcas (55 fechamentos de 6 alunos). **Aplicar depois** da `student-portal/0045`, que deixa de ler a coluna, e do deploy do código que não a grava. Fica no plano candidato (depois do Portal), não na reconstrução do Banco sozinho.

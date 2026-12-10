@@ -12,7 +12,6 @@ function state(overrides: Partial<RelationalClosingStateV9> = {}): RelationalClo
     am: [null, null, null],
     rec: [null, null, null],
     ncMask: 0,
-    rrMask: 0,
     u: null,
     ...overrides,
   };
@@ -50,7 +49,6 @@ describe('relational closing update V9', () => {
       am: [12000, null, 24000],
       rec: [null, null, null],
       ncMask: 0,
-      rrMask: 0,
       u: 60000,
     });
     expect(result.changes).toEqual([
@@ -61,29 +59,26 @@ describe('relational closing update V9', () => {
     expect(result.empty).toBe(false);
   });
 
-  it('keeps N/C and R/R masks disjoint while recording exact recovery states', () => {
+  it('records N/C as its own recovery state', () => {
     const result = resolveRelationalClosingUpdateV9(state({ rec: [5000, null, 7000] }), {
-      rec: [['n'], ['r'], null],
+      rec: [['n'], null, null],
     });
 
     expect(result.next).toMatchObject({
       rec: [null, null, null],
       ncMask: 1,
-      rrMask: 2,
     });
     expect(result.changes).toEqual([
       { campo: 4, oldValue: 5000, newValue: null, oldState: 1, newState: 2 },
-      { campo: 5, oldValue: null, newValue: null, oldState: 0, newState: 3 },
       { campo: 6, oldValue: 7000, newValue: null, oldState: 1, newState: 0 },
     ]);
   });
 
-  it('clears marker masks when recovery returns to numeric or empty', () => {
+  it('clears the N/C mask when recovery returns to numeric', () => {
     const result = resolveRelationalClosingUpdateV9(
       state({
         rec: [null, null, 9000],
         ncMask: 1,
-        rrMask: 2,
       }),
       { rec: [6000, null, ['u']] },
     );
@@ -91,11 +86,9 @@ describe('relational closing update V9', () => {
     expect(result.next).toMatchObject({
       rec: [6000, null, 9000],
       ncMask: 0,
-      rrMask: 0,
     });
     expect(result.changes).toEqual([
       { campo: 4, oldValue: null, newValue: 6000, oldState: 2, newState: 1 },
-      { campo: 5, oldValue: null, newValue: null, oldState: 3, newState: 0 },
     ]);
   });
 
@@ -113,7 +106,6 @@ describe('relational closing update V9', () => {
       am: [null, null, null],
       rec: [null, null, null],
       ncMask: 0,
-      rrMask: 0,
       u: null,
     });
     expect(result.changes).toEqual([

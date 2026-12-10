@@ -13,8 +13,8 @@ export interface CurrentGradebookRecoveryQueryV1 {
 
 export const GRADEBOOK_CURRENT_CATALOG_V1 = {
   tables: 20,
-  columns: 129,
-  constraints: 123,
+  columns: 130,
+  constraints: 124,
   indexes: 42,
   foreignKeys: 35,
   sequences: 8,
@@ -81,12 +81,14 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0026_drop_import_diagnostic_treatment_v1.sql',
   '0027_council_recovery_records_v1.sql',
   '0028_council_unused_v1.sql',
+  '0029_regiment_recoveries_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 
 /**
  * Candidate package requires the full applied Portal lineage through 0024, including shared identity.
- * 0025 comes last: Portal 0010 still indexes the granular history it drops.
+ * 0025 comes after Portal 0010, which still indexes the granular history it drops; 0030 after
+ * Portal 0045, which stops reading the R/R mask it drops.
  */
 export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0015_student_reconciliation_v1.sql',
@@ -95,6 +97,8 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0018_smecel_only_source_v1.sql',
   'gradebook-simplified/0020_reconciliation_remove_student_v1.sql',
   'gradebook-simplified/0025_drop_granular_history_and_unused_indexes_v1.sql',
+  'student-portal/0045_regiment_publication_v1.sql',
+  'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [

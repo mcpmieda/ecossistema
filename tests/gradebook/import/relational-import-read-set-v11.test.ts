@@ -58,7 +58,7 @@ function notes(count: number, label = 'SYNTHETIC SUBJECT'): GradebookNotesImport
         GradebookImportTermV9,
         GradebookImportTermV9,
       ],
-      recuperacao: [[1, ['n'], ['r'], ['u'], 21000]],
+      recuperacao: [[1, ['n'], null, ['u'], 21000]],
     })),
   };
 }
@@ -198,7 +198,6 @@ describe('V11 bounded read sets through the canonical service chain', () => {
         am: [7000, 7000, 7000],
         rec: [null, null, null],
         ncMask: 1,
-        rrMask: 2,
         u: 21000,
       },
     ]);
@@ -375,7 +374,7 @@ describe('V11 bounded read sets through the canonical service chain', () => {
       expect(inspectGradebookImportPersistenceRequestV9(request)).toBe('ready');
       expect(await service.execute(request)).toMatchObject({
         state: 'applied',
-        summary: { committedWrites: { total: 28 } },
+        summary: { committedWrites: { total: 27 } },
       });
       expect(
         (await pg.query('SELECT nome FROM gradebook.disciplina WHERE nome=$1', [label])).rows,
@@ -413,7 +412,7 @@ describe('V11 bounded read sets through the canonical service chain', () => {
     expect(inspectGradebookImportPersistenceRequestV9(request)).toBe('ready');
     expect(await service.execute(request)).toMatchObject({
       state: 'applied',
-      summary: { committedWrites: { total: 54 } },
+      summary: { committedWrites: { total: 52 } },
     });
     expect(
       (

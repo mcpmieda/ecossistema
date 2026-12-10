@@ -15,8 +15,9 @@ import { CouncilLiveBallotV1 } from '../../src/features/gradebook/council/live/c
 
 /*
  * "Mostrar resultado" end to end in the room (BN-DEC-062): nothing to show without a vote, a
- * result of votes by hand only or before every phone voted, the ballot closed after it (socket,
- * request and hand), a tie with and without a director who votes, and the director taken off the
+ * result of the Centro's votes only or before every phone voted, the ballot closed to the phones
+ * after it (socket and request) and open to the Centro's votes, a tie with and without a director
+ * who votes, and the director taken off the
  * vote after the result. The Centro's panel is drawn from the room's own view.
  */
 
@@ -125,32 +126,42 @@ async function sittingV1() {
   const state = async () => (await command({ operation: 'state' })).room!;
   const show = (studentId: number, votable = true) =>
     command({ operation: 'show', card: card(studentId), votable, counted: NONE });
-  const hand = (studentId: number, approve: number, reject: number) =>
-    command({ operation: 'hand', classId: 10, studentId, change: { approve, reject } });
+  const unknown = (studentId: number, choice: 'approve' | 'reject') =>
+    command({ operation: 'unknown', classId: 10, studentId, choice });
+  const drop = (studentId: number, n: number) =>
+    command({ operation: 'unknown-drop', classId: 10, studentId, n });
   const reveal = () => command({ operation: 'reveal' });
   const lastRoom = () =>
     centro.sent.filter((message) => message.type === 'room').at(-1) as unknown as {
       room: CouncilLiveRoomV1;
     };
-  return { command, phone, state, show, hand, reveal, lastRoom };
+  return { command, phone, state, show, unknown, drop, reveal, lastRoom };
 }
 
 /** The Centro's panel as it draws the room's view. */
 const panel = (room: CouncilLiveRoomV1) =>
-  render(<CouncilLiveBallotV1 room={room} busy={false} onReveal={() => undefined} />);
+  render(
+    <CouncilLiveBallotV1
+      room={room}
+      busy={false}
+      onReveal={() => undefined}
+      onDrop={() => undefined}
+    />,
+  );
 
-it('refuses a result without a vote, shows one counted by hand only, and closes the ballot', async () => {
+it("refuses a result without a vote, shows one of the Centro's votes only, and closes the ballot to the phones", async () => {
   const live = await sittingV1();
   const ana = await live.phone('Ana Lima');
   await live.command({ operation: 'start' });
-  // A student without a vote open: nothing to show either.
+  // A student without a vote open: nothing to show, nor a vote of the Centro.
   await live.show(1, false);
   expect((await live.reveal()).status).toBe(409);
+  expect((await live.unknown(1, 'approve')).status).toBe(409);
   await live.show(2);
   expect((await live.reveal()).status).toBe(409);
-  // A tap and its undo leave nothing to show.
-  await live.hand(2, 1, 0);
-  await live.hand(2, -1, 0);
+  // A vote of the Centro and its removal leave nothing to show.
+  await live.unknown(2, 'approve');
+  await live.drop(2, 1);
   expect((await live.reveal()).status).toBe(409);
   panel(await live.state());
   expect(screen.getByRole('button', { name: 'Mostrar resultado' }).hasAttribute('disabled')).toBe(
@@ -158,15 +169,18 @@ it('refuses a result without a vote, shows one counted by hand only, and closes 
   );
   cleanup();
 
-  // Only by hand, before the phone voted: shown to the Centro and the phone in the same change.
-  await live.hand(2, 2, 1);
+  // Only the Centro's, before the phone voted: they count among who voted, and the result goes to
+  // the Centro and the phone in the same change.
+  await live.unknown(2, 'approve');
+  await live.unknown(2, 'approve');
+  await live.unknown(2, 'reject');
   const shown = await live.reveal();
   expect(shown.status).toBe(200);
   expect(shown.room!.tally).toMatchObject({
     approve: 2,
     reject: 1,
-    voted: 0,
-    voters: 1,
+    voted: 3,
+    voters: 4,
     revealed: true,
   });
   expect(live.lastRoom().room.revision).toBe(shown.room!.revision);
@@ -177,21 +191,21 @@ it('refuses a result without a vote, shows one counted by hand only, and closes 
     tiebreak: null,
   });
 
-  // Closed: the phone's vote on its socket and by request, and the coordinator's hand.
+  // Closed to the phone, on its socket and by request; the Centro still votes, for whoever has no
+  // phone.
   expect(await ana.bySocket(2, 'approve')).toMatchObject({ state: 'invalid-request' });
   expect(await ana.byRequest(2, 'reject')).toBe(409);
-  expect((await live.hand(2, 0, 1)).status).toBe(409);
-  expect((await live.hand(2, -1, 0)).status).toBe(409);
+  expect((await live.unknown(2, 'reject')).status).toBe(200);
   expect((await live.state()).tally).toMatchObject({
     approve: 2,
-    reject: 1,
-    voted: 0,
+    reject: 2,
+    voted: 4,
     revealed: true,
   });
   expect(ana.seat().mine).toBeNull();
   panel(await live.state());
-  expect(screen.getByText('Aprovado')).toBeTruthy();
-  expect(screen.getByText('2 a 1')).toBeTruthy();
+  expect(screen.getByText('Empate')).toBeTruthy();
+  expect(screen.getAllByText('Desconhecido')).toHaveLength(4);
 });
 
 it('shows a result before every phone voted; nobody votes after it, a changed mind neither', async () => {

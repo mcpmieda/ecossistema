@@ -58,7 +58,6 @@ interface ClosingRowV11 {
   readonly rec2: number | null;
   readonly rec3: number | null;
   readonly rec_nc_mask: number;
-  readonly rec_rr_mask: number;
   readonly u_fonte: number | null;
 }
 
@@ -111,9 +110,9 @@ export const BUFFERED_IMPORT_SQL_V11 = {
   closingHistory:
     'INSERT INTO gradebook.fechamento_historico (importacao_id, oferta_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
   closingInsert:
-    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
   closingUpdate:
-    'UPDATE gradebook.fechamento SET am1_fonte = $1, am2_fonte = $2, am3_fonte = $3, rec1 = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9 WHERE oferta_id = $10 AND aluno_id = $11',
+    'UPDATE gradebook.fechamento SET am1_fonte = $1, am2_fonte = $2, am3_fonte = $3, rec1 = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, u_fonte = $8 WHERE oferta_id = $9 AND aluno_id = $10',
   closingDelete: 'DELETE FROM gradebook.fechamento WHERE oferta_id = $1 AND aluno_id = $2',
 } as const satisfies Record<keyof BufferedMutationRowsV11, string>;
 
@@ -290,10 +289,10 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
           },
         };
       case 'closingInsert':
-        assertLength(values, 11, 'closing-insert');
+        assertLength(values, 10, 'closing-insert');
         return { category, row: this.closingRow(values, false) };
       case 'closingUpdate':
-        assertLength(values, 11, 'closing-update');
+        assertLength(values, 10, 'closing-update');
         return { category, row: this.closingRow(values, true) };
       case 'closingDelete':
         assertLength(values, 2, 'closing-delete');
@@ -311,8 +310,8 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
 
   private closingRow(values: readonly GradebookPostgresValueV1[], update: boolean): ClosingRowV11 {
     const offset = update ? 0 : 2;
-    const ofertaIndex = update ? 9 : 0;
-    const alunoIndex = update ? 10 : 1;
+    const ofertaIndex = update ? 8 : 0;
+    const alunoIndex = update ? 9 : 1;
     return {
       oferta_id: integer(values[ofertaIndex]!, 'offer-id'),
       aluno_id: integer(values[alunoIndex]!, 'student-id'),
@@ -323,8 +322,7 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
       rec2: nullableInteger(values[offset + 4]!, 'rec2'),
       rec3: nullableInteger(values[offset + 5]!, 'rec3'),
       rec_nc_mask: integer(values[offset + 6]!, 'rec-mask'),
-      rec_rr_mask: integer(values[offset + 7]!, 'rr-mask'),
-      u_fonte: nullableInteger(values[offset + 8]!, 'u'),
+      u_fonte: nullableInteger(values[offset + 7]!, 'u'),
     };
   }
 
@@ -417,7 +415,6 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
            rec2 = incoming.rec2,
            rec3 = incoming.rec3,
            rec_nc_mask = incoming.rec_nc_mask,
-           rec_rr_mask = incoming.rec_rr_mask,
            u_fonte = incoming.u_fonte
        FROM jsonb_to_recordset($1::jsonb) AS incoming(
          oferta_id integer,
@@ -429,7 +426,6 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
          rec2 integer,
          rec3 integer,
          rec_nc_mask smallint,
-         rec_rr_mask smallint,
          u_fonte integer
        )
        WHERE current.oferta_id = incoming.oferta_id
@@ -439,8 +435,8 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
       );
       await this.groupedRun(
         `INSERT INTO gradebook.fechamento
-       (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte)
-       SELECT oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte
+       (oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, u_fonte)
+       SELECT oferta_id, aluno_id, am1_fonte, am2_fonte, am3_fonte, rec1, rec2, rec3, rec_nc_mask, u_fonte
        FROM jsonb_to_recordset($1::jsonb) AS incoming(
          oferta_id integer,
          aluno_id integer,
@@ -451,7 +447,6 @@ class BufferedDatabaseV11 implements BufferedRelationalImportDatabaseV11 {
          rec2 integer,
          rec3 integer,
          rec_nc_mask smallint,
-         rec_rr_mask smallint,
          u_fonte integer
        )`,
         current.closingInsert,

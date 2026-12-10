@@ -178,7 +178,6 @@ describe('relational import write buffer v11', () => {
         null,
         null,
         0,
-        2,
         null,
       ]);
       await transaction.executeNative(CLOSING_HISTORY, [2, 30, 41, 7, 55_000, 60_000, 1, 1]);
@@ -189,7 +188,6 @@ describe('relational import write buffer v11', () => {
         null,
         null,
         null,
-        0,
         0,
         60_000,
         30,
@@ -217,7 +215,7 @@ describe('relational import write buffer v11', () => {
 `),
         )!,
       ),
-    ).toEqual([expect.objectContaining({ rec_nc_mask: 0, rec_rr_mask: 2 })]);
+    ).toEqual([expect.objectContaining({ rec_nc_mask: 0, u_fonte: null })]);
     expect(
       parsedRows(
         grouped.find((execution) => execution.query.includes(`UPDATE gradebook.fechamento AS`))!,
@@ -272,8 +270,8 @@ describe('relational import write buffer v11', () => {
   });
 
   it.each([
-    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, rec1, am1_fonte, am2_fonte, am3_fonte, rec2, rec3, rec_nc_mask, rec_rr_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
-    'UPDATE gradebook.fechamento SET am1_fonte = $1, rec1 = $2, am2_fonte = $3, am3_fonte = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, rec_rr_mask = $8, u_fonte = $9 WHERE oferta_id = $10 AND aluno_id = $11',
+    'INSERT INTO gradebook.fechamento (oferta_id, aluno_id, rec1, am1_fonte, am2_fonte, am3_fonte, rec2, rec3, rec_nc_mask, u_fonte) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+    'UPDATE gradebook.fechamento SET am1_fonte = $1, rec1 = $2, am2_fonte = $3, am3_fonte = $4, rec2 = $5, rec3 = $6, rec_nc_mask = $7, u_fonte = $8 WHERE oferta_id = $9 AND aluno_id = $10',
     'INSERT INTO gradebook.fechamento_historico (oferta_id, importacao_id, aluno_id, campo, valor_anterior, valor_novo, estado_anterior, estado_novo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
   ])(
     'runs a reordered closing write as written instead of grouping it by position',
@@ -281,7 +279,7 @@ describe('relational import write buffer v11', () => {
       const { database, executions } = fakeDatabase();
       const values = query.includes('historico')
         ? [1, 2, 3, 1, null, 5000, 0, 1]
-        : [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, null];
+        : [1, 2, 3, 4, 5, 6, 7, 8, 0, null];
       await createBufferedRelationalImportDatabaseV11(database).transaction((tx) =>
         tx.executeNative(query, values),
       );
@@ -367,8 +365,8 @@ describe('relational import write buffer v11', () => {
     [NOTE_INSERT, [1, 2], 'note-insert'],
     [NOTE_INSERT, [1.5, 2, null], 'instrument-id'],
     [NOTE_UPDATE, [postgresJsonTextV1('1'), 1, 2], 'note'],
-    [CLOSING_INSERT, [1, 2, null, null, null, null, null, null, null, 0, null], 'rec-mask'],
-    [CLOSING_UPDATE, [null, null, null, null, null, null, 0, '2', null, 1, 2], 'rr-mask'],
+    [CLOSING_INSERT, [1, 2, null, null, null, null, null, null, null, null], 'rec-mask'],
+    [CLOSING_UPDATE, [null, null, null, null, null, null, 0, '2', 1, 2], 'u'],
   ] as const)(
     'rejects invalid buffer arguments before SQL: %s %j',
     async (query, values, label) => {

@@ -292,7 +292,7 @@ function FinalWithT3V1({
           <>
             <p>
               {value
-                ? 'Quem vê o 3º trimestre passa a ver Aprovado direto ou Em recuperação.'
+                ? 'Os alunos passam a ver Reprovado pelo regimento; quem vê o 3º trimestre, também Aprovado direto ou Em recuperação.'
                 : 'O resultado só aparece quando for mostrado depois da recuperação.'}
             </p>
             <OwnDatesConsequenceV1 settings={settings} />
@@ -345,7 +345,9 @@ export function FinalResultCardV1(props: Omit<Parameters<typeof GradeShowV1>[0],
           <p id="pa-final-early-title" className="pa-grade-step-title">
             Antes da recuperação
           </p>
-          <p className="pa-grade-step-text">Aprovado direto ou em recuperação.</p>
+          <p className="pa-grade-step-text">
+            Aprovado direto, em recuperação ou reprovado pelo regimento.
+          </p>
           <FinalWithT3V1 {...props} />
         </section>
         <section className="pa-grade-step" aria-labelledby="pa-final-after-title">

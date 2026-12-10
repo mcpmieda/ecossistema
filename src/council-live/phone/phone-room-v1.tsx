@@ -39,11 +39,6 @@ const seatOf = (slot: number) => {
   if (!seat) throw new RangeError(`No chair ${slot}`);
   return seat;
 };
-/** This phone's chair, in front; the others fill the room spread out, not row by row. Without a
- * phone of its own (the Centro's full screen), the chair in front is the last one taken. */
-const MINE_V1 = 18;
-const ORDER_V1 = [3, 10, 6, 0, 13, 19, 8, 1, 15, 11, 4, 20, 7, 12, 2, 16, 9, 14, 5, 21, 17];
-const ALL_V1 = [...ORDER_V1, MINE_V1];
 const HAIR_V1 = [
   '#2b2118',
   '#5b3a24',
@@ -540,45 +535,29 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
   );
 }
 
-/** Each person's chair: kept for whoever stays, the first free one for whoever came (`fresh`),
- * none past the last chair (`outside`). Pure: the chairs before come in, the new ones go out. */
+/** Each person on the chair the room gave them, the same on every screen; who was not on it in the
+ * view before just came (`fresh`), and who has no chair waits outside (`outside`). */
 function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1[]) {
-  const order = people.some((person) => person.me) ? ORDER_V1 : ALL_V1;
-  const seen = new Map<string, number>();
   const chairs = new Map<string, number>();
   const names = new Map<number, string>();
   const looks = new Map<number, number>();
   const fresh: number[] = [];
+  let mine: number | null = null;
   let outside = 0;
-  const others = people
-    .filter((person) => !person.me)
-    .map((person) => {
-      const base = `${person.role}:${person.name}`;
-      const n = (seen.get(base) ?? 0) + 1;
-      seen.set(base, n);
-      return { person, key: `${base}#${n}` };
-    });
-  for (const { key } of others) {
-    const kept = before.get(key);
-    if (kept !== undefined) chairs.set(key, kept);
-  }
-  const taken = new Set(chairs.values());
-  for (const { person, key } of others) {
-    let slot = chairs.get(key);
-    if (slot === undefined) {
-      slot = order.find((candidate) => !taken.has(candidate));
-      if (slot === undefined) {
-        outside += 1;
-        continue;
-      }
-      chairs.set(key, slot);
-      taken.add(slot);
-      fresh.push(slot);
+  for (const person of people) {
+    const slot = person.chair;
+    if (slot === null) {
+      outside += 1;
+      continue;
     }
+    const key = `${slot}:${person.role}:${person.name}:${person.look}`;
+    chairs.set(key, slot);
     names.set(slot, person.name);
     looks.set(slot, person.look);
+    if (person.me) mine = slot;
+    if (!before.has(key)) fresh.push(slot);
   }
-  return { chairs, names, looks, fresh, outside };
+  return { chairs, names, looks, fresh, mine, outside };
 }
 
 /** Whose chair this is, among the people the room drew last. */
@@ -608,7 +587,10 @@ function RoomV1({
   readonly onArrival: (name: string) => void;
 }) {
   const committed = useRef<ReadonlyMap<string, number> | null>(null);
-  const { chairs, names, looks, fresh, outside } = chairsV1(committed.current ?? new Map(), people);
+  const { chairs, names, looks, fresh, mine, outside } = chairsV1(
+    committed.current ?? new Map(),
+    people,
+  );
   // The first view seats everyone; only who comes after walks in.
   const arrivedKey = committed.current ? fresh.join(',') : '';
   const queue = useRef<number[]>([]);
@@ -696,7 +678,6 @@ function RoomV1({
     own.tick = setInterval(letIn, GAP_MS_V1);
   }, [arrivedKey]);
 
-  const mine = people.find((person) => person.me);
   return (
     <svg
       viewBox="0 0 360 440"
@@ -720,8 +701,7 @@ function RoomV1({
             ))}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
-            const me = mine !== undefined && slot === MINE_V1;
-            const name = me ? 'Você' : names.get(slot);
+            const name = names.get(slot);
             const walks = walking.some(
               (item) => item.slot === slot && chairs.get(item.key) === slot,
             );
@@ -730,10 +710,10 @@ function RoomV1({
                 <SeatedV1
                   key={seat.id}
                   slot={slot}
-                  look={me ? mine.look : looks.get(slot)!}
+                  look={looks.get(slot)!}
                   name={name}
                   sat={sparkles.some((item) => item.slot === slot)}
-                  me={me}
+                  me={slot === mine}
                 />
               );
             return (

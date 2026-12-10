@@ -26,7 +26,8 @@ const ACTOR = '11111111-1111-4111-8111-111111111111';
 // three students do well in everything, so the charts also show students at or above the minimum.
 const SPREAD = "(abs(hashtext(i.id::text || ':' || v.aluno_id::text)) % 1000)";
 const SEED = `
-  INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
+  INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho,max_recuperacoes_regimento)
+    VALUES (2026,60000,2,18);
   INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
     SELECT row_number() OVER (ORDER BY g, l),2026,g || l,g || 'º ANO ' || l,g,
       CASE WHEN l IN ('A','C','E') THEN 'M' ELSE 'T' END
@@ -66,12 +67,12 @@ const SEED = `
     JOIN gradebook.oferta o ON o.id=i.oferta_id
     JOIN gradebook.vinculo v ON v.turma_id=o.turma_id AND v.situacao IS NULL
     WHERE (i.trimestre < 3 OR i.slot = 1) AND ${SPREAD} % 37 <> 0;
-  -- In every class two students the Conselho only takes notice of: N/C (19) and R/R (20) recorded
-  -- in the sheet's recovery of every term.
-  INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec_nc_mask,rec_rr_mask)
-    SELECT o.id,v.aluno_id,CASE WHEN v.numero=19 THEN 7 ELSE 0 END,CASE WHEN v.numero=20 THEN 7 ELSE 0 END
+  -- In every class a student the Conselho only takes notice of: N/C (19) recorded in the sheet's
+  -- recovery of every term.
+  INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec_nc_mask)
+    SELECT o.id,v.aluno_id,7
     FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
-    WHERE v.numero IN (19,20);
+    WHERE v.numero = 19;
 `;
 
 type Row = Record<string, unknown>;

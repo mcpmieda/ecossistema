@@ -486,7 +486,7 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     ).toEqual([{ qty: 0 }]);
   });
 
-  it('H-I11: AM/REC/U and NC/RR masks stabilize; unavailable preserves and explicit clears retain closing history', async () => {
+  it('H-I11: AM/REC/U and the NC mask stabilize; unavailable preserves and explicit clears retain closing history', async () => {
     await seed();
     const source = notes([
       {
@@ -496,7 +496,7 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
             [1, [1_000, 1_000, null, 1_000], ([0, 8_000, 9_000] as const)[term.trimestre - 1]!],
           ],
         })),
-        recuperacao: [[1, ['n'], ['r'], 0, 21_000]],
+        recuperacao: [[1, ['n'], null, 0, 21_000]],
       },
     ]);
     await stableThree(source);
@@ -513,11 +513,11 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     ]);
     const first = await stableThree(changed);
     expect(first.metrics.groupCounts['closing-update']).toBe(1);
-    expect(first.counts.dml['fechamento_historico:insert']?.affectedRows).toBe(4);
+    expect(first.counts.dml['fechamento_historico:insert']?.affectedRows).toBe(3);
     expect(
       (
         await fixture.pg.query(`SELECT am1_fonte,am2_fonte,am3_fonte,rec1,rec2,rec3,
-      rec_nc_mask,rec_rr_mask,u_fonte FROM gradebook.fechamento`)
+      rec_nc_mask,u_fonte FROM gradebook.fechamento`)
       ).rows,
     ).toEqual([
       {
@@ -528,7 +528,6 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
         rec2: null,
         rec3: null,
         rec_nc_mask: 5,
-        rec_rr_mask: 0,
         u_fonte: 21_000,
       },
     ]);
@@ -568,7 +567,7 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     expect(changed.counts.lifecycleCalls).toBe(1);
     const source = notes([
       offer(0),
-      { ...offer(1, 4), recuperacao: [[4, ['n'], ['r'], ['u'], 20_000]] },
+      { ...offer(1, 4), recuperacao: [[4, ['n'], null, ['u'], 20_000]] },
     ]);
     await stableThree(source);
     expect(

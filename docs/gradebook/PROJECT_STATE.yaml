@@ -160,3 +160,15 @@ student_records_1608:
     performance_notes_screen: indicators-strip-removed, mode-as-tabs, situations-as-menu, year-result-chip-fixed-width, charts-collapsible-saved-per-person
     term_comparison: removed (transport v4 answers 410; previous-trimester arrows kept)
     real_use_validation: pending-responsible-after-publication
+regiment_1641:
+  pull_request: 1641
+  decision: BN-DEC-068
+  rule: trimester recoveries (terms below 60% in components whose year closed below the minimum) >= year limit -> REPROVADO PELO REGIMENTO, no final recovery, Conselho for notice only
+  limit: gradebook.ano_letivo.max_recuperacoes_regimento (18; 0 = off), edited in Banco > Configuracoes
+  counts_from: class has 3rd-trimester grades in every component
+  sheet_rr: removed (importer reads R/R as blank; Conselho code 5 removed); R/R is only the label of the regimento's recoveries
+  portal: shown with "Antes da recuperacao" alone; Recuperacao 1-3 follow "Depois da recuperacao" (no own switch)
+  council_live: Centro votes always ("Desconhecido" with X), login teacher/director/observer, chair decided by the server
+  migrations: gradebook-simplified/0029, student-portal/0045, gradebook-simplified/0030 (after deploy)
+  production_migration_applied: pending
+  real_use_validation: pending-responsible-after-publication

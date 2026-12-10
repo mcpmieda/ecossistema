@@ -31,7 +31,7 @@ describe('official annual situation relay', () => {
     expect(relay('APROVADO PELA RECUPERAÇÃO')).toBe('approved-after-recovery');
     expect(relay('REPROVADO APÓS RECUPERAÇÃO')).toBe('failed-after-recovery');
     expect(relay('REPROVADO POR NÃO COMPARECIMENTO')).toBe('failed-no-show');
-    expect(relay('REPROVADO')).toBe('failed-repeat');
+    expect(relay('REPROVADO PELO REGIMENTO')).toBe('failed-repeat');
     expect(relay('APROVADO')).toBe('approved-special');
     // No "awaiting Council" status: the student stays EM RECUPERAÇÃO until the final result.
     expect(relay(null, 'council-eligible')).toBe('in-recovery');

@@ -3,12 +3,10 @@ import { Avatar, Button, Card, Chip, Modal, ProgressCircle, Spinner } from '@her
 import {
   Check,
   ChevronRight,
-  ClipboardList,
   Clock3,
   Eye,
   Gavel,
   GraduationCap,
-  Landmark,
   LogOut,
   ThumbsDown,
   ThumbsUp,
@@ -45,9 +43,7 @@ export const ROLES_V1: readonly {
 }[] = [
   { role: 'teacher', label: 'Sou professor', hint: 'Vota', Icon: GraduationCap },
   { role: 'director', label: 'Sou diretor', hint: 'Vota e desempata', Icon: Gavel },
-  { role: 'vice', label: 'Sou vice-diretor', hint: 'Vota', Icon: Landmark },
-  { role: 'coordinator', label: 'Sou coordenador', hint: 'Vota', Icon: ClipboardList },
-  { role: 'observer', label: 'Vou acompanhar', hint: 'Só assiste', Icon: Eye },
+  { role: 'observer', label: 'Sou visita', hint: 'Só assiste', Icon: Eye },
 ];
 const hintOf = (role: CouncilLiveRoleV1) =>
   ROLES_V1.find((item) => item.role === role)?.hint.toLowerCase() ?? 'vota';

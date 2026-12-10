@@ -11,6 +11,7 @@ import {
 import {
   annualTotalV1,
   approvedEarlyV1,
+  regimentLimitOfV1,
   earlyAnnualSituationV1,
   earlySubjectSituationV1,
   selfResponseV1,
@@ -788,7 +789,7 @@ const SITUATION_OPTIONS_V1: readonly [AdminSimulationV1['situation'], string][] 
   ['approved-special', 'Aprovado (especial)'],
   ['failed-after-recovery', 'Reprovado após recuperação'],
   ['failed-no-show', 'Reprovado por não comparecimento'],
-  ['failed-repeat', 'Reprovado (R/R)'],
+  ['failed-repeat', 'Reprovado pelo regimento'],
   ['failed-by-council', 'Reprovado pelo Conselho'],
   ['failed-by-absence', 'Reprovado por falta'],
 ];
@@ -999,6 +1000,7 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
       academicState: admin.academicState,
       result,
       ...(profileSituation === undefined ? {} : { annualSituation: profileSituation }),
+      ...regimentLimitOfV1(profileSituation, 18),
     },
     subjects: withClosings,
     showFrequency: admin.showFrequency,

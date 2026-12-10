@@ -21,6 +21,7 @@ import {
   type PerformanceProjectionV2,
 } from '../results/relational-performance-facts-v2';
 import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
+import { resolveSimplifiedRegimentV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   type GradebookPostgresWritePortV1,
   type GradebookPostgresScalarV1,
@@ -33,7 +34,7 @@ type Database = GradebookPostgresWritePortV1 & {
 };
 type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
-const REASON_CODE_V3 = { absence: 3, 'no-show': 4, repeat: 5 } as const;
+const REASON_CODE_V3 = { absence: 3, 'no-show': 4 } as const;
 const SESSION_OPEN_V3 = 1;
 /** Written only by the meeting's former closing; a class left so opens again. */
 const SESSION_CLOSED_V3 = 2;
@@ -120,12 +121,13 @@ type CouncilCaseV3 = {
     | 'above-limit'
     | 'approved';
   readonly failedComponentCount: number;
+  readonly regiment?: { readonly count: number; readonly limit: number };
 };
 function eligibility(
   annual: { readonly state: string; readonly councilEligibility: string } | null,
   projections: readonly PerformanceProjectionV2[],
   indicatorEligible: boolean,
-  maxCouncilComponents: number,
+  limits: { readonly council: number; readonly regiment: number },
 ): CouncilCaseV3 {
   const failedComponentCount = projections.filter(
     (item) =>
@@ -144,8 +146,19 @@ function eligibility(
     code = 'recovery-pending';
   else if (projections.some((item) => classified(item, 'failed-repeat'))) code = 'failed-repeat';
   else if (projections.some((item) => classified(item, 'failed-no-show'))) code = 'failed-no-show';
-  else if (failedComponentCount > maxCouncilComponents) code = 'above-limit';
-  return { eligible: code === 'eligible', code, failedComponentCount };
+  else if (failedComponentCount > limits.council) code = 'above-limit';
+  if (code !== 'failed-repeat')
+    return { eligible: code === 'eligible', code, failedComponentCount };
+  const { count } = resolveSimplifiedRegimentV1(
+    projections.map((item) => item.recovery),
+    { limit: limits.regiment, ready: true },
+  );
+  return {
+    eligible: false,
+    code,
+    failedComponentCount,
+    regiment: { count, limit: limits.regiment },
+  };
 }
 
 /** What the Conselho recorded that is in force for a student: for one it deliberates on, the
@@ -158,7 +171,7 @@ function decisionInForceV3(
   recorded: number | null,
 ): RelationalCouncilStudentV3['decision'] {
   if (deliberated) return honoured === null ? null : { code: honoured };
-  return recorded === 4 || recorded === 5 ? { code: recorded } : null;
+  return recorded === 4 ? { code: recorded } : null;
 }
 
 /** Whether the Conselho sees the student at all, with the case narrowed to the ones it sends. */
@@ -182,7 +195,8 @@ async function readWorkspace(
 ): Promise<RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3> {
   const base = await first(
     db,
-    `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado
+    `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado,
+    COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit
     FROM gradebook.turma t JOIN gradebook.ano_letivo y ON y.ano=t.ano
     LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
     WHERE t.ano=$1 AND t.id=$2`,
@@ -226,7 +240,10 @@ async function readWorkspace(
       )
     ).map((row) => [integer(row.aluno_id), row]),
   );
-  const maxCouncilComponents = integer(base.max_componentes_conselho);
+  const limits = {
+    council: integer(base.max_componentes_conselho),
+    regiment: integer(base.regiment_limit),
+  };
   // Only who is before the Conselho is sent: the ones it deliberates on and the ones it takes
   // notice of. The marks of the rest of the class would be most of the answer, unread.
   const students: RelationalCouncilStudentV3[] = performance.rows.flatMap((row) => {
@@ -235,7 +252,7 @@ async function readWorkspace(
       row.calculatedAnnual,
       projections,
       row.student.indicatorEligible,
-      maxCouncilComponents,
+      limits,
     );
     if (!beforeCouncilV3(studentCase)) return [];
     const record = records.get(row.student.id);
@@ -377,11 +394,7 @@ function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV
   if (request.operation === 'vote' || request.reason === 'absence')
     return relationalCouncilVotableV3(student);
   if (request.reason === null) return true;
-  return (
-    student.eligibility.code === 'recovery-pending' ||
-    student.decision?.code === 4 ||
-    student.decision?.code === 5
-  );
+  return student.eligibility.code === 'recovery-pending' || student.decision?.code === 4;
 }
 
 /** A student's votes or reason, with the meeting open. What is recorded replaces what was: votes

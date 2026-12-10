@@ -236,12 +236,17 @@
   border: 1px solid var(--separator);
   background: #fff;
 }
-/* The Boletim: a wide strip taking the column's width, a little below the bar, with no grey edge;
+/* The Boletim: a strip of one fixed size, a little below the bar, with no grey edge;
    the sheets behind it are report cards too: the navy band with its red line on top (5 of the
    card's 71.75 high, the line its last 0.45), the navy column at the left (29 %), the rest white;
    grey when the cards are in black and white. */
 .records-preview[data-kind='report'] {
   margin-top: 1.5rem;
+}
+/* One report card or all of them, the same size on screen: never wider, the same side room. */
+.records-preview[data-kind='report'],
+.records-reports {
+  max-width: calc(42rem + 3.5rem);
 }
 .records-preview[data-kind='report'] > .records-deck__behind {
   background:
@@ -259,6 +264,7 @@
   width: 100%;
   justify-self: center;
   min-width: 0;
+  padding-inline: 1.75rem;
 }
 .records-reports__item {
   overflow: hidden;
@@ -601,8 +607,10 @@
   .records-classes {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  /* A phone: the pile fans out less, as the Conselho's does, and the sheet keeps the width. */
-  .records-preview {
+  /* A phone: the pile fans out less, as the Conselho's does, and the sheet keeps the width; every
+     report card listed keeps the same one. */
+  .records-preview,
+  .records-reports {
     padding-inline: 0.9rem;
   }
   .records-situations {

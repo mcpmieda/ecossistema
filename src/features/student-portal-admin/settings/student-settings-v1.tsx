@@ -545,19 +545,20 @@ function publicationSlotsV1({
         partial={publicationPartialV1(item)}
       />
     ),
-    periodExtra: (item) => (
-      <GradeShowV1
-        key={`${discardVersion}:${item.period}:${fieldVersions['grades:' + item.period] ?? 0}`}
-        settings={data}
-        gradeKey={item.period}
-        canWrite={canWrite}
-        disabled={disabled}
-        review={(intent: GradeReviewIntentV1) =>
-          onReview({ ...intent, expectedVersion: data.version })
-        }
-        onDirtyChange={onDirtyChange}
-      />
-    ),
+    periodExtra: (item) =>
+      item.period.startsWith('REC') ? null : (
+        <GradeShowV1
+          key={`${discardVersion}:${item.period}:${fieldVersions['grades:' + item.period] ?? 0}`}
+          settings={data}
+          gradeKey={item.period}
+          canWrite={canWrite}
+          disabled={disabled}
+          review={(intent: GradeReviewIntentV1) =>
+            onReview({ ...intent, expectedVersion: data.version })
+          }
+          onDirtyChange={onDirtyChange}
+        />
+      ),
   };
 }
 
@@ -648,7 +649,7 @@ function SettingsReadyV1({
   // A shift edits each trimester here; a class or the school reads them with the publication.
   const gradeCards = (): ReactNode => {
     if (fixedScope.kind === 'shift')
-      return PERIODS_V1.map((period) => (
+      return PERIODS_V1.filter((period) => !period.startsWith('REC')).map((period) => (
         <Card key={period} className="pa-settings-card pa-grade-card">
           <Card.Header>
             <h3>{GRADE_LABELS_V1[period]}</h3>
@@ -815,6 +816,8 @@ function SettingsScopeV1({
   const [discardVersion, setDiscardVersion] = useState(0);
   const [fieldVersions, setFieldVersions] = useState<Partial<Record<string, number>>>({});
   const submittedField = useRef<string | null>(null);
+  /** The version a change was sent against, until it is known to be saved or not. */
+  const submittedVersion = useRef<number | null>(null);
   const [pendingReset, setPendingReset] = useState<{
     field: string;
     version: number;
@@ -856,10 +859,33 @@ function SettingsScopeV1({
     if (mutation.error.state === 'unauthenticated' || mutation.error.state === 'forbidden') {
       request.clear();
       setLoad({ state: 'error', error: mutation.error });
+    } else if (submittedVersion.current !== null) {
+      // A save whose answer was lost may have happened: read again before locking the page.
+      void reload(true, true);
     }
-  }, [mutation, request]);
+  }, [mutation, request, reload]);
+  useEffect(() => {
+    const sent = submittedVersion.current;
+    if (
+      mutation.state !== 'error' ||
+      sent === null ||
+      load.state !== 'ready' ||
+      load.refreshing ||
+      load.data.version <= sent
+    )
+      return;
+    // shortcut: a newer version is taken as this change saved; another person saving in the
+    // same seconds would also unlock it, and the page then shows what is saved anyway.
+    submittedVersion.current = null;
+    const field = submittedField.current;
+    if (field) setPendingReset({ field, version: load.data.version });
+    setNotice('Salvo.');
+    writer.clear();
+    onCommitted?.();
+  }, [load, mutation, onCommitted, writer]);
   useEffect(() => {
     if (mutation.state !== 'committed') return;
+    submittedVersion.current = null;
     const field = submittedField.current;
     if (field) setPendingReset({ field, version: mutation.version });
     setReview(null);
@@ -925,6 +951,7 @@ function SettingsScopeV1({
     };
     try {
       submittedField.current = review.draftKey ?? review.field;
+      submittedVersion.current = review.expectedVersion;
       await writer.submit(
         review.inherit
           ? {

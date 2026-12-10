@@ -110,7 +110,8 @@ describe('publication interface', () => {
     const card = (name: string) =>
       within(screen.getByRole('heading', { name }).closest('.pa-publication-card') as HTMLElement);
     expect(card('2º trimestre').getByText('Os alunos veem agora')).toBeTruthy();
-    expect(card('Recuperação 1').getByText('Oculto para os alunos')).toBeTruthy();
+    // The recoveries show with the Resultado anual, open here.
+    expect(card('Recuperação 1').getByText('Os alunos veem agora')).toBeTruthy();
     expect(card('1º trimestre').getByText('Ainda não publicadas')).toBeTruthy();
     expect(screen.getByText('Visível agora')).toBeTruthy();
     expect(screen.queryByText('Sem data definida')).toBeNull();

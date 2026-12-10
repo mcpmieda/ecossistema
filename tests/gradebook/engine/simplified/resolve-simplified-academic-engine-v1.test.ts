@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   resolveSimplifiedComponentRecoveryV1,
+  resolveSimplifiedRegimentV1,
   resolveSimplifiedTermV1,
   roundSimplifiedGradeMilliV1,
   type SimplifiedInstrumentFactV1,
@@ -152,20 +153,7 @@ describe('simplified academic engine v1', () => {
     expect(outcome.postRecoveryTotalMilli).toBeNull();
   });
 
-  it('treats R/R in any recovery component as terminal automatic failure', () => {
-    const outcome = resolveSimplifiedComponentRecoveryV1({
-      terms: [completeTerm(1, 30_000), completeTerm(2, 30_000), completeTerm(3, 40_000)],
-      recovery: { 1: null, 2: 'RR', 3: null },
-      minimumApprovalMilli: 60_000,
-    });
-
-    expect(outcome.recoveryRequired).toBe(false);
-    expect(outcome.recoveryTerms[2].source).toBe('RR');
-    expect(outcome.classification).toBe('failed-repeat');
-    expect(outcome.postRecoveryTotalMilli).toBe(100_000);
-  });
-
-  it('takes a blank recovery the Conselho recorded as N/C or R/R only where it applies', () => {
+  it('takes a blank recovery the Conselho recorded as N/C only where it applies', () => {
     const terms = [
       completeTerm(1, 10_000),
       completeTerm(2, 20_000),
@@ -186,22 +174,13 @@ describe('simplified academic engine v1', () => {
       'NC',
     ]);
     expect(missed.classification).toBe('failed-no-show');
-    const byRules = resolveSimplifiedComponentRecoveryV1({
-      terms,
-      recovery,
-      minimumApprovalMilli: 60_000,
-      missingRecovery: 'RR',
-    });
-    expect(byRules.recoveryTerms[2].source).toBeNull();
-    expect(byRules.recoveryTerms[3].source).toBe('RR');
-    expect(byRules.classification).toBe('failed-repeat');
     // A component approved directly needs no recovery: the record changes nothing there.
     expect(
       resolveSimplifiedComponentRecoveryV1({
         terms: [completeTerm(1, 20_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
         recovery: { 1: null, 2: null, 3: null },
         minimumApprovalMilli: 60_000,
-        missingRecovery: 'RR',
+        missingRecovery: 'NC',
       }).classification,
     ).toBe('approved-direct');
     // With every recovery that applies in the sheet, the record changes nothing either.
@@ -213,5 +192,46 @@ describe('simplified academic engine v1', () => {
         missingRecovery: 'NC',
       }).classification,
     ).toBe('approved-after-recovery');
+  });
+});
+
+describe('reprovado pelo regimento', () => {
+  // The owner's example: in the components below the minimum, the terms below 60% count.
+  const failing = (t1: number, t2: number, t3: number) =>
+    resolveSimplifiedComponentRecoveryV1({
+      terms: [completeTerm(1, t1), completeTerm(2, t2), completeTerm(3, t3)],
+      recovery: { 1: null, 2: null, 3: null },
+      minimumApprovalMilli: 60_000,
+    });
+
+  it('counts only the terms below 60% of the components that closed the year below the minimum', () => {
+    const components = [
+      failing(10_500, 9_500, 33_000), // 2: the 3º trimestre reached the minimum
+      failing(13_500, 7_500, 18_500), // 3
+      failing(18_500, 13_000, 29_000), // passed the year (60,5): none counts
+    ];
+    expect(resolveSimplifiedRegimentV1(components, { limit: 5, ready: true })).toEqual({
+      count: 5,
+      fails: true,
+    });
+    expect(resolveSimplifiedRegimentV1(components, { limit: 6, ready: true }).fails).toBe(false);
+    // Before the class has its 3º trimestre, or with the rule off (0), nobody fails by it.
+    expect(resolveSimplifiedRegimentV1(components, { limit: 5, ready: false }).fails).toBe(false);
+    expect(resolveSimplifiedRegimentV1(components, { limit: 0, ready: true }).fails).toBe(false);
+  });
+
+  it('reads every applicable recovery as R/R, whatever the sheet holds', () => {
+    const outcome = resolveSimplifiedComponentRecoveryV1({
+      terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
+      recovery: { 1: 25_000, 2: null, 3: null },
+      minimumApprovalMilli: 60_000,
+      regiment: true,
+    });
+    expect([1, 2, 3].map((term) => outcome.recoveryTerms[term as 1 | 2 | 3].source)).toEqual([
+      'RR',
+      null,
+      'RR',
+    ]);
+    expect(outcome.classification).toBe('failed-repeat');
   });
 });

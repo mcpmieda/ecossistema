@@ -138,16 +138,17 @@ function cellFromSnapshot(sheet: GradeSheetRecognition, address: string): Gradeb
   return canonicalMilliV9(numeric);
 }
 
-/** N/C or R/R typed in a recovery cell (slash and case ignored); the diagnostics read the same rule. */
+/** N/C typed in a recovery cell (slash and case ignored); the diagnostics read the same rule. */
 export function isNcTextV9(value: unknown): boolean {
   return typeof value === 'string' && value.trim().toUpperCase().replaceAll('/', '') === 'NC';
 }
 
+/** R/R typed in a recovery cell: the regimento is calculated now (09/12/2026), so it reads blank. */
 export function isRrTextV9(value: unknown): boolean {
   return typeof value === 'string' && value.trim().toUpperCase().replaceAll('/', '') === 'RR';
 }
 
-/** A cell typed as text: NC or RR in a recovery column, or a number typed as text. */
+/** A cell typed as text: NC or RR (blank) in a recovery column, or a number typed as text. */
 function textCellV9(
   sheet: GradeSheetRecognition,
   address: string,
@@ -155,7 +156,7 @@ function textCellV9(
   isRecovery: boolean,
 ): GradebookImportCellV9 | GradebookImportRecoveryCellV9 {
   if (isRecovery && isNcTextV9(rawValue)) return ['n'];
-  if (isRecovery && isRrTextV9(rawValue)) return ['r'];
+  if (isRecovery && isRrTextV9(rawValue)) return null;
   const numeric = decimalTextV1(rawValue);
   if (numeric !== null) return numeric === 0 && !isRecovery ? null : canonicalMilliV9(numeric);
   throw new Error(`Texto inválido em ${sheet.name}!${address}.`);

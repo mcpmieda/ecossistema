@@ -1085,3 +1085,46 @@ BN-DEC-060, o lugar das escolhas da tela no navegador (agora no perfil). O resto
 - As escolhas antigas guardadas só no navegador não passam para o perfil: na primeira abertura a tela
   volta ao padrão.
 
+
+## BN-DEC-068 - Reprovado pelo regimento, recuperações com o resultado anual e votos do Centro no Conselho
+
+**Data:** 2026-12-09. **Origem:** pedidos e decisões do responsável na conversa de 09/12/2026 (PR #1641).
+
+**Substitui**: na BN-DEC-052, o R/R registrado pelo Conselho (código 5) e o R/R lido da planilha;
+na BN-DEC-062/066, os papéis Coordenador e Vice-diretor da sala ao vivo e o contador manual do
+Centro. O resto continua.
+
+**Decisão.**
+- **Reprovado pelo regimento:** conta as recuperações de trimestre (nota do trimestre abaixo de 60%
+  do máximo) só nas disciplinas que fecharam o ano abaixo do mínimo; com a contagem igual ou maior
+  que o limite do ano, o aluno é **REPROVADO PELO REGIMENTO**, sem recuperação final, e vai ao
+  Conselho só para conhecimento (card sem votação, com "N recuperações (limite L)"). As recuperações
+  que contam mostram "R/R" no Desempenho, na Ficha, no Boletim e no card do Conselho.
+- **Limite por ano letivo**, em Banco de notas → Configurações → "Reprovação pelo regimento"
+  (hoje 18; 0 desliga a regra). Vale no sistema inteiro pelo núcleo único de cálculo.
+- **Quando conta:** por turma, quando todas as disciplinas da turma já têm notas do 3º trimestre no
+  Banco.
+- **R/R da planilha e do Conselho apagados:** "R/R" digitado numa recuperação é lido como vazio.
+- **Portal:** o resultado aparece com a chave "Antes da recuperação" ligada, mesmo com o 3º
+  trimestre oculto, seguido de "De acordo com o regimento municipal, o aluno que obtiver N notas
+  abaixo do mínimo durante o ano é automaticamente reprovado. Procure a secretaria da escola para
+  saber mais." Recuperação 1, 2 e 3 não têm chave própria: aparecem todas com "Depois da
+  recuperação". A aba Notas relê as configurações quando a resposta de um salvamento se perde, em
+  vez de travar as chaves.
+- **Conselho ao vivo:** o Centro vota sempre, inclusive depois de "Mostrar resultado" e no empate
+  sem diretor; cada voto do Centro é um voto comum, mostrado como "Desconhecido" com um X para
+  apagar. Login do celular só com Professor, Diretor e Visita. A cadeira de cada pessoa é decidida
+  pelo servidor e é a mesma no celular e no Centro; "Você" aparece depois que o boneco senta.
+- **Boletim na tela:** um tamanho só (até 42rem), o mesmo em "Um a um" e em "Todos".
+
+**Contratos alterados:** `council-live-v1` (votos `unknown`, cadeira, três papéis),
+`relational-council-v3` (sem código 5 e razão `repeat`; `eligibility.regiment`),
+`settings/assessment-names-v1` (`regimentLimit`, operação `save-regiment`),
+`self-v1` e `academic-student-reader-v1` (`regimentLimit`), `import-persistence-transport-v9`
+(sem `['r']`).
+
+**Consequências.**
+- Migrations `gradebook-simplified/0029` e `student-portal/0045` (antes ou depois do deploy) e
+  `gradebook-simplified/0030` (depois do deploy), autorizadas pelo responsável em 09/12/2026.
+- O Portal usa o limite novo a partir da próxima publicação das notas.
+- Uma sala ao vivo aberta durante o deploy perde as cadeiras de quem já estava nela.

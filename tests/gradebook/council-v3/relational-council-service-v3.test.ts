@@ -41,9 +41,9 @@ beforeAll(async () => {
     '0023_council_current_state_only_v1.sql',
     '0027_council_recovery_records_v1.sql',
     '0028_council_unused_v1.sql',
+    '0029_regiment_recoveries_v1.sql',
   ])
     await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
-  // It also brings the R/R marker of the recoveries, which the seed below uses.
   await installResetSchemaFixtureV1(pg);
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2),(2025,60000,2),
@@ -63,9 +63,9 @@ beforeAll(async () => {
       (10,2026,10,1,1),(11,2026,11,1,1),(12,2026,12,1,1),(13,2026,12,1,2),(14,2026,12,1,3);
     INSERT INTO gradebook.aluno (id,ano,nome) VALUES
       (1,2026,'ALUNO ELEGIVEL'),(2,2026,'ALUNO APROVADO'),(3,2026,'ALUNO TRANSFERIDO'),
-      (4,2026,'ALUNO AUSENTE NA RECUPERACAO'),(5,2026,'ALUNO REPROVADO PELO REGIMENTO'),
+      (4,2026,'ALUNO AUSENTE NA RECUPERACAO'),(5,2026,'ALUNO SEM RECUPERACAO LANCADA'),
       (6,2026,'ALUNO COM RECUPERACAO PENDENTE'),(7,2026,'ALUNO APROVADO B'),
-      (8,2026,'ALUNO COM REGIMENTO E AUSENCIA');
+      (8,2026,'ALUNO COM RECUPERACAO E AUSENCIA');
     INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id,situacao) VALUES
       (2026,10,1,1,NULL),(2026,10,2,2,NULL),(2026,10,3,3,4),
       (2026,11,1,4,NULL),(2026,11,2,5,NULL),(2026,11,3,6,NULL),(2026,11,4,7,NULL),
@@ -79,13 +79,12 @@ beforeAll(async () => {
       SELECT i.id,v.aluno_id,CASE WHEN v.aluno_id IN (2,3,7) OR o.id=14 THEN 15000 ELSE 0 END
       FROM gradebook.instrumento i JOIN gradebook.oferta o ON o.id=i.oferta_id
       JOIN gradebook.vinculo v ON v.turma_id=o.turma_id;
-    -- The recoveries: taken and not enough (1), missed in the first term (4), failed by the
-    -- school's rules (5) and, for student 6, not recorded at all. Student 8 has both markers:
-    -- R/R in one component and N/C in another.
-    INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask,rec_rr_mask,u_fonte)
-      VALUES (10,1,10000,10000,10000,0,0,30000),(11,4,NULL,10000,10000,1,0,NULL),
-        (11,5,NULL,NULL,NULL,0,1,NULL),(12,8,NULL,NULL,NULL,0,1,NULL),
-        (13,8,NULL,10000,10000,1,0,NULL);
+    -- The recoveries: taken and not enough (1), missed in the first term (4) and, for students 5
+    -- and 6, not recorded at all. Student 8 missed one in a component and has another still to
+    -- be recorded. The regimento is off (a limit of 0) until a test turns it on.
+    INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask,u_fonte)
+      VALUES (10,1,10000,10000,10000,0,30000),(11,4,NULL,10000,10000,1,NULL),
+        (13,8,NULL,10000,10000,1,NULL);
     INSERT INTO gradebook.aluno (id,ano,nome)
       SELECT 5000+n,${OVERSIZED_YEAR},'ALUNO SINTETICO '||n
       FROM generate_series(1,${RELATIONAL_COUNCIL_LIMITS_V3.students + 1}) n;
@@ -357,7 +356,7 @@ describe('relational Council V3 lifecycle', () => {
     });
   });
 
-  it('takes notice of N/C and R/R without counting them, and deliberates on a recovery still to be recorded', async () => {
+  it('takes notice of N/C without counting it, and deliberates on recoveries still to be recorded', async () => {
     const workspace = await readWorkspace(11);
     expect(workspace.classGroup).toEqual({ id: 11, label: '6B', name: 'TURMA SINTETICA B' });
     expect(workspace.session).toEqual({ state: 'not-opened' });
@@ -365,18 +364,18 @@ describe('relational Council V3 lifecycle', () => {
       // The approved classmate is counted in the class and is not one of the students sent.
       total: 4,
       decided: 0,
-      // Only the student whose recovery was not recorded.
-      pending: 1,
+      // The students whose recovery was not recorded.
+      pending: 2,
       approved: 0,
       rejected: 0,
       absence: 0,
-      forInformation: 2,
+      forInformation: 1,
     });
     expect(
       workspace.students.map((student) => ({ id: student.id, ...student.eligibility })),
     ).toEqual([
       { id: 4, eligible: false, code: 'failed-no-show', failedComponentCount: 0 },
-      { id: 5, eligible: false, code: 'failed-repeat', failedComponentCount: 1 },
+      { id: 5, eligible: false, code: 'recovery-pending', failedComponentCount: 0 },
       { id: 6, eligible: false, code: 'recovery-pending', failedComponentCount: 0 },
     ]);
     const component = (studentId: number) =>
@@ -393,60 +392,74 @@ describe('relational Council V3 lifecycle', () => {
       recovery: mark(null, 'no-show', 'not-classified'),
       result: 'failed-no-show',
     });
-    // R/R: the marker stands for the mark and is below the minimum by itself.
-    expect(component(5)).toMatchObject({
-      termRecoveries: [mark(null, 'repeat-failure', 'below'), PENDING, PENDING],
-      annual: ZERO,
-      recovery: mark(null, 'repeat-failure', 'below'),
-      result: 'failed-repeat',
-    });
-    expect(component(6)).toMatchObject({
-      termRecoveries: [PENDING, PENDING, PENDING],
-      annual: ZERO,
-      recovery: PENDING,
-      result: 'recovery-pending',
-    });
+    for (const studentId of [5, 6])
+      expect(component(studentId)).toMatchObject({
+        termRecoveries: [PENDING, PENDING, PENDING],
+        annual: ZERO,
+        recovery: PENDING,
+        result: 'recovery-pending',
+      });
   });
 
-  it('names a student with both R/R and N/C by the R/R, as the annual calculation does', async () => {
-    const workspace = await readWorkspace(12);
-    expect(workspace.summary).toEqual({
-      total: 1,
-      decided: 0,
-      pending: 0,
-      approved: 0,
-      rejected: 0,
-      absence: 0,
-      forInformation: 1,
-    });
-    expect(workspace.students).toHaveLength(1);
-    expect(workspace.students[0]).toMatchObject({
-      id: 8,
-      eligibility: { eligible: false, code: 'failed-repeat', failedComponentCount: 1 },
-      decision: null,
-    });
-    const results = Object.fromEntries(
-      workspace.students[0]!.components.map((component) => [component.offerId, component.result]),
-    );
-    expect(results).toEqual({ 12: 'failed-repeat', 13: 'failed-no-show', 14: 'approved-direct' });
+  it("fails by the regimento whoever reaches the year's limit, before the recoveries and N/C, only for notice", async () => {
+    await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=3 WHERE ano=2026');
+    try {
+      const workspace = await readWorkspace(11);
+      expect(workspace.summary).toEqual({
+        total: 4,
+        decided: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        absence: 0,
+        forInformation: 3,
+      });
+      // Three trimester recoveries each, the year's limit: N/C and a recovery still to come alike.
+      for (const student of workspace.students)
+        expect(student.eligibility).toEqual({
+          eligible: false,
+          code: 'failed-repeat',
+          failedComponentCount: 1,
+          regiment: { count: 3, limit: 3 },
+        });
+      // R/R stands in each recovery it counted, below the minimum by itself.
+      const repeat = mark(null, 'repeat-failure', 'below');
+      expect(workspace.students.find((student) => student.id === 4)!.components[0]).toMatchObject({
+        termRecoveries: [repeat, repeat, repeat],
+        recovery: repeat,
+        result: 'failed-repeat',
+      });
+      // A limit above the count: the rule does not reach them.
+      await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=4 WHERE ano=2026');
+      expect((await readWorkspace(11)).students.map((student) => student.eligibility.code)).toEqual(
+        ['failed-no-show', 'recovery-pending', 'recovery-pending'],
+      );
+    } finally {
+      await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=0 WHERE ano=2026');
+    }
   });
 
   it('takes notice of a student an N/C already fails, even with a recovery still to be recorded', async () => {
-    await pg.exec(
-      'UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=12 AND aluno_id=8',
-    );
     await pg.query(SEEDED_DECISION, [8, 1, ACTOR]);
     try {
       const workspace = await readWorkspace(12);
       expect(workspace.summary).toMatchObject({ pending: 0, approved: 0, forInformation: 1 });
+      expect(workspace.students).toHaveLength(1);
       expect(workspace.students[0]).toMatchObject({
         id: 8,
         eligibility: { eligible: false, code: 'failed-no-show' },
         decision: null,
       });
+      const results = Object.fromEntries(
+        workspace.students[0]!.components.map((component) => [component.offerId, component.result]),
+      );
+      expect(results).toEqual({
+        12: 'recovery-pending',
+        13: 'failed-no-show',
+        14: 'approved-direct',
+      });
     } finally {
-      await pg.exec(`DELETE FROM gradebook.conselho_decisao WHERE aluno_id=8;
-        UPDATE gradebook.fechamento SET rec_rr_mask=1 WHERE oferta_id=12 AND aluno_id=8`);
+      await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=8');
     }
   });
 
@@ -514,8 +527,8 @@ describe('relational Council V3 lifecycle', () => {
       classes: [
         // The only eligible student has no decision yet.
         { id: 10, label: '6A', tally: { approved: 0, rejected: 0, pending: 1, forInformation: 0 } },
-        // The recovery still to be recorded is pending; N/C and R/R are only for information.
-        { id: 11, label: '6B', tally: { approved: 0, rejected: 0, pending: 1, forInformation: 2 } },
+        // The recoveries still to be recorded are pending; N/C is only for information.
+        { id: 11, label: '6B', tally: { approved: 0, rejected: 0, pending: 2, forInformation: 1 } },
         { id: 12, label: '6C', tally: { approved: 0, rejected: 0, pending: 0, forInformation: 1 } },
       ],
     });
@@ -682,8 +695,8 @@ describe('relational Council V3 lifecycle', () => {
   });
 
   it('honours a decision only for a student it deliberates on', async () => {
-    // Rows for the N/C (4) and the R/R (5) of the sheet, which the Conselho only takes notice of,
-    // and for the recovery still to be recorded (6), which it votes on.
+    // Rows for the N/C (4) of the sheet, which the Conselho only takes notice of, and for the
+    // recoveries still to be recorded (5 and 6), which it votes on.
     for (const [studentId, decision] of [
       [4, 2],
       [5, 1],
@@ -693,23 +706,23 @@ describe('relational Council V3 lifecycle', () => {
     const workspace = await readWorkspace(11);
     expect(workspace.summary).toEqual({
       total: 4,
-      decided: 1,
+      decided: 2,
       pending: 0,
-      approved: 0,
+      approved: 1,
       rejected: 0,
       absence: 1,
-      forInformation: 2,
+      forInformation: 1,
     });
     expect(workspace.students.map((student) => [student.id, student.decision])).toEqual([
       [4, null],
-      [5, null],
+      [5, { code: 1 }],
       [6, { code: 3 }],
     ]);
     expect(await createRelationalCouncilV3(database, ACTOR).execute(CLASSES)).toMatchObject({
       state: 'ready',
       classes: [
         { id: 10 },
-        { id: 11, tally: { approved: 0, rejected: 1, pending: 0, forInformation: 2 } },
+        { id: 11, tally: { approved: 1, rejected: 1, pending: 0, forInformation: 1 } },
         { id: 12 },
       ],
     });
@@ -775,7 +788,8 @@ describe('relational Council V3 lifecycle', () => {
     });
     expect(await student(1)).toMatchObject({ decision: { code: 3 }, votes: null });
     expect(await rows()).toEqual({ decisions: [{ aluno_id: 1, decisao: 3 }], votes: [] });
-    // A missed recovery or the school's rules: not for a student whose recoveries are recorded.
+    // A missed recovery: not for a student whose recoveries are recorded. R/R is no reason the
+    // Conselho records: the regimento is calculated.
     expect(await reason(1, 'no-show')).toEqual(INVALID);
     expect(await reason(1, 'repeat')).toEqual(INVALID);
     await reason(1, null);
@@ -816,7 +830,7 @@ describe('relational Council V3 lifecycle', () => {
     await service.execute(request('open'));
   });
 
-  it('takes a blank recovery the Conselho records as missed or by the rules into the calculation', async () => {
+  it('takes a blank recovery the Conselho records as missed into the calculation', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     await service.execute(request('open', { classId: 11 }));
     const reason = (studentId: number, value: string | null) =>
@@ -841,15 +855,10 @@ describe('relational Council V3 lifecycle', () => {
       'no-show',
       'no-show',
     ]);
-    // Votes are not for a student only taken notice of; the rules may take the place of N/C.
+    // Votes are not for a student only taken notice of.
     expect(
       await service.execute(request('vote', { classId: 11, studentId: 6, approve: 1, reject: 0 })),
     ).toEqual(INVALID);
-    await reason(6, 'repeat');
-    expect(await student(6)).toMatchObject({
-      eligibility: { code: 'failed-repeat' },
-      decision: { code: 5 },
-    });
     // Clearing gives the student back to the deliberation.
     await reason(6, null);
     expect(await student(6)).toMatchObject({
@@ -857,7 +866,7 @@ describe('relational Council V3 lifecycle', () => {
       decision: null,
     });
     // A student the sheet itself fails (N/C) is not changed by the Conselho.
-    expect(await reason(4, 'repeat')).toEqual(INVALID);
+    expect(await reason(4, 'no-show')).toEqual(INVALID);
   });
 });
 
