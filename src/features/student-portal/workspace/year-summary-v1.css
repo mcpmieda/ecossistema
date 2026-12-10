@@ -8,7 +8,6 @@
   --pa-year-front-top: #163a78;
   --pa-year-ground: #0c2557;
   --pa-year-edge: rgb(170 200 255 / 0.55);
-  --pa-year-road: rgb(255 255 255 / 0.12);
   --pa-year-accent: #1d4ed8;
   --pa-year-part-1: #6b93d6;
   --pa-year-part-2: #3c6fc2;
@@ -32,7 +31,6 @@
   --pa-year-front-top: #1f5a3b;
   --pa-year-ground: #123d27;
   --pa-year-edge: rgb(210 245 200 / 0.6);
-  --pa-year-road: rgb(4 10 22 / 0.5);
   --pa-year-accent: #16a34a;
   --pa-year-part-1: #5aa476;
   --pa-year-part-2: #2f8150;
@@ -45,7 +43,6 @@
   --pa-year-front-top: #3a1820;
   --pa-year-ground: #261016;
   --pa-year-edge: rgb(255 190 190 / 0.4);
-  --pa-year-road: rgb(255 225 225 / 0.12);
   --pa-year-accent: #b42e2e;
   --pa-year-part-1: #c27a7a;
   --pa-year-part-2: #a24b4b;
@@ -106,14 +103,16 @@
   stroke-width: 0.8;
   opacity: 0.28;
 }
+/* The road already travelled: the accent, as the page's road is once reached. */
 .pa-year-scene-road {
-  fill: var(--pa-year-road);
+  fill: var(--pa-year-accent);
+  opacity: 0.9;
 }
 .pa-year-scene-lane {
   fill: none;
-  stroke: rgb(255 255 255 / 0.75);
-  stroke-width: 1.3;
-  stroke-dasharray: 5 5;
+  stroke: white;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
 }
 .pa-year-scene-minimum {
   stroke: rgb(255 255 255 / 0.85);
@@ -173,14 +172,34 @@
   color: #fde68a;
   opacity: 1;
 }
+/* The verdict starts where the cards below start; the road runs down its left margin. */
 .pa-year-ground {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 0.75rem;
   margin-top: -1px;
-  padding: 0.15rem 1.1rem 1.05rem;
+  padding: 0.15rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
   background: var(--pa-year-ground);
+}
+.pa-year-ground::before,
+.pa-year-ground::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.pa-year-ground::before {
+  left: calc(0.4rem + 22px - 7px);
+  width: 14px;
+  background: var(--pa-year-accent);
+  opacity: 0.9;
+}
+.pa-year-ground::after {
+  left: calc(0.4rem + 22px - 0.6px);
+  width: 1.2px;
+  background: repeating-linear-gradient(180deg, white 0 4px, transparent 4px 9px);
 }
 .pa-year-eyebrow {
   margin: 0;
@@ -767,7 +786,7 @@
 
 @media (max-width: 380px) {
   .pa-year-ground {
-    padding-inline: 0.9rem;
+    padding-right: 0.9rem;
   }
   .pa-year-title {
     font-size: 1.2rem;

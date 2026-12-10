@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 
 /*
@@ -70,6 +70,73 @@ const STARS_V1 = (() => {
   }));
 })();
 
+/*
+ * The road on the cover is the start of the page's road (year-road-v1): it leaves the first valley,
+ * comes down towards the reader and reaches the bottom edge exactly where the page's road runs, as
+ * wide as it is there. Its place in scene units therefore follows the cover's width.
+ */
+const ROAD_WIDTH_PX_V1 = 14;
+/** The page road's lane: its gutter starts 0.4rem in, the lane is 22px into it. */
+const roadLanePxV1 = () => {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return 0.4 * rem + 22;
+};
+function useSceneScaleV1() {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState({ units: 400 / 380, lane: 28.4 });
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver !== 'function') return;
+    const measure = () => {
+      const width = element.clientWidth;
+      if (width) setScale({ units: W / width, lane: roadLanePxV1() });
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, []);
+  return { box, ...scale };
+}
+/** The road as a band narrowing into the distance, and its centre line. */
+function roadShapeV1(x0: number, width: number, pass: { x: number; y: number }) {
+  const p = [
+    [x0, H + 1],
+    [x0, H - 30],
+    [pass.x - 48, pass.y + 12],
+    [pass.x, pass.y],
+  ] as const;
+  const point = (t: number, axis: 0 | 1) =>
+    (1 - t) ** 3 * p[0][axis] +
+    3 * (1 - t) ** 2 * t * p[1][axis] +
+    3 * (1 - t) * t ** 2 * p[2][axis] +
+    t ** 3 * p[3][axis];
+  const slope = (t: number, axis: 0 | 1) =>
+    3 * (1 - t) ** 2 * (p[1][axis] - p[0][axis]) +
+    6 * (1 - t) * t * (p[2][axis] - p[1][axis]) +
+    3 * t ** 2 * (p[3][axis] - p[2][axis]);
+  const sides: [string[], string[]] = [[], []];
+  for (let step = 0; step <= 24; step += 1) {
+    const t = step / 24;
+    const dx = slope(t, 0);
+    const dy = slope(t, 1);
+    const length = Math.hypot(dx, dy) || 1;
+    const half = (width / 2) * (1 - t) ** 1.4 + 0.7 * t;
+    const x = point(t, 0);
+    const y = point(t, 1);
+    sides[0].push(
+      `${(x - (dy / length) * half).toFixed(1)} ${(y + (dx / length) * half).toFixed(1)}`,
+    );
+    sides[1].push(
+      `${(x + (dy / length) * half).toFixed(1)} ${(y - (dx / length) * half).toFixed(1)}`,
+    );
+  }
+  return {
+    band: `M ${sides[0].join(' L ')} L ${sides[1].reverse().join(' L ')} Z`,
+    lane: `M ${p[0].join(' ')} C ${p[1].join(' ')} ${p[2].join(' ')} ${p[3].join(' ')}`,
+  };
+}
+
 export function YearLandscapeV1({
   peaks,
   minimumPercent,
@@ -85,6 +152,7 @@ export function YearLandscapeV1({
   night: boolean;
 }>) {
   const id = useId().replaceAll(':', '');
+  const scene = useSceneScaleV1();
   const tops = peaks.map((peak, index) => ({
     ...peak,
     x: PEAK_X_V1[index]!,
@@ -105,10 +173,11 @@ export function YearLandscapeV1({
   const front = closeV1(ridge);
   // The road enters the range through the first valley; the sun rises behind the second.
   const pass = { x: 135, y: left + 6 };
+  const road = roadShapeV1(scene.lane * scene.units, ROAD_WIDTH_PX_V1 * scene.units, pass);
   const minimumY = minimumPercent === null ? null : heightOf(minimumPercent);
   const flag = summit ? tops[2]! : null;
   return (
-    <div className="pa-year-scene" aria-hidden="true">
+    <div className="pa-year-scene" ref={scene.box} aria-hidden="true">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
         <defs>
           <linearGradient id={id + 'front'} x1="0" y1="0" x2="0" y2="1">
@@ -146,15 +215,8 @@ export function YearLandscapeV1({
           />
         ))}
         <path className="pa-year-scene-edge" d={ridge} />
-        {/* The road leaves the viewer and winds into the first valley. */}
-        <path
-          className="pa-year-scene-road"
-          d={`M 38 ${H} C 54 ${H - 14} ${pass.x - 26} ${pass.y + 16} ${pass.x - 2} ${pass.y} L ${pass.x + 2} ${pass.y} C ${pass.x - 14} ${pass.y + 20} 76 ${H - 12} 88 ${H} Z`}
-        />
-        <path
-          className="pa-year-scene-lane"
-          d={`M 63 ${H} C 72 ${H - 13} ${pass.x - 20} ${pass.y + 18} ${pass.x} ${pass.y}`}
-        />
+        <path className="pa-year-scene-road" d={road.band} />
+        <path className="pa-year-scene-lane" d={road.lane} />
         {minimumY === null ? null : (
           <line className="pa-year-scene-minimum" x1="0" x2={W} y1={minimumY} y2={minimumY} />
         )}
@@ -185,7 +247,8 @@ export function YearLandscapeV1({
           style={
             {
               left: `${(top.x / W) * 100}%`,
-              top: `${((top.y - (flag && top.term === flag.term ? POLE_V1 : 0)) / H) * 100}%`,
+              // Never above the cover's top edge: the label is as tall in a narrow cover.
+              top: `max(${((top.y - (flag && top.term === flag.term ? POLE_V1 : 0)) / H) * 100}%, 2.4rem)`,
             } as CSSProperties
           }
         >
