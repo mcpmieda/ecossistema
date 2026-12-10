@@ -18,8 +18,8 @@ import {
  * with the distance, each mountain with a face in the light, snow on the far summits, pines on the
  * ridges, mist between them, clouds, birds and sun at dawn, moon and stars at night. The front range
  * is the year itself: its three peaks stand as high as the three trimesters (share of their points),
- * a dashed line marks the minimum, and the road the page follows leaves a trail sign, winds up past
- * its stones and disappears behind the second mountain.
+ * and the road the page follows winds up past its stones and crosses the pass between the first two
+ * mountains.
  */
 type TermV1 = 'T1' | 'T2' | 'T3';
 type LandscapePeakV1 = {
@@ -187,13 +187,10 @@ function SlopeV1({ ridge }: Readonly<{ ridge: string }>) {
 
 export function YearLandscapeV1({
   peaks,
-  minimumPercent,
   summit,
   night,
 }: Readonly<{
   peaks: readonly LandscapePeakV1[];
-  /** Where the minimum line runs (60), or null when the marks do not state it. */
-  minimumPercent: number | null;
   /** The year was approved: the sun is up and a flag stands on the last peak. */
   summit: boolean;
   /** Moon and stars in the sky (no approval yet, or not approved). */
@@ -247,7 +244,6 @@ export function YearLandscapeV1({
     ROAD_WIDTH_PX_V1 * scene.units,
     2.6,
   );
-  const minimumY = minimumPercent === null ? null : heightOf(minimumPercent);
   const flag = summit ? tops[2]! : null;
   const pine = `#${id}pine`;
   return (
@@ -269,7 +265,11 @@ export function YearLandscapeV1({
             [
               ['far', 50, 100],
               ['mid', 88, 140],
-              ['front', Math.min(...tops.map((top) => top.y)), FOOT_V1],
+              [
+                'front',
+                Math.min(...tops.map((top) => top.y)),
+                Math.min(...tops.map((top) => top.y)) + 46,
+              ],
             ] as const
           ).map(([layer, top, bottom]) => (
             <linearGradient
@@ -358,9 +358,6 @@ export function YearLandscapeV1({
         </g>
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
-        {minimumY === null ? null : (
-          <line className="pa-year-scene-minimum" x1="0" x2={W} y1={minimumY} y2={minimumY} />
-        )}
         {flag ? (
           <g className="pa-year-scene-flag">
             <line x1={flag.x} x2={flag.x} y1={flag.y} y2={flag.y - POLE_V1} />

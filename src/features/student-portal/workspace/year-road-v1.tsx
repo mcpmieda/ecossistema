@@ -118,15 +118,20 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
     const update = () => {
       frame = 0;
       const box = element.getBoundingClientRect();
-      // The reading line sits a little below the middle of the screen, and slides to the bottom
-      // over the page's last stretch, so the road reaches its end when the page can scroll no more.
-      const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-      const ending = Math.max(0, Math.min(1, 1 - left / 320));
-      const reading = window.innerHeight * (0.62 + 0.38 * ending);
-      const reached = Math.max(
-        0,
-        Math.min(shape.height, reading - box.top + (left < 2 ? shape.height : 0)),
+      // The road follows the scroll in one steady motion: it starts when its top reaches the reading
+      // line (a little below the middle of the screen) and ends exactly when the page can scroll no
+      // more. The screen's height is the layout one, which the phone's address bar never changes,
+      // so the road does not jump when the bar hides or shows.
+      const screen = document.documentElement.clientHeight;
+      const top = box.top + window.scrollY;
+      const start = top - screen * 0.62;
+      const end = Math.min(
+        top + shape.height - screen * 0.62,
+        document.documentElement.scrollHeight - screen,
       );
+      const progress =
+        end > start ? Math.max(0, Math.min(1, (window.scrollY - start) / (end - start))) : 1;
+      const reached = progress * shape.height;
       const length = lengthAt(reached);
       trail.current?.setAttribute('stroke-dasharray', `${length.toFixed(1)} ${total.toFixed(1)}`);
       const point = line.getPointAtLength(length);
