@@ -11,6 +11,7 @@ import {
   type CouncilGradeV3,
 } from '../council/council-marks-v3';
 import type { StudentSheetV1 } from './use-student-records-v1';
+import { referenceDayV1 } from './reference-date-v1';
 
 const SCHOOL_PLACE_V1 = 'Medeiros Neto – BA';
 const TODAY_V1 = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
@@ -255,7 +256,8 @@ function Field({ label, children }: Readonly<{ label: string; children: ReactNod
  * sheet's width, so the preview is the page itself, smaller. */
 export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
   sheet,
-}: Readonly<{ sheet: StudentSheetV1 }>) {
+  referenceDate = '',
+}: Readonly<{ sheet: StudentSheetV1; referenceDate?: string }>) {
   const { student, classGroup, year, regime, schoolDays } = sheet;
   const { profile, frequency, components } = student;
   // The attendance names a subject by its official name; a component may be written another way.
@@ -459,7 +461,7 @@ export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
 
         <footer className="record-sheet__foot">
           <p>
-            {SCHOOL_PLACE_V1}, {TODAY_V1.format(new Date())}.
+            {SCHOOL_PLACE_V1}, {TODAY_V1.format(referenceDayV1(referenceDate))}.
           </p>
           <div>
             <span>Secretaria escolar</span>

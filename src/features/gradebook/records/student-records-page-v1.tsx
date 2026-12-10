@@ -41,6 +41,7 @@ import {
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
+import { ReferenceDateFieldV1 } from './reference-date-v1';
 import { useStudentRecordsV1, type StudentSheetV1 } from './use-student-records-v1';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 
@@ -557,14 +558,22 @@ function ReportListV1({
 /** Ficha or Boletim: the same students, the same reading. */
 type KindV1 = 'sheet' | 'report';
 /** The choices of this page, kept with the person's profile (session-view-v1), on any computer:
- * Ficha or Boletim, and the report card's colour, terms, cards on screen and print date. The
- * notice is the school's, in the database. */
+ * Ficha or Boletim, the report card's colour, terms, cards on screen and print date, and the
+ * Ficha's reference date. The notice is the school's, in the database. */
 const KIND_KEY_V1 = 'records-kind';
 const REPORT_KEY_V1 = 'records-report';
 type ProfileOptionsV1 = Omit<ReportCardOptionsV1, 'notice' | 'noticeSize'> & {
   readonly all: boolean;
+  /** The day the Ficha is dated with (yyyy-mm-dd); empty for today. */
+  readonly referenceDate: string;
 };
-const REPORT_DEFAULT_V1: ProfileOptionsV1 = { mono: false, upTo: 3, printedOn: '', all: false };
+const REPORT_DEFAULT_V1: ProfileOptionsV1 = {
+  mono: false,
+  upTo: 3,
+  printedOn: '',
+  all: false,
+  referenceDate: '',
+};
 const kindOfV1 = (value: unknown): KindV1 | null =>
   value === 'sheet' || value === 'report' ? value : null;
 function reportOptionsOfV1(value: unknown): ProfileOptionsV1 | null {
@@ -577,7 +586,13 @@ function reportOptionsOfV1(value: unknown): ProfileOptionsV1 | null {
     typeof item.printedOn !== 'string'
   )
     return null;
-  return { mono: item.mono, upTo: item.upTo, printedOn: item.printedOn, all: item.all === true };
+  return {
+    mono: item.mono,
+    upTo: item.upTo,
+    printedOn: item.printedOn,
+    all: item.all === true,
+    referenceDate: typeof item.referenceDate === 'string' ? item.referenceDate : '',
+  };
 }
 /** A choice of the person's profile: read once, written at each change. */
 function useProfileViewV1<T>(key: string, fallback: T, parse: (value: unknown) => T | null) {
@@ -1008,14 +1023,19 @@ function useDocumentV1() {
   );
   const setOptions = useCallback(
     ({ notice: text, noticeSize: size, ...rest }: ReportCardOptionsV1) => {
-      setStored({ ...rest, all: stored.all });
+      setStored({ ...stored, ...rest });
       if (text !== notice.notice || size !== notice.size) setNotice({ notice: text, size });
     },
-    [setStored, setNotice, notice, stored.all],
+    [setStored, setNotice, notice, stored],
   );
   const allReports = stored.all;
   const setAllReports = useCallback(
     (all: boolean) => setStored({ ...stored, all }),
+    [setStored, stored],
+  );
+  const referenceDate = stored.referenceDate;
+  const setReferenceDate = useCallback(
+    (value: string) => setStored({ ...stored, referenceDate: value }),
     [setStored, stored],
   );
   const render = useCallback<RenderV1>(
@@ -1023,9 +1043,9 @@ function useDocumentV1() {
       report ? (
         <StudentReportCardV1 sheet={sheet} options={options} qr={qr} />
       ) : (
-        <StudentRecordSheetV1 sheet={sheet} />
+        <StudentRecordSheetV1 sheet={sheet} referenceDate={referenceDate} />
       ),
-    [report, options],
+    [report, options, referenceDate],
   );
   return {
     kind,
@@ -1034,6 +1054,8 @@ function useDocumentV1() {
     setOptions,
     allReports,
     setAllReports,
+    referenceDate,
+    setReferenceDate,
     /** Every report card on screen at once. */
     reportsAll: report && allReports,
     render,
@@ -1052,8 +1074,19 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
-  const { kind, setKind, options, setOptions, allReports, setAllReports, reportsAll, render, one } =
-    useDocumentV1();
+  const {
+    kind,
+    setKind,
+    options,
+    setOptions,
+    allReports,
+    setAllReports,
+    referenceDate,
+    setReferenceDate,
+    reportsAll,
+    render,
+    one,
+  } = useDocumentV1();
   // Um a um or Todos as clicked, marked at once; the report cards follow with their motion.
   const [wantAll, setWantAll] = useState<boolean | null>(null);
 
@@ -1125,7 +1158,11 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                 });
               }}
             />
-          ) : null}
+          ) : (
+            <div className="records-sheet-tools">
+              <ReferenceDateFieldV1 value={referenceDate} onChange={setReferenceDate} />
+            </div>
+          )}
           {state.selected === null ? null : (
             <SheetsV1
               sheets={shown}
