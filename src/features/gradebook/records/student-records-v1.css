@@ -25,16 +25,16 @@
 .records-classes {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.15rem;
+  gap: 0.1rem;
   min-width: 0;
-  padding: 0.55rem;
+  padding: 0.4rem 0.55rem;
 }
 /* The classes as the Desempenho's panel draws them: round, with no frame, the chosen one in the
    accent's tint. */
 .records-classes > .records-chip {
   justify-content: center;
   min-width: 0;
-  min-height: 1.85rem;
+  min-height: 1.6rem;
   padding: 0 0.4rem;
   border-color: transparent;
   font-size: 0.8rem;
@@ -89,8 +89,8 @@
 }
 .records-side__tools {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.55rem;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
   border-block: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
   background: color-mix(in oklab, var(--accent) 6%, var(--surface));
 }
@@ -105,16 +105,24 @@
 .records-bar__print > .button {
   width: 100%;
   min-width: 0;
-  padding-inline: 0.5rem;
+  gap: 0.3rem;
+  padding-inline: 0.4rem;
+  font-size: 0.75rem;
 }
+/* Two in a line even in a narrow card: smaller letters, and a long name goes on to a second line
+   inside its button rather than being cut (two situations would read alike). */
 .records-situations > .records-chip {
   justify-content: space-between;
   min-width: 0;
+  padding-block: 0.15rem;
+  padding-left: 0.55rem;
+  font-size: 0.72rem;
+  line-height: 1.1;
+  white-space: normal;
+  text-align: left;
 }
-/* A long situation is cut short; the whole of it is in the button's title. */
 .records-situations > .records-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
 }
 .records-chip {
   display: inline-flex;
@@ -246,7 +254,19 @@
 /* One report card or all of them, the same size on screen: never wider, the same side room. */
 .records-preview[data-kind='report'],
 .records-reports {
-  max-width: calc(42rem + 3.5rem);
+  max-width: calc(46rem + 3.5rem);
+}
+/* A report card is short: the cards behind it fan out further, so more of them shows. On the root,
+   where the motion between students reads the same measures. */
+:root:has(.records-preview[data-kind='report']) {
+  --records-behind-x: 3.6%;
+  --records-behind-turn: 2.3deg;
+}
+@media (max-width: 640px) {
+  :root:has(.records-preview[data-kind='report']) {
+    --records-behind-x: 2.4%;
+    --records-behind-turn: 1.6deg;
+  }
 }
 .records-preview[data-kind='report'] > .records-deck__behind {
   background:
@@ -270,7 +290,9 @@
   overflow: hidden;
   border-radius: var(--radius-2xl);
   content-visibility: auto;
-  contain-intrinsic-size: auto 22rem;
+  /* Not drawn yet, a card already takes its own height (the report card's proportion): the cards
+     in sight when the list opens are the ones that unfold from the pile, none pops in later. */
+  aspect-ratio: 200 / 71.75;
   scroll-margin-block: 1rem;
 }
 .records-preview__paper {
@@ -392,6 +414,38 @@
 }
 ::view-transition-group(records-fold-2) {
   z-index: 2;
+}
+/* One card after the other, never two leaving the pile at once: down to Todos the second starts
+   first and each one under it a little later; up to Um a um, the lowest first. Each card's picture
+   waits with it. */
+:root[data-records-fold='out'] {
+  --records-fold-1: 0ms;
+  --records-fold-2: 110ms;
+  --records-fold-3: 220ms;
+}
+:root[data-records-fold='in'] {
+  --records-fold-0: 220ms;
+  --records-fold-1: 110ms;
+}
+::view-transition-group(records-fold-0),
+::view-transition-old(records-fold-0),
+::view-transition-new(records-fold-0) {
+  animation-delay: var(--records-fold-0, 0ms);
+}
+::view-transition-group(records-fold-1),
+::view-transition-old(records-fold-1),
+::view-transition-new(records-fold-1) {
+  animation-delay: var(--records-fold-1, 0ms);
+}
+::view-transition-group(records-fold-2),
+::view-transition-old(records-fold-2),
+::view-transition-new(records-fold-2) {
+  animation-delay: var(--records-fold-2, 0ms);
+}
+::view-transition-group(records-fold-3),
+::view-transition-old(records-fold-3),
+::view-transition-new(records-fold-3) {
+  animation-delay: var(--records-fold-3, 0ms);
 }
 @keyframes records-to-pile {
   75% {
@@ -560,8 +614,8 @@
     grid-template-columns: minmax(0, 1fr) 18rem;
   }
 }
-/* The card at the right, as narrow as the Conselho's: the classes in four columns, and each
-   situation and each print button on a line of its own, whole. */
+/* The card at the right, as narrow as the Conselho's: the classes in four columns; the situations
+   and the print buttons keep two in a line, so the students below have the room. */
 @container side (width < 22rem) {
   .records-classes {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -569,10 +623,6 @@
   /* "Todas" on a line of its own, so each grade's classes share a line, as in the Desempenho. */
   .records-classes > .records-chip--all {
     grid-column: 1 / -1;
-  }
-  .records-situations,
-  .records-bar__print {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container records (width < 48rem) {

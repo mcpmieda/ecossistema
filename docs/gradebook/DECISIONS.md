@@ -1115,7 +1115,9 @@ Centro. O resto continua.
   sem diretor; cada voto do Centro é um voto comum, mostrado como "Desconhecido" com um X para
   apagar. Login do celular só com Professor, Diretor e Visita. A cadeira de cada pessoa é decidida
   pelo servidor e é a mesma no celular e no Centro; "Você" aparece depois que o boneco senta.
-- **Boletim na tela:** um tamanho só (até 42rem), o mesmo em "Um a um" e em "Todos".
+- **Boletim na tela:** um tamanho só (até 46rem), o mesmo em "Um a um" e em "Todos"; em "Todos"
+  os cartões saem da pilha um depois do outro; o painel da direita põe situações e impressão dois
+  por linha, para a lista de alunos ter mais lugar.
 
 **Contratos alterados:** `council-live-v1` (votos `unknown`, cadeira, três papéis),
 `relational-council-v3` (sem código 5 e razão `repeat`; `eligibility.regiment`),
@@ -1124,7 +1126,8 @@ Centro. O resto continua.
 (sem `['r']`).
 
 **Consequências.**
-- Migrations `gradebook-simplified/0029` e `student-portal/0045` (antes ou depois do deploy) e
-  `gradebook-simplified/0030` (depois do deploy), autorizadas pelo responsável em 09/12/2026.
+- Migrations autorizadas pelo responsável em 09/12/2026 e aplicadas em produção, nesta ordem:
+  `gradebook-simplified/0029` (`20261209225929`), `student-portal/0045` depois do deploy
+  (`20261209230533`) e `gradebook-simplified/0030` (`20261209230548`).
 - O Portal usa o limite novo a partir da próxima publicação das notas.
 - Uma sala ao vivo aberta durante o deploy perde as cadeiras de quem já estava nela.

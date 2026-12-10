@@ -111,8 +111,8 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0029 — Reprovado pelo regimento (09/12/2026)
 
-`0029_regiment_recoveries_v1.sql` (BN-DEC-068, PR #1641) acrescenta `gradebook.ano_letivo.max_recuperacoes_regimento` (padrão 18; 0 desliga a regra; o ano novo criado pela Relação também nasce com 18), apaga os registros R/R do Conselho (código 5) e volta o CHECK de `conselho_decisao.decisao` para 1–4. O código lê a coluna com padrão 0 enquanto ela não existe: aplicar antes ou depois do deploy.
+`0029_regiment_recoveries_v1.sql` (BN-DEC-068, PR #1641) acrescenta `gradebook.ano_letivo.max_recuperacoes_regimento` (padrão 18; 0 desliga a regra; o ano novo criado pela Relação também nasce com 18), apaga os registros R/R do Conselho (código 5) e volta o CHECK de `conselho_decisao.decisao` para 1–4. O código lê a coluna com padrão 0 enquanto ela não existe: aplicar antes ou depois do deploy. **Aplicada em produção em 09/12/2026** (`20261209225929`).
 
 ## 0030 — Sem a máscara R/R da planilha (09/12/2026)
 
-`0030_drop_recovery_rr_mask_v1.sql` (BN-DEC-068) apaga `gradebook.fechamento.rec_rr_mask` e seus CHECKs: o R/R deixa de vir da planilha e passa a ser só o texto das recuperações do regimento. Em 09/12/2026 só a massa de teste de 2025 tinha marcas (55 fechamentos de 6 alunos). **Aplicar depois** da `student-portal/0045`, que deixa de ler a coluna, e do deploy do código que não a grava. Fica no plano candidato (depois do Portal), não na reconstrução do Banco sozinho.
+`0030_drop_recovery_rr_mask_v1.sql` (BN-DEC-068) apaga `gradebook.fechamento.rec_rr_mask` e seus CHECKs: o R/R deixa de vir da planilha e passa a ser só o texto das recuperações do regimento. Em 09/12/2026 só a massa de teste de 2025 tinha marcas (55 fechamentos de 6 alunos). **Aplicar depois** da `student-portal/0045`, que deixa de ler a coluna, e do deploy do código que não a grava. Fica no plano candidato (depois do Portal), não na reconstrução do Banco sozinho. **Aplicada em produção em 09/12/2026** (`20261209230548`), depois da `0045` (`20261209230533`).
