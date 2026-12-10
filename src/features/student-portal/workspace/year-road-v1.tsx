@@ -49,9 +49,10 @@ function roadPathV1(stops: readonly number[]): string {
   stops.forEach((to, index) => {
     const bend = LANE_X_V1 + (index % 2 ? -BEND_V1 : BEND_V1);
     const third = (to - from) / 3;
-    // The first stretch leaves straight down, as the road comes out of the cover.
-    const start = index ? bend : LANE_X_V1;
-    path += ` C ${start} ${(from + third).toFixed(1)} ${bend} ${(from + 2 * third).toFixed(1)} ${LANE_X_V1} ${to.toFixed(1)}`;
+    // Straight down from the cover to the first sign, and out of it straight before the next bend.
+    const start = index > 1 ? bend : LANE_X_V1;
+    const end = index ? bend : LANE_X_V1;
+    path += ` C ${start} ${(from + third).toFixed(1)} ${end} ${(from + 2 * third).toFixed(1)} ${LANE_X_V1} ${to.toFixed(1)}`;
     from = to;
   });
   return path;
