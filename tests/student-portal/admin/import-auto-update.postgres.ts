@@ -174,6 +174,7 @@ beforeAll(async () => {
     '0008_atomic_publication_v2.sql',
     '0009_publication_cutover_guard_v2.sql',
     '0010_incremental_publication_v3.sql',
+    '0046_publication_format_full_capture_v1.sql',
   ])
     await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
       prepare: false,
@@ -359,4 +360,35 @@ it('uses the full safe scope when an import changes a shared subject label', asy
   };
   expect(await importer().execute(renamed)).toMatchObject({ state: 'applied' });
   expect(await preparation()).toMatchObject({ mode: 'full', scanned_students: 106 });
+});
+it('captures every student once when the publication format changes, then goes back to incremental', async () => {
+  const format = async () =>
+    (await owner.unsafe('SELECT format FROM student_portal.publication_source_head_v2'))[0]!
+      .format as string;
+  const current = await format();
+  expect(current).toMatch(/^[0-9a-f]{32}$/u);
+  // A migration that changes what builds a source ends with the capture: with no new grade, the
+  // new format alone prepares everyone.
+  await owner.unsafe("UPDATE student_portal.publication_source_head_v2 SET format='older'");
+  await owner.unsafe('SELECT student_portal.capture_publication_source_v2()');
+  expect(await preparation()).toMatchObject({ mode: 'full', scanned_students: 106 });
+  expect(await format()).toBe(current);
+  // Nothing changed since: the same call returns at once.
+  const stamp = async () =>
+    String(
+      (
+        await owner.unsafe(
+          'SELECT prepared_at::text AS at FROM student_portal.publication_preparation_metrics_v3',
+        )
+      )[0]!.at,
+    );
+  const before = await stamp();
+  await owner.unsafe('SELECT student_portal.capture_publication_source_v2()');
+  expect(await stamp()).toBe(before);
+  // Without the call, the next grade still prepares everyone; the one after, only its class.
+  await owner.unsafe("UPDATE student_portal.publication_source_head_v2 SET format='older'");
+  expect(await importer().execute(notes(0, 6000))).toMatchObject({ state: 'applied' });
+  expect(await preparation()).toMatchObject({ mode: 'full', scanned_students: 106 });
+  expect(await importer().execute(notes(0, 6500))).toMatchObject({ state: 'applied' });
+  expect(await preparation()).toMatchObject({ mode: 'incremental', scanned_students: 50 });
 });
