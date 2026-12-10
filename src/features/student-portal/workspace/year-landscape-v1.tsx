@@ -22,9 +22,9 @@ const H = 210;
 const FOOT_V1 = 176;
 const PEAK_X_V1 = [70, 200, 330] as const;
 /** 0% sits low on the ground, 100% leaves room above for its label. */
-const heightOf = (percent: number) => FOOT_V1 - 26 - (percent / 100) * 102;
+const heightOf = (percent: number) => FOOT_V1 - 26 - (percent / 100) * 94;
 /** How high the flag's pole rises over the last peak (its label stands above it). */
-const POLE_V1 = 22;
+const POLE_V1 = 18;
 
 /** A smooth line through the points (Catmull-Rom as cubic Béziers). */
 function smoothV1(points: readonly (readonly [number, number])[]): string {
