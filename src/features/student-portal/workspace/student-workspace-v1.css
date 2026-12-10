@@ -2404,6 +2404,9 @@
 /* Discipline header, one line: Back, the bar of disciplines (the chosen one
    highlighted, the next ones peeking in at the edge) and the place in the list. */
 .pa-subject-head {
+  /* Above the page below it: the year view's landscape reaches up behind the bar. */
+  position: relative;
+  z-index: 2;
   display: grid;
   /* minmax(0, …): the bar scrolls inside the row instead of widening the page. */
   grid-template-columns: minmax(0, 1fr);

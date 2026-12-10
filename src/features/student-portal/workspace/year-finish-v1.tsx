@@ -1,5 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { PineDefV1, PinesV1, roadV1, StoneV1, type PointV1, type TreeV1 } from './year-art-v1';
+import {
+  PineDefV1,
+  PinesV1,
+  roadLanePxV1,
+  roadV1,
+  StoneV1,
+  type PointV1,
+  type TreeV1,
+} from './year-art-v1';
 
 /*
  * The end of the year's road, drawn in the cover's poster style across the whole width: the road
@@ -10,25 +18,30 @@ import { PineDefV1, PinesV1, roadV1, StoneV1, type PointV1, type TreeV1 } from '
  */
 const W = 340;
 const H = 120;
-/** Where the page's road meets the drawing: its lane, 22px in, at the sign's height. */
-const LANE_PX_V1 = 22;
+/** The height where the page's road meets the drawing, at the sign. */
 const ROAD_Y_V1 = 100;
 
 function useUnitsV1() {
   const box = useRef<HTMLDivElement>(null);
-  const [units, setUnits] = useState(W / 380);
+  const [scale, setScale] = useState({ units: W / 380, lane: 28.4, view: W });
   useLayoutEffect(() => {
     const element = box.current;
     if (!element || typeof ResizeObserver !== 'function') return;
+    // As tall as the width asks up to a limit; past it (a wide screen) the drawing keeps its size
+    // and shows more meadow to each side.
     const measure = () => {
-      if (element.clientWidth) setUnits(W / element.clientWidth);
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      if (!width || !height) return;
+      const units = Math.max(W / width, H / height);
+      setScale({ units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) });
     };
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(element);
     return () => sizes.disconnect();
   }, []);
-  return { box, units };
+  return { box, ...scale };
 }
 
 /** Behind the road: small on the far hills, a grove on the meadow's far edge. */
@@ -50,8 +63,10 @@ const GRASS_V1 = [120, 132, 176, 194, 214, 288, 298];
 
 export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
   const id = useId().replaceAll(':', '');
-  const { box, units } = useUnitsV1();
-  const x0 = LANE_PX_V1 * units;
+  const { box, units, lane, view } = useUnitsV1();
+  const from = (W - view) / 2;
+  const to = from + view;
+  const x0 = from + lane * units;
   const waypoints: PointV1[] = summit
     ? [
         [x0, ROAD_Y_V1],
@@ -81,7 +96,7 @@ export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
   const snow = `M ${px} ${py - 0.5} L ${px + 12} ${py + 14} L ${px + 7} ${py + 12} L ${px + 3} ${py + 17} L ${px - 1} ${py + 12.5} L ${px - 5} ${py + 17} L ${px - 8} ${py + 12} L ${px - 13} ${py + 15} Z`;
   return (
     <div className="pa-year-finish-scene" ref={box} aria-hidden="true">
-      <svg viewBox={`0 0 ${W} ${H}`}>
+      <svg viewBox={`${from} 0 ${view} ${H}`} preserveAspectRatio="xMidYMax slice">
         <defs>
           <PineDefV1 id={id + 'pine'} />
           <clipPath id={id + 'mount'}>
@@ -94,7 +109,7 @@ export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
         </defs>
         <path
           className="pa-year-finish-back"
-          d="M 0 120 L 0 74 C 40 60 84 56 132 66 C 172 74 196 50 236 54 C 270 57 312 64 340 66 L 340 120 Z"
+          d={`M ${from} 120 L ${from} 70 C ${from / 2} 60 ${from / 4} 80 0 74 C 40 60 84 56 132 66 C 172 74 196 50 236 54 C 270 57 312 64 340 66 C ${340 + (to - 340) / 3} 70 ${340 + ((to - 340) * 2) / 3} 56 ${to} 62 L ${to} 120 Z`}
         />
         <path
           className="pa-year-finish-far"
@@ -105,7 +120,7 @@ export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
         <path className="pa-year-finish-snow" d={snow} clipPath={`url(#${id}mount)`} />
         <path
           className="pa-year-finish-front"
-          d="M 0 120 L 0 100 C 60 94 120 106 190 101 C 250 97 296 104 340 100 L 340 120 Z"
+          d={`M ${from} 120 L ${from} 100 L 0 100 C 60 94 120 106 190 101 C 250 97 296 104 340 100 L ${to} 100 L ${to} 120 Z`}
         />
         <PinesV1 trees={BACK_PINES_V1} href={`#${id}pine`} className="pa-year-finish-pines" />
         <path className="pa-year-finish-road" d={road.band} />
@@ -148,6 +163,36 @@ export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
           </g>
         )}
         <PinesV1 trees={FRONT_PINES_V1} href={`#${id}pine`} className="pa-year-finish-pines" />
+      </svg>
+      {/* The meadow goes on down to the foot of the page, under the menu (the sheet cuts it there):
+          tufts of grass, a few stones, and flowers when the year was won. */}
+      <svg className="pa-year-finish-meadow">
+        <defs>
+          <pattern id={id + 'meadow'} width="72" height="46" patternUnits="userSpaceOnUse">
+            <path
+              className="pa-year-finish-grass"
+              d="M 14 32 l -2.4 -6 M 14 32 v -7 M 14 32 l 2.6 -5.6 M 50 14 l -2 -5 M 50 14 v -6 M 50 14 l 2.2 -4.6 M 62 40 l -1.6 -4 M 62 40 l 1.8 -3.8"
+            />
+            <ellipse className="pa-year-finish-pebble" cx="33" cy="40" rx="2.6" ry="1.5" />
+            {summit ? (
+              <>
+                <circle className="pa-year-finish-bloom" cx="28" cy="10" r="1.4" />
+                <circle className="pa-year-finish-bloom" cx="68" cy="26" r="1.1" />
+              </>
+            ) : null}
+          </pattern>
+          {/* A second, larger tile over the first, so the meadow never reads as a grid. */}
+          <pattern id={id + 'meadow-wide'} width="118" height="74" patternUnits="userSpaceOnUse">
+            <path
+              className="pa-year-finish-grass"
+              d="M 92 58 l -2.8 -7 M 92 58 v -8 M 92 58 l 3 -6.4 M 24 64 l -1.8 -4.4 M 24 64 l 2 -4"
+            />
+            <ellipse className="pa-year-finish-pebble" cx="80" cy="22" rx="3.4" ry="1.9" />
+            {summit ? <circle className="pa-year-finish-bloom" cx="106" cy="40" r="1.3" /> : null}
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${id}meadow)`} />
+        <rect width="100%" height="100%" fill={`url(#${id}meadow-wide)`} />
       </svg>
     </div>
   );

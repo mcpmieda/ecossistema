@@ -1,9 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import {
   PineDefV1,
   PinesV1,
   pointsPathV1,
+  roadLanePxV1,
   roadV1,
   sampleV1,
   seededV1,
@@ -53,7 +54,8 @@ function heightAtV1(points: readonly PointV1[]) {
   };
 }
 /** Closed a little below the cover, under the result band, so no gap shows at the seam. */
-const closeV1 = (line: string) => `${line} L ${W + 10} ${H + 10} L -10 ${H + 10} Z`;
+const closeV1 = (line: string, from = -10, to = W + 10) =>
+  `${line} L ${to} ${H + 10} L ${from} ${H + 10} Z`;
 /**
  * The face of each summit turned to the light (the right), as a facet: along the ridge from the
  * summit down to the next low point, then down to the ground at the middle of the two, and back up
@@ -92,9 +94,21 @@ function snowV1(points: readonly PointV1[], line: number): string {
     .join(' ');
 }
 
-function hillPointsV1(seed: number, low: number, high: number): PointV1[] {
+/**
+ * A range of hills across the cover, one summit or saddle every 52.5 units. Wider than the cover's
+ * 400 units (a wide screen), it goes on to both sides with hills of its own.
+ */
+function hillPointsV1(seed: number, low: number, high: number, from = 0, to = W): PointV1[] {
+  const step = 52.5;
   const next = seededV1(seed);
-  return Array.from({ length: 9 }, (_, index) => [-10 + index * 52.5, low + next() * (high - low)]);
+  const cover = Array.from({ length: 9 }, () => low + next() * (high - low));
+  const first = from < -10 ? Math.floor((from + 10) / step) - 1 : 0;
+  const last = to > W + 10 ? Math.ceil((to + 10) / step) + 1 : 8;
+  return Array.from({ length: last - first + 1 }, (_, index) => {
+    const k = first + index;
+    const y = cover[k] ?? low + seededV1(seed * 101 + k * 7 + 500)() * (high - low);
+    return [-10 + k * step, y];
+  });
 }
 /** Pines standing on a ridge, a little below its line so their feet are hidden. */
 function pinesOnV1(
@@ -103,26 +117,57 @@ function pinesOnV1(
   count: number,
   [small, large]: readonly [number, number],
   keepOut: (x: number) => boolean = () => false,
+  [from, to]: readonly [number, number] = [0, W],
 ): TreeV1[] {
   const next = seededV1(seed);
   const heightAt = heightAtV1(points);
   const trees: TreeV1[] = [];
   for (let index = 0; index < count; index += 1) {
-    const x = Math.round(next() * W);
+    const x = Math.round(from + next() * (to - from));
     const scale = small + next() * (large - small);
     if (!keepOut(x)) trees.push({ x, y: heightAt(x) + 3, scale });
   }
   return trees.sort((a, b) => a.y - b.y);
 }
-const FAR_POINTS_V1 = hillPointsV1(7, 52, 96);
-const MID_POINTS_V1 = hillPointsV1(29, 92, 128);
-const FAR_V1 = closeV1(smoothV1(FAR_POINTS_V1));
-const MID_V1 = closeV1(smoothV1(MID_POINTS_V1));
-const FAR_FACES_V1 = facesV1(FAR_POINTS_V1);
-const MID_FACES_V1 = facesV1(MID_POINTS_V1);
-const FAR_SNOW_V1 = snowV1(FAR_POINTS_V1, 72);
-const FAR_PINES_V1 = pinesOnV1(FAR_POINTS_V1, 3, 30, [0.16, 0.26]);
-const MID_PINES_V1 = pinesOnV1(MID_POINTS_V1, 5, 24, [0.26, 0.42]);
+/** Pines on a range: the cover's own, and as many again on each stretch a wide screen adds. */
+function rangePinesV1(
+  points: readonly PointV1[],
+  seed: number,
+  count: number,
+  sizes: readonly [number, number],
+  [from, to]: readonly [number, number],
+): TreeV1[] {
+  const sides: (readonly [number, number])[] = [[0, W]];
+  if (from < 0) sides.push([from, 0]);
+  if (to > W) sides.push([W, to]);
+  return sides
+    .flatMap((span, index) =>
+      pinesOnV1(
+        points,
+        seed + index * 17,
+        Math.round((count * (span[1] - span[0])) / W),
+        sizes,
+        undefined,
+        span,
+      ),
+    )
+    .sort((a, b) => a.y - b.y);
+}
+/** The two far ranges, drawn across what the cover shows (from–to, in its units). */
+function rangesV1(from: number, to: number) {
+  const far = hillPointsV1(7, 52, 96, from, to);
+  const mid = hillPointsV1(29, 92, 128, from, to);
+  const edges = [Math.min(-10, from - 10), Math.max(W + 10, to + 10)] as const;
+  return {
+    far: closeV1(smoothV1(far), ...edges),
+    mid: closeV1(smoothV1(mid), ...edges),
+    farFaces: facesV1(far),
+    midFaces: facesV1(mid),
+    farSnow: snowV1(far, 72),
+    farPines: rangePinesV1(far, 3, 30, [0.16, 0.26], [from, to]),
+    midPines: rangePinesV1(mid, 5, 24, [0.26, 0.42], [from, to]),
+  };
+}
 /** The tall pines at the right edge, nearest the reader, standing in their undergrowth. */
 const NEAR_PINES_V1: TreeV1[] = [
   { x: 360, y: H + 4, scale: 1 },
@@ -137,6 +182,17 @@ const STARS_V1 = (() => {
     r: index % 5 === 0 ? 1.3 : 0.8,
   }));
 })();
+/** Stars in the sky above the cover, behind the bar: where they stand as a share of its height. */
+const HIGH_STARS_V1 = (() => {
+  const next = seededV1(23);
+  return Array.from({ length: 16 }, (_, index) => ({
+    x: Math.round(next() * W),
+    share: 0.08 + next() * 0.84,
+    r: index % 4 === 0 ? 1.2 : 0.75,
+  }));
+})();
+/** The sky's colours from the top of the cover to the foot of the range (its four stops). */
+const SKY_STOPS_V1 = [0, 0.35, 0.63, 1] as const;
 /** A cloud: round on top, flat underneath, at (x, y) its bottom left. */
 const cloudV1 = (x: number, y: number, s: number) =>
   `M ${x} ${y} h ${38 * s} a ${7 * s} ${7 * s} 0 0 0 ${-6 * s} ${-9 * s} a ${10 * s} ${10 * s} 0 0 0 ${-17 * s} ${-5 * s} a ${8 * s} ${8 * s} 0 0 0 ${-13 * s} ${6 * s} a ${5 * s} ${5 * s} 0 0 0 ${-2 * s} ${8 * s} Z`;
@@ -144,23 +200,23 @@ const cloudV1 = (x: number, y: number, s: number) =>
 /*
  * The road on the cover is the start of the page's road (year-road-v1): it reaches the bottom edge
  * exactly where the page's road runs, as wide as it is there, so its place in scene units follows
- * the cover's width.
+ * the cover's size. The cover is as tall as its width asks up to a limit (a wide screen): past it
+ * the drawing keeps its size and shows more of the land to each side (`view`, centred on the 400
+ * units of the poster).
  */
 const ROAD_WIDTH_PX_V1 = 14;
-/** The page road's lane: its gutter starts 0.4rem in, the lane is 22px into it. */
-const roadLanePxV1 = () => {
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return 0.4 * rem + 22;
-};
 function useSceneScaleV1() {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState({ units: 400 / 380, lane: 28.4 });
+  const [scale, setScale] = useState({ units: 400 / 380, lane: 28.4, view: W });
   useLayoutEffect(() => {
     const element = box.current;
     if (!element || typeof ResizeObserver !== 'function') return;
     const measure = () => {
       const width = element.clientWidth;
-      if (width) setScale({ units: W / width, lane: roadLanePxV1() });
+      const height = element.clientHeight;
+      if (!width || !height) return;
+      const units = Math.max(W / width, H / height);
+      setScale({ units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) });
     };
     measure();
     const sizes = new ResizeObserver(measure);
@@ -190,15 +246,28 @@ export function YearLandscapeV1({
   peaks,
   summit,
   night,
+  sky,
 }: Readonly<{
   peaks: readonly LandscapePeakV1[];
   /** The year was approved: the sun is up and a flag stands on the last peak. */
   summit: boolean;
   /** Moon and stars in the sky (no approval yet, or not approved). */
   night: boolean;
+  /** How far, in pixels, the sky goes on above the cover, behind the bar of disciplines. */
+  sky: number;
 }>) {
   const id = useId().replaceAll(':', '');
   const scene = useSceneScaleV1();
+  const high = sky * scene.units;
+  // What the cover shows, in its units: the poster's 400, and more land on each side when wide.
+  const from = (W - scene.view) / 2;
+  const to = from + scene.view;
+  const ranges = useMemo(() => rangesV1(from, to), [from, to]);
+  // Stars and the high clouds repeat across a wide sky, one poster's width at a time.
+  const tiles = Array.from(
+    { length: Math.ceil(to / W) - Math.floor(from / W) },
+    (_, index) => (Math.floor(from / W) + index) * W,
+  );
   const tops = peaks.map((peak, index) => ({
     ...peak,
     x: PEAK_X_V1[index]!,
@@ -208,6 +277,7 @@ export function YearLandscapeV1({
   const left = valley(tops[0]!.y, tops[1]!.y);
   const right = valley(tops[1]!.y, tops[2]!.y);
   const ridgePoints: PointV1[] = [
+    ...(from < -10 ? [[from - 10, FOOT_V1 - 6] as const] : []),
     [-10, Math.min(FOOT_V1, tops[0]!.y + 46)],
     [tops[0]!.x, tops[0]!.y],
     [135, left],
@@ -215,9 +285,10 @@ export function YearLandscapeV1({
     [265, right],
     [tops[2]!.x, tops[2]!.y],
     [W + 10, Math.min(FOOT_V1, tops[2]!.y + 46)],
+    ...(to > W + 10 ? [[to + 10, FOOT_V1 - 6] as const] : []),
   ];
   const ridge = smoothV1(ridgePoints);
-  const front = closeV1(ridge);
+  const front = closeV1(ridge, Math.min(-10, from - 10), Math.max(W + 10, to + 10));
   // Pines on the year's own ridge keep clear of the peaks, their labels and the valley's road.
   const ridgePines = pinesOnV1(
     ridgePoints,
@@ -228,7 +299,7 @@ export function YearLandscapeV1({
   );
   // The road winds up the range in wide bends near the reader and tighter ones far away, and
   // crosses the pass between the first two mountains: cut by the ridge, it goes on out of sight.
-  const x0 = scene.lane * scene.units;
+  const x0 = from + scene.lane * scene.units;
   const at = (share: number) => H - share * (H - left - 4);
   const road = roadV1(
     [
@@ -252,9 +323,25 @@ export function YearLandscapeV1({
   const pine = `#${id}pine`;
   return (
     <div className="pa-year-scene" ref={scene.box} aria-hidden="true">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
+      <svg
+        viewBox={`${from} ${-high} ${scene.view} ${H + high}`}
+        preserveAspectRatio="xMidYMax slice"
+      >
         <defs>
           <PineDefV1 id={id + 'pine'} />
+          {/* Laid on the cover itself: above it, behind the bar, the sky keeps its top colour. */}
+          <linearGradient
+            id={id + 'sky'}
+            gradientUnits="userSpaceOnUse"
+            x1="0"
+            y1="0"
+            x2="0"
+            y2={H}
+          >
+            {SKY_STOPS_V1.map((offset, index) => (
+              <stop key={offset} offset={offset} className={'pa-year-scene-sky-' + index} />
+            ))}
+          </linearGradient>
           <linearGradient id={id + 'front'} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" className="pa-year-scene-front-top" />
             <stop offset="1" className="pa-year-scene-front-base" />
@@ -298,26 +385,51 @@ export function YearLandscapeV1({
             <circle cx="137" cy="26" r="8" fill="black" />
           </mask>
           <clipPath id={id + 'far'}>
-            <path d={FAR_V1} />
+            <path d={ranges.far} />
           </clipPath>
           <clipPath id={id + 'mid'}>
-            <path d={MID_V1} />
+            <path d={ranges.mid} />
           </clipPath>
           <clipPath id={id + 'range'}>
             <path d={front} />
           </clipPath>
         </defs>
+        <rect
+          x={from - 10}
+          y={-high - 10}
+          width={scene.view + 20}
+          height={H + high + 20}
+          fill={`url(#${id}sky)`}
+        />
+        {/* A bank of clouds high up, behind the bar of disciplines and peeking around it. */}
+        <path
+          className="pa-year-scene-high-cloud"
+          d={tiles
+            .flatMap((shift) => [
+              cloudV1(shift - 14, high * -0.02, 1.5),
+              cloudV1(shift + 70, high * -0.48, 1.1),
+              cloudV1(shift + 196, high * -0.1, 1.25),
+              cloudV1(shift + 300, high * -0.56, 1.45),
+              cloudV1(shift + 334, high * 0.02, 0.9),
+            ])
+            .join(' ')}
+        />
         {night ? (
           <>
-            {STARS_V1.map((star) => (
-              <circle
-                key={star.x + '-' + star.y}
-                className="pa-year-scene-star"
-                cx={star.x}
-                cy={star.y}
-                r={star.r}
-              />
-            ))}
+            {tiles.flatMap((shift) =>
+              [
+                ...HIGH_STARS_V1.map((star) => ({ ...star, y: -high * star.share })),
+                ...STARS_V1,
+              ].map((star) => (
+                <circle
+                  key={`${shift + star.x}-${star.y}`}
+                  className="pa-year-scene-star"
+                  cx={shift + star.x}
+                  cy={star.y}
+                  r={star.r}
+                />
+              )),
+            )}
             <circle
               className="pa-year-scene-moon"
               cx="132"
@@ -341,14 +453,14 @@ export function YearLandscapeV1({
             d={`${cloudV1(150, 70, 1)} ${cloudV1(292, 76, 0.8)} ${cloudV1(20, 74, 0.65)}`}
           />
         ) : null}
-        <path className="pa-year-scene-far" d={FAR_V1} />
-        <path d={FAR_FACES_V1} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
-        <path className="pa-year-scene-snow" d={FAR_SNOW_V1} clipPath={`url(#${id}far)`} />
-        <PinesV1 trees={FAR_PINES_V1} href={pine} className="pa-year-scene-far-pines" />
-        <path className="pa-year-scene-mid" d={MID_V1} />
-        <path d={MID_FACES_V1} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
-        <PinesV1 trees={MID_PINES_V1} href={pine} className="pa-year-scene-mid-pines" />
-        <rect x="0" y={FOOT_V1 - 78} width={W} height="64" fill={`url(#${id}mist)`} />
+        <path className="pa-year-scene-far" d={ranges.far} />
+        <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
+        <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
+        <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
+        <path className="pa-year-scene-mid" d={ranges.mid} />
+        <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
+        <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+        <rect x={from} y={FOOT_V1 - 78} width={scene.view} height="64" fill={`url(#${id}mist)`} />
         <path d={front} fill={`url(#${id}front)`} />
         <path d={facesV1(ridgePoints)} fill={`url(#${id}frontlit)`} clipPath={`url(#${id}range)`} />
         <SlopeV1 ridge={ridge} />
@@ -372,11 +484,14 @@ export function YearLandscapeV1({
           <circle key={top.term} className="pa-year-scene-peak" cx={top.x} cy={top.y} r="3.6" />
         ))}
 
-        <path
-          className="pa-year-scene-shrub"
-          d="M 338 214 C 340 204 350 200 356 204 C 360 196 372 196 376 203 C 382 197 394 199 398 206 L 404 214 Z"
-        />
-        <PinesV1 trees={NEAR_PINES_V1} href={pine} className="pa-year-scene-near-pines" />
+        {/* The near pines stand at the right edge of whatever the cover shows. */}
+        <g transform={`translate(${to - W} 0)`}>
+          <path
+            className="pa-year-scene-shrub"
+            d="M 338 214 C 340 204 350 200 356 204 C 360 196 372 196 376 203 C 382 197 394 199 398 206 L 404 214 Z"
+          />
+          <PinesV1 trees={NEAR_PINES_V1} href={pine} className="pa-year-scene-near-pines" />
+        </g>
       </svg>
       {tops.map((top) => (
         <span
@@ -385,7 +500,7 @@ export function YearLandscapeV1({
           data-brilliant={top.brilliant || undefined}
           style={
             {
-              left: `${(top.x / W) * 100}%`,
+              left: `${((top.x - from) / scene.view) * 100}%`,
               // Never above the cover's top edge: the label is as tall in a narrow cover.
               top: `max(${((top.y - (flag?.term === top.term ? POLE_V1 : 0)) / H) * 100}%, 2.4rem)`,
             } as CSSProperties

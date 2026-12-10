@@ -1,12 +1,17 @@
-/* Nota final of a discipline: the year as a road. The cover is a national-park poster whose front
-   peaks are the three trimesters; green at dawn for an approval, wine at night when not approved,
-   the portal's night blue otherwise. Below, the road runs down the left, one stop per part of the
-   year, across a trail map, to the summit or the camp. */
+/* Nota final of a discipline: the year as a road, and the page itself is the drawing. The cover is
+   a national-park poster whose sky reaches up behind the bar of disciplines and whose front peaks
+   are the three trimesters; green at dawn for an approval, wine at night when not approved, the
+   portal's night blue otherwise. Below, the road runs down the left of the page, one stop per part
+   of the year, across a trail map, to the summit or the camp. */
 .pa-year {
   /* One road colour from the cover down the page: the pale road laid on the ground's colour. */
   --pa-year-road: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
   --pa-year-page-pine: #c4d1e6;
-  --pa-year-sky: linear-gradient(180deg, #0a1a3a 0%, #16336e 58%, #2c5596 100%);
+  --pa-year-sky-0: #0a1a3a;
+  --pa-year-sky-1: #0f244f;
+  --pa-year-sky-2: #132d61;
+  --pa-year-sky-3: #1c3c78;
+  --pa-year-high-cloud: rgb(160 190 240 / 0.12);
   --pa-year-far: #3a5f9c;
   --pa-year-far-pine: #31558f;
   --pa-year-mid: #25487f;
@@ -21,20 +26,31 @@
   --pa-year-part-1: #6b93d6;
   --pa-year-part-2: #3c6fc2;
   --pa-year-part-3: #1f4f9c;
-  width: 100%;
-  max-width: 40rem;
-  margin-top: 0.5rem;
-  overflow: hidden;
-  border: 1px solid #dbe3ef;
-  border-radius: 1.25rem;
-  background: white;
-  box-shadow: 0 14px 30px -24px rgb(15 46 101 / 0.6);
+  --pa-year-finish-back: #e1e8f4;
+  --pa-year-finish-far: #c9d5ea;
+  --pa-year-finish-mount: #6f8fc6;
+  --pa-year-finish-front: #3c5f9e;
+  --pa-year-finish-pine: #2c4d84;
+  /* The valley the road crosses between the cover and the finish: a pale wash of the year's ground,
+     with its trail map's lines a shade darker. */
+  --pa-year-valley: #eef3fa;
+  --pa-year-valley-line: #dde6f2;
+  /* The page road's gutter starts this far in, and the cards stop this far from the right edge. */
+  --pa-year-road-start: 0.4rem;
+  --pa-year-road-end: 0.9rem;
+  /* Out to the sheet's edges and up to its top (measured: --pa-year-reach-*). */
+  margin: calc(-1 * var(--pa-year-reach-top, 0px)) calc(-1 * var(--pa-year-reach-right, 0px)) 0
+    calc(-1 * var(--pa-year-reach-left, 0px));
   color: #0f2747;
   text-align: left;
   animation: pa-year-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .pa-year--success {
-  --pa-year-sky: linear-gradient(180deg, #17396b 0%, #3d7896 24%, #e7b47e 44%, #e7b47e 100%);
+  --pa-year-sky-0: #17396b;
+  --pa-year-sky-1: #3d7896;
+  --pa-year-sky-2: #e7b47e;
+  --pa-year-sky-3: #e7b47e;
+  --pa-year-high-cloud: rgb(255 247 236 / 0.55);
   --pa-year-far: #79a598;
   --pa-year-far-pine: #6a978a;
   --pa-year-mid: #457f63;
@@ -50,9 +66,20 @@
   --pa-year-part-1: #5aa476;
   --pa-year-part-2: #2f8150;
   --pa-year-part-3: #1a5c38;
+  --pa-year-finish-back: #dfece4;
+  --pa-year-finish-far: #c5dccf;
+  --pa-year-finish-mount: #4f8f6a;
+  --pa-year-finish-front: #2f6b4f;
+  --pa-year-finish-pine: #24563e;
+  --pa-year-valley: #eef5f0;
+  --pa-year-valley-line: #d9e8de;
 }
 .pa-year--failed {
-  --pa-year-sky: linear-gradient(180deg, #14070d 0%, #3a111d 60%, #5c1c27 100%);
+  --pa-year-sky-0: #14070d;
+  --pa-year-sky-1: #240b14;
+  --pa-year-sky-2: #300f19;
+  --pa-year-sky-3: #431420;
+  --pa-year-high-cloud: rgb(255 200 210 / 0.07);
   --pa-year-far: #643040;
   --pa-year-far-pine: #572a38;
   --pa-year-mid: #4a222d;
@@ -68,24 +95,55 @@
   --pa-year-part-1: #c27a7a;
   --pa-year-part-2: #a24b4b;
   --pa-year-part-3: #7a2a2a;
+  --pa-year-finish-back: #f1e3e3;
+  --pa-year-finish-far: #e5cfcf;
+  --pa-year-finish-mount: #a87777;
+  --pa-year-finish-front: #7a3a44;
+  --pa-year-finish-pine: #5c2a35;
+  --pa-year-valley: #f7f0f0;
+  --pa-year-valley-line: #ecdddd;
 }
 
-/* Cover: the sky and the range, then the verdict standing on the same ground. */
+/* Cover: the sky and the range, then the verdict standing on the same ground. Its sky starts at
+   the sheet's rounded top, behind the bar of disciplines. */
 .pa-year-cover {
-  background: var(--pa-year-sky);
+  overflow: hidden;
+  padding-top: var(--pa-year-reach-top, 0px);
+  border-radius: var(--pa-year-sheet-radius, 0) var(--pa-year-sheet-radius, 0) 0 0;
+  background: var(--pa-year-ground);
   color: white;
 }
 .pa-year-scene {
   position: relative;
+  /* A set width, so the height limit below never narrows it through the ratio. */
+  width: 100%;
   aspect-ratio: 400 / 214;
+  /* On a wide screen the drawing stops growing and shows more land to each side instead. */
+  max-height: 22rem;
 }
 .pa-year-scene > svg {
   position: absolute;
-  inset: 0;
+  top: calc(-1 * var(--pa-year-reach-top, 0px));
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% + var(--pa-year-reach-top, 0px));
   /* The ground and the road run on under the result band, which covers them. */
   overflow: visible;
+}
+.pa-year-scene-sky-0 {
+  stop-color: var(--pa-year-sky-0);
+}
+.pa-year-scene-sky-1 {
+  stop-color: var(--pa-year-sky-1);
+}
+.pa-year-scene-sky-2 {
+  stop-color: var(--pa-year-sky-2);
+}
+.pa-year-scene-sky-3 {
+  stop-color: var(--pa-year-sky-3);
+}
+.pa-year-scene-high-cloud {
+  fill: var(--pa-year-high-cloud);
 }
 .pa-year-scene-front-top {
   stop-color: var(--pa-year-front-top);
@@ -306,8 +364,8 @@
 /* The road down the page, and one stop on it per part of the year. */
 .pa-year-road {
   position: relative;
-  padding: 1.1rem 0.9rem 1.2rem 0.4rem;
-  background: linear-gradient(180deg, #f3f6fa, white 14rem);
+  padding: 1.1rem var(--pa-year-road-end) 0 var(--pa-year-road-start);
+  background: var(--pa-year-valley);
 }
 .pa-year-road-map {
   position: absolute;
@@ -316,7 +374,7 @@
 }
 .pa-year-road-map path {
   fill: none;
-  stroke: #e3e9f0;
+  stroke: var(--pa-year-valley-line);
   stroke-width: 1;
 }
 /* Above the drawing at the end, so the road runs unbroken to its last sign (the signs stay above). */
@@ -836,41 +894,49 @@
   border-radius: 3px;
 }
 
-/* The end of the road: the summit, or the camp, across the whole width; its sign stands where the
+/* The end of the road: the summit, or the camp, out to the page's edges; its sign stands where the
    drawing's road starts (100 of its 120 units down), on the page road's lane. */
 .pa-year-finish {
-  --pa-year-finish-back: #e1e8f4;
-  --pa-year-finish-far: #c9d5ea;
-  --pa-year-finish-mount: #6f8fc6;
-  --pa-year-finish-front: #3c5f9e;
-  --pa-year-finish-pine: #2c4d84;
   position: relative;
   display: block;
-}
-.pa-year--success .pa-year-finish {
-  --pa-year-finish-back: #dfece4;
-  --pa-year-finish-far: #c5dccf;
-  --pa-year-finish-mount: #4f8f6a;
-  --pa-year-finish-front: #2f6b4f;
-  --pa-year-finish-pine: #24563e;
-}
-.pa-year--failed .pa-year-finish {
-  --pa-year-finish-back: #f1e3e3;
-  --pa-year-finish-far: #e5cfcf;
-  --pa-year-finish-mount: #a87777;
-  --pa-year-finish-front: #7a3a44;
-  --pa-year-finish-pine: #5c2a35;
+  margin-inline: calc(-1 * var(--pa-year-road-start)) calc(-1 * var(--pa-year-road-end));
 }
 .pa-year-finish .pa-year-sign {
   position: absolute;
   top: calc(100% * 100 / 120 - 1.125rem);
-  left: calc(22px - 1.125rem);
+  left: calc(var(--pa-year-road-start) + 22px - 1.125rem);
   margin: 0;
 }
-.pa-year-finish-scene svg {
-  display: block;
+/* The meadow below the finish, as tall as a screen: the sheet cuts it at its foot, so it fills the
+   page under the menu and never lengthens it. */
+.pa-year-finish-meadow {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
   width: 100%;
-  height: auto;
+  height: 100vh;
+  background: var(--pa-year-finish-front);
+  pointer-events: none;
+}
+.pa-year-finish-pebble {
+  fill: rgb(255 255 255 / 0.12);
+}
+.pa-year-finish-bloom {
+  fill: #fde68a;
+  fill-opacity: 0.7;
+}
+.pa-year-finish-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 340 / 120;
+  /* On a wide screen the drawing stops growing and shows more meadow to each side instead. */
+  max-height: 12rem;
+}
+.pa-year-finish-scene > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: visible;
 }
 .pa-year-finish-back {
@@ -986,8 +1052,8 @@
   .pa-year-title {
     font-size: 1.2rem;
   }
-  .pa-year-road {
-    padding-right: 0.6rem;
+  .pa-year {
+    --pa-year-road-end: 0.6rem;
   }
   .pa-year-card {
     padding-inline: 0.8rem;

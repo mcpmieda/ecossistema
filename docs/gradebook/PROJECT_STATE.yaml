@@ -197,7 +197,7 @@ records_print_1647:
 portal_year_road_1648:
   pull_request: 1648
   screen: Boletim > Nota final > discipline opens one screen with its year (no trimester tabs); students in recovery cannot open it
-  drawing: poster-style landscape drawn in code from the marks (peaks = trimesters, minimum line, road through the pass), road down the page painted on scroll, one stop per trimester, recovery, sum of the year, summit or camp
+  drawing: poster-style landscape drawn in code from the marks (peaks = trimesters, road through the pass), road down the page painted on scroll, one stop per trimester, recovery, sum of the year, summit or camp; the page itself is the drawing (sky behind the discipline bar, edge to edge, meadow to the foot of the page; wide screens show a panorama), PR 1653
   files: src/features/student-portal/workspace/year-*.tsx, mark-reading-v1.ts
   contracts_changed: none
   recovery_display: still pending (REC marks not shown)
