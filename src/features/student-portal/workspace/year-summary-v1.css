@@ -750,7 +750,7 @@
 .pa-year-sum {
   display: grid;
   gap: 0.55rem;
-  padding-top: 1.05rem;
+  padding-top: 1.35rem;
 }
 .pa-year-sum-bar {
   position: relative;
@@ -793,10 +793,11 @@
 .pa-year-sum-part[data-part='REC'] {
   color: #3d2603;
 }
+/* The minimum: a short tick above the bar, under its name, never across the values in the bar. */
 .pa-year-sum-minimum {
   position: absolute;
-  top: -0.3rem;
-  bottom: -0.3rem;
+  top: -0.45rem;
+  height: 0.45rem;
   width: 2px;
   margin-left: -1px;
   border-radius: 1px;
