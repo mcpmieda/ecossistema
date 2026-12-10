@@ -258,12 +258,12 @@
 }
 /* A report card is short: the cards behind it fan out further, so more of them shows. On the root,
    where the motion between students reads the same measures. */
-:root:has(.records-preview[data-kind='report']) {
+:root:has(.records-body[data-kind='report']) {
   --records-behind-x: 3.6%;
   --records-behind-turn: 2.3deg;
 }
 @media (max-width: 640px) {
-  :root:has(.records-preview[data-kind='report']) {
+  :root:has(.records-body[data-kind='report']) {
     --records-behind-x: 2.4%;
     --records-behind-turn: 1.6deg;
   }
@@ -277,7 +277,8 @@
 .records-preview[data-kind='report']:has(.report-page[data-mono]) > .records-deck__behind {
   filter: grayscale(1);
 }
-/* Every report card listed, one under the other; one far from the screen costs no drawing. */
+/* Every report card listed, one under the other. One far from the screen is a blank sheet of its
+   size until it comes near (the page), so none pops in and the list costs little to draw. */
 .records-reports {
   display: grid;
   gap: 0.9rem;
@@ -289,10 +290,6 @@
 .records-reports__item {
   overflow: hidden;
   border-radius: var(--radius-2xl);
-  content-visibility: auto;
-  /* Not drawn yet, a card already takes its own height (the report card's proportion): the cards
-     in sight when the list opens are the ones that unfold from the pile, none pops in later. */
-  aspect-ratio: 200 / 71.75;
   scroll-margin-block: 1rem;
 }
 .records-preview__paper {
@@ -356,8 +353,9 @@
 
 /* Another student, as the Conselho's pile: going down the list, the next sheet rises from the pile
    at the right to the top and the one that was there goes onto the pile at the left; going up,
-   the other way. The rest of the page changes at once (styles.css). */
-:root[data-records-step='previous'] {
+   the other way. The rest of the page changes at once (styles.css). The direction and the delays
+   below are set on the pictures that move, not on the page, whose style then stays as it is. */
+:root[data-records-step='previous']::view-transition {
   --records-step: -1;
 }
 ::view-transition-group(records-top),
@@ -394,6 +392,11 @@
 ::view-transition-old(records-after):only-child {
   animation: records-pile-empties 130ms ease-out both;
 }
+/* While the sheets move, a click reaches the page under them (the next student, Um a um or Todos)
+   instead of waiting for the motion to end. */
+:root:has(.records-page)::view-transition {
+  pointer-events: none;
+}
 /* Um a um ↔ Todos: the cards in sight fly between the list and the pile, the first above the rest;
    the page around them changes at once (its old picture is not kept over the new one). */
 :root[data-records-fold]::view-transition-old(root) {
@@ -418,12 +421,12 @@
 /* One card after the other, never two leaving the pile at once: down to Todos the second starts
    first and each one under it a little later; up to Um a um, the lowest first. Each card's picture
    waits with it. */
-:root[data-records-fold='out'] {
+:root[data-records-fold='out']::view-transition {
   --records-fold-1: 0ms;
   --records-fold-2: 110ms;
   --records-fold-3: 220ms;
 }
-:root[data-records-fold='in'] {
+:root[data-records-fold='in']::view-transition {
   --records-fold-0: 220ms;
   --records-fold-1: 110ms;
 }

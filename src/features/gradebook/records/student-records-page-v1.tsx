@@ -34,7 +34,10 @@ import {
   reportCardNoticeResponseSchemaV1,
   type ReportCardNoticeSizeV1,
 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
-import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import {
+  LinkedStudentPhotoAvatarV1,
+  useNearScreenV1,
+} from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
@@ -504,6 +507,27 @@ function SheetPileV1({
   );
 }
 
+/** One report card of the list: the first ones at once (they unfold from the pile), the others once
+ * they come near the screen, and kept drawn after that. Until then, a blank sheet of its size. */
+function ListedReportV1({
+  sheet,
+  eager,
+  render,
+}: Readonly<{
+  sheet: StudentSheetV1;
+  eager: boolean;
+  render: (sheet: StudentSheetV1) => ReactNode;
+}>) {
+  const [near, nearRef] = useNearScreenV1(eager);
+  return (
+    <div ref={nearRef} id={`report-${sheetKeyV1(sheet)}`} className="records-reports__item">
+      {near ? render(sheet) : <div className="report-page" />}
+    </div>
+  );
+}
+/** The report cards drawn with the list: more than the screen shows, even on a phone. */
+const EAGER_REPORTS_V1 = 6;
+
 /** Every report card listed, one under the other; each is drawn once it comes near the screen. */
 function ReportListV1({
   sheets,
@@ -518,14 +542,13 @@ function ReportListV1({
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
     <div className="records-reports">
-      {sheets.map((sheet) => (
-        <div
+      {sheets.map((sheet, index) => (
+        <ListedReportV1
           key={sheetKeyV1(sheet)}
-          id={`report-${sheetKeyV1(sheet)}`}
-          className="records-reports__item"
-        >
-          {render(sheet)}
-        </div>
+          sheet={sheet}
+          eager={index < EAGER_REPORTS_V1}
+          render={render}
+        />
       ))}
     </div>
   );
@@ -782,6 +805,9 @@ const pileV1 = () =>
     document.querySelector(".records-deck__behind[data-side='after'][data-depth='2']"),
   ].filter((element) => element !== null);
 function nameFoldV1(elements: readonly Element[]) {
+  for (const element of document.querySelectorAll<HTMLElement>('.records-page [style]'))
+    if (element.style.viewTransitionName.startsWith(FOLD_PREFIX_V1))
+      element.style.viewTransitionName = '';
   elements.forEach((element, index) => {
     (element as HTMLElement).style.viewTransitionName = FOLD_PREFIX_V1 + index;
   });
@@ -813,8 +839,11 @@ function scrollTopV1(scroller: Element) {
     scroller.scrollTo({ top: 0, behavior: 'smooth' });
   });
 }
+/** The latest fold asked for: a click during one starts the next from where the page is. */
+let foldingV1 = 0;
 /** Even where the system asks for less motion (owner decision of 09/12/2026). */
 async function foldV1(toAll: boolean, apply: () => void) {
+  const fold = ++foldingV1;
   if (!document.startViewTransition) {
     apply();
     return;
@@ -822,19 +851,21 @@ async function foldV1(toAll: boolean, apply: () => void) {
   if (!toAll) {
     const scroller = scrollerOfV1(document.querySelector('.records-reports'));
     if (scroller.scrollTop > 0) await scrollTopV1(scroller);
+    if (fold !== foldingV1) return;
   }
   nameFoldV1(toAll ? pileV1() : listedInSightV1());
   const root = document.documentElement;
   root.dataset.recordsFold = toAll ? 'out' : 'in';
   const transition = document.startViewTransition(() => {
+    // Another click came before this fold began: only the last one changes the page.
+    if (fold !== foldingV1) return;
     flushSync(apply);
     nameFoldV1(toAll ? listedInSightV1() : pileV1());
   });
   void transition.finished.finally(() => {
+    if (fold !== foldingV1) return;
     delete root.dataset.recordsFold;
-    for (const element of document.querySelectorAll<HTMLElement>('.records-page [style]'))
-      if (element.style.viewTransitionName.startsWith(FOLD_PREFIX_V1))
-        element.style.viewTransitionName = '';
+    nameFoldV1([]);
   });
 }
 
@@ -1023,6 +1054,8 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
   const { kind, setKind, options, setOptions, allReports, setAllReports, reportsAll, render, one } =
     useDocumentV1();
+  // Um a um or Todos as clicked, marked at once; the report cards follow with their motion.
+  const [wantAll, setWantAll] = useState<boolean | null>(null);
 
   const counts = useMemo(() => situationCountsV1(state.sheets, groups), [state.sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
@@ -1080,15 +1113,17 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
           {kind === 'report' ? (
             <ReportToolsV1
               options={options}
-              all={allReports}
+              all={wantAll ?? allReports}
               onOptions={setOptions}
-              onAll={(all) =>
+              onAll={(all) => {
+                setWantAll(all);
                 void foldV1(all, () => {
                   // Folding, the first card listed goes on top of the pile.
                   if (!all && shown[0]) setCurrentKey(sheetKeyV1(shown[0]));
                   setAllReports(all);
-                })
-              }
+                  setWantAll(null);
+                });
+              }}
             />
           ) : null}
           {state.selected === null ? null : (
