@@ -52,7 +52,8 @@ function heightAtV1(points: readonly PointV1[]) {
     return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
   };
 }
-const closeV1 = (line: string) => `${line} L ${W + 10} ${H} L -10 ${H} Z`;
+/** Closed a little below the cover, under the result band, so no gap shows at the seam. */
+const closeV1 = (line: string) => `${line} L ${W + 10} ${H + 10} L -10 ${H + 10} Z`;
 /**
  * The face of each summit turned to the light (the right), as a facet: along the ridge from the
  * summit down to the next low point, then down to the ground at the middle of the two, and back up
@@ -231,11 +232,14 @@ export function YearLandscapeV1({
   const at = (share: number) => H - share * (H - left - 4);
   const road = roadV1(
     [
-      [x0, H + 1],
-      [x0, at(0.05)],
-      [x0 + 14, at(0.15)],
-      [x0 + 74, at(0.3)],
-      [x0 + 18, at(0.56)],
+      // Straight up out of the result band for a stretch, then a wide, gradual first bend.
+      [x0, H + 10],
+      [x0, at(0.12)],
+      [x0, at(0.24)],
+      [x0 + 9, at(0.31)],
+      [x0 + 32, at(0.37)],
+      [x0 + 72, at(0.43)],
+      [x0 + 18, at(0.58)],
       [x0 + 62, at(0.78)],
       [104, at(0.9)],
       [124, left + 9],

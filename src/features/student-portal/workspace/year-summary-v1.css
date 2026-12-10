@@ -3,7 +3,8 @@
    the portal's night blue otherwise. Below, the road runs down the left, one stop per part of the
    year, across a trail map, to the summit or the camp. */
 .pa-year {
-  --pa-year-road: rgb(226 232 240 / 0.3);
+  /* One road colour from the cover down the page: the pale road laid on the ground's colour. */
+  --pa-year-road: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
   --pa-year-page-pine: #c4d1e6;
   --pa-year-sky: linear-gradient(180deg, #0a1a3a 0%, #16336e 58%, #2c5596 100%);
   --pa-year-far: #3a5f9c;
@@ -83,6 +84,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* The ground and the road run on under the result band, which covers them. */
+  overflow: visible;
 }
 .pa-year-scene-front-top {
   stop-color: var(--pa-year-front-top);
@@ -238,17 +241,19 @@
   padding: 0.15rem 1.1rem 1.05rem calc(0.4rem + 44px + 0.45rem);
   background: var(--pa-year-ground);
 }
+/* The band's stretch of road starts a little above the band, over the same road on the cover, so
+   the band's edge never draws a line across it. */
 .pa-year-ground::before,
 .pa-year-ground::after {
   content: '';
   position: absolute;
-  top: 0;
+  top: -2px;
   bottom: 0;
 }
 .pa-year-ground::before {
   left: calc(0.4rem + 22px - 7px);
   width: 14px;
-  background: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
+  background: var(--pa-year-road);
 }
 .pa-year-ground::after {
   left: calc(0.4rem + 22px - 0.6px);
@@ -339,7 +344,7 @@
 }
 /* The stretch already travelled wears the cover's road: its pale tone laid on the ground colour. */
 .pa-year-road-trail {
-  stroke: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
+  stroke: var(--pa-year-road);
   stroke-width: 14;
 }
 .pa-year-road-lane {
