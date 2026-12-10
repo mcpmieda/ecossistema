@@ -227,8 +227,8 @@ export function YearLandscapeV1({
     [0.36, 0.52],
     (x) => PEAK_X_V1.some((peak) => Math.abs(peak - x) < 30) || (x > 112 && x < 158),
   );
-  // The road winds up the range in wide bends near the reader and tighter ones far away, then
-  // turns into the first valley and goes on behind the second mountain, whose slope hides it.
+  // The road winds up the range in wide bends near the reader and tighter ones far away, and
+  // crosses the pass between the first two mountains: cut by the ridge, it goes on out of sight.
   const x0 = scene.lane * scene.units;
   const at = (share: number) => H - share * (H - left - 4);
   const road = roadV1(
@@ -240,13 +240,11 @@ export function YearLandscapeV1({
       [x0 + 18, at(0.56)],
       [x0 + 62, at(0.78)],
       [104, at(0.9)],
-      [128, left + 13],
-      // Into the valley it turns right and runs on behind the second mountain.
-      [150, left + 9],
-      [184, left + 8],
+      [124, left + 9],
+      [136, left - 4],
     ],
     ROAD_WIDTH_PX_V1 * scene.units,
-    0.6,
+    2.6,
   );
   const minimumY = minimumPercent === null ? null : heightOf(minimumPercent);
   const flag = summit ? tops[2]! : null;
@@ -265,11 +263,6 @@ export function YearLandscapeV1({
             <stop offset="0.55" className="pa-year-scene-mist" />
             <stop offset="1" className="pa-year-scene-mist-edge" />
           </linearGradient>
-          {/* Light on the shoulder of the slope that hides the road, fading into the mountain. */}
-          <radialGradient id={id + 'face'} gradientUnits="userSpaceOnUse" cx="140" cy={left} r="42">
-            <stop offset="0" stopColor="white" stopOpacity="0.13" />
-            <stop offset="1" stopColor="white" stopOpacity="0" />
-          </radialGradient>
           {/* The light on each range's faces, strong at the summits and gone halfway down. */}
           {(
             [
@@ -307,10 +300,6 @@ export function YearLandscapeV1({
           </clipPath>
           <clipPath id={id + 'range'}>
             <path d={front} />
-          </clipPath>
-          {/* The second mountain's slope just below the first valley, drawn again over the road. */}
-          <clipPath id={id + 'beyond'}>
-            <path d={`M 136 0 L ${W} 0 L ${W} ${left + 30} L 152 ${left + 30} L 136 ${left} Z`} />
           </clipPath>
         </defs>
         {night ? (
@@ -358,16 +347,13 @@ export function YearLandscapeV1({
         <path d={front} fill={`url(#${id}front)`} />
         <path d={facesV1(ridgePoints)} fill={`url(#${id}frontlit)`} clipPath={`url(#${id}range)`} />
         <SlopeV1 ridge={ridge} />
-        <path className="pa-year-scene-road" d={road.band} />
-        <path className="pa-year-scene-lane" d={road.lane} />
-        {road.stones.map((stone) => (
-          <StoneV1 key={`${stone.x.toFixed(0)}-${stone.y.toFixed(0)}`} {...stone} />
-        ))}
-        {/* That slope stands in front of the road, its edge catching the light. */}
-        <g clipPath={`url(#${id}beyond)`}>
-          <path d={front} fill={`url(#${id}front)`} />
-          <path d={front} fill={`url(#${id}face)`} />
-          <SlopeV1 ridge={ridge} />
+        {/* Clipped to the range: at the pass the ridge cuts the road, which goes on beyond it. */}
+        <g clipPath={`url(#${id}range)`}>
+          <path className="pa-year-scene-road" d={road.band} />
+          <path className="pa-year-scene-lane" d={road.lane} />
+          {road.stones.map((stone) => (
+            <StoneV1 key={`${stone.x.toFixed(0)}-${stone.y.toFixed(0)}`} {...stone} />
+          ))}
         </g>
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
