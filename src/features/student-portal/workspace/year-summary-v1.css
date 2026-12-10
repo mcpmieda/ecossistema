@@ -272,7 +272,7 @@
 .pa-year-ground::before {
   left: calc(0.4rem + 22px - 7px);
   width: 14px;
-  background: var(--pa-year-road);
+  background: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
 }
 .pa-year-ground::after {
   left: calc(0.4rem + 22px - 0.6px);
@@ -361,10 +361,10 @@
   stroke: #e1e7ef;
   stroke-width: 14;
 }
+/* The stretch already travelled wears the cover's road: its pale tone laid on the ground colour. */
 .pa-year-road-trail {
-  stroke: var(--pa-year-accent);
+  stroke: color-mix(in srgb, var(--pa-year-ground) 70%, #e2e8f0);
   stroke-width: 14;
-  opacity: 0.85;
 }
 .pa-year-road-lane {
   stroke: white;
