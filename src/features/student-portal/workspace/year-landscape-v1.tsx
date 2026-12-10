@@ -166,7 +166,8 @@ function roadShapeV1(x0: number, width: number, valleyY: number) {
   const at = (share: number) => H - share * (H - valleyY - 4);
   const line = sampleV1([
     [x0, H + 1],
-    [x0, at(0.06)],
+    [x0, at(0.05)],
+    [x0 + 14, at(0.15)],
     [x0 + 74, at(0.3)],
     [x0 + 18, at(0.56)],
     [x0 + 62, at(0.78)],
@@ -292,6 +293,11 @@ export function YearLandscapeV1({
             <stop offset="0.55" className="pa-year-scene-mist" />
             <stop offset="1" className="pa-year-scene-mist-edge" />
           </linearGradient>
+          {/* Light on the shoulder of the slope that hides the road, fading into the mountain. */}
+          <radialGradient id={id + 'face'} gradientUnits="userSpaceOnUse" cx="140" cy={left} r="42">
+            <stop offset="0" stopColor="white" stopOpacity="0.13" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </radialGradient>
           <radialGradient id={id + 'sun'}>
             <stop offset="0" className="pa-year-scene-sun-core" />
             <stop offset="1" className="pa-year-scene-sun-glow" />
@@ -300,9 +306,9 @@ export function YearLandscapeV1({
             <circle cx="132" cy="30" r="9" fill="white" />
             <circle cx="137" cy="26" r="8" fill="black" />
           </mask>
-          {/* The second mountain's slope below the first valley, drawn again over the road. */}
+          {/* The second mountain's slope just below the first valley, drawn again over the road. */}
           <clipPath id={id + 'beyond'}>
-            <path d={`M 136 0 L ${W} 0 L ${W} ${H} L 178 ${H} L 136 ${left} Z`} />
+            <path d={`M 136 0 L ${W} 0 L ${W} ${left + 30} L 152 ${left + 30} L 136 ${left} Z`} />
           </clipPath>
         </defs>
         {night ? (
@@ -342,15 +348,13 @@ export function YearLandscapeV1({
         <SlopeV1 ridge={ridge} />
         <path className="pa-year-scene-road" d={road.band} />
         <path className="pa-year-scene-lane" d={road.lane} />
+        {/* That slope stands in front of the road, its edge catching the light. */}
         <g clipPath={`url(#${id}beyond)`}>
           <path d={front} fill={`url(#${id}front)`} />
+          <path d={front} fill={`url(#${id}face)`} />
           <SlopeV1 ridge={ridge} />
         </g>
-        {/* The edge of that slope, where the road goes out of sight. */}
-        <path
-          className="pa-year-scene-shoulder"
-          d={`M 136 ${left} Q 141 ${left + 16} 156 ${Math.min(H, left + 34)}`}
-        />
+
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
         {minimumY === null ? null : (

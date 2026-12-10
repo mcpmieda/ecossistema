@@ -51,7 +51,9 @@ function roadPathV1(stops: readonly number[]): string {
   stops.forEach((to, index) => {
     const bend = LANE_X_V1 + (index % 2 ? -BEND_V1 : BEND_V1);
     const third = (to - from) / 3;
-    path += ` C ${bend} ${(from + third).toFixed(1)} ${bend} ${(from + 2 * third).toFixed(1)} ${LANE_X_V1} ${to.toFixed(1)}`;
+    // The first stretch leaves straight down, as the road comes out of the cover.
+    const start = index ? bend : LANE_X_V1;
+    path += ` C ${start} ${(from + third).toFixed(1)} ${bend} ${(from + 2 * third).toFixed(1)} ${LANE_X_V1} ${to.toFixed(1)}`;
     from = to;
   });
   return path;
@@ -116,7 +118,15 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
     const update = () => {
       frame = 0;
       const box = element.getBoundingClientRect();
-      const reached = Math.max(0, Math.min(shape.height, window.innerHeight * 0.62 - box.top));
+      // The reading line sits a little below the middle of the screen, and slides to the bottom
+      // over the page's last stretch, so the road reaches its end when the page can scroll no more.
+      const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      const ending = Math.max(0, Math.min(1, 1 - left / 320));
+      const reading = window.innerHeight * (0.62 + 0.38 * ending);
+      const reached = Math.max(
+        0,
+        Math.min(shape.height, reading - box.top + (left < 2 ? shape.height : 0)),
+      );
       const length = lengthAt(reached);
       trail.current?.setAttribute('stroke-dasharray', `${length.toFixed(1)} ${total.toFixed(1)}`);
       const point = line.getPointAtLength(length);
