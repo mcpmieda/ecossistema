@@ -7,5 +7,6 @@
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='30s';
-DELETE FROM student_portal.seal_count_cache_v1;
+-- Every row: account_id is the primary key, never null.
+DELETE FROM student_portal.seal_count_cache_v1 WHERE account_id IS NOT NULL;
 COMMIT;

@@ -56,7 +56,7 @@ export function schoolSealCountV1(
     Number(latest.class_id) !== context.policy.classId
   )
     return null;
-  const revision = academicVersionSchemaV1.parse(String(latest.revision));
+  const revision = academicVersionSchemaV1.parse(latest.revision);
   const source = reader.projectPreparedSourceV2(link, revision, {
     ...payloadV1.parse(latest.payload_json),
     account_id: context.account.id,
