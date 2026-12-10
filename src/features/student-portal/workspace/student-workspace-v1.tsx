@@ -36,13 +36,21 @@ import { StudentMarkV1 } from '../grades/student-mark-v1';
 import {
   earnsAssessmentSealV1,
   earnsSealV1,
-  isBrilliantMarkV1,
 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { BrilliantSealBadgeV1 } from '../grades/brilliant-seal-badge-v1';
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
+import { YearSummaryV1 } from './year-summary-v1';
+import {
+  agreesWithSixtyPercentV1,
+  markBandV1,
+  METER_MINIMUM_PERCENT_V1,
+  PARTIAL_BANDS_V1,
+  partialBandV1,
+  type PartialBandV1,
+} from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
 import {
   useDragSwipeV1,
@@ -78,16 +86,6 @@ function termValueV1(subjects: readonly SubjectV1[], period: PeriodIdV1): number
   }
   return TERM_VALUE_V1[period] ?? null;
 }
-/**
- * The school's minimum is the server's (`meetsMinimum`), not a constant here. The 60% line is only
- * stated while the published marks agree with it; one that does not (a school with another
- * minimum) hides it rather than give a wrong passing mark.
- */
-function agreesWithSixtyPercentV1(final: PeriodV1['final'] | undefined): boolean {
-  if (final?.kind !== 'score' || !final.maximum || final.meetsMinimum === null) return true;
-  const reaches = final.value * 100 >= final.maximum * METER_MINIMUM_PERCENT_V1 - 1e-9;
-  return reaches === final.meetsMinimum;
-}
 function minimumIsSixtyPercentV1(subjects: readonly SubjectV1[], period: PeriodIdV1): boolean {
   return subjects.every((subject) =>
     agreesWithSixtyPercentV1(subjectPeriodV1(subject, period)?.final),
@@ -108,18 +106,28 @@ function TermValueV1({
     </span>
   );
 }
+/** What the year is worth, from the first total that says it. */
+function yearMaximumV1(subjects: readonly SubjectV1[]): number | null {
+  const total = subjects
+    .map((subject) => subject.annualTotal)
+    .find((mark) => mark?.kind === 'score' && mark.maximum !== null);
+  return total?.kind === 'score' ? total.maximum : null;
+}
+/** The year's 60% line in points, only when the trimesters' own marks say the school's line is 60%. */
+function yearMinimumV1(subjects: readonly SubjectV1[]): number | null {
+  const maximum = yearMaximumV1(subjects);
+  if (maximum === null) return null;
+  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  return sixty ? (maximum * METER_MINIMUM_PERCENT_V1) / 100 : null;
+}
 /** "Mín. 60 · Máx. 100" under the Ano tab: what the year is worth and its 60% line. */
 function YearValueV1({ subjects }: Readonly<{ subjects: readonly SubjectV1[] }>) {
-  const maximum = subjects
-    .map((subject) => subject.annualTotal)
-    .find((total) => total?.kind === 'score' && total.maximum !== null);
-  if (maximum?.kind !== 'score' || maximum.maximum === null) return null;
-  const passing = (maximum.maximum * METER_MINIMUM_PERCENT_V1) / 100;
-  // The minimum only when the trimesters' own marks say the school's line is 60%, as on their tabs.
-  const sixty = MAIN_PERIODS_V1.every((period) => minimumIsSixtyPercentV1(subjects, period));
+  const maximum = yearMaximumV1(subjects);
+  if (maximum === null) return null;
+  const passing = yearMinimumV1(subjects);
   return (
     <span className="pa-term-value">
-      {`${sixty ? 'Mín. ' + number.format(passing) + ' · ' : ''}Máx. ${number.format(maximum.maximum)}`}
+      {`${passing === null ? '' : 'Mín. ' + number.format(passing) + ' · '}Máx. ${number.format(maximum)}`}
     </span>
   );
 }
@@ -174,6 +182,9 @@ const SUBJECT_CHIPS_V1: Partial<
   'failed-no-show': { label: 'Não aprovado', tone: 'failed' },
   'failed-repeat': { label: 'Não aprovado', tone: 'failed' },
 };
+/** EM RECUPERAÇÃO: the year is still open, so its subjects have no year summary to open. */
+const inRecoveryV1 = (profile: SelfResponseV1['profile']) =>
+  profile.annualSituation === 'in-recovery' || profile.annualSituation === 'awaiting-council';
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
   return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
@@ -498,7 +509,7 @@ function SummaryV1({
   subjects: readonly SubjectV1[];
   selected: SummaryKeyV1 | undefined;
   onSelect: (key: SummaryKeyV1) => void;
-  onOpenSubject: (subjectId: number, period?: PeriodIdV1) => void;
+  onOpenSubject: (subjectId: number, period?: SummaryKeyV1) => void;
 }>) {
   // Only periods present in the payload get a tab: the server already dropped what the admin
   // has not released.
@@ -537,7 +548,7 @@ function SummaryV1({
     openSubjectNow.current = onOpenSubject;
   });
   const openSubject = useCallback(
-    (subjectId: number, period?: PeriodIdV1) => openSubjectNow.current(subjectId, period),
+    (subjectId: number, period?: SummaryKeyV1) => openSubjectNow.current(subjectId, period),
     [],
   );
   // Each trimester tab shows its own summary, never another trimester's.
@@ -559,7 +570,14 @@ function SummaryV1({
             <Tabs.ListContainer>
               <Tabs.List aria-label="Período das notas">
                 {available.map((period) => (
-                  <Tabs.Tab id={period} key={period} className="pa-boletim-period-tab">
+                  <Tabs.Tab
+                    id={period}
+                    key={period}
+                    className={
+                      'pa-boletim-period-tab' +
+                      (period === 'ANO' ? ' pa-boletim-period-tab--year' : '')
+                    }
+                  >
                     {period === 'ANO' ? (
                       <>
                         <span>Nota final</span>
@@ -604,7 +622,13 @@ function SummaryV1({
                   data-slide-live=""
                   className={slideClassV1(listMotion, 'pa-list-enter')}
                 >
-                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                  <BulletinListV1
+                    subjects={subjects}
+                    period={item}
+                    onOpenSubject={
+                      item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
+                    }
+                  />
                 </div>
               ) : (
                 <div
@@ -613,7 +637,13 @@ function SummaryV1({
                   aria-hidden="true"
                   inert
                 >
-                  <BulletinListV1 subjects={subjects} period={item} onOpenSubject={openSubject} />
+                  <BulletinListV1
+                    subjects={subjects}
+                    period={item}
+                    onOpenSubject={
+                      item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
+                    }
+                  />
                 </div>
               ),
             )}
@@ -645,7 +675,8 @@ const BulletinListV1 = memo(function BulletinListV1({
 }: Readonly<{
   subjects: readonly SubjectV1[];
   period: SummaryKeyV1;
-  onOpenSubject: (subjectId: number, period?: PeriodIdV1) => void;
+  /** Null: the rows open nothing (the Nota final of a student in recovery). */
+  onOpenSubject: ((subjectId: number, period?: SummaryKeyV1) => void) | null;
 }>) {
   const markOf = (subject: SubjectV1) =>
     active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active)?.final;
@@ -655,10 +686,8 @@ const BulletinListV1 = memo(function BulletinListV1({
     <ListBox
       aria-label="Disciplinas publicadas"
       selectionMode="none"
-      onAction={(key) => {
-        // Open the discipline on the period being browsed.
-        onOpenSubject(Number(key), active === 'ANO' ? 'T3' : active);
-      }}
+      // Open the discipline on the tab being browsed: the Nota final opens its year summary.
+      onAction={onOpenSubject ? (key) => onOpenSubject(Number(key), active) : undefined}
       className="pa-workspace-list"
     >
       {published.map((subject, index) => {
@@ -712,7 +741,9 @@ const BulletinListV1 = memo(function BulletinListV1({
               </strong>
               {/* Each row opens its discipline. Inside the band, so a red or gold row runs to the
                 arrow. */}
-              <ChevronRight className="pa-list-chevron" size={18} aria-hidden="true" />
+              {onOpenSubject ? (
+                <ChevronRight className="pa-list-chevron" size={18} aria-hidden="true" />
+              ) : null}
             </span>
           </ListBox.Item>
         );
@@ -771,29 +802,6 @@ function PartialLabelV1({ label, feedback }: Readonly<{ label: string; feedback?
  * mark's colour; only the split inside each side is computed here, by exact cross-multiplication.
  * Não fez and Tirou zero have their own tags, and a mark without a classification or maximum gets nothing.
  */
-type PartialBandV1 = 'needs-work' | 'below' | 'good' | 'excellent' | 'brilliant';
-const PARTIAL_BANDS_V1: Record<PartialBandV1, { label: string }> = {
-  'needs-work': { label: 'Precisa melhorar' },
-  below: { label: 'Não foi muito bem' },
-  good: { label: 'Foi bem' },
-  excellent: { label: 'Excelente' },
-  brilliant: { label: 'Brilhante' },
-};
-/** The band of any score: an activity, a trimester or a recovery. None without a classification. */
-function markBandV1(mark: PeriodV1['final'], brilliantAllowed = false): PartialBandV1 | null {
-  if (mark.kind !== 'score') return null;
-  const { value, maximum, meetsMinimum } = mark;
-  if (meetsMinimum === null || !maximum) return null;
-  const milli = (amount: number) => Math.round(amount * 1000);
-  // Brilhante is the seal's own rule; ≥ 80% ⇔ 5·value ≥ 4·maximum; < 40% ⇔ 5·value < 2·maximum.
-  if (brilliantAllowed && isBrilliantMarkV1(mark)) return 'brilliant';
-  if (meetsMinimum) return milli(value) * 5 >= milli(maximum) * 4 ? 'excellent' : 'good';
-  return milli(value) * 5 < milli(maximum) * 2 ? 'needs-work' : 'below';
-}
-function partialBandV1(partial: PartialV1): PartialBandV1 | null {
-  if (partial.notDone || (partial.mark.kind === 'score' && partial.mark.value === 0)) return null;
-  return markBandV1(partial.mark, partial.assessment === true);
-}
 
 /**
  * `calm`: the trimester mark is below the minimum, so an Excelente stays still — the celebration
@@ -880,8 +888,6 @@ function StatusEmblemV1({ band }: Readonly<{ band: PartialBandV1 | null }>) {
     );
   return null;
 }
-/** The minimum line of the meter: 60% (the server's meetsMinimum decides the colours). */
-const METER_MINIMUM_PERCENT_V1 = 60;
 function ScoreMeterV1({ mark }: Readonly<{ mark: ScoreMarkV1 }>) {
   if (!mark.maximum || mark.meetsMinimum === null) return null;
   // Floor, never round: 59,8% must not read as the minimum's 60%. Integer thousandths, so 23,4 of
@@ -1539,7 +1545,7 @@ function SubjectV1View({
 type WorkspaceEntryV1 = {
   area: WorkspaceAreaV1;
   subjectId: number;
-  period?: PeriodIdV1;
+  period?: SummaryKeyV1;
   summary?: SummaryKeyV1;
 };
 const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([...MAIN_PERIODS_V1, 'ANO']);
@@ -1556,7 +1562,7 @@ function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {
   return {
     area,
     subjectId: Number(subjectId),
-    period: MAIN_PERIODS_V1.includes(period as PeriodIdV1) ? (period as PeriodIdV1) : undefined,
+    period: SUMMARY_KEYS_V1.has(period as SummaryKeyV1) ? (period as SummaryKeyV1) : undefined,
     summary: SUMMARY_KEYS_V1.has(summary as SummaryKeyV1) ? (summary as SummaryKeyV1) : undefined,
   };
 }
@@ -1571,7 +1577,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   // between Boletim and Disciplina, switching subjects, Back/Forward and a page reload.
   const [area, setArea] = useState<WorkspaceAreaV1>('summary');
   const [selectedSubjectId, setSelectedSubjectId] = useState(firstSubjectId);
-  const [subjectPeriod, setSubjectPeriod] = useState<PeriodIdV1 | undefined>();
+  const [subjectPeriod, setSubjectPeriod] = useState<SummaryKeyV1 | undefined>();
   const [summaryTab, setSummaryTab] = useState<SummaryKeyV1 | undefined>();
   const [motionDirection, setMotionDirection] = useState<'forward' | 'back'>('forward');
   // Set only while moving from one discipline to another: then the view slides across.
@@ -1594,6 +1600,12 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   const previousArea = useRef<WorkspaceAreaV1>('summary');
   const selectedSubject =
     subjects.find((subject) => subject.subjectId === selectedSubjectId) ?? subjects[0];
+  // Opened from the Boletim's Nota final: the discipline's year on one screen, without the
+  // trimester cards. A subject with no total yet, or a student in recovery, shows the trimesters.
+  const yearView =
+    subjectPeriod === 'ANO' &&
+    selectedSubject?.annualTotal !== undefined &&
+    !inRecoveryV1(data.profile);
   const current = {
     area,
     subjectId: selectedSubjectId,
@@ -1776,27 +1788,47 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
               <div className="pa-slide-stage" ref={subjectStage.stage}>
                 <div className="pa-slide-ghosts" ref={subjectStage.ghostLayer} aria-hidden="true" />
                 <div
-                  key={'subject-' + selectedSubject.subjectId}
+                  key={'subject-' + selectedSubject.subjectId + (yearView ? '-year' : '')}
                   data-slide-live=""
                   className={subjectSlide ? 'pa-slide-in pa-slide-in--' + subjectSlide : undefined}
                 >
-                  <SubjectV1View
-                    subject={selectedSubject}
-                    selected={subjectPeriod}
-                    onSelect={(period) => remember({ period })}
-                    accountId={data.profile.accountId}
-                    profile={data.profile}
-                    sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                    assessmentSealed={(period, partial) =>
-                      earnsAssessmentSealV1(
-                        subjects,
-                        selectedSubject,
-                        period,
-                        partial,
-                        data.endedPeriods,
-                      )
-                    }
-                  />
+                  {yearView ? (
+                    <div className="pa-subject-body">
+                      <YearSummaryV1
+                        subject={selectedSubject}
+                        year={data.profile.link.academicYear}
+                        minimum={yearMinimumV1(subjects)}
+                        sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                        assessmentSealed={(period, partial) =>
+                          earnsAssessmentSealV1(
+                            subjects,
+                            selectedSubject,
+                            period,
+                            partial,
+                            data.endedPeriods,
+                          )
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <SubjectV1View
+                      subject={selectedSubject}
+                      selected={subjectPeriod === 'ANO' ? undefined : subjectPeriod}
+                      onSelect={(period) => remember({ period })}
+                      accountId={data.profile.accountId}
+                      profile={data.profile}
+                      sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
+                      assessmentSealed={(period, partial) =>
+                        earnsAssessmentSealV1(
+                          subjects,
+                          selectedSubject,
+                          period,
+                          partial,
+                          data.endedPeriods,
+                        )
+                      }
+                    />
+                  )}
                 </div>
               </div>
             </div>
