@@ -235,7 +235,8 @@ function StudentRowsV1({
     </ul>
   );
 }
-/** Printing the sheet on top, or the batch: the students chosen, else all those listed. */
+/** Printing the sheet on top, or the batch: the students chosen, else all those listed. While a
+ * class is read the buttons stay as they are; one pressed then prints when the class comes. */
 function PrintButtonsV1({
   current,
   batch,
@@ -252,13 +253,25 @@ function PrintButtonsV1({
   one: string;
   onPrint: (sheets: readonly StudentSheetV1[]) => void;
 }>) {
+  const [queued, setQueued] = useState<'one' | 'batch' | null>(null);
+  const print = (which: 'one' | 'batch') => {
+    if (which === 'batch') {
+      if (batch.length) onPrint(batch);
+    } else if (current) onPrint([current]);
+  };
+  useEffect(() => {
+    if (reading || !queued) return;
+    setQueued(null);
+    print(queued);
+  });
+  const press = (which: 'one' | 'batch') => (reading ? setQueued(which) : print(which));
   return (
     <div className="records-bar__print">
       <Button
         size="sm"
         variant="primary"
-        isDisabled={!current || busy}
-        onPress={() => current && onPrint([current])}
+        isDisabled={busy || (!reading && !current)}
+        onPress={() => press('one')}
       >
         <Printer className="size-4" />
         {one}
@@ -266,8 +279,8 @@ function PrintButtonsV1({
       <Button
         size="sm"
         variant="outline"
-        isDisabled={!batch.length || busy}
-        onPress={() => onPrint(batch)}
+        isDisabled={busy || (!reading && !batch.length)}
+        onPress={() => press('batch')}
       >
         <Printer className="size-4" />
         {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}

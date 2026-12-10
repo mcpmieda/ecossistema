@@ -465,11 +465,7 @@ const recoveryPreviewData = () =>
       subjectId: 950001 + order,
       label,
       order,
-      periods: [
-        recoveryTerm('T1', t1),
-        recoveryTerm('T2', t2),
-        recoveryTerm('T3', t3),
-      ],
+      periods: [recoveryTerm('T1', t1), recoveryTerm('T2', t2), recoveryTerm('T3', t3)],
     })),
   }));
 const realPreviewData = selfResponseV1.parse({
@@ -1211,8 +1207,8 @@ export function PortalDemoAppV1({ simulator = true }: Readonly<{ simulator?: boo
     finalDisclosed: false,
     hasPortrait: true,
     studentName: PREVIEW_NAMES_V1[0]!,
-    situation: 'in-recovery',
-    dataset: 'recovery',
+    situation: 'none',
+    dataset: 'showcase',
     thirdTerm: 'closed',
     academicState: 'regular',
     singleSubject: false,

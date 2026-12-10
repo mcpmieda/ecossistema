@@ -145,6 +145,16 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   'failed-by-council': { label: 'Reprovado pelo Conselho', tone: 'failed' },
   'failed-by-absence': { label: 'Reprovado por falta', tone: 'failed' },
 };
+/** The line under an approval, one per way of being approved (owner, 10/12/2026). */
+const FINAL_CHEERS_V1: Partial<
+  Record<NonNullable<SelfResponseV1['profile']['annualSituation']>, string>
+> = {
+  'approved-direct': 'Conquista merecida. Parabéns!',
+  'approved-special': 'Conquista merecida. Parabéns!',
+  'approved-after-recovery':
+    'Conseguiu! Que no próximo ano você supere seus desafios e seja aprovado sem recuperações.',
+  'approved-by-council': 'Ganhou um voto de confiança. Faça valer daqui pra frente!',
+};
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
@@ -421,6 +431,9 @@ function FinalResultCardV1({
           {data.profile.link.academicYear}
         </p>
         <p className="pa-final-result-label">{finalResult.label}</p>
+        {situation && FINAL_CHEERS_V1[situation] ? (
+          <p className="pa-final-result-cheer">{FINAL_CHEERS_V1[situation]}</p>
+        ) : null}
         {situation === 'failed-repeat' && data.profile.regimentLimit ? (
           <p className="pa-final-result-note">
             De acordo com o regimento municipal, o aluno que obtiver {data.profile.regimentLimit}{' '}
@@ -637,9 +650,7 @@ const BulletinListV1 = memo(function BulletinListV1({
   const markOf = (subject: SubjectV1) =>
     active === 'ANO' ? subject.annualTotal : subjectPeriodV1(subject, active)?.final;
   // On the Ano tab every subject stays, "—" until its total exists.
-  const published = subjects.filter(
-    (subject) => active === 'ANO' || markOf(subject) !== undefined,
-  );
+  const published = subjects.filter((subject) => active === 'ANO' || markOf(subject) !== undefined);
   return (
     <ListBox
       aria-label="Disciplinas publicadas"

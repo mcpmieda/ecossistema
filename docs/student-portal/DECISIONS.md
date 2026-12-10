@@ -124,3 +124,9 @@ Substitui a regra de divulgação de 22/09/2026, que mostrava só EM RECUPERAÇ�
 - **R/R antes da liberação** (mesmo dia): quem tem R/R lançado continua vendo "Em recuperação final" até a liberação depois da recuperação; na prática não faz as provas, e a escola avisa a família diretamente. O "Reprovado" aparece no resultado final.
 - **Aprovado pelo Conselho** (mesmo dia, conferido a pedido do responsável): antes da liberação depois da recuperação, só o aprovado direto (ou especial) vê "Aprovado"; quem o Conselho aprovou continua vendo "Em recuperação final", sem o selo "Aprovado", até a liberação (teste em `tests/student-portal/policies/calendar-v1.test.ts`).
 
+
+## Boletim do Portal até a Nota final (10/12/2026, decisão do responsável)
+
+- A exibição das recuperações saiu do Portal para ser refeita do zero: sem a aba "Recuperação", sem os cartões REC dentro da disciplina e sem os textos de N/C, R/R e nota pendente (marcas que só as recuperações trazem). O payload continua com os períodos REC, e a liberação no Centro e os avisos do Portal não mudam; a nova exibição vai usá-los.
+- Nas abas de trimestre, o chip "Em recuperação final" aparece só na disciplina cujo trimestre ficou abaixo do mínimo; na Nota final e no cabeçalho da disciplina continua como antes.
+- Uma frase sob o resultado, uma por forma de aprovação: "Conquista merecida. Parabéns!" (aprovado direto e APROVADO especial), "Conseguiu! Que no próximo ano você supere seus desafios e seja aprovado sem recuperações." (pela recuperação) e "Ganhou um voto de confiança. Faça valer daqui pra frente!" (pelo Conselho). Reprovações e EM RECUPERAÇÃO não têm frase.

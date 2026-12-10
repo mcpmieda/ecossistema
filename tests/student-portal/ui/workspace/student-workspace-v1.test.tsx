@@ -397,7 +397,7 @@ describe('student portal grade workspace', () => {
     ).toBe('true');
   });
 
-  it('shows the trimester trend by percentage, never on T1 or against a non-numeric mark', async () => {
+  it('shows the trimester trend by percentage, never on T1', async () => {
     const data = gradesFixtureV1(false);
     const first = data.subjects.find((subject) => subject.order === 1)!;
     const scoreOf = (value: number, maximum: number) =>
@@ -407,7 +407,6 @@ describe('student portal grade workspace', () => {
       { period: 'T2', final: scoreOf(21, 30) },
       // 26 > 21 in raw points, but 65% < 70%: the trend must be "down".
       { period: 'T3', final: scoreOf(26, 40) },
-      { period: 'REC1', final: { kind: 'recovery-pending' } },
     ];
     render(<StudentPortalWorkspaceV1 data={data} />);
     const user = userEvent.setup();
@@ -424,8 +423,6 @@ describe('student portal grade workspace', () => {
     await user.click(within(periods).getAllByRole('tab')[2]!);
     // Still above the minimum, so the drop reads "Porém caiu".
     expect(shown().getByText('Porém caiu em relação ao 2º')).toBeTruthy();
-    await user.click(within(periods).getAllByRole('tab')[3]!);
-    expect(shown().queryByText(/em relação ao/u)).toBeNull();
   });
 
   it('omits the breakdown when the admin withholds partials, but says so when none exist', async () => {
@@ -448,31 +445,20 @@ describe('student portal grade workspace', () => {
     expect(screen.getByText('Nenhuma avaliação parcial publicada.')).toBeTruthy();
   });
 
-  it('shows a Recuperação tab only for released recoveries and opens the discipline on it', async () => {
+  it('shows the Boletim up to the Nota final, never the released recoveries', async () => {
     const data = renderWorkspace();
-    const user = userEvent.setup();
-    const periods = screen.getByRole('tablist', { name: 'Período das notas' });
-    await user.click(within(periods).getByRole('tab', { name: 'Recuperação' }));
-
-    const withRecovery = data.subjects.filter((subject) =>
-      subject.periods.some((period) => period.period.startsWith('REC')),
+    expect(data.subjects.some((subject) => subject.periods.some((p) => p.period === 'REC1'))).toBe(
+      true,
     );
-    const list = screen.getByRole('listbox', { name: 'Disciplinas publicadas' });
-    expect(within(list).getAllByRole('option')).toHaveLength(withRecovery.length);
+    const periods = screen.getByRole('tablist', { name: 'Período das notas' });
+    expect(within(periods).queryByRole('tab', { name: /Recuperação/u })).toBeNull();
 
-    const pending = withRecovery.find((subject) =>
-      subject.periods.some((period) => period.final.kind === 'recovery-pending'),
-    )!;
-    await user.click(within(list).getByRole('option', { name: new RegExp(pending.label, 'u') }));
-    expect(screen.getByText('Recuperação do 1º trimestre')).toBeTruthy();
-    expect(screen.getByText('Aguardando nota')).toBeTruthy();
-    cleanup();
-
-    const withoutRecovery = gradesFixtureV1(false);
-    for (const subject of withoutRecovery.subjects)
-      subject.periods = subject.periods.filter((period) => !period.period.startsWith('REC'));
-    render(<StudentPortalWorkspaceV1 data={withoutRecovery} />);
-    expect(screen.queryByRole('tab', { name: 'Recuperação' })).toBeNull();
+    const first = data.subjects.find((subject) => subject.order === 1)!;
+    await userEvent
+      .setup()
+      .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+    const tabs = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
+    expect(within(tabs).queryByRole('tab', { name: /REC/u })).toBeNull();
   });
 
   it('shows the final result only when the server sends a released outcome', () => {
@@ -501,8 +487,20 @@ describe('student portal grade workspace', () => {
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.chip')?.textContent),
     ).toEqual([first!.label, second!.label]);
-    // The card and each subject in recovery.
-    expect(screen.getAllByText('Em recuperação final').length).toBeGreaterThanOrEqual(3);
+    // The card, and on the 1º trimestre only the subject below its minimum there.
+    expect(first!.periods.find((p) => p.period === 'T1')?.final).toMatchObject({
+      meetsMinimum: false,
+    });
+    expect(second!.periods.find((p) => p.period === 'T1')?.final).toMatchObject({
+      meetsMinimum: true,
+    });
+    const list = screen.getByRole('listbox', { name: 'Disciplinas publicadas' });
+    expect(within(list).getAllByText('Em recuperação final')).toHaveLength(1);
+    expect(
+      within(within(list).getByRole('option', { name: new RegExp(first!.label, 'u') })).getByText(
+        'Em recuperação final',
+      ),
+    ).toBeTruthy();
     unmount();
 
     data.profile.result = 'approved';
@@ -511,8 +509,13 @@ describe('student portal grade workspace', () => {
     delete second!.annualSituation;
     const { unmount: unmount2 } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getByText('Resultado final 2026')).toBeTruthy();
-    // The card says it; a subject approved by the recovery carries no chip.
+    // The card says it, with its own line; a subject approved by the recovery carries no chip.
     expect(screen.getAllByText('Aprovado pela recuperação')).toHaveLength(1);
+    expect(
+      screen.getByText(
+        'Conseguiu! Que no próximo ano você supere seus desafios e seja aprovado sem recuperações.',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Em recuperação final')).toBeNull();
     unmount2();
 
@@ -520,8 +523,23 @@ describe('student portal grade workspace', () => {
     first!.annualSituation = 'not-approved';
     data.profile.annualSituation = 'failed-after-recovery';
     data.profile.result = 'failed';
-    render(<StudentPortalWorkspaceV1 data={data} />);
+    const { unmount: unmount3 } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getAllByText('Não aprovado').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Parabéns|confiança|Conseguiu/u)).toBeNull();
+    unmount3();
+
+    // Each way of being approved has its own line.
+    data.profile.result = 'approved';
+    delete first!.annualSituation;
+    for (const [situation, line] of [
+      ['approved-direct', 'Conquista merecida. Parabéns!'],
+      ['approved-by-council', 'Ganhou um voto de confiança. Faça valer daqui pra frente!'],
+    ] as const) {
+      data.profile.annualSituation = situation;
+      const { unmount: next } = render(<StudentPortalWorkspaceV1 data={data} />);
+      expect(screen.getByText(line)).toBeTruthy();
+      next();
+    }
   });
 
   it('shows the Meta do ano only on the 2º tri tab, from marks already on screen', async () => {

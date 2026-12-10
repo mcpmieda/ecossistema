@@ -462,6 +462,12 @@
   color: #fff;
 }
 
+.pa-final-result-cheer {
+  margin: 0.25rem 0 0;
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1.35;
+}
 .pa-final-result-detail {
   margin: 0.2rem 0 0;
   color: #475569;
