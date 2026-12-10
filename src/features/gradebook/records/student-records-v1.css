@@ -70,6 +70,18 @@
   justify-content: center;
   gap: 0.5rem 0.75rem;
 }
+/* The Ficha's choice over it: the day it is dated with, at the sheet's right edge (the same width
+   and side room as the pile under it). */
+.records-sheet-tools {
+  display: flex;
+  justify-content: flex-end;
+  justify-self: center;
+  width: 100%;
+  padding-inline: 1.75rem;
+}
+.records-reference-date {
+  width: 12rem;
+}
 .records-report__texts {
   display: grid;
   flex: 1 1 100%;
@@ -199,10 +211,18 @@
      them if the tabs change. */
   --records-room: calc(100dvh - 4.5rem);
 }
+/* The Ficha has its reference date over it: the sheet is that much shorter, so it still fits.
+   shortcut: 4.25rem is the field and the gap under it, as measured; measure again if it changes. */
+.records-body[data-kind='sheet'] {
+  --records-room: calc(100dvh - 8.75rem);
+}
 /* A narrow window has the site's top bar over the tabs (the sheet starts 105px down, as measured). */
 @media (max-width: 900px) {
   .records-body {
     --records-room: calc(100dvh - 7.5rem);
+  }
+  .records-body[data-kind='sheet'] {
+    --records-room: calc(100dvh - 11.75rem);
   }
 }
 /* The card ends where the sheet ends (its own size does not count for the row), but never past
@@ -236,7 +256,8 @@
 }
 /* The Ficha: the whole page in one screen, as wide as its height (A4, and its 2px of border) lets
    it be; on top and behind, plain white pages with a grey edge. */
-.records-preview[data-kind='sheet'] {
+.records-preview[data-kind='sheet'],
+.records-sheet-tools {
   max-width: min(45.5rem, max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem)));
 }
 .records-preview[data-kind='sheet'] > .records-preview__paper,
@@ -663,7 +684,8 @@
   /* A phone: the pile fans out less, as the Conselho's does, and the sheet keeps the width; every
      report card listed keeps the same one. */
   .records-preview,
-  .records-reports {
+  .records-reports,
+  .records-sheet-tools {
     padding-inline: 0.9rem;
   }
   .records-situations {

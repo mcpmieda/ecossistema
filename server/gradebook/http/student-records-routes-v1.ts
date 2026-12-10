@@ -58,9 +58,12 @@ export async function handleStudentRecordsRequestV1(
   }
   if (!env.GRADEBOOK_DATABASE) return answer('unavailable');
   try {
-    const response = await createStudentRecordsV1(
-      env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
-    ).execute(payload);
+    const service = createStudentRecordsV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
+    if ((payload as { operation?: unknown } | null)?.operation === 'stamp') {
+      const stamp = await service.stamp(payload);
+      return noStoreJsonV1(stamp, stamp.state === 'stamp' ? 200 : STATUS_V1[stamp.state]);
+    }
+    const response = await service.execute(payload);
     return noStoreJsonV1(response, STATUS_V1[response.state]);
   } catch {
     return answer('unavailable');

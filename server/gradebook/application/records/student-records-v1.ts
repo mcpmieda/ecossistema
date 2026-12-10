@@ -2,6 +2,8 @@ import {
   studentRecordsRequestSchemaV1,
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
+  studentRecordsStampRequestSchemaV1,
+  type StudentRecordsStampResponseV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
   type StudentRecordsResponseV1,
@@ -37,6 +39,59 @@ const fail = (state: StudentRecordsFailureV1): StudentRecordsResponseV1 => ({
   contractVersion: 1,
   state,
 });
+
+/** Every table the Ficha reads (the grades, the Conselho, the Smecel report and its forms, the
+ * attendance and the Portal's term dates): add one here when the reading starts using it. */
+const STAMP_TABLES_V1 = {
+  gradebook: [
+    'aluno',
+    'ano_letivo',
+    'conselho_decisao',
+    'conselho_sessao',
+    'conselho_votacao',
+    'disciplina',
+    'fechamento',
+    'instrumento',
+    'nota',
+    'oferta',
+    'professor',
+    'turma',
+    'vinculo',
+    'student_reconciliation_scope_v1',
+    'student_report_class_v1',
+    'student_report_profile_v1',
+    'student_source_link_v1',
+    'student_source_observation_v1',
+    'student_source_record_v1',
+  ],
+  attendance: [
+    'batch_v2',
+    'class_state_v2',
+    'conflict_v2',
+    'coverage_v2',
+    'occurrence_v2',
+    'origin_v2',
+    'schedule_version_v2',
+    'source_row_v2',
+    'student_report_profile_v2',
+  ],
+  student_portal: ['setting', 'school_calendar_v1'],
+} as const;
+/** The rows ever written to those tables, as PostgreSQL counts them for each one.
+ * shortcut: the counters are the database's statistics, which a write reaches within seconds of
+ * its commit (and a rolled-back one counts too): the screen may read again for nothing or a little
+ * late, never print old data, since printing always reads again. A revision kept by triggers would
+ * be exact, if this is not enough. */
+const STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp
+  FROM pg_stat_user_tables WHERE ${Object.entries(STAMP_TABLES_V1)
+    .map(
+      ([schema, tables]) => `(schemaname = '${schema}' AND relname IN ('${tables.join("','")}'))`,
+    )
+    .join(' OR ')}`;
+async function stampV1(db: GradebookPostgresReadPortV1): Promise<string> {
+  const value = (await db.query<Row>(STAMP_SQL_V1, []))[0]?.stamp;
+  return typeof value === 'string' && /^\d{1,30}$/u.test(value) ? value : '0';
+}
 const words = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 500) : null;
 /** The parts that exist, in one line no longer than the contract accepts. */
@@ -198,6 +253,8 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       const [read, [profiles, forms], frequency] = await Promise.all([
         transactional.transaction(async (db) => {
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+          // Before the data: whatever is written while it is read makes the next stamp differ.
+          const stamp = await stampV1(db);
           const base = (
             await db.query<Row>(
               'SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2',
@@ -228,7 +285,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
               ? ('scope-too-large' as const)
               : ('unavailable' as const);
           if (performance.operation !== 'matrix') return 'unavailable' as const;
-          return { base, performance, projections };
+          return { base, performance, projections, stamp };
         }),
         (async () => {
           const known = await apartV1(
@@ -266,6 +323,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         contractVersion: 1,
         state: 'ready',
         year,
+        stamp: read.stamp,
         classGroup: {
           id: Number(read.base.id),
           label: String(read.base.codigo),
@@ -314,6 +372,19 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       if (!studentRecordsResponseMatchesV1(parsed.data, checked))
         throw new Error('inconsistent-student-records-response');
       return checked;
+    },
+    /** Only the stamp: what the screen asks before reading the classes again. */
+    async stamp(input: unknown): Promise<StudentRecordsStampResponseV1> {
+      if (!studentRecordsStampRequestSchemaV1.safeParse(input).success)
+        return { contractVersion: 1, state: 'invalid-request' };
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return { contractVersion: 1, state: 'unavailable' };
+      // In a transaction, so that no pool or cache answers it with an older value.
+      const stamp = await transactional.transaction(async (db) => {
+        await db.executeNative('SET TRANSACTION READ ONLY', []);
+        return stampV1(db);
+      });
+      return { contractVersion: 1, state: 'stamp', stamp };
     },
   };
 }

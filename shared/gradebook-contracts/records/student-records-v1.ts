@@ -28,6 +28,13 @@ export const studentRecordsRequestSchemaV1 = z
   .strict();
 export type StudentRecordsRequestV1 = z.infer<typeof studentRecordsRequestSchemaV1>;
 
+/** How much the data the Ficha reads has been written to: when it is the same as at a reading,
+ * nothing that reading used has changed since (it may grow without a change that matters). */
+const stamp = z.string().regex(/^\d{1,30}$/u);
+export const studentRecordsStampRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, operation: z.literal('stamp') })
+  .strict();
+
 const profile = z
   .object({
     birthDate: z.iso.date().nullable(),
@@ -105,6 +112,11 @@ const failureState = z.enum([
   'scope-too-large',
 ]);
 export type StudentRecordsFailureV1 = z.infer<typeof failureState>;
+export const studentRecordsStampResponseSchemaV1 = z.union([
+  z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
+  z.object({ contractVersion: z.literal(1), state: z.literal('stamp'), stamp }).strict(),
+]);
+export type StudentRecordsStampResponseV1 = z.infer<typeof studentRecordsStampResponseSchemaV1>;
 export const studentRecordsResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z
@@ -112,6 +124,8 @@ export const studentRecordsResponseSchemaV1 = z.union([
       contractVersion: z.literal(1),
       state: z.literal('ready'),
       year,
+      /** The stamp taken before this reading: a later one that differs may mean newer data. */
+      stamp,
       // The full name ("6º ANO A") goes on the sheet.
       classGroup: z.object({ id, label, name: label }).strict(),
       /** The most a term is worth and the least that passes it, first to third. */

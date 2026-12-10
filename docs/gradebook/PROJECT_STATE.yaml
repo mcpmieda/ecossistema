@@ -182,3 +182,10 @@ importer_asterisk_1644:
   proof: 18 workbooks of 2026 compared with production on 2026-12-10; only 4 stale activities differ (2 changed grades)
   data_fix: re-import the affected workbook after publication (no manual database change)
   real_use_validation: pending-responsible-after-publication
+records_refresh_1645:
+  pull_request: 1645
+  reference_date: Ficha footer uses the chosen "Data de referencia" (profile view), today when empty
+  refresh: on return to the window the screen asks only a stamp (sum of pg_stat_user_tables writes of the tables the Ficha reads); same stamp, no reread; otherwise a silent reread, the class on screen first, one class at a time
+  print: printing always reads the classes going to paper again from the database; a failed read prints nothing
+  contract: student-records-v1 ready responses carry stamp; request operation stamp
+  real_use_validation: pending-responsible-after-publication
