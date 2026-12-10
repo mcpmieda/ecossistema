@@ -4,24 +4,13 @@ import {
   readSealCacheV1,
   saveSealCacheV1,
   sealCacheFingerprintV1,
-  sealCacheTemporalV1,
   type SealCacheWriteV1,
 } from '../../../server/student-portal/admin/seal-cache-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 
 const accountId = '75600000-0000-4000-8000-000000009901';
-const global = {
-  academicGeneration: '8'.repeat(32),
-  academicCounter: '1',
-  linkGeneration: '9'.repeat(32),
-  linkCounter: '1',
-  sourceGeneration: '8'.repeat(32),
-  sourceRevision: '1',
-  controlVersion: '1',
-  enabled: true as const,
-  policyEpoch: '1',
-};
+const revision = `${'8'.repeat(32)}:1`;
 function context() {
   const defaults = initialPolicyDefaultsV1();
   return {
@@ -70,22 +59,20 @@ function context() {
       },
     },
     now: new Date('2026-03-31T23:59:59Z'),
-  } as Parameters<typeof sealCacheFingerprintV1>[1];
+  } as Parameters<typeof sealCacheFingerprintV1>[0];
 }
-function database(
-  saved: Record<string, unknown>[] = [],
-  revisions: unknown = global,
-  cacheTable: string | null = 'student_portal.seal_count_cache_v1',
-) {
-  const unsafe = vi.fn(async (sql: string) =>
-    sql.includes('to_regclass') ? [{ cache_table: cacheTable, revisions }] : saved,
-  );
-  return { unsafe };
+function database(saved: Record<string, unknown>[] = []) {
+  return { unsafe: vi.fn(async (_sql: string, _values?: unknown[]) => saved) };
 }
-const row = (value: ReturnType<typeof context>, seals: number | null) => {
-  const plan = sealCacheFingerprintV1(global, value);
+const row = (
+  value: ReturnType<typeof context>,
+  seals: number | null,
+  edition: string | null = revision,
+) => {
+  const plan = sealCacheFingerprintV1(value, edition);
   return {
     account_id: accountId,
+    revision: edition,
     ...plan,
     seals,
     computed_at: '2026-03-31 23:59:58+00',
@@ -95,82 +82,68 @@ const row = (value: ReturnType<typeof context>, seals: number | null) => {
 
 describe('versioned private seal cache', () => {
   it.each([0, null, 9])(
-    'accepts %s independently from an absent row and normalizes production PG timestamps',
+    'accepts %s in one statement, without academic payloads, and normalizes PG timestamps',
     async (seals) => {
       const current = context();
       const tx = database([row(current, seals)]);
       const result = await readSealCacheV1(tx as never, [current]);
       expect(result.get(accountId)?.hit).toEqual({ seals });
-      expect(tx.unsafe).toHaveBeenCalledTimes(2);
-      expect(tx.unsafe.mock.calls.every(([sql]) => !sql.includes('payload_json'))).toBe(true);
+      expect(tx.unsafe).toHaveBeenCalledTimes(1);
+      expect(tx.unsafe.mock.calls.every(([sql]) => !String(sql).includes('payload_json'))).toBe(
+        true,
+      );
     },
   );
 
-  it('invalidates data, source, publication, policy and account changes without decoding marks', async () => {
+  it("changes only with the student's own newest edition, class, account or trimester ends", async () => {
     const current = context();
     const saved = row(current, 9);
-    for (const key of [
-      'academicCounter',
-      'sourceRevision',
-      'controlVersion',
-      'policyEpoch',
-    ] as const) {
-      const result = await readSealCacheV1(database([saved], { ...global, [key]: '2' }) as never, [
-        current,
-      ]);
-      expect(result.get(accountId)?.hit).toBeNull();
-    }
-    const changedAccount = { ...current, account: { ...current.account, version: 2 } };
+    // Another student's mark, a policy or a release leaves this student's edition as it was.
     expect(
-      (await readSealCacheV1(database([saved]) as never, [changedAccount])).get(accountId)?.hit,
+      (await readSealCacheV1(database([saved]) as never, [current])).get(accountId)?.hit,
+    ).toEqual({ seals: 9 });
+    const newer = { ...saved, revision: `${'8'.repeat(32)}:2` };
+    expect(
+      (await readSealCacheV1(database([newer]) as never, [current])).get(accountId)?.hit,
     ).toBeNull();
+    const otherClass = { ...current, policy: { ...current.policy, classId: 4 } };
+    expect(
+      (await readSealCacheV1(database([saved]) as never, [otherClass])).get(accountId)?.hit,
+    ).toBeNull();
+    const otherEnd = context();
+    otherEnd.policy.enforcedValue.calendar.t3EndsAt = '2026-10-15T00:00:00Z';
+    expect(sealCacheFingerprintV1(otherEnd, revision).fingerprint).not.toBe(saved.fingerprint);
+    expect(sealCacheFingerprintV1(current, null).fingerprint).not.toBe(saved.fingerprint);
   });
 
-  it('expires at exact trimester, access, and recovery disclosure boundaries', async () => {
+  it('expires at the next trimester end, when the Brilhante assessments start counting', async () => {
     const current = context();
-    expect(sealCacheTemporalV1(current).expiresAt).toBe('2026-04-01T00:00:00.000Z');
+    expect(sealCacheFingerprintV1(current, revision).expiresAt).toBe('2026-04-01T00:00:00.000Z');
     const atEnd = { ...current, now: new Date('2026-04-01T00:00:00Z') };
     expect(
       (await readSealCacheV1(database([row(current, 9)]) as never, [atEnd])).get(accountId)?.hit,
     ).toBeNull();
-    const value = context();
-    value.policy.enforcedValue.accessSchedule = [{ at: '2026-04-01T00:00:00Z', action: 'close' }];
-    value.policy.enforcedValue.calendar.disclosure = {
-      mode: 'agenda',
-      periods: Object.fromEntries(
-        ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'].map((period) => [
-          period,
-          {
-            enabled: true,
-            schedule: [],
-          },
-        ]),
-      ),
-    } as never;
-    // The recoveries show by the Resultado anual's agenda.
-    value.policy.enforcedValue.calendar.finalAgenda = {
-      enabled: true,
-      schedule: [{ at: '2026-03-31T23:59:59Z', action: 'close' }],
-    } as never;
-    const before = { ...value, now: new Date('2026-03-31T23:59:58Z') };
-    expect(sealCacheFingerprintV1(global, before).fingerprint).not.toBe(
-      sealCacheFingerprintV1(global, value).fingerprint,
+    expect(sealCacheFingerprintV1(atEnd, revision).fingerprint).not.toBe(
+      sealCacheFingerprintV1(current, revision).fingerprint,
     );
-    expect(sealCacheFingerprintV1(global, value).fingerprint).not.toBe(
-      sealCacheFingerprintV1(global, { ...value, now: atEnd.now }).fingerprint,
-    );
+    const last = { ...current, now: new Date('2026-12-01T00:00:00Z') };
+    expect(sealCacheFingerprintV1(last, revision).expiresAt).toBeNull();
   });
 
-  it('bypasses absent tables and legacy controls; corrupt/future cache rows are misses', async () => {
+  it('skips accounts without a publication head; corrupt/future rows and bad editions are misses', async () => {
     const current = context();
-    for (const tx of [database([], global, null), database([], { ...global, enabled: false })]) {
-      expect(await readSealCacheV1(tx as never, [current])).toEqual(new Map());
-      expect(tx.unsafe).toHaveBeenCalledTimes(1);
-    }
+    expect(await readSealCacheV1(database([]) as never, [current])).toEqual(new Map());
+    expect(await readSealCacheV1(database([]) as never, [])).toEqual(new Map());
+    expect(
+      await readSealCacheV1(database([{ ...row(current, 9), revision: 'bad' }]) as never, [
+        current,
+      ]),
+    ).toEqual(new Map());
     for (const changed of [
       { seals: -1 },
       { computed_at: '2030-01-01 00:00:00+00' },
       { computed_at: 'invalid' },
+      { fingerprint: null },
     ])
       expect(
         (

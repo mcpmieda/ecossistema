@@ -20,6 +20,7 @@ import {
 import { portalCapacityRpcV1 } from '../../server/student-portal/composition/capacity-v1';
 import { portalHealthReviewRpcV1 } from '../../server/student-portal/composition/health-review-v1';
 import { portalScheduledV1 } from '../../server/student-portal/composition/scheduled-v1';
+import { portalSealsScheduledV1 } from '../../server/student-portal/composition/seals-scheduled-v1';
 import {
   readSchoolDayWindowV1,
   type SchoolDayWindowV1,
@@ -34,13 +35,14 @@ type PortalEnvV1 = PortalWorkerEnv &
     readonly PORTAL_SCHEDULER?: string;
   };
 
-/** The minute's scheduled work (retention, live outbox, health history and signals). */
+/** The minute's scheduled work (retention, live outbox, health history, signals and seal totals). */
 async function scheduledWorkV1(env: PortalEnvV1, scheduledTime: number): Promise<void> {
   await Promise.all([
     portalScheduledV1(env, scheduledTime),
     dispatchPortalLiveEventsV1(env).catch(() => 0),
     portalHistoryScheduledV1(env, scheduledTime),
     portalSignalsScheduledV1(env, scheduledTime),
+    portalSealsScheduledV1(env),
   ]);
 }
 

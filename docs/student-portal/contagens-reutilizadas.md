@@ -1,39 +1,44 @@
 # Contagens reutilizáveis — #1221
 
-O ADM mantém a regra de selos do Portal como autoridade. A otimização guarda somente
-o total derivado por conta no PostgreSQL existente, sem criar um segundo motor
-acadêmico, serviço de cache ou tarefa periódica.
+O ADM usa a mesma regra de selos do Portal (`brilliantSealCountV1`), o mesmo leitor
+de edições e a mesma conversão para o Self, sem um segundo motor acadêmico. Desde a
+decisão do responsável de 10/12/2026, a contagem da escola usa **todas as notas já
+preparadas** do Banco de Notas, na hora em que o professor lança, e não o que a família
+já vê: publicação, visibilidade e agenda de divulgação decidem quando o aluno vê as
+notas, não quais são as notas. Os selos das avaliações Brilhante continuam esperando o
+fim do trimestre, como na regra (`schoolSealCountV1`).
 
 ## Leitura e validade
 
 - O cliente solicita explicitamente até 400 contas selecionadas na lista por chamada.
   As consultas antigas por conta e turma continuam disponíveis. A navegação da lista
   permanece em páginas de 400; classificações globais precisam ler todas as páginas.
-- O servidor autentica o administrador e verifica conta, vínculo, política e relógio
-  dentro do mesmo snapshot somente leitura. O cache não concede acesso.
-- A chave inclui versões acadêmicas, de vínculos, publicação, política, conta e da
-  própria implementação, além das decisões temporais dos helpers canônicos. Uma
-  mudança de calendário invalida o resultado mesmo sem atualização periódica.
-- Um acerto evita carregar edições acadêmicas e reconstruir o Self do aluno. Uma
-  ausência ou chave divergente executa o cálculo canônico. `null` continua diferente
-  de zero. A escrita derivada ocorre depois do snapshot e sua falha não impede a
-  resposta calculada. Falhas reais de leitura do banco continuam sujeitas ao
-  tratamento de indisponibilidade existente.
+- O servidor autentica o administrador e verifica conta, vínculo, turma e relógio
+  dentro do mesmo snapshot somente leitura. O total guardado não concede acesso.
+- A chave de cada aluno é só dele: a edição mais nova do aluno, a turma, a conta, os
+  fins dos trimestres e quais já passaram, mais a versão da regra (`school-seals:2`).
+  Nota de outro aluno, política ou liberação não mudam o total guardado. O total vence
+  no próximo fim de trimestre, quando os selos das avaliações Brilhante passam a contar.
+- Um acerto não carrega edições nem reconstrói o Self: uma consulta lê os totais junto
+  com a edição mais nova de cada aluno. Uma ausência ou chave divergente conta de novo
+  a partir dessa edição. `null` continua diferente de zero. A escrita derivada ocorre
+  depois do snapshot e sua falha não impede a resposta calculada.
 - A tabela privada usa RLS e acesso restrito ao papel da aplicação. Mantém uma linha
   por conta, removida em cascata com a conta. Não armazena nomes, notas ou boletins.
 
-A invalidação é conservadora: mudanças acadêmicas podem invalidar resultados de
-outras contas. Isso favorece a correção e mantém uma implementação pequena; medir
-a proporção de acertos antes de justificar uma invalidação mais granular.
+## Trabalho de cada minuto
+
+O agendador do Portal (`portalSealsScheduledV1`, chamado a cada minuto) procura até 100
+alunos sem total, com total vencido ou com edição preparada depois do total, conta e
+guarda. Assim o filtro do ADM encontra os números prontos; só um aluno cuja nota acabou
+de entrar pode ser contado na própria leitura. Depois de mudar a regra, a migration que
+apaga os totais antigos (`0047`) faz esse trabalho contar a escola toda em poucos minutos.
 
 ## Custo e limites
 
-Não existe custo computacional zero: continuam existindo consultas leves de
-validação e, após mudanças, recálculo e gravação do total. O ganho concreto é deixar
-de repetir projeções e transferir seus payloads em leituras válidas subsequentes.
-Não há novo serviço pago nem aquecimento recorrente de contas que ninguém consulta.
-O primeiro acesso sem resultado válido ainda pode levar mais tempo. A latência
-também depende da rede e da disponibilidade do banco; não prometer tempo absoluto.
+Continuam existindo consultas leves de validação e, após uma nota nova, o recálculo do
+aluno dela. A latência também depende da rede e da disponibilidade do banco; não
+prometer tempo absoluto.
 
 O navegador conserva apenas memória da tela, com deduplicação e duas requisições
 simultâneas no máximo. Atualizações de dados invalidam essa memória. Nada é salvo
@@ -68,7 +73,9 @@ acadêmicos nem alterar fórmulas, grupos vazios ou ordenação.
 
 ## Validação
 
-As regressões do pacote cobrem limites do contrato, lotes do cliente, equivalência
-com Self, acertos/ausências, invalidação e privacidade. O teste PostgreSQL nativo
+As regressões do pacote cobrem limites do contrato, lotes do cliente, igualdade com o
+Self quando tudo já está visível, contagem igual com notas ainda ocultas da família,
+acertos/ausências, recontagem só do aluno com edição nova, o trabalho de cada minuto e
+privacidade. O teste PostgreSQL nativo
 usa o driver com `fetch_types: false`, como a aplicação. CI e publicação devem ser
 registrados na issue com o SHA final; aprovação de testes não é homologação de uso.

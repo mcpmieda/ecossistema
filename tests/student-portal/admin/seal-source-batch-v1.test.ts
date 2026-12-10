@@ -132,6 +132,16 @@ function database(fixtures: Fixture[]) {
         (item) => item.row.id === values[0] || item.row.id === values[1],
       );
       if (sql.includes('SELECT statement_timestamp()')) rows = [{ now }];
+      else if (sql.includes('seal_count_cache_v1 c'))
+        // The stored totals with each student's newest edition: nothing stored yet.
+        rows = fixtures.map((item) => ({
+          account_id: item.row.id,
+          revision: item.closing.revision,
+          fingerprint: null,
+          seals: null,
+          computed_at: null,
+          expires_at: null,
+        }));
       else if (sql.includes(' AS profiles')) {
         // Production disables dynamic array type discovery; IDs must cross as JSON text.
         expect(sql).toContain('jsonb_array_elements_text($1::text::jsonb)');
@@ -171,9 +181,6 @@ function database(fixtures: Fixture[]) {
           .map(({ row }) => row);
       else if (sql.includes('FROM student_portal.account WHERE id='))
         rows = selected ? [selected.row] : [];
-      else if (sql.includes("to_regclass('student_portal.seal_count_cache_v1')"))
-        // The seal cache's metadata read: no cache table yet, so every count is computed.
-        rows = [{ cache_table: null }];
       else throw new Error('unexpected-test-query');
       return rows as R[];
     },
@@ -199,68 +206,33 @@ async function canonical(item: Fixture, queryCounts?: number[]) {
   return self.state === 'ready' ? brilliantSealCountV1(self.subjects, self.endedPeriods) : null;
 }
 
-describe('bounded seal source batches', () => {
-  it.each([2, 200])(
-    'uses four SQL statements for %i students without term closings',
-    async (size) => {
-      const fixtures = Array.from({ length: size }, (_, index) => fixture(index));
-      const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now, []);
-      expect(result.state).toBe('seals-read');
-      expect('items' in result && result.items).toHaveLength(size);
-      expect(calls).toHaveLength(4);
-      const baseline: number[] = [];
-      await canonical(fixtures[0]!, baseline);
-      expect(baseline).toEqual([6]);
-      expect(calls.length).toBeLessThan(1 + baseline[0]! * size);
-      expect(calls.every((sql) => !/FOR UPDATE|INSERT|UPDATE student_portal/.test(sql))).toBe(true);
-    },
-  );
+describe('school seal counts (owner decision 10/12/2026)', () => {
+  it.each([2, 200])('uses four SQL statements for %i students', async (size) => {
+    const fixtures = Array.from({ length: size }, (_, index) => fixture(index));
+    const { tx, calls } = database(fixtures);
+    const writes: unknown[] = [];
+    const result = await readSealsV1(tx, query, requestId, now, writes as never);
+    expect(result.state).toBe('seals-read');
+    expect('items' in result && result.items).toHaveLength(size);
+    expect(calls).toHaveLength(4);
+    expect(writes).toHaveLength(size);
+    expect(calls.every((sql) => !/FOR UPDATE|INSERT|UPDATE student_portal/.test(sql))).toBe(true);
+  });
 
-  it.each([false, true])(
-    'matches the one-student canonical projection with term closing=%s',
-    async (closings) => {
-      const fixtures = [
-        fixture(0, { closings }),
-        fixture(1, { closings, visible: false }),
-        fixture(2, { closings }),
-      ];
-      fixtures[2]!.row.blocked = true;
-      const expected = await Promise.all(fixtures.map((item) => canonical(item)));
-      const { tx, calls } = database(fixtures);
-      const result = await readSealsV1(tx, query, requestId, now, []);
-      expect(result).toMatchObject({
-        state: 'seals-read',
-        items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
-      });
-      expect(expected[0]).toBeTypeOf('number');
-      expect(expected[1]).toBeNull();
-      expect(expected[2]).toBeNull();
-      expect(calls).toHaveLength(closings ? 5 : 4);
-    },
-  );
-
-  it('keeps ambiguous, closed, and class-mismatched contexts unavailable', async () => {
-    const fixtures = Array.from({ length: 4 }, (_, index) => fixture(index));
-    fixtures[0]!.row.closed_at = now.toISOString();
-    fixtures[1]!.row.bindings.push({
-      ...fixtures[1]!.row.bindings[0]!,
-      classId: scope.classId + 1,
-    });
-    fixtures[2]!.row.profiles[0]!.observed_class = scope.classId + 1;
-    fixtures[3]!.sources.forEach((row) => {
-      row.edition_class_id = scope.classId + 1;
-    });
+  it("equals the student's own Portal count when every mark is already shown", async () => {
+    const fixtures = [fixture(0), fixture(1, { closings: true })];
     const expected = await Promise.all(fixtures.map((item) => canonical(item)));
     const { tx } = database(fixtures);
     expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
       items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
     });
-    expect(expected).toEqual([null, null, null, null]);
+    expect(expected[0]).toBeGreaterThan(0);
   });
 
-  it('preserves account overrides, private partials, and future calendar disclosure', async () => {
-    const fixtures = Array.from({ length: 4 }, (_, index) => fixture(index));
+  it('counts every prepared mark, whatever the family may see yet', async () => {
+    const fixtures = Array.from({ length: 5 }, (_, index) =>
+      fixture(index, { visible: index !== 1 }),
+    );
     const override = (index: number, field_key: string, value_json: unknown) => {
       const row = fixtures[index]!.row;
       row.settings_rows.push({
@@ -271,24 +243,37 @@ describe('bounded seal source batches', () => {
         version: 1,
       });
     };
-    override(1, 'showPartials', false);
-    override(2, 'allowedPeriods', ['T1']);
-    const calendar = fixtures[3]!.row.settings_rows.find(
+    override(2, 'showPartials', false);
+    override(3, 'allowedPeriods', ['T1']);
+    const calendar = fixtures[4]!.row.settings_rows.find(
       (row) => row.field_key === 'calendar',
     )!.value_json;
-    override(3, 'calendar', {
+    override(4, 'calendar', {
       ...(calendar as object),
       disclosure: { mode: 'single', at: '2026-12-01T00:00:00Z', periods: [...PERIODS_V1] },
     });
-    const expected = await Promise.all(fixtures.map((item) => canonical(item)));
-    const { tx, calls } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
-      items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
+    const shown = await Promise.all(fixtures.map((item) => canonical(item)));
+    const { tx } = database(fixtures);
+    const result = await readSealsV1(tx, query, requestId, now, []);
+    const seals = result.state === 'seals-read' ? result.items.map((item) => item.seals) : [];
+    // The family's view hides or trims marks; the school's count stays the same for all five.
+    expect(seals).toEqual(fixtures.map(() => shown[0]));
+    expect(shown.slice(1).every((value) => value === null || value < shown[0]!)).toBe(true);
+  });
+
+  it('keeps blocked, closed, ambiguous and class-mismatched students without a count', async () => {
+    const fixtures = Array.from({ length: 5 }, (_, index) => fixture(index));
+    fixtures[0]!.row.closed_at = now.toISOString();
+    fixtures[1]!.row.bindings.push({
+      ...fixtures[1]!.row.bindings[0]!,
+      classId: scope.classId + 1,
     });
-    expect(expected[0]).toBeGreaterThan(0);
-    expect(expected[1]).toBeLessThan(expected[0]!);
-    expect(expected[2]).toBeLessThan(expected[0]!);
-    expect(expected[3]).toBeNull();
-    expect(calls).toHaveLength(4);
+    fixtures[2]!.row.profiles[0]!.observed_class = scope.classId + 1;
+    fixtures[3]!.closing.class_id = scope.classId + 1;
+    fixtures[4]!.row.blocked = true;
+    const { tx } = database(fixtures);
+    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
+      items: fixtures.map(({ row }) => ({ accountId: row.id, seals: null })),
+    });
   });
 });

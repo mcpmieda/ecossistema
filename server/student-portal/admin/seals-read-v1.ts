@@ -3,13 +3,14 @@ import {
   adminReadResponseV2,
   type AdminReadQueryV2,
 } from '../../../shared/student-portal-contracts/admin-read-v2';
-import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
+import { AcademicStudentReaderPostgresV1 } from '../academic/academic-reader-v1';
 import { type StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import { publicationContextV1 } from '../publication/self-projection-reader-v1';
-import { scopedSelfV2 } from '../publication/scoped-self-v2';
+import { readClosingSourceBatchV2 } from '../publication/scoped-source-v2';
 import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
-import { sealContextsBatchV1, sealSourcesBatchV1 } from './seal-source-batch-v1';
+import { sealContextsBatchV1 } from './seal-source-batch-v1';
 import { readSealCacheV1, type SealCacheWriteV1 } from './seal-cache-v1';
+import { schoolSealCountV1, type LatestSealSourceV1 } from './school-seals-v1';
 
 const accountIdV1 = z.uuid();
 /** The accounts a school read names: 1 to 400, case-insensitively distinct. */
@@ -21,7 +22,6 @@ const selectedAccountIdsV1 = z
   .refine((ids) => new Set(ids).size === ids.length);
 
 type SealContextV1 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
-type SealPlansV1 = Awaited<ReturnType<typeof readSealCacheV1>>;
 
 /** The accounts of the read: the chosen ones (school), the one record, or the class's enrolled. */
 async function sealRowsV1(tx: StudentPortalPostgresQueryV1, query: AdminReadQueryV2) {
@@ -63,38 +63,28 @@ async function loadSealContextsV1(
   return contexts;
 }
 
-/** One account in a batch read: the cached count when it still holds, else the projection's. */
-async function batchSealsOfV1(
-  tx: StudentPortalPostgresQueryV1,
-  accountId: string,
-  batch: {
-    contexts: ReadonlyMap<string, SealContextV1>;
-    plans: SealPlansV1;
-    sources: Awaited<ReturnType<typeof sealSourcesBatchV1>> | undefined;
-    requestId: string;
-    pendingCacheWrites: SealCacheWriteV1[];
-  },
-): Promise<number | null> {
-  const plan = batch.plans.get(accountId);
-  if (plan?.hit) return plan.hit.seals;
-  const context = batch.contexts.get(accountId);
-  if (!context) return null;
-  try {
-    const self = await scopedSelfV2(tx, context, batch.requestId, batch.sources);
-    const seals =
-      self.state === 'ready' ? brilliantSealCountV1(self.subjects, self.endedPeriods) : null;
-    if (plan) batch.pendingCacheWrites.push({ ...plan.write, seals });
-    return seals;
-  } catch {
-    /* Unprepared publications expose no marks or seals, as in the one-account read. */
-    return null;
+/** The newest prepared edition of each context, read 200 at a time (only for the misses). */
+async function latestSourcesV1(tx: StudentPortalPostgresQueryV1, contexts: SealContextV1[]) {
+  const latest = new Map<string, LatestSealSourceV1>();
+  for (let offset = 0; offset < contexts.length; offset += 200) {
+    const rows = await readClosingSourceBatchV2(
+      tx,
+      contexts.slice(offset, offset + 200).map((context) => ({
+        accountId: context.account.id,
+        studentId: context.account.link!.studentId,
+        classId: context.policy.classId!,
+      })),
+    );
+    for (const row of rows) latest.set(accountIdV1.parse(row.account_id), row);
   }
+  return latest;
 }
 
 /**
- * Selos brilhantes in the ADM: the count each student sees on the Portal, from the same
- * projection and the same shared rule, never a second rule. One record or
- * one class per read, inside the dispatcher's read-only snapshot; it writes nothing.
+ * The school's count of every student's selos brilhantes, current as soon as a mark is prepared
+ * (schoolSealCountV1). Read from the stored totals; a student whose newest edition or trimester
+ * ends changed since is counted again here, from that edition, and the new total is stored after
+ * the read-only snapshot. Minute work (seal-warm-v1) keeps the totals ready before anyone filters.
  */
 export async function readSealsV1(
   tx: StudentPortalPostgresQueryV1,
@@ -104,29 +94,44 @@ export async function readSealsV1(
   pendingCacheWrites: SealCacheWriteV1[],
 ) {
   const rows = await sealRowsV1(tx, query);
-  const items: { accountId: string; seals: number | null }[] = [];
   const contexts = await loadSealContextsV1(tx, rows, now);
-  const plans = await readSealCacheV1(tx, [...contexts.values()]);
-  for (let offset = 0; offset < rows.length; offset += 200) {
-    const selected = rows.slice(offset, offset + 200);
-    const misses = selected.flatMap((row) => {
-      const context = contexts.get(accountIdV1.parse(row.id));
-      return context && !plans.get(context.account.id)?.hit ? [context] : [];
-    });
-    const sources = misses.length ? await sealSourcesBatchV1(tx, misses) : undefined;
-    for (const row of selected) {
-      const accountId = accountIdV1.parse(row.id);
-      const seals = await batchSealsOfV1(tx, accountId, {
-        contexts,
-        plans,
-        sources,
-        requestId,
-        pendingCacheWrites,
-      });
-      items.push({ accountId, seals });
-    }
-  }
+  const counts = await countSealsV1(tx, [...contexts.values()], pendingCacheWrites);
+  const items = rows.map((row) => {
+    const accountId = accountIdV1.parse(row.id);
+    return { accountId, seals: counts.get(accountId) ?? null };
+  });
   return sealsResponseV1(requestId, now, items);
+}
+
+/** Stored totals that still hold, the others counted from the newest edition (queued for storage). */
+export async function countSealsV1(
+  tx: StudentPortalPostgresQueryV1,
+  contexts: readonly SealContextV1[],
+  pendingCacheWrites: SealCacheWriteV1[],
+) {
+  const counts = new Map<string, number | null>();
+  const plans = await readSealCacheV1(tx, contexts);
+  const misses = contexts.filter((context) => !plans.get(context.account.id)?.hit);
+  for (const context of contexts) {
+    const hit = plans.get(context.account.id)?.hit;
+    if (hit) counts.set(context.account.id, hit.seals);
+  }
+  if (!misses.length) return counts;
+  const latest = await latestSourcesV1(tx, misses);
+  const reader = new AcademicStudentReaderPostgresV1();
+  for (const context of misses) {
+    let seals: number | null;
+    try {
+      seals = schoolSealCountV1(context, latest.get(context.account.id), reader);
+    } catch {
+      /* An unreadable edition exposes no count, as in the one-account read. */
+      seals = null;
+    }
+    counts.set(context.account.id, seals);
+    const plan = plans.get(context.account.id);
+    if (plan) pendingCacheWrites.push({ ...plan.write, seals });
+  }
+  return counts;
 }
 
 function sealsResponseV1(

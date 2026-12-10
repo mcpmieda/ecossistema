@@ -17,14 +17,6 @@ import {
   publicationContextFromRowsV1,
   type publicationContextV1,
 } from '../publication/self-projection-reader-v1';
-import {
-  readClosingSourceBatchV2,
-  readScopedSourceBatchV2,
-  type SourceTargetV2,
-} from '../publication/scoped-source-v2';
-import type { ScopedSelfSourceReaderV2 } from '../publication/scoped-self-v2';
-import { termClosingTargetsV1 } from '../publication/term-closing-self-v1';
-import { scalarTextV1 } from '../../../shared/scalar-text-v1';
 
 type ContextV1 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
 // Built once: a schema created for each account costs more than the validation it performs.
@@ -95,47 +87,4 @@ export async function sealContextsBatchV1(
     if (context) contexts.set(account.id, context);
   }
   return contexts;
-}
-
-const sourceTargetV1 = (context: ContextV1): SourceTargetV2 => ({
-  accountId: context.account.id,
-  studentId: context.account.link!.studentId,
-  classId: context.policy.classId!,
-});
-
-/** Canonical Self executes unchanged against prefetched rows; no query facade or persisted cache. */
-export async function sealSourcesBatchV1(
-  tx: StudentPortalPostgresQueryV1,
-  contexts: readonly ContextV1[],
-): Promise<ScopedSelfSourceReaderV2> {
-  const rows = await readScopedSourceBatchV2(tx, contexts.map(sourceTargetV1));
-  const closingTargets = contexts
-    .filter(
-      (context) =>
-        termClosingTargetsV1(
-          context.policy.enforcedValue,
-          context.profile.academicState,
-          context.now,
-        ).periods.length > 0,
-    )
-    .map(sourceTargetV1);
-  let closing: ReturnType<typeof readClosingSourceBatchV2> | undefined;
-  const closingRows = () => (closing ??= readClosingSourceBatchV2(tx, closingTargets));
-  return {
-    scoped: async (context) => rows.get(context.account.id) ?? [],
-    latest: async (studentId) => {
-      const row = (await closingRows()).find((item) => Number(item.student_id) === studentId);
-      return row?.revision
-        ? {
-            payload_json: row.payload_json,
-            class_id: Number(row.class_id),
-            revision: scalarTextV1(row.revision),
-          }
-        : null;
-    },
-    studentKey: async (accountId) => {
-      const row = (await closingRows()).find((item) => item.account_id === accountId);
-      return typeof row?.uid === 'string' && row.uid.length > 0 ? row.uid : `account:${accountId}`;
-    },
-  };
 }

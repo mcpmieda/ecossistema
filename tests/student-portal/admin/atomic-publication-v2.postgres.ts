@@ -14,6 +14,7 @@ import {
   saveSealCacheV1,
   type SealCacheWriteV1,
 } from '../../../server/student-portal/admin/seal-cache-v1';
+import { warmSchoolSealsV1 } from '../../../server/student-portal/admin/seal-warm-v1';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
@@ -321,7 +322,7 @@ it.each([200, 201, 300])(
     }
   },
 );
-it('reads class seals with real prepared SQL and app ACLs in five queries, cache included, preserving private publication', async () => {
+it('counts class seals from every prepared mark with real SQL and app ACLs in four queries, whatever is published (owner decision 10/12/2026)', async () => {
   await release();
   const second = readAccountIdV2(2);
   const canonical = async (accountId: string) => {
@@ -330,8 +331,8 @@ it('reads class seals with real prepared SQL and app ACLs in five queries, cache
       ? brilliantSealCountV1(projection.subjects, projection.endedPeriods)
       : null;
   };
-  // Contexts, the seal cache's metadata, sources: the production path always reads the cache.
-  const batch = (expectedCalls = 5) =>
+  // Accounts, contexts, stored totals with each newest edition, the editions of the misses.
+  const batch = () =>
     portal.begin(async (tx) => {
       await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       queries.length = 0;
@@ -342,7 +343,7 @@ it('reads class seals with real prepared SQL and app ACLs in five queries, cache
         new Date(),
         [],
       );
-      expect(queries).toHaveLength(expectedCalls);
+      expect(queries).toHaveLength(4);
       expect(queries.some((text) => /FOR UPDATE|INSERT|UPDATE student_portal/u.test(text))).toBe(
         false,
       );
@@ -357,23 +358,16 @@ it('reads class seals with real prepared SQL and app ACLs in five queries, cache
   expect(visible.find((item) => item.accountId === second)?.seals).toBe(expected[1]);
   await policy({ showTermClosing: true });
   try {
-    const withClosings = await batch(6);
-    expect(withClosings.find((item) => item.accountId === own)?.seals).toBe(await canonical(own));
-    expect(withClosings.find((item) => item.accountId === second)?.seals).toBe(
-      await canonical(second),
-    );
+    expect(await batch()).toEqual(visible);
   } finally {
     await policy({ showTermClosing: false });
   }
+  // Withdrawing the family's view changes what the student sees, not the school's count.
   await release(ownScope, 'unpublish');
   expect(await canonical(own)).toBeNull();
-  const privatePublication = await batch();
-  expect(privatePublication.find((item) => item.accountId === own)?.seals).toBeNull();
-  expect(privatePublication.find((item) => item.accountId === second)?.seals).toBe(
-    await canonical(second),
-  );
+  expect(await batch()).toEqual(visible);
 });
-it('reuses private cached totals without edition payload SQL and invalidates publication, policy and account changes', async () => {
+it("reuses stored totals without edition payload SQL and recounts only a student's new edition", async () => {
   await release();
   const read = async () => {
     const writes: SealCacheWriteV1[] = [];
@@ -424,18 +418,27 @@ it('reuses private cached totals without edition payload SQL and invalidates pub
     throw new Error('Synthetic bulk seal cache result unavailable');
   expect(bulkWarm.items).toEqual(cold.items);
   expect(queries.filter((query) => query.includes('payload_json'))).toHaveLength(0);
+  // A policy or a release leaves every stored total as it was.
   await policy({ showPartials: false });
-  const changedPolicy = await read();
-  expect(changedPolicy.payloads).toBeGreaterThan(0);
-  await saveSealCacheV1(portal, changedPolicy.writes);
   await release(ownScope, 'unpublish');
-  const withdrawn = await read();
-  expect(withdrawn.items.find((item) => item.accountId === own)?.seals).toBeNull();
-  expect(withdrawn.writes.find((item) => item.accountId === own)?.seals).toBeNull();
-  await saveSealCacheV1(portal, withdrawn.writes);
-  const privateWarm = await read();
-  expect(privateWarm.payloads).toBe(0);
-  expect(privateWarm.items).toEqual(withdrawn.items);
+  const unchanged = await read();
+  expect(unchanged.payloads).toBe(0);
+  expect(unchanged.writes).toHaveLength(0);
+  expect(unchanged.items).toEqual(cold.items);
+  // A new mark for one student recounts that student alone.
+  await preparedChange(13000);
+  const recounted = await read();
+  expect(recounted.payloads).toBeGreaterThan(0);
+  expect(recounted.writes.map((item) => item.accountId)).toEqual([own]);
+  // The minute work stores it before anyone filters: then the read finds it ready.
+  expect(await warmSchoolSealsV1(portal)).toBeGreaterThan(0);
+  const stored = await read();
+  expect(stored.writes).toHaveLength(0);
+  expect(stored.payloads).toBe(0);
+  expect(stored.items).toEqual(recounted.items);
+  await preparedChange(14000);
+  expect(await warmSchoolSealsV1(portal)).toBe(1);
+  expect((await read()).payloads).toBe(0);
   await owner.unsafe(
     'UPDATE student_portal.account SET blocked=true,version=version+1 WHERE id=$1::uuid',
     [readAccountIdV2(2)],
@@ -450,7 +453,19 @@ it('reuses private cached totals without edition payload SQL and invalidates pub
       [readAccountIdV2(2)],
     );
   }
-  const ownWrite = withdrawn.writes.find((item) => item.accountId === own)!;
+  const storedRow = (
+    await owner.unsafe(
+      'SELECT fingerprint,seals,computed_at,expires_at FROM student_portal.seal_count_cache_v1 WHERE account_id=$1::uuid',
+      [own],
+    )
+  )[0]!;
+  const ownWrite: SealCacheWriteV1 = {
+    accountId: own,
+    fingerprint: String(storedRow.fingerprint),
+    seals: storedRow.seals === null ? null : Number(storedRow.seals),
+    computedAt: new Date(storedRow.computed_at as string).toISOString(),
+    expiresAt: storedRow.expires_at ? new Date(storedRow.expires_at as string).toISOString() : null,
+  };
   const before = (
     await owner.unsafe(
       'SELECT computed_at FROM student_portal.seal_count_cache_v1 WHERE account_id=$1::uuid',
