@@ -21,7 +21,7 @@ import {
  * its stones and disappears behind the second mountain.
  */
 type TermV1 = 'T1' | 'T2' | 'T3';
-export type LandscapePeakV1 = {
+type LandscapePeakV1 = {
   term: TermV1;
   /** Share of the trimester's points, 0–100; null when it has no mark. */
   percent: number | null;

@@ -629,6 +629,68 @@ describe('student portal grade workspace', () => {
   });
 });
 
+/** A whole year for the first subject: its three trimesters and the official total. */
+function yearFixtureV1(situation: 'approved-direct' | 'in-recovery') {
+  const data = gradesFixtureV1(true);
+  const first = data.subjects.find((subject) => subject.order === 1)!;
+  first.periods = first.periods.filter((period) => period.period === 'T1');
+  first.periods.push(
+    { period: 'T2', final: score(25, 30, true) },
+    { period: 'T3', final: score(30, 40, true) },
+  );
+  first.annualTotal = score(77.499, 100, situation === 'approved-direct');
+  first.annualSituation = situation === 'approved-direct' ? 'approved-direct' : 'recovery-pending';
+  data.profile.annualSituation = situation;
+  data.profile.result = situation === 'approved-direct' ? 'approved' : 'in-progress';
+  render(<StudentPortalWorkspaceV1 data={data} />);
+  return first;
+}
+
+describe('Nota final of a discipline', () => {
+  it('opens the year on one screen from the Boletim Nota final, without the trimester tabs', async () => {
+    const first = yearFixtureV1('approved-direct');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+
+    expect(screen.queryByRole('tablist', { name: 'Períodos de ' + first.label })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Aprovado' })).toBeTruthy();
+    for (const stop of ['1º trimestre', '2º trimestre', '3º trimestre', 'Somando o ano'])
+      expect(screen.getByRole('heading', { name: stop })).toBeTruthy();
+    // Each trimester against the one before, in shares of its points (the 3º is worth 40).
+    expect(screen.getByText('Subiu de 74% para 83%')).toBeTruthy();
+    expect(screen.getByText('Caiu de 83% para 75%')).toBeTruthy();
+  });
+
+  it('reads an activity when its column is tapped', async () => {
+    const first = yearFixtureV1('approved-direct');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+
+    const activities = screen.getByRole('group', { name: 'Atividades do 1º trimestre' });
+    const column = within(activities).getByRole('button', { name: 'II AVALIAÇÃO: 5,0 de 10' });
+    await user.click(column);
+    expect(column.getAttribute('aria-pressed')).toBe('true');
+    expect(activities.parentElement!.textContent).toContain('II AVALIAÇÃO5,0 de 10');
+  });
+
+  it('opens nothing from the Nota final while the student is in recovery', async () => {
+    const first = yearFixtureV1('in-recovery');
+    const user = userEvent.setup();
+    const navigation = screen.getByRole('tablist', { name: 'Áreas do Portal do Aluno' });
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    const option = screen.getByRole('option', { name: new RegExp(first.label, 'u') });
+    expect(option.querySelector('.pa-list-chevron')).toBeNull();
+
+    await user.click(option);
+    expect(
+      within(navigation).getByRole('tab', { name: 'Boletim' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByRole('heading', { name: 'Somando o ano' })).toBeNull();
+  });
+});
+
 describe('Relatório do trimestre summary on the Boletim', () => {
   const summary = (period: 'T1' | 'T2') => ({
     period,

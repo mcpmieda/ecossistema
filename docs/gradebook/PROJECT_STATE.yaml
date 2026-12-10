@@ -194,3 +194,11 @@ records_print_1647:
   report_cut_line: a light solid line where two report cards meet on the printed A4 page
   print_buttons: stay ready while a class is read; one pressed then prints when the class comes
   real_use_validation: pending-responsible-after-publication
+portal_year_road_1648:
+  pull_request: 1648
+  screen: Boletim > Nota final > discipline opens one screen with its year (no trimester tabs); students in recovery cannot open it
+  drawing: poster-style landscape drawn in code from the marks (peaks = trimesters, minimum line, road through the pass), road down the page painted on scroll, one stop per trimester, recovery, sum of the year, summit or camp
+  files: src/features/student-portal/workspace/year-*.tsx, mark-reading-v1.ts
+  contracts_changed: none
+  recovery_display: still pending (REC marks not shown)
+  real_use_validation: pending-responsible-after-publication
