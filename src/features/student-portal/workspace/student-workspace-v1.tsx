@@ -53,6 +53,7 @@ import {
   type PartialBandV1,
 } from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
+import { usePortalPageAgainV3 } from '../redesign/portal-pages-v3';
 import {
   useDragSwipeV1,
   useSwipeWindowV1,
@@ -1602,7 +1603,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   const [motionDirection, setMotionDirection] = useState<'forward' | 'back'>('forward');
   // Set only while moving from one discipline to another: then the view slides across.
   const [subjectSlide, setSubjectSlide] = useState<SlideV1 | null>(null);
-  const subjectStage = useSlideStageV1();
+  const subjectStage = useSlideStageV1(':scope > .pa-swipe-track > [data-slide-live]');
   // Boletim ⇄ Disciplina slide across too: opening a discipline pushes the
   // Boletim out to the left; going back brings it in from the left.
   // 'still': the area stays as it is (switching disciplines moves only the body below the header).
@@ -1622,10 +1623,9 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     subjects.find((subject) => subject.subjectId === selectedSubjectId) ?? subjects[0];
   // Opened from the Boletim's Nota final: the discipline's year on one screen, without the
   // trimester cards. A subject with no total yet, or a student in recovery, shows the trimesters.
-  const yearView =
-    subjectPeriod === 'ANO' &&
-    selectedSubject?.annualTotal !== undefined &&
-    !inRecoveryV1(data.profile);
+  const yearViewOf = (subject: SubjectV1) =>
+    subjectPeriod === 'ANO' && subject.annualTotal !== undefined && !inRecoveryV1(data.profile);
+  const yearView = !!selectedSubject && yearViewOf(selectedSubject);
   const current = {
     area,
     subjectId: selectedSubjectId,
@@ -1691,6 +1691,25 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     // Only the body slides; the view around it must not replay its own entrance.
     go({ area: 'subject', subjectId }, slide, slide, 'still');
   };
+  // On a discipline's Nota final (no trimesters to move between) a sideways drag moves between
+  // disciplines, in the order of the bar above; the neighbours wait drawn beside it.
+  const shownSubjectId = selectedSubject?.subjectId ?? firstSubjectId;
+  const neighbourSubject = (step: DragStepV1) => subjects[orderOf(shownSubjectId) + step];
+  const subjectFollow = useTabFollowV1('.pa-subject-bar [role="tab"]');
+  const subjectDrag = useDragSwipeV1(
+    (step) => yearView && neighbourSubject(step) !== undefined,
+    (step) =>
+      go(
+        { area: 'subject', subjectId: neighbourSubject(step)!.subjectId },
+        undefined,
+        null,
+        'still',
+      ),
+    { follow: subjectFollow },
+  );
+  const subjectIds = useMemo(() => subjects.map((subject) => subject.subjectId), [subjects]);
+  const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId);
+  const subjectSwipe = yearView ? subjectDrag.handlers : {};
   /** A tab inside the same place only updates the current step. */
   const remember = (patch: Partial<WorkspaceEntryV1>) => {
     const entry = { ...current, ...patch };
@@ -1740,6 +1759,18 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, [firstSubjectId, subjects]);
+
+  // Notas tapped again in the menu: from a discipline back to the Boletim, on the tab chosen there.
+  const again = usePortalPageAgainV3();
+  const backToBoletim = useRef(() => {});
+  useLayoutEffect(() => {
+    backToBoletim.current = () => {
+      if (area === 'subject') goArea({ area: 'summary', subjectId: shownSubjectId });
+    };
+  });
+  useEffect(() => {
+    if (again) backToBoletim.current();
+  }, [again]);
 
   return (
     <Tabs
@@ -1806,48 +1837,74 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                 result={!yearView}
               />
               {/* Only the body slides between disciplines; the header above stays. */}
-              <div className="pa-slide-stage" ref={subjectStage.stage}>
+              <div
+                className={'pa-slide-stage' + (yearView ? ' pa-swipe-area' : '')}
+                ref={subjectStage.stage}
+                {...subjectSwipe}
+              >
                 <div className="pa-slide-ghosts" ref={subjectStage.ghostLayer} aria-hidden="true" />
-                <div
-                  key={'subject-' + selectedSubject.subjectId + (yearView ? '-year' : '')}
-                  data-slide-live=""
-                  className={subjectSlide ? 'pa-slide-in pa-slide-in--' + subjectSlide : undefined}
-                >
-                  {yearView ? (
-                    <YearSummaryV1
-                      subject={selectedSubject}
-                      year={data.profile.link.academicYear}
-                      minimum={yearMinimumV1(subjects)}
-                      sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                      assessmentSealed={(period, partial) =>
-                        earnsAssessmentSealV1(
-                          subjects,
-                          selectedSubject,
-                          period,
-                          partial,
-                          data.endedPeriods,
-                        )
-                      }
-                    />
-                  ) : (
-                    <SubjectV1View
-                      subject={selectedSubject}
-                      selected={subjectPeriod === 'ANO' ? undefined : subjectPeriod}
-                      onSelect={(period) => remember({ period })}
-                      accountId={data.profile.accountId}
-                      profile={data.profile}
-                      sealed={(period) => earnsSealV1(subjects, selectedSubject, period)}
-                      assessmentSealed={(period, partial) =>
-                        earnsAssessmentSealV1(
-                          subjects,
-                          selectedSubject,
-                          period,
-                          partial,
-                          data.endedPeriods,
-                        )
-                      }
-                    />
-                  )}
+                <div className="pa-swipe-track" ref={subjectDrag.track}>
+                  {shownSubjects.map(({ item, place }) => {
+                    const subject = subjects.find((entry) => entry.subjectId === item);
+                    if (!subject || (place !== 'live' && !yearView)) return null;
+                    const year = yearViewOf(subject);
+                    const body = year ? (
+                      <YearSummaryV1
+                        subject={subject}
+                        year={data.profile.link.academicYear}
+                        minimum={yearMinimumV1(subjects)}
+                        sealed={(period) => earnsSealV1(subjects, subject, period)}
+                        assessmentSealed={(period, partial) =>
+                          earnsAssessmentSealV1(
+                            subjects,
+                            subject,
+                            period,
+                            partial,
+                            data.endedPeriods,
+                          )
+                        }
+                      />
+                    ) : (
+                      <SubjectV1View
+                        subject={subject}
+                        selected={subjectPeriod === 'ANO' ? undefined : subjectPeriod}
+                        onSelect={(period) => remember({ period })}
+                        accountId={data.profile.accountId}
+                        profile={data.profile}
+                        sealed={(period) => earnsSealV1(subjects, subject, period)}
+                        assessmentSealed={(period, partial) =>
+                          earnsAssessmentSealV1(
+                            subjects,
+                            subject,
+                            period,
+                            partial,
+                            data.endedPeriods,
+                          )
+                        }
+                      />
+                    );
+                    const key = 'subject-' + item + (year ? '-year' : '');
+                    return place === 'live' ? (
+                      <div
+                        key={key}
+                        data-slide-live=""
+                        className={
+                          subjectSlide ? 'pa-slide-in pa-slide-in--' + subjectSlide : undefined
+                        }
+                      >
+                        {body}
+                      </div>
+                    ) : (
+                      <div
+                        key={key}
+                        className={'pa-swipe-peek pa-swipe-peek--' + place}
+                        aria-hidden="true"
+                        inert
+                      >
+                        {body}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

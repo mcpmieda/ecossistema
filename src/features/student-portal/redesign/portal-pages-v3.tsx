@@ -30,6 +30,12 @@ type PortalPageIdV3 = 'grades' | 'frequency' | 'schedule' | 'incidents';
  */
 const PortalPageActiveV3 = createContext(true);
 export const usePortalPageActiveV3 = () => useContext(PortalPageActiveV3);
+/**
+ * How many times the menu item of the page on screen was tapped again: Notas goes back from a
+ * discipline to the Boletim, on the tab that was chosen there.
+ */
+const PortalPageAgainV3 = createContext(0);
+export const usePortalPageAgainV3 = () => useContext(PortalPageAgainV3);
 
 /**
  * The Frequência item of the menu says how it is going: a red X on the
@@ -277,6 +283,7 @@ function PortalMenuPagesV3({
   const [frequencyTone, setFrequencyTone] = useState<FrequencyToneV3>(null);
   const [openIncidents, setOpenIncidents] = useState<number | null>(null);
   const [incidentsOff, setIncidentsOff] = useState(false);
+  const [again, setAgain] = useState<Partial<Record<PortalPageIdV3, number>>>({});
   const menu = pages.filter(
     (item) => item.id !== 'incidents' || !incidentsOff || page === 'incidents',
   );
@@ -302,7 +309,11 @@ function PortalMenuPagesV3({
     setPage(next);
   };
   const choose = (next: PortalPageIdV3) => {
-    if (next === page || leaving) return;
+    if (leaving) return;
+    if (next === page) {
+      setAgain((counts) => ({ ...counts, [next]: (counts[next] ?? 0) + 1 }));
+      return;
+    }
     const state =
       window.history.state && typeof window.history.state === 'object' ? window.history.state : {};
     window.history.pushState({ ...state, [PAGE_HISTORY_KEY_V3]: next }, '');
@@ -391,7 +402,9 @@ function PortalMenuPagesV3({
                       className={`pa3-panel pa3-panel--${id}` + stateOf(id)}
                     >
                       <PortalPageActiveV3.Provider value={page === id}>
-                        {contentOf[id]}
+                        <PortalPageAgainV3.Provider value={again[id] ?? 0}>
+                          {contentOf[id]}
+                        </PortalPageAgainV3.Provider>
                       </PortalPageActiveV3.Provider>
                     </section>
                   ))}

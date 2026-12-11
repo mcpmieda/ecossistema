@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Chip } from '@heroui/react/chip';
 import {
   CircleAlert,
@@ -371,15 +371,16 @@ function TermStopV1({
   const partials = period?.partials ?? [];
   const closing = closingLineV1(subject, term);
   const stopBand = sealed ? 'brilliant' : band;
+  const title = useId();
   return (
     <li className="pa-year-stop" data-band={stopBand ?? undefined}>
       <span className="pa-year-sign" data-milestone="">
         {sealed ? <Star size={13} fill="currentColor" strokeWidth={2} aria-hidden="true" /> : null}
         {ORDINAL_V1[term]}
       </span>
-      <article className="pa-year-card" aria-labelledby={`pa-year-${term}`}>
+      <article className="pa-year-card" aria-labelledby={title}>
         <header className="pa-year-card-head">
-          <h4 id={`pa-year-${term}`}>{ORDINAL_V1[term]} trimestre</h4>
+          <h4 id={title}>{ORDINAL_V1[term]} trimestre</h4>
           {band ? (
             <Chip size="sm" variant="soft" color={BAND_CHIP_V1[band]} className="pa-year-band">
               {sealed ? 'Selo Brilhante' : PARTIAL_BANDS_V1[band].label}
@@ -426,6 +427,7 @@ function RecoveryStopV1({
   below,
   gain,
 }: Readonly<{ situation: SubjectV1['annualSituation']; below: readonly TermV1[]; gain: number }>) {
+  const title = useId();
   let outcome: { Icon: LucideIcon; text: string; tone: 'good' | 'below' } | null = null;
   if (situation === 'approved-after-recovery')
     outcome = {
@@ -442,9 +444,9 @@ function RecoveryStopV1({
       <span className="pa-year-sign" data-milestone="">
         <RotateCcw size={15} strokeWidth={2.4} aria-hidden="true" />
       </span>
-      <article className="pa-year-card" aria-labelledby="pa-year-recovery">
+      <article className="pa-year-card" aria-labelledby={title}>
         <header className="pa-year-card-head">
-          <h4 id="pa-year-recovery">Recuperação final</h4>
+          <h4 id={title}>Recuperação final</h4>
         </header>
         <ul className="pa-year-recovery-terms" aria-label="Trimestres em recuperação">
           {below.map((term) => (
@@ -572,14 +574,15 @@ function ResultStopV1({
     })),
     ...(recovery > 0 ? [{ key: 'REC', name: 'Recuperação', value: recovery }] : []),
   ].filter((part) => part.value > 0);
+  const title = useId();
   return (
     <li className="pa-year-stop" data-band="result">
       <span className="pa-year-sign" data-milestone="">
         <Flag size={14} strokeWidth={2.4} aria-hidden="true" />
       </span>
-      <article className="pa-year-card" aria-labelledby="pa-year-result">
+      <article className="pa-year-card" aria-labelledby={title}>
         <header className="pa-year-card-head">
-          <h4 id="pa-year-result">Somando o ano</h4>
+          <h4 id={title}>Somando o ano</h4>
           {total ? (
             <span className="pa-year-card-total">
               {mark.format(total.value)}
@@ -642,12 +645,13 @@ export function YearSummaryV1({
     );
   const stops = useRevealV1();
   const reach = useSheetReachV1();
+  const title = useId();
   return (
     <section
       ref={reach.section}
       className={'pa-year pa-year--' + verdict.tone}
       style={reach.style}
-      aria-labelledby="pa-year-title"
+      aria-labelledby={title}
     >
       <header className="pa-year-cover">
         <YearLandscapeV1
@@ -664,7 +668,7 @@ export function YearSummaryV1({
         <div className="pa-year-ground">
           <div className="pa-year-verdict">
             <p className="pa-year-eyebrow">Nota final de {year}</p>
-            <h3 id="pa-year-title" className="pa-year-title">
+            <h3 id={title} className="pa-year-title">
               {verdict.tone === 'success' ? (
                 <CircleCheck size={22} strokeWidth={2.6} aria-hidden="true" />
               ) : null}

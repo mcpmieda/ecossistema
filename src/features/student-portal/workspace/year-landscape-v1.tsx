@@ -9,7 +9,6 @@ import {
   sampleV1,
   seededV1,
   smoothV1,
-  StoneV1,
   type PointV1,
   type TreeV1,
 } from './year-art-v1';
@@ -19,7 +18,7 @@ import {
  * with the distance, each mountain with a face in the light, snow on the far summits, pines on the
  * ridges, mist between them, clouds, birds and sun at dawn, moon and stars at night. The front range
  * is the year itself: its three peaks stand as high as the three trimesters (share of their points),
- * and the road the page follows winds up past its stones and crosses the pass between the first two
+ * and the road the page follows climbs the range and crosses the pass between the first two
  * mountains.
  */
 type TermV1 = 'T1' | 'T2' | 'T3';
@@ -37,6 +36,8 @@ const H = 214;
 /** Where the range meets the near ground, where the road winds. */
 const FOOT_V1 = 176;
 const PEAK_X_V1 = [70, 200, 330] as const;
+/** Where the road crosses the ridge, in the pass between the first two peaks. */
+const PASS_X_V1 = 136;
 /** 0% sits low on the ground, 100% leaves room above for its label. */
 const heightOf = (percent: number) => FOOT_V1 - 26 - (percent / 100) * 94;
 /** How high the flag's pole rises over the last peak (its label stands above it). */
@@ -297,24 +298,26 @@ export function YearLandscapeV1({
     [0.36, 0.52],
     (x) => PEAK_X_V1.some((peak) => Math.abs(peak - x) < 30) || (x > 112 && x < 158),
   );
-  // The road winds up the range in wide bends near the reader and tighter ones far away, and
-  // crosses the pass between the first two mountains: cut by the ridge, it goes on out of sight.
+  // The road climbs the range in one S, upright where it leaves the result band and where it
+  // reaches the pass between the first two mountains: cut by the ridge, it goes on out of sight.
   const x0 = from + scene.lane * scene.units;
   const at = (share: number) => H - share * (H - left - 4);
+  // Two round bends, a quarter ellipse each: up and over to the right, then right and up again.
+  const low = at(0.1);
+  const across = (PASS_X_V1 - x0) / 2;
+  const rise = (low - at(0.9)) / 2;
   const road = roadV1(
     [
-      // Straight up out of the result band for a stretch, then a wide, gradual first bend.
       [x0, H + 10],
-      [x0, at(0.12)],
-      [x0, at(0.24)],
-      [x0 + 9, at(0.31)],
-      [x0 + 32, at(0.37)],
-      [x0 + 72, at(0.43)],
-      [x0 + 18, at(0.58)],
-      [x0 + 62, at(0.78)],
-      [104, at(0.9)],
-      [124, left + 9],
-      [136, left - 4],
+      ...Array.from({ length: 17 }, (_, index): PointV1 => {
+        const turn = (index / 16) * Math.PI;
+        const lift = Math.sin(turn) * rise;
+        return [
+          x0 + across * (1 - Math.cos(turn)),
+          turn <= Math.PI / 2 ? low - lift : low - 2 * rise + lift,
+        ];
+      }),
+      [PASS_X_V1, at(1)],
     ],
     ROAD_WIDTH_PX_V1 * scene.units,
     2.6,
@@ -445,21 +448,30 @@ export function YearLandscapeV1({
           />
         )}
         {/* At dawn the sun rises behind the farthest range, with clouds low on the horizon. */}
-        {summit ? <circle cx="265" cy="64" r="56" fill={`url(#${id}sun)`} /> : null}
-        {summit ? <circle className="pa-year-scene-sun" cx="265" cy="64" r="16" /> : null}
+        {summit ? (
+          <g className="pa-year-scene-sunrise">
+            <circle cx="265" cy="64" r="56" fill={`url(#${id}sun)`} />
+            <circle className="pa-year-scene-sun" cx="265" cy="64" r="16" />
+          </g>
+        ) : null}
         {summit ? (
           <path
             className="pa-year-scene-cloud"
             d={`${cloudV1(150, 70, 1)} ${cloudV1(292, 76, 0.8)} ${cloudV1(20, 74, 0.65)}`}
           />
         ) : null}
-        <path className="pa-year-scene-far" d={ranges.far} />
-        <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
-        <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
-        <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
-        <path className="pa-year-scene-mid" d={ranges.mid} />
-        <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
-        <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+        {/* The ranges, far to near, each a layer that settles in when the cover opens. */}
+        <g className="pa-year-scene-layer pa-year-scene-layer--far">
+          <path className="pa-year-scene-far" d={ranges.far} />
+          <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
+          <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
+          <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
+        </g>
+        <g className="pa-year-scene-layer pa-year-scene-layer--mid">
+          <path className="pa-year-scene-mid" d={ranges.mid} />
+          <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
+          <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+        </g>
         <rect x={from} y={FOOT_V1 - 78} width={scene.view} height="64" fill={`url(#${id}mist)`} />
         <path d={front} fill={`url(#${id}front)`} />
         <path d={facesV1(ridgePoints)} fill={`url(#${id}frontlit)`} clipPath={`url(#${id}range)`} />
@@ -468,16 +480,16 @@ export function YearLandscapeV1({
         <g clipPath={`url(#${id}range)`}>
           <path className="pa-year-scene-road" d={road.band} />
           <path className="pa-year-scene-lane" d={road.lane} />
-          {road.stones.map((stone) => (
-            <StoneV1 key={`${stone.x.toFixed(0)}-${stone.y.toFixed(0)}`} {...stone} />
-          ))}
         </g>
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
         {flag ? (
           <g className="pa-year-scene-flag">
             <line x1={flag.x} x2={flag.x} y1={flag.y} y2={flag.y - POLE_V1} />
-            <path d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`} />
+            <path
+              className="pa-year-scene-pennant"
+              d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`}
+            />
           </g>
         ) : null}
         {tops.map((top) => (

@@ -439,6 +439,16 @@
 .pa-student-workspace .pa-boletim-period-tab--year .tabs__indicator {
   background-color: #185fa5;
 }
+/* The background changes colour along the way, and the one left in the old tab goes at once
+   instead of staying under its text until React removes it. */
+@media (prefers-reduced-motion: no-preference) {
+  .pa-student-workspace .pa-boletim-period-tab .tabs__indicator {
+    transition-property: translate, width, height, background-color;
+  }
+}
+.pa-student-workspace .pa-boletim-period-tab[aria-selected='false'] .tabs__indicator {
+  visibility: hidden;
+}
 .pa-student-workspace .pa-boletim-period-tab--year[aria-selected='true'] .pa-term-value {
   color: #d6e7f8;
 }
