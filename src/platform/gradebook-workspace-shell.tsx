@@ -27,6 +27,7 @@ export const GRADEBOOK_WORKSPACE_SURFACES = [
   { id: 'audit', label: 'Auditoria' },
   { id: 'onedrive', label: 'OneDrive' },
   { id: 'reconciliation', label: 'Conciliação' },
+  { id: 'registrations', label: 'Cadastros' },
   { id: 'settings', label: 'Configurações' },
 ] as const;
 
@@ -84,6 +85,12 @@ const CouncilWorkspaceSurface = preloadedSectionV1(() =>
   import('./gradebook-council-surface').then((module) => module.GradebookCouncilSurface),
 );
 
+const RegistrationsPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
+  import('../features/gradebook/registrations/registrations-page-v1').then(
+    (module) => module.RegistrationsPageV1,
+  ),
+);
+
 const SettingsPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
   import('../features/gradebook/settings/gradebook-settings-page-v1').then(
     (module) => module.GradebookSettingsPageV1,
@@ -108,6 +115,7 @@ const SURFACE_SECTIONS_V1 = {
   performance: PerformancePage,
   records: RecordsPage,
   council: CouncilWorkspaceSurface,
+  registrations: RegistrationsPage,
   settings: SettingsPage,
   onedrive: OneDriveSyncPage,
   reconciliation: ReconciliationSurface,
@@ -326,6 +334,8 @@ const WorkspaceSurfaceV1 = memo(function WorkspaceSurfaceV1({
                   return <PerformancePage key={scopeKey} isActive={active} />;
                 if (surface.id === 'records')
                   return <RecordsPage key={scopeKey} isActive={active} />;
+                if (surface.id === 'registrations')
+                  return <RegistrationsPage key={scopeKey} isActive={active} />;
                 if (surface.id === 'settings')
                   return <SettingsPage key={scopeKey} isActive={active} />;
                 if (surface.id === 'onedrive')

@@ -440,7 +440,7 @@ const all = <T extends Element = HTMLElement>(selector: string) => [
   ...host.querySelectorAll<T>(selector),
 ];
 const group = () => host.querySelector('fieldset[aria-label="Turmas do Conselho"]');
-const classButtons = () => all<HTMLButtonElement>('button.council-class');
+const classButtons = () => all<HTMLButtonElement>('button.class-button');
 // The label is the first thing in the button; the tally comes after it.
 const labelOf = (item: HTMLButtonElement) => item.firstChild?.textContent;
 const classButton = (label: string) => classButtons().find((item) => labelOf(item) === label);

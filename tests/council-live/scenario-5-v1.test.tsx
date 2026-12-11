@@ -255,8 +255,8 @@ afterEach(async () => {
 /** The class chosen and "Iniciar votação" pressed: full screen asked inside the press. */
 async function startVote() {
   await openPage();
-  await until(() => host.querySelector('button.council-class') !== null);
-  await press(host.querySelector<HTMLButtonElement>('button.council-class'));
+  await until(() => host.querySelector('button.class-button') !== null);
+  await press(host.querySelector<HTMLButtonElement>('button.class-button'));
   await until(() => buttonOf('Iniciar votação') !== undefined);
   let askedInPress = 0;
   await press(buttonOf('Iniciar votação'), () => (askedInPress = fullscreenAsks.length));
@@ -337,7 +337,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     sessionStorage.clear();
     await reload();
     await until(() => buttonOf('Encerrar votação') !== undefined);
-    expect(host.querySelector('button.council-class[aria-pressed="true"]')).toBeNull();
+    expect(host.querySelector('button.class-button[aria-pressed="true"]')).toBeNull();
 
     await press(labelled('Mostrar o QR'));
     await until(() => document.querySelector('.council-live-full') !== null);

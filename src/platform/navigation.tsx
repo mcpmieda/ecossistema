@@ -71,6 +71,7 @@ const NOTES_SECTION_ICONS_V2: Record<string, LucideIcon> = {
   performance: ChartColumn,
   records: IdCard,
   council: Gavel,
+  registrations: ClipboardCheck,
   settings: Settings2,
   onedrive: CloudCog,
   reconciliation: Users,

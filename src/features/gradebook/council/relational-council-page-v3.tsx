@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
+import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import {
   relationalCouncilBlankRecoveryV3,
   relationalCouncilVotableV3,
@@ -31,11 +32,7 @@ import { outcomeV3, queueKindV3, situationV3, StudentDeckV3 } from './council-de
 import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
-import {
-  useRelationalCouncilV3,
-  type CouncilClassViewV3,
-  type CouncilReasonV3,
-} from './use-relational-council-v3';
+import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -91,50 +88,9 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
   );
 }
 
-/** shortcut: the length of a class's code stands for its width (up to two characters fit one
- * place); measure the text if codes of very different widths come. */
-const LONG_CLASS_V3 = 2;
-
 /** A class whose Conselho was begun and left with students still to decide. */
 const unfinishedV3 = (tally: RelationalCouncilTallyV3 | null) =>
   tally !== null && tally.pending > 0 && tally.approved + tally.rejected > 0;
-
-/** The classes of the Conselho, each one its own button; pressing the open one closes it and
- * the page asks for a class again. A long code takes two places and, past them, ends in an
- * ellipsis, whole on hovering it and read aloud. */
-function CouncilClassesV3({
-  classes,
-  selectedId,
-  disabled,
-  onSelect,
-}: Readonly<{
-  classes: readonly CouncilClassViewV3[];
-  selectedId: number | null;
-  disabled: boolean;
-  onSelect: (id: number | null) => void;
-}>) {
-  return (
-    <fieldset className="council-classes" aria-label="Turmas do Conselho">
-      {classes.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className="council-class"
-          data-selected={item.id === selectedId || undefined}
-          aria-pressed={item.id === selectedId}
-          data-long={item.label.length > LONG_CLASS_V3 || undefined}
-          data-unfinished={(item.id !== selectedId && unfinishedV3(item.tally)) || undefined}
-          title={item.label.length > LONG_CLASS_V3 ? item.label : undefined}
-          disabled={disabled}
-          onClick={() => onSelect(item.id === selectedId ? null : item.id)}
-        >
-          <span className="council-class__label">{item.label}</span>
-          <ClassTallyV3 tally={item.tally} />
-        </button>
-      ))}
-    </fieldset>
-  );
-}
 
 /** One count of the class; while another class is read, a placeholder of its size. */
 function Metric({
@@ -672,8 +628,14 @@ function CouncilSideV3({
   return (
     <aside className="council-side min-w-0">
       {state.classes.length ? (
-        <CouncilClassesV3
-          classes={state.classes}
+        <ClassButtonsV1
+          label="Turmas do Conselho"
+          classes={state.classes.map((item) => ({
+            id: item.id,
+            label: item.label,
+            state: item.id !== state.classId && unfinishedV3(item.tally) ? 'unfinished' : undefined,
+            extra: <ClassTallyV3 tally={item.tally} />,
+          }))}
           selectedId={state.classId}
           disabled={state.busy.command}
           onSelect={(id) => void state.selectClass(id)}

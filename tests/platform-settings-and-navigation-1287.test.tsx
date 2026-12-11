@@ -159,7 +159,13 @@ it('uses semantic section links with current-route state and no dangling tab con
   const app = within(view.container);
   const nav = await app.findByRole('navigation', { name: 'Seções de Banco de notas' });
   const links = within(nav).getAllByRole('link');
-  expect(links).toHaveLength(4);
+  expect(links.map((link) => link.textContent)).toEqual([
+    'Desempenho',
+    'Boletim e ficha',
+    'Conselho',
+    'Cadastros',
+    'Configurações',
+  ]);
   expect(within(nav).getByRole('link', { name: 'Desempenho' }).getAttribute('aria-current')).toBe(
     'page',
   );

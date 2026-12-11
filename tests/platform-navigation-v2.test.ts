@@ -25,6 +25,7 @@ describe('shell navigation of 07/10/2026', () => {
       'performance',
       'records',
       'council',
+      'registrations',
       'settings',
     ]);
     // The Importação's tabs (20/11/2026): OneDrive, Auditoria, Importação manual and Conciliação.

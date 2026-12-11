@@ -206,8 +206,8 @@ async function until(predicate: () => boolean | Promise<boolean>) {
 const buttonOf = (label: string) =>
   [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
 const classButton = (classId: number) =>
-  [...host.querySelectorAll<HTMLButtonElement>('button.council-class')].find(
-    (item) => item.querySelector('.council-class__label')?.textContent === LABELS[classId],
+  [...host.querySelectorAll<HTMLButtonElement>('button.class-button')].find(
+    (item) => item.querySelector('.class-button__label')?.textContent === LABELS[classId],
   );
 const queueCard = (name: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('button.council-queue-card')].find((item) =>
@@ -375,7 +375,7 @@ it('keeps a result shown in class A across a trip to class B, opens B by itself 
   await broadcast();
   await until(() => topCard()?.dataset.studentId === '3');
   expect(topCard()?.dataset.outcome).toBeUndefined();
-  await until(() => classButton(A)?.dataset.unfinished === 'true');
+  await until(() => classButton(A)?.dataset.state === 'unfinished');
 
   // Back to A, its reading slow again: the class read before is on screen at once (no skeleton)
   // and its first student still to decide goes to the phones.
