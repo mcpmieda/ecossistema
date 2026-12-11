@@ -53,6 +53,7 @@ import {
   type PartialBandV1,
 } from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
+import { usePortalPageAgainV3 } from '../redesign/portal-pages-v3';
 import {
   useDragSwipeV1,
   useSwipeWindowV1,
@@ -1757,6 +1758,18 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, [firstSubjectId, subjects]);
+
+  // Notas tapped again in the menu: from a discipline back to the Boletim, on the tab chosen there.
+  const again = usePortalPageAgainV3();
+  const backToBoletim = useRef(() => {});
+  useLayoutEffect(() => {
+    backToBoletim.current = () => {
+      if (area === 'subject') goArea({ area: 'summary', subjectId: shownSubjectId });
+    };
+  });
+  useEffect(() => {
+    if (again) backToBoletim.current();
+  }, [again]);
 
   return (
     <Tabs

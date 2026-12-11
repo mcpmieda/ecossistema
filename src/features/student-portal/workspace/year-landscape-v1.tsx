@@ -448,21 +448,30 @@ export function YearLandscapeV1({
           />
         )}
         {/* At dawn the sun rises behind the farthest range, with clouds low on the horizon. */}
-        {summit ? <circle cx="265" cy="64" r="56" fill={`url(#${id}sun)`} /> : null}
-        {summit ? <circle className="pa-year-scene-sun" cx="265" cy="64" r="16" /> : null}
+        {summit ? (
+          <g className="pa-year-scene-sunrise">
+            <circle cx="265" cy="64" r="56" fill={`url(#${id}sun)`} />
+            <circle className="pa-year-scene-sun" cx="265" cy="64" r="16" />
+          </g>
+        ) : null}
         {summit ? (
           <path
             className="pa-year-scene-cloud"
             d={`${cloudV1(150, 70, 1)} ${cloudV1(292, 76, 0.8)} ${cloudV1(20, 74, 0.65)}`}
           />
         ) : null}
-        <path className="pa-year-scene-far" d={ranges.far} />
-        <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
-        <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
-        <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
-        <path className="pa-year-scene-mid" d={ranges.mid} />
-        <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
-        <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+        {/* The ranges, far to near, each a layer that settles in when the cover opens. */}
+        <g className="pa-year-scene-layer pa-year-scene-layer--far">
+          <path className="pa-year-scene-far" d={ranges.far} />
+          <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
+          <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
+          <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
+        </g>
+        <g className="pa-year-scene-layer pa-year-scene-layer--mid">
+          <path className="pa-year-scene-mid" d={ranges.mid} />
+          <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
+          <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+        </g>
         <rect x={from} y={FOOT_V1 - 78} width={scene.view} height="64" fill={`url(#${id}mist)`} />
         <path d={front} fill={`url(#${id}front)`} />
         <path d={facesV1(ridgePoints)} fill={`url(#${id}frontlit)`} clipPath={`url(#${id}range)`} />
@@ -477,7 +486,10 @@ export function YearLandscapeV1({
         {flag ? (
           <g className="pa-year-scene-flag">
             <line x1={flag.x} x2={flag.x} y1={flag.y} y2={flag.y - POLE_V1} />
-            <path d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`} />
+            <path
+              className="pa-year-scene-pennant"
+              d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`}
+            />
           </g>
         ) : null}
         {tops.map((top) => (

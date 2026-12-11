@@ -1056,6 +1056,80 @@
     transform: scaleX(0);
   }
 }
+/* The cover opens as the approved card does (final-result-scene-v1.css, whose keyframes it shares):
+   the sun rises, the far ranges settle in, the flag goes up and waves, the birds cross the sky.
+   At night the stars twinkle; a Brilhante trimester's star glints on its peak. Only for those who
+   have not asked their device to reduce motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .pa-year-scene-sunrise {
+    animation: pa-approval-rise 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .pa-year-scene-layer {
+    animation: pa-approval-settle 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .pa-year-scene-layer--far {
+    --pa-approval-from: 6px;
+    animation-delay: 0.1s;
+  }
+  .pa-year-scene-layer--mid {
+    --pa-approval-from: 10px;
+    animation-delay: 0.2s;
+  }
+  .pa-year-scene-flag {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: pa-approval-raise 0.5s 1s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  .pa-year-scene-pennant {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: pa-approval-wave 2.6s 1.5s ease-in-out infinite;
+  }
+  .pa-year-scene-birds {
+    animation: pa-approval-fly 14s linear infinite;
+  }
+  .pa-year-scene-star {
+    animation: pa-year-twinkle 3.2s ease-in-out infinite;
+  }
+  .pa-year-scene-star:nth-of-type(3n) {
+    animation-duration: 4.4s;
+    animation-delay: -1.3s;
+  }
+  .pa-year-scene-star:nth-of-type(3n + 1) {
+    animation-duration: 2.6s;
+    animation-delay: -0.7s;
+  }
+  .pa-year-scene-label[data-brilliant] svg {
+    animation: pa-year-glint 2.4s ease-in-out infinite;
+  }
+  .pa-year-scene-label:nth-of-type(2)[data-brilliant] svg {
+    animation-delay: -0.8s;
+  }
+  .pa-year-scene-label:nth-of-type(3)[data-brilliant] svg {
+    animation-delay: -1.6s;
+  }
+}
+@keyframes pa-year-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes pa-year-glint {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  80% {
+    opacity: 0.55;
+    transform: scale(0.7) rotate(-20deg);
+  }
+  90% {
+    filter: drop-shadow(0 0 3px #fde68a);
+    transform: scale(1.3) rotate(15deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pa-year,
   .pa-year-act-bar,
