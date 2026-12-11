@@ -12,7 +12,7 @@
 ## Retirada de Relatórios - #1271 / BN-DEC-043
 
 - Menu/busca/abas não anunciam Relatórios; URL antiga, hashchange, voltar/avançar e recarga normalizam para Importação, preservando lote em andamento.
-- `POST /api/gradebook/reports` não tem rota e responde 404 sem abrir o banco, como `/bulletins` e `/audit-workspace` (`tests/gradebook/http/legacy-retirement-1079.test.ts`).
+- `POST /api/gradebook/reports` não tem rota e responde 404 sem abrir o banco, como `/bulletins` e `/audit-workspace`.
 - Desempenho/PDF docente, Conselho e Importação/Auditoria continuam exercitados por seus consumidores/testes atuais.
 - No ensaio de recuperação PostgreSQL descartável, o GET vigente de `import-diagnostics` deve responder 200/`ready` e corresponder aos IDs recuperados, aceitando um backup sem diagnósticos. A observação sintética do teste de contenção também deve ser legível pelo GET; o adapter exclusivo retirado não é restaurado.
 - Mapeamento e paginação continuam cobertos em PGlite por `import-diagnostics-snapshot-v1.test.ts`. O gate PostgreSQL executa `relational-recovery-contention-v2.integration.test.ts` sem skip; CI completo e gates não são reduzidos.
@@ -33,8 +33,8 @@
 - Versoes atuais e importacao V9/V10/V11: suites existentes preservadas.
 - PostgreSQL nativo: SQL literal, JSON explicito, contagem/CAS, rollback,
   mesma transacao fisica, diagnostico e configuracao lazy sem fallback D1.
-- Fronteira do runtime retirado: nenhum import ativo de `server/gradebook/persistence/d1/`;
-  fachadas sem prepare/exec/batch (`retired-d1-boundary-v1.test.ts`).
+- Fronteira do runtime retirado: a pasta `server/gradebook/persistence/d1/` não existe mais;
+  um import dela não passa nos tipos nem no build.
 - Testes exclusivamente D1 sairam com o runtime; o historico fica no Git.
 
 Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são usados somente em validação controlada fora do repositório e produzem relatórios agregados sem nomes/notas identificáveis.

@@ -61,7 +61,7 @@ Em todos os ambientes (com gate de ativacao preservado para status produtivo):
 | `server/gradebook/persistence/postgres/postgres-database-v1.ts` | CURRENT — somente portas nativas; tradutor retirado |
 | `GradebookPostgresReadPortV1` / `GradebookPostgresWritePortV1` | CURRENT — SQL `$n` enviado sem tradução; JSON tipado explicitamente com `postgresJsonTextV1` |
 | `D1WriteDatabaseV1` / `D1WriteStatementV1` | REMOVIDO — nao compoe facade/lazy |
-| antigo `server/gradebook/persistence/d1/**` | REMOVIDO pela #1079; `tests/gradebook/integration/retired-d1-boundary-v1.test.ts` recusa import desse caminho |
+| antigo `server/gradebook/persistence/d1/**` | REMOVIDO pela #1079 |
 
 ## Allowlist de relações legacy não é catálogo físico atual
 

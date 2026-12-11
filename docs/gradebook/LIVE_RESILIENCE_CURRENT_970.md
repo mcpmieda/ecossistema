@@ -47,7 +47,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | modo automático: analytics pesado pode usar 120s | `read-resilience-839.test.ts` + configuração explícita | PROVADO EM TESTE |
 | modo automático: falha aplica cooldown/backoff até 5min | `read-resilience-839.test.ts` | PROVADO EM TESTE |
 | modo automático: aviso de commit antecipa a leitura | `read-resilience-839.test.ts` | PROVADO EM TESTE |
-| ADM sem relógio e sem leitura por aviso; relê ao voltar à janela | `tests/live-data/administrative-shell-839.test.tsx`, `tests/live-data/credentials-live-v1.test.tsx` | PROVADO EM TESTE |
+| ADM sem relógio e sem leitura por aviso; relê ao voltar à janela | `tests/live-data/administrative-shell-839.test.tsx` | PROVADO EM TESTE |
 | fan-out local ~600 sockets | `LIVE_DATA_V1.md` / workerd | SINTÉTICO, NÃO PRODUÇÃO |
 
 ## Invariantes preservadas

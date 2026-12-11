@@ -15,8 +15,6 @@ Este documento classifica **vigência de código**, não idade de arquivo. O mai
 - **CURRENT-ADDITIVE** — versão nova que acrescenta uma capacidade paralela sem substituir a versão anterior inteira.
 - **REMOVIDO** — o arquivo saiu da árvore; o histórico fica no Git.
 
-`tests/gradebook/contracts/contract-version-map-v1.test.ts` confere que cada arquivo listado existe na árvore, salvo nas linhas REMOVIDO ou RENOMEADO.
-
 ## 1. Import persistence transport
 
 | Artefato | Estado | Consumidores vivos observados | Evidência/testes | Condição de retirada |
