@@ -119,8 +119,8 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 ## 0031 — Regras do Conselho por ano (11/12/2026)
 
-`0031_council_rules_v1.sql` (BN-DEC-070, PR #1656) acrescenta `gradebook.ano_letivo.bloquear_conselho_anterior` (padrão `false`) e troca o CHECK de `max_componentes_conselho` para 0–999 (0 desliga o limite de disciplinas abaixo do mínimo após a recuperação). As leituras usam padrão `false` enquanto a coluna não existe. **Aplicar antes** do deploy: a tela de Configurações grava a coluna nova. **Ainda não aplicada.**
+`0031_council_rules_v1.sql` (BN-DEC-070, PR #1656) acrescenta `gradebook.ano_letivo.bloquear_conselho_anterior` (padrão `false`) e troca o CHECK de `max_componentes_conselho` para 0–999 (0 desliga o limite de disciplinas abaixo do mínimo após a recuperação). As leituras usam padrão `false` enquanto a coluna não existe. **Aplicar antes** do deploy: a tela de Configurações grava a coluna nova. **Aplicada em produção em 11/12/2026** (`20261211133156`), antes do deploy do #1656.
 
 ## 0032 — Sem o histórico do conselho anterior (11/12/2026)
 
-`0032_drop_previous_council_history_v1.sql` (BN-DEC-070) apaga `gradebook.conselho_anterior_historico`, que nunca foi preenchida (aborta se houver qualquer linha): a autoria e a data da marcação ficam em `conselho_anterior_por`/`_em`. **Aplicar depois** do deploy do código que não cita a tabela e da `student-portal/0048`. Fica no plano candidato (depois do Portal). **Ainda não aplicada.**
+`0032_drop_previous_council_history_v1.sql` (BN-DEC-070) apaga `gradebook.conselho_anterior_historico`, que nunca foi preenchida (aborta se houver qualquer linha): a autoria e a data da marcação ficam em `conselho_anterior_por`/`_em`. **Aplicar depois** do deploy do código que não cita a tabela e da `student-portal/0048`. Fica no plano candidato (depois do Portal). **Aplicada em produção em 11/12/2026** (`20261211134405`), depois do deploy do #1656 e da `student-portal/0048`.

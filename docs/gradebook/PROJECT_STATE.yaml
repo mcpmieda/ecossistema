@@ -216,6 +216,7 @@ council_rules_1656:
   screens: Configuracoes cards "Conselho de classe" and "Conselho anterior"; new Banco de notas tab Cadastros; class buttons shared by Conselho and Cadastros
   contracts_changed: relational-performance-v2, relational-council-v3, assessment-names-v1, self-v1, academic-student-reader-v1, new registrations/previous-council-v1
   migrations: gradebook-simplified/0031 (before deploy), student-portal/0048 (after deploy), gradebook-simplified/0032 (last)
-  production_migration_applied: false
-  merged: false
+  production_migration_applied: true
+  production_migration_versions: 0031=20261211133156, portal-0048=20261211133434, 0032=20261211134405
+  merged: 0e6b4ebb (published 2026-12-11)
   real_use_validation: pending-responsible-after-publication
