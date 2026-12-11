@@ -171,8 +171,14 @@ const APPROVAL_KINDS_V1: Partial<
   'approved-after-recovery': 'recovery',
   'approved-by-council': 'council',
 };
-const approvalKindV1 = (situation: SelfResponseV1['profile']['annualSituation']) =>
-  (situation && APPROVAL_KINDS_V1[situation]) ?? 'direct';
+/** An approval's card is a drawing, its summit telling how the year was won; the others have none. */
+function FinalResultSceneV1({
+  tone,
+  situation,
+}: Readonly<{ tone: ToneV1; situation: SelfResponseV1['profile']['annualSituation'] }>) {
+  if (tone !== 'success') return null;
+  return <ApprovalSceneV1 kind={(situation && APPROVAL_KINDS_V1[situation]) ?? 'direct'} />;
+}
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
@@ -446,7 +452,7 @@ function FinalResultCardV1({
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
-      {finalResult.tone === 'success' ? <ApprovalSceneV1 kind={approvalKindV1(situation)} /> : null}
+      <FinalResultSceneV1 tone={finalResult.tone} situation={situation} />
       <Card.Content className="pa-final-result-content">
         <p className="pa-workspace-eyebrow">
           {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
