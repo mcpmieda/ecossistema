@@ -82,8 +82,8 @@ async function latestSourcesV1(tx: StudentPortalPostgresQueryV1, contexts: SealC
 
 /**
  * The school's count of every student's selos brilhantes, current as soon as a mark is prepared
- * (schoolSealCountV1). Read from the stored totals; a student whose newest edition or trimester
- * ends changed since is counted again here, from that edition, and the new total is stored after
+ * (schoolSealCountV1). Read from the stored totals; a student whose newest edition changed since
+ * is counted again here, from that edition, and the new total is stored after
  * the read-only snapshot. Minute work (seal-warm-v1) keeps the totals ready before anyone filters.
  */
 export async function readSealsV1(

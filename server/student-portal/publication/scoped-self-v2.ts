@@ -16,7 +16,6 @@ import { readLatestSourceV2, readScopedSourcesV2, readStudentKeyV2 } from './sco
 import {
   attachTermClosingsV1,
   buildTermClosingsV1,
-  endedPeriodsV1,
   termClosingTargetsV1,
 } from './term-closing-self-v1';
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
@@ -315,10 +314,8 @@ export async function scopedSelfV2(
     decoded,
     sources,
   );
-  const endedPeriods = endedPeriodsV1(context.policy.enforcedValue, context.now);
   return selfResponseV1.parse({
     ...withClosings,
-    ...(endedPeriods.length ? { endedPeriods } : {}),
     showFrequency: context.policy.enforcedValue.showFrequency,
     showSchedule: context.policy.enforcedValue.showSchedule,
     showIncidents: context.policy.enforcedValue.showIncidents,

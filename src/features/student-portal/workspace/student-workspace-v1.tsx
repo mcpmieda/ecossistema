@@ -1602,12 +1602,10 @@ const SubjectYearV1 = memo(function SubjectYearV1({
   subject,
   subjects,
   year,
-  endedPeriods,
 }: Readonly<{
   subject: SubjectV1;
   subjects: readonly SubjectV1[];
   year: number;
-  endedPeriods: SelfResponseV1['endedPeriods'];
 }>) {
   return (
     <YearSummaryV1
@@ -1616,7 +1614,7 @@ const SubjectYearV1 = memo(function SubjectYearV1({
       minimum={yearMinimumV1(subjects)}
       sealed={(period) => earnsSealV1(subjects, subject, period)}
       assessmentSealed={(period, partial) =>
-        earnsAssessmentSealV1(subjects, subject, period, partial, endedPeriods)
+        earnsAssessmentSealV1(subjects, subject, period, partial)
       }
     />
   );
@@ -1887,7 +1885,6 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                         subject={subject}
                         subjects={subjects}
                         year={data.profile.link.academicYear}
-                        endedPeriods={data.endedPeriods}
                       />
                     ) : (
                       <SubjectV1View
@@ -1898,13 +1895,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                         profile={data.profile}
                         sealed={(period) => earnsSealV1(subjects, subject, period)}
                         assessmentSealed={(period, partial) =>
-                          earnsAssessmentSealV1(
-                            subjects,
-                            subject,
-                            period,
-                            partial,
-                            data.endedPeriods,
-                          )
+                          earnsAssessmentSealV1(subjects, subject, period, partial)
                         }
                       />
                     );

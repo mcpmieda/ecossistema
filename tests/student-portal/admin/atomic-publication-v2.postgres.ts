@@ -327,9 +327,7 @@ it('counts class seals from every prepared mark with real SQL and app ACLs in fo
   const second = readAccountIdV2(2);
   const canonical = async (accountId: string) => {
     const projection = await self(accountId);
-    return projection?.state === 'ready'
-      ? brilliantSealCountV1(projection.subjects, projection.endedPeriods)
-      : null;
+    return projection?.state === 'ready' ? brilliantSealCountV1(projection.subjects) : null;
   };
   // Accounts, contexts, stored totals with each newest edition, the editions of the misses.
   const batch = () =>

@@ -99,33 +99,31 @@ describe('selos das avaliações (owner rules 28/09/2026)', () => {
     partials,
   });
 
-  it('each Brilhante AV1/AV2 of an ended trimester is a seal, besides the trimester one', () => {
+  it('each Brilhante AV1/AV2 is a seal, besides the trimester one', () => {
     const math = subject(term('T2', 29, [av(1, 9.7), av(2, 8.9)]));
-    expect(brilliantSealCountV1([math], ['T1', 'T2'])).toBe(2);
+    expect(brilliantSealCountV1([math])).toBe(2);
     expect(earnsSealV1([math], math, 'T2')).toBe(true);
   });
 
   it('up to three seals per subject and trimester', () => {
     const math = subject(term('T1', 30, [av(1, 10), av(2, 9)]));
-    expect(brilliantSealCountV1([math], ['T1'])).toBe(3);
+    expect(brilliantSealCountV1([math])).toBe(3);
   });
 
-  it('counts only once the trimester has ended by the calendar', () => {
+  it('no date holds them back: a released trimester counts in full (owner 11/12/2026)', () => {
     const math = subject(term('T3', 20, [av(1, 10), av(2, 10)]));
-    expect(brilliantSealCountV1([math], ['T1', 'T2'])).toBe(0);
-    expect(brilliantSealCountV1([math])).toBe(0);
-    expect(brilliantSealCountV1([math], ['T3'])).toBe(2);
+    expect(brilliantSealCountV1([math])).toBe(2);
   });
 
   it("waits for the subject's trimester mark to be out", () => {
     const math = subject({ period: 'T2', final: { kind: 'absent' }, partials: [av(1, 10)] });
-    expect(brilliantSealCountV1([math], ['T2'])).toBe(0);
+    expect(brilliantSealCountV1([math])).toBe(0);
   });
 
   it('a red mark in any subject of the trimester cancels assessment seals too', () => {
     const math = subject(term('T2', 25, [av(1, 10), av(2, 10)]));
-    expect(brilliantSealCountV1([math, subject(t('T2', 17))], ['T2'])).toBe(0);
-    expect(brilliantSealCountV1([math, subject(t('T2', 18))], ['T2'])).toBe(2);
+    expect(brilliantSealCountV1([math, subject(t('T2', 17))])).toBe(0);
+    expect(brilliantSealCountV1([math, subject(t('T2', 18))])).toBe(2);
   });
 
   it('activities, the parallel exam and not-done assessments never count', () => {
@@ -138,12 +136,12 @@ describe('selos das avaliações (owner rules 28/09/2026)', () => {
     };
     const notDone = av(12, 0, { mark: { kind: 'absent' }, notDone: true });
     const math = subject(term('T1', 20, [activity, parallel, notDone, av(13, 8.99)]));
-    expect(brilliantSealCountV1([math], ['T1'])).toBe(0);
+    expect(brilliantSealCountV1([math])).toBe(0);
   });
 
   it('a partial flagged both AV and parallel is never trusted as an AV (PR 1317 review)', () => {
     const both = av(14, 10, { parallel: true });
     const math = subject(term('T1', 20, [both]));
-    expect(brilliantSealCountV1([math], ['T1'])).toBe(0);
+    expect(brilliantSealCountV1([math])).toBe(0);
   });
 });
