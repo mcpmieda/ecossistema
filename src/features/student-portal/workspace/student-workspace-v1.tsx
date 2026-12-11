@@ -171,6 +171,8 @@ const APPROVAL_KINDS_V1: Partial<
   'approved-after-recovery': 'recovery',
   'approved-by-council': 'council',
 };
+const approvalKindV1 = (situation: SelfResponseV1['profile']['annualSituation']) =>
+  (situation && APPROVAL_KINDS_V1[situation]) ?? 'direct';
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
   failed: { label: 'Reprovado', tone: 'failed' },
@@ -444,9 +446,7 @@ function FinalResultCardV1({
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
-      {finalResult.tone === 'success' ? (
-        <ApprovalSceneV1 kind={(situation && APPROVAL_KINDS_V1[situation]) ?? 'direct'} />
-      ) : null}
+      {finalResult.tone === 'success' ? <ApprovalSceneV1 kind={approvalKindV1(situation)} /> : null}
       <Card.Content className="pa-final-result-content">
         <p className="pa-workspace-eyebrow">
           {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
