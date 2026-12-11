@@ -116,3 +116,11 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0030 — Sem a máscara R/R da planilha (09/12/2026)
 
 `0030_drop_recovery_rr_mask_v1.sql` (BN-DEC-068) apaga `gradebook.fechamento.rec_rr_mask` e seus CHECKs: o R/R deixa de vir da planilha e passa a ser só o texto das recuperações do regimento. Em 09/12/2026 só a massa de teste de 2025 tinha marcas (55 fechamentos de 6 alunos). **Aplicar depois** da `student-portal/0045`, que deixa de ler a coluna, e do deploy do código que não a grava. Fica no plano candidato (depois do Portal), não na reconstrução do Banco sozinho. **Aplicada em produção em 09/12/2026** (`20261209230548`), depois da `0045` (`20261209230533`).
+
+## 0031 — Regras do Conselho por ano (11/12/2026)
+
+`0031_council_rules_v1.sql` (BN-DEC-070, PR #1656) acrescenta `gradebook.ano_letivo.bloquear_conselho_anterior` (padrão `false`) e troca o CHECK de `max_componentes_conselho` para 0–999 (0 desliga o limite de disciplinas abaixo do mínimo após a recuperação). As leituras usam padrão `false` enquanto a coluna não existe. **Aplicar antes** do deploy: a tela de Configurações grava a coluna nova. **Ainda não aplicada.**
+
+## 0032 — Sem o histórico do conselho anterior (11/12/2026)
+
+`0032_drop_previous_council_history_v1.sql` (BN-DEC-070) apaga `gradebook.conselho_anterior_historico`, que nunca foi preenchida (aborta se houver qualquer linha): a autoria e a data da marcação ficam em `conselho_anterior_por`/`_em`. **Aplicar depois** do deploy do código que não cita a tabela e da `student-portal/0048`. Fica no plano candidato (depois do Portal). **Ainda não aplicada.**
