@@ -1,7 +1,5 @@
 import {
-  lazy,
   memo,
-  Suspense,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -301,12 +299,6 @@ function useStableRowsV1() {
 }
 const NO_SELECTION_V1: Set<string> = new Set();
 const WITHOUT_CLASS_KEYS_V1: Set<string> = new Set(['sem-turma']);
-/** Maintenance of saved photos, asked for by the address: `manutencao=miniaturas`. */
-const AvatarBackfillPanelV1 = lazy(() =>
-  import('../../student-photos/avatar-backfill-panel-v1').then((module) => ({
-    default: module.AvatarBackfillPanelV1,
-  })),
-);
 /** Accents and case do not separate what the operator types from the official name. */
 const foldNameV1 = (value: string) =>
   value
@@ -657,15 +649,6 @@ function narrowedKeyV1(view: {
   return [view.classId ?? place, view.search, ...view.states, '', ...view.blocks].join('|');
 }
 
-/** Thumbnail maintenance asks for every listed account's photo. */
-function photoSubjectsV1(items: readonly { accountId: string }[]) {
-  return items.map((item) => ({
-    source: 'portal' as const,
-    academicYear: 2026,
-    accountIds: [item.accountId],
-  }));
-}
-
 /**
  * The seal counts of the listed accounts. While the same accounts' seals are read again (a
  * record closed, the memory expired), the ranking keeps their last counts instead of falling
@@ -705,11 +688,6 @@ function primeAvatarPhotosV1(accountIds: readonly string[]) {
   } catch {
     /* Photos are optional; the rows ask when they mount. */
   }
-}
-
-/** The thumbnail maintenance opens only for a writer looking at the whole school. */
-function photoMaintenanceActiveV1(requested: boolean, canWrite: boolean, scope: ScopeV1): boolean {
-  return requested && canWrite && scope.kind === 'school';
 }
 
 /** Whether more rows can be shown and whether the next ones are still on their way. */
@@ -800,8 +778,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   );
   // Leaving the list (another area) forgets the record, so a reload does not reopen it elsewhere.
   useEffect(() => () => writePanelHashParamsV1({ aluno: null }), []);
-  const [photoMaintenance] = useState(() => readPanelHashParamV1('manutencao') === 'miniaturas');
-  const maintenance = photoMaintenanceActiveV1(photoMaintenance, props.canWrite, props.query.scope);
   const selectedTrigger = useRef<HTMLElement | null>(null);
   const listControl = useRef<HTMLDivElement>(null);
   const [authorizationError, setAuthorizationError] = useState<PortalClientErrorV1 | null>(null);
@@ -863,16 +839,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   // Rankings and anything that narrows the list need the complete collection; plain
   // alphabetical browsing reads only visited pages.
   const { more, refreshing, loadMore } = read;
-  const wholeCollection = maintenance || narrowedViewV1(props);
+  const wholeCollection = narrowedViewV1(props);
   useEffect(() => {
     if (wholeCollection && !authorizationError && more && !refreshing && !read.refreshError)
       loadMore();
   }, [wholeCollection, authorizationError, more, refreshing, read.refreshError, loadMore]);
   const sealAccountIds = useMemo(() => classItems.map((item) => item.accountId), [classItems]);
-  const photoSubjects = useMemo(
-    () => (maintenance ? photoSubjectsV1(classItems) : []),
-    [maintenance, classItems],
-  );
   const seals = useSealCountsV1(
     props.reader,
     sealTargetV1(props.order, current !== null, sealAccountIds),
@@ -1053,15 +1025,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             <LiveReadNoticeV1 failed={liveFailed} />
           </div>
 
-          {maintenance && current ? (
-            <Suspense fallback={null}>
-              <AvatarBackfillPanelV1
-                key={props.classId ?? 'school'}
-                subjects={photoSubjects}
-                ready={!current.nextCursor}
-              />
-            </Suspense>
-          ) : null}
           <AccountsReadNoticesV1
             readState={read.state}
             authorizationError={authorizationError}
