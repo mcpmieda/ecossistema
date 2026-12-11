@@ -1709,6 +1709,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   );
   const subjectIds = useMemo(() => subjects.map((subject) => subject.subjectId), [subjects]);
   const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId);
+  const subjectSwipe = yearView ? subjectDrag.handlers : {};
   /** A tab inside the same place only updates the current step. */
   const remember = (patch: Partial<WorkspaceEntryV1>) => {
     const entry = { ...current, ...patch };
@@ -1839,7 +1840,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
               <div
                 className={'pa-slide-stage' + (yearView ? ' pa-swipe-area' : '')}
                 ref={subjectStage.stage}
-                {...(yearView ? subjectDrag.handlers : {})}
+                {...subjectSwipe}
               >
                 <div className="pa-slide-ghosts" ref={subjectStage.ghostLayer} aria-hidden="true" />
                 <div className="pa-swipe-track" ref={subjectDrag.track}>
