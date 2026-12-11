@@ -136,6 +136,33 @@ const rows = async () =>
     )
   ).rows;
 
+describe('previous Conselho mark across a new Relação (BN-DEC-070)', () => {
+  it('keeps the mark of a student when the Relação is imported again', async () => {
+    const mark = async () =>
+      (
+        await pg.query<{ nome: string; v: boolean | null }>(
+          'SELECT nome,conselho_anterior AS v FROM gradebook.aluno WHERE ano=2026',
+        )
+      ).rows;
+    await pg.query(
+      "UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por='11111111-1111-4111-8111-111111111111' WHERE ano=2026",
+    );
+    // A Relação that writes the student again: its name was corrected.
+    const renamed = relation(2026);
+    renamed.turmas[0]!.alunos[0]![1] = 'SYNTHETIC STUDENT RENAMED';
+    const service = createGradebookImportService(database);
+    try {
+      expect((await service.execute(renamed)).state).toBe('applied');
+      expect(await mark()).toEqual([{ nome: 'SYNTHETIC STUDENT RENAMED', v: true }]);
+    } finally {
+      expect((await service.execute(relation(2026))).state).toBe('applied');
+      await pg.query(
+        'UPDATE gradebook.aluno SET conselho_anterior=NULL,conselho_anterior_por=NULL WHERE ano=2026',
+      );
+    }
+  });
+});
+
 describe('observed granular facts and ecosystem names #817', () => {
   it('persists zero, observed blank and never-read separately; excludes an inactive placeholder', async () => {
     const r = await createGradebookImportService(database).execute(
