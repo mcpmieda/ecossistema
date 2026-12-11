@@ -63,6 +63,11 @@ function plainScopeV1(scope: PolicyScopeV1): ScopeV1 {
   return scope;
 }
 
+/** Reads share the year lock with each other and with family sign-ins, and wait for a write in
+ * progress (lockAcademicYear). Only the link-closure preview (it writes) keeps it whole. */
+const readYearModeV1 = (operation: AdminQueryV1['operation']) =>
+  operation === 'links-preview' ? 'exclusive' : 'shared';
+
 /** Only the dedicated server-to-server ADM binding may invoke this facade. Shape validation is not authentication. */
 export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   private readonly cursor: AdminCursorV1;
@@ -182,10 +187,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         );
       if (['audit', 'audit-detail'].includes(query.operation))
         return await this.readAudit(base, query, context.actorId);
-      // The other reads share the year lock with each other and with family sign-ins, and wait
-      // for a write in progress (lockAcademicYear). Only the link-closure preview (it writes)
-      // keeps it whole.
-      const yearMode = query.operation === 'links-preview' ? 'exclusive' : 'shared';
       return await authTransactionV1(
         withAuditSqlV1(this.sql, context.clientIp ?? null, context),
         async (tx) => {
@@ -236,7 +237,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               throw new Error('student-portal-query-invalid-request');
           }
         },
-        yearMode,
+        readYearModeV1(query.operation),
       );
     } catch (error) {
       const state = adminFailureStateV1(error);
