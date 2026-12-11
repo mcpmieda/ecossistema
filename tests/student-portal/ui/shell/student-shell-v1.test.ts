@@ -203,7 +203,7 @@ describe('student shell and canonical profile', () => {
     expect(screen.queryByText('Estudante de exemplo')).toBeNull();
     expect(screen.queryByText('Notas ainda não publicadas')).toBeNull();
   });
-  it('shows no portrait placeholder without a photo, preserves long names and suppresses a global result for ASSISTIDO', () => {
+  it('shows no portrait placeholder without a photo, preserves long names and shows no result nor ASSISTIDO for an assisted student', () => {
     const profile = {
       ...SYNTHETIC_SELF_V1.profile,
       name: 'Élisa de Exemplo Sintético',
@@ -216,7 +216,7 @@ describe('student shell and canonical profile', () => {
     expect(screen.queryByText('ÉS')).toBeNull();
     expect(document.querySelector('.pa-hero-portrait')).toBeNull();
     expect(document.querySelector('.pa-student-hero--no-portrait')).not.toBeNull();
-    expect(screen.getByText('ASSISTIDO')).toBeTruthy();
+    expect(screen.queryByText('ASSISTIDO')).toBeNull();
     expect(screen.queryByText('Não se aplica')).toBeNull();
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('time')).toBeNull();
