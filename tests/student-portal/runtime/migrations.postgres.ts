@@ -41,7 +41,7 @@ import {
   yearResetProofV1,
 } from '../../../server/student-portal/integration/year-reset/proof-v1';
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
 import {
   StudentPortalPostgresPersistenceV1,
@@ -280,25 +280,35 @@ describe('shared account transaction barriers', () => {
   const connection = asRole('student_portal_app');
   const primary = portal as unknown as StudentPortalPostgresSqlV1;
   const secondary = connection as unknown as StudentPortalPostgresSqlV1;
-  it.each([0, 2026])('still waits for an exclusive global/year writer (613,%s)', async (key) => {
-    const statement = `SELECT pg_advisory_xact_lock(613,${key})`;
-    const pause = pausedPortalQueryV1(secondary, (query) => query === statement);
-    const pending = pause.sql.begin(async (tx) => {
-      await tx.unsafe(statement);
-    });
-    try {
-      await pause.entered(pending);
-      await portal.unsafe("SET lock_timeout='150ms'");
-      await expect(accountTransactionV1(primary, async () => true)).rejects.toMatchObject({
-        code: '55P03',
+  it.each([0, 2026])(
+    'waits for an exclusive global/year writer and is served after it (613,%s)',
+    async (key) => {
+      const statement = `SELECT pg_advisory_xact_lock(613,${key})`;
+      const pause = pausedPortalQueryV1(secondary, (query) => query === statement);
+      const pending = pause.sql.begin(async (tx) => {
+        await tx.unsafe(statement);
       });
-    } finally {
-      pause.release();
-      await pending;
-      await portal.unsafe('RESET lock_timeout');
-    }
-    expect(await accountTransactionV1(primary, async () => true)).toBe(true);
-  });
+      const pid = (await portal`SELECT pg_backend_pid() AS pid`)[0]!.pid;
+      let served: Promise<boolean> | undefined;
+      try {
+        await pause.entered(pending);
+        served = accountTransactionV1(primary, async () => true);
+        let waiting = false;
+        for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
+          waiting =
+            (
+              await admin`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${pid}`
+            )[0]?.waiting === true;
+          if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        expect(waiting).toBe(true);
+      } finally {
+        pause.release();
+        await pending;
+      }
+      expect(await served).toBe(true);
+    },
+  );
   it.each([0, 2026])(
     'holds back an exclusive global/year writer until its consumer commits (613,%s)',
     async (key) => {
@@ -1712,6 +1722,133 @@ describe('native authentication locks with real scrypt and separate connections'
       await pending;
       await connection.unsafe('RESET lock_timeout');
     }
+  }, 30_000);
+
+  // Owner request 11/12/2026: 18 spreadsheets saved at once held the year about 3.6 s each, and
+  // the ADM reads gave up at the connection's 1.5 s.
+  const tenant = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const adminApi = (sql: StudentPortalPostgresSqlV1) =>
+    new PortalAdminApiV1(sql, {
+      tenantId: tenant,
+      cryptoPort: cryptography,
+      qrKeyVersion: 1,
+      pepperVersion: 1,
+      cursorSecret: 'synthetic-native-cursor-1660-'.repeat(3),
+    });
+  const adminContext = () => ({
+    actorId: actor,
+    tenantId: tenant,
+    requestId: crypto.randomUUID(),
+    authenticatedAt: new Date().toISOString(),
+    capability: 'platform.settings.read',
+  });
+  const authClass = { kind: 'class', academicYear: 2026, classId: 900011 } as const;
+  const birthYears = { contractVersion: 1, operation: 'birth-years', scope: authClass, page: {} };
+  /** A connection with the limits of the production one (runtime/database-v1.ts). */
+  async function productionConnection() {
+    const sql = asRole('student_portal_app');
+    await sql.unsafe("SET lock_timeout='1500ms'");
+    await sql.unsafe("SET statement_timeout='5000ms'");
+    return sql as unknown as StudentPortalPostgresSqlV1;
+  }
+  /** Holds the year as a spreadsheet write does, until released. */
+  function holdYear() {
+    let release!: () => void;
+    let entered!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const acquired = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const writer = admin.begin(async (tx) => {
+      await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
+      await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
+      entered();
+      await released;
+    });
+    return { acquired: Promise.race([acquired, writer]), release, writer };
+  }
+
+  it('serves a sign-in and an ADM read after a 4 s write holding the year, and the Auditoria at once', async () => {
+    const student = await fixture();
+    await auth.activate(student.activate, crypto.randomUUID());
+    const signIns = await productionConnection();
+    const reads = await productionConnection();
+    const audits = await productionConnection();
+    const hold = holdYear();
+    let waiting: Promise<unknown>[] = [];
+    try {
+      await hold.acquired;
+      const started = Date.now();
+      const login = new AuthServiceV1(signIns, cryptography, 1, {
+        verify: async () => true,
+      }).login(
+        { contractVersion: 1, qr: student.qr, password: '482913', keepConnected: false },
+        crypto.randomUUID(),
+      );
+      const read = adminApi(reads).query(adminContext(), birthYears);
+      waiting = [login, read];
+      // The Auditoria takes no year lock: it answers while the write still holds it.
+      expect(
+        await adminApi(audits).query(adminContext(), {
+          contractVersion: 1,
+          operation: 'audit',
+          scope: authClass,
+          page: { limit: 100 },
+        }),
+      ).toMatchObject({ state: 'audit' });
+      expect(Date.now() - started).toBeLessThan(1500);
+      await new Promise((resolve) => setTimeout(resolve, 4000 - (Date.now() - started)));
+      hold.release();
+      await hold.writer;
+      expect(await login).toHaveProperty('token');
+      expect(await read).toMatchObject({ state: 'birth-years' });
+    } finally {
+      hold.release();
+      await hold.writer;
+      await Promise.allSettled(waiting);
+    }
+  }, 30_000);
+
+  it('gives up at about 8 s while the year stays held, and answers unavailable', async () => {
+    const reads = await productionConnection();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const hold = holdYear();
+    try {
+      await hold.acquired;
+      const started = Date.now();
+      const answer = await adminApi(reads).query(adminContext(), birthYears);
+      const waited = Date.now() - started;
+      expect(answer).toMatchObject({ state: 'unavailable' });
+      expect(waited).toBeGreaterThanOrEqual(7500);
+      expect(waited).toBeLessThan(9500);
+      // The wait for the year ended it (55P03), not the statement limit (57014).
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'student-portal-admin-read-failure-v1',
+          operation: 'birth-years',
+          code: '55P03',
+        }),
+      );
+    } finally {
+      hold.release();
+      await hold.writer;
+      warn.mockRestore();
+    }
+  }, 30_000);
+
+  it('returns to the connection limits once the year is held: a slow statement still ends at 5 s', async () => {
+    const limited = await productionConnection();
+    const started = Date.now();
+    await expect(
+      accountTransactionV1(limited, async (tx) => {
+        await tx.unsafe('SELECT pg_sleep(7)');
+      }),
+    ).rejects.toMatchObject({ code: '57014' });
+    const waited = Date.now() - started;
+    expect(waited).toBeGreaterThanOrEqual(4500);
+    expect(waited).toBeLessThan(6500);
   }, 30_000);
 
   it('only one concurrent activation commits its single-use proof and session', async () => {

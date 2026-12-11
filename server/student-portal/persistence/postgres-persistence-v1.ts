@@ -208,6 +208,15 @@ export async function appendAuditEventsV1(
   );
 }
 
+type TransactionLimitsV1 = { readonly lockTimeout: string; readonly statementTimeout: string };
+/** A spreadsheet write holds the year for about 3.6 s (measured on 11/12/2026). A sign-in or an
+ * ADM read waits up to 8 s for it instead of failing at the connection's 1.5 s; the statement
+ * limit is raised with it, or it would cut the wait short. */
+const SHARED_YEAR_WAIT_V1: TransactionLimitsV1 = {
+  lockTimeout: '8000ms',
+  statementTimeout: '10000ms',
+};
+
 class StudentPortalTransaction implements PortalTransactionV1 {
   private yearLock: 'exclusive' | 'shared' | null = null;
   constructor(private readonly sql: StudentPortalPostgresQueryV1) {}
@@ -216,9 +225,30 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     if (this.yearLock === 'shared') throw new Error('student-portal-shared-year-write-forbidden');
   }
 
+  /** Sets the limits of this transaction only (they end with it and never reach a pooled
+   * connection) and answers the ones in force before, read first, to give them back. */
+  private async setLimits(limits: TransactionLimitsV1): Promise<TransactionLimitsV1> {
+    const before = await rows<SqlRowV1>(
+      this.sql,
+      `WITH before AS MATERIALIZED (
+         SELECT current_setting('lock_timeout') AS lock_timeout,
+                current_setting('statement_timeout') AS statement_timeout)
+       SELECT before.lock_timeout,before.statement_timeout,
+              set_config('lock_timeout',$1,true),set_config('statement_timeout',$2,true)
+         FROM before`,
+      [limits.lockTimeout, limits.statementTimeout],
+    );
+    return {
+      lockTimeout: text(before[0]?.lock_timeout, 'lock-timeout'),
+      statementTimeout: text(before[0]?.statement_timeout, 'statement-timeout'),
+    };
+  }
+
   async lockAcademicYear(year: 2026, mode: 'exclusive' | 'shared' = 'exclusive'): Promise<void> {
     if (year !== 2026) throw new Error('student-portal-year-not-supported');
     if (mode === 'exclusive') this.requireYearWriter();
+    // Only who reads waits longer; a writer keeps the connection's limits.
+    const connectionLimits = mode === 'shared' ? await this.setLimits(SHARED_YEAR_WAIT_V1) : null;
     await rows(this.sql, 'SELECT pg_advisory_xact_lock_shared($1,$2)', [613, 0]);
     await rows(
       this.sql,
@@ -234,6 +264,8 @@ class StudentPortalTransaction implements PortalTransactionV1 {
         : 'SELECT academic_year FROM student_portal.academic_revision WHERE academic_year=$1 FOR UPDATE',
       [year],
     );
+    // The year is held: what follows runs under the connection's own limits again.
+    if (connectionLimits) await this.setLimits(connectionLimits);
     if (this.yearLock !== 'exclusive') this.yearLock = mode;
   }
 

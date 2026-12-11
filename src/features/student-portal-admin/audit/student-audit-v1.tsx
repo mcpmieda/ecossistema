@@ -49,6 +49,38 @@ const eventLabels: Record<NonNullable<AdminQueryV1['event']>, string> = {
 };
 const resultLabels = { success: 'Concluído', denied: 'Negado', failed: 'Falhou' } as const;
 type FiltersV1 = Pick<AdminQueryV1, 'from' | 'until' | 'event' | 'result'>;
+/** The waits before the two silent repeats of an Auditoria read (owner request 11/12/2026). */
+const AUDIT_RETRY_WAITS_MS_V1 = [2000, 4000];
+
+/** Reads again by itself while the answer is only unavailable or a network failure, as the
+ * publication does. Any other failure, and the third of these, goes to the screen. */
+async function retryingReadV1<T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      const wait = AUDIT_RETRY_WAITS_MS_V1[attempt];
+      if (
+        wait === undefined ||
+        signal?.aborted ||
+        !(error instanceof PortalClientErrorV1) ||
+        !['network-error', 'unavailable'].includes(error.state)
+      )
+        throw error;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(done, wait);
+        function done() {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', done);
+          resolve();
+        }
+        signal?.addEventListener('abort', done);
+      });
+      // A read given up while it waited ends with the failure it had, never with another request.
+      if (signal?.aborted) throw error;
+    }
+  }
+}
 function resultColor(result: string) {
   if (result === 'success') return 'success';
   return result === 'denied' ? 'warning' : 'danger';
@@ -78,15 +110,19 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
   const scopeKey = settingsScopeKeyV1(props.scope);
   const load = useCallback(
     async (cursor: string | undefined, signal: AbortSignal) => {
-      const response = await props.client.query(
-        {
-          contractVersion: 1,
-          operation: 'audit',
-          includeEntities: true,
-          scope: props.scope,
-          page: { limit: 100, ...(cursor ? { cursor } : {}) },
-          ...filters,
-        },
+      const response = await retryingReadV1(
+        () =>
+          props.client.query(
+            {
+              contractVersion: 1,
+              operation: 'audit',
+              includeEntities: true,
+              scope: props.scope,
+              page: { limit: 100, ...(cursor ? { cursor } : {}) },
+              ...filters,
+            },
+            signal,
+          ),
         signal,
       );
       if (
@@ -123,7 +159,18 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
     [read.more, read.refreshing, endFailed, loadMore, retry],
   );
   const detailReader = useMemo(
-    () => createAuditDetailV1(props, setDetail),
+    () =>
+      createAuditDetailV1(
+        {
+          canWrite: props.canWrite,
+          client: {
+            ...props.client,
+            query: (input, signal) =>
+              retryingReadV1(() => props.client.query(input, signal), signal),
+          },
+        },
+        setDetail,
+      ),
     [props.client, props.canWrite],
   );
   useEffect(() => () => detailReader.clear(), [detailReader]);
