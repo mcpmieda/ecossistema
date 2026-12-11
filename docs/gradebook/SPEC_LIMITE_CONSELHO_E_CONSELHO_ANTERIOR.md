@@ -1,7 +1,7 @@
 # Especificação: limite de disciplinas após a recuperação e aprovado no Conselho anterior
 
 > **PR em rascunho só com esta especificação. Nada implementado. NÃO FAZER MERGE.**
-> Pedido da responsável em 11/12/2026. Versão 2.1 (mais uma revisão da lógica, 6 correções). Versão 2, depois de uma revisão às cegas (outro agente leu só este texto e o código) e da leitura das PRs #1559, #1640, #1641, #1648 e #1649.
+> Pedido da responsável em 11/12/2026. Versão 2.2 (terceira revisão, às cegas: 5 correções). Versão 2.1 (revisão da lógica, 6 correções). Versão 2, depois de uma revisão às cegas (outro agente leu só este texto e o código) e da leitura das PRs #1559, #1640, #1641, #1648 e #1649.
 > Quem implementar: siga as tarefas **na ordem** (seção 6), uma de cada vez. Cada tarefa diz o arquivo, o que trocar e o teste. Onde estiver escrito **[DECIDIR]**, pare e pergunte à responsável. Não invente nada que não esteja aqui. Regras do repositório que pesam: `AGENTS.md` ("uma regra num núcleo só", "substituir, não sobrepor", "apagar vence acrescentar", sem texto explicativo na tela, repositório público sem dados reais de aluno).
 
 ## 1. Antes de implementar e antes do merge
@@ -101,7 +101,7 @@ Sem GRANT (coluna nova em tabela que já tem as permissões). Catálogo: colunas
 
 ### 5.2 `migrations/student-portal/0048_previous_council_publication_v1.sql` (aplicar **depois do deploy** e depois da 0031)
 
-1. Cabeçalho igual ao da `0045` (linhas 1-10): comentário, `BEGIN`, `lock_timeout`, `statement_timeout`, `pg_advisory_xact_lock_shared(613,0)`, `pg_advisory_xact_lock(613,2026)`.
+1. Cabeçalho igual ao da `0046` (que também termina com a captura completa): comentário, `BEGIN`, `lock_timeout='5s'`, `statement_timeout='60s'`, `pg_advisory_xact_lock_shared(613,0)`, `pg_advisory_xact_lock(613,2026)`.
 2. View nova (o nome começa com `academic_`, então entra na impressão digital da captura da `0046`):
 ```sql
 CREATE VIEW student_portal.academic_previous_council_v1 WITH (security_barrier=true) AS
@@ -112,11 +112,11 @@ WHERE a.ano=2026;
 REVOKE ALL ON student_portal.academic_previous_council_v1 FROM PUBLIC;
 GRANT SELECT ON student_portal.academic_previous_council_v1 TO student_portal_app;
 ```
-3. `CREATE OR REPLACE FUNCTION student_portal.publication_source_rows_v3(...)`: copiar o corpo **inteiro** da `0045` (linhas 27-83) e mudar só duas coisas:
+3. `CREATE OR REPLACE FUNCTION student_portal.publication_source_rows_v3(...)`: copiar a definição **inteira** da `0045` (linhas 27-88, do `CREATE OR REPLACE` até o `REVOKE` depois de `$$;`) e mudar só duas coisas:
    - no CTE `context`, depois da subconsulta `decision`, acrescentar:
      `COALESCE((SELECT p.previous_council FROM student_portal.academic_previous_council_v1 p WHERE p.student_id=s.student_id),false) AS previous_council`
    - no `jsonb_build_object` do CTE `raw`, depois de `'decision',target.decision`, acrescentar `'previous_council',target.previous_council`.
-   - Manter `REVOKE ALL ON FUNCTION ... FROM PUBLIC;` como está.
+   - Manter `REVOKE ALL ON FUNCTION student_portal.publication_source_rows_v3(integer[]) FROM PUBLIC;` como está.
 4. Última linha antes do `COMMIT`: `SELECT student_portal.capture_publication_source_v2();` (regra da `0046`: mudou o formato, captura completa na hora).
 5. `COMMIT;`
 Não mexer em `academic_year_policy_v1` nem em `academic_student_v1` (essa pertence à ponte da conciliação).
@@ -137,7 +137,7 @@ END $$;
 DROP TABLE gradebook.conselho_anterior_historico;
 COMMIT;
 ```
-Antes dela, o código publicado já não pode citar a tabela (T10). Catálogo: tabelas −1, colunas −5, constraints, índice da PK e FK conforme medido em banco descartável (seção 6, T11).
+Antes dela, o código publicado já não pode citar a tabela (T10). O catálogo atual não muda com ela; só o conjunto de tabelas candidatas (T11).
 
 ## 6. Tarefas, na ordem
 
@@ -245,7 +245,7 @@ Cada tarefa: escrever primeiro o teste que falha, depois o código, depois rodar
   'above-limit': { situation: 'Reprovado', tone: 'danger', reason: 'Acima do limite', queue: 'Reprovado após recuperação' },
   'previous-council': { situation: 'Reprovado', tone: 'danger', reason: 'Conselho anterior', queue: 'Aprovado no conselho anterior' },
   ```
-- `situationV3` (235-251): para `above-limit`, a linha `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`; para `previous-council`, a linha `Aprovado no conselho anterior`. **Exceção:** se o aluno `previous-council` tem alguma disciplina com `result === 'recovery-pending'` (linhas 8 e 15 da tabela), a situação é `'Recuperação pendente'` com tom `warning` (como a entrada `recovery-pending`), mantendo o motivo "Conselho anterior", porque ele ainda pode passar na recuperação (FR-11). Sem template literal aninhado (Sonar S4624).
+- `situationV3` (235-251): para `above-limit`, trocar o campo `reason` (como o regimento faz nas linhas 248-249) por `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`; `situation`, `tone` e `queue` vêm do `NOTICE_V3`. Para `previous-council`, usar o `NOTICE_V3` como está (`reason` "Conselho anterior", `queue` "Aprovado no conselho anterior"). **Exceção:** se o aluno `previous-council` tem alguma disciplina com `result === 'recovery-pending'` (linhas 8 e 15 da tabela), a situação é `'Recuperação pendente'` com tom `warning` (como a entrada `recovery-pending`), mantendo o motivo "Conselho anterior", porque ele ainda pode passar na recuperação (FR-11). Sem template literal aninhado (Sonar S4624).
 **`src/features/gradebook/council/relational-council-page-v3.tsx`**
 - Linha 319: `const blankRecovery = relationalCouncilBlankRecoveryV3(student);` (apagar a conta local).
 - `ClassTallyV3` (59-96) e a coluna "Para conhecimento" (≈566): não mudam (usam os helpers).
@@ -338,14 +338,15 @@ export const previousCouncilRequestSchemaV1 = z.discriminatedUnion('operation', 
 ### T10. Exclusão de aluno e reset do ano
 - `server/student-identity/reconciliation/remove-v1.ts:71`: trocar `if (student?.conselho_anterior !== null) return null;` por `if (!student || student.conselho_anterior === true) return null;` e o comentário por "Sem aluno, ou aluno aprovado pelo Conselho do ano anterior (aluno real)". Um aluno marcado "Não aprovado" pode ser excluído por engano de lançamento. Tirar `conselho_anterior_historico` de `BY_STUDENT_ID_V1` (28). Atualizar o teste da exclusão.
 - `server/gradebook/application/settings/year-reset-v1.ts`: tirar `conselho_anterior_historico` das listas e contagens (≈41-62, 109, 213). O reset já apaga as linhas de `ano_letivo` inteiras, então a coluna nova não pede nada. Atualizar `tests/gradebook/settings/year-reset-service-v1.test.ts`.
-- `grep -rn conselho_anterior_historico server src shared scripts tests build` deve ficar vazio fora das migrations antigas.
+- `grep -rn conselho_anterior_historico server src shared scripts tests build` deve mostrar só três lugares, que **não mudam**: `server/gradebook/recovery/current-gradebook-schema-v1.ts` (`GRADEBOOK_CURRENT_TABLES_V1`, ver T11), `server/gradebook/recovery/logical-backup-recovery-v2.ts` (formato antigo de backup, congelado) e `tests/gradebook/council-v3/relational-council-contract-schema-v3.test.ts` (≈387, aplica só a 0001).
 
 ### T11. Catálogo, plano de migrations e prévia
 - `server/gradebook/recovery/current-gradebook-schema-v1.ts`:
   - `GRADEBOOK_CURRENT_SCHEMA_PLAN_V1` (60-86): `'0031_council_rules_v1.sql'` logo depois de `'0029_regiment_recoveries_v1.sql'` (84), antes de `'current_cross_schema_indexes_v1.sql'`.
   - `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1` (93-102): depois de `'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql'`, `'student-portal/0048_previous_council_publication_v1.sql'` e depois `'gradebook-simplified/0032_drop_previous_council_history_v1.sql'`. Atualizar o comentário 88-92: "0048 lê a coluna da 0031; 0032 por último".
-  - Tirar `conselho_anterior_historico` de `GRADEBOOK_CURRENT_TABLES_V1`.
-- `GRADEBOOK_CURRENT_CATALOG_V1` (15-22) e `tests/student-identity/schema-state-helper.ts`: atualizar **com os números medidos** num banco descartável depois das três migrations (não calcular de cabeça; hoje 20/130/124/42/35/8/4/3 e 21/133/128/45/36/8).
+  - **Manter** `conselho_anterior_historico` em `GRADEBOOK_CURRENT_TABLES_V1`: `assertCurrentGradebookSchemaV1` (≈262-276; no gate, `scripts/ci/gradebook-postgres-gate-v1.ts` ≈657-658) confere o banco logo depois do plano atual, que só ganha a 0031, então a tabela ainda existe ali. Tirá-la só de `GRADEBOOK_CANDIDATE_TABLES_V1` (117-122), no mesmo `.filter` que já tira `nota_historico` e `instrumento_historico`, com o comentário "0032 apaga o histórico do conselho anterior (BN-DEC-070)".
+- `GRADEBOOK_CURRENT_CATALOG_V1` (15-22): medir num banco descartável depois do plano atual **só com a 0031** (esperado: colunas 130 → 131, o resto igual). `tests/student-identity/schema-state-helper.ts`: medir depois do plano que ele aplica (esperado: colunas 133 → 134, se ele não roda a 0032; se roda, medir de novo). Não calcular de cabeça.
+- `tests/gradebook/recovery/current-gradebook-schema-v1.test.ts`: atualizar as listas (≈20-34, 78-87) e a conta da tabela candidata (≈90, hoje `20 - 2 + 1 + 9`) para descontar também o histórico do conselho anterior.
 - `scripts/ci/gradebook-postgres-gate-v1.ts`: conferir as contagens de tabelas e funções.
 - Listas de migrations dos testes com Postgres: `tests/gradebook/council-v3/relational-council-service-v3.test.ts:40-45`, `tests/student-portal/admin/import-auto-update.postgres.ts:173-178`, `tests/student-portal/persistence/migrations-v1.test.ts` (views do Portal, ≈91), `tests/student-portal/admin/rls-859.postgres.ts`.
 - `build/adm-preview-gradebook-v1.ts`: o `INSERT INTO gradebook.ano_letivo` da prévia (29) ganha `bloquear_conselho_anterior` = `true`; acrescentar na massa inventada um aluno com 3 disciplinas abaixo do mínimo e um aluno marcado como aprovado no conselho anterior com 1 disciplina abaixo do mínimo, para a prévia mostrar os dois em "Para conhecimento" (como a #1559 fez com N/C e R/R).
@@ -382,7 +383,7 @@ export const previousCouncilRequestSchemaV1 = z.discriminatedUnion('operation', 
    `SELECT count(*) FROM gradebook.conselho_anterior_historico;` (deve ser 0)
 1. `gradebook-simplified/0031` (**antes** do deploy: a gravação da chave em Configurações precisa da coluna).
 2. Deploy do código.
-3. `student-portal/0048` (depois do deploy: o código novo lê o campo novo; o antigo o ignora).
+3. `student-portal/0048` (depois do deploy: o código novo lê o campo novo; o antigo o ignora). **Ligar a chave "Aprovado no conselho anterior..." em Configurações só depois da 0048**: antes dela, o Banco mostraria "Reprovado pelo Conselho anterior" e o Portal não. Os Cadastros podem ser preenchidos antes.
 4. `gradebook-simplified/0032` (depois do deploy: o código antigo ainda cita a tabela).
 5. Conferir no Portal: formato preenchido, captura completa, nenhuma fonte diferente do Banco (como na #1649).
 
