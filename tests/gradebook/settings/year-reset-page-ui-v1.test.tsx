@@ -73,6 +73,52 @@ afterEach(() => {
 });
 
 describe('year reset screen', () => {
+  it('resets the year only after the exact phrase and the irreversibility check', async () => {
+    const previewRevision = 'a'.repeat(64);
+    const requests: { operation: string; year: number }[] = [];
+    stubFetch(async (request) => {
+      requests.push(request);
+      return Response.json(
+        request.operation === 'preview'
+          ? {
+              contractVersion: 1,
+              state: 'ready',
+              operation: 'preview',
+              year: 2026,
+              counts: COUNTS,
+              previewRevision,
+              confirmationPhrase: 'RESETAR 2026',
+            }
+          : {
+              contractVersion: 1,
+              state: 'ready',
+              operation: 'execute',
+              year: 2026,
+              deletedRows: 19,
+            },
+      );
+    });
+    render(<Shell />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Conferir dados de 2026/u }));
+    const reset = await screen.findByRole('button', { name: /Resetar 2026/u });
+    expect(reset.hasAttribute('disabled')).toBe(true);
+    await user.type(screen.getByRole('textbox', { name: /para confirmar/u }), 'RESETAR 2026');
+    expect(reset.hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('checkbox'));
+    await waitFor(() => expect(reset.hasAttribute('disabled')).toBe(false));
+    await user.click(reset);
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]).toEqual({
+      contractVersion: 1,
+      operation: 'execute',
+      year: 2026,
+      previewRevision,
+      confirmationPhrase: 'RESETAR 2026',
+      understandsIrreversible: true,
+    });
+  });
+
   it('keeps the success visible after the year leaves the selector and the page remounts', async () => {
     stubFetch(async (request) =>
       Response.json(

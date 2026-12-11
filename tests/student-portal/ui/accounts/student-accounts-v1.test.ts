@@ -1,7 +1,12 @@
-import { createElement, StrictMode } from 'react';
+import { createElement, StrictMode, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AccountFilterTagsV1,
+  ACCOUNT_STATE_OPTIONS_V1,
+  matchesAccountFiltersV1,
+} from '../../../../src/features/student-portal-admin/accounts/account-filters-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import type { AccountSlotContextV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
@@ -851,4 +856,45 @@ describe('PDF of QR from the class list', () => {
         .every((checkbox) => !checkbox.checked),
     ).toBe(true);
   });
+});
+it('combines alternatives within a filter and intersects the two filter groups', () => {
+  const [account] = qrMockV1().accounts;
+  expect(matchesAccountFiltersV1(account!, new Set(), new Set())).toBe(true);
+  expect(
+    matchesAccountFiltersV1(
+      account!,
+      new Set(['active', 'pending-activation']),
+      new Set(['unblocked']),
+    ),
+  ).toBe(true);
+  expect(matchesAccountFiltersV1(account!, new Set(['active', 'reset-required']), new Set())).toBe(
+    false,
+  );
+  expect(
+    matchesAccountFiltersV1(account!, new Set(['pending-activation']), new Set(['blocked'])),
+  ).toBe(false);
+  expect(matchesAccountFiltersV1(account!, new Set(), new Set(['blocked', 'unblocked']))).toBe(
+    true,
+  );
+});
+it('renders genuine multi-select tags and supports independent toggles', () => {
+  function Tags() {
+    const [keys, setKeys] = useState(new Set<string>());
+    return createElement(AccountFilterTagsV1, {
+      label: 'Situação',
+      selected: keys,
+      onChange: setKeys,
+      options: ACCOUNT_STATE_OPTIONS_V1,
+    });
+  }
+  render(createElement(Tags));
+  const active = screen.getByRole('row', { name: 'Ativa' }),
+    pending = screen.getByRole('row', { name: 'Primeiro acesso' });
+  fireEvent.click(active);
+  fireEvent.click(pending);
+  expect(active.getAttribute('aria-selected')).toBe('true');
+  expect(pending.getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(active);
+  expect(active.getAttribute('aria-selected')).toBe('false');
+  expect(pending.getAttribute('aria-selected')).toBe('true');
 });

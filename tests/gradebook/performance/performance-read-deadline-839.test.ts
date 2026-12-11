@@ -169,3 +169,56 @@ it('keeps one transport policy for the three performance reads', async () => {
   await expect(dashboard()).resolves.toEqual({ transportVersion: 5, state: 'not-authorized' });
   expect(vi.getTimerCount()).toBe(0);
 });
+
+const readers = [
+  (signal: AbortSignal) =>
+    requestPerformanceAnalyticsV6(
+      { transportVersion: 6, operation: 'analytics', year: 2026, classId: 1, period: 2 },
+      signal,
+    ),
+  (signal: AbortSignal) =>
+    requestPerformanceDashboardV5(
+      {
+        transportVersion: 5,
+        operation: 'dashboard',
+        year: 2026,
+        classId: 1,
+        period: 2,
+        mode: 'regular',
+        statuses: [null, 7],
+        lens: 'result',
+        offerId: null,
+      },
+      signal,
+    ),
+  (signal: AbortSignal) =>
+    requestRelationalPerformanceV2(
+      { transportVersion: 2, operation: 'classes', year: 2026, offset: 0, limit: 100 },
+      signal,
+    ),
+];
+
+it.each(readers)(
+  'propagates cancellation to the actual fetch signal and releases all deadline timers',
+  async (read) => {
+    vi.useFakeTimers();
+    let transportSignal: AbortSignal | null | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: unknown, init?: RequestInit) => {
+        transportSignal = init?.signal;
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    const parent = new AbortController();
+    const pending = read(parent.signal);
+    const rejection = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transportSignal).toBeInstanceOf(AbortSignal);
+    expect(transportSignal?.aborted).toBe(false);
+    parent.abort();
+    await rejection;
+    expect(transportSignal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);

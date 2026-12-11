@@ -13,6 +13,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
 });
 
 function renderWorkspace() {
@@ -763,4 +764,118 @@ it('goes back to the Boletim from the arrow beside the discipline icon', async (
     within(navigation).getByRole('tab', { name: 'Boletim' }).getAttribute('aria-selected'),
   ).toBe('true');
   expect(screen.getByRole('heading', { name: 'Minhas notas' })).toBeTruthy();
+});
+
+/*
+ * Review 13/11/2026: A10 (scroll on Boletim ⇄ Disciplina), A16 (meter percent in integers) and
+ * A17 (a drop of exactly 10 points).
+ */
+type PeriodsV1 = ReturnType<typeof gradesFixtureV1>['subjects'][number]['periods'];
+const scoreOf = (value: number, maximum: number) =>
+  ({ kind: 'score', value, maximum, meetsMinimum: value * 100 >= maximum * 60 }) as const;
+
+/** Opens the first discipline with these periods, on the period tab at `tab`. */
+async function openFirstOn(periods: PeriodsV1, tab: number) {
+  const data = gradesFixtureV1(false);
+  const first = data.subjects.find((subject) => subject.order === 1)!;
+  first.periods = periods;
+  render(<StudentPortalWorkspaceV1 data={data} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+  const bar = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
+  await user.click(within(bar).getAllByRole('tab')[tab]!);
+}
+
+it('A16: 23,4 of 30 fills the meter to 78%, not 77%', async () => {
+  await openFirstOn(
+    [
+      { period: 'T1', final: scoreOf(12, 30) },
+      { period: 'T2', final: scoreOf(23.4, 30) },
+    ],
+    1,
+  );
+  expect(screen.getByRole('img', { name: /^78% dos pontos/u })).toBeTruthy();
+  expect(screen.queryByRole('img', { name: /^77% dos pontos/u })).toBeNull();
+});
+
+it('A17: a drop of exactly 10 points below the minimum reads "consideravelmente"', async () => {
+  await openFirstOn(
+    [
+      { period: 'T1', final: scoreOf(17, 30) },
+      { period: 'T2', final: scoreOf(14, 30) },
+    ],
+    1,
+  );
+  expect(screen.getByText('Caiu consideravelmente em relação ao 1º')).toBeTruthy();
+});
+
+it('A17: a drop of less than 10 points stays plain', async () => {
+  await openFirstOn(
+    [
+      { period: 'T1', final: scoreOf(17, 30) },
+      { period: 'T2', final: scoreOf(14.1, 30) },
+    ],
+    1,
+  );
+  expect(screen.getByText('Caiu em relação ao 1º')).toBeTruthy();
+});
+
+it('A10: opening a discipline from far down the Boletim brings the top into view and focuses its title', async () => {
+  const data = gradesFixtureV1(false);
+  const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
+  render(<StudentPortalWorkspaceV1 data={data} />);
+  const scrollTo = vi.fn();
+  vi.stubGlobal('scrollTo', scrollTo);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: 900 });
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+  // jsdom has no layout: the sheet's top is 0 in the viewport, so the window goes to 900 - 16.
+  expect(scrollTo).toHaveBeenCalledWith({ top: 884, behavior: 'instant' });
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: first.label }));
+
+  scrollTo.mockClear();
+  await user.click(screen.getByRole('button', { name: 'Voltar para o boletim' }));
+  expect(scrollTo).toHaveBeenCalledWith({ top: 884, behavior: 'instant' });
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Minhas notas' }));
+});
+
+it('A10: a window already above the sheet is left where it is', async () => {
+  const data = gradesFixtureV1(false);
+  const first = [...data.subjects].sort((a, b) => a.order - b.order)[0]!;
+  render(<StudentPortalWorkspaceV1 data={data} />);
+  const scrollTo = vi.fn();
+  vi.stubGlobal('scrollTo', scrollTo);
+  await userEvent.setup().click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+/*
+ * "Mín. 18 · Máx. 30" (owner request 01/11/2026) states the 60% line. PR 1317 review: the
+ * school's minimum comes from the server (meetsMinimum), so "Mín." is only shown while every
+ * published trimester mark agrees with 60%; otherwise the tab reads "Máx. 30" only.
+ */
+
+const termValueText = () => document.querySelector('.pa-term-value')?.textContent;
+
+describe('trimester value under the Boletim tab', () => {
+  it('states the passing mark when the published marks follow 60%', () => {
+    const data = gradesFixtureV1(false);
+    for (const subject of data.subjects)
+      for (const period of subject.periods)
+        if (period.final.kind === 'score' && period.final.maximum)
+          period.final = score(
+            period.final.value,
+            period.final.maximum,
+            period.final.value * 100 >= period.final.maximum * 60,
+          );
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    expect(termValueText()).toBe('Mín. 18 · Máx. 30');
+  });
+
+  it('a school with another minimum (22,5 of 30 needed) shows only what the trimester is worth', () => {
+    // The shared fixture: 22,499/30 below the minimum and 22,5/30 above it, i.e. a 75% minimum.
+    render(<StudentPortalWorkspaceV1 data={gradesFixtureV1(false)} />);
+    expect(termValueText()).toBe('Máx. 30');
+  });
 });

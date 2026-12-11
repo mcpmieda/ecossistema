@@ -9,6 +9,7 @@ import {
 import {
   PortalClientErrorV1,
   createPortalTransportV1,
+  hasPortalNoStoreV1,
   portalFailureV1,
   type PortalFetchV1,
 } from '../../../src/features/student-portal/shared/transport-v1';
@@ -427,3 +428,15 @@ it('keeps session cooldown across reconnection IDs without applying it to anothe
   ).rejects.toMatchObject({ state: 'rate-limited' });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it.each(['no-store', 'no-store, no-cache, must-revalidate, private', 'PRIVATE, No-Store'])(
+  'accepts the exact no-store directive in Pages header %s',
+  (value) => {
+    expect(hasPortalNoStoreV1(new Headers({ 'Cache-Control': value }))).toBe(true);
+  },
+);
+it.each(['', 'private', 'max-age=0, no-cache', 'x-no-store', 'no-store-x', 'no-store="field"'])(
+  'rejects missing or lookalike no-store directive %s',
+  (value) => {
+    expect(hasPortalNoStoreV1(new Headers({ 'Cache-Control': value }))).toBe(false);
+  },
+);
