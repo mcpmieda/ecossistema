@@ -216,64 +216,60 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="pa-year-road" ref={box}>
       {shape ? (
-        <svg
-          className="pa-year-road-map"
-          width={shape.width}
-          height={shape.height}
-          viewBox={`0 0 ${shape.width} ${shape.height}`}
-          aria-hidden="true"
-        >
-          {contoursV1(shape.width, shape.height).map((line) => (
-            <path key={line.slice(0, 24)} d={line} />
-          ))}
-        </svg>
-      ) : null}
-      {shape ? (
-        <svg
-          className="pa-year-road-svg"
-          width={GUTTER_V1}
-          height={shape.height}
-          viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
-          aria-hidden="true"
-        >
-          <defs>
-            <PineDefV1 id={pine} />
-          </defs>
-          <g className="pa-year-road-pines">
-            {pinesV1(shape.stops).map((tree) => (
-              <use
-                key={`${tree.x}-${tree.y.toFixed(1)}`}
-                href={`#${pine}`}
-                transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale})`}
-              />
+        <>
+          <svg
+            className="pa-year-road-map"
+            width={shape.width}
+            height={shape.height}
+            viewBox={`0 0 ${shape.width} ${shape.height}`}
+            aria-hidden="true"
+          >
+            {contoursV1(shape.width, shape.height).map((line) => (
+              <path key={line.slice(0, 24)} d={line} />
             ))}
-          </g>
-          <path ref={road} className="pa-year-road-trail" d={shape.d} />
-          <path className="pa-year-road-lane" d={shape.d} />
-        </svg>
-      ) : null}
-      {shape ? (
-        <div className="pa-year-road-ahead" style={{ height: shape.height }} aria-hidden="true">
-          <div ref={ahead}>
-            <svg
-              ref={aheadRoad}
-              width={GUTTER_V1}
-              height={shape.height}
-              viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
-            >
-              <path className="pa-year-road-base" d={shape.d} />
-              <path className="pa-year-road-lane" d={shape.d} />
-            </svg>
-          </div>
-        </div>
-      ) : null}
-      {shape ? (
-        <span ref={walker} className="pa-year-road-walker" aria-hidden="true">
-          <svg width="20" height="20" viewBox="-10 -10 20 20">
-            <circle r="7.5" />
-            <circle r="3" />
           </svg>
-        </span>
+          <svg
+            className="pa-year-road-svg"
+            width={GUTTER_V1}
+            height={shape.height}
+            viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
+            aria-hidden="true"
+          >
+            <defs>
+              <PineDefV1 id={pine} />
+            </defs>
+            <g className="pa-year-road-pines">
+              {pinesV1(shape.stops).map((tree) => (
+                <use
+                  key={`${tree.x}-${tree.y.toFixed(1)}`}
+                  href={`#${pine}`}
+                  transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale})`}
+                />
+              ))}
+            </g>
+            <path ref={road} className="pa-year-road-trail" d={shape.d} />
+            <path className="pa-year-road-lane" d={shape.d} />
+          </svg>
+          <div className="pa-year-road-ahead" style={{ height: shape.height }} aria-hidden="true">
+            <div ref={ahead}>
+              <svg
+                ref={aheadRoad}
+                width={GUTTER_V1}
+                height={shape.height}
+                viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
+              >
+                <path className="pa-year-road-base" d={shape.d} />
+                <path className="pa-year-road-lane" d={shape.d} />
+              </svg>
+            </div>
+          </div>
+          <span ref={walker} className="pa-year-road-walker" aria-hidden="true">
+            <svg width="20" height="20" viewBox="-10 -10 20 20">
+              <circle r="7.5" />
+              <circle r="3" />
+            </svg>
+          </span>
+        </>
       ) : null}
       {children}
     </div>
