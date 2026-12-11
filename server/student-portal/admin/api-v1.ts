@@ -252,11 +252,12 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
     }
   }
   /** The Auditoria reads only audit_event, which does not depend on the marks: it takes no year
-   * lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). Its snapshot is the
-   * one of the V2 reads; the audit context of withAuditSqlV1 is for writes only. */
+   * lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). The composition
+   * serves it through the audit wrapper, which has already queried when this starts: an isolation
+   * level can no longer be set here (25001), only the read-only mode, and one SELECT needs no more. */
   private readAudit(base: object, query: AdminQueryV1, actorId: string) {
     return this.sql.begin(async (tx) => {
-      await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+      await tx.unsafe('SET TRANSACTION READ ONLY');
       return adminResponseV1.parse({
         ...base,
         ...(await readAuditV1(tx, query, actorId, await authNowV1(tx), this.cursor)),
