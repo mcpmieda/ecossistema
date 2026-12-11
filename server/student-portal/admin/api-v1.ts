@@ -180,17 +180,8 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
             ...(await readAdminHealthV1(tx)),
           }),
         );
-      // The Auditoria reads only audit_event, which does not depend on the marks: it takes no year
-      // lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). Its snapshot is
-      // the one of the V2 reads; the audit context of withAuditSqlV1 is for writes only.
-      if (query.operation === 'audit' || query.operation === 'audit-detail')
-        return await this.sql.begin(async (tx) => {
-          await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-          return adminResponseV1.parse({
-            ...base,
-            ...(await readAuditV1(tx, query, context.actorId, await authNowV1(tx), this.cursor)),
-          });
-        });
+      if (['audit', 'audit-detail'].includes(query.operation))
+        return await this.readAudit(base, query, context.actorId);
       // The other reads share the year lock with each other and with family sign-ins, and wait
       // for a write in progress (lockAcademicYear). Only the link-closure preview (it writes)
       // keeps it whole.
@@ -258,6 +249,18 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         });
       return this.failure(context.requestId, state);
     }
+  }
+  /** The Auditoria reads only audit_event, which does not depend on the marks: it takes no year
+   * lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). Its snapshot is the
+   * one of the V2 reads; the audit context of withAuditSqlV1 is for writes only. */
+  private readAudit(base: object, query: AdminQueryV1, actorId: string) {
+    return this.sql.begin(async (tx) => {
+      await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+      return adminResponseV1.parse({
+        ...base,
+        ...(await readAuditV1(tx, query, actorId, await authNowV1(tx), this.cursor)),
+      });
+    });
   }
   private queryFieldsAllowed(query: AdminQueryV1) {
     if (query.operation === 'bulk-preview') return true;
