@@ -1196,10 +1196,10 @@ novo), `council/relational-council-v3` (códigos `above-limit` e `previous-counc
 `failed-previous-council`), novo `registrations/previous-council-v1`.
 
 **Consequências.**
-- Migrations autorizadas pelo responsável em 11/12/2026 para a publicação, nesta ordem:
-  `gradebook-simplified/0031` antes do deploy, `student-portal/0048` depois do deploy e
-  `gradebook-simplified/0032` por último. **Ainda não aplicadas.** Ligar a chave do conselho
-  anterior só depois da `0048`.
+- Migrations autorizadas pelo responsável em 11/12/2026 e aplicadas em produção, nesta ordem:
+  `gradebook-simplified/0031` antes do deploy (`20261211133156`), `student-portal/0048` depois do
+  deploy (`20261211133434`) e `gradebook-simplified/0032` por último (`20261211134405`). Ligar a
+  chave do conselho anterior só depois da `0048`.
 - **Volta atrás:** limite 0 e chave desligada desligam as regras sem deploy, com o código novo.
   Se o código for revertido, o limite volta a significar "qualquer disciplina reprova": devolver o
   limite a 2 antes. Desfazer a `0048` é reaplicar a função da `0045`, apagar a view
