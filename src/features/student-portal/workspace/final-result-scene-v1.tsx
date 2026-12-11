@@ -39,10 +39,12 @@ const FAR_POINTS_V1: PointV1[] = [
   [W + 40, 110],
 ];
 const FAR_V1 = close(smoothV1(FAR_POINTS_V1));
-const FAR_SNOW_V1 = [
-  [176, 82],
-  [232, 76],
-]
+const FAR_SNOW_V1 = (
+  [
+    [176, 82],
+    [232, 76],
+  ] as const
+)
   .map(
     ([x, y]) =>
       `M ${x} ${y - 0.5} L ${x + 8} ${y + 6} L ${x + 4} ${y + 5} L ${x + 1} ${y + 8} L ${x - 2} ${y + 5.5} L ${x - 5} ${y + 8} L ${x - 7} ${y + 5} Z`,
@@ -147,10 +149,10 @@ function FlagV1({
 export function ApprovalSceneV1({ kind }: Readonly<{ kind: ApprovalKindV1 }>) {
   const id = useId().replaceAll(':', '');
   const [px, py] = PEAK;
+  const trail = trailV1(kind);
   return (
     <svg
       className="pa-approval-scene"
-      data-kind={kind}
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMaxYMax meet"
       aria-hidden="true"
@@ -228,8 +230,8 @@ export function ApprovalSceneV1({ kind }: Readonly<{ kind: ApprovalKindV1 }>) {
         <path className="pa-approval-mount" d={MOUNT_V1} />
         <path d={MOUNT_LIGHT_V1} fill={`url(#${id}lit)`} />
         <path className="pa-approval-snow" d={SNOW_V1} />
-        <path className="pa-approval-trail" d={trailV1(kind)} pathLength={1} />
-        <path className="pa-approval-trail-lane" d={trailV1(kind)} />
+        <path className="pa-approval-trail" d={trail} pathLength={1} />
+        <path className="pa-approval-trail-lane" d={trail} />
         {kind === 'council' ? (
           <>
             <FlagV1 x={px - 19} y={py + 16} tall={17} tone="green" delay={1.9} />

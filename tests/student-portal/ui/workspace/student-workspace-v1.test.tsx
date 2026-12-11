@@ -517,6 +517,9 @@ describe('student portal grade workspace', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Em recuperação final')).toBeNull();
+    // Its summit: the climber beside the flag.
+    expect(document.querySelectorAll('.pa-approval-flag')).toHaveLength(1);
+    expect(document.querySelector('.pa-approval-climber')).not.toBeNull();
     unmount2();
 
     // A subject lost after the recovery says "Não aprovado".
@@ -526,18 +529,22 @@ describe('student portal grade workspace', () => {
     const { unmount: unmount3 } = render(<StudentPortalWorkspaceV1 data={data} />);
     expect(screen.getAllByText('Não aprovado').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Parabéns|confiança|Conseguiu/u)).toBeNull();
+    expect(document.querySelector('.pa-approval-scene')).toBeNull();
     unmount3();
 
-    // Each way of being approved has its own line.
     data.profile.result = 'approved';
     delete first!.annualSituation;
-    for (const [situation, line] of [
-      ['approved-direct', 'Conquista merecida. Parabéns!'],
-      ['approved-by-council', 'Ganhou um voto de confiança. Faça valer daqui pra frente!'],
+    // Each way of being approved has its own line, and its own summit: one flag, or the Council's
+    // three.
+    for (const [situation, line, flags] of [
+      ['approved-direct', 'Conquista merecida. Parabéns!', 1],
+      ['approved-by-council', 'Ganhou um voto de confiança. Faça valer daqui pra frente!', 3],
     ] as const) {
       data.profile.annualSituation = situation;
       const { unmount: next } = render(<StudentPortalWorkspaceV1 data={data} />);
       expect(screen.getByText(line)).toBeTruthy();
+      expect(document.querySelectorAll('.pa-approval-flag')).toHaveLength(flags);
+      expect(document.querySelector('.pa-approval-climber')).toBeNull();
       next();
     }
   });
