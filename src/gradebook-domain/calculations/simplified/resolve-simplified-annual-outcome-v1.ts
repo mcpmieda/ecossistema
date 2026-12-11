@@ -110,6 +110,48 @@ export function councilRecordV1(code: number | null): {
   return { decision: null, missingRecovery: undefined };
 }
 
+type OutcomeCountsV1 = Pick<
+  SimplifiedAnnualOutcomeV1,
+  'failedComponentCount' | 'approvedDirectComponentCount' | 'approvedAfterRecoveryComponentCount'
+>;
+
+/** A recovery still blank: EM RECUPERAÇÃO. Um N/C já decide o ano; quem foi aprovado no Conselho
+ * anterior não vai a voto, mas ainda pode passar na recuperação. */
+function recoveryOutcomeV1(
+  base: OutcomeCountsV1,
+  hasNoShow: boolean,
+  previousCouncilApproval: boolean,
+): SimplifiedAnnualOutcomeV1 {
+  const outcome = {
+    ...base,
+    state: 'recovery',
+    visibleResult: 'EM RECUPERAÇÃO',
+    councilEligibility: 'not-eligible',
+    reasons: ['component:recovery-pending'],
+  } as const;
+  if (hasNoShow) return outcome;
+  if (previousCouncilApproval) return { ...outcome, councilBlock: 'previous-council' };
+  return { ...outcome, councilEligibility: 'not-applicable' };
+}
+
+function approvedOutcomeV1(base: OutcomeCountsV1): SimplifiedAnnualOutcomeV1 {
+  if (base.approvedAfterRecoveryComponentCount > 0)
+    return {
+      ...base,
+      state: 'final',
+      visibleResult: 'APROVADO PELA RECUPERAÇÃO',
+      councilEligibility: 'not-applicable',
+      reasons: ['all-components-approved-after-recovery'],
+    };
+  return {
+    ...base,
+    state: 'final',
+    visibleResult: 'APROVADO DIRETO',
+    councilEligibility: 'not-applicable',
+    reasons: ['all-components-approved-direct'],
+  };
+}
+
 export function resolveSimplifiedAnnualOutcomeV1(
   input: SimplifiedAnnualOutcomeInputV1,
 ): SimplifiedAnnualOutcomeV1 {
@@ -175,21 +217,8 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (input.components.some((component) => component.classification === 'recovery-pending')) {
-    // Um N/C já decide o ano; quem foi aprovado no Conselho anterior não vai a voto, mas ainda pode
-    // passar na recuperação.
-    const settled = hasNoShow || input.previousCouncilApproval;
-    return {
-      ...base,
-      state: 'recovery',
-      visibleResult: 'EM RECUPERAÇÃO',
-      councilEligibility: settled ? 'not-eligible' : 'not-applicable',
-      ...(!hasNoShow && input.previousCouncilApproval
-        ? { councilBlock: 'previous-council' as const }
-        : {}),
-      reasons: ['component:recovery-pending'],
-    };
-  }
+  if (input.components.some((component) => component.classification === 'recovery-pending'))
+    return recoveryOutcomeV1(base, hasNoShow, input.previousCouncilApproval);
 
   if (hasNoShow) {
     return {
@@ -201,18 +230,7 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (failedComponentCount === 0) {
-    const afterRecovery = approvedAfterRecoveryComponentCount > 0;
-    return {
-      ...base,
-      state: 'final',
-      visibleResult: afterRecovery ? 'APROVADO PELA RECUPERAÇÃO' : 'APROVADO DIRETO',
-      councilEligibility: 'not-applicable',
-      reasons: [
-        afterRecovery ? 'all-components-approved-after-recovery' : 'all-components-approved-direct',
-      ],
-    };
-  }
+  if (failedComponentCount === 0) return approvedOutcomeV1(base);
 
   if (input.previousCouncilApproval) {
     return {
