@@ -64,6 +64,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/council-live': { methods: ['POST'], operation: 'write', bodyBytes: 96_000 },
   '/api/gradebook/council-live/socket': { methods: ['GET'], operation: 'read' },
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
+  '/api/gradebook/registrations': { methods: ['POST'], operation: 'write', bodyBytes: 1024 },
   '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
   // Small bodies are read for the one read operation ('status'); collections stay unread writes.
@@ -163,6 +164,7 @@ const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
   '/api/gradebook/council-workspace': ['classes', 'workspace'],
   [RECONCILIATION_ROUTE_V1]: RECONCILIATION_READ_OPERATIONS_V1,
   '/api/gradebook/assessment-names': ['read'],
+  '/api/gradebook/registrations': ['classes', 'students'],
   [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
   '/api/gradebook/year-reset': ['preview'],
   '/api/gradebook/frequency/v2': ['status'],

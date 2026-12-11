@@ -58,6 +58,7 @@ import {
   handleStudentRecordsRequestV1,
 } from '../server/gradebook/http/student-records-routes-v1';
 import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessment-names-routes-v1';
+import { handleRegistrationsRequestV1 } from '../server/gradebook/http/registrations-routes-v1';
 import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-preferences-routes-v1';
 import { handleYearResetRequestV1 } from '../server/gradebook/http/year-reset-routes-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
@@ -197,6 +198,9 @@ async function routeOfficialGradebookRequestV1(
 
   const assessmentNamesResponse = await handleAssessmentNamesRequestV1(request, env, afterCommit);
   if (assessmentNamesResponse) return assessmentNamesResponse;
+
+  const registrationsResponse = await handleRegistrationsRequestV1(request, env, afterCommit);
+  if (registrationsResponse) return registrationsResponse;
 
   const yearResetResponse = await handleYearResetRequestV1(request, env, afterCommit);
   if (yearResetResponse) return yearResetResponse;

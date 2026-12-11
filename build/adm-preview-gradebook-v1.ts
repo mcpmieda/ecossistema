@@ -85,6 +85,7 @@ type Handler = (
 
 const ROUTES = [
   ['assessment-names-routes-v1', 'handleAssessmentNamesRequestV1'],
+  ['registrations-routes-v1', 'handleRegistrationsRequestV1'],
   ['year-reset-routes-v1', 'handleYearResetRequestV1'],
   ['operational-workspace-routes-v1', 'handleOperationalWorkspaceRequestV1'],
   ['performance-routes-v1', 'handlePerformanceRequestV1'],
