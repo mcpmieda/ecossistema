@@ -1,11 +1,6 @@
 /* The named groups of the page are fieldsets, without the browser's frame; `:where` keeps this
    below each group's own rules. */
-fieldset:where(
-  .council-kpi-group,
-  .council-board,
-  .council-vote,
-  .council-vote__counter
-) {
+fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote__counter) {
   min-width: 0;
   margin: 0;
   padding: 0;
