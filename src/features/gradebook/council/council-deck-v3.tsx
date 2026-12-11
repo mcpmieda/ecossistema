@@ -43,8 +43,9 @@ const SITUATION_V3 = {
   3: ['Reprovado por falta', 'danger'],
 } as const;
 /** What the card and the queue say of a student out of the ordinary: the one shown only for
- * information (N/C in the sheet, or the regimento) and the one voted on with a recovery still to be
- * recorded. `reason`, when there is one, goes in small words under the seal of the year's end. */
+ * information (N/C in the sheet, the regimento, the year's limit or the previous Council) and the
+ * one voted on with a recovery still to be recorded. `reason`, when there is one, goes in small
+ * words under the seal of the year's end. */
 const NOTICE_V3 = {
   'failed-no-show': {
     situation: 'Reprovado',
@@ -63,6 +64,19 @@ const NOTICE_V3 = {
     tone: 'warning',
     reason: null,
     queue: 'Recuperação ainda não lançada',
+  },
+  // Its reason is always the count against the limit (situationV3).
+  'above-limit': {
+    situation: 'Reprovado',
+    tone: 'danger',
+    reason: null,
+    queue: 'Reprovado após recuperação',
+  },
+  'previous-council': {
+    situation: 'Reprovado',
+    tone: 'danger',
+    reason: 'Conselho anterior',
+    queue: 'Aprovado no conselho anterior',
   },
 } as const;
 const noticeV3 = (student: RelationalCouncilStudentV3) =>
@@ -244,10 +258,22 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     return { situation, tone, reason: null, queue: null };
   }
   const notice = noticeV3(student);
-  const regiment = student.eligibility.regiment;
+  const { regiment, aboveLimit } = student.eligibility;
   // The regimento says how far the year went: its recoveries against the year's limit.
   if (notice && regiment)
     return { ...notice, reason: `${regiment.count} recuperações (limite ${regiment.limit})` };
+  // The limit, likewise: the components below the minimum against the year's limit.
+  if (notice && aboveLimit) {
+    const reason = `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`;
+    return { ...notice, reason };
+  }
+  // Approved by the previous Council with a recovery still blank: it may still pass it.
+  if (
+    notice &&
+    student.eligibility.code === 'previous-council' &&
+    student.components.some((component) => component.result === 'recovery-pending')
+  )
+    return { ...notice, situation: 'Recuperação pendente', tone: 'warning' };
   return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 

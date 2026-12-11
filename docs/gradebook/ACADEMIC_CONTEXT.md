@@ -2,7 +2,7 @@
 
 ## Fonte atual
 
-Ano é explícito; não é inferido pelo relógio. `gradebook.ano_letivo` usa o próprio ano como chave, com `minimo_aprovacao` e `max_componentes_conselho`. Cadastro mestre, turmas, professores, disciplinas, pessoas e vínculos pertencem ao ano e são relacionados por chaves/FKs.
+Ano é explícito; não é inferido pelo relógio. `gradebook.ano_letivo` usa o próprio ano como chave, com `minimo_aprovacao`, `max_componentes_conselho` (0 desliga o limite), `max_recuperacoes_regimento` e `bloquear_conselho_anterior` (BN-DEC-070), editados em Banco de notas → Configurações. Cadastro mestre, turmas, professores, disciplinas, pessoas e vínculos pertencem ao ano e são relacionados por chaves/FKs.
 
 `aluno_id` não é matrícula interanual universal. Uma pessoa pode ter vários vínculos no mesmo ano; `FOI_PARA` não é vínculo corrente. Não unificar anos por nome nem reutilizar número para outra pessoa no mesmo vínculo.
 

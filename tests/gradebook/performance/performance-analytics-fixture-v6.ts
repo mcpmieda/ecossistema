@@ -76,6 +76,7 @@ export function performanceAnalyticsFixtureV6({
       state: 'in-progress',
       label: 'EM CURSO',
       councilEligibility: 'not-applicable',
+      councilBlock: null,
     },
     formalCouncilDecision: null,
     cells: values.map((projection) => performanceCellV2(projection, period, 'regular')),

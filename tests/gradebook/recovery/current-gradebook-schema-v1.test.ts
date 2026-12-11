@@ -20,7 +20,7 @@ describe('current Gradebook recovery catalog V1', () => {
   it('pins the current physical catalog measured by the native PostgreSQL gate', () => {
     expect(GRADEBOOK_CURRENT_CATALOG_V1).toEqual({
       tables: 20,
-      columns: 130,
+      columns: 131,
       constraints: 124,
       indexes: 42,
       foreignKeys: 35,
@@ -84,13 +84,17 @@ describe('current Gradebook recovery catalog V1', () => {
       'gradebook-simplified/0025_drop_granular_history_and_unused_indexes_v1.sql',
       'student-portal/0045_regiment_publication_v1.sql',
       'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql',
+      'student-portal/0048_previous_council_publication_v1.sql',
+      'gradebook-simplified/0032_drop_previous_council_history_v1.sql',
     ]);
     expect(GRADEBOOK_RECONCILIATION_TABLES_V1).toHaveLength(9);
     expect(new Set(GRADEBOOK_RECONCILIATION_TABLES_V1).size).toBe(9);
-    // 0025 drops the retired granular history after the Portal lineage that indexes it.
-    expect(GRADEBOOK_CANDIDATE_TABLES_V1).toHaveLength(20 - 2 + 1 + 9);
+    // 0025 drops the retired granular history after the Portal lineage that indexes it; 0032 the
+    // history of the previous Conselho (BN-DEC-070).
+    expect(GRADEBOOK_CANDIDATE_TABLES_V1).toHaveLength(20 - 3 + 1 + 9);
     expect(GRADEBOOK_CANDIDATE_TABLES_V1).not.toContain('nota_historico');
     expect(GRADEBOOK_CANDIDATE_TABLES_V1).not.toContain('instrumento_historico');
+    expect(GRADEBOOK_CANDIDATE_TABLES_V1).not.toContain('conselho_anterior_historico');
     for (const file of GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1) {
       expect(existsSync(join(root, 'migrations', file)), file).toBe(true);
     }

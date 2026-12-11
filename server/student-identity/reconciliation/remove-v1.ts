@@ -25,7 +25,6 @@ const BY_STUDENT_ID_V1 = [
   'gradebook.fechamento',
   'gradebook.fechamento_historico',
   'gradebook.conselho_decisao',
-  'gradebook.conselho_anterior_historico',
   'gradebook.conselho_votacao',
 ] as const;
 const BY_STUDENT_UID_V1: readonly (readonly [string, string])[] = [
@@ -67,8 +66,9 @@ export async function removableStudentV1(
      WHERE a.ano=$1 AND a.student_uid=$2::uuid`,
     [year, studentUid],
   );
-  // No student, or a previous year's council decision (a real student).
-  if (student?.conselho_anterior !== null) return null;
+  // Sem aluno, ou aluno aprovado pelo Conselho do ano anterior (aluno real). One marked "Não
+  // aprovado" may still be a student entered by mistake (BN-DEC-070).
+  if (!student || boolV1(student.conselho_anterior)) return null;
   const relations = [
     ...BY_STUDENT_ID_V1,
     ...BY_STUDENT_UID_V1.map(([relation]) => relation),

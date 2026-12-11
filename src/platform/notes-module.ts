@@ -77,6 +77,12 @@ export const notesSections: NotesSection[] = [
     href: reconciliationHrefV1,
   },
   {
+    id: 'registrations',
+    label: 'Cadastros',
+    description: 'Cadastrar quem foi aprovado no Conselho do ano anterior.',
+    href: notesAreaHref('registrations'),
+  },
+  {
     id: 'settings',
     label: 'Configurações',
     description: 'Administrar o ciclo de vida dos anos letivos do Banco de Notas.',
@@ -90,5 +96,7 @@ export function notesSectionCapabilityV1(sectionId: string): PlatformCapability 
   if (sectionId === defaultNotesSectionId || sectionId === 'audit' || sectionId === 'onedrive')
     return 'area.importacao';
   if (sectionId === 'reconciliation') return 'area.painel-do-aluno';
-  return sectionId === 'settings' ? 'gradebook.persistence.admin' : 'area.desempenho';
+  return sectionId === 'settings' || sectionId === 'registrations'
+    ? 'gradebook.persistence.admin'
+    : 'area.desempenho';
 }

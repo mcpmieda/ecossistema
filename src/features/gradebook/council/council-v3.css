@@ -1,74 +1,19 @@
 /* The named groups of the page are fieldsets, without the browser's frame; `:where` keeps this
    below each group's own rules. */
-fieldset:where(
-  .council-classes,
-  .council-kpi-group,
-  .council-board,
-  .council-vote,
-  .council-vote__counter
-) {
+fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote__counter) {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-/* The classes of the Conselho, at the top of the card at the right: small buttons of one width,
-   in rows; the class at the left of its button, where it stands at the right. A long code takes
-   two places. */
-.council-classes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr));
-  gap: 0.3rem;
-}
-
-.council-side > .council-classes {
+/* The classes of the Conselho (class-buttons-v1), at the top of the card at the right. */
+.council-side > .class-buttons {
   padding: var(--council-side-inset);
 }
 
-.council-class {
-  display: flex;
-  min-width: 0;
-  min-height: 1.85rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.2rem;
-  padding: 0 0.4rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  color: inherit;
-  cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: 600;
-  transition:
-    border-color 160ms var(--platform-ease),
-    background-color 160ms var(--platform-ease),
-    box-shadow 160ms var(--platform-ease);
-}
-
-.council-class[data-long] {
-  grid-column: span 2;
-}
-
-.council-class__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.council-class:hover {
-  border-color: color-mix(in oklab, var(--accent) 30%, var(--separator));
-}
-
-.council-class[data-selected='true'] {
-  border-color: color-mix(in oklab, var(--accent) 55%, var(--separator));
-  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 12%, transparent);
-}
-
 /* A class begun and left with students still to decide blinks until it is finished. */
-.council-class[data-unfinished] {
+.class-button[data-state='unfinished'] {
   border-color: color-mix(in oklab, var(--warning) 60%, var(--separator));
   animation: council-class-unfinished 1.4s ease-in-out infinite;
 }
@@ -81,20 +26,10 @@ fieldset:where(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-class[data-unfinished] {
+  .class-button[data-state='unfinished'] {
     animation: none;
     background: color-mix(in oklab, var(--warning) 14%, var(--surface));
   }
-}
-
-.council-class:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.council-class:disabled {
-  cursor: default;
-  opacity: 0.6;
 }
 
 /* Where each class stands, inside its button: how many are still to decide, or a check once
@@ -1138,8 +1073,7 @@ fieldset:where(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-queue-card,
-  .council-class {
+  .council-queue-card {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 

@@ -48,13 +48,14 @@ const defaultFrequencyClient = createStudentFrequencyClientV2();
 const defaultScheduleClient = createStudentScheduleClientV1();
 const defaultIncidentsClient = createStudentIncidentsClientV1();
 
-const outcome = {
-  'in-progress': { label: 'Em curso', color: 'default' },
+/** The year's result beside the seals; "Em curso" and an ASSISTIDO student (not-applicable) show none. */
+const OUTCOME_CHIPS_V1: Partial<
+  Record<SelfResponseV1['profile']['result'], { label: string; color: 'success' | 'danger' }>
+> = {
   approved: { label: 'Aprovado', color: 'success' },
   failed: { label: 'Reprovado', color: 'danger' },
   'failed-attendance': { label: 'Reprovado por falta', color: 'danger' },
-  'not-applicable': { label: 'Não se aplica', color: 'default' },
-} as const;
+};
 
 export interface StudentShellPropsV1 {
   children: ReactNode;
@@ -207,10 +208,7 @@ export function StudentProfileV1({
   const heading = useId();
   const [failedSrc, setFailedSrc] = useState<string>();
   const photo = portraitSrc && portraitSrc !== failedSrc ? portraitSrc : undefined;
-  const status =
-    profile.academicState === 'assisted'
-      ? { label: 'ASSISTIDO', color: 'accent' as const }
-      : outcome[profile.result];
+  const status = OUTCOME_CHIPS_V1[profile.result];
 
   return (
     <header
@@ -269,11 +267,9 @@ export function StudentProfileV1({
               </p>
             </div>
 
-            {/* "Em curso" is not shown: it tells the student nothing.
-                An official status (Aprovado, Em recuperação…) still is, after the seals. */}
             <div className="pa-profile-meta">
               <SealCountV1 count={seals} />
-              {status.label !== outcome['in-progress'].label ? (
+              {status ? (
                 <Chip size="sm" variant="soft" color={status.color}>
                   {status.label}
                 </Chip>

@@ -42,6 +42,7 @@ beforeAll(async () => {
     '0027_council_recovery_records_v1.sql',
     '0028_council_unused_v1.sql',
     '0029_regiment_recoveries_v1.sql',
+    '0031_council_rules_v1.sql',
   ])
     await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
   await installResetSchemaFixtureV1(pg);
@@ -436,6 +437,96 @@ describe('relational Council V3 lifecycle', () => {
       );
     } finally {
       await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=0 WHERE ano=2026');
+    }
+  });
+
+  it("takes notice, without counting nor voting, of a student above the year's limit (BN-DEC-070)", async () => {
+    // Student 8 takes both recoveries of 6C and fails both components: two below the minimum.
+    await pg.exec(`UPDATE gradebook.fechamento SET rec_nc_mask=0,rec1=10000 WHERE oferta_id=13 AND aluno_id=8;
+      INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask,u_fonte)
+      VALUES (12,8,10000,10000,10000,0,30000)`);
+    const code = async (limit: number) => {
+      await pg.exec(
+        `UPDATE gradebook.ano_letivo SET max_componentes_conselho=${limit} WHERE ano=2026`,
+      );
+      return (await readWorkspace(12)).students[0]?.eligibility;
+    };
+    try {
+      expect(await code(1)).toEqual({
+        eligible: false,
+        code: 'above-limit',
+        failedComponentCount: 2,
+        aboveLimit: { count: 2, limit: 1 },
+      });
+      expect((await readWorkspace(12)).summary).toMatchObject({ pending: 0, forInformation: 1 });
+      const service = createRelationalCouncilV3(database, ACTOR);
+      await service.execute(request('open', { classId: 12 }));
+      expect(
+        await service.execute(
+          request('vote', { classId: 12, studentId: 8, approve: 1, reject: 0 }),
+        ),
+      ).toEqual(INVALID);
+      expect(
+        await service.execute(request('reason', { classId: 12, studentId: 8, reason: 'no-show' })),
+      ).toEqual(INVALID);
+      // Within the limit, and with the limit off (0), the Conselho deliberates on the student.
+      expect(await code(2)).toMatchObject({ eligible: true, code: 'eligible' });
+      expect(await code(0)).toMatchObject({ eligible: true, code: 'eligible' });
+    } finally {
+      await pg.exec(`UPDATE gradebook.ano_letivo SET max_componentes_conselho=2 WHERE ano=2026;
+        DELETE FROM gradebook.fechamento WHERE oferta_id=12 AND aluno_id=8;
+        UPDATE gradebook.fechamento SET rec_nc_mask=1,rec1=NULL WHERE oferta_id=13 AND aluno_id=8;
+        DELETE FROM gradebook.conselho_sessao WHERE turma_id=12;
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
+    }
+  });
+
+  it('takes notice of a student approved by the previous Conselho, while the year rule is on (BN-DEC-070)', async () => {
+    await pg.query(
+      'UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por=$1 WHERE id IN (1,6)',
+      [ACTOR],
+    );
+    const service = createRelationalCouncilV3(database, ACTOR);
+    try {
+      // The marks alone change nothing while the rule is off.
+      expect((await readWorkspace(10)).students[0]?.eligibility.code).toBe('eligible');
+      await pg.exec(
+        'UPDATE gradebook.ano_letivo SET bloquear_conselho_anterior=true WHERE ano=2026',
+      );
+      // One component below the minimum, nothing left to record: failed, only for notice.
+      const decided = await readWorkspace(10);
+      expect(decided.students.map((item) => [item.id, item.eligibility])).toEqual([
+        [1, { eligible: false, code: 'previous-council', failedComponentCount: 1 }],
+      ]);
+      expect(decided.summary).toMatchObject({ pending: 0, decided: 0, forInformation: 1 });
+      // A blank recovery still to come: still for notice, no vote, but the Conselho may record N/C.
+      const pending = await readWorkspace(11);
+      expect(pending.students.find((item) => item.id === 6)?.eligibility).toEqual({
+        eligible: false,
+        code: 'previous-council',
+        failedComponentCount: 0,
+      });
+      await service.execute(request('open', { classId: 11 }));
+      expect(
+        await service.execute(
+          request('vote', { classId: 11, studentId: 6, approve: 1, reject: 0 }),
+        ),
+      ).toEqual(INVALID);
+      expect(
+        await service.execute(request('reason', { classId: 11, studentId: 6, reason: 'absence' })),
+      ).toEqual(INVALID);
+      expect(
+        await service.execute(request('reason', { classId: 11, studentId: 6, reason: 'no-show' })),
+      ).toMatchObject({ state: 'ready', operation: 'reason' });
+      // Recorded as missed, the N/C rule takes over.
+      expect(
+        (await readWorkspace(11)).students.find((item) => item.id === 6)?.eligibility.code,
+      ).toBe('failed-no-show');
+    } finally {
+      await pg.exec(`UPDATE gradebook.ano_letivo SET bloquear_conselho_anterior=false WHERE ano=2026;
+        UPDATE gradebook.aluno SET conselho_anterior=NULL,conselho_anterior_por=NULL WHERE id IN (1,6);
+        DELETE FROM gradebook.conselho_sessao WHERE turma_id IN (10,11);
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
     }
   });
 

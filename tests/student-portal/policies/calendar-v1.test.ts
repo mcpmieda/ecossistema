@@ -289,6 +289,21 @@ describe('calendar and session policy', () => {
     );
     expect(situations(councilReleased)).toEqual(['approved-by-council', 'not-approved']);
     expect(councilReleased.profile.result).toBe('approved');
+    // Failed by the previous Conselho (BN-DEC-070): EM RECUPERAÇÃO until the release, as the other
+    // results of the Conselho.
+    const previous = {
+      ...projection('failed-previous-council', 'not-approved'),
+      profile: {
+        ...projection('failed-previous-council', 'not-approved').profile,
+        result: 'failed' as const,
+      },
+    };
+    expect(
+      situations(applyPublishedVisibilityV1(previous, withT3(withFinal), afterT3, true)),
+    ).toEqual(['in-recovery', 'recovery-pending']);
+    expect(
+      situations(applyPublishedVisibilityV1(previous, withT3(withFinal), afterFinal, true)),
+    ).toEqual(['failed-previous-council', 'not-approved']);
     // Off unless a scope turns it on (owner, 08/12/2026): nothing until the final disclosure.
     expect(situations(applyPublishedVisibilityV1(recovery, value(), afterT3, false))).toEqual([
       undefined,

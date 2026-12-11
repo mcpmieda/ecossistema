@@ -115,6 +115,7 @@ export const selfResponseV1 = z
             'approved-special',
             'approved-by-council',
             'failed-after-recovery',
+            'failed-previous-council',
             'failed-no-show',
             'failed-repeat',
             'failed-by-council',

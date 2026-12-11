@@ -209,6 +209,54 @@ describe('official academic snapshot and self allowlist', () => {
       expect(read(regiment).profile.annualSituation).not.toBe('failed-repeat');
   });
 
+  it('fails a student approved by the previous Conselho only when the edition carries the rule (BN-DEC-070)', async () => {
+    // Zero in every applicable recovery: two components lost, within the limit of 2, and approved
+    // by the Conselho.
+    await pg.exec('UPDATE gradebook.fechamento SET rec1=0,rec2=0,rec3=0 WHERE aluno_id=910001');
+    await pg.exec(
+      "INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,1,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111')",
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const read = (extra: Record<string, unknown>) =>
+      new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(link, revision, {
+        ...row!,
+        ...extra,
+      })!.student.profile;
+    // An edition prepared before 0048 carries no field: the rule is off and the decision counts.
+    const { previous_council: _absent, ...before0048 } = row!;
+    expect(
+      new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(link, revision, before0048)!
+        .student.profile,
+    ).toMatchObject({ result: 'approved', annualSituation: 'approved-by-council' });
+    expect(read({ previous_council: false })).toMatchObject({
+      annualSituation: 'approved-by-council',
+    });
+    expect(read({ previous_council: true })).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-previous-council',
+    });
+  });
+
+  it('releases the result of a student above the limit even when the sheet total disagrees (BN-DEC-070)', async () => {
+    // Every term and the year's total in the sheet, so only the limit decides the release.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET am2_fonte=0,rec1=0,rec2=0,rec3=0,u_fonte=12345 WHERE aluno_id=910001',
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const read = (limit: number) =>
+      new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(link, revision, {
+        ...row!,
+        max_council_components: limit,
+      })!;
+    const above = read(1);
+    expect(above.student.profile.annualSituation).toBe('failed-after-recovery');
+    expect(above.finalAuthority.global).toBe(true);
+    // Within the limit the Conselho decides, and the sheet's total must agree to release it.
+    const within = read(2);
+    expect(within.student.profile.annualSituation).toBe('in-recovery');
+    expect(within.finalAuthority.global).toBe(false);
+  });
+
   it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {
     // Recovery still pending: the Council votes on that student too, so its decision shows.
     await pg.exec(

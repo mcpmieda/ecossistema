@@ -73,6 +73,11 @@ const adminOnlyCalls: CallV1[] = [
   ['/api/platform/settings/session', 'GET'],
   ['/api/platform/settings/session', 'POST', { durationHours: 8 }],
   ['/api/gradebook/assessment-names', 'POST', { contractVersion: 1, year: 2026 }],
+  [
+    '/api/gradebook/registrations',
+    'POST',
+    { contractVersion: 1, operation: 'classes', year: 2026 },
+  ],
   ['/api/gradebook/year-reset', 'POST', { contractVersion: 1, year: 2026 }],
 ];
 

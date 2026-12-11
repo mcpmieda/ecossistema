@@ -55,3 +55,8 @@ Contrato `shared/gradebook-contracts/student-portal/academic-presentation-v1.ts`
 ### Observações granulares e nomes — #817
 
 `canonical-import-v9` identifica as observações; o pipeline transacional da importação é o mesmo. `nota.valor NULL` observado e `notDone` opcional atravessam Desempenho V2/V3, Portal acadêmico/publicação/Self. `assessmentLabelV1` é o único resolvedor de AV1/AV2 por ano/trimestre, reaproveitado pelos mesmos consumidores. O editor de nomes usa a coordenação/revisão anual e a invalidação compartilhada.
+
+### Regras do Conselho por ano — BN-DEC-070
+
+`settings/assessment-names-v1` passa a ler e gravar o limite de disciplinas (`councilLimit`) e a chave do conselho anterior (`previousCouncilRule`); o produtor é `server/gradebook/application/settings/assessment-names-v1.ts`, que republica o Portal inteiro. O contrato novo `registrations/previous-council-v1` (rota `/api/gradebook/registrations`, só administrador) lê as turmas e grava a marcação de cada aluno, republicando só aquele aluno. Consumidores do resultado: o núcleo `resolveSimplifiedAnnualOutcomeV1` dá `councilBlock` a `relational-performance-v2` (Desempenho, Ficha, Boletim), ao serviço do Conselho (`relational-council-v3`, códigos `above-limit` e `previous-council`) e ao leitor do Portal, que recebe a marcação pela view `student_portal.academic_previous_council_v1` (`0048`) e mostra `failed-previous-council`.
+

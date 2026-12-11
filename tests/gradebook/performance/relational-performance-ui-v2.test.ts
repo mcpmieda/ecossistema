@@ -58,6 +58,7 @@ const row = {
     state: 'in-progress',
     label: 'EM CURSO',
     councilEligibility: 'not-applicable',
+    councilBlock: null,
   },
   formalCouncilDecision: null,
   cells: [cell],

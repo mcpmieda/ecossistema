@@ -33,11 +33,13 @@ function resolve(input: {
   readonly status?: SimplifiedEnrollmentStatusV1;
   readonly components?: readonly SimplifiedComponentRecoveryOutcomeV1[];
   readonly maxCouncilComponents?: number;
+  readonly previousCouncilApproval?: boolean;
 }) {
   return resolveSimplifiedAnnualOutcomeV1({
     status: input.status ?? null,
     components: input.components ?? [],
     maxCouncilComponents: input.maxCouncilComponents ?? 2,
+    previousCouncilApproval: input.previousCouncilApproval ?? false,
   });
 }
 
@@ -171,18 +173,12 @@ describe('simplified annual outcome v1', () => {
     });
     expect(pending.state).toBe('recovery');
     expect(effectiveCouncilDecisionV1(pending, 1)).toBe(1);
-    // A recovery still to come takes back neither an N/C nor the components above the limit.
-    for (const settled of [
-      [component('recovery-pending'), component('failed-no-show')],
-      [
-        component('recovery-pending'),
-        ...Array.from({ length: 3 }, () => component('not-approved')),
-      ],
-    ]) {
-      const annual = resolve({ components: settled });
-      expect(annual).toMatchObject({ state: 'recovery', councilEligibility: 'not-eligible' });
-      expect(effectiveCouncilDecisionV1(annual, 1)).toBeNull();
-    }
+    // A recovery still to come takes back no N/C.
+    const settled = resolve({
+      components: [component('recovery-pending'), component('failed-no-show')],
+    });
+    expect(settled).toMatchObject({ state: 'recovery', councilEligibility: 'not-eligible' });
+    expect(effectiveCouncilDecisionV1(settled, 1)).toBeNull();
   });
 
   it('splits what the Council recorded into a decision or a blank recovery for the calculation', () => {
@@ -194,5 +190,171 @@ describe('simplified annual outcome v1', () => {
       { decision: null, missingRecovery: 'NC' },
       { decision: null, missingRecovery: undefined },
     ]);
+  });
+
+  // BN-DEC-070: the decision table of the specification, row by row (invented data).
+  describe('council rules decision table (BN-DEC-070)', () => {
+    const nap = () => component('not-approved');
+    const pend = () => component('recovery-pending');
+    const nc = () => component('failed-no-show');
+    const rr = () => component('failed-repeat');
+    const dir = () => component('approved-direct');
+    const rec = () => component('approved-after-recovery');
+    const aboveLimit = {
+      state: 'final',
+      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
+      councilEligibility: 'not-eligible',
+      councilBlock: 'above-limit',
+    } as const;
+    const previousFinal = {
+      state: 'final',
+      visibleResult: 'REPROVADO PELO CONSELHO ANTERIOR',
+      councilEligibility: 'not-eligible',
+      councilBlock: 'previous-council',
+    } as const;
+    const previousPending = {
+      state: 'recovery',
+      visibleResult: 'EM RECUPERAÇÃO',
+      councilEligibility: 'not-eligible',
+      councilBlock: 'previous-council',
+    } as const;
+
+    it('1: above the limit with a recovery still blank fails at once', () => {
+      expect(resolve({ components: [nap(), nap(), nap(), pend()] })).toMatchObject(aboveLimit);
+    });
+    it('2: above the limit fails', () => {
+      expect(resolve({ components: [nap(), nap(), nap()] })).toMatchObject(aboveLimit);
+    });
+    it('3: an N/C keeps the N/C rule above the limit', () => {
+      const annual = resolve({ components: [nap(), nap(), nap(), pend(), nc()] });
+      expect(annual).toMatchObject({
+        state: 'recovery',
+        visibleResult: 'EM RECUPERAÇÃO',
+        councilEligibility: 'not-eligible',
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('4: limit 0 sends any number of failed components to the Council', () => {
+      const annual = resolve({
+        components: Array.from({ length: 5 }, nap),
+        maxCouncilComponents: 0,
+      });
+      expect(annual).toMatchObject({
+        state: 'council-eligible',
+        visibleResult: null,
+        councilEligibility: 'eligible',
+        reasons: ['failed-components:5:council-limit-off'],
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('5: limit 0 with a recovery still blank waits for it', () => {
+      const annual = resolve({ components: [nap(), pend()], maxCouncilComponents: 0 });
+      expect(annual).toMatchObject({
+        state: 'recovery',
+        visibleResult: 'EM RECUPERAÇÃO',
+        councilEligibility: 'not-applicable',
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('6: within the limit goes to the Council', () => {
+      const annual = resolve({ components: [nap(), nap()] });
+      expect(annual).toMatchObject({
+        state: 'council-eligible',
+        visibleResult: null,
+        councilEligibility: 'eligible',
+        reasons: ['failed-components:2:within-council-limit:2'],
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('7: approved by the previous Council, within the limit, fails', () => {
+      expect(resolve({ components: [nap(), nap()], previousCouncilApproval: true })).toMatchObject({
+        ...previousFinal,
+        reasons: ['previous-council'],
+      });
+    });
+    it('8: approved by the previous Council with a recovery still blank waits, out of the vote', () => {
+      expect(resolve({ components: [nap(), pend()], previousCouncilApproval: true })).toMatchObject(
+        previousPending,
+      );
+    });
+    it('9: an N/C prevails over the previous Council', () => {
+      const annual = resolve({
+        components: [nap(), pend(), nc()],
+        previousCouncilApproval: true,
+      });
+      expect(annual).toMatchObject({
+        state: 'recovery',
+        visibleResult: 'EM RECUPERAÇÃO',
+        councilEligibility: 'not-eligible',
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('10: approved by the previous Council can still pass the recovery', () => {
+      const annual = resolve({ components: [rec(), dir()], previousCouncilApproval: true });
+      expect(annual).toMatchObject({
+        state: 'final',
+        visibleResult: 'APROVADO PELA RECUPERAÇÃO',
+        councilEligibility: 'not-applicable',
+      });
+      expect(annual.councilBlock).toBeUndefined();
+    });
+    it('11: the limit comes before the previous Council', () => {
+      expect(
+        resolve({ components: [nap(), nap(), nap()], previousCouncilApproval: true }),
+      ).toMatchObject(aboveLimit);
+    });
+    it('12: the regimento comes first, whatever the limit', () => {
+      for (const maxCouncilComponents of [0, 2]) {
+        const annual = resolve({
+          components: [rr(), nap()],
+          maxCouncilComponents,
+          previousCouncilApproval: true,
+        });
+        expect(annual).toMatchObject({
+          state: 'final',
+          visibleResult: 'REPROVADO PELO REGIMENTO',
+          councilEligibility: 'not-eligible',
+        });
+        expect(annual.councilBlock).toBeUndefined();
+      }
+    });
+    it('13: the enrolment status comes first, whatever the limit', () => {
+      for (const maxCouncilComponents of [0, 2]) {
+        const annual = resolve({
+          status: 3,
+          components: [nap()],
+          maxCouncilComponents,
+          previousCouncilApproval: true,
+        });
+        expect(annual).toMatchObject({
+          state: 'final',
+          visibleResult: 'DESISTENTE',
+          councilEligibility: 'not-applicable',
+        });
+        expect(annual.councilBlock).toBeUndefined();
+      }
+    });
+    it('14: limit 0 and approved by the previous Council fails', () => {
+      expect(
+        resolve({
+          components: [nap(), nap()],
+          maxCouncilComponents: 0,
+          previousCouncilApproval: true,
+        }),
+      ).toMatchObject(previousFinal);
+    });
+    it('15: approved by the previous Council with only a blank recovery waits, out of the vote', () => {
+      expect(resolve({ components: [dir(), pend()], previousCouncilApproval: true })).toMatchObject(
+        previousPending,
+      );
+    });
+    it('honours a recorded decision only where the Council still deliberates', () => {
+      const row = (components: SimplifiedComponentRecoveryOutcomeV1[], previous: boolean) =>
+        resolve({ components, previousCouncilApproval: previous });
+      expect(effectiveCouncilDecisionV1(row([nap(), nap()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(row([nap(), pend()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(row([dir(), pend()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(row([nap(), nap()], false), 1)).toBe(1);
+    });
   });
 });

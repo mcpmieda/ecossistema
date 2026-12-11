@@ -152,6 +152,7 @@ const annual = z
     state: z.enum(['no-result', 'in-progress', 'recovery', 'final', 'council-eligible']),
     label: z.enum(SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1).nullable(),
     councilEligibility: z.enum(['not-applicable', 'eligible', 'not-eligible']),
+    councilBlock: z.enum(['above-limit', 'previous-council']).nullable(),
   })
   .strict();
 const formalDecision = z

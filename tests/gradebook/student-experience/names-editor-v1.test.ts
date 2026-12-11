@@ -19,6 +19,8 @@ const ready = (
   version,
   names,
   regimentLimit: 18,
+  councilLimit: 2,
+  previousCouncilRule: false,
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;

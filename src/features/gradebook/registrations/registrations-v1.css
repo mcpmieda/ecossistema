@@ -1,0 +1,61 @@
+/* Cadastros: the classes at the left, the students of the one open at the right. */
+.registrations {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* The colour of a class says how much of it is registered. */
+.registrations .class-button[data-state='complete'] {
+  border-color: color-mix(in oklab, var(--success) 60%, var(--separator));
+  background: color-mix(in oklab, var(--success) 14%, var(--surface));
+}
+
+.registrations .class-button[data-state='partial'] {
+  border-color: color-mix(in oklab, var(--warning) 60%, var(--separator));
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+}
+
+.registrations .class-button[data-state='none'] {
+  border-color: color-mix(in oklab, var(--danger) 60%, var(--separator));
+  background: color-mix(in oklab, var(--danger) 12%, var(--surface));
+}
+
+.registrations__students {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.registrations__student {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.registrations__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .registrations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .registrations__student {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .registrations__student > :last-child {
+    grid-column: 1 / -1;
+  }
+}

@@ -136,6 +136,7 @@ function makeRow(
   projections: readonly PerformanceProjectionV2[],
   request: Exclude<PerformanceRequestV2, { operation: 'classes' }>,
   maxCouncilComponents: number,
+  previousCouncilRule: boolean,
 ): PerformanceRowV2 {
   const info = student(source);
   const completeDefinitions = projections.every((value) => value.recovery !== null);
@@ -147,6 +148,9 @@ function makeRow(
           status: info.status,
           components: projections.flatMap((value) => (value.recovery ? [value.recovery] : [])),
           maxCouncilComponents,
+          previousCouncilApproval:
+            previousCouncilRule &&
+            (source.conselho_anterior === true || source.conselho_anterior === 1),
         })
       : null;
   const decision = effectiveCouncilDecisionV1(
@@ -160,6 +164,7 @@ function makeRow(
           state: annual.state,
           label: annual.visibleResult,
           councilEligibility: annual.councilEligibility,
+          councilBlock: annual.councilBlock ?? null,
         }
       : null,
     formalCouncilDecision:
@@ -237,7 +242,7 @@ async function readStudentsV2(
   const studentsLimit = studentsQuery.param(PERFORMANCE_LIMITS_V2.students + 1);
   return all(
     db,
-    `SELECT a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao
+    `SELECT a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao,a.conselho_anterior
     FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id AND a.ano=v.ano
     LEFT JOIN gradebook.student_presentation_v1 presentation ON presentation.student_id=a.id AND presentation.academic_year=a.ano
@@ -416,6 +421,7 @@ export async function readRelationalPerformanceV2(
     `SELECT ano, minimo_aprovacao, max_componentes_conselho,
     COALESCE(to_jsonb(y)->'nomes_avaliacoes','{}'::jsonb) AS assessment_names,
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
+    COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
     FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(request.year)}`,
     yearQuery.values,
@@ -433,6 +439,9 @@ export async function readRelationalPerformanceV2(
     },
     readAt: text(year.read_at),
   } as const;
+  // Not in common.context: that schema is strict and goes in every answer.
+  const previousCouncilRule =
+    year.previous_council_rule === true || year.previous_council_rule === 1;
   if (request.operation === 'classes') return readClassesV2(db, request, common);
   const classQuery = parameters();
   const classYearParam = classQuery.param(request.year);
@@ -518,7 +527,13 @@ export async function readRelationalPerformanceV2(
       ...selected,
       operation: 'student-detail',
       offers,
-      row: makeRow(students[0]!, projections, request, common.context.maxCouncilComponents),
+      row: makeRow(
+        students[0]!,
+        projections,
+        request,
+        common.context.maxCouncilComponents,
+        previousCouncilRule,
+      ),
       trajectory: projections.map((value) => ({
         offerId: value.offerId,
         terms: [
@@ -538,6 +553,7 @@ export async function readRelationalPerformanceV2(
       projections.get(integer(value.id))!,
       request,
       common.context.maxCouncilComponents,
+      previousCouncilRule,
     ),
   );
   const statusRows = allRows.filter((value) => request.statuses.includes(value.student.status));

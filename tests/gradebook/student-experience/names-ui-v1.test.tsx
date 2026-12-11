@@ -26,6 +26,8 @@ const ready = (year = 2026, version = 0, names = {}) => ({
   version,
   names,
   regimentLimit: 18,
+  councilLimit: 2,
+  previousCouncilRule: false,
 });
 afterEach(() => {
   cleanup();

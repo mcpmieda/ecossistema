@@ -77,7 +77,7 @@ const RECORDS: StudentRecordsResponseV1 = {
   schoolDays: 200,
   students: [
     student(1, 'ALUNO SINTETICO UM', 'APROVADO DIRETO', 60000),
-    student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO', 30000),
+    student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO PELO CONSELHO ANTERIOR', 30000),
     student(3, 'ALUNO SINTETICO TRES', 'REPROVADO APÓS RECUPERAÇÃO', 40000),
   ],
 };
@@ -149,7 +149,8 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
     'III trimestre2440Total60100',
   );
 
-  // Only the situations some student has are offered; the two ways of failing count together.
+  // Only the situations some student has are offered; the ways of failing count together, the
+  // previous Conselho's included (BN-DEC-070).
   const situations = screen.getByRole('group', { name: 'Situação' });
   expect(
     within(situations)

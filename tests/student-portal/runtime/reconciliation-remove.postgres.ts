@@ -174,6 +174,23 @@ it('opening the photo editor does not keep the student; a saved or pending photo
   expect(await removable(720001)).toBe(true);
 });
 
+it('a student marked approved by the previous Conselho stays; one marked not approved may go (BN-DEC-070)', async () => {
+  const mark = (value: boolean | null) =>
+    owner.unsafe(
+      'UPDATE gradebook.aluno SET conselho_anterior=$1,conselho_anterior_por=CASE WHEN $1::boolean IS NULL THEN NULL ELSE $2::uuid END WHERE id=720001',
+      [value, actor],
+    );
+  try {
+    await mark(false);
+    expect(await removable(720001)).toBe(true);
+    await mark(true);
+    expect(await removable(720001)).toBe(false);
+  } finally {
+    await mark(null);
+  }
+  expect(await removable(720001)).toBe(true);
+});
+
 it('a student with a grade is never removed', async () => {
   const response = await service.execute(await removal(720002));
   expect(response).toMatchObject({

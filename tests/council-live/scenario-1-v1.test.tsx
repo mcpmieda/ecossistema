@@ -289,8 +289,8 @@ describe('Zerar turma no meio da votação', () => {
         createElement(GradebookYearProvider, null, createElement(RelationalCouncilPageV3)),
       ),
     );
-    await until(() => [...host.querySelectorAll('button.council-class')].length > 0);
-    await press(host.querySelector<HTMLButtonElement>('button.council-class'));
+    await until(() => [...host.querySelectorAll('button.class-button')].length > 0);
+    await press(host.querySelector<HTMLButtonElement>('button.class-button'));
     // The room goes on: the class's meeting opens by itself and the first student goes to the phones.
     await until(() => sent('open').length === 1 && db.session === 'open');
     await until(async () => (await roomNow()).card?.studentId === 1);

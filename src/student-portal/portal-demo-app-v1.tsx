@@ -757,6 +757,7 @@ const SITUATION_OPTIONS_V1: readonly [AdminSimulationV1['situation'], string][] 
   ['approved-by-council', 'Aprovado pelo Conselho'],
   ['approved-special', 'Aprovado (especial)'],
   ['failed-after-recovery', 'Reprovado após recuperação'],
+  ['failed-previous-council', 'Reprovado pelo Conselho anterior'],
   ['failed-no-show', 'Reprovado por não comparecimento'],
   ['failed-repeat', 'Reprovado pelo regimento'],
   ['failed-by-council', 'Reprovado pelo Conselho'],
