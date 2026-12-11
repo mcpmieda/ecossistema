@@ -149,6 +149,7 @@ const VISIBLE_ANNUAL_SITUATION_V1: Partial<
   'APROVADO PELA RECUPERAÇÃO': 'approved-after-recovery',
   APROVADO: 'approved-special',
   'REPROVADO APÓS RECUPERAÇÃO': 'failed-after-recovery',
+  'REPROVADO PELO CONSELHO ANTERIOR': 'failed-previous-council',
   'REPROVADO POR NÃO COMPARECIMENTO': 'failed-no-show',
   'REPROVADO PELO REGIMENTO': 'failed-repeat',
 };
@@ -285,6 +286,8 @@ export class AcademicStudentReaderPostgresV1 {
       limit: milli.parse(row.regiment_limit ?? 0),
       ready: row.regiment_ready === true,
     };
+    // Edições preparadas antes da 0048 não trazem o campo: a regra fica desligada para elas.
+    const previousCouncilApproval = row.previous_council === true;
     const { decision, missingRecovery } = councilRecordV1(
       councilDecisionSchema.parse(row.decision),
     );
@@ -436,6 +439,7 @@ export class AcademicStudentReaderPostgresV1 {
       status,
       components: projections.map((item) => item.recovery),
       maxCouncilComponents: maxCouncil,
+      previousCouncilApproval,
     });
     const formal = effectiveCouncilDecisionV1(annual, decision);
     let result: 'not-applicable' | 'approved' | 'failed' | 'failed-attendance' | 'in-progress';
@@ -484,6 +488,7 @@ export class AcademicStudentReaderPostgresV1 {
             projections.every((item) => item.sourceComplete) &&
             (formal !== null ||
               regimentOutcome.fails ||
+              annual.councilBlock === 'above-limit' ||
               projections.every((item) => item.sourceAgrees))),
         subjectIds: projections
           .filter((item) => item.sourceAgrees)

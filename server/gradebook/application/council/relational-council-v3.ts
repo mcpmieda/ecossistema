@@ -4,6 +4,7 @@ import {
 } from '../../../student-portal/integration/year-reset/writer-v1';
 import {
   RELATIONAL_COUNCIL_LIMITS_V3,
+  relationalCouncilBlankRecoveryV3,
   relationalCouncilRequestSchemaV3,
   relationalCouncilResponseMatchesV3,
   relationalCouncilInformedV3,
@@ -118,13 +119,17 @@ type CouncilCaseV3 = {
     | 'status'
     | 'definitions-unavailable'
     | 'in-progress'
-    | 'above-limit'
     | 'approved';
   readonly failedComponentCount: number;
   readonly regiment?: { readonly count: number; readonly limit: number };
+  readonly aboveLimit?: { readonly count: number; readonly limit: number };
 };
 function eligibility(
-  annual: { readonly state: string; readonly councilEligibility: string } | null,
+  annual: {
+    readonly state: string;
+    readonly councilEligibility: string;
+    readonly councilBlock: 'above-limit' | 'previous-council' | null;
+  } | null,
   projections: readonly PerformanceProjectionV2[],
   indicatorEligible: boolean,
   limits: { readonly council: number; readonly regiment: number },
@@ -146,7 +151,15 @@ function eligibility(
     code = 'recovery-pending';
   else if (projections.some((item) => classified(item, 'failed-repeat'))) code = 'failed-repeat';
   else if (projections.some((item) => classified(item, 'failed-no-show'))) code = 'failed-no-show';
-  else if (failedComponentCount > limits.council) code = 'above-limit';
+  else if (annual.councilBlock === 'above-limit') code = 'above-limit';
+  else if (annual.councilBlock === 'previous-council') code = 'previous-council';
+  if (code === 'above-limit')
+    return {
+      eligible: false,
+      code,
+      failedComponentCount,
+      aboveLimit: { count: failedComponentCount, limit: limits.council },
+    };
   if (code !== 'failed-repeat')
     return { eligible: code === 'eligible', code, failedComponentCount };
   const { count } = resolveSimplifiedRegimentV1(
@@ -394,7 +407,7 @@ function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV
   if (request.operation === 'vote' || request.reason === 'absence')
     return relationalCouncilVotableV3(student);
   if (request.reason === null) return true;
-  return student.eligibility.code === 'recovery-pending' || student.decision?.code === 4;
+  return relationalCouncilBlankRecoveryV3(student);
 }
 
 /** A student's votes or reason, with the meeting open. What is recorded replaces what was: votes

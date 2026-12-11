@@ -68,7 +68,13 @@ const cased = (
   ...student,
   id,
   name,
-  eligibility: { eligible: code === 'eligible', code, failedComponentCount: 1 },
+  eligibility: {
+    eligible: code === 'eligible',
+    code,
+    failedComponentCount: 1,
+    ...(code === 'failed-repeat' ? { regiment: { count: 18, limit: 18 } } : {}),
+    ...(code === 'above-limit' ? { aboveLimit: { count: 3, limit: 2 } } : {}),
+  },
   ...extra,
 });
 // Missed the recovery of the first term (N/C in the sheet).
@@ -975,7 +981,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await press(dots().at(-1));
     expect(deck()).toEqual({ cards: [names[5]], before: true, after: false });
     expect(currentDot()).toEqual([5]);
-    expect(situation()).toEqual(['strong:Reprovado', 'span:Pelo regimento']);
+    expect(situation()).toEqual(['strong:Reprovado', 'span:18 recuperações (limite 18)']);
     await press(queueCard(names[4]!));
     expect(card()?.getAttribute('aria-label')).toBe(names[4]);
     expect(currentDot()).toEqual([4]);

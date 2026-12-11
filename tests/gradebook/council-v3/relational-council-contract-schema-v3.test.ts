@@ -4,6 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   RELATIONAL_COUNCIL_LIMITS_V3,
+  relationalCouncilBlankRecoveryV3,
   relationalCouncilInformedV3,
   relationalCouncilRequestSchemaV3,
   relationalCouncilResponseMatchesV3,
@@ -47,11 +48,18 @@ const component = {
   recovery: mark,
   result: 'not-approved',
 };
-/** A student by the case of its eligibility; only `eligible` is eligible by the calculation. */
+/** A student by the case of its eligibility; only `eligible` is eligible by the calculation. R/R
+ * and the limit come with their numbers, as the server sends them. */
 const student = (id: number, code: string, decision: { code: number } | null = null) => ({
   id,
   name: `ALUNO SINTETICO ${id}`,
-  eligibility: { eligible: code === 'eligible', code, failedComponentCount: 1 },
+  eligibility: {
+    eligible: code === 'eligible',
+    code,
+    failedComponentCount: 1,
+    ...(code === 'failed-repeat' ? { regiment: { count: 18, limit: 18 } } : {}),
+    ...(code === 'above-limit' ? { aboveLimit: { count: 3, limit: 2 } } : {}),
+  },
   decision,
   votes: null,
   components: [component],
@@ -242,12 +250,14 @@ describe('relational Council V3 contract', () => {
     expect(answersComponents(many(limit + 1))).toBe(false);
   });
 
-  it('deliberates on the eligible and on a recovery still to be recorded, and only takes notice of N/C and R/R', () => {
+  it('deliberates on the eligible and on a recovery still to be recorded, and only takes notice of N/C, R/R, the limit and the previous Council', () => {
     const cases = [
       ['eligible', true, false],
       ['recovery-pending', true, false],
       ['failed-no-show', false, true],
       ['failed-repeat', false, true],
+      ['above-limit', false, true],
+      ['previous-council', false, true],
     ] as const;
     for (const [code, votable, informed] of cases) {
       const item = student(1, code);
@@ -272,13 +282,7 @@ describe('relational Council V3 contract', () => {
 
   it('sends only the students that are before the Conselho, out of the whole class', () => {
     // The cases of the classmates are not part of the answer: such a student is never sent.
-    for (const code of [
-      'status',
-      'in-progress',
-      'above-limit',
-      'approved',
-      'definitions-unavailable',
-    ]) {
+    for (const code of ['status', 'in-progress', 'approved', 'definitions-unavailable']) {
       const item = student(1, code);
       expect([code, relationalCouncilVotableV3(item), relationalCouncilInformedV3(item)]).toEqual([
         code,
@@ -325,6 +329,39 @@ describe('relational Council V3 contract', () => {
         workspace: { ...council, students, summary: { ...council.summary, decided: 2 } },
       }),
     ).toBe(false);
+  });
+
+  it('brings the numbers of R/R and of the limit with their own case only', () => {
+    const regiment = { count: 18, limit: 18 };
+    const aboveLimit = { count: 3, limit: 2 };
+    const withEligibility = (code: string, extra: object) => {
+      const item = student(1, code);
+      const { regiment: _r, aboveLimit: _a, ...bare } = item.eligibility as Record<string, unknown>;
+      return withStudent({ ...item, eligibility: { ...bare, ...extra } });
+    };
+    expect(answers(withEligibility('failed-repeat', { regiment }))).toBe(true);
+    expect(answers(withEligibility('failed-repeat', {}))).toBe(false);
+    expect(answers(withEligibility('above-limit', { aboveLimit }))).toBe(true);
+    expect(answers(withEligibility('above-limit', {}))).toBe(false);
+    expect(answers(withEligibility('previous-council', {}))).toBe(true);
+    expect(answers(withEligibility('previous-council', { aboveLimit }))).toBe(false);
+    expect(answers(withEligibility('failed-no-show', { regiment }))).toBe(false);
+    expect(answers(withEligibility('above-limit', { aboveLimit, regiment }))).toBe(false);
+  });
+
+  it('lets the Conselho mark a blank recovery as missed only where one is still blank', () => {
+    const pending = { ...component, result: 'recovery-pending' };
+    expect(relationalCouncilBlankRecoveryV3(student(1, 'recovery-pending'))).toBe(true);
+    expect(relationalCouncilBlankRecoveryV3(student(1, 'failed-no-show', { code: 4 }))).toBe(true);
+    expect(
+      relationalCouncilBlankRecoveryV3({
+        ...student(1, 'previous-council'),
+        components: [pending],
+      }),
+    ).toBe(true);
+    expect(relationalCouncilBlankRecoveryV3(student(1, 'previous-council'))).toBe(false);
+    expect(relationalCouncilBlankRecoveryV3(student(1, 'above-limit'))).toBe(false);
+    expect(relationalCouncilBlankRecoveryV3(student(1, 'eligible'))).toBe(false);
   });
 
   it('tallies a class from its summary, with the absences among the rejected', () => {
