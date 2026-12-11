@@ -50,8 +50,11 @@ const FAR_SNOW_V1 = [
   .join(' ');
 /** Where the sun comes up: behind the summit's right shoulder. */
 const SUN_V1: PointV1 = [360, 84];
-/** Light fanning out from the sun across the whole sky, out past the card's edges. */
-const RAYS_V1 = [-168, -150, -132, -114, -96, -60, -30]
+/**
+ * Light fanning out from the sun across the whole sky, out past the card's edges: evenly all round
+ * (the ones below the horizon stay behind the land), so they can turn slowly without a gap.
+ */
+const RAYS_V1 = Array.from({ length: 18 }, (_, index) => index * 20)
   .map((deg) => {
     const a = (deg * Math.PI) / 180;
     const b = ((deg + 5) * Math.PI) / 180;
@@ -191,7 +194,16 @@ export function ApprovalSceneV1({ kind }: Readonly<{ kind: ApprovalKindV1 }>) {
       </defs>
       <rect x={LEFT} y="-400" width={W - LEFT + 40} height={H + 420} fill={`url(#${id}sky)`} />
       <g className="pa-approval-sunrise">
-        <path className="pa-approval-rays" d={RAYS_V1} />
+        {/* The rays turn slowly round the sun (the turn is the inner group's, about its origin). */}
+        <g transform={`translate(${SUN_V1[0]} ${SUN_V1[1]})`}>
+          <g className="pa-approval-rays-turn">
+            <path
+              className="pa-approval-rays"
+              d={RAYS_V1}
+              transform={`translate(${-SUN_V1[0]} ${-SUN_V1[1]})`}
+            />
+          </g>
+        </g>
         <circle cx={SUN_V1[0]} cy={SUN_V1[1]} r="130" fill={`url(#${id}glow)`} />
         <circle className="pa-approval-sun" cx={SUN_V1[0]} cy={SUN_V1[1]} r="17" />
       </g>

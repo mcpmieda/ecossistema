@@ -1,6 +1,6 @@
 /* The approved year's card: dawn over the summit (final-result-scene-v1). The drawing fills the
    card behind its words; on opening the sun rises, the ranges settle, the trail draws itself up the
-   mountain and the flag goes up. Only the flag and the birds keep moving, slowly. */
+   mountain and the flag goes up. Only the flag, the birds and the sun's rays keep moving, slowly. */
 .pa-approval-scene {
   position: absolute;
   inset: 0;
@@ -160,10 +160,19 @@
 .pa-approval-birds {
   animation: pa-approval-fly 14s linear infinite;
 }
+.pa-approval-rays-turn {
+  transform-origin: 0 0;
+  animation: pa-approval-turn 120s linear infinite;
+}
 .pa-final-result--success .pa-final-result-content {
   animation: pa-approval-fade 0.6s 0.15s ease-out both;
 }
 
+@keyframes pa-approval-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @keyframes pa-approval-rise {
   from {
     opacity: 0.2;
