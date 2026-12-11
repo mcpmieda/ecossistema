@@ -148,7 +148,9 @@ function makeRow(
           status: info.status,
           components: projections.flatMap((value) => (value.recovery ? [value.recovery] : [])),
           maxCouncilComponents,
-          previousCouncilApproval: previousCouncilRule && source.conselho_anterior === true,
+          previousCouncilApproval:
+            previousCouncilRule &&
+            (source.conselho_anterior === true || source.conselho_anterior === 1),
         })
       : null;
   const decision = effectiveCouncilDecisionV1(
@@ -438,7 +440,8 @@ export async function readRelationalPerformanceV2(
     readAt: text(year.read_at),
   } as const;
   // Not in common.context: that schema is strict and goes in every answer.
-  const previousCouncilRule = year.previous_council_rule === true;
+  const previousCouncilRule =
+    year.previous_council_rule === true || year.previous_council_rule === 1;
   if (request.operation === 'classes') return readClassesV2(db, request, common);
   const classQuery = parameters();
   const classYearParam = classQuery.param(request.year);

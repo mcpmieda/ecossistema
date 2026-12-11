@@ -119,6 +119,20 @@ const recoveryPending = cased(6, 'ALUNA COM RECUPERACAO', 'recovery-pending', {
     portuguese,
   ],
 });
+// Above the year's limit of components below the minimum (BN-DEC-070).
+const aboveLimit = cased(7, 'ALUNO ACIMA DO LIMITE', 'above-limit', {
+  eligibility: {
+    eligible: false,
+    code: 'above-limit',
+    failedComponentCount: 3,
+    aboveLimit: { count: 3, limit: 2 },
+  },
+});
+// Approved by the previous year's Conselho, with nothing left to record and with a recovery blank.
+const previousCouncil = cased(8, 'ALUNA DO CONSELHO ANTERIOR', 'previous-council');
+const previousPending = cased(9, 'ALUNO DO CONSELHO ANTERIOR', 'previous-council', {
+  components: recoveryPending.components,
+});
 // The hook keeps the classes of each year while its module lives: every test reads years of its own.
 let year = 2024;
 /** The class of the journey, with its summary counted from the students before the Conselho and
@@ -911,6 +925,36 @@ describe('relational Council V3 client and HeroUI journey', () => {
       ),
     ).toEqual(['MATEMATICA (recuperação pendente)']);
     expect(spoken().filter((cell) => cell?.includes('não aprovado'))).toEqual([]);
+  }, 15_000);
+
+  it('shows for information the students above the limit and approved by the previous Conselho', async () => {
+    current = workspace([student, aboveLimit, previousCouncil, previousPending]);
+    await openJourney();
+    expect(board()).toEqual([
+      { title: 'A deliberar', count: '1', cards: [`${student.name}1 componente abaixo`] },
+      {
+        title: 'Para conhecimento',
+        count: '3',
+        cards: [
+          `${aboveLimit.name}Reprovado após recuperação`,
+          `${previousCouncil.name}Aprovado no conselho anterior`,
+          `${previousPending.name}Aprovado no conselho anterior`,
+        ],
+      },
+    ]);
+    await press(queueCard(aboveLimit.name));
+    expect(situation()).toEqual([
+      'strong:Reprovado',
+      'span:3 disciplinas abaixo do mínimo (limite 2)',
+    ]);
+    expect(card()?.getAttribute('data-tone')).toBe('danger');
+    await press(queueCard(previousCouncil.name));
+    expect(situation()).toEqual(['strong:Reprovado', 'span:Conselho anterior']);
+    expect(card()?.getAttribute('data-tone')).toBe('danger');
+    // Still able to pass the recovery: pending, not failed.
+    await press(queueCard(previousPending.name));
+    expect(situation()).toEqual(['strong:Recuperação pendente', 'span:Conselho anterior']);
+    expect(card()?.getAttribute('data-tone')).toBe('warning');
   }, 15_000);
 
   it('lists a class with students only for information, with no count and nothing to clear', async () => {

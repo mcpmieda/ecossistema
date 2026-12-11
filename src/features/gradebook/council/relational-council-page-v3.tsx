@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  relationalCouncilBlankRecoveryV3,
   relationalCouncilVotableV3,
   type RelationalCouncilFailureV3,
   type RelationalCouncilStudentV3,
@@ -316,7 +317,7 @@ function CouncilVoteV3({
 }>) {
   const deliberated = relationalCouncilVotableV3(student);
   const code = student.decision?.code ?? null;
-  const blankRecovery = student.eligibility.code === 'recovery-pending' || code === 4;
+  const blankRecovery = relationalCouncilBlankRecoveryV3(student);
   const reasons = REASONS_V3.filter(([reason]) =>
     reason === 'absence' ? deliberated : blankRecovery,
   );
