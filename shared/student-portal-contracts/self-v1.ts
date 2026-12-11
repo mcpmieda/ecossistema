@@ -135,13 +135,6 @@ export const selfResponseV1 = z
       .max(3)
       .refine((v) => new Set(v.map((s) => s.period)).size === v.length, 'Duplicate summary')
       .optional(),
-    // Trimesters whose end date in the calendar has passed (seals from assessments count only
-    // then).
-    endedPeriods: z
-      .array(z.enum(['T1', 'T2', 'T3']))
-      .max(3)
-      .refine((v) => new Set(v).size === v.length, 'Duplicate ended period')
-      .optional(),
     // Política Frequência. Only `true` shows the attendance section;
     // absent (a server before this field) keeps it hidden.
     showFrequency: z.boolean().optional(),

@@ -95,10 +95,10 @@ describe('versioned private seal cache', () => {
     },
   );
 
-  it("changes only with the student's own newest edition, class, account or trimester ends", async () => {
+  it("changes only with the student's own newest edition, class or account, never with a date", async () => {
     const current = context();
     const saved = row(current, 9);
-    // Another student's mark, a policy or a release leaves this student's edition as it was.
+    // Another student's mark, a policy, a date or a release leaves this student's edition as it was.
     expect(
       (await readSealCacheV1(database([saved]) as never, [current])).get(accountId)?.hit,
     ).toEqual({ seals: 9 });
@@ -112,22 +112,13 @@ describe('versioned private seal cache', () => {
     ).toBeNull();
     const otherEnd = context();
     otherEnd.policy.enforcedValue.calendar.t3EndsAt = '2026-10-15T00:00:00Z';
-    expect(sealCacheFingerprintV1(otherEnd, revision).fingerprint).not.toBe(saved.fingerprint);
+    expect(sealCacheFingerprintV1(otherEnd, revision).fingerprint).toBe(saved.fingerprint);
     expect(sealCacheFingerprintV1(current, null).fingerprint).not.toBe(saved.fingerprint);
-  });
-
-  it('expires at the next trimester end, when the Brilhante assessments start counting', async () => {
-    const current = context();
-    expect(sealCacheFingerprintV1(current, revision).expiresAt).toBe('2026-04-01T00:00:00.000Z');
-    const atEnd = { ...current, now: new Date('2026-04-01T00:00:00Z') };
-    expect(
-      (await readSealCacheV1(database([row(current, 9)]) as never, [atEnd])).get(accountId)?.hit,
-    ).toBeNull();
-    expect(sealCacheFingerprintV1(atEnd, revision).fingerprint).not.toBe(
-      sealCacheFingerprintV1(current, revision).fingerprint,
+    const later = { ...current, now: new Date('2026-12-20T00:00:00Z') };
+    expect(sealCacheFingerprintV1(later, revision)).toEqual(
+      sealCacheFingerprintV1(current, revision),
     );
-    const last = { ...current, now: new Date('2026-12-01T00:00:00Z') };
-    expect(sealCacheFingerprintV1(last, revision).expiresAt).toBeNull();
+    expect(sealCacheFingerprintV1(current, revision).expiresAt).toBeNull();
   });
 
   it('skips accounts without a publication head; corrupt/future rows and bad editions are misses', async () => {

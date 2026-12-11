@@ -410,7 +410,7 @@ describe('variants and summary (decision 7, D4)', () => {
 });
 
 describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
-  const { attachTermClosingsV1, endedPeriodsV1, termClosingTargetsV1 } =
+  const { attachTermClosingsV1, termClosingTargetsV1 } =
     await import('../../../server/student-portal/publication/term-closing-self-v1');
   const { initialPolicyDefaultsV1 } = await import('../policies/policy-defaults-fixture');
   const { SYNTHETIC_SELF_V1 } = await import('../fixtures/contracts-fixtures-v1');
@@ -483,20 +483,6 @@ describe('Self display rules (D2, D8, D9, R2, R3)', async () => {
       mode: 'progress',
       periods: [],
     });
-  });
-
-  it('lists trimesters ended by the calendar for assessment seals, whatever the closing switches', () => {
-    expect(endedPeriodsV1(policy(), now)).toEqual(['T1']);
-    expect(endedPeriodsV1(policy({ showTermClosing: false, accessEnabled: false }), now)).toEqual([
-      'T1',
-    ]);
-    expect(endedPeriodsV1(policy({}, { t2EndsAt: '2026-05-30T03:00:00.000Z' }), now)).toEqual([
-      'T1',
-      'T2',
-    ]);
-    expect(endedPeriodsV1(policy({}, { t1EndsAt: null }), now)).toEqual([]);
-    expect(endedPeriodsV1(policy(), new Date('2026-05-15T03:00:00.000Z'))).toEqual(['T1']);
-    expect(endedPeriodsV1(policy(), new Date('2026-05-15T02:59:59.999Z'))).toEqual([]);
   });
 
   it('with conclusive terms off, reads only the trimester in progress', () => {
