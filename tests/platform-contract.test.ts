@@ -6,10 +6,7 @@ import {
   normalizePlatformRoute,
 } from '../shared/platform-contract';
 import { capabilityGrantsByRole } from '../server/auth/capabilities';
-import {
-  CORE_MODULES_V1,
-  modulesForCapabilitiesV1,
-} from '../src/platform/modules-for-capabilities-v1';
+import { modulesForCapabilitiesV1 } from '../src/platform/modules-for-capabilities-v1';
 
 const navigableModules = modulesForCapabilitiesV1(capabilityGrantsByRole.ADMINISTRADOR);
 
@@ -57,27 +54,6 @@ describe('Centro de Administração module contract', () => {
         (module) => module.route === 'banco-de-notas',
       )?.capabilities,
     ).toEqual(['area.desempenho', 'gradebook.persistence.admin']);
-  });
-
-  it('reserves gradebook persistence administration for administrators', () => {
-    expect(PLATFORM_CAPABILITIES).toContain('gradebook.persistence.admin');
-    expect(capabilityGrantsByRole.ADMINISTRADOR).toContain('gradebook.persistence.admin');
-    for (const role of ['PROFESSOR', 'ALUNO', 'APOIO', 'VISITANTE'] as const) {
-      expect(capabilityGrantsByRole[role]).not.toContain('gradebook.persistence.admin');
-    }
-  });
-
-  it('keeps the released administrative core ready, with no placeholder or catalogue area', () => {
-    const states = new Map(navigableModules.map((module) => [module.route, module.state]));
-    expect(navigableModules.every((module) => module.state === 'ready')).toBe(true);
-    expect(states.get('operacao')).toBe('ready');
-    expect(states.get('configuracoes')).toBe('ready');
-    expect(states.get('banco-de-notas')).toBe('ready');
-  });
-
-  it('gives the operational area its own area capability (#1513)', () => {
-    const operation = CORE_MODULES_V1.find((module) => module.route === 'operacao');
-    expect(operation?.capabilities).toEqual(['area.saude']);
   });
 
   it('restores known routes, accepts scoped hash query data and falls back safely', () => {

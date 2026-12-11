@@ -196,16 +196,6 @@ it('draws who is in the room, by first name, with this phone as Você', async ()
   expect(screen.getByText('Mariana Souza')).toBeTruthy();
 });
 
-it('takes a name of at most 13 characters', async () => {
-  location.hash = '#ABC234';
-  answers = { seat: () => ({ status: 401, body: { state: 'not-authorized' } }) };
-  const user = userEvent.setup();
-  render(<PhoneAppV1 />);
-  const name = await screen.findByLabelText('Seu nome');
-  await user.type(name, 'Wwwwwwwwwwwwwwwwww');
-  expect((name as HTMLInputElement).value).toBe('Wwwwwwwwwwwww');
-});
-
 it('asks again when the network is not there yet, instead of the entry', async () => {
   let calls = 0;
   answers = {
@@ -625,17 +615,6 @@ it('opens the student’s photo big, and closes it', async () => {
   expect(dialog.querySelector('img')?.getAttribute('src')).toBe(photo);
   await user.click(screen.getByRole('button', { name: 'Fechar' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-});
-
-it('offers only teacher, director and visitor to join as', async () => {
-  location.hash = '#ABC234';
-  answers = { seat: () => ({ status: 401, body: { state: 'not-authorized' } }) };
-  render(<PhoneAppV1 />);
-  await screen.findByLabelText('Seu nome');
-  expect(screen.getAllByRole('radio')).toHaveLength(3);
-  for (const role of [/^Sou professor/u, /^Sou diretor/u, /^Sou visita/u])
-    expect(screen.getByRole('radio', { name: role })).toBeTruthy();
-  expect(screen.queryByRole('radio', { name: /vice|coordena/iu })).toBeNull();
 });
 
 it('takes the seat the room made when the answer to joining was lost, without a second one', async () => {

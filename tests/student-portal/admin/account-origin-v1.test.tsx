@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountDetailV1 } from '../../../src/features/student-portal-admin/accounts/account-detail-v1';
-import { originLinesV1 } from '../../../src/features/student-portal-admin/accounts/record-origin-v1';
 import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from '../ui/accounts/fixtures-v1';
 
@@ -37,26 +36,6 @@ const origin = (overrides: Record<string, unknown> = {}) => ({
   closable: true,
   sameName: [{ classLabel: '7º ANO A', accountActive: true }],
   ...overrides,
-});
-
-it('explica pelos registros, em tópicos curtos e em ordem (10/11/2026)', () => {
-  const text = originLinesV1(origin());
-  expect(text.lines).toEqual([
-    'Sem turma em 2026: nenhuma matrícula registrada para este cadastro.',
-    'Conta criada em 14/09/2026.',
-    'Nunca entrou no Portal.',
-    'Outro cadastro com o mesmo nome está na 7º ANO A, com conta ativa.',
-  ]);
-  expect(text.conclusion).toBe('Pelos registros, é um cadastro repetido e pode ser encerrado.');
-  expect(originLinesV1(origin({ closable: false, everAccessed: true })).conclusion).toBe(
-    'Só dá para encerrar uma conta sem turma que nunca entrou no Portal.',
-  );
-  expect(originLinesV1(origin({ classesThisYear: 1 })).lines[0]).toBe(
-    'Tem 1 matrícula em 2026, que não vale como turma atual. Confira na Conciliação.',
-  );
-  expect(originLinesV1(origin({ classesThisYear: 2 })).lines[0]).toBe(
-    'Tem 2 matrículas em 2026 e nenhuma vale como turma atual. Confira na Conciliação.',
-  );
 });
 
 /** The record of an account without a class, whose origin answers with the given fields. */

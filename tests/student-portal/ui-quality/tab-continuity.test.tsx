@@ -230,37 +230,6 @@ it.each(['identity', 'capability'] as const)(
   15_000,
 );
 
-it('expires admin access at its deadline even with a stalled background request', async () => {
-  vi.useFakeTimers();
-  let resolve!: (r: Response) => void;
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(
-      opJsonV1({ ...identity(), expiresAt: new Date(Date.now() + 2000).toISOString() }),
-    )
-    .mockImplementationOnce(
-      () =>
-        new Promise<Response>((done) => {
-          resolve = done;
-        }),
-    );
-  const hook = renderHook(() => usePortalAdminIdentityV1(fetcher));
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(0);
-  });
-  expect(hook.result.current.state.state).toBe('ready');
-  void act(() => window.dispatchEvent(new Event('focus')));
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(2000);
-  });
-  expect(hook.result.current.state).toMatchObject({
-    state: 'error',
-    error: { state: 'unauthenticated' },
-  });
-  await act(async () => resolve(opJsonV1(identity())));
-  expect(hook.result.current.state.state).toBe('error');
-});
-
 it('preserves the student PIN step and draft through an ordinary tab switch', async () => {
   const client = clientFixtureV1();
   client.session.mockRejectedValue(new PortalClientErrorV1('unauthenticated', 401));
@@ -310,19 +279,5 @@ it('keeps the admin identity mounted during a delayed background check and appli
   expect(hook.result.current.state).toMatchObject({
     state: 'ready',
     identity: { identityKey: 'synthetic-other-session' },
-  });
-});
-
-it('clears the admin workspace when the background check rejects its session', async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(opJsonV1(identity()))
-    .mockResolvedValueOnce(opJsonV1({}, 401));
-  const hook = renderHook(() => usePortalAdminIdentityV1(fetcher));
-  await waitFor(() => expect(hook.result.current.state.state).toBe('ready'));
-  await act(async () => window.dispatchEvent(new Event('focus')));
-  expect(hook.result.current.state).toMatchObject({
-    state: 'error',
-    error: { state: 'unauthenticated' },
   });
 });

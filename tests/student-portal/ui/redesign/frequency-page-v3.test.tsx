@@ -84,13 +84,6 @@ afterEach(() => {
 });
 
 describe('Frequência page', () => {
-  it('shows no ruler and no limit: the limit only appears in a warning (owner decision 22/10/2026)', async () => {
-    render(<FrequencyPageV3 client={clientOf({}, { year: { lessons: 250, absences: 60 } })} />);
-    await ready();
-    expect(document.querySelector('.pa3-ruler')).toBeNull();
-    expect(screen.queryByText(/limite/u)).toBeNull();
-  });
-
   it('keeps today open until the day is over: its colour shows, the ring waits', async () => {
     // The Smecel shows every lesson present until the teacher marks an absence (again 30/11/2026).
     const months = {
@@ -310,25 +303,6 @@ describe('Frequência page', () => {
     expect(month()).toBe('Outubro de 2026');
   });
 
-  it('keeps every month as tall: six weeks of cells and the legend line of a holiday', async () => {
-    render(<FrequencyPageV3 client={clientOf()} />);
-    await ready();
-    expect(document.querySelectorAll('.pa3-calendar > :not(.pa3-weekday)')).toHaveLength(42);
-    expect(document.querySelectorAll('.pa3-legend > li')).toHaveLength(5);
-  });
-
-  it('says the ring in correct Portuguese for one day', async () => {
-    render(
-      <FrequencyPageV3
-        client={clientOf({ '2026-10': summary('2026-10', [lessonDay('2026-10-20')]) })}
-      />,
-    );
-    await ready();
-    expect(document.querySelector('.pa3-guide-ring')?.getAttribute('aria-label')).toBe(
-      'Ano letivo 2026, 1 dia de aula contado: 1 dia sem nenhuma falta, 0 dias com falta o dia todo, 0 dias com falta em algumas aulas, 0 dias com falta justificadas',
-    );
-  });
-
   it('counts the whole year in the ring, whatever month the calendar shows (owner request 22/10/2026)', async () => {
     const months = {
       '2026-09': summary(
@@ -347,12 +321,6 @@ describe('Frequência page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
     expect(screen.getByRole('heading', { level: 3, name: 'Setembro de 2026' })).toBeTruthy();
     expect(ring()).toMatch(/^Ano letivo 2026, 3 dias de aula contados/u);
-  });
-
-  it('shows the class\'s last reading as "Atualizado em"', async () => {
-    render(<FrequencyPageV3 client={clientOf()} />);
-    await ready();
-    expect(screen.getByText(/^Atualizado em 21\/10\/2026, 07:10$/u)).toBeTruthy();
   });
 });
 

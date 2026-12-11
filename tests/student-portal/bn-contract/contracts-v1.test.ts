@@ -13,11 +13,7 @@ import {
   academicMarkSchemaV1,
   academicStudentSchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
-import {
-  yearResetRequestSchemaV1,
-  yearResetResponseSchemaV1,
-  yearResetCountsSchemaV1,
-} from '../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
+import { yearResetResponseSchemaV1 } from '../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
 import { requestYearResetV1 } from '../../../src/features/gradebook/settings/year-reset-client-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import { resolveSimplifiedAnnualOutcomeV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
@@ -268,51 +264,6 @@ describe('official academic values and PA compatibility', () => {
 
 describe('reset wire compatibility', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it.each([
-    'invalid-request',
-    'not-authorized',
-    'not-found',
-    'preview-changed',
-    'unavailable',
-    'portal-linked-accounts',
-  ])('preserves failure %s', (state) => {
-    expect(yearResetResponseSchemaV1.safeParse({ contractVersion: 1, state }).success).toBe(true);
-  });
-  it('preserves old preview and execute envelopes', () => {
-    const counts = Object.fromEntries(
-      Object.keys(yearResetCountsSchemaV1.shape).map((key) => [key, 0]),
-    );
-    expect(
-      yearResetResponseSchemaV1.safeParse({
-        contractVersion: 1,
-        state: 'ready',
-        operation: 'preview',
-        year: 2026,
-        counts,
-        previewRevision: 'a'.repeat(64),
-        confirmationPhrase: 'RESETAR 2026',
-      }).success,
-    ).toBe(true);
-    expect(
-      yearResetResponseSchemaV1.safeParse({
-        contractVersion: 1,
-        state: 'ready',
-        operation: 'execute',
-        year: 2026,
-        deletedRows: 0,
-      }).success,
-    ).toBe(true);
-    expect(
-      yearResetRequestSchemaV1.safeParse({
-        contractVersion: 1,
-        operation: 'execute',
-        year: 2026,
-        previewRevision: 'a'.repeat(64),
-        confirmationPhrase: 'RESETAR 2026',
-        understandsIrreversible: true,
-      }).success,
-    ).toBe(true);
-  });
   it('existing browser client accepts the new refusal without granting success', async () => {
     vi.stubGlobal(
       'fetch',

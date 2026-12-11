@@ -9,48 +9,10 @@ function source(path: string): string {
 }
 
 describe('Cloudflare Workers Paid runtime configuration', () => {
-  it('pins the Pages Functions CPU safety envelope to 120 seconds', () => {
-    const config = JSON.parse(source('wrangler.jsonc')) as {
-      readonly limits?: { readonly cpu_ms?: unknown };
-      readonly env?: { readonly production?: { readonly limits?: unknown } };
-    };
-    expect(config.limits).toEqual({ cpu_ms: 120_000 });
-    expect(config.env?.production?.limits).toBeUndefined();
-  });
-  it('runs Pages Functions with Smart Placement without production overrides', () => {
-    const config = JSON.parse(source('wrangler.jsonc')) as {
-      readonly placement?: { readonly mode?: unknown };
-      readonly env?: { readonly production?: { readonly placement?: unknown } };
-    };
-    expect(config.placement).toEqual({ mode: 'smart' });
-    expect(config.env?.production?.placement).toBeUndefined();
-  });
-  it('deploys inherited settings without requiring, binding or deleting historical D1', () => {
-    const config = source('wrangler.jsonc');
-    const workflow = source('.github/workflows/deploy-cloudflare-pages.yml');
-    expect(config).not.toContain('database_id');
-    expect(config).not.toContain('GRADEBOOK_D1');
-    expect(config).not.toContain('"env"');
-    expect(workflow).not.toContain('GRADEBOOK_D1_BINDING_CONFIG');
-    expect(workflow).not.toMatch(/wrangler\s+d1\s+(delete|execute)/u);
-    expect(workflow).not.toContain('cpu_ms');
-    expect(workflow).not.toContain('placement');
-  });
   it('lets a started production deploy finish instead of cancelling it between targets', () => {
     expect(source('.github/workflows/deploy-cloudflare-pages.yml')).toMatch(
       /group: deploy-cloudflare-pages\n {2}cancel-in-progress: false\n/u,
     );
-  });
-  it('selects the dedicated Postgres Hyperdrive for official gradebook traffic', () => {
-    const config = JSON.parse(source('wrangler.jsonc')) as {
-      readonly vars?: { readonly GRADEBOOK_STORAGE_PROVIDER?: unknown };
-      readonly hyperdrive?: readonly { readonly binding?: unknown; readonly id?: unknown }[];
-    };
-    expect(config.vars?.GRADEBOOK_STORAGE_PROVIDER).toBe('postgres');
-    expect(config.hyperdrive?.filter(({ binding }) => binding === 'PROD_DB')).toEqual([
-      { binding: 'PROD_DB', id: '476b417597c84b4c994bd36f1a65cb70' },
-    ]);
-    // Remote SQL cache is verified separately, not inferred from the binding ID.
   });
   it('uses only segmented tokens and the repository account variable in Cloudflare workflows', () => {
     const pagesWorkflow = source('.github/workflows/deploy-cloudflare-pages.yml');

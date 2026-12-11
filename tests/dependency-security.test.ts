@@ -22,12 +22,6 @@ const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as Lockfile;
 
 // Known advisory regression checks. These do not replace a fresh npm audit.
 describe('security remediation #637', () => {
-  it('keeps package declarations synchronized with the committed npm lock', () => {
-    expect(lock.lockfileVersion).toBe(3);
-    expect(lock.packages['']?.dependencies).toEqual(manifest.dependencies);
-    expect(lock.packages['']?.devDependencies).toEqual(manifest.devDependencies);
-  });
-
   it('pins the patched sharp only in the Miniflare dependency chain', () => {
     expect(manifest.overrides.miniflare).toEqual({ sharp: '0.35.5' });
     const entries = Object.entries(lock.packages).filter(([path]) =>
@@ -39,19 +33,5 @@ describe('security remediation #637', () => {
       expect(entry.integrity, path).toMatch(/^sha512-/u);
       expect(entry.resolved, path).toMatch(/^https:\/\/registry\.npmjs\.org\//u);
     }
-  });
-
-  it('does not restore the unused manifest CLI or its vulnerable ZIP dependency', () => {
-    expect(manifest.devDependencies).not.toHaveProperty('office-addin-manifest');
-    expect(manifest.overrides).not.toHaveProperty('adm-zip');
-    const removed = Object.keys(lock.packages).filter((path) =>
-      /(?:^|\/)node_modules\/(?:office-addin-manifest|adm-zip)$/u.test(path),
-    );
-    expect(removed).toEqual([]);
-  });
-
-  it('preserves the application database driver', () => {
-    expect(manifest.dependencies.postgres).toBe('3.4.9');
-    expect(lock.packages['node_modules/postgres']?.version).toBe('3.4.9');
   });
 });

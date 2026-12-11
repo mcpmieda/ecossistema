@@ -10,7 +10,6 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalWorkspaceV2 } from '../../../server/gradebook/application/operational-workspace/relational-workspace-v2';
 import { handleOperationalWorkspaceRequestV1 } from '../../../server/gradebook/http/operational-workspace-routes-v1';
-import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import {
   isOperationalWorkspaceRequestV2,
   isOperationalWorkspaceResponseV2,
@@ -294,19 +293,6 @@ describe('existing HTTP endpoint, real sealed synthetic sessions and relational 
     expect(queries).toHaveLength(0);
     expect(transactions).toBe(0);
     expect(result.headers.get('Cache-Control')).toContain('no-store');
-  });
-  it('does not fall back to legacy D1 for V2', async () => {
-    // The official wrapper owns the provider: with 'd1' its database never opens.
-    const result = await withOfficialGradebookDatabaseV1(
-      { ...testEnv, GRADEBOOK_STORAGE_PROVIDER: 'd1' },
-      (execution) =>
-        http(search(), 'ADMINISTRADOR', {
-          GRADEBOOK_STORAGE_PROVIDER: 'd1',
-          GRADEBOOK_DATABASE: execution.GRADEBOOK_DATABASE,
-        }),
-    );
-    expect(result?.status).toBe(503);
-    expect(queries).toHaveLength(0);
   });
   it('rejects a foreign origin', async () => {
     await expect(

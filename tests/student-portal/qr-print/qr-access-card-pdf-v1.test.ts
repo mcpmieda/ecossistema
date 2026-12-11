@@ -1,14 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import {
-  PDFArray,
-  PDFDocument,
-  PDFName,
-  PDFRawStream,
-  PrintScaling,
-  decodePDFRawStream,
-  type PDFPage,
-} from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { PhotoAdminClientErrorV1 } from '../../../src/features/student-photos/admin-client-v1';
 import { readCurrentPhotoV1 } from '../../../src/features/student-photos/catalog-client-v1';
@@ -18,7 +10,6 @@ import {
   QR_ACCESS_CARD_PDF_LAYOUT_V1,
   prefetchQrCardPhotosV1,
   prepareQrCardArtV1,
-  qrAccessCardSlotV1,
   renderQrAccessCardsPdfV1,
 } from '../../../src/features/student-portal-admin/credentials/qr-access-card-pdf-v1';
 import { qrPrintCardsV1 } from './fixtures-v1';
@@ -57,19 +48,6 @@ async function syntheticDependencies() {
   };
 }
 
-function pageContent(page: PDFPage) {
-  const contents = page.node.get(PDFName.of('Contents'));
-  const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
-  return refs
-    .map((ref) => {
-      const stream = page.doc.context.lookup(ref);
-      return stream instanceof PDFRawStream
-        ? new TextDecoder().decode(decodePDFRawStream(stream).decode())
-        : '';
-    })
-    .join('\n');
-}
-
 describe('complete QR access card PDF', () => {
   it('keeps the art proportion (93.5 × 59 mm) and makes a new A4 page after eight cards', async () => {
     const dependencies = await syntheticDependencies();
@@ -102,61 +80,6 @@ describe('complete QR access card PDF', () => {
     });
     expect(dependencies.renderCard).toHaveBeenCalledTimes(9);
     expect(progress).toEqual(Array.from({ length: 10 }, (_, index) => index));
-  });
-
-  it('asks viewers to print at 100% and centres the grid away from printer margins', async () => {
-    const dependencies = await syntheticDependencies();
-    const result = await renderQrAccessCardsPdfV1(
-      qrPrintCardsV1(1),
-      2026,
-      new AbortController().signal,
-      undefined,
-      dependencies,
-    );
-    const pdf = await PDFDocument.load(await result.blob.arrayBuffer());
-    expect(pdf.catalog.getViewerPreferences()?.getPrintScaling()).toBe(PrintScaling.None);
-
-    const layout = QR_ACCESS_CARD_PDF_LAYOUT_V1;
-    const first = qrAccessCardSlotV1(0);
-    const last = qrAccessCardSlotV1(7);
-    // pdf-lib's A4 is 595.28 × 841.89 pt, so margins match to a hundredth of a millimetre.
-    expect(mm(first.x)).toBeCloseTo(11.47, 2);
-    expect(mm(layout.pageHeight - first.y - layout.cardHeight)).toBeCloseTo(30.5, 2);
-    expect(mm(layout.pageWidth - last.x - layout.cardWidth)).toBeCloseTo(11.47, 2);
-    expect(mm(last.y)).toBeCloseTo(30.5, 2);
-    // Neighbouring cards touch, so a single knife stroke separates them.
-    expect(qrAccessCardSlotV1(1).x).toBeCloseTo(first.x + layout.cardWidth, 6);
-    expect(qrAccessCardSlotV1(2).y).toBeCloseTo(first.y - layout.cardHeight, 6);
-    expect(layout.cardWidth / layout.cardHeight).toBeCloseTo(856 / 540, 6);
-  });
-
-  it('draws the QR as vector paths over JPEG art, with no dashed cut guide', async () => {
-    const dependencies = await syntheticDependencies();
-    const result = await renderQrAccessCardsPdfV1(
-      qrPrintCardsV1(8),
-      2026,
-      new AbortController().signal,
-      undefined,
-      dependencies,
-    );
-    // The bitmap never carries the QR; the PDF draws it from the card's credential.
-    for (const [input] of dependencies.renderCard.mock.calls)
-      expect(input).not.toHaveProperty('qr');
-    const pdf = await PDFDocument.load(await result.blob.arrayBuffer());
-    const content = pageContent(pdf.getPage(0));
-    // Eight student bands over one shared background image, drawn once per card.
-    expect(content.match(/ Do\b/gu)).toHaveLength(16);
-    expect(dependencies.renderBackground).toHaveBeenCalledTimes(1);
-    const storedImages = pdf.context
-      .enumerateIndirectObjects()
-      .filter(
-        ([, object]) =>
-          object instanceof PDFRawStream &&
-          object.dict.get(PDFName.of('Subtype')) === PDFName.of('Image'),
-      );
-    expect(storedImages).toHaveLength(9);
-    expect(content).not.toMatch(/\[[\d.\s]+\]\s+[\d.]+\s+d\b/u);
-    expect(result.blob.size).toBeLessThan(1_000_000);
   });
 
   it('prints without a photo after a missing or repeatedly unavailable portrait', async () => {

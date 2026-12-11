@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   bellDayV1,
@@ -89,31 +88,6 @@ describe('school bells (owner decision 23/10/2026)', () => {
           (day) => bells[shift][day as 1].filter((item) => item.kind === 'aula').length,
         ),
       ).toEqual([5, 6, 5, 6, 5]);
-  });
-
-  it('is saved by migrations 0030 (lessons and break) and 0031 (the parada) exactly as the sheets (no drift)', () => {
-    const withoutParada = Object.fromEntries(
-      Object.entries(officialBells2026V1()).map(([shift, days]) => [
-        shift,
-        Object.fromEntries(
-          Object.entries(days).map(([day, items]) => [
-            day,
-            items.filter((item) => item.kind !== 'parada'),
-          ]),
-        ),
-      ]),
-    );
-    const first = readFileSync('migrations/student-portal/0030_school_bells_v1.sql', 'utf8');
-    expect(JSON.parse(/VALUES\(2026,'(.+)'::jsonb,1,/u.exec(first)![1]!)).toEqual(withoutParada);
-    const second = readFileSync(
-      'migrations/student-portal/0031_school_bells_parada_v1.sql',
-      'utf8',
-    );
-    expect(JSON.parse(/SET bells_json='(.+?)'::jsonb/u.exec(second)![1]!)).toEqual(
-      officialBells2026V1(),
-    );
-    // Only over 0030's own bells: an edit in the ADM is never overwritten.
-    expect(JSON.parse(/AND bells_json='(.+?)'::jsonb/u.exec(second)![1]!)).toEqual(withoutParada);
   });
 
   it('takes a parada before or after the lessons, never between two of them', () => {

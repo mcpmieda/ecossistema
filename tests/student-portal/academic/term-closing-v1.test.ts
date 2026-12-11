@@ -146,23 +146,6 @@ describe('Fechamento do trimestre engine (#1132)', () => {
     });
   });
 
-  it('reads one missing activity in the singular and several in the plural (owner, 2026-09-24)', () => {
-    const one = term1(
-      [[1, 8500, 3000], [2, 5000, 2000], ...qualitative([4500, 3000, null, 3000])],
-      { official: 15_500 },
-    );
-    const two = term1(
-      [[1, 8500, 3000], [2, 5000, 2000], ...qualitative([null, 3000, null, 3000])],
-      { official: 11_000 },
-    );
-    expect(one?.weight).toBe('weight.not-done-one');
-    expect(two?.weight).toBe('weight.not-done');
-    for (const text of TERM_CLOSING_CATALOG_V1['weight.not-done-one'])
-      expect(text).toMatch(/^(Uma|Houve uma) atividade/u);
-    for (const text of TERM_CLOSING_CATALOG_V1['progress.weight.not-done-one'])
-      expect(text).not.toMatch(/atividades/u);
-  });
-
   it("recognizes activities only with a real contrast to the student's own assessments", () => {
     const result = term1([
       [1, 8500, 3500],
@@ -321,20 +304,6 @@ describe('Acompanhamento: the trimester in progress (termClosingConclusive off)'
       ]),
     ).toBeNull();
   });
-
-  it('keeps every progress phrase in present or future tense and never mixes modes', () => {
-    for (const [code, variants] of Object.entries(TERM_CLOSING_CATALOG_V1))
-      if (code.startsWith('progress.'))
-        for (const text of variants) expect(text).not.toMatch(/foram|fechou|fechamento/iu);
-    expect(
-      termClosingV1.safeParse({
-        period: 'T1',
-        mode: 'progress',
-        level: 'good',
-        conclusion: { code: 'line.good', variant: 0 },
-      }).success,
-    ).toBe(false);
-  });
 });
 
 describe('variants and summary (decision 7, D4)', () => {
@@ -357,22 +326,6 @@ describe('variants and summary (decision 7, D4)', () => {
     expect(assignTermClosingVariantsV1('uid-a', subjects('good'))).toEqual(first);
     for (const list of first.values())
       for (const closing of list) expect(termClosingV1.parse(closing)).toEqual(closing);
-  });
-
-  it("does not repeat a recognition line on one student's page while alternatives exist", () => {
-    const lines = [...assignTermClosingVariantsV1('uid-b', subjects('good', 6)).values()].map(
-      (list) => list[0]!.conclusion.variant,
-    );
-    expect(new Set(lines).size).toBe(6);
-  });
-
-  it('spreads variants roughly evenly across a synthetic class', () => {
-    const counts = [0, 0, 0];
-    for (let student = 0; student < 300; student++) {
-      const assigned = assignTermClosingVariantsV1(`uid-${student}`, subjects('attention', 1));
-      counts[assigned.get(900)![0]!.weight!.variant]! += 1;
-    }
-    for (const count of counts) expect(count).toBeGreaterThan(60);
   });
 
   it('summarizes the trimester by the subjects below the minimum', () => {

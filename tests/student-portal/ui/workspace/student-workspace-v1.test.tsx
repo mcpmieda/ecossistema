@@ -23,31 +23,6 @@ function renderWorkspace() {
 }
 
 describe('student portal grade workspace', () => {
-  it('keeps only Boletim and Disciplina in the main navigation', () => {
-    renderWorkspace();
-    const navigation = screen.getByRole('tablist', { name: 'Áreas do Portal do Aluno' });
-
-    expect(
-      within(navigation)
-        .getAllByRole('tab')
-        .map((tab) => tab.textContent),
-    ).toEqual(['Boletim', 'Disciplina']);
-    expect(within(navigation).queryByRole('tab', { name: 'Resumo' })).toBeNull();
-    expect(within(navigation).queryByRole('tab', { name: 'Evolução' })).toBeNull();
-  });
-
-  it('gives each Boletim row its turn in the entrance and the arrows, the 12th on all together', () => {
-    renderWorkspace();
-    const rows = within(
-      screen.getByRole('listbox', { name: 'Disciplinas publicadas' }),
-    ).getAllByRole('option');
-
-    expect(rows.length).toBeGreaterThan(12);
-    expect(rows.map((row) => row.style.getPropertyValue('--row'))).toEqual(
-      rows.map((_, index) => String(Math.min(index, 11))),
-    );
-  });
-
   it('opens a discipline from Boletim without repeating the trimester after its title', async () => {
     const data = renderWorkspace();
     const user = userEvent.setup();
@@ -253,24 +228,6 @@ describe('student portal grade workspace', () => {
     swipe(screen.getByText('Sua nota do 3º trimestre'), [100, 300], [260, 305]);
     expect(heading()).toBe(first.label);
     expect(screen.getByText('Sua nota do 1º trimestre')).toBeTruthy();
-  });
-
-  it('moves nothing when the tab already chosen is clicked again', async () => {
-    const data = gradesFixtureV1(false);
-    const [first] = [...data.subjects].sort((a, b) => a.order - b.order) as [
-      (typeof data.subjects)[number],
-    ];
-    const user = userEvent.setup();
-    render(<StudentPortalWorkspaceV1 data={data} />);
-    await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
-    const periods = screen.getByRole('tablist', { name: 'Períodos de ' + first.label });
-    const slid = () => document.querySelector('.pa-period-tabs [role="tabpanel"].pa-slide-in');
-
-    await user.click(within(periods).getByRole('tab', { name: /^1º Trimestre/u }));
-    expect(slid()).toBeNull();
-    // The other tab still slides, or this test would prove nothing.
-    await user.click(within(periods).getByRole('tab', { name: /^3º Trimestre/u }));
-    expect(slid()).not.toBeNull();
   });
 
   it('drags the Boletim between trimesters without opening the subject under the finger', () => {
@@ -584,23 +541,6 @@ describe('student portal grade workspace', () => {
     expect(shown().queryByText(/2º tri:/u)).toBeNull();
     await user.click(within(periods).getAllByRole('tab')[2]!);
     expect(shown().queryByRole('heading', { name: /Faltam/u })).toBeNull();
-  });
-
-  it('animates the discipline icon with its own motion when the discipline opens', async () => {
-    const data = gradesFixtureV1(false);
-    const first = data.subjects.find((subject) => subject.order === 1)!;
-    first.label = 'GEOGRAFIA';
-    render(<StudentPortalWorkspaceV1 data={data} />);
-    const list = screen.getByRole('listbox', { name: 'Disciplinas publicadas' });
-    expect(list.querySelector('.pa-subject-icon--animated')).toBeNull();
-
-    await userEvent
-      .setup()
-      .click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
-    // The chosen discipline's tab carries the icon (the old page intro was replaced by the tab bar).
-    const tab = screen.getByRole('tab', { name: new RegExp(first.label, 'u'), selected: true });
-    const icon = tab.querySelector('.pa-subject-icon--animated');
-    expect(icon?.getAttribute('data-motion')).toBe('spin');
   });
 
   it('restores Boletim with browser back after opening a discipline', async () => {

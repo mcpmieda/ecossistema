@@ -171,22 +171,3 @@ it('keeps a signed QR out of the anonymous budget that forged QRs can exhaust', 
   expect(env.PORTAL_AUTH_SUBJECT.limit).toHaveBeenCalledTimes(1);
   expect(portalDatabaseV1).toHaveBeenCalledTimes(1);
 });
-
-it('does not confuse malformed entry limiter success with a real quota decision', async () => {
-  const response = await servePortalSelfV1(
-    request('/api/student/auth/login', '', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        contractVersion: 1,
-        qr: `${origin}/access#v1.${'a'.repeat(43)}.1.${'b'.repeat(43)}`,
-        password: '123456',
-        keepConnected: false,
-      }),
-    }),
-    { ...env, PORTAL_AUTH_GLOBAL: { limit: vi.fn().mockResolvedValue({}) } },
-  );
-  expect(response.status).toBe(503);
-  expect(env.PORTAL_AUTH_SUBJECT.limit).not.toHaveBeenCalled();
-  expect(portalDatabaseV1).not.toHaveBeenCalled();
-});

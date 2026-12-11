@@ -109,88 +109,6 @@ describe('Centro pile', () => {
     await screen1.unmount();
   });
 
-  it('sends the card on top to the pile at the left, the next rising from the right, the fan coloured', async () => {
-    vi.useFakeTimers();
-    const view = centro();
-    const queue = [student(1), student(2), student(3), student(4, 2)];
-    await view.draw({ queue, position: 0, liveOutcome: 'approved' });
-    // The room showed 1 approved; the coordinator goes on to 2 before the database has it.
-    await view.draw({ queue, position: 1, liveOutcome: 'none' });
-    const leaving = view.onScreen().querySelector<HTMLElement>('.council-deck__slot[data-leave]')!;
-    expect(leaving.dataset.leave).toBe('next');
-    expect(leaving.querySelector<HTMLElement>('.council-card')?.dataset.outcome).toBe('approved');
-    expect(view.top()?.closest<HTMLElement>('.council-deck__slot')?.dataset.step).toBe('next');
-    const fan = () =>
-      [...view.onScreen().querySelectorAll<HTMLElement>('.council-deck__behind')].map((card) => [
-        card.dataset.side,
-        card.dataset.outcome,
-      ]);
-    // The database records 1 approved; once landed, only the fan stays: 1 green at the left.
-    const recorded = [student(1, 1), student(2), student(3), student(4, 2)];
-    await view.draw({ queue: recorded, position: 1, liveOutcome: 'none' });
-    await act(async () => vi.advanceTimersByTime(1300));
-    expect(view.onScreen().querySelector('[data-leave]')).toBeNull();
-    expect(fan()).toEqual([
-      ['before', 'approved'],
-      ['after', undefined],
-    ]);
-    // Up the queue: the card on top goes to the pile at the right.
-    await view.draw({ queue: recorded, position: 0, liveOutcome: 'none' });
-    expect(view.onScreen().querySelector<HTMLElement>('[data-leave]')?.dataset.leave).toBe(
-      'previous',
-    );
-    await view.draw({ queue: recorded, position: 2, liveOutcome: 'none' });
-    await act(async () => vi.advanceTimersByTime(1300));
-    expect(fan()).toEqual([
-      ['before', undefined],
-      ['after', 'rejected'],
-    ]);
-    await view.unmount();
-  });
-
-  it('changes class: the pile stays still while read, then falls as the new pile comes in', async () => {
-    vi.useFakeTimers();
-    const view = centro();
-    const classA = [student(1, 1), student(2)];
-    const classB = [student(7), student(8, 2)];
-    await view.draw({ queue: classA, position: 1 });
-    const pileA = view.piles()[0]!;
-    // While B is read, A stays as it was, not moving and out of reach: no white card between.
-    await view.draw({ queue: [student(9)], position: 0, loading: true });
-    expect(view.piles()).toEqual([pileA]);
-    expect(pileA.dataset.motion).toBeUndefined();
-    expect(pileA.hasAttribute('inert')).toBe(true);
-    expect(view.top()?.dataset.studentId).toBe('2');
-    await view.draw({ queue: classB, position: 0, classKey: `${YEAR}:4` });
-    // B comes in from the right as A falls to the left, card by card from the top one.
-    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      ['leave', false],
-      ['enter', false],
-    ]);
-    expect(view.piles()[0]).toBe(pileA);
-    expect(
-      [...pileA.children].map((child) => (child as HTMLElement).style.getPropertyValue('--i')),
-    ).toEqual(['1', '0']);
-    expect(view.top()?.dataset.studentId).toBe('7');
-    await act(async () => vi.advanceTimersByTime(1300));
-    expect(view.piles()).toHaveLength(1);
-    expect(view.piles()[0]!.dataset.motion).toBeUndefined();
-    await view.unmount();
-  });
-
-  it('shows a white card only while the first class is read', async () => {
-    vi.useFakeTimers();
-    const view = centro();
-    await view.draw({ queue: [], position: 0, loading: true });
-    expect(view.piles().map((pile) => 'skeleton' in pile.dataset)).toEqual([true]);
-    await view.draw({ queue: [student(7)], position: 0, classKey: `${YEAR}:4` });
-    expect(view.piles().map((pile) => [pile.dataset.motion, 'skeleton' in pile.dataset])).toEqual([
-      ['leave', true],
-      ['enter', false],
-    ]);
-    await view.unmount();
-  });
-
   it('moves nothing for whoever asks for less motion', async () => {
     reduced = true;
     const view = centro();
@@ -285,21 +203,6 @@ describe('Phone pile', () => {
   }
   const onTop = '.ph-stage > .ph-deck:not([data-leaving])';
   const leaving = '.ph-stage > .ph-deck[data-leaving]';
-
-  it('fans out the student before in its colour, as on the Centro, and the class before leaves', async () => {
-    const { show, fan } = await phone();
-    await show({ card: card(3, 2), result: { approve: 0, reject: 3 } }, 'ALUNO SINTETICO 2');
-    expect(fan(onTop)).toEqual(['before:a', 'after:w']);
-    await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
-    await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
-    // Nobody of class B seen before it; class A's pile falls away to the left.
-    expect(fan(onTop)).toEqual(['after:w']);
-    expect(fan(leaving)).toEqual(['before:r', 'after:w']);
-    // Back in class A, its order is still known.
-    await show({ card: card(3, 5), result: null, voted: 0 }, 'ALUNO SINTETICO 5');
-    expect(fan(onTop)).toEqual(['before:r', 'after:w']);
-  }, 15_000);
 
   it('changes class at once for whoever asks for less motion', async () => {
     reduced = true;

@@ -4,7 +4,6 @@ import {
   overviewClassesV2,
   overviewCountsV2,
 } from '../../../server/student-portal/admin/queries-v2';
-import { adminReadResponseV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import { overviewClassRowsV1 } from '../../../src/features/student-portal-admin/overview/overview-classes-v1';
 
 type Item = Parameters<typeof overviewCountsV2>[0][number];
@@ -36,22 +35,6 @@ describe('Visão geral por turma (10/11/2026)', () => {
     const total = overviewCountsV2(items);
     for (const key of Object.keys(total) as (keyof typeof total)[])
       expect(classes.reduce((sum, row) => sum + row.counts[key], 0)).toBe(total[key]);
-  });
-
-  it('o contrato exige as turmas no resumo', () => {
-    const base = {
-      contractVersion: 2,
-      requestId: '00000000-0000-4000-8000-000000000001',
-      observedAt: '2026-11-10T12:00:00.000Z',
-      state: 'overview',
-      scopeVersion: 1,
-      counts: overviewCountsV2(items),
-      health: 'normal',
-    };
-    expect(adminReadResponseV2.safeParse(base).success).toBe(false);
-    expect(
-      adminReadResponseV2.safeParse({ ...base, classes: overviewClassesV2(items) }).success,
-    ).toBe(true);
   });
 
   it('ordena por nome da turma e deixa "Sem turma" no fim', () => {

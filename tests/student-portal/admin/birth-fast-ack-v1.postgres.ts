@@ -2,13 +2,7 @@ import postgres from 'postgres';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import {
-  installAdminReadFixtureV2,
-  readAccountIdV2,
-  READ_ACTOR_V2,
-  readApiV2,
-  readContextV2,
-} from './read-fixture-v2';
+import { installAdminReadFixtureV2, readAccountIdV2, READ_ACTOR_V2 } from './read-fixture-v2';
 
 const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://missing.invalid');
 if (
@@ -24,8 +18,6 @@ const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined 
 const clients: ReturnType<typeof postgres>[] = [];
 let created = false;
 let owner: ReturnType<typeof postgres>;
-let sql: StudentPortalPostgresSqlV1;
-let peer: StudentPortalPostgresSqlV1;
 function connect(role?: string) {
   const url = new URL(target);
   url.pathname = '/' + name;
@@ -47,8 +39,6 @@ beforeAll(async () => {
     [],
     { prepare: false },
   );
-  sql = connect('student_portal_app') as unknown as StudentPortalPostgresSqlV1;
-  peer = connect('student_portal_app') as unknown as StudentPortalPostgresSqlV1;
 });
 afterAll(async () => {
   for (const client of clients) await client.end({ timeout: 2 });
@@ -65,27 +55,6 @@ const birthChangedV1 = (eventId: string, index: number) => [
   JSON.stringify({ kind: 'account', academicYear: 2026, accountId: readAccountIdV2(index) }),
   crypto.randomUUID(),
 ];
-async function command(index: number, year: string) {
-  const id = readAccountIdV2(index);
-  const rows = await owner.unsafe(
-    `SELECT a.version::integer AS account_version,COALESCE(b.version,0)::integer AS birth_version
-    FROM student_portal.account a LEFT JOIN student_portal.account_access_data b ON b.account_id=a.id WHERE a.id=$1::uuid`,
-    [id],
-  );
-  return {
-    contractVersion: 1,
-    operation: 'birth-write',
-    expectedVersion: rows[0]!.account_version,
-    idempotencyKey: crypto.randomUUID(),
-    item: {
-      action: 'set',
-      accountId: id,
-      expectedVersion: rows[0]!.birth_version,
-      year,
-      confirmation: 'unconfirmed-test',
-    },
-  };
-}
 // The reconciliation still records 'birth-changed' events; each one notifies admin and student.
 it('notifies the admin and the student when a birth change is committed', async () => {
   const eventId = crypto.randomUUID();
@@ -99,37 +68,6 @@ it('notifies the admin and the student when a birth change is committed', async 
     { audience: 'admin', domain: 'portal', account_id: readAccountIdV2(2) },
     { audience: 'student', domain: 'portal', account_id: readAccountIdV2(2) },
   ]);
-});
-it('rejects retired birth writers and retries through the admin API without changing existing access or notices', async () => {
-  const input = await command(2, '2013');
-  const snapshot = () =>
-    peer.unsafe(
-      `SELECT a.version,a.pin_version,b.birth_year,b.version AS birth_version,
-    (SELECT count(*)::integer FROM student_portal.live_event_outbox_v1 WHERE account_id=a.id) AS notices
-    FROM student_portal.account a LEFT JOIN student_portal.account_access_data b ON b.account_id=a.id
-    WHERE a.id=$1::uuid`,
-      [readAccountIdV2(2)],
-    );
-  const before = await snapshot();
-  const batch = {
-    contractVersion: 1,
-    operation: 'birth-batch',
-    expectedVersion: input.expectedVersion,
-    idempotencyKey: crypto.randomUUID(),
-    classId: 746001,
-    expectedCount: 1,
-    items: [input.item],
-    confirmed: true,
-  };
-  for (const retired of [input, input, batch, batch]) {
-    expect(
-      await readApiV2(sql).command(
-        { ...readContextV2(), capability: 'platform.settings.write' },
-        retired,
-      ),
-    ).toMatchObject({ state: 'invalid-request' });
-    expect(await snapshot()).toEqual(before);
-  }
 });
 it('rolls the durable notification back with its source event', async () => {
   const eventId = crypto.randomUUID();

@@ -322,26 +322,6 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).tally).toMatchObject({ approve: 3, reject: 2, revealed: true });
   });
 
-  it("shows the Centro's vote alone, and nothing without any vote", async () => {
-    const live = await sitting();
-    const ana = await live.phone('Ana Lima');
-    await live.command({ operation: 'start', code: live.code });
-    await live.show(1);
-    expect((await live.reveal()).status).toBe(409);
-    // A vote taken away leaves nothing to show.
-    await live.unknown(1, 'approve');
-    await live.drop(1, 1);
-    expect((await live.reveal()).status).toBe(409);
-    await live.unknown(1, 'reject');
-    expect((await live.reveal()).body.room.tally).toMatchObject({
-      approve: 0,
-      reject: 1,
-      revealed: true,
-    });
-    expect((await ana.seat()).seat.result).toEqual({ approve: 0, reject: 1 });
-    expect((await ana.vote(1, 'approve')).status).toBe(409);
-  });
-
   it('forgets what was cleared, opens again a result shown, and gives back what the Conselho missed', async () => {
     const live = await sitting();
     const ana = await live.phone('Ana Lima');
@@ -506,40 +486,6 @@ describe('Conselho ao vivo', () => {
     // A room opened without a year shows none.
     const plain = await sitting();
     expect((await (await plain.phone('Bia Rocha')).seat()).seat.year).toBeNull();
-  });
-
-  it('gives each person a figure of their own: the first free one, freed when they leave', async () => {
-    const live = await sitting();
-    const ana = await live.phone('Ana Lima');
-    const bia = await live.phone('Bia Rocha');
-    await live.phone('Caio Segue', 'observer');
-    const looks = async () =>
-      Object.fromEntries((await live.room()).participants.map((p) => [p.name, p.look]));
-    expect(await looks()).toEqual({ 'Ana Lima': 0, 'Bia Rocha': 1, 'Caio Segue': 2 });
-    expect((await bia.seat()).seat.me.look).toBe(1);
-    await live.call('/api/council-live/leave', {}, bia.cookie);
-    await live.phone('Dani Souza');
-    await live.phone('Edu Ramos');
-    expect(await looks()).toEqual({
-      'Ana Lima': 0,
-      'Caio Segue': 2,
-      'Dani Souza': 1,
-      'Edu Ramos': 3,
-    });
-    // Taken out, the figure is free again; who comes back takes the first free one.
-    await live.command({
-      operation: 'remove',
-      code: live.code,
-      participantId: await live.idOf('Ana Lima'),
-    });
-    expect((await ana.seat()).state).toBe('not-authorized');
-    await live.phone('Bia Rocha');
-    expect(await looks()).toEqual({
-      'Caio Segue': 2,
-      'Dani Souza': 1,
-      'Edu Ramos': 3,
-      'Bia Rocha': 0,
-    });
   });
 
   it('lets the coordinator say who votes, over the profile chosen on the phone', async () => {

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, createElement, useEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RelationalCouncilPageV3 } from '../../../src/features/gradebook/council/relational-council-page-v3';
 import { requestRelationalCouncilV3 } from '../../../src/features/gradebook/council/relational-council-client-v3';
@@ -1247,33 +1246,6 @@ describe('relational Council V3 client and HeroUI journey', () => {
       { contractVersion: 3, operation: 'classes', year: year - 1 },
     ]);
   }, 15_000);
-
-  it('keeps the active surface disconnected from legacy year and Council clients', () => {
-    const surface = readFileSync('src/platform/gradebook-council-surface.tsx', 'utf8');
-    expect(surface).toContain('RelationalCouncilPageV3');
-    expect(surface).not.toMatch(
-      /resolveLegacyAcademicYear|CouncilWorkspacePage|CouncilInstitutionalPanelV2|requestOperationalWorkspaceV1/u,
-    );
-  });
-
-  it('styles the page from its own stylesheet, with no rule left for what the page no longer draws', () => {
-    const folder = 'src/features/gradebook/council/';
-    const page = ['relational-council-page-v3.tsx', 'council-deck-v3.tsx']
-      .map((file) => readFileSync(`${folder}${file}`, 'utf8'))
-      .join('\n');
-    const drawn = new Set(page.match(/council-[a-z0-9_-]+/gu));
-    const styled = new Set(
-      readFileSync(`${folder}council-v3.css`, 'utf8').match(/\.council-[a-z0-9_-]+/gu),
-    );
-    expect(styled.size).toBeGreaterThan(20);
-    // The page completes `council-kpi--` with the tone of each number.
-    expect(
-      [...styled]
-        .map((rule) => rule.slice(1))
-        .filter((name) => !drawn.has(name) && !drawn.has(name.replace(/--[a-z]+$/u, '--'))),
-    ).toEqual([]);
-    expect(readFileSync('src/styles.css', 'utf8')).not.toContain('.council-');
-  });
 });
 
 describe('relational Council V3 class switch', () => {

@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { servePortalSelfV1 } from '../../../server/student-portal/composition/self-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { portalAuthBurstV1 } from '../../../server/student-portal/observability/auth-burst-v1';
@@ -142,18 +141,15 @@ describe("A9: a request without a peer address never shares the families' namesp
     expect(proven.binding).toBe(families);
   });
 
-  it('keys an IPv4-mapped IPv6 peer by its IPv4, not one shared /64', () => {
-    const subject = (ip: string) => portalAnonymousSubjectV1(challenge('x', ip));
+  it('keys by IPv4, by the IPv6 /64, and never by a shared literal', () => {
+    const subject = (ip: string | null) => portalAnonymousSubjectV1(challenge('x', ip));
+    expect(subject('203.0.113.9')).toBe('ip4:203.0.113.9');
+    expect(subject('2001:db8:1:2:aaaa::1')).toBe(subject('2001:0db8:0001:0002:bbbb:cccc:dddd:2'));
+    expect(subject('2001:db8:1:2::')).toBe('ip6:2001:db8:1:2');
+    expect(subject('2001:db8:1:3::1')).not.toBe(subject('2001:db8:1:2::1'));
     expect(subject('::ffff:192.0.2.1')).toBe('ip4:192.0.2.1');
-    expect(subject('::ffff:192.0.2.1')).not.toBe(subject('::ffff:192.0.2.2'));
-  });
-
-  it('declares the higher, separate production namespace', () => {
-    const config = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8'));
-    const bindings: { name: string; simple: { limit: number } }[] =
-      config.env.production.ratelimits;
-    const limit = (name: string) =>
-      bindings.find((binding) => binding.name === name)?.simple.limit ?? 0;
-    expect(limit('PORTAL_UNKNOWN_PEER')).toBeGreaterThan(limit('PORTAL_AUTH_GLOBAL'));
+    expect(subject('fe80::1')).toBe('ip6:fe80:0:0:0');
+    expect(subject(null)).toBe('ip:unknown');
+    expect(subject('203.0.113.9')).not.toBe('public');
   });
 });

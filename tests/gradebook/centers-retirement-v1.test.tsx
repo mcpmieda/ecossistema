@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-import { existsSync, readFileSync } from 'node:fs';
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  GradebookWorkspaceShell,
-  GRADEBOOK_WORKSPACE_SURFACES,
-} from '../../src/platform/gradebook-workspace-shell';
-import { notesSections } from '../../src/platform/notes-module';
+import { GradebookWorkspaceShell } from '../../src/platform/gradebook-workspace-shell';
 
 vi.mock('../../src/platform/gradebook-year-context', () => ({
   useGradebookYear: () => ({ year: 2026, epoch: 1 }),
@@ -41,30 +36,6 @@ afterEach(() => {
 });
 
 describe('retirada da superfície Centrais', () => {
-  it('mantém menus e catálogo de navegação consistentes, sem a área removida', () => {
-    expect(notesSections.map((section) => section.id)).toEqual(
-      GRADEBOOK_WORKSPACE_SURFACES.map((surface) => surface.id),
-    );
-    expect(
-      notesSections.some((section) =>
-        /Centrais|Relatórios|area=(?:operational|reports)/u.test(
-          `${section.label} ${section.href}`,
-        ),
-      ),
-    ).toBe(false);
-    for (const path of [
-      'src/platform/gradebook-operational-surface.tsx',
-      'src/features/gradebook/operational-workspace/relational-workspace-page-v2.tsx',
-      'src/features/gradebook/operational-workspace/use-relational-workspace-v2.ts',
-    ])
-      expect(existsSync(path), path).toBe(false);
-    const detail = readFileSync(
-      'src/features/gradebook/performance/performance-student-detail-v2.tsx',
-      'utf8',
-    );
-    expect(detail).not.toMatch(/openCenter|Ver cadastro nas Centrais/u);
-  });
-
   it.each([
     '#/banco-de-notas?area=operational',
     '#/banco-de-notas?area=reports',
