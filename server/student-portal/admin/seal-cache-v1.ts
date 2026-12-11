@@ -6,12 +6,12 @@ import type {
 } from '../persistence/postgres-persistence-v1';
 import type { publicationContextV1 } from '../publication/self-projection-reader-v1';
 import { publicationDigestV1 } from '../publication/state-v1';
-import { sealCalendarV1 } from './school-seals-v1';
 
 type ContextV1 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
 // Bump whenever the Self conversion or the shared seal rule changes without a new edition.
 // 'school-seals:2' (10/12/2026): every prepared mark, no longer the family's published view.
-const RULE_VERSION_V1 = 'school-seals:2';
+// 'school-seals:3' (11/12/2026): assessment seals no longer wait for the end of the trimester.
+const RULE_VERSION_V1 = 'school-seals:3';
 const writeV1 = z.object({
   accountId: z.uuid(),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/u),
@@ -29,11 +29,10 @@ const writesV1 = z.array(writeV1).max(400);
 const revisionV1 = academicVersionSchemaV1.nullable();
 
 /**
- * One student's total holds while the newest prepared edition, the class and the trimester ends
- * stay the same: a teacher's mark for another student, a policy or a release changes nothing here.
+ * One student's total holds while the newest prepared edition and the class stay the same: a
+ * teacher's mark for another student, a policy, a date or a release changes nothing here.
  */
 export function sealCacheFingerprintV1(context: ContextV1, revision: string | null) {
-  const calendar = sealCalendarV1(context);
   return {
     fingerprint: publicationDigestV1([
       RULE_VERSION_V1,
@@ -41,10 +40,8 @@ export function sealCacheFingerprintV1(context: ContextV1, revision: string | nu
       context.account.link?.studentId ?? null,
       context.policy.classId,
       revision,
-      calendar.ends,
-      calendar.ended,
     ]),
-    expiresAt: calendar.expiresAt,
+    expiresAt: null,
   };
 }
 

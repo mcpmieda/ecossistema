@@ -203,7 +203,7 @@ async function canonical(item: Fixture, queryCounts?: number[]) {
   }
   const self = await scopedSelfV2(tx, context, requestId);
   queryCounts?.push(calls.length);
-  return self.state === 'ready' ? brilliantSealCountV1(self.subjects, self.endedPeriods) : null;
+  return self.state === 'ready' ? brilliantSealCountV1(self.subjects) : null;
 }
 
 describe('school seal counts (owner decision 10/12/2026)', () => {

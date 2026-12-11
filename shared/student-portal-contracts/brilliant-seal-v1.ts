@@ -15,10 +15,11 @@ type MarkV1 = SubjectV1['periods'][number]['final'];
  *
  * Seals from assessments: each of the trimester's two assessments
  * (AV1 and AV2, never activities or the parallel exam) that is Brilhante also earns a seal, so a
- * subject can hold up to three per trimester. They count only once the trimester has ended by the
- * calendar and the subject's trimester mark is out, and never in a trimester with a red mark in any
- * subject. The assessment's Brilhante tag still shows; it just does not count. The gold row of the
- * subject list stays for the trimester's own seal.
+ * subject can hold up to three per trimester. They count as soon as the subject's trimester mark is
+ * out, and never in a trimester with a red mark in any subject. No date holds a seal back (owner
+ * decision 11/12/2026): the student counts the trimesters the Portal releases to them; the
+ * administration counts every prepared mark. The gold row of the subject list stays for the
+ * trimester's own seal.
  */
 const SEAL_PERIODS_V1 = ['T1', 'T2', 'T3'] as const;
 type SealPeriodV1 = (typeof SEAL_PERIODS_V1)[number];
@@ -58,16 +59,15 @@ export function earnsSealV1(
 type PartialV1 = NonNullable<SubjectV1['periods'][number]['partials']>[number];
 
 /**
- * Whether one activity of the subject earned a seal: a Brilhante AV1/AV2 the student did, in an
- * ended trimester whose mark is out, with no red mark in any subject. The same rule counts the
- * seals and labels the activity "selo Brilhante", so they never disagree.
+ * Whether one activity of the subject earned a seal: a Brilhante AV1/AV2 the student did, in a
+ * trimester whose mark is out, with no red mark in any subject. The same rule counts the seals and
+ * labels the activity "selo Brilhante", so they never disagree.
  */
 export function earnsAssessmentSealV1(
   subjects: readonly SubjectV1[],
   subject: SubjectV1,
   period: string,
   partial: PartialV1,
-  endedPeriods: readonly string[] = [],
 ): boolean {
   // Only AV1/AV2, never the parallel exam: a partial flagged as both is not trusted as an AV.
   if (
@@ -79,30 +79,24 @@ export function earnsAssessmentSealV1(
   )
     return false;
   const term = subject.periods.find((item) => item.period === period);
-  return (
-    endedPeriods.includes(period) && term?.final.kind === 'score' && !hasRedMarkV1(subjects, period)
-  );
+  return term?.final.kind === 'score' && !hasRedMarkV1(subjects, period);
 }
 
-/** Seals from the subject's Brilhante assessments in an ended trimester whose mark is out. */
+/** Seals from the subject's Brilhante assessments in a trimester whose mark is out. */
 function assessmentSealsV1(
   subjects: readonly SubjectV1[],
   subject: SubjectV1,
   period: SealPeriodV1,
-  endedPeriods: readonly string[],
 ): number {
   const term = subject.periods.find((item) => item.period === period);
   return (term?.partials ?? []).filter((partial) =>
-    earnsAssessmentSealV1(subjects, subject, period, partial, endedPeriods),
+    earnsAssessmentSealV1(subjects, subject, period, partial),
   ).length;
 }
 
-/** Seals the student holds this year: per subject and trimester, the trimester's own seal and
- * one per Brilhante assessment (the latter only for `endedPeriods`). */
-export function brilliantSealCountV1(
-  subjects: readonly SubjectV1[],
-  endedPeriods: readonly string[] = [],
-): number {
+/** Seals in the given marks: per subject and trimester, the trimester's own seal and one per
+ * Brilhante assessment. */
+export function brilliantSealCountV1(subjects: readonly SubjectV1[]): number {
   return SEAL_PERIODS_V1.reduce(
     (total, period) =>
       total +
@@ -110,7 +104,7 @@ export function brilliantSealCountV1(
         (count, subject) =>
           count +
           (earnsSealV1(subjects, subject, period) ? 1 : 0) +
-          assessmentSealsV1(subjects, subject, period, endedPeriods),
+          assessmentSealsV1(subjects, subject, period),
         0,
       ),
     0,

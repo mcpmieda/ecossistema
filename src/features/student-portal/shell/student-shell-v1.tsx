@@ -410,7 +410,7 @@ export function StudentPortalPageV1({
         hero={
           <StudentProfileV1
             profile={data.profile}
-            seals={brilliantSealCountV1(data.subjects, data.endedPeriods)}
+            seals={brilliantSealCountV1(data.subjects)}
             onLogout={shell.onLogout}
             loggingOut={shell.loggingOut}
             portraitSrc={portraitSrc}

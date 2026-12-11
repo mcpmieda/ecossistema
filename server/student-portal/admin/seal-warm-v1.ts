@@ -28,7 +28,8 @@ export async function warmSchoolSealsV1(sql: StudentPortalPostgresSqlV1): Promis
     const now = await authNowV1(tx);
     // A stored total counts the edition its read saw, prepared before it was computed. An
     // edition committed during that read with an earlier prepared_at is not caught here; the
-    // read compares the edition itself (fingerprint) and counts it again.
+    // read compares the edition itself (fingerprint) and counts it again. A total stored with an
+    // expiry comes from the rule that waited for the trimester ends (before 11/12/2026).
     const stale = staleIdsV1.parse(
       await tx.unsafe(
         `SELECT a.id FROM student_portal.account a
@@ -39,10 +40,8 @@ export async function warmSchoolSealsV1(sql: StudentPortalPostgresSqlV1): Promis
             AND revision<=h.revision ORDER BY revision DESC LIMIT 1) s ON true
         WHERE h.academic_year=2026 AND a.academic_year=2026 AND a.closed_at IS NULL AND NOT a.blocked
           AND a.eligibility='eligible' AND a.gradebook_student_id IS NOT NULL
-          AND (c.account_id IS NULL OR c.expires_at<=$1::timestamptz
-            OR s.prepared_at>c.computed_at)
+          AND (c.account_id IS NULL OR c.expires_at IS NOT NULL OR s.prepared_at>c.computed_at)
         ORDER BY c.computed_at NULLS FIRST,a.id LIMIT ${SEAL_WARM_BATCH_V1}`,
-        [now.toISOString()],
       ),
     );
     if (!stale.length) return 0;
