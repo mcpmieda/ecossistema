@@ -30,12 +30,9 @@ export const studentPortalSections = [
   },
 ] as const;
 export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];
-/** Saved links to the retired birth and publication areas open where they moved. */
 export function portalSectionFromHash(hash: string): StudentPortalSection {
   const params = new URLSearchParams(hash.split('?')[1] ?? '');
   const selected = params.get('area');
-  if (selected === 'birth') return 'credentials';
-  if (selected === 'publication') return 'audit';
   return studentPortalSections.find((section) => section.id === selected)?.id ?? 'overview';
 }
 export const studentPortalHref = (section: StudentPortalSection) =>
