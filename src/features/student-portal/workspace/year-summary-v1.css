@@ -377,14 +377,36 @@
   stroke: var(--pa-year-valley-line);
   stroke-width: 1;
 }
-/* Above the drawing at the end, so the road runs unbroken to its last sign (the signs stay above). */
-.pa-year-road-svg {
+/* Above the drawing at the end, so the road runs unbroken to its last sign (the signs stay above).
+   The travelled road below, the grey stretch ahead over it, and the walking dot on top. */
+.pa-year-road-svg,
+.pa-year-road-ahead,
+.pa-year-road-walker {
   position: absolute;
   z-index: 1;
   top: 0;
   left: 0.4rem;
-  overflow: visible;
   pointer-events: none;
+}
+.pa-year-road-svg {
+  overflow: visible;
+}
+.pa-year-road-ahead,
+.pa-year-road-ahead > div {
+  overflow: hidden;
+}
+.pa-year-road-ahead svg {
+  display: block;
+}
+.pa-year-road-walker {
+  width: 0;
+  height: 0;
+  transform: translate(22px, 0);
+}
+.pa-year-road-walker svg {
+  position: absolute;
+  top: -10px;
+  left: -10px;
 }
 .pa-year-road-pines {
   fill: var(--pa-year-page-pine);
@@ -396,9 +418,10 @@
   fill: none;
   stroke-linecap: butt;
 }
+/* A hair wider than the travelled road it covers, so none of it shows along the edges. */
 .pa-year-road-base {
   stroke: #e1e7ef;
-  stroke-width: 14;
+  stroke-width: 15;
 }
 /* The stretch already travelled wears the cover's road: its pale tone laid on the ground colour. */
 .pa-year-road-trail {

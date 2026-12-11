@@ -297,23 +297,23 @@ export function YearLandscapeV1({
     [0.36, 0.52],
     (x) => PEAK_X_V1.some((peak) => Math.abs(peak - x) < 30) || (x > 112 && x < 158),
   );
-  // The road winds up the range in wide bends near the reader and tighter ones far away, and
-  // crosses the pass between the first two mountains: cut by the ridge, it goes on out of sight.
+  // The road climbs the range in one wide bend and crosses the pass between the first two
+  // mountains: cut by the ridge, it goes on out of sight.
   const x0 = from + scene.lane * scene.units;
   const at = (share: number) => H - share * (H - left - 4);
   const road = roadV1(
     [
-      // Straight up out of the result band for a stretch, then a wide, gradual first bend.
+      // Straight up out of the result band, across to the right below the pass, then up to it.
       [x0, H + 10],
       [x0, at(0.12)],
-      [x0, at(0.24)],
-      [x0 + 9, at(0.31)],
-      [x0 + 32, at(0.37)],
-      [x0 + 72, at(0.43)],
-      [x0 + 18, at(0.58)],
-      [x0 + 62, at(0.78)],
-      [104, at(0.9)],
-      [124, left + 9],
+      [x0, at(0.22)],
+      [x0 + 5, at(0.32)],
+      [x0 + 26, at(0.4)],
+      [x0 + 62, at(0.44)],
+      [118, at(0.48)],
+      [130, at(0.56)],
+      [132, at(0.72)],
+      [133, left + 9],
       [136, left - 4],
     ],
     ROAD_WIDTH_PX_V1 * scene.units,
