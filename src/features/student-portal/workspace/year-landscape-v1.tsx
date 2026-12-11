@@ -36,6 +36,8 @@ const H = 214;
 /** Where the range meets the near ground, where the road winds. */
 const FOOT_V1 = 176;
 const PEAK_X_V1 = [70, 200, 330] as const;
+/** Where the road crosses the ridge, in the pass between the first two peaks. */
+const PASS_X_V1 = 136;
 /** 0% sits low on the ground, 100% leaves room above for its label. */
 const heightOf = (percent: number) => FOOT_V1 - 26 - (percent / 100) * 94;
 /** How high the flag's pole rises over the last peak (its label stands above it). */
@@ -296,27 +298,26 @@ export function YearLandscapeV1({
     [0.36, 0.52],
     (x) => PEAK_X_V1.some((peak) => Math.abs(peak - x) < 30) || (x > 112 && x < 158),
   );
-  // The road climbs the range in one wide bend and crosses the pass between the first two
-  // mountains: cut by the ridge, it goes on out of sight.
+  // The road climbs the range in one S, upright where it leaves the result band and where it
+  // reaches the pass between the first two mountains: cut by the ridge, it goes on out of sight.
   const x0 = from + scene.lane * scene.units;
   const at = (share: number) => H - share * (H - left - 4);
+  // Two round bends, a quarter ellipse each: up and over to the right, then right and up again.
+  const low = at(0.1);
+  const across = (PASS_X_V1 - x0) / 2;
+  const rise = (low - at(0.9)) / 2;
   const road = roadV1(
     [
-      // Straight up out of the result band, across to the right below the pass, then up to it. The
-      // bend opens little by little: a sharp first step makes the smooth line swing out the other
-      // way just before it.
       [x0, H + 10],
-      [x0, at(0.12)],
-      [x0, at(0.22)],
-      [x0 + 1.5, at(0.29)],
-      [x0 + 7, at(0.35)],
-      [x0 + 26, at(0.4)],
-      [x0 + 62, at(0.44)],
-      [118, at(0.48)],
-      [130, at(0.56)],
-      [132, at(0.72)],
-      [133, left + 9],
-      [136, left - 4],
+      ...Array.from({ length: 17 }, (_, index): PointV1 => {
+        const turn = (index / 16) * Math.PI;
+        const lift = Math.sin(turn) * rise;
+        return [
+          x0 + across * (1 - Math.cos(turn)),
+          turn <= Math.PI / 2 ? low - lift : low - 2 * rise + lift,
+        ];
+      }),
+      [PASS_X_V1, at(1)],
     ],
     ROAD_WIDTH_PX_V1 * scene.units,
     2.6,
