@@ -49,7 +49,6 @@ const RESET_TABLES_V1 = [
   'instrumento',
   'vinculo_historico',
   'vinculo',
-  'conselho_anterior_historico',
   'conselho_decisao',
   'importacao_diagnostico',
   'importacao',
@@ -106,8 +105,7 @@ async function loadCounts(
        ((SELECT count(*) FROM gradebook.conselho_decisao c JOIN gradebook.aluno a ON a.id=c.aluno_id,y WHERE a.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_sessao c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_votacao c,y WHERE c.ano=y.ano))::integer AS council,
-       ((SELECT count(*) FROM gradebook.conselho_anterior_historico h JOIN gradebook.aluno a ON a.id=h.aluno_id,y WHERE a.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
+       ((SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
         +(SELECT count(*) FROM gradebook.vinculo_historico h JOIN gradebook.turma t ON t.id=h.turma_id,y WHERE t.ano=y.ano))::integer AS histories`,
     [year],
   );
@@ -210,10 +208,8 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
   await run(`DELETE FROM gradebook.vinculo_historico h USING gradebook.turma t
     WHERE t.id=h.turma_id AND t.ano=$1`);
   await run('DELETE FROM gradebook.vinculo WHERE ano=$1');
-  for (const table of ['conselho_anterior_historico', 'conselho_decisao'] as const) {
-    await run(`DELETE FROM gradebook.${table} c USING gradebook.aluno a
-      WHERE a.id=c.aluno_id AND a.ano=$1`);
-  }
+  await run(`DELETE FROM gradebook.conselho_decisao c USING gradebook.aluno a
+    WHERE a.id=c.aluno_id AND a.ano=$1`);
   await run('DELETE FROM gradebook.importacao_diagnostico WHERE ano=$1');
   await run('DELETE FROM gradebook.importacao WHERE ano=$1');
   await run('DELETE FROM gradebook.oferta WHERE ano=$1');

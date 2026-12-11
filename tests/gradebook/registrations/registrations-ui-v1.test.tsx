@@ -62,7 +62,14 @@ function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
     };
   if (failSave) return { contractVersion: 1, state: 'unavailable' };
   marks[request.studentId] = request.value;
-  return { contractVersion: 1, state: 'ready', operation: 'save', year: 2026, ...request };
+  return {
+    contractVersion: 1,
+    state: 'ready',
+    operation: 'save',
+    year: 2026,
+    studentId: request.studentId,
+    value: request.value,
+  };
 }
 beforeEach(() => {
   marks = { 1: null, 2: true, 3: false, 4: true };

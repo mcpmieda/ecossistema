@@ -32,7 +32,6 @@ async function seedYear(year: number, id: number) {
      INSERT INTO gradebook.instrumento (id,oferta_id,trimestre,slot,maximo,descricao) VALUES ($2,$2,1,1,30000,'AVALIACAO SINTETICA');
      INSERT INTO gradebook.nota VALUES ($2,$2,18000);
      INSERT INTO gradebook.fechamento (oferta_id,aluno_id,am1_fonte) VALUES ($2,$2,18000);
-     INSERT INTO gradebook.conselho_anterior_historico VALUES ($2,false,true,$10,transaction_timestamp());
      INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES ($2,1,$10);
      INSERT INTO gradebook.fechamento_historico VALUES ($2,$2,$2,1,NULL,18000,0,1);
      INSERT INTO gradebook.vinculo_historico VALUES ($2,$2,1,NULL,1,NULL,NULL);
@@ -264,7 +263,7 @@ describe('year reset V1 PostgreSQL service', () => {
 
     const current = await preview(2025);
     if (current.state !== 'ready' || current.operation !== 'preview') throw new Error('preview');
-    expect(current.counts.totalRows).toBeGreaterThan(18);
+    expect(current.counts.totalRows).toBeGreaterThan(17);
     const untouchedBefore = await preview(2026);
     const untouchedTechnicalBefore = await technicalState(2026);
     const result = await createYearResetServiceV1(database, ACTOR).execute({
