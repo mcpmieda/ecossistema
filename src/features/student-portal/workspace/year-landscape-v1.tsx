@@ -9,7 +9,6 @@ import {
   sampleV1,
   seededV1,
   smoothV1,
-  StoneV1,
   type PointV1,
   type TreeV1,
 } from './year-art-v1';
@@ -19,7 +18,7 @@ import {
  * with the distance, each mountain with a face in the light, snow on the far summits, pines on the
  * ridges, mist between them, clouds, birds and sun at dawn, moon and stars at night. The front range
  * is the year itself: its three peaks stand as high as the three trimesters (share of their points),
- * and the road the page follows winds up past its stones and crosses the pass between the first two
+ * and the road the page follows climbs the range and crosses the pass between the first two
  * mountains.
  */
 type TermV1 = 'T1' | 'T2' | 'T3';
@@ -303,11 +302,14 @@ export function YearLandscapeV1({
   const at = (share: number) => H - share * (H - left - 4);
   const road = roadV1(
     [
-      // Straight up out of the result band, across to the right below the pass, then up to it.
+      // Straight up out of the result band, across to the right below the pass, then up to it. The
+      // bend opens little by little: a sharp first step makes the smooth line swing out the other
+      // way just before it.
       [x0, H + 10],
       [x0, at(0.12)],
       [x0, at(0.22)],
-      [x0 + 5, at(0.32)],
+      [x0 + 1.5, at(0.29)],
+      [x0 + 7, at(0.35)],
       [x0 + 26, at(0.4)],
       [x0 + 62, at(0.44)],
       [118, at(0.48)],
@@ -468,9 +470,6 @@ export function YearLandscapeV1({
         <g clipPath={`url(#${id}range)`}>
           <path className="pa-year-scene-road" d={road.band} />
           <path className="pa-year-scene-lane" d={road.lane} />
-          {road.stones.map((stone) => (
-            <StoneV1 key={`${stone.x.toFixed(0)}-${stone.y.toFixed(0)}`} {...stone} />
-          ))}
         </g>
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
