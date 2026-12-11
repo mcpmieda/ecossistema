@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dispatchPortalLiveEventsV1 } from '../../../server/student-portal/live/live-outbox-v1';
-import { portalScheduledV1 } from '../../../server/student-portal/composition/scheduled-v1';
+import {
+  PORTAL_PRUNE_MAX_BATCHES_V1,
+  portalScheduledV1,
+} from '../../../server/student-portal/composition/scheduled-v1';
 import { allowPortalLiveDrainV1 } from '../../../server/student-portal/composition/live-drain-v1';
 import type { PortalCompositionEnvV1 } from '../../../server/student-portal/composition/config-v1';
 
@@ -180,6 +183,33 @@ it('prunes publication editions only at midnight in Brasília', async () => {
   vi.setSystemTime(new Date('2026-10-02T03:00:00Z'));
   await portalScheduledV1(env);
   expect(pruned()).toBe(1);
+});
+
+// 11/12/2026: one statement for the whole backlog never fitted the 5 s limit and no pruning
+// completed for weeks; it now comes in batches (student-portal 0049) that the run repeats.
+it('repeats the pruning while editions are removed and stops at the limit of one night', async () => {
+  vi.setSystemTime(new Date('2026-10-02T03:00:00Z'));
+  const removed = [500, 500, 137, 0];
+  const unsafe = vi.fn(async (query: string) =>
+    query === 'SELECT student_portal.prune_publication_source_v1()'
+      ? [{ prune_publication_source_v1: removed.shift() ?? 500 }]
+      : [],
+  );
+  const sql = {
+    unsafe,
+    begin: async (run: (tx: { unsafe: typeof unsafe }) => unknown) => run({ unsafe }),
+  };
+  mocks.database.mockImplementation(async (_env, _operation, run) => run(sql));
+  const pruned = () =>
+    unsafe.mock.calls.filter(
+      ([query]) => query === 'SELECT student_portal.prune_publication_source_v1()',
+    ).length;
+  await portalScheduledV1(env);
+  expect(pruned()).toBe(4);
+  // A backlog larger than one night: the rest waits for the next midnight.
+  unsafe.mockClear();
+  await portalScheduledV1(env);
+  expect(pruned()).toBe(PORTAL_PRUNE_MAX_BATCHES_V1);
 });
 
 it('keeps the midnight pruning when the cleanups carry the run past 00:01', async () => {
