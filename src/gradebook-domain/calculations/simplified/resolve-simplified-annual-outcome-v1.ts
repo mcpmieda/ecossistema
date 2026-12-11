@@ -8,6 +8,7 @@ export const SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 = [
   'EM RECUPERAÇÃO',
   'APROVADO PELA RECUPERAÇÃO',
   'REPROVADO APÓS RECUPERAÇÃO',
+  'REPROVADO PELO CONSELHO ANTERIOR',
   'REPROVADO POR NÃO COMPARECIMENTO',
   'REPROVADO PELO REGIMENTO',
   'APROVADO',
@@ -24,6 +25,8 @@ interface SimplifiedAnnualOutcomeInputV1 {
   readonly status: SimplifiedEnrollmentStatusV1;
   readonly components: readonly SimplifiedComponentRecoveryOutcomeV1[];
   readonly maxCouncilComponents: number;
+  /** Regra do ano ligada e aluno marcado como aprovado no Conselho anterior; quem chama calcula. */
+  readonly previousCouncilApproval: boolean;
 }
 
 export interface SimplifiedAnnualOutcomeV1 {
@@ -33,6 +36,8 @@ export interface SimplifiedAnnualOutcomeV1 {
   readonly approvedDirectComponentCount: number;
   readonly approvedAfterRecoveryComponentCount: number;
   readonly councilEligibility: 'not-applicable' | 'eligible' | 'not-eligible';
+  /** Por que o Conselho não delibera, quando é por uma destas duas regras. */
+  readonly councilBlock?: 'above-limit' | 'previous-council';
   readonly reasons: readonly string[];
 }
 
@@ -80,7 +85,7 @@ function statusOutcomeV1(
 /**
  * A recorded Council decision counts only while the calculated result still sends the student to
  * the Council: eligible, or with a recovery still to be recorded, which the Council votes on too,
- * unless an N/C or more failed components than the limit already settle the year. When grades
+ * unless an N/C, the limit or an approval by the previous year's Council already settles the year. When grades
  * change afterwards, the old decision stops applying and the calculated result shows.
  */
 export function effectiveCouncilDecisionV1<T>(
@@ -124,6 +129,13 @@ export function resolveSimplifiedAnnualOutcomeV1(
       component.classification === 'not-approved' || component.classification === 'failed-repeat',
   ).length;
 
+  const hasNoShow = input.components.some(
+    (component) => component.classification === 'failed-no-show',
+  );
+  // 0 desliga o limite (BN-DEC-070).
+  const aboveLimit =
+    input.maxCouncilComponents > 0 && failedComponentCount > input.maxCouncilComponents;
+
   const base = {
     failedComponentCount,
     approvedDirectComponentCount,
@@ -150,21 +162,36 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
+  if (aboveLimit && !hasNoShow) {
+    return {
+      ...base,
+      state: 'final',
+      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
+      councilEligibility: 'not-eligible',
+      councilBlock: 'above-limit',
+      reasons: [
+        `failed-components:${failedComponentCount}:above-council-limit:${input.maxCouncilComponents}`,
+      ],
+    };
+  }
+
   if (input.components.some((component) => component.classification === 'recovery-pending')) {
-    // No recovery still to come takes back an N/C or brings the failed components under the limit.
-    const settled =
-      input.components.some((component) => component.classification === 'failed-no-show') ||
-      failedComponentCount > input.maxCouncilComponents;
+    // Um N/C já decide o ano; quem foi aprovado no Conselho anterior não vai a voto, mas ainda pode
+    // passar na recuperação.
+    const settled = hasNoShow || input.previousCouncilApproval;
     return {
       ...base,
       state: 'recovery',
       visibleResult: 'EM RECUPERAÇÃO',
       councilEligibility: settled ? 'not-eligible' : 'not-applicable',
+      ...(!hasNoShow && input.previousCouncilApproval
+        ? { councilBlock: 'previous-council' as const }
+        : {}),
       reasons: ['component:recovery-pending'],
     };
   }
 
-  if (input.components.some((component) => component.classification === 'failed-no-show')) {
+  if (hasNoShow) {
     return {
       ...base,
       state: 'final',
@@ -187,15 +214,14 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (failedComponentCount > input.maxCouncilComponents) {
+  if (input.previousCouncilApproval) {
     return {
       ...base,
       state: 'final',
-      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
+      visibleResult: 'REPROVADO PELO CONSELHO ANTERIOR',
       councilEligibility: 'not-eligible',
-      reasons: [
-        `failed-components:${failedComponentCount}:above-council-limit:${input.maxCouncilComponents}`,
-      ],
+      councilBlock: 'previous-council',
+      reasons: ['previous-council'],
     };
   }
 
@@ -205,7 +231,9 @@ export function resolveSimplifiedAnnualOutcomeV1(
     visibleResult: null,
     councilEligibility: 'eligible',
     reasons: [
-      `failed-components:${failedComponentCount}:within-council-limit:${input.maxCouncilComponents}`,
+      input.maxCouncilComponents === 0
+        ? `failed-components:${failedComponentCount}:council-limit-off`
+        : `failed-components:${failedComponentCount}:within-council-limit:${input.maxCouncilComponents}`,
     ],
   };
 }

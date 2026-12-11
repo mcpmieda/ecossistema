@@ -210,12 +210,20 @@ describe('official academic values and PA compatibility', () => {
   });
   it('agrees with the official core on ESPECIAL and ASSISTIDO precedence', () => {
     expect(
-      resolveSimplifiedAnnualOutcomeV1({ status: 1, components: [], maxCouncilComponents: 2 })
-        .visibleResult,
+      resolveSimplifiedAnnualOutcomeV1({
+        status: 1,
+        components: [],
+        maxCouncilComponents: 2,
+        previousCouncilApproval: false,
+      }).visibleResult,
     ).toBe('APROVADO');
     expect(
-      resolveSimplifiedAnnualOutcomeV1({ status: 2, components: [], maxCouncilComponents: 2 })
-        .visibleResult,
+      resolveSimplifiedAnnualOutcomeV1({
+        status: 2,
+        components: [],
+        maxCouncilComponents: 2,
+        previousCouncilApproval: false,
+      }).visibleResult,
     ).toBeNull();
     expect(
       academicStudentSchemaV1.safeParse({
@@ -252,6 +260,7 @@ describe('official academic values and PA compatibility', () => {
         status: 7,
         components: [component],
         maxCouncilComponents: 2,
+        previousCouncilApproval: false,
       }),
     ).toMatchObject({ visibleResult: result, councilEligibility: council });
   });
