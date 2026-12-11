@@ -62,8 +62,9 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   const pine = useId().replaceAll(':', '') + 'pine';
   const box = useRef<HTMLDivElement>(null);
   const road = useRef<SVGPathElement>(null);
-  const trail = useRef<SVGPathElement>(null);
-  const walker = useRef<SVGGElement>(null);
+  const ahead = useRef<HTMLDivElement>(null);
+  const aheadRoad = useRef<SVGSVGElement>(null);
+  const walker = useRef<HTMLSpanElement>(null);
   const [shape, setShape] = useState<{
     d: string;
     height: number;
@@ -97,15 +98,18 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   }, []);
 
   // As the page scrolls, the road is painted down to the reading line (a little below the middle
-  // of the screen) and the dot stands there.
+  // of the screen) and the dot stands there. It starts when the road's top reaches that line and
+  // ends exactly when the page can scroll no more. The screen's height is the layout one, which the
+  // phone's address bar never changes. Where the browser ties animations to the scroll
+  // (ScrollTimeline) the dot and the paint move with the page in the same frame; elsewhere the
+  // same animations are stepped on each scroll event.
   useEffect(() => {
     const element = box.current;
     const line = road.current;
     if (!shape || !element || !line || typeof line.getTotalLength !== 'function') return;
     const total = line.getTotalLength();
     const stops = [...element.querySelectorAll<HTMLElement>('[data-milestone]')];
-    let frame = 0;
-    const lengthAt = (y: number) => {
+    const pointAt = (y: number) => {
       let low = 0;
       let high = total;
       for (let step = 0; step < 18; step += 1) {
@@ -113,91 +117,159 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
         if (line.getPointAtLength(middle).y < y) low = middle;
         else high = middle;
       }
-      return low;
+      return line.getPointAtLength(low);
     };
-    const update = () => {
+    let range = { start: 0, end: 0, max: 0 };
+    let animations: Animation[] = [];
+    let stepped = false;
+    let frame = 0;
+    const reachedAt = (scroll: number) =>
+      range.end > range.start
+        ? Math.max(0, Math.min(1, (scroll - range.start) / (range.end - range.start))) *
+          shape.height
+        : shape.height;
+    const step = () => {
       frame = 0;
-      const box = element.getBoundingClientRect();
-      // The road follows the scroll in one steady motion: it starts when its top reaches the reading
-      // line (a little below the middle of the screen) and ends exactly when the page can scroll no
-      // more. The screen's height is the layout one, which the phone's address bar never changes,
-      // so the road does not jump when the bar hides or shows.
-      const screen = document.documentElement.clientHeight;
-      const top = box.top + window.scrollY;
-      const start = top - screen * 0.62;
-      const end = Math.min(
-        top + shape.height - screen * 0.62,
-        document.documentElement.scrollHeight - screen,
-      );
-      const progress =
-        end > start ? Math.max(0, Math.min(1, (window.scrollY - start) / (end - start))) : 1;
-      const reached = progress * shape.height;
-      const length = lengthAt(reached);
-      trail.current?.setAttribute('stroke-dasharray', `${length.toFixed(1)} ${total.toFixed(1)}`);
-      const point = line.getPointAtLength(length);
-      walker.current?.setAttribute('transform', `translate(${point.x} ${point.y})`);
+      if (stepped) {
+        const time = range.max > 0 ? Math.max(0, Math.min(1, window.scrollY / range.max)) : 1;
+        for (const animation of animations) animation.currentTime = time * 1000;
+      }
+      const reached = reachedAt(window.scrollY);
+      const origin = element.getBoundingClientRect().top;
       for (const stop of stops) {
-        const middle = stop.getBoundingClientRect().top - box.top + stop.offsetHeight / 2;
+        const middle = stop.getBoundingClientRect().top - origin + stop.offsetHeight / 2;
         if (middle <= reached + 1) stop.dataset.reached = 'true';
         else delete stop.dataset.reached;
       }
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+    const build = () => {
+      for (const animation of animations) animation.cancel();
+      animations = [];
+      const screen = document.documentElement.clientHeight;
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      const max = document.documentElement.scrollHeight - screen;
+      range = {
+        start: top - screen * 0.62,
+        end: Math.min(top + shape.height - screen * 0.62, max),
+        max,
+      };
+      const dot = walker.current;
+      const slide = ahead.current;
+      const grey = aheadRoad.current;
+      if (dot && slide && grey && typeof dot.animate === 'function') {
+        // One keyframe every 8px of road, and one at each end of the scroll.
+        const count = Math.ceil(shape.height / 8);
+        const marks =
+          max > 0
+            ? [
+                0,
+                max,
+                ...Array.from(
+                  { length: count + 1 },
+                  (_, index) => range.start + ((range.end - range.start) * index) / count,
+                ).filter((scroll) => scroll > 0 && scroll < max),
+              ].sort((a, b) => a - b)
+            : [max, max];
+        const frames = marks.map((scroll, index) => {
+          const point = pointAt(reachedAt(scroll));
+          return { offset: max > 0 ? scroll / max : index, x: point.x, y: point.y };
+        });
+        const timeline =
+          max > 0 && 'ScrollTimeline' in window
+            ? new ScrollTimeline({ source: document.documentElement })
+            : null;
+        stepped = !timeline;
+        const play = (target: Element, transform: (frame: (typeof frames)[number]) => string) => {
+          const animation = target.animate(
+            frames.map((frame) => ({ offset: frame.offset, transform: transform(frame) })),
+            timeline ? { timeline, fill: 'both' } : { duration: 1000, fill: 'both' },
+          );
+          if (!timeline) animation.pause();
+          animations.push(animation);
+        };
+        // The dot walks the road; the stretch ahead is a grey road in a window that slides down
+        // as far as the reader has come (its drawing slides back up, so it stays in place).
+        play(dot, ({ x, y }) => `translate(${x}px, ${y}px)`);
+        play(slide, ({ y }) => `translateY(${y}px)`);
+        play(grey, ({ y }) => `translateY(${-y}px)`);
+      }
+      step();
     };
-    update();
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(step);
+    };
+    build();
+    // The page's length can change below the road (and the screen's height with the window).
+    const sizes = new ResizeObserver(build);
+    sizes.observe(document.documentElement);
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
+    window.addEventListener('resize', build);
     return () => {
       cancelAnimationFrame(frame);
+      sizes.disconnect();
+      for (const animation of animations) animation.cancel();
       window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', build);
     };
   }, [shape]);
 
   return (
     <div className="pa-year-road" ref={box}>
       {shape ? (
-        <svg
-          className="pa-year-road-map"
-          width={shape.width}
-          height={shape.height}
-          viewBox={`0 0 ${shape.width} ${shape.height}`}
-          aria-hidden="true"
-        >
-          {contoursV1(shape.width, shape.height).map((line) => (
-            <path key={line.slice(0, 24)} d={line} />
-          ))}
-        </svg>
-      ) : null}
-      {shape ? (
-        <svg
-          className="pa-year-road-svg"
-          width={GUTTER_V1}
-          height={shape.height}
-          viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
-          aria-hidden="true"
-        >
-          <defs>
-            <PineDefV1 id={pine} />
-          </defs>
-          <g className="pa-year-road-pines">
-            {pinesV1(shape.stops).map((tree) => (
-              <use
-                key={`${tree.x}-${tree.y.toFixed(1)}`}
-                href={`#${pine}`}
-                transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale})`}
-              />
+        <>
+          <svg
+            className="pa-year-road-map"
+            width={shape.width}
+            height={shape.height}
+            viewBox={`0 0 ${shape.width} ${shape.height}`}
+            aria-hidden="true"
+          >
+            {contoursV1(shape.width, shape.height).map((line) => (
+              <path key={line.slice(0, 24)} d={line} />
             ))}
-          </g>
-          <path ref={road} className="pa-year-road-base" d={shape.d} />
-          <path ref={trail} className="pa-year-road-trail" d={shape.d} strokeDasharray="0 1" />
-          <path className="pa-year-road-lane" d={shape.d} />
-          <g ref={walker} className="pa-year-road-walker">
-            <circle r="7.5" />
-            <circle r="3" />
-          </g>
-        </svg>
+          </svg>
+          <svg
+            className="pa-year-road-svg"
+            width={GUTTER_V1}
+            height={shape.height}
+            viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
+            aria-hidden="true"
+          >
+            <defs>
+              <PineDefV1 id={pine} />
+            </defs>
+            <g className="pa-year-road-pines">
+              {pinesV1(shape.stops).map((tree) => (
+                <use
+                  key={`${tree.x}-${tree.y.toFixed(1)}`}
+                  href={`#${pine}`}
+                  transform={`translate(${tree.x} ${tree.y.toFixed(1)}) scale(${tree.scale})`}
+                />
+              ))}
+            </g>
+            <path ref={road} className="pa-year-road-trail" d={shape.d} />
+            <path className="pa-year-road-lane" d={shape.d} />
+          </svg>
+          <div className="pa-year-road-ahead" style={{ height: shape.height }} aria-hidden="true">
+            <div ref={ahead}>
+              <svg
+                ref={aheadRoad}
+                width={GUTTER_V1}
+                height={shape.height}
+                viewBox={`0 0 ${GUTTER_V1} ${shape.height}`}
+              >
+                <path className="pa-year-road-base" d={shape.d} />
+                <path className="pa-year-road-lane" d={shape.d} />
+              </svg>
+            </div>
+          </div>
+          <span ref={walker} className="pa-year-road-walker" aria-hidden="true">
+            <svg width="20" height="20" viewBox="-10 -10 20 20">
+              <circle r="7.5" />
+              <circle r="3" />
+            </svg>
+          </span>
+        </>
       ) : null}
       {children}
     </div>
