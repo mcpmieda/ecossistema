@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
 /*
  * Drawing pieces shared by the cover, the road and the finish of a discipline's year, so the whole
  * page is one illustration: the pine, smooth lines through waypoints, roads that narrow with the
@@ -9,9 +11,47 @@ export type PointV1 = readonly [number, number];
  * Where the page's road runs, in pixels from the page's left edge: its gutter starts 0.4rem in and
  * the lane is 22px into it. The cover's road comes down to it and the finish's road leaves from it.
  */
-export function roadLanePxV1() {
+function roadLanePxV1() {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   return 0.4 * rem + 22;
+}
+
+/*
+ * How a drawing of w × h units lies in its box. It is as tall as its width asks up to a limit (a
+ * wide screen): past it the drawing keeps its size and shows more land to each side (`view`,
+ * centred on its w units). `units` is how many of them a pixel takes and `lane` where the page's
+ * road runs. Every discipline's drawing is as large, so one starts from the last one measured.
+ */
+type DrawingScaleV1 = { units: number; lane: number; view: number };
+const lastScalesV1 = new Map<number, DrawingScaleV1>();
+export function useDrawingScaleV1(w: number, h: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(
+    () => lastScalesV1.get(w) ?? { units: w / 380, lane: 28.4, view: w },
+  );
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver !== 'function') return;
+    const measure = () => {
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      if (!width || !height) return;
+      const units = Math.max(w / width, h / height);
+      const next = { units, lane: roadLanePxV1(), view: Math.max(w, Math.round(width * units)) };
+      setScale((last) => {
+        const same =
+          last.units === next.units && last.lane === next.lane && last.view === next.view;
+        const kept = same ? last : next;
+        lastScalesV1.set(w, kept);
+        return kept;
+      });
+    };
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, [w, h]);
+  return { box, ...scale };
 }
 
 /** A pine 40 tall with its foot at (0, 0): five tiers of drooping branches and a trunk. */
