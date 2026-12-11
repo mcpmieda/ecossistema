@@ -6,6 +6,7 @@ import { officialBells2026V1 } from '../../../shared/student-portal-contracts/sc
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
+import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { readReportCardQrsV1 } from '../../../server/student-portal/composition/report-card-qr-v1';
 import { readAccountOriginV1 } from '../../../server/student-portal/admin/account-closure-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
@@ -40,6 +41,8 @@ const cryptography = new PortalCryptoV1(
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
 let api: PortalAdminApiV1;
+/** As the composition serves a V1 read: the audit wrapper has already queried when it starts. */
+let v1Reads: PortalAdminApiV1;
 let accounts: { id: string; student: number }[];
 let failReceipt = false;
 let calls = 0;
@@ -59,7 +62,13 @@ async function query<T extends AdminQueryV1['operation']>(
   extra: Record<string, unknown> = {},
 ) {
   return state(
-    await api.query(context(), { contractVersion: 1, operation, scope: CLASS, page: {}, ...extra }),
+    await v1Reads.query(context(), {
+      contractVersion: 1,
+      operation,
+      scope: CLASS,
+      page: {},
+      ...extra,
+    }),
     operation,
   );
 }
@@ -146,13 +155,15 @@ beforeAll(async () => {
         operation({ unsafe: (query, parameters) => run(tx, query, parameters) }),
       ),
   };
-  api = new PortalAdminApiV1(sql, {
+  const options = {
     tenantId: TENANT,
     cryptoPort: cryptography,
     qrKeyVersion: 1,
     pepperVersion: 1,
     cursorSecret: SECRET,
-  });
+  };
+  api = new PortalAdminApiV1(sql, options);
+  v1Reads = new PortalAdminApiV1(withAuditSqlV1(sql, null), options);
   pinVerifier = await cryptography.deriveVerifier('2001', 1);
 }, 30_000);
 beforeEach(async () => {
@@ -794,18 +805,20 @@ describe('private administrative API with real persistence', () => {
       page: {},
       eventId: first.items[0]!.eventId,
     };
-    expect((await api.query(context('platform.settings.read'), request)).state).toBe('forbidden');
-    expect(state(await api.query(context(), request), 'audit-detail').ip).toBe('192.0.2.10');
+    expect((await v1Reads.query(context('platform.settings.read'), request)).state).toBe(
+      'forbidden',
+    );
+    expect(state(await v1Reads.query(context(), request), 'audit-detail').ip).toBe('192.0.2.10');
     await pg.query(
       "UPDATE student_portal.audit_event SET occurred_at=statement_timestamp()-interval '91 days' WHERE event_id=$1",
       [request.eventId],
     );
-    expect(state(await api.query(context(), request), 'audit-detail')).toMatchObject({
+    expect(state(await v1Reads.query(context(), request), 'audit-detail')).toMatchObject({
       ip: null,
       ipExpiresAt: null,
     });
     expect(
-      (await api.query(context(), { ...request, scope: { ...CLASS, classId: 910002 } })).state,
+      (await v1Reads.query(context(), { ...request, scope: { ...CLASS, classId: 910002 } })).state,
     ).toBe('forbidden');
   });
 
