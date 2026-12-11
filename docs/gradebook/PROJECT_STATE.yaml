@@ -202,3 +202,10 @@ portal_year_road_1648:
   contracts_changed: none
   recovery_display: still pending (REC marks not shown)
   real_use_validation: pending-responsible-after-publication
+portal_approved_card_1654:
+  pull_request: 1654
+  screen: Boletim > the approved final result card is a dawn-over-the-summit drawing with a one-time opening (sun, trail, flag); flag, birds and the sun's rays keep moving slowly
+  kinds: direct/special one flag; after recovery the climber and a steeper trail; by the Council three flags
+  files: src/features/student-portal/workspace/final-result-scene-v1.tsx, final-result-scene-v1.css
+  contracts_changed: none
+  real_use_validation: pending-responsible-after-publication

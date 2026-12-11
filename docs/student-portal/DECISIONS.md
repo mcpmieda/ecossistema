@@ -142,3 +142,10 @@ Substitui a regra de divulgação de 22/09/2026, que mostrava só EM RECUPERAÇ�
   - a nota do ano aparece pronta, sem contagem (a contagem fazia a faixa tremer ao abrir);
   - paradas: um cartão por trimestre (nota, faixa, medidor com o mínimo, variação desde o anterior, colunas das atividades — tocar lê nome, nota e faixa —, selos e a frase do fechamento), a recuperação final quando houve, "Somando o ano" (barra por trimestre com o mínimo) e a chegada: cume com bandeira para aprovado, acampamento nas demais.
 - Toda situação vem do Banco (`annualSituation`, `meetsMinimum`); a tela não calcula resultado. A parte "recuperação" da soma é só a diferença entre o total oficial e a soma dos trimestres; as notas REC continuam fora da tela até a nova exibição das recuperações, ainda a decidir.
+
+## Cartão de aprovado: amanhecer no cume (10/12/2026, decisão do responsável)
+
+- No Boletim, o cartão do resultado final aprovado é uma ilustração no estilo da Nota final da disciplina (escolhida entre quatro esboços: amanhecer, medalha, fogos e diploma): céu de amanhecer com raios, sol nascendo atrás do cume, serras em camadas com picos nevados e pinheiros, e a trilha até a bandeira. O texto do cartão não muda.
+- Ao abrir, o sol sobe, as serras assentam, a trilha se desenha e a bandeira sobe, uma vez. Depois só a bandeira tremula, os pássaros cruzam o céu e os raios giram devagar (uma volta a cada dois minutos). Com "reduzir movimento" fica tudo parado.
+- O cume mostra como o ano foi vencido: direto e especial com uma bandeira; pela recuperação, trilha mais íngreme e o alpinista ao lado da bandeira; pelo Conselho, três bandeiras. Os cartões de recuperação e de reprovado continuam como estavam.
+

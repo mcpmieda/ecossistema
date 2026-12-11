@@ -452,10 +452,30 @@
   font-size: 0.62rem;
 }
 
+/* Aprovado: the card is a drawing, dawn over the summit (final-result-scene-v1), with its words in
+   white on the deep side of the sky. */
 .pa-final-result--success {
-  --pa-final-surface: #f0fdf4;
-  --pa-final-border: #bbf7d0;
-  --pa-final-accent: #15803d;
+  --pa-final-surface: #0f2c57;
+  --pa-final-border: #0f2c57;
+  --pa-final-accent: #fde68a;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.pa-final-result--success .pa-final-result-content {
+  position: relative;
+  z-index: 1;
+  min-height: 11rem;
+  max-width: min(64%, 22rem);
+  align-content: start;
+  padding-block: 1.15rem;
+}
+.pa-final-result--success .pa-final-result-label {
+  color: white;
+  font-size: 1.55rem;
+}
+.pa-final-result--success .pa-final-result-cheer {
+  color: rgb(255 255 255 / 0.9);
 }
 
 .pa-final-result--danger {
