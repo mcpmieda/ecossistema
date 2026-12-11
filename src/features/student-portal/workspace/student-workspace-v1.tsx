@@ -43,6 +43,7 @@ import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
 import { YearSummaryV1 } from './year-summary-v1';
+import { ApprovalSceneV1, type ApprovalKindV1 } from './final-result-scene-v1';
 import {
   agreesWithSixtyPercentV1,
   markBandV1,
@@ -162,6 +163,13 @@ const FINAL_CHEERS_V1: Partial<
   'approved-after-recovery':
     'Conseguiu! Que no próximo ano você supere seus desafios e seja aprovado sem recuperações.',
   'approved-by-council': 'Ganhou um voto de confiança. Faça valer daqui pra frente!',
+};
+/** How the year was won, as the approved card draws it on its summit. */
+const APPROVAL_KINDS_V1: Partial<
+  Record<NonNullable<SelfResponseV1['profile']['annualSituation']>, ApprovalKindV1>
+> = {
+  'approved-after-recovery': 'recovery',
+  'approved-by-council': 'council',
 };
 const finalResultLabelsV1 = {
   approved: { label: 'Aprovado', tone: 'success' },
@@ -436,6 +444,9 @@ function FinalResultCardV1({
   if (!finalResult) return null;
   return (
     <Card className={'pa-final-result pa-final-result--' + finalResult.tone}>
+      {finalResult.tone === 'success' ? (
+        <ApprovalSceneV1 kind={(situation && APPROVAL_KINDS_V1[situation]) ?? 'direct'} />
+      ) : null}
       <Card.Content className="pa-final-result-content">
         <p className="pa-workspace-eyebrow">
           {situation === 'in-recovery' ? 'Situação' : 'Resultado final'}{' '}
