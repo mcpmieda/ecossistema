@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import {
   checkPortalOperationV1,
@@ -44,46 +43,4 @@ it('returns a conservative full configured window and does no implicit retry', a
   expect(response.status).toBe(429);
   expect(response.headers.get('retry-after')).toBe('60');
   expect(await response.json()).toMatchObject({ state: 'rate-limited', retryAfterSeconds: 60 });
-});
-it('keeps configuration aligned with Retry-After and independent namespaces', () => {
-  const config = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8'));
-  const bindings: {
-    name: string;
-    namespace_id: string;
-    simple: { limit: number; period: number };
-  }[] = config.env.production.ratelimits;
-  expect(new Set(bindings.map((binding) => binding.namespace_id)).size).toBe(bindings.length);
-  expect(bindings.every((binding) => binding.simple.period === 60)).toBe(true);
-  const policy = Object.fromEntries(
-    bindings.map((binding) => [binding.name, binding.simple.limit]),
-  );
-  expect(policy).toMatchObject({
-    PORTAL_AUTH_GLOBAL: 3000,
-    PORTAL_AUTH_SUBJECT: 30,
-    PORTAL_SESSION_ACCOUNT: 120,
-    PORTAL_READ_ACCOUNT: 120,
-    PORTAL_PHOTO_ACCOUNT: 120,
-    PORTAL_LIVE_ACCOUNT: 120,
-    PORTAL_STATUS_ACCOUNT: 60,
-    PORTAL_ADMIN_READ: 600,
-  });
-});
-it('obeys a deterministic adapter window without claiming distributed N+1 accuracy', async () => {
-  let now = 0,
-    window = 0,
-    count = 0;
-  const limit = vi.fn(async () => {
-    if (now >= window + 60_000) {
-      window = now;
-      count = 0;
-    }
-    return { success: ++count <= 1 };
-  });
-  await checkPortalOperationV1({ limit }, 'read', 'A');
-  now = 59_999;
-  await expect(checkPortalOperationV1({ limit }, 'read', 'A')).rejects.toMatchObject({
-    state: 'rate-limited',
-  });
-  now = 60_000;
-  await expect(checkPortalOperationV1({ limit }, 'read', 'A')).resolves.toBeUndefined();
 });

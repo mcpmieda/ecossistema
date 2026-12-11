@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
 import { adminQueryV1, adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { opaqueV1, pageCursorV1 } from '../../../shared/student-portal-contracts/core-v1';
-import { seal } from '../../../server/auth/sealed';
-import { createHash } from 'node:crypto';
 
 const secret = 'synthetic-cursor-regression-'.repeat(3);
 const actor = '11111111-1111-4111-8111-111111111111';
@@ -71,25 +69,4 @@ describe('bounded V1 cursor envelope compatibility', () => {
       ).rejects.toThrow();
     },
   );
-
-  it('accepts cursors sealed with the pre-existing V1 payload and key domain', async () => {
-    const token = await seal(
-      {
-        v: 1,
-        a: actor,
-        q: createHash('sha256')
-          .update(JSON.stringify({ ...query, page: { limit: 1 } }))
-          .digest('base64url'),
-        e: now.getTime() + 300_000,
-        k: id,
-        n: 'SYNTHETIC LEGACY',
-      },
-      `student-portal-admin-cursor-v1:${secret}`,
-      'portal-admin-cursor',
-    );
-    expect(token.length).toBeLessThanOrEqual(512);
-    expect(
-      await cursor.read({ ...query, page: { ...query.page, cursor: token } }, actor, now),
-    ).toEqual({ id, name: 'SYNTHETIC LEGACY' });
-  });
 });

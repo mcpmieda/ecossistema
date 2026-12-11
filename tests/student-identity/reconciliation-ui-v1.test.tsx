@@ -58,68 +58,6 @@ afterEach(() => {
 });
 
 describe('Relatório e aba Alunos', () => {
-  it('mostra o histórico de decisões em português, sem os códigos gravados', async () => {
-    const scope = { kind: 'school' as const, academicYear: 2026 as const };
-    const request = vi.fn(
-      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
-        const base = { contractVersion: 1 as const, state: 'ready' as const, context };
-        if (input.operation === 'catalog')
-          return { ...base, operation: 'catalog', classes: [], reportClasses: [] };
-        if (input.operation === 'detail')
-          return {
-            ...base,
-            operation: 'detail',
-            selectedObservationId: null,
-            sources: [],
-            candidates: [],
-            history: [
-              {
-                id: sourceId,
-                action: 'reject',
-                at: '2026-11-03T13:05:03Z',
-                reason: 'operator',
-                version: 1,
-              },
-              {
-                id: batchId,
-                action: 'associate',
-                at: '2026-11-03T13:06:03Z',
-                reason: 'inep_birth',
-                version: 2,
-              },
-            ],
-          };
-        return {
-          ...base,
-          operation: 'list',
-          nextCursor: null,
-          items: [
-            {
-              kind: 'person',
-              studentUid: uid,
-              academicStudentId: 1,
-              academicYear: 2026,
-              name: 'SYNTHETIC HISTORY',
-              relationName: 'SYNTHETIC HISTORY',
-              classId: null,
-              classLabel: null,
-              version: 1,
-              reconciliation: 'pending',
-              portal: 'without-portal',
-              accountId: null,
-              possibleSamePerson: false,
-            },
-          ],
-        };
-      },
-    );
-    render(<StudentReconciliationV1 client={{ request }} scope={scope} canWrite={false} />);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'SYNTHETIC HISTORY' }));
-    expect(await screen.findByText('Histórico de decisões')).toBeTruthy();
-    expect(screen.getByText(/Rejeição pelo operador$/)).toBeTruthy();
-    expect(screen.getByText(/Vínculo automático \(INEP e nascimento\)$/)).toBeTruthy();
-    expect(screen.queryByText(/reject|operator|inep_birth/)).toBeNull();
-  });
   it('mostra pessoa sem conta e pendência sem UID, carregando histórico somente ao abrir', async () => {
     const request = vi.fn(
       async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {

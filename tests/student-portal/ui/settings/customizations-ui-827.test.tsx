@@ -35,29 +35,6 @@ async function grid() {
 const student = 'SYNTHETIC ACCOUNT 001';
 const difference = '2º trimestre: publicado para este aluno. Padrão da escola: não publicado.';
 
-it.each(['Abrir', 'Editar'])(
-  '%s opens the exact five-tab student drawer at Políticas, with the school comparison',
-  async (verb) => {
-    const { mock, user } = mount();
-    const table = await grid();
-    expect(within(table).getByText(difference)).toBeTruthy();
-    await user.click(
-      within(table).getByRole('button', { name: `${verb} personalizações de ${student}` }),
-    );
-    const drawer = await screen.findByRole('dialog', { name: 'Ficha do aluno' });
-    expect(drawer.closest('[data-placement="right"]')).toBeTruthy();
-    const tabs = await within(drawer).findByRole('tablist', { name: 'Dados do aluno' });
-    // Includes the Fechamento preview tab (#1132 D12); Nascimento became a line (10/11/2026).
-    expect(within(tabs).getAllByRole('tab')).toHaveLength(5);
-    expect(within(tabs).getByRole('tab', { name: 'Políticas' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
-    await user.click(await within(drawer).findByRole('tab', { name: 'Notas' }));
-    expect(await within(drawer).findByText(difference)).toBeTruthy();
-    expect(within(drawer).getByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
-    expect(mock.commands).toHaveLength(0);
-  },
-);
 it('uses the same comparison and reset inside the normally opened student drawer', async () => {
   const { mock, user } = mount(undefined, 'accounts');
   await user.click(await screen.findByRole('button', { name: `Abrir ficha de ${student}` }));

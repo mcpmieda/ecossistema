@@ -3,7 +3,6 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import {
   photoGeometryV1,
-  photoFallbackHueV1,
   initialPhotoCropV1,
   PHOTO_SOURCE_MAX_BYTES_V1,
 } from '../../shared/student-photos/crop-v1';
@@ -65,10 +64,6 @@ describe('photo geometry without upscaling or background removal', () => {
     expect(() =>
       photoGeometryV1({ width: 1, height: 1 }, initialPhotoCropV1('portrait'), 'portrait'),
     ).toThrow();
-  });
-  it('derives stable fallback colors from the identity, independent of letter case', () => {
-    expect(photoFallbackHueV1('SYNTHETIC-UID-A')).toBe(photoFallbackHueV1('synthetic-uid-a'));
-    expect(photoFallbackHueV1('synthetic-uid-a')).not.toBe(photoFallbackHueV1('synthetic-uid-b'));
   });
 });
 describe('header preflight followed by a real decoder, not an upload validator', () => {

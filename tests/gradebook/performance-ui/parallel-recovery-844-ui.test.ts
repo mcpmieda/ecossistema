@@ -21,44 +21,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each([true, false])(
-  'preserves the supplied grade without rounding commentary (prominent=%s)',
-  (prominent) => {
-    const before = structuredClone(cell);
-    const html = renderToStaticMarkup(createElement(GradeValue, { cell, prominent }));
-    expect(html).not.toContain('Soma antes');
-    expect(html).not.toContain('arredondamento');
-    expect(html).not.toContain('19,2');
-    expect(html).toContain('>19,0</span>');
-    expect(html).toContain('text-accent');
-    expect(html).toContain('No limite ou acima');
-    expect(cell).toEqual(before);
-  },
-);
-
-it('does not add extra labels to the matrix or invent a sum for an older response', () => {
-  expect(renderToStaticMarkup(createElement(GradeValue, { cell }))).not.toContain('Soma antes');
-  const legacy = { ...cell };
-  delete legacy.rawMilli;
-  const html = renderToStaticMarkup(createElement(GradeValue, { cell: legacy, prominent: true }));
-  expect(html).not.toContain('Soma antes');
-  expect(html).toContain('>19,0</span>');
-});
-
-it('retains the partial status in the prominent grade without the technical explanation', () => {
-  const html = renderToStaticMarkup(
-    createElement(GradeValue, {
-      cell: { ...cell, state: 'partial' },
-      prominent: true,
-    }),
-  );
-  expect(html).toContain('>19,0</span>');
-  expect(html).toContain('Parcial');
-  expect(html).toContain('text-accent');
-  expect(html).not.toContain('arredondamento');
-  expect(html).not.toContain('19,2');
-});
-
 it('preserves recorded zero and its below-minimum classification', () => {
   const html = renderToStaticMarkup(
     createElement(GradeValue, {

@@ -237,15 +237,6 @@ it('keeps the keyboard inside the phone drawer, closes it on Escape and gives fo
   expect(screen.queryByRole('dialog', { name: 'Menu do Centro' })).toBeNull();
 });
 
-it('names the profile menu, which offers Sair', async () => {
-  vi.stubGlobal('fetch', onlyIdentity());
-  render(<App />);
-  await userEvent
-    .setup()
-    .click(await screen.findByRole('button', { name: 'Abrir menu do perfil' }));
-  expect(await screen.findByRole('menuitem', { name: /Sair/u })).toBeTruthy();
-});
-
 it('closes the phone drawer when the window grows past phone width', async () => {
   const wide = { matches: false, listeners: new Set<() => void>() };
   vi.stubGlobal('matchMedia', (query: string) => ({

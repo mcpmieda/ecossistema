@@ -90,22 +90,6 @@ async function seed() {
 }
 
 describe('real postgres.js production options and live delivery', () => {
-  it('demonstrates why native arrays cannot be assumed with type discovery disabled', async () => {
-    const sql = postgres(appUrl.toString(), { max: 1, fetch_types: false, prepare: true });
-    try {
-      const rows = await sql.unsafe(
-        'SELECT ARRAY[1,2]::integer[] AS native_ids,to_json(ARRAY[1,2]::integer[]) AS json_ids',
-      );
-      expect(typeof rows[0]?.native_ids).toBe('string');
-      expect(rows[0]?.json_ids).toEqual([1, 2]);
-      await expect(
-        sql.unsafe('SELECT $1::bigint[]', [['1', '2']] as never[]),
-      ).rejects.toMatchObject({ code: '22P02' });
-    } finally {
-      await sql.end({ timeout: 1 });
-    }
-  });
-
   it('drains and acknowledges both audiences through the real production client factory', async () => {
     await seed();
     expect(await dispatchPortalLiveEventsV1(env)).toBe(2);

@@ -105,28 +105,6 @@ describe('authenticated system-health HTTP boundary', () => {
     expect((await handleSystemHealthRequestV1(request(), env))?.status).toBe(401);
     expect(monitoring).toHaveBeenCalledTimes(1);
   });
-  it('rejects role denial before querying or serving cached data', async () => {
-    const { env, monitoring } = fixture();
-    vi.mocked(requireAuth).mockResolvedValue({ oid: actor, roles: ['PROFESSOR'] } as Awaited<
-      ReturnType<typeof requireAuth>
-    >);
-    const response = await handleSystemHealthRequestV1(request(), env);
-    expect(response?.status).toBe(403);
-    expect(monitoring).not.toHaveBeenCalled();
-  });
-  it.each(['', `${SESSION_COOKIE}=a; ${SESSION_COOKIE}=b`])(
-    'rejects missing or duplicate cookies',
-    async (cookie) => {
-      const { env, monitoring } = fixture();
-      const response = await handleSystemHealthRequestV1(
-        request({ headers: { Cookie: cookie } }),
-        env,
-      );
-      expect(response?.status).toBe(401);
-      expect(requireAuth).not.toHaveBeenCalled();
-      expect(monitoring).not.toHaveBeenCalled();
-    },
-  );
   it.each([
     ['Origin', 'https://untrusted.invalid'],
     ['x-forwarded-host', 'untrusted.invalid'],

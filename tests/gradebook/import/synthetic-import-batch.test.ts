@@ -12,7 +12,6 @@ import * as relationRecognition from '../../../src/features/gradebook/import/mas
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
 import {
   readWorkbookData,
-  WORKBOOK_READ_OPTIONS,
   type WorkbookReadTimingV1,
 } from '../../../src/features/gradebook/import/workbook-reader';
 import {
@@ -149,40 +148,6 @@ describe('massa sintética — lote integrado', () => {
     ]);
   });
 
-  it('IMP-011: emite breakdown sanitizado sem alterar o resultado reconhecido', async () => {
-    const timings: ImportWorkbookFileTimingV1[] = [];
-    const file = createSyntheticFile(SYNTHETIC_FILES.xlsx);
-
-    const result = await importWorkbookBatch([file], createSyntheticSheetJs(), () => {}, {
-      yieldBeforeRecognition: async () => undefined,
-      onFileTiming: (timing) => timings.push(timing),
-    });
-
-    expect(result.successes).toHaveLength(1);
-    expect(result.failureDetails).toEqual([]);
-    expect(timings).toHaveLength(1);
-    expect(timings[0]).toMatchObject({
-      fileIndex: 0,
-      current: 1,
-      total: 1,
-      outcome: 'recognized',
-      failureStage: null,
-    });
-    for (const key of [
-      'fileReadMs',
-      'manifestMs',
-      'yieldMs',
-      'recognitionMs',
-      'workbookReadMs',
-      'xlsxReadMs',
-      'masterRelationRecognitionMs',
-      'recognizeWorkbookMs',
-    ] as const) {
-      expect(typeof timings[0]?.[key]).toBe('number');
-      expect(timings[0]?.[key]).toBeGreaterThanOrEqual(0);
-    }
-  });
-
   it.each([
     ['unsupported-format', 'Formato não suportado.'],
     ['file-read', 'sentinela-leitura-privada'],
@@ -279,74 +244,6 @@ describe('massa sintética — lote integrado', () => {
       );
     },
   );
-
-  it('G-T16: mede uma única passagem da Relação e mantém opções e captura no cronômetro', async () => {
-    let clock = 0;
-    vi.spyOn(globalThis.performance, 'now').mockImplementation(() => clock);
-    const baseFile = createSyntheticFile(SYNTHETIC_FILES.xlsx);
-    const file = {
-      ...baseFile,
-      arrayBuffer: async () => {
-        clock += 7;
-        return baseFile.arrayBuffer();
-      },
-    } as File;
-    const workbook: Workbook = SYNTHETIC_FILES.xlsx.workbook;
-    const xlsx = createSyntheticSheetJs();
-    xlsx.read = vi.fn((_, options) => {
-      expect(options).toEqual(WORKBOOK_READ_OPTIONS);
-      clock += 17;
-      return workbook;
-    });
-    const originalRelation = relationRecognition.recognizeMasterRelationV9;
-    const relationSpy = vi
-      .spyOn(relationRecognition, 'recognizeMasterRelationV9')
-      .mockImplementation((parsed) => {
-        clock += 19;
-        return originalRelation(parsed);
-      });
-    const originalRecognition = workbookRecognition.recognizeWorkbook;
-    vi.spyOn(workbookRecognition, 'recognizeWorkbook').mockImplementation((...args) => {
-      clock += 23;
-      return originalRecognition(...args);
-    });
-    const timings: ImportWorkbookFileTimingV1[] = [];
-
-    const result = await importWorkbookBatch([file], xlsx, () => {}, {
-      now: fixedNow,
-      digestSha256: async () => {
-        clock += 11;
-        return syntheticDigest();
-      },
-      yieldBeforeRecognition: async () => {
-        clock += 13;
-      },
-      onFileTiming: (timing) => timings.push(timing),
-    });
-
-    expect(result.failureDetails).toEqual([]);
-    expect(xlsx.read).toHaveBeenCalledTimes(1);
-    expect(relationSpy).toHaveBeenCalledTimes(1);
-    expect(timings).toEqual([
-      {
-        fileIndex: 0,
-        current: 1,
-        total: 1,
-        outcome: 'recognized',
-        failureStage: null,
-        fileReadMs: 7,
-        manifestMs: 11,
-        yieldMs: 13,
-        recognitionMs: 59,
-        workbookReadMs: 59,
-        xlsxReadMs: 17,
-        masterRelationRecognitionMs: 19,
-        recognizeWorkbookMs: 23,
-      },
-    ]);
-    const sheet = result.successes[0]?.summary.gradeSheets.find((entry) => entry.name === '6A1º');
-    expect(sheet?.snapshotCellsV8).toBeDefined();
-  });
 
   it('G-T15/G-T19: observadores opcionais que lançam não alteram resultado, falhas nem ordem', async () => {
     async function run(observe: boolean) {

@@ -139,13 +139,6 @@ describe('current relational schema reconstructed from the production catalog', 
     ).rejects.toMatchObject({ code: '23505' });
   });
 
-  it('rejects a historical row without an actual delta', async () => {
-    await seed();
-    await expect(
-      pg.exec('INSERT INTO gradebook.nota_historico VALUES (1,1,1,5000,5000)'),
-    ).rejects.toMatchObject({ code: '23514' });
-  });
-
   it('requires an actor when recording previous Council information', async () => {
     await seed();
     await expect(

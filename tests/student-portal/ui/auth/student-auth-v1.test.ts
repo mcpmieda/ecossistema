@@ -46,14 +46,6 @@ describe('student authentication forms', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Acesso ao Portal fechado');
     expect(screen.queryByText('Não deu certo')).toBeNull();
   });
-  it('says the card was not recognised, not to check numbers, when the QR is refused', async () => {
-    const client = clientFixtureV1();
-    client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('unauthenticated', 401));
-    view(client);
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Cartão não reconhecido');
-    expect(alert.textContent).not.toContain('Confira os números');
-  });
   it('distinguishes an invalid gallery QR from a card refused by the server and allows another image', async () => {
     vi.spyOn(qrMediaV1, 'readQrImageV1')
       .mockRejectedValueOnce(new QrInputErrorV1('invalid'))

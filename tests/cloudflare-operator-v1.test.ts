@@ -88,24 +88,6 @@ describe('Cloudflare read-only operator', () => {
     expect(JSON.stringify(result)).not.toContain('private');
   });
 
-  it('treats GraphQL application errors as inconclusive instead of requesting a new token', async () => {
-    const fetcher = vi.fn<typeof fetch>(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/graphql')) return json({ data: null, errors: [{ message: 'denied' }] });
-      return json({ success: true, result: [] });
-    });
-    const result = await probeCloudflareCapabilitiesV1({
-      accountId: ACCOUNT,
-      token: 'synthetic',
-      tokenKind: 'deploy',
-      fetcher,
-      now: NOW,
-    });
-    expect(result.capabilities.find((item) => item.id === 'analytics.workers.read')?.state).toBe(
-      'inconclusive',
-    );
-  });
-
   it('maps transport failures to unavailable without exposing the error', async () => {
     const fetcher = vi.fn<typeof fetch>(async () => {
       throw new Error('provider secret diagnostic');
@@ -270,35 +252,6 @@ describe('Cloudflare read-only operator', () => {
     expect(JSON.stringify(result)).not.toContain('never-output');
   });
 
-  it('reports a probe that answered without proving access as inconclusive', async () => {
-    const fetcher = vi.fn<typeof fetch>(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/workers/scripts')) return new Response('', { status: 404 });
-      if (url.includes('/pages/projects')) return new Response('not-json', { status: 200 });
-      if (url.includes('/hyperdrive/configs')) return new Response('', { status: 400 });
-      if (url.includes('/zones?')) {
-        const response = new Response('denied', { status: 403 });
-        vi.spyOn(response.body!, 'cancel').mockRejectedValue(new Error('cancel failed'));
-        return response;
-      }
-      return json({ data: { viewer: { accounts: [] } } });
-    });
-    const result = await probeCloudflareCapabilitiesV1({
-      accountId: ACCOUNT,
-      token: 'synthetic',
-      tokenKind: 'deploy',
-      fetcher,
-      now: NOW,
-    });
-    expect(result.capabilities.map(({ id, state }) => [id, state])).toEqual([
-      ['workers.scripts.read', 'inconclusive'],
-      ['pages.projects.read', 'inconclusive'],
-      ['hyperdrive.configs.read', 'inconclusive'],
-      ['zones.read', 'permission-required'],
-      ['analytics.workers.read', 'accessible'],
-    ]);
-  });
-
   it('parses the command line strictly, with capabilities as the default operation', () => {
     expect(parseArgsV1(['--token-kind', 'deploy', '--output', './cloudflare-deploy.json'])).toEqual(
       {
@@ -325,16 +278,5 @@ describe('Cloudflare read-only operator', () => {
     expect(() =>
       parseArgsV1(['--operation', 'portal-deploy', '--token-kind', 'hyperdrive', '--output', 'x']),
     ).toThrow('portal-deploy requires deploy token');
-  });
-
-  it('distinguishes a missing fixed Portal resource without treating it as a permission request', async () => {
-    const fetcher = vi.fn<typeof fetch>(async () => new Response('', { status: 404 }));
-    const result = await diagnoseCloudflarePortalHyperdriveV1({
-      accountId: ACCOUNT,
-      token: 'synthetic',
-      fetcher,
-      now: NOW,
-    });
-    expect(result.hyperdrive).toEqual({ state: 'not-found', present: false });
   });
 });

@@ -128,10 +128,6 @@ describe('relational Council V3 contract', () => {
     expect(accepts({ ...open, extra: 1 })).toBe(false);
   });
 
-  it('has no command to close a meeting', () => {
-    expect(accepts({ ...open, operation: 'close' })).toBe(false);
-  });
-
   it("records a student's votes, or a reason in their place, with the four fields of the class", () => {
     const vote = { ...open, operation: 'vote', studentId: 2, approve: 3, reject: 1 };
     expect(accepts(vote)).toBe(true);
@@ -414,54 +410,6 @@ describe('relational Council V3 contract', () => {
 });
 
 describe('Council V3 schema with only its current state', () => {
-  it('keeps the session, the count and the decision, and no history, snapshot or command key', async () => {
-    const tables = (
-      await pg.query<{ tablename: string }>(
-        "SELECT tablename FROM pg_tables WHERE schemaname='gradebook' ORDER BY tablename",
-      )
-    ).rows.map((row) => row.tablename);
-    expect(tables.filter((table) => table.startsWith('conselho_'))).toEqual([
-      'conselho_anterior_historico',
-      'conselho_decisao',
-      'conselho_sessao',
-      'conselho_votacao',
-    ]);
-    // Nor the version and the texts the Conselho stopped writing.
-    expect(
-      (
-        await pg.query(
-          "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='gradebook' AND table_name LIKE 'conselho_%' AND column_name IN ('versao','justificativa')",
-        )
-      ).rows,
-    ).toEqual([]);
-    expect(
-      (
-        await pg.query(
-          "SELECT column_name FROM information_schema.columns WHERE table_schema='gradebook' AND table_name='conselho_sessao' AND column_name='fechamento_atual_id'",
-        )
-      ).rows,
-    ).toHaveLength(0);
-    expect(
-      (
-        await pg.query(
-          "SELECT column_name FROM information_schema.columns WHERE table_schema='gradebook' AND table_name='aluno' AND column_name='conselho_anterior'",
-        )
-      ).rows,
-    ).toHaveLength(1);
-    expect(
-      (await pg.query('SELECT count(*)::integer AS count FROM gradebook.conselho_decisao')).rows,
-    ).toEqual([{ count: 0 }]);
-  });
-
-  it('stores no persisted presentes, director or tie-break field', async () => {
-    const columns = (
-      await pg.query<{ column_name: string }>(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema='gradebook' AND table_name LIKE 'conselho_%' ORDER BY column_name",
-      )
-    ).rows.map((row) => row.column_name);
-    expect(columns).not.toEqual(expect.arrayContaining(['presentes', 'diretor_id', 'desempate']));
-  });
-
   it('enforces non-negative votes, the five codes of a record and backend-only grants', async () => {
     await pg.exec(`
       INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);

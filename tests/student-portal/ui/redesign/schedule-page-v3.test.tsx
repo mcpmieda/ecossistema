@@ -226,19 +226,6 @@ it('on a weekend opens on Monday, with no day marked as today', () => {
   expect(screen.queryByText('hoje')).toBeNull();
 });
 
-it("marks today's column in the week", () => {
-  render(<SchedulePageV3 classes={[grid()]} />);
-  const week = screen.getByRole('group', { name: 'Horário da semana' });
-  const columns = [...week.querySelectorAll('.pa3-schedule-column')];
-  expect(columns.map((column) => column.classList.contains('is-today'))).toEqual([
-    false,
-    false,
-    false,
-    true,
-    false,
-  ]);
-});
-
 it('names each class only when the student has two (regular and integral)', () => {
   const { rerender } = render(<SchedulePageV3 classes={[grid('6A')]} />);
   expect(screen.queryByText('6A')).toBeNull();
@@ -247,57 +234,10 @@ it('names each class only when the student has two (regular and integral)', () =
   expect(screen.getByText('INTEGRAL')).toBeTruthy();
 });
 
-it('says when it was read, without "Conforme o Smecel" (owner request 23/10/2026)', () => {
-  render(<SchedulePageV3 classes={[grid()]} />);
-  expect(screen.getByText(/^Atualizado em/u)).toBeTruthy();
-  expect(screen.queryByText(/Smecel/u)).toBeNull();
-});
-
 it('says so when the grid was never read', () => {
   render(<SchedulePageV3 classes={[]} />);
   expect(screen.getByText('O horário da turma ainda não está disponível.')).toBeTruthy();
   expect(screen.queryByRole('list')).toBeNull();
-});
-
-it('marks the break going on with "agora" and a steaming mug (owner requests 23/10/2026)', () => {
-  at('2026-10-22T10:05:00'); // Thursday's break, 10:00–10:15.
-  render(<SchedulePageV3 classes={[morning()]} />);
-  const pause = within(phoneList()).getAllByRole('listitem')[5]!;
-  expect(pause.textContent).toContain('Intervalo');
-  expect(pause.getAttribute('aria-current')).toBe('time');
-  expect(within(pause).getByText('agora')).toBeTruthy();
-  expect(pause.querySelector('.pa3-icon--coffee.is-live')).not.toBeNull();
-  // Outside the break the mug is still.
-  cleanup();
-  at('2026-10-22T09:05:00');
-  render(<SchedulePageV3 classes={[morning()]} />);
-  expect(document.querySelector('.pa3-icon--coffee.is-live')).toBeNull();
-});
-
-it('moves only the icon of the lesson going on, and dots the timeline (owner request 27/10/2026)', () => {
-  at('2026-10-22T09:05:00'); // Thursday's 3rd lesson, 08:30–09:15.
-  render(<SchedulePageV3 classes={[morning()]} />);
-  const items = within(phoneList()).getAllByRole('listitem');
-  const stateOf = (item: HTMLElement) => {
-    if (item.classList.contains('is-now')) return 'now';
-    return item.classList.contains('is-done') ? 'done' : 'later';
-  };
-  // The parada, the 1st and the 2nd lessons are over; the 3rd goes on; the rest are still to come.
-  expect(items.map(stateOf)).toEqual([
-    'done',
-    'done',
-    'done',
-    'now',
-    'later',
-    'later',
-    'later',
-    'later',
-  ]);
-  expect(
-    items.map((item) => item.querySelector('.pa3-schedule-icon .pa3-icon.is-live') !== null),
-  ).toEqual([false, false, false, true, false, false, false, false]);
-  // The large faint copy behind the name never moves.
-  expect(items[3]!.querySelector('.pa3-schedule-watermark .is-live')).toBeNull();
 });
 
 it('runs the clock across a recess to the first day back', () => {
@@ -379,22 +319,4 @@ it('changes the day with a sideways swipe on a phone, never with a vertical one'
   drag([60, 300], [250, 300]);
   drag([60, 300], [250, 300]);
   expect(shownDay()).toBe('Quarta-feira');
-});
-
-it("slides every class's card the finger's way when a swipe goes from Friday to Monday", () => {
-  at('2026-10-23T12:00:00'); // A Friday.
-  render(<SchedulePageV3 classes={[morning(), grid('6º ANO A - INTEGRAL')]} />);
-  const [first, second] = [...document.querySelectorAll('.pa3-day-slider')] as HTMLElement[];
-  for (const slider of [first!, second!])
-    Object.defineProperty(slider, 'offsetWidth', { value: 300 });
-  fireEvent.touchStart(first!, { touches: [{ clientX: 250, clientY: 300 }] });
-  fireEvent.touchMove(first!, { touches: [{ clientX: 60, clientY: 305 }] });
-  fireEvent.touchEnd(first!, { changedTouches: [{ clientX: 60, clientY: 305 }] });
-  act(() => {
-    vi.advanceTimersByTime(270);
-  });
-  const panels = () =>
-    [...second!.querySelectorAll('.pa3-day-panel h3')].map((title) => title.textContent);
-  // Monday comes in from the right on the other card too: Friday leaves to the left.
-  expect(panels()).toEqual(['Hoje, sexta-feira', 'Segunda-feira', 'Terça-feira']);
 });

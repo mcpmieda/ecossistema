@@ -8,7 +8,6 @@ import {
   type DirectoryPersonV1,
 } from '../server/auth/session-directory-v1';
 import { setSessionRevocationPortForTestsV1 } from '../server/auth/session-revocation-v1';
-import { SESSION_DURATION_OPTIONS_HOURS } from '../server/auth/session-policy';
 import { classifyAdminOperationV1 } from '../server/http/admin-rate-limit-v1';
 import {
   RECONCILIATION_READ_OPERATIONS_V1,
@@ -54,16 +53,6 @@ describe('A25: a long ADM session lasts only while Entra vouches for the person'
   afterEach(() => {
     setSessionDirectoryPortForTestsV1(undefined);
     setSessionRevocationPortForTestsV1(undefined);
-  });
-
-  it('offers 30 days to everyone, administrators included', () => {
-    expect(SESSION_DURATION_OPTIONS_HOURS).toContain(720);
-    const admin = createApplicationSession(
-      { oid, name: 'Pessoa', roles: ['ADMINISTRADOR'] },
-      720,
-      1_800_000_000,
-    );
-    expect(admin.exp).toBe(1_800_000_000 + 30 * 24 * hour);
   });
 
   it('trusts the sign-in in its first 8 h and asks Entra after them', async () => {

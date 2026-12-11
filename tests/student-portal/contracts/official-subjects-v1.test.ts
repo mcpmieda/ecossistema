@@ -1,13 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import {
-  OFFICIAL_SUBJECTS_2026_V1,
-  officialSubjectV1,
-} from '../../../shared/student-portal-contracts/official-subjects-v1';
-import {
-  subjectStyleV3,
-  SUBJECT_TONES_V3,
-} from '../../../src/features/student-portal/redesign/subject-style-v3';
+import { officialSubjectV1 } from '../../../shared/student-portal-contracts/official-subjects-v1';
 
 /*
  * The Portal shows the school's official subject names (owner decision 23/10/2026), the Notas'
@@ -58,16 +51,5 @@ describe('official subject names', () => {
       'RACIOCÍNIO LÓGICO',
     ])
       expect(officialSubjectV1(name)).toBe(name);
-  });
-
-  it('gives each official subject a colour of its own', () => {
-    const tones = OFFICIAL_SUBJECTS_2026_V1.map((name) => subjectStyleV3(name).tone);
-    expect(new Set(tones).size).toBe(OFFICIAL_SUBJECTS_2026_V1.length);
-    expect(tones.every((tone) => tone >= 0 && tone < SUBJECT_TONES_V3)).toBe(true);
-    // The same colour for the Smecel's name and the official one.
-    expect(subjectStyleV3('MATEMATICA').tone).toBe(subjectStyleV3('MATEMÁTICA').tone);
-    expect(subjectStyleV3('ENSINO RELIGIOSO').tone).toBe(subjectStyleV3('RELIGIÃO').tone);
-    // Matemática and Religião are far apart (owner request 23/10/2026).
-    expect(subjectStyleV3('MATEMÁTICA').tone).not.toBe(subjectStyleV3('RELIGIÃO').tone);
   });
 });

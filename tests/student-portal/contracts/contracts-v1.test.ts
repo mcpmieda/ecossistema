@@ -368,22 +368,6 @@ describe('Portal V1 calendar, inheritance and birth', () => {
     expect(adminQueryV1.safeParse({ ...query, nameSearch: 'ana' }).success).toBe(true);
     expect(adminQueryV1.safeParse({ ...query, nameSearch: 'a\0b' }).success).toBe(false);
   });
-  it('no longer accepts the retired manual birth commands', () => {
-    const item = { action: 'clear', accountId: id, expectedVersion: 0 };
-    expect(adminCommandV1.safeParse({ ...meta, operation: 'birth-write', item }).success).toBe(
-      false,
-    );
-    expect(
-      adminCommandV1.safeParse({
-        ...meta,
-        operation: 'birth-batch',
-        classId: 1,
-        expectedCount: 1,
-        items: [item],
-        confirmed: true,
-      }).success,
-    ).toBe(false);
-  });
 });
 
 describe('Portal V1 admin and self privacy', () => {

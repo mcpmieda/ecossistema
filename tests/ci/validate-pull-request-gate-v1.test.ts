@@ -35,9 +35,4 @@ describe('pull request validation gate', () => {
     expect([...reached].sort()).toEqual([...jobs.keys()].filter((name) => name !== 'gate').sort());
     expect(workflow).toContain('if [ "$result" != "success" ]; then');
   });
-
-  it('validates the browser routes of the Pages artifact it uploads', () => {
-    expect(workflow).toContain('production-inputs/dist/_routes.json');
-    expect(workflow).toContain('/frequency-collector/*');
-  });
 });

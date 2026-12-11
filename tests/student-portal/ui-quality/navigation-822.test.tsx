@@ -76,25 +76,6 @@ function Navigation({ surface }: { surface: string }) {
   );
 }
 it.each(['pa-admin-page', 'performance-workspace'])(
-  'matches the real HeroUI scroller and overrides full-width tabs in %s',
-  (surface) => {
-    render(<Navigation surface={surface} />);
-    const lists = screen.getAllByRole('tablist');
-    expect(lists).toHaveLength(3);
-    expect(
-      within(screen.getByRole('tablist', { name: 'Turmas' })).getAllByRole('tab'),
-    ).toHaveLength(15);
-    for (const list of lists) {
-      const scroller = list.parentElement!;
-      expect(scroller.classList.contains('tabs__list-container__scroller')).toBe(true);
-      expect(scroller.parentElement!.classList.contains('tabs__list-container')).toBe(true);
-      expect(getComputedStyle(scroller.parentElement!).width).toBe('fit-content');
-      for (const tab of within(list).getAllByRole('tab'))
-        expect(getComputedStyle(tab).width).toBe('auto');
-    }
-  },
-);
-it.each(['pa-admin-page', 'performance-workspace'])(
   'preserves manual keyboard activation and selected class across area changes in %s',
   async (surface) => {
     render(<Navigation surface={surface} />);

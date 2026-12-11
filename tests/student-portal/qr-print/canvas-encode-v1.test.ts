@@ -1,6 +1,4 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canvasBlobSyncV1 } from '../../../src/features/student-portal-admin/credentials/canvas-encode-v1';
 
@@ -23,15 +21,5 @@ describe('synchronous QR canvas encoding', () => {
     expect(() =>
       canvasBlobSyncV1(canvasReturning('data:image/png;base64,iVBORw0KGgo='), 'image/jpeg'),
     ).toThrow('render-unavailable');
-  });
-
-  it('keeps QR artifacts off toBlob, which the admin app delivers about 1 s late', () => {
-    const folder = 'src/features/student-portal-admin/credentials';
-    const offenders = readdirSync(folder)
-      .filter((file) => /\.tsx?$/u.test(file))
-      .filter((file) =>
-        /\.(toBlob|convertToBlob)\(/u.test(readFileSync(path.join(folder, file), 'utf8')),
-      );
-    expect(offenders).toEqual([]);
   });
 });

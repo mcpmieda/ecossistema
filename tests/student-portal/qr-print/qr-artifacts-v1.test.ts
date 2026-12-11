@@ -8,6 +8,7 @@ import {
   renderQrPdfV1,
   wrapQrLabelV1,
 } from '../../../src/features/student-portal-admin/credentials/qr-artifacts-v1';
+import { qrFilenameV1 } from '../../../src/features/student-portal-admin/credentials/qr-filename-v1';
 import {
   qrLayerPathsV1,
   qrShapePathV1,
@@ -140,5 +141,10 @@ describe('private QR print artifacts', () => {
         (s) => [...new Intl.Segmenter('pt-BR', { granularity: 'grapheme' }).segment(s)].length,
       ),
     ).toEqual(['Á', '李']);
+  });
+  it('uses legible safe uppercase filenames without control characters or path separators', () => {
+    expect(qrFilenameV1('6º ANO A', 'pdf')).toBe('QR DO 6º ANO A.pdf');
+    expect(qrFilenameV1('teste_a/b\\c\u0000.', 'png')).toBe('QR DO TESTE A B C.png');
+    expect(qrFilenameV1(undefined, 'pdf')).toBe('QR DE ACESSO.pdf');
   });
 });

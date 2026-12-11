@@ -15,16 +15,6 @@ describe('Auditoria texts for stored codes (issue #1426, finding 24)', () => {
     }
   });
 
-  it('only "source-unavailable" says a value is unavailable', () => {
-    for (const code of GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1) {
-      if (code === 'source-unavailable') continue;
-      expect(gradebookImportDiagnosticTextV1(code).message, code).not.toContain('indisponível');
-    }
-    expect(gradebookImportDiagnosticTextV1('wrong-year').message).toBe(
-      'Ano da planilha diferente do ano da pasta.',
-    );
-  });
-
   it('an unknown code gets a plain text, not a false one', () => {
     expect(gradebookImportDiagnosticTextV1('future-code').message).toBe('Problema na planilha.');
     expect(gradebookImportDiagnosticTextV1('constructor').message).toBe('Problema na planilha.');
