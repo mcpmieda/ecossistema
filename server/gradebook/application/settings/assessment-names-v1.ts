@@ -38,11 +38,20 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             );
           else await lockResetWriterV1(db, request.year);
           const row = (
-            await db.query<{ ano: unknown; names: unknown; version: unknown; regiment: unknown }>(
+            await db.query<{
+              ano: unknown;
+              names: unknown;
+              version: unknown;
+              regiment: unknown;
+              council_limit: unknown;
+              previous_council_rule: unknown;
+            }>(
               `SELECT ano,
           y.nomes_avaliacoes AS names,
           y.nomes_avaliacoes_versao::text AS version,
-          COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment
+          COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment,
+          y.max_componentes_conselho AS council_limit,
+          COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule
           FROM gradebook.ano_letivo y WHERE ano=$1 ${request.operation === 'read' ? '' : 'FOR UPDATE'}`.trim(),
               [request.year],
             )
@@ -51,6 +60,10 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
           const names = assessmentNamesSchemaV1.parse(row.names);
           const version = Number(row.version);
           const regimentLimit = Number(row.regiment);
+          const councilLimit = Number(row.council_limit);
+          // The BN database answers booleans as 1/0.
+          const previousCouncilRule =
+            row.previous_council_rule === true || row.previous_council_rule === 1;
           if (!Number.isSafeInteger(version) || version < 0 || row.ano !== request.year)
             throw new Error('invalid-assessment-settings');
           const ready = {
@@ -60,6 +73,8 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             version,
             names,
             regimentLimit,
+            councilLimit,
+            previousCouncilRule,
           } as const;
           if (request.operation === 'save-regiment') {
             if (request.regimentLimit === regimentLimit)
@@ -74,6 +89,33 @@ export function createAssessmentNamesServiceV1(database: GradebookPostgresWriteP
             return assessmentNamesResponseSchemaV1.parse({
               ...ready,
               regimentLimit: request.regimentLimit,
+            });
+          }
+          if (request.operation === 'save-council-limit') {
+            if (request.councilLimit === councilLimit)
+              return assessmentNamesResponseSchemaV1.parse(ready);
+            // shortcut: one number, last write wins without a version, as the regimento.
+            await db.executeNative(
+              'UPDATE gradebook.ano_letivo SET max_componentes_conselho=$1 WHERE ano=$2',
+              [request.councilLimit, request.year],
+            );
+            await recordResetWriteV1(db, request.year, 'academic-policy', { changed: true });
+            return assessmentNamesResponseSchemaV1.parse({
+              ...ready,
+              councilLimit: request.councilLimit,
+            });
+          }
+          if (request.operation === 'save-previous-council-rule') {
+            if (request.previousCouncilRule === previousCouncilRule)
+              return assessmentNamesResponseSchemaV1.parse(ready);
+            await db.executeNative(
+              'UPDATE gradebook.ano_letivo SET bloquear_conselho_anterior=$1::integer::boolean WHERE ano=$2',
+              [request.previousCouncilRule ? 1 : 0, request.year],
+            );
+            await recordResetWriteV1(db, request.year, 'academic-policy', { changed: true });
+            return assessmentNamesResponseSchemaV1.parse({
+              ...ready,
+              previousCouncilRule: request.previousCouncilRule,
             });
           }
           // Safe replay after a lost response; a concurrent different edit is never overwritten.

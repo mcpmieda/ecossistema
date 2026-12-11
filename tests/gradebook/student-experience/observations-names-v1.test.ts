@@ -97,6 +97,7 @@ beforeAll(async () => {
     '0008_year_reset_acl_v1.sql',
     '0009_granular_observations_names_v1.sql',
     '0021_vinculo_fora_da_relacao_v1.sql',
+    '0031_council_rules_v1.sql',
   ])
     await pg.exec(file('gradebook-simplified/' + n));
   await installResetSchemaFixtureV1(pg);
@@ -189,6 +190,8 @@ describe('observed granular facts and ecosystem names #817', () => {
       version: 0,
       names: {},
       regimentLimit: 0,
+      councilLimit: 2,
+      previousCouncilRule: false,
     });
     const change = {
       contractVersion: 1,
@@ -229,6 +232,76 @@ describe('observed granular facts and ecosystem names #817', () => {
     expect(await service.execute({ ...change, names: { '1:3': 'not allowed' } })).toMatchObject({
       state: 'invalid-request',
     });
+  });
+  it('saves the Council limit and the previous Council rule of the year only when they change (BN-DEC-070)', async () => {
+    const service = createAssessmentNamesServiceV1(database);
+    const revision = async () =>
+      (await pg.query('SELECT * FROM student_portal.academic_revision WHERE academic_year=2026'))
+        .rows;
+    const year = async () =>
+      (
+        await pg.query(
+          'SELECT max_componentes_conselho AS limite,bloquear_conselho_anterior AS regra FROM gradebook.ano_letivo WHERE ano=2026',
+        )
+      ).rows[0];
+    try {
+      // The same values write nothing and republish nothing.
+      const before = await revision();
+      expect(
+        await service.execute({
+          contractVersion: 1,
+          operation: 'save-council-limit',
+          year: 2026,
+          councilLimit: 2,
+        }),
+      ).toMatchObject({ state: 'ready', councilLimit: 2, previousCouncilRule: false });
+      expect(
+        await service.execute({
+          contractVersion: 1,
+          operation: 'save-previous-council-rule',
+          year: 2026,
+          previousCouncilRule: false,
+        }),
+      ).toMatchObject({ state: 'ready', previousCouncilRule: false });
+      expect(await revision()).toEqual(before);
+      // A change is written and the Portal publishes again.
+      expect(
+        await service.execute({
+          contractVersion: 1,
+          operation: 'save-council-limit',
+          year: 2026,
+          councilLimit: 0,
+        }),
+      ).toMatchObject({ state: 'ready', councilLimit: 0 });
+      const afterLimit = await revision();
+      expect(afterLimit).not.toEqual(before);
+      expect(
+        await service.execute({
+          contractVersion: 1,
+          operation: 'save-previous-council-rule',
+          year: 2026,
+          previousCouncilRule: true,
+        }),
+      ).toMatchObject({ state: 'ready', councilLimit: 0, previousCouncilRule: true });
+      expect(await revision()).not.toEqual(afterLimit);
+      expect(await year()).toEqual({ limite: 0, regra: true });
+      expect(
+        await service.execute({ contractVersion: 1, operation: 'read', year: 2026 }),
+      ).toMatchObject({ councilLimit: 0, previousCouncilRule: true });
+      // Out of range or of the wrong kind: refused.
+      for (const invalid of [
+        { operation: 'save-council-limit', councilLimit: 1000 },
+        { operation: 'save-council-limit', councilLimit: -1 },
+        { operation: 'save-previous-council-rule', previousCouncilRule: 1 },
+      ])
+        expect(await service.execute({ contractVersion: 1, year: 2026, ...invalid })).toMatchObject(
+          { state: 'invalid-request' },
+        );
+    } finally {
+      await pg.exec(
+        'UPDATE gradebook.ano_letivo SET max_componentes_conselho=2,bloquear_conselho_anterior=false WHERE ano=2026',
+      );
+    }
   });
   it('returns named granular zero/not-done in both the admin detail and Portal projection', async () => {
     const pair = (

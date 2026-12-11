@@ -29,6 +29,8 @@ export type AssessmentNamesV1 = z.infer<typeof assessmentNamesSchemaV1>;
 const version = z.number().int().nonnegative().safe();
 /** Reprovado pelo regimento: how many trimester recoveries fail a student; 0, no such rule. */
 const regimentLimit = z.number().int().min(0).max(999);
+/** Disciplinas abaixo do mínimo após a recuperação que ainda vão ao Conselho; 0, sem limite. */
+const councilLimit = z.number().int().min(0).max(999);
 export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', [
   z.object({ contractVersion: z.literal(1), operation: z.literal('read'), year }).strict(),
   z
@@ -48,6 +50,22 @@ export const assessmentNamesRequestSchemaV1 = z.discriminatedUnion('operation', 
       regimentLimit,
     })
     .strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('save-council-limit'),
+      year,
+      councilLimit,
+    })
+    .strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('save-previous-council-rule'),
+      year,
+      previousCouncilRule: z.boolean(),
+    })
+    .strict(),
 ]);
 export const assessmentNamesResponseSchemaV1 = z.union([
   z
@@ -58,6 +76,8 @@ export const assessmentNamesResponseSchemaV1 = z.union([
       version,
       names: assessmentNamesSchemaV1,
       regimentLimit,
+      councilLimit,
+      previousCouncilRule: z.boolean(),
     })
     .strict(),
   z

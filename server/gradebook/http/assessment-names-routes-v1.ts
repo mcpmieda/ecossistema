@@ -78,6 +78,8 @@ export function createAssessmentNamesRequestHandlerV1() {
         value.state === 'ready' &&
         parsed.success &&
         (parsed.data.operation === 'save-regiment' ||
+          parsed.data.operation === 'save-council-limit' ||
+          parsed.data.operation === 'save-previous-council-rule' ||
           (parsed.data.operation === 'save' && value.version > parsed.data.expectedVersion))
       )
         afterCommit?.(session);
