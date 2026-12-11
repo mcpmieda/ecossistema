@@ -31,7 +31,7 @@ type CouncilClass = Extract<
 /** A class of the Conselho: one with somebody to deliberate on or to take notice of. `tally` is
  * null when the class could not be read, so it is shown rather than taken for a class with
  * nobody. */
-export type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
+type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
   readonly tally: RelationalCouncilTallyV3 | null;
 };
 

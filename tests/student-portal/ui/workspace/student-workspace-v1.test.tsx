@@ -532,6 +532,13 @@ describe('student portal grade workspace', () => {
     expect(document.querySelector('.pa-approval-scene')).toBeNull();
     unmount3();
 
+    // Failed because the previous year's Conselho approved the student (BN-DEC-070).
+    data.profile.annualSituation = 'failed-previous-council';
+    const { unmount: unmount4 } = render(<StudentPortalWorkspaceV1 data={data} />);
+    expect(screen.getByText('Reprovado pelo Conselho anterior')).toBeTruthy();
+    expect(document.querySelector('.pa-approval-scene')).toBeNull();
+    unmount4();
+
     data.profile.result = 'approved';
     delete first!.annualSituation;
     // Each way of being approved has its own line, and its own summit: one flag, or the Council's

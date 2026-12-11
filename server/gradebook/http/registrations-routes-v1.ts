@@ -1,8 +1,5 @@
 import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
-import {
-  previousCouncilRequestSchemaV1,
-  type PreviousCouncilResponseV1,
-} from '../../../shared/gradebook-contracts/registrations/previous-council-v1';
+import type { PreviousCouncilResponseV1 } from '../../../shared/gradebook-contracts/registrations/previous-council-v1';
 import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
@@ -68,13 +65,11 @@ export function createRegistrationsRequestHandlerV1() {
     }
 
     try {
+      // The gradebook and the Portal hear of a save only when it wrote something.
       const value = await createPreviousCouncilServiceV1(
         env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
         session.oid,
-      ).execute(payload);
-      const parsed = previousCouncilRequestSchemaV1.safeParse(payload);
-      if (value.state === 'ready' && parsed.success && parsed.data.operation === 'save')
-        afterCommit?.(session);
+      ).execute(payload, () => afterCommit?.(session));
       return response(value, statusFor(value));
     } catch {
       return failure('unavailable', 503);

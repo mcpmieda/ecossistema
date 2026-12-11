@@ -148,8 +148,11 @@ describe('previous Conselho mark across a new Relação (BN-DEC-070)', () => {
       "UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por='11111111-1111-4111-8111-111111111111' WHERE ano=2026",
     );
     // A Relação that writes the student again: its name was corrected.
-    const renamed = relation(2026);
-    renamed.turmas[0]!.alunos[0]![1] = 'SYNTHETIC STUDENT RENAMED';
+    const original = relation(2026);
+    const renamed: GradebookRelationImportRequestV9 = {
+      ...original,
+      turmas: [{ ...original.turmas[0]!, alunos: [[1, 'SYNTHETIC STUDENT RENAMED', 0]] }],
+    };
     const service = createGradebookImportService(database);
     try {
       expect((await service.execute(renamed)).state).toBe('applied');

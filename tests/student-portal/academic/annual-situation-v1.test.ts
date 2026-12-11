@@ -30,6 +30,7 @@ describe('official annual situation relay', () => {
     expect(relay('APROVADO DIRETO')).toBe('approved-direct');
     expect(relay('APROVADO PELA RECUPERAÇÃO')).toBe('approved-after-recovery');
     expect(relay('REPROVADO APÓS RECUPERAÇÃO')).toBe('failed-after-recovery');
+    expect(relay('REPROVADO PELO CONSELHO ANTERIOR')).toBe('failed-previous-council');
     expect(relay('REPROVADO POR NÃO COMPARECIMENTO')).toBe('failed-no-show');
     expect(relay('REPROVADO PELO REGIMENTO')).toBe('failed-repeat');
     expect(relay('APROVADO')).toBe('approved-special');

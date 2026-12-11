@@ -95,7 +95,7 @@ it('colours each class by how much of it is registered, and says it aloud', asyn
     ['6C', 'partial'],
     ['6D', null],
   ]);
-  expect(classButton('6C').getAttribute('aria-label')).toBe('6º ANO C: 1 de 2 cadastrados');
+  expect(classButton('6C').getAttribute('aria-label')).toBe('6C, 6º ANO C: 1 de 2 cadastrados');
 });
 
 it('marks a student, clears the mark by pressing it again, and moves the colour along', async () => {

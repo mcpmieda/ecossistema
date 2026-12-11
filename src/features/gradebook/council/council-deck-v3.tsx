@@ -65,10 +65,11 @@ const NOTICE_V3 = {
     reason: null,
     queue: 'Recuperação ainda não lançada',
   },
+  // Its reason is always the count against the limit (situationV3).
   'above-limit': {
     situation: 'Reprovado',
     tone: 'danger',
-    reason: 'Acima do limite',
+    reason: null,
     queue: 'Reprovado após recuperação',
   },
   'previous-council': {

@@ -51,6 +51,9 @@ function RegistrationsV1({
   // writes still on their way.
   const sequence = useRef(0);
   const saving = useRef(0);
+  // The class on screen now, for a save that ends after another class was chosen.
+  const shownClass = useRef(classId);
+  shownClass.current = classId;
 
   const load = useCallback(async () => {
     const ticket = ++sequence.current;
@@ -126,7 +129,7 @@ function RegistrationsV1({
     if (response.state === 'not-authorized') onAuthorizationLost();
     if (response.state !== 'ready') {
       apply(before, value);
-      setUnsaved({ studentId, value });
+      if (shownClass.current === classId) setUnsaved({ studentId, value });
       return;
     }
     notifyLiveChangeV1('gradebook');
@@ -143,7 +146,7 @@ function RegistrationsV1({
               id: item.id,
               label: item.label,
               state: coverageV1(item),
-              description: `${item.name}: ${item.registered} de ${item.total} cadastrados`,
+              description: `${item.label}, ${item.name}: ${item.registered} de ${item.total} cadastrados`,
             }))}
             selectedId={classId}
             disabled={false}

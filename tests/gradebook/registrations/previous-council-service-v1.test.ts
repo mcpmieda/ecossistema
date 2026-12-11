@@ -147,6 +147,26 @@ describe('Cadastros: previous Conselho (BN-DEC-070)', () => {
     expect(await since(before)).toHaveLength(3);
   });
 
+  it('tells of a save only when it wrote something', async () => {
+    const told = { count: 0 };
+    const tell = () => {
+      told.count += 1;
+    };
+    const run = (value: boolean | null) =>
+      service().execute(
+        { contractVersion: 1, operation: 'save', year: 2026, studentId: 2, value },
+        tell,
+      );
+    await run(true);
+    expect(told.count).toBe(1);
+    await run(true);
+    expect(told.count).toBe(1);
+    await run(null);
+    expect(told.count).toBe(2);
+    await service().execute({ contractVersion: 1, operation: 'classes', year: 2026 }, tell);
+    expect(told.count).toBe(2);
+  });
+
   it('refuses a student who is not active this year', async () => {
     for (const studentId of [4, 5, 9, 999])
       expect(await save(studentId, true)).toEqual({ contractVersion: 1, state: 'not-found' });

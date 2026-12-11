@@ -124,6 +124,7 @@ async function saveV1(
   db: GradebookPostgresTransactionV1,
   request: Extract<PreviousCouncilRequestV1, { operation: 'save' }>,
   actorId: string,
+  onChanged: () => void,
 ): Promise<PreviousCouncilResponseV1> {
   const value = request.value === null ? null : Number(request.value);
   const changed = await db.executeNative<{ id: number }>(
@@ -158,6 +159,7 @@ async function saveV1(
     changed: true,
     studentIds: [request.studentId],
   });
+  onChanged();
   return saved;
 }
 
@@ -166,18 +168,23 @@ export function createPreviousCouncilServiceV1(
   actorId: string,
 ) {
   return {
-    async execute(input: unknown): Promise<PreviousCouncilResponseV1> {
+    /** `onChanged` runs once a save wrote something (a different value), after the commit. */
+    async execute(input: unknown, onChanged?: () => void): Promise<PreviousCouncilResponseV1> {
       const parsed = previousCouncilRequestSchemaV1.safeParse(input);
       if (!parsed.success) return fail('invalid-request');
       if (!('transaction' in database) || typeof database.transaction !== 'function')
         return fail('unavailable');
       const request = parsed.data;
+      let changed = false;
       const executeTransaction = () =>
         (database as Database).transaction(async (db) => {
+          changed = false;
           if (request.operation === 'save') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
-            return saveV1(db, request, actorId);
+            return saveV1(db, request, actorId, () => {
+              changed = true;
+            });
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
           return request.operation === 'classes'
@@ -198,6 +205,7 @@ export function createPreviousCouncilServiceV1(
       const checked = previousCouncilResponseSchemaV1.parse(response);
       if (!previousCouncilResponseMatchesV1(request, checked))
         throw new Error('inconsistent-registration-response');
+      if (changed) onChanged?.();
       return checked;
     },
   };

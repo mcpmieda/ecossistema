@@ -37,15 +37,18 @@ export function useYearSettingV1<T extends number | boolean>({
   request: (value: T) => AssessmentNamesRequestV1;
 }>) {
   const [state, setState] = useState<YearSettingStateV1<T>>({ phase: 'loading' });
-  const busy = useRef(false);
+  // A change goes even while a reading is on its way; that reading then leaves it as it is.
+  const reading = useRef(false);
+  const saving = useRef(false);
   const pickNow = useRef(pick);
   pickNow.current = pick;
   const load = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
+    if (reading.current || saving.current) return;
+    reading.current = true;
     const response = await askV1({ contractVersion: 1, operation: 'read', year });
-    busy.current = false;
+    reading.current = false;
     if (response.state === 'not-authorized') onAuthorizationLost();
+    if (saving.current) return;
     setState((current) =>
       response.state === 'ready'
         ? { phase: 'ready', saved: pickNow.current(response) }
@@ -58,15 +61,15 @@ export function useYearSettingV1<T extends number | boolean>({
   useLiveRefreshV1(load, {
     enabled: isActive,
     domains: ['gradebook'],
-    canRefresh: () => !busy.current,
+    canRefresh: () => !reading.current && !saving.current,
   });
   const save = async (value: T) => {
-    if (busy.current) return;
+    if (saving.current) return;
     if ('saved' in state && state.saved === value) return;
-    busy.current = true;
+    saving.current = true;
     setState({ phase: 'saving', saved: value });
     const response = await askV1(request(value));
-    busy.current = false;
+    saving.current = false;
     if (response.state === 'not-authorized') onAuthorizationLost();
     if (response.state !== 'ready') {
       setState({ phase: 'failed', saved: null, what: 'save' });
