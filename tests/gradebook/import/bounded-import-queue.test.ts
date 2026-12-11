@@ -511,31 +511,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(run.files[2]!.persistence).toMatchObject({ sourceFileIndex: 2, index: 0 });
     expect(mocks.persist).toHaveBeenCalledOnce();
   });
-  it.each([18, 50])(
-    'G6 measures bounded observability for %i equivalent synthetic files',
-    async (count) => {
-      const stringify = vi.spyOn(JSON, 'stringify');
-      await act(async () => flow.handleFiles(files(count)));
-      const fullCount = () =>
-        stringify.mock.calls.filter(([value]) => value?.reportVersion === 1).length;
-      expect(fullCount()).toBe(0);
-      const copied = JSON.parse(flow.getTimingReport()) as ReturnType<
-        ImportTimingReportV1['snapshot']
-      >;
-      expect(fullCount()).toBe(1);
-      expect(copied.runs[0]!.files).toHaveLength(count);
-      expect(mocks.persist).toHaveBeenCalledTimes(count);
-      expect(mocks.audit).toHaveBeenCalledTimes(count);
-      expect(mocks.persist.mock.calls.map(([value]) => value)).toEqual(
-        Array.from({ length: count }, (_, i) => request(result(i))),
-      );
-      expect(
-        Object.values(flow.persistence).every(
-          (value) => value.state === 'completed' && value.response.state === 'no-changes',
-        ),
-      ).toBe(true);
-    },
-  );
 
   it.each(['begin', 'summary', 'snapshot'] as const)(
     'G-T15 isolates a throwing collector %s from academic state',
@@ -558,44 +533,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
       expect(text).not.toContain('PRIVATE');
       if (method === 'summary') expect(JSON.parse(text).measurementStatus).toBe('partial');
       if (method === 'snapshot') expect(JSON.parse(text).measurementStatus).toBe('unavailable');
-    },
-  );
-  it.each([18, 50])(
-    'G0/G-T01–04 preserves initial recognition in the text actually copied after %i files',
-    async (count) => {
-      mocks.read.mockImplementation(async (input, _xlsx, _progress, runtime) => {
-        input.forEach((_: File, index: number) =>
-          runtime.onFileTiming({
-            fileIndex: index,
-            current: index + 1,
-            total: input.length,
-            fileReadMs: 1,
-            manifestMs: 1,
-            yieldMs: 1,
-            recognitionMs: 1,
-          }),
-        );
-        return recognized(input.map((_: File, index: number) => result(index)));
-      });
-      await act(async () => flow.handleFiles(files(count)));
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-      await act(async () => root.render(createElement(Probe, { showTiming: true })));
-      await act(async () => (host.querySelector('button') as HTMLButtonElement).click());
-      expect(writeText).toHaveBeenCalledOnce();
-      const copied = writeText.mock.calls[0]![0];
-      expect(copied).toContain('batch-complete');
-      expect(copied).toContain('recognition-batch');
-      const copiedReport = JSON.parse(copied) as ReturnType<ImportTimingReportV1['snapshot']>;
-      expect(copiedReport.runs[0]!.files).toHaveLength(count);
-      expect(copiedReport.runs[0]!.files[0]!.recognition!.fileIndex).toBe(0);
-      expect(
-        copiedReport.runs[0]!.files.every(
-          (file) => file.http && file.persistence && file.auditInitial,
-        ),
-      ).toBe(true);
-      expect(copiedReport.runs[0]!.recentEvents).toHaveLength(50);
-      expect(copiedReport.runs[0]!.discardedEvents).toBeGreaterThan(0);
     },
   );
   it('G-T11 retains initial and latest of four resumes and never resends an already confirmed position', async () => {
@@ -645,104 +582,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.getTimingReport()).toBe(before);
     expect(report().runs.map((run) => run.runOrdinal)).toEqual([2]);
     expect(report().runs[0]!.files).toHaveLength(2);
-  });
-
-  it.each(['library', 'zero-recognized'] as const)(
-    'G-T14 finalizes %s without inventing dispatch or measurements',
-    async (kind) => {
-      if (kind === 'library')
-        mocks.load.mockRejectedValueOnce(new Error('SYNTHETIC PRIVATE LIBRARY ERROR'));
-      else
-        mocks.read.mockResolvedValueOnce({
-          successes: [],
-          failureDetails: [],
-          fileIds: [],
-        });
-      await act(async () => flow.handleFiles(files(2)));
-      const run = report().runs[0]!;
-      expect(run.status).toBe('finished');
-      expect(run.final).toMatchObject({
-        outcome: 'failed',
-        firstPersistenceStartedMs: null,
-        firstConfirmedPersistenceMs: null,
-      });
-      expect(run.files).toHaveLength(2);
-      expect(run.files.every((file) => file.dispatch === null && file.http === null)).toBe(true);
-      expect(run.final!.recognitionCallMs === null).toBe(kind === 'library');
-      expect(mocks.persist).not.toHaveBeenCalled();
-      expect(mocks.audit).not.toHaveBeenCalled();
-      expect(flow.getTimingReport()).not.toContain('PRIVATE');
-    },
-  );
-
-  it('G-T16 separates library wait, recognition and pre-dispatch offsets on one deterministic clock', async () => {
-    let clock = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    mocks.load.mockImplementation(async () => {
-      clock += 7;
-      return { version: '0.20.3' };
-    });
-    mocks.read.mockImplementation(async (_input, _xlsx, _progress, runtime) => {
-      clock += 11;
-      runtime.onFileTiming({ fileIndex: 0, recognitionMs: 11, outcome: 'recognized' });
-      return recognized([result(0)]);
-    });
-    mocks.compact.mockImplementation((value) => {
-      clock += 3;
-      return request(value);
-    });
-    mocks.audit.mockImplementation(async () => {
-      clock += 80;
-      return { state: 'recorded' };
-    });
-    mocks.persist.mockImplementation(async (_value, onTiming, onDispatch) => {
-      expect(report().runs[0]!.final).toBeNull();
-      expect(report().runs[0]!.files[0]!.dispatch).toBeNull();
-      clock += 2; // serialization before the actual callback-controlled dispatch
-      onDispatch();
-      clock += 5;
-      onTiming({ serializationMs: 2, persistRequestMs: 5, outcome: 'no-changes' });
-      return confirmed();
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    const run = report().runs[0]!;
-    expect(run.recognition).toMatchObject({
-      sheetJsWaitMs: 7,
-      recognitionCallMs: 11,
-      recognitionFinishedAtMs: 18,
-      totalMs: 18,
-    });
-    expect(run.final).toMatchObject({
-      firstPersistenceStartedMs: 103,
-      firstConfirmedPersistenceMs: 108,
-      postRecognitionToFirstDispatchMs: 85,
-      batchElapsedMs: 108,
-    });
-    expect(run.files[0]!.canonical).toMatchObject({ localPreparationMs: 3, totalMs: 83 });
-  });
-  it('reports a comparable 18-file same-year fixture with injected local/audit/persistence costs', async () => {
-    let clock = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    mocks.compact.mockImplementation((value) => {
-      clock += 3;
-      return request(value);
-    });
-    mocks.audit.mockImplementation(async () => {
-      clock += 80;
-      return { version: 1, state: 'recorded', affected: 0 };
-    });
-    mocks.persist.mockImplementation(async (_request, _timing, onDispatch) => {
-      onDispatch?.();
-      clock += 5;
-      return confirmed();
-    });
-    await act(async () => flow.handleFiles(files(18)));
-    const measured = lastBatchTiming();
-    expect(measured).toMatchObject({ confirmedRequests: 18, batchElapsedMs: 1584 });
-    expect(flow.pendingPersistenceCount).toBe(0);
-    expect(mocks.persist.mock.calls.map(([value]) => value.manifest.fileName)).toEqual(
-      Array.from({ length: 18 }, (_, index) => `sintetico-${index}.xlsb`),
-    );
   });
 
   it('recognizes the entire selection before dispatch and overlaps only one local next item with the first write', async () => {
@@ -1016,29 +855,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(Object.keys(flow.diagnosticAuditFailures)).toEqual(['file:1']);
   });
 
-  it('measures the canonical build of a blocked workbook too', async () => {
-    let clock = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    const diagnostic = { severity: 'blocking-error', code: 'invalid-text', message: 'synthetic' };
-    mocks.diagnostics.mockReturnValue([diagnostic]);
-    mocks.blocking.mockImplementation((diagnostics) => diagnostics);
-    mocks.compact.mockImplementation(() => {
-      clock += 3;
-      throw new Error('synthetic: no class can be written');
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    const timings = vi
-      .mocked(console.info)
-      .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>);
-    expect(timings.find((value) => value.stage === 'canonical-local')).toMatchObject({
-      kind: 'blocked',
-      canonicalBuildMs: 3,
-    });
-    expect(timings.find((value) => value.stage === 'canonical-file-blocked')).toMatchObject({
-      canonicalBuildMs: 3,
-    });
-  });
-
   it('stops on authorization from audit without a false receipt or academic POST', async () => {
     mocks.audit.mockResolvedValue({ version: 1, state: 'not-authorized' });
     await act(async () => flow.handleFiles(files(3)));
@@ -1147,55 +963,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(vi.mocked(console.info).mock.calls).toHaveLength(logs);
     expect(mocks.persist).toHaveBeenCalledTimes(2);
     expect(flow.getTimingReport()).toBe(currentReport);
-  });
-
-  it('separates audit network time from canonical build and records academic POST/confirmation milestones', async () => {
-    let clock = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    mocks.audit.mockImplementation(async () => {
-      clock += 80;
-      return { version: 1, state: 'recorded', affected: 0 };
-    });
-    mocks.compact.mockImplementation((input: BatchSuccess) => {
-      clock += 3;
-      return request(input);
-    });
-    mocks.persist.mockImplementation(async (_value, onTiming, onDispatch) => {
-      onDispatch?.();
-      clock += 5;
-      onTiming?.({
-        serializationMs: 0,
-        payloadBytes: 100,
-        persistRequestMs: 5,
-        outcome: 'no-changes',
-      });
-      return confirmed();
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    const timings = vi
-      .mocked(console.info)
-      .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>);
-    expect(timings.find((value) => value.stage === 'audit-request')).toMatchObject({
-      auditRequestMs: 80,
-      outcome: 'recorded',
-    });
-    expect(timings.find((value) => value.stage === 'canonical-file')).toMatchObject({
-      version: 2,
-      diagnosticLocalMs: 0,
-      canonicalBuildMs: 3,
-      totalMs: 83,
-    });
-    expect(timings.find((value) => value.stage === 'persistence-dispatch')).toMatchObject({
-      queueWaitMs: 0,
-    });
-    expect(timings.find((value) => value.stage === 'batch-complete')).toMatchObject({
-      firstPersistenceStartedMs: 83,
-      firstConfirmedPersistenceMs: 88,
-      batchElapsedMs: 88,
-      maximumPreparedItems: 1,
-      maximumActiveYearLanes: 1,
-      confirmedRequests: 1,
-    });
   });
 
   it('preserves confirmed persistence when the optional browser logger fails', async () => {

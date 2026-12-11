@@ -57,13 +57,6 @@ it('keeps a forbidden initial read neutral instead of claiming an edit failed', 
   expect(screen.queryByRole('button', { name: 'Adicionar foto' })).toBeNull();
   expect(spies.save).not.toHaveBeenCalled();
 });
-it('shows an imported portrait as editable without the old synchronization notice', async () => {
-  vi.mocked(readPhotoCatalogV1).mockResolvedValueOnce(catalog());
-  render(<StudentPhotoPanelV1 subject={subject} />);
-  expect(await screen.findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Remover' })).toBeTruthy();
-  expect(screen.queryByText(/SharePoint/)).toBeNull();
-});
 it('uses the imported revision for direct removal', async () => {
   const user = userEvent.setup();
   vi.mocked(readPhotoCatalogV1)

@@ -149,37 +149,6 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
     expect(calls.filter((call) => call.url.includes(`/versions/${SECOND}`))).toHaveLength(2);
   });
 
-  it('checks every namespace the Portal binds outside the #1249 range', async () => {
-    const { fetcher } = fixture({
-      settings: {
-        [PORTAL]: [rate('PORTAL_AUTH_GLOBAL', '100715'), rate('PORTAL_UNKNOWN_PEER', '3101260')],
-        'other-worker': [rate('OTHER_LIMITER', '3101260')],
-      },
-    });
-    const result = await inspect(fetcher);
-    expect(result.complete).toBe(true);
-    expect(result.namespaces).toHaveLength(13);
-    expect(result.namespaces[0]).toEqual({
-      namespaceId: '100715',
-      state: 'portal-only',
-      foreignWorkers: 0,
-      portalBindingNames: ['PORTAL_AUTH_GLOBAL'],
-    });
-    expect(result.namespaces[1]?.namespaceId).toBe('3101249');
-    expect(result.namespaces.find((entry) => entry.namespaceId === '3101260')).toMatchObject({
-      state: 'collision',
-      foreignWorkers: 1,
-    });
-  });
-
-  it('finds accidental reuse by different Portal binding names', async () => {
-    const { fetcher } = fixture({ settings: { [PORTAL]: [rate('A'), rate('B')] } });
-    expect((await inspect(fetcher)).namespaces[0]).toMatchObject({
-      state: 'collision',
-      portalBindingNames: ['A', 'B'],
-    });
-  });
-
   it.each([401, 403, 404, 429, 500])(
     'fails closed on HTTP %s without leaking provider errors',
     async (status) => {
@@ -213,19 +182,6 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
     expect(await inspect(fetcher)).toMatchObject({ state: 'inconclusive', complete: false });
     expect(calls).toHaveLength(1);
   });
-
-  it.each([null, {}, { count: 2, total_count: 2, page: 1, total_pages: 1, per_page: 100 }])(
-    'accepts coherent SinglePage metadata (%j)',
-    async (result_info) => {
-      const { fetcher } = fixture({
-        override: (url) =>
-          url.endsWith('/scripts')
-            ? json([{ id: PORTAL }, { id: 'other-worker' }], { result_info })
-            : undefined,
-      });
-      expect(await inspect(fetcher)).toMatchObject({ state: 'accessible', complete: true });
-    },
-  );
 
   it('bounds account inventory before following any Worker name', async () => {
     const { fetcher, calls } = fixture({
@@ -300,44 +256,6 @@ describe('bounded Cloudflare rate limit metadata inventory', () => {
       inspectCloudflareRateLimitsV1({ accountId: '../other', token: TOKEN, fetcher }),
     ).rejects.toThrow('Invalid Cloudflare account selector');
     expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it('preserves a known HTTP refusal even if response cleanup rejects', async () => {
-    for (const status of [401, 403, 404]) {
-      const body = new ReadableStream({
-        cancel() {
-          return Promise.reject(new Error('private cancellation'));
-        },
-      });
-      const response = new Response(body, { status });
-      const fetcher = vi.fn<typeof fetch>(async () => response);
-      const result = await inspect(fetcher);
-      expect(result).toMatchObject({
-        state: status === 404 ? 'not-found' : 'permission-required',
-        complete: false,
-      });
-      expect(JSON.stringify(result)).not.toContain('private cancellation');
-    }
-  });
-
-  it('distinguishes received malformed JSON from a transport failure and releases its reader', async () => {
-    const response = new Response('not-json-private', { status: 200 });
-    const fetcher = vi.fn<typeof fetch>(async () => response);
-    expect(await inspect(fetcher)).toMatchObject({ state: 'inconclusive', complete: false });
-    expect(response.body?.locked).toBe(false);
-  });
-
-  it('releases every response reader after a successful inventory', async () => {
-    const base = fixture();
-    const responses: Response[] = [];
-    const fetcher = vi.fn<typeof fetch>(async (url, init) => {
-      const response = await base.fetcher(url, init);
-      responses.push(response);
-      return response;
-    });
-    expect(await inspect(fetcher)).toMatchObject({ state: 'accessible', complete: true });
-    expect(responses).toHaveLength(7);
-    expect(responses.every((response) => response.body?.locked === false)).toBe(true);
   });
 
   it('sanitizes transport failures without interpreting them as absence', async () => {

@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AreaErrorBoundaryV1 } from '../src/shared/ui/area-error-boundary-v1';
 import { PageContent } from '../src/platform/pages';
 import { StudentPortalAdminPage } from '../src/features/student-portal-admin/student-portal-admin-page';
 import {
@@ -18,6 +19,11 @@ vi.mock('../src/platform/system-health-page-v1', () => ({
 vi.mock('../src/features/student-portal-admin/sessions/student-sessions-v1', () => ({
   StudentSessionsV1: () => {
     throw new Error('Sessões sintéticas falharam');
+  },
+}));
+vi.mock('../src/platform/gradebook-workspace-page', () => ({
+  GradebookWorkspacePage: () => {
+    throw new Error('Banco sintético falhou');
   },
 }));
 
@@ -66,4 +72,26 @@ it('a failure in an area of the Painel keeps the Painel and its tabs (A14)', asy
   expect(alert.textContent).toContain('Área do Painel indisponível');
   expect(screen.getByRole('tab', { name: 'Sessões' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Recarregar' })).toBeTruthy();
+});
+
+it('the whole Centro has a limit too: no white screen, a way to reload', () => {
+  const Broken = () => {
+    throw new Error('Cabeçalho sintético falhou');
+  };
+  render(
+    <AreaErrorBoundaryV1 label="Centro de Administração" whole>
+      <Broken />
+    </AreaErrorBoundaryV1>,
+  );
+  expect(screen.getByText('Centro de Administração indisponível')).toBeTruthy();
+  expect(screen.getByText(/Recarregue a página para continuar/)).toBeTruthy();
+  expect(screen.queryByText(/O restante do Centro continua disponível/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Recarregar' })).toBeTruthy();
+});
+
+it('a failure in the Banco de notas page stays in its area', async () => {
+  render(<PageContent route="banco-de-notas" />);
+  expect(await screen.findByText('Banco de notas indisponível')).toBeTruthy();
+  // The Banco's own boundary, the only one of its route.
+  expect(screen.getByText(/BN-TELA/)).toBeTruthy();
 });

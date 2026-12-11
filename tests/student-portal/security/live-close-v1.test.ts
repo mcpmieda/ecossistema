@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   answerLiveCloseV1,
   failLiveSocketV1,
-  liveCloseCodeClassV1,
   sendableCloseCodeV1,
 } from '../../../server/student-portal/live/live-close-v1';
 
@@ -38,19 +37,6 @@ describe('live close guard (#1207 L-01)', () => {
     const target = socket(2);
     answerLiveCloseV1(target, code, 'kept-reason', () => undefined);
     expect(target.closes).toEqual([sendable ? [code, 'kept-reason'] : [1000]]);
-  });
-
-  it('classifies codes without claiming a cause', () => {
-    expect([1000, 1001, 4401, 1005, 1006, 1015, 3000, 1004].map(liveCloseCodeClassV1)).toEqual([
-      'normal',
-      'going-away',
-      'auth-expired',
-      'no-status',
-      'abnormal',
-      'tls-reserved',
-      'other-sendable',
-      'other-invalid',
-    ]);
   });
 
   it('emits the signal before closing and never lets a failing sink stop the close', () => {

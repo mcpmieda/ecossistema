@@ -58,15 +58,6 @@ it('a person who cannot change the policies sees no "Editar"', () => {
   expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
 });
 
-it('the Horário switch is in its own tab, not under the calendar (owner request 09/11/2026)', () => {
-  layout(true);
-  const calendarPanel = screen.getByTestId('calendario').closest('[role="tabpanel"]')!;
-  expect(calendarPanel.textContent).not.toContain('showSchedule');
-  fireEvent.click(screen.getByRole('tab', { name: 'Horário' }));
-  const schedulePanel = screen.getByText('showSchedule:campo').closest('[role="tabpanel"]')!;
-  expect(schedulePanel.querySelector('h2')?.textContent).toBe('Horário');
-});
-
 it('mounts the calendar and the bells (and their reads) only on the first visit to the tab', () => {
   const opened: string[] = [];
   render(

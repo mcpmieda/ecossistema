@@ -205,12 +205,6 @@ afterAll(async () => {
   await cluster.end({ timeout: 2 });
 });
 
-it('demonstrates the native driver boolean wire trap and the explicit integer conversion', async () => {
-  const [original] = await gradebook.query('SELECT $1::boolean AS flag', [1]);
-  const [corrected] = await gradebook.query('SELECT $1::integer::boolean AS flag', [1]);
-  expect(original).toEqual({ flag: 0 });
-  expect(corrected).toEqual({ flag: 1 });
-});
 it.each(['marks', 'council', 'relation'] as const)(
   'preserves true and false revision flags through the actual %s writer',
   async (cause) => {

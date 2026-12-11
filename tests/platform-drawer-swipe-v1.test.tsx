@@ -18,6 +18,7 @@ let phone = true;
 const setOpen = vi.fn();
 const mount = (open: boolean, drawer: HTMLElement | null = null) =>
   renderHook(() => useDrawerSwipeV1(open, setOpen, { current: drawer }));
+const tick = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
 beforeEach(() => {
   phone = true;
@@ -201,5 +202,83 @@ describe('phone drawer swipe', () => {
     mount(true, drawer);
     swipe(drawer, [200, 300], [60, 300]);
     expect(setOpen).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('drawer follows the finger v1', () => {
+  const touch = (type: string, target: Element, x: number, y = 300) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    const point = { clientX: x, clientY: y };
+    Object.assign(event, { touches: type === 'touchend' ? [] : [point], changedTouches: [point] });
+    target.dispatchEvent(event);
+    return event;
+  };
+  function Shell() {
+    const drawer = useRef<HTMLElement>(null);
+    const shade = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+    useDrawerSwipeV1(open, setOpen, drawer, shade);
+    return (
+      <>
+        <aside ref={drawer} data-testid="drawer" data-open={open ? 'true' : undefined} />
+        <div ref={shade} data-testid="shade" />
+        <p>Texto da página.</p>
+      </>
+    );
+  }
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 280,
+    } as DOMRect);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('moves with the finger and settles open past its share of the width', async () => {
+    render(<Shell />);
+    const page = screen.getByText('Texto da página.');
+    const drawer = screen.getByTestId('drawer');
+    touch('touchstart', page, 20);
+    const move = touch('touchmove', page, 40);
+    touch('touchmove', page, 160);
+    // The move listener is passive (it never holds up a scroll): the page is held still instead.
+    expect(move.defaultPrevented).toBe(false);
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(drawer.style.transform).toBe('translateX(-50%)');
+    expect(screen.getByTestId('shade').style.opacity).toBe('0.5');
+    await tick(40);
+    act(() => void touch('touchend', page, 160));
+    expect(drawer.getAttribute('data-open')).toBe('true');
+    expect(drawer.style.transform).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+  });
+
+  it('slides back shut when let go early, and leaves a drag on the right half to the page', async () => {
+    render(<Shell />);
+    const page = screen.getByText('Texto da página.');
+    const drawer = screen.getByTestId('drawer');
+    touch('touchstart', page, 20);
+    touch('touchmove', page, 40);
+    await tick(40);
+    touch('touchmove', page, 70);
+    await tick(40);
+    act(() => void touch('touchend', page, 70));
+    expect(drawer.getAttribute('data-open')).toBeNull();
+    touch('touchstart', page, 700);
+    const move = touch('touchmove', page, 900);
+    act(() => void touch('touchend', page, 900));
+    expect(move.defaultPrevented).toBe(false);
+    expect(drawer.getAttribute('data-open')).toBeNull();
+  });
+
+  it('leaves a vertical scroll alone', () => {
+    render(<Shell />);
+    const page = screen.getByText('Texto da página.');
+    touch('touchstart', page, 20, 100);
+    const move = touch('touchmove', page, 30, 200);
+    touch('touchmove', page, 160, 210);
+    act(() => void touch('touchend', page, 160, 210));
+    expect(move.defaultPrevented).toBe(false);
+    expect(screen.getByTestId('drawer').getAttribute('data-open')).toBeNull();
   });
 });

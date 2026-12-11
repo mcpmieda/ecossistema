@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LinkedStudentPhotoAvatarV1 } from '../../src/features/student-photos/linked-student-photo-avatar-v1';
 import {
@@ -7,7 +7,10 @@ import {
 } from '../../src/features/student-photos/photo-memory-v1';
 import { openPhotoStoreV1 } from '../../src/features/student-photos/photo-store-v1';
 import { PHOTO_CHANGED_EVENT_V1 } from '../../src/features/student-photos/catalog-client-v1';
-import { studentAvatarPhotoV1 } from '../../src/features/student-portal-admin/shared/student-avatar-v1';
+import {
+  StudentAvatarV1,
+  studentAvatarPhotoV1,
+} from '../../src/features/student-portal-admin/shared/student-avatar-v1';
 import {
   PHOTO_AVATAR_BATCH_PATH_V1,
   PHOTO_AVATAR_BATCH_TYPE_V1,
@@ -364,4 +367,23 @@ it('erases what was kept when access is refused or another person signs in', asy
   await waitFor(() => expect(stores.size).toBe(0));
   expect(images(other)).toHaveLength(0);
   expect(images(refused)).toHaveLength(0);
+});
+it('keeps an unresolved reference as a fallback instead of breaking its enclosing sheet', () => {
+  const view = render(
+    <LinkedStudentPhotoAvatarV1
+      subject={{ source: 'portal', academicYear: 2026, accountIds: ['invalid-reference'] }}
+    />,
+  );
+  expect(screen.getByRole('img', { name: 'Foto do aluno' })).toBeTruthy();
+  expect(view.container.querySelector('img')).toBeNull();
+});
+it('does not change the accessible student name when the decorative avatar is added', () => {
+  render(
+    <button aria-label="Selecionar aluno">
+      <StudentAvatarV1 id="10000000-0000-4000-8000-000000000001" />
+      SYNTHETIC STUDENT
+    </button>,
+  );
+  expect(screen.getByRole('button', { name: 'Selecionar aluno' })).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
 });

@@ -321,7 +321,7 @@ autoriza fusão global de estudantes.
 - Reconhecedor: `src/features/gradebook/import/spreadsheet-recognizer.ts`.
 - Pedido canônico V9 (máximos, células e retenções): `src/features/gradebook/import/canonical-import-v9.ts`.
 - Serviço de importação e escritor relacional: `server/gradebook/application/import/import-service.ts` e `server/gradebook/application/import/relational-import-writer.ts`.
-- Regressão transversal: `tests/gradebook/integration/wave-21-assessment-fidelity-integration.test.ts`.
+- Regressão transversal: `tests/gradebook/source/synthetic-source.test.ts` (bloco "definições trimestrais V2").
 - Protocolo de validação com planilhas reais: `docs/gradebook/REAL_DATA_VALIDATION.md`.
 
 A massa sintética foi ampliada pela #366 exclusivamente com dados sintéticos. #365–#367 não leram arquivo real.

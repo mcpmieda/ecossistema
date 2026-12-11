@@ -181,3 +181,78 @@ it('shows historical entities and opens the authorized account by its id, never 
     includeEntities: true,
   });
 });
+
+describe('Auditoria read again by itself before the unavailable message (owner request 11/12/2026)', () => {
+  const MESSAGE = 'Consulta indisponível. Tente novamente.';
+  /** Answers the first reads of `operation` with `state`, then reads normally. */
+  function failingFirst(operation: 'audit' | 'audit-detail', failures: number, state: string) {
+    let asked = 0;
+    const mock = operationsMockV1({
+      count: 3,
+      query: (query) =>
+        query.operation === operation && asked++ < failures
+          ? Promise.resolve(opJsonV1({ ...OP_META_V1, state }, state === 'forbidden' ? 403 : 503))
+          : undefined,
+    });
+    return { mock, asked: () => asked };
+  }
+  const advance = (milliseconds: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(milliseconds);
+    });
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the list after one unavailable answer, without the message', async () => {
+    vi.useFakeTimers();
+    const { mock, asked } = failingFirst('audit', 1, 'unavailable');
+    render(createElement(StudentAuditV1, mock.props));
+    await advance(1999);
+    expect(asked()).toBe(1);
+    expect(screen.getByText('Consultando auditoria…')).toBeTruthy();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+    await advance(1);
+    expect(asked()).toBe(2);
+    expect(screen.getByRole('grid')).toBeTruthy();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+
+  it('shows the message and the button after three unavailable answers, 2 s and 4 s apart', async () => {
+    vi.useFakeTimers();
+    const { mock, asked } = failingFirst('audit', 3, 'unavailable');
+    render(createElement(StudentAuditV1, mock.props));
+    await advance(2000);
+    expect(asked()).toBe(2);
+    await advance(3999);
+    expect(asked()).toBe(2);
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+    await advance(1);
+    expect(asked()).toBe(3);
+    expect(screen.getByText(MESSAGE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+  });
+
+  it('shows a refusal at once, without asking again', async () => {
+    vi.useFakeTimers();
+    const { mock, asked } = failingFirst('audit', 1, 'forbidden');
+    render(createElement(StudentAuditV1, mock.props));
+    await advance(0);
+    expect(screen.getByText('Sem permissão para esta consulta.')).toBeTruthy();
+    await advance(60_000);
+    expect(asked()).toBe(1);
+  });
+
+  it('opens the detail after one unavailable answer, without the message', async () => {
+    vi.useFakeTimers();
+    const { mock, asked } = failingFirst('audit-detail', 1, 'unavailable');
+    render(createElement(StudentAuditV1, mock.props));
+    await advance(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]!);
+    await advance(1999);
+    expect(asked()).toBe(1);
+    expect(screen.getByText('Consultando detalhe autorizado…')).toBeTruthy();
+    await advance(1);
+    expect(asked()).toBe(2);
+    expect(screen.getByText('192.0.2.42')).toBeTruthy();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+});

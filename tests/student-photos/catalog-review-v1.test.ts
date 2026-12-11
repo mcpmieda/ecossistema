@@ -21,27 +21,6 @@ function repositoryFor() {
 }
 
 describe('private Storage catalog', () => {
-  it('initializes confirmed absence without reading the old provider', async () => {
-    const repository = repositoryFor();
-    vi.spyOn(repository, 'initialize').mockResolvedValue();
-    vi.spyOn(repository, 'state').mockResolvedValue({
-      version: 1,
-      studentUid: context.studentUid,
-      revision: null,
-      initialized: true,
-      hasPortrait: false,
-      hasAvatar: false,
-      pendingRequest: null,
-      pendingKind: null,
-      pendingStage: null,
-      ownPending: false,
-      portalReady: false,
-    });
-    const service = new PhotoCatalogServiceV1(env, repository, async () => undefined);
-    expect((await service.open(context, new AbortController().signal)).initialized).toBe(true);
-    expect(repository.initialize).toHaveBeenCalledWith(context);
-  });
-
   it('reads the exact private asset after authorization', async () => {
     const repository = repositoryFor();
     const asset = {

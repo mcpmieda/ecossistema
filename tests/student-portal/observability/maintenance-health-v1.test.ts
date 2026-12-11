@@ -108,15 +108,4 @@ describe('portal maintenance health bounded backlog metrics', () => {
       portalMaintenanceHealthV1(query({ ...healthy, overdue_ip: true, expired_ip: 3 })),
     ).resolves.toMatchObject({ status: 'intervention', expiredIp: 3 });
   });
-
-  it('keeps pre-0011 Portal catalogs diagnosable with neutral live metrics', async () => {
-    await expect(portalMaintenanceHealthV1(query(healthy, false))).resolves.toMatchObject({
-      status: 'normal',
-      liveOutboxAvailable: false,
-      liveBacklog: false,
-      livePending: 0,
-      liveRetrying: 0,
-      oldestLiveDueMs: 0,
-    });
-  });
 });

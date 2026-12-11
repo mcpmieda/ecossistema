@@ -63,6 +63,11 @@ function plainScopeV1(scope: PolicyScopeV1): ScopeV1 {
   return scope;
 }
 
+/** Reads share the year lock with each other and with family sign-ins, and wait for a write in
+ * progress (lockAcademicYear). Only the link-closure preview (it writes) keeps it whole. */
+const readYearModeV1 = (operation: AdminQueryV1['operation']) =>
+  operation === 'links-preview' ? 'exclusive' : 'shared';
+
 /** Only the dedicated server-to-server ADM binding may invoke this facade. Shape validation is not authentication. */
 export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   private readonly cursor: AdminCursorV1;
@@ -180,10 +185,8 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
             ...(await readAdminHealthV1(tx)),
           }),
         );
-      // Reads share the year lock with each other and with family sign-ins (the Auditoria opens
-      // several reads at once, and one would otherwise time out waiting for the others). Only the
-      // link-closure preview (it writes) keeps it whole.
-      const yearMode = query.operation === 'links-preview' ? 'exclusive' : 'shared';
+      if (['audit', 'audit-detail'].includes(query.operation))
+        return await this.readAudit(base, query, context.actorId);
       return await authTransactionV1(
         withAuditSqlV1(this.sql, context.clientIp ?? null, context),
         async (tx) => {
@@ -203,12 +206,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
             case 'publication':
               // Publication is scoped V2 only; without it there is no state to show.
               throw new Error('student-portal-scoped-publication-unavailable');
-            case 'audit':
-            case 'audit-detail':
-              return adminResponseV1.parse({
-                ...base,
-                ...(await readAuditV1(tx, query, context.actorId, now, this.cursor)),
-              });
             case 'links-preview':
               if (query.scope.kind !== 'school')
                 throw new Error('student-portal-preview-forbidden');
@@ -240,7 +237,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               throw new Error('student-portal-query-invalid-request');
           }
         },
-        yearMode,
+        readYearModeV1(query.operation),
       );
     } catch (error) {
       const state = adminFailureStateV1(error);
@@ -253,6 +250,18 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         });
       return this.failure(context.requestId, state);
     }
+  }
+  /** The Auditoria reads only audit_event, which does not depend on the marks: it takes no year
+   * lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). Its snapshot is the
+   * one of the V2 reads; the audit context of withAuditSqlV1 is for writes only. */
+  private readAudit(base: object, query: AdminQueryV1, actorId: string) {
+    return this.sql.begin(async (tx) => {
+      await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+      return adminResponseV1.parse({
+        ...base,
+        ...(await readAuditV1(tx, query, actorId, await authNowV1(tx), this.cursor)),
+      });
+    });
   }
   private queryFieldsAllowed(query: AdminQueryV1) {
     if (query.operation === 'bulk-preview') return true;

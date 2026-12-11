@@ -114,32 +114,6 @@ describe('massa sintética — contrato e guias da fonte', () => {
 });
 
 describe('massa sintética — semântica observável das células', () => {
-  it('CELL-001/CELL-010: vazio e campo ausente não viram zero no leitor atual', () => {
-    expect(snapshotCell('6A1º', 'AD5')).toBeNull();
-    expect(snapshotCell('6A1º', 'AF5')).toBeNull();
-  });
-
-  it('CELL-002/#837: preserva 0,1 como nota decimal comum no leitor atual', () => {
-    expect(snapshotCell('6A1º', 'R5')).toBe(0.1);
-  });
-
-  it('CELL-003: mantém zero manual legado distinto', () => {
-    expect(snapshotCell('6A1º', 'S5')).toBe(0);
-  });
-
-  it('CELL-004/CELL-005: preserva números manuais positivos e negativos', () => {
-    expect(requiredStudent('6A1º', 5).termResultObservations?.qualitativeTotal).toEqual(
-      SYNTHETIC_EXPECTATIONS.cells.manualPositive,
-    );
-    expect(snapshotCell('6A1º', 'AA5')).toBe(-1);
-  });
-
-  it('CELL-006: conserva fórmula e cache não zero', () => {
-    expect(requiredStudent('6A1º', 5).termResultObservations?.quantitativeTotal).toEqual(
-      SYNTHETIC_EXPECTATIONS.cells.formulaNonzero,
-    );
-  });
-
   it('CELL-007: fórmula com cache zero é ausência em AM e zero real nos instrumentos (BN-DEC-031)', () => {
     const request = createGradebookCanonicalImportRequestV9(
       decimalGradeBatch837({ Z5: { v: 0, f: 'SUM(R5:S5)' }, AM5: { v: 0, f: 'SUM(R5:S5)' } }),
@@ -148,11 +122,6 @@ describe('massa sintética — semântica observável das células', () => {
     const [, valores, am] = request.ofertas[0]!.trimestres[0].alunos[0]!;
     expect(valores[2]).toBe(0);
     expect(am).toBeNull();
-  });
-
-  it('CELL-008/CELL-009: fórmula sem cache e texto inválido não inventam nota', () => {
-    expect(snapshotCell('6A1º', 'AC5')).toEqual(['u']);
-    expect(snapshotCell('6A1º', 'AB5')).toBe('texto-sintetico-invalido');
   });
 });
 

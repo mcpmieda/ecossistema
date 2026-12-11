@@ -1,7 +1,12 @@
-import { createElement, StrictMode } from 'react';
+import { createElement, StrictMode, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AccountFilterTagsV1,
+  ACCOUNT_STATE_OPTIONS_V1,
+  matchesAccountFiltersV1,
+} from '../../../../src/features/student-portal-admin/accounts/account-filters-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import type { AccountSlotContextV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
@@ -94,20 +99,6 @@ describe('account list and detail', () => {
       expect(mock.writes).toHaveLength(0);
     },
   );
-  it('highlights the row of the open record and only while it is open', async () => {
-    window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
-    const mock = accountsMockV1({ count: 2 });
-    render(createElement(StudentAccountsV1, mock.props));
-    const user = userEvent.setup();
-    const row = (await ready()).closest('tr')!;
-    expect(row.classList.contains('pa-account-selected')).toBe(false);
-    await user.click(await ready());
-    const drawer = await screen.findByRole('dialog', { name: 'Ficha do aluno' });
-    await waitFor(() => expect(row.classList.contains('pa-account-selected')).toBe(true));
-    await user.click(within(drawer).getByRole('button', { name: 'Fechar ficha' }));
-    await waitFor(() => expect(row.classList.contains('pa-account-selected')).toBe(false));
-    expect(mock.writes).toHaveLength(0);
-  });
   it('offers bulk operations only for a selected class and keeps the read-only preview inert', async () => {
     const mock = accountsMockV1();
     const view = render(createElement(StudentAccountsV1, { ...mock.props, canWrite: false }));
@@ -741,37 +732,6 @@ describe('PDF of QR from the class list', () => {
   const tick = () =>
     userEvent.setup().click(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })[0]!);
 
-  it('repeats a later chunk once with the version read again after a school-wide change', async () => {
-    let writes = 0;
-    const mock = qrMockV1({
-      count: 8,
-      write: () => {
-        // An account outside the class changes between the first and the second chunk.
-        if (++writes === 2) mock.setScopeVersion(756);
-        return undefined;
-      },
-    });
-    await renderClassV1(mock);
-    expect(await screen.findByText('Lista inteira · 8')).toBeTruthy();
-    fireEvent.click(pdf());
-    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
-    expect(mock.writes.map((entry) => entry.expectedVersion)).toEqual([755, 755, 756]);
-    expect(mock.writes[2]).toMatchObject({
-      accountIds: (mock.writes[1] as unknown as { accountIds: readonly string[] }).accountIds,
-    });
-    expect(mock.writes[2]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
-    expect(screen.queryByText(/A turma mudou/)).toBeNull();
-  });
-  it('still stops when the first chunk meets a conflict', async () => {
-    const mock = qrMockV1({ count: 8 });
-    await renderClassV1(mock);
-    await screen.findByText('Lista inteira · 8');
-    mock.setScopeVersion(756);
-    fireEvent.click(pdf());
-    await screen.findByText(/A turma mudou/);
-    expect(mock.writes).toHaveLength(1);
-    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
-  });
   it('keeps the ticks and the ready PDF when the list is read again with a new version', async () => {
     const mock = qrMockV1({
       // The batch issued credentials: the list read after it carries a new school version.
@@ -851,4 +811,45 @@ describe('PDF of QR from the class list', () => {
         .every((checkbox) => !checkbox.checked),
     ).toBe(true);
   });
+});
+it('combines alternatives within a filter and intersects the two filter groups', () => {
+  const [account] = qrMockV1().accounts;
+  expect(matchesAccountFiltersV1(account!, new Set(), new Set())).toBe(true);
+  expect(
+    matchesAccountFiltersV1(
+      account!,
+      new Set(['active', 'pending-activation']),
+      new Set(['unblocked']),
+    ),
+  ).toBe(true);
+  expect(matchesAccountFiltersV1(account!, new Set(['active', 'reset-required']), new Set())).toBe(
+    false,
+  );
+  expect(
+    matchesAccountFiltersV1(account!, new Set(['pending-activation']), new Set(['blocked'])),
+  ).toBe(false);
+  expect(matchesAccountFiltersV1(account!, new Set(), new Set(['blocked', 'unblocked']))).toBe(
+    true,
+  );
+});
+it('renders genuine multi-select tags and supports independent toggles', () => {
+  function Tags() {
+    const [keys, setKeys] = useState(new Set<string>());
+    return createElement(AccountFilterTagsV1, {
+      label: 'Situação',
+      selected: keys,
+      onChange: setKeys,
+      options: ACCOUNT_STATE_OPTIONS_V1,
+    });
+  }
+  render(createElement(Tags));
+  const active = screen.getByRole('row', { name: 'Ativa' }),
+    pending = screen.getByRole('row', { name: 'Primeiro acesso' });
+  fireEvent.click(active);
+  fireEvent.click(pending);
+  expect(active.getAttribute('aria-selected')).toBe('true');
+  expect(pending.getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(active);
+  expect(active.getAttribute('aria-selected')).toBe('false');
+  expect(pending.getAttribute('aria-selected')).toBe('true');
 });

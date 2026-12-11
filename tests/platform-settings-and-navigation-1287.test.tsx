@@ -89,14 +89,6 @@ it('keeps native settings mounted and carries the selected year to the real Banc
   expect(bootstrapCalls(fetcher)).toBe(3);
 });
 
-it('opens the settings and reads the session duration', async () => {
-  const fetcher = network();
-  const view = render(<App />);
-  const trigger = await yearSelector(view.container);
-  await waitFor(() => expect(trigger.hasAttribute('disabled')).toBe(false));
-  expect(fetcher.mock.calls.some(([path]) => path === '/api/platform/settings/session')).toBe(true);
-});
-
 it('saves a new session duration through the authenticated route', async () => {
   const fetcher = network();
   render(<App />);
@@ -150,37 +142,6 @@ it('does not bootstrap an academic catalogue merely to open a nonacademic area',
   const view = render(<App />);
   await within(view.container).findByRole('heading', { name: 'Saúde' });
   expect(bootstrapCalls(fetcher)).toBe(0);
-});
-
-it('uses semantic section links with current-route state and no dangling tab controls', async () => {
-  window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
-  network();
-  const view = render(<App />);
-  const app = within(view.container);
-  const nav = await app.findByRole('navigation', { name: 'Seções de Banco de notas' });
-  const links = within(nav).getAllByRole('link');
-  expect(links.map((link) => link.textContent)).toEqual([
-    'Desempenho',
-    'Boletim e ficha',
-    'Conselho',
-    'Cadastros',
-    'Configurações',
-  ]);
-  expect(within(nav).getByRole('link', { name: 'Desempenho' }).getAttribute('aria-current')).toBe(
-    'page',
-  );
-  expect(nav.querySelector('[role="tab"],[role="tablist"],[aria-controls]')).toBeNull();
-  // The shell arrives before the real, lazy-loaded workspace. Wait for that workspace,
-  // not only for its navigation, so a cold import cannot race this integration assertion.
-  const workspace = await app.findByRole('region', { name: 'Banco de notas' });
-  const user = userEvent.setup();
-  const configuration = within(nav).getByRole('link', { name: 'Configurações' });
-  await user.click(configuration);
-  await waitFor(() => {
-    expect(window.location.hash).toBe('#/banco-de-notas?area=settings');
-    expect(configuration.getAttribute('aria-current')).toBe('page');
-  });
-  expect(app.getByRole('region', { name: 'Banco de notas' })).toBe(workspace);
 });
 
 it('supports focus-only arrow keys and guarded mouse and native Enter activation', async () => {

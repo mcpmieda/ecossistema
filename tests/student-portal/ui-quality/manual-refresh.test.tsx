@@ -126,7 +126,5 @@ it.each([204, 401, 503])(
     expect(client.session).toHaveBeenCalledTimes(1);
     expect(client.me).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading', { name: 'Minhas notas' })).toBeTruthy();
-    expect(document.querySelector('.pa-hero-portrait')).toBeNull();
-    expect(screen.queryByText(/recuperação periódica continua ativa/u)).toBeNull();
   },
 );

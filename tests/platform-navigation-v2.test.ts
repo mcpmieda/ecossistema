@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
-  importAreaSectionsV1,
   mainNavigationAreasV1,
   serviceSectionFromHashV2,
   serviceSectionsV2,
@@ -12,41 +11,6 @@ import { modulesForCapabilitiesV1 } from '../src/platform/modules-for-capabiliti
 import { portalSectionFromHash } from '../src/platform/student-portal-module';
 
 describe('shell navigation of 07/10/2026', () => {
-  it('lists the sections of the open service and none for a plain area', () => {
-    expect(serviceSectionsV2('painel-do-aluno').map((section) => section.label)).toEqual([
-      'Visão geral',
-      'Alunos',
-      'Políticas',
-      'Sessões',
-      'Auditoria',
-      'Configurações',
-    ]);
-    expect(serviceSectionsV2('banco-de-notas').map((section) => section.id)).toEqual([
-      'performance',
-      'records',
-      'council',
-      'registrations',
-      'settings',
-    ]);
-    // The Importação's tabs (20/11/2026): OneDrive, Auditoria, Importação manual and Conciliação.
-    expect(importAreaSectionsV1().map((section) => [section.label, section.href])).toEqual([
-      ['OneDrive', '#/banco-de-notas?area=onedrive'],
-      ['Auditoria', '#/banco-de-notas?area=audit'],
-      ['Importação manual', '#/banco-de-notas?area=importacao'],
-      ['Conciliação', '#/banco-de-notas?area=reconciliation'],
-    ]);
-    expect(serviceSectionFromHashV2('banco-de-notas', '#/banco-de-notas?area=reports')).toBe(
-      'importacao',
-    );
-    expect(serviceSectionsV2('configuracoes')).toEqual([]);
-    // The platform's SharePoint Auditoria was retired (owner decision, #1473).
-    expect(serviceSectionsV2('operacao').map((section) => [section.label, section.href])).toEqual([
-      ['Saúde', '#/operacao'],
-    ]);
-    expect(serviceSectionFromHashV2('operacao', '#/operacao')).toBe('health');
-    expect(serviceSectionFromHashV2('operacao', '#/operacao?area=audit')).toBe('health');
-  });
-
   it('reads the section from the address and falls back to the first one of each service', () => {
     expect(serviceSectionFromHashV2('painel-do-aluno', '#/painel-do-aluno?area=sessions')).toBe(
       'sessions',
@@ -62,6 +26,11 @@ describe('shell navigation of 07/10/2026', () => {
     expect(serviceSectionFromHashV2('banco-de-notas', '#/banco-de-notas?area=unknown')).toBe(
       'importacao',
     );
+    expect(serviceSectionFromHashV2('banco-de-notas', '#/banco-de-notas?area=reports')).toBe(
+      'importacao',
+    );
+    // The platform's SharePoint Auditoria was retired (owner decision, #1473).
+    expect(serviceSectionFromHashV2('operacao', '#/operacao?area=audit')).toBe('health');
   });
 });
 

@@ -1,6 +1,7 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+  allowLeavingToV1,
   DISCARD_DRAFT_PROMPT_V1,
   useDraftNavigationGuardV1,
 } from '../src/shared/forms/draft-navigation-v1';
@@ -90,4 +91,26 @@ it('asks nothing without an edit pending (A1)', async () => {
   expect(confirm).not.toHaveBeenCalled();
   expect(window.location.hash).toBe('#/painel-do-aluno?area=accounts');
   expect(heard).toEqual(['#/painel-do-aluno?area=accounts']);
+});
+
+it('a search result with an open edit asks once; refusing leaves address and history alone', () => {
+  window.location.hash = '#/painel-do-aluno';
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  renderHook(() => useDraftNavigationGuardV1(true));
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const push = vi.spyOn(window.history, 'pushState');
+  expect(allowLeavingToV1('#/banco-de-notas')).toBe(false);
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(window.location.hash).toBe('#/painel-do-aluno');
+  expect(push).not.toHaveBeenCalled();
+
+  // Accepting asks no second time when the address arrives.
+  confirm.mockClear();
+  confirm.mockReturnValue(true);
+  expect(allowLeavingToV1('#/banco-de-notas')).toBe(true);
+  confirm.mockReturnValue(false);
+  window.location.hash = '#/banco-de-notas';
+  window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: window.location.href }));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(window.location.hash).toBe('#/banco-de-notas');
 });

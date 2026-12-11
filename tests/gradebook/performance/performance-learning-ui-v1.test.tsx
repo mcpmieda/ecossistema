@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
 import { act, cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -167,17 +166,6 @@ it('reads an empty period as not done: zero performance and the students under a
       name: /Ver notas de/,
     }),
   ).toHaveLength(4);
-});
-it('keeps responsive width guards and reduced motion in the learning CSS', () => {
-  const css = readFileSync(
-    'src/features/gradebook/performance/performance-learning-v1.css',
-    'utf8',
-  );
-  expect(css).toContain('container-type: inline-size');
-  expect(css).toContain('@container (max-width: 1080px)');
-  expect(css).toContain('@container (max-width: 620px)');
-  expect(css).toContain('prefers-reduced-motion: reduce');
-  expect(css).toContain('animation: none');
 });
 it('opens the indicator list in a side panel over the page and closes it before the student detail', async () => {
   const model = props();

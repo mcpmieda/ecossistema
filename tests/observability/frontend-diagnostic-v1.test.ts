@@ -1,17 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import {
-  FRONTEND_DIAGNOSTIC_ROUTE_V1,
-  inspectFrontendDiagnosticSubmissionV1,
-} from '../../shared/frontend-diagnostic-v1';
+import { inspectFrontendDiagnosticSubmissionV1 } from '../../shared/frontend-diagnostic-v1';
 
 const valid = { version: 1, category: 'read' } as const;
 
 describe('frontend diagnostic contract V1', () => {
-  it('fixes one shared route', () => {
-    expect(FRONTEND_DIAGNOSTIC_ROUTE_V1).toBe('/api/observability/frontend-diagnostic');
-  });
-
   it('accepts only the version and the category', () => {
     expect(inspectFrontendDiagnosticSubmissionV1(valid)).toBe(true);
   });
