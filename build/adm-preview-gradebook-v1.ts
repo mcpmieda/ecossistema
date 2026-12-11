@@ -26,8 +26,9 @@ const ACTOR = '11111111-1111-4111-8111-111111111111';
 // three students do well in everything, so the charts also show students at or above the minimum.
 const SPREAD = "(abs(hashtext(i.id::text || ':' || v.aluno_id::text)) % 1000)";
 const SEED = `
-  INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho,max_recuperacoes_regimento)
-    VALUES (2026,60000,2,18);
+  INSERT INTO gradebook.ano_letivo
+    (ano,minimo_aprovacao,max_componentes_conselho,max_recuperacoes_regimento,bloquear_conselho_anterior)
+    VALUES (2026,60000,2,18,true);
   INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
     SELECT row_number() OVER (ORDER BY g, l),2026,g || l,g || 'º ANO ' || l,g,
       CASE WHEN l IN ('A','C','E') THEN 'M' ELSE 'T' END
@@ -73,6 +74,19 @@ const SEED = `
     SELECT o.id,v.aluno_id,7
     FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
     WHERE v.numero = 19;
+  -- And two students for BN-DEC-070, also only for notice: 20 loses three components after taking
+  -- their recoveries (above the limit of 2); 18, approved by the previous Conselho, loses one.
+  UPDATE gradebook.nota n SET valor=0
+    FROM gradebook.instrumento i JOIN gradebook.oferta o ON o.id=i.oferta_id
+    JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
+      AND ((v.numero=20 AND o.disciplina_id IN (1,2,3)) OR (v.numero=18 AND o.disciplina_id=1));
+  INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask)
+    SELECT o.id,v.aluno_id,0,0,0,0
+    FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE (v.numero=20 AND o.disciplina_id IN (1,2,3)) OR (v.numero=18 AND o.disciplina_id=1);
+  UPDATE gradebook.aluno a SET conselho_anterior=true,conselho_anterior_por='${ACTOR}'
+    FROM gradebook.vinculo v WHERE v.aluno_id=a.id AND v.numero=18;
 `;
 
 type Row = Record<string, unknown>;

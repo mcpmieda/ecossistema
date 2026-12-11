@@ -13,7 +13,7 @@ export interface CurrentGradebookRecoveryQueryV1 {
 
 export const GRADEBOOK_CURRENT_CATALOG_V1 = {
   tables: 20,
-  columns: 130,
+  columns: 131,
   constraints: 124,
   indexes: 42,
   foreignKeys: 35,
@@ -82,13 +82,14 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
   '0027_council_recovery_records_v1.sql',
   '0028_council_unused_v1.sql',
   '0029_regiment_recoveries_v1.sql',
+  '0031_council_rules_v1.sql',
   'current_cross_schema_indexes_v1.sql',
 ] as const;
 
 /**
  * Candidate package requires the full applied Portal lineage through 0024, including shared identity.
  * 0025 comes after Portal 0010, which still indexes the granular history it drops; 0030 after
- * Portal 0045, which stops reading the R/R mask it drops.
+ * Portal 0045, which stops reading the R/R mask it drops. 0048 lê a coluna da 0031; 0032 por último.
  */
 export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0015_student_reconciliation_v1.sql',
@@ -99,6 +100,8 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0025_drop_granular_history_and_unused_indexes_v1.sql',
   'student-portal/0045_regiment_publication_v1.sql',
   'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql',
+  'student-portal/0048_previous_council_publication_v1.sql',
+  'gradebook-simplified/0032_drop_previous_council_history_v1.sql',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
@@ -113,10 +116,14 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
-/** Every table after the candidate package; 0025 drops the retired granular history (BN-DEC-039). */
+/** Every table after the candidate package; 0025 drops the retired granular history (BN-DEC-039)
+ * and 0032 drops the history of the previous Conselho (BN-DEC-070). */
 export const GRADEBOOK_CANDIDATE_TABLES_V1 = [
   ...GRADEBOOK_CURRENT_TABLES_V1.filter(
-    (table) => table !== 'nota_historico' && table !== 'instrumento_historico',
+    (table) =>
+      table !== 'nota_historico' &&
+      table !== 'instrumento_historico' &&
+      table !== 'conselho_anterior_historico',
   ),
   'student_identity',
   ...GRADEBOOK_RECONCILIATION_TABLES_V1,
