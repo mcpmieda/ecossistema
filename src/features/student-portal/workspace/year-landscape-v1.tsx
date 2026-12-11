@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import {
   PineDefV1,
@@ -155,7 +155,7 @@ function rangePinesV1(
     .sort((a, b) => a.y - b.y);
 }
 /** The two far ranges, drawn across what the cover shows (from–to, in its units). */
-function rangesV1(from: number, to: number) {
+function drawRangesV1(from: number, to: number) {
   const far = hillPointsV1(7, 52, 96, from, to);
   const mid = hillPointsV1(29, 92, 128, from, to);
   const edges = [Math.min(-10, from - 10), Math.max(W + 10, to + 10)] as const;
@@ -168,6 +168,14 @@ function rangesV1(from: number, to: number) {
     farPines: rangePinesV1(far, 3, 30, [0.16, 0.26], [from, to]),
     midPines: rangePinesV1(mid, 5, 24, [0.26, 0.42], [from, to]),
   };
+}
+/** Every discipline's cover shows the same far ranges: drawn once for the width on screen. */
+let lastRangesV1: { from: number; to: number; ranges: ReturnType<typeof drawRangesV1> } | null =
+  null;
+function rangesV1(from: number, to: number) {
+  if (lastRangesV1?.from !== from || lastRangesV1.to !== to)
+    lastRangesV1 = { from, to, ranges: drawRangesV1(from, to) };
+  return lastRangesV1.ranges;
 }
 /** The tall pines at the right edge, nearest the reader, standing in their undergrowth. */
 const NEAR_PINES_V1: TreeV1[] = [
@@ -206,9 +214,11 @@ const cloudV1 = (x: number, y: number, s: number) =>
  * units of the poster).
  */
 const ROAD_WIDTH_PX_V1 = 14;
+/** The last cover measured: the next discipline's cover is as large, so it starts from it. */
+let lastScaleV1 = { units: 400 / 380, lane: 28.4, view: W };
 function useSceneScaleV1() {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState({ units: 400 / 380, lane: 28.4, view: W });
+  const [scale, setScale] = useState(lastScaleV1);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element || typeof ResizeObserver !== 'function') return;
@@ -217,7 +227,13 @@ function useSceneScaleV1() {
       const height = element.clientHeight;
       if (!width || !height) return;
       const units = Math.max(W / width, H / height);
-      setScale({ units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) });
+      const next = { units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) };
+      setScale((last) => {
+        const same =
+          last.units === next.units && last.lane === next.lane && last.view === next.view;
+        lastScaleV1 = same ? last : next;
+        return lastScaleV1;
+      });
     };
     measure();
     const sizes = new ResizeObserver(measure);
@@ -263,7 +279,7 @@ export function YearLandscapeV1({
   // What the cover shows, in its units: the poster's 400, and more land on each side when wide.
   const from = (W - scene.view) / 2;
   const to = from + scene.view;
-  const ranges = useMemo(() => rangesV1(from, to), [from, to]);
+  const ranges = rangesV1(from, to);
   // Stars and the high clouds repeat across a wide sky, one poster's width at a time.
   const tiles = Array.from(
     { length: Math.ceil(to / W) - Math.floor(from / W) },
@@ -324,12 +340,29 @@ export function YearLandscapeV1({
   );
   const flag = summit ? tops[2]! : null;
   const pine = `#${id}pine`;
+  // The drawing is a pile of sheets, all cut to the same view. Each part that moves is a sheet of
+  // its own (the sun, each far range, the birds, the flag), so the device slides a picture it has
+  // already painted; in one sheet, every frame of any motion painted the whole cover again. The
+  // pine, the gradients and the cut-outs are defined once, in the first sheet, for all of them.
+  const sheet = {
+    viewBox: `${from} ${-high} ${scene.view} ${H + high}`,
+    preserveAspectRatio: 'xMidYMax slice',
+  } as const;
+  const stars = night
+    ? tiles.flatMap((shift) =>
+        [...HIGH_STARS_V1.map((star) => ({ ...star, y: -high * star.share })), ...STARS_V1].map(
+          (star) => ({ ...star, x: shift + star.x }),
+        ),
+      )
+    : [];
   return (
-    <div className="pa-year-scene" ref={scene.box} aria-hidden="true">
-      <svg
-        viewBox={`${from} ${-high} ${scene.view} ${H + high}`}
-        preserveAspectRatio="xMidYMax slice"
-      >
+    <div
+      className="pa-year-scene"
+      ref={scene.box}
+      aria-hidden="true"
+      style={{ '--pa-year-unit': `${1 / scene.units}px` } as CSSProperties}
+    >
+      <svg {...sheet}>
         <defs>
           <PineDefV1 id={id + 'pine'} />
           {/* Laid on the cover itself: above it, behind the bar, the sky keeps its top colour. */}
@@ -417,61 +450,57 @@ export function YearLandscapeV1({
             ])
             .join(' ')}
         />
-        {night ? (
-          <>
-            {tiles.flatMap((shift) =>
-              [
-                ...HIGH_STARS_V1.map((star) => ({ ...star, y: -high * star.share })),
-                ...STARS_V1,
-              ].map((star) => (
-                <circle
-                  key={`${shift + star.x}-${star.y}`}
-                  className="pa-year-scene-star"
-                  cx={shift + star.x}
-                  cy={star.y}
-                  r={star.r}
-                />
-              )),
-            )}
-            <circle
-              className="pa-year-scene-moon"
-              cx="132"
-              cy="30"
-              r="9"
-              mask={`url(#${id}moon)`}
-            />
-          </>
-        ) : (
+      </svg>
+      {night ? (
+        <svg {...sheet}>
+          {/* Three groups, each twinkling at its own pace: three motions, not one per star. */}
+          {[0, 1, 2].map((pace) => (
+            <g key={pace} className="pa-year-scene-stars">
+              {stars
+                .filter((_, index) => index % 3 === pace)
+                .map((star) => (
+                  <circle key={`${star.x}-${star.y}`} cx={star.x} cy={star.y} r={star.r} />
+                ))}
+            </g>
+          ))}
+          <circle className="pa-year-scene-moon" cx="132" cy="30" r="9" mask={`url(#${id}moon)`} />
+        </svg>
+      ) : (
+        <svg {...sheet} className="pa-year-scene-flock">
           <path
             className="pa-year-scene-birds"
             d="M 112 30 q 3.5 -3.5 7 0 q 3.5 -3.5 7 0 M 132 20 q 3 -3 6 0 q 3 -3 6 0 M 146 34 q 2.5 -2.5 5 0 q 2.5 -2.5 5 0"
           />
-        )}
-        {/* At dawn the sun rises behind the farthest range, with clouds low on the horizon. */}
-        {summit ? (
-          <g className="pa-year-scene-sunrise">
+        </svg>
+      )}
+      {/* At dawn the sun rises behind the farthest range, with clouds low on the horizon. */}
+      {summit ? (
+        <>
+          <svg {...sheet} className="pa-year-scene-sunrise">
             <circle cx="265" cy="64" r="56" fill={`url(#${id}sun)`} />
             <circle className="pa-year-scene-sun" cx="265" cy="64" r="16" />
-          </g>
-        ) : null}
-        {summit ? (
-          <path
-            className="pa-year-scene-cloud"
-            d={`${cloudV1(150, 70, 1)} ${cloudV1(292, 76, 0.8)} ${cloudV1(20, 74, 0.65)}`}
-          />
-        ) : null}
-        {/* The ranges, far to near, each a layer that settles in when the cover opens. */}
-        <g className="pa-year-scene-layer pa-year-scene-layer--far">
-          <path className="pa-year-scene-far" d={ranges.far} />
-          <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
-          <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
-          <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
-        </g>
-        <g className="pa-year-scene-layer pa-year-scene-layer--mid">
-          <path className="pa-year-scene-mid" d={ranges.mid} />
-          <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
-          <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
-        </g>
+          </svg>
+          <svg {...sheet}>
+            <path
+              className="pa-year-scene-cloud"
+              d={`${cloudV1(150, 70, 1)} ${cloudV1(292, 76, 0.8)} ${cloudV1(20, 74, 0.65)}`}
+            />
+          </svg>
+        </>
+      ) : null}
+      {/* The ranges, far to near, each a sheet that settles in when the cover opens. */}
+      <svg {...sheet} className="pa-year-scene-layer pa-year-scene-layer--far">
+        <path className="pa-year-scene-far" d={ranges.far} />
+        <path d={ranges.farFaces} fill={`url(#${id}farlit)`} clipPath={`url(#${id}far)`} />
+        <path className="pa-year-scene-snow" d={ranges.farSnow} clipPath={`url(#${id}far)`} />
+        <PinesV1 trees={ranges.farPines} href={pine} className="pa-year-scene-far-pines" />
+      </svg>
+      <svg {...sheet} className="pa-year-scene-layer pa-year-scene-layer--mid">
+        <path className="pa-year-scene-mid" d={ranges.mid} />
+        <path d={ranges.midFaces} fill={`url(#${id}midlit)`} clipPath={`url(#${id}mid)`} />
+        <PinesV1 trees={ranges.midPines} href={pine} className="pa-year-scene-mid-pines" />
+      </svg>
+      <svg {...sheet}>
         <rect x={from} y={FOOT_V1 - 78} width={scene.view} height="64" fill={`url(#${id}mist)`} />
         <path d={front} fill={`url(#${id}front)`} />
         <path d={facesV1(ridgePoints)} fill={`url(#${id}frontlit)`} clipPath={`url(#${id}range)`} />
@@ -483,19 +512,11 @@ export function YearLandscapeV1({
         </g>
         <PinesV1 trees={ridgePines} href={pine} className="pa-year-scene-ridge-pines" />
         <path className="pa-year-scene-edge" d={ridge} />
-        {flag ? (
-          <g className="pa-year-scene-flag">
-            <line x1={flag.x} x2={flag.x} y1={flag.y} y2={flag.y - POLE_V1} />
-            <path
-              className="pa-year-scene-pennant"
-              d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`}
-            />
-          </g>
-        ) : null}
-        {tops.map((top) => (
-          <circle key={top.term} className="pa-year-scene-peak" cx={top.x} cy={top.y} r="3.6" />
-        ))}
-
+        {tops.map((top) =>
+          top.term === flag?.term ? null : (
+            <circle key={top.term} className="pa-year-scene-peak" cx={top.x} cy={top.y} r="3.6" />
+          ),
+        )}
         {/* The near pines stand at the right edge of whatever the cover shows. */}
         <g transform={`translate(${to - W} 0)`}>
           <path
@@ -505,6 +526,19 @@ export function YearLandscapeV1({
           <PinesV1 trees={NEAR_PINES_V1} href={pine} className="pa-year-scene-near-pines" />
         </g>
       </svg>
+      {/* The flag and the peak it stands on: its waving paints this small sheet only. */}
+      {flag ? (
+        <svg {...sheet}>
+          <g className="pa-year-scene-flag">
+            <line x1={flag.x} x2={flag.x} y1={flag.y} y2={flag.y - POLE_V1} />
+            <path
+              className="pa-year-scene-pennant"
+              d={`M ${flag.x} ${flag.y - POLE_V1} q 7 1 14 4.5 q -7 3.5 -14 4.5 Z`}
+            />
+          </g>
+          <circle className="pa-year-scene-peak" cx={flag.x} cy={flag.y} r="3.6" />
+        </svg>
+      ) : null}
       {tops.map((top) => (
         <span
           key={top.term}

@@ -992,7 +992,11 @@ function useSlideStageV1(liveSelector = ':scope > [data-slide-live]') {
     const ghost = live.cloneNode(true) as HTMLElement;
     delete ghost.dataset.slideLive;
     delete ghost.dataset.areaLive;
-    ghost.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+    // A drawing keeps its ids: its pines, gradients and cut-outs are found by them, and the
+    // original's may leave the page before the copy has slid away.
+    ghost.querySelectorAll('[id]').forEach((element) => {
+      if (!element.closest('svg')) element.removeAttribute('id');
+    });
     ghost.setAttribute('inert', '');
     // A still frame of what was on screen: no entrance motion of its own replays while it leaves.
     // Its other classes stay (e.g. the tab panel's padding), or the copy would sit a few pixels
@@ -1590,6 +1594,34 @@ function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {
   };
 }
 
+/**
+ * A discipline's year, drawn again only when its marks change: moving between disciplines keeps
+ * the ones already drawn (on screen and waiting beside it) as they are.
+ */
+const SubjectYearV1 = memo(function SubjectYearV1({
+  subject,
+  subjects,
+  year,
+  endedPeriods,
+}: Readonly<{
+  subject: SubjectV1;
+  subjects: readonly SubjectV1[];
+  year: number;
+  endedPeriods: SelfResponseV1['endedPeriods'];
+}>) {
+  return (
+    <YearSummaryV1
+      subject={subject}
+      year={year}
+      minimum={yearMinimumV1(subjects)}
+      sealed={(period) => earnsSealV1(subjects, subject, period)}
+      assessmentSealed={(period, partial) =>
+        earnsAssessmentSealV1(subjects, subject, period, partial, endedPeriods)
+      }
+    />
+  );
+});
+
 export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponseV1 }>) {
   const subjects = useMemo(
     () => [...data.subjects].sort((a, b) => a.order - b.order),
@@ -1851,20 +1883,11 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                     if (!subject || (place !== 'live' && !yearView)) return null;
                     const year = yearViewOf(subject);
                     const body = year ? (
-                      <YearSummaryV1
+                      <SubjectYearV1
                         subject={subject}
+                        subjects={subjects}
                         year={data.profile.link.academicYear}
-                        minimum={yearMinimumV1(subjects)}
-                        sealed={(period) => earnsSealV1(subjects, subject, period)}
-                        assessmentSealed={(period, partial) =>
-                          earnsAssessmentSealV1(
-                            subjects,
-                            subject,
-                            period,
-                            partial,
-                            data.endedPeriods,
-                          )
-                        }
+                        endedPeriods={data.endedPeriods}
                       />
                     ) : (
                       <SubjectV1View

@@ -133,9 +133,11 @@ function useRevealV1() {
  * a slide in progress does not count). Without layout nothing reaches out.
  */
 type ReachV1 = { top: number; left: number; right: number; radius: string };
+/** The last reach measured: the next discipline lies in the same place, so it starts from it. */
+let lastReachV1: ReachV1 | null = null;
 function useSheetReachV1() {
   const section = useRef<HTMLElement>(null);
-  const [reach, setReach] = useState<ReachV1 | null>(null);
+  const [reach, setReach] = useState(lastReachV1);
   useLayoutEffect(() => {
     const box = section.current?.parentElement;
     const sheet = box?.closest<HTMLElement>('.pa-shell-content');
@@ -161,15 +163,15 @@ function useSheetReachV1() {
         right: sheet.offsetWidth - left - box.offsetWidth + 0.5,
         radius: getComputedStyle(sheet).borderTopLeftRadius,
       };
-      setReach((last) =>
-        last &&
-        last.top === next.top &&
-        last.left === next.left &&
-        last.right === next.right &&
-        last.radius === next.radius
-          ? last
-          : next,
-      );
+      setReach((last) => {
+        const same =
+          last?.top === next.top &&
+          last.left === next.left &&
+          last.right === next.right &&
+          last.radius === next.radius;
+        lastReachV1 = same ? last : next;
+        return lastReachV1;
+      });
     };
     measure();
     const sizes = new ResizeObserver(measure);

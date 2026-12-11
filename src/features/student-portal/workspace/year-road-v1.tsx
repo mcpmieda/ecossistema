@@ -43,25 +43,43 @@ function contoursV1(width: number, height: number) {
   return lines;
 }
 
+/** A stretch's two bends: straight down out of the cover, and out of each sign before the next. */
+function bendsV1(index: number) {
+  const bend = LANE_X_V1 + (index % 2 ? -BEND_V1 : BEND_V1);
+  return [index > 1 ? bend : LANE_X_V1, index ? bend : LANE_X_V1] as const;
+}
 function roadPathV1(stops: readonly number[]): string {
   let path = `M ${LANE_X_V1} 0`;
   let from = 0;
   stops.forEach((to, index) => {
-    const bend = LANE_X_V1 + (index % 2 ? -BEND_V1 : BEND_V1);
+    const [start, end] = bendsV1(index);
     const third = (to - from) / 3;
-    // Straight down from the cover to the first sign, and out of it straight before the next bend.
-    const start = index > 1 ? bend : LANE_X_V1;
-    const end = index ? bend : LANE_X_V1;
     path += ` C ${start} ${(from + third).toFixed(1)} ${end} ${(from + 2 * third).toFixed(1)} ${LANE_X_V1} ${to.toFixed(1)}`;
     from = to;
   });
   return path;
 }
+/**
+ * Where the road is at the height y. Each stretch's curve goes down evenly (its control points are
+ * a third of the way apart), so its place along the curve is the share of the height, and x follows
+ * from it: nothing is asked of the browser.
+ */
+function roadPointV1(stops: readonly number[], y: number) {
+  const index = stops.findIndex((to) => y < to);
+  if (index < 0) return { x: LANE_X_V1, y: stops.at(-1) ?? 0 };
+  const from = stops[index - 1] ?? 0;
+  const t = Math.max(0, (y - from) / (stops[index]! - from || 1));
+  const [start, end] = bendsV1(index);
+  const u = 1 - t;
+  return {
+    x: LANE_X_V1 * (u ** 3 + t ** 3) + 3 * u * t * (u * start + t * end),
+    y: Math.max(0, y),
+  };
+}
 
 export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   const pine = useId().replaceAll(':', '') + 'pine';
   const box = useRef<HTMLDivElement>(null);
-  const road = useRef<SVGPathElement>(null);
   const ahead = useRef<HTMLDivElement>(null);
   const aheadRoad = useRef<SVGSVGElement>(null);
   const walker = useRef<HTMLSpanElement>(null);
@@ -102,24 +120,13 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
   // ends exactly when the page can scroll no more. The screen's height is the layout one, which the
   // phone's address bar never changes. Where the browser ties animations to the scroll
   // (ScrollTimeline) the dot and the paint move with the page in the same frame; elsewhere the
-  // same animations are stepped on each scroll event.
+  // same animations are stepped on each scroll event. Scrolling reads nothing from the page: the
+  // stops' places are the measured ones.
   useEffect(() => {
     const element = box.current;
-    const line = road.current;
-    if (!shape || !element || !line || typeof line.getTotalLength !== 'function') return;
-    const total = line.getTotalLength();
-    const stops = [...element.querySelectorAll<HTMLElement>('[data-milestone]')];
-    const pointAt = (y: number) => {
-      let low = 0;
-      let high = total;
-      for (let step = 0; step < 18; step += 1) {
-        const middle = (low + high) / 2;
-        if (line.getPointAtLength(middle).y < y) low = middle;
-        else high = middle;
-      }
-      return line.getPointAtLength(low);
-    };
-    let range = { start: 0, end: 0, max: 0 };
+    if (!shape || !element) return;
+    const signs = [...element.querySelectorAll<HTMLElement>('[data-milestone]')];
+    let range = { start: 0, end: 0, max: 0, screen: 0 };
     let animations: Animation[] = [];
     let stepped = false;
     let frame = 0;
@@ -135,24 +142,35 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
         for (const animation of animations) animation.currentTime = time * 1000;
       }
       const reached = reachedAt(window.scrollY);
-      const origin = element.getBoundingClientRect().top;
-      for (const stop of stops) {
-        const middle = stop.getBoundingClientRect().top - origin + stop.offsetHeight / 2;
-        if (middle <= reached + 1) stop.dataset.reached = 'true';
-        else delete stop.dataset.reached;
-      }
+      signs.forEach((sign, index) => {
+        const on = (shape.stops[index] ?? Infinity) <= reached + 1;
+        if (on !== (sign.dataset.reached === 'true')) {
+          if (on) sign.dataset.reached = 'true';
+          else delete sign.dataset.reached;
+        }
+      });
     };
     const build = () => {
-      for (const animation of animations) animation.cancel();
-      animations = [];
       const screen = document.documentElement.clientHeight;
       const top = element.getBoundingClientRect().top + window.scrollY;
       const max = document.documentElement.scrollHeight - screen;
-      range = {
+      const next = {
         start: top - screen * 0.62,
         end: Math.min(top + shape.height - screen * 0.62, max),
         max,
+        screen,
       };
+      // The page's size changes often (a card opening elsewhere): the same road is kept.
+      const same =
+        animations.length > 0 &&
+        next.start === range.start &&
+        next.end === range.end &&
+        next.max === range.max &&
+        next.screen === range.screen;
+      range = next;
+      if (same) return;
+      for (const animation of animations) animation.cancel();
+      animations = [];
       const dot = walker.current;
       const slide = ahead.current;
       const grey = aheadRoad.current;
@@ -170,10 +188,10 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
                 ).filter((scroll) => scroll > 0 && scroll < max),
               ].sort((a, b) => a - b)
             : [max, max];
-        const frames = marks.map((scroll, index) => {
-          const point = pointAt(reachedAt(scroll));
-          return { offset: max > 0 ? scroll / max : index, x: point.x, y: point.y };
-        });
+        const frames = marks.map((scroll, index) => ({
+          offset: max > 0 ? scroll / max : index,
+          ...roadPointV1(shape.stops, reachedAt(scroll)),
+        }));
         const timeline =
           max > 0 && 'ScrollTimeline' in window
             ? new ScrollTimeline({ source: document.documentElement })
@@ -189,17 +207,17 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
         };
         // The dot walks the road; the stretch ahead is a grey road in a window that slides down
         // as far as the reader has come (its drawing slides back up, so it stays in place).
-        play(dot, ({ x, y }) => `translate(${x}px, ${y}px)`);
-        play(slide, ({ y }) => `translateY(${y}px)`);
-        play(grey, ({ y }) => `translateY(${-y}px)`);
+        play(dot, ({ x, y }) => `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`);
+        play(slide, ({ y }) => `translateY(${y.toFixed(2)}px)`);
+        play(grey, ({ y }) => `translateY(${(-y).toFixed(2)}px)`);
       }
       step();
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(step);
     };
-    build();
-    // The page's length can change below the road (and the screen's height with the window).
+    // The page's length can change below the road (and the screen's height with the window). The
+    // observer reports once as it starts, before the next paint: that first report builds the road.
     const sizes = new ResizeObserver(build);
     sizes.observe(document.documentElement);
     window.addEventListener('scroll', schedule, { passive: true });
@@ -247,7 +265,7 @@ export function YearRoadV1({ children }: Readonly<{ children: ReactNode }>) {
                 />
               ))}
             </g>
-            <path ref={road} className="pa-year-road-trail" d={shape.d} />
+            <path className="pa-year-road-trail" d={shape.d} />
             <path className="pa-year-road-lane" d={shape.d} />
           </svg>
           <div className="pa-year-road-ahead" style={{ height: shape.height }} aria-hidden="true">

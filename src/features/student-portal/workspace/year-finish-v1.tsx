@@ -21,9 +21,11 @@ const H = 120;
 /** The height where the page's road meets the drawing, at the sign. */
 const ROAD_Y_V1 = 100;
 
+/** The last drawing measured: the next discipline's is as large, so it starts from it. */
+let lastScaleV1 = { units: W / 380, lane: 28.4, view: W };
 function useUnitsV1() {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState({ units: W / 380, lane: 28.4, view: W });
+  const [scale, setScale] = useState(lastScaleV1);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element || typeof ResizeObserver !== 'function') return;
@@ -34,7 +36,13 @@ function useUnitsV1() {
       const height = element.clientHeight;
       if (!width || !height) return;
       const units = Math.max(W / width, H / height);
-      setScale({ units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) });
+      const next = { units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) };
+      setScale((last) => {
+        const same =
+          last.units === next.units && last.lane === next.lane && last.view === next.view;
+        lastScaleV1 = same ? last : next;
+        return lastScaleV1;
+      });
     };
     measure();
     const sizes = new ResizeObserver(measure);
