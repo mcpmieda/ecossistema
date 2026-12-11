@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountDetailV1 } from '../../../src/features/student-portal-admin/accounts/account-detail-v1';
-import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from '../ui/accounts/fixtures-v1';
 
 vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -62,15 +61,13 @@ function renderUnclassedRecordV1(
   mock.accounts[0]!.classLabel = '';
   mock.accounts[0]!.eligibility = 'unresolved';
   render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <AccountDetailV1
-        {...mock.props}
-        accountId={mock.accounts[0]!.accountId}
-        parentScope={mock.props.scope}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />
-    </LiveRefreshAutomaticV1Provider>,
+    <AccountDetailV1
+      {...mock.props}
+      accountId={mock.accounts[0]!.accountId}
+      parentScope={mock.props.scope}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />,
   );
   return mock;
 }

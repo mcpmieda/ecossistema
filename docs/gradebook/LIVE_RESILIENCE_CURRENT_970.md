@@ -43,10 +43,8 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 | expectedVersion original permanece | `draft-and-cadence-839.test.tsx` | PROVADO EM TESTE |
 | área oculta pausa scheduler sem desmontar draft | `tests/live-data/live-refresh-scope-839.test.tsx` | PROVADO EM TESTE |
 | formulário sujo/operação ativa bloqueia refresh | `live-refresh-scope-839.test.tsx` | PROVADO EM TESTE |
-| modo automático (desligado no ADM por `ADMIN_AUTOMATIC_READS_V1`): cadência interativa de 30s | `tests/live-data/read-resilience-839.test.ts` | PROVADO EM TESTE |
-| modo automático: analytics pesado pode usar 120s | `read-resilience-839.test.ts` + configuração explícita | PROVADO EM TESTE |
-| modo automático: falha aplica cooldown/backoff até 5min | `read-resilience-839.test.ts` | PROVADO EM TESTE |
-| modo automático: aviso de commit antecipa a leitura | `read-resilience-839.test.ts` | PROVADO EM TESTE |
+| modo automático (cadência de 30s, 120s no analytics pesado, aviso de commit antecipando a leitura) | — | HISTÓRICO: desligado no ADM em 03/11/2026 e retirado em 11/12/2026 por decisão do responsável (PR #1660, decisão 7.2) |
+| falha de leitura aplica cooldown/backoff até 5min (30s de início; 120s no analytics pesado) | `tests/live-data/read-resilience-839.test.ts` | PROVADO EM TESTE |
 | ADM sem relógio e sem leitura por aviso; relê ao voltar à janela | `tests/live-data/administrative-shell-839.test.tsx` | PROVADO EM TESTE |
 | fan-out local ~600 sockets | `LIVE_DATA_V1.md` / workerd | SINTÉTICO, NÃO PRODUÇÃO |
 
@@ -56,7 +54,7 @@ O aviso não transporta nota, nome, nascimento, QR, senha ou payload acadêmico.
 - CAS/`expectedVersion` continua decidindo conflito real;
 - `idempotencyKey` continua pertencendo ao comando original;
 - um evento live não altera draft;
-- no ADM a leitura automática fica desligada: a tela relê ao voltar à janela ou por ação do usuário;
+- o ADM não tem leitura automática (retirada em 11/12/2026, PR #1660, decisão 7.2): a tela relê ao voltar à janela ou por ação do usuário;
 - resposta atrasada pode ser descartada pelo reader sem reverter estado mais novo;
 - troca/perda de identidade encerra o escopo anterior;
 - falha de live degrada para recuperação periódica, não para dado inventado.

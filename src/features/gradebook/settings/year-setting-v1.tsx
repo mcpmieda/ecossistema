@@ -60,7 +60,6 @@ export function useYearSettingV1<T extends number | boolean>({
   }, [isActive, load]);
   useLiveRefreshV1(load, {
     enabled: isActive,
-    domains: ['gradebook'],
     canRefresh: () => !reading.current && !saving.current,
   });
   const save = async (value: T) => {

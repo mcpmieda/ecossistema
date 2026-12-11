@@ -364,7 +364,6 @@ export function useRelationalCouncilV3() {
     if (classId !== null && selectedClass.current === classId) return loadWorkspace(classId, true);
   }, [busy.command, classId, classesStale, failure, loadClasses, loadWorkspace]);
   useLiveRefreshV1(refresh, {
-    domains: ['gradebook'],
     enabled: year !== null,
     canRefresh: () => !busy.classes && !busy.workspace && !busy.command,
   });
