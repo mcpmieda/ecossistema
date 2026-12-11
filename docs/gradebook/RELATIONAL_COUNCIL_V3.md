@@ -51,8 +51,10 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
 - a lista de turmas traz sempre a contagem de cada turma: aprovados, reprovados
   (pelo Conselho ou por falta) e pendentes entre os alunos a deliberar, e os
   alunos para conhecimento; só fica sem ela a turma que não pôde ser lida;
-- `conselho_anterior` não participa da elegibilidade nem da interface ativa. As
-  colunas históricas existentes são preservadas fisicamente, sem backfill;
+- aprovado no conselho anterior (BN-DEC-070): com a chave do ano ligada, o aluno
+  marcado nos Cadastros que iria ao Conselho é REPROVADO PELO CONSELHO ANTERIOR e
+  fica para conhecimento (`previous-council`); com recuperação pendente só aceita
+  o N/C;
 - a rota exige autenticação server-side e a área `desempenho` do Centro
   (`authorizeGradebookRuntimeV1(session, ['desempenho'])`; ADMINISTRADOR tem
   todas as áreas), sempre com `Cache-Control: no-store`.
@@ -154,9 +156,8 @@ Saíram do contrato em 23/11/2026:
 O serviço grava em `conselho_sessao` ao abrir a reunião (estado 1; a linha não é
 mais atualizada), em `conselho_votacao` os votos do aluno e em `conselho_decisao` a
 decisão ou o motivo; um registro novo substitui o anterior e limpar apaga as duas
-linhas do aluno. Depois da `0028` o Conselho tem quatro tabelas:
-`conselho_sessao`, `conselho_votacao`, `conselho_decisao` e
-`conselho_anterior_historico`.
+linhas do aluno. Depois da `0032` o Conselho tem três tabelas:
+`conselho_sessao`, `conselho_votacao` e `conselho_decisao`.
 
 `migrations/gradebook-simplified/0003_council_session_v3.sql` acrescentou oito
 tabelas e quatro sequências ao schema relacional da época; a `0023` remove cinco
@@ -217,6 +218,10 @@ em banco descartável (04/12/2026): 20 tabelas, 129 colunas, 123 constraints, 42
 
 Reset anual, exclusão de aluno, verificação PostgreSQL do CI e catálogo de
 recuperação já seguem a nova lista de tabelas.
+
+Depois da `0031` e da `0032` (BN-DEC-070), medido em banco descartável
+(11/12/2026): 20 tabelas e 131 colunas no plano atual do Banco; a `0032` tira
+`conselho_anterior_historico` do plano candidato.
 
 Em 23/11/2026 (BN-DEC-049) as funções de registrar decisão, registrar contagem e listar não
 elegíveis saíram da tela, do contrato e do serviço, para serem refeitas. Dos não elegíveis, só
@@ -311,16 +316,17 @@ dia:
   planilha que ele não compareceu. Só o N/C já lançado fica para conhecimento.
   O aluno que um N/C em outro componente, ou mais componentes reprovados que o
   limite, já reprova não vai a voto: a recuperação que falta não muda o ano dele
-  (fica para conhecimento pelo N/C, ou fora do Conselho acima do limite).
+  (fica para conhecimento pelo N/C, ou como REPROVADO APÓS RECUPERAÇÃO acima do
+  limite, BN-DEC-070).
 
 No contrato, as duas regras têm nome: `relationalCouncilVotableV3` (elegível ou
-`recovery-pending`) e `relationalCouncilInformedV3` (`failed-no-show` ou
-`failed-repeat`). `summary.forInformation` e `tally.forInformation` contam os
+`recovery-pending`) e `relationalCouncilInformedV3` (`failed-no-show`,
+`failed-repeat`, `above-limit` ou `previous-council`). `summary.forInformation` e `tally.forInformation` contam os
 alunos para conhecimento; `decided`, `pending`, `approved`, `rejected` e
 `absence` contam só quem é deliberado. Um aluno para conhecimento fica nesse
 grupo mesmo que exista uma decisão antiga gravada para ele. Os demais não
-elegíveis (aprovado, em curso, situação de matrícula, acima do limite de
-componentes, definições incompletas) não são enviados: contam só em
+elegíveis (aprovado, em curso, situação de matrícula, definições incompletas)
+não são enviados: contam só em
 `summary.total`.
 
 A regra de cálculo não mudou: R/R e N/C continuam reprovação pela planilha, e a

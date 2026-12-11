@@ -149,3 +149,10 @@ Substitui a regra de divulgação de 22/09/2026, que mostrava só EM RECUPERAÇ�
 - Ao abrir, o sol sobe, as serras assentam, a trilha se desenha e a bandeira sobe, uma vez. Depois só a bandeira tremula, os pássaros cruzam o céu e os raios giram devagar (uma volta a cada dois minutos). Com "reduzir movimento" fica tudo parado.
 - O cume mostra como o ano foi vencido: direto e especial com uma bandeira; pela recuperação, trilha mais íngreme e o alpinista ao lado da bandeira; pelo Conselho, três bandeiras. Os cartões de recuperação e de reprovado continuam como estavam.
 
+## Reprovado pelo Conselho anterior e acima do limite (11/12/2026, BN-DEC-070)
+
+- Situação nova `failed-previous-council`, "Reprovado pelo Conselho anterior" (texto provisório, a decidir com o responsável): como os outros resultados do Conselho, aparece "Em recuperação final" até a divulgação do resultado final.
+- A marcação chega pela publicação (`previous_council`, `0048`); edição publicada antes dela fica com a regra desligada.
+- O aluno acima do limite de disciplinas tem o resultado liberado como o do regimento, quando a planilha já traz os totais.
+- Aluno assistido não tem etiqueta de situação no cabeçalho (PR #1656, pedido do responsável de 11/12/2026); só os resultados divulgados (Aprovado, Reprovado, Reprovado por falta) aparecem.
+

@@ -1156,3 +1156,55 @@ resto continua: campo que não pôde ser lido preserva o dado anterior.
   planilha seguia no banco (4 atividades; 2 mudavam notas). O leitor do importador, rodado nas
   mesmas planilhas antes e depois, só passa a retirar essas 4; as colunas em uso ficam iguais.
 - Os dados corrigem-se reimportando a planilha afetada; não há correção manual no banco.
+
+## BN-DEC-070 - Limite de disciplinas após a recuperação e aprovado no conselho anterior
+
+**Data:** 2026-12-11. **Origem:** especificação aprovada pelo responsável na PR #1656 e pedido de
+implementação de 11/12/2026.
+
+**Substitui**: da revisão da PR #1559, o texto "EM RECUPERAÇÃO" para quem já passou do limite com
+recuperação pendente; `RELATIONAL_COUNCIL_V3.md` ("`conselho_anterior` não participa da
+elegibilidade nem da interface ativa"); o 0 do limite de componentes significar "qualquer
+disciplina reprova". O resto continua.
+
+**Decisão.**
+- **Limite de disciplinas** (`max_componentes_conselho`, Configurações → "Conselho de classe",
+  hoje 2; 0 desliga): com mais disciplinas abaixo do mínimo depois da recuperação do que o
+  limite, o aluno é **REPROVADO APÓS RECUPERAÇÃO** na hora, mesmo com recuperação ainda em
+  branco, porque ela não muda o ano. Um N/C já lançado continua mandando (REPROVADO POR NÃO
+  COMPARECIMENTO). No Conselho, o aluno fica para conhecimento, sem voto, com "N disciplinas
+  abaixo do mínimo (limite L)".
+- **Aprovado no conselho anterior** (chave por ano em Configurações → "Conselho anterior";
+  marcação por aluno na guia nova Banco de notas → Cadastros, por turma, Sim/Não/vazio): com a
+  chave ligada, o aluno marcado que iria ao Conselho é **REPROVADO PELO CONSELHO ANTERIOR**, sem
+  votação. Com recuperação pendente continua EM RECUPERAÇÃO; no Conselho fica para conhecimento
+  ("Recuperação pendente") e só aceita o N/C. Com a chave desligada a marcação não faz nada.
+- Uma regra só no núcleo (`resolveSimplifiedAnnualOutcomeV1`), lida por Desempenho, Conselho,
+  Ficha, Boletim e Portal. A tabela de decisão de 15 linhas da especificação é o teste do núcleo.
+- **Portal:** "Reprovado pelo Conselho anterior", como os outros resultados do Conselho, só depois
+  da divulgação do resultado final; o aluno acima do limite tem o resultado liberado como o do
+  regimento (com os totais da planilha presentes).
+- Aluno marcado no conselho anterior não pode ser excluído pela conciliação; a reimportação da
+  Relação preserva a marcação; o histórico `conselho_anterior_historico` (nunca preenchido) sai:
+  autoria e data ficam em `conselho_anterior_por`/`_em`.
+
+**Contratos alterados:** `performance/relational-performance-v2` (`annual.councilBlock`, rótulo
+novo), `council/relational-council-v3` (códigos `above-limit` e `previous-council`, `aboveLimit`,
+`relationalCouncilBlankRecoveryV3`), `settings/assessment-names-v1` (`councilLimit`,
+`previousCouncilRule`, operações `save-council-limit` e `save-previous-council-rule`),
+`student-portal-contracts/self-v1` e `student-portal/academic-student-reader-v1` (situação
+`failed-previous-council`), novo `registrations/previous-council-v1`.
+
+**Consequências.**
+- Migrations autorizadas pelo responsável em 11/12/2026 para a publicação, nesta ordem:
+  `gradebook-simplified/0031` antes do deploy, `student-portal/0048` depois do deploy e
+  `gradebook-simplified/0032` por último. **Ainda não aplicadas.** Ligar a chave do conselho
+  anterior só depois da `0048`.
+- **Volta atrás:** limite 0 e chave desligada desligam as regras sem deploy, com o código novo.
+  Se o código for revertido, o limite volta a significar "qualquer disciplina reprova": devolver o
+  limite a 2 antes. Desfazer a `0048` é reaplicar a função da `0045`, apagar a view
+  `academic_previous_council_v1` e chamar a captura. A `0032` só volta recriando a tabela vazia.
+- Fica no catálogo de recuperação e no backup lógico o nome `conselho_anterior_historico`, para
+  ler cópias antigas.
+- Nome do resultado e texto do Portal são os provisórios da especificação ([DECIDIR] com o
+  responsável).

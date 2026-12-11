@@ -209,3 +209,13 @@ portal_approved_card_1654:
   files: src/features/student-portal/workspace/final-result-scene-v1.tsx, final-result-scene-v1.css
   contracts_changed: none
   real_use_validation: pending-responsible-after-publication
+council_rules_1656:
+  pull_request: 1656
+  decision: BN-DEC-070
+  rules: above the year's limit of subjects below the minimum after recovery -> REPROVADO APOS RECUPERACAO at once (0 turns it off); marked approved by the previous Conselho with the year switch on -> REPROVADO PELO CONSELHO ANTERIOR, in recovery while a recovery is blank
+  screens: Configuracoes cards "Conselho de classe" and "Conselho anterior"; new Banco de notas tab Cadastros; class buttons shared by Conselho and Cadastros
+  contracts_changed: relational-performance-v2, relational-council-v3, assessment-names-v1, self-v1, academic-student-reader-v1, new registrations/previous-council-v1
+  migrations: gradebook-simplified/0031 (before deploy), student-portal/0048 (after deploy), gradebook-simplified/0032 (last)
+  production_migration_applied: false
+  merged: false
+  real_use_validation: pending-responsible-after-publication
