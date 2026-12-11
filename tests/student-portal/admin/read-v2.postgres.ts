@@ -112,21 +112,30 @@ it('refuses an oversized overview instead of returning truncated school totals',
 }, 90_000);
 it('uses the real private RPC composition, restricted role and read-only transaction ordering', async () => {
   const keys = JSON.stringify({ '1': Buffer.alloc(32, 7).toString('base64') });
-  const result = await portalAdminRpcV1(
-    {
-      PORTAL_ENVIRONMENT: 'production',
-      PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
-      PORTAL_ADMIN_TENANT_ID: READ_TENANT_V2,
-      PORTAL_SERVING_ENABLED: 'true',
-      PORTAL_ADMIN_READ: { limit: async () => ({ success: true }) },
-      PORTAL_DB: { connectionString: connection('student_portal_app') },
-      QR_HMAC_KEYS: keys,
-      PASSWORD_PEPPER: keys,
-    },
-    'query',
-    readContextV2(),
-    { contractVersion: 2, operation: 'accounts-read', scope: READ_CLASS_V2, page: { limit: 100 } },
-  );
+  const env = {
+    PORTAL_ENVIRONMENT: 'production',
+    PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
+    PORTAL_ADMIN_TENANT_ID: READ_TENANT_V2,
+    PORTAL_SERVING_ENABLED: 'true',
+    PORTAL_ADMIN_READ: { limit: async () => ({ success: true }) },
+    PORTAL_DB: { connectionString: connection('student_portal_app') },
+    QR_HMAC_KEYS: keys,
+    PASSWORD_PEPPER: keys,
+  };
+  const result = await portalAdminRpcV1(env, 'query', readContextV2(), {
+    contractVersion: 2,
+    operation: 'accounts-read',
+    scope: READ_CLASS_V2,
+    page: { limit: 100 },
+  });
   expect(result).toMatchObject({ contractVersion: 2, state: 'accounts-read' });
   await expect(portal.unsafe('SELECT * FROM gradebook.aluno')).rejects.toThrow();
+  // A V1 read reaches the API behind the audit wrapper: the Auditoria must be served there too.
+  const audit = await portalAdminRpcV1(env, 'query', readContextV2(), {
+    contractVersion: 1,
+    operation: 'audit',
+    scope: READ_SCHOOL_V2,
+    page: { limit: 1 },
+  });
+  expect(audit).toMatchObject({ contractVersion: 1, state: 'audit' });
 });

@@ -1727,8 +1727,9 @@ describe('native authentication locks with real scrypt and separate connections'
   // Owner request 11/12/2026: 18 spreadsheets saved at once held the year about 3.6 s each, and
   // the ADM reads gave up at the connection's 1.5 s.
   const tenant = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  /** As the composition serves a V1 read: the audit wrapper has already queried when it starts. */
   const adminApi = (sql: StudentPortalPostgresSqlV1) =>
-    new PortalAdminApiV1(sql, {
+    new PortalAdminApiV1(withAuditSqlV1(sql, null), {
       tenantId: tenant,
       cryptoPort: cryptography,
       qrKeyVersion: 1,
