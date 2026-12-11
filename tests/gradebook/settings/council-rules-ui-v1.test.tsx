@@ -48,9 +48,7 @@ const sent = () => vi.mocked(requestAssessmentNamesV1).mock.calls.map(([request]
 it('saves the number of components below the minimum that still go to the Conselho', async () => {
   const user = userEvent.setup();
   render(<CouncilLimitV1 />);
-  const card = await screen
-    .findByRole('region', { name: 'Conselho de classe' })
-    .catch(() => screen.findByLabelText('Conselho de classe'));
+  const card = await screen.findByLabelText('Conselho de classe');
   const field = await within(card).findByRole('textbox', {
     name: 'Disciplinas abaixo do mínimo após a recuperação que ainda vão ao Conselho',
   });
