@@ -1,16 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import {
   PineDefV1,
   PinesV1,
   pointsPathV1,
-  roadLanePxV1,
   roadV1,
   sampleV1,
   seededV1,
   smoothV1,
   type PointV1,
   type TreeV1,
+  useDrawingScaleV1,
 } from './year-art-v1';
 
 /*
@@ -214,34 +214,6 @@ const cloudV1 = (x: number, y: number, s: number) =>
  * units of the poster).
  */
 const ROAD_WIDTH_PX_V1 = 14;
-/** The last cover measured: the next discipline's cover is as large, so it starts from it. */
-let lastScaleV1 = { units: 400 / 380, lane: 28.4, view: W };
-function useSceneScaleV1() {
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(lastScaleV1);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element || typeof ResizeObserver !== 'function') return;
-    const measure = () => {
-      const width = element.clientWidth;
-      const height = element.clientHeight;
-      if (!width || !height) return;
-      const units = Math.max(W / width, H / height);
-      const next = { units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) };
-      setScale((last) => {
-        const same =
-          last.units === next.units && last.lane === next.lane && last.view === next.view;
-        lastScaleV1 = same ? last : next;
-        return lastScaleV1;
-      });
-    };
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(element);
-    return () => sizes.disconnect();
-  }, []);
-  return { box, ...scale };
-}
 
 /** Contour lines down the front slope, like a trail map. */
 function SlopeV1({ ridge }: Readonly<{ ridge: string }>) {
@@ -274,7 +246,7 @@ export function YearLandscapeV1({
   sky: number;
 }>) {
   const id = useId().replaceAll(':', '');
-  const scene = useSceneScaleV1();
+  const scene = useDrawingScaleV1(W, H);
   const high = sky * scene.units;
   // What the cover shows, in its units: the poster's 400, and more land on each side when wide.
   const from = (W - scene.view) / 2;

@@ -1,12 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId } from 'react';
 import {
   PineDefV1,
   PinesV1,
-  roadLanePxV1,
   roadV1,
   StoneV1,
   type PointV1,
   type TreeV1,
+  useDrawingScaleV1,
 } from './year-art-v1';
 
 /*
@@ -20,37 +20,6 @@ const W = 340;
 const H = 120;
 /** The height where the page's road meets the drawing, at the sign. */
 const ROAD_Y_V1 = 100;
-
-/** The last drawing measured: the next discipline's is as large, so it starts from it. */
-let lastScaleV1 = { units: W / 380, lane: 28.4, view: W };
-function useUnitsV1() {
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(lastScaleV1);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element || typeof ResizeObserver !== 'function') return;
-    // As tall as the width asks up to a limit; past it (a wide screen) the drawing keeps its size
-    // and shows more meadow to each side.
-    const measure = () => {
-      const width = element.clientWidth;
-      const height = element.clientHeight;
-      if (!width || !height) return;
-      const units = Math.max(W / width, H / height);
-      const next = { units, lane: roadLanePxV1(), view: Math.max(W, Math.round(width * units)) };
-      setScale((last) => {
-        const same =
-          last.units === next.units && last.lane === next.lane && last.view === next.view;
-        lastScaleV1 = same ? last : next;
-        return lastScaleV1;
-      });
-    };
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(element);
-    return () => sizes.disconnect();
-  }, []);
-  return { box, ...scale };
-}
 
 /** Behind the road: small on the far hills, a grove on the meadow's far edge. */
 const BACK_PINES_V1: TreeV1[] = [
@@ -71,7 +40,7 @@ const GRASS_V1 = [120, 132, 176, 194, 214, 288, 298];
 
 export function YearFinishSceneV1({ summit }: Readonly<{ summit: boolean }>) {
   const id = useId().replaceAll(':', '');
-  const { box, units, lane, view } = useUnitsV1();
+  const { box, units, lane, view } = useDrawingScaleV1(W, H);
   const from = (W - view) / 2;
   const to = from + view;
   const x0 = from + lane * units;
