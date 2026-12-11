@@ -50,13 +50,15 @@ const FAR_SNOW_V1 = [
   .join(' ');
 /** Where the sun comes up: behind the summit's right shoulder. */
 const SUN_V1: PointV1 = [360, 84];
-/** Light fanning out from the sun across the sky. */
+/** Light fanning out from the sun across the whole sky, out past the card's edges. */
 const RAYS_V1 = [-168, -150, -132, -114, -96, -60, -30]
   .map((deg) => {
     const a = (deg * Math.PI) / 180;
     const b = ((deg + 5) * Math.PI) / 180;
     const [x, y] = SUN_V1;
-    return `M ${x} ${y} L ${(x + Math.cos(a) * 260).toFixed(1)} ${(y + Math.sin(a) * 260).toFixed(1)} L ${(x + Math.cos(b) * 260).toFixed(1)} ${(y + Math.sin(b) * 260).toFixed(1)} Z`;
+    // Long enough to leave the card at any width: no ray ends in the middle of the sky.
+    const r = 1800;
+    return `M ${x} ${y} L ${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)} L ${(x + Math.cos(b) * r).toFixed(1)} ${(y + Math.sin(b) * r).toFixed(1)} Z`;
   })
   .join(' ');
 const MID_V1 = close(smoothV1(rangeV1(17, 128, 150, 40)));
