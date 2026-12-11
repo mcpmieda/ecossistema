@@ -1,7 +1,7 @@
 # Especificação: limite de disciplinas após a recuperação e aprovado no Conselho anterior
 
 > **PR em rascunho só com esta especificação. Nada implementado. NÃO FAZER MERGE.**
-> Pedido da responsável em 11/12/2026. Versão 2, depois de uma revisão às cegas (outro agente leu só este texto e o código) e da leitura das PRs #1559, #1640, #1641, #1648 e #1649.
+> Pedido da responsável em 11/12/2026. Versão 2.1 (mais uma revisão da lógica, 6 correções). Versão 2, depois de uma revisão às cegas (outro agente leu só este texto e o código) e da leitura das PRs #1559, #1640, #1641, #1648 e #1649.
 > Quem implementar: siga as tarefas **na ordem** (seção 6), uma de cada vez. Cada tarefa diz o arquivo, o que trocar e o teste. Onde estiver escrito **[DECIDIR]**, pare e pergunte à responsável. Não invente nada que não esteja aqui. Regras do repositório que pesam: `AGENTS.md` ("uma regra num núcleo só", "substituir, não sobrepor", "apagar vence acrescentar", sem texto explicativo na tela, repositório público sem dados reais de aluno).
 
 ## 1. Antes de implementar e antes do merge
@@ -18,7 +18,7 @@
 
 **Regra 1: limite de disciplinas abaixo do mínimo depois da recuperação**
 - **FR-01** Banco de notas → Configurações tem o número "Disciplinas abaixo do mínimo após a recuperação que ainda vão ao Conselho" (0 a 999). **0 desliga a regra.**
-- **FR-02** Com o limite L > 0 e o aluno com mais de L disciplinas abaixo do mínimo depois da recuperação, o resultado é `REPROVADO APÓS RECUPERAÇÃO` **na hora**, mesmo que outra recuperação ainda esteja sem nota (corrige a "coisa estranha a", seção 3).
+- **FR-02** Com o limite L > 0 e o aluno com mais de L disciplinas abaixo do mínimo depois da recuperação, o resultado é `REPROVADO APÓS RECUPERAÇÃO` **na hora**, mesmo que outra recuperação ainda esteja sem nota (corrige a "coisa estranha a", seção 3). Exceção que continua como hoje: se o aluno também tem um N/C ("Não compareceu"), vale a regra do N/C (linha 3 da tabela da seção 4).
 - **FR-03** Esse aluno aparece no Conselho em **"Para conhecimento"**, sem votação, com a linha "N disciplinas abaixo do mínimo (limite L)". Não entra na contagem de aprovados, reprovados e pendentes da turma, nem na votação ao vivo.
 - **FR-04** Com até L disciplinas, nada muda: aprovado na recuperação, ou vai à votação do Conselho.
 - **FR-05** Com L = 0: todo aluno que perde a recuperação, em qualquer número de disciplinas, vai à votação do Conselho.
@@ -74,17 +74,19 @@ Legenda: `nap` = `not-approved` (abaixo do mínimo após a recuperação), `pend
 | 12 | qualquer | rr, nap | sim | final | REPROVADO PELO REGIMENTO | not-eligible | (ausente) | failed-repeat |
 | 13 | qualquer | status 3 (desistente) | sim | final | DESISTENTE | not-applicable | (ausente) | status |
 | 14 | 0 | nap, nap | sim | final | REPROVADO PELO CONSELHO ANTERIOR | not-eligible | previous-council | previous-council |
+| 15 | 2 | dir, pend | sim | recovery | EM RECUPERAÇÃO | not-eligible | previous-council | previous-council (conhecimento, cartão "Recuperação pendente", N/C permitido) |
 
-E para `effectiveCouncilDecisionV1` (sem mudar a função): linha 7 ou 8 com decisão 1 gravada → decisão efetiva `null`; linha 6 com decisão 1 → 1.
+E para `effectiveCouncilDecisionV1` (sem mudar a função): linha 7, 8 ou 15 com decisão 1 gravada → decisão efetiva `null`; linha 6 com decisão 1 → 1.
 
 ## 5. Banco: migrations (texto completo)
 
-### 5.1 `migrations/gradebook-simplified/0031_council_rules_v1.sql` (aplicar antes **ou** depois do deploy)
+### 5.1 `migrations/gradebook-simplified/0031_council_rules_v1.sql` (aplicar **antes do deploy**)
 
 ```sql
 -- Regras do Conselho por ano (BN-DEC-070): o limite de disciplinas abaixo do mínimo após a
 -- recuperação passa a ter tela (0 desliga) e o "aprovado no conselho anterior" ganha a chave do ano.
--- O código lê a coluna nova com padrão false enquanto ela não existe: aplicar antes ou depois do deploy.
+-- Aplicar antes do deploy: a tela grava bloquear_conselho_anterior. As leituras usam padrão false,
+-- então o código antigo continua funcionando com a coluna nova.
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='30s';
@@ -189,17 +191,17 @@ Cada tarefa: escrever primeiro o teste que falha, depois o código, depois rodar
 (`grep -rn resolveSimplifiedAnnualOutcomeV1 server src` deve mostrar só estes dois; `relational-workspace-v2.ts` **não** chama o núcleo e **não muda**.)
 
 **`server/gradebook/application/read-models/performance/relational-performance-v2.ts`**
-- SELECT do ano (414-420): acrescentar `COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule` (tolera a 0031 ainda não aplicada; precisa de alias `y` na tabela, como na leitura do regimento).
-- `context` (≈432): acrescentar `previousCouncilRule: row.previous_council_rule === true`.
+- SELECT do ano (414-420): acrescentar `COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule` (mesmo padrão tolerante da leitura do regimento; precisa de alias `y` na tabela).
+- **Não** acrescentar nada em `common.context` (≈429): esse objeto vai em toda resposta e o schema `context` do contrato é `.strict()` (`shared/gradebook-contracts/performance/relational-performance-v2.ts:102-108`); um campo a mais faz o `parse` final (≈590) recusar toda leitura do Desempenho. Em vez disso, logo depois de montar `common`, criar `const previousCouncilRule = yearRow.previous_council_rule === true;` (usar o nome real da variável da linha do ano).
 - SELECT dos alunos (a consulta que alimenta `Row`/`student(source)`): acrescentar `a.conselho_anterior` e o campo no tipo `Row`.
 - `makeRow` (134-170): novo parâmetro `previousCouncilRule: boolean`; passar ao núcleo `previousCouncilApproval: previousCouncilRule && source.conselho_anterior === true`; em `calculatedAnnual` acrescentar `councilBlock: annual.councilBlock ?? null`.
-- Chamadas de `makeRow` (521 e 536-543): passar `common.context.previousCouncilRule`.
+- Chamadas de `makeRow` (521 e 536-543): passar a constante local `previousCouncilRule`. Teste: uma leitura de cada operação do Desempenho (`classes`, matriz e detalhe do aluno) continua passando no schema da resposta.
 
 **`server/student-portal/academic/academic-reader-v1.ts`**
 - Perto da linha 283 (ao lado do `regiment`): `const previousCouncilApproval = row.previous_council === true;` com o comentário "Edições preparadas antes da 0048 não trazem o campo: a regra fica desligada para elas."
 - Chamada do núcleo (435-439): acrescentar `previousCouncilApproval`.
 - `VISIBLE_ANNUAL_SITUATION_V1` (144-154): acrescentar `'REPROVADO PELO CONSELHO ANTERIOR': 'failed-previous-council'`.
-- `finalAuthority` (480-487) **não muda**: o Portal só mostra o resultado final quando todas as notas da fonte estão completas, igual ao regimento. Antes disso a família vê "Em recuperação final".
+- `finalAuthority.global` (480-488): ao lado de `regimentOutcome.fails ||`, acrescentar `annual.councilBlock === 'above-limit' ||`. Sem isso, o aluno acima do limite com recuperação em branco nunca tem o resultado liberado no Portal (`sourceAgrees` compara com o total pós-recuperação, que fica nulo), e a família vê "Em recuperação" contra o FR-02. É o mesmo desvio que o regimento já tem. Teste em `tests/student-portal/academic/`: aluno acima do limite com uma recuperação em branco → `finalAuthority.global === true` e situação `failed-after-recovery` depois da liberação do resultado. **Não verificado:** se a planilha traz o U preenchido quando a recuperação está em branco; se não trouxer, `sourceComplete` também barra, e então o implementador para e registra isso na PR (o comportamento fica igual ao do regimento).
 
 ### T03. Contrato do Desempenho: `shared/gradebook-contracts/performance/relational-performance-v2.ts`
 - Objeto `annual` (150-156): acrescentar `councilBlock: z.enum(['above-limit', 'previous-council']).nullable()`.
@@ -208,7 +210,7 @@ Cada tarefa: escrever primeiro o teste que falha, depois o código, depois rodar
 
 ### T04. Contrato do Conselho: `shared/gradebook-contracts/council/relational-council-v3.ts`
 - Linha 118: `code: z.enum(['eligible', 'recovery-pending', 'failed-no-show', 'failed-repeat', 'above-limit', 'previous-council'])`.
-- Depois da linha 121: `aboveLimit: z.object({ count, limit: count }).strict().optional(),` com o comentário "Com `above-limit`: as disciplinas abaixo do mínimo e o limite do ano". No `superRefine` do aluno (ou no do workspace, onde já se confere `regiment`), exigir `aboveLimit` presente **se e só se** `code === 'above-limit'`, igual ao `regiment` com `failed-repeat`.
+- Depois da linha 121: `aboveLimit: z.object({ count, limit: count }).strict().optional(),` com o comentário "Com `above-limit`: as disciplinas abaixo do mínimo e o limite do ano". Hoje nenhum `superRefine` confere o `regiment`. Criar um `.superRefine` no objeto `eligibility` (114-123) que exige `regiment` presente **se e só se** `code === 'failed-repeat'` e `aboveLimit` presente **se e só se** `code === 'above-limit'` (mensagens no mesmo estilo dos outros `superRefine` do arquivo). Antes, conferir com um teste que o servidor já manda `regiment` só com `failed-repeat`.
 - Linhas 134-135 (`relationalCouncilInformedV3`): acrescentar `|| student.eligibility.code === 'above-limit' || student.eligibility.code === 'previous-council'`. Atualizar o comentário 131-133.
 - Novo helper, logo depois:
   ```ts
@@ -243,7 +245,7 @@ Cada tarefa: escrever primeiro o teste que falha, depois o código, depois rodar
   'above-limit': { situation: 'Reprovado', tone: 'danger', reason: 'Acima do limite', queue: 'Reprovado após recuperação' },
   'previous-council': { situation: 'Reprovado', tone: 'danger', reason: 'Conselho anterior', queue: 'Aprovado no conselho anterior' },
   ```
-- `situationV3` (235-251): para `above-limit`, a linha `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`; para `previous-council`, a linha `Aprovado no conselho anterior`. Sem template literal aninhado (Sonar S4624).
+- `situationV3` (235-251): para `above-limit`, a linha `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`; para `previous-council`, a linha `Aprovado no conselho anterior`. **Exceção:** se o aluno `previous-council` tem alguma disciplina com `result === 'recovery-pending'` (linhas 8 e 15 da tabela), a situação é `'Recuperação pendente'` com tom `warning` (como a entrada `recovery-pending`), mantendo o motivo "Conselho anterior", porque ele ainda pode passar na recuperação (FR-11). Sem template literal aninhado (Sonar S4624).
 **`src/features/gradebook/council/relational-council-page-v3.tsx`**
 - Linha 319: `const blankRecovery = relationalCouncilBlankRecoveryV3(student);` (apagar a conta local).
 - `ClassTallyV3` (59-96) e a coluna "Para conhecimento" (≈566): não mudam (usam os helpers).
@@ -378,7 +380,7 @@ export const previousCouncilRequestSchemaV1 = z.discriminatedUnion('operation', 
    `SELECT ano FROM gradebook.ano_letivo WHERE max_componentes_conselho=0;` (deve vir vazio)
    `SELECT count(*) FROM gradebook.aluno WHERE conselho_anterior IS NOT NULL;`
    `SELECT count(*) FROM gradebook.conselho_anterior_historico;` (deve ser 0)
-1. `gradebook-simplified/0031` (antes ou depois do deploy).
+1. `gradebook-simplified/0031` (**antes** do deploy: a gravação da chave em Configurações precisa da coluna).
 2. Deploy do código.
 3. `student-portal/0048` (depois do deploy: o código novo lê o campo novo; o antigo o ignora).
 4. `gradebook-simplified/0032` (depois do deploy: o código antigo ainda cita a tabela).
