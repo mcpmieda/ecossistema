@@ -7,6 +7,10 @@ import { portalDatabaseV1 } from './database-v1';
 /** The retention cleanups run every this many minutes (the scheduled minute itself runs every minute). */
 export const PORTAL_CLEANUP_EVERY_MINUTES_V1 = 10;
 
+/** The most pruning batches of one night (500 editions each): what is left waits for the next
+ * night. The busiest day on record prepared 3 688 editions (11/12/2026). */
+export const PORTAL_PRUNE_MAX_BATCHES_V1 = 40;
+
 /** Midnight at the school: the pruning runs once a day. */
 const PRUNE_CLOCK_V1 = new Intl.DateTimeFormat('en-GB', {
   timeZone: SCHOOL_TIME_ZONE_V1,
@@ -42,13 +46,19 @@ export async function portalScheduledV1(
         ].map(async (cleanup) => cleanup()),
       );
       let failed = results.some((result) => result.status === 'rejected');
-      // Editions no publication target can reach any more. They pile up slowly and the pruning
-      // holds the year lock (~130 ms), so it runs once a day, at midnight.
+      // Editions no publication target can reach any more. The pruning holds the year lock, so it
+      // runs once a day, at midnight, in bounded batches (student-portal 0049): each call is its
+      // own short transaction, with the lock free between them, until nothing is left to remove.
       if (pruneDue) {
         try {
-          await sql.begin((tx) =>
-            Promise.resolve(tx.unsafe('SELECT student_portal.prune_publication_source_v1()')),
-          );
+          for (let batch = 0; batch < PORTAL_PRUNE_MAX_BATCHES_V1; batch++) {
+            const rows = await sql.begin((tx) =>
+              Promise.resolve(tx.unsafe('SELECT student_portal.prune_publication_source_v1()')),
+            );
+            // Anything that is not a positive count (no row, not a number) ends the night's run.
+            const removed = Number(rows[0]?.prune_publication_source_v1) || 0;
+            if (removed <= 0) break;
+          }
         } catch {
           failed = true;
         }
