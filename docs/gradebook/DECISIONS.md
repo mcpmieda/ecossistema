@@ -468,6 +468,8 @@ Conforme a composição explicitada e aprovada na conversa, se elegível e PARA 
 
 Esta mudança alcança o cálculo descritivo corrente, não sobrescreve AM/U importadas, não muda decisões humanas ou snapshots emitidos e não executa DML/DDL, backfill, reimportação ou republicação forçada. Gates de integração/publicação continuam BN-DEC-023; CI, deploy e smoke devem ser comprovados separadamente.
 
+**Atualização (11/12/2026, decisão 7.4 do responsável na PR #1660).** O opt-in `includeRawSum` e o campo `rawMilli` do detalhe saíram do contrato `relational-performance-v2` e do servidor: nenhuma tela os pedia. O núcleo continua calculando `rawMilli`.
+
 ## BN-DEC-034 — PARA visível e exigível somente para elegíveis
 
 **Exceção vigente:** BN-DEC-035/#850 determina que PARA numérica, inclusive zero, seja respeitada mesmo sem elegibilidade normal. O caso sem elegibilidade e sem nota continua oculto; pendências de outros instrumentos permanecem independentes.
