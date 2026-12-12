@@ -74,17 +74,39 @@ export async function recordPortalHistoryV1(
     );
   });
 }
+/** The minute run by notas-onedrive-sync, seen through the health samples it writes. */
+export interface PortalSchedulerWatchV1 {
+  /** Its last sample is older than 12 minutes, or there is none: that Worker stopped, lost its binding or slowed its cron. */
+  readonly late: boolean;
+  /** Minutes since its last sample; null when there is none. */
+  readonly minutesSinceLast: number | null;
+  /** Minutes between its last two samples (5 while it runs); null with fewer than two. */
+  readonly minutesBetweenLastTwo: number | null;
+}
+
 /**
- * Whether the minute run by notas-onedrive-sync stopped: its last sample is older than 12 minutes.
  * Only samples written in their own bucket's first 2 minutes count (that run writes on :x0/:x5);
  * the Portal cron's safety net writes on :x2/:x7 and must not count as a sign of life.
  */
-export async function portalSchedulerLateV1(sql: StudentPortalPostgresSqlV1): Promise<boolean> {
-  const [row] =
-    await sql.unsafe(`SELECT coalesce(max(bucket_at) < now() - interval '12 minutes', true) AS late
-    FROM system_health.portal_sample_v1
-    WHERE observed_at < bucket_at + interval '2 minutes'`);
-  return (row as { late?: unknown } | undefined)?.late !== false;
+export async function portalSchedulerWatchV1(
+  sql: StudentPortalPostgresSqlV1,
+): Promise<PortalSchedulerWatchV1> {
+  const [row] = (await sql.unsafe(`WITH main AS (
+      SELECT bucket_at FROM system_health.portal_sample_v1
+      WHERE observed_at < bucket_at + interval '2 minutes'
+      ORDER BY bucket_at DESC LIMIT 2)
+    SELECT extract(epoch FROM now() - max(bucket_at)) / 60 AS since_last,
+      CASE WHEN count(*) = 2 THEN extract(epoch FROM max(bucket_at) - min(bucket_at)) / 60 END
+        AS between_two
+    FROM main`)) as Array<{ since_last?: unknown; between_two?: unknown } | undefined>;
+  const minutes = (value: unknown) =>
+    value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
+  const minutesSinceLast = minutes(row?.since_last);
+  return {
+    late: minutesSinceLast === null || minutesSinceLast > 12,
+    minutesSinceLast,
+    minutesBetweenLastTwo: minutes(row?.between_two),
+  };
 }
 /** Private, read-only keyset pages. Expired rows are excluded even if cleanup is delayed. */
 export async function readPortalHistoryV1(

@@ -78,6 +78,13 @@
         { "name": "PORTAL_UNKNOWN_PEER", "namespace_id": "3101260", "simple": { "limit": 20000, "period": 60 } },
         { "name": "COUNCIL_JOIN", "namespace_id": "3101261", "simple": { "limit": 60, "period": 60 } }
       ],
+      "send_email": [
+        {
+          "name": "ALERT_EMAIL",
+          "destination_address": "secretaria@escolaieda.com",
+          "allowed_sender_addresses": ["sistema@avisos.escolaieda.com"]
+        }
+      ],
       "triggers": { "crons": ["2-59/5 * * * *"] }
     }
   }

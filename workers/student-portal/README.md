@@ -7,7 +7,7 @@ Estado atual do código; o histórico da fundação (#705, #715) fica nas issues
 - `PortalSelfEntrypoint`: requisições do aluno, chamado somente pela entrada Pages (`wrangler.student-portal-edge.jsonc`). Depois de uma ativação ou saída, dispara a drenagem do canal ao vivo.
 - `PortalAdminEntrypoint`: RPC privado do Centro (`wrangler.jsonc`) e do `notas-onedrive-sync`. O self/default nunca recebe capacidade administrativa.
 - `PortalSchedulerEntrypoint`: o minuto agendado, pedido a cada minuto pelo `notas-onedrive-sync` a partir de São Paulo (perto do banco). Faz a retenção a cada 10 minutos e a poda diária à meia-noite da escola (`server/student-portal/composition/scheduled-v1.ts`), a drenagem da fila do canal ao vivo, a amostra do histórico de saúde e os sinais.
-- `scheduled` (cron `2-59/5` em `env.production`): só reserva. Roda o minuto quando a última amostra de saúde gravada pelo `notas-onedrive-sync` tem mais de 12 minutos (`portalSchedulerLateV1`); as amostras da própria reserva não contam.
+- `scheduled` (cron `2-59/5` em `env.production`): só reserva. Roda o minuto quando a última amostra de saúde gravada pelo `notas-onedrive-sync` tem mais de 12 minutos (`portalSchedulerWatchV1`); as amostras da própria reserva não contam. Também manda um e-mail à secretaria quando esse minuto fica 30 minutos sem rodar e outro quando ele volta (`server/student-portal/composition/scheduler-notice-v1.ts`), sem estado guardado: cada janela de 5 minutos tem exatamente uma execução da reserva.
 - `fetch` padrão: sem rota, sem workers.dev e sem binding; só os testes o alcançam e ele serve o mesmo que o `PortalSelfEntrypoint`.
 
 ## Configuração (`wrangler.student-portal.jsonc`)
@@ -15,6 +15,7 @@ Estado atual do código; o histórico da fundação (#705, #715) fica nas issues
 - CPU limitada a 10000 ms por invocação; Worker em `aws:sa-east-1`.
 - Limites de requisição por conta, por operação administrativa e do login (3000/min global e 30/min por sujeito) definidos em `ratelimits`.
 - `PORTAL_DB`: Hyperdrive sem cache, role `student_portal_app` (o runtime recusa outra role).
+- `ALERT_EMAIL` (só produção): envio do Email Service da Cloudflare, restrito ao remetente `sistema@avisos.escolaieda.com` e ao destinatário verificado `secretaria@escolaieda.com`.
 - Segredos (`QR_HMAC_KEYS`, `PASSWORD_PEPPER`, `TURNSTILE_SECRET_KEY`) existem só em produção e nunca são registrados no repositório. O preview não tem serviço, banco nem segredos.
 
 ## Entrada Pages (`edge/[[path]].ts`, `build-edge.mjs`)

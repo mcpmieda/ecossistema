@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import {
   cleanupPortalHistoryV1,
-  portalSchedulerLateV1,
+  portalSchedulerWatchV1,
   readPortalHistoryV1,
   recordPortalHistoryV1,
 } from '../../../server/student-portal/observability/health-history-v1';
@@ -133,14 +133,27 @@ it("does not count the Portal cron's own safety-net samples as the minute run's 
       SELECT b, b + interval '${secondsIntoBucket} seconds', true,true,'normal',0,0,0,1
       FROM (SELECT date_bin(interval '5 minutes', now() - interval '${minutesAgo} minutes',
         timestamptz '2000-01-01 00:00:00+00') AS b) AS bucket`);
-  expect(await portalSchedulerLateV1(adapter(portal))).toBe(true);
+  const watch = () => portalSchedulerWatchV1(adapter(portal));
+  expect(await watch()).toEqual({
+    late: true,
+    minutesSinceLast: null,
+    minutesBetweenLastTwo: null,
+  });
   // The minute run stopped 15 min ago; the safety net wrote 5 min ago, on its :x2/:x7 minute.
   await sample(15, 10);
   await sample(5, 150);
-  expect(await portalSchedulerLateV1(adapter(portal))).toBe(true);
+  const stopped = await watch();
+  expect(stopped.late).toBe(true);
+  expect(stopped.minutesSinceLast).toBeGreaterThan(12);
+  expect(stopped.minutesBetweenLastTwo).toBeNull();
   await owner.unsafe('DELETE FROM system_health.portal_sample_v1');
+  // Back after a 40-minute stop: the two last runs of the minute are 40 minutes apart.
+  await sample(45, 10);
   await sample(5, 10);
-  expect(await portalSchedulerLateV1(adapter(portal))).toBe(false);
+  const back = await watch();
+  expect(back.late).toBe(false);
+  expect(back.minutesSinceLast).toBeLessThan(12);
+  expect(back.minutesBetweenLastTwo).toBe(40);
 });
 it('excludes the exact expired boundary, older records and future samples independently of cleanup', async () => {
   await owner.unsafe(`${insert}

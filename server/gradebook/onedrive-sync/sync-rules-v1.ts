@@ -458,6 +458,35 @@ export function nextBreakerV1(
 }
 
 /**
+ * The OneDrive not read this long is reported by e-mail. A successful look (delta or listing) comes
+ * at least every hour even on days without school, so 6 hours means it fails, not that it rests.
+ */
+export const SYNC_STALE_NOTICE_MS_V1 = 6 * 60 * 60_000;
+
+/**
+ * One notice when the OneDrive stops being read, and one when it is read again after that notice.
+ * Paused, without sources or never read: nothing to report (those are the operator's choices).
+ */
+export function syncStaleNoticeV1(input: {
+  readonly paused: boolean;
+  readonly hasSources: boolean;
+  readonly lastDeltaAt: number | null;
+  readonly noticedAt: number | null;
+  readonly now: number;
+}): 'stale' | 'back' | null {
+  const { lastDeltaAt, noticedAt } = input;
+  const stale =
+    !input.paused &&
+    input.hasSources &&
+    lastDeltaAt !== null &&
+    input.now - lastDeltaAt > SYNC_STALE_NOTICE_MS_V1;
+  if (stale && noticedAt === null) return 'stale';
+  if (!stale && noticedAt !== null && lastDeltaAt !== null && lastDeltaAt > noticedAt)
+    return 'back';
+  return null;
+}
+
+/**
  * When a file needs the coordinator: the end of its read's lease, or its due read under the same
  * gates as filesToStartV1 (a removed file is never read; while the breaker is open nothing starts
  * before it closes, and its end is a moment of its own).

@@ -27,7 +27,7 @@ Desde 30/11/2026 (auditoria MAN-082, regra de textos #846) a página não lista 
 - Login e telas do aluno: teste funcional autenticado ainda não configurado.
 - Cloudflare e Supabase: estado global público; CPU, memória, tráfego e cotas da conta não integrados.
 - Erros no navegador: observações parciais; não representam todos os erros.
-- Avisos e histórico: coleta de configuração e filas a cada 5 minutos, sem aviso externo.
+- Avisos e histórico: coleta de configuração e filas a cada 5 minutos; aviso externo só por e-mail, para relógio parado e OneDrive sem leitura (ver "Atualização, custo e retenção").
 - Avisos de atualização: sem a estrutura do outbox, a tela mostra "Sem dados", nunca zero.
 - Medição de banco e conexões: reutilizada por até 60 segundos no servidor.
 
@@ -80,7 +80,11 @@ Registre o horário da amostra e o sinal agregado na issue de acompanhamento. Um
 - Leitura pública limitada a 3 segundos; RPC a 8 segundos; leitura completa do cliente a 12 segundos; corpo de entrada a 2 segundos e 64 bytes. Resposta JSON do cliente: no máximo 16 KiB, UTF-8 válido, contrato fechado.
 - SQL de monitoramento usa transação **READ ONLY / REPEATABLE READ**, `statement_timeout=1500ms` e `lock_timeout=250ms`. O deadline de RPC limita a espera do agregador; não é uma afirmação de cancelamento remoto instantâneo. Os limites SQL controlam as consultas do outro lado.
 - Nada é persistido em localStorage/sessionStorage, nova tabela ou histórico durável. As métricas sanitizadas já emitidas pelo caminho de banco seguem a infraestrutura existente.
-- **Não há vigilância quando o painel está fechado, nem envio de alerta externo nesta versão.** Um monitor continuamente agendado é uma entrega separada, com destino de alertas e custo aprovados.
+- **Avisos por e-mail (painel fechado).** Destino aprovado pelo responsável em 12/12/2026: `secretaria@escolaieda.com`, sem custo (Email Service da Cloudflare no plano gratuito, endereço verificado). Dois avisos, cada um uma vez por ocorrência e outra quando volta ao normal:
+  - **relógio principal parado**: a reserva de 5 minutos do Portal avisa quando o minuto do `notas-onedrive-sync` fica 30 minutos sem gravar amostra (`portalSchedulerNoticeV1`, sem estado guardado);
+  - **OneDrive sem leitura**: o coordenador da sincronização avisa depois de 6 horas sem ler o OneDrive (`syncStaleNoticeV1`, estado no Durable Object).
+- O que os avisos **não** cobrem: os dois relógios parados ao mesmo tempo (nada no Cloudflare roda para avisar) e o banco fora do ar com o relógio principal funcionando. Nesses casos sobram o painel e, se o banco ficar 7 dias sem uso, o e-mail da Supabase.
+- Configuração do envio: a zona `escolaieda.com` está no DNS da Cloudflare desde 12/12/2026 (o e-mail da escola continua no Microsoft 365); o subdomínio de envio é `avisos.escolaieda.com`, com DKIM próprio e DMARC `p=reject` só nele (o domínio principal tem DMARC `p=none`). O binding `ALERT_EMAIL` dos dois Workers só aceita o remetente `sistema@avisos.escolaieda.com` e o destinatário `secretaria@escolaieda.com`. Um e-mail mandado antes de o subdomínio de envio ficar pronto foi recusado pelo Microsoft 365 por DMARC (550 5.7.509); depois de pronto, o teste foi entregue.
 - **O banco depende da amostra de 5 em 5 minutos para não pausar.** O Supabase está no plano gratuito, que pausa o projeto depois de 7 dias com pouca atividade de usuário no banco. Nas férias não há alunos nem planilhas mudando: o que mantém o banco em uso é a gravação desta amostra (relógio de minuto do `notas-onedrive-sync`, com a reserva de 5 minutos do `student-portal-production`), que continua com o Portal desligado (`PORTAL_SERVING_ENABLED=false`), como cobre `tests/observability/system-health-history-composition-v1.test.ts`. As tarefas internas do `pg_cron` não contam como garantia. Não remova, não espace além de algumas horas nem condicione esta coleta ao calendário escolar sem pôr outra atividade real no lugar ou sair do plano gratuito. Conferido em 12/12/2026: a amostra é gravada também de madrugada.
 
 ## Segurança
