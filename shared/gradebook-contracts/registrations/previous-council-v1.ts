@@ -31,6 +31,16 @@ export const previousCouncilRequestSchemaV1 = z.discriminatedUnion('operation', 
       value,
     })
     .strict(),
+  // The whole class at once: every active student gets the mark (or loses it, with null).
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('save-class'),
+      year,
+      classId: id,
+      value,
+    })
+    .strict(),
 ]);
 export type PreviousCouncilRequestV1 = z.infer<typeof previousCouncilRequestSchemaV1>;
 
@@ -50,6 +60,9 @@ const classes = z
       .max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
   })
   .strict();
+const roster = z
+  .array(z.object({ id, name: label, value }).strict())
+  .max(RELATIONAL_COUNCIL_LIMITS_V3.students);
 const students = z
   .object({
     contractVersion: z.literal(1),
@@ -57,9 +70,18 @@ const students = z
     operation: z.literal('students'),
     year,
     classId: id,
-    students: z
-      .array(z.object({ id, name: label, value }).strict())
-      .max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+    students: roster,
+  })
+  .strict();
+/** The class as it reads after the write. */
+const savedClass = z
+  .object({
+    contractVersion: z.literal(1),
+    state: z.literal('ready'),
+    operation: z.literal('save-class'),
+    year,
+    classId: id,
+    students: roster,
   })
   .strict();
 const saved = z
@@ -84,7 +106,13 @@ const failure = z
     ]),
   })
   .strict();
-export const previousCouncilResponseSchemaV1 = z.union([classes, students, saved, failure]);
+export const previousCouncilResponseSchemaV1 = z.union([
+  classes,
+  students,
+  saved,
+  savedClass,
+  failure,
+]);
 export type PreviousCouncilResponseV1 = z.infer<typeof previousCouncilResponseSchemaV1>;
 export type PreviousCouncilFailureV1 = z.infer<typeof failure>['state'];
 export type PreviousCouncilClassV1 = z.infer<typeof classes>['classes'][number];
@@ -97,7 +125,10 @@ export function previousCouncilResponseMatchesV1(
 ): boolean {
   if (response.state !== 'ready') return true;
   if (response.operation !== request.operation || response.year !== request.year) return false;
-  if (request.operation === 'students' && response.operation === 'students')
+  if (
+    (request.operation === 'students' && response.operation === 'students') ||
+    (request.operation === 'save-class' && response.operation === 'save-class')
+  )
     return response.classId === request.classId;
   if (request.operation === 'save' && response.operation === 'save')
     return response.studentId === request.studentId;

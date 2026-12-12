@@ -220,3 +220,11 @@ council_rules_1656:
   production_migration_versions: 0031=20261211133156, portal-0048=20261211133434, 0032=20261211134405
   merged: 0e6b4ebb (published 2026-12-11)
   real_use_validation: pending-responsible-after-publication
+registrations_layout_1670:
+  pull_request: 1670
+  decision: BN-DEC-070 (update of 2026-12-12)
+  screen: Banco de notas > Cadastros follows the Conselho page; classes and the open class's counts in a card at the right (on top on phone and tablet); the class as a card in the shape of the individual record, changing with the Conselho's pile effect; compact lines with the two marks in columns aligned to a head that stays in sight; "Todos" on each column writes the whole class, asking before it replaces or clears marks
+  files: src/features/gradebook/registrations/*, src/features/gradebook/shared/card-pile-v1.* (the pile effect, read by the Conselho too)
+  contracts_changed: registrations/previous-council-v1 (new operation save-class)
+  migrations: none
+  real_use_validation: pending-responsible-after-publication

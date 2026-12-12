@@ -1132,7 +1132,7 @@ body {
   }
 }
 
-/* Another class, as on the Centro (council-deck-v3.css): the cards on screen fall to the left one
+/* Another class, as on the Centro (shared/card-pile-v1.css): the cards on screen fall to the left one
    after the other, the one on top first (`--i`), and go; the new class's come in from the right the
    same way, the one on top last (`--n`: how many are behind it). */
 .ph-deck[data-leaving] {

@@ -163,6 +163,40 @@ async function saveV1(
   return saved;
 }
 
+/** Every active student of the class at once: the mark, or none with null. */
+async function saveClassV1(
+  db: GradebookPostgresTransactionV1,
+  request: Extract<PreviousCouncilRequestV1, { operation: 'save-class' }>,
+  actorId: string,
+  onChanged: () => void,
+): Promise<PreviousCouncilResponseV1> {
+  // Before writing: the class exists and is within the limit the answer can carry.
+  const before = await readStudentsV1(db, request.year, request.classId);
+  if (before.state !== 'ready') return before;
+  const value = request.value === null ? null : Number(request.value);
+  const changed = await db.executeNative<{ id: number }>(
+    `UPDATE gradebook.aluno
+    SET conselho_anterior=$1::integer::boolean,
+      conselho_anterior_por=CASE WHEN $1::integer IS NULL THEN NULL ELSE $2::uuid END
+    WHERE ano=$4 AND conselho_anterior IS DISTINCT FROM $1::integer::boolean
+      AND EXISTS (SELECT 1 FROM gradebook.vinculo v
+        WHERE v.aluno_id=gradebook.aluno.id AND v.ano=$4 AND v.turma_id=$3 AND ${ACTIVE_SQL_V1})
+    RETURNING id`,
+    [value, actorId, request.classId, request.year],
+  );
+  if (changed.rows.length > 0) {
+    // The Portal publishes again only the students whose mark changed.
+    await recordResetWriteV1(db, request.year, 'council', {
+      changed: true,
+      studentIds: changed.rows.map((row) => integer(row.id)),
+    });
+    onChanged();
+  }
+  const after = await readStudentsV1(db, request.year, request.classId);
+  if (after.state !== 'ready' || after.operation !== 'students') return after;
+  return { ...after, operation: 'save-class' };
+}
+
 export function createPreviousCouncilServiceV1(
   database: GradebookPostgresWritePortV1,
   actorId: string,
@@ -179,12 +213,15 @@ export function createPreviousCouncilServiceV1(
       const executeTransaction = () =>
         (database as Database).transaction(async (db) => {
           changed = false;
-          if (request.operation === 'save') {
+          if (request.operation === 'save' || request.operation === 'save-class') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);
-            return saveV1(db, request, actorId, () => {
+            const wrote = () => {
               changed = true;
-            });
+            };
+            return request.operation === 'save'
+              ? saveV1(db, request, actorId, wrote)
+              : saveClassV1(db, request, actorId, wrote);
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
           return request.operation === 'classes'

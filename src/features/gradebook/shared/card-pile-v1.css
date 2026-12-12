@@ -1,0 +1,86 @@
+/* A pile of cards that changes whole (Conselho, Cadastros): the card on top and the ones behind it
+   share one place. A pile leaving floats out of the flow, so the page under it does not move; each
+   pile is drawn whole, the one coming in over the ones leaving. */
+.card-pile {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-width: 0;
+  /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
+     had, not its stage's padding too. */
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+.card-pile[data-motion='leave'] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.card-pile > * {
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+
+/* Another class: the cards fall to the left one after the other, the one on top first (`--i`),
+   and go; the new class's come in from the right the same way, the one on top last (`--n`: how
+   many are behind it). Only transform and opacity move. */
+.card-pile[data-motion='leave'] > * {
+  animation: card-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i, 0) * 110ms) both;
+}
+
+.card-pile[data-motion='enter'] > * {
+  animation: card-pile-arrives 620ms cubic-bezier(0.15, 0.85, 0.3, 1)
+    calc(220ms + (var(--n, 0) - var(--i, 0)) * 110ms) both;
+}
+
+/* The white card while a class is read fades in place. */
+.card-pile[data-skeleton][data-motion='enter'] > * {
+  animation: card-pile-shows 220ms ease-out 160ms both;
+}
+
+.card-pile[data-skeleton][data-motion='leave'] > * {
+  animation: card-pile-hides 200ms ease-in both;
+}
+
+@keyframes card-pile-falls {
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    translate: -45% 22%;
+    rotate: -18deg;
+  }
+}
+
+@keyframes card-pile-arrives {
+  from {
+    opacity: 0;
+    translate: 45% -16%;
+    rotate: 18deg;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes card-pile-shows {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes card-pile-hides {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-pile > * {
+    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
+  }
+}

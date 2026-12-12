@@ -1,4 +1,5 @@
 import './council-v3.css';
+import '../shared/card-pile-v1.css';
 import './council-deck-v3.css';
 import {
   useEffect,
@@ -21,6 +22,7 @@ import {
 import { photoImageUrlV1 } from '../../../../shared/student-photos/catalog-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import { usePhotoMemoryV1 } from '../../student-photos/photo-memory-v1';
+import { CARD_PILE_SETTLE_MS_V1, cardPileStillV1 } from '../shared/card-pile-v1';
 import { readStudentDetailV1 } from './live/council-live-client-v1';
 import {
   FAILED_RESULTS_V3,
@@ -739,7 +741,7 @@ function PileV3({
   const leaving = motion === 'leave';
   return (
     <div
-      className="council-pile"
+      className="card-pile council-pile"
       data-motion={motion}
       aria-hidden={leaving || undefined}
       inert={leaving || held || undefined}
@@ -792,7 +794,13 @@ function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
       </td>
     ));
   return (
-    <div className="council-pile" data-motion={motion} data-skeleton aria-hidden="true" inert>
+    <div
+      className="card-pile council-pile"
+      data-motion={motion}
+      data-skeleton
+      aria-hidden="true"
+      inert
+    >
       <div className="council-deck__slot" style={{ '--i': 0 } as CardStyleV3}>
         <div className="council-card">
           <header className="council-card__header">
@@ -860,11 +868,6 @@ function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
   );
 }
 
-const reducedMotionV3 = () =>
-  typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Long enough for the last card of a pile to finish leaving or coming in. */
-const SETTLE_MS_V3 = 1200;
-
 type ViewV3 = {
   /** The class on screen, or `loading` while the first one is read. */
   readonly identity: string;
@@ -882,7 +885,7 @@ type ViewV3 = {
 function stepOfV3(before: PileDataV3, now: PileDataV3, cards: readonly LeavingCardV3[]) {
   const top = now.queue[now.position]!;
   const left = before.queue[before.position];
-  if (!left || reducedMotionV3()) return { step: null, cards: [] };
+  if (!left || cardPileStillV1()) return { step: null, cards: [] };
   const at = now.queue.findIndex((student) => student.id === left.id);
   const step: StepV3 = at < now.position ? 'next' : 'previous';
   return {
@@ -961,7 +964,7 @@ export function StudentDeckV3({
     cards: [],
   }));
   if (view.identity !== identity) {
-    const motion = !reducedMotionV3();
+    const motion = !cardPileStillV1();
     setView({
       identity,
       id: view.id + 1,
@@ -983,7 +986,7 @@ export function StudentDeckV3({
     if (!view.enter && !view.layers.length && !view.cards.length) return;
     const timer = setTimeout(
       () => setView((current) => ({ ...current, enter: false, layers: [], cards: [] })),
-      SETTLE_MS_V3,
+      CARD_PILE_SETTLE_MS_V1,
     );
     return () => clearTimeout(timer);
   }, [view]);

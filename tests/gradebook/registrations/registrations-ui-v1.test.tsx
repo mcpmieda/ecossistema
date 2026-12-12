@@ -19,7 +19,8 @@ vi.mock('../../../src/platform/gradebook-year-context', () => ({
   useGradebookYear: () => ({ year: 2026, epoch: 1, clearAuthorization: vi.fn() }),
 }));
 
-// Invented classes: 6A with nobody registered, 6B with everyone, 6C in part, 6D with nobody active.
+// Invented classes: 6A with nobody registered, 6B with everyone, 6C in part, 6D with nobody active
+// and 6E with three students, nobody registered.
 let marks: Record<number, boolean | null>;
 let roster: Record<number, number[]>;
 const NAMES: Record<number, string> = {
@@ -28,14 +29,20 @@ const NAMES: Record<number, string> = {
   3: 'ALUNO SINTETICO TRES',
   4: 'ALUNO SINTETICO QUATRO',
   5: 'ALUNO NOVO',
+  6: 'ALUNO SINTETICO SEIS',
+  7: 'ALUNO SINTETICO SETE',
+  8: 'ALUNO SINTETICO OITO',
 };
 const CLASSES = [
   [10, '6A', '6º ANO A'],
   [11, '6B', '6º ANO B'],
   [12, '6C', '6º ANO C'],
   [13, '6D', '6º ANO D'],
+  [14, '6E', '6º ANO E'],
 ] as const;
 let failSave = false;
+const students = (classId: number) =>
+  roster[classId]!.map((id) => ({ id, name: NAMES[id]!, value: marks[id]! }));
 function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
   if (request.operation === 'classes')
     return {
@@ -58,9 +65,20 @@ function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
       operation: 'students',
       year: 2026,
       classId: request.classId,
-      students: roster[request.classId]!.map((id) => ({ id, name: NAMES[id]!, value: marks[id]! })),
+      students: students(request.classId),
     };
   if (failSave) return { contractVersion: 1, state: 'unavailable' };
+  if (request.operation === 'save-class') {
+    for (const id of roster[request.classId]!) marks[id] = request.value;
+    return {
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'save-class',
+      year: 2026,
+      classId: request.classId,
+      students: students(request.classId),
+    };
+  }
   marks[request.studentId] = request.value;
   return {
     contractVersion: 1,
@@ -72,8 +90,8 @@ function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
   };
 }
 beforeEach(() => {
-  marks = { 1: null, 2: true, 3: false, 4: true };
-  roster = { 10: [1], 11: [2], 12: [3, 1], 13: [] };
+  marks = { 1: null, 2: true, 3: false, 4: true, 6: null, 7: null, 8: null };
+  roster = { 10: [1], 11: [2], 12: [3, 1], 13: [], 14: [6, 7, 8] };
   failSave = false;
   vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => answer(request));
 });
@@ -82,11 +100,22 @@ afterEach(() => {
   vi.mocked(requestRegistrationsV1).mockReset();
 });
 const classButton = (label: string) =>
-  screen.getAllByRole('button').find((item) => item.textContent === label)!;
-const coverage = () =>
-  CLASSES.map(([, label]) => [label, classButton(label).getAttribute('data-state')]);
+  screen
+    .getAllByRole('button')
+    .find((item) => item.querySelector('.class-button__label')?.textContent === label)!;
+/** How much of the class is registered, as its button shows it. */
+const coverageOf = (label: string) =>
+  classButton(label).querySelector('[data-coverage]')?.getAttribute('data-coverage') ?? null;
+const coverage = () => CLASSES.map(([, label]) => [label, coverageOf(label)]);
+const sent = (operation: PreviousCouncilRequestV1['operation']) =>
+  vi
+    .mocked(requestRegistrationsV1)
+    .mock.calls.map(([request]) => request)
+    .filter((request) => request.operation === operation);
+const all = (mark: 'Aprovado' | 'Não aprovado') =>
+  screen.getByRole('checkbox', { name: `Todos: ${mark} no conselho anterior` });
 
-it('colours each class by how much of it is registered, and says it aloud', async () => {
+it('shows on each class how much of it is registered, and says it aloud', async () => {
   render(<RegistrationsPageV1 />);
   await waitFor(() => expect(classButton('6A')).toBeTruthy());
   expect(coverage()).toEqual([
@@ -94,19 +123,38 @@ it('colours each class by how much of it is registered, and says it aloud', asyn
     ['6B', 'complete'],
     ['6C', 'partial'],
     ['6D', null],
+    ['6E', 'none'],
   ]);
+  // Who is still without a mark, in a number; nothing but the check once nobody is.
+  expect(classButton('6E').textContent).toBe('6E3');
+  expect(classButton('6B').textContent).toBe('6B');
   expect(classButton('6C').getAttribute('aria-label')).toBe('6C, 6º ANO C: 1 de 2 cadastrados');
 });
 
-it('marks a student, clears the mark by pressing it again, and moves the colour along', async () => {
+it('opens the class as a card, with its counts beside the classes', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6C')).toBeTruthy());
+  expect(screen.getByText('Escolha uma turma para abrir os cadastros')).toBeTruthy();
+  await user.click(classButton('6C'));
+  const card = await screen.findByRole('article', { name: '6º ANO C' });
+  expect(within(card).getByText('1 de 2 cadastrados')).toBeTruthy();
+  expect(within(card).getByText('2 alunos')).toBeTruthy();
+  expect(card.getAttribute('data-coverage')).toBe('partial');
+  expect(screen.getByRole('group', { name: 'Resumo da turma' }).textContent).toBe(
+    '2alunos0aprovados1não aprovado1sem cadastro',
+  );
+});
+
+it('marks a student, clears the mark by pressing it again, and moves the count along', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
   await waitFor(() => expect(classButton('6C')).toBeTruthy());
   await user.click(classButton('6C'));
   const group = await screen.findByLabelText('Conselho anterior: ALUNO SINTETICO UM');
   await user.click(within(group).getByRole('radio', { name: 'Aprovado no conselho anterior' }));
-  await waitFor(() => expect(classButton('6C').getAttribute('data-state')).toBe('complete'));
-  expect(vi.mocked(requestRegistrationsV1).mock.calls.map(([request]) => request)).toContainEqual({
+  await waitFor(() => expect(coverageOf('6C')).toBe('complete'));
+  expect(sent('save')).toContainEqual({
     contractVersion: 1,
     operation: 'save',
     year: 2026,
@@ -116,18 +164,18 @@ it('marks a student, clears the mark by pressing it again, and moves the colour 
   // Pressing the marked one again clears it: no mark at all.
   await user.click(within(group).getByRole('radio', { name: 'Aprovado no conselho anterior' }));
   await waitFor(() => expect(marks[1]).toBeNull());
-  await waitFor(() => expect(classButton('6C').getAttribute('data-state')).toBe('partial'));
+  await waitFor(() => expect(coverageOf('6C')).toBe('partial'));
 });
 
 it('turns a complete class yellow when a new student comes in', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
-  await waitFor(() => expect(classButton('6B').getAttribute('data-state')).toBe('complete'));
+  await waitFor(() => expect(coverageOf('6B')).toBe('complete'));
   roster = { ...roster, 11: [2, 5] };
   marks[5] = null;
   // Any reading after the Relação brought the student: here, choosing the class.
   await user.click(classButton('6B'));
-  await waitFor(() => expect(classButton('6B').getAttribute('data-state')).toBe('partial'));
+  await waitFor(() => expect(coverageOf('6B')).toBe('partial'));
 });
 
 it('puts the mark back and offers to try again when it could not be saved', async () => {
@@ -141,9 +189,86 @@ it('puts the mark back and offers to try again when it could not be saved', asyn
   expect(await screen.findByText('Não foi possível salvar.')).toBeTruthy();
   const no = within(group).getByRole('radio', { name: 'Não aprovado no conselho anterior' });
   expect(no.getAttribute('aria-checked')).toBe('false');
-  expect(classButton('6A').getAttribute('data-state')).toBe('none');
+  expect(coverageOf('6A')).toBe('none');
   failSave = false;
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(marks[1]).toBe(false));
-  await waitFor(() => expect(classButton('6A').getAttribute('data-state')).toBe('complete'));
+  await waitFor(() => expect(coverageOf('6A')).toBe('complete'));
+});
+
+it('marks the whole class at once from the head of a column, without asking when nothing is lost', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6E')).toBeTruthy());
+  await user.click(classButton('6E'));
+  await screen.findByRole('article', { name: '6º ANO E' });
+  expect((all('Aprovado') as HTMLInputElement).checked).toBe(false);
+  await user.click(all('Aprovado'));
+  await waitFor(() => expect(coverageOf('6E')).toBe('complete'));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  // One write for the class, not one for each student.
+  expect(sent('save-class')).toEqual([
+    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 14, value: true },
+  ]);
+  expect(sent('save')).toEqual([]);
+  expect([marks[6], marks[7], marks[8]]).toEqual([true, true, true]);
+  expect((all('Aprovado') as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText('3 de 3 cadastrados')).toBeTruthy();
+});
+
+it('asks before the whole class changes marks it already has, and leaves them when cancelled', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6C')).toBeTruthy());
+  await user.click(classButton('6C'));
+  await screen.findByRole('article', { name: '6º ANO C' });
+  // One student is in the other column: marking all would change that mark.
+  await user.click(all('Aprovado'));
+  const asked = await screen.findByRole('alertdialog');
+  expect(within(asked).getByText('Trocar a marcação de 1 aluno?')).toBeTruthy();
+  await user.click(within(asked).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(sent('save-class')).toEqual([]);
+  expect(marks[3]).toBe(false);
+  await user.click(all('Aprovado'));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Marcar todos' }),
+  );
+  await waitFor(() => expect([marks[3], marks[1]]).toEqual([true, true]));
+  await waitFor(() => expect(coverageOf('6C')).toBe('complete'));
+});
+
+it('clears the whole class by pressing a full column, only after asking', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6B')).toBeTruthy());
+  await user.click(classButton('6B'));
+  await screen.findByRole('article', { name: '6º ANO B' });
+  expect((all('Aprovado') as HTMLInputElement).checked).toBe(true);
+  await user.click(all('Aprovado'));
+  const asked = await screen.findByRole('alertdialog');
+  expect(within(asked).getByText('Limpar a marcação de 1 aluno?')).toBeTruthy();
+  await user.click(within(asked).getByRole('button', { name: 'Limpar' }));
+  await waitFor(() => expect(marks[2]).toBeNull());
+  expect(sent('save-class')).toEqual([
+    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 11, value: null },
+  ]);
+  await waitFor(() => expect(coverageOf('6B')).toBe('none'));
+});
+
+it('keeps the class as it was and offers to try again when the whole class could not be saved', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6E')).toBeTruthy());
+  await user.click(classButton('6E'));
+  await screen.findByRole('article', { name: '6º ANO E' });
+  failSave = true;
+  await user.click(all('Não aprovado'));
+  expect(await screen.findByText('Não foi possível salvar.')).toBeTruthy();
+  expect(coverageOf('6E')).toBe('none');
+  expect((all('Não aprovado') as HTMLInputElement).checked).toBe(false);
+  failSave = false;
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect([marks[6], marks[7], marks[8]]).toEqual([false, false, false]));
+  await waitFor(() => expect(coverageOf('6E')).toBe('complete'));
 });
