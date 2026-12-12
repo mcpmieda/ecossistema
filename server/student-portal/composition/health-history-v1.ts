@@ -27,7 +27,11 @@ export async function portalHistoryRpcV1(
     return emptyPortalHistoryV1('unavailable');
   }
 }
-/** Reuses the existing minute cron, but adds work only at five-minute boundaries. */
+/**
+ * Reuses the existing minute cron, but adds work only at five-minute boundaries. This write is also
+ * what keeps the Supabase Free project active on school holidays, when nothing else reaches the
+ * database: keep it independent of serving and of the school calendar (SYSTEM_HEALTH_969_V1.md).
+ */
 export async function portalHistoryScheduledV1(
   env: PortalCompositionEnvV1,
   scheduledTime: number,
