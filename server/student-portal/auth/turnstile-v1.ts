@@ -48,17 +48,16 @@ export class TurnstileVerifierV1 implements RiskVerifierV1 {
     const timer = setTimeout(() => controller.abort(), 5000);
     let status = 0;
     try {
-      const response = await this.fetcher(
-        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-        {
-          // Workers rejects redirect=error before the subrequest. Manual mode
-          // prevents the secret from following a redirect; a 3xx stays fail-closed below.
-          method: 'POST',
-          redirect: 'manual',
-          signal: controller.signal,
-          body: new URLSearchParams({ secret: this.secret, response: token }),
-        },
-      );
+      // Workerd refuses its global fetch called through an object (Illegal invocation).
+      const fetcher = this.fetcher;
+      const response = await fetcher('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        // Workers rejects redirect=error before the subrequest. Manual mode
+        // prevents the secret from following a redirect; a 3xx stays fail-closed below.
+        method: 'POST',
+        redirect: 'manual',
+        signal: controller.signal,
+        body: new URLSearchParams({ secret: this.secret, response: token }),
+      });
       status = response.status;
       if (status !== 200 && status !== 400) {
         this.emit({

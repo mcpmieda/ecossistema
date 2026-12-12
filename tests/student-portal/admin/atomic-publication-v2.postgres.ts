@@ -217,6 +217,7 @@ beforeAll(async () => {
     '0031_school_bells_parada_v1.sql',
     '0032_incident_policy_v1.sql',
     '0037_publication_prune_class_capture_trigger_v1.sql',
+    '0049_publication_prune_batches_v1.sql',
   ])
     await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
       prepare: false,
@@ -599,6 +600,50 @@ it('prunes unreachable editions and keeps the approved and the newest ones', asy
   expect(await prune()).toBe(0);
   await release(READ_SCHOOL_V2, 'publish-update');
   expect(await score()).toMatchObject({ value: 8.3 });
+});
+// 11/12/2026: one statement removed the whole backlog under the Worker's 5 s limit; after one
+// night that did not fit, no pruning completed for weeks (24 463 editions, 136 MB).
+it('removes a backlog in bounded batches, the oldest first, until nothing unreachable is left', async () => {
+  // The released edition comes 1 500 revisions after the one before it: the gap takes the backlog.
+  await preparedChange(8100, 1500);
+  await release();
+  await preparedChange(8200);
+  const released = Number(
+    (
+      await owner.unsafe(
+        `SELECT revision FROM student_portal.publication_source_v2 WHERE student_id=746001
+        ORDER BY revision DESC OFFSET 1 LIMIT 1`,
+      )
+    )[0]!.revision,
+  );
+  // Older than every edition a target can reach: 1 200 copies right below the released one.
+  await owner.unsafe(
+    `INSERT INTO student_portal.publication_source_v2
+      (academic_year,student_id,generation,revision,class_id,payload_json,period_mask,prepared_at)
+    SELECT b.academic_year,b.student_id,b.generation,b.revision-n,b.class_id,b.payload_json,
+      b.period_mask,b.prepared_at
+    FROM student_portal.publication_source_v2 b CROSS JOIN generate_series(1,1200) n
+    WHERE b.student_id=746001 AND b.revision=$1::numeric`,
+    [released],
+  );
+  const backlog = async () => {
+    const [row] = await owner.unsafe(
+      `SELECT count(*)::int AS left, min(revision) AS lowest FROM student_portal.publication_source_v2
+      WHERE student_id=746001 AND revision<$1::numeric AND revision>=$1::numeric-1200`,
+      [released],
+    );
+    return { left: Number(row!.left), lowest: Number(row!.lowest) };
+  };
+  expect(await prune()).toBe(500);
+  // The oldest went first: what is left of the backlog is its newest part, with no hole.
+  const afterFirst = await backlog();
+  expect(afterFirst.left).toBeGreaterThanOrEqual(700);
+  expect(afterFirst.lowest).toBe(released - afterFirst.left);
+  expect(await prune()).toBe(500);
+  expect(await prune()).toBeGreaterThan(0);
+  expect(await prune()).toBe(0);
+  expect((await backlog()).left).toBe(0);
+  expect(await score()).toMatchObject({ value: 8.1 });
 });
 it('keeps the frozen automatic edition after auto-update is turned off when pruning', async () => {
   await release();

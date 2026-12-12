@@ -153,6 +153,7 @@ native('frequency V2 complete native migration stack', () => {
               '0013_scheduled_retention_now_v2.sql',
               '0016_scheduled_retention_session_v2.sql',
               '0022_scheduled_retention_states_v2.sql',
+              '0023_cron_history_every_job_v2.sql',
             ].includes(f),
         )
         .sort()
