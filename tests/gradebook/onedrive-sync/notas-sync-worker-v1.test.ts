@@ -805,3 +805,74 @@ describe('a coordinator that never kept its drive (the first panel kept it only 
     }
   });
 });
+
+describe('e-mail to the school when the OneDrive stops being read', () => {
+  /** A real coordinator over an in-memory `meta` table; events only keep their kind. */
+  const coordinator = (email: { send: ReturnType<typeof vi.fn> }) => {
+    const meta = new Map<string, string>();
+    const events: string[] = [];
+    const exec = (query: string, ...args: unknown[]) => {
+      const rows: Array<{ value: string }> = [];
+      if (query.startsWith('SELECT value FROM meta')) {
+        const value = meta.get(String(args[0]));
+        if (value !== undefined) rows.push({ value });
+      } else if (query.startsWith('INSERT INTO meta')) meta.set(String(args[0]), String(args[1]));
+      else if (query.startsWith('INSERT INTO events')) events.push(String(args[1]));
+      return { toArray: () => rows };
+    };
+    const instance = new NotasSyncCoordinatorV1(
+      { storage: { sql: { exec } } } as unknown as DurableObjectState,
+      { ALERT_EMAIL: email } as unknown as ConstructorParameters<typeof NotasSyncCoordinatorV1>[1],
+    );
+    const set = (key: string, value: unknown) => meta.set(key, JSON.stringify(value));
+    set('settings', { enabled: true, paused: false });
+    set('sources', { s: { itemId: 's', kind: 'folder', path: 'Sintética', year: 2026 } });
+    const notice = (now: number) =>
+      (instance as unknown as { noticeStale(now: number): Promise<void> }).noticeStale(now);
+    return { notice, set, events, meta };
+  };
+  const hour = 60 * 60_000;
+  const start = Date.UTC(2026, 11, 20, 12, 0);
+
+  it('sends one notice after 6 hours without reading, none more, and one when it reads again', async () => {
+    const email = { send: vi.fn(async (_message: unknown) => ({ messageId: 'synthetic' })) };
+    const { notice, set, events } = coordinator(email);
+    set('lastDeltaAt', start);
+    await notice(start + 5 * hour);
+    expect(email.send).not.toHaveBeenCalled();
+    await notice(start + 7 * hour);
+    await notice(start + 7 * hour + 60_000);
+    await notice(start + 20 * hour);
+    expect(email.send).toHaveBeenCalledTimes(1);
+    expect(email.send.mock.calls[0]![0]).toMatchObject({
+      to: 'secretaria@escolaieda.com',
+      subject: 'Aviso do sistema: as planilhas de notas não estão sendo lidas',
+    });
+    set('lastDeltaAt', start + 21 * hour);
+    await notice(start + 21 * hour);
+    await notice(start + 21 * hour + 60_000);
+    expect(email.send).toHaveBeenCalledTimes(2);
+    expect(email.send.mock.calls[1]![0]).toMatchObject({
+      subject: 'Aviso do sistema: as planilhas de notas voltaram a ser lidas',
+    });
+    expect(events).toEqual(['stale-notice', 'stale-notice-back']);
+  });
+
+  it('after a failed send, waits an hour before trying again instead of every minute', async () => {
+    const email = {
+      send: vi.fn(async (_message: unknown) => Promise.reject(new Error('synthetic'))),
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { notice, set } = coordinator(email);
+      set('lastDeltaAt', start);
+      await notice(start + 7 * hour);
+      await notice(start + 7 * hour + 30 * 60_000);
+      expect(email.send).toHaveBeenCalledTimes(1);
+      await notice(start + 8 * hour + 60_000);
+      expect(email.send).toHaveBeenCalledTimes(2);
+    } finally {
+      error.mockRestore();
+    }
+  });
+});

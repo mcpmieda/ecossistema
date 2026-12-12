@@ -1,4 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
+import {
+  schoolClockV1,
+  sendAlertEmailV1,
+  type AlertEmailBindingV1,
+} from '../../platform/alert-email-v1';
 import type {
   OneDriveSyncActorV1,
   OneDriveSyncCommandV1,
@@ -57,6 +62,7 @@ import {
   nextWakeV1,
   editPollUntilV1,
   safetyDeltaIntervalMsV1,
+  syncStaleNoticeV1,
   filesByRecentArrivalV1,
   observeFileV1,
   placeFileV1,
@@ -157,6 +163,8 @@ export interface SyncCoordinatorEnvV1 extends GraphAppEnvV1 {
   PORTAL_SCHEDULER?: { pollWindow?(day: string): Promise<SchoolDayWindowV1 | null> };
   /** The deployed version this code belongs to (binding `CF_VERSION_METADATA`). */
   CF_VERSION_METADATA?: CodeVersionV1;
+  /** Notices to the school's mailbox (restricted sender and recipient). */
+  ALERT_EMAIL?: AlertEmailBindingV1;
 }
 
 export type SyncControlV1 = OneDriveSyncCommandV1;
@@ -395,6 +403,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     }
     if (!this.settings().enabled) return;
     const now = Date.now();
+    await this.noticeStale(now);
     const webhookActive = this.meta<{ id: string } | null>('subscription', null) !== null;
     const lastDelta = this.meta<number | null>('lastDeltaAt', null);
     const interval = webhookActive
@@ -420,6 +429,47 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     )
       await this.wakeAt(now);
     else await this.scheduleNext();
+  }
+
+  /** E-mails the school once when the OneDrive stops being read and once when it is read again. */
+  private async noticeStale(now: number): Promise<void> {
+    const lastDeltaAt = this.meta<number | null>('lastDeltaAt', null);
+    const notice = syncStaleNoticeV1({
+      paused: this.settings().paused,
+      hasSources: Object.keys(this.sources()).length > 0,
+      lastDeltaAt,
+      noticedAt: this.meta<number | null>('staleNoticedAt', null),
+      now,
+    });
+    if (notice === null || lastDeltaAt === null) return;
+    // A send that failed (or no binding) waits an hour before the next try, not one minute.
+    const failedAt = this.meta<number | null>('staleNoticeFailedAt', null);
+    if (failedAt !== null && now - failedAt < 60 * 60_000) return;
+    const sent =
+      notice === 'stale'
+        ? await sendAlertEmailV1(
+            this.env.ALERT_EMAIL,
+            'Aviso do sistema: as planilhas de notas não estão sendo lidas',
+            [
+              `Desde ${schoolClockV1(lastDeltaAt)}, o sistema não consegue ler o OneDrive da secretaria. Enquanto isso durar, as notas lançadas nas planilhas dos professores não chegam ao sistema.`,
+              '',
+              'No ADM: Banco de notas > Importação > OneDrive.',
+              '',
+              'Você recebe outro e-mail quando a leitura voltar.',
+            ].join('\n'),
+          )
+        : await sendAlertEmailV1(
+            this.env.ALERT_EMAIL,
+            'Aviso do sistema: as planilhas de notas voltaram a ser lidas',
+            `O sistema voltou a ler o OneDrive da secretaria em ${schoolClockV1(lastDeltaAt)}.`,
+          );
+    if (!sent) {
+      this.setMeta('staleNoticeFailedAt', now);
+      return;
+    }
+    this.setMeta('staleNoticeFailedAt', null);
+    this.setMeta('staleNoticedAt', notice === 'stale' ? now : null);
+    this.event(notice === 'stale' ? 'stale-notice' : 'stale-notice-back', {});
   }
 
   async control(command: SyncControlV1, actor: OneDriveSyncActorV1): Promise<SyncStatusV1> {

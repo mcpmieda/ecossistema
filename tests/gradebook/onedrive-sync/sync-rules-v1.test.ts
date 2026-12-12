@@ -24,6 +24,8 @@ import {
   pollWindowV1,
   safetyDeltaIntervalMsV1,
   schoolDayOfV1,
+  SYNC_STALE_NOTICE_MS_V1,
+  syncStaleNoticeV1,
 } from '../../../server/gradebook/onedrive-sync/sync-rules-v1';
 
 const on = { ...DEFAULT_SYNC_SETTINGS_V1, enabled: true };
@@ -277,5 +279,38 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
       startsAt: at('2026-11-16T06:30:00-03:00'),
       endsAt: at('2026-11-16T19:00:00-03:00'),
     });
+  });
+});
+
+describe('e-mail when the OneDrive stops being read', () => {
+  const hour = 60 * 60_000;
+  const base = { paused: false, hasSources: true, lastDeltaAt: 0, noticedAt: null, now: 0 };
+
+  it('reports once after 6 hours without a successful look, never before', () => {
+    expect(syncStaleNoticeV1({ ...base, now: SYNC_STALE_NOTICE_MS_V1 })).toBeNull();
+    expect(syncStaleNoticeV1({ ...base, now: SYNC_STALE_NOTICE_MS_V1 + 1 })).toBe('stale');
+    // Already reported: no repeat while it lasts.
+    expect(syncStaleNoticeV1({ ...base, noticedAt: 7 * hour, now: 30 * hour })).toBeNull();
+  });
+
+  it('reports the return once, only when the OneDrive was read after the notice', () => {
+    expect(
+      syncStaleNoticeV1({ ...base, lastDeltaAt: 8 * hour, noticedAt: 7 * hour, now: 8 * hour }),
+    ).toBe('back');
+    expect(
+      syncStaleNoticeV1({ ...base, lastDeltaAt: 0, noticedAt: 7 * hour, now: 7 * hour }),
+    ).toBeNull();
+  });
+
+  it('says nothing when the operator paused it, chose no source, or it never read', () => {
+    const late = { ...base, now: 30 * hour };
+    expect(syncStaleNoticeV1({ ...late, paused: true })).toBeNull();
+    expect(syncStaleNoticeV1({ ...late, hasSources: false })).toBeNull();
+    expect(syncStaleNoticeV1({ ...late, lastDeltaAt: null })).toBeNull();
+  });
+
+  it('6 hours is beyond the slowest safety look, so a quiet holiday is never reported', () => {
+    const holiday = { schoolDay: false } as Parameters<typeof safetyDeltaIntervalMsV1>[0];
+    expect(SYNC_STALE_NOTICE_MS_V1).toBeGreaterThan(3 * safetyDeltaIntervalMsV1(holiday));
   });
 });

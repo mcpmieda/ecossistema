@@ -131,6 +131,8 @@ const EVENT_TEXTS_V1 = new Map<string, (detail: EventDetailV1) => string>([
   ['source-listing', (detail) => `fontes listadas (${String(detail.files)} arquivos)`],
   ['webhook-error', () => 'não foi possível ativar o aviso da Graph; conferência a cada minuto'],
   ['breaker-open', () => 'disjuntor: leitura pausada por 15 minutos após falhas seguidas'],
+  ['stale-notice', () => 'aviso por e-mail: OneDrive sem leitura há 6 horas'],
+  ['stale-notice-back', () => 'aviso por e-mail: leitura do OneDrive voltou'],
   ['graph-error', () => 'falha ao consultar o OneDrive'],
   ['full-check', (detail) => `conferência completa da pasta (${String(detail.files)} arquivos)`],
   [

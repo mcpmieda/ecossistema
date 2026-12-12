@@ -12,7 +12,12 @@ import {
   portalHistoryRpcV1,
   portalHistoryScheduledV1,
 } from '../../server/student-portal/composition/health-history-v1';
-import { portalSchedulerLateV1 } from '../../server/student-portal/observability/health-history-v1';
+import {
+  portalSchedulerWatchV1,
+  type PortalSchedulerWatchV1,
+} from '../../server/student-portal/observability/health-history-v1';
+import { noticePortalSchedulerV1 } from '../../server/student-portal/composition/scheduler-notice-v1';
+import type { AlertEmailBindingV1 } from '../../server/platform/alert-email-v1';
 import {
   portalSignalsRpcV1,
   portalSignalsScheduledV1,
@@ -33,6 +38,8 @@ type PortalEnvV1 = PortalWorkerEnv &
   PortalCompositionEnvV1 & {
     /** 'notas-onedrive-sync': that Worker runs the minute's work next to the database; the cron here rests. */
     readonly PORTAL_SCHEDULER?: string;
+    /** Notices to the school's mailbox (production only; restricted sender and recipient). */
+    readonly ALERT_EMAIL?: AlertEmailBindingV1;
   };
 
 /** The minute's scheduled work (retention, live outbox, health history, signals and seal totals). */
@@ -149,14 +156,15 @@ export class PortalSchedulerEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
 
 /**
  * Safety net for the minute run by notas-onedrive-sync: every 5 minutes the Portal's own cron looks
- * at the last health sample that run writes (portalSchedulerLateV1); when it is older than 12
- * minutes (that Worker stopped, lost its binding or slowed its cron), the cron here runs the minute.
+ * at the last health samples that run writes (portalSchedulerWatchV1); when the last is older than
+ * 12 minutes (that Worker stopped, lost its binding or slowed its cron), the cron here runs the
+ * minute. An unreadable database counts as late, with nothing to report by e-mail.
  */
-async function schedulerStalledV1(env: PortalEnvV1): Promise<boolean> {
+async function schedulerWatchV1(env: PortalEnvV1): Promise<PortalSchedulerWatchV1> {
   try {
-    return await portalDatabaseV1(env, 'cleanup', portalSchedulerLateV1);
+    return await portalDatabaseV1(env, 'cleanup', portalSchedulerWatchV1);
   } catch {
-    return true;
+    return { late: true, minutesSinceLast: null, minutesBetweenLastTwo: null };
   }
 }
 // No admin RPC on the default/self capability. Population remains an explicit, separate operation.
@@ -165,7 +173,9 @@ export default {
   async scheduled(controller, env) {
     if (env.PORTAL_SCHEDULER === 'notas-onedrive-sync') {
       // This cron runs every 5 min (2-59/5) only as the safety net of the minute run by notas-onedrive-sync.
-      if (!(await schedulerStalledV1(env))) return;
+      const watch = await schedulerWatchV1(env);
+      await noticePortalSchedulerV1(env.ALERT_EMAIL, watch, Date.now());
+      if (!watch.late) return;
       console.error(JSON.stringify({ event: 'portal-scheduler-fallback' }));
       // The work due at the last multiple of 5 min: the health sample, the signals, the cleanups and
       // the midnight pruning all run on those minutes, never on the 2nd/7th.
