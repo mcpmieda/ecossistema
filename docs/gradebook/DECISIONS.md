@@ -1226,9 +1226,11 @@ permissão e o efeito da marcação não mudam; muda a tela e entra uma operaç�
   enquanto a lista desce.
 - **Turma inteira:** o botão "Marcar todos" no topo de cada coluna marca a turma numa só gravação;
   os poucos que diferem são marcados depois, um a um, do outro lado. Pergunta antes quando
-  trocaria marcas já feitas na outra coluna e fica desligado quando a coluna já está toda marcada.
-  (Segundo pedido do responsável em 12/12/2026: na #1670 era uma caixa "Todos", que também
-  limpava a coluna; limpar continua sendo aluno a aluno.)
+  trocaria marcas já feitas na outra coluna. Com a turma inteira já naquela coluna, o mesmo botão
+  vira "Desmarcar todos" e limpa a turma sem perguntar: como todos tinham a mesma marca, um
+  toque em "Marcar todos" devolve tudo. (Pedidos do responsável em 12/12/2026: na #1670 era uma
+  caixa "Todos"; na #1671 virou o botão, que ficava desligado com a coluna cheia; o "Desmarcar
+  todos" veio em seguida.)
 - **Linha do aluno:** verde quando aprovado e vermelha quando não aprovado, com a marca na mesma
   cor (mesmo pedido).
 - **Cor da turma:** verde, amarelo e vermelho continuam com o mesmo significado, agora na contagem
