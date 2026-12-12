@@ -228,3 +228,10 @@ registrations_layout_1670:
   contracts_changed: registrations/previous-council-v1 (new operation save-class)
   migrations: none
   real_use_validation: pending-responsible-after-publication
+registrations_mark_all_1671:
+  pull_request: 1671
+  decision: BN-DEC-070 (update of 2026-12-12, second request of the same day)
+  screen: Banco de notas > Cadastros; the "Todos" box of each column became a "Marcar todos" button that only marks (off once the whole column has the mark; still asks before it changes marks of the other column; clearing stays student by student); a student's line is green once approved and red once not approved, with its mark in the same colour
+  contracts_changed: none
+  migrations: none
+  real_use_validation: pending-responsible-after-publication
