@@ -78,8 +78,6 @@
         { "name": "PORTAL_UNKNOWN_PEER", "namespace_id": "3101260", "simple": { "limit": 20000, "period": 60 } },
         { "name": "COUNCIL_JOIN", "namespace_id": "3101261", "simple": { "limit": 60, "period": 60 } }
       ],
-      // Notices to the school's mailbox when the minute run by notas-onedrive-sync stops (Email
-      // Service, sending subdomain avisos.escolaieda.com): only this sender and verified recipient.
       "send_email": [
         {
           "name": "ALERT_EMAIL",
