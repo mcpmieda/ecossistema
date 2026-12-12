@@ -10,7 +10,7 @@ import {
   type GradebookPostgresDatabaseV1,
   type GradebookPostgresScalarV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { assertDisposableRecoveryTargetV2 } from '../../../server/gradebook/recovery/logical-backup-recovery-v2';
+import { assertDisposableRecoveryTargetV2 } from '../../../server/gradebook/recovery/disposable-recovery-target-v2';
 import type {
   RelationalCouncilRequestV3,
   RelationalCouncilResponseV3,

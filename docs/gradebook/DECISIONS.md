@@ -1210,3 +1210,8 @@ novo), `council/relational-council-v3` (códigos `above-limit` e `previous-counc
   ler cópias antigas.
 - Nome do resultado e texto do Portal são os provisórios da especificação ([DECIDIR] com o
   responsável).
+
+**Atualização (11/12/2026, decisão 7.5 do responsável na PR #1660).** O ensaio de restauração do
+backup lógico da #662 saiu ("pode apagar esse ensaio"), com a lista de tabelas dele. O nome
+`conselho_anterior_historico` fica só no catálogo de recuperação
+(`server/gradebook/recovery/current-gradebook-schema-v1.ts`).

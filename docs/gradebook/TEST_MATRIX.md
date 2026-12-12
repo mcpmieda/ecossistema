@@ -203,13 +203,11 @@ Linhas revistas em 23/11/2026 pela BN-DEC-049 (#1558). Descrevem o comportamento
 - `F1-658-008`: testes direcionados, `npm run verify`, CI do head, revisão, merge/deploy e smoke somente leitura seguem BN-DEC-023; validação visual conjunta continua separada.
 - `F1-658-009`: a Auditoria persistida retém somente `blocking-error` e `above-maximum`; warnings técnicos/esperados permanecem fora do snapshot corrente sem enfraquecer a validação/preflight da importação.
 
-## F14-662 — Recuperação lógica e contenção PostgreSQL
+## F14-662 — Contenção PostgreSQL em alvo descartável
 
-- `F14-662-001`: parser aceita somente envelope/catálogo/conjunto exatos do backup V2 e nunca publica payloads em falhas.
-- `F14-662-002`: alvo precisa ser loopback, vazio e nomeado `gradebook_recovery_*`; utilitário não contém DROP nem login/senha.
-- `F14-662-003`: plano aplica `0001`, grants, `0003`, `0004`, `0005`; `0002`, já incorporada à baseline reconstruída, não é reaplicada.
-- `F14-662-004`: restore local confere 28 relações/120.879 linhas e 12 sequences, preservando IDs, binários, JSON, nulos e timestamps.
-- `F14-662-005`: postflight confere catálogo 29/227/203/62/51, quatro funções, três triggers, FKs válidas, `PUBLIC` zero, 2026 único e zero boletins inventados.
+O ensaio de restauração do backup lógico V2 (`F14-662-001` e `F14-662-003` a `005`) saiu em 11/12/2026 (decisão 7.5 da PR #1660).
+
+- `F14-662-002`: o alvo precisa ser loopback e nomeado `gradebook_recovery_*` (`disposable-recovery-target-v2`).
 - `F14-662-006`: banco recuperado serve turmas, comparação T2×T1, Auditoria e Conselho.
 - `F14-662-007`: duas conexões provam espera no advisory lock e último snapshot de diagnósticos completo, sem mistura.
 - `F14-662-008`: falha intencional após DELETE reverte a transação e preserva o conjunto diagnóstico anterior.
