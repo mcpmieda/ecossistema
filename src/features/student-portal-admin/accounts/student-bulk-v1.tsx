@@ -294,7 +294,7 @@ export function StudentBulkV1({
       controller.current = null;
     };
   }, [client]);
-  // A run that stops with new writes asks the list to read again: automatic reads are paused.
+  // A run that stops with new writes asks the list to read again: no change is read by itself.
   const stopped = ['paused', 'unknown', 'done'].includes(state.phase);
   const written = state.items.filter((item) => item.result === 'committed').length;
   useEffect(() => {

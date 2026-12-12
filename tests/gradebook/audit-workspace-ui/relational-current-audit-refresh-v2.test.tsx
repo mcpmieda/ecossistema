@@ -3,7 +3,6 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RelationalCurrentAuditPageV2 } from '../../../src/features/gradebook/audit-workspace/relational-current-audit-page-v2';
 import { listGradebookImportDiagnosticsAuditV1 } from '../../../src/features/gradebook/import/import-diagnostics-client-v1';
-import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
 import { mockSecureJitterV1 } from '../../live-data/secure-jitter-fixture';
 
 vi.mock('../../../src/platform/gradebook-year-context', () => ({
@@ -58,11 +57,7 @@ it('reads every page and shows one tab per problem with its count', async () => 
     ...Array.from({ length: 230 }, (_, index) => ({ ...finding, id: index + 1, key: `k${index}` })),
     { ...finding, id: 999, key: 'w', severity: 'warning', code: 'grade-without-student' },
   ]);
-  render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <RelationalCurrentAuditPageV2 />
-    </LiveRefreshAutomaticV1Provider>,
-  );
+  render(<RelationalCurrentAuditPageV2 />);
   await advance(50);
   expect(vi.mocked(listGradebookImportDiagnosticsAuditV1)).toHaveBeenCalledTimes(2);
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
@@ -73,11 +68,7 @@ it('reads every page and shows one tab per problem with its count', async () => 
 
 it('a background read keeps the list and refreshes it in place', async () => {
   serve([finding]);
-  render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <RelationalCurrentAuditPageV2 />
-    </LiveRefreshAutomaticV1Provider>,
-  );
+  render(<RelationalCurrentAuditPageV2 />);
   await advance(50);
   expect(screen.getAllByRole('tab')).toHaveLength(1);
   serve([]);

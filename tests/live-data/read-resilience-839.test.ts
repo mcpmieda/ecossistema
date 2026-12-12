@@ -8,10 +8,8 @@ import {
 } from '../../src/shared/live-data/live-refresh-v1';
 import { routeLoadFailureV1 } from '../../src/shared/live-data/route-load-failure-v1';
 
-// Automatic mode: cadence and notices. The ADM keeps it off (ADMIN_AUTOMATIC_READS_V1).
-const automatic = () => true;
-
 const disposers: Array<() => void> = [];
+const windowReturns = () => window.dispatchEvent(new Event('focus'));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-09-17T15:54:00Z'));
@@ -25,38 +23,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('limits heavy polling to two minutes but keeps committed-change invalidation', async () => {
-  const refresh = vi.fn(async () => true);
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['gradebook'],
-      refresh,
-      intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
-    }),
-  );
-  await vi.advanceTimersByTimeAsync(119_999);
-  expect(refresh).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(1);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  notifyLiveChangeV1('gradebook');
-  await vi.advanceTimersByTimeAsync(2_000);
-  expect(refresh).toHaveBeenCalledTimes(2);
-});
-
-it('preserves the default cadence for interactive readers', async () => {
-  const refresh = vi.fn(async () => undefined);
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['portal'],
-      refresh,
-    }),
-  );
-  await vi.advanceTimersByTimeAsync(30_000);
-  expect(refresh).toHaveBeenCalledTimes(1);
-});
-
 it('does not enqueue another read for focus/pageshow while a read is pending', async () => {
   let resolve!: () => void;
   const refresh = vi.fn(
@@ -65,14 +31,8 @@ it('does not enqueue another read for focus/pageshow while a read is pending', a
         resolve = done;
       }),
   );
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['gradebook'],
-      refresh,
-    }),
-  );
-  notifyLiveChangeV1('gradebook');
+  disposers.push(subscribeLiveRefreshV1({ refresh }));
+  windowReturns();
   await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(1);
   window.dispatchEvent(new Event('focus'));
@@ -90,19 +50,13 @@ it('backs off typed failures, honors cooldown during events and resets after suc
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(false)
     .mockResolvedValue(true);
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['gradebook'],
-      refresh,
-    }),
-  );
-  notifyLiveChangeV1('gradebook');
+  disposers.push(subscribeLiveRefreshV1({ refresh }));
+  windowReturns();
   await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(1);
   for (let i = 0; i < 8; i += 1) {
     notifyLiveChangeV1('gradebook');
-    window.dispatchEvent(new Event('focus'));
+    windowReturns();
   }
   await vi.advanceTimersByTimeAsync(29_999);
   expect(refresh).toHaveBeenCalledTimes(1);
@@ -112,21 +66,18 @@ it('backs off typed failures, honors cooldown during events and resets after suc
   expect(refresh).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(1);
   expect(refresh).toHaveBeenCalledTimes(3);
-  await vi.advanceTimersByTimeAsync(30_000);
+  // After a success there is no wait left and no clock: only the next return reads again.
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  windowReturns();
+  await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(4);
 });
 
 it('caps consecutive failure delay at five minutes for heavy analytics', async () => {
   const refresh = vi.fn(async () => false);
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['gradebook'],
-      refresh,
-      intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
-    }),
-  );
-  notifyLiveChangeV1('gradebook');
+  disposers.push(subscribeLiveRefreshV1({ refresh, intervalMs: LIVE_HEAVY_READ_INTERVAL_V1 }));
+  windowReturns();
   await vi.advanceTimersByTimeAsync(250);
   await vi.advanceTimersByTimeAsync(120_000);
   expect(refresh).toHaveBeenCalledTimes(2);
@@ -136,7 +87,7 @@ it('caps consecutive failure delay at five minutes for heavy analytics', async (
   expect(refresh).toHaveBeenCalledTimes(4);
 });
 
-it('a rejected read with a pending invalidation respects cooldown instead of looping', async () => {
+it('a rejected read respects cooldown on the next window return instead of looping', async () => {
   let reject!: (error: Error) => void;
   const refresh = vi.fn(
     () =>
@@ -144,37 +95,17 @@ it('a rejected read with a pending invalidation respects cooldown instead of loo
         reject = fail;
       }),
   );
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['gradebook'],
-      refresh,
-    }),
-  );
-  notifyLiveChangeV1('gradebook');
+  disposers.push(subscribeLiveRefreshV1({ refresh }));
+  windowReturns();
   await vi.advanceTimersByTimeAsync(250);
-  notifyLiveChangeV1('gradebook');
   reject(new Error('synthetic network failure'));
-  await vi.advanceTimersByTimeAsync(2_000);
+  // Past the gap between two returns, still inside the wait after the failure.
+  await vi.advanceTimersByTimeAsync(15_000);
+  windowReturns();
+  await vi.advanceTimersByTimeAsync(14_999);
   expect(refresh).toHaveBeenCalledTimes(1);
-});
-
-it('spreads event-driven reads without adding a polling clock', async () => {
-  mockSecureJitterV1(800);
-  const refresh = vi.fn(async () => undefined);
-  const dispose = subscribeLiveRefreshV1({
-    automatic,
-    domains: ['gradebook'],
-    refresh,
-  });
-  disposers.push(dispose);
-  notifyLiveChangeV1('gradebook');
-  await vi.advanceTimersByTimeAsync(1_000);
-  expect(refresh).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(50);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  dispose();
-  expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it('distinguishes module loading from a render failure without returning raw error data', () => {

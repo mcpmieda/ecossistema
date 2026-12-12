@@ -931,7 +931,6 @@ function SettingsScopeV1({
   }, [reload, writer]);
   // An automatic read leaves the editors enabled and redraws them only for changed settings.
   useLiveRefreshV1(() => reload(true, true), {
-    domains: ['portal', 'gradebook'],
     canRefresh: () =>
       load.state === 'ready' &&
       !load.refreshing &&

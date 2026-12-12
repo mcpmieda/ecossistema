@@ -287,8 +287,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     return true;
   }
   useLiveRefreshV1(refresh, {
-    domains: ['gradebook'],
-    // The whole class is read at once: the heavy cadence, as in the other perspectives.
+    // The whole class is read at once: the long wait after a failure, as in the other perspectives.
     intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
     enabled: year !== null && (dashboardEnabled || detailOpen),
     active: isActive,

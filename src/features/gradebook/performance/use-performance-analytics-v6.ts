@@ -87,7 +87,6 @@ export function usePerformanceAnalyticsV6(
     void refresh();
   }, [refresh, enabled, key, request]);
   useLiveRefreshV1(refresh, {
-    domains: ['gradebook'],
     intervalMs: LIVE_HEAVY_READ_INTERVAL_V1,
     enabled: request !== null,
     active: enabled,

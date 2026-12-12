@@ -42,7 +42,6 @@ export function useAccountsReadV1<T>(
   useLiveRefreshV1(() => reader.run(load, { background: true, silent: true }), {
     active,
     intervalMs,
-    domains: ['portal', 'gradebook'],
     canRefresh: () =>
       Date.now() >= deadline.current &&
       (state.state === 'idle' ||

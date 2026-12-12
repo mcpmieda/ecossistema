@@ -11,7 +11,6 @@ import { usePerformanceAnalyticsV6 } from '../../src/features/gradebook/performa
 import { requestPerformanceAnalyticsV6 } from '../../src/features/gradebook/performance/performance-analytics-client-v6';
 import { performanceAnalyticsFixtureV6 } from './performance/performance-analytics-fixture-v6';
 import { LiveRefreshScopeV1 } from '../../src/shared/live-data/live-refresh-scope-v1';
-import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
 import { mockSecureJitterV1 } from '../live-data/secure-jitter-fixture';
 
 // The Council hook keeps the classes of each year while its module lives: its tests change the year.
@@ -63,9 +62,9 @@ const advance = (ms: number) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-const invalidate = async () => {
+const windowReturns = async () => {
   await act(async () => {
-    notifyLiveChangeV1('gradebook');
+    window.dispatchEvent(new Event('focus'));
   });
   await advance(250);
 };
@@ -97,11 +96,11 @@ it('rereads only the open Council class, backs off its failures and keeps it whi
   expect(hook.result.current.workspace).toEqual(councilWorkspace.workspace);
   send.mockClear();
   send.mockResolvedValue({ contractVersion: 3, state: 'unavailable' });
-  await invalidate();
+  await windowReturns();
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0]?.[0]).toMatchObject({ operation: 'workspace', classId: 10 });
   expect(hook.result.current.stale).toBe(true);
-  await invalidate();
+  await windowReturns();
   expect(send).toHaveBeenCalledTimes(1);
   await advance(29_750);
   expect(send).toHaveBeenCalledTimes(2);
@@ -138,7 +137,7 @@ it('reads nothing in the background while no Council class is open', async () =>
   await act(async () => {});
   expect(hook.result.current.classes.map((item) => item.id)).toEqual([10]);
   send.mockClear();
-  await invalidate();
+  await windowReturns();
   await advance(120_000);
   expect(send).not.toHaveBeenCalled();
 });
@@ -163,14 +162,15 @@ it('closes the open Council class when its background reading comes back with no
       summary: { ...councilWorkspace.workspace.summary, pending: 0 },
     },
   });
-  await invalidate();
+  await windowReturns();
   expect(send.mock.calls.map(([request]) => request.operation)).toEqual(['workspace']);
   expect(hook.result.current.classes).toEqual([]);
   expect(hook.result.current.classId).toBeNull();
   expect(hook.result.current.workspace).toBeNull();
   expect(hook.result.current.stale).toBe(false);
-  // With no class open, the next change reads nothing.
-  await invalidate();
+  // With no class open, the next return to the window reads nothing.
+  await advance(10_000);
+  await windowReturns();
   expect(send).toHaveBeenCalledTimes(1);
 });
 
@@ -192,7 +192,7 @@ it('keeps the open Council class, with its new count, while it has students only
     summary: { ...councilWorkspace.workspace.summary, pending: 0, forInformation: 1 },
   };
   send.mockResolvedValue({ ...councilWorkspace, workspace: informed });
-  await invalidate();
+  await windowReturns();
   expect(send.mock.calls.map(([request]) => request.operation)).toEqual(['workspace']);
   expect(hook.result.current.classes).toEqual([
     { id: 10, label: '6A', tally: { approved: 0, rejected: 0, pending: 0, forInformation: 1 } },
@@ -201,7 +201,7 @@ it('keeps the open Council class, with its new count, while it has students only
   expect(hook.result.current.workspace).toEqual(informed);
 });
 
-it('reports failed performance reads to the clock instead of retrying every invalidation', async () => {
+it('reports failed performance reads to the clock instead of retrying every window return', async () => {
   const read = vi.mocked(requestRelationalPerformanceV2);
   read.mockResolvedValue({
     transportVersion: 2,
@@ -222,13 +222,13 @@ it('reports failed performance reads to the clock instead of retrying every inva
     await hook.result.current.select({ classId: 10 });
   });
   dashboard.mockClear();
-  await invalidate();
+  await windowReturns();
   expect(dashboard).toHaveBeenCalledTimes(1);
   expect(hook.result.current.failure).toBe('unavailable');
-  await invalidate();
+  await windowReturns();
   await advance(1_000);
   expect(dashboard).toHaveBeenCalledTimes(1);
-  // Desempenho reads on the heavy cadence (120 s), and its failure cooldown follows it.
+  // Desempenho waits longer after a failure: 120 s the first time.
   await advance(118_750);
   expect(dashboard).toHaveBeenCalledTimes(2);
   await advance(120_000);
@@ -250,10 +250,10 @@ it('retains analytics cooldown across fast perspective switches and reads only a
   expect(send).toHaveBeenCalledTimes(1);
   expect(hook.result.current.data).toEqual(snapshot);
   send.mockResolvedValue({ transportVersion: 6, state: 'unavailable' });
-  await invalidate();
+  await windowReturns();
   expect(send).toHaveBeenCalledTimes(2);
   hook.rerender({ enabled: false, classId: 10 });
-  await invalidate();
+  await windowReturns();
   hook.rerender({ enabled: true, classId: 10 });
   await advance(2_000);
   expect(send).toHaveBeenCalledTimes(2);
@@ -289,7 +289,7 @@ it('loads an unvisited analytics perspective once and keeps pending reads bounde
   await advance(250);
   expect(send).toHaveBeenCalledTimes(1);
   hook.rerender({ enabled: false, classId: 10 });
-  await invalidate();
+  await windowReturns();
   await act(async () => {
     resolve(performanceAnalyticsFixtureV6());
   });

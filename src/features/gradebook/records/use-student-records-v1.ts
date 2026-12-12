@@ -210,7 +210,6 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     return complete;
   }, [year, wanted]);
   useLiveRefreshV1(refresh, {
-    domains: ['gradebook'],
     active,
     // A class being read on screen goes first.
     canRefresh: () => waiting === 0,
