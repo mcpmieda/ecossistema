@@ -235,3 +235,12 @@ registrations_mark_all_1671:
   contracts_changed: none
   migrations: none
   real_use_validation: pending-responsible-after-publication
+portal_year_moves_1672:
+  pull_request: 1672
+  screen: Portal > Notas > Nota final of a discipline; moving between disciplines no longer stutters nor shows white bands; nothing changes in what the page shows
+  how: the sheet cuts the drawing, not the stage (.pa-year-stage goes out to the sheet's edges, one measure in useYearReachV1); each year keeps one wrapper (.pa-year-page, data-place) with its neighbours always drawn beside it, so coming on screen changes its place only; a tap on the bar glides as a drag does (useDragSwipeV1 glide, useSwipeWindowV1 called), no copy of the page; opening draws one year, the neighbours after; endless motions do not run out of sight
+  rule_for_new_code: nothing inside a year may depend on its wrapper's place (no ".x *" rules, no inert, no visibility on the wrapper); a new piece that takes focus inside a year follows YearPageLiveV1
+  measured: production build, CPU 4x slower; at rest 78% -> 12% of the main thread; drag with no long task (was up to 217 ms); landing 400 -> 150 ms; tab tap 467 -> 150 ms; opening 1016 -> 580 ms; back 827 -> 407 ms
+  files: src/features/student-portal/shared/drag-swipe-v1.ts, workspace/student-workspace-v1.*, workspace/year-summary-v1.*, redesign/redesign-v3.css (hidden menu pages stay still)
+  contracts_changed: none
+  real_use_validation: pending-responsible-after-publication (a real phone; iPhone untested)
