@@ -80,7 +80,6 @@ function NamesEditorV1({
   }, [isActive, year]);
   useLiveRefreshV1(() => editor.current?.load(), {
     enabled: isActive,
-    domains: ['gradebook'],
     canRefresh: () => editor.current?.canRefresh() ?? false,
   });
   const label = saveLabelV1(state);

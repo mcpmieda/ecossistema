@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRelationalCouncilV3 } from '../../../src/features/gradebook/council/use-relational-council-v3';
 import { requestRelationalCouncilV3 } from '../../../src/features/gradebook/council/relational-council-client-v3';
 import { LiveRefreshScopeV1 } from '../../../src/shared/live-data/live-refresh-scope-v1';
-import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import { mockSecureJitterV1 } from '../../live-data/secure-jitter-fixture';
 
 // The hook keeps the classes of each year while its module lives: every test reads a year of its own.
@@ -82,9 +81,9 @@ const advance = (ms: number) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-const invalidate = async () => {
+const windowReturns = async () => {
   await act(async () => {
-    notifyLiveChangeV1('gradebook');
+    window.dispatchEvent(new Event('focus'));
   });
   await advance(250);
 };
@@ -201,9 +200,9 @@ describe('relational Council V3 hook: coming back to the tab', () => {
     send.mockClear();
     answering({ classes: () => catalog(10, 11), workspace: () => read(10) });
     for (let cycle = 0; cycle < 4; cycle++) await advance(30_000);
-    expect(asked().slice(0, 2)).toEqual(['classes', 'workspace']);
-    expect(asked().length).toBeGreaterThan(2);
-    expect(asked().filter((operation) => operation === 'classes')).toHaveLength(1);
+    expect(asked()).toEqual(['classes', 'workspace']);
+    await windowReturns();
+    expect(asked()).toEqual(['classes', 'workspace', 'workspace']);
     expect(hook.result.current.stale).toBe(false);
     expect(hook.result.current.classes.map((item) => item.id)).toEqual([10, 11]);
   });
@@ -268,7 +267,7 @@ describe('relational Council V3 hook: the open class', () => {
     expect(hook.result.current.classId).toBe(10);
     send.mockClear();
     answering({ workspace: () => read(10) });
-    await invalidate();
+    await windowReturns();
     expect(asked()).toEqual(['workspace']);
     expect(hook.result.current.workspace).toEqual(workspaceOf(10));
     expect(hook.result.current.failure).toBeNull();

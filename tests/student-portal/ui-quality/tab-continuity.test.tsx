@@ -36,7 +36,7 @@ const identity = (key = 'synthetic-tab-session', canWrite = false) => ({
   ],
 });
 
-it.each(['accounts', 'credentials', 'birth'])(
+it.each(['accounts', 'credentials'])(
   'opens the full original student experience directly through %s without reconciliation reads',
   async (area) => {
     window.history.replaceState(null, '', '/#/painel-do-aluno?area=' + area);

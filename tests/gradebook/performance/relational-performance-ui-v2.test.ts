@@ -1,6 +1,5 @@
 import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
 import { requestPerformanceAnalyticsV6 } from '../../../src/features/gradebook/performance/performance-analytics-client-v6';
-import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 // @vitest-environment jsdom
 import { act, createElement } from 'react';
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
@@ -246,6 +245,8 @@ afterEach(async () => {
     Object.defineProperty(Element.prototype, 'scrollIntoView', scrollIntoViewDescriptor);
   else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
+/** The window comes back: the readers on screen read again in the background. */
+const windowReturns = () => act(async () => void window.dispatchEvent(new Event('focus')));
 async function settle() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -922,7 +923,7 @@ async function loadedAnalytics() {
   await waitFor(() => host.querySelector('[data-testid="performance-analytics-v6"]') !== null);
 }
 const analyticsCalls = () => requests.filter((item) => item.operation === 'analytics').length;
-describe('V6 HeroUI perspectives and shared live invalidation', () => {
+describe('V6 HeroUI perspectives and background reading', () => {
   it('opens number-first overview and reuses one snapshot across all five analytical perspectives', async () => {
     await loadedAnalytics();
     expect(host.textContent).toContain('Desempenho médio');
@@ -952,7 +953,7 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
     expect(selectedValue('Aluno')).toContain('Aluno exemplo 02');
     expect(selectedValue('Período')).toBe('2º trimestre');
   });
-  it('retains visible data and table state while an invalidation is in flight', async () => {
+  it('retains visible data and table state while a background reading is in flight', async () => {
     await loadedAnalytics();
     await click('Turmas');
     const original = mock.getMockImplementation()!;
@@ -968,7 +969,7 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
       return original(url, init);
     });
     const table = host.querySelector('[aria-label="Mapa da turma por componente"]');
-    await act(async () => notifyLiveChangeV1('gradebook'));
+    await windowReturns();
     await waitFor(() => release !== undefined);
     expect(host.querySelector('[aria-label="Carregando indicadores"]')).toBeNull();
     expect(host.querySelector('[aria-label="Mapa da turma por componente"]')).toBe(table);
@@ -1027,7 +1028,7 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
     });
     const before = analyticsCalls();
     await act(async () => {
-      notifyLiveChangeV1('gradebook');
+      window.dispatchEvent(new Event('focus'));
       await new Promise((resolve) => setTimeout(resolve, 400));
     });
     expect(analyticsCalls()).toBe(before);
@@ -1068,14 +1069,14 @@ describe('V6 HeroUI perspectives and shared live invalidation', () => {
   it.each([401, 403])('removes visible analytics on authorization loss (%s)', async (status) => {
     await loadedAnalytics();
     mock.mockResolvedValueOnce(reply({ state: 'not-authorized' }, status));
-    await act(async () => notifyLiveChangeV1('gradebook'));
+    await windowReturns();
     await waitFor(() => host.querySelector('[data-testid="performance-analytics-v6"]') === null);
     expect(host.textContent).toContain('autorização');
   });
   it('preserves the last valid snapshot with a short stale indication on a transient failure', async () => {
     await loadedAnalytics();
     mock.mockResolvedValueOnce(reply({ transportVersion: 6, state: 'unavailable' }, 503));
-    await act(async () => notifyLiveChangeV1('gradebook'));
+    await windowReturns();
     await waitFor(() => host.textContent?.includes('Exibindo a última leitura') === true);
     expect(host.querySelector('[data-testid="performance-analytics-v6"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Carregando indicadores"]')).toBeNull();
@@ -1129,7 +1130,7 @@ it('keeps the granular drawer, focus and scroll stable during automatic revalida
   body.scrollTop = 137;
   await act(async () => closeButton.focus());
   const baseline = requests.filter((r) => r.operation === 'cell-detail').length;
-  await act(async () => notifyLiveChangeV1('gradebook'));
+  await windowReturns();
   await waitFor(() => requests.filter((r) => r.operation === 'cell-detail').length > baseline);
   await settle();
   await settle();

@@ -1,32 +1,16 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mockSecureJitterV1 } from './secure-jitter-fixture';
+import { afterEach, expect, it } from 'vitest';
 import {
   DraftUpdatesNoticeV1,
   allowDraftNavigationV1,
   useDraftNavigationGuardV1,
 } from '../../src/shared/forms/draft-navigation-v1';
-import { LiveRefreshScopeV1 } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { useLiveRefreshV1 } from '../../src/shared/live-data/use-live-refresh-v1';
 import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  mockSecureJitterV1(0);
-  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
-});
-const advance = (ms: number) =>
-  act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
+afterEach(cleanup);
 function Draft({ blocked, label = 'Ano sintético' }: { blocked: boolean; label?: string }) {
   const [value, setValue] = useState('2010');
   const [expectedVersion] = useState(17);
@@ -116,7 +100,7 @@ it('warns of a change saved in another tab', async () => {
     const view = render(
       <>
         <Draft blocked />
-        <Reader read={async () => true} />
+        <Reader />
         <DraftUpdatesNoticeV1 />
       </>,
     );
@@ -143,46 +127,8 @@ it('cleans anonymous pending metadata on identity-scope unmount', async () => {
   expect(screen.queryByText(/Há atualizações a conferir/)).toBeNull();
   expect(allowDraftNavigationV1()).toBe(true);
 });
-function Reader({ read, intervalMs }: { read: () => Promise<unknown>; intervalMs?: number }) {
-  useLiveRefreshV1(read, { domains: ['gradebook'], intervalMs });
+/** A mounted reader keeps the channel of the other tabs open. */
+function Reader() {
+  useLiveRefreshV1(async () => true);
   return null;
 }
-it('keeps each reader on its own interval inside a scope', async () => {
-  const heavy = vi.fn(async () => true),
-    critical = vi.fn(async () => true);
-  render(
-    <LiveRefreshScopeV1 active>
-      <Reader read={heavy} intervalMs={120_000} />
-      <Reader read={critical} intervalMs={30_000} />
-    </LiveRefreshScopeV1>,
-  );
-  await advance(30_000);
-  expect(heavy).not.toHaveBeenCalled();
-  expect(critical).toHaveBeenCalledTimes(1);
-  await advance(90_000);
-  expect(heavy).toHaveBeenCalledTimes(1);
-  expect(critical).toHaveBeenCalledTimes(4);
-});
-it('reacts to changes before a slower fallback is due', async () => {
-  const read = vi.fn(async () => true);
-  render(
-    <LiveRefreshScopeV1 active>
-      <Reader read={read} intervalMs={120_000} />
-    </LiveRefreshScopeV1>,
-  );
-  await act(async () => notifyLiveChangeV1('gradebook', { broadcast: false }));
-  await advance(250);
-  expect(read).toHaveBeenCalledTimes(1);
-  await advance(30_000);
-  expect(read).toHaveBeenCalledTimes(1);
-});
-it('preserves the original fallback when no override is selected', async () => {
-  const read = vi.fn(async () => true);
-  render(
-    <LiveRefreshScopeV1 active>
-      <Reader read={read} />
-    </LiveRefreshScopeV1>,
-  );
-  await advance(30_000);
-  expect(read).toHaveBeenCalledTimes(1);
-});

@@ -86,7 +86,6 @@ function RegistrationsV1({
   }, [isActive, load]);
   useLiveRefreshV1(load, {
     enabled: isActive,
-    domains: ['gradebook'],
     canRefresh: () => saving.current === 0,
   });
 

@@ -635,7 +635,6 @@ function PublicationScopeV1({
     return () => controller.reset();
   }, [controller]);
   useLiveRefreshV1(controller.refresh, {
-    domains: ['portal', 'gradebook'],
     canRefresh: () => review === null && view.mutation.state !== 'error' && !busy,
   });
   useEffect(() => {

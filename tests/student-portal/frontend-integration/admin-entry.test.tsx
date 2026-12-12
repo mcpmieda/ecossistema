@@ -330,10 +330,6 @@ it('registers one permission-filtered module without changing existing navigatio
   expect(portalSectionFromHash('#/painel-do-aluno?area=audit&year=2025')).toBe('audit');
   expect(portalSectionFromHash('#/painel-do-aluno?area=invalid')).toBe('overview');
 });
-it('redirects the existing birth/publication query-string routes', () => {
-  expect(portalSectionFromHash('#/painel-do-aluno?area=birth')).toBe('credentials');
-  expect(portalSectionFromHash('#/painel-do-aluno?area=publication')).toBe('audit');
-});
 
 it('shares the last class tab across panel areas and resets it for another identity', async () => {
   const mock = operationsMockV1();

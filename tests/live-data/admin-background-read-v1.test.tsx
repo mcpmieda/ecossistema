@@ -7,7 +7,6 @@ import { StudentSettingsV1 } from '../../src/features/student-portal-admin/setti
 import { StudentPublicationV1 } from '../../src/features/student-portal-admin/publication/student-publication-v1';
 import { StudentOverviewV1 } from '../../src/features/student-portal-admin/overview/student-overview-v1';
 import { StudentSessionsV1 } from '../../src/features/student-portal-admin/sessions/student-sessions-v1';
-import { LiveRefreshAutomaticV1Provider } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { createPortalAdminClientV1 } from '../../src/features/student-portal-admin/shared/admin-client-v1';
 import type { AdminQueryV1 } from '../../shared/student-portal-contracts/admin-v1';
 import { SYNTHETIC_ID_V1 } from '../student-portal/fixtures/contracts-fixtures-v1';
@@ -167,11 +166,7 @@ it('Sessões: a return read that fails minutes later keeps the list, then recove
     query: () =>
       failing ? Promise.resolve(opJsonV1({ ...base, state: 'unavailable' }, 503)) : undefined,
   });
-  render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <StudentSessionsV1 {...mock.props} scope={{ kind: 'school', academicYear: 2026 }} />
-    </LiveRefreshAutomaticV1Provider>,
-  );
+  render(<StudentSessionsV1 {...mock.props} scope={{ kind: 'school', academicYear: 2026 }} />);
   await until(() => screen.queryByRole('grid', { name: 'Sessões ativas' }));
   const list = screen.getByRole('grid', { name: 'Sessões ativas' });
   // The administrator left the window for a few minutes; the network is not back yet.
@@ -198,11 +193,7 @@ it('Visão geral: a return read without network keeps the summary instead of "in
   const mock = operationsMockV1({
     query: () => (offline ? Promise.reject(new TypeError('Synthetic network failure')) : undefined),
   });
-  render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <StudentOverviewV1 {...mock.props} />
-    </LiveRefreshAutomaticV1Provider>,
-  );
+  render(<StudentOverviewV1 {...mock.props} />);
   await until(() => screen.queryByText('Operando normalmente'));
   const summary = screen.getByText('Operando normalmente');
   await advance(5 * 60_000);
