@@ -167,6 +167,54 @@ describe('Cadastros: previous Conselho (BN-DEC-070)', () => {
     expect(told.count).toBe(2);
   });
 
+  it('marks the whole class at once: only its active students, and republishes only who changed', async () => {
+    const told = { count: 0 };
+    const all = (value: boolean | null, classId = 10) =>
+      service().execute(
+        { contractVersion: 1, operation: 'save-class', year: 2026, classId, value },
+        () => {
+          told.count += 1;
+        },
+      );
+    await save(2, false);
+    const before = await republished();
+    expect(await all(false)).toEqual({
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'save-class',
+      year: 2026,
+      classId: 10,
+      students: [
+        { id: 1, name: 'ALUNO SINTETICO UM', value: false },
+        { id: 2, name: 'ALUNO SINTETICO DOIS', value: false },
+        { id: 3, name: 'ALUNO SINTETICO TRES', value: false },
+      ],
+    });
+    // Student 2 already had the mark; the transferred one and the one gone to another class stay out.
+    expect(await since(before)).toEqual([[1, 3]]);
+    expect(told.count).toBe(1);
+    expect(
+      (
+        await pg.query(
+          'SELECT id,conselho_anterior_por AS por FROM gradebook.aluno WHERE conselho_anterior IS NOT NULL ORDER BY id',
+        )
+      ).rows,
+    ).toEqual([1, 2, 3].map((id) => ({ id, por: ACTOR })));
+    // The same mark again writes nothing and tells nobody.
+    await all(false);
+    expect(await since(before)).toHaveLength(1);
+    expect(told.count).toBe(1);
+    // The other mark takes every student; none clears them.
+    expect(await all(true)).toMatchObject({ students: [{ value: true }, { value: true }, {}] });
+    expect(await all(null)).toMatchObject({ students: [{ value: null }, { value: null }, {}] });
+    expect(await since(before)).toEqual([
+      [1, 3],
+      [1, 2, 3],
+      [1, 2, 3],
+    ]);
+    expect(await all(true, 999)).toEqual({ contractVersion: 1, state: 'not-found' });
+  });
+
   it('refuses a student who is not active this year', async () => {
     for (const studentId of [4, 5, 9, 999])
       expect(await save(studentId, true)).toEqual({ contractVersion: 1, state: 'not-found' });
