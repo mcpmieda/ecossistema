@@ -360,7 +360,7 @@ async function readGroupedFactsV2(
 }
 
 /** The three terms of a cell detail: grades, recovery visibility, both cells and the instruments. */
-function cellDetailTermsV2(projection: PerformanceProjectionV2, includeRawSum: boolean) {
+function cellDetailTermsV2(projection: PerformanceProjectionV2) {
   return TERMS.map((term) => {
     const outcome = projection.terms[term - 1] ?? null;
     const visibility = termRecoveryVisibilityV1(
@@ -377,7 +377,7 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2, includeRawSum: b
       term,
       hasGrades,
       ...visibility,
-      regular: performanceCellV2(projection, term, 'regular', includeRawSum),
+      regular: performanceCellV2(projection, term, 'regular'),
       recovery: performanceCellV2(projection, term, 'recovery'),
       quantitativeOriginalMilli: outcome?.quantitativeOriginalMilli ?? null,
       quantitativeConsideredMilli: outcome?.quantitativeConsideredMilli ?? null,
@@ -517,7 +517,7 @@ export async function readRelationalPerformanceV2(
       operation: 'cell-detail',
       student: student(students[0]!),
       offer: offers[0]!,
-      terms: cellDetailTermsV2(projection, request.includeRawSum === true),
+      terms: cellDetailTermsV2(projection),
     };
   }
   if (request.operation === 'student-detail') {
@@ -541,7 +541,7 @@ export async function readRelationalPerformanceV2(
           performanceCellV2(value, 2, 'regular'),
           performanceCellV2(value, 3, 'regular'),
         ],
-        ...(request.detail === true ? { detail: cellDetailTermsV2(value, false) } : {}),
+        ...(request.detail === true ? { detail: cellDetailTermsV2(value) } : {}),
       })),
     };
   }
