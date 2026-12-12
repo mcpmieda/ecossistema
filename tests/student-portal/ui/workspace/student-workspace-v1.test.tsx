@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { StudentPortalWorkspaceV1 } from '../../../../src/features/student-portal/workspace/student-workspace-v1';
@@ -628,6 +628,52 @@ describe('Nota final of a discipline', () => {
     await user.click(column);
     expect(column.getAttribute('aria-pressed')).toBe('true');
     expect(activities.parentElement!.textContent).toContain('II AVALIAÇÃO5,0 de 10');
+  });
+
+  it('draws the neighbouring year beside the one on screen, out of reach, and a tap on the bar brings that same page in', async () => {
+    const data = gradesFixtureV1(true);
+    const [first, second] = [...data.subjects].sort((a, b) => a.order - b.order);
+    for (const subject of [first!, second!]) {
+      subject.periods = subject.periods.filter((period) => period.period === 'T1');
+      subject.periods.push(
+        { period: 'T2', final: score(25, 30, true) },
+        { period: 'T3', final: score(30, 40, true) },
+      );
+      subject.annualTotal = score(77.499, 100, true);
+      subject.annualSituation = 'approved-direct';
+    }
+    data.profile.annualSituation = 'approved-direct';
+    data.profile.result = 'approved';
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    await user.click(screen.getByRole('option', { name: new RegExp(first!.label, 'u') }));
+
+    // Opening draws that year alone; its neighbour comes once it is in.
+    const pages = () => [...document.querySelectorAll<HTMLElement>('.pa-year-page')];
+    expect(pages().map((page) => page.dataset.place)).toEqual(['live']);
+    await waitFor(() =>
+      expect(pages().map((page) => page.dataset.place)).toEqual(['live', 'next']),
+    );
+    const [live, beside] = pages();
+    // Beside: not read aloud, and nothing in it takes the keyboard.
+    expect(live!.hasAttribute('aria-hidden')).toBe(false);
+    expect(beside!.getAttribute('aria-hidden')).toBe('true');
+    const columns = (page: HTMLElement) => [...page.querySelectorAll('.pa-year-act')];
+    expect(columns(live!).length).toBeGreaterThan(0);
+    expect(columns(live!).every((column) => !column.hasAttribute('tabindex'))).toBe(true);
+    expect(columns(beside!).every((column) => column.getAttribute('tabindex') === '-1')).toBe(true);
+
+    await user.click(
+      within(screen.getByRole('tablist', { name: 'Trocar disciplina' })).getByRole('tab', {
+        name: new RegExp(second!.label, 'u'),
+      }),
+    );
+    // The page that waited beside is the one on screen now, not another one built for it.
+    await waitFor(() => expect(beside!.dataset.place).toBe('live'));
+    expect(beside!.hasAttribute('aria-hidden')).toBe(false);
+    expect(live!.dataset.place).toBe('prev');
+    expect(live!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('opens nothing from the Nota final while the student is in recovery', async () => {
