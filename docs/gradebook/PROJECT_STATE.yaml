@@ -244,3 +244,10 @@ portal_year_moves_1672:
   files: src/features/student-portal/shared/drag-swipe-v1.ts, workspace/student-workspace-v1.*, workspace/year-summary-v1.*, redesign/redesign-v3.css (hidden menu pages stay still)
   contracts_changed: none
   real_use_validation: pending-responsible-after-publication (a real phone; iPhone untested)
+registrations_unmark_all_1673:
+  pull_request: 1673
+  decision: BN-DEC-070 (update of 2026-12-12, third request of the same day)
+  screen: Banco de notas > Cadastros; with the whole class marked in one column, that column's button reads "Desmarcar todos" and clears the class in one write, without asking (one press of "Marcar todos" gives the marks back); a class without students offers nothing
+  contracts_changed: none
+  migrations: none
+  real_use_validation: pending-responsible-after-publication
