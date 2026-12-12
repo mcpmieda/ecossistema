@@ -55,7 +55,9 @@ export async function portalScheduledV1(
             const rows = await sql.begin((tx) =>
               Promise.resolve(tx.unsafe('SELECT student_portal.prune_publication_source_v1()')),
             );
-            if (!(Number(rows[0]?.prune_publication_source_v1) > 0)) break;
+            // Anything that is not a positive count (no row, not a number) ends the night's run.
+            const removed = Number(rows[0]?.prune_publication_source_v1) || 0;
+            if (removed <= 0) break;
           }
         } catch {
           failed = true;
