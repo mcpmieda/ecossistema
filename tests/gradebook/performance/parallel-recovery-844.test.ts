@@ -9,10 +9,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
 import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
-import {
-  performanceRequestSchemaV2,
-  performanceResponseSchemaV2,
-} from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { performanceResponseSchemaV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -87,11 +84,8 @@ beforeEach(() => {
   queries.length = 0;
 });
 
-it('returns the exact central sum on opt-in and retains rounded/source values separately', async () => {
-  const response = await createRelationalPerformanceV2(database).execute({
-    ...detail,
-    includeRawSum: true,
-  });
+it('details the parallel recovery and retains rounded/source values separately', async () => {
+  const response = await createRelationalPerformanceV2(database).execute(detail);
   if (response.state !== 'ready' || response.operation !== 'cell-detail')
     throw new Error('expected detail');
   expect(performanceResponseSchemaV2.safeParse(response).success).toBe(true);
@@ -102,7 +96,7 @@ it('returns the exact central sum on opt-in and retains rounded/source values se
     quantitativeConsideredMilli: 7000,
     qualitativeMilli: 12000,
     parallelMilli: 7000,
-    regular: { valueMilli: 19000, rawMilli: 19000, state: 'partial', sourceReferenceMilli: 29000 },
+    regular: { valueMilli: 19000, state: 'partial', sourceReferenceMilli: 29000 },
   });
   expect(response.terms[1].instruments.find((item) => item.slot === 2)).toMatchObject({
     valueMilli: null,
@@ -124,16 +118,6 @@ it('returns the exact central sum on opt-in and retains rounded/source values se
   ).toEqual([{ valor: null }]);
 });
 
-it('keeps the exact pre-extension response shape without opt-in', async () => {
-  const response = await createRelationalPerformanceV2(database).execute(detail);
-  if (response.state !== 'ready' || response.operation !== 'cell-detail')
-    throw new Error('expected detail');
-  expect(response.terms.every((term) => !('rawMilli' in term.regular))).toBe(true);
-  expect(performanceRequestSchemaV2.safeParse({ ...detail, includeRawSum: false }).success).toBe(
-    false,
-  );
-});
-
 it('shows an eligible parallel-only result and reads an empty period as not done', async () => {
   const response = await createRelationalPerformanceV2(database).execute({
     ...scope,
@@ -146,17 +130,6 @@ it('shows an eligible parallel-only result and reads an empty period as not done
   expect(response.rows[0]?.cells[0]).toMatchObject({ valueMilli: 19000, state: 'partial' });
   expect(response.rows[1]?.cells[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
   expect(response.rows[2]?.cells[0]).toMatchObject({ valueMilli: 0, state: 'partial' });
-  expect(response.rows.every((row) => !('rawMilli' in row.cells[0]!))).toBe(true);
-  const invalid = structuredClone(response);
-  // A raw sum is only valid beside a numeric result.
-  invalid.rows[2]!.cells[0] = {
-    ...invalid.rows[2]!.cells[0]!,
-    state: 'unavailable',
-    valueMilli: null,
-    level: 'not-classified',
-    rawMilli: 0,
-  };
-  expect(performanceResponseSchemaV2.safeParse(invalid).success).toBe(false);
 });
 
 it('propagates the same quantitative gain through the existing composition lens', async () => {

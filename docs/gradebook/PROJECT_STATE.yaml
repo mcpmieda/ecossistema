@@ -53,7 +53,7 @@ runtime:
   cache_control: no-store
 completed_final_issues: [633, 634, 635, 406, 347, 596]
 recovery:
-  technical_disposable_restore: passed-662
+  technical_disposable_restore: passed-662-rehearsal-code-removed-2026-12-11
   managed_backup_rpo_rto: explicitly-deferred-not-implemented
   legacy_d1_is_backup_of_new_writes: false
 student_portal_integration:
