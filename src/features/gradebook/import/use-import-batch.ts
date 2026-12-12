@@ -13,7 +13,6 @@ import {
   validateBatchSize,
   type BatchFailureDetail,
   type BatchSuccess,
-  type ImportWorkbookFileTimingV1,
 } from './import-batch';
 import { loadSheetJs, preloadSheetJs } from './sheetjs-loader';
 import {
@@ -32,15 +31,9 @@ import {
 } from './import-diagnostics-v1';
 import { persistGradebookImportDiagnosticsAuditV1 } from './import-diagnostics-client-v1';
 import { createFastTeacherSheetJsV1 } from './workbook-fast-read-v1';
-import { elapsedMs, nowMs } from './workbook-reader';
 import { gradebookSheetStudentNamesV1 } from './sheet-student-names-v1';
 import { persistGradebookCanonicalImportV9 } from './import-persistence-client-v9';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
-import {
-  ImportTimingReportV1,
-  type ImportTimingRunKindV1,
-  type ImportTimingSummaryV1,
-} from './import-timing-report-v1';
 
 export type ImportPersistenceStateV9 =
   | { readonly state: 'recognized' | 'processing' | 'persisting' | 'auth-required' }
@@ -72,23 +65,17 @@ type LocalPreparationBaseV9 = {
   readonly result: BatchSuccess;
   readonly diagnostics: readonly GradebookImportDiagnosticV1[] | null;
   readonly auditRequest: GradebookImportDiagnosticsAuditRequestV1 | null;
-  readonly startedAt: number;
-  readonly readyAt: number;
-  readonly localMs: number;
-  readonly diagnosticLocalMs: number | null;
-  readonly canonicalBuildMs: number | null;
   readonly unavailableCells: number;
   readonly maximumWarnings: readonly CanonicalImportWarningV9[];
 };
 type LocalPreparationV9 = LocalPreparationBaseV9 &
   (
     | { readonly kind: 'ready'; readonly request: GradebookImportPersistenceRequestV9 }
-    | { readonly kind: 'blocked'; readonly blockingCount: number; readonly message: string }
+    | { readonly kind: 'blocked'; readonly message: string }
     | { readonly kind: 'failed'; readonly message: string }
   );
-type AuditedPreparationV9 = { readonly local: LocalPreparationV9; readonly auditMs: number };
 type MovementReviewSessionV9 = {
-  readonly prepared: AuditedPreparationV9;
+  readonly prepared: LocalPreparationV9;
   readonly review: GradebookRelationMovementReviewV9 | null;
 };
 type MovementReviewSubmissionV9 = {
@@ -100,79 +87,40 @@ type RelationFollowUpV9 = {
   readonly diagnostics: readonly GradebookImportDiagnosticV1[];
   readonly year: number;
 };
+/** One run of the batch: no longer current once a newer run starts or the screen leaves; a stop
+ * ends its dispatches. */
 type BatchObservationV1 = {
-  readonly startedAt: number;
   readonly generation: number;
-  readonly runOrdinal: number;
-  readonly runKind: ImportTimingRunKindV1;
-  sheetJsWaitMs: number | null;
-  recognitionCallMs: number | null;
-  recognitionFinishedAtMs: number | null;
-  firstPersistenceStartedMs: number | null;
-  firstConfirmedPersistenceMs: number | null;
-  maximumPreparedItems: number;
-  preparedRelations: number;
-  preparedTeacherItems: number;
-  maximumPreparedRelations: number;
-  maximumPreparedTeacherItems: number;
-  activeYearLanes: number;
-  maximumActiveYearLanes: number;
-  confirmedRequests: number;
   processedItems: number;
   stop: 'auth-required' | 'confirmation-required' | null;
-  outcome: ImportPersistenceRunResultV1 | 'failed';
 };
 
-function batchObservation(
-  generation: number,
-  runOrdinal: number,
-  runKind: ImportTimingRunKindV1,
-): BatchObservationV1 {
-  return {
-    startedAt: nowMs(),
-    generation,
-    runOrdinal,
-    runKind,
-    sheetJsWaitMs: null,
-    recognitionCallMs: null,
-    recognitionFinishedAtMs: null,
-    firstPersistenceStartedMs: null,
-    firstConfirmedPersistenceMs: null,
-    maximumPreparedItems: 0,
-    preparedRelations: 0,
-    preparedTeacherItems: 0,
-    maximumPreparedRelations: 0,
-    maximumPreparedTeacherItems: 0,
-    activeYearLanes: 0,
-    maximumActiveYearLanes: 0,
-    confirmedRequests: 0,
-    processedItems: 0,
-    stop: null,
-    outcome: 'failed',
-  };
+function batchObservation(generation: number): BatchObservationV1 {
+  return { generation, processedItems: 0, stop: null };
 }
 
 /** Purely local: collecting diagnostics and creating requests never dispatches fetch. */
+function stopDispatch(observation: BatchObservationV1, status: ImportPersistenceRunResultV1): void {
+  // An uncertain write takes precedence when another active lane loses authorization.
+  if (
+    status === 'confirmation-required' ||
+    (status === 'auth-required' && observation.stop === null)
+  )
+    observation.stop = status;
+}
+
 function prepareLocalPersistenceV9(
   result: BatchSuccess,
   expectedTeacherYear?: number | null,
 ): LocalPreparationV9 {
-  const started = nowMs();
   let diagnostics: readonly GradebookImportDiagnosticV1[] | null = null;
   let auditRequest: GradebookImportDiagnosticsAuditRequestV1 | null = null;
-  let diagnosticLocalMs: number | null = null;
-  let canonicalBuildMs: number | null = null;
   let unavailableCells = 0;
   const maximumWarnings: CanonicalImportWarningV9[] = [];
   const base = (): LocalPreparationBaseV9 => ({
     result,
     diagnostics,
     auditRequest,
-    startedAt: started,
-    readyAt: nowMs(),
-    localMs: elapsedMs(started),
-    diagnosticLocalMs,
-    canonicalBuildMs,
     unavailableCells,
     maximumWarnings,
   });
@@ -181,27 +129,21 @@ function prepareLocalPersistenceV9(
     const blocking = blockingGradebookImportDiagnosticsV1(diagnostics);
     unavailableCells = sourceUnavailableGradebookImportDiagnosticsV1(diagnostics).length;
     auditRequest = gradebookImportDiagnosticsAuditRequestV1(result, diagnostics);
-    diagnosticLocalMs = elapsedMs(started);
     // Partial hold (BN-DEC-045): problems hold only the cells, results or classes they affect;
     // the rest of the workbook is written. The file is blocked only when nothing can be written.
-    const canonicalStarted = nowMs();
     let request: GradebookImportPersistenceRequestV9;
     try {
       request = createGradebookCanonicalImportRequestV9(result, {
         onWarning: (warning) => maximumWarnings.push(warning),
       });
     } catch (cause) {
-      // Measured before the return: base() reads it, and a finally would run only afterwards.
-      canonicalBuildMs = elapsedMs(canonicalStarted);
       if (blocking.length === 0) throw cause;
       return {
         ...base(),
         kind: 'blocked',
-        blockingCount: blocking.length,
         message: `${blocking.length} problema(s) impedem lançar qualquer turma desta planilha.`,
       };
     }
-    canonicalBuildMs = elapsedMs(canonicalStarted);
     if (
       expectedTeacherYear !== undefined &&
       (expectedTeacherYear === null ||
@@ -317,21 +259,17 @@ function withMovementReviewV1(
 }
 
 /** Teacher files by academic year (each year is one lane), and those whose year is unknown. */
-function teacherLanesV1(teacherResults: readonly BatchSuccess[], offset: number) {
-  const lanes = new Map<
-    number,
-    Array<{ readonly result: BatchSuccess; readonly position: number }>
-  >();
-  const unknownYear: Array<{ readonly result: BatchSuccess; readonly position: number }> = [];
-  for (const [position, result] of teacherResults.entries()) {
+function teacherLanesV1(teacherResults: readonly BatchSuccess[]) {
+  const lanes = new Map<number, BatchSuccess[]>();
+  const unknownYear: BatchSuccess[] = [];
+  for (const result of teacherResults) {
     // V9's producer uses precisely this validated recognition field for docente ano.
     // Each prepared canonical request is checked against its lane before any fetch.
     const year = result.summary.academicYear;
-    const item = { result, position: offset + position };
-    if (!isGradebookAcademicYearV2(year)) unknownYear.push(item);
+    if (!isGradebookAcademicYearV2(year)) unknownYear.push(result);
     else {
       const lane = lanes.get(year) ?? [];
-      lane.push(item);
+      lane.push(result);
       lanes.set(year, lane);
     }
   }
@@ -342,16 +280,7 @@ export function useImportBatch() {
   const academicContext = useGradebookYear();
   const inFlight = useRef(false);
   const generation = useRef(0);
-  const batchTiming = useRef<BatchObservationV1 | null>(null);
-  const runOrdinal = useRef(0);
-  const sourcePositions = useRef(new Map<string, number>());
   const movementReviews = useRef(new Map<string, MovementReviewSessionV9>());
-  const timingReport = useRef(new ImportTimingReportV1());
-  const collectorFailures = useRef(0);
-  const summaryFailed = useRef(false);
-  const mounted = useRef(false);
-  const timingStatus = useRef<ImportTimingSummaryV1['status']>(null);
-  const [timingRevision, setTimingRevision] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<BatchSuccess[]>([]);
@@ -374,137 +303,13 @@ export function useImportBatch() {
   >({});
 
   useEffect(() => {
-    mounted.current = true;
     preloadSheetJs();
     return () => {
-      mounted.current = false;
       generation.current++;
       inFlight.current = false;
-      batchTiming.current = null;
-      timingReport.current.clear();
-      sourcePositions.current.clear();
       movementReviews.current.clear();
     };
   }, []);
-
-  function appendTiming(
-    prefix: string,
-    value: unknown,
-    observation: BatchObservationV1,
-    source?: BatchSuccess | number,
-  ): void {
-    if (!isCurrent(observation)) return;
-    try {
-      const sourceFileIndex =
-        typeof source === 'number' ? source : source && sourcePositions.current.get(source.id);
-      const event = timingReport.current.record(observation.runOrdinal, value, sourceFileIndex);
-      if (event) console.info(prefix, JSON.stringify(event));
-    } catch {
-      timingReport.current.failure(observation.runOrdinal);
-    }
-    setTimingRevision((current) => current + 1);
-  }
-
-  function beginTiming(observation: BatchObservationV1, participants: readonly number[]): void {
-    timingStatus.current = 'in-progress';
-    try {
-      if (observation.runKind === 'initial') timingReport.current.clear();
-      timingReport.current.begin(observation.runOrdinal, observation.runKind, participants);
-    } catch {
-      collectorFailures.current++;
-    }
-    setTimingRevision((current) => current + 1);
-  }
-
-  function timingSummary(): ImportTimingSummaryV1 {
-    try {
-      const summary = timingReport.current.summary();
-      return {
-        ...summary,
-        runOrdinal: runOrdinal.current || null,
-        status: timingStatus.current,
-        diagnosticFailures:
-          summary.diagnosticFailures + collectorFailures.current + Number(summaryFailed.current),
-      };
-    } catch {
-      summaryFailed.current = true;
-      return {
-        runOrdinal: runOrdinal.current || null,
-        status: timingStatus.current,
-        diagnosticFailures: collectorFailures.current + 1,
-      };
-    }
-  }
-
-  function getTimingReport(): string {
-    try {
-      const snapshot = timingReport.current.snapshot();
-      return JSON.stringify(
-        {
-          ...snapshot,
-          collectorFailures: collectorFailures.current + Number(summaryFailed.current),
-          measurementStatus:
-            collectorFailures.current ||
-            summaryFailed.current ||
-            snapshot.runs.some((run) => run.coverage.measurementStatus === 'partial')
-              ? 'partial'
-              : 'available',
-        },
-        null,
-        2,
-      );
-    } catch {
-      collectorFailures.current++;
-      if (mounted.current) setTimingRevision((current) => current + 1);
-      return JSON.stringify(
-        {
-          reportVersion: 1,
-          measurementStatus: 'unavailable',
-          collectorFailures: collectorFailures.current,
-          runs: [],
-        },
-        null,
-        2,
-      );
-    }
-  }
-
-  function finishBatchTiming(observation: BatchObservationV1): void {
-    timingStatus.current = ['auth-required', 'confirmation-required', 'review-required'].includes(
-      observation.outcome,
-    )
-      ? 'paused'
-      : 'finished';
-    appendTiming(
-      '[gradebook-import-browser-timing]',
-      {
-        version: 2,
-        stage: 'batch-complete',
-        batchElapsedMs: elapsedMs(observation.startedAt),
-        firstPersistenceStartedMs: observation.firstPersistenceStartedMs,
-        firstConfirmedPersistenceMs: observation.firstConfirmedPersistenceMs,
-        maximumPreparedItems: observation.maximumPreparedItems,
-        maximumPreparedRelations: observation.maximumPreparedRelations,
-        maximumPreparedTeacherItems: observation.maximumPreparedTeacherItems,
-        maximumActiveYearLanes: observation.maximumActiveYearLanes,
-        confirmedRequests: observation.confirmedRequests,
-        processedItems: observation.processedItems,
-        outcome: observation.outcome,
-        sheetJsWaitMs: observation.sheetJsWaitMs,
-        recognitionCallMs: observation.recognitionCallMs,
-        recognitionFinishedAtMs: observation.recognitionFinishedAtMs,
-        postRecognitionToFirstDispatchMs:
-          observation.firstPersistenceStartedMs !== null &&
-          observation.recognitionFinishedAtMs !== null
-            ? Math.round(
-                (observation.firstPersistenceStartedMs - observation.recognitionFinishedAtMs) * 10,
-              ) / 10
-            : null,
-      },
-      observation,
-    );
-    batchTiming.current = null;
-  }
 
   const authorizationRequired = useMemo(
     () =>
@@ -531,43 +336,6 @@ export function useImportBatch() {
     return generation.current === observation.generation;
   }
 
-  function stopDispatch(
-    observation: BatchObservationV1,
-    status: ImportPersistenceRunResultV1,
-  ): void {
-    // An uncertain write takes precedence when another active lane loses authorization.
-    if (
-      status === 'confirmation-required' ||
-      (status === 'auth-required' && observation.stop === null)
-    )
-      observation.stop = status;
-  }
-
-  function retainPreparation(observation: BatchObservationV1, relation: boolean): void {
-    if (relation) observation.preparedRelations++;
-    else observation.preparedTeacherItems++;
-    observation.maximumPreparedRelations = Math.max(
-      observation.maximumPreparedRelations,
-      observation.preparedRelations,
-    );
-    observation.maximumPreparedTeacherItems = Math.max(
-      observation.maximumPreparedTeacherItems,
-      observation.preparedTeacherItems,
-    );
-    observation.maximumPreparedItems = Math.max(
-      observation.maximumPreparedItems,
-      observation.preparedRelations + observation.preparedTeacherItems,
-    );
-  }
-
-  // One counter per lane.
-  function releaseRelationPreparation(observation: BatchObservationV1): void {
-    observation.preparedRelations--;
-  }
-  function releaseTeacherPreparation(observation: BatchObservationV1): void {
-    observation.preparedTeacherItems--;
-  }
-
   function prepareLocal(
     result: BatchSuccess,
     observation: BatchObservationV1,
@@ -577,19 +345,6 @@ export function useImportBatch() {
       setPersistence((current) => ({ ...current, [result.id]: { state: 'processing' } }));
     const local = prepareLocalPersistenceV9(result, expectedTeacherYear);
     if (isCurrent(observation)) {
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          version: 2,
-          stage: 'canonical-local',
-          kind: local.kind,
-          diagnosticLocalMs: local.diagnosticLocalMs,
-          canonicalBuildMs: local.canonicalBuildMs,
-          localPreparationMs: local.localMs,
-        },
-        observation,
-        result,
-      );
       if (local.diagnostics !== null)
         setSourceDiagnostics((current) => ({ ...current, [result.id]: local.diagnostics! }));
       setSourceValueWarnings((current) => ({ ...current, [result.id]: local.unavailableCells }));
@@ -604,7 +359,7 @@ export function useImportBatch() {
     observation: BatchObservationV1,
     request = gradebookImportDiagnosticsAuditRequestV1(result, diagnostics),
     preserveAcademicReceipt = false,
-  ): Promise<{ readonly ms: number; readonly authorizationRequired: boolean }> {
+  ): Promise<{ readonly authorizationRequired: boolean }> {
     /** The audit's answer on screen: its failure note; a lost authorization stops the batch. */
     function showAuditResponse(state: typeof auditOutcome) {
       if (state !== 'recorded') {
@@ -627,11 +382,10 @@ export function useImportBatch() {
       }
     }
     // Complete observations, including [], are exclusively owned by this endpoint.
-    const auditStartedAt = nowMs();
     let auditOutcome: 'recorded' | 'unavailable' | 'failed' | 'not-authorized' | 'invalid-request' =
       'failed';
     if (!isCurrent(observation) || observation.stop !== null)
-      return { ms: 0, authorizationRequired: false };
+      return { authorizationRequired: false };
     try {
       const response = await persistGradebookImportDiagnosticsAuditV1(request);
       auditOutcome = response.state;
@@ -642,25 +396,8 @@ export function useImportBatch() {
           ...current,
           [result.id]: 'A Auditoria não confirmou a atualização dos problemas desta planilha.',
         }));
-    } finally {
-      if (isCurrent(observation))
-        appendTiming(
-          '[gradebook-import-browser-timing]',
-          {
-            version: 2,
-            stage: 'audit-request',
-            phase: preserveAcademicReceipt ? 'relation-follow-up' : 'initial-observation',
-            auditRequestMs: elapsedMs(auditStartedAt),
-            outcome: auditOutcome,
-          },
-          observation,
-          result,
-        );
     }
-    return {
-      ms: elapsedMs(auditStartedAt),
-      authorizationRequired: auditOutcome === 'not-authorized',
-    };
+    return { authorizationRequired: auditOutcome === 'not-authorized' };
   }
 
   async function completeRelationFollowUp(
@@ -685,83 +422,29 @@ export function useImportBatch() {
     });
   }
 
-  function recordLocalOutcome(
-    local: LocalPreparationV9,
-    auditMs: number,
-    observation: BatchObservationV1,
-  ): void {
-    if (!isCurrent(observation)) return;
-    const common = {
-      version: 2,
-      diagnosticLocalMs: local.diagnosticLocalMs,
-      canonicalBuildMs: local.canonicalBuildMs,
-      localPreparationMs: local.localMs,
-      totalMs: Math.round((local.localMs + auditMs) * 10) / 10,
-      preparationElapsedMs: elapsedMs(local.startedAt),
-    };
-    if (local.kind === 'ready') {
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          ...common,
-          stage: 'canonical-file',
-          operation: local.request.operation,
-          unavailableCells: local.unavailableCells,
-          aboveMaximumWarnings: local.maximumWarnings.length,
-          diagnosticWarnings:
-            local.diagnostics?.filter((value) => value.severity === 'warning').length ?? 0,
-          offerCount:
-            local.request.operation === 'persist-notas' ? local.request.ofertas.length : 0,
-          classCount:
-            local.request.operation === 'persist-relacao' ? local.request.turmas.length : 0,
-        },
-        observation,
-        local.result,
-      );
-    } else {
-      setPersistence((current) => ({
-        ...current,
-        [local.result.id]: {
-          state: 'failed',
-          message: local.message,
-          kind: local.kind === 'blocked' ? 'validation' : 'runtime',
-        },
-      }));
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          ...common,
-          stage: local.kind === 'blocked' ? 'canonical-file-blocked' : 'canonical-file-failed',
-          blockingDiagnostics: local.kind === 'blocked' ? local.blockingCount : null,
-          unavailableCells: local.unavailableCells,
-          totalDiagnostics: local.diagnostics?.length ?? null,
-        },
-        observation,
-        local.result,
-      );
-    }
+  /** A file that could not be prepared shows why. */
+  function recordLocalOutcome(local: LocalPreparationV9, observation: BatchObservationV1): void {
+    if (!isCurrent(observation) || local.kind === 'ready') return;
+    setPersistence((current) => ({
+      ...current,
+      [local.result.id]: {
+        state: 'failed',
+        message: local.message,
+        kind: local.kind === 'blocked' ? 'validation' : 'runtime',
+      },
+    }));
   }
 
   async function auditLocal(
     local: LocalPreparationV9,
     observation: BatchObservationV1,
-  ): Promise<AuditedPreparationV9> {
-    let auditMs = 0;
+  ): Promise<void> {
     // A prepared Relação has no remote side effects before the movement review.
     // Its complete diagnostic observation is already sent by the committed follow-up.
     const readyRelation = local.kind === 'ready' && local.request.operation === 'persist-relacao';
-    if (!readyRelation && local.auditRequest !== null && local.diagnostics !== null) {
-      const audited = await auditDiagnostics(
-        local.result,
-        local.diagnostics,
-        observation,
-        local.auditRequest,
-      );
-      auditMs = audited.ms;
-    }
-    if (isCurrent(observation) && observation.stop === null)
-      recordLocalOutcome(local, auditMs, observation);
-    return { local, auditMs };
+    if (!readyRelation && local.auditRequest !== null && local.diagnostics !== null)
+      await auditDiagnostics(local.result, local.diagnostics, observation, local.auditRequest);
+    if (isCurrent(observation) && observation.stop === null) recordLocalOutcome(local, observation);
   }
 
   /**
@@ -803,12 +486,10 @@ export function useImportBatch() {
   }
 
   async function persistPreparedSingle(
-    prepared: AuditedPreparationV9,
-    index: number,
+    local: LocalPreparationV9,
     total: number,
     observation: BatchObservationV1,
   ): Promise<ImportPersistenceRunResultV1> {
-    const { local, auditMs } = prepared;
     if (!isCurrent(observation)) return 'completed';
     if (observation.stop !== null) return observation.stop;
     if (local.kind !== 'ready') return 'blocked';
@@ -820,47 +501,6 @@ export function useImportBatch() {
       fileName: result.manifest.fileName,
       stage: 'saving',
     });
-    const startedAt = nowMs();
-    appendTiming(
-      '[gradebook-import-browser-timing]',
-      {
-        version: 2,
-        stage: 'persistence-dispatch',
-        queueWaitMs: Math.max(0, elapsedMs(local.readyAt) - auditMs),
-        operation: request.operation,
-      },
-      observation,
-      result,
-    );
-    function onRequestTiming(
-      timing: Parameters<NonNullable<Parameters<typeof persistGradebookCanonicalImportV9>[1]>>[0],
-    ) {
-      if (isCurrent(observation))
-        appendTiming(
-          '[gradebook-import-client-timing]',
-          {
-            version: 2,
-            stage: 'persist-request',
-            ...timing,
-          },
-          observation,
-          result,
-        );
-    }
-    function onDispatch() {
-      if (!isCurrent(observation)) return;
-      observation.firstPersistenceStartedMs ??= elapsedMs(observation.startedAt);
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          version: 2,
-          stage: 'academic-dispatch',
-          operation: request.operation,
-        },
-        observation,
-        result,
-      );
-    }
     /** A saved Relação's follow-up (its audit), kept pending until it completes. */
     async function followUpRelation(
       followUp: Parameters<typeof completeRelationFollowUp>[0],
@@ -872,46 +512,11 @@ export function useImportBatch() {
     }
     let response: GradebookImportPersistenceResponseV9;
     try {
-      const persisted = await persistGradebookCanonicalImportV9(
-        request,
-        onRequestTiming,
-        onDispatch,
-      );
+      const persisted = await persistGradebookCanonicalImportV9(request);
       if (!isCurrent(observation)) return 'completed';
       response = persisted.response;
-      if (response.state === 'applied' || response.state === 'no-changes') {
-        observation.confirmedRequests++;
-        observation.firstConfirmedPersistenceMs ??= elapsedMs(observation.startedAt);
-      }
-      appendTiming(
-        '[gradebook-import-client-timing]',
-        {
-          version: 2,
-          mode: 'canonical-v9',
-          operation: request.operation,
-          index,
-          total,
-          totalMs: elapsedMs(startedAt),
-          serverMs: persisted.serverMs,
-          state: response.state,
-          attempts: 1,
-        },
-        observation,
-        result,
-      );
     } catch (cause) {
       if (!isCurrent(observation)) return 'completed';
-      appendTiming(
-        '[gradebook-import-client-timing]',
-        {
-          version: 2,
-          stage: 'persistence-result',
-          state: 'confirmation-required',
-          attempts: 1,
-        },
-        observation,
-        result,
-      );
       setPersistence((current) => ({
         ...current,
         [result.id]: {
@@ -944,7 +549,7 @@ export function useImportBatch() {
     }
     if (needsMovementReviewV1(request, response)) {
       const review = response.movementReview ?? null;
-      const original = movementReviews.current.get(result.id)?.prepared ?? prepared;
+      const original = movementReviews.current.get(result.id)?.prepared ?? local;
       movementReviews.current.set(result.id, { prepared: original, review });
       setPersistence((current) => ({
         ...current,
@@ -984,30 +589,24 @@ export function useImportBatch() {
   ): Promise<ImportPersistenceRunResultV1> {
     const relationResults = successes.filter(isMasterRelationResult);
     const teacherResults = successes.filter((result) => !isMasterRelationResult(result));
-    const relations: AuditedPreparationV9[] = [];
+    const relations: LocalPreparationV9[] = [];
     let processed = 0;
     /** One Relação's local plan and audit; a status ends the batch before any academic POST. */
     async function preflightRelation(
       result: BatchSuccess,
-    ): Promise<ImportPersistenceRunResultV1 | AuditedPreparationV9> {
+    ): Promise<ImportPersistenceRunResultV1 | LocalPreparationV9> {
       if (!isCurrent(observation) || observation.stop !== null)
         return observation.stop ?? 'completed';
       const savedReview = movementReviews.current.get(result.id);
       const local = withMovementReviewV1(
-        savedReview?.prepared.local ?? prepareLocal(result, observation),
+        savedReview?.prepared ?? prepareLocal(result, observation),
         result.id,
         movementSubmission,
       );
-      retainPreparation(observation, true);
-      const audited = savedReview
-        ? { local, auditMs: savedReview.prepared.auditMs }
-        : await auditLocal(local, observation);
-      if (!isCurrent(observation) || observation.stop !== null) {
-        releaseRelationPreparation(observation);
+      if (!savedReview) await auditLocal(local, observation);
+      if (!isCurrent(observation) || observation.stop !== null)
         return observation.stop ?? 'completed';
-      }
       if (local.kind !== 'ready') {
-        releaseRelationPreparation(observation);
         blockTeacherFiles(
           setPersistence,
           teacherResults,
@@ -1015,18 +614,16 @@ export function useImportBatch() {
         );
         return 'blocked';
       }
-      return audited;
+      return local;
     }
     /** The Relações, one at a time; a status other than completed ends the batch. */
     async function sendRelations(): Promise<ImportPersistenceRunResultV1 | null> {
       while (relations.length > 0) {
-        const prepared = relations.shift()!;
-        let status: ImportPersistenceRunResultV1;
-        try {
-          status = await persistPreparedSingle(prepared, processed, successes.length, observation);
-        } finally {
-          releaseRelationPreparation(observation);
-        }
+        const status = await persistPreparedSingle(
+          relations.shift()!,
+          successes.length,
+          observation,
+        );
         if (!isCurrent(observation)) return 'completed';
         if (status === 'blocked') {
           blockTeacherFiles(
@@ -1043,9 +640,9 @@ export function useImportBatch() {
       return null;
     }
     /** Audit and save one prepared file; a stop is shared with every lane. */
-    async function saveInLane(executing: LocalPreparationV9, position: number) {
-      const audited = await auditLocal(executing, observation);
-      const status = await persistPreparedSingle(audited, position, successes.length, observation);
+    async function saveInLane(executing: LocalPreparationV9) {
+      await auditLocal(executing, observation);
+      const status = await persistPreparedSingle(executing, successes.length, observation);
       stopDispatch(observation, status);
       return status;
     }
@@ -1053,57 +650,35 @@ export function useImportBatch() {
     async function prefetchNext(result: BatchSuccess, year: number) {
       await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0));
       if (!isCurrent(observation) || observation.stop !== null) return null;
-      const next = prepareLocal(result, observation, year);
-      retainPreparation(observation, false);
-      return next;
+      return prepareLocal(result, observation, year);
     }
     /** One year's lane: the next file is built while the current one is saved. False ends the
      * worker (the batch stopped or asked for authorization); true takes the next lane. */
-    async function runLane(
-      year: number,
-      items: ReadonlyArray<{ readonly result: BatchSuccess; readonly position: number }>,
-    ): Promise<boolean> {
-      observation.activeYearLanes++;
-      observation.maximumActiveYearLanes = Math.max(
-        observation.maximumActiveYearLanes,
-        observation.activeYearLanes,
-      );
-      let current: LocalPreparationV9 | null = null;
+    async function runLane(year: number, items: readonly BatchSuccess[]): Promise<boolean> {
+      let current: LocalPreparationV9 | null = prepareLocal(items[0]!, observation, year);
       let next: LocalPreparationV9 | null = null;
-      try {
-        current = prepareLocal(items[0]!.result, observation, year);
-        retainPreparation(observation, false);
-        for (let position = 0; current !== null && position < items.length; position++) {
-          if (!isCurrent(observation) || observation.stop !== null) return false;
-          const executing = current;
-          const remote = saveInLane(executing, items[position]!.position);
-          if (position + 1 < items.length)
-            next = await prefetchNext(items[position + 1]!.result, year);
-          const status = await remote;
-          releaseTeacherPreparation(observation);
-          current = next;
-          next = null;
-          if (!isCurrent(observation) || observation.stop !== null) return false;
-          processed++;
-          observation.processedItems = processed;
-          setProgress({
-            current: processed,
-            total: successes.length,
-            fileName: executing.result.manifest.fileName,
-            stage: 'saving',
-          });
-          if (current === null && position + 1 < items.length) {
-            current = prepareLocal(items[position + 1]!.result, observation, year);
-            retainPreparation(observation, false);
-          }
-          if (status === 'auth-required' || status === 'confirmation-required') return false;
-        }
-        return true;
-      } finally {
-        if (current !== null) releaseTeacherPreparation(observation);
-        if (next !== null) releaseTeacherPreparation(observation);
-        observation.activeYearLanes--;
+      for (let position = 0; current !== null && position < items.length; position++) {
+        if (!isCurrent(observation) || observation.stop !== null) return false;
+        const executing = current;
+        const remote = saveInLane(executing);
+        if (position + 1 < items.length) next = await prefetchNext(items[position + 1]!, year);
+        const status = await remote;
+        current = next;
+        next = null;
+        if (!isCurrent(observation) || observation.stop !== null) return false;
+        processed++;
+        observation.processedItems = processed;
+        setProgress({
+          current: processed,
+          total: successes.length,
+          fileName: executing.result.manifest.fileName,
+          stage: 'saving',
+        });
+        if (current === null && position + 1 < items.length)
+          current = prepareLocal(items[position + 1]!, observation, year);
+        if (status === 'auth-required' || status === 'confirmation-required') return false;
       }
+      return true;
     }
     try {
       // Global preflight: no academic POST until every Relação has a valid local plan.
@@ -1115,23 +690,16 @@ export function useImportBatch() {
       const sent = await sendRelations();
       if (sent !== null) return sent;
     } finally {
-      observation.preparedRelations -= relations.length;
       relations.length = 0;
     }
     if (!isCurrent(observation) || observation.stop !== null)
       return observation.stop ?? 'completed';
 
-    const { lanes, unknownYear } = teacherLanesV1(teacherResults, relationResults.length);
-    for (const item of unknownYear) {
+    const { lanes, unknownYear } = teacherLanesV1(teacherResults);
+    for (const result of unknownYear) {
       if (!isCurrent(observation) || observation.stop !== null)
         return observation.stop ?? 'completed';
-      const local = prepareLocal(item.result, observation, null);
-      retainPreparation(observation, false);
-      try {
-        await auditLocal(local, observation);
-      } finally {
-        releaseTeacherPreparation(observation);
-      }
+      await auditLocal(prepareLocal(result, observation, null), observation);
       processed++;
       observation.processedItems = processed;
     }
@@ -1188,31 +756,6 @@ export function useImportBatch() {
     }
   }
 
-  /** A batch that failed: the recognition timing when it failed there, and the message. */
-  function batchFailed(
-    cause: unknown,
-    observation: BatchObservationV1,
-    recognitionStartedAt: number | null,
-    fileCount: number,
-  ) {
-    if (recognitionStartedAt !== null && observation.recognitionCallMs === null) {
-      observation.recognitionCallMs = elapsedMs(recognitionStartedAt);
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          version: 2,
-          stage: 'recognition-batch',
-          outcome: 'failed',
-          failureStage: 'recognition',
-          recognitionCallMs: observation.recognitionCallMs,
-          fileCount,
-        },
-        observation,
-      );
-    }
-    setError(failureMessage(cause, 'Não foi possível concluir a importação.'));
-  }
-
   async function handleFiles(files: FileList | readonly File[]) {
     if (inFlight.current) return;
     const selected = Array.from(files);
@@ -1237,65 +780,18 @@ export function useImportBatch() {
     setAuditAuthorizationRequired(false);
     setPendingRelationFollowUps({});
     movementReviews.current.clear();
-    const observation = batchObservation(++generation.current, ++runOrdinal.current, 'initial');
-    batchTiming.current = observation;
-    sourcePositions.current.clear();
-    collectorFailures.current = 0;
-    summaryFailed.current = false;
-    beginTiming(
-      observation,
-      selected.map((_, index) => index),
-    );
-    const batchStartedAt = observation.startedAt;
-    let recognitionStartedAt: number | null = null;
+    const observation = batchObservation(++generation.current);
     try {
-      const libraryStartedAt = nowMs();
-      let xlsx;
-      try {
-        xlsx = await loadSheetJs();
-      } finally {
-        observation.sheetJsWaitMs = elapsedMs(libraryStartedAt);
-        appendTiming(
-          '[gradebook-import-browser-timing]',
-          {
-            version: 2,
-            stage: 'library-wait',
-            sheetJsWaitMs: observation.sheetJsWaitMs,
-            outcome: xlsx ? 'completed' : 'failed',
-            failureStage: xlsx ? null : 'library',
-          },
-          observation,
-        );
-      }
+      const xlsx = await loadSheetJs();
       if (!isCurrent(observation)) return;
-      recognitionStartedAt = nowMs();
       const result = await importWorkbookBatch(
         selected,
         createFastTeacherSheetJsV1(xlsx),
         (value) => {
           if (isCurrent(observation)) setProgress({ ...value, fileName: value.fileName });
         },
-        {
-          onFileTiming: (timing: ImportWorkbookFileTimingV1) => {
-            if (isCurrent(observation))
-              appendTiming(
-                '[gradebook-import-browser-timing]',
-                {
-                  version: 2,
-                  stage: 'recognition-file',
-                  ...timing,
-                },
-                observation,
-                timing.fileIndex,
-              );
-          },
-        },
       );
       if (!isCurrent(observation)) return;
-      observation.recognitionCallMs = elapsedMs(recognitionStartedAt);
-      observation.recognitionFinishedAtMs = elapsedMs(observation.startedAt);
-      // Recognition returns all positions in selection order, including failures.
-      result.fileIds.slice(0, 50).forEach((id, index) => sourcePositions.current.set(id, index));
       setResults(result.successes);
       setFailures(result.failureDetails);
       setPersistence(
@@ -1303,35 +799,18 @@ export function useImportBatch() {
           result.successes.map((success) => [success.id, { state: 'recognized' } as const]),
         ),
       );
-      appendTiming(
-        '[gradebook-import-browser-timing]',
-        {
-          version: 2,
-          stage: 'recognition-batch',
-          totalMs: elapsedMs(batchStartedAt),
-          fileCount: selected.length,
-          recognizedCount: result.successes.length,
-          failureCount: result.failureDetails.length,
-          sheetJsWaitMs: observation.sheetJsWaitMs,
-          recognitionCallMs: observation.recognitionCallMs,
-          recognitionFinishedAtMs: observation.recognitionFinishedAtMs,
-        },
-        observation,
-      );
       if (result.successes.length === 0) {
         setError('Nenhuma planilha pôde ser reconhecida.');
         return;
       }
       const persistenceResult = await persistRecognizedFiles(result.successes, observation);
       if (!isCurrent(observation)) return;
-      observation.outcome = persistenceResult;
       showBatchOutcome(persistenceResult, result.successes);
     } catch (cause) {
       if (isCurrent(observation))
-        batchFailed(cause, observation, recognitionStartedAt, selected.length);
+        setError(failureMessage(cause, 'Não foi possível concluir a importação.'));
     } finally {
       if (isCurrent(observation)) {
-        finishBatchTiming(observation);
         setLoading(false);
         inFlight.current = false;
       }
@@ -1347,16 +826,7 @@ export function useImportBatch() {
     setLoading(true);
     setError(null);
     setAuditAuthorizationRequired(false);
-    const observation = batchObservation(++generation.current, ++runOrdinal.current, 'resume');
-    batchTiming.current = observation;
-    beginTiming(observation, [
-      ...new Set(
-        [
-          ...pending.map((file) => sourcePositions.current.get(file.id)),
-          ...followUps.map((item) => sourcePositions.current.get(item.result.id)),
-        ].filter((index): index is number => index !== undefined),
-      ),
-    ]);
+    const observation = batchObservation(++generation.current);
     try {
       for (const followUp of followUps) {
         await completeRelationFollowUp(followUp, observation);
@@ -1366,7 +836,6 @@ export function useImportBatch() {
         observation.stop ??
         (await persistRecognizedFiles(pending, observation, movementSubmission));
       if (!isCurrent(observation)) return;
-      observation.outcome = outcome;
       if (outcome === 'completed') {
         setProgress({
           current: pending.length + followUps.length,
@@ -1390,7 +859,6 @@ export function useImportBatch() {
         setError(failureMessage(cause, 'Não foi possível retomar as importações pendentes.'));
     } finally {
       if (isCurrent(observation)) {
-        finishBatchTiming(observation);
         setLoading(false);
         inFlight.current = false;
       }
@@ -1439,8 +907,5 @@ export function useImportBatch() {
     sourceDiagnostics,
     sourceMaximumWarnings,
     sourceValueWarnings,
-    timingRevision,
-    timingReportSummary: timingSummary(),
-    getTimingReport,
   };
 }

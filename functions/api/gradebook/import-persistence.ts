@@ -31,10 +31,6 @@ import {
   type GradebookRelationWarningV9,
 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
-  IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1,
-  serializeImportCommitDiagnosticsHeaderV1,
-} from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
-import {
   enforceOfficialOrigin,
   enforceWriteOrigin,
   HttpError,
@@ -73,21 +69,6 @@ function commitDiagnostics(observation: ImportObservationV1) {
     );
   } catch {
     return null;
-  }
-}
-function withCommitDiagnostics(value: Response, observation: ImportObservationV1): Response {
-  try {
-    const diagnostic = serializeImportCommitDiagnosticsHeaderV1(commitDiagnostics(observation));
-    if (diagnostic === null) return value;
-    const headers = new Headers(value.headers);
-    headers.set(IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1, diagnostic);
-    return new Response(value.body, {
-      status: value.status,
-      statusText: value.statusText,
-      headers,
-    });
-  } catch {
-    return value;
   }
 }
 function statusFor(value: GradebookImportPersistenceResponseV9): number {
@@ -250,18 +231,12 @@ export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
     // The official wrapper has now finished its close boundary as well as the outer commit.
     observation.lifecycleCompleted = true;
     return withSecurityHeaders(
-      withCommitDiagnostics(
-        routed ?? Response.json({ transportVersion: 9, state: 'unavailable' }, { status: 503 }),
-        observation,
-      ),
+      routed ?? Response.json({ transportVersion: 9, state: 'unavailable' }, { status: 503 }),
       true,
     );
   } catch (error) {
     if (observation.observer) observation.outcome = 'unavailable';
-    return withSecurityHeaders(
-      withCommitDiagnostics(importPersistenceErrorResponseV9(error), observation),
-      true,
-    );
+    return withSecurityHeaders(importPersistenceErrorResponseV9(error), true);
   } finally {
     if (observation.observer) {
       emitImportPerformanceV1({
