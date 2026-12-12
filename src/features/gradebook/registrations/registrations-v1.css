@@ -1,61 +1,417 @@
-/* Cadastros: the classes at the left, the students of the one open at the right. */
-.registrations {
+/* Cadastros follows the Conselho's page (council-v3.css): the classes and the counts in one card,
+   at the right with room and above without; the class on screen as a card, in a pile that changes
+   whole (shared/card-pile-v1.css). */
+.registrations-page {
+  container-type: inline-size;
+}
+
+.registrations-layout {
   display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+  gap: 1rem;
 }
 
-/* The colour of a class says how much of it is registered. */
-.registrations .class-button[data-state='complete'] {
-  border-color: color-mix(in oklab, var(--success) 60%, var(--separator));
-  background: color-mix(in oklab, var(--success) 14%, var(--surface));
-}
-
-.registrations .class-button[data-state='partial'] {
-  border-color: color-mix(in oklab, var(--warning) 60%, var(--separator));
-  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
-}
-
-.registrations .class-button[data-state='none'] {
-  border-color: color-mix(in oklab, var(--danger) 60%, var(--separator));
-  background: color-mix(in oklab, var(--danger) 12%, var(--surface));
-}
-
-.registrations__students {
+.registrations-main {
   display: grid;
-  gap: 0.5rem;
   min-width: 0;
+  gap: 1rem;
 }
 
-.registrations__student {
+/* One card: the classes at the top and, with a class open, its counts on a light tint. */
+.registrations-side {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
   border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-3xl);
   background: var(--surface);
+  /* Every row of the card starts and ends at the same edges. */
+  --registrations-side-inset: 0.65rem;
 }
 
-.registrations__name {
+.registrations-side > .class-buttons {
+  padding: var(--registrations-side-inset);
+}
+
+.registrations-side__skeleton {
+  height: 6rem;
+  margin: var(--registrations-side-inset);
+  border-radius: var(--radius-xl);
+}
+
+/* Where each class stands, inside its button: how many students are still without a mark, red
+   while nobody has one and yellow once some do, or a green check once none is. */
+.registrations-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--warning);
+  font-size: 0.68rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.registrations-tally[data-coverage='none'] {
+  color: var(--danger);
+}
+
+.registrations-tally[data-coverage='complete'] {
+  color: var(--success);
+}
+
+/* The class on screen in four counts, two by two as the Conselho's: each number over its label,
+   beside its icon. */
+fieldset.registrations-summary {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem var(--registrations-side-inset);
+  border: 0;
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
+}
+
+.registrations-kpi {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.registrations-kpi > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+  line-height: 1.1;
+}
+
+.registrations-kpi__icon {
+  display: grid;
+  width: 1.75rem;
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+  color: var(--accent);
+}
+
+.registrations-kpi[data-tone='pending'] .registrations-kpi__icon {
+  background: color-mix(in oklab, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.registrations-kpi strong {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.registrations-kpi > div > span {
   overflow: hidden;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stage: the class's card, straight on the page and from edge to edge of its column, so it
+   lines up with the card of the classes when one is over the other. A card coming in or leaving
+   sideways stays inside the column. */
+.registrations-stage {
+  display: grid;
+  justify-items: center;
+  padding-bottom: 1.1rem;
+  overflow-x: clip;
+}
+
+.registrations-deck {
+  position: relative;
+  display: grid;
+  width: 100%;
+}
+
+.registrations-card {
+  /* The two marks are columns of one width, in the head and in every line. */
+  --registrations-mark: 5.5rem;
+  --registrations-pad: 1.25rem;
+  --registrations-tone: var(--warning);
+  --registrations-tone-soft: var(--warning-soft);
+  --registrations-tone-soft-foreground: var(--warning-soft-foreground);
+  position: relative;
+  /* Clipped to its corners without becoming a scroller: the head of the columns stays in sight
+     while the page goes down the class. */
+  overflow: clip;
+  min-width: 0;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, var(--surface) 80%, transparent) inset,
+    0 30px 60px -38px var(--foreground);
+}
+
+.registrations-card[data-coverage='none'] {
+  --registrations-tone: var(--danger);
+  --registrations-tone-soft: var(--danger-soft);
+  --registrations-tone-soft-foreground: var(--danger-soft-foreground);
+}
+
+.registrations-card[data-coverage='complete'] {
+  --registrations-tone: var(--success);
+  --registrations-tone-soft: var(--success-soft);
+  --registrations-tone-soft-foreground: var(--success-soft-foreground);
+}
+
+.registrations-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.15rem var(--registrations-pad) 0.9rem;
+}
+
+/* The class's code in the place of the student's photo, wearing the colour of how much of the
+   class is registered. */
+.registrations-card__badge {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 11%, var(--surface));
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px color-mix(in oklab, var(--registrations-tone) 55%, transparent);
+  color: var(--accent);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.registrations-card__name {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 11rem;
+  line-height: 1.3;
+}
+
+.registrations-card__name > strong {
+  overflow: hidden;
+  font-size: 1.1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registrations-card__name > span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.registrations-card__status {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.registrations-card__status > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--registrations-tone-soft);
+  color: var(--registrations-tone-soft-foreground);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The head of the columns and every line share the same three columns and the same edges. */
+.registrations-sheet__head,
+.registrations-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--registrations-mark));
+  align-items: center;
+  column-gap: 0.5rem;
+  padding-inline: var(--registrations-pad);
+}
+
+/* Its columns stand on one line: a name that takes two lines does not push its "Todos" down. */
+.registrations-sheet__head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-items: end;
+  padding-block: 0.55rem;
+  border-block: 1px solid var(--separator);
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* The head stops right under the area's tabs, with no strip of the list showing between them.
+   On a phone the page itself goes down, under the site's top and the tabs (styles.css).
+   shortcut: 2.7rem stands for the tabs' height; measure them if the tabs change. */
+@media (max-width: 900px) {
+  .registrations-sheet__head {
+    top: calc(var(--shell-top) + 2.7rem);
+  }
+}
+
+/* On a computer the sheet goes down and keeps a gap clear under the tabs (styles.css).
+   shortcut: 0.75rem stands for that gap; change it here if the sheet's changes. */
+@media (min-width: 901px) {
+  .registrations-sheet__head {
+    top: -0.75rem;
+  }
+}
+
+.registrations-column {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.registrations-column .checkbox {
+  font-weight: 500;
+}
+
+.registrations-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Compact lines, so more of the class fits on the screen: the marks set their height, with a
+   little air over and under them. */
+.registrations-row {
+  min-height: 2.5rem;
+  padding-block: 0.25rem;
+}
+
+.registrations-row + .registrations-row {
+  border-top: 1px solid var(--separator);
+}
+
+.registrations-row:hover {
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+
+.registrations-row__student {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.registrations-row__name {
+  overflow: hidden;
+  font-size: 0.9rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (max-width: 40rem) {
-  .registrations {
-    grid-template-columns: minmax(0, 1fr);
+/* The two marks of a line, each in the middle of its column. */
+.registrations-marks {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(2, var(--registrations-mark));
+  justify-items: center;
+  gap: 0.5rem;
+}
+
+/* A mark made is a full circle in the accent colour (HeroUI's own tokens of the button); one not
+   made is an empty circle with a faint sign of what pressing it does. */
+.registrations-marks .toggle-button {
+  --toggle-button-bg-selected: var(--accent);
+  --toggle-button-bg-selected-hover: var(--accent-hover);
+  --toggle-button-bg-selected-pressed: var(--accent-hover);
+  --toggle-button-fg-selected: var(--accent-foreground);
+}
+
+.registrations-marks .toggle-button:not([data-selected='true']) {
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+
+.registrations-marks .toggle-button:not([data-selected='true']) > svg {
+  opacity: 0.3;
+}
+
+/* With room enough (the page's own width, with the side menu open or not): the class takes the
+   room and the classes stay in a column at the right, in sight while the page goes down. */
+@container (width >= 52rem) {
+  .registrations-layout {
+    grid-template-columns: minmax(0, 1fr) 17rem;
   }
 
-  .registrations__student {
-    grid-template-columns: auto minmax(0, 1fr);
+  .registrations-layout > .registrations-side {
+    grid-column: 2;
+    grid-row: 1;
   }
 
-  .registrations__student > :last-child {
-    grid-column: 1 / -1;
+  /* On a wide screen the card stops growing and stays in the middle, as the Conselho's. */
+  .registrations-deck {
+    max-width: 48rem;
+  }
+
+  /* Where the sheet goes down under the area's tabs (styles.css, from 901px): the column stays
+     where it starts, level with the card, at the edge the sheet keeps clear under the tabs. */
+  @media (min-width: 901px) {
+    .registrations-layout > .registrations-side {
+      position: sticky;
+      top: 0;
+    }
+  }
+}
+
+@container (width >= 80rem) {
+  .registrations-layout {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+/* Between a phone and the two columns the card of the classes is wide: its counts in one line. */
+@container (30rem <= width < 52rem) {
+  fieldset.registrations-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* A phone: the marks' columns are narrower, a long name takes two lines and how much is registered
+   goes under the name, from the card's edge. */
+@container (width < 30rem) {
+  .registrations-card__status {
+    margin-left: 0;
+  }
+
+  .registrations-card {
+    --registrations-mark: 4.25rem;
+    --registrations-pad: 0.9rem;
+  }
+
+  .registrations-card__badge {
+    width: 2.9rem;
+    height: 2.9rem;
+    font-size: 0.95rem;
+  }
+
+  .registrations-row__name {
+    display: -webkit-box;
+    font-size: 0.84rem;
+    line-height: 1.2;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }

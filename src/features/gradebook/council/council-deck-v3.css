@@ -1,27 +1,4 @@
-/* A class's pile: the card on top and the cards fanned out behind it share one place. A pile
-   leaving floats out of the flow, so the page under it does not move; each pile is drawn whole,
-   the one coming in over the ones leaving. */
-.council-pile {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  min-width: 0;
-  /* Closed on both ends: a pile leaving, out of the flow, keeps exactly the cell (and width) it
-     had, not the deck's padding too. */
-  grid-area: 1 / 1 / 2 / 2;
-}
-
-.council-pile[data-motion='leave'] {
-  position: absolute;
-  inset: 0 0 auto;
-  pointer-events: none;
-}
-
-.council-pile > * {
-  min-width: 0;
-  grid-area: 1 / 1;
-}
-
+/* A class's pile (shared/card-pile-v1.css): the card on top and the cards fanned out behind it. */
 .council-deck__slot {
   position: relative;
   z-index: 3;
@@ -72,64 +49,7 @@
   background: color-mix(in oklab, var(--danger) 66%, var(--surface));
 }
 
-/* Another class: the cards fall to the left one after the other, the one on top first (`--i`),
-   and go; the new class's come in from the right the same way, the one on top last (`--n`: how
-   many are behind it). Only transform and opacity move. */
-.council-pile[data-motion='leave'] > * {
-  animation: council-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i, 0) * 110ms) both;
-}
-
-.council-pile[data-motion='enter'] > * {
-  animation: council-pile-arrives 620ms cubic-bezier(0.15, 0.85, 0.3, 1)
-    calc(220ms + (var(--n, 0) - var(--i, 0)) * 110ms) both;
-}
-
-/* The white card while a class is read fades in place. */
-.council-pile[data-skeleton][data-motion='enter'] > * {
-  animation: council-pile-shows 220ms ease-out 160ms both;
-}
-
-.council-pile[data-skeleton][data-motion='leave'] > * {
-  animation: council-pile-hides 200ms ease-in both;
-}
-
-@keyframes council-pile-falls {
-  60% {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-    translate: -45% 22%;
-    rotate: -18deg;
-  }
-}
-
-@keyframes council-pile-arrives {
-  from {
-    opacity: 0;
-    translate: 45% -16%;
-    rotate: 18deg;
-  }
-
-  40% {
-    opacity: 1;
-  }
-}
-
-@keyframes council-pile-shows {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes council-pile-hides {
-  to {
-    opacity: 0;
-  }
-}
-
-/* Another student of the class (after the rules above, so it wins over a pile coming in): going
+/* Another student of the class (it wins over a pile coming in, shared/card-pile-v1.css): going
    down the queue, the card on top goes onto the pile at the left and lands there, while the next
    rises from the pile at the right, over it, and that pile shows at once the card under it.
    Going up, the other way. */
@@ -149,7 +69,7 @@
   [data-side='after'][data-step='next'],
   [data-side='before'][data-step='previous']
 ) {
-  animation: council-pile-shows 130ms ease-out both;
+  animation: card-pile-shows 130ms ease-out both;
 }
 
 .council-deck__behind:is(
@@ -194,12 +114,6 @@
   90%,
   100% {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .council-pile > * {
-    animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 }
 

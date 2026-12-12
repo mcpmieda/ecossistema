@@ -1215,3 +1215,21 @@ novo), `council/relational-council-v3` (códigos `above-limit` e `previous-counc
 backup lógico da #662 saiu ("pode apagar esse ensaio"), com a lista de tabelas dele. O nome
 `conselho_anterior_historico` fica só no catálogo de recuperação
 (`server/gradebook/recovery/current-gradebook-schema-v1.ts`).
+
+**Atualização (12/12/2026, pedido do responsável: Cadastros no padrão do Conselho).** A regra, a
+permissão e o efeito da marcação não mudam; muda a tela e entra uma operação.
+- **Página:** como a do Conselho. As turmas e os números da turma aberta ficam num cartão à
+  direita (em cima no celular e no tablet); a turma abre num cartão no formato da ficha individual
+  e troca com o mesmo efeito da pilha do Conselho. O efeito passa a morar em
+  `src/features/gradebook/shared/card-pile-v1` e o Conselho lê dali.
+- **Linhas:** foto, nome e as duas marcas em colunas, alinhadas com o cabeçalho, que fica à vista
+  enquanto a lista desce.
+- **Turma inteira:** "Todos" no topo de cada coluna marca a turma numa só gravação. Pergunta antes
+  quando trocaria marcas já feitas; pressionar uma coluna cheia limpa a turma, também depois de
+  perguntar. Sem marca a perder, grava direto.
+- **Cor da turma:** verde, amarelo e vermelho continuam com o mesmo significado, agora na contagem
+  de quem falta dentro do botão (como a contagem do Conselho), e não no botão inteiro.
+
+**Contrato alterado:** `registrations/previous-council-v1` ganha a operação `save-class` (ano,
+turma e valor; resposta com a turma como ficou). Grava só os alunos ativos da turma, só quem
+muda, e republica no Portal só esses.
