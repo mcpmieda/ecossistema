@@ -137,8 +137,9 @@ fieldset.registrations-summary {
 }
 
 .registrations-card {
-  /* The two marks are columns of one width, in the head and in every line. */
-  --registrations-mark: 5.5rem;
+  /* The two marks are columns of one width, in the head and in every line: as wide as the
+     "Marcar todos" at their head needs. */
+  --registrations-mark: 6.25rem;
   --registrations-pad: 1.25rem;
   --registrations-tone: var(--warning);
   --registrations-tone-soft: var(--warning-soft);
@@ -282,8 +283,15 @@ fieldset.registrations-summary {
   text-align: center;
 }
 
-.registrations-column .checkbox {
-  font-weight: 500;
+/* "Marcar todos": as wide as its column, in one line, smaller than the column's name over it. */
+.registrations-column .registrations-all {
+  width: 100%;
+  min-width: 0;
+  height: 1.75rem;
+  padding-inline: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .registrations-rows {
@@ -305,6 +313,23 @@ fieldset.registrations-summary {
 
 .registrations-row:hover {
   background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+
+/* A line wears its mark: green once approved, red once not approved. */
+.registrations-row[data-mark='yes'] {
+  background: var(--success-soft);
+}
+
+.registrations-row[data-mark='yes']:hover {
+  background: var(--success-soft-hover);
+}
+
+.registrations-row[data-mark='no'] {
+  background: var(--danger-soft);
+}
+
+.registrations-row[data-mark='no']:hover {
+  background: var(--danger-soft-hover);
 }
 
 .registrations-row__student {
@@ -331,13 +356,20 @@ fieldset.registrations-summary {
   gap: 0.5rem;
 }
 
-/* A mark made is a full circle in the accent colour (HeroUI's own tokens of the button); one not
+/* A mark made is a full circle in its line's colour (HeroUI's own tokens of the button); one not
    made is an empty circle with a faint sign of what pressing it does. */
-.registrations-marks .toggle-button {
-  --toggle-button-bg-selected: var(--accent);
-  --toggle-button-bg-selected-hover: var(--accent-hover);
-  --toggle-button-bg-selected-pressed: var(--accent-hover);
-  --toggle-button-fg-selected: var(--accent-foreground);
+.registrations-row[data-mark='yes'] .toggle-button {
+  --toggle-button-bg-selected: var(--success);
+  --toggle-button-bg-selected-hover: var(--success-hover);
+  --toggle-button-bg-selected-pressed: var(--success-hover);
+  --toggle-button-fg-selected: var(--success-foreground);
+}
+
+.registrations-row[data-mark='no'] .toggle-button {
+  --toggle-button-bg-selected: var(--danger);
+  --toggle-button-bg-selected-hover: var(--danger-hover);
+  --toggle-button-bg-selected-pressed: var(--danger-hover);
+  --toggle-button-fg-selected: var(--danger-foreground);
 }
 
 .registrations-marks .toggle-button:not([data-selected='true']) {
@@ -398,6 +430,16 @@ fieldset.registrations-summary {
   .registrations-card {
     --registrations-mark: 4.25rem;
     --registrations-pad: 0.9rem;
+  }
+
+  /* Two lines in the narrow column, so the names keep their room. */
+  .registrations-column .registrations-all {
+    height: auto;
+    min-height: 2.1rem;
+    padding: 0.2rem;
+    font-size: 0.68rem;
+    line-height: 1.1;
+    white-space: normal;
   }
 
   .registrations-card__badge {

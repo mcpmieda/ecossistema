@@ -1224,9 +1224,13 @@ permissão e o efeito da marcação não mudam; muda a tela e entra uma operaç�
   `src/features/gradebook/shared/card-pile-v1` e o Conselho lê dali.
 - **Linhas:** foto, nome e as duas marcas em colunas, alinhadas com o cabeçalho, que fica à vista
   enquanto a lista desce.
-- **Turma inteira:** "Todos" no topo de cada coluna marca a turma numa só gravação. Pergunta antes
-  quando trocaria marcas já feitas; pressionar uma coluna cheia limpa a turma, também depois de
-  perguntar. Sem marca a perder, grava direto.
+- **Turma inteira:** o botão "Marcar todos" no topo de cada coluna marca a turma numa só gravação;
+  os poucos que diferem são marcados depois, um a um, do outro lado. Pergunta antes quando
+  trocaria marcas já feitas na outra coluna e fica desligado quando a coluna já está toda marcada.
+  (Segundo pedido do responsável em 12/12/2026: na #1670 era uma caixa "Todos", que também
+  limpava a coluna; limpar continua sendo aluno a aluno.)
+- **Linha do aluno:** verde quando aprovado e vermelha quando não aprovado, com a marca na mesma
+  cor (mesmo pedido).
 - **Cor da turma:** verde, amarelo e vermelho continuam com o mesmo significado, agora na contagem
   de quem falta dentro do botão (como a contagem do Conselho), e não no botão inteiro.
 
