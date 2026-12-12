@@ -292,7 +292,9 @@
 .pa3-panel--inactive *,
 .pa3-panel--inactive *::before,
 .pa3-panel--inactive *::after {
-  animation-play-state: paused;
+  /* Over every rule that starts one: a more specific `animation` would set it running again, and
+     an animation running out of view keeps the whole page drawing on every frame. */
+  animation-play-state: paused !important; /* NOSONAR wins over any rule that starts an animation */
 }
 
 /* ---------- Horário ----------
