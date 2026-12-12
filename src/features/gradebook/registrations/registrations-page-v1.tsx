@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AlertDialog,
-  Button,
-  Checkbox,
-  Skeleton,
-  ToggleButton,
-  ToggleButtonGroup,
-} from '@heroui/react';
+import { AlertDialog, Button, Skeleton, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Check, Circle, CircleDashed, ClipboardCheck, Users, X } from 'lucide-react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
@@ -29,7 +22,9 @@ type RosterV1 = {
 };
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
-type UnsavedV1 = { readonly studentId: number | null; readonly value: ValueV1 };
+type UnsavedV1 =
+  | { readonly studentId: number; readonly value: ValueV1 }
+  | { readonly studentId: null; readonly value: boolean };
 
 /** The two marks, in the order of their columns. */
 const MARKS_V1 = [
@@ -104,7 +99,8 @@ function SummaryV1({ students }: Readonly<{ students: RosterV1['students'] }>) {
   );
 }
 
-/** The whole class in one mark: the head of its column. Checked when every student has it. */
+/** The head of a column, with the button that gives its mark to the whole class: the few who
+ * differ are then marked one by one on the other side. Nothing to do once every student has it. */
 function ColumnV1({
   mark,
   students,
@@ -116,24 +112,20 @@ function ColumnV1({
   disabled: boolean;
   onPress: () => void;
 }>) {
-  const marked = students.filter((item) => item.value === mark.value).length;
+  const all = students.every((item) => item.value === mark.value);
   return (
     <div className="registrations-column">
       <span>{mark.column}</span>
-      <Checkbox
-        aria-label={`Todos: ${mark.label}`}
-        isSelected={students.length > 0 && marked === students.length}
-        isIndeterminate={marked > 0 && marked < students.length}
-        isDisabled={disabled || students.length === 0}
-        onChange={onPress}
+      <Button
+        size="sm"
+        variant="secondary"
+        className="registrations-all"
+        aria-label={`Marcar todos: ${mark.label}`}
+        isDisabled={disabled || all}
+        onPress={onPress}
       >
-        <Checkbox.Content>
-          <Checkbox.Control>
-            <Checkbox.Indicator />
-          </Checkbox.Control>
-          <span>Todos</span>
-        </Checkbox.Content>
-      </Checkbox>
+        Marcar todos
+      </Button>
     </div>
   );
 }
@@ -200,7 +192,11 @@ function ClassCardV1({
       </div>
       <ul className="registrations-rows">
         {students.map((student) => (
-          <li key={student.id} className="registrations-row">
+          <li
+            key={student.id}
+            className="registrations-row"
+            data-mark={MARKS_V1.find((mark) => mark.value === student.value)?.key}
+          >
             <span className="registrations-row__student">
               <LinkedStudentPhotoAvatarV1
                 decorative
@@ -282,25 +278,23 @@ function EmptyV1({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   );
 }
 
-/** Asked before a whole class loses marks it already has. */
+/** Asked before a whole class changes marks already made in the other column. */
 function ConfirmV1({
   asking,
   onClose,
   onConfirm,
 }: Readonly<{
-  asking: { readonly value: ValueV1; readonly count: number } | null;
+  asking: { readonly value: boolean; readonly count: number } | null;
   onClose: () => void;
-  onConfirm: (value: ValueV1) => void;
+  onConfirm: (value: boolean) => void;
 }>) {
-  const clear = asking?.value === null;
-  const students = countedV1(asking?.count ?? 0, 'aluno', 'alunos');
   return (
     <AlertDialog.Backdrop isOpen={asking !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialog.Container size="sm" placement="center">
         <AlertDialog.Dialog>
           <AlertDialog.Header>
             <AlertDialog.Heading>
-              {clear ? `Limpar a marcação de ${students}?` : `Trocar a marcação de ${students}?`}
+              {`Trocar a marcação de ${countedV1(asking?.count ?? 0, 'aluno', 'alunos')}?`}
             </AlertDialog.Heading>
           </AlertDialog.Header>
           <AlertDialog.Footer>
@@ -308,13 +302,13 @@ function ConfirmV1({
               Cancelar
             </Button>
             <Button
-              variant={clear ? 'danger' : 'primary'}
+              variant="primary"
               onPress={() => {
                 if (asking) onConfirm(asking.value);
                 onClose();
               }}
             >
-              {clear ? 'Limpar' : 'Marcar todos'}
+              Marcar todos
             </Button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
@@ -349,7 +343,7 @@ function RegistrationsV1({
   const [failure, setFailure] = useState(false);
   const [unsaved, setUnsaved] = useState<UnsavedV1 | null>(null);
   const [writing, setWriting] = useState(false);
-  const [asking, setAsking] = useState<{ value: ValueV1; count: number } | null>(null);
+  const [asking, setAsking] = useState<{ value: boolean; count: number } | null>(null);
   // The newest reading wins (a class chosen while the list still loads); a refresh waits for the
   // writes still on their way.
   const sequence = useRef(0);
@@ -448,7 +442,7 @@ function RegistrationsV1({
   };
 
   /** The whole class in one write; the class reads again as the server left it. */
-  const saveClass = async (value: ValueV1) => {
+  const saveClass = async (value: boolean) => {
     if (!roster || roster.classId !== classId || writing) return;
     const id = roster.classId;
     setUnsaved(null);
@@ -480,14 +474,12 @@ function RegistrationsV1({
     notifyLiveChangeV1('portal');
   };
 
-  /** Every student in one mark. Marks already there are asked about first: the ones in the other
-   * column would change, and pressing a full column clears it. */
+  /** Every student in one mark. Marks made in the other column are asked about first: they would
+   * change. */
   const markAll = (value: boolean) => {
     if (!roster) return;
-    const marked = roster.students.filter((item) => item.value === value).length;
     const other = roster.students.filter((item) => item.value === !value).length;
-    if (marked === roster.students.length) setAsking({ value: null, count: marked });
-    else if (other > 0) setAsking({ value, count: other });
+    if (other > 0) setAsking({ value, count: other });
     else void saveClass(value);
   };
 

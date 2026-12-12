@@ -113,7 +113,9 @@ const sent = (operation: PreviousCouncilRequestV1['operation']) =>
     .mock.calls.map(([request]) => request)
     .filter((request) => request.operation === operation);
 const all = (mark: 'Aprovado' | 'Não aprovado') =>
-  screen.getByRole('checkbox', { name: `Todos: ${mark} no conselho anterior` });
+  screen.getByRole('button', {
+    name: `Marcar todos: ${mark} no conselho anterior`,
+  }) as HTMLButtonElement;
 
 it('shows on each class how much of it is registered, and says it aloud', async () => {
   render(<RegistrationsPageV1 />);
@@ -154,6 +156,8 @@ it('marks a student, clears the mark by pressing it again, and moves the count a
   const group = await screen.findByLabelText('Conselho anterior: ALUNO SINTETICO UM');
   await user.click(within(group).getByRole('radio', { name: 'Aprovado no conselho anterior' }));
   await waitFor(() => expect(coverageOf('6C')).toBe('complete'));
+  // The line wears its mark's colour.
+  expect(group.closest('li')?.getAttribute('data-mark')).toBe('yes');
   expect(sent('save')).toContainEqual({
     contractVersion: 1,
     operation: 'save',
@@ -165,6 +169,7 @@ it('marks a student, clears the mark by pressing it again, and moves the count a
   await user.click(within(group).getByRole('radio', { name: 'Aprovado no conselho anterior' }));
   await waitFor(() => expect(marks[1]).toBeNull());
   await waitFor(() => expect(coverageOf('6C')).toBe('partial'));
+  expect(group.closest('li')?.hasAttribute('data-mark')).toBe(false);
 });
 
 it('turns a complete class yellow when a new student comes in', async () => {
@@ -202,7 +207,7 @@ it('marks the whole class at once from the head of a column, without asking when
   await waitFor(() => expect(classButton('6E')).toBeTruthy());
   await user.click(classButton('6E'));
   await screen.findByRole('article', { name: '6º ANO E' });
-  expect((all('Aprovado') as HTMLInputElement).checked).toBe(false);
+  expect(all('Aprovado').disabled).toBe(false);
   await user.click(all('Aprovado'));
   await waitFor(() => expect(coverageOf('6E')).toBe('complete'));
   expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -212,7 +217,9 @@ it('marks the whole class at once from the head of a column, without asking when
   ]);
   expect(sent('save')).toEqual([]);
   expect([marks[6], marks[7], marks[8]]).toEqual([true, true, true]);
-  expect((all('Aprovado') as HTMLInputElement).checked).toBe(true);
+  // Nothing left to mark on that side; the other side still offers itself.
+  expect(all('Aprovado').disabled).toBe(true);
+  expect(all('Não aprovado').disabled).toBe(false);
   expect(screen.getByText('3 de 3 cadastrados')).toBeTruthy();
 });
 
@@ -238,22 +245,15 @@ it('asks before the whole class changes marks it already has, and leaves them wh
   await waitFor(() => expect(coverageOf('6C')).toBe('complete'));
 });
 
-it('clears the whole class by pressing a full column, only after asking', async () => {
+it('offers nothing to mark on a side every student already has', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
   await waitFor(() => expect(classButton('6B')).toBeTruthy());
   await user.click(classButton('6B'));
   await screen.findByRole('article', { name: '6º ANO B' });
-  expect((all('Aprovado') as HTMLInputElement).checked).toBe(true);
-  await user.click(all('Aprovado'));
-  const asked = await screen.findByRole('alertdialog');
-  expect(within(asked).getByText('Limpar a marcação de 1 aluno?')).toBeTruthy();
-  await user.click(within(asked).getByRole('button', { name: 'Limpar' }));
-  await waitFor(() => expect(marks[2]).toBeNull());
-  expect(sent('save-class')).toEqual([
-    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 11, value: null },
-  ]);
-  await waitFor(() => expect(coverageOf('6B')).toBe('none'));
+  expect(all('Aprovado').disabled).toBe(true);
+  expect(all('Não aprovado').disabled).toBe(false);
+  expect(sent('save-class')).toEqual([]);
 });
 
 it('keeps the class as it was and offers to try again when the whole class could not be saved', async () => {
@@ -266,7 +266,7 @@ it('keeps the class as it was and offers to try again when the whole class could
   await user.click(all('Não aprovado'));
   expect(await screen.findByText('Não foi possível salvar.')).toBeTruthy();
   expect(coverageOf('6E')).toBe('none');
-  expect((all('Não aprovado') as HTMLInputElement).checked).toBe(false);
+  expect(all('Não aprovado').disabled).toBe(false);
   failSave = false;
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect([marks[6], marks[7], marks[8]]).toEqual([false, false, false]));
