@@ -100,6 +100,15 @@ function batchObservation(generation: number): BatchObservationV1 {
 }
 
 /** Purely local: collecting diagnostics and creating requests never dispatches fetch. */
+function stopDispatch(observation: BatchObservationV1, status: ImportPersistenceRunResultV1): void {
+  // An uncertain write takes precedence when another active lane loses authorization.
+  if (
+    status === 'confirmation-required' ||
+    (status === 'auth-required' && observation.stop === null)
+  )
+    observation.stop = status;
+}
+
 function prepareLocalPersistenceV9(
   result: BatchSuccess,
   expectedTeacherYear?: number | null,
@@ -325,18 +334,6 @@ export function useImportBatch() {
 
   function isCurrent(observation: BatchObservationV1): boolean {
     return generation.current === observation.generation;
-  }
-
-  function stopDispatch(
-    observation: BatchObservationV1,
-    status: ImportPersistenceRunResultV1,
-  ): void {
-    // An uncertain write takes precedence when another active lane loses authorization.
-    if (
-      status === 'confirmation-required' ||
-      (status === 'auth-required' && observation.stop === null)
-    )
-      observation.stop = status;
   }
 
   function prepareLocal(
