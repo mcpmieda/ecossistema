@@ -112,10 +112,13 @@ const sent = (operation: PreviousCouncilRequestV1['operation']) =>
     .mocked(requestRegistrationsV1)
     .mock.calls.map(([request]) => request)
     .filter((request) => request.operation === operation);
-const all = (mark: 'Aprovado' | 'Não aprovado') =>
+type ColumnV1 = 'Aprovado' | 'Não aprovado';
+const columnButton = (action: 'Marcar' | 'Desmarcar', mark: ColumnV1) =>
   screen.getByRole('button', {
-    name: `Marcar todos: ${mark} no conselho anterior`,
+    name: `${action} todos: ${mark} no conselho anterior`,
   }) as HTMLButtonElement;
+const all = (mark: ColumnV1) => columnButton('Marcar', mark);
+const unmarkAll = (mark: ColumnV1) => columnButton('Desmarcar', mark);
 
 it('shows on each class how much of it is registered, and says it aloud', async () => {
   render(<RegistrationsPageV1 />);
@@ -217,8 +220,8 @@ it('marks the whole class at once from the head of a column, without asking when
   ]);
   expect(sent('save')).toEqual([]);
   expect([marks[6], marks[7], marks[8]]).toEqual([true, true, true]);
-  // Nothing left to mark on that side; the other side still offers itself.
-  expect(all('Aprovado').disabled).toBe(true);
+  // That side now offers to take the mark back; the other side still offers its own.
+  expect(unmarkAll('Aprovado').disabled).toBe(false);
   expect(all('Não aprovado').disabled).toBe(false);
   expect(screen.getByText('3 de 3 cadastrados')).toBeTruthy();
 });
@@ -245,15 +248,33 @@ it('asks before the whole class changes marks it already has, and leaves them wh
   await waitFor(() => expect(coverageOf('6C')).toBe('complete'));
 });
 
-it('offers nothing to mark on a side every student already has', async () => {
+it('unmarks the whole class from the side every student has, at once and without asking', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
   await waitFor(() => expect(classButton('6B')).toBeTruthy());
   await user.click(classButton('6B'));
   await screen.findByRole('article', { name: '6º ANO B' });
-  expect(all('Aprovado').disabled).toBe(true);
+  // Everyone is approved: that side offers to unmark, the other one to mark.
   expect(all('Não aprovado').disabled).toBe(false);
-  expect(sent('save-class')).toEqual([]);
+  await user.click(unmarkAll('Aprovado'));
+  await waitFor(() => expect(marks[2]).toBeNull());
+  // One more press gives the marks back, so nothing was asked.
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(sent('save-class')).toEqual([
+    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 11, value: null },
+  ]);
+  await waitFor(() => expect(coverageOf('6B')).toBe('none'));
+  expect(all('Aprovado').disabled).toBe(false);
+});
+
+it('offers nothing on either side of a class without students', async () => {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6D')).toBeTruthy());
+  await user.click(classButton('6D'));
+  await screen.findByRole('article', { name: '6º ANO D' });
+  expect(all('Aprovado').disabled).toBe(true);
+  expect(all('Não aprovado').disabled).toBe(true);
 });
 
 it('keeps the class as it was and offers to try again when the whole class could not be saved', async () => {

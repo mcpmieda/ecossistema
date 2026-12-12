@@ -22,9 +22,7 @@ type RosterV1 = {
 };
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
-type UnsavedV1 =
-  | { readonly studentId: number; readonly value: ValueV1 }
-  | { readonly studentId: null; readonly value: boolean };
+type UnsavedV1 = { readonly studentId: number | null; readonly value: ValueV1 };
 
 /** The two marks, in the order of their columns. */
 const MARKS_V1 = [
@@ -100,7 +98,8 @@ function SummaryV1({ students }: Readonly<{ students: RosterV1['students'] }>) {
 }
 
 /** The head of a column, with the button that gives its mark to the whole class: the few who
- * differ are then marked one by one on the other side. Nothing to do once every student has it. */
+ * differ are then marked one by one on the other side. Once every student has it, the same button
+ * takes it back from all of them. */
 function ColumnV1({
   mark,
   students,
@@ -112,7 +111,8 @@ function ColumnV1({
   disabled: boolean;
   onPress: () => void;
 }>) {
-  const all = students.every((item) => item.value === mark.value);
+  const all = students.length > 0 && students.every((item) => item.value === mark.value);
+  const action = all ? 'Desmarcar todos' : 'Marcar todos';
   return (
     <div className="registrations-column">
       <span>{mark.column}</span>
@@ -120,11 +120,11 @@ function ColumnV1({
         size="sm"
         variant="secondary"
         className="registrations-all"
-        aria-label={`Marcar todos: ${mark.label}`}
-        isDisabled={disabled || all}
+        aria-label={`${action}: ${mark.label}`}
+        isDisabled={disabled || students.length === 0}
         onPress={onPress}
       >
-        Marcar todos
+        {action}
       </Button>
     </div>
   );
@@ -442,7 +442,7 @@ function RegistrationsV1({
   };
 
   /** The whole class in one write; the class reads again as the server left it. */
-  const saveClass = async (value: boolean) => {
+  const saveClass = async (value: ValueV1) => {
     if (!roster || roster.classId !== classId || writing) return;
     const id = roster.classId;
     setUnsaved(null);
@@ -474,12 +474,15 @@ function RegistrationsV1({
     notifyLiveChangeV1('portal');
   };
 
-  /** Every student in one mark. Marks made in the other column are asked about first: they would
-   * change. */
+  /** Every student in one mark; pressed with the whole class already in it, no mark at all (one
+   * more press gives them back, so nothing is asked). Marks made in the other column are asked
+   * about first: they would change. */
   const markAll = (value: boolean) => {
     if (!roster) return;
+    const marked = roster.students.filter((item) => item.value === value).length;
     const other = roster.students.filter((item) => item.value === !value).length;
-    if (other > 0) setAsking({ value, count: other });
+    if (marked === roster.students.length) void saveClass(null);
+    else if (other > 0) setAsking({ value, count: other });
     else void saveClass(value);
   };
 
