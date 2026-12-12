@@ -339,6 +339,16 @@ export function useDragSwipeV1(
     swallowUntil.current = at + DRAG_SWALLOW_MS_V1;
     springBack(drag.dx);
   };
+  /**
+   * The neighbour shown always matches the side the finger moves to; none past the last item. How
+   * far it stands is read when the drag begins and when the finger turns to the other side: no
+   * other move asks the page anything.
+   */
+  const face = (drag: DragGestureV1, step: DragStepV1 | null) => {
+    const shown = track.current?.dataset.peek;
+    showPeek(step);
+    if (!drag.span || shown !== track.current?.dataset.peek) drag.span = spanPx();
+  };
   const handlers = {
     onTouchStart: (event: ReactTouchEventV1) => {
       if (event.touches.length !== 1) {
@@ -404,12 +414,7 @@ export function useDragSwipeV1(
       }
       const step: DragStepV1 = dx < 0 ? 1 : -1;
       const open = canStep(step);
-      // The neighbour shown always matches the side the finger moves to; none past the last item.
-      const shown = track.current?.dataset.peek;
-      showPeek(open ? step : null);
-      // Read when the drag begins and when the finger turns to the other side; no other move
-      // asks the page anything.
-      if (!drag.span || shown !== track.current?.dataset.peek) drag.span = spanPx();
+      face(drag, open ? step : null);
       // At the first or last item the content gives a little and comes back: nothing is there.
       drag.dx = open ? dx : dx * 0.25;
       drag.samples = [...drag.samples.slice(-5), { x: touch.clientX, at: event.timeStamp }];

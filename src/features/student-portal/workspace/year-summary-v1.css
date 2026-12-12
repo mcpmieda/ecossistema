@@ -104,9 +104,9 @@
   --pa-year-valley-line: #ecdddd;
 }
 
-/* Cover: the sky and the range, then the verdict standing on the same ground. Its sky starts at
-   the sheet's top, behind the bar of disciplines; the sheet's own rounded corners cut it, so two
-   covers side by side (one leaving, one coming) meet with no notch between them. */
+/* The cover is the sky and the range, then the verdict standing on the same ground. Its sky
+   starts at the sheet's top, behind the bar of disciplines. The sheet's own rounded corners cut
+   it, so two covers side by side, one leaving and one coming, meet with no notch between them. */
 .pa-year-cover {
   overflow: hidden;
   padding-top: var(--pa-year-reach-top, 0px);
