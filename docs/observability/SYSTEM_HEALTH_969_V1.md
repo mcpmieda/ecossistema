@@ -81,6 +81,7 @@ Registre o horário da amostra e o sinal agregado na issue de acompanhamento. Um
 - SQL de monitoramento usa transação **READ ONLY / REPEATABLE READ**, `statement_timeout=1500ms` e `lock_timeout=250ms`. O deadline de RPC limita a espera do agregador; não é uma afirmação de cancelamento remoto instantâneo. Os limites SQL controlam as consultas do outro lado.
 - Nada é persistido em localStorage/sessionStorage, nova tabela ou histórico durável. As métricas sanitizadas já emitidas pelo caminho de banco seguem a infraestrutura existente.
 - **Não há vigilância quando o painel está fechado, nem envio de alerta externo nesta versão.** Um monitor continuamente agendado é uma entrega separada, com destino de alertas e custo aprovados.
+- **O banco depende da amostra de 5 em 5 minutos para não pausar.** O Supabase está no plano gratuito, que pausa o projeto depois de 7 dias com pouca atividade de usuário no banco. Nas férias não há alunos nem planilhas mudando: o que mantém o banco em uso é a gravação desta amostra (relógio de minuto do `notas-onedrive-sync`, com a reserva de 5 minutos do `student-portal-production`), que continua com o Portal desligado (`PORTAL_SERVING_ENABLED=false`), como cobre `tests/observability/system-health-history-composition-v1.test.ts`. As tarefas internas do `pg_cron` não contam como garantia. Não remova, não espace além de algumas horas nem condicione esta coleta ao calendário escolar sem pôr outra atividade real no lugar ou sair do plano gratuito. Conferido em 12/12/2026: a amostra é gravada também de madrugada.
 
 ## Segurança
 

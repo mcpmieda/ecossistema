@@ -54,7 +54,7 @@ it('reads only the authorized history and sanitizes database failure', async () 
   expect(result).toMatchObject({ state: 'unavailable', points: [] });
   expect(JSON.stringify(result)).not.toContain('synthetic-private-error');
 });
-it('continues retention with serving disabled, and collects only every five scheduled minutes', async () => {
+it('continues retention with serving disabled (it keeps the database active on holidays), and collects only every five scheduled minutes', async () => {
   const env = environment();
   env.PORTAL_SERVING_ENABLED = 'false';
   for (let minute = 0; minute < 5; minute++)
