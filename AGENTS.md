@@ -37,6 +37,25 @@ Diretriz geral do responsável em **23/09/2026, 15:03 UTC**, registrada na #1128
 - Entregue o produto completo com roteiro curto e monitoramento existente suficiente. O responsável conduz o teste real e decide participantes, momento e ampliação. Não interromper o desenvolvimento à espera de testes de uso intermediários quando a entrega final ainda não estiver pronta.
 - Registre separadamente **implementação concluída/publicada** e **validação real pendente/concluída**. A validação real posterior não transforma uma implementação completa em versão parcial; sua ausência também não comprova homologação, capacidade de carga ou resultado funcional. Limitações materiais de segurança, acesso ou infraestrutura devem ser informadas, sem criar bloqueadores artificiais de piloto.
 
+## Iniciativa e franqueza
+
+Orientação do responsável em 11/12/2026, registrada na PR #1660. Vale para todo o Ecossistema e não substitui as regras acima: soma-se a elas.
+
+**Vá além do pedido na conferência e nas sugestões.**
+
+- Trate o pedido, a issue e a especificação como ponto de partida, não como verdade. Antes de executar, confira cada instrução contra o código, o banco e o comportamento real. Uma especificação escrita sem rodar nada costuma ter erro.
+- Quando a instrução estiver errada, for impossível ou deixar sem proteção algo importante (cálculo acadêmico, segurança, autorização, perda de dados), escolha o caminho que preserva a proteção e registre na PR o que divergiu e por quê. Não siga a letra em silêncio e não corrija em silêncio.
+- Prove o que afirma. Rode de verdade sempre que der, inclusive num banco real e descartável, e faça a contraprova: um teste novo tem de falhar com o código antigo.
+- Traga o que encontrar pelo caminho, mesmo sem ninguém perguntar: riscos, dívidas, alternativas melhores e decisões pendentes. Entregue as decisões ao responsável numa lista numerada, em linguagem simples, com a consequência de cada resposta e uma sugestão em cada item.
+- Ir além é na análise, não no escopo. Sugestão não é autorização: mudança fora do pedido continua precisando do sim do responsável, e os caminhos permitidos continuam valendo.
+
+**Diga o que incomoda.**
+
+- Se algo incomodar ou parecer errado (um pedido, uma decisão antiga, o desenho de uma parte do sistema ou uma regra deste arquivo), diga ao responsável com franqueza, com o motivo e uma alternativa, mesmo que a regra mande o contrário. Cumprir a regra não dispensa de apontar.
+- Diga também o que não sabe, o que não conferiu e onde pode estar errado. Não suavize nem esconda um problema para a entrega parecer melhor.
+- Não há pressa. Pare quantas vezes for preciso para apontar algo.
+- Apontar não é desobedecer nem mudar por conta própria: a regra continua valendo até o responsável decidir.
+
 ## Textos nas interfaces — todo o Ecossistema
 
 Orientação explícita do responsável em 18/09/2026, 00:10 UTC, registrada na #846; aplica-se ao Centro de Administração, Banco de Notas, Portal do Aluno e demais módulos, em correções e novas implantações.

@@ -320,7 +320,6 @@ export function RelationalCurrentAuditPageV2() {
   }, [load]);
 
   useLiveRefreshV1(() => load(true), {
-    domains: ['gradebook'],
     enabled: year !== null,
     canRefresh: () => state !== 'loading',
   });

@@ -281,7 +281,7 @@ export function clearPhotoMemoryV1(reload = false) {
     for (const [url, entry] of entries) if (entry.interest > 0) enqueueV1(url, entry, false);
 }
 /** A saved photo may be shown under another reference: revalidate what is on screen, keep it meanwhile. */
-export function refreshPhotoMemoryV1() {
+function refreshV1() {
   for (const [url, entry] of entries) {
     entry.loadedAt = 0;
     entry.retryAt = 0;
@@ -295,7 +295,7 @@ function startV1() {
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) clearPhotoMemoryV1(true);
   });
-  window.addEventListener(PHOTO_CHANGED_EVENT_V1, refreshPhotoMemoryV1);
+  window.addEventListener(PHOTO_CHANGED_EVENT_V1, refreshV1);
 }
 /** Takes what the browser kept: it is on screen with its row, and confirmed with the server when
  * the row asks for it. Runs as this module loads, after the store was read, and again whenever the

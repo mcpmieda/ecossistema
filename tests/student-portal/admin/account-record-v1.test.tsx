@@ -1,7 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountDetailV1 } from '../../../src/features/student-portal-admin/accounts/account-detail-v1';
-import { LiveRefreshAutomaticV1Provider } from '../../../src/shared/live-data/live-refresh-scope-v1';
 import { accountsMockV1 } from '../ui/accounts/fixtures-v1';
 
 vi.mock('../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -26,16 +25,14 @@ async function openRecord(
 ) {
   const mock = accountsMockV1();
   render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <AccountDetailV1
-        {...mock.props}
-        accountId={mock.accounts[0]!.accountId}
-        parentScope={mock.props.scope}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-        slots={slots}
-      />
-    </LiveRefreshAutomaticV1Provider>,
+    <AccountDetailV1
+      {...mock.props}
+      accountId={mock.accounts[0]!.accountId}
+      parentScope={mock.props.scope}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+      slots={slots}
+    />,
   );
   for (let step = 0; step < 5; step++)
     await act(async () => {

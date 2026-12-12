@@ -6,9 +6,8 @@ import {
   subscribeLiveRefreshV1,
 } from '../../src/shared/live-data/live-refresh-v1';
 
-// Automatic mode: cadence and notices. The ADM keeps it off (ADMIN_AUTOMATIC_READS_V1).
-const automatic = () => true;
 const disposers: Array<() => void> = [];
+const windowReturns = () => window.dispatchEvent(new Event('focus'));
 beforeEach(() => {
   vi.useFakeTimers();
   mockSecureJitterV1(0);
@@ -20,45 +19,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-it('coalesces changes, never overlaps reads, and follows an invalidation received while reading', async () => {
-  let resolve!: () => void;
-  const refresh = vi.fn(
-    () =>
-      new Promise<void>((done) => {
-        resolve = done;
-      }),
-  );
-  disposers.push(
-    subscribeLiveRefreshV1({
-      automatic,
-      domains: ['portal'],
-      refresh,
-    }),
-  );
-  notifyLiveChangeV1('portal');
-  notifyLiveChangeV1('portal');
-  await vi.advanceTimersByTimeAsync(250);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  notifyLiveChangeV1('portal');
-  await vi.advanceTimersByTimeAsync(5_000);
-  expect(refresh).toHaveBeenCalledTimes(1);
-  resolve();
-  await vi.advanceTimersByTimeAsync(250);
-  expect(refresh).toHaveBeenCalledTimes(2);
-  resolve();
-});
-it('pauses hidden/offline and honors eligibility/retry deadlines without replaying writes', async () => {
+it('pauses hidden/offline and honors eligibility after the window returns', async () => {
   let allowed = false;
   const refresh = vi.fn(async () => undefined);
   disposers.push(
     subscribeLiveRefreshV1({
-      automatic,
-      domains: ['portal'],
       refresh,
       canRefresh: () => allowed,
     }),
   );
-  notifyLiveChangeV1('portal');
+  windowReturns();
   await vi.advanceTimersByTimeAsync(1_000);
   expect(refresh).not.toHaveBeenCalled();
   allowed = true;
@@ -76,19 +46,22 @@ it('pauses hidden/offline and honors eligibility/retry deadlines without replayi
   await vi.advanceTimersByTimeAsync(250);
   expect(refresh).toHaveBeenCalledTimes(1);
 });
-it('does not refresh unrelated modules and stops after disposal', async () => {
+it('reads on the window return, spread by the jitter, never on a change notice, and stops after disposal', async () => {
+  mockSecureJitterV1(800);
   const refresh = vi.fn(async () => undefined);
-  const dispose = subscribeLiveRefreshV1({
-    automatic,
-    domains: ['portal'],
-    refresh,
-  });
+  const dispose = subscribeLiveRefreshV1({ refresh });
   disposers.push(dispose);
-  notifyLiveChangeV1('gradebook');
+  notifyLiveChangeV1('portal');
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  expect(refresh).not.toHaveBeenCalled();
+  windowReturns();
   await vi.advanceTimersByTimeAsync(1_000);
   expect(refresh).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(50);
+  expect(refresh).toHaveBeenCalledTimes(1);
   dispose();
-  notifyLiveChangeV1('portal');
+  windowReturns();
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(refresh).not.toHaveBeenCalled();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
 });

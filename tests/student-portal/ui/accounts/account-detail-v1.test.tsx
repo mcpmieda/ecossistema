@@ -4,7 +4,6 @@ import { AccountDetailV1 } from '../../../../src/features/student-portal-admin/a
 import { AccountClosingPreviewV1 } from '../../../../src/features/student-portal-admin/accounts/account-closing-preview-v1';
 import type { PortalAdminReadClientV2 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
-import { LiveRefreshAutomaticV1Provider } from '../../../../src/shared/live-data/live-refresh-scope-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1 } from './fixtures-v1';
 
 vi.mock('../../../../src/features/student-photos/student-photo-panel-v1', () => ({
@@ -33,18 +32,15 @@ function openRecord(
   extra: Partial<Parameters<typeof AccountDetailV1>[0]> = {},
 ) {
   const onClose = vi.fn();
-  // As the page runs it: automatic reads paused (PORTAL_ADMIN_AUTO_REFRESH_V1).
   render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <AccountDetailV1
-        {...mock.props}
-        accountId={mock.accounts[0]!.accountId}
-        parentScope={mock.props.scope}
-        onClose={onClose}
-        onChanged={vi.fn()}
-        {...extra}
-      />
-    </LiveRefreshAutomaticV1Provider>,
+    <AccountDetailV1
+      {...mock.props}
+      accountId={mock.accounts[0]!.accountId}
+      parentScope={mock.props.scope}
+      onClose={onClose}
+      onChanged={vi.fn()}
+      {...extra}
+    />,
   );
   return onClose;
 }

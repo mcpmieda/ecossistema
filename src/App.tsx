@@ -33,7 +33,6 @@ import {
   usePlatformIdentityV1,
   type PlatformIdentityV1 as Identity,
 } from './platform/platform-identity-v1';
-import { LiveRefreshAutomaticV1Provider } from './shared/live-data/live-refresh-scope-v1';
 import { DraftUpdatesNoticeV1 } from './shared/forms/draft-navigation-v1';
 import {
   readSessionViewV1,
@@ -43,12 +42,6 @@ import {
 } from './shared/ui/session-view-v1';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
 import { PlatformCapabilitiesProviderV1 } from './platform/capabilities-context-v1';
-
-/** No automatic refresh (it made screens blink): the readers of the screens read again only when
- * the window comes back (focus, return to the tab, connection back), after their own writes and on
- * F5, with no cadence and no read on a change notice. The counters of the side column keep their
- * own clocks. Writes still check versions. This flag turns the cadence and the change reads back on. */
-export const ADMIN_AUTOMATIC_READS_V1 = false;
 
 type AuthFailure = { correlationId?: string };
 /** The server only sends a UUID; any other text in the address is never shown on the page. */
@@ -569,18 +562,16 @@ export function App() {
   if (!identity.capabilities?.includes('platform.snapshot.read'))
     return <RestrictedExperience name={identity.name} />;
   return (
-    <LiveRefreshAutomaticV1Provider enabled={ADMIN_AUTOMATIC_READS_V1}>
-      <AccountViewsGateV1
-        owner={(identity.identityKey ?? 'current-session').split(':')[0] ?? 'current-session'}
-        photos={seesPhotos}
-      >
-        <PlatformCapabilitiesProviderV1 value={identity.capabilities}>
-          <AdminShell
-            key={`${identity.identityKey ?? 'current-session'}:${identity.capabilities.join(',')}`}
-            identity={identity}
-          />
-        </PlatformCapabilitiesProviderV1>
-      </AccountViewsGateV1>
-    </LiveRefreshAutomaticV1Provider>
+    <AccountViewsGateV1
+      owner={(identity.identityKey ?? 'current-session').split(':')[0] ?? 'current-session'}
+      photos={seesPhotos}
+    >
+      <PlatformCapabilitiesProviderV1 value={identity.capabilities}>
+        <AdminShell
+          key={`${identity.identityKey ?? 'current-session'}:${identity.capabilities.join(',')}`}
+          identity={identity}
+        />
+      </PlatformCapabilitiesProviderV1>
+    </AccountViewsGateV1>
   );
 }

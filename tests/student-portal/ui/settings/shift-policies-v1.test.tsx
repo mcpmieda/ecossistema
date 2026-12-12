@@ -16,7 +16,6 @@ import type { PortalFetchV1 } from '../../../../src/features/student-portal/shar
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
-import { LiveRefreshAutomaticV1Provider } from '../../../../src/shared/live-data/live-refresh-scope-v1';
 
 afterEach(() => {
   cleanup();
@@ -143,26 +142,23 @@ it('edits the trimesters and the annual result at shift scope without publicatio
   const user = userEvent.setup();
   const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
   const { reader, fetch } = readerOf();
-  // As in the ADM: no automatic reads.
   render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <PolicyScopeTabsV1
+    <PolicyScopeTabsV1
+      reader={reader}
+      items={[]}
+      selectedId={null}
+      selectedShift="MATUTINO"
+      onShiftChange={vi.fn()}
+      onChange={vi.fn()}
+    >
+      <StudentPoliciesV1
+        client={client}
         reader={reader}
-        items={[]}
-        selectedId={null}
-        selectedShift="MATUTINO"
-        onShiftChange={vi.fn()}
-        onChange={vi.fn()}
-      >
-        <StudentPoliciesV1
-          client={client}
-          reader={reader}
-          scope={SHIFT}
-          canWrite
-          onOpenCustomization={vi.fn()}
-        />
-      </PolicyScopeTabsV1>
-    </LiveRefreshAutomaticV1Provider>,
+        scope={SHIFT}
+        canWrite
+        onOpenCustomization={vi.fn()}
+      />
+    </PolicyScopeTabsV1>,
   );
   await screen.findByText(/1 turma tem regras suspensas pelo turno/);
   // The scope tabs and the shift's notice share one read.
@@ -198,11 +194,7 @@ it('reads the shift again after a save in the customization drawer, outside the 
   const user = userEvent.setup();
   const { client, writes } = settingsClient({ ...settingsFixtureV1(), scope: SHIFT });
   const { reader, fetch } = readerOf();
-  render(
-    <LiveRefreshAutomaticV1Provider enabled={false}>
-      <StudentPoliciesV1 client={client} reader={reader} scope={SHIFT} canWrite />
-    </LiveRefreshAutomaticV1Provider>,
-  );
+  render(<StudentPoliciesV1 client={client} reader={reader} scope={SHIFT} canWrite />);
   await screen.findByText(/1 turma tem regras suspensas pelo turno/);
   fetch.mockImplementation(async () => shiftsRead(bothSuspended));
   await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));

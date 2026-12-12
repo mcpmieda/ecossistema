@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PolicyLayoutV1 } from '../../../../src/features/student-portal-admin/settings/policy-layout-v1';
 import { useLiveRefreshV1 } from '../../../../src/shared/live-data/use-live-refresh-v1';
-import { notifyLiveChangeV1 } from '../../../../src/shared/live-data/live-refresh-v1';
 import { StudentSettingsV1 } from '../../../../src/features/student-portal-admin/settings/student-settings-v1';
 import { AccountDetailV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
@@ -46,11 +45,13 @@ it('loads customizations only on the first visit to their tab and pauses them on
   const trigger = screen.getByRole('tab', { name: 'Políticas personalizadas' });
   fireEvent.click(trigger);
   expect(customizationRead).toHaveBeenCalledTimes(1);
-  await advance(31_100);
+  windowReturns();
+  await advance(1_500);
   expect(customizationRead).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('tab', { name: 'Acesso' }));
-  act(() => notifyLiveChangeV1('portal', { broadcast: false }));
-  await advance(62_000);
+  await advance(31_000);
+  windowReturns();
+  await advance(31_000);
   expect(customizationRead).toHaveBeenCalledTimes(2);
   fireEvent.click(trigger);
   await advance(1_500);
@@ -79,7 +80,8 @@ it('retains visited account slots but revalidates only the visible slot', async 
   expect(policies).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('tab', { name: 'Políticas' }));
   expect(policies).toHaveBeenCalledTimes(1);
-  await advance(31_100);
+  windowReturns();
+  await advance(1_500);
   expect(birth).toHaveBeenCalledTimes(1);
   expect(policies).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('tab', { name: 'Sessões' }));
@@ -96,9 +98,14 @@ it('pauses the account list behind its drawer and refreshes it exactly once on r
   expect(listReads()).toBe(1);
   fireEvent.click(screen.getByRole('button', { name: 'Abrir ficha de SYNTHETIC ACCOUNT 001' }));
   await advance(0);
-  await advance(62_000);
+  await advance(31_000);
+  const recordReads = () => mock.queries.filter((query) => query.scope.kind === 'account').length;
+  const opened = recordReads();
+  // The window comes back with the record open: the record reads again, the list behind does not.
+  windowReturns();
+  await advance(31_000);
   expect(listReads()).toBe(1);
-  expect(mock.queries.filter((query) => query.scope.kind === 'account').length).toBeGreaterThan(1);
+  expect(recordReads()).toBeGreaterThan(opened);
   fireEvent.click(screen.getByRole('button', { name: 'Fechar ficha' }));
   await advance(1_500);
   expect(listReads()).toBe(2);
@@ -114,16 +121,17 @@ afterEach(() => {
 
 function PublicationProbe({ read }: { read: () => void }) {
   useEffect(read, [read]);
-  useLiveRefreshV1(read, { domains: ['portal'] });
+  useLiveRefreshV1(read);
   return <span>Publicação sintética</span>;
 }
+const windowReturns = () => act(() => void window.dispatchEvent(new Event('focus')));
 const advance = async (milliseconds: number) => {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(milliseconds);
   });
 };
 
-it('does not load publication until visited and pauses retained hidden reads including invalidations', async () => {
+it('does not load publication until visited and pauses retained hidden reads on the window return', async () => {
   const read = vi.fn();
   render(
     <PolicyLayoutV1
@@ -136,11 +144,13 @@ it('does not load publication until visited and pauses retained hidden reads inc
   expect(read).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('tab', { name: 'Notas' }));
   expect(read).toHaveBeenCalledTimes(1);
-  await advance(31_100);
+  windowReturns();
+  await advance(1_500);
   expect(read).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('tab', { name: 'Acesso' }));
-  act(() => notifyLiveChangeV1('portal', { broadcast: false }));
-  await advance(62_000);
+  await advance(31_000);
+  windowReturns();
+  await advance(31_000);
   expect(read).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('tab', { name: 'Notas' }));
   await advance(1_500);

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockSecureJitterV1 } from './secure-jitter-fixture';
 import { LiveRefreshScopeV1 } from '../../src/shared/live-data/live-refresh-scope-v1';
 import { useLiveRefreshV1 } from '../../src/shared/live-data/use-live-refresh-v1';
-import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -21,6 +20,10 @@ const advance = (ms: number) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
+const windowReturns = () =>
+  act(async () => {
+    window.dispatchEvent(new Event('focus'));
+  });
 
 function Reader({
   refresh,
@@ -29,7 +32,7 @@ function Reader({
   refresh: () => Promise<unknown>;
   canRefresh?: () => boolean;
 }) {
-  useLiveRefreshV1(refresh, { domains: ['gradebook'], canRefresh });
+  useLiveRefreshV1(refresh, { canRefresh });
   return <input aria-label="Rascunho sintético" defaultValue="inicial" />;
 }
 
@@ -43,14 +46,13 @@ it('pauses every retained reader in an inactive workspace and resumes once witho
   const view = render(content(true));
   const input = screen.getByRole('textbox') as HTMLInputElement;
   fireEvent.change(input, { target: { value: 'rascunho preservado' } });
-  await advance(30_000);
+  await windowReturns();
+  await advance(250);
   expect(refresh).toHaveBeenCalledTimes(1);
   view.rerender(content(false));
-  await act(async () => {
-    notifyLiveChangeV1('gradebook');
-    notifyLiveChangeV1('gradebook');
-  });
-  await advance(120_000);
+  await advance(60_000);
+  await windowReturns();
+  await advance(60_000);
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(vi.getTimerCount()).toBe(0);
   view.rerender(content(true));
@@ -69,10 +71,7 @@ it('an active inner panel cannot reactivate an inactive ancestor', async () => {
       </LiveRefreshScopeV1>
     </LiveRefreshScopeV1>,
   );
-  await act(async () => {
-    notifyLiveChangeV1('gradebook');
-    window.dispatchEvent(new Event('focus'));
-  });
+  await windowReturns();
   await advance(120_000);
   expect(refresh).not.toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
@@ -86,9 +85,7 @@ it('retains failure cooldown across hidden/visible transitions', async () => {
     </LiveRefreshScopeV1>
   );
   const view = render(content(true));
-  await act(async () => {
-    notifyLiveChangeV1('gradebook');
-  });
+  await windowReturns();
   await advance(250);
   expect(refresh).toHaveBeenCalledTimes(1);
   view.rerender(content(false));

@@ -1,26 +1,22 @@
 import { secureJitterV1 } from './secure-jitter-v1';
 export type LiveDomainV1 = 'gradebook' | 'portal';
-const LIVE_REFRESH_INTERVAL_V1 = 30_000;
-/** Heavy, read-only analytics opt in; interactive Portal/Council readers keep their cadence. */
+/** First wait after a failed read; it doubles at each failure in a row, up to five minutes. */
+const LIVE_RETRY_INTERVAL_V1 = 30_000;
+/** The longer first wait of the heavy, read-only analytics. */
 export const LIVE_HEAVY_READ_INTERVAL_V1 = 120_000;
-const MIN_GAP = 2_000;
 const FOCUS_GAP = 10_000;
 const MAX_RETRY_DELAY = 300_000;
 const CHANNEL = 'ecossistema-invalidation-v1';
 interface Subscription {
-  domains: readonly LiveDomainV1[];
   refresh: () => void | Promise<unknown>;
   canRefresh: () => boolean;
   isActive: () => boolean;
-  /** False pauses event and cadence reads; focus/return and failure retries still apply. */
-  automatic: () => boolean;
   interval: number;
   nextAt: number;
   lastAt: number;
   retryAt: number;
   failures: number;
   pending: boolean;
-  dirty: boolean;
 }
 export type LiveRefreshSubscriptionV1 = (() => void) & { resume(): void };
 const subscriptions = new Set<Subscription>();
@@ -30,10 +26,6 @@ let channel: BroadcastChannel | undefined;
 let listening = false;
 const visible = () => document.visibilityState !== 'hidden' && navigator.onLine !== false;
 const jitter = () => secureJitterV1(1_000);
-
-function nextCadenceAt(entry: Subscription, from: number) {
-  return entry.automatic() ? from + entry.interval + jitter() : Number.POSITIVE_INFINITY;
-}
 
 /** In-memory invalidation metadata only; no independent clock, socket, payload or storage.
  * `local` tells a commit of this tab from a notice that came from another one. */
@@ -57,33 +49,28 @@ function wake() {
   if (!Number.isFinite(next)) return;
   timer = setTimeout(tick, Math.max(0, next - Date.now()));
 }
-function request(entry: Subscription, changed = true) {
-  // Focus/pageshow are not evidence of a new commit. A pending read already covers them.
-  if (entry.pending) {
-    if (changed) entry.dirty = true;
-    return;
-  }
+function request(entry: Subscription) {
+  // A pending read already covers the return to the window.
+  if (entry.pending) return;
   const requestedAt = Math.max(
     Date.now() + 250 + jitter(),
-    entry.lastAt + (changed ? MIN_GAP : FOCUS_GAP),
+    entry.lastAt + FOCUS_GAP,
     entry.retryAt,
   );
   entry.nextAt = Math.max(entry.retryAt, Math.min(entry.nextAt, requestedAt));
 }
+/** A change notice reads nothing by itself: it only reaches the listeners. */
 function invalidate(domain: LiveDomainV1, local: boolean) {
   for (const listener of changeListeners) {
     try {
       listener(domain, local);
     } catch {
-      /* An observer must not prevent authorized revalidation. */
+      /* An observer must not stop the others, nor the operation that reports its commit. */
     }
   }
-  for (const entry of subscriptions)
-    if (entry.domains.includes(domain) && entry.automatic()) request(entry);
-  wake();
 }
 function resume() {
-  if (visible()) for (const entry of subscriptions) if (entry.isActive()) request(entry, false);
+  if (visible()) for (const entry of subscriptions) if (entry.isActive()) request(entry);
   wake();
 }
 function tick() {
@@ -97,7 +84,6 @@ function tick() {
       continue;
     }
     entry.pending = true;
-    entry.dirty = false;
     entry.lastAt = now;
     void Promise.resolve()
       .then(entry.refresh)
@@ -116,12 +102,11 @@ function tick() {
         if (!subscriptions.has(entry)) return;
         entry.nextAt =
           entry.failures === 0
-            ? nextCadenceAt(entry, Date.now())
+            ? Number.POSITIVE_INFINITY
             : Date.now() +
               Math.min(MAX_RETRY_DELAY, entry.interval * 2 ** (entry.failures - 1)) +
               jitter();
         entry.retryAt = entry.failures === 0 ? 0 : entry.nextAt;
-        if (entry.dirty) request(entry);
         wake();
       });
   }
@@ -181,39 +166,32 @@ export function notifyLiveChangeV1(domain: LiveDomainV1, options: { broadcast?: 
     /* An optional notification never changes a committed operation's result. */
   }
 }
-/** One listener set and one clock per document; at most one read in flight per subscriber.
- * A committed change received during a read is coalesced into one later revalidation.
- * Rejected reads, or readers resolving false, back off without event-driven retry storms.
+/** A reader reads again when the window comes back (focus, return to the tab, connection back)
+ * and after a failed read, never on a cadence nor on a change notice (it made screens blink).
+ * One listener set and one clock per document; at most one read in flight per subscriber.
+ * Rejected reads, or readers resolving false, wait longer at each failure in a row.
  */
 export function subscribeLiveRefreshV1(options: {
-  domains: readonly LiveDomainV1[];
   refresh: () => void | Promise<unknown>;
   canRefresh?: () => boolean;
   isActive?: () => boolean;
-  automatic?: () => boolean;
   intervalMs?: number;
 }): LiveRefreshSubscriptionV1 {
   if (typeof window === 'undefined' || typeof document === 'undefined')
     return Object.assign(() => undefined, { resume: () => undefined });
-  const interval = Math.max(10_000, options.intervalMs ?? LIVE_REFRESH_INTERVAL_V1);
   const entry: Subscription = {
-    domains: options.domains,
     refresh: options.refresh,
     canRefresh: options.canRefresh ?? (() => true),
     isActive: options.isActive ?? (() => true),
-    automatic: options.automatic ?? (() => true),
-    interval,
-    nextAt: 0,
+    interval: Math.max(10_000, options.intervalMs ?? LIVE_RETRY_INTERVAL_V1),
+    nextAt: Number.POSITIVE_INFINITY,
     lastAt: 0,
     retryAt: 0,
     failures: 0,
     pending: false,
-    dirty: false,
   };
-  entry.nextAt = nextCadenceAt(entry, Date.now());
   subscriptions.add(entry);
   start();
-  wake();
   return Object.assign(
     () => {
       subscriptions.delete(entry);
@@ -223,7 +201,7 @@ export function subscribeLiveRefreshV1(options: {
     {
       resume() {
         if (!subscriptions.has(entry)) return;
-        if (entry.isActive()) request(entry, false);
+        if (entry.isActive()) request(entry);
         wake();
       },
     },

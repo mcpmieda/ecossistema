@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockSecureJitterV1 } from './secure-jitter-fixture';
-import { App, ADMIN_AUTOMATIC_READS_V1 } from '../../src/App';
+import { App } from '../../src/App';
 import { PLATFORM_CAPABILITIES } from '../../shared/platform-contract';
 import { notifyLiveChangeV1 } from '../../src/shared/live-data/live-refresh-v1';
 
@@ -15,7 +15,7 @@ vi.mock('../../src/platform/pages', async () => {
     PageContent: function Workspace({ route }: { route: string }) {
       const [value, setValue] = React.useState('');
       useDraftNavigationGuardV1(value !== '');
-      useLiveRefreshV1(reads, { domains: ['gradebook'], canRefresh: () => value === '' });
+      useLiveRefreshV1(reads, { canRefresh: () => value === '' });
       return (
         <input
           aria-label={`workspace-${route}`}
@@ -89,7 +89,6 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 it('the real App opens no live channel and reads again only when the window returns, keeping a draft', async () => {
-  expect(ADMIN_AUTOMATIC_READS_V1).toBe(false);
   render(<App />);
   await flush();
   const input = screen.getByLabelText('workspace-banco-de-notas') as HTMLInputElement;

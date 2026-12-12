@@ -16,7 +16,6 @@ import {
   PHOTO_AVATAR_BATCH_TYPE_V1,
   encodePhotoAvatarBatchV1,
 } from '../../../../shared/student-photos/avatar-batch-v1';
-import { notifyLiveChangeV1 } from '../../../../src/shared/live-data/live-refresh-v1';
 import { controlledContinuousObserverV1 } from '../continuous-observer-v1';
 import {
   accountsMockV1,
@@ -759,12 +758,18 @@ describe('PDF of QR from the class list', () => {
     const boxes = () =>
       screen.getAllByRole<HTMLInputElement>('checkbox', { name: /^Selecionar para QR/ });
     const bulk = () => within(screen.getByRole('region', { name: 'Operações em massa' }));
+    // The list reads again when the window comes back, and two returns count 10 s apart: the
+    // clock moves on before each one.
+    const now = Date.now;
+    let later = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + later);
     const reread = async (index: number) => {
       const reads = mock.queries.length;
       Object.assign(mock.accounts[index]!, {
         firstAccess: { state: 'birth-unconfirmed', qrIssued: true, recoveryReady: true },
       });
-      act(() => notifyLiveChangeV1('portal', { broadcast: false }));
+      later += 10_000;
+      act(() => void window.dispatchEvent(new Event('focus')));
       await waitFor(() => expect(mock.queries.length).toBeGreaterThan(reads));
       await waitFor(() => expect(boxes()[index]!.disabled).toBe(true));
     };
