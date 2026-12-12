@@ -14,24 +14,8 @@ export const WORKBOOK_READ_OPTIONS = {
   sheetRows: 50,
 } as const;
 
-export interface WorkbookReadTimingV1 {
-  readonly totalMs: number;
-  readonly xlsxReadMs: number | null;
-  readonly masterRelationRecognitionMs: number | null;
-  readonly recognizeWorkbookMs: number | null;
-  readonly outcome: 'recognized' | 'failed';
-  readonly failureStage: 'workbook-read' | 'relation-recognition' | 'workbook-recognition' | null;
-}
-
 export interface WorkbookSummaryWithRelationV9 extends WorkbookSummary {
   readonly masterRelationV9?: MasterRelationRecognitionV9;
-}
-
-/** The import's timing clock, shared by the reader, the batch and the hook. */
-export const nowMs = (): number => performance.now();
-
-export function elapsedMs(startedAt: number): number {
-  return Math.round((nowMs() - startedAt) * 10) / 10;
 }
 
 export function readWorkbookData(
@@ -39,70 +23,25 @@ export function readWorkbookData(
   data: ArrayBuffer,
   xlsx: SheetJs,
   manifest: SourceFileManifestV1,
-  onTiming?: (timing: WorkbookReadTimingV1) => void,
 ): WorkbookSummaryWithRelationV9 {
-  const totalStartedAt = nowMs();
-  let xlsxReadMs: number | null = null;
-  let masterRelationRecognitionMs: number | null = null;
-  let recognizeWorkbookMs: number | null = null;
-  let outcome: WorkbookReadTimingV1['outcome'] = 'failed';
-  let failureStage: WorkbookReadTimingV1['failureStage'] = 'workbook-read';
-  try {
-    const readStartedAt = nowMs();
-    let parsed: ReturnType<SheetJs['read']>;
-    try {
-      parsed = xlsx.read(data, WORKBOOK_READ_OPTIONS);
-    } finally {
-      xlsxReadMs = elapsedMs(readStartedAt);
-    }
-    if (parsed.SheetNames.length === 0) {
-      throw new Error('A planilha não contém abas reconhecíveis.');
-    }
-    if (isStudentReportWorkbookV1(parsed, xlsx)) {
-      throw new Error('Selecione este arquivo pelo botão Relatório.');
-    }
-
-    failureStage = 'relation-recognition';
-    const relationStartedAt = nowMs();
-    let masterRelationV9: MasterRelationRecognitionV9 | null;
-    try {
-      masterRelationV9 = recognizeMasterRelationV9(parsed);
-    } finally {
-      masterRelationRecognitionMs = elapsedMs(relationStartedAt);
-    }
-
-    failureStage = 'workbook-recognition';
-    const recognizeStartedAt = nowMs();
-    let summary: WorkbookSummary;
-    try {
-      summary = recognizeWorkbook(file, parsed, xlsx, { fileSha256: manifest.sha256 });
-    } finally {
-      recognizeWorkbookMs = elapsedMs(recognizeStartedAt);
-    }
-    if (summary.gradeSheets.length === 0 && !masterRelationV9) {
-      throw new Error('Nenhuma guia corresponde ao padrão de notas configurado.');
-    }
-
-    outcome = 'recognized';
-    failureStage = null;
-    return {
-      ...summary,
-      ...(masterRelationV9
-        ? { academicYear: masterRelationV9.ano, teacherName: null, masterRelationV9 }
-        : {}),
-    };
-  } finally {
-    try {
-      onTiming?.({
-        totalMs: elapsedMs(totalStartedAt),
-        xlsxReadMs,
-        masterRelationRecognitionMs,
-        recognizeWorkbookMs,
-        outcome,
-        failureStage,
-      });
-    } catch {
-      // Optional diagnostics must not change the recognized result or the original error.
-    }
+  const parsed = xlsx.read(data, WORKBOOK_READ_OPTIONS);
+  if (parsed.SheetNames.length === 0) {
+    throw new Error('A planilha não contém abas reconhecíveis.');
   }
+  if (isStudentReportWorkbookV1(parsed, xlsx)) {
+    throw new Error('Selecione este arquivo pelo botão Relatório.');
+  }
+
+  const masterRelationV9 = recognizeMasterRelationV9(parsed);
+  const summary = recognizeWorkbook(file, parsed, xlsx, { fileSha256: manifest.sha256 });
+  if (summary.gradeSheets.length === 0 && !masterRelationV9) {
+    throw new Error('Nenhuma guia corresponde ao padrão de notas configurado.');
+  }
+
+  return {
+    ...summary,
+    ...(masterRelationV9
+      ? { academicYear: masterRelationV9.ano, teacherName: null, masterRelationV9 }
+      : {}),
+  };
 }

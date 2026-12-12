@@ -78,8 +78,6 @@ vi.mock('../../../src/features/gradebook/import/use-import-batch', () => {
         { severity: 'warning', code: 'source-unavailable', key: 'k2' },
       ],
     },
-    timingReportSummary: { runOrdinal: null },
-    getTimingReport: () => '',
   };
   return { isMasterRelationResult: () => false, useImportBatch: () => state };
 });

@@ -1,12 +1,45 @@
 import type { GradebookPostgresValueV1 } from './postgres-values-v1';
 import type { GradebookPostgresWritePortV1 } from './postgres-database-v1';
-import {
-  emptyImportCommitAffectedRowsV1,
-  IMPORT_COMMIT_DIAGNOSTICS_CATEGORIES_V1,
-  type ImportCommitActionV1,
-  type ImportCommitCategoryV1,
-  type ImportCommitDiagnosticsV1,
-} from '../../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
+
+const IMPORT_COMMIT_DIAGNOSTICS_CATEGORIES_V1 = [
+  'professor',
+  'disciplina',
+  'oferta',
+  'instrumento',
+  'nota',
+  'fechamento',
+  'history-import',
+  'other',
+] as const;
+export type ImportCommitCategoryV1 = (typeof IMPORT_COMMIT_DIAGNOSTICS_CATEGORIES_V1)[number];
+type ImportCommitActionV1 = 'insert' | 'update' | 'delete';
+type ImportCommitAffectedRowsV1 = Readonly<
+  Record<ImportCommitCategoryV1, Readonly<Record<ImportCommitActionV1, number>>>
+>;
+/** What the import statements wrote, by table and action, for the performance log. */
+interface ImportCommitDiagnosticsV1 {
+  readonly version: 1;
+  readonly scope: 'direct-import-statements';
+  readonly coverage: 'complete' | 'partial';
+  readonly transaction: 'committed' | 'rejected' | 'unknown' | 'not-started';
+  /** Affected rows measured before the transaction's final outcome; not value differences. */
+  readonly attempted: ImportCommitAffectedRowsV1;
+  readonly confirmed: ImportCommitAffectedRowsV1 | null;
+  readonly unmeasuredStatements: number;
+  readonly excludedEffects: 'sql-functions-triggers-portal';
+}
+
+export function emptyImportCommitAffectedRowsV1(): Record<
+  ImportCommitCategoryV1,
+  Record<ImportCommitActionV1, number>
+> {
+  return Object.fromEntries(
+    IMPORT_COMMIT_DIAGNOSTICS_CATEGORIES_V1.map((name) => [
+      name,
+      { insert: 0, update: 0, delete: 0 },
+    ]),
+  ) as Record<ImportCommitCategoryV1, Record<ImportCommitActionV1, number>>;
+}
 
 export type ImportFlushReasonV1 =
   | 'read-boundary'

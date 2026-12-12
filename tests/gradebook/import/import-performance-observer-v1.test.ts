@@ -6,10 +6,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
 import { createGradebookPostgresDatabaseFromSqlV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createBufferedRelationalImportDatabaseV11 } from '../../../server/gradebook/persistence/postgres/relational-import-write-buffer-v11';
-import {
-  persistGradebookCanonicalImportV9,
-  type ImportPersistenceHttpTimingV1,
-} from '../../../src/features/gradebook/import/import-persistence-client-v9';
+import { persistGradebookCanonicalImportV9 } from '../../../src/features/gradebook/import/import-persistence-client-v9';
 import type { GradebookRelationImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 afterEach(() => {
@@ -238,57 +235,27 @@ describe('request-local import performance observer', () => {
   });
 });
 
-describe('HTTP timing boundaries', () => {
-  it('adds no telemetry serialization, counts sent UTF-8 and reports missing/blank server measurements as null', async () => {
-    const timing: ImportPersistenceHttpTimingV1[] = [];
+describe('HTTP boundaries of the import client', () => {
+  it('serializes the sent body in one pass', async () => {
     const fetch = vi.fn(async () =>
       Response.json({ transportVersion: 9, state: 'blocked', reason: 'synthetic' }),
     );
     vi.stubGlobal('fetch', fetch);
     const stringify = vi.spyOn(JSON, 'stringify');
-    const dispatch = vi.fn();
-    const result = await persistGradebookCanonicalImportV9(
-      request,
-      (value) => timing.push(value),
-      dispatch,
-    );
-    const body = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    // One pass: the sent body gives the contract inspector its size and the telemetry its bytes.
+    await persistGradebookCanonicalImportV9(request);
+    // One pass: the sent body also gives the contract inspector its size.
     expect(stringify.mock.calls.filter(([value]) => value === request)).toHaveLength(1);
-    expect(timing[0]).toMatchObject({
-      payloadBytes: new TextEncoder().encode(body[1].body as string).byteLength,
-      outcome: 'blocked',
-    });
-    expect(timing[0]!.payloadBytes).toBeGreaterThan((body[1].body as string).length);
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(result.serverMs).toBeNull();
-    fetch.mockImplementation(async () =>
-      Response.json(
-        { transportVersion: 9, state: 'blocked', reason: 'synthetic' },
-        { headers: { 'X-Gradebook-Server-Ms': '' } },
-      ),
-    );
-    expect((await persistGradebookCanonicalImportV9(request)).serverMs).toBeNull();
   });
 
-  it('records failed HTTP attempts and preserves the uncertainty even if its timing callback fails', async () => {
+  it('preserves the uncertainty of a failed HTTP attempt', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
         throw new Error('synthetic-network-error');
       }),
     );
-    const timing = vi.fn(() => {
-      throw new Error('synthetic-logger-error');
-    });
-    await expect(persistGradebookCanonicalImportV9(request, timing)).rejects.toThrow(
+    await expect(persistGradebookCanonicalImportV9(request)).rejects.toThrow(
       'synthetic-network-error',
-    );
-    expect(timing).toHaveBeenCalledWith(
-      expect.objectContaining({
-        outcome: 'confirmation-required',
-        persistRequestMs: expect.any(Number),
-      }),
     );
   });
 });
@@ -301,12 +268,6 @@ it('reports import throttling wait without retrying or claiming a commit', async
     ),
   );
   vi.stubGlobal('fetch', fetch);
-  const timing = vi.fn();
-  await expect(persistGradebookCanonicalImportV9(request, timing)).rejects.toThrow(
-    'Aguarde 60 segundos',
-  );
+  await expect(persistGradebookCanonicalImportV9(request)).rejects.toThrow('Aguarde 60 segundos');
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(timing).toHaveBeenCalledWith(
-    expect.objectContaining({ outcome: 'unavailable', commitDiagnostics: null }),
-  );
 });

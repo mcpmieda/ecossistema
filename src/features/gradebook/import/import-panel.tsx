@@ -9,7 +9,6 @@ import {
   type ImportPersistenceStateV9,
 } from './use-import-batch';
 import { actionableGradebookImportDiagnosticsV1 } from './import-diagnostics-v1';
-import type { ImportTimingSummaryV1 } from './import-timing-report-v1';
 import { StudentReportImportV1 } from './student-report-import-v1';
 import { RelationMovementReviewV9 } from './relation-movement-review-v9';
 import { FrequencyPanelV2 } from './frequency-panel-v2';
@@ -164,116 +163,6 @@ function relationWarningsV1(
   response: { readonly warnings?: readonly GradebookRelationWarningV9[] } | object,
 ): readonly GradebookRelationWarningV9[] {
   return 'warnings' in response ? (response.warnings ?? []) : [];
-}
-
-/** The run's state; anything but running or paused reads as finished. */
-function importStatusText(status: ImportTimingSummaryV1['status']) {
-  if (status === 'in-progress') return 'Em andamento';
-  return status === 'paused' ? 'Pausado' : 'Finalizado';
-}
-
-/** What happened to the last copy of the diagnostic. */
-function copyStatusText(
-  status: 'idle' | 'copying' | 'copied' | 'failed',
-  manualText: string | null,
-) {
-  if (status === 'copied') return 'Diagnóstico copiado.';
-  if (status === 'failed')
-    return manualText === null
-      ? 'Não foi possível obter o diagnóstico.'
-      : 'Não foi possível copiar. Selecione o texto abaixo para copiar manualmente.';
-  return status === 'copying' ? 'Copiando diagnóstico…' : '';
-}
-
-export function TimingDiagnostics({
-  visible,
-  summary,
-  getReport,
-}: Readonly<{
-  visible: boolean;
-  summary: ImportTimingSummaryV1;
-  getReport: () => string;
-}>) {
-  const mounted = useRef(true);
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
-  const [manualText, setManualText] = useState<string | null>(null);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  // A manual snapshot belongs to the clicked run, not a later selection/resume.
-  const copyRun = useRef(summary.runOrdinal);
-  useEffect(() => {
-    copyRun.current = summary.runOrdinal;
-    setManualText(null);
-    setCopyStatus('idle');
-  }, [summary.runOrdinal]);
-  async function copyReport() {
-    const ordinal = summary.runOrdinal;
-    let text: string | null = null;
-    setCopyStatus('copying');
-    try {
-      text = getReport();
-      if (!globalThis.navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-      await globalThis.navigator.clipboard.writeText(text);
-      if (mounted.current && copyRun.current === ordinal) {
-        setManualText(null);
-        setCopyStatus('copied');
-      }
-    } catch {
-      if (mounted.current && copyRun.current === ordinal) {
-        setManualText(text);
-        setCopyStatus('failed');
-      }
-    }
-  }
-  if (!visible) return null;
-  return (
-    <Surface variant="secondary" className="mt-3 rounded-2xl p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <p className="text-sm font-medium">Diagnóstico de tempo</p>
-          <p className="mt-1 text-xs text-muted">
-            Tempos e contagens ficam somente em memória. Novo lote substitui o relatório; recarregar
-            ou fechar a tela apaga o histórico.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={summary.runOrdinal === null || copyStatus === 'copying'}
-          onPress={() => {
-            void copyReport();
-          }}
-        >
-          Copiar diagnóstico
-        </Button>
-      </div>
-      <p className="mt-2 text-xs text-muted">
-        {importStatusText(summary.status)}
-        {summary.diagnosticFailures > 0 ? ' · Diagnóstico parcial' : ''}
-      </p>
-      <p className="mt-2 text-sm">
-        <output className="contents" aria-live="polite">
-          {copyStatusText(copyStatus, manualText)}
-        </output>
-      </p>
-      {manualText !== null && (
-        <label className="mt-2 block text-sm">
-          {'Diagnóstico para cópia manual'}
-          <textarea
-            readOnly
-            value={manualText}
-            rows={8}
-            className="mt-2 w-full rounded-xl border border-default p-3 font-mono text-xs"
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </label>
-      )}
-    </Surface>
-  );
 }
 
 /**
@@ -808,11 +697,6 @@ function NotesWorkbookImportPanelV2() {
       )}
 
       {hasResults && <ImportResultsV1 batch={batch} />}
-      <TimingDiagnostics
-        visible={batch.timingReportSummary.runOrdinal !== null}
-        summary={batch.timingReportSummary}
-        getReport={batch.getTimingReport}
-      />
     </Surface>
   );
 }

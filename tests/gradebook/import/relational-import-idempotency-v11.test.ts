@@ -18,7 +18,7 @@ import { createRelationalImportIdempotencyFixtureV11 } from '../fixtures/relatio
 import {
   emptyImportCommitAffectedRowsV1,
   type ImportCommitCategoryV1,
-} from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
+} from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
 
 type Fixture = Awaited<ReturnType<typeof createRelationalImportIdempotencyFixtureV11>>;
 type Execution = Awaited<ReturnType<Fixture['execute']>>;

@@ -4,16 +4,11 @@ import {
   MAX_NOTES_IMPORT_FILE_BYTES,
   MAX_NOTES_IMPORT_FILES,
   validateBatchSize,
-  type ImportWorkbookFileTimingV1,
 } from '../../../src/features/gradebook/import/import-batch';
 import type { Workbook } from '../../../src/features/gradebook/import/spreadsheet-recognizer';
-import * as workbookRecognition from '../../../src/features/gradebook/import/spreadsheet-recognizer';
 import * as relationRecognition from '../../../src/features/gradebook/import/master-relation-v9';
 import { createSourceFileManifest } from '../../../src/features/gradebook/import/file-manifest';
-import {
-  readWorkbookData,
-  type WorkbookReadTimingV1,
-} from '../../../src/features/gradebook/import/workbook-reader';
+import { readWorkbookData } from '../../../src/features/gradebook/import/workbook-reader';
 import {
   SYNTHETIC_FILES,
   createSyntheticFile,
@@ -156,160 +151,49 @@ describe('massa sintética — lote integrado', () => {
     ['empty-workbook', 'A planilha não contém abas reconhecíveis.'],
     ['relation-recognition', 'Ano letivo inválido ou ausente em INICIO!Q2.'],
     ['workbook-recognition', 'Nenhuma guia corresponde ao padrão de notas configurado.'],
-  ] as const)(
-    'G-T14/G-T16: falha %s preserva a categoria, as fronteiras alcançadas e o erro original',
-    async (stage, message) => {
-      let clock = 0;
-      vi.spyOn(globalThis.performance, 'now').mockImplementation(() => clock);
-      const file = {
-        ...createSyntheticFile(SYNTHETIC_FILES.xlsx),
-        name:
-          stage === 'unsupported-format'
-            ? 'sentinela-arquivo-privado.txt'
-            : 'sentinela-arquivo-privado.xlsx',
-        arrayBuffer: async () => {
-          clock += 7;
-          if (stage === 'file-read') throw new Error(message);
-          return Uint8Array.of(1).buffer;
-        },
-      } as File;
-      const xlsx = createSyntheticSheetJs();
-      const originalRead = xlsx.read;
-      xlsx.read = (data) => {
-        clock += 17;
-        if (stage === 'workbook-read') throw new Error(message);
-        if (stage === 'empty-workbook') return SYNTHETIC_FILES.empty.workbook;
-        if (stage === 'workbook-recognition') return SYNTHETIC_FILES.noGradeSheet.workbook;
-        if (stage === 'relation-recognition') {
-          const relation = syntheticRelation();
-          delete relation.Sheets.INICIO!.Q2;
-          return relation;
-        }
-        return originalRead(data);
-      };
-      const originalRelation = relationRecognition.recognizeMasterRelationV9;
-      vi.spyOn(relationRecognition, 'recognizeMasterRelationV9').mockImplementation((workbook) => {
-        clock += 19;
-        return originalRelation(workbook);
-      });
-      const originalRecognition = workbookRecognition.recognizeWorkbook;
-      vi.spyOn(workbookRecognition, 'recognizeWorkbook').mockImplementation((...args) => {
-        clock += 23;
-        return originalRecognition(...args);
-      });
-      const timings: ImportWorkbookFileTimingV1[] = [];
-
-      const result = await importWorkbookBatch([file], xlsx, () => {}, {
-        now: fixedNow,
-        digestSha256: async () => {
-          clock += 11;
-          if (stage === 'manifest') throw new Error(message);
-          return syntheticDigest();
-        },
-        yieldBeforeRecognition: async () => {
-          clock += 13;
-        },
-        onFileTiming: (timing) => timings.push(timing),
-      });
-
-      expect(result.successes).toEqual([]);
-      expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual(
-        [{ fileName: file.name, message }],
-      );
-      expect(result.fileIds).toEqual([result.failureDetails[0]?.id]);
-      const unsupported = stage === 'unsupported-format';
-      const beforeWorkbook = unsupported || stage === 'file-read' || stage === 'manifest';
-      const beforeRelation =
-        beforeWorkbook || stage === 'workbook-read' || stage === 'empty-workbook';
-      const beforeRecognition = beforeRelation || stage === 'relation-recognition';
-      expect(timings).toEqual([
-        {
-          fileIndex: 0,
-          current: 1,
-          total: 1,
-          outcome: 'failed',
-          failureStage: stage === 'empty-workbook' ? 'workbook-read' : stage,
-          fileReadMs: unsupported ? null : 7,
-          manifestMs: unsupported || stage === 'file-read' ? null : 11,
-          yieldMs: beforeWorkbook ? null : 13,
-          recognitionMs: beforeWorkbook ? null : beforeRelation ? 17 : beforeRecognition ? 36 : 59,
-          workbookReadMs: beforeWorkbook ? null : beforeRelation ? 17 : beforeRecognition ? 36 : 59,
-          xlsxReadMs: beforeWorkbook ? null : 17,
-          masterRelationRecognitionMs: beforeRelation ? null : 19,
-          recognizeWorkbookMs: beforeRecognition ? null : 23,
-        },
-      ]);
-      expect(JSON.stringify(timings)).not.toMatch(
-        /sentinela-|Turma Sintética|Estudante Sintético/u,
-      );
-    },
-  );
-
-  it('G-T15/G-T19: observadores opcionais que lançam não alteram resultado, falhas nem ordem', async () => {
-    async function run(observe: boolean) {
-      const events: string[] = [];
-      const files = [SYNTHETIC_FILES.xlsx, SYNTHETIC_FILES.empty, SYNTHETIC_FILES.xlsb].map(
-        (descriptor) => createSyntheticFile(descriptor, events),
-      );
-      const throwingObserver = vi.fn(() => {
-        throw new Error('sentinela-observador-privado');
-      });
-      const progress: string[] = [];
-      const result = await importWorkbookBatch(
-        files,
-        createSyntheticSheetJs(events),
-        (value) => {
-          progress.push(`${value.current}:${value.stage}`);
-        },
-        {
-          now: fixedNow,
-          digestSha256: syntheticDigest,
-          yieldBeforeRecognition: async () => undefined,
-          ...(observe ? { onFileTiming: throwingObserver } : {}),
-        },
-      );
-      return { result, events, progress, throwingObserver };
-    }
-
-    const plain = await run(false);
-    const observed = await run(true);
-
-    expect(observed.result).toEqual(plain.result);
-    expect(observed.events).toEqual(plain.events);
-    expect(observed.progress).toEqual(plain.progress);
-    expect(observed.throwingObserver).toHaveBeenCalledTimes(3);
-    expect(observed.result.failureDetails[0]?.message).toBe(
-      'A planilha não contém abas reconhecíveis.',
-    );
-    expect(observed.result.successes.map(({ id }) => id)).toEqual([
-      observed.result.fileIds[0],
-      observed.result.fileIds[2],
-    ]);
-  });
-
-  it('G-T15: callback do leitor não transforma sucesso nem substitui a exceção real do parser', async () => {
-    const file = createSyntheticFile(SYNTHETIC_FILES.xlsx);
-    const data = await file.arrayBuffer();
+  ] as const)('falha %s preserva o erro original', async (stage, message) => {
+    const file = {
+      ...createSyntheticFile(SYNTHETIC_FILES.xlsx),
+      name:
+        stage === 'unsupported-format'
+          ? 'sentinela-arquivo-privado.txt'
+          : 'sentinela-arquivo-privado.xlsx',
+      arrayBuffer: async () => {
+        if (stage === 'file-read') throw new Error(message);
+        return Uint8Array.of(1).buffer;
+      },
+    } as File;
     const xlsx = createSyntheticSheetJs();
-    const manifest = await createSourceFileManifest(file, data, xlsx.version, {
+    const originalRead = xlsx.read;
+    xlsx.read = (data) => {
+      if (stage === 'workbook-read') throw new Error(message);
+      if (stage === 'empty-workbook') return SYNTHETIC_FILES.empty.workbook;
+      if (stage === 'workbook-recognition') return SYNTHETIC_FILES.noGradeSheet.workbook;
+      if (stage === 'relation-recognition') {
+        const relation = syntheticRelation();
+        delete relation.Sheets.INICIO!.Q2;
+        return relation;
+      }
+      return originalRead(data);
+    };
+
+    const result = await importWorkbookBatch([file], xlsx, () => {}, {
       now: fixedNow,
-      digestSha256: syntheticDigest,
-    });
-    const plain = readWorkbookData(file, data, xlsx, manifest);
-    const observer = vi.fn(() => {
-      throw new Error('sentinela-observador-privado');
+      digestSha256: async () => {
+        if (stage === 'manifest') throw new Error(message);
+        return syntheticDigest();
+      },
+      yieldBeforeRecognition: async () => undefined,
     });
 
-    expect(readWorkbookData(file, data, xlsx, manifest, observer)).toEqual(plain);
-    const parserError = new Error('sentinela-parser-original');
-    xlsx.read = () => {
-      throw parserError;
-    };
-    expect(() => readWorkbookData(file, data, xlsx, manifest, observer)).toThrow(parserError);
-    expect(observer).toHaveBeenCalledTimes(2);
+    expect(result.successes).toEqual([]);
+    expect(result.failureDetails.map(({ fileName, message }) => ({ fileName, message }))).toEqual([
+      { fileName: file.name, message },
+    ]);
+    expect(result.fileIds).toEqual([result.failureDetails[0]?.id]);
   });
 
-  it('G-T14/G-T19: Relação válida conserva resultado mestre e não é reconhecida duas vezes', async () => {
+  it('Relação válida conserva resultado mestre e não é reconhecida duas vezes', async () => {
     const file = createSyntheticFile(SYNTHETIC_FILES.xlsx);
     const xlsx = createSyntheticSheetJs();
     xlsx.read = () => syntheticRelation();
@@ -319,9 +203,8 @@ describe('massa sintética — lote integrado', () => {
       now: fixedNow,
       digestSha256: syntheticDigest,
     });
-    const timings: WorkbookReadTimingV1[] = [];
 
-    const result = readWorkbookData(file, data, xlsx, manifest, (timing) => timings.push(timing));
+    const result = readWorkbookData(file, data, xlsx, manifest);
 
     expect(relationSpy).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
@@ -333,10 +216,5 @@ describe('massa sintética — lote integrado', () => {
       },
     });
     expect(result.gradeSheets).toEqual([]);
-    expect(timings[0]).toMatchObject({
-      outcome: 'recognized',
-      failureStage: null,
-    });
-    expect(timings[0]?.masterRelationRecognitionMs).toBeGreaterThanOrEqual(0);
   });
 });

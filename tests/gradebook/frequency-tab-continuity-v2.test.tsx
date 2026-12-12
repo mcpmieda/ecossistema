@@ -21,8 +21,6 @@ vi.mock('../../src/features/gradebook/import/use-import-batch', () => {
     results: [],
     resumePendingPersistence: vi.fn(),
     sourceDiagnostics: {},
-    timingReportSummary: { runOrdinal: null },
-    getTimingReport: () => '',
   };
   return { isMasterRelationResult: () => false, useImportBatch: () => state };
 });

@@ -1,4 +1,3 @@
-import { emptyImportCommitAffectedRowsV1 } from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +6,6 @@ import {
   useImportBatch,
 } from '../../../src/features/gradebook/import/use-import-batch';
 import type { BatchSuccess } from '../../../src/features/gradebook/import/import-batch';
-import { TimingDiagnostics } from '../../../src/features/gradebook/import/import-panel';
-import { ImportTimingReportV1 } from '../../../src/features/gradebook/import/import-timing-report-v1';
 import type {
   GradebookImportPersistenceRequestV9,
   GradebookImportPersistenceResponseV9,
@@ -69,17 +66,13 @@ vi.mock('../../../src/features/gradebook/import/import-persistence-client-v9', (
   persistGradebookCanonicalImportV9: mocks.persist,
 }));
 
-function confirmed(): {
-  readonly response: GradebookImportPersistenceResponseV9;
-  readonly serverMs: null;
-} {
+function confirmed(): { readonly response: GradebookImportPersistenceResponseV9 } {
   return {
     response: {
       transportVersion: 9,
       state: 'no-changes',
       summary: { committedWrites: { academicRecordVersions: 0, total: 0 } },
     },
-    serverMs: null,
   };
 }
 function request(result: BatchSuccess): GradebookImportPersistenceRequestV9 {
@@ -138,9 +131,6 @@ function recognized(values: BatchSuccess[]) {
     failureDetails: [],
     fileIds: values.map((value) => value.id),
   };
-}
-function report() {
-  return JSON.parse(flow.getTimingReport()) as ReturnType<ImportTimingReportV1['snapshot']>;
 }
 function files(count: number): FileList {
   return Array.from(
@@ -220,7 +210,6 @@ function reviewReply(review = movementReview) {
       reason: 'Confira os pares de movimentação.',
       movementReview: review,
     },
-    serverMs: null,
   } as const;
 }
 function prepareMovementBatch(): GradebookRelationImportRequestV9 {
@@ -255,61 +244,35 @@ function prepareMovementBatch(): GradebookRelationImportRequestV9 {
   mocks.persist.mockResolvedValueOnce(reviewReply());
   return original;
 }
-function lastBatchTiming(): Record<string, unknown> {
-  return vi
-    .mocked(console.info)
-    .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>)
-    .filter((value) => value.stage === 'batch-complete')
-    .at(-1)!;
-}
 let root: Root;
 let host: HTMLDivElement;
 let flow: ReturnType<typeof useImportBatch>;
 let sequence: string[];
-function Probe({ showTiming = false }: { showTiming?: boolean }) {
+function Probe() {
   flow = useImportBatch();
-  return showTiming
-    ? createElement(TimingDiagnostics, {
-        visible: true,
-        summary: flow.timingReportSummary,
-        getReport: flow.getTimingReport,
-      })
-    : null;
+  return null;
 }
 
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.spyOn(console, 'info').mockImplementation(() => undefined);
   sequence = [];
   mocks.diagnostics.mockReturnValue([]);
   mocks.blocking.mockReturnValue([]);
   mocks.refreshYears.mockResolvedValue(undefined);
   mocks.load.mockResolvedValue({ version: '0.20.3' });
-  mocks.read.mockImplementation(async (input: readonly File[], _xlsx, _progress, runtime) => {
-    input.forEach((_, index) =>
-      runtime.onFileTiming({ fileIndex: index, fileReadMs: 1, outcome: 'recognized' }),
-    );
-    return recognized(input.map((_, index) => result(index)));
-  });
+  mocks.read.mockImplementation(async (input: readonly File[]) =>
+    recognized(input.map((_, index) => result(index))),
+  );
   mocks.compact.mockImplementation((input: BatchSuccess) => {
     sequence.push(`compact:${input.id}`);
     return request(input);
   });
-  mocks.persist.mockImplementation(
-    async (value: GradebookImportPersistenceRequestV9, onTiming, onDispatch) => {
-      sequence.push(`send:${value.manifest.fileName}`);
-      onDispatch?.();
-      await Promise.resolve();
-      onTiming?.({
-        serializationMs: 0,
-        payloadBytes: 100,
-        persistRequestMs: 1,
-        outcome: 'no-changes',
-      });
-      return confirmed();
-    },
-  );
+  mocks.persist.mockImplementation(async (value: GradebookImportPersistenceRequestV9) => {
+    sequence.push(`send:${value.manifest.fileName}`);
+    await Promise.resolve();
+    return confirmed();
+  });
   mocks.audit.mockResolvedValue({ version: 1, state: 'recorded', affected: 0 });
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -339,10 +302,8 @@ describe('Bounded per-file canonical queue (V9)', () => {
     });
     expect(flow.persistence['file:1']).toEqual({ state: 'recognized' });
     expect(flow.pendingPersistenceCount).toBe(2);
-    expect(report().runs[0]!.status).toBe('paused');
     expect(mocks.audit).not.toHaveBeenCalled();
     expect(mocks.refreshYears).not.toHaveBeenCalled();
-    expect(flow.getTimingReport()).not.toContain('ANA SINTETICA');
   });
 
   it('applies the exact original relation including independent updates, then follows up and releases teachers', async () => {
@@ -397,7 +358,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
         state: 'conflict',
         reason: 'Conferência obsoleta.',
       },
-      serverMs: null,
     });
     await act(async () => flow.confirmMovementReview('file:0', movementConfirmation));
     expect(mocks.persist).toHaveBeenCalledTimes(2);
@@ -427,7 +387,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
       else
         mocks.persist.mockResolvedValueOnce({
           response: { transportVersion: 9, state: 'not-authorized' },
-          serverMs: null,
         });
       await act(async () => flow.confirmMovementReview('file:0', movementConfirmation));
       expect(mocks.persist).toHaveBeenCalledTimes(2);
@@ -487,101 +446,31 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:3']?.state).toBe('completed');
   });
 
-  it('preserves failure positions before the sole recognized file instead of indexing filtered successes', async () => {
-    mocks.read.mockImplementation(async (_input, _xlsx, _progress, runtime) => {
-      for (const index of [0, 1, 2])
-        runtime.onFileTiming({
-          fileIndex: index,
-          outcome: index === 2 ? 'recognized' : 'failed',
-          failureStage: index === 2 ? null : 'file-read',
-          fileReadMs: 1,
-          recognitionMs: index === 2 ? 1 : null,
-        });
-      return {
-        successes: [result(2)],
-        failureDetails: [{ id: 'failure-0' }, { id: 'failure-1' }],
-        fileIds: ['failure-0', 'failure-1', result(2).id],
-      };
-    });
+  it('sends the sole recognized file after two files that failed recognition', async () => {
+    mocks.read.mockImplementation(async () => ({
+      successes: [result(2)],
+      failureDetails: [{ id: 'failure-0' }, { id: 'failure-1' }],
+      fileIds: ['failure-0', 'failure-1', result(2).id],
+    }));
     await act(async () => flow.handleFiles(files(3)));
-    const run = report().runs[0]!;
-    expect(run.files.map((file) => file.sourceFileIndex)).toEqual([0, 1, 2]);
-    expect(run.files[0]!.recognition!.outcome).toBe('failed');
-    expect(run.files[1]!.http).toBeNull();
-    expect(run.files[2]!.persistence).toMatchObject({ sourceFileIndex: 2, index: 0 });
     expect(mocks.persist).toHaveBeenCalledOnce();
   });
 
-  it.each(['begin', 'summary', 'snapshot'] as const)(
-    'G-T15 isolates a throwing collector %s from academic state',
-    async (method) => {
-      vi.spyOn(ImportTimingReportV1.prototype, method).mockImplementation(() => {
-        throw new Error('SYNTHETIC PRIVATE COLLECTOR ERROR');
-      });
-      await act(async () => flow.handleFiles(files(3)));
-      expect(mocks.persist).toHaveBeenCalledTimes(3);
-      expect(mocks.audit).toHaveBeenCalledTimes(3);
-      expect(flow.loading).toBe(false);
-      expect(flow.error).toBeNull();
-      expect(Object.values(flow.persistence).every((value) => value.state === 'completed')).toBe(
-        true,
-      );
-      let text!: string;
-      await act(async () => {
-        text = flow.getTimingReport();
-      });
-      expect(text).not.toContain('PRIVATE');
-      if (method === 'summary') expect(JSON.parse(text).measurementStatus).toBe('partial');
-      if (method === 'snapshot') expect(JSON.parse(text).measurementStatus).toBe('unavailable');
-    },
-  );
-  it('G-T11 retains initial and latest of four resumes and never resends an already confirmed position', async () => {
+  it('never resends an already confirmed file across four resumes', async () => {
     let attempt = 0;
-    mocks.persist.mockImplementation(async (value, _timing, onDispatch) => {
-      onDispatch?.();
+    mocks.persist.mockImplementation(async (value) => {
       if (value.manifest.fileName === 'sintetico-0.xlsb') return confirmed();
       attempt++;
       return attempt < 5
-        ? { response: { transportVersion: 9, state: 'unavailable' }, serverMs: null }
+        ? { response: { transportVersion: 9, state: 'unavailable' } }
         : confirmed();
     });
     await act(async () => flow.handleFiles(files(3)));
     for (let index = 0; index < 4; index++) await act(async () => flow.resumePendingPersistence());
-    const snapshot = report();
-    expect(snapshot.runs.map((run) => run.runOrdinal)).toEqual([1, 5]);
-    expect(snapshot.retention.omittedResumes).toBe(3);
-    expect(snapshot.runs[0]!.status).toBe('paused');
-    expect(snapshot.runs[1]!.status).toBe('finished');
-    expect(snapshot.runs[1]!.recognitionStatus).toBe('not-performed');
-    expect(snapshot.runs[1]!.final!.recognitionCallMs).toBeNull();
-    expect(snapshot.runs[1]!.files.map((file) => file.sourceFileIndex)).toEqual([1, 2]);
     expect(
       mocks.persist.mock.calls.filter(([value]) => value.manifest.fileName === 'sintetico-0.xlsb'),
     ).toHaveLength(1);
     expect(mocks.read).toHaveBeenCalledOnce();
-  });
-
-  it('G-T12 replaces a batch and ignores its late recognition and HTTP observers', async () => {
-    let lateRecognition!: (value: unknown) => void;
-    let lateHttp!: (value: unknown) => void;
-    mocks.read.mockImplementationOnce(async (_input, _xlsx, _progress, runtime) => {
-      lateRecognition = runtime.onFileTiming;
-      return recognized([result(0)]);
-    });
-    mocks.persist.mockImplementationOnce(async (_value, onTiming) => {
-      lateHttp = onTiming;
-      return confirmed();
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    await act(async () => flow.handleFiles(files(2)));
-    const before = flow.getTimingReport();
-    await act(async () => {
-      lateRecognition({ fileIndex: 0, recognitionMs: 999999 });
-      lateHttp({ persistRequestMs: 999999 });
-    });
-    expect(flow.getTimingReport()).toBe(before);
-    expect(report().runs.map((run) => run.runOrdinal)).toEqual([2]);
-    expect(report().runs[0]!.files).toHaveLength(2);
   });
 
   it('recognizes the entire selection before dispatch and overlaps only one local next item with the first write', async () => {
@@ -593,8 +482,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       sequence.push(`audit:${value.fileName}`);
       return { version: 1, state: 'recorded', affected: 0 };
     });
-    mocks.persist.mockImplementation(async (value, _timing, onDispatch) => {
-      onDispatch?.();
+    mocks.persist.mockImplementation(async (value) => {
       sequence.push(`persist:${value.manifest.fileName}`);
       if (value.manifest.fileName === 'sintetico-0.xlsb') return firstWrite.promise;
       return confirmed();
@@ -621,12 +509,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(sequence.indexOf('persist:sintetico-0.xlsb')).toBeLessThan(
       sequence.indexOf('audit:sintetico-1.xlsb'),
     );
-    expect(lastBatchTiming()).toMatchObject({
-      maximumPreparedTeacherItems: 2,
-      maximumPreparedRelations: 0,
-      maximumActiveYearLanes: 1,
-      confirmedRequests: 3,
-    });
+    expect(mocks.persist).toHaveBeenCalledTimes(3);
     expect(flow.diagnosticAuditFailures).toEqual({});
   });
 
@@ -641,7 +524,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     await act(async () => {
       firstWrite.resolve({
         response: { transportVersion: 9, state: 'unavailable' },
-        serverMs: null,
       } as ReturnType<typeof confirmed>);
       await done;
     });
@@ -681,8 +563,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       leave(value.academicYear);
       return { version: 1, state: 'recorded', affected: 0 };
     });
-    mocks.persist.mockImplementation(async (value, onTiming, onDispatch) => {
-      onDispatch?.();
+    mocks.persist.mockImplementation(async (value) => {
       enter(value.ano);
       if (
         value.ano < 2030 &&
@@ -690,8 +571,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
       )
         await firstWrites[value.ano - 2026]!.promise;
       leave(value.ano);
-      onTiming?.({ persistRequestMs: value.ano, outcome: 'no-changes' });
-      return { ...confirmed(), serverMs: value.ano };
+      return confirmed();
     });
     const { done } = await startBatch(12);
     await yieldLocalPreparation();
@@ -706,20 +586,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     });
     expect(mocks.persist).toHaveBeenCalledTimes(12);
     expect(maximumSameYear).toBe(1);
-    expect(lastBatchTiming()).toMatchObject({
-      maximumPreparedTeacherItems: 8,
-      maximumPreparedItems: 8,
-      maximumActiveYearLanes: 4,
-      confirmedRequests: 12,
-    });
     expect(flow.pendingPersistenceCount).toBe(0);
-    const yearFiles = report().runs[0]!.files;
-    expect(yearFiles.map((file) => file.http!.sourceFileIndex)).toEqual(
-      values.map((_, index) => index),
-    );
-    expect(yearFiles.map((file) => file.persistence!.serverMs)).toEqual(
-      values.map((value) => value.summary.academicYear),
-    );
   });
 
   it('preflights every relation and blocks teachers if a later relation is invalid', async () => {
@@ -748,14 +615,13 @@ describe('Bounded per-file canonical queue (V9)', () => {
       );
       mocks.persist.mockResolvedValue({
         response: { transportVersion: 9, state, reason: 'synthetic refusal' },
-        serverMs: null,
       });
       await act(async () => flow.handleFiles(files(2)));
       expect(mocks.persist).toHaveBeenCalledTimes(1);
       expect(mocks.compact).toHaveBeenCalledTimes(1);
       expect(mocks.refreshYears).not.toHaveBeenCalled();
       expect(flow.persistence['file:1']?.state).toBe('failed');
-      expect(lastBatchTiming()).toMatchObject({ confirmedRequests: 0, outcome: 'blocked' });
+      expect(flow.error).toContain('bloqueada');
     },
   );
 
@@ -796,23 +662,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
       'persist-notas',
     ]);
     expect(mocks.audit).toHaveBeenCalledTimes(4);
-    expect(lastBatchTiming()).toMatchObject({
-      maximumPreparedRelations: 2,
-      maximumPreparedTeacherItems: 2,
-    });
-    const positions = report().runs[0]!.files;
-    expect(positions[0]!.persistence).toMatchObject({
-      sourceFileIndex: 0,
-      index: 2,
-      operation: 'persist-notas',
-    });
-    expect(positions[1]!.persistence).toMatchObject({
-      sourceFileIndex: 1,
-      index: 0,
-      operation: 'persist-relacao',
-    });
-    expect(positions[1]!.auditInitial).toBeNull();
-    expect(positions[1]!.auditFollowUp!.phase).toBe('relation-follow-up');
   });
 
   it('records blocked/local-failed/unknown-year observations and preserves separate audit failures', async () => {
@@ -871,12 +720,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(mocks.persist).toHaveBeenCalledTimes(1);
     expect(flow.persistence['file:0']?.state).toBe('completed');
     expect(flow.diagnosticAuditFailures['file:0']).toBeTruthy();
-    const timings = vi
-      .mocked(console.info)
-      .mock.calls.map((call) => JSON.parse(String(call[1])) as Record<string, unknown>);
-    expect(timings.find((value) => value.stage === 'audit-request')).toMatchObject({
-      outcome: 'failed',
-    });
   });
 
   it('drains started writes, prioritizes uncertainty over authorization, and never sends prepared followers', async () => {
@@ -890,7 +733,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     ];
     mocks.read.mockResolvedValue(recognized(values));
     const replies = Array.from({ length: 3 }, () =>
-      deferred<{ response: GradebookImportPersistenceResponseV9; serverMs: null }>(),
+      deferred<{ response: GradebookImportPersistenceResponseV9 }>(),
     );
     mocks.persist.mockImplementation(
       (value) => replies[Number(value.manifest.fileName.split('-')[1]!.split('.')[0])]!.promise,
@@ -899,10 +742,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     await yieldLocalPreparation();
     expect(mocks.persist).toHaveBeenCalledTimes(3);
     await act(async () => {
-      replies[0]!.resolve({
-        response: { transportVersion: 9, state: 'not-authorized' },
-        serverMs: null,
-      });
+      replies[0]!.resolve({ response: { transportVersion: 9, state: 'not-authorized' } });
     });
     expect(flow.loading).toBe(true);
     await act(async () => {
@@ -911,10 +751,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:2']?.state).toBe('completed');
     expect(flow.loading).toBe(true);
     await act(async () => {
-      replies[1]!.resolve({
-        response: { transportVersion: 9, state: 'unavailable' },
-        serverMs: null,
-      });
+      replies[1]!.resolve({ response: { transportVersion: 9, state: 'unavailable' } });
       await done;
     });
     expect(mocks.persist).toHaveBeenCalledTimes(3);
@@ -937,22 +774,19 @@ describe('Bounded per-file canonical queue (V9)', () => {
 
   it('ignores late responses after unmount and does not populate a newly mounted selection', async () => {
     vi.useFakeTimers();
-    const oldReply = deferred<{ response: GradebookImportPersistenceResponseV9; serverMs: null }>();
+    const oldReply = deferred<{ response: GradebookImportPersistenceResponseV9 }>();
     mocks.persist.mockReturnValueOnce(oldReply.promise);
     const { done: oldDone } = await startBatch(3);
-    const oldReport = flow.getTimingReport;
     await yieldLocalPreparation();
     await act(async () => root.unmount());
-    expect(JSON.parse(oldReport()).runs).toEqual([]);
     root = createRoot(host);
     await act(async () => root.render(createElement(Probe)));
     mocks.read.mockResolvedValue(recognized([result(50)]));
     mocks.persist.mockResolvedValue(confirmed());
     await act(async () => flow.handleFiles(files(1)));
-    const currentReport = flow.getTimingReport();
-    const logs = vi.mocked(console.info).mock.calls.length;
+    // A confirmed late answer: a run that was still current would go on to send its other files.
     await act(async () => {
-      oldReply.resolve({ response: { transportVersion: 9, state: 'unavailable' }, serverMs: null });
+      oldReply.resolve(confirmed());
       await oldDone;
     });
     expect(flow.results.map((value) => value.id)).toEqual(['file:50']);
@@ -960,62 +794,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:50']?.state).toBe('completed');
     expect(flow.error).toBeNull();
     expect(flow.loading).toBe(false);
-    expect(vi.mocked(console.info).mock.calls).toHaveLength(logs);
     expect(mocks.persist).toHaveBeenCalledTimes(2);
-    expect(flow.getTimingReport()).toBe(currentReport);
-  });
-
-  it('preserves confirmed persistence when the optional browser logger fails', async () => {
-    vi.mocked(console.info).mockImplementation(() => {
-      throw new Error('synthetic-logger-failed');
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    expect(Object.values(flow.persistence).every((value) => value.state === 'completed')).toBe(
-      true,
-    );
-    expect(flow.error).toBeNull();
-    expect(report().runs[0]!.diagnosticFailures).toBeGreaterThan(0);
-    expect(report().runs[0]!.coverage.measurementStatus).toBe('partial');
-  });
-
-  it('G-T17–19 keeps private sentinels out of export/console and identical remote operations with a failing logger', async () => {
-    const sentinel = 'PRIVATE-SYNTHETIC-SENTINEL';
-    const value = {
-      ...result(0),
-      id: sentinel,
-      manifest: { ...result(0).manifest, fileName: sentinel, sha256: sentinel },
-    } as BatchSuccess;
-    mocks.read.mockImplementation(async (_input, _xlsx, _progress, runtime) => {
-      runtime.onFileTiming({
-        fileIndex: 0,
-        outcome: 'recognized',
-        fileName: sentinel,
-        hash: sentinel,
-      });
-      return recognized([value]);
-    });
-    mocks.compact.mockImplementation((input) => ({ ...request(input), professor: sentinel }));
-    mocks.persist.mockImplementation(async (_request, onTiming, onDispatch) => {
-      onDispatch();
-      onTiming({ persistRequestMs: 1, request: sentinel, response: sentinel, error: sentinel });
-      return { response: { transportVersion: 9, state: 'blocked', reason: sentinel }, serverMs: 1 };
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    const firstAudit = mocks.audit.mock.calls[0]![0];
-    const firstRequest = mocks.persist.mock.calls[0]![0];
-    const firstState = flow.persistence[sentinel];
-    expect(flow.getTimingReport()).not.toContain(sentinel);
-    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain(sentinel);
-    vi.mocked(console.info).mockImplementation(() => {
-      throw new Error(sentinel);
-    });
-    await act(async () => flow.handleFiles(files(1)));
-    expect(mocks.audit).toHaveBeenCalledTimes(2);
-    expect(mocks.persist).toHaveBeenCalledTimes(2);
-    expect(mocks.audit.mock.calls[1]![0]).toEqual(firstAudit);
-    expect(mocks.persist.mock.calls[1]![0]).toEqual(firstRequest);
-    expect(flow.persistence[sentinel]).toEqual(firstState);
-    expect(flow.getTimingReport()).not.toContain(sentinel);
   });
 
   it('treats server no-changes as a completed identical reimport without academic writes', async () => {
@@ -1045,7 +824,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
           { code: 'student-name-mismatch', classCode: '6A', number: 8 },
         ],
       },
-      serverMs: null,
     });
     await act(async () => flow.handleFiles(files(1)));
     expect(mocks.audit).toHaveBeenCalledTimes(2);
@@ -1135,12 +913,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
       expect(flow.authorizationRequired).toBe(false);
       expect(flow.pendingPersistenceCount).toBe(0);
       expect(flow.diagnosticAuditFailures['file:0']).toBeUndefined();
-      if (relationOnly)
-        expect(lastBatchTiming()).toMatchObject({
-          firstPersistenceStartedMs: null,
-          firstConfirmedPersistenceMs: null,
-          confirmedRequests: 0,
-        });
     },
   );
 
@@ -1227,9 +999,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
   it('pauses at session expiry without sending the unscheduled rest', async () => {
     let calls = 0;
     mocks.persist.mockImplementation(async () =>
-      ++calls === 2
-        ? { response: { transportVersion: 9, state: 'not-authorized' }, serverMs: null }
-        : confirmed(),
+      ++calls === 2 ? { response: { transportVersion: 9, state: 'not-authorized' } } : confirmed(),
     );
     await act(async () => flow.handleFiles(files(18)));
     const firstWaveCalls = mocks.persist.mock.calls.length;
@@ -1245,7 +1015,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
   it('retains prepared files after an unavailable response and permits an explicit retry', async () => {
     mocks.persist.mockResolvedValueOnce({
       response: { transportVersion: 9, state: 'unavailable' },
-      serverMs: null,
     });
     await act(async () => flow.handleFiles(files(18)));
     const firstWaveCalls = mocks.persist.mock.calls.length;
@@ -1286,7 +1055,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
   it('keeps all selected files pending when the first server response is unavailable', async () => {
     mocks.persist.mockResolvedValue({
       response: { transportVersion: 9, state: 'unavailable' },
-      serverMs: null,
     });
     await act(async () => flow.handleFiles(files(3)));
     expect(mocks.persist).toHaveBeenCalledTimes(1);
@@ -1305,38 +1073,5 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.results).toHaveLength(3);
     expect(flow.pendingPersistenceCount).toBe(3);
     expect(mocks.read).toHaveBeenCalledTimes(1);
-  });
-  it('I-A carries the validated client callback into G at the original position, without another POST', async () => {
-    const rows = emptyImportCommitAffectedRowsV1();
-    rows.professor.update = 1;
-    const diagnostic = {
-      version: 1,
-      scope: 'direct-import-statements',
-      coverage: 'complete',
-      transaction: 'committed',
-      attempted: rows,
-      confirmed: rows,
-      unmeasuredStatements: 0,
-      excludedEffects: 'sql-functions-triggers-portal',
-    };
-    mocks.persist.mockImplementation(async (value, onTiming, onDispatch) => {
-      onDispatch?.();
-      onTiming?.({
-        persistRequestMs: 5,
-        outcome: 'no-changes',
-        commitDiagnostics: value.manifest.fileName === 'sintetico-6.xlsb' ? diagnostic : null,
-      });
-      return confirmed();
-    });
-    await act(async () => flow.handleFiles(files(18)));
-    const copied = JSON.parse(flow.getTimingReport());
-    expect(copied.runs[0].files[6].commitDiagnostics).toEqual(diagnostic);
-    expect(
-      copied.runs[0].files.filter(
-        (file: { commitDiagnostics: unknown }) => file.commitDiagnostics !== null,
-      ),
-    ).toHaveLength(1);
-    expect(mocks.persist).toHaveBeenCalledTimes(18);
-    expect(flow.pendingPersistenceCount).toBe(0);
   });
 });

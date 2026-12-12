@@ -7,7 +7,6 @@ import {
   onRequest,
 } from '../../../functions/api/gradebook/import-persistence';
 import { AuthenticationError } from '../../../server/auth/session';
-import * as contract from '../../../shared/gradebook-contracts/imports/import-commit-diagnostics-v1';
 import * as observations from '../../../server/gradebook/persistence/postgres/import-performance-observer-v1';
 import type { RuntimeEnv } from '../../../server/env';
 import { testEnv } from '../../fixtures';
@@ -75,10 +74,16 @@ function context(origin = testEnv.OFFICIAL_ORIGIN) {
     waitUntil: vi.fn(),
   } as unknown as Parameters<typeof onRequest>[0];
 }
-function header(response: Response) {
-  return contract.parseImportCommitDiagnosticsHeaderV1(
-    response.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1),
-  );
+/** The commit diagnostics of the request's `gradebook_import_performance` log, if it wrote one. */
+function loggedDiagnostics() {
+  type Diagnostics = ReturnType<observations.ImportPerformanceObserverV1['commitDiagnostics']>;
+  const entry = vi
+    .mocked(console.info)
+    .mock.calls.map(
+      ([raw]) => JSON.parse(String(raw)) as { event?: string; commitDiagnostics?: Diagnostics },
+    )
+    .find((value) => value.event === 'gradebook_import_performance');
+  return entry?.commitDiagnostics ?? null;
 }
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -139,16 +144,16 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     );
     expect(mocks.execute.mock.calls[0]![2]).toBe((await mocks.auth.mock.results[0]!.value).oid);
     expect(physical).not.toHaveBeenCalled();
-    expect(header(result)?.confirmed ?? null).toBeNull();
+    expect(loggedDiagnostics()?.confirmed ?? null).toBeNull();
   });
-  it('adds only the optional header after commit/close; academic body, status, guards and physical calls stay intact', async () => {
+  it('logs the diagnostics after commit/close; academic body, status, guards and physical calls stay intact', async () => {
     const result = await onRequest(context());
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual(applied);
     expect(result.headers.get('Cache-Control')).toBe(
       'no-store, no-cache, must-revalidate, private',
     );
-    expect(header(result)).toMatchObject({
+    expect(loggedDiagnostics()).toMatchObject({
       scope: 'direct-import-statements',
       coverage: 'complete',
       transaction: 'committed',
@@ -160,9 +165,7 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(physical).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();
-    const diagnostic = result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)!;
-    expect(diagnostic.length).toBeLessThanOrEqual(2_048);
-    expect(diagnostic + JSON.stringify(vi.mocked(console.info).mock.calls)).not.toMatch(
+    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toMatch(
       /PRIVATE|a{64}|SET nome|WHERE id/u,
     );
     const logged = vi
@@ -175,7 +178,7 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     const result = await onRequest(context());
     expect(result.status).toBe(500);
     expect(await result.json()).toEqual({ transportVersion: 9, state: 'unavailable' });
-    expect(header(result)).toMatchObject({
+    expect(loggedDiagnostics()).toMatchObject({
       transaction: 'committed',
       attempted: { professor: { update: 1 } },
       confirmed: null,
@@ -201,14 +204,14 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     const result = await onRequest(context());
     expect(result.status).toBe(409);
     expect(await result.json()).toEqual(refused);
-    expect(header(result)).toMatchObject({
+    expect(loggedDiagnostics()).toMatchObject({
       transaction: 'rejected',
       attempted: { nota: { update: 1 } },
       confirmed: null,
     });
     expect(mocks.close).toHaveBeenCalledOnce();
   });
-  it('publishes zero only for measured stable no-changes after a complete transaction', async () => {
+  it('logs zero only for measured stable no-changes after a complete transaction', async () => {
     const source = {
       transportVersion: 9,
       state: 'no-changes',
@@ -220,19 +223,8 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     });
     const result = await onRequest(context());
     expect(await result.json()).toEqual(source);
-    expect(header(result)?.confirmed).toEqual(contract.emptyImportCommitAffectedRowsV1());
+    expect(loggedDiagnostics()?.confirmed).toEqual(observations.emptyImportCommitAffectedRowsV1());
     expect(physical).not.toHaveBeenCalled();
-  });
-  it('isolates a diagnostic serialization failure from the already committed academic response', async () => {
-    vi.spyOn(contract, 'serializeImportCommitDiagnosticsHeaderV1').mockImplementation(() => {
-      throw new Error('PRIVATE-DIAGNOSTIC-ERROR');
-    });
-    const result = await onRequest(context());
-    expect(result.status).toBe(200);
-    expect(await result.json()).toEqual(applied);
-    expect(result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)).toBeNull();
-    expect(mocks.execute).toHaveBeenCalledOnce();
-    expect(mocks.close).toHaveBeenCalledOnce();
   });
   it('answers errors the bare route throws with the V9 status and body, as the local preview calls it', async () => {
     const call = (request: Request) =>
@@ -260,7 +252,7 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
   it('keeps the existing origin rejection and does not emit a diagnostic or execute persistence', async () => {
     const result = await onRequest(context('https://untrusted.example'));
     expect(result.status).toBe(403);
-    expect(result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)).toBeNull();
+    expect(loggedDiagnostics()).toBeNull();
     expect(mocks.execute).not.toHaveBeenCalled();
     expect(physical).not.toHaveBeenCalled();
     expect(mocks.close).toHaveBeenCalledOnce();
@@ -279,7 +271,6 @@ describe('optional diagnostics after the official wrapper close boundary', () =>
     const result = await onRequest(context());
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual(applied);
-    expect(result.headers.get(contract.IMPORT_COMMIT_DIAGNOSTICS_HEADER_V1)).toBeNull();
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(mocks.close).toHaveBeenCalledOnce();
   });
