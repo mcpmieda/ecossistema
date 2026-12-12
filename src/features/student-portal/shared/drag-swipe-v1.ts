@@ -26,8 +26,8 @@ const DRAG_FLICK_PX_PER_MS_V1 = 0.45;
  */
 const DRAG_SWALLOW_MS_V1 = 60;
 /**
- * The air between the two pages: .pa-swipe-peek sits at calc(100% + 0.75rem), so it follows the
- * root font size (a reader's larger text included), read when the gesture ends.
+ * The air between the two pages where no neighbour is drawn to be measured (spanPx): .pa-swipe-peek
+ * sits at calc(100% + 0.75rem), so it follows the root font size (a reader's larger text included).
  */
 const dragGapPxV1 = () =>
   0.75 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
