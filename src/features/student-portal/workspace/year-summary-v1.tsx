@@ -1,4 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { Chip } from '@heroui/react/chip';
 import {
   CircleAlert,
@@ -104,6 +113,13 @@ function verdictV1(
 const reducedMotionV1 = () =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
 
+/**
+ * Whether this year is the one on screen. Its neighbours wait drawn beside it, out of sight: what
+ * can take the keyboard's focus in them leaves the tab order (here, the activities' columns), so
+ * nothing else of the page has to change when one comes on screen.
+ */
+export const YearPageLiveV1 = createContext(true);
+
 /** Each stop rises into place the first time it scrolls into view; all visible without it. */
 function useRevealV1() {
   const list = useRef<HTMLOListElement>(null);
@@ -128,47 +144,55 @@ function useRevealV1() {
 }
 
 /**
- * The year is the page: it reaches out to the sheet's edges and up to its top, behind the bar of
- * disciplines, which stands on its sky. Read off where the page lays the section out (offsets, so
- * a slide in progress does not count). Without layout nothing reaches out.
+ * The year is the page: the stage its disciplines slide on reaches out to the sheet's edges, which
+ * cut it, and each discipline's sky goes up to the sheet's top, behind the bar of disciplines,
+ * which stands on it. Read off where the page lays the stage out (offsets, so a slide in progress
+ * does not count), once for every discipline. Without layout nothing reaches out.
  */
-type ReachV1 = { top: number; left: number; right: number; radius: string };
-/** The last reach measured: the next discipline lies in the same place, so it starts from it. */
+type ReachV1 = { top: number; left: number; right: number };
+/** The last reach measured: the page lies in the same place the next time, so it starts from it. */
 let lastReachV1: ReachV1 | null = null;
-function useSheetReachV1() {
-  const section = useRef<HTMLElement>(null);
+/** Where `element` starts inside the sheet, from the sheet's outer edge. */
+function placeInSheetV1(element: HTMLElement, sheet: HTMLElement) {
+  let top = sheet.clientTop;
+  let left = sheet.clientLeft;
+  let node: Element | null = element;
+  while (node instanceof HTMLElement && node !== sheet) {
+    top += node.offsetTop;
+    left += node.offsetLeft;
+    node = node.offsetParent;
+    if (node instanceof HTMLElement && node !== sheet) {
+      top += node.clientTop;
+      left += node.clientLeft;
+    }
+  }
+  return node === sheet ? { top, left } : null;
+}
+export function useYearReachV1(stage: Readonly<{ current: HTMLElement | null }>, on: boolean) {
   const [reach, setReach] = useState(lastReachV1);
   useLayoutEffect(() => {
-    const box = section.current?.parentElement;
-    const sheet = box?.closest<HTMLElement>('.pa-shell-content');
-    if (!box || !sheet || typeof ResizeObserver !== 'function') return;
+    const element = stage.current;
+    // The stage's own sides move with what is measured here: its sides are read off the column
+    // it lies in.
+    const column = element?.parentElement;
+    const sheet = column?.closest<HTMLElement>('.pa-shell-content');
+    if (!on || !element || !column || !sheet || typeof ResizeObserver !== 'function') return;
     const measure = () => {
-      let top = sheet.clientTop;
-      let left = sheet.clientLeft;
-      let node: Element | null = box;
-      while (node instanceof HTMLElement && node !== sheet) {
-        top += node.offsetTop;
-        left += node.offsetLeft;
-        node = node.offsetParent;
-        if (node instanceof HTMLElement && node !== sheet) {
-          top += node.clientTop;
-          left += node.clientLeft;
-        }
-      }
-      if (node !== sheet) return;
+      const side = placeInSheetV1(column, sheet);
+      const above = placeInSheetV1(element, sheet);
+      if (!side || !above) return;
+      const frame = getComputedStyle(column);
+      const inset = (edge: 'Left' | 'Right') =>
+        (Number.parseFloat(frame[`padding${edge}`]) || 0) +
+        (Number.parseFloat(frame[`border${edge}Width`]) || 0);
       // Offsets are whole pixels: half a pixel more on each side covers the sheet's edge exactly.
       const next = {
-        top,
-        left: left + 0.5,
-        right: sheet.offsetWidth - left - box.offsetWidth + 0.5,
-        radius: getComputedStyle(sheet).borderTopLeftRadius,
+        top: above.top,
+        left: side.left + inset('Left') + 0.5,
+        right: sheet.offsetWidth - side.left - column.offsetWidth + inset('Right') + 0.5,
       };
       setReach((last) => {
-        const same =
-          last?.top === next.top &&
-          last.left === next.left &&
-          last.right === next.right &&
-          last.radius === next.radius;
+        const same = last?.top === next.top && last.left === next.left && last.right === next.right;
         lastReachV1 = same ? last : next;
         return lastReachV1;
       });
@@ -176,18 +200,18 @@ function useSheetReachV1() {
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(sheet);
-    sizes.observe(box);
+    sizes.observe(column);
     return () => sizes.disconnect();
-  }, []);
-  const style = reach
-    ? ({
-        '--pa-year-reach-top': `${reach.top}px`,
-        '--pa-year-reach-left': `${reach.left}px`,
-        '--pa-year-reach-right': `${reach.right}px`,
-        '--pa-year-sheet-radius': reach.radius,
-      } as CSSProperties)
-    : undefined;
-  return { section, sky: reach?.top ?? 0, style };
+  }, [stage, on]);
+  const style =
+    on && reach
+      ? ({
+          '--pa-year-reach-top': `${reach.top}px`,
+          '--pa-year-reach-left': `${reach.left}px`,
+          '--pa-year-reach-right': `${reach.right}px`,
+        } as CSSProperties)
+      : undefined;
+  return { sky: on ? (reach?.top ?? 0) : 0, style };
 }
 
 const BAND_CHIP_V1: Record<PartialBandV1, 'warning' | 'accent' | 'danger'> = {
@@ -228,6 +252,7 @@ function ActivitiesV1({
     0,
   );
   const [chosen, setChosen] = useState(best);
+  const live = useContext(YearPageLiveV1);
   const current = partials[chosen] ?? partials[0]!;
   const band = partialBandV1(current);
   const seal = band === 'brilliant' && sealed(current);
@@ -244,6 +269,7 @@ function ActivitiesV1({
               className="pa-year-act"
               data-band={partialBandV1(partial) ?? (partial.notDone ? 'missing' : undefined)}
               aria-pressed={index === chosen}
+              tabIndex={live ? undefined : -1}
               aria-label={`${partial.label}: ${partialReadingV1(partial)}`}
               onClick={() => setChosen(index)}
               style={{ '--pa-year-act': index } as CSSProperties}
@@ -608,6 +634,7 @@ export function YearSummaryV1({
   subject,
   year,
   minimum,
+  sky = 0,
   sealed,
   assessmentSealed,
 }: Readonly<{
@@ -615,6 +642,8 @@ export function YearSummaryV1({
   year: number;
   /** The year's passing mark in points, only when the published marks agree with it. */
   minimum: number | null;
+  /** How far, in pixels, the sky goes on above the cover (useYearReachV1). */
+  sky?: number;
   sealed: (term: TermV1) => boolean;
   assessmentSealed: (term: TermV1, partial: PartialV1) => boolean;
 }>) {
@@ -646,15 +675,9 @@ export function YearSummaryV1({
       0,
     );
   const stops = useRevealV1();
-  const reach = useSheetReachV1();
   const title = useId();
   return (
-    <section
-      ref={reach.section}
-      className={'pa-year pa-year--' + verdict.tone}
-      style={reach.style}
-      aria-labelledby={title}
-    >
+    <section className={'pa-year pa-year--' + verdict.tone} aria-labelledby={title}>
       <header className="pa-year-cover">
         <YearLandscapeV1
           peaks={TERMS_V1.map((term) => ({
@@ -665,7 +688,7 @@ export function YearSummaryV1({
           }))}
           summit={verdict.tone === 'success'}
           night={verdict.tone !== 'success'}
-          sky={reach.sky}
+          sky={sky}
         />
         <div className="pa-year-ground">
           <div className="pa-year-verdict">

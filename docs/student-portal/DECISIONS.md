@@ -156,3 +156,15 @@ Substitui a regra de divulgação de 22/09/2026, que mostrava só EM RECUPERAÇ�
 - O aluno acima do limite de disciplinas tem o resultado liberado como o do regimento, quando a planilha já traz os totais.
 - Aluno assistido não tem etiqueta de situação no cabeçalho (PR #1656, pedido do responsável de 11/12/2026); só os resultados divulgados (Aprovado, Reprovado, Reprovado por falta) aparecem.
 
+
+## Nota final da disciplina: troca fluida entre disciplinas (12/12/2026, pedido do responsável)
+
+Pedido: a troca de disciplina na Nota final estava pesada e com travas, a barra de disciplinas não deslizava como na vista dos trimestres e o desenho mostrava bordas brancas ao sair ou em movimento. Nada muda no que a página mostra; muda como ela se move.
+
+- **Recorte na folha, não no palco.** O ano é desenhado até as bordas da folha, e a folha já corta o que passa delas. O palco das disciplinas (`.pa-year-stage`) agora vai até essas bordas e a troca Boletim ⇄ Disciplina não corta mais no palco: nenhuma faixa branca aparece enquanto a página se move. A capa perdeu os cantos próprios (os da folha valem para as duas páginas que se cruzam, sem o entalhe entre elas). A medição do alcance é uma só, no palco (`useYearReachV1`), e não uma por página.
+- **Vizinhas sempre ao lado, sem refazer nada.** Cada ano tem um invólucro fixo (`.pa-year-page`, com `data-place`); entrar na tela muda só o lugar dele. Antes, a página "ao lado" e a página "na tela" tinham `display` diferentes, e o navegador desmontava e remontava as duas a cada troca. O que só o invólucro decide pode depender do lugar; o que fica dentro dele não (uma regra para "tudo dentro" recalcula a página inteira).
+- **Toque na barra desliza como o dedo.** Na Nota final, tocar numa disciplina não copia mais a página para animar a saída: a vizinha já desenhada desliza (`glide`), e uma disciplina distante é desenhada ao lado e então desliza. A barra rola suave até a aba escolhida.
+- **Abrir desenha uma página, não três.** As vizinhas entram depois que a disciplina chegou, em segundo plano.
+- **Nada trabalha sem ser visto.** As animações sem fim do ano (estrelas, pássaros, bandeira, brilho do selo) não correm nas páginas ao lado; o brilho do selo deixou de pintar um halo a cada quadro; as páginas do menu fora da tela (Horário, Frequência) ficam de fato paradas (`animation-play-state` com prioridade sobre qualquer regra que as iniciava).
+- **Acessibilidade das vizinhas** sem `inert` (que recalcula a página inteira a cada troca): elas saem da leitura de tela (`aria-hidden`) e as colunas de atividades saem da ordem do teclado (`YearPageLiveV1`). Uma peça nova que receba foco dentro do ano precisa seguir a mesma regra.
+- **Medido** na versão de produção, com o processador 4 vezes mais lento (celular médio): página parada, de 78% para 12% do processador; arrasto, de travas de até 217 ms para nenhuma; pouso do arrasto, de 400 ms para 150 ms; toque na disciplina vizinha, de 467 ms para 150 ms; abrir a Nota final, de 1.016 ms para 580 ms; voltar ao Boletim, de 827 ms para 407 ms.

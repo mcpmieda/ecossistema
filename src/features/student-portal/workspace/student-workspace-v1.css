@@ -666,6 +666,12 @@
 .pa-slide-stage.is-sliding {
   overflow-x: clip;
 }
+/* Boletim ⇄ Disciplina inside the sheet, which already cuts what passes its edges
+   (redesign-v3.css): cut there and not here, so a page drawn out to the sheet's edges (a
+   discipline's year) keeps them while it moves. */
+.pa3-app .pa-student-workspace > .pa-slide-stage.is-sliding {
+  overflow-x: visible;
+}
 .pa-slide-ghosts {
   position: absolute;
   inset: 0 0 auto;
@@ -2386,6 +2392,12 @@
 [data-area-live] {
   display: flow-root;
 }
+/* A neighbour waiting beside it is laid out the same way: when it comes on screen nothing of it
+   is built again (another `display` would rebuild every piece of the two pages that change
+   places). */
+.pa-swipe-peek {
+  display: flow-root;
+}
 
 /* Drag to switch: the content follows the finger and the neighbour,
    drawn beside it, comes in from the side. The page still scrolls vertically and can be zoomed. */
@@ -2424,6 +2436,55 @@
 .pa-swipe-peek *::before,
 .pa-swipe-peek *::after {
   animation: none !important; /* NOSONAR stills every descendant, whatever its own rule */
+}
+/* A discipline's year is drawn out to the sheet's edges, which cut it (redesign-v3.css): its
+   stage goes out to them (--pa-year-reach-*, measured). The years stand whole side by side all
+   the time, with no air between, the neighbours past the sheet's edges where nothing shows. Each
+   keeps the same wrapper whatever its place (data-place): a drag or a tap only slides them, and
+   the one that comes on screen changes place and nothing else, so no piece of it is styled, laid
+   out or built again. Only what is said of the wrapper itself may depend on its place. */
+.pa-year-stage {
+  /* Wider than its column (.pa-workspace-view > * holds everything else to it). */
+  max-width: none;
+  margin-inline: calc(-1 * var(--pa-year-reach-left, 0px))
+    calc(-1 * var(--pa-year-reach-right, 0px));
+}
+.pa-year-stage > .pa-swipe-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pa-year-page {
+  display: flow-root;
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+/* Beside the one on screen: no height of its own, so that one alone gives the page its length. */
+.pa-year-page:not([data-place='live']) {
+  height: 0;
+}
+/* One pixel over its neighbour: two edges that only touch, on a width that is not a whole number
+   of pixels, would show a hairline of the sheet between them while they move. */
+.pa-year-page[data-place='prev'] {
+  translate: calc(-100% + 1px) 0;
+}
+.pa-year-page[data-place='next'] {
+  translate: calc(100% - 1px) 0;
+}
+/* Kept for a moment, neither neighbour: farther than any move reaches. */
+.pa-year-page[data-place='rest'] {
+  translate: 300% 0;
+}
+/* What never rests does not run out of sight, named piece by piece (a rule for every piece
+   inside would be read again for the whole year each time one changes place). It starts again
+   when its year comes on screen. */
+.pa-year-page:not([data-place='live'])
+  :is(
+    .pa-year-scene-stars,
+    .pa-year-scene-flock,
+    .pa-year-scene-pennant,
+    .pa-year-scene-label svg
+  ) {
+  animation: none;
 }
 /* The Boletim/Disciplina stage is a grid item: without this it grows to the width of the strip of
    trimester cards and the whole page scrolls sideways on a phone. */

@@ -38,9 +38,9 @@
   /* The page road's gutter starts this far in, and the cards stop this far from the right edge. */
   --pa-year-road-start: 0.4rem;
   --pa-year-road-end: 0.9rem;
-  /* Out to the sheet's edges and up to its top (measured: --pa-year-reach-*). */
-  margin: calc(-1 * var(--pa-year-reach-top, 0px)) calc(-1 * var(--pa-year-reach-right, 0px)) 0
-    calc(-1 * var(--pa-year-reach-left, 0px));
+  /* Up to the sheet's top, behind the bar of disciplines (measured: --pa-year-reach-top). Its
+     stage already goes out to the sheet's sides (.pa-year-stage). */
+  margin-top: calc(-1 * var(--pa-year-reach-top, 0px));
   color: #0f2747;
   text-align: left;
   animation: pa-year-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -105,11 +105,11 @@
 }
 
 /* Cover: the sky and the range, then the verdict standing on the same ground. Its sky starts at
-   the sheet's rounded top, behind the bar of disciplines. */
+   the sheet's top, behind the bar of disciplines; the sheet's own rounded corners cut it, so two
+   covers side by side (one leaving, one coming) meet with no notch between them. */
 .pa-year-cover {
   overflow: hidden;
   padding-top: var(--pa-year-reach-top, 0px);
-  border-radius: var(--pa-year-sheet-radius, 0) var(--pa-year-sheet-radius, 0) 0 0;
   background: var(--pa-year-ground);
   color: white;
 }
@@ -1153,8 +1153,9 @@
     opacity: 0.55;
     transform: scale(0.7) rotate(-20deg);
   }
+  /* Only what the screen's compositor moves by itself (no glow painted on every frame): a star
+     that never rests must not keep the page drawing while nothing is touched. */
   90% {
-    filter: drop-shadow(0 0 3px #fde68a);
     transform: scale(1.3) rotate(15deg);
   }
 }

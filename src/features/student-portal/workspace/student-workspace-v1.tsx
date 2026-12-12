@@ -1,5 +1,6 @@
 import {
   memo,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -42,7 +43,7 @@ import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import './student-workspace-v1.css';
 import { TermClosingCardV1, TermClosingSummaryCardV1 } from './term-closing-v1';
 import { AnnualGoalCardV1, annualGoalV1 } from './annual-goal-v1';
-import { YearSummaryV1 } from './year-summary-v1';
+import { useYearReachV1, YearPageLiveV1, YearSummaryV1 } from './year-summary-v1';
 import { ApprovalSceneV1, type ApprovalKindV1 } from './final-result-scene-v1';
 import {
   agreesWithSixtyPercentV1,
@@ -1022,12 +1023,21 @@ function useSlideStageV1(liveSelector = ':scope > [data-slide-live]') {
       top: `${from.top - origin.top}px`,
       width: `${from.width}px`,
     });
-    layer.replaceChildren(ghost);
-    // A copy starts unscrolled: the bar of disciplines would jump back to its beginning.
+    // A copy starts unscrolled: the bar of disciplines would jump back to its beginning. Paired
+    // with the originals while the copy still has every element.
     const copies = ghost.querySelectorAll('*');
+    const scrolled: [Element, number][] = [];
     live.querySelectorAll('*').forEach((element, index) => {
-      if (element.scrollLeft) copies[index]!.scrollLeft = element.scrollLeft;
+      if (element.scrollLeft) scrolled.push([copies[index]!, element.scrollLeft]);
     });
+    // What waits beside the page (a discipline's neighbours) is never seen in the copy, and is
+    // most of its weight.
+    for (const peek of ghost.querySelectorAll(
+      ".pa-swipe-peek, .pa-year-page:not([data-place='live'])",
+    ))
+      peek.remove();
+    layer.replaceChildren(ghost);
+    for (const [copy, left] of scrolled) copy.scrollLeft = left;
     // Safety net: never leave the copy behind, even if the animation never reports its end.
     setTimeout(() => ghost.remove(), 1000);
     const to = direction === 'forward' ? '-100%' : '100%';
@@ -1602,15 +1612,18 @@ const SubjectYearV1 = memo(function SubjectYearV1({
   subject,
   subjects,
   year,
+  sky,
 }: Readonly<{
   subject: SubjectV1;
   subjects: readonly SubjectV1[];
   year: number;
+  sky: number;
 }>) {
   return (
     <YearSummaryV1
       subject={subject}
       year={year}
+      sky={sky}
       minimum={yearMinimumV1(subjects)}
       sealed={(period) => earnsSealV1(subjects, subject, period)}
       assessmentSealed={(period, partial) =>
@@ -1715,14 +1728,6 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   /** Another discipline slides in from the side it sits on in the subject bar. */
   const orderOf = (subjectId: number) =>
     subjects.findIndex((subject) => subject.subjectId === subjectId);
-  const changeSubject = (subjectId: number) => {
-    if (!selectedSubject || subjectId === selectedSubject.subjectId) return;
-    const slide = orderOf(subjectId) < orderOf(selectedSubject.subjectId) ? 'back' : 'forward';
-    subjectStage.leave(slide);
-    pendingTop.current = 'subject';
-    // Only the body slides; the view around it must not replay its own entrance.
-    go({ area: 'subject', subjectId }, slide, slide, 'still');
-  };
   // On a discipline's Nota final (no trimesters to move between) a sideways drag moves between
   // disciplines, in the order of the bar above; the neighbours wait drawn beside it.
   const shownSubjectId = selectedSubject?.subjectId ?? firstSubjectId;
@@ -1740,8 +1745,72 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     { follow: subjectFollow },
   );
   const subjectIds = useMemo(() => subjects.map((subject) => subject.subjectId), [subjects]);
-  const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId);
+  // A discipline's year chosen on the bar: it is drawn beside the one on screen (when it is not
+  // already there) and then glides in, as under a finger. Nothing of the page is copied.
+  const [called, setCalled] = useState<number | null>(null);
+  const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId, yearView ? called : null);
+  const glideTo = (subjectId: number) => {
+    const tabs = orderOf(subjectId) - orderOf(shownSubjectId);
+    subjectDrag.glide(
+      tabs < 0 ? -1 : 1,
+      () => {
+        pendingTop.current = 'subject';
+        setCalled(null);
+        go({ area: 'subject', subjectId }, undefined, null, 'still');
+      },
+      Math.abs(tabs),
+    );
+  };
+  const glideNow = useRef(glideTo);
+  useLayoutEffect(() => {
+    glideNow.current = glideTo;
+  });
+  useEffect(() => {
+    if (called === null) return;
+    // Drawn and painted first, then it moves: the glide itself only slides what is already there.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => glideNow.current(called));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [called]);
+  const changeSubject = (subjectId: number) => {
+    if (!selectedSubject || subjectId === selectedSubject.subjectId) return;
+    const target = subjects.find((subject) => subject.subjectId === subjectId);
+    const slide = orderOf(subjectId) < orderOf(selectedSubject.subjectId) ? 'back' : 'forward';
+    if (yearView && target && yearViewOf(target)) {
+      // Nothing moves (less motion asked for, or a browser without the means): it just changes.
+      const still =
+        typeof Element.prototype.animate !== 'function' ||
+        globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const beside = shownSubjects.some(
+        ({ item, place }) => item === subjectId && (place === 'prev' || place === 'next'),
+      );
+      if (still) {
+        pendingTop.current = 'subject';
+        go({ area: 'subject', subjectId }, slide, null, 'still');
+      } else if (beside) glideTo(subjectId);
+      else setCalled(subjectId);
+      return;
+    }
+    subjectStage.leave(slide);
+    pendingTop.current = 'subject';
+    // Only the body slides; the view around it must not replay its own entrance.
+    go({ area: 'subject', subjectId }, slide, slide, 'still');
+  };
   const subjectSwipe = yearView ? subjectDrag.handlers : {};
+  const yearReach = useYearReachV1(subjectStage.stage, yearView && area === 'subject');
+  // Opening a year draws that year alone; its neighbours are drawn once it has come in, in the
+  // background, so the move that opens it carries one page and not three.
+  const yearOpen = yearView && area === 'subject';
+  const [neighbours, setNeighbours] = useState(false);
+  useEffect(() => {
+    if (!yearOpen) {
+      setNeighbours(false);
+      return;
+    }
+    const timer = setTimeout(() => startTransition(() => setNeighbours(true)), 450);
+    return () => clearTimeout(timer);
+  }, [yearOpen]);
   /** A tab inside the same place only updates the current step. */
   const remember = (patch: Partial<WorkspaceEntryV1>) => {
     const entry = { ...current, ...patch };
@@ -1870,7 +1939,8 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
               />
               {/* Only the body slides between disciplines; the header above stays. */}
               <div
-                className={'pa-slide-stage' + (yearView ? ' pa-swipe-area' : '')}
+                className={'pa-slide-stage' + (yearView ? ' pa-swipe-area pa-year-stage' : '')}
+                style={yearReach.style}
                 ref={subjectStage.stage}
                 {...subjectSwipe}
               >
@@ -1878,13 +1948,17 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                 <div className="pa-swipe-track" ref={subjectDrag.track}>
                   {shownSubjects.map(({ item, place }) => {
                     const subject = subjects.find((entry) => entry.subjectId === item);
-                    if (!subject || (place !== 'live' && !yearView)) return null;
+                    // Beside the one on screen: a year's neighbours, once it has come in, and at
+                    // once the one a tap has just called.
+                    const beside = yearView && (neighbours || item === called);
+                    if (!subject || (place !== 'live' && !beside)) return null;
                     const year = yearViewOf(subject);
                     const body = year ? (
                       <SubjectYearV1
                         subject={subject}
                         subjects={subjects}
                         year={data.profile.link.academicYear}
+                        sky={yearReach.sky}
                       />
                     ) : (
                       <SubjectV1View
@@ -1900,6 +1974,19 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                       />
                     );
                     const key = 'subject-' + item + (year ? '-year' : '');
+                    // A year keeps one wrapper whatever its place: coming on screen changes its
+                    // place only, never the look of what is inside it.
+                    if (year)
+                      return (
+                        <div
+                          key={key}
+                          className="pa-year-page"
+                          data-place={place}
+                          aria-hidden={place === 'live' ? undefined : true}
+                        >
+                          <YearPageLiveV1 value={place === 'live'}>{body}</YearPageLiveV1>
+                        </div>
+                      );
                     return place === 'live' ? (
                       <div
                         key={key}
