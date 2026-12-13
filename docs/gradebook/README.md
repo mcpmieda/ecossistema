@@ -5,10 +5,9 @@ O Banco de Notas usa o mesmo shell, identidade, autorização e publicação do 
 ## Leitura obrigatória
 
 1. [`AGENTS.md`](../../AGENTS.md).
-2. [PROJECT_STATE.yaml](PROJECT_STATE.yaml): estado auditado.
-3. [DECISIONS.md](DECISIONS.md): decisões BN-DEC-001 em diante e substituições expressas.
-4. A issue atribuída.
-5. [CONSUMER_MAP.md](CONSUMER_MAP.md), [CONTRACTS.md](CONTRACTS.md), [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md), [SOURCE_CONTRACT.md](SOURCE_CONTRACT.md) e [TEST_MATRIX.md](TEST_MATRIX.md).
+2. [DECISIONS.md](DECISIONS.md): decisões BN-DEC-001 em diante e substituições expressas.
+3. A issue atribuída.
+4. [CONSUMER_MAP.md](CONSUMER_MAP.md), [CONTRACTS.md](CONTRACTS.md), [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md), [SOURCE_CONTRACT.md](SOURCE_CONTRACT.md) e [TEST_MATRIX.md](TEST_MATRIX.md).
 
 Referência técnica: [ARCHITECTURE.md](ARCHITECTURE.md), [ACADEMIC_CONTEXT.md](ACADEMIC_CONTEXT.md), [STORAGE_RUNTIME_MAP.md](STORAGE_RUNTIME_MAP.md), [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md), [Conselho V3](RELATIONAL_COUNCIL_V3.md), [Ficha individual](FICHA_INDIVIDUAL.md) e [resiliência live](LIVE_RESILIENCE_CURRENT_970.md).
 

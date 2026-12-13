@@ -1239,3 +1239,16 @@ permissão e o efeito da marcação não mudam; muda a tela e entra uma operaç�
 **Contrato alterado:** `registrations/previous-council-v1` ganha a operação `save-class` (ano,
 turma e valor; resposta com a turma como ficou). Grava só os alunos ativos da turma, só quem
 muda, e republica no Portal só esses.
+
+## BN-DEC-071 - `PROJECT_STATE.yaml` do Banco aposentado
+
+**Data:** 13/12/2026. **Origem:** pedido do responsável depois da PR #1679.
+
+O arquivo `docs/gradebook/PROJECT_STATE.yaml` sai da árvore. Nenhum código ou teste o lia; ele
+repetia o que o Git, as issues e as PRs já registram e ficava errado sempre que uma entrega não o
+atualizava. O estado do Banco passa a ser: a `main` (o que está integrado), o workflow oficial de
+deploy (o que está publicado) e a issue/PR de cada entrega (estado, testes, pendências).
+
+Substitui a obrigação de manter o arquivo citada em BN-DEC-012 e nas decisões seguintes que o
+mencionam; o restante delas continua valendo. O `PROJECT_STATE.yaml` do Portal do Aluno sai na
+mesma entrega, registrado em `docs/student-portal/DECISIONS.md`.

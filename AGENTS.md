@@ -74,10 +74,9 @@ Antes de modificar o Banco, leia nesta ordem:
 
 1. `AGENTS.md`;
 2. `docs/gradebook/README.md`;
-3. `docs/gradebook/PROJECT_STATE.yaml`;
-4. `docs/gradebook/DECISIONS.md`, incluindo as decisões anteriores vinculadas e as substituições BN-DEC-022/023;
-5. a issue atribuída;
-6. `CONSUMER_MAP.md`, os contratos, o contrato da fonte e a matriz de testes relacionados.
+3. `docs/gradebook/DECISIONS.md`, incluindo as decisões anteriores vinculadas e as substituições BN-DEC-022/023;
+4. a issue atribuída;
+5. `CONSUMER_MAP.md`, os contratos, o contrato da fonte e a matriz de testes relacionados.
 
 Regras obrigatórias:
 
@@ -92,7 +91,6 @@ Regras obrigatórias:
 - Diagnósticos de importação guardam somente problemas atuais, conforme #629. Histórico acadêmico e decisões humanas permanecem separados e preservados.
 - Mudanças em contratos compartilhados são feitas no próprio PR, sem issue própria (BN-DEC-051): o PR registra o contrato alterado e o motivo. Um agente não amplia contrato silenciosamente.
 - Cada issue declara caminhos permitidos. Não altere arquivos fora deles sem registrar a necessidade e aguardar ajuste de escopo.
-- Atualize `PROJECT_STATE.yaml` só ao concluir/publicar uma entrega, distinguindo baseline integrada, trabalho na branch e publicação verificada.
 - Ao concluir, registre na issue: estado, commit, arquivos, contratos alterados, testes, pendências e próxima tarefa segura.
 - Uma entrega independente só é concluída depois de integrada à `main`, publicada pelo workflow oficial e verificada no site quando houver resultado visível. Limitação de acesso para smoke autenticado/visual deve ser registrada; deploy não equivale a homologação funcional.
 

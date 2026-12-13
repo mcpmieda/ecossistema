@@ -42,7 +42,6 @@ Se algum campo essencial estiver ausente e impedir uma implementação segura, r
 - Preserve compatibilidade do recurso já publicado.
 - Se descobrir impacto transversal, registre-o no PR (contrato ou decisão afetados); contrato não exige issue própria (BN-DEC-051).
 - Se uma instrução nova conflitar com decisão anterior, pare a parte conflitante e cite as decisões envolvidas.
-- Atualize `PROJECT_STATE.yaml` só ao concluir/publicar uma entrega.
 
 ## 4. Mudança de contrato
 
@@ -101,7 +100,7 @@ A issue não deve ser fechada como concluída quando o resultado ainda depende d
 
 - manter a `main` compilável e integrar um PR por vez;
 - acompanhar deploy e confirmar o site;
-- atualizar `PROJECT_STATE.yaml`, mapa de issues e progresso das fases;
+- atualizar o mapa de issues e o progresso das fases;
 - fechar issues/fases após critérios de release;
 - impedir regras acadêmicas duplicadas ou inferidas pela UI.
 

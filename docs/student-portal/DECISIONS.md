@@ -168,3 +168,7 @@ Pedido: a troca de disciplina na Nota final estava pesada e com travas, a barra 
 - **Nada trabalha sem ser visto.** As animações sem fim do ano (estrelas, pássaros, bandeira, brilho do selo) não correm nas páginas ao lado; o brilho do selo deixou de pintar um halo a cada quadro; as páginas do menu fora da tela (Horário, Frequência) ficam de fato paradas (`animation-play-state` com prioridade sobre qualquer regra que as iniciava).
 - **Acessibilidade das vizinhas** sem `inert` (que recalcula a página inteira a cada troca): elas saem da leitura de tela (`aria-hidden`) e as colunas de atividades saem da ordem do teclado (`YearPageLiveV1`). Uma peça nova que receba foco dentro do ano precisa seguir a mesma regra.
 - **Medido** na versão de produção, com o processador 4 vezes mais lento (celular médio): página parada, de 78% para 12% do processador; arrasto, de travas de até 217 ms para nenhuma; pouso do arrasto, de 400 ms para 150 ms; toque na disciplina vizinha, de 467 ms para 150 ms; abrir a Nota final, de 1.016 ms para 580 ms; voltar ao Boletim, de 827 ms para 407 ms.
+
+## `PROJECT_STATE.yaml` do Portal aposentado (13/12/2026, pedido do responsável)
+
+O arquivo `docs/student-portal/PROJECT_STATE.yaml` sai da árvore, junto com o do Banco (BN-DEC-071). Nenhum código ou teste o lia e ele estava parado desde 01/10/2026. O estado do Portal passa a ser a `main`, o workflow oficial de deploy, [PRODUCTION_READINESS](PRODUCTION_READINESS.md) e a issue/PR de cada entrega.

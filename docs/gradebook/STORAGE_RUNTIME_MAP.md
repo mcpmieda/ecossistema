@@ -1,6 +1,6 @@
 # Mapa atual de persistência física e interfaces — BN-05
 
-Baseline original BN-05: `main@4eb8ea70131a0479ecf60407e91e3c2ab65e6b93`. Atualizações posteriores deste documento refletem BN-08/BN-14 e devem ser lidas junto ao `PROJECT_STATE.yaml` corrente.
+Baseline original BN-05: `main@4eb8ea70131a0479ecf60407e91e3c2ab65e6b93`. Atualizações posteriores deste documento refletem BN-08/BN-14.
 
 ## Fonte física oficial
 
