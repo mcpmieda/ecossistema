@@ -119,11 +119,6 @@ let requests: Record<string, unknown>[];
 const reply = (data: unknown, status = 200) => Response.json(data, { status });
 
 const animationsDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
-const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
-  Element.prototype,
-  'scrollIntoView',
-);
-let scrollIntoView: ReturnType<typeof vi.fn>;
 /** What each ResizeObserver is watching; jsdom has no layout, so a test delivers the measure. */
 const measuring = new Map<{ measure: () => void }, Element>();
 /** The browser's first measure of the open detail's trimesters, each 300px below the one before. */
@@ -141,11 +136,6 @@ async function measureTerms() {
   boxes.mockRestore();
 }
 beforeEach(() => {
-  scrollIntoView = vi.fn();
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: scrollIntoView,
-  });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (media: string) => ({
     media,
@@ -259,9 +249,6 @@ afterEach(async () => {
   if (animationsDescriptor)
     Object.defineProperty(Element.prototype, 'getAnimations', animationsDescriptor);
   else Reflect.deleteProperty(Element.prototype, 'getAnimations');
-  if (scrollIntoViewDescriptor)
-    Object.defineProperty(Element.prototype, 'scrollIntoView', scrollIntoViewDescriptor);
-  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 /** The window comes back: the readers on screen read again in the background. */
 const windowReturns = () => act(async () => void window.dispatchEvent(new Event('focus')));

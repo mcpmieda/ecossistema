@@ -11,15 +11,10 @@ import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
 const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
-const scrolling = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
 let stylesheet: HTMLStyleElement;
 let requests: Record<string, unknown>[];
 
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
-  });
   requests = [];
   vi.stubGlobal(
     'fetch',
@@ -76,8 +71,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   if (animations) Object.defineProperty(Element.prototype, 'getAnimations', animations);
   else Reflect.deleteProperty(Element.prototype, 'getAnimations');
-  if (scrolling) Object.defineProperty(Element.prototype, 'scrollIntoView', scrolling);
-  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 function mountPage() {
   return render(
