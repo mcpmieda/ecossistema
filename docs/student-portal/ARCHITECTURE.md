@@ -7,7 +7,7 @@
 - Visão geral V2: a resposta `overview` sempre traz `classes` e o cliente não envia mais `byClass` (ENX-114). O contrato ainda aceita e ignora `byClass` por uma entrega, para uma aba aberta antes do deploy não receber `invalid-request`; o campo sai na entrega seguinte.
 - Self (`self-v1.ts`): saiu `closingSummary`; vale só `closingSummaries`, sem trimestre repetido. `termClosingSummaryV1` exige mensagem do mesmo modo (ENX-116, BUG-118).
 - Portas (`ports-v1.ts`): saiu `PersistencePortV1`, junto com a classe `StudentPortalPostgresPersistenceV1`, que só os testes usavam; o servidor abre a transação com `sql.begin` e `portalStoreV1` (#1569).
-- Leitor acadêmico (`academic-student-reader-v1.ts`): saiu a situação `awaiting-council`, sem produtor (ENX-074); o Self (`self-v1.ts`) ainda a aceita e a perde numa publicação seguinte.
+- Leitor acadêmico (`academic-student-reader-v1.ts`): saiu a situação `awaiting-council`, sem produtor (ENX-074), também retirada do Self (`self-v1.ts`).
 - `term-closing-v1.ts`: `termClosingMessageV1` deixou de ser exportado (sem consumidor externo) e `renderTermClosingMessageV1` não muda mais a caixa da frase; toda frase do catálogo começa maiúscula (ENX-117).
 - Fixtures sintéticas do contrato saíram de `shared/` para `tests/student-portal/fixtures/contracts-fixtures-v1.ts` (ENX-245).
 - Rótulo de atividade acima de 120 caracteres chega encurtado ao Portal (`academicLabelV1`); o Banco aceita a descrição até o limite da importação, 512 (BUG-022).

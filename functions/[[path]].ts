@@ -89,18 +89,14 @@ type AuthFailureCategory =
 const MAX_AUTH_TRANSACTIONS = 4;
 const LONGEST_SESSION_SECONDS_V1 = Math.max(...SESSION_DURATION_OPTIONS_HOURS) * 60 * 60;
 
-function sessionPolicyPayload(
-  session: Awaited<ReturnType<typeof requireAuth>>,
-  now = Math.floor(Date.now() / 1000),
-) {
+function sessionPolicyPayload(session: Awaited<ReturnType<typeof requireAuth>>) {
   return {
     version: 1,
     policy: 'absolute' as const,
     defaultDurationHours: DEFAULT_SESSION_DURATION_HOURS,
     allowedDurationsHours: SESSION_DURATION_OPTIONS_HOURS,
-    currentDurationHours: session.durationHours ?? DEFAULT_SESSION_DURATION_HOURS,
-    configured: session.durationHours !== undefined,
-    authenticatedAt: new Date((session.authenticatedAt ?? now) * 1000).toISOString(),
+    currentDurationHours: session.durationHours,
+    authenticatedAt: new Date(session.authenticatedAt * 1000).toISOString(),
     expiresAt: new Date(session.exp * 1000).toISOString(),
   };
 }
@@ -371,13 +367,12 @@ async function serveAuthLogoutV1(request: Request, env: ValidEnvV1): Promise<Res
   // The session ends on the server too: a copy of this cookie stops working. A copy sealed before
   // the length changed keeps the sid with a later exp, but none outlives the longest length.
   const session = await readSession(request, env).catch(() => null);
-  if (session?.sid) {
-    const lastExp =
-      session.authenticatedAt === undefined
-        ? session.exp
-        : Math.max(session.exp, session.authenticatedAt + LONGEST_SESSION_SECONDS_V1);
-    await revokeSessionV1(env, session.sid, lastExp);
-  }
+  if (session)
+    await revokeSessionV1(
+      env,
+      session.sid,
+      Math.max(session.exp, session.authenticatedAt + LONGEST_SESSION_SECONDS_V1),
+    );
   const headers = new Headers({ Location: env.OFFICIAL_ORIGIN });
   headers.append('Set-Cookie', clearCookie(SESSION_COOKIE));
   headers.append('Set-Cookie', clearCookie(AUTH_COOKIE));
@@ -389,7 +384,7 @@ async function serveMeV1(request: Request, env: ValidEnvV1): Promise<Response> {
   const session = await requireAuth(request, env);
   return json({
     authenticated: true,
-    identityKey: session.oid + ':' + (session.authenticatedAt ?? session.exp),
+    identityKey: session.oid + ':' + session.authenticatedAt,
     expiresAt: new Date(session.exp * 1000).toISOString(),
     name: session.name,
     roles: session.roles,
@@ -440,7 +435,7 @@ async function serveSessionSettingsV1(
       correlationId,
     }),
   );
-  return Response.json(sessionPolicyPayload(updatedSession, now), { headers });
+  return Response.json(sessionPolicyPayload(updatedSession), { headers });
 }
 
 /** Collector, frequency, health, public demo and the Painel do Aluno's admin service. */

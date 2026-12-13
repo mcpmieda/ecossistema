@@ -147,7 +147,7 @@ export class PortalSchedulerEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
     return true;
   }
 
-  /** The day's school hours (calendar and bells) for the OneDrive 10 s poll; null when unreadable. */
+  /** Whether the day is a school day (calendar) for the OneDrive 10 s poll; null when unreadable. */
   async pollWindow(day: unknown): Promise<SchoolDayWindowV1 | null> {
     if (typeof day !== 'string') return null;
     return readSchoolDayWindowV1(this.env, day).catch(() => null);

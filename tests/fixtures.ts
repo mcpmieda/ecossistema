@@ -1,3 +1,5 @@
+import { seal } from '../server/auth/sealed';
+import { createApplicationSession, SESSION_COOKIE } from '../server/auth/session';
 import type { RuntimeEnv } from '../server/env';
 
 function rotatedCredential(keyId: string, createdAt: string): string {
@@ -37,3 +39,14 @@ export const testEnv = {
   ),
   SESSION_SECRET: '0123456789abcdefghijklmnopqrstuvwxyzABCDEFG',
 } satisfies RuntimeEnv;
+
+/** The ADM session cookie, sealed as a sign-in seals it. */
+export async function adminSessionCookieV1(
+  identity: Parameters<typeof createApplicationSession>[0],
+  secret: string = testEnv.SESSION_SECRET,
+  durationHours?: Parameters<typeof createApplicationSession>[1],
+  authenticatedAt?: number,
+): Promise<string> {
+  const session = createApplicationSession(identity, durationHours, authenticatedAt);
+  return `${SESSION_COOKIE}=${await seal(session, secret, 'admin-session')}`;
+}

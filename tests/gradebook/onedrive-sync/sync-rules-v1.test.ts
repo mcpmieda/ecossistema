@@ -248,18 +248,10 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
   it('lasts 25 min after a save on school days and 10 min otherwise; the safety delta is 15 min or 1 h', () => {
     const now = at('2026-11-16T12:00:00-03:00');
     expect(schoolDayOfV1(at('2026-11-17T01:00:00Z'))).toBe('2026-11-16');
-    const day = pollWindowV1(
-      '2026-11-16',
-      { schoolDay: true, starts: '07:20', ends: '17:30', source: 'calendar' },
-      now,
-    );
+    const day = pollWindowV1('2026-11-16', { schoolDay: true, source: 'calendar' }, now);
     expect(editPollUntilV1(day, now)).toBe(now + 25 * 60_000);
     expect(safetyDeltaIntervalMsV1(day)).toBe(15 * 60_000);
-    const holiday = pollWindowV1(
-      '2026-11-16',
-      { schoolDay: false, starts: '07:20', ends: '17:30', source: 'calendar' },
-      now,
-    );
+    const holiday = pollWindowV1('2026-11-16', { schoolDay: false, source: 'calendar' }, now);
     expect(editPollUntilV1(holiday, now)).toBe(now + 10 * 60_000);
     expect(safetyDeltaIntervalMsV1(holiday)).toBe(60 * 60_000);
     expect(day.retryAfter).toBeNull();

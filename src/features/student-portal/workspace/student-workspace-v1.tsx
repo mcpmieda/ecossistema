@@ -139,12 +139,10 @@ type ToneV1 = 'success' | 'danger' | 'failed';
 const chipColorV1 = (tone: ToneV1) => (tone === 'failed' ? 'danger' : tone);
 const chipToneClassV1 = (tone: ToneV1) => (tone === 'failed' ? 'pa-chip-failed' : undefined);
 /** Official BN/Council wording; the coarse `result` is only a fallback for legacy payloads. */
-// 'awaiting-council' has no producer; the Self contract drops it in a later publication.
-type AnnualSituationV1 = Exclude<
+const ANNUAL_SITUATION_LABELS_V1: Record<
   NonNullable<SelfResponseV1['profile']['annualSituation']>,
-  'awaiting-council'
->;
-const ANNUAL_SITUATION_LABELS_V1: Record<AnnualSituationV1, { label: string; tone: ToneV1 }> = {
+  { label: string; tone: ToneV1 }
+> = {
   'in-recovery': { label: 'Em recuperação final', tone: 'danger' },
   'approved-direct': { label: 'Aprovado direto', tone: 'success' },
   'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
@@ -436,7 +434,7 @@ function FinalResultCardV1({
   data,
   subjects,
 }: Readonly<{ data: SelfResponseV1; subjects: readonly SubjectV1[] }>) {
-  const situation = data.profile.annualSituation as AnnualSituationV1 | undefined;
+  const situation = data.profile.annualSituation;
   let finalResult;
   if (situation) {
     finalResult = ANNUAL_SITUATION_LABELS_V1[situation];

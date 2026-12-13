@@ -367,11 +367,9 @@ export function placeFileV1(
   return { ...kept, sourceId: source.itemId, year: source.year };
 }
 
-/** One day's school hours as the Portal knows them (calendar and bells), "HH:MM" in local time. */
+/** Whether a day is a school day, as the Portal knows it (its calendar). */
 export type SchoolDayWindowV1 = {
   readonly schoolDay: boolean;
-  readonly starts: string;
-  readonly ends: string;
   readonly source: string;
 };
 

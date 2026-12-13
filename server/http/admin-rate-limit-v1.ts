@@ -270,7 +270,8 @@ function denied(path: string, payload: PayloadV1, status: number): Response {
 /** Retired transports perform no business work and retain their existing 410/validation responses. */
 function retiredTransportV1(path: string, payload: PayloadV1) {
   return (
-    (path === '/api/gradebook/performance' && payload.transportVersion === 1) ||
+    (path === '/api/gradebook/performance' &&
+      [1, 3, 4].includes(Number(payload.transportVersion))) ||
     (path === '/api/gradebook/operational-workspace' && payload.contractVersion === 1) ||
     (path === '/api/gradebook/council-workspace' &&
       [1, 2].includes(Number(payload.contractVersion)))

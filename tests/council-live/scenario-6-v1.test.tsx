@@ -7,8 +7,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { seal } from '../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../server/auth/session';
 import type { RuntimeEnv } from '../../server/env';
 import { CouncilRoomHostV1 } from '../../server/gradebook/council-live/room-host-v1';
 import type { RoomV1 } from '../../server/gradebook/council-live/room-state-v1';
@@ -19,7 +17,7 @@ import type {
   CouncilLiveRoomV1,
   CouncilLiveSeatV1,
 } from '../../shared/gradebook-contracts/council/council-live-v1';
-import { testEnv } from '../fixtures';
+import { adminSessionCookieV1, testEnv } from '../fixtures';
 
 const ORIGIN = testEnv.OFFICIAL_ORIGIN;
 const LIVE_ROUTE = '/api/gradebook/council-live';
@@ -198,17 +196,12 @@ beforeEach(async () => {
   jar = '';
   line = { mute: false, votes: [], muted: 0 };
   env = { ...testEnv, COUNCIL_ROOM: roomsWithSocketsV1() } as RuntimeEnv;
-  admin = `${SESSION_COOKIE}=${await seal(
-    {
-      oid: '00000000-0000-4000-8000-000000000001',
-      name: 'Coordenação sintética',
-      username: 'coordenacao@example.test',
-      roles: ['ADMINISTRADOR'],
-      exp: Math.floor(Date.now() / 1000) + 600,
-    },
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  )}`;
+  admin = await adminSessionCookieV1({
+    oid: '00000000-0000-4000-8000-000000000001',
+    name: 'Coordenação sintética',
+    username: 'coordenacao@example.test',
+    roles: ['ADMINISTRADOR'],
+  });
   const opened = (await (await call(LIVE_ROUTE, { operation: 'open', year: 2026 })).json()) as {
     room: CouncilLiveRoomV1;
   };

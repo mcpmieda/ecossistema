@@ -9,7 +9,7 @@ import {
   reconfigureApplicationSession,
   SESSION_COOKIE,
 } from '../server/auth/session';
-import { testEnv } from './fixtures';
+import { adminSessionCookieV1, testEnv } from './fixtures';
 
 describe('sealed cookies and sessions', () => {
   it('seals and opens a value', async () => {
@@ -75,42 +75,27 @@ describe('sealed cookies and sessions', () => {
   it('emits __Host-compatible attributes', () =>
     expect(secureCookie(SESSION_COOKIE, 'x')).toContain('Path=/; HttpOnly; Secure; SameSite=Lax'));
   it('clears a cookie', () => expect(clearCookie(SESSION_COOKIE)).toContain('Max-Age=0'));
+  const person = {
+    oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Pessoa',
+    roles: ['ALUNO' as const],
+  };
   it('accepts a live session', async () => {
-    const token = await seal(
-      {
-        oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        name: 'Pessoa',
-        roles: ['ALUNO'],
-        exp: Math.floor(Date.now() / 1000) + 60,
-      },
-      testEnv.SESSION_SECRET,
-      'admin-session',
-    );
     const request = new Request(testEnv.OFFICIAL_ORIGIN, {
-      headers: { Cookie: `${SESSION_COOKIE}=${token}` },
+      headers: { Cookie: await adminSessionCookieV1(person) },
     });
     expect((await readSession(request, testEnv))?.name).toBe('Pessoa');
   });
   it('rejects an expired session', async () => {
-    const token = await seal(
-      { oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Pessoa', roles: ['ALUNO'], exp: 1 },
-      testEnv.SESSION_SECRET,
-      'admin-session',
-    );
+    const hoursAgo = Math.floor(Date.now() / 1000) - 4 * 60 * 60;
     const request = new Request(testEnv.OFFICIAL_ORIGIN, {
-      headers: { Cookie: `${SESSION_COOKIE}=${token}` },
+      headers: { Cookie: await adminSessionCookieV1(person, testEnv.SESSION_SECRET, 4, hoursAgo) },
     });
     await expect(readSession(request, testEnv)).resolves.toBeNull();
   });
   it('rejects a session payload with fields a session never carries', async () => {
     const token = await seal(
-      {
-        oid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        name: 'Pessoa',
-        roles: ['ALUNO'],
-        exp: Math.floor(Date.now() / 1000) + 60,
-        purpose: 'draft',
-      },
+      { ...createApplicationSession(person), purpose: 'draft' },
       testEnv.SESSION_SECRET,
       'admin-session',
     );

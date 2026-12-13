@@ -113,7 +113,7 @@ it('includes positive decimal scores in analytics without counting them as recor
   });
   expect(value.summary.coverage.zeros).toBe(0);
   expect(value.summary.quantitative.mean).toBeCloseTo((200 / 13500) * 100);
-  expect(value.learning!.participation.percent).toBeGreaterThan(0);
+  expect(value.learning.participation.percent).toBeGreaterThan(0);
 });
 it('retains positive decimals and counts a result with a pending eligible PARA as partial', () => {
   const { value, matrix } = learningFixtureV1({
@@ -128,7 +128,7 @@ it('retains positive decimals and counts a result with a pending eligible PARA a
   expect(matrix.rows[0]!.cells[0]!.state).toBe('partial');
   expect(value.students[0]!.cells[0]!.quantitative.valueMilli).toBe(200);
   expect(value.summary.quantitative.mean).toBeCloseTo(1.4815, 3);
-  expect(value.learning!.participation.percent).toBeGreaterThan(0);
+  expect(value.learning.participation.percent).toBeGreaterThan(0);
 });
 it('applies the ordinary precision and maximum diagnostics to 0.1 as to any grade', () => {
   const diagnostics = collectGradebookImportDiagnosticsV1(

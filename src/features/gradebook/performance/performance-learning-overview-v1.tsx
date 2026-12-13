@@ -1,15 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import {
-  Accordion,
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Drawer,
-  Meter,
-  SearchField,
-  Table,
-} from '@heroui/react';
+import { Accordion, Button, Card, Chip, Drawer, Meter, SearchField, Table } from '@heroui/react';
 import { ArrowRight, BookOpen, MessageCircle, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import type { PerformanceAnalyticsV6 } from '../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import {
@@ -120,7 +110,7 @@ function gapText(gapPP: number) {
 }
 
 type LearningRowV1 = PerformanceAnalyticsV6['students'][number] & {
-  evidence: NonNullable<PerformanceAnalyticsV6['learning']>['students'][number] | undefined;
+  evidence: PerformanceAnalyticsV6['learning']['students'][number] | undefined;
 };
 
 /** Whether a student belongs to the chosen group of the follow-up list. */
@@ -361,14 +351,12 @@ function FollowUpListV1({
 /** The four headline indicators, each with its explanation and the group it opens. */
 function learningKpisV1({
   value,
-  learning,
   count,
   reference,
   assessed,
   periodName,
 }: {
   value: PerformanceAnalyticsV6;
-  learning: PerformanceAnalyticsV6['learning'];
   count: (selected: Filter) => number;
   reference: PerformanceAnalyticsV6['summary']['movement']['reference'];
   assessed: number;
@@ -447,7 +435,7 @@ function learningKpisV1({
     },
     {
       title: 'Atenção recorrente',
-      value: learning && assessed ? String(count('attention')) : '—',
+      value: assessed ? String(count('attention')) : '—',
       caption: `${assessed} alunos com base para analisar`,
       icon: TrendingDown,
       tone: 'warning',
@@ -460,7 +448,7 @@ function learningKpisV1({
             `O aluno entra na conta se ficou abaixo de ${percent(value.minimumPercent)} em dois trimestres seguidos nessa disciplina.`,
             'Ou se, no mesmo trimestre, ficou abaixo em 2 ou mais atividades (quando há pelo menos 3 com nota).',
           ]}
-          result={`Nesta turma: ${learning && assessed ? count('attention') : '—'} de ${assessed} alunos analisados.`}
+          result={`Nesta turma: ${assessed ? count('attention') : '—'} de ${assessed} alunos analisados.`}
           note="Nota de participação não entra nessa conta."
         />
       ),
@@ -494,7 +482,7 @@ export function PerformanceLearningOverviewV1({
   const [panel, setPanel] = useState<Filter | null>(null);
   const learning = value.learning;
   const rows = useMemo(() => {
-    const evidence = new Map(value.learning?.students.map((item) => [item.studentId, item]) ?? []);
+    const evidence = new Map(value.learning.students.map((item) => [item.studentId, item]));
     return value.students.map((student) => ({
       ...student,
       evidence: evidence.get(student.student.id),
@@ -510,7 +498,7 @@ export function PerformanceLearningOverviewV1({
     setPanel(null);
     onStudent(id, offerId, group === null ? undefined : () => setPanel(group));
   };
-  const assessed = learning?.students.filter((item) => item.recurrenceAssessed).length ?? 0;
+  const assessed = learning.students.filter((item) => item.recurrenceAssessed).length;
   const componentLabels = new Map<number, string>(
     value.components.map((item) => [item.offer.id, item.offer.subject.label]),
   );
@@ -525,11 +513,11 @@ export function PerformanceLearningOverviewV1({
       ),
     ),
   );
-  const reviewActivities = (learning?.activitiesToReview ?? [])
+  const reviewActivities = learning.activitiesToReview
     .map((key) => instruments.get(key))
     .filter((item): item is NonNullable<typeof item> => item !== undefined);
   const periodName = value.period === 'annual' ? 'Ano letivo' : `${value.period}º trimestre`;
-  const kpis = learningKpisV1({ value, learning, count, reference, assessed, periodName });
+  const kpis = learningKpisV1({ value, count, reference, assessed, periodName });
   const distribution: { key: Filter; label: string; count: number; tone: string }[] = [
     { key: 'above', label: 'Na referência em todos', count: count('above'), tone: 'success' },
     { key: 'below', label: 'Abaixo em algum componente', count: count('below'), tone: 'warning' },
@@ -562,16 +550,6 @@ export function PerformanceLearningOverviewV1({
           </Card>
         ))}
       </div>
-      {!learning ? (
-        <Alert>
-          <Alert.Content>
-            <Alert.Title>Indicadores complementares ainda indisponíveis.</Alert.Title>
-            <Alert.Description>
-              Não há dados suficientes nesta resposta para participação e atenção recorrente.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
       <div className="learning-row learning-row--journey learning-enter">
         <AnalyticsTimelineV6 summary={value.summary} onPeriod={onPeriod} schoolLanguage />
         <Panel
@@ -585,7 +563,7 @@ export function PerformanceLearningOverviewV1({
                 'Subtrai-se um do outro para ver a diferença.',
               ]}
               result={
-                learning?.dimensions.gapPP != null
+                learning.dimensions.gapPP !== null
                   ? `Nesta turma: ${percent(learning.dimensions.qualitativePercent)} − ${percent(learning.dimensions.quantitativePercent)} = ${delta(learning.dimensions.gapPP)}, em ${learning.dimensions.students} alunos.`
                   : undefined
               }
@@ -596,17 +574,17 @@ export function PerformanceLearningOverviewV1({
             <MetricBar
               label="Quantitativo"
               caption="Duas avaliações por trimestre"
-              value={learning?.dimensions.quantitativePercent ?? null}
+              value={learning.dimensions.quantitativePercent}
               tone="accent"
             />
             <MetricBar
               label="Qualitativo"
               caption="Atividades + participação"
-              value={learning?.dimensions.qualitativePercent ?? null}
+              value={learning.dimensions.qualitativePercent}
               tone="violet"
             />
             <div className="learning-composition-note">
-              {learning?.dimensions.gapPP != null ? (
+              {learning.dimensions.gapPP !== null ? (
                 <>
                   <strong>{number(Math.abs(learning.dimensions.gapPP))} p.p.</strong>
                   <span>{gapText(learning.dimensions.gapPP)}</span>
@@ -616,7 +594,7 @@ export function PerformanceLearningOverviewV1({
               )}
             </div>
             <span className="learning-muted">
-              Base comum: {learning?.dimensions.students ?? 0} alunos.
+              Base comum: {learning.dimensions.students} alunos.
             </span>
           </div>
         </Panel>
@@ -632,26 +610,24 @@ export function PerformanceLearningOverviewV1({
                 'Tira-se a média das disciplinas do aluno.',
                 'Tira-se a média entre os alunos.',
               ]}
-              result={`Nesta turma: ${learning?.participation.students ?? 0} alunos, ${learning?.participation.recorded ?? 0} notas = ${percent(learning?.participation.percent ?? null)}.`}
+              result={`Nesta turma: ${learning.participation.students} alunos, ${learning.participation.recorded} notas = ${percent(learning.participation.percent)}.`}
             />
           }
         >
           <div className="learning-participation">
             <MessageCircle className="learning-participation-icon" size={24} aria-hidden="true" />
-            <strong className="learning-score">
-              {percent(learning?.participation.percent ?? null)}
-            </strong>
+            <strong className="learning-score">{percent(learning.participation.percent)}</strong>
             <span className="learning-muted">Já incluída no qualitativo.</span>
             <span className="learning-participation-change">
-              {learning?.participation.deltaPP != null
+              {learning.participation.deltaPP !== null
                 ? `${delta(learning.participation.deltaPP)} desde T${reference}`
                 : 'Sem comparação entre trimestres.'}
             </span>
             <span className="learning-muted">
-              {learning?.participation.students ?? 0} alunos ·{' '}
-              {learning?.participation.recorded ?? 0} notas consideradas
+              {learning.participation.students} alunos · {learning.participation.recorded} notas
+              consideradas
             </span>
-            {learning && learning.participation.recorded < learning.participation.expected ? (
+            {learning.participation.recorded < learning.participation.expected ? (
               <span className="learning-muted">Resultado parcial das notas disponíveis.</span>
             ) : null}
             <Button size="sm" variant="secondary" onPress={() => select('participation')}>
@@ -806,9 +782,7 @@ export function PerformanceLearningOverviewV1({
           </div>
           {!reviewActivities.length ? (
             <p className="learning-empty">
-              {learning
-                ? 'Nenhuma atividade com dificuldade identificada e base suficiente neste recorte.'
-                : 'Aguardando os indicadores complementares.'}
+              Nenhuma atividade com dificuldade identificada e base suficiente neste recorte.
             </p>
           ) : (
             <span className="learning-muted">
@@ -816,7 +790,7 @@ export function PerformanceLearningOverviewV1({
             </span>
           )}
           <div className="learning-recovery-summary">
-            <strong>{learning?.parallel.students ?? '—'}</strong>
+            <strong>{learning.parallel.students}</strong>
             <span>alunos melhoraram com a recuperação paralela</span>
             <Button size="sm" variant="ghost" onPress={() => select('recovery')}>
               Ver alunos <ArrowRight size={14} />
@@ -835,8 +809,8 @@ export function PerformanceLearningOverviewV1({
           <Accordion.Panel>
             <Accordion.Body>
               <p className="learning-muted">
-                A paralela elevou {learning?.parallel.improvements ?? 0} resultados. Ganho médio
-                nesses casos: {delta(learning?.parallel.meanGainPP ?? null)} do máximo quantitativo.
+                A paralela elevou {learning.parallel.improvements} resultados. Ganho médio nesses
+                casos: {delta(learning.parallel.meanGainPP)} do máximo quantitativo.
               </p>
               <AnalyticsRecoveryV6 summary={value.summary} />
             </Accordion.Body>

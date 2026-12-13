@@ -48,9 +48,7 @@ import {
   performanceResponseMatchesV2,
   type PerformanceRequestV2,
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import { seal } from '../../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
 let pg: PGlite;
@@ -175,7 +173,12 @@ async function http(
   if (role)
     headers.set(
       'Cookie',
-      `${SESSION_COOKIE}=${await seal({ oid: '11111111-1111-4111-8111-111111111111', name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+      await adminSessionCookieV1({
+        oid: '11111111-1111-4111-8111-111111111111',
+        name: 'Synthetic',
+        username: 'synthetic@example.test',
+        roles: [role],
+      }),
     );
   const response = await handlePerformanceRequestV1(
     new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/performance`, {

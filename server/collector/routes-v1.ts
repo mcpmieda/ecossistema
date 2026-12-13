@@ -276,7 +276,7 @@ async function connectPage(
     new Date(view.expires_at as string | Date).getTime(),
   );
   const session = await readSession(request, env);
-  if (session?.authenticatedAt === undefined)
+  if (!session)
     return new Response(null, {
       status: 302,
       headers: {
@@ -373,11 +373,7 @@ async function confirmConnect(
       throw new Error('confirmation-denied');
     stage = 'verify-session';
     const session = await readSession(request, env);
-    if (
-      session?.authenticatedAt === undefined ||
-      session.oid !== confirmed.actor ||
-      !session.roles.includes('ADMINISTRADOR')
-    )
+    if (!session || session.oid !== confirmed.actor || !session.roles.includes('ADMINISTRADOR'))
       throw new Error('confirmation-denied');
     // The session knows the group as it was at sign-in; the directory says how it is now.
     stage = 'verify-directory';

@@ -157,7 +157,7 @@ export function PerformanceStudentLearningV1({
 }>) {
   const student = value.students.find((item) => item.student.id === studentId);
   if (!student) return null;
-  const evidence = value.learning?.students.find((item) => item.studentId === studentId);
+  const evidence = value.learning.students.find((item) => item.studentId === studentId);
   const dimensions = evidence?.dimensions;
   const offers = new Map<number, string>(
     value.components.map((item) => [item.offer.id, item.offer.subject.label]),

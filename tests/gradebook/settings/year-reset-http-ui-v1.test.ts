@@ -2,9 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createYearResetRequestHandlerV1 } from '../../../server/gradebook/http/year-reset-routes-v1';
 import { requestYearResetV1 } from '../../../src/features/gradebook/settings/year-reset-client-v1';
-import { seal } from '../../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
@@ -32,17 +30,12 @@ async function http(
   if (role) {
     headers.set(
       'Cookie',
-      `${SESSION_COOKIE}=${await seal(
-        {
-          oid: ACTOR,
-          name: 'Synthetic',
-          username: 'synthetic@example.test',
-          roles: [role],
-          exp: Math.floor(Date.now() / 1000) + 600,
-        },
-        testEnv.SESSION_SECRET,
-        'admin-session',
-      )}`,
+      await adminSessionCookieV1({
+        oid: ACTOR,
+        name: 'Synthetic',
+        username: 'synthetic@example.test',
+        roles: [role],
+      }),
     );
   }
   const response = await createYearResetRequestHandlerV1()(

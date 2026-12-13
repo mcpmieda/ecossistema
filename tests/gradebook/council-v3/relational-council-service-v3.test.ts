@@ -7,9 +7,7 @@ import { createRelationalCouncilV3 } from '../../../server/gradebook/application
 import { createCouncilWorkspaceRequestHandlerV1 } from '../../../server/gradebook/http/council-routes-v1';
 import { createStudentRecordsV1 } from '../../../server/gradebook/application/records/student-records-v1';
 import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
-import { seal } from '../../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -1006,7 +1004,12 @@ async function http(
   if (role)
     headers.set(
       'Cookie',
-      `${SESSION_COOKIE}=${await seal({ oid: ACTOR, name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+      await adminSessionCookieV1({
+        oid: ACTOR,
+        name: 'Synthetic',
+        username: 'synthetic@example.test',
+        roles: [role],
+      }),
     );
   const handler = createCouncilWorkspaceRequestHandlerV1();
   const response = await handler(
@@ -1194,7 +1197,12 @@ describe('student records (Ficha)', () => {
       if (role)
         headers.set(
           'Cookie',
-          `${SESSION_COOKIE}=${await seal({ oid: ACTOR, name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+          await adminSessionCookieV1({
+            oid: ACTOR,
+            name: 'Synthetic',
+            username: 'synthetic@example.test',
+            roles: [role],
+          }),
         );
       const response = await handleStudentRecordsRequestV1(
         new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/student-records`, {

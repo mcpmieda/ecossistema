@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { seal } from '../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../server/auth/session';
 import type { RuntimeEnv } from '../../server/env';
 import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
 import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
@@ -9,7 +7,7 @@ import type {
   CouncilLiveRoomV1,
   CouncilLiveSeatV1,
 } from '../../shared/gradebook-contracts/council/council-live-v1';
-import { testEnv } from '../fixtures';
+import { adminSessionCookieV1, testEnv } from '../fixtures';
 
 const ORIGIN = testEnv.OFFICIAL_ORIGIN;
 const NONE = { approve: 0, reject: 0 };
@@ -28,17 +26,12 @@ const card = (studentId: number, classId = 10): CouncilLiveCardV1 => ({
 });
 
 const sessionOf = async (oid: string) =>
-  `${SESSION_COOKIE}=${await seal(
-    {
-      oid,
-      name: 'Coordenação sintética',
-      username: 'coordenacao@example.test',
-      roles: ['ADMINISTRADOR'],
-      exp: Math.floor(Date.now() / 1000) + 600,
-    },
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  )}`;
+  await adminSessionCookieV1({
+    oid,
+    name: 'Coordenação sintética',
+    username: 'coordenacao@example.test',
+    roles: ['ADMINISTRADOR'],
+  });
 
 /** A sitting of the Conselho through the Centro's doors, rooms in memory. */
 async function sitting(extra: Partial<RuntimeEnv> = {}, year?: number) {

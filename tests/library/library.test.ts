@@ -11,15 +11,14 @@ import {
   LABEL_URL,
   labelNumbers,
 } from '../../shared/library/library';
-import { seal } from '../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../server/auth/session';
+import type { Role } from '../../server/auth/roles';
 import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { onRequest as onLabelPage } from '../../functions/l/[[path]]';
 import { guardAdminOperationV1 } from '../../server/http/admin-rate-limit-v1';
 import { serveLibrary } from '../../server/library/http';
 import { REPORT_NAMES } from '../../server/library/reports';
 import type { RuntimeEnv } from '../../server/env';
-import { testEnv } from '../fixtures';
+import { adminSessionCookieV1, testEnv } from '../fixtures';
 
 // Invented school: two classes of 2026, four students. No real data.
 const UID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -45,7 +44,7 @@ let database: Awaited<ReturnType<typeof createGradebookPostgresDatabaseV1>>;
 let call: (
   path: string,
   init?: { method?: string; body?: unknown; bytes?: Uint8Array },
-  roles?: string[],
+  roles?: Role[],
 ) => Promise<Response>;
 
 beforeAll(async () => {
@@ -84,23 +83,18 @@ beforeAll(async () => {
     PHOTO_STORAGE_SERVICE_KEY: 'test-storage-key',
   } as unknown as RuntimeEnv;
   call = async (path, init = {}, roles = ['ADMINISTRADOR']) => {
-    const cookie = await seal(
-      {
-        oid: UID(9),
-        name: 'Bibliotecária Teste',
-        username: 'b@escola.example',
-        roles,
-        exp: Math.floor(Date.now() / 1000) + 600,
-      },
-      testEnv.SESSION_SECRET,
-      'admin-session',
-    );
+    const cookie = await adminSessionCookieV1({
+      oid: UID(9),
+      name: 'Bibliotecária Teste',
+      username: 'b@escola.example',
+      roles,
+    });
     return serveLibrary(
       new Request(`${testEnv.OFFICIAL_ORIGIN}/api/library/${path}`, {
         method: init.method ?? (init.body || init.bytes ? 'POST' : 'GET'),
         headers: {
           Origin: testEnv.OFFICIAL_ORIGIN,
-          Cookie: `${SESSION_COOKIE}=${cookie}`,
+          Cookie: cookie,
           'Content-Type': init.bytes ? 'image/webp' : 'application/json',
         },
         body:
@@ -440,22 +434,17 @@ describe('Biblioteca', () => {
         limitOperation: async (_: unknown, operation: string) => (asked.push(operation), null),
       },
     };
-    const cookie = await seal(
-      {
-        oid: UID(9),
-        name: 'Teste',
-        username: 't@escola.example',
-        roles: ['ADMINISTRADOR'],
-        exp: Math.floor(Date.now() / 1000) + 600,
-      },
-      testEnv.SESSION_SECRET,
-      'admin-session',
-    );
+    const cookie = await adminSessionCookieV1({
+      oid: UID(9),
+      name: 'Teste',
+      username: 't@escola.example',
+      roles: ['ADMINISTRADOR'],
+    });
     const guard = (path: string, method = 'GET') =>
       guardAdminOperationV1(
         new Request(`${testEnv.OFFICIAL_ORIGIN}/api/library/${path}`, {
           method,
-          headers: { Origin: testEnv.OFFICIAL_ORIGIN, Cookie: `${SESSION_COOKIE}=${cookie}` },
+          headers: { Origin: testEnv.OFFICIAL_ORIGIN, Cookie: cookie },
         }),
         env,
       );

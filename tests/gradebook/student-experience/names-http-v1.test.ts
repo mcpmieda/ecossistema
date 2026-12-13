@@ -2,9 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { handleAssessmentNamesRequestV1 } from '../../../server/gradebook/http/assessment-names-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
-import { seal } from '../../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 const transaction = vi.fn(async () => {
   throw new Error('synthetic-db-offline');
@@ -25,7 +23,12 @@ async function request(
   if (role)
     headers.set(
       'Cookie',
-      `${SESSION_COOKIE}=${await seal({ oid: '11111111-1111-4111-8111-111111111111', name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+      await adminSessionCookieV1({
+        oid: '11111111-1111-4111-8111-111111111111',
+        name: 'Synthetic',
+        username: 'synthetic@example.test',
+        roles: [role],
+      }),
     );
   return new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/assessment-names`, {
     method,

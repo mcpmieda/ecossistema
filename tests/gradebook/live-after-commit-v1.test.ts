@@ -1,15 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { gradebookAfterCommitV1 } from '../../server/gradebook/http/live-after-commit-v1';
-import type { Session } from '../../server/auth/session';
+import { createApplicationSession } from '../../server/auth/session';
 import { testEnv } from '../fixtures';
 import type { RuntimeEnv } from '../../server/env';
-const session: Session = {
+const session = createApplicationSession({
   oid: '11111111-1111-4111-8111-111111111111',
   name: 'Synthetic',
   roles: ['ADMINISTRADOR'],
-  exp: Math.floor(Date.now() / 1000) + 600,
-};
+});
 
 describe('gradebook post-commit delivery hint', () => {
   it('schedules a bounded private hint without blocking the committed response', async () => {

@@ -29,9 +29,9 @@ export type SessionDirectoryPortV1 = {
 };
 export type DirectorySessionV1 = Readonly<{
   oid: string;
-  sid?: string;
+  sid: string;
   roles: readonly Role[];
-  authenticatedAt?: number;
+  authenticatedAt: number;
 }>;
 
 function graphDirectoryV1(env: RuntimeEnv): SessionDirectoryPortV1 {
@@ -109,10 +109,10 @@ export async function isVouchedByDirectoryV1(
   now = Date.now(),
 ): Promise<boolean> {
   const startedAt = session.authenticatedAt;
-  if (startedAt === undefined || now / 1000 - startedAt < DIRECTORY_TRUSTED_SECONDS_V1) return true;
+  if (now / 1000 - startedAt < DIRECTORY_TRUSTED_SECONDS_V1) return true;
   const port = portV1(env);
   if (!port) return true;
-  const key = `${session.oid}:${session.sid ?? ''}:${startedAt}:${session.roles.join(',')}`;
+  const key = `${session.oid}:${session.sid}:${startedAt}:${session.roles.join(',')}`;
   return cacheV1.read(
     key,
     now,

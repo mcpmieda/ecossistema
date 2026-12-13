@@ -203,16 +203,13 @@ describe('A25: "Sair" ends the ADM session on the server', () => {
     expect(reads).toBe(3);
   });
 
-  it('a cookie from before the change (no id) is never looked up', async () => {
-    const memory = memoryPort();
-    setSessionRevocationPortForTestsV1(memory.port);
+  it('a cookie without an id is not a session', async () => {
     const cookie = await cookieFor({
       oid,
       name: 'Pessoa',
       roles: ['PROFESSOR'],
       exp: Math.floor(Date.now() / 1000) + 600,
     });
-    expect((await readSession(request(cookie), testEnv))?.oid).toBe(oid);
-    expect(memory.reads()).toBe(0);
+    await expect(readSession(request(cookie), testEnv)).resolves.toBeNull();
   });
 });

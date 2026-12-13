@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { handlePublicDemoRequestV1 } from '../../server/platform/public-demo-http-v1';
-import { requireAuth, AuthenticationError } from '../../server/auth/session';
+import {
+  AuthenticationError,
+  createApplicationSession,
+  requireAuth,
+} from '../../server/auth/session';
 import type { RuntimeEnv } from '../../server/env';
-vi.mock('../../server/auth/session', () => ({
+vi.mock('../../server/auth/session', async (original) => ({
+  ...(await original<typeof import('../../server/auth/session')>()),
   requireAuth: vi.fn(),
-  AuthenticationError: class extends Error {},
 }));
 const origin = 'http://localhost:8788';
 const getState = vi.fn(),
@@ -24,23 +28,21 @@ function request(body: unknown = {}, endpoint = '', headers = {}) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireAuth).mockResolvedValue({
-    oid: '11111111-1111-4111-8111-111111111111',
-    name: 'Administrador fictício',
-    roles: ['ADMINISTRADOR'],
-    exp: Math.floor(Date.now() / 1000) + 60,
-  });
+  vi.mocked(requireAuth).mockResolvedValue(
+    createApplicationSession({
+      oid: '11111111-1111-4111-8111-111111111111',
+      name: 'Administrador fictício',
+      roles: ['ADMINISTRADOR'],
+    }),
+  );
   getState.mockResolvedValue({ enabled: false, revision: 0 });
 });
 it('requires authentication and capability before every RPC', async () => {
   vi.mocked(requireAuth).mockRejectedValueOnce(new AuthenticationError());
   expect((await handlePublicDemoRequestV1(request(), env))?.status).toBe(401);
-  vi.mocked(requireAuth).mockResolvedValue({
-    oid: 'synthetic',
-    name: 'Fictício',
-    roles: ['PROFESSOR'],
-    exp: 9999999999,
-  });
+  vi.mocked(requireAuth).mockResolvedValue(
+    createApplicationSession({ oid: 'synthetic', name: 'Fictício', roles: ['PROFESSOR'] }),
+  );
   for (const [body, endpoint] of [
     [{}, ''],
     [{ enabled: true, expectedRevision: 0 }, ''],

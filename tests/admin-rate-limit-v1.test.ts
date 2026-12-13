@@ -7,10 +7,9 @@ import {
   guardAdminOperationV1,
 } from '../server/http/admin-rate-limit-v1';
 import { readSession, SESSION_COOKIE } from '../server/auth/session';
-import { seal } from '../server/auth/sealed';
 import type { RuntimeEnv } from '../server/env';
 import { photoAdminResponseV1 } from '../shared/student-photos/admin-http-v1';
-import { testEnv } from './fixtures';
+import { adminSessionCookieV1, testEnv } from './fixtures';
 
 const actor = '11111111-1111-4111-8111-111111111111';
 const limited = {
@@ -20,15 +19,10 @@ const limited = {
   retryAfterSeconds: 60,
 };
 async function request(path = '/api/me', method = 'GET', body?: unknown, oid = actor) {
-  const token = await seal(
-    { oid, name: 'Synthetic', roles: ['ADMINISTRADOR'], exp: Math.floor(Date.now() / 1000) + 60 },
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  );
   return new Request(testEnv.OFFICIAL_ORIGIN + path, {
     method,
     headers: {
-      cookie: `${SESSION_COOKIE}=${token}`,
+      cookie: await adminSessionCookieV1({ oid, name: 'Synthetic', roles: ['ADMINISTRADOR'] }),
       origin: testEnv.OFFICIAL_ORIGIN,
       'content-type': 'application/json',
       'cf-connecting-ip': '192.0.2.1',
@@ -270,7 +264,7 @@ describe('request-scoped Entra seal reuse', () => {
     vi.spyOn(Date, 'now').mockReturnValue(now);
     const req = await request();
     expect(await readSession(req, testEnv)).not.toBeNull();
-    vi.spyOn(Date, 'now').mockReturnValue(now + 61000);
+    vi.spyOn(Date, 'now').mockReturnValue(now + 8 * 3_600_000 + 1000);
     expect(await readSession(req, testEnv)).toBeNull();
   });
   it('does not reuse a verification for another secret or mutated cookie', async () => {

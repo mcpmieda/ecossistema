@@ -43,7 +43,6 @@ type SessionPolicy = {
   defaultDurationHours: number;
   allowedDurationsHours: readonly number[];
   currentDurationHours: number;
-  configured: boolean;
   authenticatedAt: string;
   expiresAt: string;
 };
@@ -203,9 +202,7 @@ function SessionDurationSetting() {
               variant="primary"
               onPress={save}
               isPending={saving}
-              isDisabled={
-                state.value.configured && selectedHours === state.value.currentDurationHours
-              }
+              isDisabled={selectedHours === state.value.currentDurationHours}
             >
               Aplicar duração
             </Button>

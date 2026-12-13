@@ -96,18 +96,18 @@ it('recognizes divided participation from real SQL source labels in the same six
   const value = await read();
   expect(queries).toHaveLength(6);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
-  expect(value.learning!.students.map((item) => item.studentId)).toEqual([1, 2]);
-  expect(value.learning!.participation.recorded).toBe(8);
-  expect(value.learning!.participation.expected).toBe(8);
-  expect(value.learning!.participation.percent).toBeCloseTo(250 / 3);
-  expect(value.learning!.students[0]!.participation.percent).toBeCloseTo(200 / 3);
-  expect(value.learning!.students[0]!.participation.comparedComponents).toBe(2);
+  expect(value.learning.students.map((item) => item.studentId)).toEqual([1, 2]);
+  expect(value.learning.participation.recorded).toBe(8);
+  expect(value.learning.participation.expected).toBe(8);
+  expect(value.learning.participation.percent).toBeCloseTo(250 / 3);
+  expect(value.learning.students[0]!.participation.percent).toBeCloseTo(200 / 3);
+  expect(value.learning.students[0]!.participation.comparedComponents).toBe(2);
   const labels = value.components[0]!.instruments.map((item) => item.label);
   expect(labels).toContain('PART I');
   expect(labels).toContain('participação 2');
   expect(labels).toContain('EXPERIÊNCIA — texto livre');
   // Only two eligible pupils: the third is transferred, not a third data point for ranking.
-  expect(value.learning!.activitiesToReview).toHaveLength(0);
+  expect(value.learning.activitiesToReview).toHaveLength(0);
   expect(
     (
       await pg.query(
@@ -120,10 +120,10 @@ it('counts a missing part as not done in the average and in the period compariso
   await pg.exec('UPDATE gradebook.nota SET valor=NULL WHERE instrumento_id=151 AND aluno_id=1');
   try {
     const value = await read();
-    expect(value.learning!.participation.recorded).toBe(7);
-    expect(value.learning!.participation.expected).toBe(8);
-    expect(value.learning!.students[0]!.participation.comparedComponents).toBe(2);
-    expect(value.learning!.students[0]!.participation.percent).toBeGreaterThan(0);
+    expect(value.learning.participation.recorded).toBe(7);
+    expect(value.learning.participation.expected).toBe(8);
+    expect(value.learning.students[0]!.participation.comparedComponents).toBe(2);
+    expect(value.learning.students[0]!.participation.percent).toBeGreaterThan(0);
   } finally {
     await pg.exec('UPDATE gradebook.nota SET valor=0 WHERE instrumento_id=151 AND aluno_id=1');
   }
@@ -136,7 +136,7 @@ it('does not truncate oversized compound text into a participation alias or muta
     expect(value.components[0]!.instruments.find((item) => item.slot === 11)?.label).toBe(
       'Atividade 1',
     );
-    expect(value.learning!.participation.expected).toBe(6);
+    expect(value.learning.participation.expected).toBe(6);
     expect(
       (await pg.query('SELECT descricao FROM gradebook.instrumento WHERE id=151')).rows,
     ).toEqual([{ descricao: description }]);

@@ -21,7 +21,6 @@ const session = {
   defaultDurationHours: 8,
   allowedDurationsHours: [4, 8, 12],
   currentDurationHours: 8,
-  configured: true,
   authenticatedAt: '2026-10-14T00:00:00Z',
   expiresAt: '2026-10-14T08:00:00Z',
 };
