@@ -1,6 +1,7 @@
 import { recordResetWriteV1 } from '../../../student-portal/integration/year-reset/writer-v1';
 import {
   GRADEBOOK_IMPORT_ACTIONABLE_WARNING_CODES_V1,
+  GRADEBOOK_IMPORT_DIAGNOSTICS_ORIGIN_PATTERN_V1,
   isGradebookImportDiagnosticsAuditRequestV1,
   type GradebookImportDiagnosticsAuditRequestV1,
 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
@@ -213,4 +214,53 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
       throw cause;
     }
   }
+}
+
+/**
+ * Every finding of one OneDrive file ('onedrive:<id>'), gone: the file left its folder, so what it
+ * reported can no longer be fixed through it (BN-DEC-072). The same locks as a snapshot: the shared
+ * one, then each year of the findings (whose change is recorded for the year's coordination).
+ */
+export async function clearImportDiagnosticsOriginV1(
+  database: GradebookPostgresWritePortV1,
+  origin: string,
+): Promise<number> {
+  if (
+    !origin.startsWith('onedrive:') ||
+    !GRADEBOOK_IMPORT_DIAGNOSTICS_ORIGIN_PATTERN_V1.test(origin)
+  )
+    throw new InvalidImportDiagnosticsSnapshotV1();
+  const transactional = transactionalDatabaseV1(database);
+  if (!transactional) throw new Error('import-diagnostics-transaction-unavailable');
+  return transactional.transaction(async (transaction) => {
+    await transaction.query('SELECT pg_advisory_xact_lock_shared(613,0)', []);
+    const years = (
+      await transaction.query<{ ano: number }>(
+        `SELECT DISTINCT ano FROM gradebook.importacao_diagnostico
+       WHERE origem = $1 AND ano IS NOT NULL ORDER BY ano`,
+        [origin],
+      )
+    ).map((row) => row.ano);
+    const materializedYears: number[] = [];
+    for (const year of years) {
+      await transaction.query('SELECT pg_advisory_xact_lock(613,$1::integer)', [year]);
+      const state = (
+        await transaction.query<{ present: boolean | number }>(
+          `SELECT TRUE AS present,
+       student_portal.ensure_year_coordination_v1(y.ano) AS coordination
+       FROM gradebook.ano_letivo y WHERE y.ano=$1::smallint`,
+          [year],
+        )
+      )[0];
+      if (state?.present === true || state?.present === 1) materializedYears.push(year);
+    }
+    const cleared = await transaction.executeNative(
+      'DELETE FROM gradebook.importacao_diagnostico WHERE origem = $1',
+      [origin],
+    );
+    if (cleared.changes > 0)
+      for (const year of materializedYears)
+        await recordResetWriteV1(transaction, year, 'diagnostics');
+    return cleared.changes;
+  });
 }

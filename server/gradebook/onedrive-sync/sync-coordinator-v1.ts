@@ -49,6 +49,7 @@ import {
 } from './links/link-rules-v1';
 import type { LinkRefreshInputV1, LinkRefreshResultV1 } from './links/run-link-refresh-v1';
 import { WRITE_QUEUE_DEADLINE_CODE_V1, type ProcessWorkbookInputV1 } from './process-workbook-v1';
+import { offerOwnersOfV1, releaseOffersV1, settleOffersV1 } from './offer-owners-v1';
 import {
   acknowledgedLinkWriteV1,
   DEFAULT_SYNC_SETTINGS_V1,
@@ -69,6 +70,7 @@ import {
   pollWindowV1,
   removedFileExpiredV1,
   schoolDayOfV1,
+  readAgainKeepingMemoryV1,
   rereadFileV1,
   startReadingV1,
   type PollWindowV1,
@@ -857,6 +859,9 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         lastSavedToWrittenMs: file.lastSavedToWrittenMs,
         lastAppliedAt: file.lastAppliedAt ?? null,
         ...(file.heldStudents ? { heldStudents: file.heldStudents } : {}),
+        ...(file.held && Object.keys(file.held).length
+          ? { heldOffers: Object.keys(file.held).length }
+          : {}),
       })),
       links: this.linksStatus(),
       events: this.ctx.storage.sql
@@ -1059,13 +1064,18 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
           modifiedAt: item.lastModifiedDateTime,
           hash: item.quickXorHash,
           deleted: item.deleted,
+          createdAt: item.createdDateTime ?? null,
         },
         now,
       );
       const file = next ?? current;
       if (!file) continue;
       const placed = placeFileV1(file, source, now);
-      if (next || placed !== file) this.saveFile(placed);
+      const left =
+        current && !current.removed && (placed.removed || otherScopeV1(current, placed))
+          ? this.leave(current, placed, now)
+          : placed;
+      if (next || left !== file) this.saveFile(left);
     }
     return saved;
   }
@@ -1074,7 +1084,8 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const driveId = await this.driveId();
     const link = this.meta<string | null>('deltaLink', null);
     // No cursor yet: list the sources and start from the current cursor, never the whole drive.
-    if (link === null) {
+    // The first look after the owner rule came lists them too (BN-DEC-072).
+    if (link === null || !this.meta('offerOwnersSeeded', false)) {
       await this.resyncSources(now, driveId, false);
       return;
     }
@@ -1125,22 +1136,45 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     // Without the cursor, saves of link sources among them are seen here.
     this.observeLinks(listed, now);
     for (const file of this.files()) this.reconcileFile(file, present.has(file.id), now, nightly);
+    this.seedOfferOwners(now);
     this.setMeta('deltaLink', deltaLink);
     this.setMeta('deltaRequested', false);
     this.setMeta('lastDeltaAt', now);
     this.event(nightly ? 'full-check' : 'source-listing', { files: listed.length });
   }
 
+  /**
+   * A file leaves its folder and year (removed, or seen through another): what it owned goes to the
+   * files that held it, which are read again (BN-DEC-072); a removed one that was read has its
+   * findings cleared from the Auditoria.
+   */
+  private leave(before: SyncFileV1, after: SyncFileV1, now: number): SyncFileV1 {
+    const { others } = releaseOffersV1(before, this.files(), now);
+    for (const other of others) this.saveFile(other);
+    return {
+      ...after,
+      owns: {},
+      held: {},
+      ...(after.removed && before.lastReadAt !== null ? { auditClear: true, dueAt: null } : {}),
+    };
+  }
+
   /** One known file against the source listing: marked removed when it is no longer listed. */
   private reconcileFile(file: SyncFileV1, listed: boolean, now: number, nightly: boolean): void {
     if (!listed && !file.removed) {
-      this.saveFile({
-        ...file,
-        removed: true,
-        removedAt: now,
-        state: file.state === 'reading' ? 'reading' : 'idle',
-        dueAt: null,
-      });
+      this.saveFile(
+        this.leave(
+          file,
+          {
+            ...file,
+            removed: true,
+            removedAt: now,
+            state: file.state === 'reading' ? 'reading' : 'idle',
+            dueAt: null,
+          },
+          now,
+        ),
+      );
       return;
     }
     if (!nightly) return;
@@ -1157,6 +1191,21 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         memory: null,
         ...(file.removed ? { removedAt: file.removedAt ?? now } : {}),
       });
+  }
+
+  /**
+   * Once, after the owner rule came (BN-DEC-072): every workbook is read again, keeping what was
+   * written, so each one registers what it owns; a workbook from before counts from the day it was
+   * created (the listing just gave that date), so the original wins over a copy in any order.
+   */
+  private seedOfferOwners(now: number): void {
+    if (this.meta('offerOwnersSeeded', false)) return;
+    const files = this.files().filter(
+      (file) => !file.removed && file.workbook !== 'relacao' && file.lastReadAt !== null,
+    );
+    for (const file of files) this.saveFile(readAgainKeepingMemoryV1(file, now));
+    this.setMeta('offerOwnersSeeded', true);
+    this.event('offer-owners-seeded', { files: files.length });
   }
 
   /** The workbooks of one source; a folder deleted in OneDrive lists none (its files end up removed). */
@@ -1181,10 +1230,11 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const breakerUntil = this.meta<number | null>('breakerUntil', null);
     const maxBytes = maxWorkbookBytesV1(this.env.NOTAS_MAX_WORKBOOK_BYTES);
     const sources = this.sources();
-    const files = this.files().filter((file) => chosenSourceFileV1(file, sources));
+    const everyFile = this.files();
+    const files = everyFile.filter((file) => readableHereV1(file, sources));
     for (const file of filesToStartV1(files, now, this.settings(), breakerUntil)) {
       // Larger than allowed by the listing already: no download, no reader.
-      if (file.size > maxBytes) {
+      if (!file.removed && file.size > maxBytes) {
         this.saveFile({
           ...file,
           state: 'idle',
@@ -1213,6 +1263,11 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
         // there is still time to finish before this read times out.
         sourceKind: file.sourceId === undefined ? null : (sources[file.sourceId]?.kind ?? null),
         writeDeadlineAt: now + PUBLIC_READ_TIMEOUT_MS_V1 - WRITE_TURN_MAX_MS,
+        // A file out of its folder only has its findings cleared; any other one learns what the
+        // other files of its folder own (BN-DEC-072).
+        ...(file.removed
+          ? { clearAudit: true }
+          : { offerOwners: offerOwnersOfV1(file, everyFile, now) }),
       };
       const read = readFileV1(this.env, input)
         .catch((cause: unknown): ReadResultV1 => {
@@ -1246,13 +1301,27 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     }
   }
 
+  /**
+   * A read that went through settles who owns its classes/subjects (BN-DEC-072): the files it takes
+   * them from, or whose grades it wrote by mistake, are read again, and the Histórico says what was
+   * held or taken.
+   */
+  private settled(file: SyncFileV1, result: ReadResultV1, now: number): SyncFileV1 {
+    if (file.removed || result.offerKeys === undefined) return file;
+    if (result.outcome !== 'applied' && result.outcome !== 'no-changes') return file;
+    const settlement = settleOffersV1(file, this.files(), result, now);
+    for (const other of settlement.others) this.saveFile(other);
+    for (const event of settlement.events) this.event(event.kind, event.detail);
+    return settlement.file;
+  }
+
   private async finish(id: string, lease: string, result: ReadResultV1): Promise<void> {
     const file = this.file(id);
     if (!file) return;
     const now = Date.now();
     const finished = finishReadingV1(file, lease, result, now);
     if (!finished) return;
-    this.saveFile(finished);
+    this.saveFile(this.settled(finished, result, now));
     const parallel = this.parallel();
     const nextParallel = nextParallelV1(parallel, result);
     if (nextParallel.limit !== parallel.limit || nextParallel.clean !== parallel.clean)
@@ -1372,7 +1441,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const ready = active && this.knownDriveId() !== null;
     const sources = this.sources();
     const files = this.files().filter(
-      (file) => file.state === 'reading' || (ready && chosenSourceFileV1(file, sources)),
+      (file) => file.state === 'reading' || (ready && readableHereV1(file, sources)),
     );
     const breakerUntil = this.meta<number | null>('breakerUntil', null);
     const next = nextWakeV1(files, breakerUntil, now);
@@ -1405,6 +1474,17 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
 /** Only files of a source still chosen are read. */
 function chosenSourceFileV1(file: SyncFileV1, sources: Record<string, SourceV1>): boolean {
   return file.sourceId !== undefined && sources[file.sourceId] !== undefined;
+}
+
+/** A file the reads take: of a chosen source, or out of its folder with findings to clear (also
+ * when its folder is no longer a source). */
+function readableHereV1(file: SyncFileV1, sources: Record<string, SourceV1>): boolean {
+  return chosenSourceFileV1(file, sources) || (file.removed && file.auditClear === true);
+}
+
+/** Seen through another folder or year than before. */
+function otherScopeV1(before: SyncFileV1, after: SyncFileV1): boolean {
+  return before.sourceId !== after.sourceId || before.year !== after.year;
 }
 
 /** The source a workbook belongs to: itself (a single-file source) or its folder; null for anything else. */

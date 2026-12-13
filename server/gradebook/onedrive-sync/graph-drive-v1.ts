@@ -22,6 +22,8 @@ export type DriveWorkbookV1 = {
   readonly name: string;
   readonly size: number;
   readonly lastModifiedDateTime: string;
+  /** When the file was created in OneDrive (absent for a deletion or an item without it). */
+  readonly createdDateTime?: string | null;
   readonly eTag: string | null;
   readonly quickXorHash: string | null;
   readonly parentId: string | null;
@@ -33,6 +35,7 @@ type GraphDriveItemV1 = {
   name?: unknown;
   size?: unknown;
   lastModifiedDateTime?: unknown;
+  createdDateTime?: unknown;
   eTag?: unknown;
   file?: { hashes?: { quickXorHash?: unknown } };
   folder?: { childCount?: unknown };
@@ -41,7 +44,8 @@ type GraphDriveItemV1 = {
 };
 
 const WORKBOOK_EXTENSION_V1 = /\.(xlsb|xlsx|xls)$/iu;
-const ITEM_FIELDS_V1 = 'id,name,size,lastModifiedDateTime,eTag,file,folder,deleted,parentReference';
+const ITEM_FIELDS_V1 =
+  'id,name,size,lastModifiedDateTime,createdDateTime,eTag,file,folder,deleted,parentReference';
 
 function asEnvV1(env: GraphAppEnvV1): RuntimeEnv {
   return env as unknown as RuntimeEnv;
@@ -77,6 +81,7 @@ export function driveWorkbookFromItemV1(item: GraphDriveItemV1): DriveWorkbookV1
     name: item.name,
     size: item.size,
     lastModifiedDateTime: item.lastModifiedDateTime,
+    createdDateTime: typeof item.createdDateTime === 'string' ? item.createdDateTime : null,
     eTag: typeof item.eTag === 'string' ? item.eTag : null,
     quickXorHash: typeof hash === 'string' && hash ? hash : null,
     parentId,

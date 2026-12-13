@@ -165,3 +165,65 @@ it('a request cancelled while its answer is read is rejected, never taken as "un
   );
   expect(await request({ action: 'status' })).toMatchObject({ state: 'unavailable' });
 });
+
+it('a copy of a workbook in the folder: its row and the Histórico say so in words (BN-DEC-072)', async () => {
+  const status = previewOneDriveSyncV1(JSON.stringify({ action: 'status' }));
+  if (status.state !== 'status') throw new Error('unexpected');
+  const at = Date.parse('2026-12-14T12:00:00Z');
+  const [first] = status.status.files;
+  if (!first) throw new Error('the preview lists no workbook');
+  answerWith({
+    status: {
+      ...status,
+      status: {
+        ...status.status,
+        files: [
+          {
+            ...first,
+            name: 'NOTAS 6A - Cópia.xlsb',
+            state: 'idle',
+            removed: false,
+            lastOutcome: 'no-changes',
+            lastCode: 'OFFER-OWNED-ELSEWHERE',
+            heldOffers: 1,
+          },
+        ],
+        events: [
+          {
+            at,
+            kind: 'offers-held',
+            actor: null,
+            detail: JSON.stringify({
+              file: 'NOTAS 6A - Cópia.xlsb',
+              count: 1,
+              owners: ['NOTAS 6A.xlsb'],
+            }),
+          },
+          {
+            at,
+            kind: 'offers-taken',
+            actor: null,
+            detail: JSON.stringify({
+              file: 'NOTAS 6A - Cópia.xlsb',
+              offers: ['6A · MATEMÁTICA'],
+              count: 1,
+              from: ['NOTAS 6A.xlsb'],
+            }),
+          },
+        ],
+      },
+    },
+  });
+  render(<OneDriveSyncPageV1 />);
+  expect(
+    await screen.findByText('Turma/disciplina de outra planilha — ver Histórico'),
+  ).toBeTruthy();
+  const history = (await screen.findByText('Histórico')).closest('details') as HTMLElement;
+  const text = history.textContent ?? '';
+  expect(text).toContain(
+    'NOTAS 6A - Cópia.xlsb: 1 turma(s)/disciplina(s) não lançada(s); já vêm de NOTAS 6A.xlsb',
+  );
+  expect(text).toContain(
+    'NOTAS 6A - Cópia.xlsb passou a lançar 6A · MATEMÁTICA (antes de NOTAS 6A.xlsb)',
+  );
+});

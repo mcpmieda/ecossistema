@@ -57,6 +57,17 @@ export type SyncFileV1 = {
   readonly workbook?: 'notas' | 'relacao';
   /** Students the last read held (name or Relação check), 0 or absent when none. */
   readonly heldStudents?: number;
+  /** When the file was created in OneDrive (Graph createdDateTime; absent in older records). */
+  readonly createdAt?: string | null;
+  /**
+   * The classes/subjects this file owns in its source and year (BN-DEC-072): key → since when
+   * (ms). Absent in a record from before the rule; a file seen after it starts with none.
+   */
+  readonly owns?: Readonly<Record<string, number>>;
+  /** What its last read held because another file owns it: key → that file's name. */
+  readonly held?: Readonly<Record<string, string>>;
+  /** Removed from its folder: its findings in the Auditoria are still to be cleared. */
+  readonly auditClear?: boolean;
 };
 
 /**
@@ -126,6 +137,7 @@ export type ObservedFileV1 = {
   readonly modifiedAt: string;
   readonly hash: string | null;
   readonly deleted: boolean;
+  readonly createdAt?: string | null;
 };
 
 export function newSyncFileV1(observed: ObservedFileV1): SyncFileV1 {
@@ -148,6 +160,9 @@ export function newSyncFileV1(observed: ObservedFileV1): SyncFileV1 {
     lastReadMs: null,
     lastSavedToWrittenMs: null,
     removed: false,
+    createdAt: observed.createdAt ?? null,
+    // Seen after the owner rule: it owns only what it is the first to launch (BN-DEC-072).
+    owns: {},
   };
 }
 
@@ -180,6 +195,9 @@ export function observeFileV1(
     hash: observed.hash,
     removed: false,
     removedAt: null,
+    createdAt: observed.createdAt ?? base.createdAt ?? null,
+    // Back in its folder before its findings were cleared: its next read writes them again.
+    ...(base.auditClear ? { auditClear: false } : {}),
   };
   const unchanged = observed.hash !== null && observed.hash === base.processedHash;
   if (unchanged && base.state !== 'reading') return { ...updated, state: 'idle', dueAt: null };
@@ -208,12 +226,20 @@ export function removedFileExpiredV1(file: SyncFileV1, now: number): boolean {
   return (
     file.removed &&
     file.state !== 'reading' &&
+    !file.auditClear &&
     file.removedAt != null &&
     file.removedAt <= now - REMOVED_FILE_KEPT_MS_V1
   );
 }
 
-/** Files to start now, oldest due first, within the parallel limit; none while paused or tripped. */
+/** A removed file whose Auditoria findings are due to be cleared (a read of its own, no download). */
+export const auditClearDueV1 = (file: SyncFileV1, now: number) =>
+  file.removed && file.auditClear === true && file.state === 'idle' && (file.dueAt ?? 0) <= now;
+
+/**
+ * Files to start now, oldest due first, within the parallel limit; none while paused or tripped.
+ * A removed file starts only to clear its findings in the Auditoria.
+ */
 export function filesToStartV1(
   files: readonly SyncFileV1[],
   now: number,
@@ -227,7 +253,11 @@ export function filesToStartV1(
   ).length;
   const free = Math.max(0, settings.maxParallel - reading);
   return files
-    .filter((file) => file.state === 'pending' && !file.removed && (file.dueAt ?? 0) <= now)
+    .filter(
+      (file) =>
+        (file.state === 'pending' && !file.removed && (file.dueAt ?? 0) <= now) ||
+        auditClearDueV1(file, now),
+    )
     .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0) || a.id.localeCompare(b.id))
     .slice(0, free);
 }
@@ -255,6 +285,14 @@ export type ReadResultV1 = {
   readonly workbook?: 'notas' | 'relacao';
   /** Students held by the Relação checks (rule 14 and students missing from the Relação). */
   readonly heldStudents?: number;
+  /** The classes/subjects of the workbook (keys of BN-DEC-072), held ones included. */
+  readonly offerKeys?: readonly string[];
+  /** Those not launched because another file owns them. */
+  readonly heldOffers?: readonly string[];
+  /** Those launched because this file takes them from another (asked for in the read). */
+  readonly takenOffers?: readonly string[];
+  /** The read only cleared the Auditoria findings of a removed file. */
+  readonly cleared?: boolean;
 };
 
 /** Applies a finished read. Returns null when the lease is stale (another read owns the file). */
@@ -293,7 +331,19 @@ export function finishReadingV1(
     ...(result.workbook ? { workbook: result.workbook } : {}),
     ...(result.heldStudents === undefined ? {} : { heldStudents: result.heldStudents }),
   };
-  if (file.removed) return { ...finished, state: 'idle', dirty: false, dueAt: null };
+  if (file.removed) {
+    // Its findings cleared, or still to clear: again a while after a failure, at once otherwise.
+    const clearing = file.auditClear === true && !result.cleared;
+    const delay =
+      RETRY_DELAYS_MS_V1[Math.min(Math.max(attempts, 1) - 1, RETRY_DELAYS_MS_V1.length - 1)]!;
+    return {
+      ...finished,
+      ...(result.cleared ? { auditClear: false } : {}),
+      state: 'idle',
+      dirty: false,
+      dueAt: clearing && transient ? now + delay : null,
+    };
+  }
   // Saved again while it was read: read again right away.
   if (file.dirty) return { ...finished, state: 'pending', dirty: false, dueAt: now };
   if (transient) {
@@ -307,6 +357,23 @@ export function finishReadingV1(
  * The Relação changed: a workbook read before it may have left students out, so it is read
  * again, whole (memory forgotten). A read in progress is repeated when it ends.
  */
+/**
+ * Read again soon with what was written kept (BN-DEC-072): an owner that left gives its classes to
+ * this one, or the first reading under the owner rule. Only what changed, or was held, is written.
+ */
+export function readAgainKeepingMemoryV1(file: SyncFileV1, now: number): SyncFileV1 {
+  if (file.removed) return file;
+  if (file.state === 'reading') return { ...file, dirty: true, rereading: true };
+  return {
+    ...file,
+    processedHash: null,
+    state: 'pending',
+    dueAt: now,
+    attempts: 0,
+    rereading: true,
+  };
+}
+
 export function rereadFileV1(file: SyncFileV1, now: number): SyncFileV1 {
   if (file.removed) return file;
   if (file.state === 'reading') return { ...file, dirty: true, forget: true, rereading: true };
@@ -472,6 +539,8 @@ export function syncStaleNoticeV1(input: {
  */
 function wakeMomentsV1(file: SyncFileV1, tripped: boolean): number[] {
   if (file.state === 'reading' && file.leaseUntil !== null) return [file.leaseUntil];
+  if (file.removed && file.auditClear && file.state === 'idle' && !tripped)
+    return [file.dueAt ?? 0];
   if (file.state === 'pending' && !file.removed && file.dueAt !== null && !tripped)
     return [file.dueAt];
   return [];
