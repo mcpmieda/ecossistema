@@ -8,7 +8,7 @@ import {
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
 import { performanceAnalyticsResponseSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
-import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
 let pg: PGlite;
@@ -20,6 +20,8 @@ const request = {
   year: 2026,
   classId: 1,
   period: 2,
+  includeLearning: true,
+  includeStudentDimensions: true,
 } as const;
 beforeAll(async () => {
   pg = new PGlite();
@@ -81,12 +83,8 @@ afterAll(async () => {
 beforeEach(() => {
   queries.length = 0;
 });
-async function read(includeLearning = true, includeStudentDimensions = false) {
-  const value = await createPerformanceAnalyticsV6(database).execute({
-    ...request,
-    ...(includeLearning ? { includeLearning: true } : {}),
-    ...(includeStudentDimensions ? { includeStudentDimensions: true } : {}),
-  });
+async function read() {
+  const value = await createPerformanceAnalyticsV6(database).execute(request);
   if (value.state !== 'ready') throw new Error(JSON.stringify(value));
   expect(performanceAnalyticsResponseSchemaV6.safeParse(value).success).toBe(true);
   return value;
@@ -98,18 +96,18 @@ it('recognizes divided participation from real SQL source labels in the same six
   const value = await read();
   expect(queries).toHaveLength(6);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
-  expect(value.learning!.students.map((item) => item.studentId)).toEqual([1, 2]);
-  expect(value.learning!.participation.recorded).toBe(8);
-  expect(value.learning!.participation.expected).toBe(8);
-  expect(value.learning!.participation.percent).toBeCloseTo(250 / 3);
-  expect(value.learning!.students[0]!.participation.percent).toBeCloseTo(200 / 3);
-  expect(value.learning!.students[0]!.participation.comparedComponents).toBe(2);
+  expect(value.learning.students.map((item) => item.studentId)).toEqual([1, 2]);
+  expect(value.learning.participation.recorded).toBe(8);
+  expect(value.learning.participation.expected).toBe(8);
+  expect(value.learning.participation.percent).toBeCloseTo(250 / 3);
+  expect(value.learning.students[0]!.participation.percent).toBeCloseTo(200 / 3);
+  expect(value.learning.students[0]!.participation.comparedComponents).toBe(2);
   const labels = value.components[0]!.instruments.map((item) => item.label);
   expect(labels).toContain('PART I');
   expect(labels).toContain('participação 2');
   expect(labels).toContain('EXPERIÊNCIA — texto livre');
   // Only two eligible pupils: the third is transferred, not a third data point for ranking.
-  expect(value.learning!.activitiesToReview).toHaveLength(0);
+  expect(value.learning.activitiesToReview).toHaveLength(0);
   expect(
     (
       await pg.query(
@@ -118,26 +116,14 @@ it('recognizes divided participation from real SQL source labels in the same six
     ).rows,
   ).toEqual(before.rows);
 });
-it('keeps older analytics labels and response shape when the caller does not opt in', async () => {
-  const legacy = await read(false);
-  expect(queries).toHaveLength(6);
-  expect(queries.some((sql) => sql.includes('NULL::text AS descricao'))).toBe(true);
-  expect(Object.hasOwn(legacy, 'learning')).toBe(false);
-  expect(legacy.components[0]!.instruments.find((item) => item.slot === 11)?.label).toBe(
-    'Atividade 1',
-  );
-  const current = await read();
-  expect(current.summary).toEqual(legacy.summary);
-  expect(current.students).toEqual(legacy.students);
-});
 it('counts a missing part as not done in the average and in the period comparison', async () => {
   await pg.exec('UPDATE gradebook.nota SET valor=NULL WHERE instrumento_id=151 AND aluno_id=1');
   try {
     const value = await read();
-    expect(value.learning!.participation.recorded).toBe(7);
-    expect(value.learning!.participation.expected).toBe(8);
-    expect(value.learning!.students[0]!.participation.comparedComponents).toBe(2);
-    expect(value.learning!.students[0]!.participation.percent).toBeGreaterThan(0);
+    expect(value.learning.participation.recorded).toBe(7);
+    expect(value.learning.participation.expected).toBe(8);
+    expect(value.learning.students[0]!.participation.comparedComponents).toBe(2);
+    expect(value.learning.students[0]!.participation.percent).toBeGreaterThan(0);
   } finally {
     await pg.exec('UPDATE gradebook.nota SET valor=0 WHERE instrumento_id=151 AND aluno_id=1');
   }
@@ -150,7 +136,7 @@ it('does not truncate oversized compound text into a participation alias or muta
     expect(value.components[0]!.instruments.find((item) => item.slot === 11)?.label).toBe(
       'Atividade 1',
     );
-    expect(value.learning!.participation.expected).toBe(6);
+    expect(value.learning.participation.expected).toBe(6);
     expect(
       (await pg.query('SELECT descricao FROM gradebook.instrumento WHERE id=151')).rows,
     ).toEqual([{ descricao: description }]);
@@ -173,9 +159,9 @@ it('keeps an activity description up to the import limit as its label', async ()
   }
 });
 it('preserves the existing single-offer description query and its bound parameter', async () => {
-  const result = await createPerformanceAnalysisV3(database).execute({
-    transportVersion: 3,
-    operation: 'analysis',
+  const result = await createPerformanceDashboardV5(database).execute({
+    transportVersion: 5,
+    operation: 'dashboard',
     year: 2026,
     classId: 1,
     period: 2,
@@ -186,7 +172,7 @@ it('preserves the existing single-offer description query and its bound paramete
   });
   expect(result.state).toBe('ready');
   if (result.state !== 'ready') throw new Error('analysis-not-ready');
-  expect(result.columns.map((item) => item.label)).toContain('PART I');
+  expect(result.view.columns.map((item) => item.label)).toContain('PART I');
   expect(queries).toHaveLength(6);
 });
 it('does not expose the internal description option as an uncontrolled public request field', async () => {
@@ -198,34 +184,25 @@ it('does not expose the internal description option as an uncontrolled public re
   ).toEqual({ transportVersion: 6, state: 'invalid-request' });
   expect(queries).toHaveLength(0);
 });
-it('negotiates student dimensions through the real service without changing the legacy payload or the six read-only queries', async () => {
-  const legacy = await read(true);
-  expect(queries).toHaveLength(6);
-  expect(legacy.learning!.students.every((student) => !Object.hasOwn(student, 'dimensions'))).toBe(
-    true,
-  );
-  queries.length = 0;
-  const current = await read(true, true);
+it('returns each student dimension from the same six read-only queries', async () => {
+  const current = await read();
   expect(queries).toHaveLength(6);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
-  expect(current.learning!.students.map((student) => student.studentId)).toEqual([1, 2]);
-  const first = current.learning!.students[0]!.dimensions!;
+  expect(current.learning.students.map((student) => student.studentId)).toEqual([1, 2]);
+  const first = current.learning.students[0]!.dimensions;
   expect(first.components).toBe(2);
   expect(first.quantitativePercent).toBeCloseTo((4000 / 13500) * 100);
   expect(first.qualitativePercent).toBeCloseTo((9000 / 16500) * 100);
   expect(first.gapPP).toBe(first.qualitativePercent! - first.quantitativePercent!);
-  const withoutExtension = structuredClone(current.learning!);
-  for (const student of withoutExtension.students) delete student.dimensions;
-  expect(withoutExtension).toEqual(legacy.learning);
-  expect(current.students).toEqual(legacy.students);
-  expect(current.summary).toEqual(legacy.summary);
 });
-it('rejects a dimensions request without learning before reading the database', async () => {
-  expect(
-    await createPerformanceAnalyticsV6(database).execute({
-      ...request,
-      includeStudentDimensions: true,
-    }),
-  ).toEqual({ transportVersion: 6, state: 'invalid-request' });
-  expect(queries).toHaveLength(0);
-});
+it.each([{}, { includeLearning: true }, { includeStudentDimensions: true }])(
+  'rejects a request without both flags before reading the database %j',
+  async (flags) => {
+    const { includeLearning: _learning, includeStudentDimensions: _dimensions, ...scope } = request;
+    expect(await createPerformanceAnalyticsV6(database).execute({ ...scope, ...flags })).toEqual({
+      transportVersion: 6,
+      state: 'invalid-request',
+    });
+    expect(queries).toHaveLength(0);
+  },
+);

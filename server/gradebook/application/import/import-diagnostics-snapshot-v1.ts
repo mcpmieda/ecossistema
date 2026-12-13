@@ -6,14 +6,10 @@ import {
 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import {
   type GradebookPostgresWritePortV1,
-  type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
 import { postgresJsonTextV1 } from '../../persistence/postgres/postgres-values-v1';
-
-type TransactionDatabase = GradebookPostgresWritePortV1 & {
-  transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 
 export class InvalidImportDiagnosticsSnapshotV1 extends Error {
   constructor() {
@@ -39,7 +35,8 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
   ) {
     throw new InvalidImportDiagnosticsSnapshotV1();
   }
-  if (!('transaction' in database) || typeof database.transaction !== 'function') {
+  const transactional = transactionalDatabaseV1(database);
+  if (!transactional) {
     throw new Error('import-diagnostics-transaction-unavailable');
   }
   // Capture all scalar input before the first await; later caller mutation is irrelevant.
@@ -98,7 +95,7 @@ export async function replaceGradebookImportDiagnosticsSnapshotV1(
   const scopeChanged = new Error('diagnostic-year-scope-changed');
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await (database as TransactionDatabase).transaction(async (transaction) => {
+      return await transactional.transaction(async (transaction) => {
         await transaction.query('SELECT pg_advisory_xact_lock_shared(613,0)', []);
         const affectedYears = async () =>
           (

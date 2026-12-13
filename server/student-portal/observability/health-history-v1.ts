@@ -55,14 +55,11 @@ export async function recordPortalHistoryV1(
     const maintenance = await readMaintenance(tx);
     if (!isPortalMaintenanceSampleV1(maintenance)) throw new Error('health-history-unavailable');
     const duration = Math.min(2_147_483_647, Math.max(0, Date.now() - started));
-    // shortcut: publication_due (legacy queue) is written as 0 and still read into each point for
-    // the Centro's previous validators; after observability/0003 gives it a default and the
-    // Centro with tolerant validators is published, drop it here and then the column itself.
     await tx.unsafe(
       `INSERT INTO system_health.portal_sample_v1
-      (serving_enabled, credentials_configured, maintenance_state, publication_due,
+      (serving_enabled, credentials_configured, maintenance_state,
        live_pending, waiting_connections, read_duration_ms)
-      VALUES ($1,$2,$3,0,$4,$5,$6) ON CONFLICT (bucket_at) DO NOTHING`,
+      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (bucket_at) DO NOTHING`,
       [
         config.servingEnabled,
         config.credentialsConfigured,
@@ -124,7 +121,7 @@ export async function readPortalHistoryV1(
       `SELECT jsonb_build_object(
       'bucketAt', ${instantSql('bucket_at')}, 'observedAt', ${instantSql('observed_at')},
       'servingEnabled', serving_enabled, 'credentialsConfigured', credentials_configured,
-      'maintenanceState', maintenance_state, 'publicationDue', publication_due,
+      'maintenanceState', maintenance_state,
       'livePending', live_pending, 'waitingConnections', waiting_connections,
       'readDurationMs', read_duration_ms) AS point
       FROM system_health.portal_sample_v1

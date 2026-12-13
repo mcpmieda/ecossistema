@@ -230,9 +230,8 @@ function studentLearningV1(
 /** Descriptive evidence over the already authorized, repeatable-read projections.
  * No SQL, writes, academic recalculation, source-history ordering or browser-side inference. */
 export function buildPerformanceLearningV1(
-  value: PerformanceAnalyticsV6,
+  value: Omit<PerformanceAnalyticsV6, 'learning'>,
   projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
-  includeStudentDimensions = true,
 ): PerformanceLearningV1 {
   const context: LearningContextV1 = {
     selectedTerms: value.period === 'annual' ? TERMS : [value.period],
@@ -254,16 +253,12 @@ export function buildPerformanceLearningV1(
     return {
       ...result.student,
       // Reuse the exact values already feeding the overview; never the legacy adjusted summaries.
-      ...(includeStudentDimensions
-        ? {
-            dimensions: {
-              quantitativePercent: result.q,
-              qualitativePercent: result.a,
-              gapPP: result.q !== null && result.a !== null ? result.a - result.q : null,
-              components: result.dimensionComponents,
-            },
-          }
-        : {}),
+      dimensions: {
+        quantitativePercent: result.q,
+        qualitativePercent: result.a,
+        gapPP: result.q !== null && result.a !== null ? result.a - result.q : null,
+        components: result.dimensionComponents,
+      },
     };
   });
   const participation = students.map((student) => student.participation);

@@ -54,8 +54,7 @@ const pointKeys = [
 ];
 export function isPortalHistoryPointV1(value: unknown): value is PortalHistoryPointV1 {
   // shortcut: accepts a point with or without 'publicationDue' (legacy queue, always 0). The Portal
-  // still sends it for the Centro's previous validators; a later release drops it from the Portal
-  // and, once that is published, from here.
+  // no longer sends it; once that Portal is published, a later release drops it from here.
   const legacy = exact(value, [...pointKeys, 'publicationDue']);
   if (!legacy && !exact(value, pointKeys)) return false;
   if (legacy && !count(value.publicationDue, 1001)) return false;

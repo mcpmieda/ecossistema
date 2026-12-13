@@ -128,10 +128,10 @@ export async function servePortalScheduleV1(
         if (!context.policy.enforcedValue.showSchedule) return HIDDEN;
         const classes = await readPortalScheduleClassesV1(tx, context.account.id, session.id);
         if (!classes) return null;
-        // The school's today and the database's clock (the lesson going on now and its countdown
-        // run on the server's time, never on a phone with a wrong clock).
+        // The database's clock (the lesson going on now and its countdown run on the server's time,
+        // never on a phone with a wrong clock).
         const clock = await tx.unsafe(
-          `SELECT clock_timestamp() < $1::timestamptz AS active,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,clock_timestamp() AS now`,
+          'SELECT clock_timestamp() < $1::timestamptz AS active,clock_timestamp() AS now',
           [session.expiresAt],
         );
         if (clock[0]?.active !== true) return null;
@@ -148,9 +148,6 @@ export async function servePortalScheduleV1(
               bells: shift && bells ? bells[shift] : null,
             };
           }),
-          // shortcut: no reader since ENX-192 (the page's today comes from `now`); kept while open
-          // tabs run the older client, which requires it. Drop it, and its SQL, in a later deploy.
-          today: String(clock[0]!.today),
           now: new Date(clock[0]!.now as string | Date).toISOString(),
           daysOff,
           schoolYear,

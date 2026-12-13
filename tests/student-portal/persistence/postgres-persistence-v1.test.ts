@@ -4,14 +4,14 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installLegacyBirthReadFixtureV1 } from '../year-reset/schema-fixture';
 import {
-  StudentPortalPostgresPersistenceV1,
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresResultV1,
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { storeTransactionV1 } from '../support/store-transaction-v1';
 
 let pg: PGlite;
-let persistence: StudentPortalPostgresPersistenceV1;
+let sql: StudentPortalPostgresSqlV1;
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const ACCOUNT_TWO = '22222222-2222-4222-8222-222222222222';
 
@@ -90,7 +90,7 @@ async function session(hash: string) {
 beforeAll(async () => {
   pg = new PGlite();
   await applySchema();
-  const sql: StudentPortalPostgresSqlV1 = {
+  sql = {
     unsafe<R extends Row>(query: string, values: readonly unknown[] = []) {
       return execute<R>(pg, query, values);
     },
@@ -104,16 +104,15 @@ beforeAll(async () => {
       );
     },
   };
-  persistence = new StudentPortalPostgresPersistenceV1(sql);
 }, 30_000);
 
 afterAll(async () => {
   await pg?.close();
 });
 
-describe('StudentPortalPostgresPersistenceV1', () => {
+describe('Student Portal store over PostgreSQL', () => {
   it('refuses shared-to-exclusive promotion and link writes in a shared year transaction', async () => {
-    await persistence.transaction(async (tx) => {
+    await storeTransactionV1(sql, async (tx) => {
       await tx.lockAcademicYear(2026, 'shared');
       await expect(tx.lockAcademicYear(2026)).rejects.toThrow(
         'student-portal-shared-year-write-forbidden',
@@ -133,7 +132,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       },
     });
     let open: Pick<PGlite, 'query'> | undefined;
-    const strictPersistence = new StudentPortalPostgresPersistenceV1({
+    const strictSql: StudentPortalPostgresSqlV1 = {
       ...strict(pg),
       async begin<T>(operation: (sql: StudentPortalPostgresQueryV1) => Promise<T>) {
         return pg.transaction(async (transaction) => {
@@ -141,11 +140,11 @@ describe('StudentPortalPostgresPersistenceV1', () => {
           return operation(strict(transaction));
         });
       },
-    });
+    };
     // Rolled back at the end: the following tests keep their own data.
     let ids: number[] | undefined;
     await expect(
-      strictPersistence.transaction(async (tx) => {
+      storeTransactionV1(strictSql, async (tx) => {
         await insertAccount(open!, ACCOUNT_TWO, 2);
         expect(await tx.closeAcademicLinks(2026, 2, new Date().toISOString())).toBe(2);
         ids = (
@@ -165,7 +164,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       VALUES($1,2012,'unconfirmed-test',1)`,
       [ACCOUNT],
     );
-    const birth = await persistence.transaction(async (tx) => {
+    const birth = await storeTransactionV1(sql, async (tx) => {
       return tx.readBirth(ACCOUNT);
     });
     expect(birth).toEqual({
@@ -184,7 +183,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
     };
     // From the clock, never fixed dates: the database refuses a challenge consumed before it was created.
     const after = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
-    await persistence.transaction(async (tx) => {
+    await storeTransactionV1(sql, async (tx) => {
       await tx.saveCredentials({
         accountId: ACCOUNT,
         credentialId: 'A'.repeat(32),
@@ -212,7 +211,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
         persistent: true,
       });
     });
-    expect(await persistence.transaction(async (tx) => tx.readCredentials(ACCOUNT))).toMatchObject({
+    expect(await storeTransactionV1(sql, async (tx) => tx.readCredentials(ACCOUNT))).toMatchObject({
       credentialId: 'A'.repeat(32),
       pin: verifier,
       password: null,
@@ -223,12 +222,12 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       revoked_at: null,
     });
     expect(
-      await persistence.transaction(async (tx) =>
+      await storeTransactionV1(sql, async (tx) =>
         tx.consumeChallenge('challenge-hash', 0, 0, after(60_000)),
       ),
     ).toBe(true);
     expect(
-      await persistence.transaction(async (tx) =>
+      await storeTransactionV1(sql, async (tx) =>
         tx.consumeChallenge('challenge-hash', 0, 0, after(61_000)),
       ),
     ).toBe(false);
@@ -237,7 +236,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
   it('rolls back account and revision changes as one PostgreSQL transaction', async () => {
     const before = await portalLinkCounter();
     await expect(
-      persistence.transaction(async (tx) => {
+      storeTransactionV1(sql, async (tx) => {
         await tx.closeAcademicLinks(2026, 1, new Date().toISOString());
         throw new Error('synthetic-rollback');
       }),
@@ -254,19 +253,19 @@ describe('StudentPortalPostgresPersistenceV1', () => {
 
   it('locks several accounts in one sorted statement and refuses an unsorted list', async () => {
     await expect(
-      persistence.transaction(async (tx) => {
+      storeTransactionV1(sql, async (tx) => {
         await tx.lockAccounts([]);
         await tx.lockAccounts([ACCOUNT, ACCOUNT_TWO]);
         return 'locked';
       }),
     ).resolves.toBe('locked');
     await expect(
-      persistence.transaction(async (tx) => tx.lockAccounts([ACCOUNT_TWO, ACCOUNT])),
+      storeTransactionV1(sql, async (tx) => tx.lockAccounts([ACCOUNT_TWO, ACCOUNT])),
     ).rejects.toThrow('student-portal-account-lock-order');
   });
 
   it('updates account state with CAS but refuses a stale version', async () => {
-    const current = await persistence.transaction(async (tx) => tx.findAccount(ACCOUNT));
+    const current = await storeTransactionV1(sql, async (tx) => tx.findAccount(ACCOUNT));
     expect(current).not.toBeNull();
     const updated = {
       ...current!,
@@ -275,11 +274,11 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       version: 1,
       securityVersion: 1,
     };
-    expect(await persistence.transaction(async (tx) => tx.compareAndSetAccount(updated, 0))).toBe(
+    expect(await storeTransactionV1(sql, async (tx) => tx.compareAndSetAccount(updated, 0))).toBe(
       true,
     );
     expect(
-      await persistence.transaction(async (tx) =>
+      await storeTransactionV1(sql, async (tx) =>
         tx.compareAndSetAccount({ ...updated, version: 2 }, 0),
       ),
     ).toBe(false);
@@ -287,7 +286,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
 
   it('stores idempotency receipts and append-only audit events without secrets', async () => {
     const key = '44444444-4444-4444-8444-444444444444';
-    await persistence.transaction(async (tx) => {
+    await storeTransactionV1(sql, async (tx) => {
       await tx.saveIdempotency({
         key,
         actorId: ACCOUNT,
@@ -311,7 +310,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
       });
     });
     expect(
-      await persistence.transaction(async (tx) => tx.readIdempotency(key, ACCOUNT)),
+      await storeTransactionV1(sql, async (tx) => tx.readIdempotency(key, ACCOUNT)),
     ).toMatchObject({ key, requestDigest: 'a'.repeat(64), version: 1 });
     expect(
       (
@@ -323,7 +322,7 @@ describe('StudentPortalPostgresPersistenceV1', () => {
   });
 
   it('closes all live 2026 links explicitly, revokes sessions and preserves tombstones', async () => {
-    const closed = await persistence.transaction(async (tx) =>
+    const closed = await storeTransactionV1(sql, async (tx) =>
       tx.closeAcademicLinks(2026, 1, '2026-11-02T12:00:00.000Z'),
     );
     expect(closed).toBe(1);

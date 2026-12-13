@@ -3,13 +3,8 @@ import {
   type PerformanceMatrixV2,
 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
-  analysisMatrixRequestV2,
-  performanceAnalysisRequestSchemaV3,
-  performanceAnalysisResponseSchemaV3,
-  performanceAnalysisMatchesV3,
   ANALYSIS_BUCKETS_V3,
   type PerformanceAnalysisRequestV3,
-  type PerformanceAnalysisResponseV3,
   type PerformanceAnalysisV3,
   type AnalysisReadingV3,
 } from '../../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
@@ -17,15 +12,9 @@ import {
 import { simplifiedQualitativeRecordedMaximumV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { meetsAnnualMinimumMilliV1 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import {
-  type GradebookPostgresWritePortV1,
-  transactionalDatabaseV1,
-} from '../../../persistence/postgres/postgres-database-v1';
-
-import {
   performanceRecoveryCellIsRelevantV2,
   type PerformanceProjectionV2,
 } from '../../results/relational-performance-facts-v2';
-import { readRelationalPerformanceV2 } from './relational-performance-v2';
 
 const TERMS = [1, 2, 3] as const;
 type Column = PerformanceAnalysisV3['columns'][number];
@@ -250,40 +239,5 @@ export function buildPerformanceAnalysisV3(
     offerId: request.offerId,
     columns,
     rows,
-  };
-}
-
-export function createPerformanceAnalysisV3(database: GradebookPostgresWritePortV1) {
-  return {
-    async execute(input: unknown): Promise<PerformanceAnalysisResponseV3> {
-      const parsed = performanceAnalysisRequestSchemaV3.safeParse(input);
-      if (!parsed.success) return { transportVersion: 3, state: 'invalid-request' };
-      const db = transactionalDatabaseV1(database);
-      if (!db) return { transportVersion: 3, state: 'unavailable' };
-      const request = parsed.data;
-      return db.transaction(async (tx) => {
-        await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-        let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();
-        const matrix = await readRelationalPerformanceV2(tx, analysisMatrixRequestV2(request), {
-          ...(request.offerId === null ? {} : { descriptionOfferId: request.offerId }),
-          collect: (value) => {
-            projections = value;
-          },
-        });
-        if (matrix.state !== 'ready') return { transportVersion: 3, state: matrix.state } as const;
-        if (matrix.operation !== 'matrix') throw new Error('unexpected-analysis-operation');
-        if (
-          request.offerId !== null &&
-          !matrix.offers.some((offer) => offer.id === request.offerId)
-        )
-          return { transportVersion: 3, state: 'not-found' } as const;
-        const response = performanceAnalysisResponseSchemaV3.parse(
-          buildPerformanceAnalysisV3(matrix, projections, request),
-        );
-        if (!performanceAnalysisMatchesV3(request, response))
-          throw new Error('inconsistent-analysis-response');
-        return response;
-      });
-    },
   };
 }

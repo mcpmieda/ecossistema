@@ -9,6 +9,7 @@ import type {
   TrustedAdminContextV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
 import type { Role } from '../../../server/auth/roles';
+import { adminSessionCookieV1 } from '../../fixtures';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const TENANT = '22222222-2222-4222-8222-222222222222';
@@ -233,10 +234,11 @@ describe('ADM Pages to private Portal binding', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const start = Math.floor(Date.now() / 1000) * 1000;
     vi.setSystemTime(start);
-    const token = await seal(
-      { oid: ACTOR, name: 'SYNTHETIC ADMIN', roles: ['ADMINISTRADOR'], exp: start / 1000 + 1 },
+    const expiring = await adminSessionCookieV1(
+      { oid: ACTOR, name: 'SYNTHETIC ADMIN', roles: ['ADMINISTRADOR'] },
       env.SESSION_SECRET,
-      'admin-session',
+      4,
+      start / 1000 + 1 - 4 * 60 * 60,
     );
     class ExpiringRequest extends Request {
       override get body() {
@@ -250,7 +252,7 @@ describe('ADM Pages to private Portal binding', () => {
       headers: {
         'content-type': 'application/json',
         origin: ORIGIN,
-        cookie: `${SESSION_COOKIE}=${token}`,
+        cookie: expiring,
       },
     });
     const { rpc, seen } = binding();

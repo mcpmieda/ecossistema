@@ -225,6 +225,8 @@ export type GradebookImportPersistenceResponseV9 =
       readonly state: 'blocked' | 'conflict' | 'review-required';
       readonly reason: string;
       readonly movementReview?: GradebookRelationMovementReviewV9;
+      /** Only on `blocked`: the refusal ends once the year's Relação is imported. */
+      readonly waitsFor?: 'relation';
     }
   | {
       readonly transportVersion: 9;
@@ -596,6 +598,8 @@ export function isGradebookImportPersistenceResponseV9(
   )
     return (
       nonEmptyText(value.reason, 512) &&
+      (value.waitsFor === undefined ||
+        (value.state === 'blocked' && value.waitsFor === 'relation')) &&
       (value.movementReview === undefined ||
         (value.state === 'review-required' && validMovementReview(value.movementReview)))
     );

@@ -16,9 +16,9 @@ vi.mock('../../src/platform/gradebook-year-provider', () => ({
 vi.mock('../../src/features/gradebook/import/import-panel', () => ({
   NotesImportPanel: () => null,
 }));
-vi.mock('../../src/features/gradebook/audit-workspace/gradebook-audit-surface', () => {
+vi.mock('../../src/features/gradebook/audit-workspace/relational-current-audit-page-v2', () => {
   loaded.add('audit');
-  return { GradebookAuditSurface: () => null };
+  return { RelationalCurrentAuditPageV2: () => null };
 });
 vi.mock('../../src/features/gradebook/onedrive-sync/onedrive-sync-page-v1', () => {
   loaded.add('onedrive');
@@ -28,9 +28,9 @@ vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2
   loaded.add('performance');
   return { RelationalPerformancePageV2: () => null };
 });
-vi.mock('../../src/platform/gradebook-council-surface', () => {
+vi.mock('../../src/features/gradebook/council/relational-council-page-v3', () => {
   loaded.add('council');
-  return { GradebookCouncilSurface: () => null };
+  return { RelationalCouncilPageV3: () => null };
 });
 vi.mock('../../src/features/gradebook/settings/gradebook-settings-page-v1', () => {
   loaded.add('settings');

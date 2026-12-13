@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { seal } from '../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../server/auth/session';
 import type { RuntimeEnv } from '../../server/env';
 import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
 import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
@@ -19,7 +17,7 @@ import type {
   RelationalCouncilStudentV3,
   RelationalCouncilWorkspaceV3,
 } from '../../shared/gradebook-contracts/council/relational-council-v3';
-import { testEnv } from '../fixtures';
+import { adminSessionCookieV1, testEnv } from '../fixtures';
 
 /*
  * "Limpar votação" of one student after the result is shown and before it is, then a new vote
@@ -58,17 +56,12 @@ const workspaceOf = (student: RelationalCouncilStudentV3): RelationalCouncilWork
 
 async function sitting() {
   const env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
-  const session = `${SESSION_COOKIE}=${await seal(
-    {
-      oid: '00000000-0000-4000-8000-000000000001',
-      name: 'Coordenação sintética',
-      username: 'coordenacao@example.test',
-      roles: ['ADMINISTRADOR'],
-      exp: Math.floor(Date.now() / 1000) + 600,
-    },
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  )}`;
+  const session = await adminSessionCookieV1({
+    oid: '00000000-0000-4000-8000-000000000001',
+    name: 'Coordenação sintética',
+    username: 'coordenacao@example.test',
+    roles: ['ADMINISTRADOR'],
+  });
   const call = async (path: string, body?: unknown, cookie = session) =>
     (await handleCouncilLiveRequestV1(
       new Request(`${ORIGIN}${path}`, {

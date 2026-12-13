@@ -216,10 +216,6 @@ it('reads bounded aggregates through private Workerd RPC, restricted role and a 
       livePending: 2,
       liveRetrying: 1,
       liveBacklog: true,
-      backlog: false,
-      exhausted: false,
-      publicationDue: 0,
-      oldestPublicationDueMs: 0,
     },
   });
   expect(result.maintenance!.oldestLiveDueMs).toBeGreaterThanOrEqual(360_000);

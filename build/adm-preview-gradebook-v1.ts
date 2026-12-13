@@ -194,12 +194,10 @@ async function buildDatabase(
 async function createBackend(server: ViteDevServer) {
   const { PGlite } = await import('@electric-sql/pglite');
   const load = (file: string) => server.ssrLoadModule(file) as Promise<Record<string, unknown>>;
-  const [schema, postgres, fixtures, sealed, session] = await Promise.all([
+  const [schema, postgres, fixtures] = await Promise.all([
     load('/server/gradebook/recovery/current-gradebook-schema-v1.ts'),
     load('/server/gradebook/persistence/postgres/postgres-database-v1.ts'),
     load('/tests/fixtures.ts'),
-    load('/server/auth/sealed.ts'),
-    load('/server/auth/session.ts'),
   ]);
   const plan = schema.GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 as readonly string[];
   const folder = path.join(STORE, storeKey(plan));
@@ -248,12 +246,12 @@ async function createBackend(server: ViteDevServer) {
     end: async () => undefined,
   });
   const testEnv = fixtures.testEnv as Record<string, string>;
-  const seal = sealed.seal as (
-    value: unknown,
-    secret: string,
-    purpose: 'admin-session',
-  ) => Promise<string>;
-  const cookieName = session.SESSION_COOKIE as string;
+  const adminSessionCookie = fixtures.adminSessionCookieV1 as (identity: {
+    oid: string;
+    name: string;
+    username: string;
+    roles: ['ADMINISTRADOR'];
+  }) => Promise<string>;
   const routes = await Promise.all(
     ROUTES.map(
       async ([file, name]) => (await load(`/server/gradebook/http/${file}.ts`))[name] as Handler,
@@ -313,17 +311,12 @@ async function createBackend(server: ViteDevServer) {
       /** The page's own cookies (a phone's seat in the Conselho ao vivo). */
       cookies = '',
     ) {
-      const cookie = await seal(
-        {
-          oid: ACTOR,
-          name: 'Preview Local',
-          username: 'preview@example.invalid',
-          roles: ['ADMINISTRADOR'],
-          exp: Math.floor(Date.now() / 1000) + 600,
-        },
-        testEnv.SESSION_SECRET ?? '',
-        'admin-session',
-      );
+      const cookie = await adminSessionCookie({
+        oid: ACTOR,
+        name: 'Preview Local',
+        username: 'preview@example.invalid',
+        roles: ['ADMINISTRADOR'],
+      });
       const origin = testEnv.OFFICIAL_ORIGIN ?? '';
       const request = () =>
         new Request(origin + pathname + search, {
@@ -331,7 +324,7 @@ async function createBackend(server: ViteDevServer) {
           headers: {
             Origin: origin,
             'Content-Type': 'application/json',
-            Cookie: [`${cookieName}=${cookie}`, cookies].filter(Boolean).join('; '),
+            Cookie: [cookie, cookies].filter(Boolean).join('; '),
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });

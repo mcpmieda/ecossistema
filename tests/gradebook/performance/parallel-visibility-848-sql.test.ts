@@ -7,7 +7,7 @@ import {
   type GradebookPostgresDatabaseV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
-import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
@@ -136,15 +136,16 @@ it.each([1, 2, 3, 4, 6])(
 );
 
 it('keeps unrecorded dispensed cells neutral and exposes a numeric exception without changing storage', async () => {
-  const response = await createPerformanceAnalysisV3(database).execute({
+  const dashboard = await createPerformanceDashboardV5(database).execute({
     ...scope,
-    transportVersion: 3,
-    operation: 'analysis',
+    transportVersion: 5,
+    operation: 'dashboard',
     lens: 'assessments',
     offerId: 848001,
     statuses: [null],
   });
-  if (response.state !== 'ready') throw new Error('expected-analysis');
+  if (dashboard.state !== 'ready') throw new Error('expected-analysis');
+  const response = dashboard.view;
   const index = response.columns.findIndex((item) => item.slot === 3);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(response.rows[0]!.values[index]).toMatchObject({ notDone: true, state: 'not-recorded' });

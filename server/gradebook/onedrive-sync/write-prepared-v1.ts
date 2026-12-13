@@ -20,6 +20,7 @@ import type {
   GradebookPostgresDatabaseV1,
   GradebookPostgresReadPortV1,
 } from '../persistence/postgres/postgres-database-v1';
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import { boundAuditItemV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
 import {
@@ -143,13 +144,7 @@ const REJECTED_STATES_V1 = new Set<GradebookImportPersistenceResponseV9['state']
 
 /** A short, stable fingerprint of a JSON value (what was written last, never the value itself). */
 async function fingerprintV1(value: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(JSON.stringify(value)),
-  );
-  return Array.from(new Uint8Array(digest, 0, 16), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
+  return (await sha256HexV1(JSON.stringify(value))).slice(0, 32);
 }
 
 /** Lock wait, deadlock and serialization failures: another write of the same year is running. */

@@ -17,6 +17,7 @@ import {
   type PhotoPreviewApprovalV1,
 } from '../../shared/student-photos/preview-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
+import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import {
   assertPhotoByteBudgetV1 as assertBudget,
   PhotoWriteCoordinatorV1,
@@ -76,10 +77,7 @@ async function metadata(
 ): Promise<PhotoVariantMetadataV1> {
   const copy = new Uint8Array(bytes);
   try {
-    const sha256 = Array.from(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', copy.buffer)),
-      (byte) => byte.toString(16).padStart(2, '0'),
-    ).join('');
+    const sha256 = await sha256HexV1(copy);
     return photoVariantMetadataV1.parse({ sha256, byteSize: bytes.length, width, height });
   } finally {
     copy.fill(0);

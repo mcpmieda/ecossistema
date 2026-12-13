@@ -41,6 +41,12 @@ const SCHOOL_DATE_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
   minute: 'numeric',
   second: 'numeric',
 });
+const SCHOOL_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
+  timeZone: SCHOOL_TIME_ZONE_V1,
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
 const SCHOOL_SHORT_DATE_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
@@ -80,6 +86,11 @@ function dateTextV1(format: Intl.DateTimeFormat, value: string | number | Date):
 /** Same text as `new Date(value).toLocaleString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 })`. */
 export function schoolDateTimeTextV1(value: string | number | Date): string {
   return dateTextV1(SCHOOL_DATE_TIME_V1, value);
+}
+
+/** Same text as `new Date(value).toLocaleTimeString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 })`. */
+export function schoolTimeTextV1(value: string | number | Date): string {
+  return dateTextV1(SCHOOL_TIME_V1, value);
 }
 
 /** Same text as `new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: SCHOOL_TIME_ZONE_V1 })`. */

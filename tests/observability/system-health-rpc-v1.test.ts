@@ -48,10 +48,6 @@ const healthy: Awaited<ReturnType<typeof portalMaintenanceHealthV1>> = {
   oldestLiveDueMs: 0,
   waitingConnections: 0,
   oldestWaitingQueryMs: 0,
-  backlog: false,
-  exhausted: false,
-  publicationDue: 0,
-  oldestPublicationDueMs: 0,
 };
 beforeEach(() => vi.resetAllMocks());
 // Every monitoring RPC checks the same private authority before keys, cache or SQL.

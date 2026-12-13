@@ -237,4 +237,32 @@ describe('materialização multi-ano e reprovado pelo regimento', () => {
       ],
     });
   });
+
+  it('marca as recusas que a Relação resolve, e só elas', async () => {
+    const importService = createGradebookImportService(database);
+    const base = notes2025();
+    const offer = base.ofertas[0]!;
+    const [first, second, third] = offer.trimestres;
+    const absent = (term: typeof first) => ({
+      ...term,
+      alunos: [[2, [2_000, 2_000, 4_000], 8_000]] as const,
+    });
+    const waiting: GradebookNotesImportRequestV9[] = [
+      { ...base, ano: 2024 },
+      { ...base, ofertas: [{ ...offer, turmaCodigo: 'T99' }] },
+      {
+        ...base,
+        ofertas: [{ ...offer, trimestres: [absent(first), absent(second), absent(third)] }],
+      },
+    ];
+    for (const request of waiting) {
+      await expect(importService.execute(request)).resolves.toMatchObject({
+        state: 'blocked',
+        waitsFor: 'relation',
+      });
+    }
+    const other = await importService.execute({ ...base, ofertas: [offer, offer] });
+    expect(other).toMatchObject({ state: 'blocked' });
+    expect(other).not.toHaveProperty('waitsFor');
+  });
 });

@@ -144,8 +144,6 @@ const ANNUAL_SITUATION_LABELS_V1: Record<
   { label: string; tone: ToneV1 }
 > = {
   'in-recovery': { label: 'Em recuperação final', tone: 'danger' },
-  // Not emitted any more; older payloads read as EM RECUPERAÇÃO.
-  'awaiting-council': { label: 'Em recuperação final', tone: 'danger' },
   'approved-direct': { label: 'Aprovado direto', tone: 'success' },
   'approved-after-recovery': { label: 'Aprovado pela recuperação', tone: 'success' },
   'approved-special': { label: 'Aprovado', tone: 'success' },
@@ -204,7 +202,7 @@ const SUBJECT_CHIPS_V1: Partial<
 };
 /** EM RECUPERAÇÃO: the year is still open, so its subjects have no year summary to open. */
 const inRecoveryV1 = (profile: SelfResponseV1['profile']) =>
-  profile.annualSituation === 'in-recovery' || profile.annualSituation === 'awaiting-council';
+  profile.annualSituation === 'in-recovery';
 function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
   return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
@@ -436,10 +434,7 @@ function FinalResultCardV1({
   data,
   subjects,
 }: Readonly<{ data: SelfResponseV1; subjects: readonly SubjectV1[] }>) {
-  const situation =
-    data.profile.annualSituation === 'awaiting-council'
-      ? 'in-recovery'
-      : data.profile.annualSituation;
+  const situation = data.profile.annualSituation;
   let finalResult;
   if (situation) {
     finalResult = ANNUAL_SITUATION_LABELS_V1[situation];

@@ -178,7 +178,6 @@ beforeEach(() => {
           period: body.period as 1 | 2 | 3 | 'annual',
         }),
       );
-    if (body.operation === 'analysis') return reply(analysisFixture(body));
     if (body.operation === 'dashboard') return reply(dashboardFixture(body));
     if (body.operation === 'matrix')
       return reply({ ...matrix, period: body.period, mode: body.mode });
@@ -444,7 +443,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(requests.filter((value) => value.operation === 'bootstrap')).toHaveLength(1);
     expect(
       requests.filter((value) =>
-        ['classes', 'matrix', 'analysis', 'dashboard'].includes(String(value.operation)),
+        ['classes', 'matrix', 'dashboard'].includes(String(value.operation)),
       ),
     ).toHaveLength(0);
     // The year is chosen in the settings of the Centro; Importation does not depend on it and
@@ -482,7 +481,6 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(host.querySelectorAll('select[aria-label="Ano letivo do Banco"]')).toHaveLength(0);
     await click(student.name);
     expect(document.body.textContent).not.toContain('Conselho anterior');
-    expect(document.body.textContent).not.toContain('Ver cadastro nas Centrais');
     expect(requests.filter((value) => value.operation === 'dashboard')).toHaveLength(1);
     expect(requests.filter((value) => value.operation === 'student-detail')).toHaveLength(1);
     await closeDetail();
@@ -1104,6 +1102,8 @@ describe('V6 HeroUI perspectives and background reading', () => {
       year: 2026,
       classId: 10,
       period: 1,
+      includeLearning: true,
+      includeStudentDimensions: true,
     } as const;
     const controller = new AbortController();
     expect(await requestPerformanceAnalyticsV6(query, controller.signal)).toMatchObject({

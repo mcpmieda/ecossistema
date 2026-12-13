@@ -23,10 +23,10 @@ export const sessionSchema = z
     name: z.string().min(1).max(200),
     username: z.string().max(320).optional(),
     roles: z.array(z.enum(['ADMINISTRADOR', 'PROFESSOR', 'ALUNO', 'APOIO', 'VISITANTE'])),
-    authenticatedAt: z.number().int().positive().optional(),
-    durationHours: z.number().int().refine(isSessionDurationHours).optional(),
-    /** Session id, recorded by "Sair" so a copy of the cookie stops working (older cookies have none). */
-    sid: z.string().regex(SESSION_ID_PATTERN_V1).optional(),
+    authenticatedAt: z.number().int().positive(),
+    durationHours: z.number().int().refine(isSessionDurationHours),
+    /** Session id, recorded by "Sair" so a copy of the cookie stops working. */
+    sid: z.string().regex(SESSION_ID_PATTERN_V1),
     exp: z.number().int().positive(),
   })
   .strict();
@@ -65,8 +65,7 @@ export function reconfigureApplicationSession(
   durationHours: SessionDurationHours,
   now = Math.floor(Date.now() / 1000),
 ): Session | null {
-  const authenticatedAt = session.authenticatedAt ?? now;
-  const updated = createApplicationSession(session, durationHours, authenticatedAt);
+  const updated = createApplicationSession(session, durationHours, session.authenticatedAt);
   return updated.exp > now ? updated : null;
 }
 
@@ -108,7 +107,7 @@ export async function readSession(request: Request, env: RuntimeEnv): Promise<Se
   if (!session) return null;
   const exp = session.exp;
   if (exp <= Math.floor(Date.now() / 1000)) return null;
-  if (session.sid !== undefined && (await isSessionRevokedV1(env, session.sid, exp))) return null;
+  if (await isSessionRevokedV1(env, session.sid, exp)) return null;
   // Past its first hours, a session lasts only while Entra still vouches for the person.
   if (!(await isVouchedByDirectoryV1(env, session))) return null;
   // The administrator has every area; anyone else gets what was opened to them.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Surface } from '@heroui/react';
+import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import type {
   ReconciliationResponseV1,
   ReconciliationRequestV1,
@@ -115,7 +116,7 @@ export function PreparedReportV1({
       <p className="text-sm">
         {prepared.counts.linked} conciliados · {prepared.counts.pending} pendentes
       </p>
-      <p className="text-sm">Prazo: {new Date(prepared.expiresAt).toLocaleString('pt-BR')}</p>
+      <p className="text-sm">Prazo: {schoolDateTimeTextV1(prepared.expiresAt)}</p>
       {prepared.differences.length > 0 ? (
         <ul className="list-inside list-disc space-y-1 text-sm">
           {prepared.differences.map((item) => (

@@ -16,9 +16,7 @@ import {
   workspaceResponseMatchesRequestV2,
   type OperationalWorkspaceRequestV2,
 } from '../../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { seal } from '../../../server/auth/sealed';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
 type Row = Record<string, unknown>;
@@ -123,18 +121,15 @@ async function http(
 ) {
   const headers = new Headers({ Origin: origin, 'Content-Type': 'application/json' });
   if (role) {
-    const cookie = await seal(
-      {
+    headers.set(
+      'Cookie',
+      await adminSessionCookieV1({
         oid: '11111111-1111-4111-8111-111111111111',
         name: 'Synthetic',
         username: 'synthetic@example.test',
         roles: [role],
-        exp: Math.floor(Date.now() / 1000) + 600,
-      },
-      testEnv.SESSION_SECRET,
-      'admin-session',
+      }),
     );
-    headers.set('Cookie', `${SESSION_COOKIE}=${cookie}`);
   }
   const env: RuntimeEnv = {
     ...testEnv,

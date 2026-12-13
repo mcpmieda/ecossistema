@@ -10,7 +10,7 @@ A classificação canônica de versões `CURRENT / COMPATIBILITY / REMOVIDO` est
 
 ## Desempenho analítico #815
 
-Transporte V6 aditivo, cinco perspectivas descritivas sobre a mesma projeção relacional e PDF docente disponível em Desempenho. V1–V5, autoridade, núcleo acadêmico e schema preservados. A extensão `includeLearning: true` da Visão geral (#831) é opt-in; clientes que não a pedem recebem a forma anterior.
+Transporte V6 aditivo, cinco perspectivas descritivas sobre a mesma projeção relacional e PDF docente disponível em Desempenho. V1–V5, autoridade, núcleo acadêmico e schema preservados. O pedido V6 sempre traz `includeLearning: true` e `includeStudentDimensions: true`, e a resposta sempre traz `learning` (#831) com as dimensões por aluno; o pedido sem as duas é inválido (auditoria 2026-11-25, ENX-232).
 
 Leitura dos indicadores (decisão D16 de 29/11/2026: ressalvas e detalhes de cálculo saem das telas e ficam aqui):
 

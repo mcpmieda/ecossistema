@@ -20,7 +20,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 describe('Performance HTTP dispatch', () => {
-  it('mantém dispatch explícito e gate fail-closed para os transportes V2, V3, V5 e V6', async () => {
+  it('mantém dispatch explícito e gate fail-closed para os transportes V2, V5 e V6', async () => {
     const route = handler();
     const down = () => Promise.reject(new Error('synthetic-database-down'));
     const unavailableDatabase = {
@@ -29,17 +29,6 @@ describe('Performance HTTP dispatch', () => {
     } as RuntimeEnv;
     const validCurrentRequests = [
       { transportVersion: 2, operation: 'classes', year: 2026, offset: 0, limit: 100 },
-      {
-        transportVersion: 3,
-        operation: 'analysis',
-        year: 2026,
-        classId: 10,
-        period: 1,
-        mode: 'regular',
-        statuses: [null, 7],
-        lens: 'result',
-        offerId: null,
-      },
       {
         transportVersion: 5,
         operation: 'dashboard',
@@ -57,6 +46,8 @@ describe('Performance HTTP dispatch', () => {
         year: 2026,
         classId: 10,
         period: 1,
+        includeLearning: true,
+        includeStudentDimensions: true,
       },
     ] as const;
 
@@ -71,7 +62,7 @@ describe('Performance HTTP dispatch', () => {
       }
     }
 
-    for (const transportVersion of [2, 3, 5, 6] as const) {
+    for (const transportVersion of [2, 5, 6] as const) {
       const response = await route(request({ transportVersion }), unavailableDatabase);
       expect(response?.status).toBe(400);
       expect(await json(response as Response)).toEqual({
@@ -80,8 +71,10 @@ describe('Performance HTTP dispatch', () => {
       });
     }
 
-    const retired = await route(request({ transportVersion: 4 }), unavailableDatabase);
-    expect(retired?.status).toBe(410);
-    expect(await json(retired as Response)).toEqual({ state: 'retired' });
+    for (const transportVersion of [1, 3, 4]) {
+      const retired = await route(request({ transportVersion }), unavailableDatabase);
+      expect(retired?.status).toBe(410);
+      expect(await json(retired as Response)).toEqual({ state: 'retired' });
+    }
   });
 });

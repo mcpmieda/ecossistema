@@ -8,8 +8,8 @@ const fixture = vi.hoisted(() => ({
   error: new Error('synthetic render error'),
   allowNavigation: vi.fn(() => false),
 }));
-vi.mock('../../src/platform/gradebook-workspace-page', () => ({
-  GradebookWorkspacePage: () => {
+vi.mock('../../src/platform/gradebook-workspace-shell', () => ({
+  GradebookWorkspaceShell: () => {
     throw fixture.error;
   },
 }));

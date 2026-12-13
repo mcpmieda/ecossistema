@@ -88,7 +88,7 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
 };
 
 function problem(code: string): readonly [string, string | null] {
-  return PROBLEMS[code] ?? [code, null];
+  return (Object.hasOwn(PROBLEMS, code) ? PROBLEMS[code] : undefined) ?? [code, null];
 }
 
 function where(value: Finding): string {

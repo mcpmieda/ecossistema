@@ -1,3 +1,311 @@
+.performance-bar {
+  position: relative;
+  min-height: 3px;
+  border: 0;
+  cursor: pointer;
+  transition:
+    filter 140ms ease,
+    transform 140ms var(--platform-ease);
+  transform-origin: bottom;
+  border-radius: 999px 999px 0.3rem 0.3rem;
+  width: min(42%, 1.3rem);
+  animation: performance-bar-rise 420ms var(--platform-ease) both;
+}
+
+.performance-bar > span {
+  position: absolute;
+  left: 50%;
+  color: var(--foreground);
+  font-weight: 650;
+  transform: translateX(-50%);
+  animation: performance-fade-in 300ms ease 260ms both;
+  top: auto;
+  bottom: calc(100% + 0.2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.62rem;
+}
+
+.performance-donut {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  justify-self: center;
+  border-radius: 50%;
+  animation: performance-donut-reveal 520ms var(--platform-ease) both;
+  --performance-empty: color-mix(in oklab, var(--separator) 55%, transparent);
+  width: 10rem;
+  box-shadow: none;
+}
+
+.performance-donut__center strong {
+  line-height: 1.3rem;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.performance-panorama__item {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  animation: performance-fade-in 320ms ease both;
+  font-size: 0.6875rem;
+  border: 0;
+  border-radius: 0.55rem;
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+  gap: 0.55rem;
+  padding: 0.4rem 0.6rem;
+}
+.performance-panorama__item:hover,
+.performance-panorama__item[aria-pressed='true'] {
+  border: 0;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+/* A line of the matrix is as low as its mark, with a little air: more students on screen. The
+   padding is set here: the compact tables' rule in styles.css is outside the layers, so it wins over the
+   cell's own utility class. */
+.performance-grid .performance-grid__cell {
+  height: 1.75rem;
+  padding-block: 0.125rem;
+  line-height: 1rem;
+  vertical-align: middle;
+}
+
+.performance-grid-pin {
+  position: fixed;
+  z-index: 15;
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+  /* Solid: a blur here would be redone on every frame while the table scrolls under it. */
+  background: var(--default);
+  box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.55);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  pointer-events: none;
+  animation: performance-grid-pin-in 160ms ease-out;
+}
+
+@keyframes performance-grid-pin-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .performance-grid-pin {
+    animation: none;
+  }
+}
+
+.performance-lens-tabs > .tabs__list-container,
+.performance-lens-tabs .tabs__list {
+  height: 2.5rem;
+}
+
+@keyframes performance-donut-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+.performance-matrix-filters > .button {
+  width: 1.6rem;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+}
+
+.performance-detail-close.close-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.performance-period-tabs .tabs__tab {
+  min-width: 3.4rem;
+  font-size: 0.8rem;
+  height: 1.75rem;
+}
+/* Classes: light chips with their label, joined to the header above. */
+.performance-workspace > .school-class-tabs {
+  gap: 0;
+}
+.performance-workspace > .school-class-tabs > .tabs__list-container {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.1rem 0.6rem;
+  border-inline: var(--performance-card-border);
+  background: var(--surface);
+}
+
+/* Perspectives: underlined tabs closing the card. */
+.performance-workspace .performance-perspectives.tabs__list-container {
+  width: 100%;
+  padding: 0 1.1rem;
+  border: var(--performance-card-border);
+  border-radius: 0 0 var(--radius-3xl) var(--radius-3xl);
+  background: var(--surface);
+}
+.performance-perspectives .tabs__list {
+  height: 2.6rem;
+  gap: 1.25rem;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.performance-perspectives .tabs__tab {
+  height: 2.6rem;
+  padding-inline: 0.1rem;
+  color: var(--muted);
+}
+
+.performance-perspectives .tabs__indicator {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.performance-notes-bar > .tabs__list-container .tabs__tab {
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.performance-donut__center span {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.performance-panorama__item > strong {
+  font-variant-numeric: tabular-nums;
+  min-width: 1.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+@keyframes performance-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes performance-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Phones: the service menu shows when there is more to the side. */
+@media (max-width: 640px) {
+  .performance-matrix-filters .filter-tags-v1--inline .tag {
+    flex: none;
+  }
+}
+@media (max-width: 640px) {
+  .performance-head > .performance-period-tabs {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 640px) {
+  /* Room between the grades table and the drawer's scrollbar, so the corner is not cut. */
+  .drawer__body:has(.performance-detail-table) {
+    padding-inline: 0.25rem 0.75rem;
+    scrollbar-width: thin;
+  }
+}
+.performance-delta[data-change='none'] {
+  padding: 0.05rem 0.3rem;
+  background: color-mix(in oklab, var(--muted) 14%, transparent);
+  color: var(--muted);
+}
+
+/* Up is blue, down is red, whatever bar it sits on. */
+.performance-delta[data-change='up'] {
+  background: color-mix(in oklab, var(--performance-above) 14%, transparent);
+  color: var(--performance-above);
+}
+.performance-delta[data-change='down'] {
+  background: color-mix(in oklab, var(--performance-below) 14%, transparent);
+  color: var(--performance-below);
+}
+
+.performance-widget--detail .performance-bars__detail {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.performance-widget--detail .performance-bars__student-group {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.performance-bars__detail-title > h4 {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The count reads in dark red below the minimum, dark blue at or above. */
+.performance-bars__detail-title > .chip {
+  color: #9f1239;
+  font-weight: 600;
+}
+
+.performance-panorama__item:nth-child(even) {
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+
+.performance-ranking__open:hover {
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
+}
+
+.performance-ranking__open strong {
+  font-size: 0.78rem;
+}
+.performance-ranking__open small {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
 .performance-panorama__item:focus-visible,
 .performance-bar:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 72%, transparent);
@@ -877,6 +1185,13 @@
   .performance-panorama__item {
     animation: none;
   }
+  /* The same stop the class tabs give everything inside them, which these rules come after. */
+  .performance-bar {
+    transition-duration: 0ms;
+  }
+  .performance-donut {
+    animation-duration: 0ms;
+  }
 }
 
 .performance-widget__header h3 {
@@ -1336,18 +1651,6 @@
   align-content: center;
   gap: 1.5rem;
   margin-top: 0.5rem;
-}
-
-.performance-widget--panorama .performance-donut {
-  width: 10rem;
-}
-
-.performance-widget--panorama .performance-donut__center strong {
-  font-size: 1.55rem;
-}
-
-.performance-widget--panorama .performance-donut__center span {
-  font-size: 0.72rem;
 }
 
 /* A wide page: every choice in a panel at the right that stays in sight as the page goes down,

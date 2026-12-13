@@ -3,9 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { seal } from '../../../server/auth/sealed';
 import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 
 // Compile real Pages middleware + representative real handlers; no photo codec or database fixture.
 const directory = resolve('node_modules/.cache/admin-rate-limit-pages-1249');
@@ -98,16 +97,11 @@ afterAll(async () => {
   await runtime?.dispose();
 });
 async function cookie(actor: string) {
-  return `${SESSION_COOKIE}=${await seal(
-    {
-      oid: actor,
-      name: 'Synthetic',
-      roles: ['ADMINISTRADOR'],
-      exp: Math.floor(Date.now() / 1000) + 60,
-    },
-    testEnv.SESSION_SECRET,
-    'admin-session',
-  )}`;
+  return await adminSessionCookieV1({
+    oid: actor,
+    name: 'Synthetic',
+    roles: ['ADMINISTRADOR'],
+  });
 }
 function fetchPages(path: string, init: RequestInit = {}) {
   return caller.fetch('http://synthetic.invalid/', {

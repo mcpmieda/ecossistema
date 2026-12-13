@@ -119,9 +119,6 @@ export interface PortalTransactionV1 {
     closedAt: string,
   ): Promise<{ studentId: number; version: number }>;
 }
-export interface PersistencePortV1 {
-  transaction<T>(operation: (tx: PortalTransactionV1) => Promise<T>): Promise<T>;
-}
 export interface EffectivePolicyPortV1 {
   read(scope: ScopeV1): Promise<EffectiveSettingsV1>;
 }

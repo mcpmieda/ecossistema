@@ -165,15 +165,11 @@ function relationWarningsV1(
   return 'warnings' in response ? (response.warnings ?? []) : [];
 }
 
-/**
- * The server refusals a Relação resolves: year, class or student missing from the Relação.
- * shortcut: reads the word 'Relação' in the refusal text of relational-import-writer.ts; a
- * structured marker needs a [BN][CONTRATO] change to the V9 response.
- */
+/** The server refusals a Relação resolves: year, class or student missing from the Relação. */
 const waitsForRelationV1 = (state: ImportPersistenceStateV9 | undefined) =>
   state?.state === 'completed' &&
   state.response.state === 'blocked' &&
-  state.response.reason.includes('Relação');
+  state.response.waitsFor === 'relation';
 
 const savedV1 = (state: ImportPersistenceStateV9 | undefined) =>
   state?.state === 'completed' &&

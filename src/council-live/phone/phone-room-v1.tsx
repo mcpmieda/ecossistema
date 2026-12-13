@@ -2,6 +2,7 @@ import './phone-room-v1.css';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Chip } from '@heroui/react';
 import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
 
 /*
  * The waiting room drawn: the coordinator at the desk with the notebook and the projector, the
@@ -291,7 +292,11 @@ function SparkleV1({ slot }: { readonly slot: number }) {
 /** The scenery: wall, floor, lamps, door, window, plant, the whiteboard with the projection and
  * the coordinator's desk. */
 function SceneryV1({ year, door }: { readonly year: number | null; readonly door: number }) {
-  const today = new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+  const today = new Date().toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: SCHOOL_TIME_ZONE_V1,
+  });
   return (
     <>
       <defs>

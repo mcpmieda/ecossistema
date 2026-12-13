@@ -94,14 +94,10 @@ export const performanceAnalyticsRequestSchemaV6 = performanceMatrixRequestSchem
   .extend({
     transportVersion: z.literal(6),
     operation: z.literal('analytics'),
-    // Opt-in preserves the strict response accepted by already-open older browser clients.
-    includeLearning: z.literal(true).optional(),
-    includeStudentDimensions: z.literal(true).optional(),
+    includeLearning: z.literal(true),
+    includeStudentDimensions: z.literal(true),
   })
-  .strict()
-  .refine((value) => !value.includeStudentDimensions || value.includeLearning === true, {
-    message: 'student dimensions require learning evidence',
-  });
+  .strict();
 export type PerformanceAnalyticsRequestV6 = z.infer<typeof performanceAnalyticsRequestSchemaV6>;
 
 const dimension = z
@@ -193,7 +189,7 @@ const ready = z
     students: z.array(student).max(150),
     components: z.array(component).max(40),
     teachers: z.array(teacher).max(40),
-    learning: performanceLearningSchemaV1.optional(),
+    learning: performanceLearningSchemaV1,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -261,30 +257,27 @@ const ready = z
       )
     )
       fail();
-    if (value.learning) {
-      const learning = value.learning;
-      const instrumentKeys = new Set(
-        value.components.flatMap((item) => item.instruments.map((entry) => entry.key)),
-      );
-      if (
-        learning.students.length !== studentIds.length ||
-        learning.students.some(
-          (item, index) =>
-            item.studentId !== studentIds[index] ||
-            (item.dimensions !== undefined &&
-              item.dimensions.components !== value.students[index]?.summary.dimensionGap.n) ||
-            item.recurring.some(
-              (entry) =>
-                !offerIds.includes(entry.offerId) ||
-                [...entry.instrumentTerms, ...entry.consecutiveTerms].some(
-                  (term) => value.period !== 'annual' && term !== value.period,
-                ),
-            ),
-        ) ||
-        learning.activitiesToReview.some((key) => !instrumentKeys.has(key))
-      )
-        fail();
-    }
+    const learning = value.learning;
+    const instrumentKeys = new Set(
+      value.components.flatMap((item) => item.instruments.map((entry) => entry.key)),
+    );
+    if (
+      learning.students.length !== studentIds.length ||
+      learning.students.some(
+        (item, index) =>
+          item.studentId !== studentIds[index] ||
+          item.dimensions.components !== value.students[index]?.summary.dimensionGap.n ||
+          item.recurring.some(
+            (entry) =>
+              !offerIds.includes(entry.offerId) ||
+              [...entry.instrumentTerms, ...entry.consecutiveTerms].some(
+                (term) => value.period !== 'annual' && term !== value.period,
+              ),
+          ),
+      ) ||
+      learning.activitiesToReview.some((key) => !instrumentKeys.has(key))
+    )
+      fail();
   });
 const failure = performanceFailureSchemaV2.extend({ transportVersion: z.literal(6) }).strict();
 export const performanceAnalyticsResponseSchemaV6 = z.union([ready, failure]);
@@ -298,9 +291,6 @@ export function performanceAnalyticsMatchesV6(
     response.state !== 'ready' ||
     (response.context.year === request.year &&
       response.classGroup.id === request.classId &&
-      response.period === request.period &&
-      (!request.includeLearning || response.learning?.version === 1) &&
-      (!request.includeStudentDimensions ||
-        response.learning?.students.every((student) => student.dimensions !== undefined) === true))
+      response.period === request.period)
   );
 }

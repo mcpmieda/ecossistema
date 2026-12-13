@@ -14,7 +14,6 @@ export type RuntimeSecrets = {
 
 export type RuntimeEnv = Omit<
   Cloudflare.Env,
-  | 'GRADEBOOK_PRODUCTION_ENABLED'
   | 'GRADEBOOK_STORAGE_PROVIDER'
   | 'OFFICIAL_ORIGIN'
   | 'PROD_DB'
@@ -27,8 +26,6 @@ export type RuntimeEnv = Omit<
   RuntimeSecrets & {
     OFFICIAL_ORIGIN: string;
     RUNTIME_ENVIRONMENT?: RuntimeEnvironment;
-    /** Read only by the Conselho route, until PR #1559 lands; no other route is gated by it. */
-    GRADEBOOK_PRODUCTION_ENABLED?: 'true' | 'false';
     GRADEBOOK_STORAGE_PROVIDER?: 'd1' | 'postgres';
     GRADEBOOK_DATABASE?: unknown;
     PROD_DB?: unknown;
@@ -69,7 +66,6 @@ const envSchema = z
     GRAPH_CREDENTIAL_B: z.string().min(256).optional(),
     PHOTO_STORAGE_SERVICE_KEY: z.string().min(40).optional(),
     SESSION_SECRET: z.string().min(43),
-    GRADEBOOK_PRODUCTION_ENABLED: z.enum(['true', 'false']).optional(),
     GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),
     GRADEBOOK_DATABASE: z.unknown().optional(),
     PROD_DB: z.unknown().optional(),

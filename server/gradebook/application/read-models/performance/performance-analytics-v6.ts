@@ -386,8 +386,6 @@ function instrumentSummaries(
 export function buildPerformanceAnalyticsV6(
   matrix: PerformanceMatrixV2,
   projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
-  includeLearning = true,
-  includeStudentDimensions = true,
 ): PerformanceAnalyticsV6 {
   const period = matrix.period;
   const dimensionRequest = {
@@ -492,7 +490,7 @@ export function buildPerformanceAnalyticsV6(
     own.push(pair);
     students.set(pair.studentId, own);
   }
-  const result: PerformanceAnalyticsV6 = {
+  const result: Omit<PerformanceAnalyticsV6, 'learning'> = {
     transportVersion: 6,
     operation: 'analytics',
     state: 'ready',
@@ -545,12 +543,7 @@ export function buildPerformanceAnalyticsV6(
       };
     }),
   };
-  return includeLearning
-    ? {
-        ...result,
-        learning: buildPerformanceLearningV1(result, projections, includeStudentDimensions),
-      }
-    : result;
+  return { ...result, learning: buildPerformanceLearningV1(result, projections) };
 }
 
 export function createPerformanceAnalyticsV6(database: GradebookPostgresWritePortV1) {
@@ -561,21 +554,22 @@ export function createPerformanceAnalyticsV6(database: GradebookPostgresWritePor
       const db = transactionalDatabaseV1(database);
       if (!db) return { transportVersion: 6, state: 'unavailable' };
       const request: PerformanceAnalyticsRequestV6 = parsed.data;
-      const { includeLearning, includeStudentDimensions, ...matrixRequest } = request;
       return db.transaction(async (tx) => {
         await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
         let projections: ReadonlyMap<number, readonly PerformanceProjectionV2[]> = new Map();
         const matrix = await readRelationalPerformanceV2(
           tx,
           {
-            ...matrixRequest,
             transportVersion: 2,
             operation: 'matrix',
+            year: request.year,
+            classId: request.classId,
+            period: request.period,
             mode: 'regular',
             statuses: [null, 7],
           },
           {
-            includeInstrumentDescriptions: includeLearning === true,
+            includeInstrumentDescriptions: true,
             collect: (values) => {
               projections = values;
             },
@@ -584,12 +578,7 @@ export function createPerformanceAnalyticsV6(database: GradebookPostgresWritePor
         if (matrix.state !== 'ready') return { transportVersion: 6, state: matrix.state } as const;
         if (matrix.operation !== 'matrix') throw new Error('unexpected-analytics-operation');
         return performanceAnalyticsResponseSchemaV6.parse(
-          buildPerformanceAnalyticsV6(
-            matrix,
-            projections,
-            includeLearning === true,
-            includeStudentDimensions === true,
-          ),
+          buildPerformanceAnalyticsV6(matrix, projections),
         );
       });
     },

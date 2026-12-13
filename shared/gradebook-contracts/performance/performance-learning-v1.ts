@@ -17,8 +17,7 @@ const participation = z
     unscaled: count,
   })
   .strict();
-/** Original quantitative and qualitative percentages over exactly the same components.
- * Optional on the wire for already-open clients; only returned on explicit request. */
+/** Original quantitative and qualitative percentages over exactly the same components. */
 const studentDimensions = z
   .object({
     quantitativePercent: z.number().finite().nonnegative().nullable(),
@@ -58,7 +57,7 @@ export const performanceLearningSchemaV1 = z
               .max(40),
             participation,
             parallelImprovements: count,
-            dimensions: studentDimensions.optional(),
+            dimensions: studentDimensions,
           })
           .strict(),
       )
@@ -109,14 +108,11 @@ export const performanceLearningSchemaV1 = z
       );
     });
     const p = value.participation;
-    const extended = value.students.some((student) => student.dimensions !== undefined);
     const dimensionsInvalid =
-      extended &&
-      (value.students.some((student) => student.dimensions === undefined) ||
-        value.dimensions.components !==
-          value.students.reduce((sum, student) => sum + (student.dimensions?.components ?? 0), 0) ||
-        value.dimensions.students !==
-          value.students.filter((student) => (student.dimensions?.components ?? 0) > 0).length);
+      value.dimensions.components !==
+        value.students.reduce((sum, student) => sum + student.dimensions.components, 0) ||
+      value.dimensions.students !==
+        value.students.filter((student) => student.dimensions.components > 0).length;
     if (
       invalid ||
       dimensionsInvalid ||

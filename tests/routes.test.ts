@@ -4,7 +4,7 @@ import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
 import { onRequest } from '../functions/[[path]]';
 import { AUTH_COOKIE, SESSION_COOKIE } from '../server/auth/session';
 import { seal, unseal } from '../server/auth/sealed';
-import { testEnv } from './fixtures';
+import { adminSessionCookieV1, testEnv } from './fixtures';
 
 type TestRole = 'ADMINISTRADOR' | 'PROFESSOR';
 
@@ -37,18 +37,15 @@ function loginRequest(cookie?: string): Request {
 async function sessionHeaders(roles?: TestRole[]): Promise<Headers> {
   const headers = new Headers();
   if (!roles) return headers;
-  const session = await seal(
-    {
+  headers.set(
+    'Cookie',
+    await adminSessionCookieV1({
       oid: '11111111-1111-4111-8111-111111111111',
       name: 'Usuário de teste',
       username: 'teste@escolaieda.com',
       roles,
-      exp: Math.floor(Date.now() / 1000) + 600,
-    },
-    testEnv.SESSION_SECRET,
-    'admin-session',
+    }),
   );
-  headers.set('Cookie', `${SESSION_COOKIE}=${session}`);
   return headers;
 }
 
@@ -244,7 +241,6 @@ describe('administrative session settings', () => {
       defaultDurationHours: 8,
       allowedDurationsHours: [4, 8, 12, 720],
       currentDurationHours: 8,
-      configured: false,
     });
   });
 

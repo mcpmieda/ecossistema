@@ -1,7 +1,7 @@
 schema_version: 3
 project: banco-de-notas
 repository: mcpmieda/ecossistema-escola
-updated_at: 2026-12-06
+updated_at: 2026-12-13
 coordination:
   master_issue: 182
   executable_issue: null
@@ -251,3 +251,16 @@ registrations_unmark_all_1673:
   contracts_changed: none
   migrations: none
   real_use_validation: pending-responsible-after-publication
+onedrive_sync_1541:
+  issue: 1541
+  worker: notas-onedrive-sync (Durable Object NotasSyncCoordinatorV1; state in its own SQLite)
+  decisions: [BN-DEC-045, BN-DEC-047, BN-DEC-048]
+  documentation: docs/gradebook/NOTAS_ONEDRIVE_SYNC.md
+  reading: published
+  links_refresh: published
+  recalculation: published, permanent since the audit decision D10 (2026-11-29)
+  branch_work_2026_12_13: a saved link source opens the 10 s poll; a lost delta cursor (410) also refreshes every workbook with links; the unused lesson hours left pollWindowV1 (not yet integrated nor published)
+  open: a conflict copy in a source folder is still read as one more workbook (no owner rule; waits for the responsible's decision)
+  contracts_changed: none
+  migrations: none
+  real_use_validation: pending-responsible (first real update with recalculation not yet confirmed in the panel history)

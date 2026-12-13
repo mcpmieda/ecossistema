@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import type { PhotoAdminSubjectV1 } from '../../../shared/student-photos/admin-http-v1';
 import {
   PHOTO_AVATAR_BATCH_MAX_V1,
@@ -126,11 +127,7 @@ async function downloadTogetherV1(
 async function keepV1(url: string, entry: PhotoMemoryEntryV1, bytes: ArrayBuffer | null) {
   const shown = entry.src;
   try {
-    const sha = bytes
-      ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
-          byte.toString(16).padStart(2, '0'),
-        ).join('')
-      : undefined;
+    const sha = bytes ? await sha256HexV1(bytes) : undefined;
     // Another answer arrived meanwhile: that one is kept instead.
     if (entry.src !== shown || entry.blank !== !bytes) return;
     entry.sha = sha;

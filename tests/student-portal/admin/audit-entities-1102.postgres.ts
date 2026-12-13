@@ -2,10 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
-import {
-  StudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresSqlV1,
-} from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 const target = portalTestDatabaseUrlV1('Audit tests require disposable local PostgreSQL');
@@ -83,9 +81,10 @@ afterAll(async () => {
 });
 it('runs the invoker trigger through the restricted role under RLS and keeps pool context isolated', async () => {
   const value = event();
-  await new StudentPortalPostgresPersistenceV1(
+  await storeTransactionV1(
     withAuditSqlV1(sql, '192.0.2.2', { actorId: actor, actorName: 'SYNTHETIC NATIVE OPERATOR' }),
-  ).transaction((tx) => tx.appendAudit(value));
+    (tx) => tx.appendAudit(value),
+  );
   expect(
     (
       await owner.unsafe(
@@ -99,9 +98,7 @@ it('runs the invoker trigger through the restricted role under RLS and keeps poo
     subject_class_id: 910001,
   });
   const clean = event();
-  await new StudentPortalPostgresPersistenceV1(withAuditSqlV1(sql, null)).transaction((tx) =>
-    tx.appendAudit(clean),
-  );
+  await storeTransactionV1(withAuditSqlV1(sql, null), (tx) => tx.appendAudit(clean));
   expect(
     (
       await owner.unsafe(
@@ -112,12 +109,13 @@ it('runs the invoker trigger through the restricted role under RLS and keeps poo
   ).toEqual({ actor_name: null, raw_ip: null });
   const failed = event();
   await expect(
-    new StudentPortalPostgresPersistenceV1(
+    storeTransactionV1(
       withAuditSqlV1(sql, '192.0.2.9', { actorId: actor, actorName: 'SYNTHETIC ROLLBACK' }),
-    ).transaction(async (tx) => {
-      await tx.appendAudit(failed);
-      throw new Error('rollback');
-    }),
+      async (tx) => {
+        await tx.appendAudit(failed);
+        throw new Error('rollback');
+      },
+    ),
   ).rejects.toThrow('rollback');
   expect(
     await owner.unsafe('SELECT event_id FROM student_portal.audit_event WHERE event_id=$1', [

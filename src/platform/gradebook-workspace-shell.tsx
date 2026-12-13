@@ -64,8 +64,8 @@ function normalizeRetiredWorkspaceSurfaceHash(): void {
 }
 
 const GradebookAuditSurface = preloadedSectionV1(() =>
-  import('../features/gradebook/audit-workspace/gradebook-audit-surface').then(
-    (module) => module.GradebookAuditSurface,
+  import('../features/gradebook/audit-workspace/relational-current-audit-page-v2').then(
+    (module) => module.RelationalCurrentAuditPageV2,
   ),
 );
 
@@ -82,7 +82,9 @@ const RecordsPage = preloadedSectionV1<{ isActive?: boolean }>(() =>
 );
 
 const CouncilWorkspaceSurface = preloadedSectionV1(() =>
-  import('./gradebook-council-surface').then((module) => module.GradebookCouncilSurface),
+  import('../features/gradebook/council/relational-council-page-v3').then(
+    (module) => module.RelationalCouncilPageV3,
+  ),
 );
 
 const RegistrationsPage = preloadedSectionV1<{ isActive?: boolean }>(() =>

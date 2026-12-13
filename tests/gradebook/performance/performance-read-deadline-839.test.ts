@@ -173,7 +173,15 @@ it('keeps one transport policy for the three performance reads', async () => {
 const readers = [
   (signal: AbortSignal) =>
     requestPerformanceAnalyticsV6(
-      { transportVersion: 6, operation: 'analytics', year: 2026, classId: 1, period: 2 },
+      {
+        transportVersion: 6,
+        operation: 'analytics',
+        year: 2026,
+        classId: 1,
+        period: 2,
+        includeLearning: true,
+        includeStudentDimensions: true,
+      },
       signal,
     ),
   (signal: AbortSignal) =>

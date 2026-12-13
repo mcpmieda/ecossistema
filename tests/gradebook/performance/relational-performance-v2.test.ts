@@ -19,7 +19,6 @@ import {
   wrapPdfTextV1,
 } from '../../../src/features/gradebook/performance/performance-analytics-pdf-v6';
 import { PDFDocument } from 'pdf-lib';
-import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import {
   buildPerformanceDashboardOverviewV5,
   createPerformanceDashboardV5,
@@ -30,11 +29,7 @@ import {
   performanceDashboardRequestSchemaV5,
   performanceDashboardResponseSchemaV5,
 } from '../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
-import {
-  performanceAnalysisRequestSchemaV3,
-  performanceAnalysisResponseSchemaV3,
-  performanceAnalysisMatchesV3,
-} from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
+import { performanceAnalysisReadySchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import { readFileSync } from 'node:fs';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { gzipSync } from 'node:zlib';
@@ -53,9 +48,7 @@ import {
   performanceResponseMatchesV2,
   type PerformanceRequestV2,
 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import { seal } from '../../../server/auth/sealed';
-import { SESSION_COOKIE } from '../../../server/auth/session';
-import { testEnv } from '../../fixtures';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
 let pg: PGlite;
@@ -180,7 +173,12 @@ async function http(
   if (role)
     headers.set(
       'Cookie',
-      `${SESSION_COOKIE}=${await seal({ oid: '11111111-1111-4111-8111-111111111111', name: 'Synthetic', username: 'synthetic@example.test', roles: [role], exp: Math.floor(Date.now() / 1000) + 600 }, testEnv.SESSION_SECRET, 'admin-session')}`,
+      await adminSessionCookieV1({
+        oid: '11111111-1111-4111-8111-111111111111',
+        name: 'Synthetic',
+        username: 'synthetic@example.test',
+        roles: [role],
+      }),
     );
   const response = await handlePerformanceRequestV1(
     new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/performance`, {
@@ -501,18 +499,10 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
   });
 });
 
-const analysisRequest = (extra = {}) => ({
-  ...matrixRequest(),
-  transportVersion: 3,
-  operation: 'analysis',
-  lens: 'result',
-  offerId: null,
-  ...extra,
-});
 async function analysis(extra = {}) {
-  const result = await createPerformanceAnalysisV3(database).execute(analysisRequest(extra));
+  const result = await createPerformanceDashboardV5(database).execute(dashboardRequest(extra));
   if (result.state !== 'ready') throw new Error(JSON.stringify(result));
-  return result;
+  return dashboardAnalysisV5(result);
 }
 describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
   it.each(['result', 'quantitative', 'qualitative'])(
@@ -528,7 +518,7 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
       expect(result.rows.every((row) => row.values.length === 2)).toBe(true);
       expect(result.matrix.authority).toBe('calculated-preview');
       expect(gzipSync(JSON.stringify(result)).length).toBeLessThan(500_000);
-      expect(performanceAnalysisResponseSchemaV3.safeParse(result).success).toBe(true);
+      expect(performanceAnalysisReadySchemaV3.safeParse(result).success).toBe(true);
     },
   );
   it('retains numeric zero, counts blank and partial results, and excludes noneligible students', async () => {
@@ -661,42 +651,26 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
     { lens: 'risk' },
     { extra: true },
   ])('rejects invalid lens/context before SQL %j', async (extra) => {
-    expect(await createPerformanceAnalysisV3(database).execute(analysisRequest(extra))).toEqual({
-      transportVersion: 3,
+    expect(await createPerformanceDashboardV5(database).execute(dashboardRequest(extra))).toEqual({
+      transportVersion: 5,
       state: 'invalid-request',
     });
     expect(queries).toHaveLength(0);
   });
   it('rejects an assessment component outside the class and forged statistical membership', async () => {
     expect(
-      await createPerformanceAnalysisV3(database).execute(
-        analysisRequest({ lens: 'assessments', offerId: 30 }),
+      await createPerformanceDashboardV5(database).execute(
+        dashboardRequest({ lens: 'assessments', offerId: 30 }),
       ),
     ).toMatchObject({ state: 'not-found' });
-    const result = await analysis();
-    const request = performanceAnalysisRequestSchemaV3.parse(analysisRequest());
-    expect(performanceAnalysisMatchesV3(request, result)).toBe(true);
-    expect(performanceAnalysisMatchesV3({ ...request, year: 2025 }, result)).toBe(false);
+    const response = await createPerformanceDashboardV5(database).execute(dashboardRequest());
+    if (response.state !== 'ready') throw new Error('unexpected-dashboard-failure');
+    const request = performanceDashboardRequestSchemaV5.parse(dashboardRequest());
+    expect(performanceDashboardMatchesV5(request, response)).toBe(true);
+    expect(performanceDashboardMatchesV5({ ...request, year: 2025 }, response)).toBe(false);
+    const result = dashboardAnalysisV5(response);
     result.columns[0]!.summary.groups.above.push(9999);
-    expect(performanceAnalysisResponseSchemaV3.safeParse(result).success).toBe(false);
-  });
-  it('preserves the original HTTP boundary, no-store and opaque failure', async () => {
-    for (const role of [null, 'PROFESSOR'] as const)
-      expect([401, 403]).toContain((await http(analysisRequest(), role)).status);
-    expect(queries).toHaveLength(0);
-    const response = await http(analysisRequest());
-    expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toContain('no-store');
-    expect(await response.json()).toMatchObject({
-      transportVersion: 3,
-      state: 'ready',
-      matrix: { authority: 'calculated-preview' },
-    });
-    readsFail = true;
-    expect(await (await http(analysisRequest())).json()).toEqual({
-      transportVersion: 3,
-      state: 'unavailable',
-    });
+    expect(performanceAnalysisReadySchemaV3.safeParse(result).success).toBe(false);
   });
 });
 
@@ -836,6 +810,8 @@ const analyticsRequest = (extra: Record<string, unknown> = {}) => ({
   year: 2026,
   classId: 10,
   period: 1,
+  includeLearning: true,
+  includeStudentDimensions: true,
   ...extra,
 });
 async function analytics(extra: Record<string, unknown> = {}) {
@@ -883,7 +859,6 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
         rows: matrix.rows.map((row) => ({ ...row, cells: [] })),
       },
       new Map(),
-      false,
     );
     expect(result.students.map((student) => student.student.id)).toEqual(
       matrix.rows.map((row) => row.student.id),

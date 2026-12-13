@@ -14,7 +14,6 @@ import type {
   ChallengeRecordV1,
   CredentialRecordV1,
   IdempotencyRecordV1,
-  PersistencePortV1,
   PortalTransactionV1,
   SessionRecordV1,
   VerifierV1,
@@ -707,16 +706,6 @@ export const boundSqlV1 = (tx: StudentPortalPostgresQueryV1): StudentPortalPostg
   unsafe: (query, parameters) => tx.unsafe(query, parameters),
   begin: (operation) => operation(tx),
 });
-
-export class StudentPortalPostgresPersistenceV1 implements PersistencePortV1 {
-  constructor(private readonly sql: StudentPortalPostgresSqlV1) {}
-
-  async transaction<T>(operation: (tx: PortalTransactionV1) => Promise<T>): Promise<T> {
-    return this.sql.begin(async (transactionSql) =>
-      operation(new StudentPortalTransaction(transactionSql)),
-    );
-  }
-}
 
 /** Until when an operation receipt answers a retry of the same request: one day. */
 export const receiptExpiresAtV1 = (now: Date) => new Date(now.getTime() + 86_400_000).toISOString();

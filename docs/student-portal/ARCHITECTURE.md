@@ -6,6 +6,8 @@
 - Busca por nome (`nameSearch` em V1/V2 e `search` da conciliação) recusa NUL como pedido inválido (BUG-074).
 - Visão geral V2: a resposta `overview` sempre traz `classes` e o cliente não envia mais `byClass` (ENX-114). O contrato ainda aceita e ignora `byClass` por uma entrega, para uma aba aberta antes do deploy não receber `invalid-request`; o campo sai na entrega seguinte.
 - Self (`self-v1.ts`): saiu `closingSummary`; vale só `closingSummaries`, sem trimestre repetido. `termClosingSummaryV1` exige mensagem do mesmo modo (ENX-116, BUG-118).
+- Portas (`ports-v1.ts`): saiu `PersistencePortV1`, junto com a classe `StudentPortalPostgresPersistenceV1`, que só os testes usavam; o servidor abre a transação com `sql.begin` e `portalStoreV1` (#1569).
+- Leitor acadêmico (`academic-student-reader-v1.ts`): saiu a situação `awaiting-council`, sem produtor (ENX-074), também retirada do Self (`self-v1.ts`).
 - `term-closing-v1.ts`: `termClosingMessageV1` deixou de ser exportado (sem consumidor externo) e `renderTermClosingMessageV1` não muda mais a caixa da frase; toda frase do catálogo começa maiúscula (ENX-117).
 - Fixtures sintéticas do contrato saíram de `shared/` para `tests/student-portal/fixtures/contracts-fixtures-v1.ts` (ENX-245).
 - Rótulo de atividade acima de 120 caracteres chega encurtado ao Portal (`academicLabelV1`); o Banco aceita a descrição até o limite da importação, 512 (BUG-022).
@@ -44,7 +46,7 @@ Interfaces de UI (somente composição, sem nova autoridade HTTP):
 - Módulos ADM recebem `scope` do contrato, cliente e callbacks de composição. AccountId/classId são identidade; rótulo, posição e ano global BN não definem escopo. Ficha usa slots para nascimento/QR/sessões/publicação/auditoria.
 - Cliente self separa `session`, `me`, `challenge`, `activate`, `login`, `logout`; ADM separa `query`/`command` e só envia schemas públicos. Contexto confiável Pages/tenant/capability/IP não é parâmetro da UI. #746 define a extensão compatível antes de #757 integrá-la.
 - Estado de carregamento: idle/loading/ready/error; payload protegido só no ready do escopo corrente. Nova seleção aborta request anterior e incrementa geração; resposta atrasada não confirma edição nem devolve nota de outra conta. Logout/401 esvazia dados e exige sessão fresca ao retornar.
-- Mutações mantêm idempotencyKey, versão e intenção enquanto retomam a mesma operação; conflito exige recarga/revisão, não troca silenciosa de versão. Birth-batch mostra resultados por item e retoma respeitando orçamento backend.
+- Mutações mantêm idempotencyKey, versão e intenção enquanto retomam a mesma operação; conflito exige recarga/revisão, não troca silenciosa de versão.
 
 #744 implementa shared UI/clientes nesses limites; telas não editam essa fundação. #757 recebe ownership explicitamente. #745 contrato BN → #747 helper único/adapter; #746 contrato/queries ADM; testes e paths próprios por issue. Nenhum DDL nesta fila sem lacuna e escopo dedicados. [DAG e reservas](ISSUE_MAP.md).
 
@@ -126,7 +128,7 @@ Proposta de locks a ratificar exclusivamente #703: ordem ano→tabelas acadêmic
 | setting | scope+field key única, valor validado e versão; índice escopo |
 | publication | scope/período, revisão aprovada/disponível, estado e versão; chave única escopo/período |
 | auth_attempt / auth_challenge | conta/credencial+janela/counter/bloqueio; tokenHash único, expires/consumed e security/pinVersion; índices expiry |
-| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt. Sem escritor desde a publicação V2 e sem leitor no código desde a auditoria ENX-004 (25/11/2026); fica congelada até ser removida |
+| publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt. Sem escritor desde a publicação V2 e sem leitor no código desde a auditoria ENX-004 (25/11/2026); o Worker não emite mais as chaves legadas da fila na Saúde (#1569); fica congelada até ser removida |
 | academic_revision / revision_event | revisão durável e evento idempotente na mesma transação de produtor BN; não readAt |
 | audit_event | UUID/ator/escopo/tipo/resultado/correlação/versão/timestamp, IP restrito com expiry; índice data/conta/tipo |
 | operation_receipt / link_closure | idempotência+digest sem secrets; tombstone/preview/escopo/versão para encerramento explícito preservando histórico |

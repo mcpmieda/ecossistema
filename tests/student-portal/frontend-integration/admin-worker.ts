@@ -69,7 +69,6 @@ export default {
       SESSION_SECRET: secret,
       WEB_CREDENTIAL_A: 'x'.repeat(300),
       GRAPH_CREDENTIAL_A: 'x'.repeat(300),
-      GRADEBOOK_PRODUCTION_ENABLED: 'true',
       GRADEBOOK_STORAGE_PROVIDER: 'postgres',
       PORTAL_SERVICE: bindings.PORTAL_SERVICE,
       PROD_DB: bindings.PROD_DB,
