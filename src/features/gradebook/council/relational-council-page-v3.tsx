@@ -1,7 +1,7 @@
 import './council-v3.css';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
-import { Alert, Button, Skeleton, Spinner } from '@heroui/react';
+import { Alert, Button, Modal, Skeleton, Spinner } from '@heroui/react';
 import {
   Check,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   CircleAlert,
   Clock3,
   Eraser,
+  Gavel,
   Plus,
   RefreshCw,
   Scale,
@@ -33,6 +34,7 @@ import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
+import { YearSummaryV1 } from '../shared/year-summary-v1';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -611,6 +613,7 @@ function CouncilSideV3({
   votable,
   onChoose,
   ballot,
+  onEnded,
 }: Readonly<{
   state: CouncilStateV3;
   live: CouncilLiveStateV1;
@@ -619,6 +622,7 @@ function CouncilSideV3({
   votable: number;
   onChoose: (studentId: number) => void;
   ballot: CouncilBridgeV3;
+  onEnded: () => void;
 }>) {
   const workspace = state.workspace;
   const reset = resetOfV3(state, ballot, live.room);
@@ -651,7 +655,13 @@ function CouncilSideV3({
       ) : null}
       {/* The meeting covers every class, and the way out of the full screen is in it: always
           there, whatever the class. */}
-      <CouncilMeetingV1 live={live} year={state.year} reset={reset} concluded={concluded} />
+      <CouncilMeetingV1
+        live={live}
+        year={state.year}
+        reset={reset}
+        concluded={concluded}
+        onEnded={onEnded}
+      />
       {workspace ? (
         <div className="council-queue" ref={trackScrollbarV3}>
           <CouncilBoardV3
@@ -667,6 +677,57 @@ function CouncilSideV3({
       ) : null}
     </aside>
   );
+}
+
+type CouncilEndedV3 = {
+  readonly year: number;
+  readonly classes: readonly { readonly id: number; readonly label: string }[];
+};
+
+/** The Conselho over: how the year ended for the classes the vote went through, read now (the
+ * decisions just recorded included). */
+function CouncilEndV3({
+  ended,
+  onClose,
+}: Readonly<{ ended: CouncilEndedV3; onClose: () => void }>) {
+  return (
+    <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
+      <Modal.Container size="lg" placement="center" scroll="inside">
+        <Modal.Dialog className="council-end" aria-label="Conselho encerrado">
+          <Modal.Body className="council-end__body">
+            <YearSummaryV1
+              heading="Conselho encerrado"
+              scope={ended.classes.map((item) => item.label).join(', ')}
+              year={ended.year}
+              classIds={ended.classes.map((item) => item.id)}
+              fresh
+              icon={Gavel}
+            />
+          </Modal.Body>
+          <Modal.Footer className="council-end__foot">
+            <Button variant="primary" onPress={onClose}>
+              Fechar
+            </Button>
+          </Modal.Footer>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
+/** The classes the vote went through, in the order of the classes: the class of each student the
+ * phones were shown, kept from the room's start to its end. */
+function useVotedClassesV3(room: CouncilLiveRoomV1 | null) {
+  const voted = useRef(new Set<number>());
+  const code = room?.code ?? null;
+  const cardClass = room?.card?.classId ?? null;
+  useEffect(() => {
+    if (code !== null) voted.current = new Set();
+  }, [code]);
+  useEffect(() => {
+    if (cardClass !== null) voted.current.add(cardClass);
+  }, [cardClass]);
+  return voted;
 }
 
 /** Nothing to show yet: no class chosen, or none with students. */
@@ -847,6 +908,32 @@ export function RelationalCouncilPageV3() {
     onOpen: (at) => state.openSession(at),
   });
   useMeetingOpensClassV3(state, room, votable.length);
+  // The vote ended after going on: its summary, of the classes it went through (or the one open).
+  const voted = useVotedClassesV3(room);
+  const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
+  const endMeeting = () => {
+    const ids = new Set(voted.current);
+    if (!ids.size && workspace) ids.add(workspace.classGroup.id);
+    if (!ids.size || state.year === null) return;
+    const classes = state.classes
+      .filter((item) => ids.has(item.id))
+      .map((item) => ({ id: item.id, label: item.label }));
+    if (!classes.length) return;
+    const summary = { year: state.year, classes };
+    // Opened once the full screen has gone (the page holds its windows while it is the screen, and
+    // they would stay inside it); if the browser keeps it, inside it, where it is seen.
+    if (!document.fullscreenElement) {
+      setEnded(summary);
+      return;
+    }
+    const open = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('fullscreenchange', open);
+      setEnded(summary);
+    };
+    const timer = window.setTimeout(open, 1000);
+    document.addEventListener('fullscreenchange', open);
+  };
   // The results are recorded as they are shown: another student or class asks nothing, and a class
   // left unfinished blinks among the others.
   const choose = (studentId: number) => {
@@ -884,6 +971,7 @@ export function RelationalCouncilPageV3() {
             votable={votable.length}
             onChoose={choose}
             ballot={ballot}
+            onEnded={endMeeting}
           />
           <div className="council-main">
             {state.failure ? (
@@ -918,6 +1006,7 @@ export function RelationalCouncilPageV3() {
           </div>
         </div>
       </section>
+      {ended ? <CouncilEndV3 ended={ended} onClose={() => setEnded(null)} /> : null}
     </PortalProviderV3>
   );
 }

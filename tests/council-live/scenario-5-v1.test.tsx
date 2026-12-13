@@ -326,6 +326,21 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(() => buttonOf('Iniciar votação') !== undefined);
     await until(() => fullElement === null);
     expect(exitControl()).toBeUndefined();
+    // The vote went on: its summary opens, of the class it went through.
+    const summary = () =>
+      document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]');
+    await until(() => summary() !== null);
+    expect(summary()?.querySelector('h3')?.textContent).toBe('Conselho encerrado');
+  }, 30_000);
+
+  it('opens no summary when the meeting is cancelled before it starts', async () => {
+    await startVote();
+    await until(async () => (await serverRoom())?.phase === 'lobby');
+    await press(buttonOf('Cancelar'));
+    await until(async () => (await serverRoom()) === null);
+    await until(() => buttonOf('Iniciar votação') !== undefined);
+    await settle();
+    expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
   }, 30_000);
 
   it('asks to leave the full screen on ending a meeting found with no class chosen, and keeps the exit while the browser stays in it', async () => {
@@ -363,6 +378,10 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     // Still in full screen: the way out must be on the screen.
     expect(fullElement).not.toBeNull();
     expect(exitControl()).toBeTruthy();
+    // The summary does not wait for a full screen that stays: it opens inside it a moment later.
+    await until(
+      () => document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]') !== null,
+    );
   }, 30_000);
 
   it('calls for ending the vote once every student of the class on screen has a decision', async () => {

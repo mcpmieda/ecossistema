@@ -462,11 +462,14 @@ export function CouncilMeetingV1({
   year,
   reset,
   concluded = false,
+  onEnded,
 }: Readonly<{
   live: CouncilLiveV1;
   year: number | null;
   reset: { classLabel: string; busy: boolean; onReset: () => void } | null;
   concluded?: boolean;
+  /** The room is gone after the vote went on in it (not a lobby cancelled): its summary opens. */
+  onEnded?: () => void;
 }>) {
   const [full, toggle] = useFullscreenV1();
   const room = live.room;
@@ -480,12 +483,24 @@ export function CouncilMeetingV1({
     wasFull.current = full;
   }, [full, live.setShowingCode]);
   // The vote over (ended or cancelled here, on another screen, or past the room's hours): the
-  // full screen opened for it closes with it.
+  // full screen opened for it closes with it, and a vote that went on gives its summary.
   const open = room !== null;
   const wasOpen = useRef(open);
+  const ran = useRef(false);
+  const running = room?.phase === 'running';
   useEffect(() => {
-    if (wasOpen.current && !open && document.fullscreenElement)
-      void document.exitFullscreen().catch(() => undefined);
+    if (running) ran.current = true;
+  }, [running]);
+  const ended = useRef(onEnded);
+  useEffect(() => {
+    ended.current = onEnded;
+  });
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (ran.current) ended.current?.();
+      ran.current = false;
+    }
     wasOpen.current = open;
   }, [open]);
   // A control gone with the focus on it (the cover, Zerar turma, the room's buttons when it starts

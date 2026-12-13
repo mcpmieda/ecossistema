@@ -1,0 +1,300 @@
+/* ---- How the year ended (YearSummaryV1): the approval rate leading, the whole split in a thin
+   bar, and its four groups side by side, each with its situations. ---- */
+.year-summary {
+  --year-summary-radius: 1.25rem;
+  position: relative;
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1rem 1.1rem 1.05rem;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: var(--year-summary-radius);
+  /* A soft light from the corner of the approval rate. */
+  background:
+    radial-gradient(
+      120% 150% at 0% 0%,
+      color-mix(in oklab, var(--success) 7%, transparent),
+      transparent 55%
+    ),
+    var(--surface);
+  container: year-summary / inline-size;
+  animation: year-summary-enter 260ms ease-out both;
+}
+
+.year-summary__head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.year-summary__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.7rem;
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+  color: var(--accent);
+}
+.year-summary__title {
+  min-width: 0;
+}
+.year-summary__title h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.year-summary__title p {
+  margin: 0.1rem 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-summary__year {
+  flex: none;
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* The rate at the left, the split and the groups at the right. */
+.year-summary__body {
+  display: grid;
+  grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.year-summary__hero {
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.year-summary__label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* The one figure the card leads with: big, in the page's own sans. */
+.year-summary__rate {
+  color: var(--foreground);
+  font-size: 3rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.year-summary__base {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.year-summary__detail {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* The whole in its parts: thin, round at its ends, a gap of the card between the parts. */
+.year-summary__split {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--border) 45%, transparent);
+}
+.year-summary__split > span {
+  flex-basis: 0;
+  min-width: 2px;
+  transition: flex-grow 500ms ease;
+}
+.year-summary__split > span:hover {
+  filter: brightness(1.08);
+}
+
+/* The colour of each group, given to its block, its icon and its bars. */
+.year-summary [data-tone='success'] {
+  --year-summary-tone: var(--success);
+}
+.year-summary [data-tone='danger'] {
+  --year-summary-tone: var(--danger);
+}
+.year-summary [data-tone='warning'] {
+  --year-summary-tone: var(--warning);
+}
+.year-summary [data-tone='neutral'] {
+  --year-summary-tone: color-mix(in oklab, var(--muted) 75%, var(--surface));
+}
+.year-summary__split > span {
+  background: var(--year-summary-tone);
+}
+
+/* The four groups side by side (two, then one, as the card narrows). */
+.year-summary__groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.year-summary__group {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--year-summary-tone) 16%, transparent);
+  border-radius: 0.9rem;
+  background: color-mix(in oklab, var(--year-summary-tone) 5%, var(--surface));
+}
+.year-summary__group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.year-summary__group-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--year-summary-tone);
+}
+.year-summary__group-head h4 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-summary__group-figures {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0;
+}
+.year-summary__group-figures > strong {
+  color: var(--foreground);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.year-summary__group-figures > span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Each situation: its name and count on a line, a thin bar of its share of all under them. */
+.year-summary__items {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.year-summary__items > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+}
+.year-summary__item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-summary__items b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.year-summary__items > li[data-empty] {
+  color: var(--muted);
+}
+.year-summary__items > li[data-empty] b {
+  font-weight: 500;
+}
+.year-summary__item-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--year-summary-tone) 14%, transparent);
+}
+.year-summary__item-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--year-summary-tone);
+  transition: inline-size 500ms ease;
+}
+
+.year-summary__failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+@container year-summary (width < 58rem) {
+  .year-summary__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Narrow: the rate on a line of its own over the split. */
+@container year-summary (width < 40rem) {
+  .year-summary__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+  .year-summary__hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: 0.75rem;
+  }
+  .year-summary__label {
+    grid-column: 1 / -1;
+  }
+  .year-summary__rate {
+    font-size: 2.4rem;
+  }
+}
+@container year-summary (width < 24rem) {
+  .year-summary__groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@keyframes year-summary-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .year-summary,
+  .year-summary__split > span,
+  .year-summary__item-bar > span {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1132,3 +1132,16 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 .council-board__cards[data-loading] > .council-board__empty {
   visibility: hidden;
 }
+
+/* The Conselho over: its summary as wide as the four groups need, the window around it light. */
+.modal__dialog.council-end {
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: 0.75rem;
+}
+.council-end__body {
+  padding: 0;
+}
+.council-end__foot {
+  padding: 0.5rem 0.25rem 0.1rem;
+}

@@ -10,6 +10,7 @@ export function ClassTabsV1({
   onChange,
   children,
   allLabel,
+  allLast = false,
   label = 'Turmas',
   listTarget,
 }: Readonly<{
@@ -18,27 +19,31 @@ export function ClassTabsV1({
   onChange: (id: number | null) => void;
   children?: ReactNode;
   allLabel?: string;
+  /** The choice of every class after the classes instead of before them ("Toda escola"). */
+  allLast?: boolean;
   label?: string;
   /** Where the classes stand when not above the content: a panel of the page (null while it is
    * not there yet). */
   listTarget?: Element | null;
 }>) {
   const selected = selectedId === null ? 'all' : String(selectedId);
+  const all = allLabel ? (
+    <Tabs.Tab id="all" className={allLast ? 'school-class-tabs__all' : undefined}>
+      {allLabel}
+      <Tabs.Indicator />
+    </Tabs.Tab>
+  ) : null;
   const list = (
     <Tabs.ListContainer>
       <Tabs.List aria-label={label}>
-        {allLabel ? (
-          <Tabs.Tab id="all">
-            {allLabel}
-            <Tabs.Indicator />
-          </Tabs.Tab>
-        ) : null}
+        {allLast ? null : all}
         {items.map((item) => (
           <Tabs.Tab key={item.id} id={String(item.id)}>
             {item.label}
             <Tabs.Indicator />
           </Tabs.Tab>
         ))}
+        {allLast ? all : null}
       </Tabs.List>
     </Tabs.ListContainer>
   );

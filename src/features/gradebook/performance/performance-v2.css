@@ -938,6 +938,26 @@
   box-shadow: none;
 }
 
+/* The whole school's summary, under the classes as a perspective's content is under its tabs. */
+.performance-school {
+  min-width: 0;
+  padding-top: 0.75rem;
+}
+
+/* "Toda escola", after the classes (the year chosen): a little apart, its words whole. */
+.performance-workspace .school-class-tabs .tabs__tab.school-class-tabs__all {
+  margin-left: 0.35rem;
+  padding-inline: 0.85rem;
+  white-space: nowrap;
+}
+.performance-workspace.performance-workspace
+  .performance-control__classes
+  .tabs__list
+  > .tabs__tab.school-class-tabs__all {
+  grid-column: 1 / -1;
+  margin-left: 0;
+}
+
 .performance-perspectives .tabs__tab[data-selected='true'] {
   color: var(--foreground);
   font-weight: 650;

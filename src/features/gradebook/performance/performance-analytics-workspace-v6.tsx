@@ -24,6 +24,7 @@ import {
 } from './performance-analytics-tables-v6';
 import { analyticsMeanBelowV6, analyticsPercentV6 as percent } from './analytics-format-v6';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { YearSummaryV1 } from '../shared/year-summary-v1';
 
 export type PerformancePerspectiveV6 =
   'overview' | 'notes' | 'classes' | 'students' | 'components' | 'teachers';
@@ -317,7 +318,16 @@ export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalytic
   );
   if (tab === 'overview')
     return (
-      <div data-testid="performance-analytics-v6" className="min-w-0">
+      <div data-testid="performance-analytics-v6" className="grid min-w-0 gap-3">
+        {/* The year chosen: how it ended leads, over the class's indicators. */}
+        {value.period === 'annual' ? (
+          <YearSummaryV1
+            heading="Resumo do ano letivo"
+            scope={value.classGroup.label}
+            year={value.context.year}
+            classIds={[value.classGroup.id]}
+          />
+        ) : null}
         <PerformanceLearningOverviewV1
           value={value}
           onStudent={onCell}
