@@ -164,6 +164,38 @@ async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
   return code.data;
 }
 
+/** The school's room still open, only looked for (`mine`). */
+async function keptRoomV1(env: RuntimeEnv): Promise<Response> {
+  const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer');
+  const kept = (await pointer.json()) as { code?: string | null };
+  if (kept.code) {
+    const current = await roomStateV1(env, kept.code);
+    if (liveV1(current)) return noStoreJsonV1(current.body);
+  }
+  return noStoreJsonV1({ state: 'not-found' }, 404);
+}
+
+/** The room under a code claimed for the school: the live one, a new one made, or null when the
+ * code must give way (ended, gone, not the school's). Anything else is a room not answering. */
+async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
+  const current = await roomStateV1(env, code);
+  if (liveV1(current)) return noStoreJsonV1(current.body);
+  if (current.status !== 404) {
+    if (replaceableV1(current)) return null;
+    throw new HttpError(503, 'Unavailable');
+  }
+  const created = await roomOfV1(env, code).fetch(
+    'https://room/create',
+    post({ code, owner: SCHOOL_OWNER_V1, year }),
+  );
+  if (created.status !== 409) return relayV1(created);
+  // Made a moment ago by another screen: the same room for both.
+  const again = await roomStateV1(env, code);
+  if (liveV1(again)) return noStoreJsonV1(again.body);
+  if (replaceableV1(again)) return null;
+  throw new HttpError(503, 'Unavailable');
+}
+
 /**
  * The school's one room: the Conselho opened again (a reload, the menu, another computer, another
  * account) finds it (`mine`), and opening while it lasts gives the same room instead of a second
@@ -172,34 +204,12 @@ async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
  */
 /** `year`: the year to open a new room in; `undefined` only looks for the room already open. */
 async function schoolRoomV1(env: RuntimeEnv, year: number | null | undefined): Promise<Response> {
-  if (year === undefined) {
-    const kept = (await (
-      await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer')
-    ).json()) as {
-      code?: string | null;
-    };
-    if (kept.code) {
-      const current = await roomStateV1(env, kept.code);
-      if (liveV1(current)) return noStoreJsonV1(current.body);
-    }
-    return noStoreJsonV1({ state: 'not-found' }, 404);
-  }
+  if (year === undefined) return keptRoomV1(env);
   let replace: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = await claimV1(env, replace);
-    const current = await roomStateV1(env, code);
-    if (liveV1(current)) return noStoreJsonV1(current.body);
-    if (current.status === 404) {
-      const created = await roomOfV1(env, code).fetch(
-        'https://room/create',
-        post({ code, owner: SCHOOL_OWNER_V1, year }),
-      );
-      if (created.status !== 409) return relayV1(created);
-      // Made a moment ago by another screen: the same room for both.
-      const again = await roomStateV1(env, code);
-      if (liveV1(again)) return noStoreJsonV1(again.body);
-      if (!replaceableV1(again)) throw new HttpError(503, 'Unavailable');
-    } else if (!replaceableV1(current)) throw new HttpError(503, 'Unavailable');
+    const room = await roomUnderV1(env, code, year);
+    if (room) return room;
     // Ended, or the code of a room that is not the school's (an older one of an account): a new
     // code in its place, unless another screen has put one already.
     replace = code;

@@ -1073,6 +1073,20 @@ function useDocumentV1() {
   };
 }
 
+/** What is on its way, for the parts that say so. */
+function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: number) {
+  // Data asked for on its way (a class, a search): the card's border is drawn. The print waits for
+  // any data, the silent reading again of what changed included, which shows nothing else.
+  const asked = state.pending || state.searching > 0;
+  return {
+    // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
+    reading: state.pending && onScreen === 0,
+    asked,
+    loading: asked || state.refreshing,
+    share: state.total > 1 && state.waiting > 0 ? 1 - state.waiting / state.total : null,
+  };
+}
+
 export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: boolean } = {}) {
   const [search, setSearch] = useState('');
   const wanted = plainV1(search.trim());
@@ -1107,13 +1121,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
-  // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
-  const reading = state.pending && sheets.length === 0;
-  // Data asked for on its way (a class, a search): the card's border is drawn. The print waits for
-  // any data, the silent reading again of what changed included, which shows nothing else.
-  const asked = state.pending || state.searching > 0;
-  const loading = asked || state.refreshing;
-  const share = state.total > 1 && state.waiting > 0 ? 1 - state.waiting / state.total : null;
+  const { reading, asked, loading, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
   // The class of the student on screen is the first read again when the data changes.
   const prefer = state.prefer;
