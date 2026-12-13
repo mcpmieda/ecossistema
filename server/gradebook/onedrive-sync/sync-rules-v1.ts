@@ -332,16 +332,18 @@ export function finishReadingV1(
     ...(result.heldStudents === undefined ? {} : { heldStudents: result.heldStudents }),
   };
   if (file.removed) {
-    // Its findings cleared, or still to clear: again a while after a failure, at once otherwise.
+    // Its findings cleared, or still to clear: a while after any read that did not clear them,
+    // longer each time (a reader that never answers with the clear does not run in a loop).
     const clearing = file.auditClear === true && !result.cleared;
-    const delay =
-      RETRY_DELAYS_MS_V1[Math.min(Math.max(attempts, 1) - 1, RETRY_DELAYS_MS_V1.length - 1)]!;
+    const tries = clearing ? file.attempts + 1 : 0;
+    const delay = RETRY_DELAYS_MS_V1[Math.min(Math.max(tries, 1), RETRY_DELAYS_MS_V1.length) - 1]!;
     return {
       ...finished,
+      attempts: tries,
       ...(result.cleared ? { auditClear: false } : {}),
       state: 'idle',
       dirty: false,
-      dueAt: clearing && transient ? now + delay : null,
+      dueAt: clearing ? now + delay : null,
     };
   }
   // Saved again while it was read: read again right away.
@@ -353,10 +355,6 @@ export function finishReadingV1(
   return { ...finished, state: 'idle', dirty: false, dueAt: null };
 }
 
-/**
- * The Relação changed: a workbook read before it may have left students out, so it is read
- * again, whole (memory forgotten). A read in progress is repeated when it ends.
- */
 /**
  * Read again soon with what was written kept (BN-DEC-072): an owner that left gives its classes to
  * this one, or the first reading under the owner rule. Only what changed, or was held, is written.
@@ -374,6 +372,10 @@ export function readAgainKeepingMemoryV1(file: SyncFileV1, now: number): SyncFil
   };
 }
 
+/**
+ * The Relação changed: a workbook read before it may have left students out, so it is read
+ * again, whole (memory forgotten). A read in progress is repeated when it ends.
+ */
 export function rereadFileV1(file: SyncFileV1, now: number): SyncFileV1 {
   if (file.removed) return file;
   if (file.state === 'reading') return { ...file, dirty: true, forget: true, rereading: true };

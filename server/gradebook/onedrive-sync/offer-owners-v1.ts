@@ -106,59 +106,51 @@ export type OfferSettlementV1 = {
 const LISTED_IN_EVENT_V1 = 5;
 export const OFFER_OWNED_ELSEWHERE_CODE_V1 = 'OFFER-OWNED-ELSEWHERE';
 
-/**
- * After a read that went through (applied or nothing new): the classes/subjects it launched become
- * its own unless another file comes first (a read side by side with it); what it held is noted
- * with its owner. A file that loses a class to this one is read again (it shows the class held), and
- * so is the owner of a class this one wrote by mistake (its grades go back). An owner keeps what it
- * owns even when its workbook no longer has it (D4).
- */
-export function settleOffersV1(
-  file: SyncFileV1,
-  files: readonly SyncFileV1[],
-  read: Pick<ReadResultV1, 'offerKeys' | 'heldOffers' | 'takenOffers'>,
-  now: number,
-): OfferSettlementV1 {
-  const rivals = rivalsOfV1(file, files);
-  const since = claimSinceV1(file, now);
-  const heldNow = new Set(read.heldOffers ?? []);
-  const taken = new Set(read.takenOffers ?? []);
-  const owns: Record<string, number> = { ...file.owns };
-  const held: Record<string, string> = {};
-  const lost = new Map<string, Set<string>>();
-  const rewriteOwners = new Set<string>();
-  let rewriteSelf = false;
-  let claimNext = false;
-  for (const key of new Set(read.offerKeys ?? [])) {
-    const owner = firstOwnerV1(rivals, key);
-    if (heldNow.has(key)) {
-      if (owner) held[key] = owner.file.name;
-      else claimNext = true; // its owner left meanwhile: taken at the next read
-      continue;
-    }
-    const mine = owns[key] ?? since;
-    if (owner && !beforeV1(mine, file.id, owner.since, owner.file.id)) {
-      // Written side by side with its owner: held from now on, and the owner writes it again.
-      held[key] = owner.file.name;
-      rewriteOwners.add(owner.file.id);
-      continue;
-    }
-    owns[key] = mine;
-    for (const rival of rivals) {
-      if (rival.owns?.[key] === undefined) continue;
-      lost.set(rival.id, (lost.get(rival.id) ?? new Set()).add(key));
-      // Not known as its at the start of this read: written again, after the rival's grades.
-      if (!taken.has(key)) rewriteSelf = true;
-    }
+/** What one read settles, key by key (see settleOffersV1). */
+type SettlingV1 = {
+  readonly fileId: string;
+  readonly rivals: readonly SyncFileV1[];
+  readonly since: number;
+  readonly heldNow: ReadonlySet<string>;
+  readonly taken: ReadonlySet<string>;
+  readonly owns: Record<string, number>;
+  readonly held: Record<string, string>;
+  /** Rival id → the keys it loses to this file. */
+  readonly lost: Map<string, Set<string>>;
+  /** Owners whose class this file wrote side by side with them: they write it again. */
+  readonly rewriteOwners: Set<string>;
+  rewriteSelf: boolean;
+  claimNext: boolean;
+};
+
+function settleKeyV1(state: SettlingV1, key: string): void {
+  const owner = firstOwnerV1(state.rivals, key);
+  if (state.heldNow.has(key)) {
+    if (owner) state.held[key] = owner.file.name;
+    else state.claimNext = true; // its owner left meanwhile: taken at the next read
+    return;
   }
-  const others = rivals.flatMap((rival) => {
-    const keys = lost.get(rival.id);
-    if (!keys && !rewriteOwners.has(rival.id)) return [];
-    const remaining = Object.fromEntries(
-      Object.entries(rival.owns ?? {}).filter(([key]) => !keys?.has(key)),
-    );
-    return [rereadFileV1({ ...rival, owns: remaining }, now)];
-  });
+  const mine = state.owns[key] ?? state.since;
+  if (owner && !beforeV1(mine, state.fileId, owner.since, owner.file.id)) {
+    // Written side by side with its owner: held from now on, and the owner writes it again.
+    state.held[key] = owner.file.name;
+    state.rewriteOwners.add(owner.file.id);
+    return;
+  }
+  state.owns[key] = mine;
+  for (const rival of state.rivals.filter((other) => other.owns?.[key] !== undefined)) {
+    state.lost.set(rival.id, (state.lost.get(rival.id) ?? new Set()).add(key));
+    // Not known as its at the start of this read: written again, after the rival's grades.
+    if (!state.taken.has(key)) state.rewriteSelf = true;
+  }
+}
+
+/** The Histórico of a settled read: what it took over (D5) and what it now holds (D7). */
+function offerEventsV1(
+  file: SyncFileV1,
+  owns: Readonly<Record<string, number>>,
+  held: Readonly<Record<string, string>>,
+): OfferEventV1[] {
   const before = file.held ?? {};
   const events: OfferEventV1[] = [];
   const takenOver = Object.keys(before).filter((key) => owns[key] !== undefined);
@@ -182,17 +174,55 @@ export function settleOffersV1(
         owners: [...new Set(Object.values(held))],
       },
     });
+  return events;
+}
+
+/**
+ * After a read that went through (applied or nothing new): the classes/subjects it launched become
+ * its own unless another file comes first (a read side by side with it); what it held is noted
+ * with its owner. A file that loses a class to this one is read again (it shows the class held), and
+ * so is the owner of a class this one wrote by mistake (its grades go back). An owner keeps what it
+ * owns even when its workbook no longer has it (D4).
+ */
+export function settleOffersV1(
+  file: SyncFileV1,
+  files: readonly SyncFileV1[],
+  read: Pick<ReadResultV1, 'offerKeys' | 'heldOffers' | 'takenOffers'>,
+  now: number,
+): OfferSettlementV1 {
+  const state: SettlingV1 = {
+    fileId: file.id,
+    rivals: rivalsOfV1(file, files),
+    since: claimSinceV1(file, now),
+    heldNow: new Set(read.heldOffers ?? []),
+    taken: new Set(read.takenOffers ?? []),
+    owns: { ...file.owns },
+    held: {},
+    lost: new Map(),
+    rewriteOwners: new Set(),
+    rewriteSelf: false,
+    claimNext: false,
+  };
+  for (const key of new Set(read.offerKeys ?? [])) settleKeyV1(state, key);
+  const others = state.rivals
+    .filter((rival) => state.lost.has(rival.id) || state.rewriteOwners.has(rival.id))
+    .map((rival) => {
+      const keys = state.lost.get(rival.id);
+      const remaining = Object.fromEntries(
+        Object.entries(rival.owns ?? {}).filter(([key]) => !keys?.has(key)),
+      );
+      return rereadFileV1({ ...rival, owns: remaining }, now);
+    });
+  const holds = Object.keys(state.held).length > 0;
   let settled: SyncFileV1 = {
     ...file,
-    owns,
-    held,
-    ...(heldKeys.length && file.lastCode === null
-      ? { lastCode: OFFER_OWNED_ELSEWHERE_CODE_V1 }
-      : {}),
+    owns: state.owns,
+    held: state.held,
+    ...(holds && file.lastCode === null ? { lastCode: OFFER_OWNED_ELSEWHERE_CODE_V1 } : {}),
   };
-  if (rewriteSelf) settled = rereadFileV1(settled, now);
-  else if (claimNext) settled = readAgainKeepingMemoryV1(settled, now);
-  return { file: settled, others, events };
+  if (state.rewriteSelf) settled = rereadFileV1(settled, now);
+  else if (state.claimNext) settled = readAgainKeepingMemoryV1(settled, now);
+  return { file: settled, others, events: offerEventsV1(file, state.owns, state.held) };
 }
 
 /**

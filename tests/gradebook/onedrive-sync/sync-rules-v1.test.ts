@@ -343,14 +343,26 @@ describe('a file out of its folder has its Auditoria findings cleared (BN-DEC-07
     )!;
     expect(failed).toMatchObject({ auditClear: true, state: 'idle' });
     expect(failed.dueAt).toBeGreaterThan(5);
-    // A read that was running when it left does not count as the clear.
+    // A read that was running when it left does not count as the clear: it follows a minute later.
     const running = finishReadingV1(
       reading,
       'L',
       { ...cleared, outcome: 'applied', code: null, cleared: undefined },
       5,
     )!;
-    expect(running).toMatchObject({ auditClear: true, dueAt: null });
+    expect(running).toMatchObject({ auditClear: true, dueAt: 5 + 60_000, attempts: 1 });
+  });
+
+  it('never clears in a loop: a reader that does not answer with the clear waits longer each time', () => {
+    const other = { ...cleared, outcome: 'unreadable' as const, code: null, cleared: undefined };
+    let file = removed();
+    const waits: number[] = [];
+    for (let at = 0; at < 4; at += 1) {
+      file = finishReadingV1(startReadingV1(file, 'L', at), 'L', other, at)!;
+      waits.push(file.dueAt! - at);
+    }
+    expect(waits).toEqual([60_000, 300_000, 900_000, 900_000]);
+    expect(file.auditClear).toBe(true);
   });
 
   it('forgets the clear when the file comes back to its folder (its read writes the findings again)', () => {

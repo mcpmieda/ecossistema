@@ -1155,7 +1155,9 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       ...after,
       owns: {},
       held: {},
-      ...(after.removed && before.lastReadAt !== null ? { auditClear: true, dueAt: null } : {}),
+      ...(after.removed && before.lastReadAt !== null
+        ? { auditClear: true, dueAt: null, attempts: 0 }
+        : {}),
     };
   }
 
