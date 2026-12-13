@@ -8,15 +8,15 @@ import {
 import { normalizePlatformRoute } from '../../shared/platform-contract';
 import { preloadedSectionV1 } from '../shared/ui/preloaded-section-v1';
 
-const GradebookWorkspacePage = preloadedSectionV1(() =>
-  import('./gradebook-workspace-page').then((module) => module.GradebookWorkspacePage),
+const GradebookWorkspaceShell = preloadedSectionV1(() =>
+  import('./gradebook-workspace-shell').then((module) => module.GradebookWorkspaceShell),
 );
 // Opened directly on the Banco de notas: its bundle is asked for while the session is checked.
 if (
   typeof window !== 'undefined' &&
   normalizePlatformRoute(window.location.hash.replace(/^#\/?/u, '')) === 'banco-de-notas'
 )
-  GradebookWorkspacePage.preload();
+  GradebookWorkspaceShell.preload();
 
 type GradebookRouteBoundaryState = { readonly failure: RouteLoadFailureV1 | null };
 
@@ -95,7 +95,7 @@ export function NotesPage() {
           </Surface>
         }
       >
-        <GradebookWorkspacePage />
+        <GradebookWorkspaceShell />
       </Suspense>
     </GradebookRouteBoundary>
   );

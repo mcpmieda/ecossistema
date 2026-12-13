@@ -54,9 +54,7 @@ describe('portal maintenance health bounded backlog metrics', () => {
       expect(Object.keys(health)).not.toContain(forbidden);
   });
 
-  it('still sends the constant legacy queue keys required by the previous Centro', async () => {
-    // The official deploy publishes the Portal Worker before the Centro, whose previous validator
-    // accepts only this exact key set.
+  it('sends exactly the current keys, without the legacy queue ones', async () => {
     const health = await portalMaintenanceHealthV1(query(healthy));
     expect(Object.keys(health).sort()).toEqual(
       [
@@ -64,10 +62,6 @@ describe('portal maintenance health bounded backlog metrics', () => {
         'liveOutboxAvailable',
         'expiredIp',
         'expiredAudit',
-        'backlog',
-        'exhausted',
-        'publicationDue',
-        'oldestPublicationDueMs',
         'liveBacklog',
         'livePending',
         'liveRetrying',
@@ -76,12 +70,6 @@ describe('portal maintenance health bounded backlog metrics', () => {
         'oldestWaitingQueryMs',
       ].sort(),
     );
-    expect(health).toMatchObject({
-      backlog: false,
-      exhausted: false,
-      publicationDue: 0,
-      oldestPublicationDueMs: 0,
-    });
   });
 
   it('marks a stale live outbox as attention without escalating normal retries', async () => {

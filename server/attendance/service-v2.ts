@@ -1756,30 +1756,29 @@ async function collectIncidents(
   const summary = { incidents: rows.length, unresolvedStudents };
   const saveState = () =>
     tx.executeNative(
-      `INSERT INTO attendance.incident_state_v2(academic_year,evidence_hash,last_observed_at,last_received_at,incidents,unresolved_students)
-      VALUES($1,$2,$3::timestamptz,clock_timestamp(),$4,$5)
-      ON CONFLICT(academic_year) DO UPDATE SET evidence_hash=EXCLUDED.evidence_hash,last_observed_at=EXCLUDED.last_observed_at,
-        last_received_at=EXCLUDED.last_received_at,incidents=EXCLUDED.incidents,unresolved_students=EXCLUDED.unresolved_students`,
-      [input.academicYear, evidenceHash, input.observedAt, rows.length, unresolvedStudents],
+      `INSERT INTO attendance.incident_state_v2(academic_year,evidence_hash,last_observed_at)
+      VALUES($1,$2,$3::timestamptz)
+      ON CONFLICT(academic_year) DO UPDATE SET evidence_hash=EXCLUDED.evidence_hash,last_observed_at=EXCLUDED.last_observed_at`,
+      [input.academicYear, evidenceHash, input.observedAt],
     );
-  // The same report again: only the year's state records when it was seen. Rewriting every incident
-  // (last_seen_at, read by nothing) cost ~400 row updates per report.
+  // The same report again: only the year's state records when it was seen.
   if (state && text(state.evidence_hash) === evidenceHash) {
     await saveState();
     return { changed: false, changedIncidents: 0, removedIncidents: 0, ...summary };
   }
-  const recordset = `jsonb_to_recordset($2::text::jsonb) AS x(source_incident_id text,source_student_id text,student_name text,
+  const recordset = `jsonb_to_recordset($2::text::jsonb) AS x(source_incident_id text,source_student_id text,
     student_uid uuid,class_id integer,source_ids_json jsonb,observation_ids_json jsonb,content_hash text,kind text,occurred_on date,source_class_label text,leave_from date,
     leave_to date,leave_days smallint,description text)`;
   const payload = JSON.stringify(rows);
   // A new record points at a placeholder version until its first one exists (deferred key).
-  // student_name and last_seen_at have no reader (audit BD-003): written only on insert while the
-  // columns are still NOT NULL (attendance 0032 drops it); a later change removes them.
+  // The student's name stays in the evidence hash only. The columns nothing reads (audit BD-003:
+  // student_name, last_seen_at and the counters of incident_state_v2) are no longer written; a
+  // later migration drops them.
   await tx.executeNative(
-    `INSERT INTO attendance.incident_v2(id,academic_year,source_incident_id,source_student_id,student_name,student_uid,class_id,
-      source_ids_json,observation_ids_json,current_version_id,last_seen_at)
-    SELECT gen_random_uuid(),$1,x.source_incident_id,x.source_student_id,x.student_name,x.student_uid,x.class_id,
-      x.source_ids_json,x.observation_ids_json,gen_random_uuid(),$3::timestamptz FROM ${recordset}
+    `INSERT INTO attendance.incident_v2(id,academic_year,source_incident_id,source_student_id,student_uid,class_id,
+      source_ids_json,observation_ids_json,current_version_id)
+    SELECT gen_random_uuid(),$1,x.source_incident_id,x.source_student_id,x.student_uid,x.class_id,
+      x.source_ids_json,x.observation_ids_json,gen_random_uuid() FROM ${recordset}
     ON CONFLICT(academic_year,source_incident_id) DO UPDATE SET source_student_id=EXCLUDED.source_student_id,
       student_uid=EXCLUDED.student_uid,class_id=EXCLUDED.class_id,
       source_ids_json=EXCLUDED.source_ids_json,observation_ids_json=EXCLUDED.observation_ids_json,removed_at=NULL
@@ -1788,7 +1787,7 @@ async function collectIncidents(
       incident_v2.source_ids_json,incident_v2.observation_ids_json) IS DISTINCT FROM (EXCLUDED.source_student_id,
       EXCLUDED.student_uid,EXCLUDED.class_id,EXCLUDED.source_ids_json,EXCLUDED.observation_ids_json)
       OR incident_v2.removed_at IS NOT NULL`,
-    [input.academicYear, payload, input.observedAt],
+    [input.academicYear, payload],
   );
   await tx.executeNative(
     `INSERT INTO attendance.incident_version_v2(id,academic_year,incident_id,content_hash,kind,occurred_on,source_class_label,leave_from,leave_to,leave_days,description,observed_at,actor_id,device_id)

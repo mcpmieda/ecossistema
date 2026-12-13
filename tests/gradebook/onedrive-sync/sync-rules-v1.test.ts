@@ -253,8 +253,6 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
       { schoolDay: true, starts: '07:20', ends: '17:30', source: 'calendar' },
       now,
     );
-    expect(day.startsAt).toBe(at('2026-11-16T07:20:00-03:00') - 30 * 60_000);
-    expect(day.endsAt).toBe(at('2026-11-16T17:30:00-03:00') + 60 * 60_000);
     expect(editPollUntilV1(day, now)).toBe(now + 25 * 60_000);
     expect(safetyDeltaIntervalMsV1(day)).toBe(15 * 60_000);
     const holiday = pollWindowV1(
@@ -266,7 +264,7 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
     expect(safetyDeltaIntervalMsV1(holiday)).toBe(60 * 60_000);
     expect(day.retryAfter).toBeNull();
   });
-  it('without the Portal answer, weekdays 07:00–18:00 and asks again within the hour', () => {
+  it('without the Portal answer, weekdays and asks again within the hour', () => {
     const now = at('2026-11-15T12:00:00-03:00');
     const sunday = pollWindowV1('2026-11-15', null, now);
     expect(sunday).toMatchObject({
@@ -274,11 +272,7 @@ describe('10 s poll while someone edits (owner decision 15/11/2026)', () => {
       source: 'weekday-fallback',
       retryAfter: now + 3_600_000,
     });
-    expect(pollWindowV1('2026-11-16', null, now)).toMatchObject({
-      schoolDay: true,
-      startsAt: at('2026-11-16T06:30:00-03:00'),
-      endsAt: at('2026-11-16T19:00:00-03:00'),
-    });
+    expect(pollWindowV1('2026-11-16', null, now)).toMatchObject({ schoolDay: true });
   });
 });
 

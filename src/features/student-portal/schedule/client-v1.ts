@@ -39,8 +39,6 @@ const answer = z
           .strict(),
       )
       .max(8),
-    // Not read: the page's today comes from `now`. Optional until the server stops sending it.
-    today: z.iso.date().optional(),
     // The database's clock: "Agora" and its countdown never use the phone's.
     now: z.iso.datetime({ offset: true }),
     daysOff: schoolDaysOffV1,
@@ -52,7 +50,7 @@ const failure = z.looseObject({
   contractVersion: z.literal(1),
   state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable']),
 });
-type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state' | 'today'>;
+type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state'>;
 export type StudentScheduleClientV1 = { read(signal: AbortSignal): Promise<StudentScheduleV1> };
 
 export function createStudentScheduleClientV1(

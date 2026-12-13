@@ -90,7 +90,6 @@ describe('post-commit notifications at HTTP boundaries', () => {
   const councilEnv = {
     ...testEnv,
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
-    GRADEBOOK_PRODUCTION_ENABLED: 'true',
     GRADEBOOK_DATABASE: {},
   } as RuntimeEnv;
   const councilBody = (operation: string) => ({
@@ -139,7 +138,6 @@ describe('post-commit notifications at HTTP boundaries', () => {
       {
         ...testEnv,
         GRADEBOOK_STORAGE_PROVIDER: 'postgres',
-        GRADEBOOK_PRODUCTION_ENABLED: 'true',
         GRADEBOOK_DATABASE: {},
       } as RuntimeEnv,
       afterCommit,

@@ -21,8 +21,8 @@ vi.mock('../src/features/student-portal-admin/sessions/student-sessions-v1', () 
     throw new Error('Sessões sintéticas falharam');
   },
 }));
-vi.mock('../src/platform/gradebook-workspace-page', () => ({
-  GradebookWorkspacePage: () => {
+vi.mock('../src/platform/gradebook-workspace-shell', () => ({
+  GradebookWorkspaceShell: () => {
     throw new Error('Banco sintético falhou');
   },
 }));

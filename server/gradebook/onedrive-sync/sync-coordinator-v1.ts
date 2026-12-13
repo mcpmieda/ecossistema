@@ -159,7 +159,7 @@ export interface SyncCoordinatorEnvV1 extends GraphAppEnvV1 {
   NOTAS_SYNC_READ_TOKEN?: string;
   NOTAS_MAX_WORKBOOK_BYTES?: string;
   SELF: SyncReaderV1;
-  /** The Portal's minute and its school hours (calendar and bells) for the 10 s poll. */
+  /** The Portal's minute and whether a day is a school day (its calendar) for the 10 s poll. */
   PORTAL_SCHEDULER?: { pollWindow?(day: string): Promise<SchoolDayWindowV1 | null> };
   /** The deployed version this code belongs to (binding `CF_VERSION_METADATA`). */
   CF_VERSION_METADATA?: CodeVersionV1;
@@ -645,11 +645,11 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
   /**
    * Link destinations and sources in what OneDrive reports: a new workbook of a chosen folder joins
    * the list; a saved source (new content, not the refresh's own write) refreshes the workbooks
-   * whose links use it, once its burst of saves settles.
+   * whose links use it, once its burst of saves settles. True when a source was saved.
    */
-  private observeLinks(items: readonly DriveWorkbookV1[], now: number): void {
+  private observeLinks(items: readonly DriveWorkbookV1[], now: number): boolean {
     const settings = this.linkSettings();
-    if (!settings.enabled || items.length === 0) return;
+    if (!settings.enabled || items.length === 0) return false;
     const files = new Map(this.linkFiles().map((file) => [file.id, file]));
     for (const item of items) {
       const target = linkTargetOfV1(item, settings.targets);
@@ -658,18 +658,18 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       this.saveLinkFile(next);
       files.set(next.id, next);
     }
-    this.observeLinkSources(items, [...files.values()], now);
+    return this.observeLinkSources(items, [...files.values()], now);
   }
 
-  /** A saved source refreshes the workbooks whose links use it. */
+  /** A saved source refreshes the workbooks whose links use it; true when one was saved. */
   private observeLinkSources(
     items: readonly DriveWorkbookV1[],
     files: readonly LinkFileV1[],
     now: number,
-  ): void {
+  ): boolean {
     const used = new Set(files.flatMap((file) => file.sources));
     const relevant = items.filter((item) => used.has(item.id));
-    if (relevant.length === 0) return;
+    if (relevant.length === 0) return false;
     const known = this.meta<Record<string, string | null>>('linkSourceHashes', {});
     const { changed, seen } = changedSourcesV1(
       relevant.map((item) => ({ id: item.id, hash: item.quickXorHash, deleted: item.deleted })),
@@ -677,10 +677,11 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       new Map(files.map((file) => [file.id, file.ownHash])),
     );
     this.setMeta('linkSourceHashes', { ...known, ...seen });
-    if (changed.length === 0) return;
+    if (changed.length === 0) return false;
     for (const file of files)
       if (file.sources.some((source) => changed.includes(source)))
         this.saveLinkFile(requestLinkRefreshV1(file, changed, now, LINK_SOURCE_SETTLE_MS_V1));
+    return true;
   }
 
   /** Starts the link refreshes that are due; the alarm loop awaits them like the reads. */
@@ -961,7 +962,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     return window;
   }
 
-  /** Nightly check, a requested delta, or the school-hours poll; Graph errors back off for a minute. */
+  /** Nightly check, a requested delta, or the 10 s poll; Graph errors back off for a minute. */
   private async lookAtOneDrive(now: number): Promise<void> {
     const breakerUntil = this.meta<number | null>('breakerUntil', null);
     const graphAllowed =
@@ -1085,14 +1086,17 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
       // Graph forgot the cursor (410) or it is too old: list the sources from the current one.
       this.event('delta-resync', {});
       this.setMeta('deltaLink', null);
+      // Saves of link sources made while the cursor was lost were not followed.
+      if (this.linkSettings().enabled) this.refreshAllLinks(now);
       await this.resyncSources(now, driveId, false);
       return;
     }
-    // A workbook saved opens (or extends) the 10 s poll: the next saves, and Excel Online's content
-    // written after the date it reports, arrive without waiting for Microsoft's notice.
-    if (this.observe(delta.changes, now))
+    // A workbook or a link source saved opens (or extends) the 10 s poll: the next saves, and Excel
+    // Online's content written after the date it reports, arrive without waiting for Microsoft's notice.
+    const saved = this.observe(delta.changes, now);
+    const linkSourceSaved = this.observeLinks(delta.changes, now);
+    if (saved || linkSourceSaved)
       this.setMeta('editPollUntil', editPollUntilV1(await this.pollWindow(now), now));
-    this.observeLinks(delta.changes, now);
     this.setMeta('deltaLink', delta.deltaLink);
     this.setMeta('deltaRequested', false);
     this.setMeta('lastDeltaAt', now);

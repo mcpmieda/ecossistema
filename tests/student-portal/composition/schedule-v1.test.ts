@@ -57,7 +57,7 @@ it('refuses the read without touching the grid when the Horário policy is off',
   expect(mocks.unsafe).not.toHaveBeenCalled();
 });
 
-const clock = { active: true, today: '2026-10-22', now: '2026-10-22T12:30:00.000Z' };
+const clock = { active: true, now: '2026-10-22T12:30:00.000Z' };
 it("returns the student's own grid, read with its account and session only", async () => {
   mocks.unsafe
     .mockResolvedValueOnce([{ schedule: grid }])
@@ -82,7 +82,6 @@ it("returns the student's own grid, read with its account and session only", asy
       observedAt: '2026-10-22T11:00:00.123Z',
       bells: null,
     })),
-    today: '2026-10-22',
     now: '2026-10-22T12:30:00.000Z',
     daysOff: [],
     schoolYear: null,
@@ -90,26 +89,18 @@ it("returns the student's own grid, read with its account and session only", asy
   expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId]);
 });
 
-it("is read by the page's client, which needs no `today` (its today comes from `now`)", async () => {
+it("is read by the page's client", async () => {
   mocks.unsafe
     .mockResolvedValueOnce([{ schedule: grid }])
     .mockResolvedValueOnce([clock])
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([]);
-  const answer = (await (await servePortalScheduleV1(request(), env)).json()) as Record<
-    string,
-    unknown
-  >;
-  const { today: _today, ...withoutToday } = answer;
-  const signal = new AbortController().signal;
-  for (const body of [answer, withoutToday]) {
-    const read = await createStudentScheduleClientV1(
-      async () =>
-        new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
-    ).read(signal);
-    expect(read).not.toHaveProperty('today');
-    expect(read.now).toBe('2026-10-22T12:30:00.000Z');
-  }
+  const answer: unknown = await (await servePortalScheduleV1(request(), env)).json();
+  const read = await createStudentScheduleClientV1(
+    async () =>
+      new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }),
+  ).read(new AbortController().signal);
+  expect(read.now).toBe('2026-10-22T12:30:00.000Z');
 });
 
 it("adds the bells of each class's shift, the days without school and the school year (owner decisions 23 and 27/10/2026)", async () => {

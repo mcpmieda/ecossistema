@@ -1,4 +1,5 @@
 import { performanceResultCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { schoolTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { PerformanceTeacherExportV6 } from './performance-teacher-export-v6';
 import { PerformanceLearningOverviewV1 } from './performance-learning-overview-v1';
@@ -437,9 +438,7 @@ export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalytic
               {value.summary.students}/{value.classStudents} alunos considerados
             </span>
             <span>Estatísticas incluem resultados com instrumento em branco</span>
-            <span className="ml-auto">
-              Leitura {new Date(value.readAt).toLocaleTimeString('pt-BR')}
-            </span>
+            <span className="ml-auto">Leitura {schoolTimeTextV1(value.readAt)}</span>
           </footer>
         </>
       )}

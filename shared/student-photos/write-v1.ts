@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sha256HexV1 } from '../sha256-hex-v1';
 import { studentUidV1 } from '../student-identity/student-identity-v1';
 import { PHOTO_AVATAR_MAX_BYTES_V1, PHOTO_AVATAR_MAX_SIDE_V1 } from './crop-v1';
 import {
@@ -131,7 +132,7 @@ export async function photoWriteFingerprintV1(
 ): Promise<string> {
   const metadata = (value: PhotoVariantMetadataV1 | null) =>
     value ? [value.sha256, value.byteSize, value.width, value.height] : null;
-  const bytes = new TextEncoder().encode(
+  return sha256HexV1(
     JSON.stringify([
       1,
       context.actorId,
@@ -143,9 +144,6 @@ export async function photoWriteFingerprintV1(
       metadata(plan.avatar),
     ]),
   );
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (value) =>
-    value.toString(16).padStart(2, '0'),
-  ).join('');
 }
 
 /** A changed reference must be a new immutable file with the exact validated bytes/geometry. */

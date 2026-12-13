@@ -113,7 +113,6 @@ it('records at most one sample across concurrent collectors and replays', async 
   expect(data.points).toHaveLength(1);
   expect(data.points[0]).toMatchObject({
     servingEnabled: true,
-    publicationDue: 0,
     livePending: 0,
     maintenanceState: 'normal',
   });

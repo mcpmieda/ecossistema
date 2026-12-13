@@ -142,6 +142,14 @@ describe('gradebook relational import v9', () => {
         isGradebookImportPersistenceResponseV9({ transportVersion: 9, state: 'applied', summary }),
       ).toBe(false);
   });
+  it('accepts the Relação wait marker only on a blocked answer', () => {
+    const refusal = { transportVersion: 9, reason: 'synthetic' };
+    const valid = isGradebookImportPersistenceResponseV9;
+    expect(valid({ ...refusal, state: 'blocked' })).toBe(true);
+    expect(valid({ ...refusal, state: 'blocked', waitsFor: 'relation' })).toBe(true);
+    expect(valid({ ...refusal, state: 'blocked', waitsFor: 'other' })).toBe(false);
+    expect(valid({ ...refusal, state: 'conflict', waitsFor: 'relation' })).toBe(false);
+  });
   it('normalizes relation statuses without persisting NOVATO', () => {
     expect(parseRelationStatusV9(' NOVATO ')).toEqual([0]);
     expect(parseRelationStatusV9('  ASSISTIDO  ')).toEqual([2]);

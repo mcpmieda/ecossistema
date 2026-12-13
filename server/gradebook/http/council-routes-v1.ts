@@ -55,7 +55,7 @@ function councilStatusV3(state: RelationalCouncilResponseV3['state']): 200 | 404
   return state === 'scope-too-large' ? 422 : 503;
 }
 
-/** The relational Conselho (V3): only on PostgreSQL, and in production only once enabled. */
+/** The relational Conselho (V3): only with the official PostgreSQL database. */
 async function serveRelationalCouncilV3(
   payload: unknown,
   env: RuntimeEnv,
@@ -64,15 +64,8 @@ async function serveRelationalCouncilV3(
 ): Promise<Response> {
   const parsed = relationalCouncilRequestSchemaV3.safeParse(payload);
   if (!parsed.success) return noStoreJsonV1({ contractVersion: 3, state: 'invalid-request' }, 400);
-  const environment = env.RUNTIME_ENVIRONMENT ?? 'production';
-  if (
-    env.GRADEBOOK_STORAGE_PROVIDER !== 'postgres' ||
-    !['production', 'local', 'preview'].includes(environment) ||
-    (environment === 'production' && env.GRADEBOOK_PRODUCTION_ENABLED !== 'true') ||
-    !env.GRADEBOOK_DATABASE
-  ) {
+  if (!env.GRADEBOOK_DATABASE)
     return noStoreJsonV1({ contractVersion: 3, state: 'unavailable' }, 503);
-  }
   try {
     const response = await createRelationalCouncilV3(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,

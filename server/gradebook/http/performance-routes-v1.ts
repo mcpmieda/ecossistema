@@ -1,5 +1,4 @@
 import { createPerformanceAnalyticsV6 } from '../application/read-models/performance/performance-analytics-v6';
-import { createPerformanceAnalysisV3 } from '../application/read-models/performance/performance-analysis-v3';
 import { createPerformanceDashboardV5 } from '../application/read-models/performance/performance-dashboard-v5';
 import { createRelationalPerformanceV2 } from '../application/read-models/performance/relational-performance-v2';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
@@ -33,7 +32,6 @@ const defaultDependencies: PerformanceRequestHandlerDependenciesV1 = {
 /** Each current transport and its read model; the read model validates its own request. */
 const CURRENT_PERFORMANCE_SERVICES_V1 = {
   2: createRelationalPerformanceV2,
-  3: createPerformanceAnalysisV3,
   5: createPerformanceDashboardV5,
   6: createPerformanceAnalyticsV6,
 } as const;

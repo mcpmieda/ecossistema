@@ -4,7 +4,7 @@ import { performanceCellV2 } from '../../../server/gradebook/application/results
 import { buildPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
 import { buildPerformanceAnalyticsV6 } from '../../../server/gradebook/application/read-models/performance/performance-analytics-v6';
 import { performanceAnalyticsResponseSchemaV6 } from '../../../shared/gradebook-contracts/performance/performance-analytics-v6';
-import { performanceAnalysisResponseSchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
+import { performanceAnalysisReadySchemaV3 } from '../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { parallelFixture848, PARALLEL_VERSION_848 } from './parallel-visibility-fixture-848';
 
@@ -150,7 +150,7 @@ describe('applicable parallel coverage with BN-DEC-035 numeric exception', () =>
         offerId: 848001,
       };
       const result = buildPerformanceAnalysisV3(matrix, projections, request);
-      expect(performanceAnalysisResponseSchemaV3.safeParse(result).success).toBe(true);
+      expect(performanceAnalysisReadySchemaV3.safeParse(result).success).toBe(true);
       const index = result.columns.findIndex((column) => column.slot === 3);
       expect(index).toBeGreaterThanOrEqual(0);
       expect(result.rows[0]!.values[index]).toMatchObject({

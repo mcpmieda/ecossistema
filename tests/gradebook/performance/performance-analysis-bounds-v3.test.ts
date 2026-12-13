@@ -9,14 +9,14 @@ import {
   type GradebookPostgresDatabaseV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
-import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 
 let pg: PGlite;
 let db: GradebookPostgresDatabaseV1;
 const queries: string[] = [];
 const request = {
-  transportVersion: 3,
-  operation: 'analysis',
+  transportVersion: 5,
+  operation: 'dashboard',
   year: 2026,
   classId: 1,
   period: 'annual',
@@ -75,13 +75,14 @@ afterAll(async () => {
 it.each(['result', 'quantitative', 'qualitative', 'assessments'])(
   'keeps the complete 1,000-pair base and bounded analytical payload for %s',
   async (lens) => {
-    const result = await createPerformanceAnalysisV3(db).execute({
+    const response = await createPerformanceDashboardV5(db).execute({
       ...request,
       lens,
       offerId: lens === 'assessments' ? 1 : null,
     });
-    expect(result.state).toBe('ready');
-    if (result.state !== 'ready') throw new Error('analysis-not-ready');
+    expect(response.state).toBe('ready');
+    if (response.state !== 'ready') throw new Error('analysis-not-ready');
+    const result = response.view;
     expect(result.matrix.rows).toHaveLength(100);
     expect(result.matrix.offers).toHaveLength(10);
     expect(result.rows).toHaveLength(100);
@@ -91,35 +92,31 @@ it.each(['result', 'quantitative', 'qualitative', 'assessments'])(
     expect(queries.join('\n')).not.toMatch(
       /\b(INSERT|UPDATE|DELETE)\b|academic_entity|academic_record/u,
     );
-    expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(2_000_000);
-    expect(gzipSync(JSON.stringify(result)).length).toBeLessThan(500_000);
+    expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(2_000_000);
+    expect(gzipSync(JSON.stringify(response)).length).toBeLessThan(500_000);
   },
   15_000,
 );
-it.each([false, true])(
-  'keeps all V6 perspectives within 1,000 pairs and 2MB with learning opt-in %s',
-  async (includeLearning) => {
-    const value = await createPerformanceAnalyticsV6(db).execute({
-      transportVersion: 6,
-      operation: 'analytics',
-      year: 2026,
-      classId: 1,
-      period: 'annual',
-      ...(includeLearning ? { includeLearning: true } : {}),
-    });
-    expect(value.state).toBe('ready');
-    if (value.state !== 'ready') throw new Error('analytics-not-ready');
-    expect(value.students).toHaveLength(100);
-    expect(value.components).toHaveLength(10);
-    expect(value.components.every((item) => item.instruments.length === 39)).toBe(true);
-    expect(Object.hasOwn(value, 'learning')).toBe(includeLearning);
-    if (includeLearning) expect(value.learning!.students).toHaveLength(100);
-    expect(queries).toHaveLength(6);
-    expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThan(2_000_000);
-    expect(gzipSync(JSON.stringify(value)).length).toBeLessThan(500_000);
-  },
-  15_000,
-);
+it('keeps all V6 perspectives within 1,000 pairs and 2MB', async () => {
+  const value = await createPerformanceAnalyticsV6(db).execute({
+    transportVersion: 6,
+    operation: 'analytics',
+    year: 2026,
+    classId: 1,
+    period: 'annual',
+    includeLearning: true,
+    includeStudentDimensions: true,
+  });
+  expect(value.state).toBe('ready');
+  if (value.state !== 'ready') throw new Error('analytics-not-ready');
+  expect(value.students).toHaveLength(100);
+  expect(value.components).toHaveLength(10);
+  expect(value.components.every((item) => item.instruments.length === 39)).toBe(true);
+  expect(value.learning.students).toHaveLength(100);
+  expect(queries).toHaveLength(6);
+  expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThan(2_000_000);
+  expect(gzipSync(JSON.stringify(value)).length).toBeLessThan(500_000);
+}, 15_000);
 
 it.each([true, false])(
   'keeps normally ineligible cohorts bounded with recorded PARA=%s',
@@ -133,20 +130,21 @@ it.each([true, false])(
           'DELETE FROM gradebook.nota WHERE instrumento_id IN(SELECT id FROM gradebook.instrumento WHERE slot=3)',
         );
       const count = recorded ? 39 : 36;
-      const result = await createPerformanceAnalysisV3(db).execute({
+      const response = await createPerformanceDashboardV5(db).execute({
         ...request,
         lens: 'assessments',
         offerId: 1,
       });
-      if (result.state !== 'ready') throw new Error('analysis-not-ready');
+      if (response.state !== 'ready') throw new Error('analysis-not-ready');
+      const result = response.view;
       expect(result.matrix.rows).toHaveLength(100);
       expect(result.matrix.offers).toHaveLength(10);
       expect(result.columns).toHaveLength(count);
       expect(result.columns.some((column) => column.slot === 3)).toBe(recorded);
       expect(result.rows.every((row) => row.values.length === count)).toBe(true);
       expect(queries).toHaveLength(6);
-      expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(2_000_000);
-      expect(gzipSync(JSON.stringify(result)).length).toBeLessThan(500_000);
+      expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(2_000_000);
+      expect(gzipSync(JSON.stringify(response)).length).toBeLessThan(500_000);
       queries.length = 0;
       const value = await createPerformanceAnalyticsV6(db).execute({
         transportVersion: 6,
@@ -154,6 +152,8 @@ it.each([true, false])(
         year: 2026,
         classId: 1,
         period: 'annual',
+        includeLearning: true,
+        includeStudentDimensions: true,
       });
       if (value.state !== 'ready') throw new Error('analytics-not-ready');
       expect(value.students).toHaveLength(100);

@@ -91,7 +91,13 @@ export const GRADEBOOK_IMPORT_DIAGNOSTICS_ORIGIN_PATTERN_V1 = /^(?:manual|onedri
  * owner decision D19 of 29/11/2026): each snapshot replaces the previous one, so they were always
  * constant and no screen read them.
  */
-export interface GradebookImportDiagnosticsAuditRecordV1 extends GradebookImportDiagnosticAuditItemV1 {
+export interface GradebookImportDiagnosticsAuditRecordV1 extends Omit<
+  GradebookImportDiagnosticAuditItemV1,
+  'code' | 'fieldKind'
+> {
+  /** Read as bounded text: a tab older than the server still lists a code it does not know. */
+  readonly code: string;
+  readonly fieldKind: string;
   readonly id: number;
   readonly academicYear: number | null;
   readonly fileName: string;
@@ -146,7 +152,11 @@ function nullableAcademicYear(value: unknown): value is number | null {
   return value === null || safeIntegerWithin(value, 2000, 9999);
 }
 
-function isDiagnosticItem(value: unknown): value is GradebookImportDiagnosticAuditItemV1 {
+/** The write keeps to the catalogue; the read takes any bounded code and field kind. */
+function isDiagnosticItem(
+  value: unknown,
+  strictCatalog: boolean,
+): value is GradebookImportDiagnosticAuditItemV1 {
   if (!isObject(value)) return false;
   if (!stringWithin(value.key, 320)) return false;
   if (
@@ -158,8 +168,11 @@ function isDiagnosticItem(value: unknown): value is GradebookImportDiagnosticAud
     return false;
   }
   if (
-    typeof value.code !== 'string' ||
-    !GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1.includes(value.code as GradebookImportDiagnosticCodeV1)
+    strictCatalog
+      ? !GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1.includes(
+          value.code as GradebookImportDiagnosticCodeV1,
+        )
+      : !stringWithin(value.code, 64)
   ) {
     return false;
   }
@@ -167,10 +180,11 @@ function isDiagnosticItem(value: unknown): value is GradebookImportDiagnosticAud
     return false;
   }
   if (
-    typeof value.fieldKind !== 'string' ||
-    !GRADEBOOK_IMPORT_DIAGNOSTIC_FIELD_KINDS_V1.includes(
-      value.fieldKind as GradebookImportDiagnosticFieldKindV1,
-    )
+    strictCatalog
+      ? !GRADEBOOK_IMPORT_DIAGNOSTIC_FIELD_KINDS_V1.includes(
+          value.fieldKind as GradebookImportDiagnosticFieldKindV1,
+        )
+      : !stringWithin(value.fieldKind, 32)
   ) {
     return false;
   }
@@ -212,11 +226,11 @@ export function isGradebookImportDiagnosticsAuditRequestV1(
   ) {
     return false;
   }
-  return value.diagnostics.every(isDiagnosticItem);
+  return value.diagnostics.every((item) => isDiagnosticItem(item, true));
 }
 
 function isAuditRecord(value: unknown): value is GradebookImportDiagnosticsAuditRecordV1 {
-  if (!isObject(value) || !isDiagnosticItem(value)) return false;
+  if (!isObject(value) || !isDiagnosticItem(value, false)) return false;
   if (!safeIntegerWithin(value.id, 1, Number.MAX_SAFE_INTEGER)) return false;
   if (!nullableAcademicYear(value.academicYear)) return false;
   if (!stringWithin(value.fileName, 255)) return false;

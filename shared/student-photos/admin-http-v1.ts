@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sha256HexV1 } from '../sha256-hex-v1';
 import { studentUidV1, studentIdentityRequestV1 } from '../student-identity/student-identity-v1';
 import {
   assertPhotoVariantsV1,
@@ -183,11 +184,7 @@ export async function assertPhotoPreviewBytesV1(
       throw new PhotoWriteErrorV1('conflict');
     const copy = new Uint8Array(bytes);
     try {
-      const hash = Array.from(
-        new Uint8Array(await crypto.subtle.digest('SHA-256', copy.buffer)),
-        (byte) => byte.toString(16).padStart(2, '0'),
-      ).join('');
-      if (hash !== metadata.sha256) throw new PhotoWriteErrorV1('conflict');
+      if ((await sha256HexV1(copy)) !== metadata.sha256) throw new PhotoWriteErrorV1('conflict');
     } finally {
       copy.fill(0);
     }

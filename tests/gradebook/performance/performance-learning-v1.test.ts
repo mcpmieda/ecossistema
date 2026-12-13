@@ -175,7 +175,4 @@ it('keeps free activity labels, excludes participation from activity highlights 
   const modified = structuredClone(value);
   modified.learning!.students[0]!.studentId = 999999;
   expect(performanceAnalyticsResponseSchemaV6.safeParse(modified).success).toBe(false);
-  const legacy = structuredClone(value);
-  delete legacy.learning;
-  expect(performanceAnalyticsResponseSchemaV6.safeParse(legacy).success).toBe(true);
 });

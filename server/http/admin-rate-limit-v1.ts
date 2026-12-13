@@ -201,9 +201,9 @@ function failureStateV1(status: number): 'not-authorized' | 'unavailable' | 'inv
   return 'invalid-request';
 }
 
-/** Performance answers in the transport version it was asked for (2 to 6), otherwise version 1. */
+/** Performance answers in the transport version it was asked for (2, 5 or 6), otherwise version 1. */
 function performanceVersionV1(version: unknown) {
-  return typeof version === 'number' && [2, 3, 4, 5, 6].includes(version) ? version : 1;
+  return typeof version === 'number' && [2, 5, 6].includes(version) ? version : 1;
 }
 
 /** The failure in the shape each gradebook transport expects; null when it sends no body; undefined

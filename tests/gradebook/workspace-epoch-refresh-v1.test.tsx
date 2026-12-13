@@ -34,17 +34,20 @@ vi.mock('../../src/features/gradebook/import/import-panel', async () => {
     },
   };
 });
-vi.mock('../../src/features/gradebook/audit-workspace/gradebook-audit-surface', async () => {
-  const { useEffect } = await import('react');
-  return {
-    GradebookAuditSurface() {
-      useEffect(() => {
-        probe.reads.push({ area: 'audit', year: probe.year });
-      }, []);
-      return <div data-testid="synthetic-audit">Auditoria sintética</div>;
-    },
-  };
-});
+vi.mock(
+  '../../src/features/gradebook/audit-workspace/relational-current-audit-page-v2',
+  async () => {
+    const { useEffect } = await import('react');
+    return {
+      RelationalCurrentAuditPageV2() {
+        useEffect(() => {
+          probe.reads.push({ area: 'audit', year: probe.year });
+        }, []);
+        return <div data-testid="synthetic-audit">Auditoria sintética</div>;
+      },
+    };
+  },
+);
 vi.mock('../../src/features/gradebook/performance/relational-performance-page-v2', async () => {
   const { useEffect } = await import('react');
   return {

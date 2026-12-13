@@ -13,6 +13,7 @@ import {
 } from '../council/council-marks-v3';
 import type { StudentSheetV1 } from './use-student-records-v1';
 import type { ReportCardNoticeSizeV1 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
 /** How the report cards are drawn: in colour or for a black and white printer, the terms shown
  * (the next term's first marks hidden while the one before is handed out) and the texts written
@@ -29,7 +30,7 @@ export type ReportCardOptionsV1 = {
 };
 
 const TERMS_V1 = ['I trimestre', 'II trimestre', 'III trimestre'] as const;
-const DATE_V1 = new Intl.DateTimeFormat('pt-BR');
+const DATE_V1 = new Intl.DateTimeFormat('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 });
 /** On screen the card carries a QR that opens nothing: the student's own goes only to paper. */
 const SAMPLE_QR_V1 = 'Boletim escolar: exemplo de QR, sem acesso ao Portal do Aluno.';
 /** "ED. FÍSICA" as the column says it: "Ed. Física". */

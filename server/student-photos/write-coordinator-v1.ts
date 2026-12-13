@@ -12,6 +12,7 @@ import {
   type PhotoWriteReceiptV1,
 } from '../../shared/student-photos/write-v1';
 import { PHOTO_AVATAR_MAX_BYTES_V1 } from '../../shared/student-photos/crop-v1';
+import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWriteRepositoryV1 } from './write-repository-v1';
 
@@ -56,10 +57,7 @@ export type PhotoWriteResultV1 =
 async function metadataOf(value: ValidatedPhotoBytesV1): Promise<PhotoVariantMetadataV1> {
   const copy = new Uint8Array(value.bytes);
   try {
-    const sha256 = Array.from(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', copy.buffer)),
-      (b) => b.toString(16).padStart(2, '0'),
-    ).join('');
+    const sha256 = await sha256HexV1(copy);
     return { width: value.width, height: value.height, byteSize: value.bytes.length, sha256 };
   } finally {
     copy.fill(0);

@@ -10,6 +10,7 @@ import {
   schoolClockOfV1,
   schoolDateTimeTextV1,
   schoolInstantOfV1,
+  schoolTimeTextV1,
   schoolIsoDateV1,
   schoolShortDateMediumTimeTextV1,
   schoolShortDateTimeTextV1,
@@ -71,6 +72,14 @@ describe('datas pt-BR com DateTimeFormat reutilizado', () => {
         new Date(value).toLocaleString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 }),
       );
     expect(schoolDateTimeTextV1('2026-11-16T10:30:00.000Z')).toBe('16/11/2026, 07:30:00');
+  });
+
+  it('hora no fuso da escola: igual a toLocaleTimeString com timeZone', () => {
+    for (const value of [...instants, ...invalid])
+      expect(schoolTimeTextV1(value), String(value)).toBe(
+        new Date(value).toLocaleTimeString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 }),
+      );
+    expect(schoolTimeTextV1('2026-11-16T10:30:05.000Z')).toBe('07:30:05');
   });
 
   it('fuso da escola curto: igual a toLocaleString com dateStyle/timeStyle', () => {

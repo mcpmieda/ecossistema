@@ -12,6 +12,7 @@ import {
   type FrequencyScheduleV2,
   type FrequencyUnresolvedV2,
 } from '../../../../shared/attendance-contracts/frequency-v2';
+import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { SHIFT_LABELS_V1, type ShiftV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { reconciliationHrefV1 } from '../../../platform/notes-module';
 import {
@@ -114,8 +115,7 @@ const operations: Record<string, string> = {
   'resolve-conflict': 'Conflito',
   'evidence-pruning': 'Limpeza noturna',
 };
-const time = (value: string | null) =>
-  value ? new Date(value).toLocaleString('pt-BR') : 'Sem comunicação';
+const time = (value: string | null) => (value ? schoolDateTimeTextV1(value) : 'Sem comunicação');
 const date = (value: string) => value.split('-').reverse().join('/');
 const shiftLabel = (value: string) => SHIFT_LABELS_V1[value.toUpperCase() as ShiftV1] ?? value;
 function markLabel(mark: 'X' | 'J' | null): string {

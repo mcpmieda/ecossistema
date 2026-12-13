@@ -27,12 +27,10 @@ import {
   type GradebookPostgresWritePortV1,
   type GradebookPostgresScalarV1,
   type GradebookPostgresTransactionV1,
+  transactionalDatabaseV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
 type Row = Record<string, unknown>;
-type Database = GradebookPostgresWritePortV1 & {
-  transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
 const REASON_CODE_V3 = { absence: 3, 'no-show': 4 } as const;
@@ -477,11 +475,11 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
     async execute(input: unknown): Promise<RelationalCouncilResponseV3> {
       const parsed = relationalCouncilRequestSchemaV3.safeParse(input);
       if (!parsed.success) return fail('invalid-request');
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return fail('unavailable');
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return fail('unavailable');
       const request = parsed.data;
       const executeTransaction = () =>
-        (database as Database).transaction(async (db) => {
+        transactional.transaction(async (db) => {
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
             await lockResetWriterV1(db, request.year);

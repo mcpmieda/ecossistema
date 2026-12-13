@@ -11,15 +11,13 @@ import {
   type PreviousCouncilRequestV1,
   type PreviousCouncilResponseV1,
 } from '../../../../shared/gradebook-contracts/registrations/previous-council-v1';
-import type {
-  GradebookPostgresTransactionV1,
-  GradebookPostgresWritePortV1,
+import {
+  transactionalDatabaseV1,
+  type GradebookPostgresTransactionV1,
+  type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
 type Row = Record<string, unknown>;
-type Database = GradebookPostgresWritePortV1 & {
-  transaction<T>(operation: (database: GradebookPostgresTransactionV1) => Promise<T>): Promise<T>;
-};
 
 /*
  * Cadastros (BN-DEC-070): who the previous year's Conselho approved, marked on the student of the
@@ -206,12 +204,12 @@ export function createPreviousCouncilServiceV1(
     async execute(input: unknown, onChanged?: () => void): Promise<PreviousCouncilResponseV1> {
       const parsed = previousCouncilRequestSchemaV1.safeParse(input);
       if (!parsed.success) return fail('invalid-request');
-      if (!('transaction' in database) || typeof database.transaction !== 'function')
-        return fail('unavailable');
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return fail('unavailable');
       const request = parsed.data;
       let changed = false;
       const executeTransaction = () =>
-        (database as Database).transaction(async (db) => {
+        transactional.transaction(async (db) => {
           changed = false;
           if (request.operation === 'save' || request.operation === 'save-class') {
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);

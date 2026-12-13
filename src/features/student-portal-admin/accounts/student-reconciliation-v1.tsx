@@ -8,6 +8,7 @@ import type {
   ReconciliationResponseV1,
   ReportClassLinkV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
+import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   reconciliationFailureMessageV1,
@@ -50,9 +51,7 @@ const stateLabelV1 = (value: string) => statusV1[value] ?? 'Pendente';
 const failureMessageV1 = (cause: unknown) =>
   reconciliationFailureMessageV1(cause, 'Consulta indisponível.');
 const dateLabelV1 = (value: string) =>
-  value.includes('T')
-    ? new Date(value).toLocaleString('pt-BR')
-    : value.split('-').reverse().join('/');
+  value.includes('T') ? schoolDateTimeTextV1(value) : value.split('-').reverse().join('/');
 
 type MutateV1 = (input: ReconciliationRequestV1) => Promise<void>;
 type DecisionActionV1 = 'associate' | 'reject' | 'separate' | 'release' | 'confirm';

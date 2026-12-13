@@ -6,15 +6,12 @@ import {
   type PhotoVariantMetadataV1,
 } from '../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../shared/student-photos/source-probe-v1';
+import { sha256HexV1 } from '../../shared/sha256-hex-v1';
 import { STUDENT_PHOTO_MAX_BYTES_V1 } from '../../shared/student-photos/portrait-v1';
 import type { PhotoWritePortsV1, PhotoVariantV1 } from './write-coordinator-v1';
 
 export const PHOTO_BUCKET_V1 = 'student-photos';
 const base = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object';
-const hex = (bytes: ArrayBuffer) =>
-  Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, '0')).join('');
-const sha256 = async (bytes: Uint8Array) =>
-  hex(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer));
 class PhotoStorageAbsentV1 extends Error {}
 async function missingObject(response: Response): Promise<boolean> {
   if (response.status === 404) {
@@ -136,7 +133,7 @@ export class PhotoStorageV1 {
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
     try {
-      if (bytes.length !== asset.byteSize || (await sha256(bytes)) !== asset.sha256)
+      if (bytes.length !== asset.byteSize || (await sha256HexV1(bytes)) !== asset.sha256)
         throw new Error('student-photo-storage-integrity');
       const shape = probePhotoSourceV1(bytes);
       if (
@@ -164,7 +161,10 @@ export class PhotoStorageV1 {
     const action: PhotoStorageActionV1 = { kind: 'upload', context, requestId, variant, metadata };
     await this.authorize(action);
     signal.throwIfAborted();
-    if (input.bytes.length !== metadata.byteSize || (await sha256(input.bytes)) !== metadata.sha256)
+    if (
+      input.bytes.length !== metadata.byteSize ||
+      (await sha256HexV1(input.bytes)) !== metadata.sha256
+    )
       throw new PhotoWriteErrorV1('invalid');
     const shape = probePhotoSourceV1(input.bytes);
     if (

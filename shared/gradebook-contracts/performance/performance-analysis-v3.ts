@@ -1,11 +1,9 @@
 import { z } from 'zod';
 import {
-  performanceFailureSchemaV2,
   performanceIdSchemaV2 as id,
   performanceMatrixRequestSchemaV2 as matrixRequest,
   performanceMatrixResponseSchemaV2 as matrixResponse,
   performanceMilliSchemaV2 as milli,
-  performanceResponseMatchesV2,
 } from './relational-performance-v2';
 
 // Reuse the V2 scope and matrix without changing the responses of existing clients.
@@ -195,37 +193,5 @@ const ready = z
         fail();
     });
   });
-const failure = z
-  .object({
-    transportVersion: z.literal(3),
-    state: performanceFailureSchemaV2.shape.state,
-  })
-  .strict();
-export const performanceAnalysisResponseSchemaV3 = z.union([ready, failure]);
 export { ready as performanceAnalysisReadySchemaV3, members as performanceMembersSchemaV3 };
 export type PerformanceAnalysisV3 = z.infer<typeof ready>;
-export type PerformanceAnalysisResponseV3 = z.infer<typeof performanceAnalysisResponseSchemaV3>;
-export function analysisMatrixRequestV2(request: PerformanceAnalysisRequestV3) {
-  return matrixRequest.parse({
-    transportVersion: 2,
-    operation: 'matrix',
-    year: request.year,
-    classId: request.classId,
-    period: request.period,
-    mode: request.mode,
-    statuses: request.statuses,
-  });
-}
-export function performanceAnalysisMatchesV3(
-  request: PerformanceAnalysisRequestV3,
-  response: PerformanceAnalysisResponseV3,
-): boolean {
-  if (response.state !== 'ready') return true;
-  const parsed = performanceAnalysisRequestSchemaV3.safeParse(request);
-  return (
-    parsed.success &&
-    response.lens === parsed.data.lens &&
-    response.offerId === parsed.data.offerId &&
-    performanceResponseMatchesV2(analysisMatrixRequestV2(parsed.data), response.matrix)
-  );
-}

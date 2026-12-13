@@ -68,6 +68,7 @@ class RelationalImportErrorV9 extends Error {
     readonly state: 'blocked' | 'conflict' | 'review-required',
     readonly reason: string,
     readonly movementReview?: GradebookRelationMovementReviewV9,
+    readonly waitsFor?: 'relation',
   ) {
     super(reason);
   }
@@ -791,6 +792,8 @@ async function reconcileInstrumentNotesV9(
       throw new RelationalImportErrorV9(
         'blocked',
         `Aluno número ${numero} não existe na turma ${offer.turmaCodigo}. Importe a Relação primeiro.`,
+        undefined,
+        'relation',
       );
     }
     const noteKey = `${instrument.id}:${alunoId}`;
@@ -1003,6 +1006,8 @@ function preparedOffersV9(
       throw new RelationalImportErrorV9(
         'blocked',
         `Turma ${offer.turmaCodigo} não existe na Relação ${request.ano}.`,
+        undefined,
+        'relation',
       );
     }
     const key = `${turmaId}:${dbNameKey(offer.disciplina)}`;
@@ -1026,7 +1031,12 @@ async function persistNotes(
     request.ano,
   ]);
   if (!year) {
-    throw new RelationalImportErrorV9('blocked', `Relação ${request.ano} ainda não foi importada.`);
+    throw new RelationalImportErrorV9(
+      'blocked',
+      `Relação ${request.ano} ainda não foi importada.`,
+      undefined,
+      'relation',
+    );
   }
   const classRows = await all<Row>(
     database,
@@ -1152,6 +1162,7 @@ export function createRelationalImportWriter(
             state: cause.state,
             reason: cause.reason,
             ...(cause.movementReview ? { movementReview: cause.movementReview } : {}),
+            ...(cause.waitsFor ? { waitsFor: cause.waitsFor } : {}),
           };
         }
         const code =

@@ -17,8 +17,8 @@ vi.mock('../../src/features/gradebook/import/import-panel', () => ({
   ),
 }));
 const auditFailure = vi.hoisted(() => ({ fail: false }));
-vi.mock('../../src/features/gradebook/audit-workspace/gradebook-audit-surface', () => ({
-  GradebookAuditSurface: () => {
+vi.mock('../../src/features/gradebook/audit-workspace/relational-current-audit-page-v2', () => ({
+  RelationalCurrentAuditPageV2: () => {
     if (auditFailure.fail) throw new Error('synthetic-audit-failure');
     return <span>Auditoria sintética</span>;
   },

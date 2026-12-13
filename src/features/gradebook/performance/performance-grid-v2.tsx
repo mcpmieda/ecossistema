@@ -35,14 +35,6 @@ interface PerformanceGridRowV2 {
    * the place of the enrolment status in the student's chip. */
   readonly annual?: string | null;
 }
-const STATUS_SHORT: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
-  1: 'Especial',
-  2: 'Assistido',
-  3: 'Desistente',
-  4: 'Transferido',
-  5: 'Falecido',
-  7: 'Estava no',
-};
 const STATUS_TONE: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
   1: 'special',
   2: 'assisted',
@@ -60,11 +52,6 @@ export const PerformanceGridBarV2 = createContext<number | null>(null);
 const FIXED_COLUMNS = 3;
 const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
-/** The status chip's text: in progress, the transfer's own label, or the short status. */
-function statusShort(student: PerformanceRowV2['student']) {
-  if (student.status === null) return 'Em curso';
-  return student.status === 7 ? student.statusLabel : STATUS_SHORT[student.status];
-}
 /** The colour of a year's result: each way of passing its own, yellow for recovery pending (no
  * other chip is yellow), red for failing, grey for the year still under way. A result that is
  * none of these keeps the enrolment status' colour. */
@@ -102,7 +89,7 @@ function statusChip(row: PerformanceGridRowV2): {
   const { student, annual } = row;
   const status = student.status === null ? 'regular' : STATUS_TONE[student.status];
   if (!annual)
-    return { label: statusShort(student), title: student.statusLabel, tone: status, year: false };
+    return { label: student.statusLabel, title: student.statusLabel, tone: status, year: false };
   const label = annual.charAt(0) + annual.slice(1).toLocaleLowerCase('pt-BR');
   return { label, title: label, tone: annualTone(annual) ?? status, year: true };
 }

@@ -43,10 +43,8 @@ import {
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
-import {
-  StudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresSqlV1,
-} from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
 // This suite intentionally requires a fresh, disposable local database.
@@ -72,9 +70,7 @@ const gradebook = asRole('gradebook_app');
 const anonymous = asRole('anon');
 const authenticated = asRole('authenticated');
 const migrator = asRole('portal_migration_admin');
-const persistence = new StudentPortalPostgresPersistenceV1(
-  portal as unknown as StudentPortalPostgresSqlV1,
-);
+const persistenceSql = portal as unknown as StudentPortalPostgresSqlV1;
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 
 describe('reset proof through the application PostgreSQL facade', () => {
@@ -480,11 +476,13 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
         eligibility,blocked,version,security_version,pin_version)
         VALUES(${ACCOUNT},2026,1,'pending-activation','eligible',false,0,0,0)`,
     );
-    expect(await persistence.transaction((tx) => tx.findAccount(ACCOUNT))).toMatchObject({
-      id: ACCOUNT,
-      version: 0,
-      link: { academicYear: 2026, studentId: 1 },
-    });
+    expect(await storeTransactionV1(persistenceSql, (tx) => tx.findAccount(ACCOUNT))).toMatchObject(
+      {
+        id: ACCOUNT,
+        version: 0,
+        link: { academicYear: 2026, studentId: 1 },
+      },
+    );
   });
 
   it('rolls back failed work on the real connection', async () => {
@@ -507,7 +505,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
       pepperVersion: 1,
       digest: 'synthetic-digest',
     };
-    await persistence.transaction(async (tx) => {
+    await storeTransactionV1(persistenceSql, async (tx) => {
       await tx.saveCredentials({
         accountId: ACCOUNT,
         credentialId: 's'.repeat(32),
@@ -523,7 +521,9 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
         await portal`SELECT jsonb_typeof(pin_verifier) AS kind FROM student_portal.password_credential WHERE account_id=${ACCOUNT}`
       )[0]?.kind,
     ).toBe('object');
-    expect(await persistence.transaction((tx) => tx.readCredentials(ACCOUNT))).toMatchObject({
+    expect(
+      await storeTransactionV1(persistenceSql, (tx) => tx.readCredentials(ACCOUNT)),
+    ).toMatchObject({
       pin: verifier,
       password: verifier,
     });
@@ -580,7 +580,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     connection.username = 'student_portal_app';
     expect(
       await withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
-        new StudentPortalPostgresPersistenceV1(sql).transaction((tx) => tx.findAccount(ACCOUNT)),
+        storeTransactionV1(sql, (tx) => tx.findAccount(ACCOUNT)),
       ),
     ).toMatchObject({ id: ACCOUNT, blocked: false });
     expect(
@@ -609,9 +609,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
       const started = Date.now();
       await expect(
         withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
-          new StudentPortalPostgresPersistenceV1(sql).transaction((tx) =>
-            tx.lockAccounts([ACCOUNT]),
-          ),
+          storeTransactionV1(sql, (tx) => tx.lockAccounts([ACCOUNT])),
         ),
       ).rejects.toThrow('student-portal-database-unavailable');
       expect(Date.now() - started).toBeLessThan(5000);
@@ -2215,12 +2213,13 @@ describe('H audit retention through native restricted PostgreSQL connections', (
       }) as const;
     await Promise.all(
       [portal, other].map((connection, i) =>
-        new StudentPortalPostgresPersistenceV1(
+        storeTransactionV1(
           withAuditSqlV1(
             connection as unknown as StudentPortalPostgresSqlV1,
             i ? '2001:db8:abcd:1234::1' : '192.0.2.55',
           ),
-        ).transaction((tx) => tx.appendAudit(make(ids[i]!))),
+          (tx) => tx.appendAudit(make(ids[i]!)),
+        ),
       ),
     );
     const rows =
@@ -2234,19 +2233,20 @@ describe('H audit retention through native restricted PostgreSQL connections', (
       masked_ip: '2001:db8:abcd::/48',
     });
     const clean = crypto.randomUUID();
-    await persistence.transaction((tx) => tx.appendAudit(make(clean)));
+    await storeTransactionV1(persistenceSql, (tx) => tx.appendAudit(make(clean)));
     expect(
       (await portal`SELECT raw_ip FROM student_portal.audit_event WHERE event_id=${clean}`)[0]!
         .raw_ip,
     ).toBeNull();
     const failed = crypto.randomUUID();
     await expect(
-      new StudentPortalPostgresPersistenceV1(
+      storeTransactionV1(
         withAuditSqlV1(portal as unknown as StudentPortalPostgresSqlV1, '192.0.2.99'),
-      ).transaction(async (tx) => {
-        await tx.appendAudit(make(failed));
-        throw new Error('synthetic-rollback');
-      }),
+        async (tx) => {
+          await tx.appendAudit(make(failed));
+          throw new Error('synthetic-rollback');
+        },
+      ),
     ).rejects.toThrow('synthetic-rollback');
     expect(
       await portal`SELECT event_id FROM student_portal.audit_event WHERE event_id=${failed}`,

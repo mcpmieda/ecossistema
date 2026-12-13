@@ -1,10 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
-import {
-  StudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresQueryV1,
-} from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { type StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
@@ -194,7 +192,7 @@ async function canonical(item: Fixture, queryCounts?: number[]) {
     unsafe: tx.unsafe.bind(tx),
     begin: <T>(run: (value: StudentPortalPostgresQueryV1) => Promise<T>) => run(tx),
   };
-  const context = await new StudentPortalPostgresPersistenceV1(sql).transaction((store) =>
+  const context = await storeTransactionV1(sql, (store) =>
     publicationContextV1(sql, tx, store, item.row.id, false, false),
   );
   if (!context) {

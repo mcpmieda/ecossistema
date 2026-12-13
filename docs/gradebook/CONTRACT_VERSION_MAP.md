@@ -33,6 +33,8 @@ Este documento classifica **vigência de código**, não idade de arquivo. O mai
 
 Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a variante `manual-official-zero-marker` saiu de `GradebookImportResultCellObservationV4` (`import-persistence-transport-v9.ts`). O leitor nunca a produzia (0 é `manual-legacy-zero` e 0,1 é `manual-positive-number`) e o tipo não trafega no pacote V9; com ela saíram o ramo do construtor canônico e a entrada na regra 12 da Auditoria. O vocabulário histórico de `source-contract-v1.ts`, que também a listava, saiu na mesma auditoria com a classificação de células sem consumidor (seção 2).
 
+Marcador de espera pela Relação (auditoria 2026-11-25, MAN-049, 13/12/2026): a variante `blocked` da resposta de `import-persistence-transport-v9.ts` ganhou o campo opcional `waitsFor?: 'relation'`. O servidor o envia nas três recusas que a importação da Relação resolve (ano, turma ou aluno ausentes da Relação) e a tela de importação passa a decidir a fila "aguardando a Relação" por ele, não mais pela palavra no texto da recusa. Só acrescenta: toda resposta válida antes continua válida; o validador recusa o campo fora de `blocked` ou com outro valor.
+
 ## 2. Source contracts
 
 | Artefato | Estado | Consumidores vivos | Condição de retirada |
@@ -70,16 +72,16 @@ A #1079 autoriza explicitamente a retirada operacional V1 em todos os ambientes.
 
 ## 6. Performance
 
-Estas versões representam **capacidades aditivas**, não uma fila em que V6 invalida V2–V5.
+Estas versões representam **capacidades aditivas**, não uma fila em que V6 invalida V2–V5. A rota aceita os transportes V2, V5 e V6; V1, V3 e V4 respondem HTTP 410.
 
 | Contrato | Estado | Papel |
 | --- | --- | --- |
 | `performance-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
 | `relational-performance-v2.ts` | **CURRENT** | base relacional de performance |
-| `performance-analysis-v3.ts` | **CURRENT-ADDITIVE** | análise descritiva |
+| `performance-analysis-v3.ts` | **CURRENT-ADDITIVE** (forma interna) | análise descritiva embutida na `view` do V5 e usada pelo V6; deixou de ser transporte em 13/12/2026 (auditoria 2026-11-25, ENX-007): o pedido `transportVersion: 3` recebe HTTP 410 e o schema de resposta/falha próprio saiu |
 | `performance-term-comparison-v4.ts` | REMOVIDO (06/12/2026) | comparação trimestral retirada a pedido do responsável |
 | `performance-dashboard-v5.ts` | **CURRENT-ADDITIVE** | widgets/dashboard |
-| `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais |
+| `performance-analytics-v6.ts` | **CURRENT-ADDITIVE** | perspectivas analíticas/exports atuais; desde 13/12/2026 (ENX-232) o pedido exige `includeLearning: true` e `includeStudentDimensions: true` (sem elas, HTTP 400) e a resposta sempre traz `learning` com `dimensions` por aluno (`performance-learning-v1.ts`) |
 
 Limite do rótulo de atividade (auditoria 2026-11-25, BUG-022): o rótulo de avaliação/atividade do detalhe em `relational-performance-v2.ts` e o de `performance-analytics-v6.ts` passaram de 500 para `INSTRUMENT_DESCRIPTION_MAX_CHARS_V9` (512), novo export de `import-persistence-transport-v9.ts` e o mesmo limite que a importação aceita; a leitura do V6 usa a mesma constante para escolher entre a descrição e o rótulo genérico. `academic-student-reader-v1.ts` ganhou `academicLabelV1`, que encurta para 120 caracteres apenas a exibição no Portal. Só amplia limites: toda resposta válida antes continua válida.
 

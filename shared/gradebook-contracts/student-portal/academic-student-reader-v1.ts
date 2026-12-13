@@ -129,7 +129,6 @@ export const academicStudentSchemaV1 = z
         annualSituation: z
           .enum([
             'in-recovery',
-            'awaiting-council',
             'approved-direct',
             'approved-after-recovery',
             'approved-special',

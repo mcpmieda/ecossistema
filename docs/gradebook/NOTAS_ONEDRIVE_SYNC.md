@@ -8,9 +8,9 @@ O Worker `notas-onedrive-sync` lê as planilhas de notas dos professores na past
 2. Cada arquivo tem uma leitura por vez. Um salvamento durante a leitura faz o arquivo ser relido logo depois. Arquivo com o mesmo *hash* da última leitura é pulado sem download.
 3. A leitura grava primeiro a Auditoria (com a origem `onedrive:<id do item>`, para não apagar a de outra planilha de mesmo nome; #1462) e depois as notas. Pelo bloqueio parcial (BN-DEC-045), um problema segura só a nota, o resultado ou a turma afetada; o resto é lançado.
 4. Depois de gravar, o Portal recebe o aviso ao vivo; a publicação continua sendo decidida na tela de publicação.
-5. Rede de segurança: *delta* de hora em hora (a cada minuto se o webhook não estiver ativo) e conferência completa da pasta às 03:00. Se o OneDrive fica 6 horas sem uma leitura bem-sucedida (com a sincronização ligada, sem pausa e com fontes), o coordenador manda um e-mail à secretaria, e outro quando volta a ler (`syncStaleNoticeV1`; envio pelo binding `ALERT_EMAIL`, ver `docs/observability/SYSTEM_HEALTH_969_V1.md`). Um envio que falha espera 1 hora para tentar de novo.
+5. Rede de segurança: *delta* a cada 15 min em dia letivo e de hora em hora nos demais (a cada minuto se o webhook não estiver ativo) e conferência completa da pasta às 03:00. Se o OneDrive fica 6 horas sem uma leitura bem-sucedida (com a sincronização ligada, sem pausa e com fontes), o coordenador manda um e-mail à secretaria, e outro quando volta a ler (`syncStaleNoticeV1`; envio pelo binding `ALERT_EMAIL`, ver `docs/observability/SYSTEM_HEALTH_969_V1.md`). Um envio que falha espera 1 hora para tentar de novo.
 6. Disjuntor: 5 leituras de planilha com falha seguidas pausam a leitura por 15 minutos. Erro ao listar o OneDrive só espera 1 min (ou o `Retry-After`) e não conta para o disjuntor; uma leitura que desiste de esperar a vez de gravar (`WRITE-QUEUE-DEADLINE`) também não conta. Durante o disjuntor ou a espera da Graph o coordenador só acorda no fim deles (e no fim das leituras em andamento); um arquivo removido da pasta nunca o acorda nem volta à fila por "Ler agora" (auditoria BUG-012).
-7. Cursor do delta recusado pela Microsoft (410) ou antigo demais: a leitura volta a listar as fontes a partir do cursor atual (`delta-resync`). Religar a leitura também começa do cursor atual.
+7. Cursor do delta recusado pela Microsoft (410) ou antigo demais: a leitura volta a listar as fontes a partir do cursor atual (`delta-resync`) e confere todos os vínculos. Religar a leitura também começa do cursor atual.
 8. A Relação só é gravada quando vem de uma fonte de arquivo único; uma Relação dentro de uma pasta de planilhas fica `ignored` com `RELATION-OUTSIDE-SOURCE`. Ela não é baixada de novo a cada conferência: só volta a ser lida quando muda ou quando passa a vir por outra fonte (por exemplo, cadastrada como fonte de arquivo único; auditoria DES-020).
 
 Apagar um arquivo da pasta **não apaga notas**: o arquivo só fica marcado como removido. Ele aparece como "Removido da pasta" por 30 dias e depois a conferência das 03:00 apaga o registro (auditoria BD-013); uma planilha com vínculos que sai da pasta deixa o registro na hora, porque o painel já não a mostrava. Se o arquivo voltar, é lido inteiro.
@@ -21,7 +21,7 @@ O estado operacional (configuração, status por arquivo, posição do *delta*, 
 
 ## Operação
 
-O Worker começa **desligado**. Toda a operação fica no Centro de Administração, em **Banco de notas › Importação › OneDrive**, só para administradores:
+O Worker começa **desligado**. Toda a operação fica no Centro de Administração, em **Banco de notas › Importação › OneDrive**, para quem tem a área Importação:
 
 1. **Fontes de leitura:** "Adicionar fonte" navega no OneDrive da secretaria e escolhe uma pasta inteira (com prévia: quantas planilhas, uma leitura de teste sem gravar e o teste do aviso da Graph) ou um arquivo só, como a Relação. Cada fonte fica ligada a um ano letivo e é guardada pelo ID da Graph (renomear não quebra nada). Todas as fontes são lidas do mesmo jeito; para um ano parar de ser lido, remova as fontes dele. Remover uma fonte não apaga notas.
 2. **Ligar, desligar, pausar, retomar e "Conferir tudo agora".**
@@ -29,7 +29,7 @@ O Worker começa **desligado**. Toda a operação fica no Centro de Administraç
 4. **Planilhas:** situação de cada arquivo, horários, tempo de leitura, tempo do salvamento ao lançamento e "Ler de novo".
 5. **Histórico de alterações:** quem mudou o quê e quando.
 
-O Pages confere a sessão de administrador e chama o Worker pela ligação `NOTAS_SYNC_SERVICE` (entrada `NotasSyncAdminV1`). O Worker não tem nenhuma rota pública de operação; a única rota pública recebe os avisos da Graph.
+O Pages confere a sessão e a área Importação e chama o Worker pela ligação `NOTAS_SYNC_SERVICE` (entrada `NotasSyncAdminV1`). O Worker não tem nenhuma rota pública de operação; a única rota pública recebe os avisos da Graph.
 
 Ao ligar pela primeira vez, ou depois de trocar a pasta, todas as planilhas da pasta são lidas e lançadas uma vez (como uma importação completa).
 
@@ -80,7 +80,7 @@ Mudanças:
 
 - **Fila de gravação no coordenador:** as leituras correm em paralelo; cada uma pede a vez (`beginWrite`/`endWrite`) antes de gravar Auditoria e notas. Vez não devolvida em 2 min é retomada. A repetição em `55P03` continua como reserva (a importação manual também grava).
 - **O coordenador não fica preso esperando um lote:** enquanto as leituras rodam, ele olha o aviso da Microsoft a cada 2 s e dispara novas leituras.
-- **Consulta direta a cada 10 s** em dia letivo, de 30 min antes da primeira aula até 1 h depois da última (calendário e sinais do Portal, fuso America/Bahia; sem resposta do Portal, seg–sex 07:00–18:00), sem esperar o aviso da Microsoft.
+- **Consulta direta a cada 10 s** depois que uma planilha de notas ou uma origem de vínculo é salva: por 25 min em dia letivo e 10 min nos demais, contados do último salvamento (dia letivo pelo calendário do Portal, fuso America/Bahia; sem resposta do Portal, seg–sex). Sem salvamento, nada é consultado.
 - O log `gradebook_import_performance` (`source: notas-sync`) mostra só números da gravação (comandos, linhas, milissegundos).
 
 ## Leitura perto do banco (14/11/2026)
@@ -116,7 +116,7 @@ Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes
 **Quando.**
 - Uma origem salva (conteúdo novo, não a própria gravação do Worker) agenda as planilhas que dependem dela para 1 min depois do último salvamento.
 - A planilha de destino só é gravada se estiver sem salvar há 1 min e se o cache realmente mudar.
-- Cada vez só os vínculos das origens que mudaram são relidos. Relêem todos: a conferência das 03:00 (marca própria, separada da conferência das notas), "Conferir tudo", ligar os vínculos e religar a leitura automática.
+- Cada vez só os vínculos das origens que mudaram são relidos. Relêem todos: a conferência das 03:00 (marca própria, separada da conferência das notas), "Conferir tudo", ligar os vínculos, religar a leitura automática e cursor perdido (410).
 - O Excel não guarda no cache uma célula usada que estava vazia na última atualização. Quando ela ganha valor na origem, o Worker a acrescenta, como o Excel faria. Quais células são usadas sai do próprio destino:
   - das fórmulas e dos nomes definidos que apontam para a origem;
   - dos nomes da origem usados pelo destino. As planilhas dos professores leem os simulados por nomes, um por turma, como `SEXTOA` = `RELAÇÃO!$J$3:$J$48`.

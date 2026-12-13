@@ -7,10 +7,8 @@ import {
   withAuditSqlV1,
 } from '../../../server/student-portal/observability/audit-context-v1';
 import { cleanupPortalV1 } from '../../../server/student-portal/maintenance/retention-v1';
-import {
-  StudentPortalPostgresPersistenceV1,
-  type StudentPortalPostgresSqlV1,
-} from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
 
 let pg: PGlite;
@@ -68,9 +66,7 @@ it('writes IPv4/IPv6 atomically, masks host bits, and never leaks SET LOCAL to t
     ['2001:db8:abcd:1234::1', '2001:db8:abcd::/48'],
   ]) {
     const value = event();
-    await new StudentPortalPostgresPersistenceV1(withAuditSqlV1(sql, ip!)).transaction((tx) =>
-      tx.appendAudit(value),
-    );
+    await storeTransactionV1(withAuditSqlV1(sql, ip!), (tx) => tx.appendAudit(value));
     const rows = await pg.query(
       'SELECT host(raw_ip) AS ip,masked_ip,extract(epoch FROM ip_expires_at-occurred_at)::integer AS seconds FROM student_portal.audit_event WHERE event_id=$1',
       [value.eventId],
@@ -78,7 +74,7 @@ it('writes IPv4/IPv6 atomically, masks host bits, and never leaks SET LOCAL to t
     expect(rows.rows[0]).toEqual({ ip, masked_ip: mask, seconds: 90 * 86400 });
   }
   const clean = event();
-  await new StudentPortalPostgresPersistenceV1(sql).transaction((tx) => tx.appendAudit(clean));
+  await storeTransactionV1(sql, (tx) => tx.appendAudit(clean));
   expect(
     (
       await pg.query(
@@ -89,12 +85,10 @@ it('writes IPv4/IPv6 atomically, masks host bits, and never leaks SET LOCAL to t
   ).toEqual({ raw_ip: null, ip_expires_at: null });
   const failed = event();
   await expect(
-    new StudentPortalPostgresPersistenceV1(withAuditSqlV1(sql, '192.0.2.50')).transaction(
-      async (tx) => {
-        await tx.appendAudit(failed);
-        throw new Error('synthetic-rollback');
-      },
-    ),
+    storeTransactionV1(withAuditSqlV1(sql, '192.0.2.50'), async (tx) => {
+      await tx.appendAudit(failed);
+      throw new Error('synthetic-rollback');
+    }),
   ).rejects.toThrow('synthetic-rollback');
   expect(
     (
@@ -110,9 +104,7 @@ it('bounds physical retention and repeats safely without deleting current audit 
   await pg.exec('TRUNCATE student_portal.audit_event');
   for (let i = 0; i < 3; i++) {
     const value = event();
-    await new StudentPortalPostgresPersistenceV1(withAuditSqlV1(sql, '192.0.2.10')).transaction(
-      (tx) => tx.appendAudit(value),
-    );
+    await storeTransactionV1(withAuditSqlV1(sql, '192.0.2.10'), (tx) => tx.appendAudit(value));
   }
   await pg.exec(
     "UPDATE student_portal.audit_event SET occurred_at=statement_timestamp()-interval '91 days',ip_expires_at=statement_timestamp()-interval '1 day'",

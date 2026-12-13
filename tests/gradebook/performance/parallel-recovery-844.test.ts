@@ -8,7 +8,7 @@ import {
   type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
-import { createPerformanceAnalysisV3 } from '../../../server/gradebook/application/read-models/performance/performance-analysis-v3';
+import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import { performanceResponseSchemaV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
 
 let pg: PGlite;
@@ -133,17 +133,17 @@ it('shows an eligible parallel-only result and reads an empty period as not done
 });
 
 it('propagates the same quantitative gain through the existing composition lens', async () => {
-  const response = await createPerformanceAnalysisV3(database).execute({
+  const response = await createPerformanceDashboardV5(database).execute({
     ...scope,
-    transportVersion: 3,
-    operation: 'analysis',
+    transportVersion: 5,
+    operation: 'dashboard',
     statuses: [null],
     lens: 'quantitative',
     offerId: null,
   });
   if (response.state !== 'ready') throw new Error('expected analysis');
-  expect(response.rows[0]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
-  expect(response.rows[1]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
-  expect(response.rows[2]?.values[0]).toMatchObject({ valueMilli: 0, state: 'partial' });
+  expect(response.view.rows[0]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
+  expect(response.view.rows[1]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
+  expect(response.view.rows[2]?.values[0]).toMatchObject({ valueMilli: 0, state: 'partial' });
   expect(queries).toHaveLength(6);
 });
