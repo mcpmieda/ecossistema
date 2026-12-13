@@ -60,6 +60,16 @@ function showsStepV2(detail: Detail, step: { studentId: number; offerId?: number
     return step.offerId === undefined && detail.row.student.id === step.studentId;
   return detail.student.id === step.studentId && detail.offer.id === step.offerId;
 }
+type DetailTargetV2 = { studentId: number; offerId?: number; mode: PerformanceModeV2 };
+/** Whether the reading that arrives is still the one wanted. A second tap on the same mark asks
+ * for the same reading again: the one already on its way answers it. */
+function sameTargetV2(wanted: DetailTargetV2 | null, read: DetailTargetV2) {
+  return (
+    wanted?.studentId === read.studentId &&
+    wanted.offerId === read.offerId &&
+    wanted.mode === read.mode
+  );
+}
 export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = true) {
   const shared = useGradebookYear();
   const year = shared?.year ?? null;
@@ -97,11 +107,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const [detailOpen, setDetailOpen] = useState(false);
   // The step asked for in the open panel: until it arrives, the one before stays as placeholders.
   const [detailFor, setDetailFor] = useState<{ studentId: number; offerId?: number } | null>(null);
-  const detailTarget = useRef<{
-    studentId: number;
-    offerId?: number;
-    mode: PerformanceModeV2;
-  } | null>(null);
+  const detailTarget = useRef<DetailTargetV2 | null>(null);
   const [failure, setFailure] = useState<PerformanceFailureV2 | null>(null);
   const [detailFailure, setDetailFailure] = useState<PerformanceFailureV2 | null>(null);
   const [busy, setBusy] = useState({ classes: year !== null, matrix: false, detail: false });
@@ -245,11 +251,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       ticket.complete();
     }
   }
-  async function readDetail(target: {
-    studentId: number;
-    offerId?: number;
-    mode: PerformanceModeV2;
-  }) {
+  async function readDetail(target: DetailTargetV2) {
     if (year === null || filters.classId === null) return;
     const scope = {
       transportVersion: 2,
@@ -259,7 +261,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       mode: target.mode,
       studentId: target.studentId,
     } as const;
-    return run(
+    const read = await run(
       target.offerId === undefined
         ? // The whole year of the student: its row brings each component's total of the year.
           { ...scope, period: 'annual', mode: 'regular', operation: 'student-detail' }
@@ -267,12 +269,15 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       'detail',
       (value) => {
         if (
-          detailTarget.current === target &&
+          sameTargetV2(detailTarget.current, target) &&
           (value.operation === 'student-detail' || value.operation === 'cell-detail')
         )
           setDetail(value);
       },
     );
+    // The panel opens whole: with its reading, or with why it could not be read.
+    if (read !== undefined && sameTargetV2(detailTarget.current, target)) setDetailOpen(true);
+    return read;
   }
   async function refresh(forceDashboard = false) {
     if (busy.matrix || failure === 'not-authorized') return;
@@ -368,10 +373,10 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       mode: dashboardEnabled ? filters.mode : ('regular' as const),
     };
     detailTarget.current = target;
-    // A new panel starts empty; another step of the open one keeps the step before on screen.
+    // A new panel starts empty and opens when its reading arrives; another step of the open one
+    // keeps the step before on screen.
     if (!detailOpen) setDetail(null);
     setDetailFor({ studentId, offerId });
-    setDetailOpen(true);
     await readDetail(target);
   }
   // The actions keep one identity for the life of the page and run this render's version, so

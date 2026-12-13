@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Button, Drawer, Table } from '@heroui/react';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
@@ -131,31 +131,26 @@ export function PerformanceStudentDetailV2({
   const operation = detail.operation;
   const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const body = drawerBody.current;
+    const target = focusedTerm.current;
+    const spacer = focusSpacer.current;
     if (operation !== 'cell-detail' || focusPeriod === 'annual') return;
-    let settledFrame = 0;
-    const mountedFrame = window.requestAnimationFrame(() => {
-      settledFrame = window.requestAnimationFrame(() => {
-        const body = drawerBody.current;
-        const target = focusedTerm.current;
-        const spacer = focusSpacer.current;
-        if (body !== null && target !== null && spacer !== null) {
-          spacer.style.height = '0px';
-          const desiredScrollTop =
-            body.scrollTop +
-            target.getBoundingClientRect().top -
-            body.getBoundingClientRect().top -
-            20;
-          const availableScrollTop = body.scrollHeight - body.clientHeight;
-          spacer.style.height = `${Math.max(0, desiredScrollTop - availableScrollTop)}px`;
-        }
-        target?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
-      });
+    if (body === null || target === null || spacer === null) return;
+    // The tables fill in right after this commit, still before the screen is painted: the first
+    // measure places the trimester, so the panel is never shown at its top and then moved.
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      spacer.style.height = '0px';
+      const top =
+        body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top - 20;
+      spacer.style.height = `${Math.max(0, top - (body.scrollHeight - body.clientHeight))}px`;
+      body.scrollTop = top;
     });
+    observer.observe(target);
     return () => {
-      window.cancelAnimationFrame(mountedFrame);
-      window.cancelAnimationFrame(settledFrame);
-      if (focusSpacer.current !== null) focusSpacer.current.style.height = '0px';
+      observer.disconnect();
+      spacer.style.height = '0px';
     };
   }, [operation, student.id, offerId, focusPeriod]);
   return (
@@ -225,7 +220,7 @@ export function PerformanceStudentDetailV2({
                   ref={(element) => {
                     if (term.term === focusPeriod) focusedTerm.current = element;
                   }}
-                  className="scroll-mt-5 rounded-xl border border-separator p-4"
+                  className="rounded-xl border border-separator p-4"
                 >
                   <div className="mb-4 flex items-center justify-between gap-4">
                     <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>

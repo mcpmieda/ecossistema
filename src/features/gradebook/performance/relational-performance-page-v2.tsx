@@ -422,7 +422,8 @@ function AnalyticsPanelV2({
   );
 }
 
-/** The detail drawer before the student's data arrives: the name already on screen, or a title. */
+/** The detail drawer when the student's data could not be read: the name already on screen, or a
+ * title, and why. */
 function DetailPlaceholderV2({
   openingId,
   openingName,
@@ -501,7 +502,8 @@ function useDetailStepsV2(detail: {
   close: () => void;
 }) {
   const lastFocus = useRef<HTMLElement | null>(null);
-  // The student whose detail was asked for: the name already on screen heads the drawer at once.
+  // The student whose detail was asked for: the name already on screen heads the drawer when the
+  // reading fails.
   const [openingId, setOpeningId] = useState<number | null>(null);
   // A mark clicked inside the student detail opens its breakdown on that trimester.
   const [focusTerm, setFocusTerm] = useState<1 | 2 | 3 | null>(null);

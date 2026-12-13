@@ -18,10 +18,9 @@ export async function healthDeadlineV1<T>(
   try {
     signal.throwIfAborted();
     return await Promise.race([
-      Promise.resolve().then(() => {
-        signal.throwIfAborted();
-        return run(signal);
-      }),
+      // Started at once, not a microtask later: a read asked for by a tap leaves before the screen
+      // renders that tap, instead of after it.
+      (async () => run(signal))(),
       new Promise<never>((_resolve, reject) => {
         rejectAbort = () => reject(signal.reason);
         signal.addEventListener('abort', rejectAbort, { once: true });

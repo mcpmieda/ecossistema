@@ -11,15 +11,10 @@ import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
 const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
-const scrolling = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
 let stylesheet: HTMLStyleElement;
 let requests: Record<string, unknown>[];
 
 beforeEach(() => {
-  Object.defineProperty(Element.prototype, 'scrollIntoView', {
-    configurable: true,
-    value: vi.fn(),
-  });
   requests = [];
   vi.stubGlobal(
     'fetch',
@@ -56,7 +51,7 @@ beforeEach(() => {
             period: body.period as 1 | 2 | 3 | 'annual',
           }),
         );
-      // The detail never answers: what the drawer shows meanwhile is what the page already knew.
+      // The detail never answers, unless a test makes it fail.
       if (body.operation === 'student-detail' || body.operation === 'cell-detail')
         return new Promise<Response>(() => undefined);
       throw new Error(`Unexpected synthetic navigation request: ${String(body.operation)}`);
@@ -76,8 +71,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   if (animations) Object.defineProperty(Element.prototype, 'getAnimations', animations);
   else Reflect.deleteProperty(Element.prototype, 'getAnimations');
-  if (scrolling) Object.defineProperty(Element.prototype, 'scrollIntoView', scrolling);
-  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 function mountPage() {
   return render(
@@ -122,7 +115,8 @@ it('applies compact navigation to the actual performance page before a class is 
   expect(requests.some((body) => body.operation === 'analytics')).toBe(false);
 });
 
-it('heads the detail drawer with the student already on screen while the detail is read', async () => {
+/** Opens the first student of the class and waits for its detail to be asked for. */
+async function askForDetail() {
   mountPage();
   const user = userEvent.setup();
   await user.click(await screen.findByRole('tab', { name: 'TURMA SINTETICA A' }));
@@ -133,11 +127,27 @@ it('heads the detail drawer with the student already on screen while the detail 
     return found!;
   });
   await user.click(cell);
-  const drawer = await screen.findByRole('dialog');
   await waitFor(() =>
     expect(requests.some((body) => String(body.operation).endsWith('-detail'))).toBe(true),
   );
-  const asked = requests.find((body) => String(body.operation).endsWith('-detail'))!;
+  return requests.find((body) => String(body.operation).endsWith('-detail'))!;
+}
+
+it('keeps the detail drawer closed while the detail is read', async () => {
+  await askForDetail();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('opens the drawer with the student already on screen and why, when the detail cannot be read', async () => {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const operation = String((JSON.parse(String(init?.body)) as { operation: unknown }).operation);
+    if (!operation.endsWith('-detail')) return answer(url, init);
+    requests.push({ operation, ...(JSON.parse(String(init?.body)) as object) });
+    return Response.json({}, { status: 500 });
+  });
+  const asked = await askForDetail();
+  const drawer = await screen.findByRole('dialog');
   const known = performanceAnalyticsFixtureV6({ year: 2026, classId: 10, period: 1 });
   const student =
     known.state === 'ready'
@@ -145,7 +155,7 @@ it('heads the detail drawer with the student already on screen while the detail 
       : undefined;
   expect(student).toBeDefined();
   expect(within(drawer).getByRole('heading').textContent).toBe(student!.student.name);
-  expect(within(drawer).getByText('Carregando detalhe…')).toBeTruthy();
+  expect(within(drawer).getByRole('alert').textContent).not.toBe('');
 });
 
 it('keeps the real perspective bar compact through keyboard navigation and a selected-class snapshot', async () => {
