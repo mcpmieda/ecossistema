@@ -38,7 +38,7 @@ Comece por [`AGENTS.md`](AGENTS.md) e [`docs/gradebook/README.md`](docs/gradeboo
 
 Programa #182: FINAL-1 #633 (runtime e documentação), FINAL-2 #634 (Desempenho), FINAL-3 #635 (Conselho), FINAL-4 #406 (piloto integral). Aceite acadêmico #347; entrega institucional #596. Não reiniciar as primeiras issues históricas #193–#195.
 
-O [mapa dos consumidores](docs/gradebook/CONSUMER_MAP.md) separa caminhos relacionais, dependências antigas ainda usadas e lacunas. O [estado](docs/gradebook/PROJECT_STATE.yaml) separa baseline auditada e trabalho em andamento.
+O [mapa dos consumidores](docs/gradebook/CONSUMER_MAP.md) separa caminhos relacionais, dependências antigas ainda usadas e lacunas.
 
 ## Estrutura
 

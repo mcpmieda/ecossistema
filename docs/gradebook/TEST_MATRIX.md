@@ -231,7 +231,7 @@ O ensaio de restauração do backup lógico V2 (`F14-662-001` e `F14-662-003` a 
 - `REL-002`: merge somente depois dos critérios de aceite.
 - `REL-003`: workflow de produção aprovado no SHA da `main`.
 - `REL-004`: rota/fluxo novo verificado no site oficial.
-- `REL-005`: issue, fase e `PROJECT_STATE.yaml` atualizados pelo integrador.
+- `REL-005`: issue e fase atualizadas pelo integrador.
 - `REL-006`: recurso incompleto não aparece como disponível.
 
 ## F16-833 — Perspectiva Alunos e seletores de entidade
