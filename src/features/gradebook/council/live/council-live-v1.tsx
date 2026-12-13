@@ -461,12 +461,12 @@ export function CouncilMeetingV1({
   live,
   year,
   reset,
-  concluded,
+  concluded = false,
 }: Readonly<{
   live: CouncilLiveV1;
   year: number | null;
   reset: { classLabel: string; busy: boolean; onReset: () => void } | null;
-  concluded: boolean;
+  concluded?: boolean;
 }>) {
   const [full, toggle] = useFullscreenV1();
   const room = live.room;

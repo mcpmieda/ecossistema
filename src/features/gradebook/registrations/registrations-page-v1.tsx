@@ -267,7 +267,7 @@ function CardSkeletonV1() {
 /** Nothing to show yet: no class chosen, or none in the year. */
 function EmptyV1({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   return (
-    <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
+    <div className="grid min-h-64 place-items-center p-8 text-center">
       <div>
         <ClipboardCheck size={72} strokeWidth={1.3} className="mx-auto mb-4 text-muted" />
         <strong className="text-lg">
