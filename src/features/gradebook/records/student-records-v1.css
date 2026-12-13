@@ -25,35 +25,30 @@
 .records-classes {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.1rem;
+  gap: 0.25rem;
   min-width: 0;
+  margin: 0;
   padding: 0.4rem 0.55rem;
+  border: 0;
 }
-/* The classes as the Desempenho's panel draws them: round, with no frame, the chosen one in the
-   accent's tint. */
-.records-classes > .records-chip {
+/* The classes framed as the Conselho's and the Cadastros' (class-buttons-v1), low, the code in the
+   middle; a long one is cut short, the whole of it in the button's title. */
+.records-classes > .records-class {
   justify-content: center;
-  min-width: 0;
-  min-height: 1.6rem;
-  padding: 0 0.4rem;
-  border-color: transparent;
-  font-size: 0.8rem;
+  min-height: 1.45rem;
+  padding: 0 0.1rem;
 }
-.records-classes > .records-chip[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
-}
-/* A long class name is cut short; the whole of it is in the button's title. */
-.records-classes > .records-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Ficha or Boletim, at the card's top, as wide as it. */
+/* Ficha or Boletim, at the card's top, as wide as it, low. */
 .records-kind {
-  margin: 0.55rem 0.55rem 0;
+  margin: 0.45rem 0.55rem 0;
+}
+.records-kind .tabs__list {
+  min-height: 0;
+}
+.records-kind .tabs__tab {
+  height: 1.65rem;
+  min-height: 0;
+  font-size: 0.8rem;
 }
 /* The sheet's column: the report card's bar over the pile or the list. */
 .records-main {
@@ -101,8 +96,8 @@
 }
 .records-side__tools {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.45rem 0.55rem;
+  gap: 0.3rem;
+  padding: 0.4rem 0.55rem;
   border-block: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
   background: color-mix(in oklab, var(--accent) 6%, var(--surface));
 }
@@ -117,24 +112,44 @@
 .records-bar__print > .button {
   width: 100%;
   min-width: 0;
+  height: 1.7rem;
+  min-height: 0;
   gap: 0.3rem;
   padding-inline: 0.4rem;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
 }
 /* Two in a line even in a narrow card: smaller letters, and a long name goes on to a second line
-   inside its button rather than being cut (two situations would read alike). */
+   inside its button rather than being cut (two situations would read alike). Every situation is
+   always there, so the buttons are low: the students below keep the room. */
+.records-situations {
+  gap: 0.2rem;
+}
 .records-situations > .records-chip {
   justify-content: space-between;
   min-width: 0;
-  padding-block: 0.15rem;
+  min-height: 1.25rem;
+  padding-block: 0;
   padding-left: 0.55rem;
-  font-size: 0.72rem;
-  line-height: 1.1;
+  font-size: 0.64rem;
+  line-height: 1;
   white-space: normal;
   text-align: left;
 }
 .records-situations > .records-chip > span {
   min-width: 0;
+}
+.records-situations > .records-chip > b {
+  min-width: 1.15rem;
+  font-size: 0.62rem;
+  line-height: 0.95rem;
+}
+/* A situation no student of the classes on screen has: in its place, faded, until one comes. */
+.records-situations > .records-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.records-situations > .records-chip:disabled:hover {
+  background: transparent;
 }
 .records-chip {
   display: inline-flex;
@@ -186,15 +201,42 @@
   background: color-mix(in oklab, var(--danger) 16%, transparent);
   color: var(--danger);
 }
-/* Reading every class: a thin line over the card's top edge, which moves nothing on the page. */
-.records-progress {
+/* Data on its way: a line drawing the card's border (ReadingTraceV1), over everything in the card
+   and in the way of nothing. */
+.records-trace {
   position: absolute;
-  z-index: 2;
-  inset: 0 0 auto;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
-.records-progress .progress-bar__track {
-  height: 0.2rem;
-  border-radius: 0;
+.records-trace rect {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+.records-trace[data-phase='idle'] rect,
+.records-trace[data-phase='fade'] rect {
+  opacity: 0;
+}
+/* For whoever asks for less motion: the whole border lit while the data comes, without drawing. */
+@media (prefers-reduced-motion: reduce) {
+  .records-trace rect {
+    stroke-dashoffset: 0 !important;
+    transition: opacity 200ms ease !important;
+  }
+  .records-trace[data-phase='start'] rect {
+    opacity: 1;
+  }
+}
+/* The spinner in the printer's place, of its size: the button keeps its width. */
+.records-bar__spinner {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
 }
 
 /* The sheet takes the room; everything else stays beside it, on the right. */
@@ -210,6 +252,8 @@
      shortcut: 4.5rem stands for the section tabs above and that gap, as in the Conselho; measure
      them if the tabs change. */
   --records-room: calc(100dvh - 4.5rem);
+  /* The card at the right always goes down to the screen's foot, whatever is over the sheet. */
+  --records-side-room: calc(100dvh - 4.5rem);
 }
 /* The Ficha has its reference date over it: the sheet is that much shorter, so it still fits.
    shortcut: 4.25rem is the field and the gap under it, as measured; measure again if it changes. */
@@ -220,22 +264,23 @@
 @media (max-width: 900px) {
   .records-body {
     --records-room: calc(100dvh - 7.5rem);
+    --records-side-room: calc(100dvh - 7.5rem);
   }
   .records-body[data-kind='sheet'] {
     --records-room: calc(100dvh - 11.75rem);
   }
 }
-/* The card ends where the sheet ends (its own size does not count for the row), but never past
-   the screen, where it stays in sight while the sheet goes by. */
+/* The card goes from the tabs down to the screen's foot (its content does not size it), and stays
+   in sight there while the sheet goes by: the students' list takes all the room left in it. */
 .records-body > .records-side {
   position: sticky;
   top: 0;
   grid-column: 2;
   grid-row: 1;
-  align-self: stretch;
+  align-self: start;
   contain: size;
-  min-height: min(24rem, var(--records-room));
-  max-height: var(--records-room);
+  height: var(--records-side-room);
+  min-height: 22rem;
 }
 .records-preview {
   position: relative;
@@ -517,10 +562,19 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: 0.3rem;
   min-width: 0;
   min-height: 0;
-  padding: 0.55rem;
+  padding: 0.45rem 0.55rem;
+}
+/* The search, low: the students below keep the room. */
+.records-list .search-field__group {
+  height: 2rem;
+  min-height: 0;
+}
+.records-list .search-field__input {
+  height: 100%;
+  font-size: 0.8rem;
 }
 .records-list__head {
   display: flex;
@@ -588,7 +642,7 @@
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.25rem 0.5rem 0.25rem 0.35rem;
+  padding: 0.1rem 0.5rem 0.1rem 0.35rem;
   border: 0;
   border-radius: inherit;
   background: none;
@@ -604,20 +658,23 @@
   display: grid;
   min-width: 0;
 }
+/* Low lines, so many students are in sight at once. */
 .records-row .pa-student-avatar {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 .records-row__name {
   overflow: hidden;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .records-row__detail {
   overflow: hidden;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
+  line-height: 1.2;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -638,15 +695,26 @@
     grid-template-columns: minmax(0, 1fr) 18rem;
   }
 }
-/* The card at the right, as narrow as the Conselho's: the classes in four columns; the situations
-   and the print buttons keep two in a line, so the students below have the room. */
+/* The card at the right, as narrow as the Conselho's: the classes six to a line, "Todas" in one
+   place with smaller letters, so they need few lines; the situations and the print buttons keep
+   two in a line. The students below have the room. */
 @container side (width < 22rem) {
-  .records-classes {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .records-classes > .records-class--all {
+    font-size: 0.68rem;
+    letter-spacing: -0.01em;
   }
-  /* "Todas" on a line of its own, so each grade's classes share a line, as in the Desempenho. */
-  .records-classes > .records-chip--all {
-    grid-column: 1 / -1;
+}
+/* Under a finger the classes need their width: four to a line, "Todas" on a line of its own. */
+@media (pointer: coarse) {
+  @container side (width < 22rem) {
+    .records-classes {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .records-classes > .records-class--all {
+      grid-column: 1 / -1;
+      font-size: inherit;
+      letter-spacing: normal;
+    }
   }
 }
 @container records (width < 48rem) {
@@ -657,8 +725,8 @@
     position: relative;
     grid-column: 1;
     contain: none;
+    height: auto;
     min-height: 0;
-    max-height: none;
   }
   .records-list__rows {
     max-height: 14rem;
@@ -672,9 +740,6 @@
   }
   .records-situations {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    /* Room for two lines of situations whatever the class: another class, with more of them,
-       does not push the sheet down when it arrives. */
-    min-height: calc(2 * var(--records-chip-height) + 0.3rem);
   }
 }
 @container records (width < 36rem) {
@@ -696,7 +761,7 @@
   .records-page {
     --records-chip-height: 2.1rem;
   }
-  .records-classes > .records-chip {
+  .records-classes > .records-class {
     min-width: 2.75rem;
   }
 }
@@ -1406,10 +1471,6 @@
 .records-sheet-skeleton__attendance {
   flex: 1 1 auto;
 }
-/* As tall as a situation's chip (taller under a finger), with no frame. */
-.records-chip--skeleton {
-  border-color: transparent;
-}
 .records-list__label-skeleton {
   width: 7rem;
   height: 0.8rem;
@@ -1432,15 +1493,15 @@
 .records-row__name-skeleton {
   width: 9rem;
   max-width: 100%;
-  height: 0.75rem;
-  /* As tall as the name's line (0.78rem at 1.5). */
-  margin-block: 0.21rem;
+  height: 0.65rem;
+  /* As tall as the name's line (0.75rem at 1.2). */
+  margin-block: 0.125rem;
   border-radius: 999px;
 }
 .records-row__detail-skeleton {
   width: 5rem;
-  height: 0.6rem;
-  /* As tall as the detail's line (0.68rem at 1.5). */
-  margin-block: 0.21rem;
+  height: 0.55rem;
+  /* As tall as the detail's line (0.66rem at 1.2). */
+  margin-block: 0.121rem;
   border-radius: 999px;
 }

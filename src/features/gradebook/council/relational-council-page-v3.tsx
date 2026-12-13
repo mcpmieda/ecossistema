@@ -672,7 +672,7 @@ function CouncilSideV3({
 /** Nothing to show yet: no class chosen, or none with students. */
 function CouncilEmptyV3({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   return (
-    <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-separator bg-surface-secondary/40 p-8 text-center">
+    <div className="grid min-h-64 place-items-center p-8 text-center">
       <div>
         <Scale
           size={72}

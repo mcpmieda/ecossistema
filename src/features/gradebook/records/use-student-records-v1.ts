@@ -111,6 +111,8 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   const [selected, setSelected] = useState<number | 'all' | null>(null);
   const [read, setRead] = useState<ReadonlyMap<number, StudentRecordsReadyV1>>(new Map());
   const [waiting, setWaiting] = useState(0);
+  // The data read again when the person comes back, once it is known to have changed.
+  const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<StudentRecordsFailureV1 | null>(null);
   const reading = useRef<AbortController | null>(null);
   // What was read, for the search's reading to skip it without starting again at every class read.
@@ -196,14 +198,19 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
       left === first.current ? -1 : Number(right === first.current),
     );
     let complete = true;
-    for (const classId of order) {
-      const response = await requestStudentRecordsV1(year, classId, controller.signal).catch(
-        () => null,
-      );
-      if (controller.signal.aborted) return;
-      if (response?.state === 'ready')
-        setRead((current) => new Map(current).set(classId, response));
-      else complete = false;
+    setRefreshing(true);
+    try {
+      for (const classId of order) {
+        const response = await requestStudentRecordsV1(year, classId, controller.signal).catch(
+          () => null,
+        );
+        if (controller.signal.aborted) return;
+        if (response?.state === 'ready')
+          setRead((current) => new Map(current).set(classId, response));
+        else complete = false;
+      }
+    } finally {
+      setRefreshing(false);
     }
     // Only a reading of every class takes the new stamp: otherwise the next one reads again.
     if (complete && stamp !== null) seen.current = stamp;
@@ -260,6 +267,8 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     () => others.flatMap((id) => (read.has(id) ? sheetsOfV1(read.get(id)!) : [])),
     [read, others],
   );
+  // A class chosen is on its way from the click on, before its reading has started.
+  const unread = wanted.some((id) => !read.has(id));
   return {
     year,
     classes,
@@ -277,6 +286,11 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     missed,
     /** Classes still being read, of `total`. */
     waiting,
+    /** Some class on screen still to come: being read, or chosen and not read yet (and no failure
+     * that would keep it from coming). */
+    pending: waiting > 0 || (unread && failure === null),
+    /** The classes on screen read again after the data changed, with what was read still shown. */
+    refreshing,
     total: wanted.length,
     failure,
     // Without classes it was their reading that failed: that is what is read again.

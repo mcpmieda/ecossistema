@@ -9,6 +9,7 @@ import {
   useState,
   Fragment,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
@@ -17,9 +18,9 @@ import {
   Checkbox,
   Input,
   Label,
-  ProgressBar,
   SearchField,
   Skeleton,
+  Spinner,
   Tabs,
   TextArea,
   TextField,
@@ -39,6 +40,7 @@ import {
   useNearScreenV1,
 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
+import '../shared/class-buttons-v1.css';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
 import { ReferenceDateFieldV1 } from './reference-date-v1';
@@ -52,10 +54,12 @@ const FAILURE_V1: Record<StudentRecordsFailureV1, string> = {
   unavailable: 'As fichas estão temporariamente indisponíveis. Tente de novo em instantes.',
   'scope-too-large': 'Há alunos demais na turma para ler de uma vez.',
 };
-/** The situations in the order they are offered; any other one comes after them. Only the ones
- * some student of the classes on screen has are shown. */
+/** The situations, always all of them and each in its place (two to a line), whatever the
+ * classes on screen have: the ones no student has are there, faded, until one comes. Any other
+ * situation (a rare one) comes after them, only while some student has it. */
 const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Em curso', ['EM CURSO']],
+  ['Em recuperação', ['EM RECUPERAÇÃO']],
   ['Aprovado direto', ['APROVADO DIRETO']],
   ['Aprovado pela recuperação', ['APROVADO PELA RECUPERAÇÃO']],
   ['Aprovado pelo conselho', ['APROVADO PELO CONSELHO']],
@@ -65,8 +69,11 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ],
   ['Reprovado pelo regimento', ['REPROVADO PELO REGIMENTO']],
   ['Reprovado por falta', ['REPROVADO POR FALTA', 'REPROVADO POR NÃO COMPARECIMENTO']],
+  ['Assistido', ['ASSISTIDO']],
   ['Transferido', ['TRANSFERIDO']],
+  ['Desistente', ['DESISTENTE']],
 ];
+const FIXED_SITUATIONS_V1 = new Set(SITUATIONS_V1.map(([group]) => group));
 const GROUP_OF_V1 = new Map(
   SITUATIONS_V1.flatMap(([group, situations]) => situations.map((item) => [item, group] as const)),
 );
@@ -148,7 +155,8 @@ const StudentRowV1 = memo(function StudentRowV1({
   );
 });
 
-/** Every class one click away, "Todas" before them. */
+/** Every class one click away, "Todas" before them: framed buttons, as the Conselho's and the
+ * Cadastros' classes (class-buttons-v1). */
 function ClassChipsV1({
   classes,
   selected,
@@ -163,23 +171,25 @@ function ClassChipsV1({
       {classes?.length ? (
         <button
           type="button"
-          className="records-chip records-chip--all"
+          className="class-button records-class records-class--all"
+          data-selected={selected === 'all' || undefined}
           aria-pressed={selected === 'all'}
           onClick={() => onSelect('all')}
         >
-          Todas
+          <span className="class-button__label">Todas</span>
         </button>
       ) : null}
       {classes?.map((item) => (
         <button
           key={item.id}
           type="button"
-          className="records-chip"
+          className="class-button records-class"
+          data-selected={selected === item.id || undefined}
           aria-pressed={selected === item.id}
           title={item.label}
           onClick={() => onSelect(item.id)}
         >
-          <span>{item.label}</span>
+          <span className="class-button__label">{item.label}</span>
         </button>
       ))}
     </fieldset>
@@ -238,88 +248,83 @@ function StudentRowsV1({
     </ul>
   );
 }
-/** Printing the sheet on top, or the batch: the students chosen, else all those listed. While a
- * class is read the buttons stay as they are; one pressed then prints when the class comes. */
+/** The printer's icon, or a spinner in its place while data is on its way. */
+function PrintIconV1({ loading }: Readonly<{ loading: boolean }>) {
+  return loading ? (
+    <Spinner size="sm" color="current" className="records-bar__spinner" />
+  ) : (
+    <Printer className="size-4" />
+  );
+}
+/** Printing the sheet on top, or the batch: the students chosen, else all those listed. While any
+ * data is on its way (a class, a search, the data read again) both wait, spinning, and print only
+ * what has all arrived. */
 function PrintButtonsV1({
   current,
   batch,
-  reading,
+  loading,
   busy,
   one,
   onPrint,
 }: Readonly<{
   current: StudentSheetV1 | undefined;
   batch: readonly StudentSheetV1[];
-  reading: boolean;
+  loading: boolean;
   busy: boolean;
   /** What the first button prints: the sheet or the report card on top. */
   one: string;
   onPrint: (sheets: readonly StudentSheetV1[]) => void;
 }>) {
-  const [queued, setQueued] = useState<'one' | 'batch' | null>(null);
-  const print = (which: 'one' | 'batch') => {
-    if (which === 'batch') {
-      if (batch.length) onPrint(batch);
-    } else if (current) onPrint([current]);
-  };
-  useEffect(() => {
-    if (reading || !queued) return;
-    setQueued(null);
-    print(queued);
-  });
-  const press = (which: 'one' | 'batch') => (reading ? setQueued(which) : print(which));
   return (
-    <div className="records-bar__print">
+    <div className="records-bar__print" aria-busy={loading}>
       <Button
         size="sm"
         variant="primary"
-        isDisabled={busy || (!reading && !current)}
-        onPress={() => press('one')}
+        isPending={loading}
+        isDisabled={busy || !current}
+        onPress={() => current && onPrint([current])}
       >
-        <Printer className="size-4" />
+        <PrintIconV1 loading={loading} />
         {one}
       </Button>
       <Button
         size="sm"
         variant="outline"
-        isDisabled={busy || (!reading && !batch.length)}
-        onPress={() => press('batch')}
+        isPending={loading}
+        isDisabled={busy || !batch.length}
+        onPress={() => batch.length > 0 && onPrint(batch)}
       >
-        <Printer className="size-4" />
-        {reading ? 'Imprimir lote' : `Imprimir lote · ${batch.length}`}
+        <PrintIconV1 loading={loading} />
+        {`Imprimir lote · ${batch.length}`}
       </Button>
     </div>
   );
 }
-/** The situations of the classes on screen, to list only some; while a class is read, as many
- * placeholders as the class before had, so the card keeps its height. */
+/** The situations, to list only some: every one of them in its place, those no student of the
+ * classes on screen has faded and closed until one comes (one chosen stays open, to be let go),
+ * and only the counts change as the data arrives. A choice stays from one class to the next. */
 function SituationsV1({
   counts,
   groups,
   reading,
-  placeholders,
   onToggle,
 }: Readonly<{
   counts: readonly (readonly [string, number])[];
   groups: ReadonlySet<string>;
   reading: boolean;
-  placeholders: number;
   onToggle: (group: string) => void;
 }>) {
   return (
     <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
-      {reading
-        ? Array.from({ length: placeholders }, (_, index) => (
-            <Skeleton key={index} className="records-chip records-chip--skeleton" />
-          ))
-        : null}
       {counts.map(([group, count]) => (
         <button
           key={group}
           type="button"
           className="records-chip"
           data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
+          data-empty={count === 0 || undefined}
           aria-pressed={groups.has(group)}
+          disabled={count === 0 && !groups.has(group)}
           title={group}
           onClick={() => onToggle(group)}
         >
@@ -385,39 +390,121 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
   if (searching) return <span>Buscando…</span>;
   return missed ? <span role="alert">Nem todas as turmas foram lidas</span> : null;
 }
-/** Reading every class: a thin line over the card's top edge, which moves nothing on the page. */
-function ReadingProgressV1({ total, waiting }: Readonly<{ total: number; waiting: number }>) {
-  if (total <= 1 || !waiting) return null;
+type TracePhaseV1 = 'idle' | 'start' | 'run' | 'close' | 'fade';
+/** How much of the border is drawn in each moment: as far as what has arrived (the share of the
+ * classes read), creeping on towards the end when there is no share to tell. */
+function traceDrawnV1(phase: TracePhaseV1, share: number | null) {
+  if (phase === 'idle' || phase === 'start') return 0;
+  if (phase === 'run') return share === null ? 0.9 : 0.06 + 0.86 * share;
+  return 1;
+}
+const TRACE_EASE_V1: Record<TracePhaseV1, string> = {
+  idle: 'none',
+  start: 'none',
+  run: 'stroke-dashoffset 600ms ease-out',
+  close: 'stroke-dashoffset 400ms ease-in-out',
+  fade: 'opacity 350ms ease',
+};
+/** The card's own measure, and its corner, for the line to follow its border. */
+function useTraceBoxV1(svg: RefObject<SVGSVGElement | null>) {
+  const [box, setBox] = useState({ width: 0, height: 0, radius: 0 });
+  useLayoutEffect(() => {
+    const node = svg.current;
+    const card = node?.parentElement;
+    if (!node || !card) return;
+    const measure = () => {
+      const style = getComputedStyle(card);
+      const radius =
+        Number.parseFloat(style.borderTopLeftRadius) - Number.parseFloat(style.borderTopWidth);
+      setBox({ width: node.clientWidth, height: node.clientHeight, radius: Math.max(radius, 0) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [svg]);
+  return box;
+}
+/** Data on its way (a class, every class, a search, the data read again): a line drawing the
+ * card's border from its top left corner round, as far as what has arrived; once all of it is in,
+ * the line closes and fades. It lies on the card's edge and moves nothing. */
+function ReadingTraceV1({ active, share }: Readonly<{ active: boolean; share: number | null }>) {
+  const svg = useRef<SVGSVGElement>(null);
+  const { width, height, radius } = useTraceBoxV1(svg);
+  const [phase, setPhase] = useState<TracePhaseV1>('idle');
+  const was = useRef(false);
+  useEffect(() => {
+    const before = was.current;
+    was.current = active;
+    if (active) {
+      // Drawn from nothing: the line is laid at its start, and goes on from the next frame.
+      setPhase('start');
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setPhase('run'));
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!before) return;
+    setPhase('close');
+    const fade = window.setTimeout(() => setPhase('fade'), 450);
+    const idle = window.setTimeout(() => setPhase('idle'), 850);
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(idle);
+    };
+  }, [active]);
+  // The line is drawn inside the card's frame, along it: half its width in from the edge.
+  const inset = 1;
+  const w = Math.max(width - 2 * inset, 0);
+  const h = Math.max(height - 2 * inset, 0);
+  const r = Math.min(Math.max(radius - inset, 0), w / 2, h / 2);
+  const length = 2 * (w + h) - 8 * r + 2 * Math.PI * r;
+  const drawn = traceDrawnV1(phase, share);
+  // With no share to tell, the line creeps on slowly; with one, it follows each class read.
+  const ease =
+    phase === 'run' && share === null
+      ? 'stroke-dashoffset 3s cubic-bezier(0.2, 0.6, 0.3, 1)'
+      : TRACE_EASE_V1[phase];
   return (
-    <ProgressBar
-      className="records-progress"
-      aria-label="Lendo as turmas"
-      value={total - waiting}
-      maxValue={total}
-    >
-      <ProgressBar.Track>
-        <ProgressBar.Fill />
-      </ProgressBar.Track>
-    </ProgressBar>
+    <svg ref={svg} className="records-trace" aria-hidden="true" data-phase={phase}>
+      {width > 0 ? (
+        <rect
+          x={inset}
+          y={inset}
+          width={w}
+          height={h}
+          rx={r}
+          style={{
+            strokeDasharray: `${length} ${length}`,
+            strokeDashoffset: length * (1 - drawn),
+            transition: ease,
+          }}
+        />
+      ) : null}
+    </svg>
   );
 }
-/** How many students each situation has, in the classes on screen (a situation chosen stays). */
+/** How many students each situation has, in the classes on screen: every situation of the list,
+ * in its order, with none or some; another one only while some student has it (or it is chosen). */
 function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySet<string>) {
   const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
   for (const sheet of sheets) {
     const group = groupOfV1(sheet.student.situation);
     result.set(group, (result.get(group) ?? 0) + 1);
   }
-  return [...result].filter(([group, count]) => count > 0 || groups.has(group));
+  return [...result].filter(
+    ([group, count]) => FIXED_SITUATIONS_V1.has(group) || count > 0 || groups.has(group),
+  );
 }
 
-/** While a class is read, as many situations as the class before had: the card keeps its height. */
-function useSituationsBeforeV1(reading: boolean, shown: number) {
-  const [before, setBefore] = useState(2);
-  useEffect(() => {
-    if (!reading && shown) setBefore(shown);
-  }, [reading, shown]);
-  return before;
+/** What the list, the filters and the pile show: the sheets read or, while another class is on
+ * its way with nothing of it read yet, the ones before it. The parts stay where they are and only
+ * their data changes when the class comes. */
+function useSheetsOnScreenV1(sheets: readonly StudentSheetV1[], waiting: boolean) {
+  const fresh = sheets.length > 0 || !waiting;
+  const [held, setHeld] = useState(sheets);
+  if (fresh && held !== sheets) setHeld(sheets);
+  return fresh ? sheets : held;
 }
 
 /** Whether a student is listed: of a situation chosen (or any), and with the name searched. */
@@ -1106,16 +1193,19 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   // Um a um or Todos as clicked, marked at once; the report cards follow with their motion.
   const [wantAll, setWantAll] = useState<boolean | null>(null);
 
-  const counts = useMemo(() => situationCountsV1(state.sheets, groups), [state.sheets, groups]);
+  const sheets = useSheetsOnScreenV1(state.sheets, state.pending);
+  const counts = useMemo(() => situationCountsV1(sheets, groups), [sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
     const matches = (sheet: StudentSheetV1) => listedV1(sheet, groups, wanted);
-    return [state.sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
-  }, [state.sheets, state.others, groups, wanted]);
+    return [sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
+  }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
-  // The class still on its way, with nothing of it on screen yet: its parts wait as placeholders.
-  const reading = state.waiting > 0 && state.sheets.length === 0;
-  const situationsBefore = useSituationsBeforeV1(reading, counts.length);
+  // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
+  const reading = state.pending && sheets.length === 0;
+  // Any data on its way: the card's border is drawn and the print waits for all of it.
+  const loading = state.pending || state.refreshing || state.searching > 0;
+  const share = state.total > 1 && state.waiting > 0 ? 1 - state.waiting / state.total : null;
   const position = current ? shown.indexOf(current) : -1;
   // The class of the student on screen is the first read again when the data changes.
   const prefer = state.prefer;
@@ -1188,7 +1278,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               sheets={shown}
               position={position}
               current={current}
-              waiting={state.waiting > 0}
+              waiting={state.pending}
               kind={kind}
               all={reportsAll}
               render={render}
@@ -1197,7 +1287,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         </div>
 
         <div className="records-side">
-          <ReadingProgressV1 total={state.total} waiting={state.waiting} />
+          <ReadingTraceV1 active={loading} share={share} />
           <Tabs
             className="records-kind"
             selectedKey={kind}
@@ -1222,13 +1312,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               counts={counts}
               groups={groups}
               reading={reading}
-              placeholders={situationsBefore}
               onToggle={(group) => setGroups(toggleV1(groups, group))}
             />
             <PrintButtonsV1
               current={current}
               batch={batch}
-              reading={reading}
+              loading={loading}
               busy={printing !== null}
               one={one}
               onPrint={setPrinting}
