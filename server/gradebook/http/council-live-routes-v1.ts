@@ -22,13 +22,19 @@ import { COUNCIL_LIVE_EXTRAS_KEY_V1 } from '../../../shared/gradebook-contracts/
  * The Conselho ao vivo's doors (BN-DEC-062). The coordinator's, signed in with Desempenho, drive
  * the room; the phones', without an account, carry only a seat cookie the room itself issued. Both
  * reach the room (a Durable Object of the Portal's Worker, bound here as COUNCIL_ROOM) and nothing
- * else: no database, no other student than the one the coordinator shows.
+ * else: no database, no other student than the one the coordinator shows. The school has one room
+ * at a time (BN-DEC-073): every coordinator, whatever the account, opens and drives that one, so
+ * the votes are never split between rooms.
  */
 
 export const COUNCIL_LIVE_PATH_V1 = '/api/gradebook/council-live';
 export const COUNCIL_LIVE_SOCKET_PATH_V1 = '/api/gradebook/council-live/socket';
 export const COUNCIL_LIVE_PHONE_PREFIX_V1 = '/api/council-live/';
 const SEAT_COOKIE_V1 = '__Host-council_seat';
+/** The owner every coordinator's request carries: the school's, not an account's. */
+const SCHOOL_OWNER_V1 = 'school';
+/** The object that keeps the code of the school's room (no room in it). */
+const SCHOOL_POINTER_V1 = 'school';
 /** Bodies: the coordinator's card carries a small photo; a phone's, a name or a vote. */
 const COMMAND_BYTES_V1 = 96_000;
 const PHONE_BYTES_V1 = 1024;
@@ -95,8 +101,8 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
   enforceWriteOrigin(request, env);
   const session = await requireAuth(request, env);
   authorizeGradebookRuntimeV1(session, ['desempenho']);
-  // The room knows who opened it and takes commands from that person only.
-  const owner = { 'x-council-owner': session.oid };
+  // The school's room takes the commands of any coordinator allowed in here.
+  const owner = { 'x-council-owner': SCHOOL_OWNER_V1 };
   if (path === COUNCIL_LIVE_SOCKET_PATH_V1) {
     if (request.method !== 'GET' || request.headers.get('Upgrade') !== 'websocket')
       throw new HttpError(400, 'Bad request');
@@ -119,50 +125,94 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
         post(command.data, owner),
       ),
     );
-  return accountRoomV1(
+  return schoolRoomV1(
     env,
-    session.oid,
     command.data.operation === 'open' ? (command.data.year ?? null) : undefined,
   );
 }
 
+type RoomStateV1 = { status: number; body: { room?: { phase?: string } } | null };
+/** The room under a code as a coordinator sees it. */
+async function roomStateV1(env: RuntimeEnv, code: string): Promise<RoomStateV1> {
+  const answer = await roomOfV1(env, code).fetch(
+    'https://room/command',
+    post({ operation: 'state', code }, { 'x-council-owner': SCHOOL_OWNER_V1 }),
+  );
+  return {
+    status: answer.status,
+    body: (await answer.json().catch(() => null)) as RoomStateV1['body'],
+  };
+}
+const liveV1 = (state: RoomStateV1) => state.status === 200 && state.body?.room?.phase !== 'ended';
+/** A room the school may put another in place of: ended, gone, or not the school's (an older one
+ * of an account). Any other answer (the room not answering) keeps it: never a second room. */
+const replaceableV1 = (state: RoomStateV1) =>
+  state.status === 404 ||
+  state.status === 403 ||
+  (state.status === 200 && state.body?.room?.phase === 'ended');
+
+/** The school's room as its object claims it (see `claim` in room-host-v1.ts). */
+async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
+  const answer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch(
+    'https://room/claim',
+    post({ candidate: randomCodeV1(), ...(replace ? { replace } : {}) }),
+  );
+  const code = councilLiveCodeV1.safeParse(
+    ((await answer.json().catch(() => null)) as { code?: unknown } | null)?.code,
+  );
+  if (!code.success) throw new HttpError(503, 'Unavailable');
+  return code.data;
+}
+
+/** The school's room still open, only looked for (`mine`). */
+async function keptRoomV1(env: RuntimeEnv): Promise<Response> {
+  const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer');
+  const kept = (await pointer.json()) as { code?: string | null };
+  if (kept.code) {
+    const current = await roomStateV1(env, kept.code);
+    if (liveV1(current)) return noStoreJsonV1(current.body);
+  }
+  return noStoreJsonV1({ state: 'not-found' }, 404);
+}
+
+/** The room under a code claimed for the school: the live one, a new one made, or null when the
+ * code must give way (ended, gone, not the school's). Anything else is a room not answering. */
+async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
+  const current = await roomStateV1(env, code);
+  if (liveV1(current)) return noStoreJsonV1(current.body);
+  if (current.status !== 404) {
+    if (replaceableV1(current)) return null;
+    throw new HttpError(503, 'Unavailable');
+  }
+  const created = await roomOfV1(env, code).fetch(
+    'https://room/create',
+    post({ code, owner: SCHOOL_OWNER_V1, year }),
+  );
+  if (created.status !== 409) return relayV1(created);
+  // Made a moment ago by another screen: the same room for both.
+  const again = await roomStateV1(env, code);
+  if (liveV1(again)) return noStoreJsonV1(again.body);
+  if (replaceableV1(again)) return null;
+  throw new HttpError(503, 'Unavailable');
+}
+
 /**
- * The account's own object keeps the code of the room it opened: the Conselho opened again (a
- * reload, the menu, another computer) finds it (`mine`), and opening while it lasts gives the same
- * room instead of a second code.
+ * The school's one room: the Conselho opened again (a reload, the menu, another computer, another
+ * account) finds it (`mine`), and opening while it lasts gives the same room instead of a second
+ * one. Two screens opening at once meet in it: the school's object hands both the same code, and
+ * the room made a moment ago by the other is the one this one gets.
  */
 /** `year`: the year to open a new room in; `undefined` only looks for the room already open. */
-async function accountRoomV1(
-  env: RuntimeEnv,
-  oid: string,
-  year: number | null | undefined,
-): Promise<Response> {
-  const owner = { 'x-council-owner': oid };
-  const account = roomOfV1(env, `owner:${oid}`);
-  const kept = (await (await account.fetch('https://room/pointer')).json()) as {
-    code?: string | null;
-  };
-  if (kept.code) {
-    const current = await roomOfV1(env, kept.code).fetch(
-      'https://room/command',
-      post({ operation: 'state', code: kept.code }, owner),
-    );
-    const body = (await current.json().catch(() => null)) as {
-      room?: { phase?: string };
-    } | null;
-    if (current.status === 200 && body?.room?.phase !== 'ended') return noStoreJsonV1(body);
-  }
-  if (year === undefined) return noStoreJsonV1({ state: 'not-found' }, 404);
-  // A new room under a code no room in use has; a few draws are always enough.
+async function schoolRoomV1(env: RuntimeEnv, year: number | null | undefined): Promise<Response> {
+  if (year === undefined) return keptRoomV1(env);
+  let replace: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
-    const code = randomCodeV1();
-    const created = await roomOfV1(env, code).fetch(
-      'https://room/create',
-      post({ code, owner: oid, year }),
-    );
-    if (created.status === 409) continue;
-    if (created.status === 201) await account.fetch('https://room/pointer', post({ code }));
-    return relayV1(created);
+    const code = await claimV1(env, replace);
+    const room = await roomUnderV1(env, code, year);
+    if (room) return room;
+    // Ended, or the code of a room that is not the school's (an older one of an account): a new
+    // code in its place, unless another screen has put one already.
+    replace = code;
   }
   throw new HttpError(503, 'Unavailable');
 }

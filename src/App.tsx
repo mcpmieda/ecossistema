@@ -508,10 +508,13 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           {allowed && (
             <div key={route} className="route-stage">
               <PageContent route={route} section={section} />
-              <Separator className="mt-8" />
-              <footer className="pt-5 text-xs text-muted">
-                Centro de Administração · {SCHOOL_NAME_V1}
-              </footer>
+              {/* At the screen's foot when the page is shorter than it; after the page otherwise. */}
+              <div className="route-stage__foot">
+                <Separator className="mt-8" />
+                <footer className="pt-5 text-xs text-muted">
+                  Centro de Administração · {SCHOOL_NAME_V1}
+                </footer>
+              </div>
             </div>
           )}
         </main>

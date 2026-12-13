@@ -873,6 +873,23 @@ body {
     scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
+  /* The page fills at least the screen inside the sheet: the site's foot line stays at the
+     screen's foot under a short page (Conselho with no class open) and follows a long one. */
+  .shell-main--service:has(> .route-stage) {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell-main--service > .route-stage {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .shell-main--service > .route-stage > * {
+    min-width: 0;
+  }
+  .route-stage__foot {
+    margin-top: auto;
+  }
   /* The page slides under the head of the sheet. */
   .platform-shell--v2:has(> .shell-areabar:not(:empty)) .shell-main--service {
     grid-row: 2 / span 2;

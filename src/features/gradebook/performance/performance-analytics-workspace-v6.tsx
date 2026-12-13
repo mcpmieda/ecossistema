@@ -24,6 +24,7 @@ import {
 } from './performance-analytics-tables-v6';
 import { analyticsMeanBelowV6, analyticsPercentV6 as percent } from './analytics-format-v6';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { YearSummaryV1 } from '../shared/year-summary-v1';
 
 export type PerformancePerspectiveV6 =
   'overview' | 'notes' | 'classes' | 'students' | 'components' | 'teachers';
@@ -275,6 +276,31 @@ function AnalyticsEntityHeaderV6({
   );
 }
 
+/** The overview: with the year chosen, how it ended leads, over the class's indicators. */
+function AnalyticsOverviewV6({
+  value,
+  ...actions
+}: Readonly<
+  { value: PerformanceAnalyticsV6 } & Omit<
+    Parameters<typeof PerformanceLearningOverviewV1>[0],
+    'value'
+  >
+>) {
+  return (
+    <div data-testid="performance-analytics-v6" className="grid min-w-0 gap-3">
+      {value.period === 'annual' ? (
+        <YearSummaryV1
+          heading="Resumo do ano letivo"
+          scope={value.classGroup.label}
+          year={value.context.year}
+          classIds={[value.classGroup.id]}
+        />
+      ) : null}
+      <PerformanceLearningOverviewV1 value={value} {...actions} />
+    </div>
+  );
+}
+
 export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalyticsWorkspaceV6({
   value,
   tab,
@@ -317,15 +343,13 @@ export const PerformanceAnalyticsWorkspaceV6 = memo(function PerformanceAnalytic
   );
   if (tab === 'overview')
     return (
-      <div data-testid="performance-analytics-v6" className="min-w-0">
-        <PerformanceLearningOverviewV1
-          value={value}
-          onStudent={onCell}
-          onComponent={openComponent}
-          onPeriod={onPeriod}
-          onNotes={onNotes}
-        />
-      </div>
+      <AnalyticsOverviewV6
+        value={value}
+        onStudent={onCell}
+        onComponent={openComponent}
+        onPeriod={onPeriod}
+        onNotes={onNotes}
+      />
     );
   const { selectedSummary, components, scopeOffers } = analyticsScopeV6(
     value,

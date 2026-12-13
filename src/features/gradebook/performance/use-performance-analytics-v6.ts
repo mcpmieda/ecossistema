@@ -76,7 +76,15 @@ export function usePerformanceAnalyticsV6(
       ticket.complete();
     }
   }, [request, enabled, gate, key, clearAuthorization]);
-  useEffect(() => () => gate.invalidate(), [gate, key]);
+  // A reading cancelled is a reading still to make: the scope is forgotten with it, so a mount
+  // again (the development mode mounts twice) reads again instead of waiting for the clock.
+  useEffect(
+    () => () => {
+      gate.invalidate();
+      previousScope.current = null;
+    },
+    [gate, key],
+  );
   useEffect(() => {
     const previous = previousScope.current;
     previousScope.current = { key, enabled, hasRequest: request !== null };

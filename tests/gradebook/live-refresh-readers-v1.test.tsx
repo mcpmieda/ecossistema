@@ -267,6 +267,20 @@ it('retains analytics cooldown across fast perspective switches and reads only a
   expect(send.mock.calls.at(-1)?.[0].classId).toBe(11);
 });
 
+it('reads the analytics again after a mount undone at once, as the development mode does', async () => {
+  const send = vi.mocked(requestPerformanceAnalyticsV6);
+  const snapshot = performanceAnalyticsFixtureV6();
+  send.mockResolvedValue(snapshot);
+  const hook = renderHook(() => usePerformanceAnalyticsV6(10, 1, true), {
+    wrapper,
+    reactStrictMode: true,
+  });
+  await act(async () => {});
+  // The first reading was cancelled with the first mount; the second mount reads again.
+  expect(hook.result.current.data).toEqual(snapshot);
+  expect(hook.result.current.busy).toBe(false);
+});
+
 it('loads an unvisited analytics perspective once and keeps pending reads bounded through hiding and key changes', async () => {
   const send = vi.mocked(requestPerformanceAnalyticsV6);
   let resolve!: (value: ReturnType<typeof performanceAnalyticsFixtureV6>) => void;

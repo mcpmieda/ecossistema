@@ -374,11 +374,11 @@
   font-size: 1.15em;
   -webkit-line-clamp: 3;
 }
-/* When it was printed, standing at the right edge, read from the bottom up. */
+/* When it was printed, standing at the right edge, read from the bottom up, with no line beside
+   it. */
 .report-card__printed {
   display: grid;
   place-items: center;
-  border-left: 0.08cqw solid #e2e6ef;
   color: #7a8197;
   font-size: 0.62em;
   font-weight: 600;

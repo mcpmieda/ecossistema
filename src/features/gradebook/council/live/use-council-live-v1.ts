@@ -52,8 +52,8 @@ export function useCouncilLiveV1() {
     [forget, show],
   );
 
-  // Coming back to the Conselho (a reload, the menu, another computer) goes back to the room this
-  // account left open: the server keeps which one.
+  // Coming back to the Conselho (a reload, the menu, another computer, another account) goes back
+  // to the school's room: the server keeps which one (BN-DEC-073).
   useEffect(() => {
     void commandLiveV1({ operation: 'mine' }).then((result) => {
       if (result.state === 'ready') take(result);
@@ -106,8 +106,8 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
-    // The account's room still open is given again instead of a second code; a new one shows the
-    // year the Conselho is looking at.
+    // The school's room still open is given again instead of a second one, whoever opens it; a new
+    // one shows the year the Conselho is looking at.
     open: (year: number | null) => run(year ? { operation: 'open', year } : { operation: 'open' }),
     send,
   };

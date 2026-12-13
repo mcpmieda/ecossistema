@@ -340,11 +340,13 @@ function RoomControlsV1({
   room,
   live,
   full,
+  concluded,
   onToggle,
 }: Readonly<{
   room: CouncilLiveRoomV1;
   live: CouncilLiveV1;
   full: boolean;
+  concluded: boolean;
   onToggle: () => void;
 }>) {
   const [ending, setEnding] = useState(false);
@@ -396,7 +398,14 @@ function RoomControlsV1({
           </Button>
         </>
       ) : (
-        <Button variant="danger" fullWidth isDisabled={live.busy} onPress={() => setEnding(true)}>
+        <Button
+          variant="danger"
+          fullWidth
+          className="council-meeting__end"
+          data-ready={concluded || undefined}
+          isDisabled={live.busy}
+          onPress={() => setEnding(true)}
+        >
           Encerrar votação
         </Button>
       )}
@@ -446,15 +455,21 @@ function ResetV1({
 
 /** The meeting in the side panel, under the class's counts: starting it (the room for the phones,
  * in full screen), the room while it goes on, and clearing the class. The screen people join from
- * covers the full screen. */
+ * covers the full screen. With every student of the class on screen voted (`concluded`), the way
+ * out calls for itself. */
 export function CouncilMeetingV1({
   live,
   year,
   reset,
+  concluded = false,
+  onEnded,
 }: Readonly<{
   live: CouncilLiveV1;
   year: number | null;
   reset: { classLabel: string; busy: boolean; onReset: () => void } | null;
+  concluded?: boolean;
+  /** The room is gone after the vote went on in it (not a lobby cancelled): its summary opens. */
+  onEnded?: () => void;
 }>) {
   const [full, toggle] = useFullscreenV1();
   const room = live.room;
@@ -467,6 +482,27 @@ export function CouncilMeetingV1({
     if (wasFull.current && !full) live.setShowingCode(false);
     wasFull.current = full;
   }, [full, live.setShowingCode]);
+  // The vote over (ended or cancelled here, on another screen, or past the room's hours): the
+  // full screen opened for it closes with it, and a vote that went on gives its summary.
+  const open = room !== null;
+  const wasOpen = useRef(open);
+  const ran = useRef(false);
+  const running = room?.phase === 'running';
+  useEffect(() => {
+    if (running) ran.current = true;
+  }, [running]);
+  const ended = useRef(onEnded);
+  useEffect(() => {
+    ended.current = onEnded;
+  });
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (ran.current) ended.current?.();
+      ran.current = false;
+    }
+    wasOpen.current = open;
+  }, [open]);
   // A control gone with the focus on it (the cover, Zerar turma, the room's buttons when it starts
   // or ends): the focus comes back here, never taken from elsewhere nor on the first render.
   const phase = room?.phase ?? null;
@@ -482,7 +518,13 @@ export function CouncilMeetingV1({
   return (
     <section ref={self} tabIndex={-1} className="council-meeting" aria-label="Votação">
       {room ? (
-        <RoomControlsV1 room={room} live={live} full={full} onToggle={toggle} />
+        <RoomControlsV1
+          room={room}
+          live={live}
+          full={full}
+          concluded={concluded}
+          onToggle={toggle}
+        />
       ) : (
         <>
           {/* The way out of the full screen stays where it is during the meeting. */}
