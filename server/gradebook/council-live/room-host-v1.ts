@@ -48,7 +48,7 @@ export type RoomContextV1 = {
   load(): Promise<RoomV1 | null>;
   store(room: RoomV1): Promise<void>;
   clear(): Promise<void>;
-  /** In an account's own object (no room in it): the code of the room it opened last. */
+  /** In the school's own object (no room in it): the code of the school's room. */
   loadPointer(): Promise<string | null>;
   storePointer(code: string): Promise<void>;
   wakeAt(time: number): Promise<void>;
@@ -108,6 +108,9 @@ export class CouncilRoomHostV1 {
   /** What each phone's socket was last sent, but its revision; memory only (after a
    * hibernation, each phone gets its seat once more, without the extras it has). */
   private readonly lastSeen = new WeakMap<WebSocket, string>();
+  /** The claims on the school's room, one after the other: two screens opening at once get the
+   * same code. */
+  private claims: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly ctx: RoomContextV1) {}
 
@@ -125,12 +128,14 @@ export class CouncilRoomHostV1 {
     // to the room as it was before that would undo the other's (two votes at once).
     const body: unknown = request.method === 'POST' ? await request.json().catch(() => null) : null;
     const path = new URL(request.url).pathname;
-    if (path === '/pointer') return this.pointer(body, request.method === 'POST');
+    if (path === '/pointer') return json({ code: await this.ctx.loadPointer() });
+    if (path === '/claim') return this.claim(body);
     await this.ensureLoaded();
     if (path === '/create') return this.create(body);
     const room = this.room;
     if (!room) return failed('not-found');
-    // The coordinator's requests carry who sent them: only who opened the room commands it.
+    // The coordinator's requests carry the room they may command (the school's): any other one,
+    // an older room of one account, is not theirs to drive.
     const owner = request.headers.get('x-council-owner');
     if (owner !== null && owner !== room.owner) return json({ state: 'not-authorized' }, 403);
     if (path === '/command') {
@@ -172,13 +177,26 @@ export class CouncilRoomHostV1 {
     return failed('not-found');
   }
 
-  /** The account's pointer to its room: read, or set to a new one. */
-  private async pointer(input: unknown, set: boolean): Promise<Response> {
-    if (!set) return json({ code: await this.ctx.loadPointer() });
-    const code = councilLiveCodeV1.safeParse((input as { code?: unknown } | null)?.code);
-    if (!code.success) return failed('invalid-request');
-    await this.ctx.storePointer(code.data);
-    return json({});
+  /**
+   * The school's room, claimed: the code it has, or the candidate when it has none, or in place of
+   * `replace` when that is the code it still has (a room ended or never made). Claims run one after
+   * the other, so screens opening at once (any account) all get one code and meet in one room.
+   */
+  private claim(input: unknown): Promise<Response> {
+    const parsed = z
+      .object({ candidate: councilLiveCodeV1, replace: councilLiveCodeV1.optional() })
+      .strict()
+      .safeParse(input);
+    if (!parsed.success) return Promise.resolve(failed('invalid-request'));
+    const { candidate, replace } = parsed.data;
+    const turn = this.claims.then(async () => {
+      const current = await this.ctx.loadPointer();
+      if (current !== null && current !== replace) return current;
+      await this.ctx.storePointer(candidate);
+      return candidate;
+    });
+    this.claims = turn.catch(() => undefined);
+    return turn.then((code) => json({ code }));
   }
 
   /** A new room under this code; a code still in use is refused, so the Centro draws another. */

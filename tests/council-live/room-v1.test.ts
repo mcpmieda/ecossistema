@@ -611,15 +611,81 @@ describe('Conselho ao vivo', () => {
     expect(again.status).toBe(200);
   });
 
-  it('gives the account its room again instead of a second code, and a new one once it ended', async () => {
+  it('gives the school its one room again, to any account, and a new one once it ended', async () => {
     const live = await sitting();
     expect((await live.command({ operation: 'mine' })).body.room.code).toBe(live.code);
     expect((await live.command({ operation: 'open' })).body.room.code).toBe(live.code);
+    // Another coordinator, on another computer: the same room, never a second one (BN-DEC-073).
     const other = await sessionOf('00000000-0000-4000-8000-000000000002');
-    expect((await live.command({ operation: 'mine' }, other)).status).toBe(404);
+    expect((await live.command({ operation: 'mine' }, other)).body.room.code).toBe(live.code);
+    expect((await live.command({ operation: 'open' }, other)).body.room.code).toBe(live.code);
     await live.command({ operation: 'end', code: live.code });
-    expect((await live.command({ operation: 'mine' })).status).toBe(404);
-    expect((await live.command({ operation: 'open' })).body.room.code).not.toBe(live.code);
+    expect((await live.command({ operation: 'mine' }, other)).status).toBe(404);
+    const next = (await live.command({ operation: 'open' }, other)).body.room.code;
+    expect(next).not.toBe(live.code);
+    expect((await live.command({ operation: 'mine' })).body.room.code).toBe(next);
+  });
+
+  it('puts every screen opening at once in one room, whatever the account', async () => {
+    const env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
+    const open = async (oid: string) => {
+      const response = await handleCouncilLiveRequestV1(
+        new Request(`${ORIGIN}/api/gradebook/council-live`, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            'Content-Type': 'application/json',
+            Cookie: await sessionOf(oid),
+          },
+          body: JSON.stringify({ operation: 'open', year: 2026 }),
+        }),
+        env,
+      );
+      return {
+        status: response!.status,
+        body: (await response!.json()) as { room: CouncilLiveRoomV1 },
+      };
+    };
+    const opened = await Promise.all(
+      [1, 2, 3, 4, 5].map((n) => open(`00000000-0000-4000-8000-00000000000${n}`)),
+    );
+    expect(opened.every((item) => item.status === 200 || item.status === 201)).toBe(true);
+    expect(new Set(opened.map((item) => item.body.room.code)).size).toBe(1);
+  });
+
+  it('leaves an older room of one account alone and opens the school its own', async () => {
+    const env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
+    const rooms = env.COUNCIL_ROOM as ReturnType<typeof memoryCouncilRoomsV1>;
+    const send = (name: string, path: string, body: unknown) =>
+      rooms.get(rooms.idFromName(name)).fetch(`https://room${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    // A room of one account from before, under the code the school's object holds.
+    const legacy = 'ABCDEF';
+    await send(`council-room:${legacy}`, '/create', { code: legacy, owner: 'conta', year: 2026 });
+    await send('council-room:school', '/claim', { candidate: legacy });
+    const response = await handleCouncilLiveRequestV1(
+      new Request(`${ORIGIN}/api/gradebook/council-live`, {
+        method: 'POST',
+        headers: {
+          Origin: ORIGIN,
+          'Content-Type': 'application/json',
+          Cookie: await sessionOf('00000000-0000-4000-8000-000000000001'),
+        },
+        body: JSON.stringify({ operation: 'open', year: 2026 }),
+      }),
+      env,
+    );
+    const body = (await response!.json()) as { room: CouncilLiveRoomV1 };
+    expect(body.room.code).not.toBe(legacy);
+    // The older room was not driven: still waiting, as its account left it.
+    const kept = await send(`council-room:${legacy}`, '/command', {
+      operation: 'state',
+      code: legacy,
+    });
+    expect(kept.status).toBe(403);
   });
 
   it('gives each change a new revision', async () => {
@@ -701,15 +767,15 @@ describe('Conselho ao vivo', () => {
     expect(markup.status).toBe(400);
   });
 
-  it('takes commands only from who opened the room, and limits joins from one address', async () => {
+  it('takes the commands of any coordinator of the school, and limits joins from one address', async () => {
     let allowed = true;
     const live = await sitting({
       PORTAL_SERVICE: { limitCouncilJoin: async () => allowed },
     } as Partial<RuntimeEnv>);
     const other = await sessionOf('00000000-0000-4000-8000-000000000002');
-    const refused = await live.command({ operation: 'start', code: live.code }, other);
-    expect(refused.status).toBe(403);
-    expect((await live.room()).phase).toBe('lobby');
+    const started = await live.command({ operation: 'start', code: live.code }, other);
+    expect(started.status).toBe(200);
+    expect((await live.room()).phase).toBe('running');
     expect((await live.phone('Ana Lima')).joined.status).toBe(200);
     allowed = false;
     const limited = await live.call('/api/council-live/join', {

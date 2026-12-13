@@ -12,8 +12,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 1. **Coordenadora, no PC:** no Conselho, toca em **Iniciar votação** (abaixo das contagens). A tela
    entra em tela cheia com a sala desenhada dos celulares, o QR grande com o endereço `…/conselho` e
    o código, e a lista de quem entrou. Sair da tela cheia não encerra nada: o botão de QR no painel
-   volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador reencontra a mesma
-   sala.
+   volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
+   conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
    letras), escolhe o perfil (professor, diretor, vice-diretor, coordenador ou "Vou acompanhar") e
    toca **Entrar**. Cada pessoa ganha um bonequinho, o mesmo na sala de espera, no topo do próprio
@@ -51,8 +51,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 - **Tempo real:** WebSocket com hibernação; sem WebSocket (rede que bloqueia, ou o preview local) a
   tela consulta a cada 3 s depois de 10 s sem ligação (`src/council-live/live-line-v1.ts`).
 - **Rotas** (`server/gradebook/http/council-live-routes-v1.ts`): a coordenadora usa
-  `/api/gradebook/council-live` (login, Desempenho, origem oficial); só quem abriu a sala a
-  comanda. O celular vota pelo próprio WebSocket (resposta pelo mesmo canal) e, sem ele, por
+  `/api/gradebook/council-live` (login, Desempenho, origem oficial); qualquer coordenadora com
+  esse acesso comanda a sala da escola. O celular vota pelo próprio WebSocket (resposta pelo mesmo canal) e, sem ele, por
   `/api/council-live/vote`; usa `/api/council-live/{join,seat,vote,leave,socket}` com o cookie
   `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 8 h), um socket por lugar. Entradas
   limitadas a 60 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
@@ -68,9 +68,11 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   Antes do resultado, quem sai leva o voto do aluno em tela; depois, o resultado fica como foi
   mostrado. Quem volta com o mesmo nome e perfil recebe os seus de volta. Limite: 600 alunos guardados por sala. Sem migration, sem tabela nova, sem histórico
   (BN-DEC-049/052).
-- **Sala da coordenadora:** o servidor guarda o código da última sala de cada conta num objeto da
-  própria conta (`owner:<id>`), e `open`/`mine` devolvem essa sala enquanto ela vive. Nada fica
-  no navegador do Centro.
+- **Sala da escola (BN-DEC-073):** o servidor guarda o código da sala num objeto da escola
+  (`school`), e `open`/`mine` devolvem essa sala a qualquer conta enquanto ela vive. O objeto
+  entrega o código numa fila (`claim`): telas abrindo ao mesmo tempo recebem o mesmo, e a sala que
+  a outra acabou de criar é a desta. Uma sala encerrada é trocada por outra só se ninguém a trocou
+  antes. Nada fica no navegador do Centro.
 - **Cartão do aluno:** montado na tela da coordenadora com o que ela já tem, mais o número, a
   frequência e o ano dia a dia da Ficha (`student-records-v1`, uma letra por dia, `yearDaysV1`), a
   foto do cartão reduzida a JPEG de 160 px e os trimestres com as avaliações do Desempenho
@@ -105,7 +107,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Chegou atrasado | Entra direto e cai no aluno da tela |
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |
 | Empate | Diretor na sala: desempate pelo celular dele. Sem diretor: não decide |
-| PC da coordenadora recarregou ou saiu pelo menu | O servidor guarda a sala da conta: volta à mesma sala, no mesmo aluno; os celulares nem percebem |
+| PC da coordenadora recarregou ou saiu pelo menu | O servidor guarda a sala da escola: volta à mesma sala, no mesmo aluno; os celulares nem percebem |
+| Duas coordenadoras (contas diferentes) abrem o Conselho | Entram na mesma sala, mesmo abrindo ao mesmo tempo; as duas comandam. Mostram o mesmo aluno aos celulares: o último mostrado vale |
 | Celular recarregou com a rede fraca | Tenta de novo até a sala responder; não cria outro lugar |
 | Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta |
 | Tela cheia | As janelas (Zerar, Encerrar) abrem dentro dela |

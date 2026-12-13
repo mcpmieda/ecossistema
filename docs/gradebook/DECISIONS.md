@@ -1252,3 +1252,24 @@ deploy (o que está publicado) e a issue/PR de cada entrega (estado, testes, pen
 Substitui a obrigação de manter o arquivo citada em BN-DEC-012 e nas decisões seguintes que o
 mencionam; o restante delas continua valendo. O `PROJECT_STATE.yaml` do Portal do Aluno sai na
 mesma entrega, registrado em `docs/student-portal/DECISIONS.md`.
+
+## BN-DEC-073 - Conselho ao vivo: uma sala da escola, para qualquer conta
+
+**Data:** 13/12/2026. **Origem:** pedido do responsável na conversa de 13/12/2026 (PR #1681): "se 2
+contas diferentes abrirem a sessão [...] tem que estar na mesma sala, não pode abrir salas
+diferentes, porque pode dar problema na contagem de votos", sem esperar nem ficar carregando.
+
+**Substitui**: na BN-DEC-062 (revisão de 07/12/2026), a sala guardada "na conta da coordenadora"
+e a sala comandada só por quem a abriu. O resto continua.
+
+**Decisão.**
+- A escola tem **uma sala por vez**. Qualquer conta com acesso ao Conselho (Desempenho) que abre o
+  Conselho reencontra a sala viva; **Iniciar votação** devolve essa sala em vez de abrir outra.
+- Qualquer dessas contas **comanda** a sala (iniciar, mostrar, resultado, tirar alguém, encerrar).
+  Duas telas no mesmo aluno veem o mesmo; em alunos diferentes, o último mostrado aos celulares vale.
+- **Sem corrida:** o objeto da escola entrega o código numa fila; telas abrindo no mesmo instante
+  recebem o mesmo, e quem tenta criar a sala que a outra acabou de criar entra nela. Uma sala
+  encerrada só é trocada se ninguém a trocou antes.
+- Salas abertas antes desta mudança, guardadas por conta, não são mais encontradas pelo Conselho e
+  se apagam sozinhas no fim do prazo delas; a escola abre a sua.
+
