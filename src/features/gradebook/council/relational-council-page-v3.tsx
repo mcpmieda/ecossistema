@@ -911,6 +911,9 @@ export function RelationalCouncilPageV3() {
   // The vote ended after going on: its summary, of the classes it went through (or the one open).
   const voted = useVotedClassesV3(room);
   const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
+  // The wait for the full screen to go, dropped if the page goes first.
+  const waiting = useRef<(() => void) | null>(null);
+  useEffect(() => () => waiting.current?.(), []);
   const endMeeting = () => {
     const ids = new Set(voted.current);
     if (!ids.size && workspace) ids.add(workspace.classGroup.id);
@@ -926,13 +929,19 @@ export function RelationalCouncilPageV3() {
       setEnded(summary);
       return;
     }
-    const open = () => {
+    const stop = () => {
       window.clearTimeout(timer);
       document.removeEventListener('fullscreenchange', open);
+      waiting.current = null;
+    };
+    const open = () => {
+      stop();
       setEnded(summary);
     };
     const timer = window.setTimeout(open, 1000);
     document.addEventListener('fullscreenchange', open);
+    waiting.current?.();
+    waiting.current = stop;
   };
   // The results are recorded as they are shown: another student or class asks nothing, and a class
   // left unfinished blinks among the others.

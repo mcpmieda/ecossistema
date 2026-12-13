@@ -144,6 +144,12 @@ async function roomStateV1(env: RuntimeEnv, code: string): Promise<RoomStateV1> 
   };
 }
 const liveV1 = (state: RoomStateV1) => state.status === 200 && state.body?.room?.phase !== 'ended';
+/** A room the school may put another in place of: ended, gone, or not the school's (an older one
+ * of an account). Any other answer (the room not answering) keeps it: never a second room. */
+const replaceableV1 = (state: RoomStateV1) =>
+  state.status === 404 ||
+  state.status === 403 ||
+  (state.status === 200 && state.body?.room?.phase === 'ended');
 
 /** The school's room as its object claims it (see `claim` in room-host-v1.ts). */
 async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
@@ -192,7 +198,8 @@ async function schoolRoomV1(env: RuntimeEnv, year: number | null | undefined): P
       // Made a moment ago by another screen: the same room for both.
       const again = await roomStateV1(env, code);
       if (liveV1(again)) return noStoreJsonV1(again.body);
-    }
+      if (!replaceableV1(again)) throw new HttpError(503, 'Unavailable');
+    } else if (!replaceableV1(current)) throw new HttpError(503, 'Unavailable');
     // Ended, or the code of a room that is not the school's (an older one of an account): a new
     // code in its place, unless another screen has put one already.
     replace = code;

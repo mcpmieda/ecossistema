@@ -653,6 +653,49 @@ describe('Conselho ao vivo', () => {
     expect(new Set(opened.map((item) => item.body.room.code)).size).toBe(1);
   });
 
+  it('never opens a second room because the live one did not answer once', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    let failNext = false;
+    const flaky = {
+      idFromName: rooms.idFromName,
+      get: (id: unknown) => {
+        const room = rooms.get(id);
+        return {
+          fetch: async (input: string, init?: RequestInit) => {
+            if (failNext && String(id) !== 'council-room:school' && input.endsWith('/command')) {
+              failNext = false;
+              return new Response('{}', { status: 500 });
+            }
+            return room.fetch(input, init);
+          },
+        };
+      },
+    };
+    const env = { ...testEnv, COUNCIL_ROOM: flaky } as unknown as RuntimeEnv;
+    const open = async () => {
+      const response = await handleCouncilLiveRequestV1(
+        new Request(`${ORIGIN}/api/gradebook/council-live`, {
+          method: 'POST',
+          headers: {
+            Origin: ORIGIN,
+            'Content-Type': 'application/json',
+            Cookie: await sessionOf('00000000-0000-4000-8000-000000000001'),
+          },
+          body: JSON.stringify({ operation: 'open', year: 2026 }),
+        }),
+        env,
+      );
+      return {
+        status: response!.status,
+        body: (await response!.json()) as { room?: CouncilLiveRoomV1 },
+      };
+    };
+    const first = await open();
+    failNext = true;
+    expect((await open()).status).toBe(503);
+    expect((await open()).body.room?.code).toBe(first.body.room?.code);
+  });
+
   it('leaves an older room of one account alone and opens the school its own', async () => {
     const env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
     const rooms = env.COUNCIL_ROOM as ReturnType<typeof memoryCouncilRoomsV1>;

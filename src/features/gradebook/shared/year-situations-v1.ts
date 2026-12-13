@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
-import { requestStudentRecordsV1 } from '../records/use-student-records-v1';
+import {
+  olderV1,
+  requestStampV1,
+  requestStudentRecordsV1,
+} from '../records/use-student-records-v1';
 
 /*
  * How the year ended, counted: every student of the classes asked for, by the situation the Ficha
@@ -179,6 +183,8 @@ export function useYearSituationsV1(
     failed: 0,
   });
   const [attempt, setAttempt] = useState(0);
+  // The stamp of the oldest reading on screen: the data has not changed while a new one matches it.
+  const seen = useRef<string | null>(null);
   // The scope on screen, for a silent reading to drop what arrives after another was chosen.
   const scopeRef = useRef(scope);
   useEffect(() => {
@@ -199,6 +205,7 @@ export function useYearSituationsV1(
         if (kept) seeded.set(id, kept);
       }
     setReading({ scope, read: seeded, waiting: classes.length, failed: 0 });
+    seen.current = null;
     const queue = [...classes];
     const next = async (): Promise<void> => {
       const classId = queue.shift();
@@ -210,6 +217,7 @@ export function useYearSituationsV1(
       if (response?.state === 'ready') {
         const situations = situationsOfV1(response.students);
         READ_V1.set(`${readYear}:${classId}`, situations);
+        seen.current = olderV1(seen.current, response.stamp);
         setReading((current) =>
           current.scope === scope
             ? {
@@ -237,6 +245,9 @@ export function useYearSituationsV1(
     const at = scopeRef.current;
     const { year: readYear, ids: classes } = scopePartsV1(at);
     if (readYear === null || !classes.length) return true;
+    // Read again only what changed: the same stamp as the readings on screen reads nothing.
+    const stamp = await requestStampV1(readYear);
+    if (stamp !== null && stamp !== '0' && stamp === seen.current) return true;
     let complete = true;
     for (const classId of classes) {
       const response = await requestStudentRecordsV1(
@@ -257,6 +268,7 @@ export function useYearSituationsV1(
           : current,
       );
     }
+    if (complete && stamp !== null && scopeRef.current === at) seen.current = stamp;
     return complete;
   }, []);
   const current = reading.scope === scope ? reading : null;

@@ -47,7 +47,7 @@ export async function requestStudentRecordsV1(
 }
 
 /** The stamp of the data the Ficha reads; null when it could not be read. */
-async function requestStampV1(year: number): Promise<string | null> {
+export async function requestStampV1(year: number): Promise<string | null> {
   try {
     const response = await fetch('/api/gradebook/student-records', {
       method: 'POST',
@@ -63,7 +63,7 @@ async function requestStampV1(year: number): Promise<string | null> {
   }
 }
 /** The older of two stamps (digits, the shorter the smaller). */
-const olderV1 = (left: string | null, right: string) =>
+export const olderV1 = (left: string | null, right: string) =>
   left !== null && (left.length < right.length || (left.length === right.length && left <= right))
     ? left
     : right;
