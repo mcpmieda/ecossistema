@@ -259,6 +259,43 @@ it('makes the print buttons wait, spinning, while the class is read, and frees t
   fireEvent(window, new Event('afterprint'));
 }, 30_000);
 
+it('reads changed data again with nothing moving on screen, the print waiting until it is in', async () => {
+  let release = () => {};
+  let reads = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith('/student-records')) return Response.json(CLASSES);
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      // The data changed after the first reading.
+      if (body.operation === 'stamp')
+        return Response.json({ contractVersion: 1, state: 'stamp', stamp: '2' });
+      reads++;
+      if (reads === 1) return Response.json(RECORDS);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return Response.json({ ...RECORDS, stamp: '2' });
+    }),
+  );
+  render(
+    <GradebookYearContext.Provider value={YEAR}>
+      <StudentRecordsPageV1 />
+    </GradebookYearContext.Provider>,
+  );
+  const batch = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
+  await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  // The person comes back to the window: the page reads again by itself.
+  window.dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(reads).toBe(2), { timeout: 4_000 });
+  // No border drawn for a reading nobody asked for; the print waits for it.
+  expect(document.querySelector('.reading-trace')?.getAttribute('data-phase')).toBe('idle');
+  expect(batch.hasAttribute('data-pending')).toBe(true);
+  release();
+  await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  expect(document.querySelector('.reading-trace')?.getAttribute('data-phase')).toBe('idle');
+}, 30_000);
+
 it('keeps the class before on screen while another is read: only the data changes when it comes', async () => {
   let arrive = () => {};
   const arrived = new Promise<void>((resolve) => {
