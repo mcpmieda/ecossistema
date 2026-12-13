@@ -14,7 +14,7 @@ A entrega de runtime passou por `npm run verify` com 2072 testes aprovados, 3 sk
 
 ## Leitura e manutenção
 
-AGENTS → [MASTER_SPEC](MASTER_SPEC.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DECISIONS](DECISIONS.md) → [LIVE_DATA_V1](LIVE_DATA_V1.md) → [PROJECT_STATE](PROJECT_STATE.yaml) → [TEST_MATRIX](TEST_MATRIX.md) → [PRODUCTION_READINESS](PRODUCTION_READINESS.md). Ao consumir BN, ler seus contratos, decisões e CONSUMER_MAP.
+AGENTS → [MASTER_SPEC](MASTER_SPEC.md) → [ARCHITECTURE](ARCHITECTURE.md) → [DECISIONS](DECISIONS.md) → [LIVE_DATA_V1](LIVE_DATA_V1.md) → [TEST_MATRIX](TEST_MATRIX.md) → [PRODUCTION_READINESS](PRODUCTION_READINESS.md). Ao consumir BN, ler seus contratos, decisões e CONSUMER_MAP.
 
 Defeitos futuros recebem issue própria e reproduzível, sem reabrir silenciosamente a fila concluída. Não registrar PII, QR, PIN, senha, cookie, token ou notas em issue, log, captura ou fixture pública.
 

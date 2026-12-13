@@ -1250,4 +1250,5 @@ atualizava. O estado do Banco passa a ser: a `main` (o que está integrado), o w
 deploy (o que está publicado) e a issue/PR de cada entrega (estado, testes, pendências).
 
 Substitui a obrigação de manter o arquivo citada em BN-DEC-012 e nas decisões seguintes que o
-mencionam; o restante delas continua valendo. O `PROJECT_STATE.yaml` do Portal do Aluno não muda.
+mencionam; o restante delas continua valendo. O `PROJECT_STATE.yaml` do Portal do Aluno sai na
+mesma entrega, registrado em `docs/student-portal/DECISIONS.md`.
