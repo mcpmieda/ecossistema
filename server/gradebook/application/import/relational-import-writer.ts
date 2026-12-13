@@ -72,6 +72,16 @@ class RelationalImportErrorV9 extends Error {
   ) {
     super(reason);
   }
+
+  response(): GradebookImportPersistenceResponseV9 {
+    return {
+      transportVersion: 9,
+      state: this.state,
+      reason: this.reason,
+      ...(this.movementReview ? { movementReview: this.movementReview } : {}),
+      ...(this.waitsFor ? { waitsFor: this.waitsFor } : {}),
+    };
+  }
 }
 
 function dbNameKey(value: string): string {
@@ -1157,13 +1167,7 @@ export function createRelationalImportWriter(
         };
       } catch (cause) {
         if (cause instanceof RelationalImportErrorV9) {
-          return {
-            transportVersion: 9,
-            state: cause.state,
-            reason: cause.reason,
-            ...(cause.movementReview ? { movementReview: cause.movementReview } : {}),
-            ...(cause.waitsFor ? { waitsFor: cause.waitsFor } : {}),
-          };
+          return cause.response();
         }
         const code =
           cause !== null && typeof cause === 'object' && 'code' in cause ? String(cause.code) : '';
