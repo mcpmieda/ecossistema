@@ -124,6 +124,22 @@ const scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
   'scrollIntoView',
 );
 let scrollIntoView: ReturnType<typeof vi.fn>;
+/** What each ResizeObserver is watching; jsdom has no layout, so a test delivers the measure. */
+const measuring = new Map<{ measure: () => void }, Element>();
+/** The browser's first measure of the open detail's trimesters, each 300px below the one before. */
+async function measureTerms() {
+  const boxes = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const term = /^(\d)º trimestre$/.exec(this.getAttribute('aria-label') ?? '');
+    return new DOMRect(0, term ? Number(term[1]) * 300 : 0, 0, 0);
+  });
+  await act(async () => {
+    for (const [observer, target] of [...measuring])
+      if (target.matches('[data-slot="drawer-body"] section')) observer.measure();
+  });
+  boxes.mockRestore();
+}
 beforeEach(() => {
   scrollIntoView = vi.fn();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {
@@ -141,12 +157,14 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
     dispatchEvent: () => true,
   }));
+  measuring.clear();
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe = vi.fn();
+      constructor(readonly measure: () => void) {}
+      observe = (target: Element) => void measuring.set(this, target);
       unobserve = vi.fn();
-      disconnect = vi.fn();
+      disconnect = () => void measuring.delete(this);
     },
   );
   requests = [];
@@ -503,13 +521,27 @@ describe('real shell, shared year and rendered performance journey', () => {
       await waitFor(() =>
         requests.some((value) => value.operation === 'cell-detail' && value.period === period),
       );
-      await waitFor(() => scrollIntoView.mock.calls.length === 1);
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      expect((scrollIntoView.mock.contexts[0] as Element).getAttribute('aria-label')).toBe(
-        `${period}º trimestre`,
+      await waitFor(() => document.querySelector('[data-slot="drawer-body"]') !== null);
+      await measureTerms();
+      // The trimester sits 20px below the top of the panel's body.
+      expect(document.querySelector('[data-slot="drawer-body"]')!.scrollTop).toBe(
+        period * 300 - 20,
       );
     },
   );
+  it('opens the detail once when the same mark is tapped twice before its reading arrives', async () => {
+    await loaded();
+    const grade = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${student.name}, ${offering.subject.label}"]`,
+    );
+    await act(async () => {
+      grade!.click();
+      grade!.click();
+    });
+    await waitFor(() => document.body.textContent?.includes('Ver ano completo') === true);
+    expect(requests.filter((value) => value.operation === 'cell-detail')).toHaveLength(1);
+    await closeDetail();
+  });
   it('opens the whole year from a component, and goes back to it when the year came before', async () => {
     await loaded();
     const grade = host.querySelector<HTMLButtonElement>(
@@ -575,7 +607,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(requests.filter((value) => value.operation === 'dashboard')).toHaveLength(1);
     expect(requests.some((value) => value.operation === 'center')).toBe(false);
   });
-  it('cancels a pending student detail on close and ignores its late response', async () => {
+  it('keeps the drawer closed for a pending student detail, cancels it when the reading changes and ignores its late response', async () => {
     await loaded();
     const original = mock.getMockImplementation()!;
     let resolve!: (response: Response) => void;
@@ -586,19 +618,16 @@ describe('real shell, shared year and rendered performance journey', () => {
     await click(student.name);
     const pendingCall = mock.mock.calls.at(-1)!;
     const pendingSignal = pendingCall[1]?.signal;
-    expect(
-      [...document.querySelectorAll('output')].some((item) =>
-        item.textContent?.includes('Carregando detalhe'),
-      ),
-    ).toBe(true);
-    await closeDetail();
+    expect(pendingSignal?.aborted).toBe(false);
+    expect(document.querySelector('[data-slot="drawer-body"]')).toBeNull();
+    await select('Período', '2');
     expect(pendingSignal?.aborted).toBe(true);
     await act(async () => {
       resolve(await original(...pendingCall));
     });
     await settle();
     expect(document.querySelector('[data-slot="drawer-body"]')).toBeNull();
-    expect(requests.filter((value) => value.operation === 'dashboard')).toHaveLength(1);
+    expect(requests.filter((value) => value.operation === 'student-detail')).toHaveLength(1);
   });
   it('drops a late old-period response rather than replacing the current trimester', async () => {
     await loaded();
@@ -1123,7 +1152,8 @@ it('keeps the granular drawer, focus and scroll stable during automatic revalida
       )!
       .click(),
   );
-  await waitFor(() => scrollIntoView.mock.calls.length === 1);
+  await waitFor(() => document.querySelector('[data-slot="drawer-body"]') !== null);
+  await measureTerms();
   const body = document.querySelector<HTMLElement>('[data-slot="drawer-body"]')!;
   const heading = document.querySelector('[data-slot="drawer-heading"]');
   const closeButton = document.querySelector<HTMLButtonElement>('[aria-label="Fechar detalhe"]')!;
@@ -1134,11 +1164,12 @@ it('keeps the granular drawer, focus and scroll stable during automatic revalida
   await waitFor(() => requests.filter((r) => r.operation === 'cell-detail').length > baseline);
   await settle();
   await settle();
+  // The reading that arrives again does not place the trimester a second time.
+  await measureTerms();
   expect(document.querySelector('[data-slot="drawer-body"]')).toBe(body);
   expect(document.querySelector('[data-slot="drawer-heading"]')).toBe(heading);
   expect(body.scrollTop).toBe(137);
   expect(document.activeElement).toBe(closeButton);
-  expect(scrollIntoView).toHaveBeenCalledTimes(1);
 });
 
 it('renders both granular statuses in the real detail and keeps the official trimester grade numerical', async () => {
