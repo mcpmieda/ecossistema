@@ -24,6 +24,7 @@ import {
 } from './phone-api-v1';
 import { SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { CREST_V1 } from './phone-room-v1';
+import { playVoteSoundV1 } from './phone-sound-v1';
 import {
   ChoicesV1,
   EndedV1,
@@ -715,6 +716,7 @@ function BallotV1({
   // choice again after a network failure counts once.
   const vote = async (choice: CouncilLiveChoiceV1) => {
     navigator.vibrate?.(18);
+    playVoteSoundV1();
     queue.wanted = { choice, tiebreak: asked };
     setPending(choice);
     if (queue.sending) return;

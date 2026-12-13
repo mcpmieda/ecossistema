@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Cenário: a vida da tela da coordenação. "Iniciar votação" entra na tela cheia no próprio clique,
 // a sala de espera, "Iniciar com os presentes", sair da tela cheia sem encerrar, recarregar a página
-// e voltar à mesma sala, o QR, "Encerrar votação" — e o botão de sair da tela cheia sempre presente.
+// e voltar à mesma sala, o QR, "Encerrar votação" (que sai da tela cheia) — e o botão de sair da
+// tela cheia sempre presente enquanto ela durar.
 import { cleanup } from '@testing-library/react';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -46,20 +47,28 @@ const student: RelationalCouncilStudentV3 = {
   ],
 };
 let session: RelationalCouncilWorkspaceV3['session']['state'];
+/** Whether the Conselho already has the student's decision (approved, 2 to 0). */
+let decided: boolean;
 const workspaceNow = (): RelationalCouncilWorkspaceV3 => ({
   context: { year: YEAR },
   classGroup: { id: 10, label: '6A', name: '6º ANO A' },
   session: { state: session },
   summary: {
     total: 1,
-    decided: 0,
-    pending: 1,
-    approved: 0,
+    decided: decided ? 1 : 0,
+    pending: decided ? 0 : 1,
+    approved: decided ? 1 : 0,
     rejected: 0,
     absence: 0,
     forInformation: 0,
   },
-  students: [{ ...student }],
+  students: [
+    {
+      ...student,
+      decision: decided ? { code: 1 } : null,
+      votes: decided ? { approve: 2, reject: 0 } : null,
+    },
+  ],
 });
 const answer = (value: unknown) => Response.json(value);
 function council(body: Record<string, unknown>) {
@@ -206,6 +215,7 @@ beforeEach(async () => {
   HTMLElement.prototype.scrollTo = () => undefined;
   sessionStorage.clear();
   session = 'not-opened';
+  decided = false;
   env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
   cookie = await adminSessionCookieV1({
     oid: '00000000-0000-4000-8000-000000000001',
@@ -258,7 +268,7 @@ async function startVote() {
 }
 
 describe('A tela da coordenação do começo ao fim da votação', () => {
-  it('starts in full screen, keeps the meeting out of it, finds it after a reload and keeps the exit after ending', async () => {
+  it('starts in full screen, keeps the meeting out of it, finds it after a reload and leaves the full screen on ending', async () => {
     await startVote();
     // Lobby: the cover over the full screen, with the QR and the way on.
     await until(
@@ -308,19 +318,17 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(() => document.querySelector('.council-live-full') === null);
     expect(fullElement).not.toBeNull();
 
-    // Ending, in full screen: asked first, then ended; the exit is still there.
+    // Ending, in full screen: asked first, then ended; the full screen closes with the vote.
     await press(buttonOf('Encerrar votação'));
     await until(() => buttonOf('Encerrar') !== undefined);
     await press(buttonOf('Encerrar'));
     await until(async () => (await serverRoom()) === null);
     await until(() => buttonOf('Iniciar votação') !== undefined);
-    expect(fullElement).not.toBeNull();
-    expect(exitControl()).toBeTruthy();
-    await press(labelled('Sair da tela cheia'));
-    expect(fullElement).toBeNull();
+    await until(() => fullElement === null);
+    expect(exitControl()).toBeUndefined();
   }, 30_000);
 
-  it('keeps the full screen exit after ending a meeting found with no class chosen', async () => {
+  it('asks to leave the full screen on ending a meeting found with no class chosen, and keeps the exit while the browser stays in it', async () => {
     // The meeting goes on from another computer (or the class remembered was lost): the Centro
     // finds the account's room before any class is chosen.
     await startVote();
@@ -337,13 +345,36 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await press(buttonOf('Voltar à votação'));
     await until(() => document.querySelector('.council-live-full') === null);
     expect(fullElement).not.toBeNull();
+    // A browser that does not leave the full screen when asked.
+    let exitAsks = 0;
+    Object.defineProperty(document, 'exitFullscreen', {
+      value: () => {
+        exitAsks++;
+        return Promise.reject(new Error('refused'));
+      },
+      configurable: true,
+    });
     await press(buttonOf('Encerrar votação'));
     await until(() => buttonOf('Encerrar') !== undefined);
     await press(buttonOf('Encerrar'));
     await until(async () => (await serverRoom()) === null);
     await settle();
+    expect(exitAsks).toBe(1);
     // Still in full screen: the way out must be on the screen.
     expect(fullElement).not.toBeNull();
     expect(exitControl()).toBeTruthy();
+  }, 30_000);
+
+  it('calls for ending the vote once every student of the class on screen has a decision', async () => {
+    await startVote();
+    await until(async () => (await serverRoom())?.phase === 'lobby');
+    await press(buttonOf('Iniciar com os presentes'));
+    await until(() => buttonOf('Encerrar votação') !== undefined);
+    // A student still to decide: the button waits quietly.
+    expect(buttonOf('Encerrar votação')!.hasAttribute('data-ready')).toBe(false);
+    // The Conselho has the class's last decision: read again, the button calls.
+    decided = true;
+    await reload();
+    await until(() => buttonOf('Encerrar votação')?.hasAttribute('data-ready') === true);
   }, 30_000);
 });

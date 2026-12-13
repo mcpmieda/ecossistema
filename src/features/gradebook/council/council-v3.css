@@ -882,13 +882,14 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   }
 
   /* The column at the right stays in sight, as tall as the screen: the classes and the counts
-     at the top and, under them, the queue going down inside it, so the page never has to.
-     shortcut: 4.5rem stands for the section tabs above it and a gap under it; measure them if
+     at the top and, under them, the queue going down inside it, so the page never has to. It
+     holds at the page's top edge, so at rest its top is on one line with the student's.
+     shortcut: 3.75rem stands for the section tabs above it and a gap under it; measure them if
      the tabs change. */
   .council-layout > .council-side {
     position: sticky;
-    top: 0.75rem;
-    max-height: calc(100dvh - 4.5rem);
+    top: 0;
+    max-height: calc(100dvh - 3.75rem);
     grid-column: 2;
     grid-row: 1;
     /* The classes, the counts, the meeting (when there is one) and the queue, which takes what is

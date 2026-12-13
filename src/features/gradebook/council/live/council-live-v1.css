@@ -68,6 +68,30 @@
   color: var(--muted);
 }
 
+/* Every student of the class voted: the way out calls for itself, a ring going out of it (as
+   "Mostrar resultado" does once everyone voted). */
+@media (prefers-reduced-motion: no-preference) {
+  .council-meeting__end[data-ready]:not([data-disabled]) {
+    animation: council-meeting-end 1.4s ease-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-meeting__end[data-ready]:not([data-disabled]) {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 45%, transparent);
+  }
+}
+
+@keyframes council-meeting-end {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger) 60%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
+}
+
 /* Live: a dot beats beside the word. */
 .council-meeting__state[data-live]::before {
   width: 0.45rem;

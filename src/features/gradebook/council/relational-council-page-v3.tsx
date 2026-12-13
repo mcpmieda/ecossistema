@@ -622,6 +622,11 @@ function CouncilSideV3({
 }>) {
   const workspace = state.workspace;
   const reset = resetOfV3(state, ballot, live.room);
+  // Every student of the class on screen voted: someone decided and no one left to decide.
+  const kinds = state.loading
+    ? []
+    : (workspace?.students ?? []).map((student) => queueKindV3(student));
+  const concluded = kinds.includes('decided') && !kinds.includes('pending');
   // Nothing before the page has read the classes (or failed to): a vote is never offered while it
   // is still loading. A room already open stays, with the way out of the full screen.
   if (!state.classes.length && !state.failure && !live.room) return null;
@@ -646,7 +651,7 @@ function CouncilSideV3({
       ) : null}
       {/* The meeting covers every class, and the way out of the full screen is in it: always
           there, whatever the class. */}
-      <CouncilMeetingV1 live={live} year={state.year} reset={reset} />
+      <CouncilMeetingV1 live={live} year={state.year} reset={reset} concluded={concluded} />
       {workspace ? (
         <div className="council-queue" ref={trackScrollbarV3}>
           <CouncilBoardV3
