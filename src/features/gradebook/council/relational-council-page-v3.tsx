@@ -535,17 +535,20 @@ function CouncilBoardV3({
 /** The queue of a class: who is still to be discussed, who already has a decision, and who is
  * there only for the Conselho to take notice of. It keeps, for the class on screen, the groups it
  * had when the class was read: a student just decided stays where it is, in its colour, and goes
- * to its group when the class is read again (a reload, or another class chosen). */
-function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null) {
+ * to its group when the class is read again (a reload, or another class chosen). A class shown at
+ * once from what was kept takes its groups from its reading of now, when it arrives (`opened`). */
+function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null, opened: number) {
   const students = workspace?.students ?? [];
   const classId = workspace?.classGroup.id ?? null;
   const [order, setOrder] = useState<{
     classId: number;
+    opened: number;
     kinds: ReadonlyMap<number, ReturnType<typeof queueKindV3>>;
   } | null>(null);
-  if (classId !== null && order?.classId !== classId)
+  if (classId !== null && (order?.classId !== classId || order.opened !== opened))
     setOrder({
       classId,
+      opened,
       kinds: new Map(students.map((student) => [student.id, queueKindV3(student)])),
     });
   const kinds = order?.classId === classId ? order?.kinds : undefined;
@@ -879,7 +882,7 @@ export function RelationalCouncilPageV3() {
   // be recorded.
   const votable = (workspace?.students ?? []).filter(relationalCouncilVotableV3);
   // The pile follows the queue.
-  const board = useCouncilQueueV3(workspace);
+  const board = useCouncilQueueV3(workspace, state.opened);
   const queue = board.queue;
   const live = useCouncilLiveV1();
   const room = live.room;

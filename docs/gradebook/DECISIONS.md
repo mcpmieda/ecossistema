@@ -1398,3 +1398,39 @@ tela.
 
 **Fora desta entrega:** a primeira leitura da lista (continua lendo todas as turmas) e a Auditoria,
 que hoje lê tudo num pedido só (nenhum problema registrado em produção em 14/12/2026).
+
+## BN-DEC-077 - Conselho: a lista de turmas traz cada turma inteira
+
+**Data:** 14/12/2026. **Origem:** "Pode fazer o 1 e o 2" do responsável, na conversa de 14/12/2026
+(item 2: a primeira abertura do Conselho).
+
+**Antes:** para montar a lista de turmas o servidor já lia cada turma inteira e devolvia só a
+contagem; o resto era descartado. A turma em que a pessoa estava era lida de novo ao reabrir, e
+cada turma era lida de novo ao ser escolhida pela primeira vez.
+
+**Decisão.**
+- Pedida com `whole: true`, a resposta de `classes` traz, com a contagem de cada turma, a própria
+  leitura dela (`workspace`), idêntica à que `workspace` devolve. Nenhuma consulta a mais no banco.
+  Sem a marca, a resposta é a de antes: uma página aberta antes da publicação continua funcionando
+  (o contrato antigo recusa campo que não conhece).
+- A tela guarda essas leituras na memória da página: a turma em que a pessoa estava reabre junto
+  com a lista, e qualquer turma abre na hora ao ser escolhida. Nos dois casos a turma é relida em
+  seguida, sem nada na tela dizer isso (BN-DEC-076), e a fila toma os grupos dessa leitura quando
+  ela chega.
+- O que veio com a lista nunca troca uma leitura mais nova: a turma escolhida fica com a leitura
+  dela mesma, e uma turma pedida por si só (leitura própria ou gravação) depois de a lista ter
+  sido pedida fica com o que tem.
+- **Teto de tamanho:** as turmas vêm inteiras enquanto a soma do que é enviado não passa de
+  2.500.000 caracteres (`listedChars`; a tela recusa respostas de 4.000.000); as seguintes vêm só
+  com a contagem e são lidas ao serem escolhidas, como antes.
+- A memória do Conselho (turmas, leituras e o carimbo da lista) é apagada quando o servidor recusa
+  uma leitura, do Conselho ou da Ficha.
+
+**Divergência registrada:** a proposta aceita descrevia ler turma a turma no navegador, com a turma
+lembrada aparecendo antes da lista e as outras entrando aos poucos. Não foi feito assim: a tela do
+Conselho, de propósito, não mostra nem oferece nada antes de conhecer todas as turmas (a votação
+percorre as turmas), e turmas entrando aos poucos empurrariam o que já está na tela. O mesmo ganho
+de abertura imediata veio num pedido só, sem mudar o que a tela mostra durante a leitura.
+
+**Contrato alterado:** `relational-council-v3` — `whole` (opcional) no pedido de `classes`,
+`classes[].workspace` (opcional) na resposta e `listedChars` nos limites. Sem migration.

@@ -628,6 +628,55 @@ describe('relational Council V3 lifecycle', () => {
     });
   });
 
+  it('answers each class whole when asked, exactly as its own reading gives it', async () => {
+    const response = await createRelationalCouncilV3(database, ACTOR).execute({
+      ...CLASSES,
+      whole: true,
+    });
+    if (response.state !== 'ready' || response.operation !== 'classes')
+      throw new Error('classes-missing');
+    expect(response.classes.map((item) => item.workspace)).toEqual([
+      await readWorkspace(10),
+      await readWorkspace(11),
+      await readWorkspace(12),
+    ]);
+    expect(response.classes.map((item) => item.tally?.pending)).toEqual([1, 2, 0]);
+    // A class it could not read comes without a reading, as without a count.
+    expect(
+      await createRelationalCouncilV3(failingClassDatabase(11), ACTOR).execute({
+        ...CLASSES,
+        whole: true,
+      }),
+    ).toMatchObject({ classes: [{ id: 10 }, { id: 11, label: '6B' }, { id: 12 }] });
+  });
+
+  it('sends the classes whole while the answer stays within its size, the others with their count', async () => {
+    // Room for the 6A and not a character more: the classes after it come with their count.
+    const room = JSON.stringify(await readWorkspace(10)).length;
+    const response = await createRelationalCouncilV3(database, ACTOR, room).execute({
+      ...CLASSES,
+      whole: true,
+    });
+    expect(response).toMatchObject({
+      state: 'ready',
+      classes: [
+        { id: 10, tally: { pending: 1 }, workspace: { classGroup: { id: 10 } } },
+        { id: 11, tally: { pending: 2, forInformation: 1 } },
+        { id: 12, tally: { forInformation: 1 } },
+      ],
+    });
+    if (response.state !== 'ready' || response.operation !== 'classes')
+      throw new Error('classes-missing');
+    expect(response.classes.map((item) => 'workspace' in item)).toEqual([true, false, false]);
+    // One character short, and not even the first class comes whole.
+    expect(
+      await createRelationalCouncilV3(database, ACTOR, room - 1).execute({
+        ...CLASSES,
+        whole: true,
+      }),
+    ).not.toMatchObject({ classes: [{ workspace: {} }, {}, {}] });
+  });
+
   it('refuses a year with more classes than one reading covers, instead of cutting it short', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     expect(await service.execute({ ...CLASSES, year: CROWDED_YEAR })).toEqual({

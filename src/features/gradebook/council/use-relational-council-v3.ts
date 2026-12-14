@@ -12,6 +12,7 @@ import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-sc
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { requestRelationalCouncilV3 } from './relational-council-client-v3';
 import { createStampedMemoryV1, readThroughV1 } from '../performance/performance-memory-v1';
+import { RECORDS_ACCESS_V1 } from '../records/student-records-read-v1';
 import {
   readSessionRecordV1,
   storedIdV1,
@@ -30,7 +31,7 @@ type CouncilClass = Extract<CouncilReadyV3, { operation: 'classes' }>['classes']
 /** A class of the Conselho: one with somebody to deliberate on or to take notice of. `tally` is
  * null when the class could not be read, so it is shown rather than taken for a class with
  * nobody. */
-type CouncilClassViewV3 = Omit<CouncilClass, 'tally'> & {
+type CouncilClassViewV3 = Pick<CouncilClass, 'id' | 'label'> & {
   readonly tally: RelationalCouncilTallyV3 | null;
 };
 
@@ -64,7 +65,7 @@ const listedV3 = (tally: RelationalCouncilTallyV3) =>
 /** Only the classes the Conselho has somebody to see in, plus the ones it could not read. */
 const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassViewV3[] =>
   list
-    .map((item) => ({ ...item, tally: item.tally ?? null }))
+    .map(({ id, label, tally }) => ({ id, label, tally: tally ?? null }))
     .filter((item) => item.tally === null || listedV3(item.tally) > 0);
 
 /** The last classes read in each year, kept while the Centro stays open: the Conselho shows them
@@ -73,13 +74,50 @@ const KNOWN_CLASSES_V3 = new Map<number, readonly CouncilClassViewV3[]>();
 /** The reading of each year's classes with the stamp of the data known just before it (the Ficha's
  * stamp covers the grades and what the Conselho records): while the stamp is the same and this
  * browser changed nothing, the classes are not read again, which costs a whole reading per class. */
-const CLASSES_READ_V3 = createStampedMemoryV1<CouncilReadyV3>();
-/** The last reading of each class (year:class) while the Centro stays open: a class seen before is
- * on screen at once when chosen again, and read again quietly. */
+const CLASSES_READ_V3 = createStampedMemoryV1<typeof CLASSES_WERE_READ_V3>();
+/** What is kept with the stamp: that the classes were read, not the classes themselves. */
+const CLASSES_WERE_READ_V3 = { state: 'ready' } as const;
+/** The last reading of each class (year:class) while the Centro stays open, its own or the one the
+ * classes came with: the class is on screen at once when chosen, and read again quietly. */
 const KNOWN_WORKSPACES_V3 = new Map<string, RelationalCouncilWorkspaceV3>();
 const workspaceKeyV3 = (year: number, classId: number) => `${year}:${classId}`;
+/** The order the readings were asked for in, and when each class was last asked for by itself (a
+ * reading of its own, or a write): what came with classes asked for before that is older. */
+let askedV3 = 0;
+const OWN_ASKED_V3 = new Map<string, number>();
+/** Nothing of the Conselho kept any more: the server refused a reading (the access was lost). */
+function forgetCouncilV3() {
+  KNOWN_CLASSES_V3.clear();
+  CLASSES_READ_V3.forget();
+  KNOWN_WORKSPACES_V3.clear();
+  OWN_ASKED_V3.clear();
+}
+// The Ficha's route refusing a reading (the stamp included) is the same access lost.
+RECORDS_ACCESS_V1.subscribe(() => {
+  if (RECORDS_ACCESS_V1.refused()) forgetCouncilV3();
+});
 
 const abortedV3 = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
+
+/** The classes of a year, each one whole, through the stamp's memory: 'current' when what is on
+ * screen (`remembered`) is still what the database has, 'dropped' when the reading was given up. */
+async function readCouncilClassesV3(year: number, remembered: boolean, signal: AbortSignal) {
+  const read: { answer?: RelationalCouncilResponseV3 } = {};
+  const checked = await readThroughV1<typeof CLASSES_WERE_READ_V3, RelationalCouncilResponseV3>(
+    CLASSES_READ_V3,
+    { year, key: String(year), remembered },
+    () => !signal.aborted,
+    async () => {
+      read.answer = await requestRelationalCouncilV3(
+        { contractVersion: 3, operation: 'classes', year, whole: true },
+        signal,
+      );
+      return read.answer.state === 'ready' ? CLASSES_WERE_READ_V3 : read.answer;
+    },
+  );
+  if (checked === 'dropped' || checked === 'current') return checked;
+  return read.answer ?? ({ contractVersion: 3, state: 'unavailable' } as const);
+}
 
 export function useRelationalCouncilV3() {
   const sharedYear = useGradebookYear();
@@ -94,6 +132,8 @@ export function useRelationalCouncilV3() {
   const [classesStale, setClassesStale] = useState(false);
   const [workspaceStale, setWorkspaceStale] = useState(false);
   const [busy, setBusy] = useState({ classes: true, workspace: false, command: false });
+  // Counts the classes opened from what was kept once their own reading arrived.
+  const [opened, setOpened] = useState(0);
   const writes = useRef<CouncilWriteV3[]>([]);
   const writing = useRef(false);
   const classesController = useRef<AbortController | null>(null);
@@ -120,9 +160,7 @@ export function useRelationalCouncilV3() {
 
   const loseAccess = useCallback(() => {
     clearAuthorization?.();
-    if (year !== null) KNOWN_CLASSES_V3.delete(year);
-    CLASSES_READ_V3.forget();
-    KNOWN_WORKSPACES_V3.clear();
+    forgetCouncilV3();
     selectedClass.current = null;
     loadedClass.current = null;
     setClasses([]);
@@ -147,19 +185,29 @@ export function useRelationalCouncilV3() {
     setWorkspace(null);
     setWorkspaceStale(false);
   }
+  /** A class read before goes on screen at once, to be read again quietly. */
+  function showKnown(currentYear: number, id: number): boolean {
+    const known = KNOWN_WORKSPACES_V3.get(workspaceKeyV3(currentYear, id));
+    if (!known) return false;
+    loadedClass.current = id;
+    setWorkspace(known);
+    return true;
+  }
   /** The class saved for this year reopens once, if nothing was chosen meanwhile and it is listed. */
   function restoreStoredClass(list: readonly CouncilClassViewV3[], currentYear: number) {
     const stored = restoreClass.current;
     restoreClass.current = null;
     if (
       stored?.year === currentYear &&
+      stored.classId !== null &&
       selectedClass.current === null &&
       list.some((item) => item.id === stored.classId)
     ) {
       correctsView();
       selectedClass.current = stored.classId;
       setClassId(stored.classId);
-      void loadWorkspace(stored.classId!);
+      const known = showKnown(currentYear, stored.classId);
+      void loadWorkspace(stored.classId, known, known);
     }
   }
   /** A class chosen whose reading was cut short (the tab left and came back) is read again. */
@@ -174,12 +222,19 @@ export function useRelationalCouncilV3() {
       void loadWorkspace(open);
   }
 
-  /** The classes just read go on screen; the open class keeps the count of its own, newer,
-   * reading, and leaves the screen if it is no longer listed. */
-  function acceptClasses(currentYear: number, read: readonly CouncilClass[]) {
+  /** The classes just read (the `asked`-th reading) go on screen; the open class keeps the count
+   * of its own, newer, reading, and leaves the screen if it is no longer listed. Each class that
+   * came whole is kept, to open at once, unless it is the class chosen or was asked for by itself
+   * after these classes were: what it has is its own, and newer. */
+  function acceptClasses(currentYear: number, read: readonly CouncilClass[], asked: number) {
     const open = (KNOWN_CLASSES_V3.get(currentYear) ?? []).find(
       (item) => item.id === loadedClass.current,
     );
+    for (const item of read) {
+      const key = workspaceKeyV3(currentYear, item.id);
+      if (!item.workspace || item.id === selectedClass.current) continue;
+      if ((OWN_ASKED_V3.get(key) ?? 0) < asked) KNOWN_WORKSPACES_V3.set(key, item.workspace);
+    }
     const fresh = councilClassesV3(read);
     const list = fresh.map((item) => (item.id === open?.id ? open : item));
     // The open class's own count and the one just read disagree: one of them is old, so the list
@@ -266,18 +321,11 @@ export function useRelationalCouncilV3() {
         }
         return false;
       };
+      const asked = ++askedV3;
       try {
-        const response = await readThroughV1<CouncilReadyV3, RelationalCouncilResponseV3>(
-          CLASSES_READ_V3,
-          // A list with a class that could not be read is read again, whatever the stamp.
-          { year, key: String(year), remembered: known?.every((item) => item.tally) === true },
-          () => !controller.signal.aborted,
-          () =>
-            requestRelationalCouncilV3(
-              { contractVersion: 3, operation: 'classes', year },
-              controller.signal,
-            ),
-        );
+        // A list with a class that could not be read is read again, whatever the stamp.
+        const remembered = known?.every((item) => item.tally) === true;
+        const response = await readCouncilClassesV3(year, remembered, controller.signal);
         if (response === 'dropped' || controller.signal.aborted) return;
         if (response === 'current') {
           keepClasses(KNOWN_CLASSES_V3.get(year) ?? []);
@@ -289,7 +337,7 @@ export function useRelationalCouncilV3() {
         }
         if (response.state !== 'ready') return failed(response.state);
         if (response.operation !== 'classes') return failed('unavailable');
-        acceptClasses(year, response.classes);
+        acceptClasses(year, response.classes, asked);
         return true;
       } catch (error) {
         if (!abortedV3(error)) return failed('unavailable');
@@ -304,9 +352,12 @@ export function useRelationalCouncilV3() {
     [year, loseAccess],
   );
 
+  /** A class's own reading. `background` leaves the screen as it is while it is read; `opening`
+   * says the class just went on screen from what was kept, and this is its reading of now. */
   const loadWorkspace = useCallback(
-    async (target: number, background = false) => {
+    async (target: number, background = false, opening = false) => {
       if (year === null) return;
+      OWN_ASKED_V3.set(workspaceKeyV3(year, target), ++askedV3);
       workspaceController.current?.abort();
       const controller = new AbortController();
       workspaceController.current = controller;
@@ -343,6 +394,7 @@ export function useRelationalCouncilV3() {
         if (response.state !== 'ready' || response.operation === 'classes')
           return failed(response.state === 'ready' ? 'unavailable' : response.state, true);
         showWorkspace(year, response.workspace);
+        if (opening) setOpened((count) => count + 1);
         setWorkspaceStale(false);
         // The class is on screen again: an earlier failure of its reading is no longer true.
         setFailure(null);
@@ -421,12 +473,8 @@ export function useRelationalCouncilV3() {
       setWorkspace(null);
       return;
     }
-    const known = year === null ? undefined : KNOWN_WORKSPACES_V3.get(workspaceKeyV3(year, next));
-    if (known) {
-      loadedClass.current = next;
-      setWorkspace(known);
-    }
-    await loadWorkspace(next, known !== undefined);
+    const known = year !== null && showKnown(year, next);
+    await loadWorkspace(next, known, known);
   }
 
   /** Sends one write and says what became of it. */
@@ -449,6 +497,7 @@ export function useRelationalCouncilV3() {
     // Only a write on the class on screen speaks for its failure: a result recorded in the
     // background for another class leaves the screen's alert as it is.
     if (chosen()) setFailure(null);
+    OWN_ASKED_V3.set(workspaceKeyV3(target, targetClass), ++askedV3);
     try {
       const response = await requestRelationalCouncilV3({
         contractVersion: 3,
@@ -547,6 +596,8 @@ export function useRelationalCouncilV3() {
     classes,
     classId,
     workspace,
+    /** Changes when the class on screen, shown from what was kept, has been read again. */
+    opened,
     /** Another class chosen and being read, while the one before stays on screen. */
     loading: classId !== null && workspace !== null && workspace.classGroup.id !== classId,
     failure,

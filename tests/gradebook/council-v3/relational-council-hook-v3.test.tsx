@@ -6,6 +6,7 @@ import { useRelationalCouncilV3 } from '../../../src/features/gradebook/council/
 import { requestRelationalCouncilV3 } from '../../../src/features/gradebook/council/relational-council-client-v3';
 import { LiveRefreshScopeV1 } from '../../../src/shared/live-data/live-refresh-scope-v1';
 import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
+import { readStampV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 import { mockSecureJitterV1 } from '../../live-data/secure-jitter-fixture';
 
 // The hook keeps the classes of each year while its module lives: every test reads a year of its own.
@@ -149,8 +150,8 @@ describe('relational Council V3 hook: coming back to the tab', () => {
     answering({ classes: () => again.answer });
     await comeBack(hook);
     expect(send.mock.calls.map(([request]) => request)).toEqual([
-      { contractVersion: 3, operation: 'classes', year },
-      { contractVersion: 3, operation: 'classes', year },
+      { contractVersion: 3, operation: 'classes', year, whole: true },
+      { contractVersion: 3, operation: 'classes', year, whole: true },
     ]);
     // Nothing says it is reading, and the classes read before stay meanwhile.
     expect(hook.result.current.busy).toEqual(IDLE);
@@ -528,6 +529,187 @@ describe('relational Council V3 hook: entering', () => {
     expect(hook.result.current.workspace).toEqual(workspaceOf(10));
     expect(hook.result.current.busy).toEqual(IDLE);
     expect(hook.result.current.failure).toBeNull();
+  });
+});
+
+describe('relational Council V3 hook: classes that come whole', () => {
+  /** The classes of the year, each with its whole reading. */
+  const whole = (...ids: number[]): Answer => ({
+    contractVersion: 3,
+    state: 'ready',
+    operation: 'classes',
+    year,
+    classes: ids.map((id) => ({
+      id,
+      label: LABELS[id]!,
+      tally: tally(1),
+      workspace: workspaceOf(id),
+    })),
+  });
+  const remember = (id: number) =>
+    sessionStorage.setItem(
+      'ecossistema-view-v1:gradebook-council-view',
+      JSON.stringify({ year, classId: id }),
+    );
+
+  it('opens a class at once when chosen, and reads it again quietly', async () => {
+    const again = held();
+    answering({ classes: () => whole(10, 11), workspace: () => again.answer });
+    const hook = await enter();
+    // The list itself carries no reading: only the class, its label and its count.
+    expect(hook.result.current.classes).toEqual([
+      { id: 10, label: '6A', tally: tally(1) },
+      { id: 11, label: '6B', tally: tally(1) },
+    ]);
+    await act(async () => {
+      void hook.result.current.selectClass(11);
+    });
+    expect(hook.result.current.workspace).toEqual(workspaceOf(11));
+    expect(hook.result.current.loading).toBe(false);
+    expect(hook.result.current.busy).toEqual(IDLE);
+    expect(asked()).toEqual(['classes', 'workspace']);
+    // What the class's own reading brings replaces what came with the classes.
+    await act(async () =>
+      again.give({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'workspace',
+        workspace: workspaceOf(11, 'open'),
+      }),
+    );
+    expect(hook.result.current.workspace?.session.state).toBe('open');
+  });
+
+  const own = (id: number, state: 'not-opened' | 'open'): Answer => ({
+    contractVersion: 3,
+    state: 'ready',
+    operation: 'workspace',
+    workspace: workspaceOf(id, state),
+  });
+
+  it('reopens the class it had with the classes just read, and reads it again quietly', async () => {
+    remember(10);
+    const again = held();
+    answering({ classes: () => whole(10, 11), workspace: () => again.answer });
+    const hook = await enter();
+    expect(hook.result.current.classId).toBe(10);
+    expect(hook.result.current.workspace).toEqual(workspaceOf(10));
+    expect(hook.result.current.busy).toEqual(IDLE);
+    expect(asked()).toEqual(['classes', 'workspace']);
+    // Its groups are taken again from its reading of now, and only then.
+    const before = hook.result.current.opened;
+    await act(async () => again.give(own(10, 'open')));
+    expect(hook.result.current.workspace?.session.state).toBe('open');
+    expect(hook.result.current.opened).toBe(before + 1);
+    await windowReturns();
+    expect(hook.result.current.opened).toBe(before + 1);
+  });
+
+  it('keeps the reading a class had of its own when the classes asked for before it arrive', async () => {
+    const classes = held();
+    answering({ classes: () => classes.answer, workspace: () => own(10, 'open') });
+    const hook = await enter();
+    // The class is read by itself while the classes are still on their way, and then left.
+    await choose(hook, 10);
+    await choose(hook, null);
+    await act(async () => classes.give(whole(10, 11)));
+    const waiting = held();
+    answering({ workspace: () => waiting.answer });
+    await act(async () => {
+      void hook.result.current.selectClass(10);
+    });
+    expect(hook.result.current.workspace?.session.state).toBe('open');
+  });
+
+  it('keeps what a write brought of a class when the classes asked for before it arrive', async () => {
+    const classes = held();
+    answering({
+      classes: () => classes.answer,
+      vote: () => ({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'vote',
+        workspace: workspaceOf(11, 'open'),
+      }),
+    });
+    const hook = await enter();
+    await act(async () => {
+      await hook.result.current.vote(1, 1, 0, { year, classId: 11 });
+    });
+    await act(async () => classes.give(whole(10, 11)));
+    const waiting = held();
+    answering({ workspace: () => waiting.answer });
+    await act(async () => {
+      void hook.result.current.selectClass(11);
+    });
+    expect(hook.result.current.workspace?.session.state).toBe('open');
+  });
+
+  it('does not replace the class on screen with what the classes bring of it', async () => {
+    answering({ classes: () => whole(10, 11), workspace: () => own(10, 'open') });
+    const hook = await enter();
+    await choose(hook, 10);
+    // The classes are read again while the class stays open, and then it is left and chosen again.
+    stamped({ value: '7' });
+    await advance(30_000);
+    await comeBack(hook);
+    await choose(hook, null);
+    const waiting = held();
+    answering({ workspace: () => waiting.answer });
+    await act(async () => {
+      void hook.result.current.selectClass(10);
+    });
+    expect(hook.result.current.workspace?.session.state).toBe('open');
+  });
+
+  it('keeps nothing of the classes once the Ficha refuses a reading', async () => {
+    answering({ classes: () => whole(10, 11) });
+    const hook = await enter();
+    // The Ficha's route refuses its stamp: the session ended or lost the area.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 403 })),
+    );
+    await act(async () => {
+      await readStampV1(year);
+    });
+    const waiting = held();
+    answering({ workspace: () => waiting.answer });
+    await act(async () => {
+      void hook.result.current.selectClass(11);
+    });
+    expect(hook.result.current.workspace).toBeNull();
+  });
+
+  it('keeps nothing of the classes once the Conselho refuses a reading', async () => {
+    answering({
+      classes: () => whole(10, 11),
+      workspace: () => ({ contractVersion: 3, state: 'not-authorized' }),
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    expect(hook.result.current.failure).toBe('not-authorized');
+    hook.unmount();
+    // Entering again shows none of the classes it had, nor one of them at once.
+    const waiting = held();
+    answering({
+      classes: () => new Promise<Answer>(() => undefined),
+      workspace: () => waiting.answer,
+    });
+    const next = await enter();
+    expect(next.result.current.classes).toEqual([]);
+    await act(async () => {
+      void next.result.current.selectClass(11);
+    });
+    expect(next.result.current.workspace).toBeNull();
+  });
+
+  it('reads a class that came with its count alone when it is chosen', async () => {
+    answering({ classes: () => catalog(10), workspace: () => read(10) });
+    const hook = await enter();
+    await choose(hook, 10);
+    expect(asked()).toEqual(['classes', 'workspace']);
+    expect(hook.result.current.workspace).toEqual(workspaceOf(10));
   });
 });
 
