@@ -130,7 +130,7 @@ afterEach(() => {
 /** The stamp of the Banco's data as the server tells it; returns how often it was asked for. */
 function stamped(stamp: { value: string }) {
   const fetcher = vi.fn(async () =>
-    Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp.value }),
+    Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp.value, grades: stamp.value }),
   );
   vi.stubGlobal('fetch', fetcher);
   return () => fetcher.mock.calls.length;

@@ -227,7 +227,7 @@ it('keeps the same summary of the year on screen from a class to another and to 
     vi.fn<typeof fetch>(async (url, init) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       if (body.operation === 'stamp')
-        return Response.json({ contractVersion: 1, state: 'stamp', stamp: '1' });
+        return Response.json({ contractVersion: 1, state: 'stamp', stamp: '1', grades: '1' });
       if (body.operation === 'roster')
         return Response.json({
           contractVersion: 1,

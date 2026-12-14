@@ -29,7 +29,9 @@ export const studentRecordsRequestSchemaV1 = z
 export type StudentRecordsRequestV1 = z.infer<typeof studentRecordsRequestSchemaV1>;
 
 /** How much the data the Ficha reads has been written to: when it is the same as at a reading,
- * nothing that reading used has changed since (it may grow without a change that matters). */
+ * nothing that reading used has changed since (it may grow without a change that matters). The
+ * sheets' stamp counts every table they read; the roster's (`grades`) the gradebook's alone, not
+ * the attendance the diary collectors write all through a school day. */
 const stamp = z.string().regex(/^\d{1,30}$/u);
 export const studentRecordsStampRequestSchemaV1 = z
   .object({ contractVersion: z.literal(1), year, operation: z.literal('stamp') })
@@ -114,7 +116,16 @@ const failureState = z.enum([
 export type StudentRecordsFailureV1 = z.infer<typeof failureState>;
 export const studentRecordsStampResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
-  z.object({ contractVersion: z.literal(1), state: z.literal('stamp'), stamp }).strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      state: z.literal('stamp'),
+      /** The sheets'. */
+      stamp,
+      /** The roster's and the Desempenho's. */
+      grades: stamp,
+    })
+    .strict(),
 ]);
 export type StudentRecordsStampResponseV1 = z.infer<typeof studentRecordsStampResponseSchemaV1>;
 
@@ -132,6 +143,7 @@ export const studentRecordsRosterResponseSchemaV1 = z.union([
       contractVersion: z.literal(1),
       state: z.literal('roster'),
       year,
+      /** The gradebook's stamp (`grades`), taken before this reading. */
       stamp,
       classGroup,
       students: z

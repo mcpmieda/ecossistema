@@ -79,9 +79,14 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Desistente', ['DESISTENTE']],
 ];
 const FIXED_SITUATIONS_V1 = new Set(SITUATIONS_V1.map(([group]) => group));
-const GROUP_OF_V1 = new Map(
-  SITUATIONS_V1.flatMap(([group, situations]) => situations.map((item) => [item, group] as const)),
-);
+const GROUP_OF_V1 = new Map([
+  ...SITUATIONS_V1.flatMap(([group, situations]) =>
+    situations.map((item) => [item, group] as const),
+  ),
+  // A rare one, by the name the Desempenho gives it: a special student passes without the grades
+  // deciding it ('APROVADO' alone).
+  ['APROVADO', 'Aluno especial'] as const,
+]);
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
 /** The sheets behind the one on top, on each side, while the list has them. */
 const DEPTHS_V1 = [2, 1] as const;

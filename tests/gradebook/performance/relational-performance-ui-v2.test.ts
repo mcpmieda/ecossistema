@@ -1213,7 +1213,7 @@ describe('readings kept in the memory of the page', () => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       if (body.operation === 'stamp') {
         requests.push(body);
-        return reply({ contractVersion: 1, state: 'stamp', stamp: data.stamp });
+        return reply({ contractVersion: 1, state: 'stamp', stamp: data.stamp, grades: data.stamp });
       }
       if (body.operation === 'classes') {
         requests.push(body);

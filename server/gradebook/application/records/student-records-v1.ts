@@ -44,7 +44,9 @@ const fail = (state: StudentRecordsFailureV1): StudentRecordsResponseV1 => ({
 });
 
 /** Every table the Ficha reads (the grades, the Conselho, the Smecel report and its forms, the
- * attendance and the Portal's term dates): add one here when the reading starts using it. */
+ * attendance and the Portal's term dates): add one here when the reading starts using it. The
+ * gradebook's alone are what the roster and the Desempenho read; the attendance, which the diary
+ * collectors write all through a school day, is only the sheets'. */
 const STAMP_TABLES_V1 = {
   gradebook: [
     'aluno',
@@ -85,15 +87,21 @@ const STAMP_TABLES_V1 = {
  * its commit (and a rolled-back one counts too): the screen may read again for nothing, and for
  * those seconds the screen and a print may still take what the page's memory keeps as current. A
  * revision kept by triggers would be exact, if this is not enough. */
-const STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp
+const STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp,
+  COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del) FILTER (WHERE schemaname = 'gradebook'), 0)::text
+    AS grades
   FROM pg_stat_user_tables WHERE ${Object.entries(STAMP_TABLES_V1)
     .map(
       ([schema, tables]) => `(schemaname = '${schema}' AND relname IN ('${tables.join("','")}'))`,
     )
     .join(' OR ')}`;
-async function stampV1(db: GradebookPostgresReadPortV1): Promise<string> {
-  const value = (await db.query<Row>(STAMP_SQL_V1, []))[0]?.stamp;
-  return typeof value === 'string' && /^\d{1,30}$/u.test(value) ? value : '0';
+/** The stamp of every table the sheets read, and the stamp of the gradebook's alone. */
+type StampsV1 = { readonly stamp: string; readonly grades: string };
+const stampOfV1 = (value: unknown) =>
+  typeof value === 'string' && /^\d{1,30}$/u.test(value) ? value : '0';
+async function stampsV1(db: GradebookPostgresReadPortV1): Promise<StampsV1> {
+  const row = (await db.query<Row>(STAMP_SQL_V1, []))[0];
+  return { stamp: stampOfV1(row?.stamp), grades: stampOfV1(row?.grades) };
 }
 const words = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 500) : null;
@@ -215,6 +223,39 @@ async function readFormsV1(
 type FrequencyV1 = Pick<StudentYearsV2, 'schoolDays'> & {
   readonly years: Map<number, StudentYearV2>;
 };
+/** How many classes have their attendance read at the same time, whoever asks and from whatever
+ * page: the database stops instead of slowing down past that (on 13/12/2026 the school took 14 s
+ * two classes at a time and 52 s three at a time; at 21:43 that day four at once, from two pages,
+ * held every reading of the database, the Portal's too, for three minutes). */
+export const ATTENDANCE_TURNS_V1 = 2;
+/** The longest a class waits for its turn; then it is read all the same, never left without its
+ * attendance. Well under the 30 s the page gives a reading of sheets (PERFORMANCE_READ_TIMEOUT_V1),
+ * with time left for the reading itself. */
+export const ATTENDANCE_TURN_WAIT_MS_V1 = 15_000;
+const ATTENDANCE_TURN_SQL_V1 = `SELECT CASE ${Array.from(
+  { length: ATTENDANCE_TURNS_V1 },
+  (_, turn) =>
+    `WHEN pg_try_advisory_xact_lock(hashtextextended('student-records-attendance-turn-v1',${turn})) THEN 1`,
+).join(' ')} ELSE 0 END AS taken`;
+/**
+ * One of the attendance's turns, held until the reading's transaction ends. Asked for again a
+ * moment later while every one is taken, without a lock waiting (a lock that waits would end with
+ * the connection's lock_timeout, and the attendance with it).
+ */
+export async function takeAttendanceTurnV1(
+  db: GradebookPostgresReadPortV1,
+  pause: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: () => number = Date.now,
+): Promise<boolean> {
+  const until = now() + ATTENDANCE_TURN_WAIT_MS_V1;
+  for (;;) {
+    // A number, not a boolean: the database port gives a boolean as 1 or 0.
+    if (Number((await db.query<Row>(ATTENDANCE_TURN_SQL_V1, []))[0]?.taken) === 1) return true;
+    if (now() >= until) return false;
+    await pause(200);
+  }
+}
+
 /** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
 async function readFrequencyV1(
   db: GradebookPostgresReadPortV1,
@@ -224,6 +265,7 @@ async function readFrequencyV1(
 ): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
   if (year !== 2026) return { schoolDays: null, years };
+  await takeAttendanceTurnV1(db);
   const students = await db.query<Row>(
     `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id
@@ -270,7 +312,7 @@ async function readGradesV1(
 ) {
   await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
   // Before the data: whatever is written while it is read makes the next stamp differ.
-  const stamp = await stampV1(db);
+  const stamps = await stampsV1(db);
   const base = (
     await db.query<Row>('SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2', [
       year,
@@ -296,7 +338,7 @@ async function readGradesV1(
       ? ('scope-too-large' as const)
       : ('unavailable' as const);
   if (performance.operation !== 'matrix') return 'unavailable' as const;
-  return { base, performance, stamp };
+  return { base, performance, stamps };
 }
 
 export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
@@ -353,7 +395,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         contractVersion: 1,
         state: 'ready',
         year,
-        stamp: read.stamp,
+        stamp: read.stamps.stamp,
         classGroup: classGroupV1(read.base),
         // The least that passes a term: the year's minimum in proportion to the term's maximum.
         regime: ([1, 2, 3] as const).map((term) => ({
@@ -410,7 +452,9 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         contractVersion: 1,
         state: 'roster',
         year,
-        stamp: grades.stamp,
+        // Nothing of the attendance is in it: written all through a school day, it would read it
+        // again for nothing.
+        stamp: grades.stamps.grades,
         classGroup: classGroupV1(grades.base),
         students: grades.performance.rows.map((row) => ({
           id: row.student.id,
@@ -426,11 +470,11 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return { contractVersion: 1, state: 'unavailable' };
       // In a transaction, so that no pool or cache answers it with an older value.
-      const stamp = await transactional.transaction(async (db) => {
+      const stamps = await transactional.transaction(async (db) => {
         await db.executeNative('SET TRANSACTION READ ONLY', []);
-        return stampV1(db);
+        return stampsV1(db);
       });
-      return { contractVersion: 1, state: 'stamp', stamp };
+      return { contractVersion: 1, state: 'stamp', ...stamps };
     },
   };
 }

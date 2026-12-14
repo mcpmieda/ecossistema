@@ -4,7 +4,7 @@ import {
   RECORDS_ACCESS_V1,
   freshV1,
   knownStampV1,
-  readStampV1,
+  readGradesStampV1,
   recordsChangesV1,
 } from '../records/student-records-read-v1';
 
@@ -12,8 +12,9 @@ import {
  * The readings of the Desempenho kept in the page's memory (never in the browser's storage): a
  * class and term seen before are on screen at once, and read again only if the data changed. A
  * reading has no stamp of its own, so it is kept with what was known just before it was asked for:
- * the last stamp of the Ficha's data (the same tables and more) and the changes this browser made
- * to the Banco. A reading asked for with no stamp known is not kept.
+ * the last stamp of the gradebook (the same tables and more; none of the attendance, which the
+ * Desempenho does not read) and the changes this browser made to the Banco. A reading asked for
+ * with no stamp known is not kept.
  */
 
 /** What is known of the database just before a reading is asked for. */
@@ -25,15 +26,15 @@ const KEPT_LIMIT_V1 = 48;
  * before the first one, the stamp is read first. When the last answer told nothing ("0") the
  * reading goes at once and is not kept. */
 function beforeReadingV1(year: number): BeforeV1 | Promise<BeforeV1> {
-  const stamp = knownStampV1(year);
+  const stamp = knownStampV1(year, 'grades');
   if (stamp === null)
-    return readStampV1(year).then((read) => ({ stamp: read, changes: recordsChangesV1() }));
+    return readGradesStampV1(year).then((read) => ({ stamp: read, changes: recordsChangesV1() }));
   return { stamp, changes: recordsChangesV1() };
 }
 /** Asks for the stamp again when the last answer told nothing, so that the next readings are kept
  * (when the person comes back to the window). */
 export function askStampAgainV1(year: number): void {
-  if (knownStampV1(year) === '0') void readStampV1(year);
+  if (knownStampV1(year, 'grades') === '0') void readGradesStampV1(year);
 }
 
 export function createStampedMemoryV1<T>() {
@@ -51,7 +52,7 @@ export function createStampedMemoryV1<T>() {
     /** Whether what is kept under the key is still what the database has: the stamp of now is the
      * one it was kept with, and this browser changed nothing since. */
     async current(year: number, key: string): Promise<boolean> {
-      const stamp = await readStampV1(year);
+      const stamp = await readGradesStampV1(year);
       const entry = kept.get(key);
       return (
         entry?.before.stamp != null &&

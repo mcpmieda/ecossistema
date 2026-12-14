@@ -126,17 +126,23 @@ async function requestRosterV1(
     : UNAVAILABLE_V1;
 }
 
-const STAMPS_V1 = new Map<number, Promise<string | null>>();
-const KNOWN_STAMPS_V1 = new Map<number, string>();
+/** The two stamps: the sheets' (`stamp`, every table they read) and the gradebook's alone
+ * (`grades`, what the rosters and the Desempenho read, without the attendance). */
+export type StampsV1 = { readonly stamp: string; readonly grades: string };
+type StampKindV1 = keyof StampsV1;
+const STAMPS_V1 = new Map<number, Promise<StampsV1 | null>>();
+const KNOWN_STAMPS_V1 = new Map<number, StampsV1>();
+const TOLD_NOTHING_V1: StampsV1 = { stamp: '0', grades: '0' };
 /** The last stamp read for the year: a reading asked for from now on is at least as new as it.
  * Null while none was read; "0" when the last answer told nothing (no counts, or it failed). */
-export const knownStampV1 = (year: number) => KNOWN_STAMPS_V1.get(year) ?? null;
+export const knownStampV1 = (year: number, kind: StampKindV1 = 'stamp') =>
+  KNOWN_STAMPS_V1.get(year)?.[kind] ?? null;
 /** The stamp answers in a tenth of a second; past this it tells nothing, so that what waits for it
  * (a reading to be kept, a check, a print) goes on without it. */
 const STAMP_DEADLINE_MS_V1 = 3_000;
-/** The stamp of the data the Ficha reads, now; null when it could not be read. Whoever asks while
- * it is on its way gets the same answer. */
-export function readStampV1(year: number): Promise<string | null> {
+/** The stamps of the data the Ficha reads, now; null when they could not be read. Whoever asks
+ * while they are on their way gets the same answer. */
+export function readStampsV1(year: number): Promise<StampsV1 | null> {
   const asked = STAMPS_V1.get(year);
   if (asked) return asked;
   const reading = healthDeadlineV1(
@@ -145,18 +151,27 @@ export function readStampV1(year: number): Promise<string | null> {
   )
     .then(async (response) => {
       const parsed = studentRecordsStampResponseSchemaV1.safeParse(await response.json());
-      const stamp = parsed.success && parsed.data.state === 'stamp' ? parsed.data.stamp : null;
-      KNOWN_STAMPS_V1.set(year, stamp ?? '0');
-      return stamp;
+      const stamps =
+        parsed.success && parsed.data.state === 'stamp'
+          ? { stamp: parsed.data.stamp, grades: parsed.data.grades }
+          : null;
+      KNOWN_STAMPS_V1.set(year, stamps ?? TOLD_NOTHING_V1);
+      return stamps;
     })
     .catch(() => {
-      KNOWN_STAMPS_V1.set(year, '0');
+      KNOWN_STAMPS_V1.set(year, TOLD_NOTHING_V1);
       return null;
     })
     .finally(() => STAMPS_V1.delete(year));
   STAMPS_V1.set(year, reading);
   return reading;
 }
+/** The sheets' stamp, now; null when it could not be read. */
+export const readStampV1 = (year: number) =>
+  readStampsV1(year).then((stamps) => stamps?.stamp ?? null);
+/** The gradebook's stamp, now (the rosters' and the Desempenho's); null when it could not be read. */
+export const readGradesStampV1 = (year: number) =>
+  readStampsV1(year).then((stamps) => stamps?.grades ?? null);
 /** Whether a reading with this stamp is what the database has now. "0" is a database that keeps no
  * counts: as unknown as a stamp that could not be read. */
 export const freshV1 = (stamp: string, now: string | null) =>
@@ -253,34 +268,45 @@ async function inTurnV1<T>(read: () => Promise<T>): Promise<T> {
 
 export const keptSheetsV1 = (year: number, classId: number) => SHEETS_V1.get(keyV1(year, classId));
 /** Whether a roster kept gives its place to the one sheets just read carry: it is from before a
- * change this browser made, or from an older stamp. */
+ * change this browser made, of no stamp known ("0", sheets carried it too) or of an older one. */
 const supersededV1 = (roster: StudentRecordsRosterV1, stamp: string) =>
-  !trustedV1(roster) || (roster.stamp !== stamp && olderV1(roster.stamp, stamp) === roster.stamp);
+  !trustedV1(roster) ||
+  roster.stamp === '0' ||
+  (roster.stamp !== stamp && olderV1(roster.stamp, stamp) === roster.stamp);
+/** The gradebook's stamp known when a reading of sheets was asked for ("0": none known). The
+ * sheets carry the stamp of all they read, not the gradebook's: the roster they give is at least as
+ * new as this one, and with it it is checked like any other. */
+const GRADES_BEFORE_V1 = new WeakMap<object, string>();
 
 /** A class's sheets. Once kept, they give the class's roster too, unless one as new is kept. */
 export async function readSheetsV1(year: number, classId: number, again = false) {
   const key = keyV1(year, classId);
   const read = await SHEETS_V1.read(
     key,
-    () =>
-      markedV1(() =>
+    async () => {
+      const grades = knownStampV1(year, 'grades') ?? '0';
+      const response = await markedV1(() =>
         inTurnV1(() =>
           withPerformanceReadDeadlineV1((signal) => requestStudentRecordsV1(year, classId, signal)),
         ),
-      ),
+      );
+      GRADES_BEFORE_V1.set(response, grades);
+      return response;
+    },
     again,
   );
   const roster = ROSTERS_V1.get(key);
+  const grades = GRADES_BEFORE_V1.get(read) ?? '0';
   if (
     read.state === 'ready' &&
     SHEETS_V1.get(key) === read &&
-    (!roster || supersededV1(roster, read.stamp))
+    (!roster || supersededV1(roster, grades))
   ) {
     const carried: StudentRecordsRosterV1 = {
       contractVersion: 1,
       state: 'roster',
       year: read.year,
-      stamp: read.stamp,
+      stamp: grades,
       classGroup: read.classGroup,
       students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
     };

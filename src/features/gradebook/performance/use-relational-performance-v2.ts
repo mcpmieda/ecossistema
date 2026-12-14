@@ -26,7 +26,7 @@ import { LIVE_HEAVY_READ_INTERVAL_V1 } from '../../../shared/live-data/live-refr
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { createOperationalWorkspaceRequestGate } from '../operational-workspace/operational-workspace-request-gate';
 import { requestRelationalPerformanceV2 } from './relational-performance-client-v2';
-import { readStampV1 } from '../records/student-records-read-v1';
+import { readGradesStampV1 } from '../records/student-records-read-v1';
 import {
   DASHBOARDS_V1,
   askStampAgainV1,
@@ -159,7 +159,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     if (year === null) return;
     void loadClasses();
     // The stamp the readings are kept with, known before the first of them is asked for.
-    void readStampV1(year);
+    void readGradesStampV1(year);
     return () => gates.classes.invalidate();
     // Once per mounted year: the page is remounted when the year changes.
   }, [year, gates]);

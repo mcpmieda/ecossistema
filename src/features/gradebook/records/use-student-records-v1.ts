@@ -17,9 +17,10 @@ import {
   readClassesV1,
   readRosterV1,
   readSheetsV1,
-  readStampV1,
+  readStampsV1,
   serialOfV1,
   trustedV1,
+  type StampsV1,
   type StudentEntryV1,
 } from './student-records-read-v1';
 
@@ -35,24 +36,27 @@ const choiceOfV1 = (value: unknown): ChoiceV1 | null =>
 const idsOfV1 = (key: string) => (key ? key.split(',').map(Number) : []);
 
 /** One of the two readings of a class: how many go together, how a good answer is known, what the
- * memory keeps of it and how it is asked for. */
+ * memory keeps of it, how it is asked for and which stamp it is checked against. */
 type ReadingV1 = {
   readonly together: number;
   readonly done: string;
   readonly kept: (year: number, classId: number) => { readonly stamp: string } | undefined;
   readonly read: (year: number, classId: number) => Promise<{ readonly state: string }>;
+  readonly stamp: keyof StampsV1;
 };
 const ROSTERS_V1: ReadingV1 = {
   together: ROSTERS_TOGETHER_V1,
   done: 'roster',
   kept: keptRosterV1,
   read: readRosterV1,
+  stamp: 'grades',
 };
 const SHEETS_V1: ReadingV1 = {
   together: SHEETS_TOGETHER_V1,
   done: 'ready',
   kept: keptSheetsV1,
   read: readSheetsV1,
+  stamp: 'stamp',
 };
 /** How a reading ended; a request that failed counts as unavailable. */
 const stateOfV1 = (reading: Promise<{ readonly state: string }>) =>
@@ -169,14 +173,14 @@ async function readStaleV1(
   const keptRosters = rosterIds.filter((id) => keptRosterV1(year, id));
   const keptSheets = sheetIds.filter((id) => keptSheetsV1(year, id));
   if (!keptRosters.length && !keptSheets.length) return undefined;
-  const stamp = await readStampV1(year);
-  const unknown = stamp === null || stamp === '0';
+  const stamps = await readStampsV1(year);
   const stale = (kind: ReadingV1) => (id: number) => {
     const kept = kind.kept(year, id);
     if (kept === undefined) return false;
     // From before a change this browser made: read again whatever the stamp says.
     if (!trustedV1(kept)) return true;
-    return unknown ? returning : kept.stamp !== stamp;
+    const stamp = stamps?.[kind.stamp];
+    return stamp === undefined || stamp === '0' ? returning : kept.stamp !== stamp;
   };
   const rosters = keptRosters.filter(stale(ROSTERS_V1));
   const sheets = keptSheets.filter(stale(SHEETS_V1));
