@@ -1477,3 +1477,27 @@ regimento e regra do Conselho anterior) pediam cada um a mesma leitura das defin
   conferindo a versão no servidor.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-080 - R/R automático só para o aluno cujo ano as notas decidem
+
+**Data:** 14/12/2026. **Origem:** relato do responsável, na conversa de 14/12/2026: "vi muitas
+situações de assistido e transferido, por exemplo, com R/R".
+
+**Contado em produção antes (2026, 15 turmas, 383 alunos, sem nomes):** tinham "R/R" nas
+recuperações os 31 transferidos (31 de 31), o desistente (1 de 1) e o aluno especial (1 de 1), além
+dos 12 reprovados pelo regimento. Nos 33 primeiros o ano é decidido pela situação da matrícula, não
+pelas notas: a contagem do regimento (BN-DEC-068) era aplicada a todos os alunos da turma, e as
+notas em branco de quem saiu passavam do limite.
+
+**Decisão.** A regra do regimento só vale para o aluno cujo ano as notas decidem (sem situação, ou
+vindo de outra turma da escola). Para quem saiu, o assistido, o especial e os demais, as
+recuperações aparecem como a planilha as tem, sem "R/R", no Desempenho, na Ficha, no Boletim, no
+Conselho e no Portal. Uma regra, um núcleo: `gradesDecideYearV1`, usada pela leitura do Banco e
+pelo leitor do Portal.
+
+**Não decidido aqui (pergunta ao responsável):** se o "R/R" dos alunos da turma continua sendo
+calculado pela contagem (BN-DEC-068) ou passa a vir só do que o professor digita na planilha. Hoje
+o "R/R" digitado é lido como vazio e não é guardado; voltar a lê-lo pede migration e nova
+importação, e muda quem é reprovado pelo regimento.
+
+**Contrato:** nenhum alterado. Sem migration.

@@ -23,6 +23,7 @@ import {
 import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
+  gradesDecideYearV1,
   resolveSimplifiedRegimentV1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
@@ -281,10 +282,11 @@ export class AcademicStudentReaderPostgresV1 {
     const minimum = minimumApprovalSchema.parse(row.minimum_approval);
     const names = assessmentNamesSchemaV1.parse(row.assessment_names ?? {});
     const maxCouncil = milli.parse(row.max_council_components);
-    // Editions prepared before the regimento carry neither: the rule stays off for them.
+    // Editions prepared before the regimento carry neither: the rule stays off for them. It is of
+    // the students whose year the grades decide, as in the Banco.
     const regiment = {
       limit: milli.parse(row.regiment_limit ?? 0),
-      ready: row.regiment_ready === true,
+      ready: row.regiment_ready === true && gradesDecideYearV1(status),
     };
     // Edições preparadas antes da 0048 não trazem o campo: a regra fica desligada para elas.
     const previousCouncilApproval = row.previous_council === true;
