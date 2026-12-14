@@ -1244,7 +1244,17 @@ describe('student records (Ficha)', () => {
     const service = createStudentRecordsV1(database);
     const ask = (classId: number, year = 2026) =>
       service.roster({ contractVersion: 1, year, classId, operation: 'roster' });
-    const read = await ask(10);
+    // The stamp comes from the database's statistics, which reach it a moment after a write: the
+    // roster is read between two stamps that agree, so that the writes of the tests before are in.
+    const stampNow = () => service.stamp({ contractVersion: 1, year: 2026, operation: 'stamp' });
+    let before = await stampNow();
+    let read = await ask(10);
+    let stamps = await stampNow();
+    for (let tries = 0; tries < 20 && JSON.stringify(before) !== JSON.stringify(stamps); tries++) {
+      before = stamps;
+      read = await ask(10);
+      stamps = await stampNow();
+    }
     const sheets = await records(10);
     if (sheets.state !== 'ready') throw new Error('records-unavailable');
     expect(read).toEqual({
@@ -1256,7 +1266,6 @@ describe('student records (Ficha)', () => {
       students: sheets.students.map(({ id, name, situation }) => ({ id, name, situation })),
     });
     // The roster's stamp is the gradebook's, the one the stamp gives as `grades`.
-    const stamps = await service.stamp({ contractVersion: 1, year: 2026, operation: 'stamp' });
     expect(read.state === 'roster' && stamps.state === 'stamp' && read.stamp).toBe(
       stamps.state === 'stamp' && stamps.grades,
     );
