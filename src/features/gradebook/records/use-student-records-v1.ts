@@ -24,6 +24,7 @@ import {
 } from './student-records-read-v1';
 
 type ChoiceV1 = number | 'all';
+type ClassesV1 = ReturnType<typeof keptClassesV1> | null;
 /** The class last chosen in each year, kept with the person's profile (session-view-v1): the area
  * opens on it, its reading asked for together with the classes'. */
 const classKeyV1 = (year: number) => `records-class:${year}`;
@@ -31,8 +32,36 @@ const choiceOfV1 = (value: unknown): ChoiceV1 | null =>
   value === 'all' || (typeof value === 'number' && Number.isSafeInteger(value) && value > 0)
     ? value
     : null;
-const UNAVAILABLE_V1 = { state: 'unavailable' } as const;
 const idsOfV1 = (key: string) => (key ? key.split(',').map(Number) : []);
+
+/** One of the two readings of a class: how many go together, how a good answer is known, what the
+ * memory keeps of it and how it is asked for. */
+type ReadingV1 = {
+  readonly together: number;
+  readonly done: string;
+  readonly kept: (year: number, classId: number) => { readonly stamp: string } | undefined;
+  readonly read: (year: number, classId: number) => Promise<{ readonly state: string }>;
+};
+const ROSTERS_V1: ReadingV1 = {
+  together: ROSTERS_TOGETHER_V1,
+  done: 'roster',
+  kept: keptRosterV1,
+  read: readRosterV1,
+};
+const SHEETS_V1: ReadingV1 = {
+  together: SHEETS_TOGETHER_V1,
+  done: 'ready',
+  kept: keptSheetsV1,
+  read: readSheetsV1,
+};
+/** How a reading ended; a request that failed counts as unavailable. */
+const stateOfV1 = (reading: Promise<{ readonly state: string }>) =>
+  reading.then(
+    (response) => response.state,
+    () => 'unavailable',
+  );
+const lackingV1 = (year: number | null, classIds: readonly number[], kind: ReadingV1) =>
+  year === null ? [] : classIds.filter((id) => !kind.kept(year, id));
 
 /** Draws again when what the page's memory keeps of the Ficha changes. */
 function useRecordsMemoryV1() {
@@ -42,48 +71,31 @@ function useRecordsMemoryV1() {
   return useSyncExternalStore(sheets.subscribe, sheets.version);
 }
 
-/**
- * The students of the class chosen, or of every class of the year: first who they are and their
- * situations (the roster, a light reading), then the sheets of the classes the page asks for with
- * `need` (the student on screen, the report cards listed). What was read before is on screen at
- * once and checked against the stamp; the other classes' rosters are read quietly once the class
- * on screen is in, for a search and for the next class chosen. With `everywhere` (a search) the
- * other classes' students come in `others`.
- */
-export function useStudentRecordsV1(active: boolean, everywhere = false) {
-  const year = useGradebookYear()?.year ?? null;
-  const sheetsVersion = useRecordsMemoryV1();
-  const [selected, setSelected] = useState<ChoiceV1 | null>(() =>
-    year === null ? null : readSessionViewV1(classKeyV1(year), choiceOfV1),
-  );
-  // The classes the page needs the sheets of, the one of the student on top first.
-  const [needed, setNeeded] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  // Each reading has its own failure: asking for other sheets does not take the roster's away.
-  const [rosterFailure, setRosterFailure] = useState<StudentRecordsFailureV1 | null>(null);
-  const [sheetFailure, setSheetFailure] = useState<StudentRecordsFailureV1 | null>(null);
-  const [classesFailed, setClassesFailed] = useState(false);
-  // The server refused the last reading: nothing is kept and nothing more comes until asked again.
-  const refused = useSyncExternalStore(RECORDS_ACCESS_V1.subscribe, RECORDS_ACCESS_V1.refused);
-  // Readings of what changed on their way, with what was read before still on screen.
-  const [refreshing, setRefreshing] = useState(0);
-  const [missed, setMissed] = useState(0);
-
-  const classes = (year === null ? undefined : keptClassesV1(year)) ?? null;
+/** The classes of the year: the ones in memory at once, read again at each opening and request. */
+function useClassesV1(year: number | null, attempt: number) {
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (year === null) return;
     let stopped = false;
-    setClassesFailed(false);
+    setFailed(false);
     readClassesV1(year).then(
-      (read) => stopped || setClassesFailed(read === null),
-      () => stopped || setClassesFailed(true),
+      (read) => stopped || setFailed(read === null),
+      () => stopped || setFailed(true),
     );
     return () => {
       stopped = true;
     };
   }, [year, attempt]);
+  const classes: ClassesV1 = (year === null ? undefined : keptClassesV1(year)) ?? null;
+  return { classes, failed };
+}
 
-  // Until the classes are in, the class kept from before is taken as it is; then one of them.
+/** The class chosen: the one kept from before as it is until the classes are in, then one of them
+ * (the first when none was chosen, or the one kept is no more). */
+function useChoiceV1(year: number | null, classes: ClassesV1) {
+  const [selected, setSelected] = useState<ChoiceV1 | null>(() =>
+    year === null ? null : readSessionViewV1(classKeyV1(year), choiceOfV1),
+  );
   const chosen = useMemo<ChoiceV1 | null>(() => {
     if (selected === 'all' || !classes) return selected;
     return classes.some((item) => item.id === selected) ? selected : (classes[0]?.id ?? null);
@@ -100,6 +112,153 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     },
     [year],
   );
+  return { chosen, select };
+}
+
+/** Reads what the memory does not have of the classes given, a few at a time; gives the failure of
+ * the reading, its own (asking for other sheets does not take the rosters' away). */
+function useMissingReadsV1(
+  year: number | null,
+  classIds: readonly number[],
+  attempt: number,
+  kind: ReadingV1,
+) {
+  const [failure, setFailure] = useState<StudentRecordsFailureV1 | null>(null);
+  useEffect(() => {
+    if (year === null) return;
+    let stopped = false;
+    setFailure(null);
+    void readTogetherV1(
+      lackingV1(year, classIds, kind),
+      kind.together,
+      async (id) => {
+        const state = await stateOfV1(kind.read(year, id));
+        if (!stopped && state !== kind.done) setFailure(state as StudentRecordsFailureV1);
+      },
+      () => stopped,
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [year, classIds, attempt, kind]);
+  return failure;
+}
+
+/** Reads each class given; whether every reading ended as it should. */
+async function readAllV1(year: number, classIds: readonly number[], kind: ReadingV1) {
+  let complete = true;
+  await readTogetherV1(classIds, kind.together, async (id) => {
+    if ((await stateOfV1(kind.read(year, id))) !== kind.done) complete = false;
+  });
+  return complete;
+}
+/**
+ * What the memory keeps of the classes given is checked against the stamp of now, and read again
+ * only if the data changed: the sheets one at a time, the first given first. A stamp that cannot be
+ * read tells nothing: all is read again only when the person comes back (`returning`), not at each
+ * class chosen. Says whether every reading came; nothing when there was nothing to read.
+ */
+async function readStaleV1(
+  year: number,
+  rosterIds: readonly number[],
+  sheetIds: readonly number[],
+  returning: boolean,
+  onReading: (on: boolean) => void,
+) {
+  const keptRosters = rosterIds.filter((id) => keptRosterV1(year, id));
+  const keptSheets = sheetIds.filter((id) => keptSheetsV1(year, id));
+  if (!keptRosters.length && !keptSheets.length) return undefined;
+  const stamp = await readStampV1(year);
+  if (!returning && (stamp === null || stamp === '0')) return undefined;
+  const stale = (kind: ReadingV1) => (id: number) => {
+    const kept = kind.kept(year, id);
+    return kept !== undefined && !freshV1(kept.stamp, stamp);
+  };
+  const rosters = keptRosters.filter(stale(ROSTERS_V1));
+  const sheets = keptSheets.filter(stale(SHEETS_V1));
+  if (!rosters.length && !sheets.length) return undefined;
+  onReading(true);
+  try {
+    const read = await Promise.all([
+      readAllV1(year, sheets, { ...SHEETS_V1, together: 1 }),
+      readAllV1(year, rosters, ROSTERS_V1),
+    ]);
+    return read.every(Boolean);
+  } finally {
+    onReading(false);
+  }
+}
+
+/** The other classes' rosters, read while `on`; how many could not be read. */
+function useOtherRostersV1(on: boolean, year: number | null, others: readonly number[]) {
+  const [missed, setMissed] = useState(0);
+  useEffect(() => {
+    if (!on || year === null) return;
+    let stopped = false;
+    setMissed(0);
+    void readTogetherV1(
+      lackingV1(year, others, ROSTERS_V1),
+      ROSTERS_TOGETHER_V1,
+      async (id) => {
+        const state = await stateOfV1(readRosterV1(year, id));
+        if (!stopped && state !== 'roster') setMissed((count) => count + 1);
+      },
+      () => stopped,
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [on, others, year]);
+  return missed;
+}
+
+/** The students of the classes given, in their order, from the rosters kept. The readings kept go
+ * by their numbers: the same readings give the same list, whatever else arrived in memory. */
+function useEntriesV1(year: number | null, classIds: readonly number[], on = true) {
+  const key =
+    on && year !== null ? classIds.map((id) => serialOfV1(keptRosterV1(year, id))).join(',') : '';
+  return useMemo<readonly StudentEntryV1[]>(() => {
+    if (!key || year === null) return [];
+    return classIds.flatMap((id) => {
+      const roster = keptRosterV1(year, id);
+      return roster ? entriesOfV1(roster) : [];
+    });
+  }, [year, classIds, key]);
+}
+/** A student's sheet in memory. Made again at each state of the memory, so that what draws with
+ * it draws again once sheets arrive. */
+const sheetOfAtV1 = (_memory: number) => (entry: StudentEntryV1) => keptSheetV1(entry);
+
+function failureOfV1(
+  refused: boolean,
+  classes: ClassesV1,
+  classesFailed: boolean,
+  read: StudentRecordsFailureV1 | null,
+): StudentRecordsFailureV1 | null {
+  // The server refused the last reading: nothing is kept and nothing comes until asked again.
+  if (refused) return 'not-authorized';
+  // Until the classes are in, a failure may be of a class kept from before that is no more.
+  if (!classes) return classesFailed ? 'unavailable' : null;
+  return read;
+}
+
+/**
+ * The students of the class chosen, or of every class of the year: first who they are and their
+ * situations (the roster, a light reading), then the sheets of the classes the page asks for with
+ * `need` (the student on screen, the report cards listed). What was read before is on screen at
+ * once and checked against the stamp; the other classes' rosters are read quietly once the class
+ * on screen is in, for a search and for the next class chosen. With `everywhere` (a search) the
+ * other classes' students come in `others`.
+ */
+export function useStudentRecordsV1(active: boolean, everywhere = false) {
+  const year = useGradebookYear()?.year ?? null;
+  const sheetsVersion = useRecordsMemoryV1();
+  const [attempt, setAttempt] = useState(0);
+  const { classes, failed: classesFailed } = useClassesV1(year, attempt);
+  const { chosen, select } = useChoiceV1(year, classes);
+  // The classes the page needs the sheets of (their ids, with commas), the one of the student on
+  // top first.
+  const [needed, need] = useState('');
 
   const wanted = useMemo(() => {
     if (chosen === null) return [];
@@ -114,161 +273,58 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     ',',
   );
   const sheetIds = useMemo(() => idsOfV1(sheetsKey), [sheetsKey]);
+  // The rosters on screen: the classes chosen and, in a search, the others.
+  const listed = useMemo(
+    () => (everywhere ? [...wanted, ...others] : wanted),
+    [everywhere, wanted, others],
+  );
 
-  // What is not in memory yet is read: the rosters a few at a time, the sheets two at a time.
-  useEffect(() => {
-    if (year === null) return;
-    let stopped = false;
-    setRosterFailure(null);
-    void readTogetherV1(
-      wanted.filter((id) => !keptRosterV1(year, id)),
-      ROSTERS_TOGETHER_V1,
-      async (id) => {
-        const response = await readRosterV1(year, id).catch(() => UNAVAILABLE_V1);
-        if (!stopped && response.state !== 'roster') setRosterFailure(response.state);
-      },
-      () => stopped,
-    );
-    return () => {
-      stopped = true;
-    };
-  }, [year, wanted, attempt]);
-  useEffect(() => {
-    if (year === null) return;
-    let stopped = false;
-    setSheetFailure(null);
-    void readTogetherV1(
-      sheetIds.filter((id) => !keptSheetsV1(year, id)),
-      SHEETS_TOGETHER_V1,
-      async (id) => {
-        const response = await readSheetsV1(year, id).catch(() => UNAVAILABLE_V1);
-        if (!stopped && response.state !== 'ready') setSheetFailure(response.state);
-      },
-      () => stopped,
-    );
-    return () => {
-      stopped = true;
-    };
-  }, [year, sheetIds, attempt]);
+  const rosterFailure = useMissingReadsV1(year, wanted, attempt, ROSTERS_V1);
+  const sheetFailure = useMissingReadsV1(year, sheetIds, attempt, SHEETS_V1);
+  const refused = useSyncExternalStore(RECORDS_ACCESS_V1.subscribe, RECORDS_ACCESS_V1.refused);
+  const failure = failureOfV1(refused, classes, classesFailed, rosterFailure ?? sheetFailure);
+  const unread = lackingV1(year, wanted, ROSTERS_V1).length;
+  // On their way from the click on, unless a failure keeps them from coming.
+  const pending = unread > 0 && failure === null;
+  const reading = lackingV1(year, sheetIds, SHEETS_V1).length > 0 && failure === null;
 
-  /** What is on screen from memory is checked against the stamp of now, and read again only if
-   * the data changed: the sheets one at a time, the one on top first, with nothing on screen
-   * saying so. The data stays as it was meanwhile. A stamp that cannot be read tells nothing: it
-   * is all read again only when the person comes back (`returning`), not at each class chosen. */
+  // Readings of what changed on their way, with what was read before still on screen.
+  const [refreshing, setRefreshing] = useState(0);
   const verify = useCallback(
-    async (returning = false) => {
-      if (year === null) return;
-      const rosterIds = (everywhere ? [...wanted, ...others] : wanted).filter((id) =>
-        keptRosterV1(year, id),
-      );
-      const keptSheetIds = sheetIds.filter((id) => keptSheetsV1(year, id));
-      if (!rosterIds.length && !keptSheetIds.length) return;
-      const stamp = await readStampV1(year);
-      if (!returning && (stamp === null || stamp === '0')) return;
-      const stale = (kept: { readonly stamp: string } | undefined) =>
-        kept !== undefined && !freshV1(kept.stamp, stamp);
-      const staleRosters = rosterIds.filter((id) => stale(keptRosterV1(year, id)));
-      const staleSheets = keptSheetIds.filter((id) => stale(keptSheetsV1(year, id)));
-      if (!staleRosters.length && !staleSheets.length) return;
-      let complete = true;
-      const read = async (reading: Promise<{ readonly state: string }>, done: string) => {
-        const response = await reading.catch(() => UNAVAILABLE_V1);
-        if (response.state !== done) complete = false;
-      };
-      setRefreshing((count) => count + 1);
-      try {
-        await Promise.all([
-          readTogetherV1(staleSheets, 1, (id) => read(readSheetsV1(year, id), 'ready')),
-          readTogetherV1(staleRosters, ROSTERS_TOGETHER_V1, (id) =>
-            read(readRosterV1(year, id), 'roster'),
+    async (returning = false) =>
+      year === null
+        ? undefined
+        : readStaleV1(year, listed, sheetIds, returning, (on) =>
+            setRefreshing((count) => count + (on ? 1 : -1)),
           ),
-        ]);
-      } finally {
-        setRefreshing((count) => count - 1);
-      }
-      return complete;
-    },
-    [year, wanted, others, everywhere, sheetIds],
+    [year, listed, sheetIds],
   );
   // What comes from memory when the screen changes is checked a moment later (classes arriving
   // one after the other ask once); what is read from now on is current already.
   useEffect(() => {
     if (year === null) return;
     const fromMemory =
-      (everywhere ? [...wanted, ...others] : wanted).some((id) => keptRosterV1(year, id)) ||
-      sheetIds.some((id) => keptSheetsV1(year, id));
+      listed.some((id) => keptRosterV1(year, id)) || sheetIds.some((id) => keptSheetsV1(year, id));
     if (!fromMemory) return;
     const timer = window.setTimeout(() => void verify(), 150);
     return () => window.clearTimeout(timer);
-  }, [verify, year, wanted, others, everywhere, sheetIds]);
-
-  const unread = year !== null && wanted.some((id) => !keptRosterV1(year, id));
-  const sheetsUnread = year !== null && sheetIds.some((id) => !keptSheetsV1(year, id));
-  // Until the classes are in, a failure may be of a class kept from before that is no more.
-  const readFailure = classes ? (rosterFailure ?? sheetFailure) : null;
-  const failure = refused
-    ? ('not-authorized' as const)
-    : classesFailed && !classes
-      ? ('unavailable' as const)
-      : readFailure;
-  // On their way from the click on, unless a failure keeps them from coming.
-  const pending = unread && failure === null;
-  const reading = sheetsUnread && failure === null;
-  useLiveRefreshV1(() => verify(true), {
-    active,
-    // What is being read on screen goes first.
-    canRefresh: () => !pending && !reading,
-  });
+  }, [verify, year, listed, sheetIds]);
+  // And when the person comes back to the window; what is being read on screen goes first.
+  useLiveRefreshV1(() => verify(true), { active, canRefresh: () => !pending && !reading });
 
   // The other classes' rosters, read once what is on screen is in and while the area is open:
   // a search finds its students at once, and the next class chosen has its list.
-  const settled = active && !pending && !reading;
-  useEffect(() => {
-    if (!settled || year === null) return;
-    let stopped = false;
-    setMissed(0);
-    void readTogetherV1(
-      others.filter((id) => !keptRosterV1(year, id)),
-      ROSTERS_TOGETHER_V1,
-      async (id) => {
-        const response = await readRosterV1(year, id).catch(() => UNAVAILABLE_V1);
-        if (!stopped && response.state !== 'roster') setMissed((count) => count + 1);
-      },
-      () => stopped,
-    );
-    return () => {
-      stopped = true;
-    };
-  }, [settled, others, year]);
-
-  const rosterOf = (id: number) => (year === null ? undefined : keptRosterV1(year, id));
-  // The readings kept, by their numbers: the same readings give the same lists, whatever else
-  // arrived in memory meanwhile.
-  const entriesKey = wanted.map((id) => serialOfV1(rosterOf(id))).join(',');
-  const othersKey = everywhere ? others.map((id) => serialOfV1(rosterOf(id))).join(',') : '';
-  const entries = useMemo(
-    () => (entriesKey ? entriesOfClassesV1(year, wanted) : []),
-    [year, wanted, entriesKey],
-  );
-  const elsewhere = useMemo(
-    () => (othersKey ? entriesOfClassesV1(year, others) : []),
-    [year, others, othersKey],
-  );
-  // Another answer once sheets arrive in memory.
-  const sheetOf = useMemo(() => {
-    void sheetsVersion;
-    return (entry: StudentEntryV1) => keptSheetV1(entry);
-  }, [sheetsVersion]);
-  const unreadCount = year === null ? 0 : wanted.filter((id) => !keptRosterV1(year, id)).length;
-  const othersUnread =
-    year === null ? 0 : others.filter((id) => !keptRosterV1(year, id)).length - missed;
+  const missed = useOtherRostersV1(active && !pending && !reading, year, others);
+  const entries = useEntriesV1(year, wanted);
+  const elsewhere = useEntriesV1(year, others, everywhere);
+  const sheetOf = useMemo(() => sheetOfAtV1(sheetsVersion), [sheetsVersion]);
+  const othersUnread = Math.max(lackingV1(year, others, ROSTERS_V1).length - missed, 0);
   return {
     year,
     classes,
     selected: chosen,
     select,
-    /** The classes the page needs the sheets of, the one of the student on top first. */
-    need: useCallback((classIds: readonly number[]) => setNeeded(classIds.join(',')), []),
+    need,
     /** The students of the classes on screen, as their rosters are read. */
     entries,
     /** The other classes' students, for a search. */
@@ -276,29 +332,17 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     /** A student's sheet, once its class's sheets are read. */
     sheetOf,
     /** Other classes still being read for a search, and those that could not be read. */
-    searching: everywhere ? Math.max(othersUnread, 0) : 0,
+    searching: everywhere ? othersUnread : 0,
     missed: everywhere ? missed : 0,
     /** Some class on screen still to come. */
     pending,
     /** Sheets the page asked for still to come. */
     reading,
     /** The share of the classes on screen read so far; null with one class or all read. */
-    share: wanted.length > 1 && unreadCount > 0 ? 1 - unreadCount / wanted.length : null,
+    share: wanted.length > 1 && unread > 0 ? 1 - unread / wanted.length : null,
     /** What is on screen read again after the data changed, with what was read still shown. */
     refreshing: refreshing > 0,
     failure,
     retry: () => setAttempt((count) => count + 1),
   };
-}
-
-/** The students of the classes given, in their order, from the rosters kept. */
-function entriesOfClassesV1(
-  year: number | null,
-  classIds: readonly number[],
-): readonly StudentEntryV1[] {
-  if (year === null) return [];
-  return classIds.flatMap((id) => {
-    const roster = keptRosterV1(year, id);
-    return roster ? entriesOfV1(roster) : [];
-  });
 }

@@ -1081,6 +1081,51 @@ function useDocumentV1() {
   };
 }
 
+/** The classes whose sheets the page draws: the one of the student on top or, with every report
+ * card on screen (`all`), of everyone listed, the one on top first. */
+function drawnClassesV1(
+  top: StudentEntryV1 | undefined,
+  all: boolean,
+  listed: readonly StudentEntryV1[],
+): readonly number[] {
+  if (!top) return [];
+  return [...new Set((all ? [top, ...listed] : [top]).map((item) => item.classGroup.id))];
+}
+
+/** What goes to paper: the students asked for while their print is open, and the print that could
+ * not read a class, to be asked for again. */
+function usePrintingV1() {
+  const [printing, setPrinting] = useState<readonly StudentEntryV1[] | null>(null);
+  const [unprinted, setUnprinted] = useState<{
+    readonly failure: StudentRecordsFailureV1;
+    readonly entries: readonly StudentEntryV1[];
+  } | null>(null);
+  const [actions] = useState(() => ({
+    print(entries: readonly StudentEntryV1[]) {
+      setUnprinted(null);
+      setPrinting(entries);
+    },
+    endPrint: () => setPrinting(null),
+    failPrint(failure: StudentRecordsFailureV1, entries: readonly StudentEntryV1[]) {
+      setUnprinted({ failure, entries });
+      setPrinting(null);
+    },
+    forgetPrint: () => setUnprinted(null),
+  }));
+  return { printing, unprinted, ...actions };
+}
+
+/** The failure the page tells, and what asks again: one of the readings first; then the print
+ * that could not read a class. */
+function failureOnScreenV1(
+  state: Pick<ReturnType<typeof useStudentRecordsV1>, 'failure' | 'retry'>,
+  unprinted: ReturnType<typeof usePrintingV1>['unprinted'],
+  print: (entries: readonly StudentEntryV1[]) => void,
+) {
+  if (state.failure || !unprinted) return { failure: state.failure, retry: state.retry };
+  return { failure: unprinted.failure, retry: () => print(unprinted.entries) };
+}
+
 /** What is on its way, for the parts that say so. */
 function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: number) {
   // Data asked for on its way (a class, its sheets, a search): the card's border is drawn. The
@@ -1105,12 +1150,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   // The students marked for the batch; with none marked, the batch is everyone listed.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [currentKey, setCurrentKey] = useState<string | null>(null);
-  const [printing, setPrinting] = useState<readonly StudentEntryV1[] | null>(null);
-  // The print that could not read a class, to be asked for again.
-  const [unprinted, setUnprinted] = useState<{
-    readonly failure: StudentRecordsFailureV1;
-    readonly entries: readonly StudentEntryV1[];
-  } | null>(null);
+  const { printing, unprinted, print, endPrint, failPrint, forgetPrint } = usePrintingV1();
   const {
     kind,
     setKind,
@@ -1137,17 +1177,10 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const { reading, asked, loading, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
-  // The sheets the page draws are read: those of the student on top or, with every report card
-  // on screen, of everyone listed (the class of the one on top first).
+  // The sheets the page draws are read.
   const need = state.need;
-  const drawn = [
-    ...new Set(
-      (reportsAll && current ? [current, ...shown] : [current]).flatMap(
-        (item) => item?.classGroup.id ?? [],
-      ),
-    ),
-  ].join(',');
-  useEffect(() => need(drawn ? drawn.split(',').map(Number) : []), [need, drawn]);
+  const drawn = drawnClassesV1(current, reportsAll, shown).join(',');
+  useEffect(() => need(drawn), [need, drawn]);
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
   // Before the page is painted, so that a click never meets the order of the list before it.
@@ -1179,39 +1212,22 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     (key: string) => setPicked((current) => toggleV1(current, key)),
     [],
   );
-  const endPrint = useRef(() => setPrinting(null)).current;
-  const print = useCallback((entries: readonly StudentEntryV1[]) => {
-    setUnprinted(null);
-    setPrinting(entries);
-  }, []);
-  const failPrint = useCallback(
-    (failure: StudentRecordsFailureV1, entries: readonly StudentEntryV1[]) => {
-      setUnprinted({ failure, entries });
-      setPrinting(null);
-    },
-    [],
-  );
   const { select } = state;
   const selectClass = useCallback(
     (choice: number | 'all') => {
-      setUnprinted(null);
+      forgetPrint();
       select(choice);
     },
-    [select],
+    [forgetPrint, select],
   );
-  const failure = state.failure ?? unprinted?.failure;
+  const { failure, retry } = failureOnScreenV1(state, unprinted, print);
 
   return (
     <section aria-labelledby="records-heading" className="records-page">
       <h2 id="records-heading" className="sr-only">
         Boletim e ficha
       </h2>
-      {failure ? (
-        <FailureV1
-          failure={failure}
-          onRetry={state.failure || !unprinted ? state.retry : () => print(unprinted.entries)}
-        />
-      ) : null}
+      {failure ? <FailureV1 failure={failure} onRetry={retry} /> : null}
 
       <div className="records-body" data-kind={kind}>
         <div className="records-main">

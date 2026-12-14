@@ -73,7 +73,7 @@ async function postV1(body: unknown, signal?: AbortSignal): Promise<Response> {
   if (refused) forgetStudentRecordsV1();
   if (refused !== refusedNowV1 && (refused || response.ok)) {
     refusedNowV1 = refused;
-    for (const listener of [...accessListenersV1]) listener();
+    for (const listener of accessListenersV1) listener();
   }
   return response;
 }
@@ -233,7 +233,11 @@ let lastSerialV1 = 0;
 export function serialOfV1(reading: object | undefined): number {
   if (!reading) return 0;
   let serial = SERIALS_V1.get(reading);
-  if (!serial) SERIALS_V1.set(reading, (serial = ++lastSerialV1));
+  if (!serial) {
+    lastSerialV1 += 1;
+    serial = lastSerialV1;
+    SERIALS_V1.set(reading, serial);
+  }
   return serial;
 }
 

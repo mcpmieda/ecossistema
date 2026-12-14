@@ -14,7 +14,7 @@ export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => 
   let version = 0;
   const changed = () => {
     version += 1;
-    for (const listener of [...listeners]) listener();
+    for (const listener of listeners) listener();
   };
   return {
     get: (key: string): Kept | undefined => kept.get(key),
