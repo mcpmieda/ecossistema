@@ -6,8 +6,8 @@ import {
   ROSTERS_TOGETHER_V1,
   keptRosterV1,
   olderV1,
+  readGradesStampV1,
   readRosterV1,
-  readStampV1,
   recordsChangesV1,
   trustedV1,
 } from '../records/student-records-read-v1';
@@ -254,9 +254,10 @@ export function useYearSituationsV1(
     const at = scopeRef.current;
     const { year: readYear, ids: classes } = scopePartsV1(at);
     if (readYear === null || !classes.length) return true;
-    // Read again only what changed: the same stamp as the readings on screen reads nothing.
+    // Read again only what changed: the same stamp as the readings on screen reads nothing (the
+    // gradebook's, the rosters': a day of diaries arriving changes nothing here).
     const changes = recordsChangesV1();
-    const stamp = await readStampV1(readYear);
+    const stamp = await readGradesStampV1(readYear);
     if (
       stamp !== null &&
       stamp !== '0' &&

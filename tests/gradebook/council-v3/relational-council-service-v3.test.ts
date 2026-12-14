@@ -5,7 +5,12 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { createCouncilWorkspaceRequestHandlerV1 } from '../../../server/gradebook/http/council-routes-v1';
-import { createStudentRecordsV1 } from '../../../server/gradebook/application/records/student-records-v1';
+import {
+  ATTENDANCE_TURNS_V1,
+  ATTENDANCE_TURN_WAIT_MS_V1,
+  createStudentRecordsV1,
+  takeAttendanceTurnV1,
+} from '../../../server/gradebook/application/records/student-records-v1';
 import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
@@ -1137,7 +1142,13 @@ describe('student records (Ficha)', () => {
   it('tells the stamp of the data it reads, alone and taken before the sheets', async () => {
     const service = createStudentRecordsV1(database);
     const alone = await service.stamp({ contractVersion: 1, year: 2026, operation: 'stamp' });
-    expect(alone).toMatchObject({ state: 'stamp', stamp: expect.stringMatching(/^\d+$/u) });
+    // The sheets' stamp and the gradebook's alone (the rosters' and the Desempenho's).
+    expect(alone).toEqual({
+      contractVersion: 1,
+      state: 'stamp',
+      stamp: expect.stringMatching(/^\d+$/u),
+      grades: expect.stringMatching(/^\d+$/u),
+    });
     const response = await records(10);
     expect(response.state === 'ready' && /^\d+$/u.test(response.stamp)).toBe(true);
     expect(await service.stamp({ contractVersion: 1, year: 2026 })).toEqual({
@@ -1244,6 +1255,11 @@ describe('student records (Ficha)', () => {
       classGroup: sheets.classGroup,
       students: sheets.students.map(({ id, name, situation }) => ({ id, name, situation })),
     });
+    // The roster's stamp is the gradebook's, the one the stamp gives as `grades`.
+    const stamps = await service.stamp({ contractVersion: 1, year: 2026, operation: 'stamp' });
+    expect(read.state === 'roster' && stamps.state === 'stamp' && read.stamp).toBe(
+      stamps.state === 'stamp' && stamps.grades,
+    );
     // Nothing of the marks, the enrolment form or the attendance goes with it.
     expect(JSON.stringify(read)).not.toMatch(/MATEMATICA|RUA SINTETICA|birthDate|lessons/u);
     expect(await ask(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
@@ -1251,6 +1267,38 @@ describe('student records (Ficha)', () => {
       contractVersion: 1,
       state: 'invalid-request',
     });
+  });
+
+  it('reads a class attendance in one of two turns, waiting for one and never past its wait', async () => {
+    const asked: string[] = [];
+    let answers = [0, 0, 1];
+    const db = {
+      query: async (sql: string) => {
+        asked.push(sql);
+        return [{ taken: answers.shift() ?? 0 }];
+      },
+    } as unknown as Parameters<typeof takeAttendanceTurnV1>[0];
+    const pauses: number[] = [];
+    let clock = 0;
+    const pause = async (ms: number) => {
+      pauses.push(ms);
+      clock += ms;
+    };
+    // Every turn taken twice: asked again a moment later, without a lock that waits.
+    expect(await takeAttendanceTurnV1(db, pause, () => clock)).toBe(true);
+    expect(pauses).toEqual([200, 200]);
+    expect(asked[0]).toContain('pg_try_advisory_xact_lock');
+    expect(asked[0]).not.toMatch(/pg_advisory_xact_lock\(/u);
+    expect(asked[0]?.match(/pg_try_advisory_xact_lock/gu)).toHaveLength(ATTENDANCE_TURNS_V1);
+    // No turn freed in its wait: read all the same, never left without the attendance.
+    answers = [];
+    clock = 0;
+    pauses.length = 0;
+    expect(await takeAttendanceTurnV1(db, pause, () => clock)).toBe(false);
+    expect(clock).toBeGreaterThanOrEqual(ATTENDANCE_TURN_WAIT_MS_V1);
+    expect(clock).toBeLessThan(ATTENDANCE_TURN_WAIT_MS_V1 + 250);
+    // A real database gives a turn at once while one is free.
+    expect(await database.transaction((port) => takeAttendanceTurnV1(port))).toBe(true);
   });
 
   it('answers not-found for a class of another year and refuses a malformed request', async () => {

@@ -129,7 +129,7 @@ function serverV1({
     const held = await before(asked);
     if (held) return held;
     if (asked.operation === 'stamp')
-      return Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp() });
+      return Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp(), grades: stamp() });
     const read = sheets.find((item) => item.classGroup.id === asked.classId);
     if (!read) return Response.json({ contractVersion: 1, state: 'not-found' }, { status: 404 });
     if (asked.operation !== 'roster') return Response.json({ ...read, stamp: stamp() });
@@ -258,6 +258,23 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   expect(screen.getByText('1 de 2 no lote')).toBeTruthy();
   fireEvent.click(within(list).getByRole('button', { name: /ALUNO SINTETICO TRES/u }));
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO TRES' })).toBeTruthy();
+});
+
+it('counts a special student apart, by the name the Desempenho gives it', async () => {
+  const special: ReadyV1 = {
+    ...RECORDS,
+    students: [...RECORDS.students, student(5, 'ALUNO SINTETICO CINCO', 'APROVADO', 70000)],
+  };
+  vi.stubGlobal('fetch', serverV1({ sheets: [special] }));
+  page();
+  const list = await screen.findByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(4));
+  const situations = screen.getByRole('group', { name: 'Situação' });
+  const chips = within(situations).getAllByRole('button');
+  // A rare one: after the others, only while some student has it.
+  expect(chips.slice(-2).map((item) => item.textContent)).toEqual(['Aluno especial1', 'Limpar']);
+  fireEvent.click(chips.find((item) => item.title === 'Aluno especial')!);
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1);
 });
 
 it('lays the batch out apart from the screen, prints it once and clears it after the print', async () => {

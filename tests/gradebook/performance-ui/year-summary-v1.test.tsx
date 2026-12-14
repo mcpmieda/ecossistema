@@ -13,19 +13,20 @@ import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v
 // qualquer situação. Só a relação da turma (quem são os alunos e a situação de cada um) é lida, e
 // uma turma já lida aparece na hora.
 
-/** The server: the roster of each class given (its students' situations) and the data's stamp. */
-function serverV1(classes: Record<number, readonly string[] | null>, stamp = '1') {
+/** The server: the roster of each class given (its students' situations) and the data's stamps,
+ * the sheets' and the gradebook's (the rosters'). */
+function serverV1(classes: Record<number, readonly string[] | null>, stamp = '1', grades = stamp) {
   return vi.fn(async (_url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { classId?: number; operation?: string };
     if (body.operation === 'stamp')
-      return Response.json({ contractVersion: 1, state: 'stamp', stamp });
+      return Response.json({ contractVersion: 1, state: 'stamp', stamp, grades });
     const situations = classes[body.classId!];
     if (body.operation !== 'roster' || !situations) return new Response(null, { status: 503 });
     return Response.json({
       contractVersion: 1,
       state: 'roster',
       year: 2026,
-      stamp,
+      stamp: grades,
       classGroup: { id: body.classId, label: `T${body.classId}`, name: `TURMA ${body.classId}` },
       students: situations.map((situation, index) => ({
         id: index + 1,
@@ -168,6 +169,24 @@ describe('YearSummaryV1', () => {
     render(<YearSummaryV1 heading="Resumo do ano letivo" scope="4" year={2026} classIds={[4]} />);
     expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('2 de 2 alunos')).toBeTruthy());
+  });
+
+  it('reads no class again when only the attendance changed (a day of diaries arriving)', async () => {
+    const first = serverV1({ 9: ['APROVADO DIRETO', 'EM RECUPERAÇÃO'] }, '20', '12');
+    vi.stubGlobal('fetch', first);
+    const opened = render(
+      <YearSummaryV1 heading="Resumo do ano letivo" scope="9" year={2026} classIds={[9]} />,
+    );
+    await waitFor(() => expect(screen.getByText('1 de 2 alunos')).toBeTruthy());
+    opened.unmount();
+    // The sheets' stamp moved (the diaries); the gradebook's, the rosters', did not.
+    const diaries = serverV1({ 9: ['APROVADO DIRETO', 'APROVADO DIRETO'] }, '31', '12');
+    vi.stubGlobal('fetch', diaries);
+    render(<YearSummaryV1 heading="Resumo do ano letivo" scope="9" year={2026} classIds={[9]} />);
+    await waitFor(() => expect(asked(diaries, 'stamp')).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked(diaries, 'roster')).toBe(0);
+    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
   });
 
   it('reads a class again after this browser changed the Banco, with the same stamp', async () => {

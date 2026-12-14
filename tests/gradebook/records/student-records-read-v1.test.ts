@@ -8,6 +8,7 @@ import {
   readRosterV1,
   readSheetsV1,
   readStampV1,
+  readStampsV1,
 } from '../../../src/features/gradebook/records/student-records-read-v1';
 
 // Cenário: o que a Ficha lê fica só na memória da página. Uma leitura pedida de novo espera a que
@@ -101,13 +102,26 @@ it('keeps the roster the sheets carry, and forgets everything once the server re
   let refused = false;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (refused ? new Response(null, { status: 403 }) : Response.json(sheets('5')))),
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (refused) return new Response(null, { status: 403 });
+      const asked = JSON.parse(String(init?.body)) as { operation?: string };
+      return asked.operation === 'stamp'
+        ? Response.json({ contractVersion: 1, state: 'stamp', stamp: '5', grades: '3' })
+        : Response.json(sheets('5'));
+    }),
   );
+  // No gradebook stamp known yet: the roster the sheets carry is checked at the next look.
   expect((await readSheetsV1(2026, 10)).state).toBe('ready');
+  expect(keptRosterV1(2026, 10)?.stamp).toBe('0');
+  // With the gradebook's stamp known before the reading, the roster carries that one: the sheets'
+  // counts the attendance, which a roster does not read.
+  expect(await readStampsV1(2026)).toEqual({ stamp: '5', grades: '3' });
+  expect(knownStampV1(2026, 'grades')).toBe('3');
+  expect((await readSheetsV1(2026, 10, true)).state).toBe('ready');
   expect(keptSheetsV1(2026, 10)?.stamp).toBe('5');
   expect(keptRosterV1(2026, 10)).toMatchObject({
     state: 'roster',
-    stamp: '5',
+    stamp: '3',
     students: [{ id: 1, name: 'ALUNO SINTETICO UM', situation: 'EM CURSO' }],
   });
   refused = true;
