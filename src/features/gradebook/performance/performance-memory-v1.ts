@@ -36,7 +36,7 @@ export function askStampAgainV1(year: number): void {
   if (knownStampV1(year) === '0') void readStampV1(year);
 }
 
-function createStampedMemoryV1<T>() {
+export function createStampedMemoryV1<T>() {
   const kept = new Map<string, { readonly before: BeforeV1; readonly value: T }>();
   return {
     get: (key: string): T | undefined => kept.get(key)?.value,

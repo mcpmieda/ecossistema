@@ -11,6 +11,7 @@ import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { requestRelationalCouncilV3 } from './relational-council-client-v3';
+import { createStampedMemoryV1, readThroughV1 } from '../performance/performance-memory-v1';
 import {
   readSessionRecordV1,
   storedIdV1,
@@ -20,14 +21,11 @@ import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 /** The class in session, kept for the tab across a reload. */
 const VIEW_KEY_V3 = 'gradebook-council-view';
-/** Coming back to the tab reads the classes again, but not more often than this: the reading
- * costs one whole reading per class of the year. */
+/** Coming back to the tab checks the classes again, but not more often than this. */
 const READ_AGAIN_MS_V3 = 30_000;
 
-type CouncilClass = Extract<
-  RelationalCouncilResponseV3,
-  { state: 'ready'; operation: 'classes' }
->['classes'][number];
+type CouncilReadyV3 = Extract<RelationalCouncilResponseV3, { state: 'ready' }>;
+type CouncilClass = Extract<CouncilReadyV3, { operation: 'classes' }>['classes'][number];
 /** A class of the Conselho: one with somebody to deliberate on or to take notice of. `tally` is
  * null when the class could not be read, so it is shown rather than taken for a class with
  * nobody. */
@@ -71,6 +69,10 @@ const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassV
 /** The last classes read in each year, kept while the Centro stays open: the Conselho shows them
  * at once when it is opened again, and the reading that follows replaces them. */
 const KNOWN_CLASSES_V3 = new Map<number, readonly CouncilClassViewV3[]>();
+/** The reading of each year's classes with the stamp of the data known just before it (the Ficha's
+ * stamp covers the grades and what the Conselho records): while the stamp is the same and this
+ * browser changed nothing, the classes are not read again, which costs a whole reading per class. */
+const CLASSES_READ_V3 = createStampedMemoryV1<CouncilReadyV3>();
 /** The last reading of each class (year:class) while the Centro stays open: a class seen before is
  * on screen at once when chosen again, and read again quietly. */
 const KNOWN_WORKSPACES_V3 = new Map<string, RelationalCouncilWorkspaceV3>();
@@ -118,6 +120,7 @@ export function useRelationalCouncilV3() {
   const loseAccess = useCallback(() => {
     clearAuthorization?.();
     if (year !== null) KNOWN_CLASSES_V3.delete(year);
+    CLASSES_READ_V3.forget();
     KNOWN_WORKSPACES_V3.clear();
     selectedClass.current = null;
     loadedClass.current = null;
@@ -180,6 +183,11 @@ export function useRelationalCouncilV3() {
     showClasses(currentYear, list);
     if (selectedClass.current !== null && !list.some((item) => item.id === selectedClass.current))
       closeClass();
+    restoreStoredClass(list, currentYear);
+    keepClasses(list);
+  }
+  /** The classes on screen are what the database has, just read or checked against the stamp. */
+  function keepClasses(list: readonly CouncilClassViewV3[]) {
     setClassesStale(false);
     // The classes are on screen: an earlier failure of their reading is no longer true.
     if (classesFailed.current) {
@@ -187,7 +195,6 @@ export function useRelationalCouncilV3() {
       setFailure(null);
     }
     classesReadAt.current = Date.now();
-    restoreStoredClass(list, currentYear);
     resumeOpenClass(list);
   }
 
@@ -218,9 +225,9 @@ export function useRelationalCouncilV3() {
   }
 
   /** The classes of the Conselho. It costs a whole reading per class of the year, so it is read
-   * on entering the tab and on coming back to it; the classes read before stay on screen
-   * meanwhile. A quiet reading (coming back, or trying an old list again) shows no progress and
-   * only marks the list stale when it fails. */
+   * on entering the tab and on coming back to it, and only when the data changed since the classes
+   * on screen were read; those stay on screen meanwhile. A quiet reading (coming back, or trying
+   * an old list again) shows no progress and only marks the list stale when it fails. */
   const loadClasses = useCallback(
     async (quiet = false) => {
       if (year === null) {
@@ -252,11 +259,21 @@ export function useRelationalCouncilV3() {
         return false;
       };
       try {
-        const response = await requestRelationalCouncilV3(
-          { contractVersion: 3, operation: 'classes', year },
-          controller.signal,
+        const response = await readThroughV1<CouncilReadyV3, RelationalCouncilResponseV3>(
+          CLASSES_READ_V3,
+          { year, key: String(year), remembered: known !== undefined },
+          () => !controller.signal.aborted,
+          () =>
+            requestRelationalCouncilV3(
+              { contractVersion: 3, operation: 'classes', year },
+              controller.signal,
+            ),
         );
-        if (controller.signal.aborted) return;
+        if (response === 'dropped' || controller.signal.aborted) return;
+        if (response === 'current') {
+          keepClasses(KNOWN_CLASSES_V3.get(year) ?? []);
+          return true;
+        }
         if (response.state === 'not-authorized') {
           loseAccess();
           return false;

@@ -1370,3 +1370,26 @@ volta à janela lia a turma da tela outra vez.
 **Fora desta entrega:** o detalhe do aluno e da nota (lido a cada abertura), a lista de turmas do
 Desempenho e as outras áreas (Conselho, Cadastros, Configurações, Auditoria).
 
+## BN-DEC-076 - Conselho: a lista de turmas só é relida quando os dados mudam
+
+**Data:** 14/12/2026. **Origem:** sim do responsável, na conversa de 14/12/2026, a seguir com o
+estudo de carregamento no Conselho e na Auditoria.
+
+**Levantado antes:** a lista de turmas do Conselho custa uma leitura inteira por turma do ano (em
+2026, 15 turmas, 2 + 7 consultas cada, 107 no total, numa só transação). Ela era refeita a cada
+entrada na aba e a cada volta depois de 30 s, mesmo sem nada ter mudado, com a lista anterior na
+tela.
+
+**Decisão.**
+- A leitura da lista de turmas é guardada com o carimbo da Ficha conhecido antes dela (BN-DEC-075;
+  o carimbo cobre as notas e as três tabelas do Conselho). Ao entrar na aba ou voltar a ela, só o
+  carimbo é lido: com o mesmo carimbo e sem mudança feita neste navegador, a lista da tela vale e
+  nada é relido. Com outro carimbo, com mudança deste navegador ou sem carimbo, a lista é lida como
+  antes.
+- A turma aberta continua sendo lida a cada escolha e a cada volta à janela, sem conferir o
+  carimbo: é uma leitura só, e nela o que outra pessoa gravou segundos antes não pode faltar.
+
+**Contrato:** nenhum alterado. Sem migration.
+
+**Fora desta entrega:** a primeira leitura da lista (continua lendo todas as turmas) e a Auditoria,
+que hoje lê tudo num pedido só (nenhum problema registrado em produção em 14/12/2026).
