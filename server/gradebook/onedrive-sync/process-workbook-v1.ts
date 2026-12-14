@@ -6,7 +6,9 @@ import {
   type GraphAppEnvV1,
 } from './graph-drive-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
+import type { OfferOwnersV1 } from './offer-owners-v1';
 import { prepareTeacherWorkbookV1 } from './teacher-workbook-preparation-v1';
+import { clearImportDiagnosticsOriginV1 } from '../application/import/import-diagnostics-snapshot-v1';
 import {
   relationNamesV1,
   writePreparedWorkbookV1,
@@ -31,12 +33,18 @@ export type ProcessWorkbookInputV1 = {
   readonly sourceKind?: 'folder' | 'file' | null;
   /** After this instant (ms) the read gives up instead of waiting for the write turn. */
   readonly writeDeadlineAt?: number;
+  /** BN-DEC-072: the classes/subjects another workbook of the folder owns, or this one takes. */
+  readonly offerOwners?: OfferOwnersV1;
+  /** The file left its folder: only its findings in the Auditoria are cleared, nothing is read. */
+  readonly clearAudit?: boolean;
 };
 
 /** The read gave up waiting for the write turn: it is read again later, not counted as a failure. */
 export { WRITE_QUEUE_DEADLINE_CODE_V1 } from './write-prepared-v1';
 /** A Relação found in a folder of teacher workbooks (or any source but its own) is not written. */
 export const RELATION_OUTSIDE_SOURCE_CODE_V1 = 'RELATION-OUTSIDE-SOURCE';
+/** The findings of a file that left its folder were cleared from the Auditoria. */
+export const AUDIT_CLEARED_CODE_V1 = 'AUDIT-CLEARED';
 
 export type ProcessWorkbookPortsV1 = {
   readonly env: GraphAppEnvV1;
@@ -62,6 +70,28 @@ export type ProcessWorkbookPortsV1 = {
  * Auditoria, grades). Teacher grade workbooks and the Relação are written.
  */
 const RELATION_FILE_NAME_V1 = /^RELA[CÇ][AÃ]O\b/iu;
+
+/** A file out of its folder: its findings leave the Auditoria (the cause can no longer be fixed there). */
+async function clearAuditV1(
+  input: ProcessWorkbookInputV1,
+  ports: ProcessWorkbookPortsV1,
+  result: (outcome: ReadResultV1['outcome'], code: string | null) => ReadResultV1,
+): Promise<ReadResultV1> {
+  const database = await Promise.resolve()
+    .then(() => ports.openDatabase())
+    .catch(() => null);
+  if (!database) return result('failed', 'DATABASE-UNAVAILABLE');
+  const clear = ports.services?.clearAudit ?? clearImportDiagnosticsOriginV1;
+  const turn = ports.writeTurn ?? (<T>(work: () => Promise<T>) => work());
+  try {
+    await turn(() => clear(database, `onedrive:${input.itemId}`));
+    return { ...result('no-changes', AUDIT_CLEARED_CODE_V1), readHash: null, cleared: true };
+  } catch {
+    return result('failed', 'DATABASE-WRITE');
+  } finally {
+    await database.close().catch(() => undefined);
+  }
+}
 
 export async function processWorkbookV1(
   input: ProcessWorkbookInputV1,
@@ -97,6 +127,13 @@ export async function processWorkbookV1(
       ...result(written.outcome, written.code, written.savedToWrittenMs, written.memory),
       workbook,
       ...(written.heldStudents === undefined ? {} : { heldStudents: written.heldStudents }),
+      ...(written.offerKeys === undefined
+        ? {}
+        : {
+            offerKeys: written.offerKeys,
+            heldOffers: written.heldOffers ?? [],
+            takenOffers: written.takenOffers ?? [],
+          }),
     };
     return written.relationChanged ? { ...read, relationChanged: true } : read;
   };
@@ -107,7 +144,9 @@ export async function processWorkbookV1(
     expectedYear: input.expectedYear,
     memory: input.memory ?? null,
     origin: `onedrive:${input.itemId}`,
+    ...(input.offerOwners ? { offerOwners: input.offerOwners } : {}),
   };
+  if (input.clearAudit) return clearAuditV1(input, ports, result);
 
   // The connection and the Relação are asked for while the workbook downloads (the connection
   // opens on its first query, so the Relação also pays for opening it, in parallel).

@@ -116,6 +116,15 @@ function arrivalTextV1(
 }
 
 type EventDetailV1 = Record<string, unknown>;
+/** A list of names from an event, joined; anything else as it came. */
+const namesV1 = (value: unknown) =>
+  Array.isArray(value) ? value.map(String).join(', ') : String(value);
+/** "e mais N" when an event lists only the first few of its classes/subjects. */
+const moreV1 = (detail: EventDetailV1) => {
+  const listed = Array.isArray(detail.offers) ? detail.offers.length : 0;
+  const count = typeof detail.count === 'number' ? detail.count : listed;
+  return count > listed ? ` e mais ${count - listed}` : '';
+};
 const EVENT_TEXTS_V1 = new Map<string, (detail: EventDetailV1) => string>([
   [
     'control',
@@ -142,6 +151,21 @@ const EVENT_TEXTS_V1 = new Map<string, (detail: EventDetailV1) => string>([
   [
     'relation-changed',
     (detail) => `Relação mudou: ${String(detail.reread)} planilha(s) lidas de novo`,
+  ],
+  // BN-DEC-072: a class/subject of another workbook of the folder, held; taken when that one left.
+  [
+    'offers-held',
+    (detail) =>
+      `${String(detail.file)}: ${String(detail.count)} turma(s)/disciplina(s) não lançada(s); já vêm de ${namesV1(detail.owners)}`,
+  ],
+  [
+    'offers-taken',
+    (detail) =>
+      `${String(detail.file)} passou a lançar ${namesV1(detail.offers)}${moreV1(detail)} (antes de ${namesV1(detail.from)})`,
+  ],
+  [
+    'offer-owners-seeded',
+    (detail) => `planilha dona: ${String(detail.files)} planilha(s) relida(s) para registrar`,
   ],
   ['links-failed', (detail) => `não foi possível atualizar os vínculos de ${String(detail.file)}`],
   ['links-listing', (detail) => `vínculos: ${String(detail.files)} planilha(s) conferida(s)`],
@@ -192,6 +216,11 @@ function FileRow({
   // arrive when the Relação is fixed.
   if (!state && file.lastOutcome === 'applied' && file.heldStudents) {
     label = `Lançado · ${file.heldStudents} aluno(s) retido(s) — ver Auditoria`;
+    color = 'warning';
+  }
+  // A class/subject of this workbook already comes from another one of the folder (BN-DEC-072).
+  if (!state && file.heldOffers) {
+    label = 'Turma/disciplina de outra planilha — ver Histórico';
     color = 'warning';
   }
   const arrival = arrivalTextV1(file);

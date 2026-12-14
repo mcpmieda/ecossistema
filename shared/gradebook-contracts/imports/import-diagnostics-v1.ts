@@ -40,6 +40,8 @@ export const GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1 = [
   'student-not-in-relation',
   // OneDrive sync of the Relação: a class move the system cannot pair by itself.
   'class-move-review',
+  // OneDrive sync: a class/subject another workbook of the same folder launches (BN-DEC-072).
+  'offer-owned-elsewhere',
 ] as const;
 export type GradebookImportDiagnosticCodeV1 = (typeof GRADEBOOK_IMPORT_DIAGNOSTIC_CODES_V1)[number];
 

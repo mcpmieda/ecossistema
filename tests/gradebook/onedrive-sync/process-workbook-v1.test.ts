@@ -9,7 +9,9 @@ import {
   processWorkbookV1,
   type ProcessWorkbookPortsV1,
 } from '../../../server/gradebook/onedrive-sync/process-workbook-v1';
+import { writePreparedWorkbookV1 } from '../../../server/gradebook/onedrive-sync/write-prepared-v1';
 import { MAX_INFLATED_BYTES_V1 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
+import { offerOwnerKeyV1 } from '../../../server/gradebook/onedrive-sync/offer-owners-v1';
 import { prepareTeacherWorkbookV1 } from '../../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import {
   loadRealSheetJsV1,
@@ -441,5 +443,140 @@ describe('the Relação is asked for while the workbook downloads', () => {
     );
     expect(result.outcome).not.toBe('ignored');
     expect(persisted).toHaveLength(1);
+  });
+});
+
+describe('the owner workbook of a class/subject (BN-DEC-072)', () => {
+  type Offer = { turmaCodigo: string; disciplina: string };
+  const keyOf = (offer: Offer) => offerOwnerKeyV1(offer.turmaCodigo, offer.disciplina);
+  /** The workbook's classes/subjects (one in this workbook), as a first read sends them. */
+  async function offersOf(): Promise<Offer[]> {
+    const first = portsV1({ bytes: bytesOf('teacher') });
+    await processWorkbookV1(input, first.ports);
+    return (first.persisted[0] as { ofertas: Offer[] }).ofertas;
+  }
+
+  it('leaves out what another workbook owns: not written, not remembered, a finding in the Auditoria', async () => {
+    const ready = await prepareTeacherWorkbookV1({
+      bytes: bytesOf('teacher'),
+      fileName: 'SINTETICO.xlsb',
+      lastModified: 0,
+      xlsx,
+    });
+    if (ready.outcome !== 'ready' || ready.request.operation !== 'persist-notas')
+      throw new Error('unexpected');
+    // The same workbook with a second subject: one held by its owner, the other written.
+    const [first] = ready.request.ofertas;
+    const second = { ...first!, disciplina: `${first!.disciplina} II` };
+    const request = { ...ready.request, ofertas: [first!, second] };
+    const read = portsV1({});
+    const result = await writePreparedWorkbookV1(
+      {
+        name: 'SINTETICO.xlsb',
+        origin: 'onedrive:i',
+        modifiedAt: input.modifiedAt,
+        expectedYear: null,
+        memory: null,
+        offerOwners: { held: { [keyOf(first!)]: 'ORIGINAL.xlsb' }, take: [] },
+      },
+      { outcome: 'ready', request, audit: ready.audit, studentNames: [...ready.studentNames] },
+      {
+        database: read.database,
+        services: read.ports.services,
+        notifyPortal: async () => undefined,
+        now: () => 0,
+      },
+    );
+    expect(result.outcome).toBe('applied');
+    expect((read.persisted[0] as { ofertas: Offer[] }).ofertas.map(keyOf)).toEqual([keyOf(second)]);
+    expect(Object.keys(result.memory!.offers)).not.toContain(
+      `${first!.turmaCodigo}|${first!.disciplina}`,
+    );
+    expect(result.offerKeys).toEqual([keyOf(first!), keyOf(second)]);
+    expect(result.heldOffers).toEqual([keyOf(first!)]);
+    const finding = read.audits[0]!.diagnostics.find(
+      (item) => item.code === 'offer-owned-elsewhere',
+    ) as { classCode?: string; subject?: string; foundValue?: string } | undefined;
+    expect(finding).toMatchObject({
+      classCode: first!.turmaCodigo,
+      subject: first!.disciplina,
+      foundValue: 'ORIGINAL.xlsb',
+    });
+    expect(isGradebookImportDiagnosticsAuditRequestV1(read.audits[0])).toBe(true);
+  });
+
+  it('writes a class it takes from another workbook even when unchanged', async () => {
+    const offers = await offersOf();
+    const first = portsV1({ bytes: bytesOf('teacher') });
+    const written = await processWorkbookV1(input, first.ports);
+    const [taken] = offers;
+    const again = portsV1({ bytes: bytesOf('teacher') });
+    const result = await processWorkbookV1(
+      {
+        ...input,
+        memory: written.memory,
+        offerOwners: { held: {}, take: [keyOf(taken!)] },
+      },
+      again.ports,
+    );
+    expect(result.outcome).toBe('applied');
+    expect((again.persisted[0] as { ofertas: Offer[] }).ofertas.map(keyOf)).toEqual([
+      keyOf(taken!),
+    ]);
+    expect(result.takenOffers).toEqual([keyOf(taken!)]);
+  });
+
+  it('a workbook held whole writes nothing, and reports every class held', async () => {
+    const offers = await offersOf();
+    const held = Object.fromEntries(offers.map((offer) => [keyOf(offer), 'ORIGINAL.xlsb']));
+    const read = portsV1({ bytes: bytesOf('teacher') });
+    const result = await processWorkbookV1(
+      { ...input, offerOwners: { held, take: [] } },
+      read.ports,
+    );
+    expect(result.outcome).toBe('no-changes');
+    expect(read.calls).not.toContain('persist');
+    expect(result.heldOffers).toEqual([...new Set(offers.map(keyOf))]);
+  });
+
+  it('a file out of its folder has only its findings cleared: nothing downloaded or written', async () => {
+    const download = vi.fn(async () => bytesOf('teacher'));
+    const cleared: string[] = [];
+    const { ports, calls, database } = portsV1({ download });
+    const result = await processWorkbookV1(
+      { ...input, clearAudit: true },
+      {
+        ...ports,
+        services: {
+          ...ports.services!,
+          clearAudit: async (_database, origin) => {
+            cleared.push(origin);
+          },
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'no-changes', code: 'AUDIT-CLEARED', cleared: true });
+    expect(cleared).toEqual(['onedrive:i']);
+    expect(download).not.toHaveBeenCalled();
+    expect(calls).toEqual(['open']);
+    expect(database.close).toHaveBeenCalledOnce();
+  });
+
+  it('a clear that fails is tried again later', async () => {
+    const { ports } = portsV1({});
+    const result = await processWorkbookV1(
+      { ...input, clearAudit: true },
+      {
+        ...ports,
+        services: {
+          ...ports.services!,
+          clearAudit: async () => {
+            throw new Error('down');
+          },
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'failed', code: 'DATABASE-WRITE' });
+    expect(result.cleared).toBeUndefined();
   });
 });

@@ -57,7 +57,9 @@ const banco = (extra: Partial<LinkFileV1> = {}): LinkFileV1 => ({
 
 type CoordinatorV1 = { deltaCheck(now: number): Promise<void> };
 
-function coordinatorV1(options: { links?: LinkFileV1[]; linksEnabled?: boolean } = {}) {
+function coordinatorV1(
+  options: { links?: LinkFileV1[]; linksEnabled?: boolean; ownersSeeded?: boolean } = {},
+) {
   const meta = new Map<string, string>();
   const read = (key: string, fallback?: unknown): unknown => {
     const value = meta.get(key);
@@ -67,6 +69,8 @@ function coordinatorV1(options: { links?: LinkFileV1[]; linksEnabled?: boolean }
   setMeta('settings', { enabled: true, paused: false });
   setMeta('driveId', 'drive');
   setMeta('deltaLink', 'old-cursor');
+  // A coordinator that already registered the owner workbooks (BN-DEC-072).
+  if (options.ownersSeeded !== false) setMeta('offerOwnersSeeded', true);
   setMeta('sources', {
     notas: {
       itemId: 'notas',
@@ -151,6 +155,19 @@ describe('a saved link source opens the 10 s poll (#1541, 2)', () => {
     const off = coordinatorV1({ linksEnabled: false });
     await off.coordinator.deltaCheck(now);
     expect(off.read('editPollUntil')).toBeUndefined();
+  });
+});
+
+describe('the first look after the owner rule came (BN-DEC-072)', () => {
+  it('lists the sources instead of the delta, once, and registers the owner workbooks', async () => {
+    const { coordinator, read, events } = coordinatorV1({ ownersSeeded: false });
+    await coordinator.deltaCheck(now);
+    expect(graph.delta).not.toHaveBeenCalled();
+    expect(events.map((event) => event.kind)).toEqual(['offer-owners-seeded', 'source-listing']);
+    expect(read('offerOwnersSeeded')).toBe(true);
+    graph.delta.mockResolvedValue({ changes: [], deltaLink: 'next' });
+    await coordinator.deltaCheck(now + 1);
+    expect(graph.delta).toHaveBeenCalledOnce();
   });
 });
 

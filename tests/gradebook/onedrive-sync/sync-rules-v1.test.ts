@@ -12,6 +12,7 @@ import {
   nextWakeV1,
   observeFileV1,
   placeFileV1,
+  readAgainKeepingMemoryV1,
   REMOVED_FILE_KEPT_MS_V1,
   removedFileExpiredV1,
   startReadingV1,
@@ -298,5 +299,115 @@ describe('e-mail when the OneDrive stops being read', () => {
   it('6 hours is beyond the slowest safety look, so a quiet holiday is never reported', () => {
     const holiday = { schoolDay: false } as Parameters<typeof safetyDeltaIntervalMsV1>[0];
     expect(SYNC_STALE_NOTICE_MS_V1).toBeGreaterThan(3 * safetyDeltaIntervalMsV1(holiday));
+  });
+});
+
+describe('a file out of its folder has its Auditoria findings cleared (BN-DEC-072)', () => {
+  const removed = (extra: Partial<SyncFileV1> = {}): SyncFileV1 => ({
+    ...observeFileV1(null, seen('x'), 0)!,
+    removed: true,
+    removedAt: 0,
+    state: 'idle',
+    dueAt: null,
+    auditClear: true,
+    lastReadAt: 0,
+    ...extra,
+  });
+  const cleared: ReadResultV1 = {
+    outcome: 'no-changes',
+    code: 'AUDIT-CLEARED',
+    readHash: null,
+    readMs: 1,
+    savedToWrittenMs: null,
+    cleared: true,
+  };
+
+  it('starts a clear for a removed file, never a read of it otherwise', () => {
+    expect(filesToStartV1([removed()], 10, on, null).map((file) => file.id)).toEqual(['x']);
+    expect(filesToStartV1([removed({ auditClear: false })], 10, on, null)).toEqual([]);
+    expect(filesToStartV1([removed({ dueAt: 20 })], 10, on, null)).toEqual([]);
+  });
+
+  it('is done once cleared, and tried again a while after a failure', () => {
+    const reading = startReadingV1(removed(), 'L', 0);
+    expect(finishReadingV1(reading, 'L', cleared, 5)).toMatchObject({
+      auditClear: false,
+      state: 'idle',
+      dueAt: null,
+    });
+    const failed = finishReadingV1(
+      reading,
+      'L',
+      { ...cleared, outcome: 'failed', code: 'DATABASE-WRITE', cleared: undefined },
+      5,
+    )!;
+    expect(failed).toMatchObject({ auditClear: true, state: 'idle' });
+    expect(failed.dueAt).toBeGreaterThan(5);
+    // A read that was running when it left does not count as the clear: it follows a minute later.
+    const running = finishReadingV1(
+      reading,
+      'L',
+      { ...cleared, outcome: 'applied', code: null, cleared: undefined },
+      5,
+    )!;
+    expect(running).toMatchObject({ auditClear: true, dueAt: 5 + 60_000, attempts: 1 });
+  });
+
+  it('never clears in a loop: a reader that does not answer with the clear waits longer each time', () => {
+    const other = { ...cleared, outcome: 'unreadable' as const, code: null, cleared: undefined };
+    let file = removed();
+    const waits: number[] = [];
+    for (let at = 0; at < 4; at += 1) {
+      file = finishReadingV1(startReadingV1(file, 'L', at), 'L', other, at)!;
+      waits.push(file.dueAt! - at);
+    }
+    expect(waits).toEqual([60_000, 300_000, 900_000, 900_000]);
+    expect(file.auditClear).toBe(true);
+  });
+
+  it('forgets the clear when the file comes back to its folder (its read writes the findings again)', () => {
+    const back = observeFileV1(removed(), seen('x', 'h-new'), 10)!;
+    expect(back).toMatchObject({ removed: false, auditClear: false, state: 'pending' });
+  });
+
+  it('wakes the coordinator for the clear and keeps the record until it is done', () => {
+    expect(nextWakeV1([removed({ dueAt: 50 })], null, 10)).toBe(50);
+    const old = removed({ removedAt: 0 });
+    expect(removedFileExpiredV1(old, REMOVED_FILE_KEPT_MS_V1 + 1)).toBe(false);
+    expect(removedFileExpiredV1({ ...old, auditClear: false }, REMOVED_FILE_KEPT_MS_V1 + 1)).toBe(
+      true,
+    );
+  });
+});
+
+describe('read again keeping what was written (BN-DEC-072)', () => {
+  it('reads soon without forgetting the memory, and repeats a read in progress', () => {
+    const memory = { audit: 'a', offers: { k: 'v' } };
+    const idle = { ...observeFileV1(null, seen('x'), 0)!, state: 'idle' as const, memory };
+    expect(readAgainKeepingMemoryV1(idle, 7)).toMatchObject({
+      state: 'pending',
+      dueAt: 7,
+      processedHash: null,
+      memory,
+    });
+    expect(readAgainKeepingMemoryV1(startReadingV1(idle, 'L', 0), 7)).toMatchObject({
+      state: 'reading',
+      dirty: true,
+      memory,
+    });
+    expect(readAgainKeepingMemoryV1({ ...idle, removed: true }, 7)).toMatchObject({
+      state: 'idle',
+    });
+  });
+
+  it('keeps when a file was created, and starts a new one with nothing owned', () => {
+    const fresh = observeFileV1(
+      null,
+      seen('x', 'h', { createdAt: '2026-01-02T00:00:00.000Z' }),
+      0,
+    )!;
+    expect(fresh).toMatchObject({ createdAt: '2026-01-02T00:00:00.000Z', owns: {} });
+    const again = observeFileV1(fresh, seen('x', 'h2'), 1)!;
+    expect(again.createdAt).toBe('2026-01-02T00:00:00.000Z');
   });
 });

@@ -106,6 +106,11 @@ export const GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1: Readonly<
     action:
       'Confirme os pares na importação manual da Relação (ela mostra a conferência). Nada desta Relação foi lançado.',
   },
+  'offer-owned-elsewhere': {
+    message: 'Turma/disciplina já lançada por outra planilha da mesma pasta.',
+    action:
+      'Apague ou tire da pasta a planilha que não vale; a outra passa a lançar sozinha. As notas desta turma/disciplina não foram lançadas daqui.',
+  },
 };
 
 /** The text of a stored code; an unknown code (an older or newer contract) says so plainly. */

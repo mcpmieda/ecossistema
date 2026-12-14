@@ -15,7 +15,11 @@ import {
   type GradebookPostgresScalarV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import type { GradebookPostgresValueV1 } from '../../../server/gradebook/persistence/postgres/postgres-values-v1';
-import { replaceGradebookImportDiagnosticsSnapshotV1 as replace } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
+import {
+  clearImportDiagnosticsOriginV1 as clearOrigin,
+  InvalidImportDiagnosticsSnapshotV1,
+  replaceGradebookImportDiagnosticsSnapshotV1 as replace,
+} from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
 import type { GradebookImportDiagnosticsAuditRequestV1 } from '../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import { onRequest } from '../../../functions/api/gradebook/import-diagnostics';
 
@@ -492,6 +496,37 @@ describe('atomic current diagnostic snapshot on the complete relational schema',
     expect(await replace(database, observation([]))).toBe(1);
     expect(await state()).toEqual([]);
     expect(queries.some((query) => query.startsWith('INSERT'))).toBe(false);
+  });
+
+  it('clears every finding of a OneDrive file that left its folder, and only its own (BN-DEC-072)', async () => {
+    await replace(database, { ...observation(['a', 'b']), origin: 'onedrive:gone' });
+    await replace(database, {
+      ...observation(['older-year'], { year: 2091, hash: 'c' }),
+      origin: 'onedrive:gone',
+    });
+    await replace(database, {
+      ...observation(['stays'], { fileName: 'other-synthetic.xlsx', hash: 'b' }),
+      origin: 'onedrive:other',
+    });
+    await replace(
+      database,
+      observation(['manual'], { fileName: 'manual-synthetic.xlsx', hash: 'd' }),
+    );
+    const revisionsBefore = await pg.query<Row>(
+      'SELECT count(*)::int AS n FROM gradebook.importacao_diagnostico',
+    );
+    expect(revisionsBefore.rows[0]!.n).toBe(5);
+    queries.length = 0;
+    expect(await clearOrigin(database, 'onedrive:gone')).toBe(3);
+    expect((await state()).map((row) => row.chave).sort()).toEqual(['manual', 'stays']);
+    // The same locks as a snapshot, all inside one transaction.
+    expect(queries.some((query) => query.includes('pg_advisory_xact_lock_shared(613,0)'))).toBe(
+      true,
+    );
+    expect(await clearOrigin(database, 'onedrive:gone')).toBe(0);
+    await expect(clearOrigin(database, 'manual')).rejects.toBeInstanceOf(
+      InvalidImportDiagnosticsSnapshotV1,
+    );
   });
 
   it('does not clear another file or year', async () => {
