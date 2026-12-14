@@ -31,6 +31,25 @@ afterEach(() => {
 });
 
 describe('countYearV1', () => {
+  it('leaves out of the approval those who left, the assisted and the like; a special student passes', () => {
+    const counts = countYearV1([
+      'APROVADO DIRETO',
+      'APROVADO',
+      'REPROVADO POR FALTA',
+      'EM RECUPERAÇÃO',
+      'EM CURSO',
+      'TRANSFERIDO',
+      'DESISTENTE',
+      'ASSISTIDO',
+      'ESTAVA NO 6B',
+    ]);
+    expect(counts).toMatchObject({ total: 9, approved: 2, failed: 1, counted: 5 });
+    expect(counts.groups.find((group) => group.id === 'approved')?.items.at(-1)).toEqual({
+      label: 'Aluno especial',
+      count: 1,
+    });
+  });
+
   it('puts each student in one situation of its group, the rare ones only when someone has them', () => {
     const counts = countYearV1([
       'APROVADO DIRETO',
@@ -91,9 +110,16 @@ describe('YearSummaryV1', () => {
       expect(within(summary).getByText('Toda a escola · 2 turmas · 6 alunos')).toBeTruthy(),
     );
     expect(asked(fetcher, 'situations')).toBe(2);
-    // 3 approved of all 6: the open one and the one who left count too, until they are decided.
-    expect(within(summary).getByText('50%', { selector: '.year-summary__rate' })).toBeTruthy();
-    expect(within(summary).getByText('3 de 6 alunos')).toBeTruthy();
+    // 3 approved of 5: the open one counts until it is decided; the one who left does not.
+    expect(within(summary).getByText('60%', { selector: '.year-summary__rate' })).toBeTruthy();
+    expect(within(summary).getByText('3 de 5 alunos')).toBeTruthy();
+    // The groups' shares are of the same base; the others, outside it, have none.
+    const share = (name: string) =>
+      within(summary).getByRole('region', { name }).querySelector('.year-summary__group-figures')
+        ?.textContent;
+    expect(share('Aprovados')).toBe('360%');
+    expect(share('Em aberto')).toBe('120%');
+    expect(share('Outras situações')).toBe('1');
     const approved = within(summary).getByRole('region', { name: 'Aprovados' });
     expect(approved.textContent).toContain('Direto2');
     expect(approved.textContent).toContain('Pela recuperação1');
