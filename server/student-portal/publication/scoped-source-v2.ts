@@ -47,7 +47,10 @@ const SCOPED_SELECTION_V2 = `SELECT p.period,p.mask,r.version AS decision_versio
   LEFT JOIN student_portal.setting sh ON sh.scope_key='shift:2026:'||tcs.shift AND sh.field_key='autoUpdate'
   LEFT JOIN student_portal.setting ss ON ss.scope_key='school:2026' AND ss.field_key='autoUpdate'
   CROSS JOIN LATERAL (SELECT CASE WHEN r.scope_key IS NOT NULL THEN r.target_revision ELSE legacy.published_revision END AS revision) base
-  CROSS JOIN LATERAL (SELECT CASE WHEN base.revision IS NULL THEN NULL
+  -- A recovery is not published: it always reads the newest edition and shows only with the
+  -- Resultado anual after the recoveries (owner decision of 14/12/2026, BN-DEC-088).
+  CROSS JOIN LATERAL (SELECT CASE WHEN p.mask>=8 THEN h.generation||':'||h.revision::text
+    WHEN base.revision IS NULL THEN NULL
     WHEN split_part(base.revision,':',1)<>h.generation::text THEN NULL
     ELSE h.generation||':'||GREATEST(split_part(base.revision,':',2)::numeric,
       COALESCE(automatic.revision,0),CASE WHEN COALESCE(sa.value_json,sh.value_json,sc.value_json,ss.value_json,'false'::jsonb)='true'::jsonb

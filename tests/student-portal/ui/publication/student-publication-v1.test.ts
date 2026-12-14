@@ -67,21 +67,29 @@ function setup(options: { write?: (command: AdminCommandV1) => Promise<Response>
   };
 }
 const ready = () => screen.findByRole('heading', { name: '1º trimestre' });
+/** The 3º trimestre published and equal to the Banco. */
+function publishedThird(fixture: ReturnType<typeof publicationFixtureV1>) {
+  Object.assign(
+    fixture.items.find((item) => item.period === 'T3')!,
+    {
+      state: 'published',
+      availableRevision: 'synthetic:2026:revision:2',
+      publishedRevision: 'synthetic:2026:revision:2',
+    },
+  );
+}
 describe('publication interface', () => {
-  it('renders six independent server states and read-only policy without actions for no-data', async () => {
+  it('renders the trimesters, never a recovery, and read-only policy without actions for no-data', async () => {
     const mock = setup();
     mock.fixture.settings.value.autoUpdate = true;
     mock.fixture.settings.value.showPartials = true;
     render(createElement(StudentPublicationV1, mock.props));
     await ready();
-    for (const period of ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'])
-      expect(
-        screen.getByRole('heading', {
-          name: period.startsWith('REC')
-            ? `Recuperação ${period.slice(3)}`
-            : `${period.slice(1)}º trimestre`,
-        }),
-      ).toBeTruthy();
+    for (const period of ['T1', 'T2', 'T3'])
+      expect(screen.getByRole('heading', { name: `${period.slice(1)}º trimestre` })).toBeTruthy();
+    // A recovery is not published: it goes with the Resultado anual (BN-DEC-088).
+    for (const recovery of ['1', '2', '3'])
+      expect(screen.queryByRole('heading', { name: `Recuperação ${recovery}` })).toBeNull();
     expect(screen.getByText('Ligada')).toBeTruthy();
     expect(screen.getByText('Finais e parciais')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
@@ -110,8 +118,6 @@ describe('publication interface', () => {
     const card = (name: string) =>
       within(screen.getByRole('heading', { name }).closest('.pa-publication-card') as HTMLElement);
     expect(card('2º trimestre').getByText('Os alunos veem agora')).toBeTruthy();
-    // The recoveries show with the Resultado anual, open here.
-    expect(card('Recuperação 1').getByText('Os alunos veem agora')).toBeTruthy();
     expect(card('1º trimestre').getByText('Ainda não publicadas')).toBeTruthy();
     expect(screen.getByText('Visível agora')).toBeTruthy();
     expect(screen.queryByText('Sem data definida')).toBeNull();
@@ -133,13 +139,14 @@ describe('publication interface', () => {
 
     const manual = setup();
     manual.fixture.settings.value.autoUpdate = false;
+    publishedThird(manual.fixture);
     render(createElement(StudentPublicationV1, manual.props));
     await ready();
     expect(
       screen.getByRole('button', { name: 'Publicar as notas novas de 2º trimestre' }),
     ).toBeTruthy();
     const published = screen
-      .getByRole('heading', { name: 'Recuperação 1' })
+      .getByRole('heading', { name: '3º trimestre' })
       .closest('.pa-publication-card')!;
     expect(within(published as HTMLElement).queryByText('Publicar as notas novas')).toBeNull();
   });
@@ -228,6 +235,7 @@ describe('publication interface', () => {
   it('confirms withdrawal separately and preserves unrelated periods in the presentation', async () => {
     const user = userEvent.setup(),
       mock = setup();
+    publishedThird(mock.fixture);
     render(createElement(StudentPublicationV1, mock.props));
     await ready();
     await user.click(screen.getByRole('button', { name: 'Retirar publicação de 2º trimestre' }));
@@ -246,7 +254,7 @@ describe('publication interface', () => {
       confirmed: true,
     });
     expect(mock.writes[0]).not.toHaveProperty('targetDataVersion');
-    const remaining = (await screen.findByRole('heading', { name: 'Recuperação 1' })).closest(
+    const remaining = (await screen.findByRole('heading', { name: '3º trimestre' })).closest(
       '.pa-publication-card',
     )!;
     expect(within(remaining as HTMLElement).getByText('Publicada')).toBeTruthy();

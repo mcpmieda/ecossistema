@@ -1667,3 +1667,33 @@ como personalizado um aluno com publicação própria sem diferença real para e
 descartável).
 
 **Contrato:** nenhum alterado. Migration do Portal `0052`.
+
+## BN-DEC-088 - Recuperação sem publicação própria: vai com o Resultado anual
+
+**Data:** 14/12/2026. **Origem:** pedido do responsável na conversa de 14/12/2026: "quando eu
+ligue a última chave do ano, já fosse publicado [...] o aluno só precisa ver essa nota de
+recuperação uma vez e se caso precisar, o professor atualizar e ir automaticamente como é hoje [...]
+A chave fica unicamente na mesma da última 'depois da recuperação'".
+
+**Antes:** desde 09/12/2026 as recuperações já apareciam só junto com o "Resultado anual — depois
+da recuperação". Mesmo assim, cada uma (Recuperação 1, 2 e 3) precisava ser publicada no ADM. Sem
+essa publicação, ligar a chave não mostrava nota de recuperação nenhuma. A atualização automática
+só valia depois da primeira publicação manual.
+
+**Decisão:**
+- A recuperação não tem publicação própria. Cada aluno lê sempre a edição mais nova do Banco para
+  as recuperações, e ela só aparece quando "Depois da recuperação" é mostrado (a mesma chave e
+  agenda do Resultado anual). Depois disso, o que o professor corrigir chega sozinho.
+- "Publicar notas novas sozinho" não vale para a recuperação: ela sempre mostra o que está no Banco.
+  Hoje a escola tem essa opção ligada para todos, então nada muda na prática.
+- O ADM deixa de mostrar os cartões "Recuperação 1/2/3" para publicar. O servidor recusa publicar ou
+  retirar uma recuperação, e o "Depois da recuperação" diz que leva as notas da recuperação.
+- Não existia retrato separado da recuperação: as edições são as mesmas de todos os períodos.
+  Nenhuma recuperação tinha sido publicada em produção, então nada publicado foi desfeito.
+
+**Limite conhecido:** se uma turma ou aluno tiver "Publicar notas novas sozinho" desligado, o 3º
+trimestre fica parado na edição publicada, enquanto o resultado depois da recuperação vem da edição
+mais nova. Hoje ninguém tem essa opção desligada.
+
+**Contrato:** nenhum alterado. O resumo de publicação continua com os 6 períodos; a recuperação vem
+sempre como publicada na edição mais nova. Sem migration.

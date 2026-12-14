@@ -150,8 +150,7 @@ function PublicationPeriodV1({
   status?: ReactNode;
   extra?: ReactNode;
 }>) {
-  // Aba Notas: two steps side by side, publish then show (a recovery shows with the Resultado
-  // anual, so it has the first only). A period without any data is one line.
+  // Aba Notas: two steps side by side, publish then show. A period without any data is one line.
   if (extra !== undefined) {
     const empty = item.state === 'no-data' && item.publishedRevision === null;
     return (
@@ -532,18 +531,21 @@ function PublicationReadyV1({
         Atualizando consulta do servidor
       </StableReadStatusV1>
       <div className="pa-publication-periods">
-        {load.data.items.map((item) => (
-          <PublicationPeriodV1
-            key={item.period}
-            item={item}
-            data={load.data}
-            canWrite={canWrite}
-            disabled={disabled}
-            review={prepare}
-            status={periodStatus?.(item)}
-            extra={periodExtra?.(item)}
-          />
-        ))}
+        {/* A recovery is not published: it shows with the Resultado anual (BN-DEC-088). */}
+        {load.data.items
+          .filter((item) => !item.period.startsWith('REC'))
+          .map((item) => (
+            <PublicationPeriodV1
+              key={item.period}
+              item={item}
+              data={load.data}
+              canWrite={canWrite}
+              disabled={disabled}
+              review={prepare}
+              status={periodStatus?.(item)}
+              extra={periodExtra?.(item)}
+            />
+          ))}
       </div>
     </>
   );
@@ -670,7 +672,7 @@ function PublicationScopeV1({
     >
       <header className="pa-publication-heading">
         <div>
-          <h2>{periodExtra ? 'Trimestres e recuperações' : 'Notas publicadas'}</h2>
+          <h2>{periodExtra ? 'Trimestres' : 'Notas publicadas'}</h2>
           {embedded ? null : <p>{label}</p>}
         </div>
         <LiveReadNoticeV1 failed={view.load.state === 'ready' && Boolean(view.load.refreshError)} />

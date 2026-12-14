@@ -152,7 +152,9 @@ export class ScopedPublicationServiceV2 {
     if (
       !['publish', 'publish-update', 'unpublish'].includes(command.operation) ||
       !('period' in command) ||
-      !('scope' in command)
+      !('scope' in command) ||
+      // A recovery has no publication of its own: it goes with the Resultado anual (BN-DEC-088).
+      command.period.startsWith('REC')
     )
       throw new Error('student-portal-publication-command-invalid');
     const scope =

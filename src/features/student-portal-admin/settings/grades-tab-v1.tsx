@@ -354,7 +354,9 @@ export function FinalResultCardV1(props: Omit<Parameters<typeof GradeShowV1>[0],
           <p id="pa-final-after-title" className="pa-grade-step-title">
             Depois da recuperação
           </p>
-          <p className="pa-grade-step-text">Aprovado ou reprovado, inclusive pelo Conselho.</p>
+          <p className="pa-grade-step-text">
+            Notas da recuperação e o resultado: aprovado ou reprovado, inclusive pelo Conselho.
+          </p>
           <GradeShowV1 {...props} gradeKey="final" />
         </section>
       </Card.Content>
