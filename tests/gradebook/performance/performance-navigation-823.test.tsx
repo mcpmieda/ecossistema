@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GradebookYearProvider } from '../../../src/platform/gradebook-year-provider';
 import { RelationalPerformancePageV2 } from '../../../src/features/gradebook/performance/relational-performance-page-v2';
 import { performanceAnalyticsFixtureV6 } from './performance-analytics-fixture-v6';
+import { forgetPerformanceV1 } from '../../../src/features/gradebook/performance/performance-memory-v1';
+import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
 const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
@@ -215,5 +217,67 @@ it('keeps the saved view and its selection while the year is still loading', asy
     expect(stored()).toEqual(saved);
   } finally {
     window.sessionStorage.removeItem(key);
+  }
+});
+
+it('keeps the same summary of the year on screen from a class to another and to the whole school', async () => {
+  const base = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'stamp')
+        return Response.json({ contractVersion: 1, state: 'stamp', stamp: '1' });
+      if (body.operation === 'roster')
+        return Response.json({
+          contractVersion: 1,
+          state: 'roster',
+          year: 2026,
+          stamp: '1',
+          classGroup: { id: body.classId, label: `T${String(body.classId)}`, name: 'TURMA' },
+          students: Array.from({ length: Number(body.classId) }, (_, index) => ({
+            id: index + 1,
+            name: `ALUNO SINTETICO ${index + 1}`,
+            situation: 'APROVADO DIRETO',
+          })),
+        });
+      const response = await base(url, init);
+      if (body.operation !== 'classes') return response;
+      const classes = (await response.json()) as { classes: unknown[] };
+      return Response.json({
+        ...classes,
+        classes: [...classes.classes, { id: 11, label: 'TURMA SINTETICA B' }],
+      });
+    }),
+  );
+  try {
+    mountPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'TURMA SINTETICA A' }));
+    await user.click(screen.getByRole('tab', { name: 'Ano' }));
+    const summary = await screen.findByRole('region', { name: 'Resumo do ano letivo' });
+    await within(summary).findByText(/· 10 alunos$/u);
+
+    await user.click(screen.getByRole('tab', { name: 'TURMA SINTETICA B' }));
+    await within(summary).findByText(/· 11 alunos$/u);
+    expect(summary.isConnected).toBe(true);
+
+    await user.click(screen.getByRole('tab', { name: 'Toda escola' }));
+    await within(summary).findByText(/Toda a escola · 2 turmas · 21 alunos/u);
+    expect(summary.isConnected).toBe(true);
+    expect(screen.queryByRole('tablist', { name: 'Perspectivas de Desempenho' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'TURMA SINTETICA A' }));
+    await within(summary).findByText(/· 10 alunos$/u);
+    expect(summary.isConnected).toBe(true);
+    expect(screen.getByRole('tablist', { name: 'Perspectivas de Desempenho' })).toBeTruthy();
+
+    // Another perspective of the class has no summary; another period neither.
+    await user.click(screen.getByRole('tab', { name: 'Alunos' }));
+    expect(screen.queryByRole('region', { name: 'Resumo do ano letivo' })).toBeNull();
+  } finally {
+    forgetStudentRecordsV1();
+    forgetPerformanceV1();
+    window.sessionStorage.clear();
   }
 });
