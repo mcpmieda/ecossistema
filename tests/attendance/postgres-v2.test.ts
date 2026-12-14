@@ -32,7 +32,10 @@ import {
 } from './synthetic-fixture-v2';
 import { recordFrequencyFailureV2 } from '../../server/attendance/failure-log-v2';
 import { readStudentYearsV2, readTermRangesV2 } from '../../server/attendance/student-years-v2';
-import { createStudentRecordsV1 } from '../../server/gradebook/application/records/student-records-v1';
+import {
+  createStudentRecordsV1,
+  forgetKeptFrequencyV1,
+} from '../../server/gradebook/application/records/student-records-v1';
 import { frequencyContentHashV2 } from '../../shared/attendance-contracts/frequency-v2';
 const uid = '10000000-0000-4000-8000-000000000001';
 const admin: FrequencyActorV2 = {
@@ -187,6 +190,9 @@ beforeAll(async () => {
   service = createFrequencyServiceV2(database);
 }, 30000);
 beforeEach(async () => {
+  // The attendance is written and read again at once here, faster than the database's statistics
+  // the server keeps it by (readKeptFrequencyV1).
+  forgetKeptFrequencyV1();
   recorded = null;
   failMarks = false;
   expireAfterSource = false;
@@ -2065,6 +2071,9 @@ describe('frequency V2 private PostgreSQL service', () => {
       database.transaction((db) => readStudentYearsV2(db, 101, students));
     const years = async (students: readonly string[]) => (await whole(students)).years;
     const sheets = async () => {
+      // Each step writes and reads at once, faster than the statistics the server's memory
+      // is checked by: what it kept is not what this test looks at.
+      forgetKeptFrequencyV1();
       const read = await createStudentRecordsV1(database).execute({
         contractVersion: 1,
         year: 2026,

@@ -9,6 +9,7 @@ import {
   ATTENDANCE_TURNS_V1,
   ATTENDANCE_TURN_WAIT_MS_V1,
   createStudentRecordsV1,
+  readKeptFrequencyV1,
   takeAttendanceTurnV1,
 } from '../../../server/gradebook/application/records/student-records-v1';
 import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
@@ -1381,6 +1382,57 @@ describe('student records (Ficha)', () => {
     expect(clock).toBeLessThan(ATTENDANCE_TURN_WAIT_MS_V1 + 250);
     // A real database gives a turn at once while one is free.
     expect(await database.transaction((port) => takeAttendanceTurnV1(port))).toBe(true);
+  });
+
+  it('gives the attendance it calculated again while nothing it is made of changed', async () => {
+    const state = { stamp: '41', today: '2026-12-14', reads: 0 };
+    const db = {
+      query: async (sql: string) => {
+        if (sql.includes('pg_stat_user_tables'))
+          return [{ stamp: state.stamp, today: state.today }];
+        if (sql.includes('pg_try_advisory_xact_lock')) return [{ taken: 1 }];
+        // The class's students: none, so the attendance is calculated with no more reading.
+        state.reads += 1;
+        return [];
+      },
+    } as unknown as Parameters<typeof readKeptFrequencyV1>[0];
+    const read = () => readKeptFrequencyV1(db, 2026, 9001, []);
+    const first = await read();
+    expect(state.reads).toBe(1);
+    // The same tables and the same day: what was calculated, without reading the diary again.
+    expect(await read()).toBe(first);
+    expect(state.reads).toBe(1);
+    // A table of the attendance changed: calculated again, and kept in place of the one before.
+    state.stamp = '42';
+    const second = await read();
+    expect(second).not.toBe(first);
+    expect(state.reads).toBe(2);
+    expect(await read()).toBe(second);
+    // Another day (today never counts) and other terms are another attendance.
+    state.today = '2026-12-15';
+    await read();
+    expect(state.reads).toBe(3);
+    await readKeptFrequencyV1(db, 2026, 9001, [
+      { from: '2026-02-01', to: '2026-05-01' },
+      null,
+      null,
+    ]);
+    expect(state.reads).toBe(4);
+    // However quiet the tables, calculated again once it is five minutes old.
+    let clock = 0;
+    const timed = () => readKeptFrequencyV1(db, 2026, 9002, [], () => clock);
+    await timed();
+    clock += 4 * 60_000;
+    await timed();
+    expect(state.reads).toBe(5);
+    clock += 60_000;
+    await timed();
+    expect(state.reads).toBe(6);
+    // A database that keeps no counts tells nothing: nothing is kept.
+    state.stamp = '0';
+    await read();
+    await read();
+    expect(state.reads).toBe(8);
   });
 
   it('answers not-found for a class of another year and refuses a malformed request', async () => {

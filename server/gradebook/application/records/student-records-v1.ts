@@ -31,6 +31,7 @@ import {
   type GradebookPostgresTransactionalPortV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
 type Row = Record<string, unknown>;
 type ProfileV1 = NonNullable<StudentRecordV1['profile']>;
@@ -256,6 +257,87 @@ export async function takeAttendanceTurnV1(
   }
 }
 
+/** The tables the attendance of the Ficha is made of: the diary's, the Portal's calendar and terms,
+ * the students of the class and the Conciliação's evidence. None of the grades: a mark that
+ * changes keeps the attendance as it was. */
+const FREQUENCY_TABLES_V1 = {
+  gradebook: [
+    'aluno',
+    'vinculo',
+    'student_report_class_v1',
+    'student_source_link_v1',
+    'student_source_observation_v1',
+    'student_source_record_v1',
+  ],
+  attendance: [
+    'batch_v2',
+    'class_state_v2',
+    'conflict_v2',
+    'coverage_v2',
+    'occurrence_v2',
+    'origin_v2',
+    'schedule_version_v2',
+    'source_row_v2',
+  ],
+  student_portal: ['setting', 'school_calendar_v1'],
+} as const;
+/** The stamp of those tables (as STAMP_SQL_V1 counts them, with its shortcut) and the school's
+ * today, which the attendance also depends on (today never counts). */
+const FREQUENCY_STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp,
+  (clock_timestamp() AT TIME ZONE $1)::date::text AS today
+  FROM pg_stat_user_tables WHERE ${Object.entries(FREQUENCY_TABLES_V1)
+    .map(
+      ([schema, tables]) => `(schemaname = '${schema}' AND relname IN ('${tables.join("','")}'))`,
+    )
+    .join(' OR ')}`;
+/** The attendance of each class as last calculated, with what it was calculated from and when, in
+ * this server's memory only (never stored): read again when any of its tables changed, the terms
+ * are others, the day turned or it is older than FREQUENCY_KEPT_MS_V1. One per class; the least
+ * recent goes past the limit. */
+const FREQUENCY_KEPT_V1 = new Map<
+  string,
+  { readonly from: string; readonly at: number; readonly value: FrequencyV1 }
+>();
+const FREQUENCY_KEPT_LIMIT_V1 = 64;
+/** However quiet the tables, a calculation is made again after this: whatever the stamp may miss
+ * stays at most this long. */
+const FREQUENCY_KEPT_MS_V1 = 5 * 60_000;
+/** Nothing of the attendance kept any more (tests start from nothing). */
+export function forgetKeptFrequencyV1(): void {
+  FREQUENCY_KEPT_V1.clear();
+}
+/**
+ * The attendance of the class: what this server calculated is given again while nothing it is
+ * made of changed. The stamp is read before the attendance, so what is kept is at least as new as
+ * the stamp it is kept with. shortcut: the stamp is the database's statistics, which reach a
+ * write within seconds of its commit; for those seconds the attendance kept may not have it yet,
+ * as the page's memory (BN-DEC-074). A stamp that tells nothing ("0") keeps nothing.
+ */
+export async function readKeptFrequencyV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+  terms: TermRangesV2,
+  now: () => number = Date.now,
+): Promise<FrequencyV1> {
+  if (year !== 2026) return readFrequencyV1(db, year, classId, terms);
+  const row = (await db.query<Row>(FREQUENCY_STAMP_SQL_V1, [SCHOOL_TIME_ZONE_V1]))[0];
+  const stamp = stampOfV1(row?.stamp);
+  const today = typeof row?.today === 'string' ? row.today : '';
+  if (stamp === '0' || !today) return readFrequencyV1(db, year, classId, terms);
+  const at = `${year}:${classId}`;
+  const from = JSON.stringify([today, stamp, terms]);
+  const kept = FREQUENCY_KEPT_V1.get(at);
+  if (kept?.from === from && now() - kept.at < FREQUENCY_KEPT_MS_V1) return kept.value;
+  const value = await readFrequencyV1(db, year, classId, terms);
+  FREQUENCY_KEPT_V1.delete(at);
+  FREQUENCY_KEPT_V1.set(at, { from, at: now(), value });
+  const oldest =
+    FREQUENCY_KEPT_V1.size > FREQUENCY_KEPT_LIMIT_V1 ? FREQUENCY_KEPT_V1.keys().next() : null;
+  if (oldest && !oldest.done) FREQUENCY_KEPT_V1.delete(oldest.value);
+  return value;
+}
+
 /** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
 async function readFrequencyV1(
   db: GradebookPostgresReadPortV1,
@@ -385,7 +467,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
             transactional,
             'frequency',
             { schoolDays: null, years: new Map() },
-            (db) => readFrequencyV1(db, year, classId, terms),
+            (db) => readKeptFrequencyV1(db, year, classId, terms),
           );
         })(),
       ]);
