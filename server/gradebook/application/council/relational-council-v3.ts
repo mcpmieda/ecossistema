@@ -470,6 +470,50 @@ async function recordStudentV3(
   return ready(db, request);
 }
 
+/** Every class of the year with where it stands, each one whole too when asked for (`whole`),
+ * while the answer has room for it (`listedChars`). */
+async function readClassesV3(
+  db: GradebookPostgresTransactionV1,
+  request: Extract<RelationalCouncilRequestV3, { operation: 'classes' }>,
+  listedChars: number,
+): Promise<RelationalCouncilResponseV3> {
+  const limit = RELATIONAL_COUNCIL_LIMITS_V3.classes;
+  const rows = await all(
+    db,
+    `SELECT id,codigo FROM gradebook.turma WHERE ano=$1 ORDER BY codigo COLLATE "C",id LIMIT $2`,
+    [request.year, limit + 1],
+  );
+  // A year with more classes than one reading covers is refused whole, never cut short.
+  if (rows.length > limit) return fail('scope-too-large');
+  const classes = [];
+  // The room left for classes sent whole; none unless they were asked for.
+  let room = request.whole === true ? listedChars : -1;
+  for (const row of rows) {
+    // The tally is the class's own reading, so it can never disagree with its workspace. A class
+    // whose reading failed, in whatever way, goes without one and is shown as unreadable; it does
+    // not take the list with it. (A database error ends the transaction, so the classes after it
+    // go without a tally too.)
+    const workspace = await readWorkspace(db, request.year, integer(row.id)).catch(
+      () => 'unavailable' as const,
+    );
+    const read = typeof workspace === 'string' ? null : workspace;
+    // Asked for, the reading goes with its count, for the class to open at once, while the
+    // answer stays within its size.
+    let whole = false;
+    if (read && room >= 0) {
+      room -= JSON.stringify(read).length;
+      whole = room >= 0;
+    }
+    classes.push({
+      id: integer(row.id),
+      label: text(row.codigo),
+      ...(read ? { tally: relationalCouncilTallyV3(read.summary) } : {}),
+      ...(read && whole ? { workspace: read } : {}),
+    });
+  }
+  return { contractVersion: 3, state: 'ready', operation: 'classes', year: request.year, classes };
+}
+
 export function createRelationalCouncilV3(
   database: GradebookPostgresWritePortV1,
   actorId: string,
@@ -495,47 +539,7 @@ export function createRelationalCouncilV3(
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
           if (request.operation === 'workspace') return ready(db, request);
-          const limit = RELATIONAL_COUNCIL_LIMITS_V3.classes;
-          const rows = await all(
-            db,
-            `SELECT id,codigo FROM gradebook.turma WHERE ano=$1 ORDER BY codigo COLLATE "C",id LIMIT $2`,
-            [request.year, limit + 1],
-          );
-          // A year with more classes than one reading covers is refused whole, never cut short.
-          if (rows.length > limit) return fail('scope-too-large');
-          const classes = [];
-          // The room left for classes sent whole; none unless they were asked for.
-          let room = request.whole === true ? listedChars : -1;
-          for (const row of rows) {
-            // The tally is the class's own reading, so it can never disagree with its workspace.
-            // A class whose reading failed, in whatever way, goes without one and is shown as
-            // unreadable; it does not take the list with it. (A database error ends the
-            // transaction, so the classes after it go without a tally too.)
-            const workspace = await readWorkspace(db, request.year, integer(row.id)).catch(
-              () => 'unavailable' as const,
-            );
-            const read = typeof workspace === 'string' ? null : workspace;
-            // Asked for, the reading goes with its count, for the class to open at once, while
-            // the answer stays within its size.
-            let whole = false;
-            if (read && room >= 0) {
-              room -= JSON.stringify(read).length;
-              whole = room >= 0;
-            }
-            classes.push({
-              id: integer(row.id),
-              label: text(row.codigo),
-              ...(read ? { tally: relationalCouncilTallyV3(read.summary) } : {}),
-              ...(whole ? { workspace: read } : {}),
-            });
-          }
-          return {
-            contractVersion: 3,
-            state: 'ready',
-            operation: 'classes',
-            year: request.year,
-            classes,
-          };
+          return readClassesV3(db, request, listedChars);
         });
       let response: unknown;
       try {

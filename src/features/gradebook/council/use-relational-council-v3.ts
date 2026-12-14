@@ -99,6 +99,26 @@ RECORDS_ACCESS_V1.subscribe(() => {
 
 const abortedV3 = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
+/** The classes of a year, each one whole, through the stamp's memory: 'current' when what is on
+ * screen (`remembered`) is still what the database has, 'dropped' when the reading was given up. */
+async function readCouncilClassesV3(year: number, remembered: boolean, signal: AbortSignal) {
+  const read: { answer?: RelationalCouncilResponseV3 } = {};
+  const checked = await readThroughV1<typeof CLASSES_WERE_READ_V3, RelationalCouncilResponseV3>(
+    CLASSES_READ_V3,
+    { year, key: String(year), remembered },
+    () => !signal.aborted,
+    async () => {
+      read.answer = await requestRelationalCouncilV3(
+        { contractVersion: 3, operation: 'classes', year, whole: true },
+        signal,
+      );
+      return read.answer.state === 'ready' ? CLASSES_WERE_READ_V3 : read.answer;
+    },
+  );
+  if (checked === 'dropped' || checked === 'current') return checked;
+  return read.answer ?? ({ contractVersion: 3, state: 'unavailable' } as const);
+}
+
 export function useRelationalCouncilV3() {
   const sharedYear = useGradebookYear();
   const year = sharedYear?.year ?? null;
@@ -302,31 +322,15 @@ export function useRelationalCouncilV3() {
         return false;
       };
       const asked = ++askedV3;
-      const read: { answer?: RelationalCouncilResponseV3 } = {};
       try {
-        const checked = await readThroughV1<
-          typeof CLASSES_WERE_READ_V3,
-          RelationalCouncilResponseV3
-        >(
-          CLASSES_READ_V3,
-          // A list with a class that could not be read is read again, whatever the stamp.
-          { year, key: String(year), remembered: known?.every((item) => item.tally) === true },
-          () => !controller.signal.aborted,
-          async () => {
-            read.answer = await requestRelationalCouncilV3(
-              { contractVersion: 3, operation: 'classes', year, whole: true },
-              controller.signal,
-            );
-            return read.answer.state === 'ready' ? CLASSES_WERE_READ_V3 : read.answer;
-          },
-        );
-        if (checked === 'dropped' || controller.signal.aborted) return;
-        if (checked === 'current') {
+        // A list with a class that could not be read is read again, whatever the stamp.
+        const remembered = known?.every((item) => item.tally) === true;
+        const response = await readCouncilClassesV3(year, remembered, controller.signal);
+        if (response === 'dropped' || controller.signal.aborted) return;
+        if (response === 'current') {
           keepClasses(KNOWN_CLASSES_V3.get(year) ?? []);
           return true;
         }
-        const response = read.answer;
-        if (!response) return failed('unavailable');
         if (response.state === 'not-authorized') {
           loseAccess();
           return false;
