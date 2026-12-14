@@ -6,12 +6,14 @@ import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import type {
   PreviousCouncilClassV1,
+  PreviousCouncilResponseV1,
   PreviousCouncilStudentV1,
 } from '../../../../shared/gradebook-contracts/registrations/previous-council-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { CardPileV1 } from '../shared/card-pile-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
+import { createStampedMemoryV1, readThroughV1 } from '../performance/performance-memory-v1';
 import { requestRegistrationsV1 } from './registrations-client-v1';
 import './registrations-v1.css';
 
@@ -20,6 +22,18 @@ type RosterV1 = {
   readonly classId: number;
   readonly students: readonly PreviousCouncilStudentV1[];
 };
+type ReadyV1 = Extract<PreviousCouncilResponseV1, { state: 'ready' }>;
+/** The classes of each year and the students of each class (year:class), kept in the page's memory
+ * with the gradebook's stamp known before they were read: coming back to Cadastros reads again
+ * only what changed. What this page writes takes what was kept of it away. */
+const KEPT_CLASSES_V1 = createStampedMemoryV1<ReadyV1>();
+const KEPT_STUDENTS_V1 = createStampedMemoryV1<ReadyV1>();
+const studentsKeyV1 = (year: number, classId: number) => `${year}:${classId}`;
+/** Nothing of Cadastros kept any more (tests start from nothing). */
+export function forgetRegistrationsV1(): void {
+  KEPT_CLASSES_V1.forget();
+  KEPT_STUDENTS_V1.forget();
+}
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
 type UnsavedV1 = { readonly studentId: number | null; readonly value: ValueV1 };
@@ -351,33 +365,50 @@ function RegistrationsV1({
   // The class chosen now, for a write that ends after another class was chosen.
   const chosen = useRef(classId);
   chosen.current = classId;
+  // What is on screen now, for a reading to leave it as it is while the data has not changed.
+  const shown = useRef({ classes: false, rosterOf: null as number | null });
+  shown.current = { classes: classes !== null, rosterOf: roster?.classId ?? null };
 
   const load = useCallback(async () => {
     const ticket = ++sequence.current;
-    const list = await requestRegistrationsV1({ contractVersion: 1, operation: 'classes', year });
+    const alive = () => ticket === sequence.current;
+    const list = await readThroughV1<ReadyV1, PreviousCouncilResponseV1>(
+      KEPT_CLASSES_V1,
+      { year, key: String(year), remembered: shown.current.classes },
+      alive,
+      () => requestRegistrationsV1({ contractVersion: 1, operation: 'classes', year }),
+    );
     const read =
-      classId === null
+      classId === null || list === 'dropped'
         ? null
-        : await requestRegistrationsV1({
-            contractVersion: 1,
-            operation: 'students',
-            year,
-            classId,
-          });
-    if (ticket !== sequence.current) return;
-    if (list.state === 'not-authorized' || read?.state === 'not-authorized') {
+        : await readThroughV1<ReadyV1, PreviousCouncilResponseV1>(
+            KEPT_STUDENTS_V1,
+            {
+              year,
+              key: studentsKeyV1(year, classId),
+              remembered: shown.current.rosterOf === classId,
+            },
+            alive,
+            () =>
+              requestRegistrationsV1({ contractVersion: 1, operation: 'students', year, classId }),
+          );
+    if (list === 'dropped' || read === 'dropped' || !alive()) return;
+    const refused = (answer: typeof list | null) =>
+      typeof answer === 'object' && answer?.state === 'not-authorized';
+    if (refused(list) || refused(read)) {
       onAuthorizationLost();
       return;
     }
-    if (list.state !== 'ready' || list.operation !== 'classes') {
+    if (list !== 'current' && (list.state !== 'ready' || list.operation !== 'classes')) {
       setFailure(true);
       return;
     }
     setFailure(false);
-    setClasses(list.classes);
-    if (read?.state === 'ready' && read.operation === 'students')
+    if (list !== 'current') setClasses(list.classes);
+    if (read === null || read === 'current') return;
+    if (read.state === 'ready' && read.operation === 'students')
       setRoster({ classId: read.classId, students: read.students });
-    else if (read) setFailure(true);
+    else setFailure(true);
   }, [year, classId, onAuthorizationLost]);
   useEffect(() => {
     if (isActive) void load();
@@ -391,6 +422,17 @@ function RegistrationsV1({
     setClassId(id);
     setUnsaved(null);
     if (id === null) setRoster(null);
+    // A class read before is on screen at once; the reading that follows checks it.
+    const kept = id === null ? undefined : KEPT_STUDENTS_V1.get(studentsKeyV1(year, id));
+    if (kept?.operation === 'students')
+      setRoster({ classId: kept.classId, students: kept.students });
+  };
+  /** What was kept of a class this page just wrote to is no longer what the database has. */
+  const wrote = (id: number) => {
+    KEPT_CLASSES_V1.drop(String(year));
+    KEPT_STUDENTS_V1.drop(studentsKeyV1(year, id));
+    notifyLiveChangeV1('gradebook');
+    notifyLiveChangeV1('portal');
   };
 
   /** The class's count on its button: what its students say now. */
@@ -437,8 +479,7 @@ function RegistrationsV1({
       if (chosen.current === id) setUnsaved({ studentId, value });
       return;
     }
-    notifyLiveChangeV1('gradebook');
-    notifyLiveChangeV1('portal');
+    wrote(id);
   };
 
   /** The whole class in one write; the class reads again as the server left it. */
@@ -470,8 +511,7 @@ function RegistrationsV1({
     setRoster((current) =>
       current?.classId === id ? { classId: id, students: response.students } : current,
     );
-    notifyLiveChangeV1('gradebook');
-    notifyLiveChangeV1('portal');
+    wrote(id);
   };
 
   /** Every student in one mark; pressed with the whole class already in it, no mark at all (one
