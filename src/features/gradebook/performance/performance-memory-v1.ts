@@ -60,7 +60,9 @@ function createStampedMemoryV1<T>() {
       );
     },
     /** What is kept under the key goes: the server no longer gives that reading. */
-    drop: (key: string): void => void kept.delete(key),
+    drop(key: string): void {
+      kept.delete(key);
+    },
     forget: (): void => kept.clear(),
   };
 }
