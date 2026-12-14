@@ -265,16 +265,26 @@ it('keeps the same summary of the year on screen from a class to another and to 
     await user.click(screen.getByRole('tab', { name: 'Toda escola' }));
     await within(summary).findByText(/Toda a escola · 2 turmas · 21 alunos/u);
     expect(summary.isConnected).toBe(true);
-    expect(screen.queryByRole('tablist', { name: 'Perspectivas de Desempenho' })).toBeNull();
+    // The perspectives stay with the whole school, the overview chosen.
+    const perspectives = screen.getByRole('tablist', { name: 'Perspectivas de Desempenho' });
+    const chosen = () =>
+      within(perspectives)
+        .getAllByRole('tab')
+        .find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent;
+    expect(chosen()).toBe('Visão geral');
 
     await user.click(screen.getByRole('tab', { name: 'TURMA SINTETICA A' }));
     await within(summary).findByText(/· 10 alunos$/u);
     expect(summary.isConnected).toBe(true);
-    expect(screen.getByRole('tablist', { name: 'Perspectivas de Desempenho' })).toBeTruthy();
 
-    // Another perspective of the class has no summary; another period neither.
-    await user.click(screen.getByRole('tab', { name: 'Alunos' }));
+    // Another perspective chosen with the whole school goes back to the class that was open.
+    await user.click(screen.getByRole('tab', { name: 'Toda escola' }));
+    await user.click(within(perspectives).getByRole('tab', { name: 'Alunos' }));
     expect(screen.queryByRole('region', { name: 'Resumo do ano letivo' })).toBeNull();
+    expect(chosen()).toBe('Alunos');
+    expect(
+      screen.getByRole('tab', { name: 'TURMA SINTETICA A' }).getAttribute('aria-selected'),
+    ).toBe('true');
   } finally {
     forgetStudentRecordsV1();
     forgetPerformanceV1();

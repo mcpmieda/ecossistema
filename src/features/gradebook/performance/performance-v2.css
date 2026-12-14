@@ -938,12 +938,6 @@
   box-shadow: none;
 }
 
-/* The year's summary of the whole school, with no perspectives' tabs over it: as far under the
-   classes as a class's is under those tabs. */
-.performance-workspace:not([data-control]) .performance-year[data-school] {
-  padding-top: 0.5rem;
-}
-
 /* "Toda escola", after the classes (the year chosen): a little apart, its words whole. */
 .performance-workspace .school-class-tabs .tabs__tab.school-class-tabs__all {
   margin-left: 0.35rem;
