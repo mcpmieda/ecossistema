@@ -1457,3 +1457,23 @@ turmas a cada volta.
 - A releitura silenciosa não segura mais os botões de imprimir.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-079 - Cadastros e Configurações: reler só o que mudou
+
+**Data:** 14/12/2026. **Origem:** "sim" do responsável, na conversa de 14/12/2026, a levar a
+memória com carimbo (BN-DEC-075) a Cadastros e Configurações.
+
+**Antes:** Cadastros relia a lista de turmas e a turma aberta a cada entrada na área e a cada volta
+à janela; em Configurações, os quatro blocos (nomes das avaliações, limite do Conselho, limite do
+regimento e regra do Conselho anterior) pediam cada um a mesma leitura das definições do ano.
+
+**Decisão.**
+- **Cadastros:** as turmas e os alunos de cada turma ficam na memória da página com o carimbo do
+  Banco conhecido antes da leitura. Voltar à área relê só o que mudou, e uma turma já lida aparece
+  na hora ao ser escolhida. O que a própria tela grava tira da memória o que estava guardado
+  daquela turma e da lista.
+- **Configurações:** quem pede ao mesmo tempo recebe uma leitura só, guardada com o carimbo e
+  refeita quando o dado muda ou quando este navegador gravou alguma coisa. A gravação continua
+  conferindo a versão no servidor.
+
+**Contrato:** nenhum alterado. Sem migration.
