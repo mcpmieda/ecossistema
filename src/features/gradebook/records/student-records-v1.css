@@ -63,7 +63,15 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.4rem 0.5rem;
+}
+/* The report card's choices low and small, on a phone too, as the print buttons beside the list:
+   the report cards keep the room. */
+.records-report .toggle-button {
+  height: 1.6rem;
+  min-height: 0;
+  padding-inline: 0.6rem;
+  font-size: 0.75rem;
 }
 /* The Ficha's choice over it: the day it is dated with, at the sheet's right edge (the same width
    and side room as the pile under it). */
