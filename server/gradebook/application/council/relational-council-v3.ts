@@ -470,7 +470,12 @@ async function recordStudentV3(
   return ready(db, request);
 }
 
-export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1, actorId: string) {
+export function createRelationalCouncilV3(
+  database: GradebookPostgresWritePortV1,
+  actorId: string,
+  /** The students the classes of a year may bring whole in one answer. */
+  listedStudents: number = RELATIONAL_COUNCIL_LIMITS_V3.listedStudents,
+) {
   return {
     async execute(input: unknown): Promise<RelationalCouncilResponseV3> {
       const parsed = relationalCouncilRequestSchemaV3.safeParse(input);
@@ -499,6 +504,7 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
           // A year with more classes than one reading covers is refused whole, never cut short.
           if (rows.length > limit) return fail('scope-too-large');
           const classes = [];
+          let listed = 0;
           for (const row of rows) {
             // The tally is the class's own reading, so it can never disagree with its workspace.
             // A class whose reading failed, in whatever way, goes without one and is shown as
@@ -507,12 +513,16 @@ export function createRelationalCouncilV3(database: GradebookPostgresWritePortV1
             const workspace = await readWorkspace(db, request.year, integer(row.id)).catch(
               () => 'unavailable' as const,
             );
+            const read = typeof workspace === 'string' ? null : workspace;
+            // Asked for, the reading goes with its count, for the class to open at once, while
+            // the answer stays within its size.
+            if (read) listed += read.students.length;
+            const whole = request.whole === true && read !== null && listed <= listedStudents;
             classes.push({
               id: integer(row.id),
               label: text(row.codigo),
-              ...(typeof workspace === 'string'
-                ? {}
-                : { tally: relationalCouncilTallyV3(workspace.summary) }),
+              ...(read ? { tally: relationalCouncilTallyV3(read.summary) } : {}),
+              ...(whole ? { workspace: read } : {}),
             });
           }
           return {

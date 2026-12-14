@@ -154,6 +154,9 @@ describe('relational Council V3 contract', () => {
   it('reads the classes of a year whole and one workspace', () => {
     const list = { contractVersion: 3, operation: 'classes', year: 2026 };
     expect(accepts(list)).toBe(true);
+    // Each class whole is asked for by name, and only so.
+    expect(accepts({ ...list, whole: true })).toBe(true);
+    expect(accepts({ ...list, whole: false })).toBe(false);
     expect(accepts({ ...list, classId: 1 })).toBe(false);
     expect(accepts({ ...open, operation: 'workspace' })).toBe(true);
     expect(accepts({ contractVersion: 3, operation: 'workspace', year: 2026 })).toBe(false);
@@ -388,6 +391,22 @@ describe('relational Council V3 contract', () => {
     expect(matches(read, ready)).toBe(true);
     expect(matches({ ...read, classId: 2 }, ready)).toBe(false);
     expect(matches({ ...read, year: 2025 }, ready)).toBe(false);
+    // A class of the list may come whole, and then it is that class, of that year.
+    const [item] = classes.classes;
+    const whole = (id: number, value: unknown) => ({
+      ...classes,
+      classes: [
+        {
+          ...item,
+          id,
+          tally: { approved: 0, rejected: 0, pending: 0, forInformation: 0 },
+          workspace: value,
+        },
+      ],
+    });
+    expect(matches(list, whole(1, workspace))).toBe(true);
+    expect(matches(list, whole(2, workspace))).toBe(false);
+    expect(matches(list, whole(1, { ...workspace, context: { year: 2025 } }))).toBe(false);
     // The answer to opening says so: a plain reading does not stand for it.
     expect(matches(open, ready)).toBe(false);
     expect(matches(open, { ...ready, operation: 'open' })).toBe(true);

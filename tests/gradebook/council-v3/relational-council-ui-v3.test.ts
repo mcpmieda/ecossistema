@@ -719,10 +719,10 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]);
   }, 15_000);
 
-  it('asks for the classes once on entering the tab, with no flag, and then only for the class', async () => {
+  it('asks for the classes once on entering the tab, whole, and then only for the class', async () => {
     await openJourney();
     expect(requests).toEqual([
-      { contractVersion: 3, operation: 'classes', year },
+      { contractVersion: 3, operation: 'classes', year, whole: true },
       { contractVersion: 3, operation: 'workspace', year, classId: 10 },
     ]);
   }, 15_000);
@@ -1199,7 +1199,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.textContent).toContain(student.name);
     // The class was read once the classes said it is still one of them.
     expect(requests).toEqual([
-      { contractVersion: 3, operation: 'classes', year },
+      { contractVersion: 3, operation: 'classes', year, whole: true },
       { contractVersion: 3, operation: 'workspace', year, classId: 10 },
     ]);
   }, 15_000);
@@ -1243,7 +1243,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     // The other year was asked only for its classes.
     expect(requests.filter((request) => request.year === year - 1)).toEqual([
-      { contractVersion: 3, operation: 'classes', year: year - 1 },
+      { contractVersion: 3, operation: 'classes', year: year - 1, whole: true },
     ]);
   }, 15_000);
 });

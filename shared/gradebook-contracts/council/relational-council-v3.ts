@@ -7,6 +7,9 @@ export const RELATIONAL_COUNCIL_LIMITS_V3 = Object.freeze({
   classes: 100,
   students: 150,
   offers: 40,
+  /** The students the classes of a year may bring whole in one answer (some 7 kB each): past it
+   * the classes after come with their count alone and are read when chosen. */
+  listedStudents: 300,
 });
 
 const id = z.number().int().min(1).max(2_147_483_647);
@@ -35,8 +38,17 @@ const classCommandV3 = <T extends string>(operation: T) =>
     .object({ contractVersion: z.literal(3), operation: z.literal(operation), year, classId: id })
     .strict();
 export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation', [
-  // Every class of the year, each with where it stands: one whole reading for each class.
-  z.object({ contractVersion: z.literal(3), operation: z.literal('classes'), year }).strict(),
+  // Every class of the year, each with where it stands: one whole reading for each class. With
+  // `whole`, each class comes with that reading too, for it to open at once (asked for by the
+  // screen that keeps them; a page loaded before it knew of them goes on getting the counts alone).
+  z
+    .object({
+      contractVersion: z.literal(3),
+      operation: z.literal('classes'),
+      year,
+      whole: z.literal(true).optional(),
+    })
+    .strict(),
   classCommandV3('workspace'),
   // The meeting of a class opens (the Centro opens each class its vote shows, BN-DEC-066); nothing
   // is recorded before it opens.
@@ -249,8 +261,9 @@ export const relationalCouncilResponseSchemaV3 = z.union([
       operation: z.literal('classes'),
       year,
       classes: z
-        // `tally` is absent only when the class could not be read.
-        .array(reference.extend({ tally: tally.optional() }))
+        // `tally` is absent only when the class could not be read. `workspace` is the class whole,
+        // as its own reading gives it, when asked for; absent past `listedStudents`.
+        .array(reference.extend({ tally: tally.optional(), workspace: workspace.optional() }))
         .max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
     })
     .strict(),
@@ -274,7 +287,16 @@ export function relationalCouncilResponseMatchesV3(
   if (response.state !== 'ready') return true;
   if (response.operation !== request.operation) return false;
   if (request.operation === 'classes')
-    return response.operation === 'classes' && response.year === request.year;
+    return (
+      response.operation === 'classes' &&
+      response.year === request.year &&
+      response.classes.every(
+        (item) =>
+          !item.workspace ||
+          (item.workspace.context.year === request.year &&
+            item.workspace.classGroup.id === item.id),
+      )
+    );
   return (
     response.operation !== 'classes' &&
     response.workspace.context.year === request.year &&
