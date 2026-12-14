@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRelationalCouncilV3 } from '../../../src/features/gradebook/council/use-relational-council-v3';
 import { requestRelationalCouncilV3 } from '../../../src/features/gradebook/council/relational-council-client-v3';
 import { LiveRefreshScopeV1 } from '../../../src/shared/live-data/live-refresh-scope-v1';
+import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import { mockSecureJitterV1 } from '../../live-data/secure-jitter-fixture';
 
 // The hook keeps the classes of each year while its module lives: every test reads a year of its own.
@@ -122,8 +123,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+/** The stamp of the Banco's data as the server tells it; returns how often it was asked for. */
+function stamped(stamp: { value: string }) {
+  const fetcher = vi.fn(async () =>
+    Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp.value }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  return () => fetcher.mock.calls.length;
+}
 
 describe('relational Council V3 hook: coming back to the tab', () => {
   it('reads the classes again quietly, and not more often than every 30 s', async () => {
@@ -156,6 +166,123 @@ describe('relational Council V3 hook: coming back to the tab', () => {
     await advance(1_000);
     await comeBack(hook);
     expect(asked()).toEqual(['classes', 'classes', 'classes']);
+  });
+
+  it('checks only the stamp on coming back, and reads the classes again when the data changed', async () => {
+    const stamp = { value: '7' };
+    const stamps = stamped(stamp);
+    answering({ classes: () => catalog(10) });
+    const hook = await enter();
+    expect(asked()).toEqual(['classes']);
+    // The same data: the classes on screen are what the database has.
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes']);
+    expect(stamps()).toBe(2);
+    expect(hook.result.current.busy).toEqual(IDLE);
+    expect(hook.result.current.stale).toBe(false);
+    // A check is not a reading: the next return checks again, however soon.
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes']);
+    expect(stamps()).toBe(3);
+    // A grade imported meanwhile, by whoever: the stamp is another.
+    stamp.value = '8';
+    answering({ classes: () => catalog(10, 11) });
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes', 'classes']);
+    expect(hook.result.current.classes.map((item) => item.id)).toEqual([10, 11]);
+  });
+
+  it('enters again with the classes it had, the open one too, reading only the stamp', async () => {
+    stamped({ value: '7' });
+    answering({ classes: () => catalog(10), workspace: () => read(10) });
+    const first = await enter();
+    await choose(first, 10);
+    first.unmount();
+    send.mockClear();
+    const hook = await enter();
+    expect(hook.result.current.classes.map((item) => item.id)).toEqual([10]);
+    expect(hook.result.current.busy).toEqual(IDLE);
+    expect(hook.result.current.failure).toBeNull();
+    // The class open before is read again, as ever; the classes are not.
+    expect(asked()).toEqual(['workspace']);
+    expect(hook.result.current.workspace?.classGroup.id).toBe(10);
+  });
+
+  it('reads again classes that came with one it could not read, whatever the stamp', async () => {
+    stamped({ value: '7' });
+    answering({
+      classes: () => ({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'classes',
+        year,
+        classes: [
+          { id: 10, label: '6A', tally: tally(1) },
+          { id: 11, label: '6B' },
+        ],
+      }),
+    });
+    const hook = await enter();
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes', 'classes']);
+  });
+
+  it('does not keep as current classes whose open one was read with another count', async () => {
+    const stamp = { value: '7' };
+    stamped(stamp);
+    answering({ classes: () => catalog(10, 11), workspace: (request) => read(classId(request)) });
+    const hook = await enter();
+    await choose(hook, 10);
+    // Somebody else changed the open class: the classes read again bring another count for it.
+    stamp.value = '8';
+    answering({
+      classes: () => ({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'classes',
+        year,
+        classes: [
+          { id: 10, label: '6A', tally: tally(3) },
+          { id: 11, label: '6B', tally: tally(1) },
+        ],
+      }),
+      workspace: (request) => read(classId(request)),
+    });
+    await advance(30_000);
+    await comeBack(hook);
+    send.mockClear();
+    // The same stamp from now on, and still the classes are read again at the next return.
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toContain('classes');
+  });
+
+  it('reads the classes again after this browser changed the Banco, whatever the stamp', async () => {
+    stamped({ value: '7' });
+    answering({ classes: () => catalog(10) });
+    const hook = await enter();
+    // A decision just recorded: the stamp only tells it seconds later.
+    notifyLiveChangeV1('gradebook');
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes', 'classes']);
+    // Read after the change: the next check needs only the stamp.
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes', 'classes']);
+  });
+
+  it('reads the classes again when the stamp cannot be read', async () => {
+    const stamp = { value: '7' };
+    stamped(stamp);
+    answering({ classes: () => catalog(10) });
+    const hook = await enter();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    await advance(30_000);
+    await comeBack(hook);
+    expect(asked()).toEqual(['classes', 'classes']);
   });
 
   it('does not read again while the tab only stays hidden or stays shown', async () => {
