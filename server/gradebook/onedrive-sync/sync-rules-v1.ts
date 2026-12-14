@@ -295,6 +295,30 @@ export type ReadResultV1 = {
   readonly cleared?: boolean;
 };
 
+/**
+ * A read of a file out of its folder ended: its findings cleared, or still to clear a while after
+ * any read that did not clear them, longer each time (a reader that never answers with the clear
+ * does not run in a loop).
+ */
+function finishRemovedV1(
+  finished: SyncFileV1,
+  file: SyncFileV1,
+  result: ReadResultV1,
+  now: number,
+): SyncFileV1 {
+  const clearing = file.auditClear === true && !result.cleared;
+  const tries = clearing ? file.attempts + 1 : 0;
+  const delay = RETRY_DELAYS_MS_V1[Math.min(Math.max(tries, 1), RETRY_DELAYS_MS_V1.length) - 1]!;
+  return {
+    ...finished,
+    attempts: tries,
+    ...(result.cleared ? { auditClear: false } : {}),
+    state: 'idle',
+    dirty: false,
+    dueAt: clearing ? now + delay : null,
+  };
+}
+
 /** Applies a finished read. Returns null when the lease is stale (another read owns the file). */
 export function finishReadingV1(
   file: SyncFileV1,
@@ -331,21 +355,7 @@ export function finishReadingV1(
     ...(result.workbook ? { workbook: result.workbook } : {}),
     ...(result.heldStudents === undefined ? {} : { heldStudents: result.heldStudents }),
   };
-  if (file.removed) {
-    // Its findings cleared, or still to clear: a while after any read that did not clear them,
-    // longer each time (a reader that never answers with the clear does not run in a loop).
-    const clearing = file.auditClear === true && !result.cleared;
-    const tries = clearing ? file.attempts + 1 : 0;
-    const delay = RETRY_DELAYS_MS_V1[Math.min(Math.max(tries, 1), RETRY_DELAYS_MS_V1.length) - 1]!;
-    return {
-      ...finished,
-      attempts: tries,
-      ...(result.cleared ? { auditClear: false } : {}),
-      state: 'idle',
-      dirty: false,
-      dueAt: clearing ? now + delay : null,
-    };
-  }
+  if (file.removed) return finishRemovedV1(finished, file, result, now);
   // Saved again while it was read: read again right away.
   if (file.dirty) return { ...finished, state: 'pending', dirty: false, dueAt: now };
   if (transient) {
