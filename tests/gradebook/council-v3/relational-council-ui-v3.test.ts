@@ -175,6 +175,8 @@ let host: HTMLDivElement;
 let root: Root | null;
 let current = workspace();
 let listed: ListedClass[];
+/** The class of the journey as the classes bring it whole, when they do. */
+let brought: RelationalCouncilWorkspaceV3 | null;
 let years: number[];
 // Each one holds its reading until released; the failure flags refuse it.
 let classesGate: Promise<void> | null;
@@ -228,7 +230,12 @@ async function council(body: Record<string, unknown>) {
       classes: listed.map((item) => {
         const journey = item.id === current.classGroup.id;
         const tally = journey ? relationalCouncilTallyV3(current.summary) : item.tally;
-        return { id: item.id, label: item.label, ...(tally ? { tally } : {}) };
+        return {
+          id: item.id,
+          label: item.label,
+          ...(tally ? { tally } : {}),
+          ...(journey && brought && body.whole === true ? { workspace: brought } : {}),
+        };
       }),
     });
   }
@@ -363,6 +370,7 @@ beforeEach(() => {
   years = [year];
   current = workspace();
   listed = [{ id: 10, label: '6A' }];
+  brought = null;
   classesGate = null;
   workspaceGate = null;
   classesFail = false;
@@ -796,6 +804,27 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await openClass('6A');
     await waitFor(() => sent('open').length === 2);
     await waitFor(() => current.session.state === 'open');
+  }, 15_000);
+
+  it('takes the groups of a class shown at once from its own reading, when it arrives', async () => {
+    // The classes brought the class as it was read with them: the student still to be decided.
+    const before = cased(1, 'ALUNO DECIDIDO DEPOIS', 'eligible');
+    const decided = { ...before, decision: { code: 1 } as const };
+    brought = workspace([before], 'open');
+    current = workspace([decided], 'open');
+    const gate = deferred();
+    workspaceGate = gate.promise;
+    await mount();
+    await openClass('6A');
+    // On screen at once, from what the classes brought.
+    await waitFor(() => board().length > 0);
+    expect(board()[0]).toMatchObject({ title: 'A deliberar', count: '1' });
+    gate.resolve();
+    await waitFor(() => board()[0]?.count === '0');
+    expect(board()).toEqual([
+      { title: 'A deliberar', count: '0', cards: [] },
+      { title: 'Decididos', count: '1', cards: [`${decided.name}Aprovado pelo Conselho`] },
+    ]);
   }, 15_000);
 
   it('shows an open meeting with nobody pending as concluded, with what the Conselho decided', async () => {

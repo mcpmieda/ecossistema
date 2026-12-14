@@ -7,9 +7,10 @@ export const RELATIONAL_COUNCIL_LIMITS_V3 = Object.freeze({
   classes: 100,
   students: 150,
   offers: 40,
-  /** The students the classes of a year may bring whole in one answer (some 7 kB each): past it
-   * the classes after come with their count alone and are read when chosen. */
-  listedStudents: 300,
+  /** The characters the classes of a year may bring whole in one answer (the screen refuses an
+   * answer of 4,000,000): past it the classes after come with their count alone and are read when
+   * chosen. */
+  listedChars: 2_500_000,
 });
 
 const id = z.number().int().min(1).max(2_147_483_647);
@@ -262,7 +263,7 @@ export const relationalCouncilResponseSchemaV3 = z.union([
       year,
       classes: z
         // `tally` is absent only when the class could not be read. `workspace` is the class whole,
-        // as its own reading gives it, when asked for; absent past `listedStudents`.
+        // as its own reading gives it, when asked for; absent past `listedChars`.
         .array(reference.extend({ tally: tally.optional(), workspace: workspace.optional() }))
         .max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
     })

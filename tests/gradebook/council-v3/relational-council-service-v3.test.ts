@@ -651,8 +651,9 @@ describe('relational Council V3 lifecycle', () => {
   });
 
   it('sends the classes whole while the answer stays within its size, the others with their count', async () => {
-    // Room for the one student of the 6A, not for the three of the 6B after it.
-    const response = await createRelationalCouncilV3(database, ACTOR, 1).execute({
+    // Room for the 6A and not a character more: the classes after it come with their count.
+    const room = JSON.stringify(await readWorkspace(10)).length;
+    const response = await createRelationalCouncilV3(database, ACTOR, room).execute({
       ...CLASSES,
       whole: true,
     });
@@ -667,6 +668,13 @@ describe('relational Council V3 lifecycle', () => {
     if (response.state !== 'ready' || response.operation !== 'classes')
       throw new Error('classes-missing');
     expect(response.classes.map((item) => 'workspace' in item)).toEqual([true, false, false]);
+    // One character short, and not even the first class comes whole.
+    expect(
+      await createRelationalCouncilV3(database, ACTOR, room - 1).execute({
+        ...CLASSES,
+        whole: true,
+      }),
+    ).not.toMatchObject({ classes: [{ workspace: {} }, {}, {}] });
   });
 
   it('refuses a year with more classes than one reading covers, instead of cutting it short', async () => {

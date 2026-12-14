@@ -473,8 +473,8 @@ async function recordStudentV3(
 export function createRelationalCouncilV3(
   database: GradebookPostgresWritePortV1,
   actorId: string,
-  /** The students the classes of a year may bring whole in one answer. */
-  listedStudents: number = RELATIONAL_COUNCIL_LIMITS_V3.listedStudents,
+  /** The characters the classes of a year may bring whole in one answer. */
+  listedChars: number = RELATIONAL_COUNCIL_LIMITS_V3.listedChars,
 ) {
   return {
     async execute(input: unknown): Promise<RelationalCouncilResponseV3> {
@@ -504,7 +504,8 @@ export function createRelationalCouncilV3(
           // A year with more classes than one reading covers is refused whole, never cut short.
           if (rows.length > limit) return fail('scope-too-large');
           const classes = [];
-          let listed = 0;
+          // The room left for classes sent whole; none unless they were asked for.
+          let room = request.whole === true ? listedChars : -1;
           for (const row of rows) {
             // The tally is the class's own reading, so it can never disagree with its workspace.
             // A class whose reading failed, in whatever way, goes without one and is shown as
@@ -516,8 +517,11 @@ export function createRelationalCouncilV3(
             const read = typeof workspace === 'string' ? null : workspace;
             // Asked for, the reading goes with its count, for the class to open at once, while
             // the answer stays within its size.
-            if (read) listed += read.students.length;
-            const whole = request.whole === true && read !== null && listed <= listedStudents;
+            let whole = false;
+            if (read && room >= 0) {
+              room -= JSON.stringify(read).length;
+              whole = room >= 0;
+            }
             classes.push({
               id: integer(row.id),
               label: text(row.codigo),

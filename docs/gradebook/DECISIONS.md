@@ -1414,13 +1414,17 @@ cada turma era lida de novo ao ser escolhida pela primeira vez.
   Sem a marca, a resposta é a de antes: uma página aberta antes da publicação continua funcionando
   (o contrato antigo recusa campo que não conhece).
 - A tela guarda essas leituras na memória da página: a turma em que a pessoa estava reabre junto
-  com a lista, sem leitura própria, e qualquer turma abre na hora ao ser escolhida, sendo relida em
-  seguida sem nada na tela dizer isso (BN-DEC-076 continua valendo para a turma aberta).
-- A turma escolhida fica com a leitura dela mesma; e, se este navegador mudou o Banco enquanto a
-  lista era lida, o que já estava guardado não é trocado e a turma reaberta é relida.
-- **Teto de tamanho:** as turmas vêm inteiras enquanto a soma dos alunos enviados não passa de 300
-  (`listedStudents`, cerca de 7 kB por aluno); as seguintes vêm só com a contagem e são lidas ao
-  serem escolhidas, como antes.
+  com a lista, e qualquer turma abre na hora ao ser escolhida. Nos dois casos a turma é relida em
+  seguida, sem nada na tela dizer isso (BN-DEC-076), e a fila toma os grupos dessa leitura quando
+  ela chega.
+- O que veio com a lista nunca troca uma leitura mais nova: a turma escolhida fica com a leitura
+  dela mesma, e uma turma pedida por si só (leitura própria ou gravação) depois de a lista ter
+  sido pedida fica com o que tem.
+- **Teto de tamanho:** as turmas vêm inteiras enquanto a soma do que é enviado não passa de
+  2.500.000 caracteres (`listedChars`; a tela recusa respostas de 4.000.000); as seguintes vêm só
+  com a contagem e são lidas ao serem escolhidas, como antes.
+- A memória do Conselho (turmas, leituras e o carimbo da lista) é apagada quando o servidor recusa
+  uma leitura, do Conselho ou da Ficha.
 
 **Divergência registrada:** a proposta aceita descrevia ler turma a turma no navegador, com a turma
 lembrada aparecendo antes da lista e as outras entrando aos poucos. Não foi feito assim: a tela do
@@ -1429,4 +1433,4 @@ percorre as turmas), e turmas entrando aos poucos empurrariam o que já está na
 de abertura imediata veio num pedido só, sem mudar o que a tela mostra durante a leitura.
 
 **Contrato alterado:** `relational-council-v3` — `whole` (opcional) no pedido de `classes`,
-`classes[].workspace` (opcional) na resposta e `listedStudents` nos limites. Sem migration.
+`classes[].workspace` (opcional) na resposta e `listedChars` nos limites. Sem migration.
