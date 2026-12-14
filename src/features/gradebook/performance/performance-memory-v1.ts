@@ -1,6 +1,7 @@
 import type { PerformanceAnalyticsV6 } from '../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import type { PerformanceDashboardV5 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import {
+  RECORDS_ACCESS_V1,
   freshV1,
   knownStampV1,
   readStampV1,
@@ -58,6 +59,8 @@ function createStampedMemoryV1<T>() {
         freshV1(entry.before.stamp, stamp)
       );
     },
+    /** What is kept under the key goes: the server no longer gives that reading. */
+    drop: (key: string): void => void kept.delete(key),
     forget: (): void => kept.clear(),
   };
 }
@@ -71,7 +74,8 @@ const isReadyV1 = <Ready extends ReadyV1>(response: {
 /**
  * A reading through the page's memory. With `remembered` (what the memory has is already on
  * screen) nothing is read while it is still current: the answer is 'current'. Otherwise the
- * reading is made, and kept when it comes ready. 'dropped' when `alive` says, at any step, that
+ * reading is made, and kept when it comes ready; an answer that is not ready, unless the server
+ * was only unavailable, takes what was kept away. 'dropped' when `alive` says, at any step, that
  * the reading is no longer wanted.
  */
 export async function readThroughV1<
@@ -87,14 +91,16 @@ export async function readThroughV1<
   alive: () => boolean,
   read: () => Promise<Ready | Failure>,
 ): Promise<Ready | Failure | 'current' | 'dropped'> {
-  if (remembered && (await memory.current(year, key))) return 'current';
+  const current = remembered && (await memory.current(year, key));
   if (!alive()) return 'dropped';
+  if (current) return 'current';
   const known = beforeReadingV1(year);
   const before = known instanceof Promise ? await known : known;
   if (!alive()) return 'dropped';
   const response = await read();
   if (!alive()) return 'dropped';
   if (isReadyV1<Ready>(response)) memory.keep(key, before, response);
+  else if (response.state !== 'unavailable') memory.drop(key);
   return response;
 }
 
@@ -105,3 +111,7 @@ export function forgetPerformanceV1(): void {
   DASHBOARDS_V1.forget();
   ANALYTICS_V1.forget();
 }
+// The Ficha's route refusing a reading (the stamp included) is the same access lost.
+RECORDS_ACCESS_V1.subscribe(() => {
+  if (RECORDS_ACCESS_V1.refused()) forgetPerformanceV1();
+});

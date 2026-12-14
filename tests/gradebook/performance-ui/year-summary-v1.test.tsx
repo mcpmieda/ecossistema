@@ -181,8 +181,14 @@ describe('YearSummaryV1', () => {
     // A decision of the Conselho just recorded: the stamp only tells it seconds later.
     notifyLiveChangeV1('gradebook', { broadcast: false });
     render(<YearSummaryV1 heading="Resumo do ano letivo" scope="8" year={2026} classIds={[8]} />);
+    // What the memory had stays on screen, whole, while the class is read again.
+    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
     await waitFor(() => expect(asked(fetcher, 'roster')).toBe(2));
     await waitFor(() => expect(screen.getByText('1 de 2 alunos')).toBeTruthy());
+    // Another change with the summary on screen: read again when the person comes back.
+    notifyLiveChangeV1('gradebook', { broadcast: false });
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(asked(fetcher, 'roster')).toBe(3), { timeout: 4_000 });
   });
 
   it('opens the whole school with its numbers once its classes were read ahead', async () => {

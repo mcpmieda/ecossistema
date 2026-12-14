@@ -159,12 +159,13 @@ function keptOfV1(roster: StudentRecordsRosterV1 | undefined): KeptV1 | undefine
   return kept;
 }
 /** What the page's memory keeps of a class (the rosters the Ficha and the Boletim list too): a
- * class asked for again shows what it had at once, checked against the stamp. What was read before
- * a change this browser made is as good as not read. */
-function keptV1(year: number, classId: number) {
-  const roster = keptRosterV1(year, classId);
-  return trustedV1(roster) ? keptOfV1(roster) : undefined;
-}
+ * class asked for again shows what it had at once, checked against the stamp. */
+const keptV1 = (year: number, classId: number) => keptOfV1(keptRosterV1(year, classId));
+/** Whether what is kept of a class was read after the last change this browser made to the Banco;
+ * what was not stays on screen and is read again at the next check. */
+const trustedClassV1 = (year: number, classId: number) => trustedV1(keptRosterV1(year, classId));
+/** The count of changes no reading matches: the next check reads every class again. */
+const UNTRUSTED_V1 = -1;
 
 /** One class's situations; `again` asks for a reading of its own, from now. */
 const readClassV1 = (year: number, classId: number, again = false): Promise<KeptV1 | null> =>
@@ -180,7 +181,7 @@ const readClassV1 = (year: number, classId: number, again = false): Promise<Kept
 export function prefetchYearSituationsV1(year: number, classIds: readonly number[]): () => void {
   let stopped = false;
   void readTogetherV1(
-    classIds.filter((id) => !keptV1(year, id)),
+    classIds.filter((id) => !trustedClassV1(year, id)),
     ROSTERS_TOGETHER_V1,
     (classId) => readClassV1(year, classId),
     () => stopped,
@@ -300,13 +301,17 @@ export function useYearSituationsV1(
     const queue = classes.filter((id) => !seeded.has(id));
     setReading({ scope, read: seeded, waiting: queue.length, failed: 0 });
     seen.current = oldest;
-    seenChanges.current = recordsChangesV1();
+    seenChanges.current = [...seeded.keys()].every((id) => trustedClassV1(readYear, id))
+      ? recordsChangesV1()
+      : UNTRUSTED_V1;
     const next = async (): Promise<void> => {
       const classId = queue.shift();
       if (classId === undefined) return;
       const kept = await readClassV1(readYear, classId, onlyNow);
       if (stopped) return;
       if (kept) seen.current = olderV1(seen.current, kept.stamp);
+      // A reading on its way since before a change this browser made is not of now.
+      if (kept && !trustedClassV1(readYear, classId)) seenChanges.current = UNTRUSTED_V1;
       setReading((current) =>
         current.scope === scope
           ? {

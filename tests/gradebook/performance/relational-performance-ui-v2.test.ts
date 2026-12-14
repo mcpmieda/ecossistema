@@ -1295,14 +1295,14 @@ describe('readings kept in the memory of the page', () => {
     await settle();
     expect(calls('dashboard', 10)).toBe(1);
 
-    // With other data, the class on screen is read again.
+    // With other data, a class seen before is read again behind what the memory shows.
     data.stamp = '2';
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10_500));
-    });
-    await windowReturns();
+    await select('Turma', '20');
+    expect(host.querySelector('[data-held]')).toBeNull();
+    await waitFor(() => calls('dashboard', 20) === 2);
+    await select('Turma', '10');
     await waitFor(() => calls('dashboard', 10) === 2);
-  }, 40_000);
+  });
 
   it('keeps no reading while the stamp is unknown: every class is read as before', async () => {
     // The synthetic server of the other tests answers no stamp.
@@ -1321,8 +1321,22 @@ describe('readings kept in the memory of the page', () => {
     });
     await loadedAnalytics();
     await select('Turma', '20');
-    await waitFor(() => calls('analytics', 20) === 1);
+    await waitFor(() => calls('analytics', 20) === 1 && host.querySelector('[data-held]') === null);
+    // Back to the first class: nothing comes from memory, its numbers wait for the reading.
+    const original20 = mock.getMockImplementation()!;
+    let release = () => {};
+    mock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'analytics' && body.classId === 10)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      return original20(url, init);
+    });
     await select('Turma', '10');
-    await waitFor(() => calls('analytics', 10) === 2);
+    await waitFor(() => calls('analytics', 10) === 2 || host.querySelector('[data-held]') !== null);
+    expect(host.querySelector('[data-held]')).not.toBeNull();
+    await act(async () => release());
+    await waitFor(() => calls('analytics', 10) === 2 && host.querySelector('[data-held]') === null);
   });
 });

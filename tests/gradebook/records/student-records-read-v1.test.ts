@@ -4,8 +4,10 @@ import {
   forgetStudentRecordsV1,
   keptRosterV1,
   keptSheetsV1,
+  knownStampV1,
   readRosterV1,
   readSheetsV1,
+  readStampV1,
 } from '../../../src/features/gradebook/records/student-records-read-v1';
 
 // Cenário: o que a Ficha lê fica só na memória da página. Uma leitura pedida de novo espera a que
@@ -76,6 +78,23 @@ it('keeps nothing of a reading that arrives after the memory was forgotten', asy
   answer('late');
   await reading;
   expect(store.get('a')).toBeUndefined();
+});
+
+it('gives up a stamp that never answers, so that what waits for it goes on', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const stamp = readStampV1(2026);
+    await vi.advanceTimersByTimeAsync(3_100);
+    await expect(stamp).resolves.toBeNull();
+    // Told nothing: a reading asked for now is not kept with it.
+    expect(knownStampV1(2026)).toBe('0');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('keeps the roster the sheets carry, and forgets everything once the server refuses', async () => {

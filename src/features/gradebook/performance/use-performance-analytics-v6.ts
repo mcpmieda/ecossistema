@@ -74,10 +74,13 @@ export function usePerformanceAnalyticsV6(
         return true;
       }
       if (result.state === 'not-authorized') {
-        setSnapshot(null);
         forgetPerformanceV1();
         clearAuthorization?.();
       }
+      // What the memory showed goes with a reading the server no longer gives; a server only
+      // unavailable leaves it on screen.
+      if (result.state === 'not-authorized' || (kept && result.state !== 'unavailable'))
+        setSnapshot(null);
       setStatus({ key, busy: false, failure: result.state });
       return false;
     } catch {

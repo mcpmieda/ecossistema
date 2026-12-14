@@ -10,6 +10,7 @@ import {
   type StudentRecordsRosterResponseV1,
   type StudentRecordsRosterV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
+import { healthDeadlineV1 } from '../../../../shared/health-io-v1';
 import { createKeptReadsV1, readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
 import { subscribeLiveChangesV1 } from '../../../shared/live-data/live-refresh-v1';
 import { withPerformanceReadDeadlineV1 } from '../performance/performance-read-deadline-v1';
@@ -130,12 +131,18 @@ const KNOWN_STAMPS_V1 = new Map<number, string>();
 /** The last stamp read for the year: a reading asked for from now on is at least as new as it.
  * Null while none was read; "0" when the last answer told nothing (no counts, or it failed). */
 export const knownStampV1 = (year: number) => KNOWN_STAMPS_V1.get(year) ?? null;
+/** The stamp answers in a tenth of a second; past this it tells nothing, so that what waits for it
+ * (a reading to be kept, a check, a print) goes on without it. */
+const STAMP_DEADLINE_MS_V1 = 3_000;
 /** The stamp of the data the Ficha reads, now; null when it could not be read. Whoever asks while
  * it is on its way gets the same answer. */
 export function readStampV1(year: number): Promise<string | null> {
   const asked = STAMPS_V1.get(year);
   if (asked) return asked;
-  const reading = postV1({ contractVersion: 1, year, operation: 'stamp' })
+  const reading = healthDeadlineV1(
+    (signal) => postV1({ contractVersion: 1, year, operation: 'stamp' }, signal),
+    STAMP_DEADLINE_MS_V1,
+  )
     .then(async (response) => {
       const parsed = studentRecordsStampResponseSchemaV1.safeParse(await response.json());
       const stamp = parsed.success && parsed.data.state === 'stamp' ? parsed.data.stamp : null;
@@ -362,8 +369,12 @@ export async function sheetsForPrintV1(
     classIds,
     SHEETS_TOGETHER_V1,
     async (classId) => {
-      // What changed is read from now; what was never read may be on its way already.
-      const read = await readSheetsV1(year, classId, stale(classId)).catch(() => UNAVAILABLE_V1);
+      // What changed is read from now; what was never read may be on its way already, unless it
+      // has been since before a change this browser made: then it is read from now too.
+      const ask = (again: boolean) =>
+        readSheetsV1(year, classId, again).catch(() => UNAVAILABLE_V1);
+      let read = await ask(stale(classId));
+      if (read.state === 'ready' && !trustedV1(read)) read = await ask(true);
       if (read.state !== 'ready') failures.push(read.state);
     },
     () => failures.length > 0,

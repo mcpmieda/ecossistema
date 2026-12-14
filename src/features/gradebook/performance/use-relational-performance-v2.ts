@@ -267,7 +267,8 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     if (kept) show(kept);
     else setBusy((value) => ({ ...value, matrix: true }));
     const fail = (state: PerformanceFailureV2) => {
-      if (replacing && !kept) clearReading();
+      // What the memory showed goes too, unless the server was only unavailable.
+      if (replacing && (!kept || state !== 'unavailable')) clearReading();
       setFailure(state);
       return false;
     };
