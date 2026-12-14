@@ -1,52 +1,29 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { countYearV1 } from '../../../src/features/gradebook/shared/year-situations-v1';
+import {
+  countYearV1,
+  prefetchYearSituationsV1,
+} from '../../../src/features/gradebook/shared/year-situations-v1';
 import { YearSummaryV1 } from '../../../src/features/gradebook/shared/year-summary-v1';
 import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
-import type { StudentRecordsResponseV1 } from '../../../shared/gradebook-contracts/records/student-records-v1';
 
 // Cenário: o resumo do ano (Desempenho com "Ano", "Toda escola" e o fim do Conselho). Cada aluno
-// conta na situação que a Ficha e o Boletim dão a ele; a aprovação é dos que fecharam o ano.
+// conta na situação que a Ficha e o Boletim dão a ele; a aprovação é sobre todos os alunos, em
+// qualquer situação. Só as situações são lidas, e uma turma já lida aparece na hora.
 
-const blank = {
-  valueMilli: null,
-  state: 'not-recorded' as const,
-  level: 'not-classified' as const,
-};
-const student = (id: number, situation: string) => ({
-  id,
-  name: `ALUNO SINTETICO ${id}`,
-  number: id,
-  situation,
-  enrollment: null,
-  components: [
-    {
-      offerId: 10,
-      subject: 'MATEMATICA',
-      terms: [blank, blank, blank],
-      termRecoveries: [blank, blank, blank],
-      annual: blank,
-      recovery: blank,
-      result: 'approved-direct' as const,
-    },
-  ] as [never],
-  profile: null,
-  frequency: null,
-});
-const records = (classId: number, situations: readonly string[]): StudentRecordsResponseV1 => ({
-  contractVersion: 1,
-  state: 'ready',
-  year: 2026,
-  stamp: '1',
-  classGroup: { id: classId, label: `${classId}`, name: `TURMA ${classId}` },
-  regime: [
-    { maximumMilli: 30000, minimumMilli: 18000 },
-    { maximumMilli: 30000, minimumMilli: 18000 },
-    { maximumMilli: 40000, minimumMilli: 24000 },
-  ],
-  schoolDays: 200,
-  students: situations.map((situation, index) => student(classId * 100 + index + 1, situation)),
-});
+/** The server: the situations of each class given, and the stamp of the data. */
+function serverV1(classes: Record<number, readonly string[] | null>, stamp = '1') {
+  return vi.fn(async (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { classId?: number; operation?: string };
+    if (body.operation === 'stamp')
+      return Response.json({ contractVersion: 1, state: 'stamp', stamp });
+    const situations = classes[body.classId!];
+    if (body.operation !== 'situations' || !situations) return new Response(null, { status: 503 });
+    return Response.json({ contractVersion: 1, state: 'situations', stamp, situations });
+  });
+}
+const asked = (fetcher: ReturnType<typeof serverV1>, operation: string) =>
+  fetcher.mock.calls.filter(([, init]) => String(init?.body).includes(`"${operation}"`)).length;
 
 afterEach(() => {
   cleanup();
@@ -95,14 +72,10 @@ describe('countYearV1', () => {
 });
 
 describe('YearSummaryV1', () => {
-  it('reads every class asked for and leads with the approval of those with a final result', async () => {
-    const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
-      const { classId } = JSON.parse(String(init?.body)) as { classId: number };
-      return Response.json(
-        classId === 1
-          ? records(1, ['APROVADO DIRETO', 'APROVADO PELA RECUPERAÇÃO', 'REPROVADO POR FALTA'])
-          : records(2, ['APROVADO DIRETO', 'EM RECUPERAÇÃO', 'DESISTENTE']),
-      );
+  it('reads only the situations of every class asked for and leads with the approval of all', async () => {
+    const fetcher = serverV1({
+      1: ['APROVADO DIRETO', 'APROVADO PELA RECUPERAÇÃO', 'REPROVADO POR FALTA'],
+      2: ['APROVADO DIRETO', 'EM RECUPERAÇÃO', 'DESISTENTE'],
     });
     vi.stubGlobal('fetch', fetcher);
     render(
@@ -117,10 +90,10 @@ describe('YearSummaryV1', () => {
     await waitFor(() =>
       expect(within(summary).getByText('Toda a escola · 2 turmas · 6 alunos')).toBeTruthy(),
     );
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    // 3 approved of the 4 who closed the year; the open one and the one who left do not count.
-    expect(within(summary).getByText('75%')).toBeTruthy();
-    expect(within(summary).getByText('3 de 4 com resultado final')).toBeTruthy();
+    expect(asked(fetcher, 'situations')).toBe(2);
+    // 3 approved of all 6: the open one and the one who left count too, until they are decided.
+    expect(within(summary).getByText('50%', { selector: '.year-summary__rate' })).toBeTruthy();
+    expect(within(summary).getByText('3 de 6 alunos')).toBeTruthy();
     const approved = within(summary).getByRole('region', { name: 'Aprovados' });
     expect(approved.textContent).toContain('Direto2');
     expect(approved.textContent).toContain('Pela recuperação1');
@@ -129,24 +102,71 @@ describe('YearSummaryV1', () => {
     );
   });
 
+  it('shows a class read before at once, and reads it again only when the data changed', async () => {
+    const first = serverV1({ 4: ['APROVADO DIRETO', 'EM RECUPERAÇÃO'] }, '7');
+    vi.stubGlobal('fetch', first);
+    const { unmount } = render(
+      <YearSummaryV1 heading="Resumo do ano letivo" scope="4" year={2026} classIds={[4]} />,
+    );
+    await waitFor(() => expect(screen.getByText('1 de 2 alunos')).toBeTruthy());
+    unmount();
+    // The same data: on screen at once, no class read again, only the stamp asked.
+    const same = serverV1({ 4: ['APROVADO DIRETO', 'APROVADO DIRETO'] }, '7');
+    vi.stubGlobal('fetch', same);
+    const again = render(
+      <YearSummaryV1 heading="Resumo do ano letivo" scope="4" year={2026} classIds={[4]} />,
+    );
+    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Resumo do ano letivo' }).getAttribute('aria-busy'),
+    ).toBe('false');
+    await waitFor(() => expect(asked(same, 'stamp')).toBe(1));
+    expect(asked(same, 'situations')).toBe(0);
+    again.unmount();
+    // The data changed: the old numbers first, then the new ones in place.
+    const changed = serverV1({ 4: ['APROVADO DIRETO', 'APROVADO DIRETO'] }, '8');
+    vi.stubGlobal('fetch', changed);
+    render(<YearSummaryV1 heading="Resumo do ano letivo" scope="4" year={2026} classIds={[4]} />);
+    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('2 de 2 alunos')).toBeTruthy());
+  });
+
+  it('opens the whole school with its numbers once its classes were read ahead', async () => {
+    const fetcher = serverV1({ 5: ['APROVADO DIRETO'], 6: ['REPROVADO POR FALTA'] }, '3');
+    vi.stubGlobal('fetch', fetcher);
+    prefetchYearSituationsV1(2026, [5, 6]);
+    await waitFor(() => expect(asked(fetcher, 'situations')).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    render(
+      <YearSummaryV1
+        heading="Resumo do ano letivo"
+        scope="Toda a escola"
+        year={2026}
+        classIds={[5, 6]}
+      />,
+    );
+    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
+    expect(screen.getByText('Toda a escola · 2 turmas · 2 alunos')).toBeTruthy();
+    expect(asked(fetcher, 'situations')).toBe(2);
+  });
+
   it('says when a class could not be read and reads it again on request', async () => {
     let failing = true;
+    const fetcher = serverV1({ 3: ['APROVADO DIRETO'] });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        failing
-          ? new Response(null, { status: 503 })
-          : Response.json(records(3, ['APROVADO DIRETO'])),
+      vi.fn(async (url: string, init?: RequestInit) =>
+        failing ? new Response(null, { status: 503 }) : fetcher(url, init),
       ),
     );
     render(<YearSummaryV1 heading="Conselho encerrado" scope="3" year={2026} classIds={[3]} />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('A turma não pôde ser lida.');
     // Nothing of another scope stands in for the class that failed.
-    expect(screen.getByText('Nenhum resultado final ainda')).toBeTruthy();
+    expect(screen.getByText('—', { selector: '.year-summary__rate' })).toBeTruthy();
     failing = false;
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
-    await waitFor(() => expect(screen.getByText('1 de 1 com resultado final')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 de 1 aluno')).toBeTruthy());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
+  studentRecordsSituationsResponseSchemaV1,
   studentRecordsStampResponseSchemaV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
   type StudentRecordsReadyV1,
   type StudentRecordsResponseV1,
+  type StudentRecordsSituationsResponseV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
@@ -44,6 +46,24 @@ export async function requestStudentRecordsV1(
   return parsed.success && studentRecordsResponseMatchesV1(request, parsed.data)
     ? parsed.data
     : { contractVersion: 1, state: 'unavailable' };
+}
+
+/** Only the situation of each student of a class (the year's summary), as the Ficha gives it. */
+export async function requestClassSituationsV1(
+  year: number,
+  classId: number,
+): Promise<StudentRecordsSituationsResponseV1> {
+  const response = await fetch('/api/gradebook/student-records', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ contractVersion: 1, year, classId, operation: 'situations' }),
+  });
+  const parsed = studentRecordsSituationsResponseSchemaV1.safeParse(
+    await response.json().catch(() => null),
+  );
+  return parsed.success ? parsed.data : { contractVersion: 1, state: 'unavailable' };
 }
 
 /** The stamp of the data the Ficha reads; null when it could not be read. */

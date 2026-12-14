@@ -165,11 +165,21 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
     'Assistido0',
     'Transferido0',
     'Desistente0',
+    'Limpar',
   ]);
   expect(chips.filter((item) => !item.hasAttribute('disabled')).map((item) => item.title)).toEqual([
     'Aprovado direto',
     'Reprovado',
   ]);
+  const clear = within(situations).getByRole('button', { name: 'Limpar' });
+  expect(clear.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(chips.find((item) => item.title === 'Aprovado direto')!);
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  // Limpar takes off every situation chosen: the whole class again.
+  fireEvent.click(clear);
+  expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+  expect(chips.some((item) => item.getAttribute('aria-pressed') === 'true')).toBe(false);
+  expect(clear.hasAttribute('disabled')).toBe(true);
   fireEvent.click(chips.find((item) => item.title === 'Reprovado')!);
   expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   const failed = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO DOIS' });
@@ -285,6 +295,9 @@ it('reads changed data again with nothing moving on screen, the print waiting un
   );
   const batch = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
   await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  // The border of the first reading is done fading before anything else is read.
+  const phase = () => document.querySelector('.reading-trace')?.getAttribute('data-phase');
+  await waitFor(() => expect(phase()).toBe('idle'));
   // The person comes back to the window: the page reads again by itself.
   window.dispatchEvent(new Event('focus'));
   await waitFor(() => expect(reads).toBe(2), { timeout: 4_000 });

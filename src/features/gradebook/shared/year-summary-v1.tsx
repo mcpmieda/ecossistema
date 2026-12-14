@@ -82,6 +82,13 @@ function GroupV1({
   );
 }
 
+/** Under the rate: the approved among every student (a blank line while nothing is read). */
+function baseLineV1(pending: boolean, counts: YearCountsV1) {
+  if (pending) return '\u00a0';
+  if (counts.total === 0) return 'Nenhum aluno';
+  return `${counts.approved} de ${studentsV1(counts.total)}`;
+}
+
 /** Who scope and how many: the class, or the whole school while its classes are read. */
 function scopeLineV1(
   scope: string,
@@ -99,8 +106,8 @@ function scopeLineV1(
 /**
  * How the year ended for the classes given (one class, or every class of the school): how many
  * passed, failed, are still open or left, each group with its situations. The approval rate leads,
- * of the students with a final result. While the classes are read the card's border is drawn and
- * the numbers change in place; nothing moves.
+ * of every student whatever the situation: it grows by itself as the open ones are decided. While
+ * the classes are read the card's border is drawn and the numbers change in place; nothing moves.
  */
 export function YearSummaryV1({
   heading,
@@ -126,7 +133,6 @@ export function YearSummaryV1({
   const reading = useYearSituationsV1(year, classIds, { active, fresh });
   const pending = reading.counts === null;
   const counts = reading.counts ?? countYearV1([]);
-  const decided = counts.approved + counts.failed;
   const loading = reading.waiting > 0;
   return (
     <section className="year-summary" aria-labelledby={titleId} aria-busy={loading}>
@@ -150,13 +156,9 @@ export function YearSummaryV1({
         <div className="year-summary__hero">
           <span className="year-summary__label">Aprovação</span>
           <strong className="year-summary__rate">
-            {pending || decided === 0 ? '—' : RATE_V1.format(counts.approved / decided)}
+            {pending || counts.total === 0 ? '—' : RATE_V1.format(counts.approved / counts.total)}
           </strong>
-          <span className="year-summary__base">
-            {pending || decided === 0
-              ? 'Nenhum resultado final ainda'
-              : `${counts.approved} de ${decided} com resultado final`}
-          </span>
+          <span className="year-summary__base">{baseLineV1(pending, counts)}</span>
         </div>
         <div className="year-summary__detail">
           <SplitBarV1 counts={counts} />

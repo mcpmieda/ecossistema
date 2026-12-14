@@ -143,6 +143,14 @@
   font-size: 0.62rem;
   line-height: 0.95rem;
 }
+/* Clearing the chosen situations: after them, in the last column, never moving. */
+.records-situations > .records-situations__clear {
+  grid-column: -2 / -1;
+  justify-content: center;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+  color: var(--muted);
+}
 /* A situation no student of the classes on screen has: in its place, faded, until one comes. */
 .records-situations > .records-chip:disabled {
   opacity: 0.4;

@@ -2,7 +2,10 @@ import {
   studentRecordsRequestSchemaV1,
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
+  studentRecordsSituationsRequestSchemaV1,
+  studentRecordsSituationsResponseSchemaV1,
   studentRecordsStampRequestSchemaV1,
+  type StudentRecordsSituationsResponseV1,
   type StudentRecordsStampResponseV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
@@ -240,6 +243,56 @@ async function readFrequencyV1(
   return { schoolDays: read.schoolDays, years };
 }
 
+type MatrixRowV1 = Extract<
+  Awaited<ReturnType<typeof readRelationalPerformanceV2>>,
+  { operation: 'matrix' }
+>['rows'][number];
+
+/** The situation the Ficha and the Boletim give: the Conselho's decision, else the year's result,
+ * else the enrolment. */
+const situationOfV1 = (row: MatrixRowV1): string =>
+  row.formalCouncilDecision?.label ??
+  row.calculatedAnnual?.label ??
+  row.student.statusLabel.toUpperCase();
+
+/** The class and its year's marks, in one read-only snapshot with the stamp taken before them. */
+async function readGradesV1(
+  db: GradebookPostgresWritePortV1,
+  year: number,
+  classId: number,
+  collect?: (value: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void,
+) {
+  await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+  // Before the data: whatever is written while it is read makes the next stamp differ.
+  const stamp = await stampV1(db);
+  const base = (
+    await db.query<Row>('SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2', [
+      year,
+      classId,
+    ])
+  )[0];
+  if (!base) return 'not-found' as const;
+  const performance = await readRelationalPerformanceV2(
+    db,
+    {
+      transportVersion: 2,
+      operation: 'matrix',
+      year,
+      classId,
+      period: 'annual',
+      mode: 'regular',
+      statuses: [...ALL_STATUSES],
+    },
+    collect ? { collect } : undefined,
+  );
+  if (performance.state !== 'ready')
+    return performance.state === 'scope-too-large'
+      ? ('scope-too-large' as const)
+      : ('unavailable' as const);
+  if (performance.operation !== 'matrix') return 'unavailable' as const;
+  return { base, performance, stamp };
+}
+
 export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
   return {
     async execute(input: unknown): Promise<StudentRecordsResponseV1> {
@@ -252,40 +305,11 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       // enrolment form it points to; the terms' dates and the attendance that uses them.
       const [read, [profiles, forms], frequency] = await Promise.all([
         transactional.transaction(async (db) => {
-          await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-          // Before the data: whatever is written while it is read makes the next stamp differ.
-          const stamp = await stampV1(db);
-          const base = (
-            await db.query<Row>(
-              'SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2',
-              [year, classId],
-            )
-          )[0];
-          if (!base) return 'not-found' as const;
           const projections = new Map<number, readonly PerformanceProjectionV2[]>();
-          const performance = await readRelationalPerformanceV2(
-            db,
-            {
-              transportVersion: 2,
-              operation: 'matrix',
-              year,
-              classId,
-              period: 'annual',
-              mode: 'regular',
-              statuses: [...ALL_STATUSES],
-            },
-            {
-              collect: (value) => {
-                for (const [studentId, items] of value) projections.set(studentId, items);
-              },
-            },
-          );
-          if (performance.state !== 'ready')
-            return performance.state === 'scope-too-large'
-              ? ('scope-too-large' as const)
-              : ('unavailable' as const);
-          if (performance.operation !== 'matrix') return 'unavailable' as const;
-          return { base, performance, projections, stamp };
+          const grades = await readGradesV1(db, year, classId, (value) => {
+            for (const [studentId, items] of value) projections.set(studentId, items);
+          });
+          return typeof grades === 'string' ? grades : { ...grades, projections };
         }),
         (async () => {
           const known = await apartV1(
@@ -345,10 +369,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
             id: row.student.id,
             name: row.student.name,
             number: row.student.number,
-            situation:
-              row.formalCouncilDecision?.label ??
-              row.calculatedAnnual?.label ??
-              row.student.statusLabel.toUpperCase(),
+            situation: situationOfV1(row),
             enrollment: enrollmentV1(row.student.status, row.student.statusLabel),
             components: councilComponentsV3(
               read.performance.offers,
@@ -372,6 +393,23 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       if (!studentRecordsResponseMatchesV1(parsed.data, checked))
         throw new Error('inconsistent-student-records-response');
       return checked;
+    },
+    /** Only the students' situations (the year's summary): the grades, without the rest of the
+     * Ficha, in a fraction of its time. */
+    async situations(input: unknown): Promise<StudentRecordsSituationsResponseV1> {
+      const parsed = studentRecordsSituationsRequestSchemaV1.safeParse(input);
+      if (!parsed.success) return { contractVersion: 1, state: 'invalid-request' };
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return { contractVersion: 1, state: 'unavailable' };
+      const { year, classId } = parsed.data;
+      const grades = await transactional.transaction((db) => readGradesV1(db, year, classId));
+      if (typeof grades === 'string') return { contractVersion: 1, state: grades };
+      return studentRecordsSituationsResponseSchemaV1.parse({
+        contractVersion: 1,
+        state: 'situations',
+        stamp: grades.stamp,
+        situations: grades.performance.rows.map(situationOfV1),
+      });
     },
     /** Only the stamp: what the screen asks before reading the classes again. */
     async stamp(input: unknown): Promise<StudentRecordsStampResponseV1> {

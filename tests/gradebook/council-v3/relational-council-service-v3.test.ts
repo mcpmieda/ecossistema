@@ -1180,6 +1180,27 @@ describe('student records (Ficha)', () => {
     expect(reviewed!.profile).toBeNull();
   });
 
+  it('gives only the situations, the same as the sheets, for the year summary', async () => {
+    const service = createStudentRecordsV1(database);
+    const ask = (classId: number, year = 2026) =>
+      service.situations({ contractVersion: 1, year, classId, operation: 'situations' });
+    const read = await ask(10);
+    const sheets = await records(10);
+    if (sheets.state !== 'ready') throw new Error('records-unavailable');
+    expect(read).toEqual({
+      contractVersion: 1,
+      state: 'situations',
+      stamp: expect.stringMatching(/^\d+$/u),
+      situations: sheets.students.map((student) => student.situation),
+    });
+    expect(JSON.stringify(read)).not.toMatch(/SINTETIC|MATEMATICA/u);
+    expect(await ask(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
+    expect(await service.situations({ contractVersion: 1, year: 2026, classId: 10 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
   it('answers not-found for a class of another year and refuses a malformed request', async () => {
     expect(await records(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
     expect(await createStudentRecordsV1(database).execute({ year: 2026, classId: 10 })).toEqual({
@@ -1189,7 +1210,10 @@ describe('student records (Ficha)', () => {
   });
 
   it('serves the sheets only to who may read Desempenho, with no-store', async () => {
-    const send = async (role: 'ADMINISTRADOR' | 'PROFESSOR' | null) => {
+    const send = async (
+      role: 'ADMINISTRADOR' | 'PROFESSOR' | null,
+      body: Record<string, unknown> = { contractVersion: 1, year: 2026, classId: 10 },
+    ) => {
       const headers = new Headers({
         Origin: testEnv.OFFICIAL_ORIGIN,
         'Content-Type': 'application/json',
@@ -1208,7 +1232,7 @@ describe('student records (Ficha)', () => {
         new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/student-records`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ contractVersion: 1, year: 2026, classId: 10 }),
+          body: JSON.stringify(body),
         }),
         { ...testEnv, GRADEBOOK_DATABASE: database } as RuntimeEnv,
       );
@@ -1221,5 +1245,13 @@ describe('student records (Ficha)', () => {
     expect(await served.json()).toMatchObject({ contractVersion: 1, state: 'ready', year: 2026 });
     expect((await send('PROFESSOR')).status).toBe(403);
     expect((await send(null)).status).toBe(401);
+    // The situations alone go the same way.
+    const situations = { contractVersion: 1, year: 2026, classId: 10, operation: 'situations' };
+    const light = await send('ADMINISTRADOR', situations);
+    expect(light.status).toBe(200);
+    expect(light.headers.get('Cache-Control')).toContain('no-store');
+    expect(await light.json()).toMatchObject({ state: 'situations' });
+    expect((await send('ADMINISTRADOR', { ...situations, classId: 999 })).status).toBe(404);
+    expect((await send('PROFESSOR', situations)).status).toBe(403);
   });
 });
