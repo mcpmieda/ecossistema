@@ -1527,3 +1527,18 @@ só o texto." Vale para a Ficha, os Boletins, o boletim do Conselho e o Desempen
 **Consequências.** Migration `gradebook-simplified/0033` (antes do deploy). As marcas voltam com a
 próxima leitura de cada planilha: na Importação, "Conferir tudo agora" relê todas. Contrato
 `import-persistence-transport-v9`: o importador volta a enviar `['r']`.
+
+## BN-DEC-083 - Desempenho: o detalhe do aluno e da nota com memória da página
+
+**Data:** 14/12/2026. **Origem:** "se for ganho prefiro fazer logo agora" do responsável, na
+conversa de 14/12/2026.
+
+**Antes:** o detalhe de um aluno (o ano inteiro) e o de uma nota eram lidos a cada abertura, e de
+novo a cada volta à janela com o painel aberto.
+
+**Decisão.** Cada detalhe aberto fica na memória da página com o carimbo do Banco (BN-DEC-075). O
+mesmo aluno ou a mesma nota abre na hora na segunda vez, e só é lido de novo se o banco mudou ou
+se este navegador gravou algo, sem nada na tela dizer isso. A memória é apagada quando o servidor
+recusa uma leitura, como as outras do Desempenho.
+
+**Contrato:** nenhum alterado. Sem migration.

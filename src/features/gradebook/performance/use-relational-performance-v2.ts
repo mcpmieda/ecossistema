@@ -29,6 +29,7 @@ import { requestRelationalPerformanceV2 } from './relational-performance-client-
 import { readGradesStampV1 } from '../records/student-records-read-v1';
 import {
   DASHBOARDS_V1,
+  DETAILS_V1,
   askStampAgainV1,
   forgetPerformanceV1,
   readThroughV1,
@@ -189,41 +190,38 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     closeDetail();
     setBusy({ classes: false, matrix: false, detail: false });
   }
-  async function run(
+  async function readClassesPage(
     request: PerformanceRequestV2,
-    concern: keyof typeof gates,
     apply: (value: PerformanceReadyV2) => void,
   ) {
-    const ticket = gates[concern].begin(JSON.stringify(request));
+    const ticket = gates.classes.begin(JSON.stringify(request));
     if (!ticket) return;
-    const error = concern === 'detail' ? setDetailFailure : setFailure;
-    error(null);
-    setBusy((value) => ({ ...value, [concern]: true }));
+    setFailure(null);
+    setBusy((value) => ({ ...value, classes: true }));
     try {
       const response = await requestRelationalPerformanceV2(request, ticket.signal);
       if (!ticket.isCurrent()) return;
       if (response.state === 'not-authorized') loseAccess();
       if (response.state !== 'ready') {
-        error(response.state);
+        setFailure(response.state);
         return false;
       }
       apply(response);
       return true;
     } catch {
       if (ticket.isCurrent()) {
-        error('unavailable');
+        setFailure('unavailable');
         return false;
       }
     } finally {
-      if (ticket.isCurrent()) setBusy((value) => ({ ...value, [concern]: false }));
+      if (ticket.isCurrent()) setBusy((value) => ({ ...value, classes: false }));
       ticket.complete();
     }
   }
   async function loadClasses(offset = 0) {
     if (year === null) return;
-    await run(
+    await readClassesPage(
       { transportVersion: 2, operation: 'classes', year, offset, limit: 100 },
-      'classes',
       (value) => {
         if (value.operation !== 'classes') return;
         setClasses((old) =>
@@ -292,7 +290,19 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       ticket.complete();
     }
   }
-  async function readDetail(target: DetailTargetV2) {
+  /** The detail asked for goes on screen when it is the one still wanted, and the panel opens
+   * whole: with its reading, or with why it could not be read. */
+  function showDetail(target: DetailTargetV2, value: PerformanceReadyV2 | null) {
+    if (!sameTargetV2(detailTarget.current, target)) return;
+    if (value?.operation === 'student-detail' || value?.operation === 'cell-detail')
+      setDetail(value);
+    setDetailOpen(true);
+  }
+  /**
+   * A detail seen before is on screen at once, from the page's memory, and read again only if the
+   * data changed since it was kept, with nothing on screen saying so.
+   */
+  async function readDetail(target: DetailTargetV2): Promise<boolean | undefined> {
     if (year === null || filters.classId === null) return;
     const scope = {
       transportVersion: 2,
@@ -302,23 +312,42 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       mode: target.mode,
       studentId: target.studentId,
     } as const;
-    const read = await run(
+    const request: PerformanceRequestV2 =
       target.offerId === undefined
         ? // The whole year of the student: its row brings each component's total of the year.
           { ...scope, period: 'annual', mode: 'regular', operation: 'student-detail' }
-        : { ...scope, operation: 'cell-detail', offerId: target.offerId },
-      'detail',
-      (value) => {
-        if (
-          sameTargetV2(detailTarget.current, target) &&
-          (value.operation === 'student-detail' || value.operation === 'cell-detail')
-        )
-          setDetail(value);
-      },
-    );
-    // The panel opens whole: with its reading, or with why it could not be read.
-    if (read !== undefined && sameTargetV2(detailTarget.current, target)) setDetailOpen(true);
-    return read;
+        : { ...scope, operation: 'cell-detail', offerId: target.offerId };
+    const key = JSON.stringify(request);
+    const kept = DETAILS_V1.get(key);
+    if (kept) showDetail(target, kept);
+    const ticket = gates.detail.begin(key);
+    if (!ticket) return;
+    setDetailFailure(null);
+    if (!kept) setBusy((value) => ({ ...value, detail: true }));
+    const failed = (state: PerformanceFailureV2) => {
+      setDetailFailure(state);
+      showDetail(target, null);
+      return false;
+    };
+    try {
+      const response = await readThroughV1(
+        DETAILS_V1,
+        { year, key, remembered: kept !== undefined },
+        () => ticket.isCurrent(),
+        () => requestRelationalPerformanceV2(request, ticket.signal),
+      );
+      if (response === 'dropped') return;
+      if (response === 'current') return true;
+      if (response.state === 'not-authorized') loseAccess();
+      if (response.state !== 'ready') return failed(response.state);
+      showDetail(target, response);
+      return true;
+    } catch {
+      if (ticket.isCurrent()) return failed('unavailable');
+    } finally {
+      if (ticket.isCurrent()) setBusy((value) => ({ ...value, detail: false }));
+      ticket.complete();
+    }
   }
   async function refresh(forceDashboard = false) {
     if (year !== null) askStampAgainV1(year);

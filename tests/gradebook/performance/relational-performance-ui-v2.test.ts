@@ -1304,6 +1304,35 @@ describe('readings kept in the memory of the page', () => {
     await waitFor(() => calls('dashboard', 10) === 2);
   });
 
+  it('opens a student seen before at once, and reads the detail again only when the data changed', async () => {
+    const data = stamped();
+    await loaded();
+    await click(student.name);
+    await waitFor(() => calls('student-detail') === 1);
+    await closeDetail();
+
+    // The same student again: the panel opens with what it had, and only the stamp is asked.
+    const stamps = calls('stamp');
+    await click(student.name);
+    expect(document.querySelector('[aria-label="Fechar detalhe"]')).not.toBeNull();
+    await waitFor(() => calls('stamp') > stamps);
+    await settle();
+    expect(calls('student-detail')).toBe(1);
+    await closeDetail();
+
+    // The data changed: the panel opens at once all the same, and the detail is read behind it.
+    data.stamp = '2';
+    await click(student.name);
+    expect(document.querySelector('[aria-label="Fechar detalhe"]')).not.toBeNull();
+    await waitFor(() => calls('student-detail') === 2);
+    await closeDetail();
+
+    // This browser changed something in the Banco: read again whatever the stamp says.
+    await act(async () => notifyLiveChangeV1('gradebook', { broadcast: false }));
+    await click(student.name);
+    await waitFor(() => calls('student-detail') === 3);
+  });
+
   it('keeps no reading while the stamp is unknown: every class is read as before', async () => {
     // The synthetic server of the other tests answers no stamp.
     const original = mock.getMockImplementation()!;
