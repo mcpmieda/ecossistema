@@ -1564,4 +1564,24 @@ mesmo aluno ou a mesma nota abre na hora na segunda vez, e só é lido de novo s
 se este navegador gravou algo, sem nada na tela dizer isso. A memória é apagada quando o servidor
 recusa uma leitura, como as outras do Desempenho.
 
+## BN-DEC-084 - Frequência da Ficha guardada no servidor enquanto nada dela muda
+
+**Data:** 14/12/2026. **Origem:** "sim, fazer agora" do responsável, na conversa de 14/12/2026, a
+guardar a frequência já calculada.
+
+**Medido em produção depois da BN-DEC-082:** a leitura dos boletins de uma turma levava cerca de
+1,0 s no servidor, contra 0,33 s da relação (só as notas). A diferença é a frequência: as consultas
+do diário, o calendário, a grade e o cálculo de cada aluno, disputando o banco com a leitura das
+notas.
+
+**Decisão.**
+- A frequência de cada turma, depois de calculada, fica na memória do servidor (nunca gravada em
+  tabela, arquivo ou cache). É dada de novo enquanto não mudar nada de que ela é feita: as tabelas
+  do diário, o calendário e os trimestres do Portal, os alunos da turma e a Conciliação (um
+  carimbo só dessas tabelas, sem as notas), o dia (horário da escola) e as datas dos trimestres.
+- Validade máxima de 5 minutos: o que o carimbo deixar de ver fica no máximo esse tempo.
+- **Limite conhecido:** o carimbo vem das estatísticas do banco, que registram uma gravação alguns
+  segundos depois (até uns 10). Nesse intervalo, uma leitura pode trazer a frequência de antes do
+  último envio do diário, como se tivesse sido feita uns segundos antes; a seguinte já traz a nova.
+
 **Contrato:** nenhum alterado. Sem migration.
