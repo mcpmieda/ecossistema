@@ -1639,3 +1639,31 @@ erro, de ele estar solto assim", do responsável, sobre os achados da BN-DEC-085
   conta aberta.
 
 **Contrato:** nenhum alterado. Migration do Portal `0051`.
+
+## BN-DEC-087 - Aprovação automática do Portal sem abrir a publicação de cada aluno
+
+**Data:** 14/12/2026. **Origem:** estudo pedido pelo responsável sobre o peso de cada voto do
+Conselho e decisão dele na mesma conversa: "Sim, pode fazer [...] Tudo o que te chamar atenção você
+pode corrigir".
+
+**Medido em produção:** toda captura da publicação termina aprovando a edição nova para quem está
+com a atualização automática ligada. Para saber quem pode ser aprovado, a função abria a publicação
+inteira de cada aluno só para ler o vínculo dele: 0,53 s para 351 alunos, cerca de metade do que um
+voto do Conselho esperava depois da `0050`. A mesma função roda quando a atualização automática é
+ligada ou desligada.
+
+**Decisão (migration do Portal `0052`):**
+- A turma vem da própria linha da edição (ela só tem turma quando o aluno tem exatamente um vínculo
+  corrente), e a situação vem do vínculo atual, como os leitores do Portal já fazem. A captura mantém
+  cada edição igual ao que montaria agora, então o vínculo atual é o da edição mais nova.
+- Comparado em produção antes de aplicar: as duas regras aprovam os mesmos 351 alunos, nenhum vínculo
+  publicado difere do atual, e a nova leva 18 ms.
+- A aprovação não faz parte do formato da publicação (`0046`): sem captura completa. A migration roda
+  a aprovação uma vez, que grava as mesmas aprovações.
+
+**Descartado:** aprovar só os alunos preparados em cada captura. O que o aluno vê seria igual, mas,
+com a atualização automática desligada, o painel passaria a mostrar edições misturadas e a marcar
+como personalizado um aluno com publicação própria sem diferença real para ele (provado num banco
+descartável).
+
+**Contrato:** nenhum alterado. Migration do Portal `0052`.
