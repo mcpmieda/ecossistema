@@ -200,9 +200,15 @@ function subjectsOfV2(
 const STUDENTS_V2 = '(SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))';
 const EVIDENCE_V2 =
   'gradebook.reconciliation_evidence_valid_v2(k.academic_year,k.student_uid,k.class_id,k.source_ids_json,k.observation_ids_json)';
+/** The evidence of each row, found by the student first: the equality on the student's text (the
+ * same as IS NOT DISTINCT FROM for a uuid) is what the database can join on. Without it, each row
+ * was compared with the evidence of every student of the class (measured on 14/12/2026: 100 to 240
+ * thousand comparisons and 0,8 to 1,2 s a class, against 0,07 to 0,09 s, the same rows). */
 const SAME_EVIDENCE_V2 = (alias: string) =>
-  `v.academic_year=${alias}.academic_year AND v.student_uid IS NOT DISTINCT FROM ${alias}.student_uid
-   AND v.class_id=${alias}.class_id AND v.source_ids_json IS NOT DISTINCT FROM ${alias}.source_ids_json
+  `v.academic_year=${alias}.academic_year AND v.class_id=${alias}.class_id
+   AND coalesce(v.student_uid::text,'')=coalesce(${alias}.student_uid::text,'')
+   AND v.student_uid IS NOT DISTINCT FROM ${alias}.student_uid
+   AND v.source_ids_json IS NOT DISTINCT FROM ${alias}.source_ids_json
    AND v.observation_ids_json IS NOT DISTINCT FROM ${alias}.observation_ids_json`;
 /** The marks and the lesson days of read_portal_frequency_v4 (attendance 0033), for several
  * students at once and without the Portal's session: the same rows, each with its student. The
