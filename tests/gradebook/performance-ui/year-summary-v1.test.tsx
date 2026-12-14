@@ -9,17 +9,29 @@ import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
 
 // Cenário: o resumo do ano (Desempenho com "Ano", "Toda escola" e o fim do Conselho). Cada aluno
 // conta na situação que a Ficha e o Boletim dão a ele; a aprovação é sobre todos os alunos, em
-// qualquer situação. Só as situações são lidas, e uma turma já lida aparece na hora.
+// qualquer situação. Só a relação da turma (quem são os alunos e a situação de cada um) é lida, e
+// uma turma já lida aparece na hora.
 
-/** The server: the situations of each class given, and the stamp of the data. */
+/** The server: the roster of each class given (its students' situations) and the data's stamp. */
 function serverV1(classes: Record<number, readonly string[] | null>, stamp = '1') {
   return vi.fn(async (_url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as { classId?: number; operation?: string };
     if (body.operation === 'stamp')
       return Response.json({ contractVersion: 1, state: 'stamp', stamp });
     const situations = classes[body.classId!];
-    if (body.operation !== 'situations' || !situations) return new Response(null, { status: 503 });
-    return Response.json({ contractVersion: 1, state: 'situations', stamp, situations });
+    if (body.operation !== 'roster' || !situations) return new Response(null, { status: 503 });
+    return Response.json({
+      contractVersion: 1,
+      state: 'roster',
+      year: 2026,
+      stamp,
+      classGroup: { id: body.classId, label: `T${body.classId}`, name: `TURMA ${body.classId}` },
+      students: situations.map((situation, index) => ({
+        id: index + 1,
+        name: `ALUNO SINTETICO ${index + 1}`,
+        situation,
+      })),
+    });
   });
 }
 const asked = (fetcher: ReturnType<typeof serverV1>, operation: string) =>
@@ -91,7 +103,7 @@ describe('countYearV1', () => {
 });
 
 describe('YearSummaryV1', () => {
-  it('reads only the situations of every class asked for and leads with the approval of all', async () => {
+  it('reads only the roster of every class asked for and leads with the approval of all', async () => {
     const fetcher = serverV1({
       1: ['APROVADO DIRETO', 'APROVADO PELA RECUPERAÇÃO', 'REPROVADO POR FALTA'],
       2: ['APROVADO DIRETO', 'EM RECUPERAÇÃO', 'DESISTENTE'],
@@ -109,7 +121,7 @@ describe('YearSummaryV1', () => {
     await waitFor(() =>
       expect(within(summary).getByText('Toda a escola · 2 turmas · 6 alunos')).toBeTruthy(),
     );
-    expect(asked(fetcher, 'situations')).toBe(2);
+    expect(asked(fetcher, 'roster')).toBe(2);
     // 3 approved of 5: the open one counts until it is decided; the one who left does not.
     expect(within(summary).getByText('60%', { selector: '.year-summary__rate' })).toBeTruthy();
     expect(within(summary).getByText('3 de 5 alunos')).toBeTruthy();
@@ -147,7 +159,7 @@ describe('YearSummaryV1', () => {
       screen.getByRole('region', { name: 'Resumo do ano letivo' }).getAttribute('aria-busy'),
     ).toBe('false');
     await waitFor(() => expect(asked(same, 'stamp')).toBe(1));
-    expect(asked(same, 'situations')).toBe(0);
+    expect(asked(same, 'roster')).toBe(0);
     again.unmount();
     // The data changed: the old numbers first, then the new ones in place.
     const changed = serverV1({ 4: ['APROVADO DIRETO', 'APROVADO DIRETO'] }, '8');
@@ -161,7 +173,7 @@ describe('YearSummaryV1', () => {
     const fetcher = serverV1({ 5: ['APROVADO DIRETO'], 6: ['REPROVADO POR FALTA'] }, '3');
     vi.stubGlobal('fetch', fetcher);
     prefetchYearSituationsV1(2026, [5, 6]);
-    await waitFor(() => expect(asked(fetcher, 'situations')).toBe(2));
+    await waitFor(() => expect(asked(fetcher, 'roster')).toBe(2));
     await new Promise((resolve) => setTimeout(resolve, 0));
     render(
       <YearSummaryV1
@@ -173,7 +185,7 @@ describe('YearSummaryV1', () => {
     );
     expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
     expect(screen.getByText('Toda a escola · 2 turmas · 2 alunos')).toBeTruthy();
-    expect(asked(fetcher, 'situations')).toBe(2);
+    expect(asked(fetcher, 'roster')).toBe(2);
   });
 
   it('says when a class could not be read and reads it again on request', async () => {

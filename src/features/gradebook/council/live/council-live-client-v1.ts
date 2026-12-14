@@ -10,7 +10,7 @@ import {
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import type { RelationalCouncilStudentV3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { connectLiveV1 } from '../../../../council-live/live-line-v1';
-import { requestStudentRecordsV1 } from '../../records/use-student-records-v1';
+import { requestStudentRecordsV1 } from '../../records/student-records-read-v1';
 import type { PerformanceResponseV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { requestRelationalPerformanceV2 } from '../../performance/relational-performance-client-v2';
 import { meetsAnnualMinimumMilliV1 } from '../../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';

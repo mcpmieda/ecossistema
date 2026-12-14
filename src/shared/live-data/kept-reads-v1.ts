@@ -1,0 +1,74 @@
+/*
+ * Readings kept in the page's memory while it stays open: asked for again, one is there at once,
+ * and whoever asks for it meanwhile waits for the same reading. Memory only, never the browser's
+ * storage: what is kept goes with the page, or when its owner forgets it (access lost).
+ */
+export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => Kept | null) {
+  const kept = new Map<string, Kept>();
+  const asked = new Map<string, Promise<Response>>();
+  const listeners = new Set<() => void>();
+  let version = 0;
+  const changed = () => {
+    version += 1;
+    for (const listener of [...listeners]) listener();
+  };
+  return {
+    get: (key: string): Kept | undefined => kept.get(key),
+    /** Keeps a reading that came another way (inside a fuller one). */
+    set(key: string, value: Kept): void {
+      kept.set(key, value);
+      changed();
+    },
+    /** The reading of the key on its way, or a new one; `again` asks for one of its own, from now.
+     * What it brings is kept, unless a later reading of the key was asked for meanwhile. */
+    read(key: string, load: () => Promise<Response>, again = false): Promise<Response> {
+      const pending = again ? undefined : asked.get(key);
+      if (pending) return pending;
+      const reading = load()
+        .then((response) => {
+          const value = keep(response);
+          if (value !== null && asked.get(key) === reading) {
+            kept.set(key, value);
+            changed();
+          }
+          return response;
+        })
+        .finally(() => {
+          if (asked.get(key) === reading) asked.delete(key);
+        });
+      asked.set(key, reading);
+      return reading;
+    },
+    /** Nothing kept any more; a reading on its way is not kept when it arrives. */
+    forget(): void {
+      kept.clear();
+      asked.clear();
+      changed();
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** Grows at each change of what is kept. */
+    version: (): number => version,
+  };
+}
+
+/** Runs `read` for each item, `together` at a time, until all are done or `stopped` says so. */
+export async function readTogetherV1<T>(
+  items: readonly T[],
+  together: number,
+  read: (item: T) => Promise<unknown>,
+  stopped: () => boolean = () => false,
+): Promise<void> {
+  const queue = [...items];
+  const next = async (): Promise<void> => {
+    const item = queue.shift();
+    if (item === undefined || stopped()) return;
+    await read(item);
+    return next();
+  };
+  await Promise.all(Array.from({ length: Math.min(together, queue.length) }, next));
+}

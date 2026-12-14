@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import type { StudentRecordsRosterV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
+import { readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
 import {
+  ROSTERS_TOGETHER_V1,
+  keptRosterV1,
   olderV1,
-  requestClassSituationsV1,
-  requestStampV1,
-} from '../records/use-student-records-v1';
+  readRosterV1,
+  readStampV1,
+} from '../records/student-records-read-v1';
 
 /*
  * How the year ended, counted: every student of the classes asked for, by the situation the Ficha
@@ -141,33 +145,27 @@ export function countYearV1(situations: readonly string[]): YearCountsV1 {
 }
 
 type KeptV1 = { readonly stamp: string; readonly situations: readonly string[] };
-/** The situations of each class read, with the stamp of their reading, kept while the page is open:
- * a class asked for again shows what it had at once, checked against the stamp. */
-const READ_V1 = new Map<string, KeptV1>();
-/** The readings on their way: whoever asks for a class meanwhile waits for the same one. */
-const ASKED_V1 = new Map<string, Promise<KeptV1 | null>>();
-/** Classes read at the same time (only their situations: a fraction of the Ficha). */
-const TOGETHER_V1 = 5;
+/** The situations of a roster, made once for each reading: the same reading, the same list. */
+const SITUATIONS_V1 = new WeakMap<StudentRecordsRosterV1, KeptV1>();
+function keptOfV1(roster: StudentRecordsRosterV1 | undefined): KeptV1 | undefined {
+  if (!roster) return undefined;
+  let kept = SITUATIONS_V1.get(roster);
+  if (!kept) {
+    kept = { stamp: roster.stamp, situations: roster.students.map((item) => item.situation) };
+    SITUATIONS_V1.set(roster, kept);
+  }
+  return kept;
+}
+/** What the page's memory keeps of a class (the rosters the Ficha and the Boletim list too): a
+ * class asked for again shows what it had at once, checked against the stamp. */
+const keptV1 = (year: number, classId: number) => keptOfV1(keptRosterV1(year, classId));
 
 /** One class's situations; `again` asks for a reading of its own, from now. */
-function readClassV1(year: number, classId: number, again = false): Promise<KeptV1 | null> {
-  const key = `${year}:${classId}`;
-  const asked = again ? undefined : ASKED_V1.get(key);
-  if (asked) return asked;
-  const reading = requestClassSituationsV1(year, classId)
-    .then((response) => {
-      if (response.state !== 'situations') return null;
-      const kept = { stamp: response.stamp, situations: response.situations };
-      READ_V1.set(key, kept);
-      return kept;
-    })
-    .catch(() => null)
-    .finally(() => {
-      if (ASKED_V1.get(key) === reading) ASKED_V1.delete(key);
-    });
-  ASKED_V1.set(key, reading);
-  return reading;
-}
+const readClassV1 = (year: number, classId: number, again = false): Promise<KeptV1 | null> =>
+  readRosterV1(year, classId, again).then(
+    (read) => (read.state === 'roster' ? (keptOfV1(read) ?? null) : null),
+    () => null,
+  );
 
 /**
  * The classes not read yet, read quietly a few at a time (the whole school while one class's year
@@ -175,14 +173,12 @@ function readClassV1(year: number, classId: number, again = false): Promise<Kept
  */
 export function prefetchYearSituationsV1(year: number, classIds: readonly number[]): () => void {
   let stopped = false;
-  const queue = classIds.filter((id) => !READ_V1.has(`${year}:${id}`));
-  const next = async (): Promise<void> => {
-    const classId = queue.shift();
-    if (classId === undefined || stopped) return;
-    await readClassV1(year, classId);
-    return next();
-  };
-  for (let index = 0; index < TOGETHER_V1; index++) void next();
+  void readTogetherV1(
+    classIds.filter((id) => !keptV1(year, id)),
+    ROSTERS_TOGETHER_V1,
+    (classId) => readClassV1(year, classId),
+    () => stopped,
+  );
   return () => {
     stopped = true;
   };
@@ -210,13 +206,10 @@ const waitingBeforeV1 = (
   year: number | null,
   classIds: readonly number[],
   fresh: boolean,
-) =>
-  active && year !== null
-    ? classIds.filter((id) => fresh || !READ_V1.has(`${year}:${id}`)).length
-    : 0;
+) => (active && year !== null ? classIds.filter((id) => fresh || !keptV1(year, id)).length : 0);
 
 /**
- * The situations of every student of the classes given, as they are read (five classes at a time).
+ * The situations of every student of the classes given, as they are read (a few classes at a time).
  * What another scope showed stays on screen until something of the new one arrives; a class read
  * before shows its last reading at once, and only the others are on their way, unless `fresh` asks
  * for nothing older than now (the end of a Conselho). When the data changes the classes are read
@@ -253,7 +246,7 @@ export function useYearSituationsV1(
     const { year: readYear, ids: classes } = scopePartsV1(at);
     if (readYear === null || !classes.length) return true;
     // Read again only what changed: the same stamp as the readings on screen reads nothing.
-    const stamp = await requestStampV1(readYear);
+    const stamp = await readStampV1(readYear);
     if (stamp !== null && stamp !== '0' && stamp === seen.current) return true;
     let complete = true;
     for (const classId of classes) {
@@ -281,7 +274,7 @@ export function useYearSituationsV1(
     let oldest: string | null = null;
     if (!onlyNow)
       for (const id of classes) {
-        const kept = READ_V1.get(`${readYear}:${id}`);
+        const kept = keptV1(readYear, id);
         if (!kept) continue;
         seeded.set(id, kept.situations);
         oldest = olderV1(oldest, kept.stamp);
@@ -307,7 +300,9 @@ export function useYearSituationsV1(
       );
       return next();
     };
-    const readers = Array.from({ length: Math.min(TOGETHER_V1, queue.length) }, () => next());
+    const readers = Array.from({ length: Math.min(ROSTERS_TOGETHER_V1, queue.length) }, () =>
+      next(),
+    );
     // What was shown from before is checked once the rest is read: read again if the data changed.
     if (seeded.size)
       void Promise.all(readers).then(() => {

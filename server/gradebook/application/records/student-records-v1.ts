@@ -2,10 +2,10 @@ import {
   studentRecordsRequestSchemaV1,
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
-  studentRecordsSituationsRequestSchemaV1,
-  studentRecordsSituationsResponseSchemaV1,
+  studentRecordsRosterRequestSchemaV1,
+  studentRecordsRosterResponseSchemaV1,
   studentRecordsStampRequestSchemaV1,
-  type StudentRecordsSituationsResponseV1,
+  type StudentRecordsRosterResponseV1,
   type StudentRecordsStampResponseV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
@@ -82,9 +82,9 @@ const STAMP_TABLES_V1 = {
 } as const;
 /** The rows ever written to those tables, as PostgreSQL counts them for each one.
  * shortcut: the counters are the database's statistics, which a write reaches within seconds of
- * its commit (and a rolled-back one counts too): the screen may read again for nothing or a little
- * late, never print old data, since printing always reads again. A revision kept by triggers would
- * be exact, if this is not enough. */
+ * its commit (and a rolled-back one counts too): the screen may read again for nothing, and for
+ * those seconds the screen and a print may still take what the page's memory keeps as current. A
+ * revision kept by triggers would be exact, if this is not enough. */
 const STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp
   FROM pg_stat_user_tables WHERE ${Object.entries(STAMP_TABLES_V1)
     .map(
@@ -255,6 +255,12 @@ const situationOfV1 = (row: MatrixRowV1): string =>
   row.calculatedAnnual?.label ??
   row.student.statusLabel.toUpperCase();
 
+const classGroupV1 = (base: Row) => ({
+  id: Number(base.id),
+  label: String(base.codigo),
+  name: String(base.nome),
+});
+
 /** The class and its year's marks, in one read-only snapshot with the stamp taken before them. */
 async function readGradesV1(
   db: GradebookPostgresWritePortV1,
@@ -348,11 +354,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         state: 'ready',
         year,
         stamp: read.stamp,
-        classGroup: {
-          id: Number(read.base.id),
-          label: String(read.base.codigo),
-          name: String(read.base.nome),
-        },
+        classGroup: classGroupV1(read.base),
         // The least that passes a term: the year's minimum in proportion to the term's maximum.
         regime: ([1, 2, 3] as const).map((term) => ({
           maximumMilli: SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
@@ -394,21 +396,27 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         throw new Error('inconsistent-student-records-response');
       return checked;
     },
-    /** Only the students' situations (the year's summary): the grades, without the rest of the
-     * Ficha, in a fraction of its time. */
-    async situations(input: unknown): Promise<StudentRecordsSituationsResponseV1> {
-      const parsed = studentRecordsSituationsRequestSchemaV1.safeParse(input);
+    /** The roster (the lists and the year's summary): who the students are and their situations,
+     * from the grades alone, without the rest of the Ficha, in a fraction of its time. */
+    async roster(input: unknown): Promise<StudentRecordsRosterResponseV1> {
+      const parsed = studentRecordsRosterRequestSchemaV1.safeParse(input);
       if (!parsed.success) return { contractVersion: 1, state: 'invalid-request' };
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return { contractVersion: 1, state: 'unavailable' };
       const { year, classId } = parsed.data;
       const grades = await transactional.transaction((db) => readGradesV1(db, year, classId));
       if (typeof grades === 'string') return { contractVersion: 1, state: grades };
-      return studentRecordsSituationsResponseSchemaV1.parse({
+      return studentRecordsRosterResponseSchemaV1.parse({
         contractVersion: 1,
-        state: 'situations',
+        state: 'roster',
+        year,
         stamp: grades.stamp,
-        situations: grades.performance.rows.map(situationOfV1),
+        classGroup: classGroupV1(grades.base),
+        students: grades.performance.rows.map((row) => ({
+          id: row.student.id,
+          name: row.student.name,
+          situation: situationOfV1(row),
+        })),
       });
     },
     /** Only the stamp: what the screen asks before reading the classes again. */
