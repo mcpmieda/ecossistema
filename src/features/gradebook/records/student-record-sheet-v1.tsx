@@ -10,7 +10,7 @@ import {
   type CouncilComponentV3,
   type CouncilGradeV3,
 } from '../council/council-marks-v3';
-import type { StudentSheetV1 } from './use-student-records-v1';
+import type { StudentSheetV1 } from './student-records-read-v1';
 import { referenceDayV1 } from './reference-date-v1';
 
 const SCHOOL_PLACE_V1 = 'Medeiros Neto – BA';

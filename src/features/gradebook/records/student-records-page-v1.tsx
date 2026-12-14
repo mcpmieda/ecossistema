@@ -44,7 +44,12 @@ import { ReadingTraceV1 } from '../shared/reading-trace-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
 import { ReferenceDateFieldV1 } from './reference-date-v1';
-import { useStudentRecordsV1, type StudentSheetV1 } from './use-student-records-v1';
+import { useStudentRecordsV1 } from './use-student-records-v1';
+import {
+  sheetsForPrintV1,
+  type StudentEntryV1,
+  type StudentSheetV1,
+} from './student-records-read-v1';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 
 const FAILURE_V1: Record<StudentRecordsFailureV1, string> = {
@@ -80,7 +85,7 @@ const GROUP_OF_V1 = new Map(
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
 /** The sheets behind the one on top, on each side, while the list has them. */
 const DEPTHS_V1 = [2, 1] as const;
-const sheetKeyV1 = (sheet: StudentSheetV1) => `${sheet.classGroup.id}:${sheet.student.id}`;
+const sheetKeyV1 = (sheet: StudentEntryV1) => `${sheet.classGroup.id}:${sheet.student.id}`;
 const plainV1 = (text: string) =>
   text
     .normalize('NFD')
@@ -102,7 +107,7 @@ const StudentRowV1 = memo(function StudentRowV1({
   onOpen,
   onToggle,
 }: Readonly<{
-  sheet: StudentSheetV1;
+  sheet: StudentEntryV1;
   isCurrent: boolean;
   inBatch: boolean;
   withClass: boolean;
@@ -222,8 +227,8 @@ function StudentRowsV1({
   onOpen,
   onToggle,
 }: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  current: StudentSheetV1 | undefined;
+  sheets: readonly StudentEntryV1[];
+  current: StudentEntryV1 | undefined;
   picked: ReadonlySet<string>;
   withClass: boolean;
   onOpen: (key: string) => void;
@@ -257,8 +262,8 @@ function PrintIconV1({ loading }: Readonly<{ loading: boolean }>) {
   );
 }
 /** Printing the sheet on top, or the batch: the students chosen, else all those listed. While any
- * data is on its way (a class, a search, the data read again) both wait, spinning, and print only
- * what has all arrived. */
+ * data is on its way (a class, a search, the data read again, the sheets going to paper) both wait,
+ * spinning, and print only what has all arrived. */
 function PrintButtonsV1({
   current,
   batch,
@@ -267,13 +272,13 @@ function PrintButtonsV1({
   one,
   onPrint,
 }: Readonly<{
-  current: StudentSheetV1 | undefined;
-  batch: readonly StudentSheetV1[];
+  current: StudentEntryV1 | undefined;
+  batch: readonly StudentEntryV1[];
   loading: boolean;
   busy: boolean;
   /** What the first button prints: the sheet or the report card on top. */
   one: string;
-  onPrint: (sheets: readonly StudentSheetV1[]) => void;
+  onPrint: (entries: readonly StudentEntryV1[]) => void;
 }>) {
   return (
     <div className="records-bar__print" aria-busy={loading}>
@@ -404,7 +409,7 @@ function SearchStateV1({ searching, missed }: Readonly<{ searching: boolean; mis
 }
 /** How many students each situation has, in the classes on screen: every situation of the list,
  * in its order, with none or some; another one only while some student has it (or it is chosen). */
-function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySet<string>) {
+function situationCountsV1(sheets: readonly StudentEntryV1[], groups: ReadonlySet<string>) {
   const result = new Map<string, number>(SITUATIONS_V1.map(([group]) => [group, 0]));
   for (const sheet of sheets) {
     const group = groupOfV1(sheet.student.situation);
@@ -415,10 +420,10 @@ function situationCountsV1(sheets: readonly StudentSheetV1[], groups: ReadonlySe
   );
 }
 
-/** What the list, the filters and the pile show: the sheets read or, while another class is on
+/** What the list, the filters and the pile show: the students read or, while another class is on
  * its way with nothing of it read yet, the ones before it. The parts stay where they are and only
  * their data changes when the class comes. */
-function useSheetsOnScreenV1(sheets: readonly StudentSheetV1[], waiting: boolean) {
+function useSheetsOnScreenV1(sheets: readonly StudentEntryV1[], waiting: boolean) {
   const fresh = sheets.length > 0 || !waiting;
   const [held, setHeld] = useState(sheets);
   if (fresh && held !== sheets) setHeld(sheets);
@@ -426,7 +431,7 @@ function useSheetsOnScreenV1(sheets: readonly StudentSheetV1[], waiting: boolean
 }
 
 /** Whether a student is listed: of a situation chosen (or any), and with the name searched. */
-function listedV1(sheet: StudentSheetV1, groups: ReadonlySet<string>, wanted: string) {
+function listedV1(sheet: StudentEntryV1, groups: ReadonlySet<string>, wanted: string) {
   return (
     (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
     (!wanted || plainV1(sheet.student.name).includes(wanted))
@@ -442,8 +447,8 @@ function OtherClassesV1({
   onOpen,
   onToggle,
 }: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  current: StudentSheetV1 | undefined;
+  sheets: readonly StudentEntryV1[];
+  current: StudentEntryV1 | undefined;
   picked: ReadonlySet<string>;
   searching: boolean;
   missed: boolean;
@@ -468,25 +473,28 @@ function OtherClassesV1({
     </>
   );
 }
+/** What draws the students: the list of them, and each one's sheet once its class's are read. */
+type DrawnV1 = {
+  readonly sheets: readonly StudentEntryV1[];
+  readonly sheetOf: (entry: StudentEntryV1) => StudentSheetV1 | undefined;
+  readonly waiting: boolean;
+  readonly render: (sheet: StudentSheetV1) => ReactNode;
+};
+
 /** The sheet on top; behind it, fanned out, the students before it at the left and after it at
- * the right. While the class is read, a blank sheet holds its place: nothing moves when it comes. */
+ * the right. While its class is read, a blank sheet holds its place: nothing moves when it comes. */
 function SheetPileV1({
   sheets,
+  sheetOf,
   position,
   current,
   waiting,
   kind,
   render,
-}: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  position: number;
-  current: StudentSheetV1 | undefined;
-  waiting: boolean;
-  kind: KindV1;
-  render: (sheet: StudentSheetV1) => ReactNode;
-}>) {
+}: Readonly<DrawnV1 & { position: number; current: StudentEntryV1 | undefined; kind: KindV1 }>) {
   if (!current && !waiting) return <p className="records-empty">Nenhum aluno com esses filtros.</p>;
-  if (!current)
+  const top = current && sheetOf(current);
+  if (!current || !top)
     return (
       <output className="records-preview" data-kind={kind}>
         <span className="sr-only">Lendo as fichas</span>
@@ -523,27 +531,30 @@ function SheetPileV1({
         />
       ))}
       <div key={sheetKeyV1(current)} className="records-preview__paper">
-        {render(current)}
+        {render(top)}
       </div>
     </div>
   );
 }
 
 /** One report card of the list: the first ones at once (they unfold from the pile), the others once
- * they come near the screen, and kept drawn after that. Until then, a blank sheet of its size. */
+ * they come near the screen, and kept drawn after that. Until then, and while its class is read, a
+ * blank sheet of its size. */
 function ListedReportV1({
+  entry,
   sheet,
   eager,
   render,
 }: Readonly<{
-  sheet: StudentSheetV1;
+  entry: StudentEntryV1;
+  sheet: StudentSheetV1 | undefined;
   eager: boolean;
   render: (sheet: StudentSheetV1) => ReactNode;
 }>) {
   const [near, nearRef] = useNearScreenV1(eager);
   return (
-    <div ref={nearRef} id={`report-${sheetKeyV1(sheet)}`} className="records-reports__item">
-      {near ? render(sheet) : <div className="report-page" />}
+    <div ref={nearRef} id={`report-${sheetKeyV1(entry)}`} className="records-reports__item">
+      {near && sheet ? render(sheet) : <div className="report-page" />}
     </div>
   );
 }
@@ -551,15 +562,7 @@ function ListedReportV1({
 const EAGER_REPORTS_V1 = 6;
 
 /** Every report card listed, one under the other; each is drawn once it comes near the screen. */
-function ReportListV1({
-  sheets,
-  waiting,
-  render,
-}: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  waiting: boolean;
-  render: (sheet: StudentSheetV1) => ReactNode;
-}>) {
+function ReportListV1({ sheets, sheetOf, waiting, render }: Readonly<DrawnV1>) {
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
@@ -567,7 +570,8 @@ function ReportListV1({
       {sheets.map((sheet, index) => (
         <ListedReportV1
           key={sheetKeyV1(sheet)}
-          sheet={sheet}
+          entry={sheet}
+          sheet={sheetOf(sheet)}
           eager={index < EAGER_REPORTS_V1}
           render={render}
         />
@@ -692,16 +696,23 @@ function useReportNoticeV1(wanted: boolean) {
 function SheetsV1({
   all,
   ...pile
-}: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  position: number;
-  current: StudentSheetV1 | undefined;
-  waiting: boolean;
-  kind: KindV1;
-  all: boolean;
-  render: (sheet: StudentSheetV1) => ReactNode;
-}>) {
-  if (all) return <ReportListV1 sheets={pile.sheets} waiting={pile.waiting} render={pile.render} />;
+}: Readonly<
+  DrawnV1 & {
+    position: number;
+    current: StudentEntryV1 | undefined;
+    kind: KindV1;
+    all: boolean;
+  }
+>) {
+  if (all)
+    return (
+      <ReportListV1
+        sheets={pile.sheets}
+        sheetOf={pile.sheetOf}
+        waiting={pile.waiting}
+        render={pile.render}
+      />
+    );
   return <SheetPileV1 {...pile} />;
 }
 
@@ -879,7 +890,7 @@ type RenderV1 = (sheet: StudentSheetV1, qr?: string | null) => ReactNode;
 /** The report cards' QR for paper: each student's Portal login, read only when printing (the
  * screen shows a QR that opens nothing). A student without one, or a Portal that does not answer,
  * goes to paper without it. Kept only while the print is open. */
-async function requestReportQrsV1(sheets: readonly StudentSheetV1[], signal: AbortSignal) {
+async function requestReportQrsV1(sheets: readonly StudentEntryV1[], signal: AbortSignal) {
   const qrs = new Map<number, string>();
   const ids = [...new Set(sheets.map((sheet) => sheet.student.id))];
   for (let start = 0; start < ids.length; start += 200) {
@@ -898,7 +909,7 @@ async function requestReportQrsV1(sheets: readonly StudentSheetV1[], signal: Abo
 }
 
 /** The QR of the report cards going to paper; undefined while they are read. */
-function usePrintQrsV1(sheets: readonly StudentSheetV1[], wanted: boolean) {
+function usePrintQrsV1(sheets: readonly StudentEntryV1[], wanted: boolean) {
   const [qrs, setQrs] = useState<ReadonlyMap<number, string> | undefined>(() =>
     wanted ? undefined : new Map(),
   );
@@ -914,22 +925,38 @@ function usePrintQrsV1(sheets: readonly StudentSheetV1[], wanted: boolean) {
   return qrs;
 }
 
-/** The sheets going to paper, as the screen last read them. They are laid out apart from the
- * screen, and the print opens once every photo is in place (or after a while, without the ones
- * that did not come); report cards first wait for their QR. */
+/** The sheets of the students going to paper, as the database has them now (what is in memory
+ * with the stamp of now is not read again). They are laid out apart from the screen, and the
+ * print opens once every photo is in place (or after a while, without the ones that did not
+ * come); report cards first wait for their QR. A class that cannot be read prints nothing. */
 function PrintJobV1({
-  sheets,
+  entries,
   kind,
   render,
   onDone,
+  onFailure,
 }: Readonly<{
-  sheets: readonly StudentSheetV1[];
+  entries: readonly StudentEntryV1[];
   kind: KindV1;
   render: RenderV1;
   onDone: () => void;
+  onFailure: (failure: StudentRecordsFailureV1, entries: readonly StudentEntryV1[]) => void;
 }>) {
-  const qrs = usePrintQrsV1(sheets, kind === 'report');
-  return qrs ? (
+  const qrs = usePrintQrsV1(entries, kind === 'report');
+  const [sheets, setSheets] = useState<readonly StudentSheetV1[] | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    void sheetsForPrintV1(entries).then((read) => {
+      if (stopped) return;
+      if (typeof read === 'string') onFailure(read, entries);
+      else if (read.length) setSheets(read);
+      else onDone();
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [entries, onDone, onFailure]);
+  return qrs && sheets ? (
     <PrintSheetsV1 sheets={sheets} kind={kind} render={render} qrs={qrs} onDone={onDone} />
   ) : null;
 }
@@ -1054,17 +1081,63 @@ function useDocumentV1() {
   };
 }
 
+/** The classes whose sheets the page draws: the one of the student on top or, with every report
+ * card on screen (`all`), of everyone listed, the one on top first. */
+function drawnClassesV1(
+  top: StudentEntryV1 | undefined,
+  all: boolean,
+  listed: readonly StudentEntryV1[],
+): readonly number[] {
+  if (!top) return [];
+  return [...new Set((all ? [top, ...listed] : [top]).map((item) => item.classGroup.id))];
+}
+
+/** What goes to paper: the students asked for while their print is open, and the print that could
+ * not read a class, to be asked for again. */
+function usePrintingV1() {
+  const [printing, setPrinting] = useState<readonly StudentEntryV1[] | null>(null);
+  const [unprinted, setUnprinted] = useState<{
+    readonly failure: StudentRecordsFailureV1;
+    readonly entries: readonly StudentEntryV1[];
+  } | null>(null);
+  const [actions] = useState(() => ({
+    print(entries: readonly StudentEntryV1[]) {
+      setUnprinted(null);
+      setPrinting(entries);
+    },
+    endPrint: () => setPrinting(null),
+    failPrint(failure: StudentRecordsFailureV1, entries: readonly StudentEntryV1[]) {
+      setUnprinted({ failure, entries });
+      setPrinting(null);
+    },
+    forgetPrint: () => setUnprinted(null),
+  }));
+  return { printing, unprinted, ...actions };
+}
+
+/** The failure the page tells, and what asks again: one of the readings first; then the print
+ * that could not read a class. */
+function failureOnScreenV1(
+  state: Pick<ReturnType<typeof useStudentRecordsV1>, 'failure' | 'retry'>,
+  unprinted: ReturnType<typeof usePrintingV1>['unprinted'],
+  print: (entries: readonly StudentEntryV1[]) => void,
+) {
+  if (state.failure || !unprinted) return { failure: state.failure, retry: state.retry };
+  return { failure: unprinted.failure, retry: () => print(unprinted.entries) };
+}
+
 /** What is on its way, for the parts that say so. */
 function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: number) {
-  // Data asked for on its way (a class, a search): the card's border is drawn. The print waits for
-  // any data, the silent reading again of what changed included, which shows nothing else.
-  const asked = state.pending || state.searching > 0;
+  // Data asked for on its way (a class, its sheets, a search): the card's border is drawn. The
+  // print waits for any data, the silent reading again of what changed included, which shows
+  // nothing else.
+  const asked = state.pending || state.reading || state.searching > 0;
   return {
     // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
     reading: state.pending && onScreen === 0,
     asked,
     loading: asked || state.refreshing,
-    share: state.total > 1 && state.waiting > 0 ? 1 - state.waiting / state.total : null,
+    share: state.share,
   };
 }
 
@@ -1077,7 +1150,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   // The students marked for the batch; with none marked, the batch is everyone listed.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [currentKey, setCurrentKey] = useState<string | null>(null);
-  const [printing, setPrinting] = useState<readonly StudentSheetV1[] | null>(null);
+  const { printing, unprinted, print, endPrint, failPrint, forgetPrint } = usePrintingV1();
   const {
     kind,
     setKind,
@@ -1094,20 +1167,20 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   // Um a um or Todos as clicked, marked at once; the report cards follow with their motion.
   const [wantAll, setWantAll] = useState<boolean | null>(null);
 
-  const sheets = useSheetsOnScreenV1(state.sheets, state.pending);
+  const sheets = useSheetsOnScreenV1(state.entries, state.pending);
   const counts = useMemo(() => situationCountsV1(sheets, groups), [sheets, groups]);
   const [listed, elsewhere] = useMemo(() => {
-    const matches = (sheet: StudentSheetV1) => listedV1(sheet, groups, wanted);
+    const matches = (sheet: StudentEntryV1) => listedV1(sheet, groups, wanted);
     return [sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const { reading, asked, loading, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
-  // The class of the student on screen is the first read again when the data changes.
-  const prefer = state.prefer;
-  const currentClass = current?.classGroup.id ?? null;
-  useEffect(() => prefer(currentClass), [prefer, currentClass]);
+  // The sheets the page draws are read.
+  const need = state.need;
+  const drawn = drawnClassesV1(current, reportsAll, shown).join(',');
+  useEffect(() => need(drawn), [need, drawn]);
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
   // Before the page is painted, so that a click never meets the order of the list before it.
@@ -1139,14 +1212,22 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     (key: string) => setPicked((current) => toggleV1(current, key)),
     [],
   );
-  const endPrint = useRef(() => setPrinting(null)).current;
+  const { select } = state;
+  const selectClass = useCallback(
+    (choice: number | 'all') => {
+      forgetPrint();
+      select(choice);
+    },
+    [forgetPrint, select],
+  );
+  const { failure, retry } = failureOnScreenV1(state, unprinted, print);
 
   return (
     <section aria-labelledby="records-heading" className="records-page">
       <h2 id="records-heading" className="sr-only">
         Boletim e ficha
       </h2>
-      {state.failure ? <FailureV1 failure={state.failure} onRetry={state.retry} /> : null}
+      {failure ? <FailureV1 failure={failure} onRetry={retry} /> : null}
 
       <div className="records-body" data-kind={kind}>
         <div className="records-main">
@@ -1176,6 +1257,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
           {state.selected === null ? null : (
             <SheetsV1
               sheets={shown}
+              sheetOf={state.sheetOf}
               position={position}
               current={current}
               waiting={state.pending}
@@ -1206,7 +1288,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               </Tabs.List>
             </Tabs.ListContainer>
           </Tabs>
-          <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={state.select} />
+          <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={selectClass} />
           <div className="records-side__tools">
             <SituationsV1
               counts={counts}
@@ -1221,7 +1303,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               loading={loading}
               busy={printing !== null}
               one={one}
-              onPrint={setPrinting}
+              onPrint={print}
             />
           </div>
 
@@ -1268,7 +1350,13 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         </div>
       </div>
       {printing ? (
-        <PrintJobV1 sheets={printing} kind={kind} render={render} onDone={endPrint} />
+        <PrintJobV1
+          entries={printing}
+          kind={kind}
+          render={render}
+          onDone={endPrint}
+          onFailure={failPrint}
+        />
       ) : null}
     </section>
   );

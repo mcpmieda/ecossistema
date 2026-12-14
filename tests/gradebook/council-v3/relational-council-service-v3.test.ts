@@ -1180,22 +1180,25 @@ describe('student records (Ficha)', () => {
     expect(reviewed!.profile).toBeNull();
   });
 
-  it('gives only the situations, the same as the sheets, for the year summary', async () => {
+  it('gives the roster, who the students are and their situations as the sheets give them', async () => {
     const service = createStudentRecordsV1(database);
     const ask = (classId: number, year = 2026) =>
-      service.situations({ contractVersion: 1, year, classId, operation: 'situations' });
+      service.roster({ contractVersion: 1, year, classId, operation: 'roster' });
     const read = await ask(10);
     const sheets = await records(10);
     if (sheets.state !== 'ready') throw new Error('records-unavailable');
     expect(read).toEqual({
       contractVersion: 1,
-      state: 'situations',
+      state: 'roster',
+      year: 2026,
       stamp: expect.stringMatching(/^\d+$/u),
-      situations: sheets.students.map((student) => student.situation),
+      classGroup: sheets.classGroup,
+      students: sheets.students.map(({ id, name, situation }) => ({ id, name, situation })),
     });
-    expect(JSON.stringify(read)).not.toMatch(/SINTETIC|MATEMATICA/u);
+    // Nothing of the marks, the enrolment form or the attendance goes with it.
+    expect(JSON.stringify(read)).not.toMatch(/MATEMATICA|RUA SINTETICA|birthDate|lessons/u);
     expect(await ask(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
-    expect(await service.situations({ contractVersion: 1, year: 2026, classId: 10 })).toEqual({
+    expect(await service.roster({ contractVersion: 1, year: 2026, classId: 10 })).toEqual({
       contractVersion: 1,
       state: 'invalid-request',
     });
@@ -1245,13 +1248,15 @@ describe('student records (Ficha)', () => {
     expect(await served.json()).toMatchObject({ contractVersion: 1, state: 'ready', year: 2026 });
     expect((await send('PROFESSOR')).status).toBe(403);
     expect((await send(null)).status).toBe(401);
-    // The situations alone go the same way.
-    const situations = { contractVersion: 1, year: 2026, classId: 10, operation: 'situations' };
-    const light = await send('ADMINISTRADOR', situations);
+    // The roster alone goes the same way.
+    const roster = { contractVersion: 1, year: 2026, classId: 10, operation: 'roster' };
+    const light = await send('ADMINISTRADOR', roster);
     expect(light.status).toBe(200);
     expect(light.headers.get('Cache-Control')).toContain('no-store');
-    expect(await light.json()).toMatchObject({ state: 'situations' });
-    expect((await send('ADMINISTRADOR', { ...situations, classId: 999 })).status).toBe(404);
-    expect((await send('PROFESSOR', situations)).status).toBe(403);
+    expect(await light.json()).toMatchObject({ state: 'roster' });
+    expect((await send('ADMINISTRADOR', { ...roster, classId: 999 })).status).toBe(404);
+    expect((await send('PROFESSOR', roster)).status).toBe(403);
+    // The operation it replaced is refused, not answered with the sheets.
+    expect((await send('ADMINISTRADOR', { ...roster, operation: 'situations' })).status).toBe(400);
   });
 });

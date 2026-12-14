@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentRecordsPageV1 } from '../../../src/features/gradebook/records/student-records-page-v1';
+import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 import {
   GradebookYearContext,
   type GradebookYearContextValue,
@@ -63,7 +64,8 @@ const student = (id: number, name: string, situation: string, final: number) => 
         }
       : null,
 });
-const RECORDS: StudentRecordsResponseV1 = {
+type ReadyV1 = Extract<StudentRecordsResponseV1, { state: 'ready' }>;
+const RECORDS: ReadyV1 = {
   contractVersion: 1,
   state: 'ready',
   year: 2026,
@@ -100,34 +102,91 @@ const YEAR = {
   failure: null,
 } as Partial<GradebookYearContextValue> as GradebookYearContextValue;
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
-
-it('opens on a class, filters by situation, keeps the batch and shows the sheet of the student chosen', async () => {
-  const fetcher = vi.fn(async (url: string, _init?: RequestInit) =>
-    Response.json(String(url).endsWith('/student-records') ? RECORDS : CLASSES),
-  );
-  vi.stubGlobal('fetch', fetcher);
+const OTHER: ReadyV1 = {
+  ...RECORDS,
+  classGroup: { id: 11, label: '6B', name: '6º ANO B' },
+  students: [student(4, 'ALUNO SINTETICO QUATRO', 'APROVADO DIRETO', 70000)],
+};
+type AskedV1 = { classId?: number; operation?: string };
+/** The server: the classes of the year and, for each class, its sheets, its roster (what the
+ * sheets say of who the students are) and the stamp of the data. `before` runs ahead of an answer
+ * of the Ficha's route, to hold or fail it. */
+function serverV1({
+  sheets = [RECORDS],
+  classes = sheets.map((item) => ({ id: item.classGroup.id, label: item.classGroup.label })),
+  stamp = () => '1',
+  before = async () => undefined,
+}: {
+  sheets?: readonly ReadyV1[];
+  classes?: readonly { id: number; label: string }[];
+  stamp?: () => string;
+  before?: (asked: AskedV1) => Promise<Response | undefined>;
+} = {}) {
+  return vi.fn(async (url: string, init?: RequestInit) => {
+    if (!String(url).endsWith('/student-records')) return Response.json({ ...CLASSES, classes });
+    const asked = JSON.parse(String(init?.body)) as AskedV1;
+    const held = await before(asked);
+    if (held) return held;
+    if (asked.operation === 'stamp')
+      return Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp() });
+    const read = sheets.find((item) => item.classGroup.id === asked.classId);
+    if (!read) return Response.json({ contractVersion: 1, state: 'not-found' }, { status: 404 });
+    if (asked.operation !== 'roster') return Response.json({ ...read, stamp: stamp() });
+    return Response.json({
+      contractVersion: 1,
+      state: 'roster',
+      year: read.year,
+      stamp: stamp(),
+      classGroup: read.classGroup,
+      students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
+    });
+  });
+}
+/** How many times the Ficha's route was asked for an operation ('sheets': the sheets of a class). */
+const askedV1 = (fetcher: ReturnType<typeof serverV1>, operation: string, classId?: number) =>
+  fetcher.mock.calls.filter(([url, init]) => {
+    if (!String(url).endsWith('/student-records')) return false;
+    const asked = JSON.parse(String(init?.body)) as AskedV1;
+    return (
+      (asked.operation ?? 'sheets') === operation &&
+      (classId === undefined || asked.classId === classId)
+    );
+  }).length;
+const page = () =>
   render(
     <GradebookYearContext.Provider value={YEAR}>
       <StudentRecordsPageV1 />
     </GradebookYearContext.Provider>,
   );
+/** A promise and what lets it go. */
+function gateV1() {
+  let open = () => {};
+  const closed = new Promise<undefined>((resolve) => {
+    open = () => resolve(undefined);
+  });
+  return { open, closed };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  // Each test opens with nothing in the page's memory and no class chosen before.
+  forgetStudentRecordsV1();
+  window.sessionStorage.clear();
+});
+
+it('opens on a class, filters by situation, keeps the batch and shows the sheet of the student chosen', async () => {
+  const fetcher = serverV1();
+  vi.stubGlobal('fetch', fetcher);
+  page();
   const list = await screen.findByRole('complementary', { name: 'Alunos' });
   await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
   // The first class of the year was read without a choice.
   expect(screen.getByRole('button', { name: '6A' }).getAttribute('aria-pressed')).toBe('true');
-  const asked = fetcher.mock.calls.find(([url]) => String(url).endsWith('/student-records'));
-  expect(JSON.parse(String((asked?.[1] as RequestInit | undefined)?.body))).toEqual({
-    contractVersion: 1,
-    year: 2026,
-    classId: 10,
-  });
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
 
   // The sheet of the first student, with what the school's records and the attendance brought.
-  const sheet = screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  const sheet = await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
   expect(within(sheet).getByText('09/03/2014')).toBeTruthy();
   expect(within(sheet).getByText('Aprovado direto')).toBeTruthy();
   expect(within(sheet).getByText('95,0%')).toBeTruthy();
@@ -201,26 +260,19 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
 });
 
 it('lays the batch out apart from the screen, prints it once and clears it after the print', async () => {
-  const fetcher = vi.fn(async (url: string) =>
-    Response.json(String(url).endsWith('/student-records') ? RECORDS : CLASSES),
-  );
+  const fetcher = serverV1();
   vi.stubGlobal('fetch', fetcher);
-  const reads = () =>
-    fetcher.mock.calls.filter(([url]) => String(url).endsWith('/student-records')).length;
   const print = vi.fn();
   vi.stubGlobal('print', print);
-  render(
-    <GradebookYearContext.Provider value={YEAR}>
-      <StudentRecordsPageV1 />
-    </GradebookYearContext.Provider>,
-  );
+  page();
   const button = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
-  const before = reads();
+  await waitFor(() => expect(button.hasAttribute('data-pending')).toBe(false));
   fireEvent.click(button);
   const paper = () => document.querySelector('body > .record-print');
-  // What goes to paper is what the screen last read: printing reads nothing again.
   await waitFor(() => expect(paper()?.querySelectorAll('.record-sheet')).toHaveLength(3));
-  expect(reads()).toBe(before);
+  // What is in memory with the stamp of now goes to paper as it is: only the stamp is asked.
+  expect(askedV1(fetcher, 'stamp')).toBe(1);
+  expect(askedV1(fetcher, 'sheets')).toBe(1);
   // While the sheets are prepared nothing else is sent to the printer.
   expect(screen.getByRole('button', { name: 'Imprimir ficha' }).hasAttribute('disabled')).toBe(
     true,
@@ -232,25 +284,28 @@ it('lays the batch out apart from the screen, prints it once and clears it after
   expect(document.documentElement.classList.contains('record-printing')).toBe(false);
 }, 30_000);
 
-it('makes the print buttons wait, spinning, while the class is read, and frees them once it comes', async () => {
-  let arrive = () => {};
-  const arrived = new Promise<void>((resolve) => {
-    arrive = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      if (!String(url).endsWith('/student-records')) return Response.json(CLASSES);
-      await arrived;
-      return Response.json(RECORDS);
-    }),
-  );
+it('reads again, before printing, the class whose data changed since it was read', async () => {
+  let stamp = '1';
+  const fetcher = serverV1({ stamp: () => stamp });
+  vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal('print', vi.fn());
-  render(
-    <GradebookYearContext.Provider value={YEAR}>
-      <StudentRecordsPageV1 />
-    </GradebookYearContext.Provider>,
+  page();
+  const button = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
+  await waitFor(() => expect(button.hasAttribute('data-pending')).toBe(false));
+  stamp = '2';
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(document.querySelectorAll('body > .record-print .record-sheet')).toHaveLength(3),
   );
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
+  fireEvent(window, new Event('afterprint'));
+}, 30_000);
+
+it('makes the print buttons wait, spinning, while the class is read, and frees them once it comes', async () => {
+  const gate = gateV1();
+  vi.stubGlobal('fetch', serverV1({ before: () => gate.closed }));
+  vi.stubGlobal('print', vi.fn());
+  page();
   const batch = await screen.findByRole('button', { name: /Imprimir lote/u });
   const one = screen.getByRole('button', { name: /Imprimir ficha/u });
   expect(batch.hasAttribute('data-pending')).toBe(true);
@@ -258,9 +313,9 @@ it('makes the print buttons wait, spinning, while the class is read, and frees t
   // A press while the data comes prints nothing, then or later.
   fireEvent.click(batch);
   expect(document.querySelector('body > .record-print')).toBeNull();
-  arrive();
+  gate.open();
   const ready = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
-  expect(ready.hasAttribute('data-pending')).toBe(false);
+  await waitFor(() => expect(ready.hasAttribute('data-pending')).toBe(false));
   expect(document.querySelector('body > .record-print')).toBeNull();
   fireEvent.click(ready);
   await waitFor(() =>
@@ -270,79 +325,48 @@ it('makes the print buttons wait, spinning, while the class is read, and frees t
 }, 30_000);
 
 it('reads changed data again with nothing moving on screen, the print waiting until it is in', async () => {
-  let release = () => {};
-  let reads = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      if (!String(url).endsWith('/student-records')) return Response.json(CLASSES);
-      const body = JSON.parse(String(init?.body)) as { operation?: string };
-      // The data changed after the first reading.
-      if (body.operation === 'stamp')
-        return Response.json({ contractVersion: 1, state: 'stamp', stamp: '2' });
-      reads++;
-      if (reads === 1) return Response.json(RECORDS);
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return Response.json({ ...RECORDS, stamp: '2' });
-    }),
-  );
-  render(
-    <GradebookYearContext.Provider value={YEAR}>
-      <StudentRecordsPageV1 />
-    </GradebookYearContext.Provider>,
-  );
+  let stamp = '1';
+  let gate: ReturnType<typeof gateV1> | null = null;
+  const fetcher = serverV1({
+    stamp: () => stamp,
+    before: async (asked) => (asked.operation === 'stamp' ? undefined : gate?.closed),
+  });
+  vi.stubGlobal('fetch', fetcher);
+  page();
   const batch = await screen.findByRole('button', { name: 'Imprimir lote · 3' });
   await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
   // The border of the first reading is done fading before anything else is read.
   const phase = () => document.querySelector('.reading-trace')?.getAttribute('data-phase');
   await waitFor(() => expect(phase()).toBe('idle'));
-  // The person comes back to the window: the page reads again by itself.
+  // The data changed after the first reading, and the person comes back to the window: the page
+  // reads again by itself.
+  stamp = '2';
+  gate = gateV1();
   window.dispatchEvent(new Event('focus'));
-  await waitFor(() => expect(reads).toBe(2), { timeout: 4_000 });
+  await waitFor(() => expect(askedV1(fetcher, 'sheets')).toBe(2), { timeout: 4_000 });
   // No border drawn for a reading nobody asked for; the print waits for it.
-  expect(document.querySelector('.reading-trace')?.getAttribute('data-phase')).toBe('idle');
+  expect(phase()).toBe('idle');
   expect(batch.hasAttribute('data-pending')).toBe(true);
-  release();
+  gate.open();
   await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
-  expect(document.querySelector('.reading-trace')?.getAttribute('data-phase')).toBe('idle');
+  expect(phase()).toBe('idle');
 }, 30_000);
 
-it('keeps the class before on screen while another is read: only the data changes when it comes', async () => {
-  let arrive = () => {};
-  const arrived = new Promise<void>((resolve) => {
-    arrive = resolve;
+it('keeps the class before on screen until the next one lists its students, then holds the place of its sheet', async () => {
+  const roster = gateV1();
+  const sheets = gateV1();
+  const fetcher = serverV1({
+    sheets: [RECORDS, OTHER],
+    before: async (asked) => {
+      if (asked.classId !== 11) return undefined;
+      return asked.operation === 'roster' ? roster.closed : sheets.closed;
+    },
   });
-  const other: StudentRecordsResponseV1 = {
-    ...RECORDS,
-    classGroup: { id: 11, label: '6B', name: '6º ANO B' },
-    students: [student(4, 'ALUNO SINTETICO QUATRO', 'APROVADO DIRETO', 70000)],
-  };
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      if (!String(url).endsWith('/student-records'))
-        return Response.json({
-          ...CLASSES,
-          classes: [
-            { id: 10, label: '6A' },
-            { id: 11, label: '6B' },
-          ],
-        });
-      const { classId } = JSON.parse(String(init?.body)) as { classId: number };
-      if (classId === 10) return Response.json(RECORDS);
-      await arrived;
-      return Response.json(other);
-    }),
-  );
-  render(
-    <GradebookYearContext.Provider value={YEAR}>
-      <StudentRecordsPageV1 />
-    </GradebookYearContext.Provider>,
-  );
+  vi.stubGlobal('fetch', fetcher);
+  page();
   const list = await screen.findByRole('complementary', { name: 'Alunos' });
   await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3));
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
   const situations = screen.getByRole('group', { name: 'Situação' });
   const before = within(situations).getAllByRole('button');
 
@@ -353,29 +377,174 @@ it('keeps the class before on screen while another is read: only the data change
   expect(within(situations).getAllByRole('button')).toEqual(before);
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
 
-  arrive();
+  // Who the students are comes first: the list and the counts change, the sheet's place waits.
+  roster.open();
   await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
-  expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' })).toBeTruthy();
-  // The same buttons, in the same places, with the new counts.
   expect(within(situations).getAllByRole('button')).toEqual(before);
   expect(before.find((item) => item.title === 'Aprovado direto')?.textContent).toBe(
     'Aprovado direto1',
   );
   expect(before.find((item) => item.title === 'Reprovado')?.hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('article')).toBeNull();
+  expect(document.querySelector('.records-sheet-skeleton')).toBeTruthy();
+
+  sheets.open();
+  expect(
+    await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' }),
+  ).toBeTruthy();
+}, 30_000);
+
+it('shows a class seen before at once and reads it again only when the data changed', async () => {
+  let stamp = '1';
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp });
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  fireEvent.click(screen.getByRole('button', { name: '6B' }));
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' });
+
+  // Back to 6A: its students and its sheet at once, from memory, with only the stamp asked.
+  const stamps = askedV1(fetcher, 'stamp');
+  fireEvent.click(screen.getByRole('button', { name: '6A' }));
+  expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Imprimir lote · 3' })).toBeTruthy();
+  await waitFor(() => expect(askedV1(fetcher, 'stamp')).toBeGreaterThan(stamps));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
+  expect(askedV1(fetcher, 'roster', 10)).toBe(1);
+
+  // The data changed: 6B comes from memory all the same, and is read again behind it.
+  stamp = '2';
+  fireEvent.click(screen.getByRole('button', { name: '6B' }));
+  expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' })).toBeTruthy();
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(2));
+}, 30_000);
+
+it('lists the whole school from the rosters and reads only the sheets it shows or prints', async () => {
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER] });
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('print', vi.fn());
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  // The other class's roster is read quietly, behind the class on screen.
+  await waitFor(() => expect(askedV1(fetcher, 'roster', 11)).toBe(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
+  const list = screen.getByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(4));
+  const batch = screen.getByRole('button', { name: 'Imprimir lote · 4' });
+  await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  // Every student is listed and counted, and the sheets of 6B were not read for it.
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
+
+  // A student of the other class on top: its class's sheets are read then.
+  fireEvent.click(within(list).getByRole('button', { name: /ALUNO SINTETICO QUATRO/u }));
+  expect(
+    await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' }),
+  ).toBeTruthy();
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
+}, 30_000);
+
+it('prints students whose sheets are not in memory yet, reading their classes first', async () => {
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER] });
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('print', vi.fn());
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
+  const batch = await screen.findByRole('button', { name: 'Imprimir lote · 4' });
+  await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
+  fireEvent.click(batch);
+  await waitFor(() =>
+    expect(document.querySelectorAll('body > .record-print .record-sheet')).toHaveLength(4),
+  );
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
+  fireEvent(window, new Event('afterprint'));
+}, 30_000);
+
+it('finds the students of the other classes in a search, reading only the sheets of the one on top', async () => {
+  const third: ReadyV1 = {
+    ...RECORDS,
+    classGroup: { id: 12, label: '6C', name: '6º ANO C' },
+    students: [student(5, 'ALUNO SINTETICO CINCO', 'APROVADO DIRETO', 70000)],
+  };
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER, third] });
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar aluno' }), {
+    target: { value: 'quatro' },
+  });
+  const list = screen.getByRole('complementary', { name: 'Alunos' });
+  expect(await within(list).findByText('Outras turmas')).toBeTruthy();
+  expect(await within(list).findByRole('button', { name: /ALUNO SINTETICO QUATRO/u })).toBeTruthy();
+  // The only student found goes on top, with the sheets of its class; no other class's are read.
+  expect(
+    await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' }),
+  ).toBeTruthy();
+  expect(askedV1(fetcher, 'roster', 12)).toBe(1);
+  expect(askedV1(fetcher, 'sheets', 12)).toBe(0);
+}, 30_000);
+
+it('opens on the class chosen before, read together with the classes', async () => {
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '11');
+  const classes = gateV1();
+  const sheets = serverV1({ sheets: [RECORDS, OTHER] });
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (!String(url).endsWith('/student-records')) await classes.closed;
+    return sheets(url, init);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  // Before the classes are in, the class kept is already asked for.
+  await waitFor(() => expect(askedV1(sheets, 'sheets', 11)).toBe(1));
+  classes.open();
+  expect(
+    await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: '6B' }).getAttribute('aria-pressed')).toBe('true');
+  expect(askedV1(sheets, 'sheets', 10)).toBe(0);
+}, 30_000);
+
+it('says the session may not read when the server refuses, keeps nothing and reads again on request', async () => {
+  let refused = false;
+  const sheets = serverV1();
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) =>
+    refused && String(url).endsWith('/student-records')
+      ? new Response(null, { status: 403 })
+      : sheets(url, init),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  // The session lost the area; the person comes back to the window.
+  refused = true;
+  window.dispatchEvent(new Event('focus'));
+  const alert = await screen.findByRole('alert', {}, { timeout: 4_000 });
+  expect(alert.textContent).toContain('Sua sessão não possui autorização para ler as fichas.');
+  // Nothing read before stays on screen, and nothing waits spinning.
+  expect(screen.queryByRole('article')).toBeNull();
+  expect(screen.queryByText('ALUNO SINTETICO UM')).toBeNull();
+  expect(screen.getByRole('button', { name: /Imprimir lote/u }).hasAttribute('data-pending')).toBe(
+    false,
+  );
+  refused = false;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
+  expect(await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 }, 30_000);
 
 it('reads the classes again when it was their reading that failed', async () => {
   let failing = true;
-  const fetcher = vi.fn(async (url: string) => {
-    if (String(url).endsWith('/student-records')) return Response.json(RECORDS);
-    return failing ? new Response(null, { status: 503 }) : Response.json(CLASSES);
-  });
-  vi.stubGlobal('fetch', fetcher);
-  render(
-    <GradebookYearContext.Provider value={YEAR}>
-      <StudentRecordsPageV1 />
-    </GradebookYearContext.Provider>,
+  const sheets = serverV1();
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) =>
+    failing && !String(url).endsWith('/student-records')
+      ? new Response(null, { status: 503 })
+      : sheets(url, init),
   );
+  vi.stubGlobal('fetch', fetcher);
+  page();
   const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
   failing = false;
   fireEvent.click(retry);

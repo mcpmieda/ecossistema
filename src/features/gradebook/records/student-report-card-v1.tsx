@@ -11,7 +11,7 @@ import {
   type CouncilComponentV3,
   type CouncilGradeV3,
 } from '../council/council-marks-v3';
-import type { StudentSheetV1 } from './use-student-records-v1';
+import type { StudentSheetV1 } from './student-records-read-v1';
 import type { ReportCardNoticeSizeV1 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 

@@ -1306,3 +1306,34 @@ e a sala comandada só por quem a abriu. O resto continua.
 - Salas abertas antes desta mudança, guardadas por conta, não são mais encontradas pelo Conselho e
   se apagam sozinhas no fim do prazo delas; a escola abre a sua.
 
+## BN-DEC-074 - Boletim e ficha: relação primeiro, memória da página e duas fichas por vez
+
+**Data:** 13/12/2026. **Origem:** estudo de carregamento pedido pelo responsável em 13/12/2026 e a
+autorização dele, na mesma conversa, para as etapas 1 a 4 do estudo.
+
+**Medido em produção (2026, 15 turmas):** uma turma da Ficha leva cerca de 1 s; a escola inteira,
+21 s uma turma por vez, 14,5 s duas por vez e 52 s três por vez (o que o "Todas" fazia). A relação
+da escola inteira (só quem são os alunos e as situações), cinco turmas por vez, leva 2 s.
+
+**Decisão.**
+- **Relação primeiro:** a lista, os filtros, os contadores e a busca usam a relação da turma
+  (`operation: 'roster'`), a mesma leitura do resumo do ano. A ficha completa só é lida para a turma
+  do aluno que está em cima, para os boletins mostrados com "Todos" e para o que vai ao papel.
+- **Duas fichas por vez:** no máximo duas leituras de ficha completa ao mesmo tempo na página
+  inteira, quem quer que peça. As relações, leves, vão cinco por vez.
+- **Memória com carimbo:** o que foi lido (turmas do ano, relações e fichas) fica na memória da
+  página. Uma turma já lida aparece na hora; o carimbo diz se o banco mudou e só então ela é relida,
+  sem nada na tela dizer isso. A impressão confere o carimbo antes e relê só o que mudou ou falta.
+- **Só memória:** nada de nome, nota, endereço ou filiação no armazenamento do navegador. A memória
+  some ao fechar a página e é apagada quando o servidor recusa uma leitura (401/403). A turma
+  escolhida por último é guardada só pelo identificador, com as outras escolhas de tela.
+- **Adiantar:** ao abrir a aba, a turma escolhida por último é pedida junto com a lista de turmas;
+  depois que a turma da tela chega, as relações das outras turmas são lidas em silêncio.
+
+**Contrato alterado (BN-DEC-051):** em `student-records-v1`, a operação `situations` (só as
+situações) deu lugar a `roster` (ano, turma e, de cada aluno, identificador, nome e situação). Uma
+página aberta antes da publicação mostra "não pôde ser lida" no resumo do ano até ser recarregada.
+Sem migration.
+
+**Fora desta entrega:** as mesmas técnicas nas outras áreas (Conselho, Desempenho, Cadastros,
+Configurações, Auditoria), o enxugamento das consultas da ficha no servidor e um carimbo por turma.

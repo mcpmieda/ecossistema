@@ -118,25 +118,30 @@ export const studentRecordsStampResponseSchemaV1 = z.union([
 ]);
 export type StudentRecordsStampResponseV1 = z.infer<typeof studentRecordsStampResponseSchemaV1>;
 
-/** Only the situation of each student of a class, as the Ficha gives it: what the year's summary
- * counts, without the marks, the enrolment data or the attendance. */
-export const studentRecordsSituationsRequestSchemaV1 = z
-  .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('situations') })
+/** The roster of a class: who its students are and the situation the Ficha gives each one, without
+ * the marks, the enrolment data or the attendance. What the lists and the year's summary read, in a
+ * fraction of the sheets' time. */
+export const studentRecordsRosterRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('roster') })
   .strict();
-export const studentRecordsSituationsResponseSchemaV1 = z.union([
+const classGroup = z.object({ id, label, name: label }).strict();
+export const studentRecordsRosterResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z
     .object({
       contractVersion: z.literal(1),
-      state: z.literal('situations'),
+      state: z.literal('roster'),
+      year,
       stamp,
-      situations: z.array(label).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+      classGroup,
+      students: z
+        .array(z.object({ id, name: label, situation: label }).strict())
+        .max(RELATIONAL_COUNCIL_LIMITS_V3.students),
     })
     .strict(),
 ]);
-export type StudentRecordsSituationsResponseV1 = z.infer<
-  typeof studentRecordsSituationsResponseSchemaV1
->;
+export type StudentRecordsRosterResponseV1 = z.infer<typeof studentRecordsRosterResponseSchemaV1>;
+export type StudentRecordsRosterV1 = Extract<StudentRecordsRosterResponseV1, { state: 'roster' }>;
 export const studentRecordsResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z
@@ -147,7 +152,7 @@ export const studentRecordsResponseSchemaV1 = z.union([
       /** The stamp taken before this reading: a later one that differs may mean newer data. */
       stamp,
       // The full name ("6º ANO A") goes on the sheet.
-      classGroup: z.object({ id, label, name: label }).strict(),
+      classGroup,
       /** The most a term is worth and the least that passes it, first to third. */
       regime: z.array(z.object({ maximumMilli: milli, minimumMilli: milli }).strict()).length(3),
       /** The school days of the calendar marked in the ADM; null when there is none. */
