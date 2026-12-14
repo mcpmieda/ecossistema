@@ -335,9 +335,14 @@
   background: #fef3c7;
   color: #92400e;
 }
-/* In black and white the chips at the minimum keep a thin outline. */
+/* In black and white the chips at the minimum keep a thin outline, and those below it (the red ones
+   in colour) stand out dark, the figures white. */
 .report-page[data-mono] .report-table td > [data-level='at-or-above'] {
   box-shadow: inset 0 0 0 0.08cqw #b9bfcc;
+}
+.report-page[data-mono] .report-table td > [data-level='below'] {
+  background: #3f3f46;
+  color: #fff;
 }
 /* The notices and information: a box of a fixed height under the table, in its grey and corners,
    its edges on the table's; the text in its middle, with the lines as they were written, in the

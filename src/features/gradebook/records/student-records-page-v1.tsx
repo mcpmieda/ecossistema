@@ -26,7 +26,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { Printer } from 'lucide-react';
+import { Printer, X } from 'lucide-react';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { reportCardQrResultV1 } from '../../../../shared/student-portal-contracts/report-card-qr-v1';
 import {
@@ -308,11 +308,13 @@ function SituationsV1({
   groups,
   reading,
   onToggle,
+  onClear,
 }: Readonly<{
   counts: readonly (readonly [string, number])[];
   groups: ReadonlySet<string>;
   reading: boolean;
   onToggle: (group: string) => void;
+  onClear: () => void;
 }>) {
   return (
     <fieldset className="records-situations" aria-label="Situação" aria-busy={reading}>
@@ -332,6 +334,16 @@ function SituationsV1({
           <b>{count}</b>
         </button>
       ))}
+      {/* Always in its place, faded while no situation is chosen. */}
+      <button
+        type="button"
+        className="records-chip records-situations__clear"
+        disabled={groups.size === 0}
+        onClick={onClear}
+      >
+        <X size={11} aria-hidden="true" />
+        <span>Limpar</span>
+      </button>
     </fieldset>
   );
 }
@@ -1229,6 +1241,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               groups={groups}
               reading={reading}
               onToggle={(group) => setGroups(toggleV1(groups, group))}
+              onClear={() => setGroups(new Set())}
             />
             <PrintButtonsV1
               current={current}
