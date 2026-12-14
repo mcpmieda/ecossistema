@@ -1,0 +1,169 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import {
+  installCurrentGradebookSchemaV1,
+  installReconciliationSchemaFixtureV1,
+  installResetSchemaFixtureV1,
+} from '../year-reset/schema-fixture';
+
+// The publication the Portal shows, built by the capture of production (Portal 0045, 0046, 0048)
+// and then by 0050 on the same synthetic school: two classes, marks, blanks and closings.
+const ACTOR = '11111111-1111-4111-8111-111111111111';
+const CLASS_A = [751001, 751002, 751003];
+const CLASS_B = [751004, 751005];
+let pg: PGlite;
+let before: Map<number, string>;
+
+const migration = (file: string) => readFileSync('migrations/student-portal/' + file, 'utf8');
+
+async function sources() {
+  const rows = await pg.query<{ student_id: number; source: string }>(
+    `SELECT student_id,payload_json::text||':'||period_mask AS source
+    FROM student_portal.publication_source_rows_v3(NULL) ORDER BY student_id`,
+  );
+  return new Map(rows.rows.map((row) => [row.student_id, row.source]));
+}
+
+async function metrics() {
+  return (
+    await pg.query<{ mode: string; scanned_students: number; written_sources: number }>(
+      'SELECT mode,scanned_students,written_sources FROM student_portal.publication_preparation_metrics_v3',
+    )
+  ).rows[0];
+}
+
+async function latest(studentId: number) {
+  return (
+    await pg.query<{ payload: { decision: number | null } }>(
+      `SELECT payload_json AS payload FROM student_portal.publication_source_v2
+      WHERE student_id=$1 ORDER BY revision DESC LIMIT 1`,
+      [studentId],
+    )
+  ).rows[0]?.payload;
+}
+
+/** One academic write as the Banco does it: the facts and their revision in one transaction. */
+async function write(statement: string, changes: [cause: string, studentIds: number[]][]) {
+  await pg.transaction(async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock(613,2026)');
+    await tx.exec(statement);
+    for (const [cause, studentIds] of changes)
+      await tx.query(
+        `SELECT * FROM student_portal.record_gradebook_change_v1($1::uuid,2026::smallint,$2,true,
+        $3::integer[],statement_timestamp())`,
+        [crypto.randomUUID(), cause, studentIds],
+      );
+  });
+}
+
+beforeAll(async () => {
+  pg = new PGlite();
+  await installCurrentGradebookSchemaV1(pg);
+  await installResetSchemaFixtureV1(pg);
+  await installReconciliationSchemaFixtureV1(pg);
+  for (const file of [
+    '0008_atomic_publication_v2.sql',
+    '0009_publication_cutover_guard_v2.sql',
+    '0010_incremental_publication_v3.sql',
+    '0011_live_event_outbox_v1.sql',
+    '0012_granular_observations_names_v1.sql',
+    '0045_regiment_publication_v1.sql',
+    '0046_publication_format_full_capture_v1.sql',
+    '0048_previous_council_publication_v1.sql',
+  ])
+    await pg.exec(migration(file));
+  await pg.exec(`
+    INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
+      (751001,2026,'7A','TURMA SINTETICA A',7,'MATUTINO'),(751002,2026,'7B','TURMA SINTETICA B',7,'VESPERTINO');
+    INSERT INTO gradebook.professor(id,ano,nome) VALUES (751001,2026,'DOCENTE SINTETICO');
+    INSERT INTO gradebook.disciplina(id,ano,nome) VALUES (751001,2026,'MATEMATICA'),(751002,2026,'HISTORIA');
+    INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES
+      (751001,2026,751001,751001,751001),(751002,2026,751001,751001,751002),(751003,2026,751002,751001,751001);
+    INSERT INTO gradebook.aluno(id,ano,nome)
+      SELECT id,2026,'ALUNO SINTETICO '||id FROM unnest(ARRAY[${[...CLASS_A, ...CLASS_B]}]) id;
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao) VALUES
+      (2026,751001,1,751001,NULL),(2026,751001,2,751002,NULL),(2026,751001,3,751003,4),
+      (2026,751002,1,751004,NULL),(2026,751002,2,751005,NULL);
+    -- Two assessments and the qualitative one per term; a slot past 10 named only by its number
+    -- shows only where some student has a mark in it.
+    INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao)
+      SELECT o*1000+t*100+s-751000000,o,t,s,CASE WHEN s=12 THEN NULL ELSE 10000 END,
+        CASE WHEN s=12 THEN '2' ELSE 'AVALIACAO '||s END
+      FROM unnest(ARRAY[751001,751002,751003]) o CROSS JOIN generate_series(1,3) t
+        CROSS JOIN (VALUES(1),(2),(11),(12)) slots(s);
+    INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT i.id,v.aluno_id,CASE WHEN (i.id+v.aluno_id)%7=0 THEN NULL ELSE 4000+(i.id*13+v.aluno_id)%6000 END
+      FROM gradebook.instrumento i JOIN gradebook.oferta o ON o.id=i.oferta_id
+      JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+      WHERE (i.id+v.aluno_id)%5<>0 AND (i.slot<12 OR (o.id=751001 AND v.aluno_id=751002));
+    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte,am2_fonte,rec1,rec_nc_mask,u_fonte)
+      SELECT o.id,v.aluno_id,7000,5000,CASE WHEN v.aluno_id%2=0 THEN 6000 END,v.aluno_id%3,6000
+      FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id;
+    INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
+      VALUES (751003,2,'${ACTOR}',now());
+    UPDATE gradebook.ano_letivo SET bloquear_conselho_anterior=true WHERE ano=2026;
+    UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por='${ACTOR}',
+      conselho_anterior_em=now() WHERE id=751004;
+  `);
+  // As in production: every student has a source of the capture before 0050, and the revision
+  // moved on after it. A capture at the revision of a stored source keeps that source whatever it
+  // builds, so only then does the full capture of 0050 compare every student.
+  await write('SELECT 1', [['relation', []]]);
+  await write('SELECT 1', [['marks', [CLASS_A[0]!]]]);
+  before = await sources();
+  await pg.exec(migration('0050_publication_capture_faster_v1.sql'));
+}, 60_000);
+
+afterAll(async () => pg?.close());
+
+it('builds every student exactly as before, and the full capture of the new format writes nothing', async () => {
+  const sample = [...before.values()].join('\n');
+  // The school covers what a source carries: marks, observed blanks, an assessment shown only for
+  // its marks, closings and both councils.
+  expect(sample).toContain('"value": null, "maximum": 10000, "observed": true');
+  expect(sample).toContain('"slot": 12');
+  expect(sample).toContain('"decision": 2');
+  expect(sample).toContain('"previous_council": true');
+  expect(before.size).toBe(CLASS_A.length + CLASS_B.length);
+  expect(await sources()).toEqual(before);
+  expect(await metrics()).toMatchObject({
+    mode: 'full',
+    scanned_students: before.size,
+    written_sources: 0,
+  });
+});
+
+it('builds a Conselho decision for its student alone', async () => {
+  await write(
+    `INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
+    VALUES (751001,1,'${ACTOR}',now())`,
+    [['council', [751001]]],
+  );
+  expect(await metrics()).toMatchObject({
+    mode: 'incremental',
+    scanned_students: 1,
+    written_sources: 1,
+  });
+  expect((await latest(751001))?.decision).toBe(1);
+});
+
+it('still builds the whole class of a grade change, and a decision beside it alone', async () => {
+  await write(
+    `UPDATE gradebook.nota SET valor=9000 WHERE aluno_id=751002 AND instrumento_id=
+      (SELECT min(instrumento_id) FROM gradebook.nota WHERE aluno_id=751002);
+    INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
+      VALUES (751005,1,'${ACTOR}',now());`,
+    [
+      ['marks', [751002]],
+      ['council', [751005]],
+    ],
+  );
+  expect(await metrics()).toMatchObject({
+    mode: 'incremental',
+    scanned_students: CLASS_A.length + 1,
+  });
+  expect((await latest(751005))?.decision).toBe(1);
+});

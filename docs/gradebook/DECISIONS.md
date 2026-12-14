@@ -1585,3 +1585,32 @@ notas.
   último envio do diário, como se tivesse sido feita uns segundos antes; a seguinte já traz a nova.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-085 - Captura do Portal mais rápida, com a mesma publicação
+
+**Data:** 14/12/2026. **Origem:** estudo pedido pelo responsável ("faça esse estudo agora") e
+decisão dele na mesma conversa: "Faça todas as melhorias e aplique ao final, comparando tudo [...]
+Jamais uma nota errada pode aparecer para o pai."
+
+**Medido em produção:** a captura da publicação do Portal (`capture_publication_source_v2`) roda no
+fim de cada gravação acadêmica, e quem salvou espera por ela. Levava cerca de 1,25 s por turma de 35
+alunos, chegando a 29 s quando a escola inteira era refeita, e era 11% do tempo do banco.
+- Quase todo o tempo ia para montar as notas: para cada aluno e disciplina, o banco percorria os
+  7.105 instrumentos da escola só para achar as notas daquele aluno.
+- Cada decisão do Conselho refazia a turma inteira, embora mude só a página do aluno decidido.
+
+**Decisão (migration do Portal `0050`):**
+- Cada nota passa a ser buscada pela própria chave. A publicação montada é a mesma, byte a byte:
+  comparado em produção antes de aplicar, para os 384 alunos de 2026 (73.846 notas) e, à parte,
+  para os 68 alunos das duas maiores turmas. Uma turma passa de ~1,25 s para ~0,4–0,5 s.
+- Uma decisão do Conselho, ou a marca de aprovado no Conselho anterior, refaz só os alunos que ela
+  cita: a decisão e o Conselho anterior são de cada aluno, e o "regimento pronto" da turma depende
+  só das notas. Notas e Relação continuam refazendo a turma inteira.
+- A impressão do formato muda, então a captura completa roda na própria migration (regra da
+  `0046`). Com a mesma publicação, ela não grava nenhuma edição nova.
+
+**Limite conhecido (já existia):** quando a revisão não mudou, a captura completa mantém a edição de
+quem já tem uma nessa revisão, mesmo que monte outra. Por isso a igualdade foi provada comparando
+as duas montagens, e não só pelo "nenhuma gravada" da captura.
+
+**Contrato:** nenhum alterado. Migration do Portal `0050`.
