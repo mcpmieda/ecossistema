@@ -1527,3 +1527,26 @@ só o texto." Vale para a Ficha, os Boletins, o boletim do Conselho e o Desempen
 **Consequências.** Migration `gradebook-simplified/0033` (antes do deploy). As marcas voltam com a
 próxima leitura de cada planilha: na Importação, "Conferir tudo agora" relê todas. Contrato
 `import-persistence-transport-v9`: o importador volta a enviar `['r']`.
+
+## BN-DEC-082 - Frequência da Ficha: a ligação de cada falta ao aluno vai direto pela chave
+
+**Data:** 14/12/2026. **Origem:** "sim, fazer agora" do responsável, na conversa de 14/12/2026, a
+guardar a frequência já calculada para o Boletim e a Ficha ficarem mais rápidos.
+
+**Medido em produção (uma consulta por vez, turma de 35 alunos):** as duas consultas da frequência
+levavam 1.160 ms (faltas) e 842 ms (dias de aula). O plano mostrou a causa: para ligar cada linha
+do diário à evidência do seu aluno, o banco comparava cada linha com a de todos os alunos da turma
+(100 mil e 238 mil comparações de JSON descartadas), porque a ligação só tinha `IS NOT DISTINCT
+FROM`, que o banco não usa como chave.
+
+**Decisão.** A ligação ganha uma igualdade equivalente pelo texto do aluno (a mesma coisa que `IS
+NOT DISTINCT FROM` para um uuid), que o banco usa como chave. As consultas caem para 68 a 87 ms,
+com o resultado idêntico ao de antes (conferido em produção pela impressão digital do resultado
+inteiro: 2.901 e 7.005 linhas iguais).
+
+**Divergência registrada:** o pedido foi guardar a frequência calculada. Não foi preciso: com a
+causa corrigida, o cálculo fica cerca de 13 vezes mais rápido e sempre atual, sem a camada de
+guarda, sem migration e sem o risco de imprimir uma frequência desatualizada.
+
+**Contrato:** nenhum alterado. Sem migration. As funções do Portal (`read_portal_frequency_v4`)
+leem um aluno por vez e não têm o problema.
