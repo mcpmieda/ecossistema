@@ -9,7 +9,7 @@ import {
 } from '../year-reset/schema-fixture';
 
 // The publication the Portal shows, built by the capture of production (Portal 0045, 0046, 0048)
-// and then by 0050 on the same synthetic school: two classes, marks, blanks and closings.
+// and then by 0050 and 0051 on the same synthetic school: two classes, marks, blanks and closings.
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const CLASS_A = [751001, 751002, 751003];
 const CLASS_B = [751004, 751005];
@@ -36,7 +36,7 @@ async function metrics() {
 
 async function latest(studentId: number) {
   return (
-    await pg.query<{ payload: { decision: number | null } }>(
+    await pg.query<{ payload: { decision: number | null; name: string; bindings: unknown[] } }>(
       `SELECT payload_json AS payload FROM student_portal.publication_source_v2
       WHERE student_id=$1 ORDER BY revision DESC LIMIT 1`,
       [studentId],
@@ -58,6 +58,35 @@ async function write(statement: string, changes: [cause: string, studentIds: num
   });
 }
 
+async function head() {
+  return Number(
+    (
+      await pg.query<{ revision: string }>(
+        'SELECT revision::text FROM student_portal.publication_source_head_v2',
+      )
+    ).rows[0]!.revision,
+  );
+}
+
+async function editions(studentId: number) {
+  return (
+    await pg.query<{ n: number }>(
+      'SELECT count(*)::integer AS n FROM student_portal.publication_source_v2 WHERE student_id=$1',
+      [studentId],
+    )
+  ).rows[0]!.n;
+}
+
+/** A later migration as production applies them: under the year's locks, ending with the capture. */
+async function migrate(statement: string) {
+  await pg.transaction(async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock_shared(613,0)');
+    await tx.query('SELECT pg_advisory_xact_lock(613,2026)');
+    await tx.exec(statement);
+    await tx.query('SELECT student_portal.capture_publication_source_v2()');
+  });
+}
+
 beforeAll(async () => {
   pg = new PGlite();
   await installCurrentGradebookSchemaV1(pg);
@@ -69,9 +98,12 @@ beforeAll(async () => {
     '0010_incremental_publication_v3.sql',
     '0011_live_event_outbox_v1.sql',
     '0012_granular_observations_names_v1.sql',
+    '0026_publication_source_retention_v1.sql',
+    '0037_publication_prune_class_capture_trigger_v1.sql',
     '0045_regiment_publication_v1.sql',
     '0046_publication_format_full_capture_v1.sql',
     '0048_previous_council_publication_v1.sql',
+    '0049_publication_prune_batches_v1.sql',
   ])
     await pg.exec(migration(file));
   await pg.exec(`
@@ -166,4 +198,48 @@ it('still builds the whole class of a grade change, and a decision beside it alo
     scanned_students: CLASS_A.length + 1,
   });
   expect((await latest(751005))?.decision).toBe(1);
+});
+
+it('takes a new format to every student at a new revision, also to those captured at the current one', async () => {
+  const revision = await head();
+  // The last write left sources at the current revision; 0051 changes the format right after it.
+  await pg.exec(migration('0051_publication_format_new_revision_v1.sql'));
+  expect(await head()).toBe(revision + 1);
+  expect(await metrics()).toMatchObject({ mode: 'full', scanned_students: 5, written_sources: 0 });
+  // A later format, again right after a write.
+  await write(
+    `INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
+    VALUES (751004,1,'${ACTOR}',now())`,
+    [['council', [751004]]],
+  );
+  const source = migration('0050_publication_capture_faster_v1.sql');
+  const rows = source.slice(
+    source.indexOf('CREATE OR REPLACE FUNCTION student_portal.publication_source_rows_v3'),
+    source.indexOf('REVOKE ALL ON FUNCTION'),
+  );
+  await migrate(rows.replace("'name',target.name", "'name',target.name||' *'"));
+  expect(await head()).toBe(revision + 3);
+  expect(await metrics()).toMatchObject({ mode: 'full', written_sources: 5 });
+  for (const id of [...CLASS_A, ...CLASS_B]) expect((await latest(id))?.name).toMatch(/ \*$/u);
+});
+
+it('prunes every source of a student the Conciliação removed, and keeps the others', async () => {
+  // As the Conciliação removes a student: out of the class first, then out of the Banco.
+  await write('DELETE FROM gradebook.vinculo WHERE aluno_id=751003', [['relation', [751003]]]);
+  expect((await latest(751003))?.bindings).toEqual([]);
+  await write(
+    `DELETE FROM gradebook.conselho_decisao WHERE aluno_id=751003;
+    DELETE FROM gradebook.nota WHERE aluno_id=751003;
+    DELETE FROM gradebook.fechamento WHERE aluno_id=751003;
+    DELETE FROM gradebook.aluno WHERE id=751003;`,
+    [['relation', [751001, 751002]]],
+  );
+  expect(await editions(751003)).toBeGreaterThan(0);
+  // One call: the school is far below a batch.
+  const pruned = await pg.query<{ removed: number }>(
+    'SELECT student_portal.prune_publication_source_v1() AS removed',
+  );
+  expect(pruned.rows[0]!.removed).toBeGreaterThan(0);
+  expect(await editions(751003)).toBe(0);
+  for (const id of [751001, 751002, 751004, 751005]) expect(await editions(id)).toBeGreaterThan(0);
 });

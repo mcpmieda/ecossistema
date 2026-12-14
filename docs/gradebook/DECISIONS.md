@@ -1614,3 +1614,28 @@ quem já tem uma nessa revisão, mesmo que monte outra. Por isso a igualdade foi
 as duas montagens, e não só pelo "nenhuma gravada" da captura.
 
 **Contrato:** nenhum alterado. Migration do Portal `0050`.
+
+## BN-DEC-086 - Formato novo da publicação chega a todos; aluno removido sai dela
+
+**Data:** 14/12/2026. **Origem:** "sim, corrigir a armadilha agora [...] e verifique o motivo do
+erro, de ele estar solto assim", do responsável, sobre os achados da BN-DEC-085.
+
+**Achados:**
+- Cada aluno tem uma edição por revisão. Quando um formato novo chegava na mesma revisão da última
+  captura (como na `0050`), a captura completa mantinha a edição de quem tinha sido gravado nessa
+  revisão. Com um formato diferente, esses alunos ficariam com a página antiga até a próxima
+  mudança deles. Na `0050` não houve efeito, porque a publicação era idêntica.
+- Uma edição sem turma de um aluno de teste, removido pela Conciliação em 20/11/2026 ("Aluno lançado
+  por engano"). A remoção tira o vínculo (o Portal grava a edição sem turma), fecha a conta e apaga
+  o aluno. A limpeza da noite sempre mantinha a edição mais nova de cada aluno, então ela nunca
+  saía. Ninguém a via: sem conta, sem turma, sem pino.
+
+**Decisão (migration do Portal `0051`):**
+- Um formato novo na revisão da última captura é registrado como uma mudança de tudo o que as
+  edições levam (`academic-policy`, a mesma causa das regras do ano), e a captura grava na revisão
+  nova. Nenhuma edição já gravada ou publicada é reescrita no lugar. Só ganha edição nova quem teve
+  a página mudada.
+- A limpeza da noite também apaga todas as edições de um aluno que não está mais no ano e não tem
+  conta aberta.
+
+**Contrato:** nenhum alterado. Migration do Portal `0051`.
