@@ -12,6 +12,7 @@ import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1'
 import { LIVE_HEAVY_READ_INTERVAL_V1 } from '../../../shared/live-data/live-refresh-v1';
 import { createOperationalWorkspaceRequestGate } from '../operational-workspace/operational-workspace-request-gate';
 import { requestPerformanceAnalyticsV6 } from './performance-analytics-client-v6';
+import { ANALYTICS_V1, forgetPerformanceV1, readThroughV1 } from './performance-memory-v1';
 
 export function usePerformanceAnalyticsV6(
   classId: number | null,
@@ -39,6 +40,8 @@ export function usePerformanceAnalyticsV6(
     [year, classId, period],
   );
   const key = JSON.stringify([epoch, request]);
+  // The reading of this class and term in the page's memory, when it was read before.
+  const memoryKey = JSON.stringify(request);
   const previousScope = useRef<{ key: string; enabled: boolean; hasRequest: boolean } | null>(null);
   const [snapshot, setSnapshot] = useState<{ key: string; data: PerformanceAnalyticsV6 } | null>(
     null,
@@ -48,20 +51,31 @@ export function usePerformanceAnalyticsV6(
     busy: boolean;
     failure: PerformanceFailureV2 | null;
   }>({ key: '', busy: false, failure: null });
+  /** A reading in the page's memory is on screen at once, and read again only if the data changed
+   * since it was kept, with nothing on screen saying so. */
   const refresh = useCallback(async () => {
     if (!request || !enabled) return;
     const ticket = gate.begin(key);
     if (!ticket) return;
-    setStatus({ key, busy: true, failure: null });
+    const kept = ANALYTICS_V1.get(memoryKey);
+    if (kept) setSnapshot({ key, data: kept });
+    setStatus({ key, busy: !kept, failure: null });
     try {
-      const result = await requestPerformanceAnalyticsV6(request, ticket.signal);
-      if (!ticket.isCurrent()) return;
+      const result = await readThroughV1(
+        ANALYTICS_V1,
+        { year: request.year, key: memoryKey, remembered: kept !== undefined },
+        () => ticket.isCurrent(),
+        () => requestPerformanceAnalyticsV6(request, ticket.signal),
+      );
+      if (result === 'dropped') return;
+      if (result === 'current') return true;
       if (result.state === 'ready') {
         setSnapshot({ key, data: result });
         return true;
       }
       if (result.state === 'not-authorized') {
         setSnapshot(null);
+        forgetPerformanceV1();
         clearAuthorization?.();
       }
       setStatus({ key, busy: false, failure: result.state });
@@ -75,7 +89,7 @@ export function usePerformanceAnalyticsV6(
       if (ticket.isCurrent()) setStatus((previous) => ({ ...previous, busy: false }));
       ticket.complete();
     }
-  }, [request, enabled, gate, key, clearAuthorization]);
+  }, [request, enabled, gate, key, memoryKey, clearAuthorization]);
   // A reading cancelled is a reading still to make: the scope is forgotten with it, so a mount
   // again (the development mode mounts twice) reads again instead of waiting for the clock.
   useEffect(
@@ -100,8 +114,12 @@ export function usePerformanceAnalyticsV6(
     active: enabled,
     canRefresh: () => (status.key !== key || !status.busy) && status.failure !== 'not-authorized',
   });
-  const busy = enabled && request !== null && (status.key !== key || status.busy);
-  const current = request && snapshot?.key === key ? snapshot.data : null;
+  // What the memory has of this class and term is on screen from the first drawing, before its
+  // check starts: no placeholder for a frame.
+  const remembered = request ? ANALYTICS_V1.get(memoryKey) : undefined;
+  const reading = status.key === key ? status.busy : !remembered;
+  const busy = enabled && request !== null && reading;
+  const current = request && snapshot?.key === key ? snapshot.data : (remembered ?? null);
   // Another class or trimester of the year: the last reading stays on screen while its own is read,
   // and goes if that read fails.
   const held =

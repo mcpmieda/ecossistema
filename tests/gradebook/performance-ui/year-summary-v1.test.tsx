@@ -6,6 +6,7 @@ import {
 } from '../../../src/features/gradebook/shared/year-situations-v1';
 import { YearSummaryV1 } from '../../../src/features/gradebook/shared/year-summary-v1';
 import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
+import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 
 // Cenário: o resumo do ano (Desempenho com "Ano", "Toda escola" e o fim do Conselho). Cada aluno
 // conta na situação que a Ficha e o Boletim dão a ele; a aprovação é sobre todos os alunos, em
@@ -167,6 +168,21 @@ describe('YearSummaryV1', () => {
     render(<YearSummaryV1 heading="Resumo do ano letivo" scope="4" year={2026} classIds={[4]} />);
     expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('2 de 2 alunos')).toBeTruthy());
+  });
+
+  it('reads a class again after this browser changed the Banco, with the same stamp', async () => {
+    const fetcher = serverV1({ 8: ['APROVADO DIRETO', 'EM RECUPERAÇÃO'] }, '5');
+    vi.stubGlobal('fetch', fetcher);
+    const first = render(
+      <YearSummaryV1 heading="Resumo do ano letivo" scope="8" year={2026} classIds={[8]} />,
+    );
+    await waitFor(() => expect(screen.getByText('1 de 2 alunos')).toBeTruthy());
+    first.unmount();
+    // A decision of the Conselho just recorded: the stamp only tells it seconds later.
+    notifyLiveChangeV1('gradebook', { broadcast: false });
+    render(<YearSummaryV1 heading="Resumo do ano letivo" scope="8" year={2026} classIds={[8]} />);
+    await waitFor(() => expect(asked(fetcher, 'roster')).toBe(2));
+    await waitFor(() => expect(screen.getByText('1 de 2 alunos')).toBeTruthy());
   });
 
   it('opens the whole school with its numbers once its classes were read ahead', async () => {
