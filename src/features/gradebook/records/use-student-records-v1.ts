@@ -258,7 +258,7 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   const { chosen, select } = useChoiceV1(year, classes);
   // The classes the page needs the sheets of (their ids, with commas), the one of the student on
   // top first.
-  const [needed, need] = useState('');
+  const [needed, setNeeded] = useState('');
 
   const wanted = useMemo(() => {
     if (chosen === null) return [];
@@ -324,7 +324,7 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     classes,
     selected: chosen,
     select,
-    need,
+    need: setNeeded,
     /** The students of the classes on screen, as their rosters are read. */
     entries,
     /** The other classes' students, for a search. */
