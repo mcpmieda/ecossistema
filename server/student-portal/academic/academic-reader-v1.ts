@@ -374,7 +374,10 @@ export class AcademicStudentReaderPostgresV1 {
       for (const term of [1, 2, 3] as const) {
         const rec = recovery.recoveryTerms[term];
         if (rec.applicable !== true) continue;
-        periods.push({ period: `REC${term}`, final: recoveryMarkV1(rec.source, term, minimum) });
+        // The Portal does not get what the teacher typed in a recovery: the recoveries of a student
+        // failed by the regimento go on reading R/R there, as before (BN-DEC-068).
+        const source = regimentOutcome.fails ? 'RR' : rec.source;
+        periods.push({ period: `REC${term}`, final: recoveryMarkV1(source, term, minimum) });
       }
       const classification = recovery.classification;
       let officialOutcome;

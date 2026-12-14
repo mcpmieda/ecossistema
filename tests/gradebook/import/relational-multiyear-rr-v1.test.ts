@@ -10,7 +10,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
-import { createPerformanceDashboardV5 } from '../../../server/gradebook/application/read-models/performance/performance-dashboard-v5';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
@@ -100,14 +99,13 @@ function notes2025(): GradebookNotesImportRequestV9 {
         turmaCodigo: 'T25',
         disciplina: 'COMPONENTE TESTE',
         trimestres: [term(1), term(2), term(3)],
-        // "R/R" typed in the sheet reads blank: the regimento is calculated.
-        recuperacao: [[1, null, null, null, null]],
+        recuperacao: [[1, ['r'], null, null, null]],
       },
     ],
   };
 }
 
-describe('materialização multi-ano e reprovado pelo regimento', () => {
+describe('materialização multi-ano e R/R terminal', () => {
   it('materializa anos pela Relação e mantém homônimos com IDs anuais distintos', async () => {
     const rows = (
       await pg.query<{ id: number; ano: number }>(
@@ -123,9 +121,7 @@ describe('materialização multi-ano e reprovado pelo regimento', () => {
     ).toEqual([{ ano: 2026 }, { ano: 2025 }]);
   });
 
-  it('calcula o regimento, produz REPROVADO PELO REGIMENTO e o deixa fora da votação do Conselho mesmo com reimportação idempotente', async () => {
-    // Three trimester recoveries in the one component: a limit of 3 fails the student.
-    await pg.query('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=3 WHERE ano=2025');
+  it('persiste o R/R digitado e o mostra como texto, sem reprovar ninguém, mesmo com reimportação idempotente', async () => {
     const importService = createGradebookImportService(database);
     const request = notes2025();
     await expect(importService.execute(request)).resolves.toMatchObject({ state: 'applied' });
@@ -153,6 +149,14 @@ describe('materialização multi-ano e reprovado pelo regimento', () => {
       WHERE o.ano=2025 AND t.codigo='T25'
     `)
     ).rows[0]!;
+    expect(
+      (
+        await pg.query(
+          'SELECT rec_rr_mask,rec_nc_mask,rec1 FROM gradebook.fechamento WHERE oferta_id=$1 AND aluno_id=$2',
+          [pair.oferta_id, pair.aluno_id],
+        )
+      ).rows,
+    ).toEqual([{ rec_rr_mask: 1, rec_nc_mask: 0, rec1: null }]);
 
     const classId = (
       await pg.query<{ id: number }>(
@@ -168,71 +172,32 @@ describe('materialização multi-ano e reprovado pelo regimento', () => {
       mode: 'recovery',
       statuses: [null, 7],
     });
+    // Typed in the sheet, "R/R" is how the recovery reads, and nothing else: the year is what the
+    // grades give, and the student goes on before the Conselho as its recovery asks.
     expect(performance).toMatchObject({
       state: 'ready',
       operation: 'matrix',
-      rows: [
-        {
-          cells: [{ state: 'repeat-failure', level: 'below' }],
-          calculatedAnnual: { label: 'REPROVADO PELO REGIMENTO' },
-        },
-      ],
-      statistics: { consideredCells: 1, completeCells: 0 },
+      rows: [{ cells: [{ state: 'repeat-failure', level: 'below', valueMilli: null }] }],
     });
-
-    const dashboard = await createPerformanceDashboardV5(database).execute({
-      transportVersion: 5,
-      operation: 'dashboard',
-      year: 2025,
-      classId,
-      period: 1,
-      mode: 'recovery',
-      statuses: [null, 7],
-      lens: 'result',
-      offerId: null,
-    });
-    expect(dashboard).toMatchObject({
-      state: 'ready',
-      overview: {
-        students: { withBelow: 1, pending: 0 },
-        groups: { withBelow: [pair.aluno_id] },
-        columns: [{ below: 1, incomplete: 0 }],
-      },
-    });
+    if (performance.state !== 'ready' || performance.operation !== 'matrix')
+      throw new Error('matrix-unavailable');
+    expect(performance.rows[0]!.calculatedAnnual?.label).not.toMatch(/REPROVADO/u);
 
     const council = await createRelationalCouncilV3(
       database,
       '11111111-1111-4111-8111-111111111111',
     ).execute({ contractVersion: 3, operation: 'workspace', year: 2025, classId });
-    expect(council).toMatchObject({ state: 'ready', operation: 'workspace' });
     if (council.state !== 'ready' || council.operation !== 'workspace')
       throw new Error('workspace-unavailable');
-    // The Conselho only takes notice of the student: on its report card, and in no count of votes.
-    expect(council.workspace.summary).toEqual({
-      total: 1,
-      decided: 0,
-      pending: 0,
-      approved: 0,
-      rejected: 0,
-      absence: 0,
-      forInformation: 1,
-    });
     expect(council.workspace.students).toHaveLength(1);
     expect(council.workspace.students[0]).toMatchObject({
       id: pair.aluno_id,
-      eligibility: {
-        eligible: false,
-        code: 'failed-repeat',
-        failedComponentCount: 1,
-        regiment: { count: 3, limit: 3 },
-      },
-      decision: null,
+      eligibility: { code: 'recovery-pending' },
       components: [
         {
           offerId: pair.oferta_id,
           termRecoveries: [{ valueMilli: null, state: 'repeat-failure', level: 'below' }, {}, {}],
-          recovery: { valueMilli: null, state: 'repeat-failure', level: 'below' },
-          result: 'failed-repeat',
+          result: 'recovery-pending',
         },
       ],
     });

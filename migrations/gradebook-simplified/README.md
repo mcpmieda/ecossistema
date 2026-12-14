@@ -124,3 +124,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0032 — Sem o histórico do conselho anterior (11/12/2026)
 
 `0032_drop_previous_council_history_v1.sql` (BN-DEC-070) apaga `gradebook.conselho_anterior_historico`, que nunca foi preenchida (aborta se houver qualquer linha): a autoria e a data da marcação ficam em `conselho_anterior_por`/`_em`. **Aplicar depois** do deploy do código que não cita a tabela e da `student-portal/0048`. Fica no plano candidato (depois do Portal). **Aplicada em produção em 11/12/2026** (`20261211134405`), depois do deploy do #1656 e da `student-portal/0048`.
+
+## 0033 — R/R da planilha de volta, só como texto (14/12/2026)
+
+`0033_recovery_rr_text_v1.sql` (BN-DEC-081) devolve `gradebook.fechamento.rec_rr_mask` e os CHECKs que a `0030` apagou, exatamente como a `0007` os criou, sem marca nenhuma: as marcas chegam com a próxima importação de cada planilha. **Aplicar antes** do deploy: a leitura do Banco e o importador passam a citar a coluna. Fica no plano candidato, depois da `0032`. **Aplicada em produção em 14/12/2026** (`20261214161355`), antes do deploy do código que a lê.

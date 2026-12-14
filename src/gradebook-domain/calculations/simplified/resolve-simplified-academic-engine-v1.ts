@@ -54,7 +54,8 @@ export interface SimplifiedTermOutcomeV1 {
   readonly coverage: SimplifiedCoverageV1;
 }
 
-/** A recovery's value: its grade, blank, N/C, or R/R (only the regimento sets it). */
+/** A recovery's value as the sheet holds it: its grade, blank, N/C, or "R/R" typed there (only how
+ * it reads: the regimento is calculated, see `regiment`). */
 export type SimplifiedRecoveryValueV1 = number | null | 'NC' | 'RR';
 
 interface SimplifiedComponentRecoveryInputV1 {
@@ -68,8 +69,8 @@ interface SimplifiedComponentRecoveryInputV1 {
   /** What the Conselho recorded for a recovery the sheet left blank: missed (N/C). It counts only
    * where the recovery applies and is blank: a grade in the sheet always wins. */
   readonly missingRecovery?: 'NC';
-  /** Failed by the school's rules (regimento): every recovery that applies reads R/R, whatever
-   * the sheet holds, since the student does not take them. */
+  /** Failed by the school's rules (regimento): the component with a recovery that applies fails
+   * by it, whatever the sheet holds, since the student does not take the recoveries. */
   readonly regiment?: boolean;
 }
 
@@ -266,17 +267,17 @@ function recoveryReplacementV1(
   return typeof source === 'number' ? source : null;
 }
 
-/** RR first, then direct approval, NC, a pending recovery, and the total. Every term result is
- * final as it stands (BN-DEC-042), so the year is never incomplete. */
+/** The regimento first, then direct approval, NC, a pending recovery, and the total. Every term
+ * result is final as it stands (BN-DEC-042), so the year is never incomplete. */
 function componentClassificationV1(facts: {
-  hasRr: boolean;
+  failsRegiment: boolean;
   recoveryRequired: boolean;
   hasNc: boolean;
   missingApplicableRecovery: boolean;
   postRecoveryTotal: number | null;
   minimumApprovalMilli: number;
 }): SimplifiedComponentClassificationV1 {
-  if (facts.hasRr) return 'failed-repeat';
+  if (facts.failsRegiment) return 'failed-repeat';
   if (!facts.recoveryRequired) return 'approved-direct';
   if (facts.hasNc) return 'failed-no-show';
   if (facts.missingApplicableRecovery || facts.postRecoveryTotal === null)
@@ -294,17 +295,17 @@ export function resolveSimplifiedComponentRecoveryV1(
   const recoveryRequired = originalTotal < input.minimumApprovalMilli;
 
   const recoveryTerms = {} as Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>;
-  let hasRr = false;
+  let failsRegiment = false;
   for (const termNumber of [1, 2, 3] as const) {
     const term = terms[termNumber];
     const recorded = input.recovery[termNumber];
     if (typeof recorded === 'number') assertMilli(recorded, `recovery[${termNumber}]`);
     const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
-    let source: SimplifiedRecoveryValueV1 = recorded;
-    if (applicable && input.regiment) source = 'RR';
-    else if (recorded === null && applicable && input.missingRecovery)
-      source = input.missingRecovery;
-    if (source === 'RR') hasRr = true;
+    // The source is what the sheet holds, "R/R" typed in it included: that is only how the
+    // recovery reads, and counts as one still to come.
+    const source: SimplifiedRecoveryValueV1 =
+      recorded === null && applicable && input.missingRecovery ? input.missingRecovery : recorded;
+    if (applicable && input.regiment) failsRegiment = true;
     const replacement = recoveryReplacementV1(term, source, applicable);
 
     recoveryTerms[termNumber] = {
@@ -317,7 +318,9 @@ export function resolveSimplifiedComponentRecoveryV1(
 
   const applied = Object.values(recoveryTerms).filter((term) => term.applicable === true);
   const hasNc = applied.some((term) => term.source === 'NC');
-  const missingApplicableRecovery = applied.some((term) => term.source === null);
+  const missingApplicableRecovery = applied.some(
+    (term) => term.source === null || term.source === 'RR',
+  );
   const replacements = [
     recoveryTerms[1].replacementMilli,
     recoveryTerms[2].replacementMilli,
@@ -328,7 +331,7 @@ export function resolveSimplifiedComponentRecoveryV1(
     : null;
 
   const classification = componentClassificationV1({
-    hasRr,
+    failsRegiment,
     recoveryRequired,
     hasNc,
     missingApplicableRecovery,

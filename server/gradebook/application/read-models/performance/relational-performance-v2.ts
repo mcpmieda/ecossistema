@@ -121,9 +121,12 @@ function orderOffers(left: PerformanceOfferV2, right: PerformanceOfferV2): numbe
 }
 function closing(row: Row): PerformanceClosingV2 {
   const nc = integer(row.rec_nc_mask ?? 0);
+  // "R/R" as the teacher typed it in the sheet: only how the recovery reads, never a result.
+  const rr = integer(row.rec_rr_mask ?? 0);
   const rec = TERMS.map((term): SimplifiedRecoveryValueV1 => {
     const bit = 1 << (term - 1);
     if ((nc & bit) !== 0) return 'NC';
+    if ((rr & bit) !== 0) return 'RR';
     return nullable(row[`rec${term}`]);
   }) as unknown as PerformanceClosingV2['rec'];
   return {
@@ -326,7 +329,7 @@ async function readGroupedFactsV2(
     db,
     `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
     ${description} AS descricao,
-    f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,f.u_fonte
+    f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,f.rec_rr_mask,f.u_fonte
     FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
     LEFT JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id

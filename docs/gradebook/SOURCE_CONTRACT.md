@@ -362,4 +362,4 @@ Após a #367, nenhum piloto real, D1 acadêmico produtivo, migration remota, smo
 
 ## Extensão vigente #676
 
-`CONFIGURAÇÃO!C2` e a Relação declaram o ano real do arquivo; não há coerção para 2026. A Relação materializa o ano antes das notas. Em guias `REC`, texto normalizado `R/R` é um marcador terminal distinto de `N/C`, vazio e número: qualquer ocorrência em qualquer componente produz `REPROVADO`, sem fila de recuperação ou Conselho. Desde 23/11/2026 (BN-DEC-049) o Conselho mostra esse aluno só para conhecimento, sem deliberação. O arquivo original não é alterado.
+`CONFIGURAÇÃO!C2` e a Relação declaram o ano real do arquivo; não há coerção para 2026. A Relação materializa o ano antes das notas. Em guias `REC`, texto normalizado `R/R` é um marcador distinto de `N/C`, vazio e número. Desde a BN-DEC-081 (14/12/2026) é só o texto daquela recuperação: é guardado e mostrado onde foi digitado, conta como recuperação ainda não feita e não reprova ninguém; a reprovação pelo regimento é calculada (BN-DEC-068). O arquivo original não é alterado.

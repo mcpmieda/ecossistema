@@ -19,7 +19,7 @@ Relatórios de entrega, provas antigas e versões anteriores destes documentos f
 
 Uma regra, um núcleo; fatos/referências separados dos derivados; nenhum resultado fictício; Conselho humano; diagnósticos de importação só com o estado atual; auth/capabilities no backend; no-store; sem dados acadêmicos persistentes no browser ou dados privados em Git/CI. Nome `d1-*` não demonstra provider físico: conferir composição e SQL.
 
-`imported-source` é a autoridade dos consumidores e `native-engine` é descritivo. O ano letivo é materializado pela Relação e escolhido num seletor global em memória; comparação só entre trimestres do mesmo ano. R/R em qualquer componente é reprovação automática, fora do Conselho. `PAINEL DESEMPENHO` governa a experiência de Desempenho; do documento antigo `APENAS CONSELHO`, só Conselho permanece vigente.
+`imported-source` é a autoridade dos consumidores e `native-engine` é descritivo. O ano letivo é materializado pela Relação e escolhido num seletor global em memória; comparação só entre trimestres do mesmo ano. A reprovação pelo regimento é calculada (BN-DEC-068) e vai ao Conselho só para conhecimento; o texto R/R aparece só onde a planilha o tem (BN-DEC-081). `PAINEL DESEMPENHO` governa a experiência de Desempenho; do documento antigo `APENAS CONSELHO`, só Conselho permanece vigente.
 
 Fluxo: issue/contrato → branch → revisão → `npm run verify`/CI do head final → integração/deploy oficial → evidência sanitizada. **BN-DEC-023 dispensa nova confirmação por PR concluída**, não os gates nem autorizações próprias para dados/schema, infraestrutura ou autoridade acadêmica.
 

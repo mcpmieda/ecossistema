@@ -220,18 +220,37 @@ describe('reprovado pelo regimento', () => {
     expect(resolveSimplifiedRegimentV1(components, { limit: 0, ready: true }).fails).toBe(false);
   });
 
-  it('reads every applicable recovery as R/R, whatever the sheet holds', () => {
+  it('fails the component by the regimento and leaves each recovery as the sheet holds it', () => {
     const outcome = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
       recovery: { 1: 25_000, 2: null, 3: null },
       minimumApprovalMilli: 60_000,
       regiment: true,
     });
+    // No "R/R" is made up: the grade typed stays, and a blank stays blank.
     expect([1, 2, 3].map((term) => outcome.recoveryTerms[term as 1 | 2 | 3].source)).toEqual([
-      'RR',
+      25_000,
       null,
-      'RR',
+      null,
     ]);
     expect(outcome.classification).toBe('failed-repeat');
+  });
+
+  it('takes "R/R" typed in the sheet as text only: a recovery still to come, failing nobody', () => {
+    const typed = resolveSimplifiedComponentRecoveryV1({
+      terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
+      recovery: { 1: 'RR', 2: null, 3: 'RR' },
+      minimumApprovalMilli: 60_000,
+    });
+    expect(typed.recoveryTerms[1].source).toBe('RR');
+    expect(typed.recoveryTerms[1].replacementMilli).toBeNull();
+    expect(typed.classification).toBe('recovery-pending');
+    // Typed where no recovery applies, it changes nothing of the year either.
+    const approved = resolveSimplifiedComponentRecoveryV1({
+      terms: [completeTerm(1, 25_000), completeTerm(2, 25_000), completeTerm(3, 30_000)],
+      recovery: { 1: 'RR', 2: null, 3: null },
+      minimumApprovalMilli: 60_000,
+    });
+    expect(approved.classification).toBe('approved-direct');
   });
 });

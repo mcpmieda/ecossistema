@@ -89,7 +89,8 @@ export const GRADEBOOK_CURRENT_SCHEMA_PLAN_V1 = [
 /**
  * Candidate package requires the full applied Portal lineage through 0024, including shared identity.
  * 0025 comes after Portal 0010, which still indexes the granular history it drops; 0030 after
- * Portal 0045, which stops reading the R/R mask it drops. 0048 lê a coluna da 0031; 0032 por último.
+ * Portal 0045, which stops reading the R/R mask it drops. 0048 lê a coluna da 0031; 0032 depois
+ * dela; 0033 devolve a máscara R/R que a 0030 apagou.
  */
 export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0015_student_reconciliation_v1.sql',
@@ -102,6 +103,7 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0030_drop_recovery_rr_mask_v1.sql',
   'student-portal/0048_previous_council_publication_v1.sql',
   'gradebook-simplified/0032_drop_previous_council_history_v1.sql',
+  'gradebook-simplified/0033_recovery_rr_text_v1.sql',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
