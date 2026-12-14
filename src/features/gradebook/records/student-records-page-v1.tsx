@@ -1133,15 +1133,14 @@ function failureOnScreenV1(
 
 /** What is on its way, for the parts that say so. */
 function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: number) {
-  // Data asked for on its way (a class, its sheets, a search): the card's border is drawn. The
-  // print waits for any data, the silent reading again of what changed included, which shows
-  // nothing else.
+  // Data asked for on its way (a class, its sheets, a search): the card's border is drawn and the
+  // print waits. The silent reading again of what changed shows nothing and holds nothing: what
+  // goes to paper is checked by the print itself.
   const asked = state.pending || state.reading || state.searching > 0;
   return {
     // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
     reading: state.pending && onScreen === 0,
     asked,
-    loading: asked || state.refreshing,
     share: state.share,
   };
 }
@@ -1180,7 +1179,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
-  const { reading, asked, loading, share } = loadingOfV1(state, sheets.length);
+  const { reading, asked, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
   // The sheets the page draws are read.
   const need = state.need;
@@ -1305,7 +1304,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
             <PrintButtonsV1
               current={current}
               batch={batch}
-              loading={loading}
+              loading={asked}
               busy={printing !== null}
               one={one}
               onPrint={print}

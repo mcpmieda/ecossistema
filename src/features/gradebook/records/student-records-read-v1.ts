@@ -277,6 +277,8 @@ const supersededV1 = (roster: StudentRecordsRosterV1, stamp: string) =>
  * sheets carry the stamp of all they read, not the gradebook's: the roster they give is at least as
  * new as this one, and with it it is checked like any other. */
 const GRADES_BEFORE_V1 = new WeakMap<object, string>();
+/** The gradebook's stamp known when the sheets kept were asked for ("0": none known). */
+export const gradesBeforeV1 = (sheets: object) => GRADES_BEFORE_V1.get(sheets) ?? '0';
 
 /** A class's sheets. Once kept, they give the class's roster too, unless one as new is kept. */
 export async function readSheetsV1(year: number, classId: number, again = false) {

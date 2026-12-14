@@ -10,6 +10,7 @@ import {
   ROSTERS_TOGETHER_V1,
   SHEETS_TOGETHER_V1,
   entriesOfV1,
+  gradesBeforeV1,
   keptClassesV1,
   keptRosterV1,
   keptSheetV1,
@@ -36,27 +37,24 @@ const choiceOfV1 = (value: unknown): ChoiceV1 | null =>
 const idsOfV1 = (key: string) => (key ? key.split(',').map(Number) : []);
 
 /** One of the two readings of a class: how many go together, how a good answer is known, what the
- * memory keeps of it, how it is asked for and which stamp it is checked against. */
+ * memory keeps of it and how it is asked for. */
 type ReadingV1 = {
   readonly together: number;
   readonly done: string;
   readonly kept: (year: number, classId: number) => { readonly stamp: string } | undefined;
   readonly read: (year: number, classId: number) => Promise<{ readonly state: string }>;
-  readonly stamp: keyof StampsV1;
 };
 const ROSTERS_V1: ReadingV1 = {
   together: ROSTERS_TOGETHER_V1,
   done: 'roster',
   kept: keptRosterV1,
   read: readRosterV1,
-  stamp: 'grades',
 };
 const SHEETS_V1: ReadingV1 = {
   together: SHEETS_TOGETHER_V1,
   done: 'ready',
   kept: keptSheetsV1,
   read: readSheetsV1,
-  stamp: 'stamp',
 };
 /** How a reading ended; a request that failed counts as unavailable. */
 const stateOfV1 = (reading: Promise<{ readonly state: string }>) =>
@@ -156,45 +154,62 @@ async function readAllV1(year: number, classIds: readonly number[], kind: Readin
   });
   return complete;
 }
+/** Whether a stamp tells something ("0" is a database that keeps no counts). */
+const toldV1 = (stamp: string | undefined): stamp is string => stamp !== undefined && stamp !== '0';
+/**
+ * Whether the sheets kept of a class are read again at a check. From before a change this browser
+ * made, always; with other marks in the Banco, every class drawn. When only the rest changed (the
+ * attendance, which the diary collectors write all through a school day) or nothing tells whether
+ * anything did, the class on top alone, and only as the person comes back: the others stay as they
+ * are on screen and are read again when they come on top or go to paper, which checks by itself.
+ */
+function sheetsStaleV1(
+  year: number,
+  classId: number,
+  top: boolean,
+  stamps: StampsV1 | null,
+  returning: boolean,
+) {
+  const kept = keptSheetsV1(year, classId);
+  if (kept === undefined) return false;
+  if (!trustedV1(kept)) return true;
+  if (!toldV1(stamps?.stamp)) return top && returning;
+  if (kept.stamp === stamps.stamp) return false;
+  return top || gradesBeforeV1(kept) !== stamps.grades;
+}
 /**
  * What the memory keeps of the classes given is checked, and read again only if the data changed
  * (another stamp, or a change this browser made since): the sheets one at a time, the first given
- * first. A stamp that cannot be read tells nothing: all is read again only when the person comes
- * back (`returning`), not at each class chosen. Says whether every reading came; nothing when there
- * was nothing to read.
+ * (the class on top) first. A stamp that cannot be read tells nothing: the rosters and the class
+ * on top are read again only when the person comes back (`returning`), not at each class chosen.
+ * Says whether every reading came; nothing when there was nothing to read.
  */
 async function readStaleV1(
   year: number,
   rosterIds: readonly number[],
   sheetIds: readonly number[],
   returning: boolean,
-  onReading: (on: boolean) => void,
 ) {
   const keptRosters = rosterIds.filter((id) => keptRosterV1(year, id));
   const keptSheets = sheetIds.filter((id) => keptSheetsV1(year, id));
   if (!keptRosters.length && !keptSheets.length) return undefined;
   const stamps = await readStampsV1(year);
-  const stale = (kind: ReadingV1) => (id: number) => {
-    const kept = kind.kept(year, id);
+  const rosters = keptRosters.filter((id) => {
+    const kept = keptRosterV1(year, id);
     if (kept === undefined) return false;
     // From before a change this browser made: read again whatever the stamp says.
     if (!trustedV1(kept)) return true;
-    const stamp = stamps?.[kind.stamp];
-    return stamp === undefined || stamp === '0' ? returning : kept.stamp !== stamp;
-  };
-  const rosters = keptRosters.filter(stale(ROSTERS_V1));
-  const sheets = keptSheets.filter(stale(SHEETS_V1));
+    return toldV1(stamps?.grades) ? kept.stamp !== stamps.grades : returning;
+  });
+  const sheets = keptSheets.filter((id) =>
+    sheetsStaleV1(year, id, id === sheetIds[0], stamps, returning),
+  );
   if (!rosters.length && !sheets.length) return undefined;
-  onReading(true);
-  try {
-    const read = await Promise.all([
-      readAllV1(year, sheets, { ...SHEETS_V1, together: 1 }),
-      readAllV1(year, rosters, ROSTERS_V1),
-    ]);
-    return read.every(Boolean);
-  } finally {
-    onReading(false);
-  }
+  const read = await Promise.all([
+    readAllV1(year, sheets, { ...SHEETS_V1, together: 1 }),
+    readAllV1(year, rosters, ROSTERS_V1),
+  ]);
+  return read.every(Boolean);
 }
 
 /** The other classes' rosters, read while `on`; how many could not be read. */
@@ -296,15 +311,10 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   const pending = unread > 0 && failure === null;
   const reading = lackingV1(year, sheetIds, SHEETS_V1).length > 0 && failure === null;
 
-  // Readings of what changed on their way, with what was read before still on screen.
-  const [refreshing, setRefreshing] = useState(0);
+  // What changed is read again with what was read before still on screen, and nothing saying so.
   const verify = useCallback(
     async (returning = false) =>
-      year === null
-        ? undefined
-        : readStaleV1(year, listed, sheetIds, returning, (on) =>
-            setRefreshing((count) => count + (on ? 1 : -1)),
-          ),
+      year === null ? undefined : readStaleV1(year, listed, sheetIds, returning),
     [year, listed, sheetIds],
   );
   // What comes from memory when the screen changes is checked a moment later (classes arriving
@@ -348,8 +358,6 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     reading,
     /** The share of the classes on screen read so far; null with one class or all read. */
     share: wanted.length > 1 && unread > 0 ? 1 - unread / wanted.length : null,
-    /** What is on screen read again after the data changed, with what was read still shown. */
-    refreshing: refreshing > 0,
     failure,
     retry: () => setAttempt((count) => count + 1),
   };

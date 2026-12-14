@@ -1,7 +1,21 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentRecordsPageV1 } from '../../../src/features/gradebook/records/student-records-page-v1';
-import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import {
+  forgetStudentRecordsV1,
+  readStampsV1,
+} from '../../../src/features/gradebook/records/student-records-read-v1';
+import { useStudentRecordsV1 } from '../../../src/features/gradebook/records/use-student-records-v1';
 import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import {
   GradebookYearContext,
@@ -116,11 +130,14 @@ function serverV1({
   sheets = [RECORDS],
   classes = sheets.map((item) => ({ id: item.classGroup.id, label: item.classGroup.label })),
   stamp = () => '1',
+  grades = stamp,
   before = async () => undefined,
 }: {
   sheets?: readonly ReadyV1[];
   classes?: readonly { id: number; label: string }[];
   stamp?: () => string;
+  /** The stamp of the gradebook's tables alone; the same as `stamp` unless given. */
+  grades?: () => string;
   before?: (asked: AskedV1) => Promise<Response | undefined>;
 } = {}) {
   return vi.fn(async (url: string, init?: RequestInit) => {
@@ -129,7 +146,12 @@ function serverV1({
     const held = await before(asked);
     if (held) return held;
     if (asked.operation === 'stamp')
-      return Response.json({ contractVersion: 1, state: 'stamp', stamp: stamp(), grades: stamp() });
+      return Response.json({
+        contractVersion: 1,
+        state: 'stamp',
+        stamp: stamp(),
+        grades: grades(),
+      });
     const read = sheets.find((item) => item.classGroup.id === asked.classId);
     if (!read) return Response.json({ contractVersion: 1, state: 'not-found' }, { status: 404 });
     if (asked.operation !== 'roster') return Response.json({ ...read, stamp: stamp() });
@@ -137,7 +159,7 @@ function serverV1({
       contractVersion: 1,
       state: 'roster',
       year: read.year,
-      stamp: stamp(),
+      stamp: grades(),
       classGroup: read.classGroup,
       students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
     });
@@ -342,7 +364,7 @@ it('makes the print buttons wait, spinning, while the class is read, and frees t
   fireEvent(window, new Event('afterprint'));
 }, 30_000);
 
-it('reads changed data again with nothing moving on screen, the print waiting until it is in', async () => {
+it('reads changed data again with nothing moving on screen and the print not held', async () => {
   let stamp = '1';
   let gate: ReturnType<typeof gateV1> | null = null;
   const fetcher = serverV1({
@@ -362,12 +384,77 @@ it('reads changed data again with nothing moving on screen, the print waiting un
   gate = gateV1();
   window.dispatchEvent(new Event('focus'));
   await waitFor(() => expect(askedV1(fetcher, 'sheets')).toBe(2), { timeout: 4_000 });
-  // No border drawn for a reading nobody asked for; the print waits for it.
+  // No border drawn for a reading nobody asked for, and the print is not held by it: what goes to
+  // paper is checked by the print itself.
   expect(phase()).toBe('idle');
-  expect(batch.hasAttribute('data-pending')).toBe(true);
+  expect(batch.hasAttribute('data-pending')).toBe(false);
   gate.open();
   await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
   expect(phase()).toBe('idle');
+}, 30_000);
+
+/** Every class of the year chosen and the sheets of both asked for, as with every report card on
+ * screen; the gradebook's stamp is known before, as after the Desempenho opened. */
+async function everySheetV1(fetcher: ReturnType<typeof serverV1>) {
+  vi.stubGlobal('fetch', fetcher);
+  await readStampsV1(2026);
+  const hook = renderHook(() => useStudentRecordsV1(true), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <GradebookYearContext.Provider value={YEAR}>{children}</GradebookYearContext.Provider>
+    ),
+  });
+  act(() => {
+    hook.result.current.select('all');
+    hook.result.current.need('10,11');
+  });
+  await waitFor(() => expect(askedV1(fetcher, 'sheets')).toBe(2));
+  await waitFor(() => expect(hook.result.current.reading).toBe(false));
+  return hook;
+}
+/** The person comes back to the window, and the check that follows has had its time. */
+async function comesBackV1(fetcher: ReturnType<typeof serverV1>, stamps: number) {
+  window.dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(askedV1(fetcher, 'stamp')).toBe(stamps), { timeout: 4_000 });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+}
+
+it('reads only the class on top again when the attendance alone changed', async () => {
+  let stamp = '1';
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp, grades: () => '1' });
+  await everySheetV1(fetcher);
+  // A collector sent the diary: the marks are the same.
+  stamp = '2';
+  await comesBackV1(fetcher, 2);
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
+  // The lists, which do not read the attendance, are not read again either.
+  expect(askedV1(fetcher, 'roster')).toBe(2);
+}, 30_000);
+
+it('reads every class drawn again when the marks changed', async () => {
+  let stamp = '1';
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp });
+  await everySheetV1(fetcher);
+  stamp = '2';
+  await comesBackV1(fetcher, 2);
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(2));
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
+}, 30_000);
+
+it('reads only the class on top again when nothing tells whether the data changed', async () => {
+  let told = true;
+  const fetcher = serverV1({
+    sheets: [RECORDS, OTHER],
+    before: async (asked) =>
+      asked.operation === 'stamp' && !told ? new Response(null, { status: 503 }) : undefined,
+  });
+  await everySheetV1(fetcher);
+  told = false;
+  await comesBackV1(fetcher, 2);
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
 }, 30_000);
 
 it('keeps the class before on screen until the next one lists its students, then holds the place of its sheet', async () => {
