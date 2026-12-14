@@ -847,22 +847,21 @@ export function RelationalPerformancePageV2({
         label="Turmas de Desempenho"
         listTarget={wide ? classSlot : undefined}
       >
-        {/* The whole school is the overview's panel with the year's summary alone, its tabs away:
-            the summary stays the same one from a class to another and to the whole school. */}
+        {/* The whole school is the overview's panel with the year's summary alone: the summary and
+            the tabs stay where they are from a class to another and to the whole school. Another
+            perspective chosen there goes back to the class that was open. */}
         <Tabs
           selectedKey={shown}
           onSelectionChange={(key) => {
-            if (PERFORMANCE_PERSPECTIVES_V6.some((item) => item.id === key))
-              navigate(key as PerformancePerspectiveV6);
+            if (!PERFORMANCE_PERSPECTIVES_V6.some((item) => item.id === key)) return;
+            setSchoolChosen(false);
+            navigate(key as PerformancePerspectiveV6);
           }}
           className="min-w-0"
         >
           {placedV2(
             // In the panel they are tabs as the others there; over the page, underlined.
-            <Tabs.ListContainer
-              hidden={school}
-              className={wide ? undefined : 'performance-perspectives'}
-            >
+            <Tabs.ListContainer className={wide ? undefined : 'performance-perspectives'}>
               <Tabs.List aria-label="Perspectivas de Desempenho">
                 {PERFORMANCE_PERSPECTIVES_V6.map((item) => (
                   <Tabs.Tab id={item.id} key={item.id}>
@@ -1014,15 +1013,13 @@ export function RelationalPerformancePageV2({
               data-held={analytics.held || undefined}
             >
               {yearScope && item.id === 'overview' ? (
-                <div className="performance-year min-w-0" data-school={school || undefined}>
-                  <YearSummaryV1
-                    heading="Resumo do ano letivo"
-                    scope={yearScope.label}
-                    year={yearScope.year}
-                    classIds={yearScope.classIds}
-                    active={isActive}
-                  />
-                </div>
+                <YearSummaryV1
+                  heading="Resumo do ano letivo"
+                  scope={yearScope.label}
+                  year={yearScope.year}
+                  classIds={yearScope.classIds}
+                  active={isActive}
+                />
               ) : null}
               {!school && perspective === item.id && perspective !== 'notes' ? (
                 <div className="min-w-0">
