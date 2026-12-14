@@ -28,6 +28,7 @@ import {
   resolveSimplifiedAnnualOutcomeV1,
 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import {
+  gradesDecideYearV1,
   resolveSimplifiedRegimentV1,
   type SimplifiedInstrumentSlotV1,
   type SimplifiedAcademicTermV1,
@@ -98,7 +99,7 @@ function student(row: Row): PerformanceRowV2['student'] {
     number: integer(row.numero),
     status,
     statusLabel: statusLabelV2(status, relatedClass),
-    indicatorEligible: status === null || status === 7,
+    indicatorEligible: gradesDecideYearV1(status),
   };
 }
 function offer(row: Row): PerformanceOfferV2 {
@@ -502,10 +503,12 @@ export async function readRelationalPerformanceV2(
         );
       });
     const projections = projectAll(false);
-    return resolveSimplifiedRegimentV1(
-      projections.map((item) => item.recovery),
-      regiment,
-    ).fails
+    // The regimento is of the students whose year the grades decide.
+    return student(value).indicatorEligible &&
+      resolveSimplifiedRegimentV1(
+        projections.map((item) => item.recovery),
+        regiment,
+      ).fails
       ? projectAll(true)
       : projections;
   };

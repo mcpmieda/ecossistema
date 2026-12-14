@@ -1157,6 +1157,43 @@ describe('student records (Ficha)', () => {
     });
   });
 
+  it('never reads R/R in the recoveries of who left the class, whatever the regimento counts', async () => {
+    const withMark = async () => {
+      const response = await records(11);
+      if (response.state !== 'ready') throw new Error('records-unavailable');
+      return {
+        ids: response.students
+          .filter((student) => JSON.stringify(student).includes('repeat-failure'))
+          .map((student) => student.id),
+        situationOf: (id: number) => response.students.find((item) => item.id === id)?.situation,
+      };
+    };
+    const stored = await pg.query<{ situacao: number | null }>(
+      'SELECT situacao FROM gradebook.vinculo WHERE ano=2026 AND turma_id=11 AND aluno_id=4',
+    );
+    const situacao = stored.rows[0]?.situacao ?? null;
+    await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=3 WHERE ano=2026');
+    try {
+      // In the class, the student fails by the regimento, as its classmates do.
+      const before = await withMark();
+      expect(before.ids).toContain(4);
+      expect(before.situationOf(4)).toBe('REPROVADO PELO REGIMENTO');
+      // Transferred: the year is the status, and the recoveries read as the sheet has them.
+      await pg.exec(
+        'UPDATE gradebook.vinculo SET situacao=4 WHERE ano=2026 AND turma_id=11 AND aluno_id=4',
+      );
+      const after = await withMark();
+      expect(after.situationOf(4)).toBe('TRANSFERIDO');
+      expect(after.ids).toEqual(before.ids.filter((id) => id !== 4));
+    } finally {
+      await pg.query(
+        'UPDATE gradebook.vinculo SET situacao=$1 WHERE ano=2026 AND turma_id=11 AND aluno_id=4',
+        [situacao],
+      );
+      await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=0 WHERE ano=2026');
+    }
+  });
+
   it('reads every student of the class, enrolled or not, with the year the Conselho reads', async () => {
     const response = await records(10);
     if (response.state !== 'ready') throw new Error('records-unavailable');

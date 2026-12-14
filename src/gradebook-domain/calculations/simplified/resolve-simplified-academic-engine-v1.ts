@@ -346,6 +346,14 @@ export function resolveSimplifiedComponentRecoveryV1(
 }
 
 /**
+ * Whether the grades decide the student's year: who is in the class (no status, or come from
+ * another class of the school). Who left, the assisted, the special and the like have their year
+ * by their status: the regimento is not theirs, and their recoveries never read "R/R".
+ */
+export const gradesDecideYearV1 = (status: number | null): boolean =>
+  status === null || status === 7;
+
+/**
  * The regimento: a student whose year leaves at least `limit` trimester recoveries (the terms
  * below 60% in the components that closed the year below the minimum) fails without taking them.
  * A limit of 0 means no such rule; it counts only once the class has every component's 3º
