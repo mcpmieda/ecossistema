@@ -1434,3 +1434,26 @@ de abertura imediata veio num pedido só, sem mudar o que a tela mostra durante 
 
 **Contrato alterado:** `relational-council-v3` — `whole` (opcional) no pedido de `classes`,
 `classes[].workspace` (opcional) na resposta e `listedChars` nos limites. Sem migration.
+
+## BN-DEC-078 - Boletim e ficha: a volta à página relê só a turma da frente
+
+**Data:** 14/12/2026. **Origem:** relato do responsável, na conversa de 14/12/2026: "toda vez que
+saio da página e volto fica rodando o botão de imprimir. Muito lento."
+
+**Causa, vista no site real:** a cada volta à janela a página conferia o carimbo e, com ele
+diferente ou desconhecido, relia as fichas de todas as turmas desenhadas, uma por vez, com os
+botões de imprimir esperando. O carimbo das fichas inclui a frequência, que os coletores gravam
+durante todo o dia letivo; e uma página aberta antes de uma publicação que muda a resposta do
+carimbo passa a tê-lo como desconhecido. Com "Todas" e todos os boletins na tela, eram as 15
+turmas a cada volta.
+
+**Decisão.**
+- Na conferência, as fichas guardadas de uma turma são relidas: sempre, se vêm de antes de uma
+  mudança deste navegador; todas as turmas desenhadas, se as notas mudaram (carimbo do Banco
+  diferente do conhecido quando foram pedidas); só a turma da frente, se só o resto mudou (a
+  frequência) ou se nada diz se algo mudou, e neste último caso só na volta à janela.
+- As outras turmas ficam na tela como estão e são relidas quando vêm para a frente ou vão ao
+  papel: a impressão confere por si mesma, com o carimbo completo, e relê o que mudou.
+- A releitura silenciosa não segura mais os botões de imprimir.
+
+**Contrato:** nenhum alterado. Sem migration.
