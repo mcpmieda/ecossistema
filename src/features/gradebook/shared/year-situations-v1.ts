@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import {
   olderV1,
+  requestClassSituationsV1,
   requestStampV1,
-  requestStudentRecordsV1,
 } from '../records/use-student-records-v1';
 
 /*
@@ -135,11 +135,53 @@ export function countYearV1(situations: readonly string[]): YearCountsV1 {
   };
 }
 
-/** The situations of each class read, kept while the page is open: a class asked for again shows
- * what it had at once while it is read again. */
-const READ_V1 = new Map<string, readonly string[]>();
-/** Classes read at the same time, as the Boletim e ficha reads every class. */
-const TOGETHER_V1 = 3;
+type KeptV1 = { readonly stamp: string; readonly situations: readonly string[] };
+/** The situations of each class read, with the stamp of their reading, kept while the page is open:
+ * a class asked for again shows what it had at once, checked against the stamp. */
+const READ_V1 = new Map<string, KeptV1>();
+/** The readings on their way: whoever asks for a class meanwhile waits for the same one. */
+const ASKED_V1 = new Map<string, Promise<KeptV1 | null>>();
+/** Classes read at the same time (only their situations: a fraction of the Ficha). */
+const TOGETHER_V1 = 5;
+
+/** One class's situations; `again` asks for a reading of its own, from now. */
+function readClassV1(year: number, classId: number, again = false): Promise<KeptV1 | null> {
+  const key = `${year}:${classId}`;
+  const asked = again ? undefined : ASKED_V1.get(key);
+  if (asked) return asked;
+  const reading = requestClassSituationsV1(year, classId)
+    .then((response) => {
+      if (response.state !== 'situations') return null;
+      const kept = { stamp: response.stamp, situations: response.situations };
+      READ_V1.set(key, kept);
+      return kept;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (ASKED_V1.get(key) === reading) ASKED_V1.delete(key);
+    });
+  ASKED_V1.set(key, reading);
+  return reading;
+}
+
+/**
+ * The classes not read yet, read quietly a few at a time (the whole school while one class's year
+ * is open), so that asking for them shows their numbers at once. Returns what stops it.
+ */
+export function prefetchYearSituationsV1(year: number, classIds: readonly number[]): () => void {
+  let stopped = false;
+  const queue = classIds.filter((id) => !READ_V1.has(`${year}:${id}`));
+  const next = async (): Promise<void> => {
+    const classId = queue.shift();
+    if (classId === undefined || stopped) return;
+    await readClassV1(year, classId);
+    return next();
+  };
+  for (let index = 0; index < TOGETHER_V1; index++) void next();
+  return () => {
+    stopped = true;
+  };
+}
 
 type ReadingV1 = {
   readonly scope: string;
@@ -148,8 +190,6 @@ type ReadingV1 = {
   readonly failed: number;
 };
 
-const situationsOfV1 = (students: readonly { readonly situation: string }[]) =>
-  students.map((student) => student.situation);
 /** The year, the classes and whether only a reading from now counts, from a scope's key. */
 function scopePartsV1(scope: string) {
   const [yearText = '', idsText = '', freshText = ''] = scope.split('|');
@@ -159,16 +199,23 @@ function scopePartsV1(scope: string) {
     fresh: freshText !== '',
   };
 }
-/** Before the first reading of a scope starts: all its classes are on their way, if it is read. */
-const waitingBeforeV1 = (active: boolean, year: number | null, classIds: readonly number[]) =>
-  active && year !== null ? classIds.length : 0;
+/** Before the first reading of a scope starts: its classes not read before are on their way. */
+const waitingBeforeV1 = (
+  active: boolean,
+  year: number | null,
+  classIds: readonly number[],
+  fresh: boolean,
+) =>
+  active && year !== null
+    ? classIds.filter((id) => fresh || !READ_V1.has(`${year}:${id}`)).length
+    : 0;
 
 /**
- * The situations of every student of the classes given, as they are read (three classes at a time).
+ * The situations of every student of the classes given, as they are read (five classes at a time).
  * What another scope showed stays on screen until something of the new one arrives; a class read
- * before shows its last reading at once, unless `fresh` asks for nothing older than now (the end
- * of a Conselho). When the data changes the classes are read again, with nothing on screen saying
- * so.
+ * before shows its last reading at once, and only the others are on their way, unless `fresh` asks
+ * for nothing older than now (the end of a Conselho). When the data changes the classes are read
+ * again, with nothing on screen saying so; what was shown from before is checked at once.
  */
 export function useYearSituationsV1(
   year: number | null,
@@ -194,51 +241,6 @@ export function useYearSituationsV1(
   // The classes of the scope, the same list while the scope is the same whatever array came.
   const ids = useMemo(() => scopePartsV1(scope).ids, [scope]);
 
-  useEffect(() => {
-    const { year: readYear, ids: classes, fresh: onlyNow } = scopePartsV1(scope);
-    if (!active || readYear === null || !classes.length) return;
-    const controller = new AbortController();
-    const seeded = new Map<number, readonly string[]>();
-    if (!onlyNow)
-      for (const id of classes) {
-        const kept = READ_V1.get(`${readYear}:${id}`);
-        if (kept) seeded.set(id, kept);
-      }
-    setReading({ scope, read: seeded, waiting: classes.length, failed: 0 });
-    seen.current = null;
-    const queue = [...classes];
-    const next = async (): Promise<void> => {
-      const classId = queue.shift();
-      if (classId === undefined) return;
-      const response = await requestStudentRecordsV1(readYear, classId, controller.signal).catch(
-        () => null,
-      );
-      if (controller.signal.aborted) return;
-      if (response?.state === 'ready') {
-        const situations = situationsOfV1(response.students);
-        READ_V1.set(`${readYear}:${classId}`, situations);
-        seen.current = olderV1(seen.current, response.stamp);
-        setReading((current) =>
-          current.scope === scope
-            ? {
-                ...current,
-                read: new Map(current.read).set(classId, situations),
-                waiting: current.waiting - 1,
-              }
-            : current,
-        );
-      } else
-        setReading((current) =>
-          current.scope === scope
-            ? { ...current, waiting: current.waiting - 1, failed: current.failed + 1 }
-            : current,
-        );
-      return next();
-    };
-    for (let index = 0; index < TOGETHER_V1; index++) void next();
-    return () => controller.abort();
-  }, [scope, active, attempt]);
-
   // The data changed (or the person came back): every class read again, one at a time, the
   // numbers changing in place.
   const refresh = useCallback(async () => {
@@ -250,27 +252,67 @@ export function useYearSituationsV1(
     if (stamp !== null && stamp !== '0' && stamp === seen.current) return true;
     let complete = true;
     for (const classId of classes) {
-      const response = await requestStudentRecordsV1(
-        readYear,
-        classId,
-        new AbortController().signal,
-      ).catch(() => null);
+      const kept = await readClassV1(readYear, classId, true);
       if (scopeRef.current !== at) return true;
-      if (response?.state !== 'ready') {
+      if (!kept) {
         complete = false;
         continue;
       }
-      const situations = situationsOfV1(response.students);
-      READ_V1.set(`${readYear}:${classId}`, situations);
       setReading((current) =>
         current.scope === at
-          ? { ...current, read: new Map(current.read).set(classId, situations) }
+          ? { ...current, read: new Map(current.read).set(classId, kept.situations) }
           : current,
       );
     }
     if (complete && stamp !== null && scopeRef.current === at) seen.current = stamp;
     return complete;
   }, []);
+
+  useEffect(() => {
+    const { year: readYear, ids: classes, fresh: onlyNow } = scopePartsV1(scope);
+    if (!active || readYear === null || !classes.length) return;
+    let stopped = false;
+    const seeded = new Map<number, readonly string[]>();
+    let oldest: string | null = null;
+    if (!onlyNow)
+      for (const id of classes) {
+        const kept = READ_V1.get(`${readYear}:${id}`);
+        if (!kept) continue;
+        seeded.set(id, kept.situations);
+        oldest = olderV1(oldest, kept.stamp);
+      }
+    const queue = classes.filter((id) => !seeded.has(id));
+    setReading({ scope, read: seeded, waiting: queue.length, failed: 0 });
+    seen.current = oldest;
+    const next = async (): Promise<void> => {
+      const classId = queue.shift();
+      if (classId === undefined) return;
+      const kept = await readClassV1(readYear, classId, onlyNow);
+      if (stopped) return;
+      if (kept) seen.current = olderV1(seen.current, kept.stamp);
+      setReading((current) =>
+        current.scope === scope
+          ? {
+              ...current,
+              read: kept ? new Map(current.read).set(classId, kept.situations) : current.read,
+              waiting: current.waiting - 1,
+              failed: current.failed + (kept ? 0 : 1),
+            }
+          : current,
+      );
+      return next();
+    };
+    const readers = Array.from({ length: Math.min(TOGETHER_V1, queue.length) }, () => next());
+    // What was shown from before is checked once the rest is read: read again if the data changed.
+    if (seeded.size)
+      void Promise.all(readers).then(() => {
+        if (!stopped) void refresh();
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [scope, active, attempt, refresh]);
+
   const current = reading.scope === scope ? reading : null;
   useLiveRefreshV1(refresh, {
     active,
@@ -297,7 +339,7 @@ export function useYearSituationsV1(
     classesRead: current ? ids.filter((id) => current.read.has(id)).length : 0,
     classesTotal: ids.length,
     /** Classes still on their way (a first reading, not a silent one). */
-    waiting: current ? current.waiting : waitingBeforeV1(active, year, ids),
+    waiting: current ? current.waiting : waitingBeforeV1(active, year, ids, fresh),
     /** Classes that could not be read. */
     failed: current ? current.failed : 0,
     retry: () => setAttempt((count) => count + 1),

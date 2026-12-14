@@ -117,6 +117,26 @@ export const studentRecordsStampResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: z.literal('stamp'), stamp }).strict(),
 ]);
 export type StudentRecordsStampResponseV1 = z.infer<typeof studentRecordsStampResponseSchemaV1>;
+
+/** Only the situation of each student of a class, as the Ficha gives it: what the year's summary
+ * counts, without the marks, the enrolment data or the attendance. */
+export const studentRecordsSituationsRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('situations') })
+  .strict();
+export const studentRecordsSituationsResponseSchemaV1 = z.union([
+  z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      state: z.literal('situations'),
+      stamp,
+      situations: z.array(label).max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+    })
+    .strict(),
+]);
+export type StudentRecordsSituationsResponseV1 = z.infer<
+  typeof studentRecordsSituationsResponseSchemaV1
+>;
 export const studentRecordsResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z
