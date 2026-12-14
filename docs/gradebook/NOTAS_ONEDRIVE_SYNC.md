@@ -181,10 +181,30 @@ A atualização só roda com a leitura automática ligada e não pausada.
 
 **Limites.**
 - Origem fora do OneDrive da secretaria ou maior que 8 MiB fica como está e aparece como "vínculo sem origem acessível".
-- Cópia de conflito numa pasta de fontes ainda seria lida como mais uma planilha (regra própria, fora desta entrega).
+- Cópia de conflito numa pasta de fontes: vale a planilha dona de cada turma/disciplina (BN-DEC-072, seção abaixo).
 - A escola não reorganiza a Relação; reordenar a lista desalinharia nomes e notas, como no próprio Excel.
 - No `.xlsb`, um nome da origem que passe da linha 65.536 é gravado pelo Excel como erro, sem a área. As células dele só são atualizadas se já estiverem no cache.
 - No `.xlsx`, uma referência a várias abas de outra pasta (`[1]A:C!B2`) não é lida. Então vale o preenchimento de buracos.
+
+## Planilha dona da turma/disciplina (14/12/2026, BN-DEC-072)
+
+Duas planilhas da mesma pasta e do mesmo ano com a mesma turma e disciplina (a cópia de um conflito
+de sincronização, um "Salvar como") gravariam a mesma turma no Banco, e valeria a lida por último.
+
+- A primeira a lançar uma turma/disciplina é a **dona**. Na outra, essa parte fica **retida**: não é
+  lançada, a linha da planilha mostra "Turma/disciplina de outra planilha — ver Histórico", o
+  Histórico diz qual é a dona e a Auditoria mostra o achado "Planilha repetida". O resto da planilha
+  é lançado normalmente.
+- Antes da regra, vale a criada primeiro no OneDrive. Na primeira vez depois da publicação, as
+  planilhas já lidas são lidas de novo uma vez (o Histórico registra "planilha dona: N planilha(s)
+  relida(s) para registrar").
+- A dona continua dona enquanto estiver na pasta. Para trocar, apague a planilha que não vale ou
+  tire-a da pasta: se saiu a dona, a outra é lida de novo e passa a lançar (o Histórico registra); se
+  saiu a cópia, os achados dela saem da Auditoria.
+- Duas leituras ao mesmo tempo da original e da cópia: quem perde é lida de novo (mostra a retenção)
+  e quem ganha grava de novo, para as notas dela ficarem por último.
+- Uma planilha que sai da pasta tem os achados dela apagados da Auditoria (todas as planilhas, não só
+  as cópias). Voltando, é lida inteira.
 
 ## Recálculo das células (19/11/2026, #1541) — adotado de vez em 29/11/2026 (D10)
 

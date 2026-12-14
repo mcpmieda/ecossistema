@@ -23,8 +23,10 @@ import type {
 import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import { boundAuditItemV1 } from '../../../src/features/gradebook/import/import-diagnostics-v1';
 import type { ReadResultV1, SyncMemoryV1 } from './sync-rules-v1';
+import { offerOwnerKeyV1, type OfferOwnersV1 } from './offer-owners-v1';
 import {
   holdNameMismatchesV1,
+  offerOwnedElsewhereItemsV1,
   relationReviewItemsV1,
   studentKeyV1,
   wrongYearAuditV1,
@@ -51,6 +53,8 @@ export type WriteInputV1 = {
   readonly modifiedAt: string;
   readonly expectedYear: number | null;
   readonly memory: SyncMemoryV1 | null;
+  /** BN-DEC-072: classes/subjects another workbook of the folder owns (held) or this one takes. */
+  readonly offerOwners?: OfferOwnersV1;
 };
 
 export type WriteOutcomeV1 = {
@@ -63,6 +67,10 @@ export type WriteOutcomeV1 = {
   readonly relationChanged?: boolean;
   /** Students held by the Relação checks (different name, missing from the Relação). */
   readonly heldStudents?: number;
+  /** BN-DEC-072: the workbook's classes/subjects, those held and those taken. */
+  readonly offerKeys?: readonly string[];
+  readonly heldOffers?: readonly string[];
+  readonly takenOffers?: readonly string[];
 };
 
 export type WriteServicesV1 = {
@@ -74,6 +82,8 @@ export type WriteServicesV1 = {
     database: GradebookPostgresDatabaseV1,
     request: GradebookImportPersistenceRequestV9,
   ) => Promise<GradebookImportPersistenceResponseV9>;
+  /** Clears the findings of one origin ('onedrive:<id>'): a file that left its folder. */
+  readonly clearAudit?: (database: GradebookPostgresDatabaseV1, origin: string) => Promise<unknown>;
   /** Name of each student in the system's Relação, by `TURMA|número`. */
   readonly relationNames: (
     database: GradebookPostgresDatabaseV1,
@@ -298,6 +308,30 @@ async function writeRelationV1(
   return written.outcome === 'applied' ? { ...written, relationChanged: true } : written;
 }
 
+/**
+ * BN-DEC-072: the classes/subjects of the workbook split into those it writes and those another
+ * workbook of the folder owns, which are left out (not written, not remembered) and reported.
+ */
+function splitOwnedOffersV1(request: GradebookNotesImportRequestV9, owners?: OfferOwnersV1) {
+  const keyOf = (offer: { readonly turmaCodigo: string; readonly disciplina: string }) =>
+    offerOwnerKeyV1(offer.turmaCodigo, offer.disciplina);
+  const held = owners?.held ?? {};
+  const isHeld = (offer: (typeof request.ofertas)[number]) => Object.hasOwn(held, keyOf(offer));
+  const heldOffers = request.ofertas.filter(isHeld);
+  const written = request.ofertas.filter((offer) => !isHeld(offer));
+  const take = new Set(owners?.take ?? []);
+  return {
+    request: heldOffers.length ? { ...request, ofertas: written } : request,
+    items: offerOwnedElsewhereItemsV1(heldOffers, (offer) => held[keyOf(offer)]!),
+    taken: (offer: (typeof request.ofertas)[number]) => take.has(keyOf(offer)),
+    keys: {
+      offerKeys: [...new Set(request.ofertas.map(keyOf))],
+      heldOffers: [...new Set(heldOffers.map(keyOf))],
+      takenOffers: [...new Set(written.map(keyOf).filter((key) => take.has(key)))],
+    },
+  };
+}
+
 /** A teacher workbook: Relação check (rule 14), Auditoria, then only the classes/subjects that changed. */
 async function writeNotesV1(
   context: WriteContextV1,
@@ -308,13 +342,15 @@ async function writeNotesV1(
   const relation =
     (request.ano === context.input.expectedYear ? await earlyRelation : null) ??
     (await context.services.relationNames(database, request.ano));
-  const checked = holdNameMismatchesV1(request, new Map(prepared.studentNames), relation);
+  const owned = splitOwnedOffersV1(request, context.input.offerOwners);
+  const checked = holdNameMismatchesV1(owned.request, new Map(prepared.studentNames), relation);
   context.stage('relation');
   const auditPrint = await writeAuditV1(context, {
     ...prepared.audit,
     diagnostics: [
       ...prepared.audit.diagnostics,
       ...checked.items,
+      ...owned.items,
     ] as GradebookImportDiagnosticAuditItemV1[],
   });
   // An offer left out of the request keeps what the database has (canonical V9).
@@ -324,7 +360,10 @@ async function writeNotesV1(
   const previous = context.previous;
   const known =
     previous && previous.offers[HEADER_KEY_V1] === offers[HEADER_KEY_V1] ? previous.offers : {};
-  const changed = ofertas.filter((offer) => known[offerKeyV1(offer)] !== offers[offerKeyV1(offer)]);
+  // A class taken from another workbook goes in even unchanged: the other one's grades are there.
+  const changed = ofertas.filter(
+    (offer) => owned.taken(offer) || known[offerKeyV1(offer)] !== offers[offerKeyV1(offer)],
+  );
   const heldStudents = new Set(
     checked.items.map((item) => `${item.classCode}|${item.studentNumber}`),
   ).size;
@@ -332,6 +371,7 @@ async function writeNotesV1(
     return {
       ...context.done('no-changes', null, null, { audit: auditPrint, offers }),
       heldStudents,
+      ...owned.keys,
     };
   const sent: GradebookImportPersistenceRequestV9 = { ...checked.request, ofertas: changed };
   const response = await withLockRetryV1(
@@ -339,9 +379,12 @@ async function writeNotesV1(
     sleep,
   );
   context.stage('persist');
+  const written = await persistedOutcomeV1(context, response, { audit: auditPrint, offers });
   return {
-    ...(await persistedOutcomeV1(context, response, { audit: auditPrint, offers })),
+    ...written,
     heldStudents,
+    // Only a write that went through settles who owns what.
+    ...(written.outcome === 'applied' || written.outcome === 'no-changes' ? owned.keys : {}),
   };
 }
 

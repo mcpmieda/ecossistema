@@ -31,6 +31,10 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
     'Aluno trocado',
     'O nome na planilha não bate com a Relação. As notas do aluno não foram lançadas.',
   ],
+  'offer-owned-elsewhere': [
+    'Planilha repetida',
+    'A turma/disciplina já vem de outra planilha da pasta e não foi lançada daqui. Apague ou tire da pasta a que não vale.',
+  ],
   'class-move-review': [
     'Troca de turma a conferir',
     'A Relação tem troca de turma com dúvida e não foi lançada. Confirme os pares na importação manual da Relação.',

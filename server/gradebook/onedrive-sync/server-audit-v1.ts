@@ -36,6 +36,34 @@ export function wrongYearAuditV1(
   return { ...audit, academicYear: expectedYear, diagnostics: [...audit.diagnostics, item] };
 }
 
+/**
+ * BN-DEC-072: each class/subject of this workbook that another workbook of the folder owns, with
+ * that workbook's name. Nothing of it is written from here while the owner is in the folder.
+ */
+export function offerOwnedElsewhereItemsV1(
+  offers: readonly { readonly turmaCodigo: string; readonly disciplina: string }[],
+  ownerOf: (offer: { readonly turmaCodigo: string; readonly disciplina: string }) => string,
+): GradebookImportDiagnosticAuditItemV1[] {
+  return offers.map((offer) => {
+    const owner = ownerOf(offer);
+    return {
+      key: `offer-owned-elsewhere|${offer.turmaCodigo}|${offer.disciplina}`.slice(0, 320),
+      severity: 'blocking-error',
+      code: 'offer-owned-elsewhere',
+      message: 'Turma/disciplina já lançada por outra planilha da mesma pasta.',
+      recommendedAction:
+        `Já vem de "${owner}". Apague ou tire da pasta a planilha que não vale; a outra passa a lançar sozinha. As notas desta turma/disciplina não foram lançadas daqui.`.slice(
+          0,
+          500,
+        ),
+      classCode: offer.turmaCodigo,
+      subject: offer.disciplina,
+      fieldKind: 'file',
+      foundValue: owner.slice(0, 200),
+    };
+  });
+}
+
 const PARTICLES = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E']);
 /** Generation suffixes: often left out or abbreviated ("JR.") in a teacher's sheet. */
 const SUFFIXES = new Set([

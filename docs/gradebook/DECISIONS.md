@@ -1253,6 +1253,39 @@ Substitui a obrigação de manter o arquivo citada em BN-DEC-012 e nas decisões
 mencionam; o restante delas continua valendo. O `PROJECT_STATE.yaml` do Portal do Aluno sai na
 mesma entrega, registrado em `docs/student-portal/DECISIONS.md`.
 
+## BN-DEC-072 - OneDrive: planilha dona da turma/disciplina
+
+**Data:** 13/12/2026 (implementada em 14/12/2026). **Origem:** decisões do responsável D1–D8 nos
+comentários da PR #1681, sobre o ponto 6 da leitura do OneDrive (#1679, comentário `7673857177`).
+
+**Decisão.**
+- **D1 · Dona:** a primeira planilha que lança uma turma/disciplina (turma + disciplina, mesma
+  pasta e mesmo ano) é a dona dela. Outra planilha da mesma pasta e do mesmo ano não troca as
+  notas dessa turma/disciplina. Pastas diferentes ficam fora desta regra.
+- **D2 · Reter e avisar:** a parte repetida da outra planilha não é lançada nem entra na memória de
+  gravação; o resto dela é lançado normalmente.
+- **D3 · Primeiro dia:** uma planilha que já existia antes da regra conta da data em que foi criada
+  no OneDrive (`createdDateTime`): a original vence a cópia em qualquer ordem de leitura. Na primeira
+  vez depois da publicação, todas as planilhas lidas são lidas de novo, uma vez, mantendo a memória.
+- **D4 · Regra rígida:** a outra planilha nunca assume sozinha enquanto a dona estiver na pasta,
+  mesmo que a dona não tenha mais a turma. A posse só é solta quando a dona sai da pasta (apagada,
+  movida) ou passa a valer por outra pasta ou outro ano.
+- **D5 · A dona saiu:** as planilhas que estavam retidas são lidas de novo, assumem e o Histórico
+  registra "<planilha> passou a lançar <turma · disciplina> (antes de <dona>)".
+- **D7 · Textos:** linha da planilha "Turma/disciplina de outra planilha — ver Histórico"; Histórico
+  "<planilha>: N turma(s)/disciplina(s) não lançada(s); já vêm de <dona>". Só nomes de arquivo.
+- **D8 · Auditoria:** cada turma/disciplina retida é um achado `offer-owned-elsewhere` ("Planilha
+  repetida"), no conjunto de achados da planilha retida. Ele some sozinho quando a causa some: a
+  dona sai e a cópia, relida, assume; ou a cópia sai da pasta e seus achados são apagados.
+- **Achados de planilha fora da pasta:** uma planilha que sai da pasta tem todos os seus achados
+  apagados da Auditoria (não há mais como corrigi-los por ela). Se ela voltar, é lida inteira e os
+  achados voltam.
+
+**Contrato alterado (BN-DEC-051):** código novo `offer-owned-elsewhere` no catálogo de diagnósticos
+de importação (o leitor da Auditoria já aceita código desconhecido desde a #1679); campo opcional
+`heldOffers` na planilha do status do OneDrive; campos opcionais no armazenamento do coordenador
+(`createdAt`, `owns`, `held`, `auditClear`) e na conversa entre coordenador e leitor. Sem migration.
+
 ## BN-DEC-073 - Conselho ao vivo: uma sala da escola, para qualquer conta
 
 **Data:** 13/12/2026. **Origem:** pedido do responsável na conversa de 13/12/2026 (PR #1681): "se 2

@@ -79,6 +79,8 @@ export const oneDriveSyncFileSchemaV1 = z.object({
   lastAppliedAt: z.number().nullable().optional(),
   /** Students the last read held by the Relação checks (absent when none). */
   heldStudents: z.number().int().min(0).optional(),
+  /** Classes/subjects the last read held because another workbook owns them (BN-DEC-072). */
+  heldOffers: z.number().int().min(0).optional(),
 });
 
 export const oneDriveLinkOutcomeSchemaV1 = z.enum([
