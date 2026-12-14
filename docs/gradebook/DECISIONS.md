@@ -1386,6 +1386,11 @@ tela.
   carimbo é lido: com o mesmo carimbo e sem mudança feita neste navegador, a lista da tela vale e
   nada é relido. Com outro carimbo, com mudança deste navegador ou sem carimbo, a lista é lida como
   antes.
+- A conferência do carimbo não conta como leitura: toda volta à aba confere de novo (um pedido
+  leve), e os 30 s entre leituras valem só para a leitura inteira.
+- Não é guardada como atual a lista que veio com alguma turma sem contagem (a leitura dela falhou)
+  nem a lista em que a contagem da turma aberta difere da que a turma mostra: a conferência
+  seguinte lê de novo.
 - A turma aberta continua sendo lida a cada escolha e a cada volta à janela, sem conferir o
   carimbo: é uma leitura só, e nela o que outra pessoa gravou segundos antes não pode faltar.
 

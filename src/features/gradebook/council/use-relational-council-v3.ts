@@ -21,7 +21,8 @@ import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 /** The class in session, kept for the tab across a reload. */
 const VIEW_KEY_V3 = 'gradebook-council-view';
-/** Coming back to the tab checks the classes again, but not more often than this. */
+/** Coming back to the tab reads the classes again, when the data changed, but not more often than
+ * this. */
 const READ_AGAIN_MS_V3 = 30_000;
 
 type CouncilReadyV3 = Extract<RelationalCouncilResponseV3, { state: 'ready' }>;
@@ -179,14 +180,22 @@ export function useRelationalCouncilV3() {
     const open = (KNOWN_CLASSES_V3.get(currentYear) ?? []).find(
       (item) => item.id === loadedClass.current,
     );
-    const list = councilClassesV3(read).map((item) => (item.id === open?.id ? open : item));
+    const fresh = councilClassesV3(read);
+    const list = fresh.map((item) => (item.id === open?.id ? open : item));
+    // The open class's own count and the one just read disagree: one of them is old, so the list
+    // is not kept as current and the next check reads it again.
+    const readOpen = fresh.find((item) => item.id === open?.id);
+    if (readOpen && JSON.stringify(readOpen.tally) !== JSON.stringify(open?.tally))
+      CLASSES_READ_V3.drop(String(currentYear));
     showClasses(currentYear, list);
     if (selectedClass.current !== null && !list.some((item) => item.id === selectedClass.current))
       closeClass();
     restoreStoredClass(list, currentYear);
+    classesReadAt.current = Date.now();
     keepClasses(list);
   }
-  /** The classes on screen are what the database has, just read or checked against the stamp. */
+  /** The classes on screen are what the database has, just read or checked against the stamp. A
+   * check is not a reading: the next return to the tab checks again, however soon. */
   function keepClasses(list: readonly CouncilClassViewV3[]) {
     setClassesStale(false);
     // The classes are on screen: an earlier failure of their reading is no longer true.
@@ -194,7 +203,6 @@ export function useRelationalCouncilV3() {
       classesFailed.current = false;
       setFailure(null);
     }
-    classesReadAt.current = Date.now();
     resumeOpenClass(list);
   }
 
@@ -261,7 +269,8 @@ export function useRelationalCouncilV3() {
       try {
         const response = await readThroughV1<CouncilReadyV3, RelationalCouncilResponseV3>(
           CLASSES_READ_V3,
-          { year, key: String(year), remembered: known !== undefined },
+          // A list with a class that could not be read is read again, whatever the stamp.
+          { year, key: String(year), remembered: known?.every((item) => item.tally) === true },
           () => !controller.signal.aborted,
           () =>
             requestRelationalCouncilV3(
