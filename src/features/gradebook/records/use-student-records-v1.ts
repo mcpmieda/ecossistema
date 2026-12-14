@@ -5,6 +5,7 @@ import { readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 import {
+  RECORDS_ACCESS_V1,
   RECORDS_MEMORY_V1,
   ROSTERS_TOGETHER_V1,
   SHEETS_TOGETHER_V1,
@@ -58,8 +59,12 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   // The classes the page needs the sheets of, the one of the student on top first.
   const [needed, setNeeded] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [failure, setFailure] = useState<StudentRecordsFailureV1 | null>(null);
+  // Each reading has its own failure: asking for other sheets does not take the roster's away.
+  const [rosterFailure, setRosterFailure] = useState<StudentRecordsFailureV1 | null>(null);
+  const [sheetFailure, setSheetFailure] = useState<StudentRecordsFailureV1 | null>(null);
   const [classesFailed, setClassesFailed] = useState(false);
+  // The server refused the last reading: nothing is kept and nothing more comes until asked again.
+  const refused = useSyncExternalStore(RECORDS_ACCESS_V1.subscribe, RECORDS_ACCESS_V1.refused);
   // Readings of what changed on their way, with what was read before still on screen.
   const [refreshing, setRefreshing] = useState(0);
   const [missed, setMissed] = useState(0);
@@ -114,28 +119,37 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   useEffect(() => {
     if (year === null) return;
     let stopped = false;
-    setFailure(null);
-    const read = async (reading: Promise<{ readonly state: string }>, done: string) => {
-      const response = await reading.catch(() => UNAVAILABLE_V1);
-      if (!stopped && response.state !== done)
-        setFailure(response.state as StudentRecordsFailureV1);
-    };
+    setRosterFailure(null);
     void readTogetherV1(
       wanted.filter((id) => !keptRosterV1(year, id)),
       ROSTERS_TOGETHER_V1,
-      (id) => read(readRosterV1(year, id), 'roster'),
-      () => stopped,
-    );
-    void readTogetherV1(
-      sheetIds.filter((id) => !keptSheetsV1(year, id)),
-      SHEETS_TOGETHER_V1,
-      (id) => read(readSheetsV1(year, id), 'ready'),
+      async (id) => {
+        const response = await readRosterV1(year, id).catch(() => UNAVAILABLE_V1);
+        if (!stopped && response.state !== 'roster') setRosterFailure(response.state);
+      },
       () => stopped,
     );
     return () => {
       stopped = true;
     };
-  }, [year, wanted, sheetIds, attempt]);
+  }, [year, wanted, attempt]);
+  useEffect(() => {
+    if (year === null) return;
+    let stopped = false;
+    setSheetFailure(null);
+    void readTogetherV1(
+      sheetIds.filter((id) => !keptSheetsV1(year, id)),
+      SHEETS_TOGETHER_V1,
+      async (id) => {
+        const response = await readSheetsV1(year, id).catch(() => UNAVAILABLE_V1);
+        if (!stopped && response.state !== 'ready') setSheetFailure(response.state);
+      },
+      () => stopped,
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [year, sheetIds, attempt]);
 
   /** What is on screen from memory is checked against the stamp of now, and read again only if
    * the data changed: the sheets one at a time, the one on top first, with nothing on screen
@@ -176,13 +190,27 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     },
     [year, wanted, others, everywhere, sheetIds],
   );
-  // At each change of what is on screen, and when the person comes back to the window.
+  // What comes from memory when the screen changes is checked a moment later (classes arriving
+  // one after the other ask once); what is read from now on is current already.
   useEffect(() => {
-    void verify();
-  }, [verify]);
+    if (year === null) return;
+    const fromMemory =
+      (everywhere ? [...wanted, ...others] : wanted).some((id) => keptRosterV1(year, id)) ||
+      sheetIds.some((id) => keptSheetsV1(year, id));
+    if (!fromMemory) return;
+    const timer = window.setTimeout(() => void verify(), 150);
+    return () => window.clearTimeout(timer);
+  }, [verify, year, wanted, others, everywhere, sheetIds]);
 
   const unread = year !== null && wanted.some((id) => !keptRosterV1(year, id));
   const sheetsUnread = year !== null && sheetIds.some((id) => !keptSheetsV1(year, id));
+  // Until the classes are in, a failure may be of a class kept from before that is no more.
+  const readFailure = classes ? (rosterFailure ?? sheetFailure) : null;
+  const failure = refused
+    ? ('not-authorized' as const)
+    : classesFailed && !classes
+      ? ('unavailable' as const)
+      : readFailure;
   // On their way from the click on, unless a failure keeps them from coming.
   const pending = unread && failure === null;
   const reading = sheetsUnread && failure === null;
@@ -258,8 +286,7 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
     share: wanted.length > 1 && unreadCount > 0 ? 1 - unreadCount / wanted.length : null,
     /** What is on screen read again after the data changed, with what was read still shown. */
     refreshing: refreshing > 0,
-    // Until the classes are in, a failure may be of a class kept from before that is no more.
-    failure: classesFailed && !classes ? ('unavailable' as const) : classes ? failure : null,
+    failure,
     retry: () => setAttempt((count) => count + 1),
   };
 }

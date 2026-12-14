@@ -55,6 +55,19 @@ it('shares the reading on its way and keeps the latest one asked for', async () 
   expect(store.get('a')).toBe('new');
 });
 
+it('keeps the reading asked for before when the one asked for after it brings nothing', async () => {
+  const store = createKeptReadsV1<string | null, string>((read) => read);
+  const answers: ((value: string | null) => void)[] = [];
+  const load = () => new Promise<string | null>((resolve) => answers.push(resolve));
+  const first = store.read('a', load);
+  const again = store.read('a', load, true);
+  answers[1]!(null);
+  await again;
+  answers[0]!('old');
+  await first;
+  expect(store.get('a')).toBe('old');
+});
+
 it('keeps nothing of a reading that arrives after the memory was forgotten', async () => {
   const store = createKeptReadsV1<string, string>((read) => read);
   let answer = (_value: string) => {};

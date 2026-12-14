@@ -44,6 +44,21 @@ export const ROSTERS_TOGETHER_V1 = 5;
 const UNAVAILABLE_V1 = { contractVersion: 1, state: 'unavailable' } as const;
 const REFUSED_V1 = { contractVersion: 1, state: 'not-authorized' } as const;
 
+let refusedNowV1 = false;
+const accessListenersV1 = new Set<() => void>();
+/** Whether the server's last answer refused the reading (the session ended or lost the area), for
+ * a screen to say so (useSyncExternalStore). */
+export const RECORDS_ACCESS_V1 = {
+  subscribe(listener: () => void): () => void {
+    accessListenersV1.add(listener);
+    return () => {
+      accessListenersV1.delete(listener);
+    };
+  },
+  refused: (): boolean => refusedNowV1,
+} as const;
+
+const refusedV1 = (response: Response) => response.status === 401 || response.status === 403;
 async function postV1(body: unknown, signal?: AbortSignal): Promise<Response> {
   const response = await fetch(ROUTE_V1, {
     method: 'POST',
@@ -53,11 +68,15 @@ async function postV1(body: unknown, signal?: AbortSignal): Promise<Response> {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
   });
+  const refused = refusedV1(response);
   // Whoever may no longer read keeps nothing read before.
-  if (response.status === 401 || response.status === 403) forgetStudentRecordsV1();
+  if (refused) forgetStudentRecordsV1();
+  if (refused !== refusedNowV1 && (refused || response.ok)) {
+    refusedNowV1 = refused;
+    for (const listener of [...accessListenersV1]) listener();
+  }
   return response;
 }
-const refusedV1 = (response: Response) => response.status === 401 || response.status === 403;
 
 /** A class's sheets, read from the server (kept by `readSheetsV1`, not here). */
 export async function requestStudentRecordsV1(
@@ -183,26 +202,30 @@ async function inTurnV1<T>(read: () => Promise<T>): Promise<T> {
 }
 
 export const keptSheetsV1 = (year: number, classId: number) => SHEETS_V1.get(keyV1(year, classId));
-/** A class's sheets; they carry its roster, kept too unless a newer one is. */
-export const readSheetsV1 = (year: number, classId: number, again = false) =>
-  SHEETS_V1.read(
-    keyV1(year, classId),
-    async () => {
-      const read = await inTurnV1(() => requestStudentRecordsV1(year, classId));
-      const roster = keptRosterV1(year, classId);
-      if (read.state === 'ready' && (!roster || olderV1(roster.stamp, read.stamp) === roster.stamp))
-        ROSTERS_V1.set(keyV1(year, classId), {
-          contractVersion: 1,
-          state: 'roster',
-          year: read.year,
-          stamp: read.stamp,
-          classGroup: read.classGroup,
-          students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
-        });
-      return read;
-    },
+/** A class's sheets. Once kept, they give the class's roster too, unless one as new is kept. */
+export async function readSheetsV1(year: number, classId: number, again = false) {
+  const key = keyV1(year, classId);
+  const read = await SHEETS_V1.read(
+    key,
+    () => inTurnV1(() => requestStudentRecordsV1(year, classId)),
     again,
   );
+  const roster = ROSTERS_V1.get(key);
+  if (
+    read.state === 'ready' &&
+    SHEETS_V1.get(key) === read &&
+    (!roster || (roster.stamp !== read.stamp && olderV1(roster.stamp, read.stamp) === roster.stamp))
+  )
+    ROSTERS_V1.set(key, {
+      contractVersion: 1,
+      state: 'roster',
+      year: read.year,
+      stamp: read.stamp,
+      classGroup: read.classGroup,
+      students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
+    });
+  return read;
+}
 
 /** A number of its own for each reading kept: the same number, the same reading. */
 const SERIALS_V1 = new WeakMap<object, number>();
@@ -264,16 +287,20 @@ export async function sheetsForPrintV1(
   const year = entries[0]?.year;
   if (year === undefined) return [];
   const stamp = await readStampV1(year);
-  const classIds = [...new Set(entries.map((entry) => entry.classGroup.id))].filter((classId) => {
+  const stale = (classId: number) => {
     const kept = keptSheetsV1(year, classId);
-    return !kept || !freshV1(kept.stamp, stamp);
-  });
+    return kept !== undefined && !freshV1(kept.stamp, stamp);
+  };
+  const classIds = [...new Set(entries.map((entry) => entry.classGroup.id))].filter(
+    (classId) => !keptSheetsV1(year, classId) || stale(classId),
+  );
   const failures: StudentRecordsFailureV1[] = [];
   await readTogetherV1(
     classIds,
     SHEETS_TOGETHER_V1,
     async (classId) => {
-      const read = await readSheetsV1(year, classId, true).catch(() => UNAVAILABLE_V1);
+      // What changed is read from now; what was never read may be on its way already.
+      const read = await readSheetsV1(year, classId, stale(classId)).catch(() => UNAVAILABLE_V1);
       if (read.state !== 'ready') failures.push(read.state);
     },
     () => failures.length > 0,

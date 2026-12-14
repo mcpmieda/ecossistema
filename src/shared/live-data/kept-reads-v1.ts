@@ -6,6 +6,10 @@
 export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => Kept | null) {
   const kept = new Map<string, Kept>();
   const asked = new Map<string, Promise<Response>>();
+  /** The reading each key's kept value came from: one asked for before it never replaces it. */
+  const order = new Map<string, number>();
+  let readings = 0;
+  let forgotten = 0;
   const listeners = new Set<() => void>();
   let version = 0;
   const changed = () => {
@@ -20,15 +24,19 @@ export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => 
       changed();
     },
     /** The reading of the key on its way, or a new one; `again` asks for one of its own, from now.
-     * What it brings is kept, unless a later reading of the key was asked for meanwhile. */
+     * What it brings is kept, unless a reading asked for after it already was, or the memory was
+     * forgotten meanwhile. */
     read(key: string, load: () => Promise<Response>, again = false): Promise<Response> {
       const pending = again ? undefined : asked.get(key);
       if (pending) return pending;
+      const turn = ++readings;
+      const since = forgotten;
       const reading = load()
         .then((response) => {
           const value = keep(response);
-          if (value !== null && asked.get(key) === reading) {
+          if (value !== null && since === forgotten && turn > (order.get(key) ?? 0)) {
             kept.set(key, value);
+            order.set(key, turn);
             changed();
           }
           return response;
@@ -41,8 +49,10 @@ export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => 
     },
     /** Nothing kept any more; a reading on its way is not kept when it arrives. */
     forget(): void {
+      forgotten += 1;
       kept.clear();
       asked.clear();
+      order.clear();
       changed();
     },
     subscribe(listener: () => void): () => void {

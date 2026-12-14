@@ -507,6 +507,34 @@ it('opens on the class chosen before, read together with the classes', async () 
   expect(askedV1(sheets, 'sheets', 10)).toBe(0);
 }, 30_000);
 
+it('says the session may not read when the server refuses, keeps nothing and reads again on request', async () => {
+  let refused = false;
+  const sheets = serverV1();
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) =>
+    refused && String(url).endsWith('/student-records')
+      ? new Response(null, { status: 403 })
+      : sheets(url, init),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  // The session lost the area; the person comes back to the window.
+  refused = true;
+  window.dispatchEvent(new Event('focus'));
+  const alert = await screen.findByRole('alert', {}, { timeout: 4_000 });
+  expect(alert.textContent).toContain('Sua sessão não possui autorização para ler as fichas.');
+  // Nothing read before stays on screen, and nothing waits spinning.
+  expect(screen.queryByRole('article')).toBeNull();
+  expect(screen.queryByText('ALUNO SINTETICO UM')).toBeNull();
+  expect(screen.getByRole('button', { name: /Imprimir lote/u }).hasAttribute('data-pending')).toBe(
+    false,
+  );
+  refused = false;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
+  expect(await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+}, 30_000);
+
 it('reads the classes again when it was their reading that failed', async () => {
   let failing = true;
   const sheets = serverV1();
