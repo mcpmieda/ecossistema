@@ -876,6 +876,7 @@ async function writeClosingRowV9(
       next.rec[1],
       next.rec[2],
       next.ncMask,
+      next.rrMask,
       next.u,
     ]);
   } else {
@@ -887,6 +888,7 @@ async function writeClosingRowV9(
       next.rec[1],
       next.rec[2],
       next.ncMask,
+      next.rrMask,
       next.u,
       ofertaId,
       alunoId,
@@ -981,6 +983,7 @@ async function processOffer(
       am: [null, null, null],
       rec: [null, null, null],
       ncMask: 0,
+      rrMask: 0,
       u: null,
     };
     const { next, changes, empty } = resolveRelationalClosingUpdateV9(current, patch);

@@ -426,13 +426,49 @@ describe('relational Council V3 lifecycle', () => {
           failedComponentCount: 1,
           regiment: { count: 3, limit: 3 },
         });
-      // R/R stands in each recovery it counted, below the minimum by itself.
-      const repeat = mark(null, 'repeat-failure', 'below');
-      expect(workspace.students.find((student) => student.id === 4)!.components[0]).toMatchObject({
-        termRecoveries: [repeat, repeat, repeat],
-        recovery: repeat,
+      // No "R/R" is made up: each recovery reads as the sheet holds it (N/C, a grade), the ones
+      // left blank and the year's total after them do not apply, and the result is the regimento's.
+      const none = mark(null, 'not-applicable', 'not-classified');
+      const componentOf = async (id: number) =>
+        (await readWorkspace(11)).students.find((student) => student.id === id)!.components[0]!;
+      expect(await componentOf(4)).toMatchObject({
+        termRecoveries: [{ state: 'no-show' }, { state: 'complete' }, { state: 'complete' }],
+        recovery: none,
         result: 'failed-repeat',
       });
+      expect(await componentOf(5)).toMatchObject({
+        termRecoveries: [none, none, none],
+        recovery: none,
+        result: 'failed-repeat',
+      });
+      expect(JSON.stringify(workspace.students)).not.toContain('repeat-failure');
+      // "R/R" typed in the sheet is read where it was typed, and only there.
+      const offerId = (await componentOf(5)).offerId;
+      const had = (
+        await pg.query('SELECT 1 FROM gradebook.fechamento WHERE oferta_id=$1 AND aluno_id=5', [
+          offerId,
+        ])
+      ).rows.length;
+      await pg.query(
+        `INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec_rr_mask) VALUES ($1,5,1)
+        ON CONFLICT (oferta_id,aluno_id) DO UPDATE SET rec_rr_mask=1`,
+        [offerId],
+      );
+      try {
+        expect((await componentOf(5)).termRecoveries.map((item) => item.state)).toEqual([
+          'repeat-failure',
+          'not-applicable',
+          'not-applicable',
+        ]);
+        expect((await componentOf(5)).result).toBe('failed-repeat');
+      } finally {
+        await pg.query(
+          had
+            ? 'UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=$1 AND aluno_id=5'
+            : 'DELETE FROM gradebook.fechamento WHERE oferta_id=$1 AND aluno_id=5',
+          [offerId],
+        );
+      }
       // A limit above the count: the rule does not reach them.
       await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=4 WHERE ano=2026');
       expect((await readWorkspace(11)).students.map((student) => student.eligibility.code)).toEqual(
@@ -1157,13 +1193,13 @@ describe('student records (Ficha)', () => {
     });
   });
 
-  it('never reads R/R in the recoveries of who left the class, whatever the regimento counts', async () => {
+  it('never fails by the regimento who left the class, whatever it counts', async () => {
     const withMark = async () => {
       const response = await records(11);
       if (response.state !== 'ready') throw new Error('records-unavailable');
       return {
         ids: response.students
-          .filter((student) => JSON.stringify(student).includes('repeat-failure'))
+          .filter((student) => JSON.stringify(student).includes('failed-repeat'))
           .map((student) => student.id),
         situationOf: (id: number) => response.students.find((item) => item.id === id)?.situation,
       };
@@ -1178,7 +1214,7 @@ describe('student records (Ficha)', () => {
       const before = await withMark();
       expect(before.ids).toContain(4);
       expect(before.situationOf(4)).toBe('REPROVADO PELO REGIMENTO');
-      // Transferred: the year is the status, and the recoveries read as the sheet has them.
+      // Transferred: the year is the status, and no component fails by the regimento.
       await pg.exec(
         'UPDATE gradebook.vinculo SET situacao=4 WHERE ano=2026 AND turma_id=11 AND aluno_id=4',
       );

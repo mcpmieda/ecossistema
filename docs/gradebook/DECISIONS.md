@@ -1501,3 +1501,29 @@ o "R/R" digitado é lido como vazio e não é guardado; voltar a lê-lo pede mig
 importação, e muda quem é reprovado pelo regimento.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-081 - O texto R/R vem da planilha; a regra do regimento continua calculada
+
+**Data:** 14/12/2026. **Origem:** decisão do responsável na conversa de 14/12/2026: "mantém a regra
+calculada automaticamente como é hoje, mas o texto R/R vem se estiver na planilha. O detalhe aqui é
+só o texto." Vale para a Ficha, os Boletins, o boletim do Conselho e o Desempenho.
+
+**Substitui:** na BN-DEC-068, "R/R da planilha e do Conselho apagados" (para o R/R da planilha) e
+"as recuperações que contam mostram R/R"; na BN-DEC-080, a pergunta deixada em aberto.
+
+**Decisão.**
+- **Regra:** a reprovação pelo regimento continua calculada pela contagem do ano (BN-DEC-068), só
+  para o aluno cujo ano as notas decidem (BN-DEC-080). O resultado e a situação não mudam.
+- **Texto:** uma recuperação mostra "R/R" só onde o professor digitou R/R na planilha. O importador
+  volta a guardá-lo (máscara `rec_rr_mask`); a leitura o mostra como texto, e ele conta como
+  recuperação ainda não feita: não reprova ninguém e não muda o resultado.
+- **Aluno reprovado pelo regimento:** cada recuperação aparece como a planilha a tem (nota, N/C,
+  R/R digitado); a que ficou em branco e o total do ano depois das recuperações aparecem como "não
+  se aplica", porque ele não faz as recuperações.
+- **Portal:** não recebe a máscara da planilha (a publicação não a lê desde a `student-portal/0045`)
+  e continua como estava: as recuperações do aluno reprovado pelo regimento aparecem como R/R.
+  Levar o texto da planilha ao Portal pede mudar a publicação; fica para quando o responsável pedir.
+
+**Consequências.** Migration `gradebook-simplified/0033` (antes do deploy). As marcas voltam com a
+próxima leitura de cada planilha: na Importação, "Conferir tudo agora" relê todas. Contrato
+`import-persistence-transport-v9`: o importador volta a enviar `['r']`.

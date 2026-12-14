@@ -42,7 +42,7 @@ Conselho ou resultado anual, nem substitui AM/U oficiais pelos cálculos descrit
 | --- | --- |
 | Valor abaixo / igual / acima do limiar | `false` / `true` / `true`; igualdade exata. |
 | Zero normalizado pelo BN | Continua `score:0`; participa da comparação. |
-| Ausente / N/C / R/R / REC pendente | Preservar `kind`; não acrescentar valor, máximo ou booleano. R/R continua terminal conforme núcleo, sem Conselho. |
+| Ausente / N/C / R/R / REC pendente | Preservar `kind`; não acrescentar valor, máximo ou booleano. R/R é só texto (BN-DEC-081): a reprovação pelo regimento é calculada pelo núcleo. |
 | Máximo ausente, zero ou negativo | `null` na classificação; máximo inválido nunca vira denominador. Wire continua aceitando somente máximo positivo ou `null`. |
 | Mínimo ausente | `null`; número inválido, fracionário ou não seguro é erro de contrato, sem coerção. |
 | Acima do máximo | Preservar valor e classificar sem clamp; não corrigir fato oficial. |
@@ -170,7 +170,7 @@ A baseline `migrations/gradebook-simplified/` foi reconstruída do catálogo e r
 
 ## Anos materializados e R/R — contrato #676
 
-`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto. Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria, projeções como `RR`, componente como `failed-repeat` e resultado anual como `REPROVADO`; o Conselho não o delibera e, desde 23/11/2026 (BN-DEC-049), mostra-o só para conhecimento.
+`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto. Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria (`rec_rr_mask`, devolvida pela `0033`) e projeções como `RR`, mas desde a BN-DEC-081 (14/12/2026) é só o texto da recuperação: conta como recuperação ainda não feita e não reprova ninguém. A reprovação pelo regimento (`failed-repeat`) é calculada pelo núcleo (BN-DEC-068), só para o aluno cujo ano as notas decidem (BN-DEC-080).
 
 ## Configurações e reset anual — contrato #688
 
@@ -201,7 +201,7 @@ Relação materializa `aluno.id`; nome não é chave de vínculo Portal. NOVATO 
 | T1/T2/T3 finais | `fechamento.am` → `sourceAmMilli` da projeção relacional; nunca `calculatedAmMilli` como substituto. Ausente permanece `absent`. |
 | Anual | `fechamento.u` → `sourceUMilli`, preservado internamente como `officialAnnual`; nenhuma soma Portal. O self PA V1 não tem célula anual: o adapter não inventa um novo período para U. |
 | Resultado | Mesmo núcleo `resolveSimplifiedAnnualOutcomeV1` e precedência humana de `effectiveCouncilDecisionV1`: decisão formal somente regular/7, sem R/R; 1 aprovado, 2 sem resultado geral. Nunca exportar razões internas. |
-| R/R e N/C | Máscaras de fechamento/projeção oficial: marcadores `rr`/`nc` em REC aplicável, distintos de zero. R/R resulta reprovado, sem Conselho; N/C segue núcleo como não comparecimento. `failed-attendance` é decisão humana 3 (falta), não tradução automática de N/C. |
+| R/R e N/C | Marcadores `rr`/`nc` em REC aplicável, distintos de zero. No Portal, `rr` marca as recuperações do aluno reprovado pelo regimento calculado (o Portal não recebe a máscara da planilha); N/C segue núcleo como não comparecimento. `failed-attendance` é decisão humana 3 (falta), não tradução automática de N/C. |
 | Zero/ausente | Usar milésimos já normalizados pelo importador. Zero acadêmico é `score:0`, ausente é `absent`; não reprocessar 0,1 ou texto bruto no Portal. |
 | Máximo desconhecido | `maximumMilli:null`, nunca zero/fictício. `meetsMinimum:null` se a autoridade não permitir comparação; Portal não cria limiar acadêmico. |
 | REC | Incluir apenas períodos cuja aplicabilidade oficial seja `true`; omitir os `false`/indeterminados, sem fabricar nota. Aplicável ainda pendente usa `recovery-pending`; não extrapolar regra do calendário. |

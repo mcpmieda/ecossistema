@@ -85,6 +85,9 @@ beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
   await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
+  await pg.exec(
+    'ALTER TABLE gradebook.fechamento ADD COLUMN rec_rr_mask SMALLINT NOT NULL DEFAULT 0;',
+  );
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2),(2025,65000,3);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
@@ -943,6 +946,28 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
         .cells.every((cell) => cell.deltaPP !== null),
     ).toBe(true);
     expect(t3.summary.timeline.map((item) => item.term)).toEqual([1, 2, 3]);
+  });
+  it('reads "R/R" where the sheet has it typed, as text only: the result is the calculated one', async () => {
+    const yearOf = async () =>
+      (await matrix({ mode: 'regular', period: 'annual' })).rows.find(
+        (value) => value.student.id === 1,
+      )?.calculatedAnnual;
+    const before = await yearOf();
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec_rr_mask=1 WHERE oferta_id=10 AND aluno_id=1',
+    );
+    try {
+      const term = await matrix({ mode: 'recovery', period: 1 });
+      const row = term.rows.find((value) => value.student.id === 1);
+      expect(row?.cells[0]).toMatchObject({ state: 'repeat-failure', valueMilli: null });
+      // Typed in the sheet, it fails nobody: the year is what the grades give.
+      expect(await yearOf()).toEqual(before);
+      expect(before?.label).not.toMatch(/REGIMENTO/u);
+    } finally {
+      await pg.exec(
+        'UPDATE gradebook.fechamento SET rec_rr_mask=0 WHERE oferta_id=10 AND aluno_id=1',
+      );
+    }
   });
   it('does not confuse recovery pending, N/C or unknown eligibility', async () => {
     const result = await analytics();

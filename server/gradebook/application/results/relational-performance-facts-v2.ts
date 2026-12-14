@@ -119,35 +119,40 @@ function regularResultV2(
   };
 }
 
-/** The recovery result: R/R (regimento) first, then not applicable, then the recovery's own value. */
+/** The recovery result: "R/R" where the sheet has it typed, then not applicable, then the
+ * recovery's own value. A student failed by the regimento takes no recovery: one left blank, and
+ * the year's total after them, do not apply. */
 function recoveryResultV2(
   projection: PerformanceProjectionV2,
   period: PerformancePeriodV2,
   applicable: boolean | null,
 ): CellResultV2 {
   const recovery = projection.recovery;
-  if (period === 'annual' && recovery?.classification === 'failed-repeat')
-    return { state: 'repeat-failure', valueMilli: null };
   if (period !== 'annual' && recovery?.recoveryTerms[period].source === 'RR')
     return { state: 'repeat-failure', valueMilli: null };
   if (applicable === false) return { state: 'not-applicable', valueMilli: null };
   if (applicable !== true || recovery === null) return { state: 'unavailable', valueMilli: null };
-  if (period === 'annual') return annualRecoveryResultV2(recovery);
-  return termRecoveryResultV2(recovery.recoveryTerms[period].source);
+  const byRegiment = recovery.classification === 'failed-repeat';
+  if (period === 'annual')
+    return byRegiment
+      ? { state: 'not-applicable', valueMilli: null }
+      : annualRecoveryResultV2(recovery);
+  const source = recovery.recoveryTerms[period].source;
+  return byRegiment && source === null
+    ? { state: 'not-applicable', valueMilli: null }
+    : termRecoveryResultV2(source);
 }
 
 function annualRecoveryResultV2(
   recovery: NonNullable<PerformanceProjectionV2['recovery']>,
 ): CellResultV2 {
-  if (recovery.classification === 'failed-repeat')
-    return { state: 'repeat-failure', valueMilli: null };
   if (recovery.classification === 'failed-no-show') return { state: 'no-show', valueMilli: null };
   if (recovery.postRecoveryTotalMilli === null)
     return { state: 'recovery-pending', valueMilli: null };
   return { state: 'complete', valueMilli: recovery.postRecoveryTotalMilli };
 }
 
-/** A term's REC source: R/R (regimento), N/C, still to come, or its grade. */
+/** A term's REC source: "R/R" typed in the sheet, N/C, still to come, or its grade. */
 function termRecoveryResultV2(value: number | 'RR' | 'NC' | null): CellResultV2 {
   if (value === 'RR') return { state: 'repeat-failure', valueMilli: null };
   if (value === 'NC') return { state: 'no-show', valueMilli: null };
