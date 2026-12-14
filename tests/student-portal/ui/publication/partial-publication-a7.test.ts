@@ -38,7 +38,14 @@ function setup(autoUpdate: boolean) {
         targetCount: 40,
       });
     if (item.period === 'T2') Object.assign(item, { publishedCount: 3, targetCount: 40 });
-    if (item.period === 'REC1') Object.assign(item, { publishedCount: 40, targetCount: 40 });
+    if (item.period === 'T3')
+      Object.assign(item, {
+        state: 'published',
+        availableRevision: 'synthetic:2026:revision:2',
+        publishedRevision: 'synthetic:2026:revision:2',
+        publishedCount: 40,
+        targetCount: 40,
+      });
   }
   const writes: AdminCommandV1[] = [];
   const client = createPortalAdminClientV1({
@@ -99,7 +106,7 @@ it('A7: a partial period with newer marks never offers the update the server ref
     within(second).queryByRole('button', { name: 'Publicar as notas novas de 2º trimestre' }),
   ).toBeNull();
   // Everyone published: the usual label and no extra button.
-  const recovery = card('Recuperação 1');
-  expect(within(recovery).getByText('Publicada')).toBeTruthy();
-  expect(within(recovery).queryByRole('button', { name: /Publicar/u })).toBeNull();
+  const third = card('3º trimestre');
+  expect(within(third).getByText('Publicada')).toBeTruthy();
+  expect(within(third).queryByRole('button', { name: /Publicar/u })).toBeNull();
 });

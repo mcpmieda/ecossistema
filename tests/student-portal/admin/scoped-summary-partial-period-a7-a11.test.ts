@@ -130,10 +130,12 @@ describe('A7: a period published for only some students of the scope', () => {
       targetCount: 2,
     });
     expect(school.allPublished.has('T1')).toBe(false);
+    // A recovery has no release: every student reads the newest edition (BN-DEC-088).
     expect(item(school, 'REC1')).toMatchObject({
-      publishedCount: 0,
+      state: 'published',
+      publishedCount: 2,
       targetCount: 2,
-      publishedRevision: null,
+      publishedRevision: `${GENERATION}:2`,
     });
   });
 

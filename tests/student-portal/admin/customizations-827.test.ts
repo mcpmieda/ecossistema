@@ -10,6 +10,7 @@ import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
 import { inheritPublicationV1 } from '../../../server/student-portal/publication/publication-inheritance-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { readScopedSourcesV2 } from '../../../server/student-portal/publication/scoped-source-v2';
+import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import {
   CUSTOM_ACCOUNT_V1 as account,
   CUSTOM_CURSOR_SECRET_V1,
@@ -312,4 +313,28 @@ it('keeps the new query and reset behind the existing strict capability, scope a
     "SELECT has_table_privilege('student_portal_app','student_portal.publication_release_v2','DELETE') AS can_delete",
   );
   expect(rights[0]!.can_delete).toBe(false);
+});
+it('never publishes nor withdraws a recovery, which every student reads from the newest edition', async () => {
+  // A recovery goes with the Resultado anual after the recoveries (BN-DEC-088).
+  const service = new ScopedPublicationServiceV2(sql);
+  const current = await service.read(READ_SCHOOL_V2);
+  for (const command of [
+    { operation: 'publish', targetDataVersion: current.dataVersion },
+    { operation: 'unpublish', confirmed: true },
+  ] as const)
+    await expect(
+      service.command(READ_ACTOR_V2, {
+        contractVersion: 1,
+        scope: READ_SCHOOL_V2,
+        period: 'REC1',
+        expectedVersion: current.version,
+        idempotencyKey: crypto.randomUUID(),
+        ...command,
+      }),
+    ).rejects.toThrow('student-portal-publication-command-invalid');
+  expect(
+    statements.some((query) => query.includes('INSERT INTO student_portal.publication_release_v2')),
+  ).toBe(false);
+  const recovery = current.items.find((item) => item.period === 'REC1')!;
+  expect(recovery).toMatchObject({ state: 'published', publishedRevision: current.dataVersion });
 });
