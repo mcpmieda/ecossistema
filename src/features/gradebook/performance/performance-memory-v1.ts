@@ -1,5 +1,6 @@
 import type { PerformanceAnalyticsV6 } from '../../../../shared/gradebook-contracts/performance/performance-analytics-v6';
 import type { PerformanceDashboardV5 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
+import type { PerformanceReadyV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import {
   RECORDS_ACCESS_V1,
   freshV1,
@@ -109,10 +110,13 @@ export async function readThroughV1<
 
 export const DASHBOARDS_V1 = createStampedMemoryV1<PerformanceDashboardV5>();
 export const ANALYTICS_V1 = createStampedMemoryV1<PerformanceAnalyticsV6>();
+/** The detail of a student or of one of its marks, as the panel opened it. */
+export const DETAILS_V1 = createStampedMemoryV1<PerformanceReadyV2>();
 /** Nothing of the Desempenho kept any more: the server refused a reading (the access was lost). */
 export function forgetPerformanceV1(): void {
   DASHBOARDS_V1.forget();
   ANALYTICS_V1.forget();
+  DETAILS_V1.forget();
 }
 // The Ficha's route refusing a reading (the stamp included) is the same access lost.
 RECORDS_ACCESS_V1.subscribe(() => {
