@@ -4,7 +4,11 @@ import {
   createAssessmentNamesEditorV1,
   type AssessmentNamesEditorStateV1,
 } from '../../../src/features/gradebook/settings/assessment-names-editor-v1';
-import { requestAssessmentNamesV1 } from '../../../src/features/gradebook/settings/assessment-names-client-v1';
+import {
+  forgetYearSettingsV1,
+  requestAssessmentNamesV1,
+} from '../../../src/features/gradebook/settings/assessment-names-client-v1';
+import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 import type {
   AssessmentNamesReadyV1,
   AssessmentNamesResponseV1,
@@ -30,6 +34,8 @@ function deferred<T>() {
   return { promise, resolve };
 }
 afterEach(() => {
+  forgetYearSettingsV1();
+  forgetStudentRecordsV1();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -244,12 +250,20 @@ describe('names editor sequencing and trust boundaries', () => {
     editor.dispose();
   });
   it('validates year, shape, authorization and no-store transport in the client', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>();
+    // The stamp of the data tells nothing here: each reading goes to the server and is not kept.
+    const answers: Response[] = [];
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+      String(url).endsWith('/assessment-names')
+        ? answers.shift()!
+        : new Response(null, { status: 503 }),
+    );
     vi.stubGlobal('fetch', fetch);
     const request = { contractVersion: 1, operation: 'read', year: 2026 } as const;
-    fetch.mockResolvedValueOnce(Response.json(ready()));
+    answers.push(Response.json(ready()));
     expect(await requestAssessmentNamesV1(request)).toEqual(ready());
-    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+    expect(
+      fetch.mock.calls.find(([url]) => String(url).endsWith('/assessment-names'))?.[1],
+    ).toMatchObject({
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -260,12 +274,36 @@ describe('names editor sequencing and trust boundaries', () => {
       { ...ready(), extra: 'x' },
       { ...ready(), names: { '1:3': 'illegal' } },
     ]) {
-      fetch.mockResolvedValueOnce(Response.json(value));
+      answers.push(Response.json(value));
       expect((await requestAssessmentNamesV1(request)).state).toBe('unavailable');
     }
-    fetch.mockResolvedValueOnce(new Response('private', { status: 401 }));
+    answers.push(new Response('private', { status: 401 }));
     expect((await requestAssessmentNamesV1(request)).state).toBe('not-authorized');
-    fetch.mockResolvedValueOnce(new Response('x'.repeat(17000)));
+    answers.push(new Response('x'.repeat(17000)));
     expect((await requestAssessmentNamesV1(request)).state).toBe('unavailable');
+  });
+
+  it('gives one reading to everyone who asks together, and reads again only when the data changed', async () => {
+    let stamp = '5';
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+      String(url).endsWith('/assessment-names')
+        ? Response.json(ready())
+        : Response.json({ contractVersion: 1, state: 'stamp', stamp, grades: stamp }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const asked = () =>
+      fetch.mock.calls.filter(([url]) => String(url).endsWith('/assessment-names')).length;
+    const request = { contractVersion: 1, operation: 'read', year: 2026 } as const;
+    // The four parts of Configurações ask at the same time.
+    const read = await Promise.all([1, 2, 3, 4].map(() => requestAssessmentNamesV1(request)));
+    expect(read.map((item) => item.state)).toEqual(['ready', 'ready', 'ready', 'ready']);
+    expect(asked()).toBe(1);
+    // The same data: what was read is given again, with only the stamp asked for.
+    expect(await requestAssessmentNamesV1(request)).toEqual(ready());
+    expect(asked()).toBe(1);
+    // Another stamp (a setting changed somewhere): read again.
+    stamp = '6';
+    await requestAssessmentNamesV1(request);
+    expect(asked()).toBe(2);
   });
 });

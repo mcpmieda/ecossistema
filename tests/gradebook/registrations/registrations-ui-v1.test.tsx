@@ -7,7 +7,11 @@ import type {
   PreviousCouncilResponseV1,
 } from '../../../shared/gradebook-contracts/registrations/previous-council-v1';
 import { requestRegistrationsV1 } from '../../../src/features/gradebook/registrations/registrations-client-v1';
-import { RegistrationsPageV1 } from '../../../src/features/gradebook/registrations/registrations-page-v1';
+import {
+  RegistrationsPageV1,
+  forgetRegistrationsV1,
+} from '../../../src/features/gradebook/registrations/registrations-page-v1';
+import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 
 vi.mock('../../../src/features/gradebook/registrations/registrations-client-v1', () => ({
   requestRegistrationsV1: vi.fn(),
@@ -98,6 +102,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.mocked(requestRegistrationsV1).mockReset();
+  vi.unstubAllGlobals();
+  // Each test opens with nothing in the page's memory.
+  forgetRegistrationsV1();
+  forgetStudentRecordsV1();
 });
 const classButton = (label: string) =>
   screen
@@ -119,6 +127,40 @@ const columnButton = (action: 'Marcar' | 'Desmarcar', mark: ColumnV1) =>
   }) as HTMLButtonElement;
 const all = (mark: ColumnV1) => columnButton('Marcar', mark);
 const unmarkAll = (mark: ColumnV1) => columnButton('Desmarcar', mark);
+
+it('reads again on coming back only what changed, and what it wrote', async () => {
+  let stamp = '7';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ contractVersion: 1, state: 'stamp', stamp, grades: stamp })),
+  );
+  const user = userEvent.setup();
+  const view = render(<RegistrationsPageV1 />);
+  await user.click(await waitFor(() => classButton('6E')));
+  await screen.findAllByText('ALUNO SINTETICO SEIS');
+  const comeBack = async () => {
+    view.rerender(<RegistrationsPageV1 isActive={false} />);
+    view.rerender(<RegistrationsPageV1 />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const reads = () => [sent('classes').length, sent('students').length];
+  const first = reads();
+  // The same data: nothing of Cadastros is read again.
+  await comeBack();
+  expect(reads()).toEqual(first);
+  // Another class and back: the one read before is on screen at once, and not read again.
+  await user.click(classButton('6A'));
+  await screen.findAllByText('ALUNO SINTETICO UM');
+  const withOther = reads();
+  await user.click(classButton('6E'));
+  expect(screen.getAllByText('ALUNO SINTETICO SEIS').length).toBeGreaterThan(0);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(reads()).toEqual(withOther);
+  // The Banco changed (an import, another person): the classes and the class open are read again.
+  stamp = '8';
+  await comeBack();
+  await waitFor(() => expect(reads()).toEqual([withOther[0]! + 1, withOther[1]! + 1]));
+}, 15_000);
 
 it('shows on each class how much of it is registered, and says it aloud', async () => {
   render(<RegistrationsPageV1 />);
