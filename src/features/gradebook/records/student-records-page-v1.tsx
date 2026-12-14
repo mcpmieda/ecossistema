@@ -848,46 +848,15 @@ function nameFoldV1(elements: readonly Element[]) {
     (element as HTMLElement).style.viewTransitionName = FOLD_PREFIX_V1 + index;
   });
 }
-/** What scrolls the list: the nearest scrolling box around it, or the page. */
-function scrollerOfV1(start: Element | null): Element {
-  for (let element = start?.parentElement; element && element !== document.body;) {
-    const overflow = getComputedStyle(element).overflowY;
-    if (
-      (overflow === 'auto' || overflow === 'scroll') &&
-      element.scrollHeight > element.clientHeight
-    )
-      return element;
-    element = element.parentElement;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-/** Back to the top, smoothly; resolves once there (or after a while, whatever happened). */
-function scrollTopV1(scroller: Element) {
-  return new Promise<void>((resolve) => {
-    const target = scroller === document.scrollingElement ? document : scroller;
-    const done = () => {
-      window.clearTimeout(timer);
-      target.removeEventListener('scrollend', done);
-      resolve();
-    };
-    const timer = window.setTimeout(done, 900);
-    target.addEventListener('scrollend', done);
-    scroller.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-}
 /** The latest fold asked for: a click during one starts the next from where the page is. */
 let foldingV1 = 0;
-/** Even where the system asks for less motion (owner decision of 09/12/2026). */
-async function foldV1(toAll: boolean, apply: () => void) {
+/** Even where the system asks for less motion (owner decision of 09/12/2026). The page stays where
+ * it is: folding, the card in sight goes on top of the pile. */
+function foldV1(toAll: boolean, apply: () => void) {
   const fold = ++foldingV1;
   if (!document.startViewTransition) {
     apply();
     return;
-  }
-  if (!toAll) {
-    const scroller = scrollerOfV1(document.querySelector('.records-reports'));
-    if (scroller.scrollTop > 0) await scrollTopV1(scroller);
-    if (fold !== foldingV1) return;
   }
   nameFoldV1(toAll ? pileV1() : listedInSightV1());
   const root = document.documentElement;
@@ -1188,9 +1157,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               onOptions={setOptions}
               onAll={(all) => {
                 setWantAll(all);
-                void foldV1(all, () => {
-                  // Folding, the first card listed goes on top of the pile.
-                  if (!all && shown[0]) setCurrentKey(sheetKeyV1(shown[0]));
+                // Folding, the card in sight (the first listed when none is) goes on top of the
+                // pile; read before the page changes.
+                const inSight = listedInSightV1()[0]?.id.replace(/^report-/u, '');
+                const top = shown.find((sheet) => sheetKeyV1(sheet) === inSight) ?? shown[0];
+                foldV1(all, () => {
+                  if (!all && top) setCurrentKey(sheetKeyV1(top));
                   setAllReports(all);
                   setWantAll(null);
                 });

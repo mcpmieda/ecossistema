@@ -40,7 +40,8 @@ const YEAR_GROUPS_V1: readonly YearGroupV1[] = [
       { label: 'Direto', matches: isV1('APROVADO DIRETO'), always: true },
       { label: 'Pela recuperação', matches: isV1('APROVADO PELA RECUPERAÇÃO'), always: true },
       { label: 'Pelo Conselho', matches: isV1('APROVADO PELO CONSELHO'), always: true },
-      { label: 'Situação especial', matches: isV1('APROVADO'), always: false },
+      // A special student passes without the grades deciding it ('APROVADO' alone, status 1).
+      { label: 'Aluno especial', matches: isV1('APROVADO'), always: false },
     ],
   },
   {
@@ -94,6 +95,9 @@ export type YearCountsV1 = {
   readonly total: number;
   readonly approved: number;
   readonly failed: number;
+  /** The approval's base: the students whose year ends approved or failed, the open ones
+   * included; those who left, the assisted and the like are out of it. */
+  readonly counted: number;
   readonly groups: readonly {
     readonly id: YearGroupIdV1;
     readonly title: string;
@@ -131,6 +135,7 @@ export function countYearV1(situations: readonly string[]): YearCountsV1 {
     total: situations.length,
     approved: totalOf('approved'),
     failed: totalOf('failed'),
+    counted: situations.length - totalOf('other'),
     groups,
   };
 }
