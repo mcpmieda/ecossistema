@@ -11,6 +11,7 @@ import {
   type StudentRecordsRosterV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { createKeptReadsV1, readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
+import { withPerformanceReadDeadlineV1 } from '../performance/performance-read-deadline-v1';
 import { requestRelationalPerformanceV2 } from '../performance/relational-performance-client-v2';
 
 /*
@@ -187,7 +188,8 @@ export const readRosterV1 = (year: number, classId: number, again = false) =>
 
 let sheetsOnTheirWayV1 = 0;
 const sheetsWaitingV1: (() => void)[] = [];
-/** A reading of sheets in its turn: it waits while SHEETS_TOGETHER_V1 others are on their way. */
+/** A reading of sheets in its turn: it waits while SHEETS_TOGETHER_V1 others are on their way. Each
+ * has the deadline of the performance reads, so that one that never answers gives its turn back. */
 async function inTurnV1<T>(read: () => Promise<T>): Promise<T> {
   if (sheetsOnTheirWayV1 < SHEETS_TOGETHER_V1) sheetsOnTheirWayV1 += 1;
   else await new Promise<void>((resolve) => sheetsWaitingV1.push(resolve));
@@ -207,7 +209,10 @@ export async function readSheetsV1(year: number, classId: number, again = false)
   const key = keyV1(year, classId);
   const read = await SHEETS_V1.read(
     key,
-    () => inTurnV1(() => requestStudentRecordsV1(year, classId)),
+    () =>
+      inTurnV1(() =>
+        withPerformanceReadDeadlineV1((signal) => requestStudentRecordsV1(year, classId, signal)),
+      ),
     again,
   );
   const roster = ROSTERS_V1.get(key);
