@@ -12,6 +12,9 @@ import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/a
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../../src/platform/gradebook-workspace-shell';
+import { forgetPerformanceV1 } from '../../../src/features/gradebook/performance/performance-memory-v1';
+import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import { requestRelationalPerformanceV2 } from '../../../src/features/gradebook/performance/relational-performance-client-v2';
 import {
   performanceResponseMatchesV2,
@@ -242,6 +245,9 @@ afterEach(async () => {
     await act(async () => {
       root!.unmount();
     });
+  // Each test opens with nothing in the page's memory and no stamp known.
+  forgetPerformanceV1();
+  forgetStudentRecordsV1();
   root = null;
   host.remove();
   vi.unstubAllGlobals();
@@ -1193,4 +1199,144 @@ it('renders both granular statuses in the real detail and keeps the official tri
   expect(document.querySelector('section[aria-label="2º trimestre"]')?.textContent).toContain(
     'Nota do trimestre24',
   );
+});
+
+// Cenário: o Desempenho guarda na memória da página a turma e o trimestre já lidos. Voltar a eles
+// mostra os números na hora e só lê de novo se o banco mudou (outro carimbo) ou se este navegador
+// mudou algo no Banco depois da leitura.
+describe('readings kept in the memory of the page', () => {
+  /** The server tells the stamp of the data, and the year has a second class. */
+  function stamped() {
+    const data = { stamp: '1' };
+    const original = mock.getMockImplementation()!;
+    mock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'stamp') {
+        requests.push(body);
+        return reply({ contractVersion: 1, state: 'stamp', stamp: data.stamp });
+      }
+      if (body.operation === 'classes') {
+        requests.push(body);
+        return reply({
+          ...catalog,
+          context: { ...context, year: body.year },
+          classes: [...catalog.classes, { id: 20, label: 'B1' }],
+        });
+      }
+      return original(url, init);
+    });
+    return data;
+  }
+  const calls = (operation: string, classId?: number) =>
+    requests.filter(
+      (item) => item.operation === operation && (classId === undefined || item.classId === classId),
+    ).length;
+  const shown = (classId: string) =>
+    document
+      .querySelector('[role="tablist"][aria-label="Turmas de Desempenho"] [aria-selected="true"]')
+      ?.getAttribute('data-key') === classId;
+
+  it('shows the overview of a class seen before at once and reads it again only when the data changed', async () => {
+    const data = stamped();
+    await loadedAnalytics();
+    await select('Turma', '20');
+    await waitFor(() => calls('analytics', 20) === 1 && host.querySelector('[data-held]') === null);
+
+    // Back to the first class: its numbers at once, nothing held, only the stamp asked.
+    const stamps = calls('stamp');
+    await act(async () => {
+      document
+        .querySelector<HTMLElement>(
+          '[role="tablist"][aria-label="Turmas de Desempenho"] [data-key="10"]',
+        )!
+        .click();
+    });
+    expect(shown('10')).toBe(true);
+    expect(host.querySelector('[data-held]')).toBeNull();
+    expect(host.querySelector('[aria-label="Carregando indicadores"]')).toBeNull();
+    await waitFor(() => calls('stamp') > stamps);
+    await settle();
+    expect(calls('analytics', 10)).toBe(1);
+
+    // The data changed: the class comes from memory all the same, and is read again behind it.
+    data.stamp = '2';
+    await select('Turma', '20');
+    expect(host.querySelector('[data-held]')).toBeNull();
+    await waitFor(() => calls('analytics', 20) === 2);
+    await select('Turma', '10');
+    await waitFor(() => calls('analytics', 10) === 2);
+    // Now both are of the stamp of now: nothing is read again.
+    await select('Turma', '20');
+    await waitFor(() => calls('stamp') > stamps + 3);
+    await settle();
+    expect(calls('analytics', 20)).toBe(2);
+
+    // This browser changed something in the Banco: read again whatever the stamp says.
+    await act(async () => notifyLiveChangeV1('gradebook', { broadcast: false }));
+    await select('Turma', '10');
+    await waitFor(() => calls('analytics', 10) === 3);
+  });
+
+  it('shows the grades of a class seen before at once, and reads nothing when the window comes back to the same data', async () => {
+    const data = stamped();
+    await loaded();
+    await select('Turma', '20');
+    await waitFor(() => calls('dashboard', 20) === 1 && host.querySelector('[data-held]') === null);
+    await select('Turma', '10');
+    expect(host.querySelector('[data-held]')).toBeNull();
+    expect(host.textContent).toContain(student.name);
+    await settle();
+    expect(calls('dashboard', 10)).toBe(1);
+
+    // The window comes back: the stamp is asked, and with the same data nothing is read again.
+    const stamps = calls('stamp');
+    await windowReturns();
+    await waitFor(() => calls('stamp') > stamps);
+    await settle();
+    expect(calls('dashboard', 10)).toBe(1);
+
+    // With other data, a class seen before is read again behind what the memory shows.
+    data.stamp = '2';
+    await select('Turma', '20');
+    expect(host.querySelector('[data-held]')).toBeNull();
+    await waitFor(() => calls('dashboard', 20) === 2);
+    await select('Turma', '10');
+    await waitFor(() => calls('dashboard', 10) === 2);
+  });
+
+  it('keeps no reading while the stamp is unknown: every class is read as before', async () => {
+    // The synthetic server of the other tests answers no stamp.
+    const original = mock.getMockImplementation()!;
+    mock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'classes') {
+        requests.push(body);
+        return reply({
+          ...catalog,
+          context: { ...context, year: body.year },
+          classes: [...catalog.classes, { id: 20, label: 'B1' }],
+        });
+      }
+      return original(url, init);
+    });
+    await loadedAnalytics();
+    await select('Turma', '20');
+    await waitFor(() => calls('analytics', 20) === 1 && host.querySelector('[data-held]') === null);
+    // Back to the first class: nothing comes from memory, its numbers wait for the reading.
+    const original20 = mock.getMockImplementation()!;
+    let release = () => {};
+    mock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.operation === 'analytics' && body.classId === 10)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      return original20(url, init);
+    });
+    await select('Turma', '10');
+    await waitFor(() => calls('analytics', 10) === 2 || host.querySelector('[data-held]') !== null);
+    expect(host.querySelector('[data-held]')).not.toBeNull();
+    await act(async () => release());
+    await waitFor(() => calls('analytics', 10) === 2 && host.querySelector('[data-held]') === null);
+  });
 });

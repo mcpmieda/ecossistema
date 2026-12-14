@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createYearResetRequestHandlerV1 } from '../../../server/gradebook/http/year-reset-routes-v1';
 import { requestYearResetV1 } from '../../../src/features/gradebook/settings/year-reset-client-v1';
+import { subscribeLiveChangesV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 
@@ -104,6 +105,26 @@ describe('year reset V1 HTTP and UI boundary', () => {
     await expect(
       requestYearResetV1({ contractVersion: 1, operation: 'preview', year: 2025 }),
     ).resolves.toEqual({ contractVersion: 1, state: 'unavailable' });
+    vi.unstubAllGlobals();
+  });
+
+  it('tells the pages that the Banco changed when a year is erased or may have been, not for a preview', async () => {
+    const changes: string[] = [];
+    const unsubscribe = subscribeLiveChangesV1((domain) => changes.push(domain));
+    // No answer from the server: the reset may have happened.
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new Error('offline')));
+    await requestYearResetV1({ contractVersion: 1, operation: 'preview', year: 2025 });
+    expect(changes).toEqual([]);
+    await requestYearResetV1({
+      contractVersion: 1,
+      operation: 'execute',
+      year: 2025,
+      previewRevision: 'a'.repeat(64),
+      confirmationPhrase: 'RESETAR 2025',
+      understandsIrreversible: true,
+    });
+    expect(changes).toEqual(['gradebook']);
+    unsubscribe();
     vi.unstubAllGlobals();
   });
 });

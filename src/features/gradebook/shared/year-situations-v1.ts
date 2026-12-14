@@ -8,6 +8,8 @@ import {
   olderV1,
   readRosterV1,
   readStampV1,
+  recordsChangesV1,
+  trustedV1,
 } from '../records/student-records-read-v1';
 
 /*
@@ -159,6 +161,11 @@ function keptOfV1(roster: StudentRecordsRosterV1 | undefined): KeptV1 | undefine
 /** What the page's memory keeps of a class (the rosters the Ficha and the Boletim list too): a
  * class asked for again shows what it had at once, checked against the stamp. */
 const keptV1 = (year: number, classId: number) => keptOfV1(keptRosterV1(year, classId));
+/** Whether what is kept of a class was read after the last change this browser made to the Banco;
+ * what was not stays on screen and is read again at the next check. */
+const trustedClassV1 = (year: number, classId: number) => trustedV1(keptRosterV1(year, classId));
+/** The count of changes no reading matches: the next check reads every class again. */
+const UNTRUSTED_V1 = -1;
 
 /** One class's situations; `again` asks for a reading of its own, from now. */
 const readClassV1 = (year: number, classId: number, again = false): Promise<KeptV1 | null> =>
@@ -174,7 +181,7 @@ const readClassV1 = (year: number, classId: number, again = false): Promise<Kept
 export function prefetchYearSituationsV1(year: number, classIds: readonly number[]): () => void {
   let stopped = false;
   void readTogetherV1(
-    classIds.filter((id) => !keptV1(year, id)),
+    classIds.filter((id) => !trustedClassV1(year, id)),
     ROSTERS_TOGETHER_V1,
     (classId) => readClassV1(year, classId),
     () => stopped,
@@ -228,8 +235,10 @@ export function useYearSituationsV1(
     failed: 0,
   });
   const [attempt, setAttempt] = useState(0);
-  // The stamp of the oldest reading on screen: the data has not changed while a new one matches it.
+  // The stamp of the oldest reading on screen: the data has not changed while a new one matches it
+  // and this browser changed nothing since the readings (`seenChanges`).
   const seen = useRef<string | null>(null);
+  const seenChanges = useRef(recordsChangesV1());
   // The scope on screen, for a silent reading to drop what arrives after another was chosen.
   const scopeRef = useRef(scope);
   useEffect(() => {
@@ -246,8 +255,15 @@ export function useYearSituationsV1(
     const { year: readYear, ids: classes } = scopePartsV1(at);
     if (readYear === null || !classes.length) return true;
     // Read again only what changed: the same stamp as the readings on screen reads nothing.
+    const changes = recordsChangesV1();
     const stamp = await readStampV1(readYear);
-    if (stamp !== null && stamp !== '0' && stamp === seen.current) return true;
+    if (
+      stamp !== null &&
+      stamp !== '0' &&
+      stamp === seen.current &&
+      changes === seenChanges.current
+    )
+      return true;
     let complete = true;
     for (const classId of classes) {
       const kept = await readClassV1(readYear, classId, true);
@@ -262,7 +278,10 @@ export function useYearSituationsV1(
           : current,
       );
     }
-    if (complete && stamp !== null && scopeRef.current === at) seen.current = stamp;
+    if (complete && stamp !== null && scopeRef.current === at) {
+      seen.current = stamp;
+      seenChanges.current = changes;
+    }
     return complete;
   }, []);
 
@@ -282,12 +301,17 @@ export function useYearSituationsV1(
     const queue = classes.filter((id) => !seeded.has(id));
     setReading({ scope, read: seeded, waiting: queue.length, failed: 0 });
     seen.current = oldest;
+    seenChanges.current = [...seeded.keys()].every((id) => trustedClassV1(readYear, id))
+      ? recordsChangesV1()
+      : UNTRUSTED_V1;
     const next = async (): Promise<void> => {
       const classId = queue.shift();
       if (classId === undefined) return;
       const kept = await readClassV1(readYear, classId, onlyNow);
       if (stopped) return;
       if (kept) seen.current = olderV1(seen.current, kept.stamp);
+      // A reading on its way since before a change this browser made is not of now.
+      if (kept && !trustedClassV1(readYear, classId)) seenChanges.current = UNTRUSTED_V1;
       setReading((current) =>
         current.scope === scope
           ? {

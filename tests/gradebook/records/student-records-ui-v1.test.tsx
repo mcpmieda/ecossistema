@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentRecordsPageV1 } from '../../../src/features/gradebook/records/student-records-page-v1';
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 import {
   GradebookYearContext,
   type GradebookYearContextValue,
@@ -418,6 +419,33 @@ it('shows a class seen before at once and reads it again only when the data chan
   fireEvent.click(screen.getByRole('button', { name: '6B' }));
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' })).toBeTruthy();
   await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(2));
+}, 30_000);
+
+it('reads again what this browser changed in the Banco, whatever the stamp says', async () => {
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER] });
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('print', vi.fn());
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  fireEvent.click(screen.getByRole('button', { name: '6B' }));
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' });
+  // A decision of the Conselho, an import, a setting: the stamp only tells it seconds later.
+  notifyLiveChangeV1('gradebook', { broadcast: false });
+  fireEvent.click(screen.getByRole('button', { name: '6A' }));
+  // What was read before stays on screen, and is read again behind it.
+  expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 10)).toBe(2));
+  await waitFor(() => expect(askedV1(fetcher, 'roster', 10)).toBe(2));
+  // The print takes nothing from before the change either.
+  const batch = screen.getByRole('button', { name: 'Imprimir lote · 3' });
+  await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));
+  notifyLiveChangeV1('gradebook', { broadcast: false });
+  fireEvent.click(batch);
+  await waitFor(() =>
+    expect(document.querySelectorAll('body > .record-print .record-sheet')).toHaveLength(3),
+  );
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(3);
+  fireEvent(window, new Event('afterprint'));
 }, 30_000);
 
 it('lists the whole school from the rosters and reads only the sheets it shows or prints', async () => {

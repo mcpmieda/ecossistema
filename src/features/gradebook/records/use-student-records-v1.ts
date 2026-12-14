@@ -10,7 +10,6 @@ import {
   ROSTERS_TOGETHER_V1,
   SHEETS_TOGETHER_V1,
   entriesOfV1,
-  freshV1,
   keptClassesV1,
   keptRosterV1,
   keptSheetV1,
@@ -20,6 +19,7 @@ import {
   readSheetsV1,
   readStampV1,
   serialOfV1,
+  trustedV1,
   type StudentEntryV1,
 } from './student-records-read-v1';
 
@@ -153,10 +153,11 @@ async function readAllV1(year: number, classIds: readonly number[], kind: Readin
   return complete;
 }
 /**
- * What the memory keeps of the classes given is checked against the stamp of now, and read again
- * only if the data changed: the sheets one at a time, the first given first. A stamp that cannot be
- * read tells nothing: all is read again only when the person comes back (`returning`), not at each
- * class chosen. Says whether every reading came; nothing when there was nothing to read.
+ * What the memory keeps of the classes given is checked, and read again only if the data changed
+ * (another stamp, or a change this browser made since): the sheets one at a time, the first given
+ * first. A stamp that cannot be read tells nothing: all is read again only when the person comes
+ * back (`returning`), not at each class chosen. Says whether every reading came; nothing when there
+ * was nothing to read.
  */
 async function readStaleV1(
   year: number,
@@ -169,10 +170,13 @@ async function readStaleV1(
   const keptSheets = sheetIds.filter((id) => keptSheetsV1(year, id));
   if (!keptRosters.length && !keptSheets.length) return undefined;
   const stamp = await readStampV1(year);
-  if (!returning && (stamp === null || stamp === '0')) return undefined;
+  const unknown = stamp === null || stamp === '0';
   const stale = (kind: ReadingV1) => (id: number) => {
     const kept = kind.kept(year, id);
-    return kept !== undefined && !freshV1(kept.stamp, stamp);
+    if (kept === undefined) return false;
+    // From before a change this browser made: read again whatever the stamp says.
+    if (!trustedV1(kept)) return true;
+    return unknown ? returning : kept.stamp !== stamp;
   };
   const rosters = keptRosters.filter(stale(ROSTERS_V1));
   const sheets = keptSheets.filter(stale(SHEETS_V1));

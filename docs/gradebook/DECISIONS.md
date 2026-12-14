@@ -1337,3 +1337,36 @@ Sem migration.
 
 **Fora desta entrega:** as mesmas técnicas nas outras áreas (Conselho, Desempenho, Cadastros,
 Configurações, Auditoria), o enxugamento das consultas da ficha no servidor e um carimbo por turma.
+
+## BN-DEC-075 - Desempenho com memória da página; o que este navegador muda não espera o carimbo
+
+**Data:** 13/12/2026. **Origem:** sim do responsável, na conversa de 13/12/2026, a levar a memória
+com carimbo da BN-DEC-074 ao Desempenho, em outra PR.
+
+**Medido em produção antes (2026):** cada troca de turma ou de trimestre no Desempenho lia de novo
+(0,6 a 0,8 s com os números em espera), mesmo voltando a uma turma e a um trimestre já vistos, e a
+volta à janela lia a turma da tela outra vez.
+
+**Decisão.**
+- **Memória no Desempenho:** a leitura da Visão geral e das outras perspectivas (V6) e a das Notas
+  (V5) ficam na memória da página, por turma, trimestre, modo e lente. O que já foi visto aparece na
+  hora, sem espera, e só é lido de novo se o banco mudou, sem nada na tela dizer isso. A volta à
+  janela com os mesmos dados não lê nada.
+- **Carimbo emprestado:** essas leituras não têm carimbo próprio; cada uma é guardada com o último
+  carimbo da Ficha lido antes de ela ser pedida (as mesmas tabelas e mais algumas). Sem carimbo
+  conhecido (banco sem contadores, falha ao lê-lo), nada é guardado e tudo é lido como antes.
+- **Mudança feita neste navegador:** o carimbo vem das estatísticas do banco e só reflete uma
+  gravação segundos depois. Por isso, o que este navegador muda no Banco (importação, decisão do
+  Conselho, Cadastros, Configurações, Conciliação, zerar o ano, nesta aba ou em outra) conta na
+  hora: uma leitura pedida antes da última mudança não é tomada como atual, diga o carimbo o que
+  disser. Ela continua na tela e é lida de novo na próxima conferência (ao escolher a turma, ao
+  voltar à área ou à janela, antes de imprimir). Vale para o Desempenho, o Boletim e ficha e o
+  resumo do ano.
+- **Só memória:** como na BN-DEC-074. A memória do Desempenho guarda no máximo 48 leituras de cada
+  tipo e é apagada quando o servidor recusa a leitura.
+
+**Contrato:** nenhum alterado. Sem migration.
+
+**Fora desta entrega:** o detalhe do aluno e da nota (lido a cada abertura), a lista de turmas do
+Desempenho e as outras áreas (Conselho, Cadastros, Configurações, Auditoria).
+

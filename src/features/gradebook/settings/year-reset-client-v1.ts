@@ -5,6 +5,7 @@ import {
   type YearResetRequestV1,
   type YearResetResponseV1,
 } from '../../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
+import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 
 const ENDPOINT = '/api/gradebook/year-reset';
 
@@ -13,6 +14,21 @@ function fallback(state: 'not-authorized' | 'unavailable'): YearResetResponseV1 
 }
 
 export async function requestYearResetV1(
+  request: YearResetRequestV1,
+  signal?: AbortSignal,
+): Promise<YearResetResponseV1> {
+  const response = await postYearResetV1(request, signal);
+  // The year was erased, or may have been (no answer): what the pages kept of it is no longer
+  // taken as current.
+  if (
+    request.operation === 'execute' &&
+    (response.state === 'ready' || response.state === 'unavailable')
+  )
+    notifyLiveChangeV1('gradebook');
+  return response;
+}
+
+async function postYearResetV1(
   request: YearResetRequestV1,
   signal?: AbortSignal,
 ): Promise<YearResetResponseV1> {

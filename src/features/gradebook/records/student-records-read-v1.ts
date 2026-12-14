@@ -10,7 +10,9 @@ import {
   type StudentRecordsRosterResponseV1,
   type StudentRecordsRosterV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
+import { healthDeadlineV1 } from '../../../../shared/health-io-v1';
 import { createKeptReadsV1, readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
+import { subscribeLiveChangesV1 } from '../../../shared/live-data/live-refresh-v1';
 import { withPerformanceReadDeadlineV1 } from '../performance/performance-read-deadline-v1';
 import { requestRelationalPerformanceV2 } from '../performance/relational-performance-client-v2';
 
@@ -21,6 +23,21 @@ import { requestRelationalPerformanceV2 } from '../performance/relational-perfor
  * once; the stamp tells whether the database has changed since, and only then is it read again.
  * Personal data: memory only, gone with the page and as soon as the server refuses a reading.
  */
+
+/* The stamp reaches a write only seconds after it. What this browser itself changed in the Banco
+   (an import, a Conselho decision, the Cadastros, a setting; this tab or another) is known at once:
+   the changes are counted, and a reading asked for before the last one is no longer taken as
+   current, whatever the stamp says. It stays on screen and is read again at the next check. */
+let changesV1 = 0;
+subscribeLiveChangesV1((domain) => {
+  if (domain === 'gradebook') changesV1 += 1;
+});
+/** How many changes this browser made to the Banco since the page opened. */
+export const recordsChangesV1 = () => changesV1;
+const READ_AT_V1 = new WeakMap<object, number>();
+/** Whether a reading kept was asked for after the last change this browser made. */
+export const trustedV1 = (reading: object | undefined) =>
+  reading !== undefined && READ_AT_V1.get(reading) === changesV1;
 
 const ROUTE_V1 = '/api/gradebook/student-records';
 export type RecordsClassV1 = { readonly id: number; readonly label: string };
@@ -110,17 +127,32 @@ async function requestRosterV1(
 }
 
 const STAMPS_V1 = new Map<number, Promise<string | null>>();
+const KNOWN_STAMPS_V1 = new Map<number, string>();
+/** The last stamp read for the year: a reading asked for from now on is at least as new as it.
+ * Null while none was read; "0" when the last answer told nothing (no counts, or it failed). */
+export const knownStampV1 = (year: number) => KNOWN_STAMPS_V1.get(year) ?? null;
+/** The stamp answers in a tenth of a second; past this it tells nothing, so that what waits for it
+ * (a reading to be kept, a check, a print) goes on without it. */
+const STAMP_DEADLINE_MS_V1 = 3_000;
 /** The stamp of the data the Ficha reads, now; null when it could not be read. Whoever asks while
  * it is on its way gets the same answer. */
 export function readStampV1(year: number): Promise<string | null> {
   const asked = STAMPS_V1.get(year);
   if (asked) return asked;
-  const reading = postV1({ contractVersion: 1, year, operation: 'stamp' })
+  const reading = healthDeadlineV1(
+    (signal) => postV1({ contractVersion: 1, year, operation: 'stamp' }, signal),
+    STAMP_DEADLINE_MS_V1,
+  )
     .then(async (response) => {
       const parsed = studentRecordsStampResponseSchemaV1.safeParse(await response.json());
-      return parsed.success && parsed.data.state === 'stamp' ? parsed.data.stamp : null;
+      const stamp = parsed.success && parsed.data.state === 'stamp' ? parsed.data.stamp : null;
+      KNOWN_STAMPS_V1.set(year, stamp ?? '0');
+      return stamp;
     })
-    .catch(() => null)
+    .catch(() => {
+      KNOWN_STAMPS_V1.set(year, '0');
+      return null;
+    })
     .finally(() => STAMPS_V1.delete(year));
   STAMPS_V1.set(year, reading);
   return reading;
@@ -129,6 +161,10 @@ export function readStampV1(year: number): Promise<string | null> {
  * counts: as unknown as a stamp that could not be read. */
 export const freshV1 = (stamp: string, now: string | null) =>
   now !== null && now !== '0' && stamp === now;
+/** Whether a reading kept is still current: asked for after the last change this browser made, and
+ * with the stamp of now. */
+export const currentV1 = (kept: { readonly stamp: string } | undefined, now: string | null) =>
+  kept !== undefined && trustedV1(kept) && freshV1(kept.stamp, now);
 /** The older of two stamps (digits, the shorter the smaller). */
 export const olderV1 = (left: string | null, right: string) =>
   left !== null && (left.length < right.length || (left.length === right.length && left <= right))
@@ -165,6 +201,7 @@ const keyV1 = (year: number, classId: number) => `${year}:${classId}`;
 /** Nothing of the Ficha kept any more: the server refused a reading (the access was lost). */
 export function forgetStudentRecordsV1() {
   for (const store of [CLASSES_V1, ROSTERS_V1, SHEETS_V1]) store.forget();
+  KNOWN_STAMPS_V1.clear();
 }
 /** For a screen to draw again when what is kept changes (useSyncExternalStore). */
 export const RECORDS_MEMORY_V1 = {
@@ -183,8 +220,19 @@ export const readClassesV1 = (year: number) =>
   });
 
 export const keptRosterV1 = (year: number, classId: number) => ROSTERS_V1.get(keyV1(year, classId));
+/** A reading marked with the changes known when it was asked for. */
+async function markedV1<T extends object>(read: () => Promise<T>): Promise<T> {
+  const asked = changesV1;
+  const response = await read();
+  READ_AT_V1.set(response, asked);
+  return response;
+}
 export const readRosterV1 = (year: number, classId: number, again = false) =>
-  ROSTERS_V1.read(keyV1(year, classId), () => requestRosterV1(year, classId), again);
+  ROSTERS_V1.read(
+    keyV1(year, classId),
+    () => markedV1(() => requestRosterV1(year, classId)),
+    again,
+  );
 
 let sheetsOnTheirWayV1 = 0;
 const sheetsWaitingV1: (() => void)[] = [];
@@ -204,14 +252,21 @@ async function inTurnV1<T>(read: () => Promise<T>): Promise<T> {
 }
 
 export const keptSheetsV1 = (year: number, classId: number) => SHEETS_V1.get(keyV1(year, classId));
+/** Whether a roster kept gives its place to the one sheets just read carry: it is from before a
+ * change this browser made, or from an older stamp. */
+const supersededV1 = (roster: StudentRecordsRosterV1, stamp: string) =>
+  !trustedV1(roster) || (roster.stamp !== stamp && olderV1(roster.stamp, stamp) === roster.stamp);
+
 /** A class's sheets. Once kept, they give the class's roster too, unless one as new is kept. */
 export async function readSheetsV1(year: number, classId: number, again = false) {
   const key = keyV1(year, classId);
   const read = await SHEETS_V1.read(
     key,
     () =>
-      inTurnV1(() =>
-        withPerformanceReadDeadlineV1((signal) => requestStudentRecordsV1(year, classId, signal)),
+      markedV1(() =>
+        inTurnV1(() =>
+          withPerformanceReadDeadlineV1((signal) => requestStudentRecordsV1(year, classId, signal)),
+        ),
       ),
     again,
   );
@@ -219,16 +274,21 @@ export async function readSheetsV1(year: number, classId: number, again = false)
   if (
     read.state === 'ready' &&
     SHEETS_V1.get(key) === read &&
-    (!roster || (roster.stamp !== read.stamp && olderV1(roster.stamp, read.stamp) === roster.stamp))
-  )
-    ROSTERS_V1.set(key, {
+    (!roster || supersededV1(roster, read.stamp))
+  ) {
+    const carried: StudentRecordsRosterV1 = {
       contractVersion: 1,
       state: 'roster',
       year: read.year,
       stamp: read.stamp,
       classGroup: read.classGroup,
       students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
-    });
+    };
+    // As current as the sheets it came with.
+    const asked = READ_AT_V1.get(read);
+    if (asked !== undefined) READ_AT_V1.set(carried, asked);
+    ROSTERS_V1.set(key, carried);
+  }
   return read;
 }
 
@@ -286,8 +346,9 @@ export function keptSheetV1(entry: StudentEntryV1): StudentSheetV1 | undefined {
 }
 
 /**
- * The sheets of the students going to paper, as the database has them now: a class kept with the
- * stamp of now is not read again, the others are. A student no longer in its class has no sheet;
+ * The sheets of the students going to paper, as the database has them now: a class kept that is
+ * still current (the stamp of now, no change by this browser since) is not read again, the others
+ * are. A student no longer in its class has no sheet;
  * a class that could not be read gives the failure instead.
  */
 export async function sheetsForPrintV1(
@@ -298,7 +359,7 @@ export async function sheetsForPrintV1(
   const stamp = await readStampV1(year);
   const stale = (classId: number) => {
     const kept = keptSheetsV1(year, classId);
-    return kept !== undefined && !freshV1(kept.stamp, stamp);
+    return kept !== undefined && !currentV1(kept, stamp);
   };
   const classIds = [...new Set(entries.map((entry) => entry.classGroup.id))].filter(
     (classId) => !keptSheetsV1(year, classId) || stale(classId),
@@ -308,8 +369,12 @@ export async function sheetsForPrintV1(
     classIds,
     SHEETS_TOGETHER_V1,
     async (classId) => {
-      // What changed is read from now; what was never read may be on its way already.
-      const read = await readSheetsV1(year, classId, stale(classId)).catch(() => UNAVAILABLE_V1);
+      // What changed is read from now; what was never read may be on its way already, unless it
+      // has been since before a change this browser made: then it is read from now too.
+      const ask = (again: boolean) =>
+        readSheetsV1(year, classId, again).catch(() => UNAVAILABLE_V1);
+      let read = await ask(stale(classId));
+      if (read.state === 'ready' && !trustedV1(read)) read = await ask(true);
       if (read.state !== 'ready') failures.push(read.state);
     },
     () => failures.length > 0,

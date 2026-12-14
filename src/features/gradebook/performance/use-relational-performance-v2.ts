@@ -26,6 +26,13 @@ import { LIVE_HEAVY_READ_INTERVAL_V1 } from '../../../shared/live-data/live-refr
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { createOperationalWorkspaceRequestGate } from '../operational-workspace/operational-workspace-request-gate';
 import { requestRelationalPerformanceV2 } from './relational-performance-client-v2';
+import { readStampV1 } from '../records/student-records-read-v1';
+import {
+  DASHBOARDS_V1,
+  askStampAgainV1,
+  forgetPerformanceV1,
+  readThroughV1,
+} from './performance-memory-v1';
 
 type Filters = {
   classId: number | null;
@@ -70,6 +77,40 @@ function sameTargetV2(wanted: DetailTargetV2 | null, read: DetailTargetV2) {
     wanted.mode === read.mode
   );
 }
+/** The reading of the class, term, mode and lens chosen (`scope` names it; `request` is what is
+ * sent); null while there is none to make. */
+function dashboardRequestV5(year: number | null, selected: Filters) {
+  if (year === null || selected.classId === null) return null;
+  if (selected.lens === 'assessments' && selected.offerId === null) return null;
+  const scope = {
+    transportVersion: 5,
+    operation: 'dashboard',
+    year,
+    classId: selected.classId,
+    period: selected.period,
+    mode: selected.mode,
+    statuses: EVERY_STATUS_V2,
+    lens: selected.lens,
+    offerId: selected.offerId,
+  } as const;
+  // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
+  // same read.
+  const includePrevious =
+    (scope.period === 2 || scope.period === 3) && scope.lens !== 'assessments';
+  return { scope, request: includePrevious ? { ...scope, includePrevious } : scope };
+}
+
+/** The analysis of a reading, made once for each: the same reading shown again changes nothing. */
+const ANALYSES_V5 = new WeakMap<PerformanceDashboardV5, ReturnType<typeof dashboardAnalysisV5>>();
+function analysisOfV5(response: PerformanceDashboardV5) {
+  let analysis = ANALYSES_V5.get(response);
+  if (!analysis) {
+    analysis = dashboardAnalysisV5(response);
+    ANALYSES_V5.set(response, analysis);
+  }
+  return analysis;
+}
+
 export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = true) {
   const shared = useGradebookYear();
   const year = shared?.year ?? null;
@@ -115,7 +156,10 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
   const [held, setHeld] = useState(false);
   useEffect(() => () => Object.values(gates).forEach((gate) => gate.invalidate()), [gates]);
   useEffect(() => {
-    if (year !== null) void loadClasses();
+    if (year === null) return;
+    void loadClasses();
+    // The stamp the readings are kept with, known before the first of them is asked for.
+    void readStampV1(year);
     return () => gates.classes.invalidate();
     // Once per mounted year: the page is remounted when the year changes.
   }, [year, gates]);
@@ -136,6 +180,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     setHeld(false);
   }
   function loseAccess() {
+    forgetPerformanceV1();
     clearAuthorization?.();
     Object.values(gates).forEach((gate) => gate.invalidate());
     setClasses(null);
@@ -196,53 +241,49 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       },
     );
   }
-  /** `replacing`: what is on screen belongs to another class or trimester and goes if this fails. */
+  function show(response: PerformanceDashboardV5) {
+    const current = analysisOfV5(response);
+    setDashboard(response);
+    setPreviousDashboard(response.previous ?? null);
+    setMatrix(current.matrix);
+    setAnalysis(current);
+    setOffers(current.matrix.offers);
+    setHeld(false);
+  }
+  /**
+   * `replacing`: what is on screen belongs to another class or trimester and goes if this fails.
+   * A reading in the page's memory is on screen at once, and read again only if the data changed
+   * since it was kept, with nothing on screen saying so.
+   */
   async function loadDashboard(selected: Filters, replacing = false): Promise<boolean | undefined> {
-    if (
-      year === null ||
-      selected.classId === null ||
-      (selected.lens === 'assessments' && selected.offerId === null)
-    )
-      return;
-    const request = {
-      transportVersion: 5,
-      operation: 'dashboard',
-      year,
-      classId: selected.classId,
-      period: selected.period,
-      mode: selected.mode,
-      statuses: EVERY_STATUS_V2,
-      lens: selected.lens,
-      offerId: selected.offerId,
-    } as const;
-    const ticket = gates.matrix.begin(JSON.stringify(request));
+    const asked = dashboardRequestV5(year, selected);
+    if (!asked) return;
+    const ticket = gates.matrix.begin(JSON.stringify(asked.scope));
     if (!ticket) return;
-    setBusy((value) => ({ ...value, matrix: true }));
+    const { request } = asked;
+    const key = JSON.stringify(request);
+    const kept = DASHBOARDS_V1.get(key);
     setFailure(null);
+    if (kept) show(kept);
+    else setBusy((value) => ({ ...value, matrix: true }));
     const fail = (state: PerformanceFailureV2) => {
-      if (replacing) clearReading();
+      // What the memory showed goes too, unless the server was only unavailable.
+      if (replacing && (!kept || state !== 'unavailable')) clearReading();
       setFailure(state);
       return false;
     };
     try {
-      // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
-      // same read.
-      const includePrevious =
-        (request.period === 2 || request.period === 3) && request.lens !== 'assessments';
-      const response = await requestPerformanceDashboardV5(
-        includePrevious ? { ...request, includePrevious } : request,
-        ticket.signal,
+      const response = await readThroughV1(
+        DASHBOARDS_V1,
+        { year: request.year, key, remembered: kept !== undefined },
+        () => ticket.isCurrent(),
+        () => requestPerformanceDashboardV5(request, ticket.signal),
       );
-      if (!ticket.isCurrent()) return;
+      if (response === 'dropped') return;
+      if (response === 'current') return true;
       if (response.state === 'not-authorized') loseAccess();
       if (response.state !== 'ready') return fail(response.state);
-      const current = dashboardAnalysisV5(response);
-      setDashboard(response);
-      setPreviousDashboard(response.previous ?? null);
-      setMatrix(current.matrix);
-      setAnalysis(current);
-      setOffers(current.matrix.offers);
-      setHeld(false);
+      show(response);
       return true;
     } catch {
       if (ticket.isCurrent()) return fail('unavailable');
@@ -280,6 +321,7 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     return read;
   }
   async function refresh(forceDashboard = false) {
+    if (year !== null) askStampAgainV1(year);
     if (busy.matrix || failure === 'not-authorized') return;
     const target = detailTarget.current;
     if (!dashboardEnabled && !forceDashboard) {
