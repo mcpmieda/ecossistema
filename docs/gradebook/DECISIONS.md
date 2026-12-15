@@ -1916,7 +1916,11 @@ marca e o recálculo geral do aparelho gravou 93 resultados errados (nenhuma not
   aviso sai da Auditoria sozinho. Aluno realmente trocado pelo professor continua retido.
 - Nenhum outro resultado salvo é trocado pelo do motor: continua valendo o que o Excel gravou.
 
-**Não incluído:** os contadores com vírgula no texto são fórmulas das planilhas; trocá-las
-(`">"&0,01`, que vale com vírgula ou ponto) depende do responsável.
+**Contadores das planilhas (feito no mesmo dia, autorizado pelo responsável):** as 1.404 fórmulas com
+vírgula no texto, na CONFIGURAÇÃO e nas guias VG das 18 planilhas de 2026, passaram a juntar o número
+ao sinal (`">="&0,05`, `">"&0,01`), que vale com vírgula ou ponto. Nenhum valor mudou nas 18 e, em
+três cópias abertas num Excel com ponto decimal, nenhuma célula muda mais (antes, de 81 a 180 por
+planilha). As 12 planilhas que ainda
+tinham a marca foram recalculadas e salvas. Planilha nova deve nascer com essa forma do critério.
 
 **Contrato:** nenhum alterado. Sem migration.
