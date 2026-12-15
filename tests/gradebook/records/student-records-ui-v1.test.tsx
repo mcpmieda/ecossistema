@@ -424,6 +424,43 @@ async function comesBackV1(fetcher: ReturnType<typeof serverV1>, stamps: number)
   });
 }
 
+it('reads a class once when it reaches the memory while the reading of others waits its turn', async () => {
+  const third: ReadyV1 = {
+    ...RECORDS,
+    classGroup: { id: 12, label: '6C', name: '6º ANO C' },
+    students: [student(5, 'ALUNO SINTETICO CINCO', 'APROVADO DIRETO', 70000)],
+  };
+  const held = new Map([
+    [10, gateV1()],
+    [12, gateV1()],
+  ]);
+  const fetcher = serverV1({
+    sheets: [RECORDS, OTHER, third],
+    before: async (asked) =>
+      asked.operation === undefined ? held.get(asked.classId!)?.closed : undefined,
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const hook = renderHook(() => useStudentRecordsV1(true), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <GradebookYearContext.Provider value={YEAR}>{children}</GradebookYearContext.Provider>
+    ),
+  });
+  act(() => {
+    hook.result.current.select('all');
+    hook.result.current.need('12');
+  });
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 12)).toBe(1));
+  // More classes asked for while 6C is on its way: 6A takes the other turn and 6B waits for one.
+  act(() => hook.result.current.need('10,11,12'));
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 10)).toBe(1));
+  held.get(12)!.open();
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(1));
+  held.get(10)!.open();
+  await waitFor(() => expect(hook.result.current.reading).toBe(false));
+  // 6C came in while it waited in line: it is not read a second time in its turn.
+  expect(askedV1(fetcher, 'sheets', 12)).toBe(1);
+}, 30_000);
+
 it('reads the class on top again for the attendance alone only once its reading is minutes old', async () => {
   let stamp = '1';
   const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp, grades: () => '1' });
