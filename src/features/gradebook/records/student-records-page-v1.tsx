@@ -588,21 +588,18 @@ function ReportListV1({ sheets, sheetOf, waiting, render }: Readonly<DrawnV1>) {
 /** Ficha or Boletim: the same students, the same reading. */
 type KindV1 = 'sheet' | 'report';
 /** The choices of this page, kept with the person's profile (session-view-v1), on any computer:
- * Ficha or Boletim, the report card's colour, terms, cards on screen and print date, and the
- * Ficha's reference date. The notice is the school's, in the database. */
+ * Ficha or Boletim, the report card's colour, terms, cards on screen and print date. The notice and
+ * the Ficha's reference date are the school's, in the database. */
 const KIND_KEY_V1 = 'records-kind';
 const REPORT_KEY_V1 = 'records-report';
 type ProfileOptionsV1 = Omit<ReportCardOptionsV1, 'notice' | 'noticeSize'> & {
   readonly all: boolean;
-  /** The day the Ficha is dated with (yyyy-mm-dd); empty for today. */
-  readonly referenceDate: string;
 };
 const REPORT_DEFAULT_V1: ProfileOptionsV1 = {
   mono: false,
   upTo: 3,
   printedOn: '',
   all: false,
-  referenceDate: '',
 };
 const kindOfV1 = (value: unknown): KindV1 | null =>
   value === 'sheet' || value === 'report' ? value : null;
@@ -621,7 +618,6 @@ function reportOptionsOfV1(value: unknown): ProfileOptionsV1 | null {
     upTo: item.upTo,
     printedOn: item.printedOn,
     all: item.all === true,
-    referenceDate: typeof item.referenceDate === 'string' ? item.referenceDate : '',
   };
 }
 /** A choice of the person's profile: read once, written at each change. */
@@ -639,22 +635,30 @@ function useProfileViewV1<T>(key: string, fallback: T, parse: (value: unknown) =
 
 const NOTICE_ROUTE_V1 = '/api/gradebook/report-card-notice';
 type NoticeV1 = { readonly notice: string; readonly size: ReportCardNoticeSizeV1 };
-/** The report cards' "Avisos e informações" and its letter size: read once from the database, the
- * school's for every operator, and kept there a moment after the last change. */
-function useReportNoticeV1(wanted: boolean) {
-  const [value, setValue] = useState<NoticeV1>({ notice: '', size: 'medium' });
+type SchoolChoicesV1 = NoticeV1 & { readonly referenceDate: string };
+/** Keeps one of the school's choices: the notice with its size, or the Ficha's date. */
+function keepSchoolChoiceV1(choice: NoticeV1 | { readonly referenceDate: string }) {
+  void fetch(NOTICE_ROUTE_V1, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ contractVersion: 1, ...choice }),
+  }).catch(() => undefined);
+}
+/** The school's choices of Boletim e ficha, the same for every operator, read once from the
+ * database: the report cards' "Avisos e informações" and its letter size, kept a moment after the
+ * last change, and the Ficha's reference date, kept at once. */
+function useSchoolChoicesV1() {
+  const [value, setValue] = useState<SchoolChoicesV1>({
+    notice: '',
+    size: 'medium',
+    referenceDate: '',
+  });
   const pending = useRef<{ timer: number; value: NoticeV1 } | null>(null);
-  const save = useCallback((next: NoticeV1) => {
-    void fetch(NOTICE_ROUTE_V1, {
-      method: 'PUT',
-      credentials: 'same-origin',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ contractVersion: 1, ...next }),
-    }).catch(() => undefined);
-  }, []);
+  /** The date was changed here before the reading arrived: the reading does not put it back. */
+  const dated = useRef(false);
   useEffect(() => {
-    if (!wanted) return;
     const controller = new AbortController();
     void fetch(NOTICE_ROUTE_V1, {
       credentials: 'same-origin',
@@ -665,36 +669,42 @@ function useReportNoticeV1(wanted: boolean) {
       .then((response) => response.json())
       .then((body: unknown) => {
         const read = reportCardNoticeResponseSchemaV1.safeParse(body);
-        if (read.success && read.data.state === 'ready' && !pending.current)
-          setValue({ notice: read.data.notice, size: read.data.size });
+        if (!read.success || read.data.state !== 'ready') return;
+        const { notice, size, referenceDate } = read.data;
+        setValue((current) => ({
+          ...(pending.current ? current : { notice, size }),
+          referenceDate: dated.current ? current.referenceDate : referenceDate,
+        }));
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [wanted]);
+  }, []);
   // Whatever is still waiting goes when the page closes.
   useEffect(
     () => () => {
       if (!pending.current) return;
       window.clearTimeout(pending.current.timer);
-      save(pending.current.value);
+      keepSchoolChoiceV1(pending.current.value);
     },
-    [save],
+    [],
   );
-  const change = useCallback(
-    (next: NoticeV1) => {
-      setValue(next);
-      if (pending.current) window.clearTimeout(pending.current.timer);
-      pending.current = {
-        value: next,
-        timer: window.setTimeout(() => {
-          pending.current = null;
-          save(next);
-        }, 700),
-      };
-    },
-    [save],
-  );
-  return [value, change] as const;
+  const changeNotice = useCallback((next: NoticeV1) => {
+    setValue((current) => ({ ...current, ...next }));
+    if (pending.current) window.clearTimeout(pending.current.timer);
+    pending.current = {
+      value: next,
+      timer: window.setTimeout(() => {
+        pending.current = null;
+        keepSchoolChoiceV1(next);
+      }, 700),
+    };
+  }, []);
+  const changeDate = useCallback((referenceDate: string) => {
+    dated.current = true;
+    setValue((current) => ({ ...current, referenceDate }));
+    keepSchoolChoiceV1({ referenceDate });
+  }, []);
+  return { value, changeNotice, changeDate };
 }
 
 /** The students on screen: every report card one under the other, or the pile. */
@@ -1032,7 +1042,9 @@ function useDocumentV1() {
   const [kind, setKind] = useProfileViewV1<KindV1>(KIND_KEY_V1, 'sheet', kindOfV1);
   const [stored, setStored] = useProfileViewV1(REPORT_KEY_V1, REPORT_DEFAULT_V1, reportOptionsOfV1);
   const report = kind === 'report';
-  const [notice, setNotice] = useReportNoticeV1(report);
+  const school = useSchoolChoicesV1();
+  const notice = school.value;
+  const setNotice = school.changeNotice;
   const options = useMemo<ReportCardOptionsV1>(
     () => ({
       mono: stored.mono,
@@ -1055,11 +1067,8 @@ function useDocumentV1() {
     (all: boolean) => setStored({ ...stored, all }),
     [setStored, stored],
   );
-  const referenceDate = stored.referenceDate;
-  const setReferenceDate = useCallback(
-    (value: string) => setStored({ ...stored, referenceDate: value }),
-    [setStored, stored],
-  );
+  const referenceDate = notice.referenceDate;
+  const setReferenceDate = school.changeDate;
   const render = useCallback<RenderV1>(
     (sheet, qr) =>
       report ? (

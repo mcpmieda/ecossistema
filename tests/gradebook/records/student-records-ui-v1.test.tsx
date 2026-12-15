@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentRecordsPageV1 } from '../../../src/features/gradebook/records/student-records-page-v1';
 import {
@@ -682,4 +683,37 @@ it('reads the classes again when it was their reading that failed', async () => 
   fireEvent.click(retry);
   expect(await screen.findByRole('button', { name: '6A' })).toBeTruthy();
   await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+});
+
+it("dates the Ficha with the school's reference date and keeps a new one for everyone", async () => {
+  const records = serverV1();
+  const kept: unknown[] = [];
+  const school = (referenceDate: string) =>
+    Response.json({
+      contractVersion: 1,
+      state: 'ready',
+      notice: '',
+      size: 'medium',
+      referenceDate,
+    });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith('/report-card-notice')) return records(url, init);
+      if (init?.method !== 'PUT') return school('2026-12-03');
+      kept.push(JSON.parse(String(init.body)));
+      return school('2026-12-04');
+    }),
+  );
+  page();
+  // The date another operator chose is the one on every Ficha.
+  const sheet = await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  await waitFor(() => expect(sheet.textContent).toContain('3 de dezembro de 2026'));
+  const user = userEvent.setup();
+  const day = screen.getByRole('spinbutton', { name: /^dia,/i });
+  act(() => day.focus());
+  await user.keyboard('04{Tab}');
+  await waitFor(() => expect(sheet.textContent).toContain('4 de dezembro de 2026'));
+  // Kept for the school, alone: the notice is not sent again with it.
+  expect(kept).toEqual([{ contractVersion: 1, referenceDate: '2026-12-04' }]);
 });
