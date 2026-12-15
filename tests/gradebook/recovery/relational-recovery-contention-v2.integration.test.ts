@@ -280,8 +280,8 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
     const classId = Number(firstClass!.id);
     await removeSyntheticCouncil(classId);
 
-    // Whoever loses the race meets the other's row: a serialization abort the service retries
-    // once, or a conflict that inserts nothing. Either way it answers with the open meeting.
+    // Whoever loses the race waits for the year's lock and then meets the other's row: the
+    // conflict inserts nothing, and it answers with the open meeting.
     const open: RelationalCouncilRequestV3 = {
       contractVersion: 3,
       operation: 'open',
@@ -305,6 +305,64 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
       expect(response.workspace.session.state).toBe('open');
     }
 
+    expect(
+      await rows(
+        databaseA,
+        'SELECT estado::integer AS estado FROM gradebook.conselho_sessao WHERE ano=$1 AND turma_id=$2',
+        [2026, classId],
+      ),
+    ).toEqual([{ estado: 1 }]);
+    await removeSyntheticCouncil(classId);
+  }, 120_000);
+
+  it('answers three people opening a class while another write holds the year', async () => {
+    const [firstClass] = await rows(
+      databaseA,
+      'SELECT id FROM gradebook.turma WHERE ano=$1 ORDER BY id LIMIT 1',
+      [2026],
+    );
+    expect(firstClass).toBeDefined();
+    const classId = Number(firstClass!.id);
+    await removeSyntheticCouncil(classId);
+    // The production connection's limits: a lock waited for longer than 5 s fails.
+    const production = await createGradebookPostgresDatabaseV1(CONNECTION_STRING, {
+      maximumConnections: 3,
+      statementTimeoutMilliseconds: 30_000,
+      lockTimeoutMilliseconds: 5_000,
+    });
+    // A write ahead of them, as a vote is: it holds the year's lock and commits a revision while
+    // the three wait for the lock (votes in the production Conselho of 14/12 lost this race),
+    // longer than the connection's lock_timeout, as a queue of six people voting does.
+    const acquired = deferred();
+    const release = deferred();
+    const blocker = databaseA.transaction(async (transaction) => {
+      await transaction.query('SELECT pg_advisory_xact_lock_shared(613,0)', []);
+      await transaction.query('SELECT pg_advisory_xact_lock(613,2026)', []);
+      await transaction.query(
+        `SELECT reset_version FROM student_portal.record_gradebook_change_v1($1::uuid,2026::smallint,
+        'council',false,ARRAY[]::integer[],statement_timestamp())`,
+        [crypto.randomUUID()],
+      );
+      acquired.resolve();
+      await release.promise;
+    });
+    await acquired.promise;
+    const opening = [0, 1, 2].map(() =>
+      createRelationalCouncilV3(production, ACTOR_ID).execute({
+        contractVersion: 3,
+        operation: 'open',
+        year: 2026,
+        classId,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    release.resolve();
+    await blocker;
+    const settled = await Promise.allSettled(opening);
+    await production.close();
+    expect(
+      settled.map((item) => (item.status === 'fulfilled' ? item.value.state : 'refused')),
+    ).toEqual(['ready', 'ready', 'ready']);
     expect(
       await rows(
         databaseA,

@@ -53,9 +53,6 @@ function text(value: unknown): string {
     throw new Error('invalid-council-row');
   return value;
 }
-function serializationFailure(cause: unknown): boolean {
-  return cause !== null && typeof cause === 'object' && 'code' in cause && cause.code === '40001';
-}
 async function all(
   db: GradebookPostgresTransactionV1,
   sql: string,
@@ -527,27 +524,27 @@ export function createRelationalCouncilV3(
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return fail('unavailable');
       const request = parsed.data;
-      const executeTransaction = () =>
-        transactional.transaction(async (db) => {
-          if (request.operation !== 'classes' && request.operation !== 'workspace') {
-            await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
-            await lockResetWriterV1(db, request.year);
-            if (request.operation === 'reset') return resetClassV3(db, request);
-            return request.operation === 'open'
-              ? setSessionV3(db, request, actorId)
-              : recordStudentV3(db, request, actorId);
-          }
-          await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-          if (request.operation === 'workspace') return ready(db, request);
-          return readClassesV3(db, request, listedChars);
-        });
-      let response: unknown;
-      try {
-        response = await executeTransaction();
-      } catch (cause) {
-        if (!serializationFailure(cause)) throw cause;
-        response = await executeTransaction();
-      }
+      const response = await transactional.transaction(async (db) => {
+        if (request.operation !== 'classes' && request.operation !== 'workspace') {
+          // Every writer of the year waits for its lock, so writes already run one at a time.
+          // A serializable snapshot is taken by the lock's own query, before the wait: whoever
+          // waited saw none of the write ahead of it and was aborted (with 4 people voting at
+          // once, half the votes came back "unavailable"). Read committed sees each write once
+          // the lock is held.
+          await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
+          // Each write holds the year for about a second, so the connection's 5 s lock_timeout
+          // refused the sixth of several people voting at once.
+          await db.executeNative("SELECT set_config('lock_timeout','15s',true)", []);
+          await lockResetWriterV1(db, request.year);
+          if (request.operation === 'reset') return resetClassV3(db, request);
+          return request.operation === 'open'
+            ? setSessionV3(db, request, actorId)
+            : recordStudentV3(db, request, actorId);
+        }
+        await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+        if (request.operation === 'workspace') return ready(db, request);
+        return readClassesV3(db, request, listedChars);
+      });
       const checked = relationalCouncilResponseSchemaV3.parse(response);
       if (!relationalCouncilResponseMatchesV3(request, checked))
         throw new Error('inconsistent-council-response');

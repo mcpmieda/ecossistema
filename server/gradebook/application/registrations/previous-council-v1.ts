@@ -46,10 +46,6 @@ function mark(value: unknown): boolean | null {
   if (value === null || value === undefined) return null;
   return value === true || value === 1;
 }
-function serializationFailure(cause: unknown): boolean {
-  return cause !== null && typeof cause === 'object' && 'code' in cause && cause.code === '40001';
-}
-
 async function readClassesV1(
   db: GradebookPostgresTransactionV1,
   year: number,
@@ -208,11 +204,13 @@ export function createPreviousCouncilServiceV1(
       if (!transactional) return fail('unavailable');
       const request = parsed.data;
       let changed = false;
-      const executeTransaction = () =>
-        transactional.transaction(async (db) => {
-          changed = false;
+      let response: unknown;
+      try {
+        response = await transactional.transaction(async (db) => {
           if (request.operation === 'save' || request.operation === 'save-class') {
-            await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
+            // As the Conselho's writes: the year's lock already orders them, and a serializable
+            // snapshot taken before waiting for it aborts whoever waited.
+            await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             await lockResetWriterV1(db, request.year);
             const wrote = () => {
               changed = true;
@@ -226,14 +224,6 @@ export function createPreviousCouncilServiceV1(
             ? readClassesV1(db, request.year)
             : readStudentsV1(db, request.year, request.classId);
         });
-      let response: unknown;
-      try {
-        try {
-          response = await executeTransaction();
-        } catch (cause) {
-          if (!serializationFailure(cause)) throw cause;
-          response = await executeTransaction();
-        }
       } catch {
         return fail('unavailable');
       }
