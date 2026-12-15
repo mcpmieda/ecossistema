@@ -193,6 +193,23 @@ it('opens the class as a card, with its counts beside the classes', async () => 
   );
 });
 
+it('shows nothing in the place of the first class while it is read, and then the card', async () => {
+  const user = userEvent.setup();
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => {
+    if (request.operation !== 'classes') await held;
+    return answer(request);
+  });
+  const { container } = render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton('6C')).toBeTruthy());
+  await user.click(classButton('6C'));
+  // No white card first: the class arrives as the others do.
+  expect(container.querySelector('.registrations-card')).toBeNull();
+  release();
+  expect(await screen.findByRole('article', { name: '6º ANO C' })).toBeTruthy();
+});
+
 it('marks a student, clears the mark by pressing it again, and moves the count along', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
