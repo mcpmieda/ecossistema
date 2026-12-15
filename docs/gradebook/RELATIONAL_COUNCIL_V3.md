@@ -69,7 +69,8 @@ novo responde a reunião já aberta, portanto o comando é idempotente e duas
 aberturas simultâneas terminam as duas em `ready`. A turma é lida antes de a
 linha ser inserida: turma inexistente ou ilegível não ganha sessão. Uma linha com estado 2,
 fechada pela versão anterior, é lida como aberta. `open` roda em transação
-`SERIALIZABLE`, sob o bloqueio de escritor do reset do ano e com uma nova
+`READ COMMITTED`, sob o bloqueio de escritor do reset do ano, que já põe as
+escritas do ano em fila (BN-DEC-089), esperando por ele até 15 s e com uma nova
 tentativa em SQLSTATE 40001; leituras usam `REPEATABLE READ, READ ONLY`.
 
 Abrir registra a escrita para o reset do ano sem mudança acadêmica: a versão de
@@ -78,8 +79,9 @@ Não há fechamento nem reabertura. "Concluída" não é estado da sessão: a te
 deriva de `session.state: 'open'` com `summary.pending` igual a zero. Uma decisão
 nova substitui a anterior: não há histórico de sessão, decisão ou votação.
 
-`vote` e `reason` (BN-DEC-052) rodam como `open`: `SERIALIZABLE`, sob o bloqueio
-de escritor do reset do ano e com uma nova tentativa em 40001. Eles exigem a
+`vote` e `reason` (BN-DEC-052) rodam como `open`: `READ COMMITTED`, na fila do
+bloqueio de escritor do reset do ano, esperando até 15 s e com uma nova tentativa
+em 40001. Eles exigem a
 reunião aberta e leem a turma antes de gravar. `vote` só vale para quem é
 deliberado; `absence` também; `no-show` e `repeat` só para o aluno com
 recuperação em branco ou para trocar o que o próprio Conselho marcou; `reason:

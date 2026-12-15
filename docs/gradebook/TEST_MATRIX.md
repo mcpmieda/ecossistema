@@ -211,7 +211,7 @@ O ensaio de restauração do backup lógico V2 (`F14-662-001` e `F14-662-003` a 
 - `F14-662-006`: banco recuperado serve turmas, comparação T2×T1, Auditoria e Conselho.
 - `F14-662-007`: duas conexões provam espera no advisory lock e último snapshot de diagnósticos completo, sem mistura.
 - `F14-662-008`: falha intencional após DELETE reverte a transação e preserva o conjunto diagnóstico anterior.
-- `F14-662-009`: corrida SERIALIZABLE do Conselho repete uma vez SQLSTATE 40001; desde o complemento da BN-DEC-049 (23/11/2026) a corrida é de dois `open` na mesma turma, não mais de dois `close` com CAS: não há `version-conflict` e a reunião fica aberta uma única vez.
+- `F14-662-009`: dois `open` na mesma turma ao mesmo tempo terminam os dois em `ready`, e a reunião fica aberta uma única vez. Três pessoas que esperam a vez do ano por mais de 5 s (o `lock_timeout` da conexão de produção), atrás de uma escrita que grava uma revisão, também terminam em `ready` (BN-DEC-089): com a transação `SERIALIZABLE` anterior, duas eram recusadas; sem a espera de 15 s, as três.
 - `F14-662-010`: massa sintética é removida; backup/restore gerenciado, RPO/RTO, configurações externas, piloto e visual permanecem explicitamente fora do aceite.
 
 ## CAT — Cadastro acadêmico pela importação
