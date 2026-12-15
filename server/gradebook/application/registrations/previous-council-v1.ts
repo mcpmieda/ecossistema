@@ -212,7 +212,9 @@ export function createPreviousCouncilServiceV1(
         transactional.transaction(async (db) => {
           changed = false;
           if (request.operation === 'save' || request.operation === 'save-class') {
-            await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
+            // As the Conselho's writes: the year's lock already orders them, and a serializable
+            // snapshot taken before waiting for it aborts whoever waited.
+            await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             await lockResetWriterV1(db, request.year);
             const wrote = () => {
               changed = true;

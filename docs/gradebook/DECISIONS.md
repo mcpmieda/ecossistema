@@ -1697,3 +1697,34 @@ mais nova. Hoje ninguém tem essa opção desligada.
 
 **Contrato:** nenhum alterado. O resumo de publicação continua com os 6 períodos; a recuperação vem
 sempre como publicada na edição mais nova. Sem migration.
+
+## BN-DEC-089 - Votos do Conselho ao mesmo tempo, sem recusa
+
+**Data:** 14/12/2026. **Origem:** teste na produção pedido pelo responsável: "Faça um teste na
+produção real do conselho [...] procure e corrija outros tipos de erros que possam aparecer". Votos
+apagados no fim, como pedido.
+
+**Medido em produção:** com quatro pessoas votando ao mesmo tempo em quatro turmas, metade dos votos
+voltou "indisponível" (16 de 32); uma pessoa sozinha não teve recusa. O registro do banco mostrou o
+motivo: "could not serialize access due to read/write dependencies among transactions". Os
+registros tinham mais 15 erros iguais por volta das 14h do mesmo dia, antes deste teste. Cada voto
+segura a vez do ano por cerca de 1 s.
+
+**Causa:** toda escrita do ano já espera a vez do ano (`lockResetWriterV1`), uma de cada vez. Na
+transação `SERIALIZABLE`, a foto do banco é tirada pela primeira consulta, que é o próprio pedido da
+vez, antes da espera: quem esperou não via a escrita da frente e era recusado ao gravar a revisão
+acadêmica. A única nova tentativa voltava para a fila com o mesmo problema.
+
+**Decisão:**
+- As escritas do Conselho (`open`, `vote`, `reason`, `reset`) e do "Reprovado pelo Conselho
+  anterior" nos Cadastros rodam em `READ COMMITTED`: depois da vez, cada uma vê o que a anterior
+  gravou. A ordem continua garantida pela vez do ano. Substitui a "transação serializável" da
+  BN-DEC-061 e do `RELATIONAL_COUNCIL_V3.md`.
+- As escritas do Conselho esperam a vez até 15 s (`lock_timeout` da transação), como as regras de
+  grupos já fazem. Com os 5 s da conexão, quem esperasse atrás de umas cinco pessoas seria recusado.
+- A nova tentativa única em 40001 continua como estava.
+- Teste em banco descartável com os limites da produção: três pessoas abrem a turma enquanto outra
+  escrita segura a vez por 6 s, e as três terminam em `ready`. Com `SERIALIZABLE`, duas eram
+  recusadas; sem os 15 s, as três.
+
+**Contrato:** nenhum alterado. Sem migration.

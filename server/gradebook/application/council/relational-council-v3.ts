@@ -530,7 +530,15 @@ export function createRelationalCouncilV3(
       const executeTransaction = () =>
         transactional.transaction(async (db) => {
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
-            await db.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
+            // Every writer of the year waits for its lock, so writes already run one at a time.
+            // A serializable snapshot is taken by the lock's own query, before the wait: whoever
+            // waited saw none of the write ahead of it and was aborted (with 4 people voting at
+            // once, half the votes came back "unavailable"). Read committed sees each write once
+            // the lock is held.
+            await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
+            // Each write holds the year for about a second, so the connection's 5 s lock_timeout
+            // would refuse whoever waits behind about five others.
+            await db.executeNative("SELECT set_config('lock_timeout','15s',true)", []);
             await lockResetWriterV1(db, request.year);
             if (request.operation === 'reset') return resetClassV3(db, request);
             return request.operation === 'open'
