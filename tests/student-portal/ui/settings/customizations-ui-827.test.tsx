@@ -46,9 +46,10 @@ it('uses the same comparison and reset inside the normally opened student drawer
   const review = await screen.findByRole('dialog', { name: 'Voltar ao padrão' });
   await user.click(within(review).getByRole('button', { name: 'Confirmar retorno ao padrão' }));
   await waitFor(() => expect(within(drawer).queryByText(difference)).toBeNull());
-  expect(within(drawer).getByRole('tab', { name: 'Políticas' }).getAttribute('aria-selected')).toBe(
-    'true',
-  );
+  // While the confirmation closes, React Aria still hides the drawer from the accessibility tree:
+  // wait for the tab instead of reading it at once.
+  const policies = await within(drawer).findByRole('tab', { name: 'Políticas' });
+  expect(policies.getAttribute('aria-selected')).toBe('true');
   expect(mock.commands).toHaveLength(1);
   expect(mock.commands[0]).toMatchObject({
     operation: 'publication-inherit',

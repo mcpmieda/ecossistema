@@ -70,7 +70,7 @@ aberturas simultâneas terminam as duas em `ready`. A turma é lida antes de a
 linha ser inserida: turma inexistente ou ilegível não ganha sessão. Uma linha com estado 2,
 fechada pela versão anterior, é lida como aberta. `open` roda em transação
 `READ COMMITTED`, sob o bloqueio de escritor do reset do ano, que já põe as
-escritas do ano em fila (BN-DEC-088), esperando por ele até 15 s; leituras usam
+escritas do ano em fila (BN-DEC-089), esperando por ele até 15 s; leituras usam
 `REPEATABLE READ, READ ONLY`.
 
 Abrir registra a escrita para o reset do ano sem mudança acadêmica: a versão de
