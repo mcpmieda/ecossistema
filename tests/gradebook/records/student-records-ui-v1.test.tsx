@@ -444,6 +444,19 @@ it('reads every class drawn again when the marks changed', async () => {
   expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
 }, 30_000);
 
+it('reads the list of a class read again only with its sheets', async () => {
+  let stamp = '1';
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp });
+  await everySheetV1(fetcher);
+  const lists = () => [askedV1(fetcher, 'roster', 10), askedV1(fetcher, 'roster', 11)];
+  const before = lists();
+  stamp = '2';
+  await comesBackV1(fetcher, 2);
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(2));
+  // Each class's list comes with its sheets: not asked for again on its own.
+  expect(lists()).toEqual(before);
+}, 30_000);
+
 it('reads only the class on top again when nothing tells whether the data changed', async () => {
   let told = true;
   const fetcher = serverV1({
@@ -540,7 +553,8 @@ it('reads again what this browser changed in the Banco, whatever the stamp says'
   // What was read before stays on screen, and is read again behind it.
   expect(screen.getByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' })).toBeTruthy();
   await waitFor(() => expect(askedV1(fetcher, 'sheets', 10)).toBe(2));
-  await waitFor(() => expect(askedV1(fetcher, 'roster', 10)).toBe(2));
+  // Its list comes with the sheets: not asked for again on its own.
+  expect(askedV1(fetcher, 'roster', 10)).toBe(1);
   // The print takes nothing from before the change either.
   const batch = screen.getByRole('button', { name: 'Imprimir lote · 3' });
   await waitFor(() => expect(batch.hasAttribute('data-pending')).toBe(false));

@@ -194,16 +194,17 @@ async function readStaleV1(
   const keptSheets = sheetIds.filter((id) => keptSheetsV1(year, id));
   if (!keptRosters.length && !keptSheets.length) return undefined;
   const stamps = await readStampsV1(year);
+  const sheets = keptSheets.filter((id) =>
+    sheetsStaleV1(year, id, id === sheetIds[0], stamps, returning),
+  );
   const rosters = keptRosters.filter((id) => {
     const kept = keptRosterV1(year, id);
-    if (kept === undefined) return false;
+    // A class whose sheets are read again: its roster comes with them.
+    if (kept === undefined || sheets.includes(id)) return false;
     // From before a change this browser made: read again whatever the stamp says.
     if (!trustedV1(kept)) return true;
     return toldV1(stamps?.grades) ? kept.stamp !== stamps.grades : returning;
   });
-  const sheets = keptSheets.filter((id) =>
-    sheetsStaleV1(year, id, id === sheetIds[0], stamps, returning),
-  );
   if (!rosters.length && !sheets.length) return undefined;
   const read = await Promise.all([
     readAllV1(year, sheets, { ...SHEETS_V1, together: 1 }),

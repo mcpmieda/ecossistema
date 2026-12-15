@@ -10,6 +10,7 @@ import {
   readStampV1,
   readStampsV1,
 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
 
 // Cenário: o que a Ficha lê fica só na memória da página. Uma leitura pedida de novo espera a que
 // já está a caminho, uma leitura mais nova vence a mais antiga, e nada fica guardado depois que o
@@ -128,4 +129,42 @@ it('keeps the roster the sheets carry, and forgets everything once the server re
   expect((await readRosterV1(2026, 10, true)).state).toBe('not-authorized');
   expect(keptSheetsV1(2026, 10)).toBeUndefined();
   expect(keptRosterV1(2026, 10)).toBeUndefined();
+});
+
+it('keeps the list the sheets brought over an older list that arrives after them', async () => {
+  const roster = (situation: string) => ({
+    contractVersion: 1,
+    state: 'roster',
+    year: 2026,
+    stamp: '3',
+    classGroup: { id: 10, label: '6A', name: '6º ANO A' },
+    students: [{ id: 1, name: 'ALUNO SINTETICO UM', situation }],
+  });
+  const decided = {
+    ...sheets('5'),
+    students: [{ ...sheets('5').students[0]!, situation: 'APROVADO PELO CONSELHO' }],
+  };
+  let late: (response: Response) => void = () => undefined;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_url: string, init?: RequestInit) => {
+      const asked = JSON.parse(String(init?.body)) as { operation?: string };
+      if (asked.operation === 'stamp')
+        return Promise.resolve(
+          Response.json({ contractVersion: 1, state: 'stamp', stamp: '5', grades: '3' }),
+        );
+      // The list read ahead answers late, with the data of before the decision.
+      if (asked.operation === 'roster') return new Promise<Response>((resolve) => (late = resolve));
+      return Promise.resolve(Response.json(decided));
+    }),
+  );
+  await readStampsV1(2026);
+  const ahead = readRosterV1(2026, 10);
+  // A decision of the Conselho in this browser, then the class chosen: its sheets have it.
+  notifyLiveChangeV1('gradebook', { broadcast: false });
+  await readSheetsV1(2026, 10);
+  expect(keptRosterV1(2026, 10)?.students[0]?.situation).toBe('APROVADO PELO CONSELHO');
+  late(Response.json(roster('EM RECUPERAÇÃO')));
+  await ahead;
+  expect(keptRosterV1(2026, 10)?.students[0]?.situation).toBe('APROVADO PELO CONSELHO');
 });
