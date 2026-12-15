@@ -102,4 +102,8 @@ Preferências do Centro no schema `admin_preferences`, do `gradebook_app`, com R
 cada pessoa. `0002` (PR #1610) guarda o cabeçalho dos documentos da escola, uma imagem única
 trocada em Configurações: aplicada em produção em 06/12/2026, com autorização do responsável
 (versão `20261206171115`); conferido que o `gradebook_app` lê e grava, não apaga, e que `anon` e
-`student_portal_app` não leem.
+`student_portal_app` não leem. `0003` (PR #1640) guarda o aviso dos boletins, uma linha da escola (versão
+`20261209160254`). `0004` acrescenta a essa linha a data de referência da Ficha, a mesma para todos
+(pedido do responsável em 15/12/2026): aplicada em produção em 15/12/2026, antes do servidor, com
+autorização do responsável; conferido numa transação desfeita que gravar a data não muda o aviso e
+vice-versa, e que o `gradebook_app` lê e grava a coluna e o `anon` não.
