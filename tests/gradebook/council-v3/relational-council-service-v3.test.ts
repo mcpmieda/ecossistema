@@ -1297,7 +1297,12 @@ describe('student records (Ficha)', () => {
       grades: expect.stringMatching(/^\d+$/u),
     });
     const response = await records(10);
-    expect(response.state === 'ready' && /^\d+$/u.test(response.stamp)).toBe(true);
+    // The sheets carry both, taken before them.
+    expect(response).toMatchObject({
+      state: 'ready',
+      stamp: expect.stringMatching(/^\d+$/u),
+      grades: expect.stringMatching(/^\d+$/u),
+    });
     expect(await service.stamp({ contractVersion: 1, year: 2026 })).toEqual({
       contractVersion: 1,
       state: 'invalid-request',

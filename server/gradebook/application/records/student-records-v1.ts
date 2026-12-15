@@ -478,6 +478,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         state: 'ready',
         year,
         stamp: read.stamps.stamp,
+        grades: read.stamps.grades,
         classGroup: classGroupV1(read.base),
         // The least that passes a term: the year's minimum in proportion to the term's maximum.
         regime: ([1, 2, 3] as const).map((term) => ({

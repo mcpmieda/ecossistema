@@ -86,6 +86,7 @@ const RECORDS: ReadyV1 = {
   state: 'ready',
   year: 2026,
   stamp: '1',
+  grades: '1',
   classGroup: { id: 10, label: '6A', name: '6º ANO A' },
   regime: [
     { maximumMilli: 30000, minimumMilli: 18000 },
@@ -155,7 +156,8 @@ function serverV1({
       });
     const read = sheets.find((item) => item.classGroup.id === asked.classId);
     if (!read) return Response.json({ contractVersion: 1, state: 'not-found' }, { status: 404 });
-    if (asked.operation !== 'roster') return Response.json({ ...read, stamp: stamp() });
+    if (asked.operation !== 'roster')
+      return Response.json({ ...read, stamp: stamp(), grades: grades() });
     return Response.json({
       contractVersion: 1,
       state: 'roster',
@@ -194,6 +196,7 @@ function gateV1() {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   // Each test opens with nothing in the page's memory and no class chosen before.
   forgetStudentRecordsV1();
   window.sessionStorage.clear();
@@ -421,13 +424,19 @@ async function comesBackV1(fetcher: ReturnType<typeof serverV1>, stamps: number)
   });
 }
 
-it('reads only the class on top again when the attendance alone changed', async () => {
+it('reads the class on top again for the attendance alone only once its reading is minutes old', async () => {
   let stamp = '1';
   const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp, grades: () => '1' });
   await everySheetV1(fetcher);
-  // A collector sent the diary: the marks are the same.
+  // A collector sent the diary: the marks are the same, and the sheets were just read.
   stamp = '2';
   await comesBackV1(fetcher, 2);
+  expect(askedV1(fetcher, 'sheets')).toBe(2);
+  // Minutes later, another diary: the class on top alone.
+  const clock = Date.now.bind(Date);
+  vi.spyOn(Date, 'now').mockImplementation(() => clock() + 5 * 60_000);
+  stamp = '3';
+  await comesBackV1(fetcher, 3);
   expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
   expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
   // The lists, which do not read the attendance, are not read again either.
@@ -573,8 +582,9 @@ it('lists the whole school from the rosters and reads only the sheets it shows o
   vi.stubGlobal('print', vi.fn());
   page();
   await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
-  // The other class's roster is read quietly, behind the class on screen.
-  await waitFor(() => expect(askedV1(fetcher, 'roster', 11)).toBe(1));
+  // Nothing of the other class is read until it is asked for.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(askedV1(fetcher, 'roster', 11)).toBe(0);
   fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
   const list = screen.getByRole('complementary', { name: 'Alunos' });
   await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(4));

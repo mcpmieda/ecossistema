@@ -163,6 +163,9 @@ export const studentRecordsResponseSchemaV1 = z.union([
       year,
       /** The stamp taken before this reading: a later one that differs may mean newer data. */
       stamp,
+      /** The gradebook's stamp (`grades`), taken with `stamp`: whether the marks changed since,
+       * apart from the attendance. */
+      grades: stamp,
       // The full name ("6º ANO A") goes on the sheet.
       classGroup,
       /** The most a term is worth and the least that passes it, first to third. */
