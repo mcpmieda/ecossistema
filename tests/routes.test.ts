@@ -267,6 +267,28 @@ describe('administrative session settings', () => {
     expect(session?.exp).toBe(session!.authenticatedAt + 4 * 60 * 60);
   });
 
+  it('keeps a shorter length this session already passed for the next sign-in', async () => {
+    const headers = await sessionHeaders(['ADMINISTRADOR']);
+    headers.set('Origin', testEnv.OFFICIAL_ORIGIN);
+    headers.set('Content-Type', 'application/json');
+    // Five hours into the session, 4 h is chosen.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60 * 60 * 1000);
+    try {
+      const response = await invoke(
+        new Request(`${testEnv.OFFICIAL_ORIGIN}/api/platform/settings/session`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ durationHours: 4 }),
+        }),
+      );
+      expect(response.status).toBe(409);
+      expect(response.headers.get('Set-Cookie')).toContain('__Host-ecossistema_session_policy=');
+      expect(response.headers.get('Set-Cookie')).not.toContain(`${SESSION_COOKIE}=`);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('rejects invalid duration, cross-origin writes and non-administrative access', async () => {
     const invalidHeaders = await sessionHeaders(['ADMINISTRADOR']);
     invalidHeaders.set('Origin', testEnv.OFFICIAL_ORIGIN);
