@@ -72,7 +72,7 @@ const workspaceOf = (
 type Props = { live: CouncilLiveV1; workspace: RelationalCouncilWorkspaceV3 | null };
 type SendV1 = (command: { operation: string }) => Promise<CouncilLiveRoomV1 | null>;
 const liveOf = (room: CouncilLiveRoomV1, send = vi.fn<SendV1>(async () => room)) =>
-  ({ room, send }) as unknown as CouncilLiveV1;
+  ({ room, send, leads: true }) as unknown as CouncilLiveV1;
 
 let onVote: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<RecordedV1>>>;
 let onOpen: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<boolean>>>;
@@ -401,6 +401,24 @@ describe('the student on screen', () => {
     hook.rerender({ live: liveOf({ ...roomOf(4), card: null }, send), ...props });
     await wait(10);
     expect(show(send)).toHaveLength(sent + 1);
+  });
+
+  it('sends nothing while the screen only follows the room, and its student once it leads', async () => {
+    const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
+    const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };
+    const following = (room: CouncilLiveRoomV1) =>
+      ({ room, send, leads: false }) as unknown as CouncilLiveV1;
+    // Opened during the meeting (another computer, a second tab): the phones stay where they are,
+    // an empty room too.
+    const hook = mountStudent({ live: following(onCard(roomOf(1), 7)), ...props });
+    await wait(10_000);
+    hook.rerender({ live: following({ ...roomOf(3), card: null }), ...props });
+    await wait(10);
+    expect(show(send)).toHaveLength(0);
+    // A student chosen on it: its own goes to the phones.
+    hook.rerender({ live: liveOf(onCard(roomOf(4), 7), send), ...props });
+    await wait(10);
+    expect(show(send)).toHaveLength(1);
   });
 
   it('sends the card again until the room has it, the PC offline for a while', async () => {

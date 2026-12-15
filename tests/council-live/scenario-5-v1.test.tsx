@@ -345,15 +345,24 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
 
   it('asks to leave the full screen on ending a meeting found with no class chosen, and keeps the exit while the browser stays in it', async () => {
     // The meeting goes on from another computer (or the class remembered was lost): the Centro
-    // finds the account's room before any class is chosen.
+    // finds the account's room before any class is chosen, and shows the class of the phones.
     await startVote();
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await press(buttonOf('Iniciar com os presentes'));
-    await until(async () => (await serverRoom())?.phase === 'running');
+    await until(async () => (await serverRoom())?.card != null);
+    const before = (await serverRoom())!;
     sessionStorage.clear();
     await reload();
     await until(() => buttonOf('Encerrar votação') !== undefined);
-    expect(host.querySelector('button.class-button[aria-pressed="true"]')).toBeNull();
+    await until(() => host.querySelector('button.class-button[aria-pressed="true"]') !== null);
+    await settle();
+    // Following, it sent nothing: the phones stay on their student.
+    const after = (await serverRoom())!;
+    expect([after.card!.classId, after.card!.studentId, after.revision]).toEqual([
+      before.card!.classId,
+      before.card!.studentId,
+      before.revision,
+    ]);
 
     await press(labelled('Mostrar o QR'));
     await until(() => document.querySelector('.council-live-full') !== null);
