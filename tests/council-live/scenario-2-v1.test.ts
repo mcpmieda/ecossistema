@@ -133,7 +133,7 @@ it('clears a student after and before the result, votes again and records the ne
   const props = () => {
     const student = studentOf(recorded);
     return {
-      live: { room, send } as unknown as CouncilLiveV1,
+      live: { room, send, leads: true } as unknown as CouncilLiveV1,
       workspace: workspaceOf(student),
       student,
       // What the Conselho's reading of the student says (it changes once a result is recorded).

@@ -650,7 +650,10 @@ function CouncilSideV3({
           }))}
           selectedId={state.classId}
           disabled={state.busy.command}
-          onSelect={(id) => void state.selectClass(id)}
+          onSelect={(id) => {
+            live.lead();
+            void state.selectClass(id);
+          }}
         />
       ) : null}
       {workspace ? (
@@ -851,13 +854,10 @@ function CouncilStudentV3({
  * opened, one closed, or one just cleared. Once per reading of the class, so a refused opening is
  * not tried in a loop; the next reading tries again. Not in the lobby: a meeting cancelled there
  * opens nothing. */
-function useMeetingOpensClassV3(
-  state: CouncilStateV3,
-  room: CouncilLiveRoomV1 | null,
-  votable: number,
-) {
+function useMeetingOpensClassV3(state: CouncilStateV3, live: CouncilLiveStateV1, votable: number) {
   const workspace = state.workspace;
-  const meeting = room?.phase === 'running';
+  // A screen that only follows the room shows no class to the phones, so it opens none.
+  const meeting = live.room?.phase === 'running' && live.leads;
   const tried = useRef<RelationalCouncilWorkspaceV3 | null>(null);
   useEffect(() => {
     if (
@@ -872,6 +872,22 @@ function useMeetingOpensClassV3(
     tried.current = workspace;
     void state.openSession({ year: workspace.context.year, classId: workspace.classGroup.id });
   }, [meeting, workspace, state.loading]);
+}
+
+/** A screen that does not lead (see `leads` in use-council-live-v1.ts) shows the class the phones
+ * are on, and in it their student. */
+function useFollowRoomClassV3(state: CouncilStateV3, live: CouncilLiveStateV1) {
+  const card = live.room?.phase === 'running' ? live.room.card : null;
+  const to =
+    !live.leads &&
+    card &&
+    card.year === state.year &&
+    state.classes.some((item) => item.id === card.classId)
+      ? card.classId
+      : null;
+  useEffect(() => {
+    if (to !== null && to !== state.classId) void state.selectClass(to);
+  }, [to, state.classId]);
 }
 
 export function RelationalCouncilPageV3() {
@@ -910,7 +926,8 @@ export function RelationalCouncilPageV3() {
     onVote: state.vote,
     onOpen: (at) => state.openSession(at),
   });
-  useMeetingOpensClassV3(state, room, votable.length);
+  useMeetingOpensClassV3(state, live, votable.length);
+  useFollowRoomClassV3(state, live);
   // The vote ended after going on: its summary, of the classes it went through (or the one open).
   const voted = useVotedClassesV3(room);
   const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
@@ -950,7 +967,11 @@ export function RelationalCouncilPageV3() {
   // left unfinished blinks among the others.
   const choose = (studentId: number) => {
     const to = queue.findIndex((student) => student.id === studentId);
-    if (to >= 0 && to !== position) setSelectedStudentId(studentId);
+    if (to < 0) return;
+    // The student on screen chosen again goes back to the phones (another screen showed its own).
+    if (to === position && live.leads) ballot.take();
+    live.lead();
+    if (to !== position) setSelectedStudentId(studentId);
   };
   const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
   useEffect(() => {
