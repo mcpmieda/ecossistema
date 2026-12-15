@@ -118,7 +118,8 @@ function useChoiceV1(year: number | null, classes: ClassesV1) {
 }
 
 /** Reads what the memory does not have of the classes given, a few at a time; gives the failure of
- * the reading, its own (asking for other sheets does not take the rosters' away). */
+ * the reading, its own (asking for other sheets does not take the rosters' away). A class kept
+ * meanwhile (a reading on its way when this one began) is not read again in its turn. */
 function useMissingReadsV1(
   year: number | null,
   classIds: readonly number[],
@@ -134,6 +135,7 @@ function useMissingReadsV1(
       lackingV1(year, classIds, kind),
       kind.together,
       async (id) => {
+        if (kind.kept(year, id)) return;
         const state = await stateOfV1(kind.read(year, id));
         if (!stopped && state !== kind.done) setFailure(state as StudentRecordsFailureV1);
       },
@@ -229,6 +231,8 @@ function useOtherRostersV1(on: boolean, year: number | null, others: readonly nu
       lackingV1(year, others, ROSTERS_V1),
       ROSTERS_TOGETHER_V1,
       async (id) => {
+        // Brought meanwhile by its class's sheets: not read again in its turn.
+        if (keptRosterV1(year, id)) return;
         const state = await stateOfV1(readRosterV1(year, id));
         if (!stopped && state !== 'roster') setMissed((count) => count + 1);
       },
