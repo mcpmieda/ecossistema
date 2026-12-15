@@ -138,6 +138,28 @@ it('records nothing before the result is shown, then the result once, and tries 
   expect(onVote).toHaveBeenCalledTimes(2);
 });
 
+it('asks before the tab closes while a result shown is on its way to the Conselho', async () => {
+  let recorded: (outcome: RecordedV1) => void = () => undefined;
+  onVote.mockImplementation(() => new Promise<RecordedV1>((resolve) => (recorded = resolve)));
+  const closing = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const hook = mount({ live: liveOf(roomOf(1)), workspace: null });
+  expect(closing()).toBe(false);
+  hook.rerender({ live: liveOf(shown(2, 4, 1)), workspace: null });
+  await wait(10);
+  expect(onVote).toHaveBeenCalledTimes(1);
+  expect(closing()).toBe(true);
+  // Failed on its way: it waits to be tried again, and the tab still asks.
+  await act(async () => recorded('retry'));
+  expect(closing()).toBe(true);
+  await wait(3_000);
+  await act(async () => recorded('done'));
+  expect(closing()).toBe(false);
+});
+
 it('opens the class once for a write refused, tries it once more, and then never again by itself', async () => {
   onVote.mockResolvedValue('refused');
   const hook = mount({ live: liveOf(shown(1, 3, 0)), workspace: null });
@@ -363,6 +385,22 @@ describe('the student on screen', () => {
     hook.rerender({ live, workspace: workspaceOf('open'), votes: { approve: 3, reject: 1 } });
     await wait(10);
     expect(show(send).at(-1)?.counted).toEqual({ approve: 0, reject: 0 });
+  });
+
+  it('leaves the phones on the student another screen showed, and fills a room without one', async () => {
+    const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
+    const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };
+    const hook = mountStudent({ live: liveOf(onCard(roomOf(1), 9), send), ...props });
+    await wait(10);
+    const sent = show(send).length;
+    // A second tab, or another coordinator, shows its own student: taking it back would switch the
+    // phones between the two without end.
+    hook.rerender({ live: liveOf(onCard(roomOf(3), 7), send), ...props });
+    await wait(10_000);
+    expect(show(send)).toHaveLength(sent);
+    hook.rerender({ live: liveOf({ ...roomOf(4), card: null }, send), ...props });
+    await wait(10);
+    expect(show(send)).toHaveLength(sent + 1);
   });
 
   it('sends the card again until the room has it, the PC offline for a while', async () => {
