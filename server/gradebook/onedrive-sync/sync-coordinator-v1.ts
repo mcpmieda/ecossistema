@@ -1317,6 +1317,16 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     return settlement.file;
   }
 
+  /**
+   * A student held by a name may be a result the phone's Excel saved wrong, not a wrong student: the
+   * workbook's links are checked once, and the write that puts them right is read again (BN-DEC-096).
+   */
+  private verifyHeldNames(id: string, result: ReadResultV1, now: number): void {
+    const links = result.heldStudents ? this.linkFile(id) : null;
+    if (!links || result.readHash === null || result.readHash === links.ownHash) return;
+    this.saveLinkFile(requestLinkRefreshV1(links, null, now, LINK_DESTINATION_SETTLE_MS_V1));
+  }
+
   private async finish(id: string, lease: string, result: ReadResultV1): Promise<void> {
     const file = this.file(id);
     if (!file) return;
@@ -1324,6 +1334,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     const finished = finishReadingV1(file, lease, result, now);
     if (!finished) return;
     this.saveFile(this.settled(finished, result, now));
+    this.verifyHeldNames(id, result, now);
     const parallel = this.parallel();
     const nextParallel = nextParallelV1(parallel, result);
     if (nextParallel.limit !== parallel.limit || nextParallel.clean !== parallel.clean)

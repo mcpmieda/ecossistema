@@ -43,7 +43,8 @@ import {
  * - before trusting the engine with the new values, it recalculates the same cells with the old
  *   link values and compares with what Excel saved: a cell that does not match (and everything that
  *   depends on it) is left as it is;
- * - Excel still recalculates everything when the file is opened (the flag stays on).
+ * - what is left as it is makes Excel recalculate everything when the file is opened; a workbook
+ *   recalculated whole is not marked (BN-DEC-096: that recalculation went wrong on an iPhone).
  */
 
 /** The link copies of a workbook, before and after the refresh, by link part. */
@@ -475,6 +476,30 @@ function dependenciesV1(
   }
   visitTokensV1({ unit, model, links, store, seenNames: new Set() }, tokens, false);
   unit.endPrecedent = store.size;
+}
+
+/**
+ * A formula that only repeats a link cell (=[1]Folha!A1) and was saved with another value (an Excel
+ * that calculated it wrong, BN-DEC-096): the saved value becomes the old link value. The cell then
+ * counts as changed, its readers are still proved against what was saved, and all of them get the
+ * link copy's value.
+ */
+function adoptSavedRepeatsV1(
+  model: WorkbookModelV1,
+  units: readonly UnitV1[],
+  before: Map<string, LinkIndexV1>,
+): void {
+  for (const unit of units) {
+    const read = unit.externalReads?.[0];
+    if (!read || unit.externalReads?.length !== 1 || isArrayUnitV1(unit)) continue;
+    const { area } = read;
+    if (area.r1 !== area.r2 || area.c1 !== area.c2 || unitTokensV1(model, unit).length !== 1)
+      continue;
+    const cells = before.get(read.part)?.bySheet.get(read.sheet.toLocaleUpperCase('pt-BR'));
+    const key = cellKeyV1(area.r1, area.c1);
+    const saved = unit.cells[0]!.value;
+    if (cells && !sameScalarV1(saved, cells.get(key) ?? 0)) cells.set(key, saved);
+  }
 }
 
 /* ---------------------------------------------------------------- dependency index */
@@ -1023,6 +1048,7 @@ export async function recalculateLinkedCellsV1(input: {
   const linksAfter = linkIndexV1(input.after);
   const store = new PrecedentsV1();
   for (const unit of units) dependenciesV1(unit, model, linksAfter, store);
+  adoptSavedRepeatsV1(model, units, linksBefore);
 
   // The chain starts at the units that read a changed link cell. A formula that could not be read
   // (what it reads is unknown) and one left as it is by an earlier write start it too: they stay

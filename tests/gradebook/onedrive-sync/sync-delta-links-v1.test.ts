@@ -8,7 +8,11 @@ import {
   newLinkFileV1,
   type LinkFileV1,
 } from '../../../server/gradebook/onedrive-sync/links/link-rules-v1';
-import type { SyncFileV1 } from '../../../server/gradebook/onedrive-sync/sync-rules-v1';
+import {
+  newSyncFileV1,
+  type ReadResultV1,
+  type SyncFileV1,
+} from '../../../server/gradebook/onedrive-sync/sync-rules-v1';
 
 vi.mock('cloudflare:workers', () => ({ DurableObject: class {} }));
 const graph = vi.hoisted(() => ({
@@ -55,7 +59,10 @@ const banco = (extra: Partial<LinkFileV1> = {}): LinkFileV1 => ({
   ...extra,
 });
 
-type CoordinatorV1 = { deltaCheck(now: number): Promise<void> };
+type CoordinatorV1 = {
+  deltaCheck(now: number): Promise<void>;
+  finish(id: string, lease: string, result: ReadResultV1): Promise<void>;
+};
 
 function coordinatorV1(
   options: { links?: LinkFileV1[]; linksEnabled?: boolean; ownersSeeded?: boolean } = {},
@@ -105,7 +112,7 @@ function coordinatorV1(
     saveLinkFile: (file: LinkFileV1) => links.set(file.id, file),
     event: (kind: string, detail: Record<string, unknown> = {}) => events.push({ kind, detail }),
   });
-  return { coordinator: self as unknown as CoordinatorV1, read, links, events };
+  return { coordinator: self as unknown as CoordinatorV1, read, files, links, events };
 }
 
 beforeEach(() => {
@@ -155,6 +162,42 @@ describe('a saved link source opens the 10 s poll (#1541, 2)', () => {
     const off = coordinatorV1({ linksEnabled: false });
     await off.coordinator.deltaCheck(now);
     expect(off.read('editPollUntil')).toBeUndefined();
+  });
+});
+
+describe('a student held by the name (BN-DEC-096)', () => {
+  const held = async (result: Partial<ReadResultV1>, ownHash: string | null = null) => {
+    const { coordinator, files, links } = coordinatorV1({ links: [banco({ ownHash })] });
+    files.set('banco', {
+      ...newSyncFileV1({
+        id: 'banco',
+        name: 'BANCO SINTETICO.xlsb',
+        size: 10,
+        modifiedAt: '2026-11-16T12:59:00Z',
+        hash: 'b2',
+        deleted: false,
+      }),
+      state: 'reading',
+      lease: 'lease',
+    });
+    await coordinator.finish('banco', 'lease', {
+      outcome: 'applied',
+      code: null,
+      readHash: 'b2',
+      readMs: 1,
+      savedToWrittenMs: null,
+      ...result,
+    });
+    return links.get('banco');
+  };
+
+  it('asks for one check of every link of that workbook', async () => {
+    expect(await held({ heldStudents: 2 })).toMatchObject({ state: 'pending', changed: null });
+  });
+
+  it('not without a held student, nor again for the version the check itself wrote', async () => {
+    expect(await held({ heldStudents: 0 })).toMatchObject({ state: 'idle', changed: [] });
+    expect(await held({ heldStudents: 2 }, 'b2')).toMatchObject({ state: 'idle', changed: [] });
   });
 });
 

@@ -1888,3 +1888,35 @@ fora das contas.
 **Contrato alterado (BN-DEC-051):** a entrada interna `academic-presentation-v1` ganha `special`
 (opcional); a entrada do motor de recuperação ganha `special` (opcional). Nenhuma resposta HTTP muda
 de forma. Sem migration.
+
+## BN-DEC-096 - Planilha salva errada pelo Excel do celular: sem recálculo geral e com conserto automático
+
+**Data:** 15/12/2026. **Origem:** dois avisos "Aluno trocado" na Auditoria e o pedido do responsável:
+"investigue a causa exata e como podemos corrigir esse erro pelos nossos sistemas automatizados, na
+planilha".
+
+**Causa.** Depois de atualizar um vínculo, o Worker marcava a planilha com "recalcular tudo ao
+abrir", mesmo já tendo recalculado as células. A planilha foi aberta no Excel do iPhone com essa
+marca e o recálculo geral do aparelho gravou 93 resultados errados (nenhuma nota):
+- dois nomes: células que só repetem o vínculo ficaram com o nome de outro aluno, com a fórmula e a
+  cópia do vínculo certas. É uma falha interna do Excel do iPhone nesse recálculo; não se repete
+  sempre (na gravação anterior nas mesmas condições, em 24/11/2026, os nomes saíram certos);
+- os contadores da CONFIGURAÇÃO e das guias VG: o critério está escrito com vírgula dentro do texto
+  (`">=0,05"`, `">0,01"`) e vale zero num aparelho com ponto decimal. Reproduzido no Excel do
+  computador com ponto decimal, com os mesmos números. Sem a marca, só o contador da turma editada
+  no celular sai errado.
+
+**Decisão** (altera a BN-DEC-047 e a BN-DEC-048 nestes pontos):
+- A marca "recalcular tudo ao abrir" só é gravada quando alguma fórmula ficou para o Excel (recálculo
+  não feito, bloqueado ou parcial). Nas 18 planilhas dos professores, mudança de nome, de situação ou
+  de nota de simulado é recalculada inteira, sem nada deixado de lado.
+- Uma célula que só repete o vínculo e foi salva com outro valor é corrigida pela cópia do vínculo
+  que está no próprio arquivo, com as que dependem dela provadas como antes. É conferido às 03:00 e
+  logo depois de uma leitura que reteve aluno pelo nome; a planilha corrigida é lida de novo e o
+  aviso sai da Auditoria sozinho. Aluno realmente trocado pelo professor continua retido.
+- Nenhum outro resultado salvo é trocado pelo do motor: continua valendo o que o Excel gravou.
+
+**Não incluído:** os contadores com vírgula no texto são fórmulas das planilhas; trocá-las
+(`">"&0,01`, que vale com vírgula ou ponto) depende do responsável.
+
+**Contrato:** nenhum alterado. Sem migration.

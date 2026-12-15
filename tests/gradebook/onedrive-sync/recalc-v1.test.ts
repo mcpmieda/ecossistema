@@ -70,7 +70,7 @@ const TURMA = 'xl/worksheets/sheet1.bin';
 const ROW_HEADER = 0x00;
 const FORMULA_NUMBER = 0x09;
 
-async function refresh(bytes: Uint8Array, recalculate: boolean) {
+async function refresh(bytes: Uint8Array, recalculate: boolean, verify = false) {
   const xlsx = await loadRealSheetJsV1();
   return refreshDestinationLinksV1({
     bytes,
@@ -78,6 +78,7 @@ async function refresh(bytes: Uint8Array, recalculate: boolean) {
     loadSource: async (_candidates, sheets) =>
       readSourceValuesV1(xlsx, RECALC_ORIGEM_V1.slice().buffer, sheets),
     recalculate,
+    verify,
   });
 }
 
@@ -136,6 +137,37 @@ const numberFormula =
     out.set(rgce, head + 4);
     return out;
   };
+
+const utf16 = (text: string) =>
+  Uint8Array.from(
+    [...text].flatMap((char) => [char.charCodeAt(0) & 0xff, char.charCodeAt(0) >> 8]),
+  );
+
+/** A text formula record (BrtFmlaString) saved with another text and, if given, another formula. */
+const savedText =
+  (text: string, rgce?: Uint8Array) =>
+  (data: Uint8Array): Uint8Array => {
+    const end = 12 + new DataView(data.buffer, data.byteOffset).getUint32(8, true) * 2;
+    const flags = data.subarray(end, end + 2);
+    const formula = rgce
+      ? Uint8Array.from([rgce.length, 0, 0, 0, ...rgce, 0, 0, 0, 0])
+      : data.subarray(end + 2);
+    return Uint8Array.from([
+      ...data.subarray(0, 8),
+      ...[text.length, 0, 0, 0],
+      ...utf16(text),
+      ...flags,
+      ...formula,
+    ]);
+  };
+
+/** BrtCalcProp: the engine that calculated last (0: none) and "recalculate everything on open". */
+async function calcProp(bytes: Uint8Array) {
+  const workbook = (await readZipEntryV1(readZipPackageV1(bytes), 'xl/workbook.bin'))!;
+  const { data } = readBiff12RecordsV1(workbook).find((record) => record.type === 0x9d)!;
+  const recalcId = new DataView(data.buffer, data.byteOffset).getUint32(0, true);
+  return { recalcId, onOpen: (data[24]! & 1) === 1 };
+}
 
 /** The link copies as they are in the workbook (before = after: nothing changed). */
 async function cachesOf(bytes: Uint8Array): Promise<LinkCachesV1> {
@@ -207,12 +239,48 @@ describe('recalculation of what depends on the links (#1541)', () => {
     }
     // The spilled cells of the dynamic array follow too (Resumo!C1# = Turma!D1:D6*2).
     expect(after.get('Resumo!C4')).toBe(15);
-    // Excel is still asked to recalculate everything when the file is opened.
-    const pkg = readZipPackageV1(result.bytes!);
-    const calc = readBiff12RecordsV1((await readZipEntryV1(pkg, 'xl/workbook.bin'))!).find(
-      (record) => record.type === 0x9d,
-    )!.data;
-    expect(calc[24]! & 1).toBe(1);
+    // The TEXT formula is left for Excel: it recalculates everything when the file is opened.
+    expect(await calcProp(result.bytes!)).toEqual({ recalcId: 0, onOpen: true });
+  });
+
+  it('recalculated whole: Excel is not asked to recalculate when the file is opened', async () => {
+    // Turma!K1, the TEXT formula, becomes ="9,5": nothing is left aside.
+    const text = Uint8Array.from([0x17, 3, 0, ...utf16('9,5')]);
+    const whole = await editFormulaCell(RECALC_DESTINO_V1, TURMA, 0, 10, savedText('9,5', text));
+    const result = await refresh(whole, true);
+    expect(result.recalc).toMatchObject({ blocked: null, skipped: 0, mismatches: 0 });
+    expect(result.recalc!.writtenCells).toBeGreaterThan(30);
+    expect(await calcProp(result.bytes!)).toEqual(await calcProp(whole));
+    expect((await calcProp(whole)).onOpen).toBe(false);
+    // The same update without the recalculation still leaves it to Excel.
+    const linkOnly = await refresh(whole, false);
+    expect(await calcProp(linkOnly.bytes!)).toEqual({ recalcId: 0, onOpen: true });
+  });
+
+  it('a name saved wrong by the phone is put right from the link copy in the file', async () => {
+    const updated = (await refresh(RECALC_DESTINO_V1, true)).bytes!;
+    // Turma!A2 only repeats the link (Bruno) and G2 is A2&" - "&D2; C1 is wrong on its own.
+    const name = await editFormulaCell(updated, TURMA, 1, 0, savedText('Duda'));
+    const readers = await editFormulaCell(name, TURMA, 1, 6, savedText('Duda - 8,5'));
+    const wrong = await editFormulaCell(readers, TURMA, 0, 2, (data) => {
+      const copy = data.slice();
+      new DataView(copy.buffer).setFloat64(8, 99, true);
+      return copy;
+    });
+    // The links did not change: only a check of the saved results sees it.
+    expect((await refresh(wrong, true)).outcome).toBe('unchanged');
+    const result = await refresh(wrong, true, true);
+    expect(result).toMatchObject({ outcome: 'changed', changedCells: 0, pending: null });
+    expect(result.recalc).toMatchObject({ writtenCells: 2, blocked: null });
+    const after = await valuesOf(result.bytes!);
+    const expected = await valuesOf(updated);
+    for (const [cell, value] of expected) {
+      if (cell !== 'Turma!C1') expect(after.get(cell), cell).toBe(value);
+    }
+    // A result that is not a repeated link is not trusted to the engine: it stays as saved.
+    expect(after.get('Turma!C1')).toBe(99);
+    expect(await calcProp(result.bytes!)).toEqual(await calcProp(wrong));
+    expect((await refresh(result.bytes!, true, true)).outcome).toBe('unchanged');
   });
 
   it('a try without recalculation (after one that did not finish): only the link copy changes', async () => {
