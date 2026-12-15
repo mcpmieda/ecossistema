@@ -541,10 +541,11 @@
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
-/* A recovery still to come: an empty chip in the yellow of "Em recuperação". */
+/* A recovery still to come: an empty chip as strong a yellow as "Em recuperação" looks with its
+   letters. */
 :is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
   .performance-grade[data-pending] {
-  background: color-mix(in oklab, var(--warning) 15%, transparent);
+  background: color-mix(in oklab, var(--warning) 22%, transparent);
 }
 
 /* The column under the pointer, in the same tone the row gets. */
@@ -767,10 +768,10 @@
   flex: 0 1 auto;
 }
 
-/* The year's result in a chip as wide as "Reprovado pelo regimento" (137px in Geist, measured),
-   on every screen: a longer one slides inside it. */
+/* The year's result in a chip as wide as the longest one, "Reprovado por não comparecimento"
+   (183px in Geist, measured), on every screen: every result stands still. */
 .performance-grid .performance-status-chip--year {
-  width: 8.75rem;
+  width: 11.75rem;
 }
 
 .performance-matrix-filters {

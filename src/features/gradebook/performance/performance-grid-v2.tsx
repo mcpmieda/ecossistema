@@ -223,13 +223,13 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
 }) {
   const academicYear = useContext(PerformanceGridYearV2);
   const barTop = useContext(PerformanceGridBarV2);
-  // The year's result is longer than a status: its chip takes "Reprovado pelo regimento" whole,
-  // and beside it the name keeps its room on a phone, where the table is as wide as these columns.
+  // The year's result is longer than a status: its chip takes the longest one whole, and beside it
+  // the name keeps its room on a phone, where the table is as wide as these columns.
   const annual = rows.some((row) => row.annual);
   const headers = useMemo(
     () => [
       { id: 'number', label: 'Nº', width: 28 },
-      { id: 'status', label: 'Situação', width: annual ? 144 : 72 },
+      { id: 'status', label: 'Situação', width: annual ? 192 : 72 },
       { id: 'student', label: 'Aluno', width: annual ? 232 : 192 },
       ...columns.map((column) => ({
         id: `value-${column.key}`,
