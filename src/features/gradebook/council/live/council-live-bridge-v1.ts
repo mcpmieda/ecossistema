@@ -104,6 +104,8 @@ export function useLiveCouncilBridgeV1({
   const held = useRef(new Set<string>());
   const pending = useRef(new Map<string, PendingV1>());
   const tries = useRef(new Map<string, number>());
+  /** Writes sent and not answered yet. */
+  const sending = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The page went: nothing is tried again. */
   const left = useRef(false);
@@ -197,8 +199,12 @@ export function useLiveCouncilBridgeV1({
       const count = `${entry.votes.approve}:${entry.votes.reject}`;
       const current = () =>
         !pending.current.has(key) && !held.current.has(key) && written.current.get(key) === count;
+      sending.current += 1;
       void latest.current
         .onVote(entry.studentId, entry.votes.approve, entry.votes.reject, entry.at)
+        .finally(() => {
+          sending.current -= 1;
+        })
         .then(async (outcome) => {
           const tried = (tries.current.get(key) ?? 0) + 1;
           if (outcome === 'done') return tries.current.delete(key);
@@ -221,11 +227,19 @@ export function useLiveCouncilBridgeV1({
         });
     }
   }
-  // Whatever waits is sent when the page goes (and tried again while the tab is open).
+  // Whatever waits is sent when the page goes (and tried again while the tab is open). Closing the
+  // tab while a result shown has not reached the Conselho asks first (the browser's own question).
+  // shortcut: asks only while the Conselho is on screen; a write still waiting after the page went
+  // is lost if the tab closes. Keep the question for the tab if that is ever seen.
   useEffect(() => {
     // Mounted again (React's development check mounts twice): recording goes on.
     left.current = false;
+    const unsaved = (event: BeforeUnloadEvent) => {
+      if (sending.current || pending.current.size) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', unsaved);
     return () => {
+      window.removeEventListener('beforeunload', unsaved);
       left.current = true;
       flush();
     };
@@ -487,14 +501,12 @@ export function useLiveCouncilBridgeV1({
     };
     // The key holds all the effect reads of the student and class on screen.
   }, [key]);
-  // The room without the student on screen (the PC back online, a room restored) gets it again.
-  const card = room?.card;
-  const onCard =
-    !student ||
-    !workspace ||
-    (!!card && card.year === year && card.classId === classId && card.studentId === student.id);
+  // A room without a student (made again, restored) gets the one on screen again. A student
+  // another screen showed stays: the last one shown is the phones', and two screens taking it back
+  // would switch the phones between their students without end.
+  const empty = !room?.card;
   useEffect(() => {
-    if (running && !onCard) resend.current?.();
+    if (running && empty) resend.current?.();
   }, [room, live.connected]);
 
   return { unknown, dropUnknown, hold, release, clear, settle, reveal, outcomes, touched };
