@@ -1846,10 +1846,11 @@ resultados e da janela do aluno no celular.
   "Não se aplica", "Recuperação pendente") fica só para leitores de tela. Assim a lista da
   Recuperação tem as linhas e a coluna do aluno do Regular (antes, a coluna Aluno caía de 239 px
   para 116 px no celular e o nome quebrava em até cinco linhas).
-- A coluna Situação tem a largura fixa de "Reprovado pelo regimento" (140 px na fonte Geist) em
-  todas as telas, no Regular e na Recuperação: ele cabe parado. Resultados mais compridos
-  ("Reprovado por não comparecimento", "Reprovado pelo conselho anterior") continuam deslizando
-  dentro do chip. No celular a coluna do aluno mantém a largura que tinha.
+- A coluna Situação tem a largura fixa do resultado mais comprido, "Reprovado por não
+  comparecimento" (188 px na fonte Geist), em todas as telas, no Regular e na Recuperação: todo
+  resultado cabe parado. No celular a coluna do aluno mantém a largura que tinha. O chip amarelo
+  vazio tem um amarelo um pouco mais forte que o fundo de "Em recuperação" (22% contra 15%), para
+  ter a mesma força que aquele chip tem com as letras (pedido do mesmo dia).
 - Na janela do aluno, embaixo das notas do ano, uma tabela de recuperação com as mesmas colunas
   (trimestres e total depois da recuperação): chip amarelo quando se aplica e falta a nota, em
   branco no trimestre em que não se aplica. Disciplina sem nenhuma recuperação não é listada; sem
