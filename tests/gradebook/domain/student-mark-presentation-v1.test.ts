@@ -11,6 +11,14 @@ describe('single BN presentation rule', () => {
   it.each(PRESENTATION_CASES_V1)('$name', ({ input, expected }) => {
     expect(resolveStudentMarkPresentationV1(input)).toBe(expected);
   });
+  it('reads every classified grade of a special student at or above the minimum, a zero too', () => {
+    const special = { maximumMilli: 30_000, minimumApprovalMilli: 60_000, special: true };
+    expect(resolveStudentMarkPresentationV1({ ...special, valueMilli: 0 })).toBe(true);
+    expect(resolveStudentMarkPresentationV1({ ...special, valueMilli: null })).toBeNull();
+    expect(resolveStudentMarkPresentationV1({ ...special, valueMilli: 0, special: false })).toBe(
+      false,
+    );
+  });
   it('shares the exact minimum comparison with the Desempenho read models', () => {
     // 60% of 30 points is 18: exactly at the minimum counts, one thousandth below does not.
     expect(meetsAnnualMinimumMilliV1(18_000, 30_000, 60_000)).toBe(true);

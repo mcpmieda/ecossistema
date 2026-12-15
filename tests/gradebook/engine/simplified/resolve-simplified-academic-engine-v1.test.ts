@@ -236,6 +236,22 @@ describe('reprovado pelo regimento', () => {
     expect(outcome.classification).toBe('failed-repeat');
   });
 
+  it('gives a special student no recovery, even with every term at zero', () => {
+    const outcome = resolveSimplifiedComponentRecoveryV1({
+      terms: [completeTerm(1, 0), completeTerm(2, 0), completeTerm(3, 0)],
+      recovery: { 1: null, 2: 'RR', 3: null },
+      minimumApprovalMilli: 60_000,
+      special: true,
+    });
+    expect(outcome.recoveryRequired).toBe(false);
+    expect([1, 2, 3].map((term) => outcome.recoveryTerms[term as 1 | 2 | 3].applicable)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(outcome.classification).toBe('approved-direct');
+  });
+
   it('takes "R/R" typed in the sheet as text only: a recovery still to come, failing nobody', () => {
     const typed = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],

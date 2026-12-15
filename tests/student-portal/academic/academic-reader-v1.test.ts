@@ -319,12 +319,29 @@ describe('official academic snapshot and self allowlist', () => {
     });
     expect(assisted?.profile).not.toHaveProperty('annualSituation');
     expect(assisted?.subjects.some((subject) => subject.annualSituation !== undefined)).toBe(false);
+    // A regular student with these grades has recoveries to take, some marks below the minimum.
+    await pg.exec('UPDATE gradebook.vinculo SET situacao=NULL WHERE aluno_id=910001');
+    const regular = await readOfficialV1(sql, link, revision);
+    const periodsOf = (student: typeof regular) =>
+      student!.subjects.flatMap((subject) => subject.periods);
+    const meets = (student: typeof regular) =>
+      new Set(
+        periodsOf(student)
+          .flatMap((period) => [period.final, ...(period.partials ?? []).map((item) => item.mark)])
+          .flatMap((item) => (item.kind === 'score' ? [item.meetsMinimum] : [])),
+      );
+    expect(periodsOf(regular).some((period) => period.period.startsWith('REC'))).toBe(true);
+    expect(meets(regular).has(false)).toBe(true);
     await pg.exec('UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=910001');
-    expect((await readOfficialV1(sql, link, revision))?.profile).toMatchObject({
+    const special = await readOfficialV1(sql, link, revision);
+    expect(special?.profile).toMatchObject({
       result: 'approved',
       academicState: 'special',
       annualSituation: 'approved-special',
     });
+    // BN-DEC-095: no recovery, and every grade at or above the minimum, as in the Banco.
+    expect(periodsOf(special).some((period) => period.period.startsWith('REC'))).toBe(false);
+    expect([...meets(special)]).toEqual([true]);
   });
 
   it('uses instrument-wide activity evidence without returning another student mark or inventing a maximum', async () => {

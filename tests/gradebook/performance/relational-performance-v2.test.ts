@@ -338,6 +338,47 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     if (plain.state !== 'ready' || plain.operation !== 'student-detail') throw new Error('ready');
     expect(plain.trajectory.every((offer) => offer.detail === undefined)).toBe(true);
   });
+  it('gives a special student every grade in blue and no recovery (BN-DEC-095)', async () => {
+    const request: PerformanceRequestV2 = {
+      transportVersion: 2,
+      operation: 'student-detail',
+      year: 2026,
+      classId: 10,
+      period: 'annual',
+      mode: 'regular',
+      studentId: 3,
+      recovery: true,
+    };
+    const read = async () => {
+      const result = await service().execute(request);
+      if (result.state !== 'ready' || result.operation !== 'student-detail')
+        throw new Error('ready');
+      const marks = result.trajectory.flatMap((offer) => offer.terms).concat(result.row.cells);
+      return {
+        result,
+        levels: new Set(marks.filter((cell) => cell.valueMilli !== null).map((cell) => cell.level)),
+        recovery: result.trajectory.flatMap((offer) => [
+          ...offer.recovery!.terms,
+          offer.recovery!.total,
+        ]),
+      };
+    };
+    // Low grades in the class: below the minimum, with recoveries to take.
+    const regular = await read();
+    expect(regular.levels.has('below')).toBe(true);
+    expect(regular.recovery.some((cell) => cell.recoveryApplicable === true)).toBe(true);
+    await pg.exec('UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=3');
+    try {
+      const special = await read();
+      expect([...special.levels]).toEqual(['at-or-above']);
+      expect(new Set(special.recovery.map((cell) => cell.state))).toEqual(
+        new Set(['not-applicable']),
+      );
+      expect(special.result.row.calculatedAnnual?.label).toBe('APROVADO');
+    } finally {
+      await pg.exec('UPDATE gradebook.vinculo SET situacao=NULL WHERE aluno_id=3');
+    }
+  });
   it('gives each component its recovery by trimester and its total after it when asked', async () => {
     const request: PerformanceRequestV2 = {
       transportVersion: 2,

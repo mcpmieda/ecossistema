@@ -18,7 +18,7 @@ export function meetsAnnualMinimumMilliV1(
 
 /** Presentation only: no rounding, clamping or changes to academic facts/REC/outcomes. */
 export const resolveStudentMarkPresentationV1: ResolveStudentMarkPresentationV1 = (input) => {
-  const { valueMilli, maximumMilli, minimumApprovalMilli } =
+  const { valueMilli, maximumMilli, minimumApprovalMilli, special } =
     academicPresentationInputSchemaV1.parse(input);
   if (
     valueMilli === null ||
@@ -27,5 +27,7 @@ export const resolveStudentMarkPresentationV1: ResolveStudentMarkPresentationV1 
     minimumApprovalMilli === null
   )
     return null;
-  return meetsAnnualMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli);
+  return (
+    special === true || meetsAnnualMinimumMilliV1(valueMilli, maximumMilli, minimumApprovalMilli)
+  );
 };

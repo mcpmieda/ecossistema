@@ -24,6 +24,7 @@ import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
   gradesDecideYearV1,
+  specialStudentV1,
   resolveSimplifiedRegimentV1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
@@ -111,6 +112,7 @@ function mark(
   value: number | null,
   maximumMilli: number | null,
   minimumApprovalMilli: number,
+  special = false,
 ): Mark {
   return value === null
     ? { kind: 'absent' }
@@ -122,6 +124,7 @@ function mark(
           valueMilli: value,
           maximumMilli,
           minimumApprovalMilli,
+          special,
         }),
       };
 }
@@ -288,6 +291,9 @@ export class AcademicStudentReaderPostgresV1 {
       limit: milli.parse(row.regiment_limit ?? 0),
       ready: row.regiment_ready === true && gradesDecideYearV1(status),
     };
+    // A special student takes no recovery and has every grade at or above the minimum, as in the
+    // Banco (BN-DEC-095).
+    const special = specialStudentV1(status);
     // Edições preparadas antes da 0048 não trazem o campo: a regra fica desligada para elas.
     const previousCouncilApproval = row.previous_council === true;
     const { decision, missingRecovery } = councilRecordV1(
@@ -331,6 +337,7 @@ export class AcademicStudentReaderPostgresV1 {
         recovery: { 1: recoveryValue(1), 2: recoveryValue(2), 3: recoveryValue(3) },
         missingRecovery,
         regiment: failsRegiment,
+        special,
       });
     };
     const regimentOutcome = resolveSimplifiedRegimentV1(
@@ -347,6 +354,7 @@ export class AcademicStudentReaderPostgresV1 {
             offer.closure?.[`am${term}`] ?? null,
             SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
             minimum,
+            special,
           ),
           partials: offer.instruments
             .filter(
@@ -363,6 +371,7 @@ export class AcademicStudentReaderPostgresV1 {
                 item.value,
                 item.slot === 3 ? terms[term - 1]!.quantitativeMaximumMilli : item.maximum,
                 minimum,
+                special,
               ),
               ...(item.observed && item.value === null ? { notDone: true as const } : {}),
               ...(item.slot === 3 ? { parallel: true as const } : {}),

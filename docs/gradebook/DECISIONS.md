@@ -1863,3 +1863,28 @@ a marca `recovery: true`, e cada componente da resposta traz `recovery` (`terms`
 e `total` do ano) só para quem a pede: uma página aberta antes da publicação continua lendo o
 detalhe. Os valores vêm do mesmo núcleo da Matriz (`performanceCellV2` em modo recuperação); a tela
 não calcula nada. Sem migration.
+
+## BN-DEC-095 - Aluno especial: notas em azul, sem recuperação e fora do Conselho
+
+**Data:** 15/12/2026. **Origem:** pedido do responsável em 15/12/2026, com foto da janela de um
+aluno especial no Desempenho (notas zero em vermelho e todas as recuperações pendentes): "Se o aluno
+vier como especial da relação, ele não fica com nota vermelha e sim azul, mesmo sendo zero. E não
+fica com recuperações nem vai para o Conselho de classe."
+
+**Decisão.** O aluno com a situação "Especial" na Relação (situação 1) é aprovado pela situação,
+como já era o resultado do ano ("APROVADO"):
+- toda nota dele aparece no mínimo ou acima (azul), também o zero;
+- nenhuma recuperação se aplica a ele, nem um "R/R" digitado na planilha: as recuperações ficam em
+  branco e a disciplina dele é aprovada direto;
+- o Conselho não delibera sobre ele (já era assim: o código `status` não entra em "A deliberar" nem
+  em "Para conhecimento").
+
+Uma regra, um núcleo: `specialStudentV1` no motor, que o leva a `resolveSimplifiedComponentRecoveryV1`
+(sem recuperação) e a `resolveStudentMarkPresentationV1` (nota no mínimo ou acima). A leitura do
+Banco (Desempenho, Ficha, Boletim, Conselho) e o leitor do Portal usam as duas; o Portal mostra a
+mudança na próxima publicação. As lentes e as estatísticas do Desempenho já deixavam o aluno especial
+fora das contas.
+
+**Contrato alterado (BN-DEC-051):** a entrada interna `academic-presentation-v1` ganha `special`
+(opcional); a entrada do motor de recuperação ganha `special` (opcional). Nenhuma resposta HTTP muda
+de forma. Sem migration.
