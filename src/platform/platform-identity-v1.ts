@@ -23,6 +23,8 @@ const identityResponse = z.discriminatedUnion('authenticated', [
   }),
 ]);
 const FORBIDDEN = Symbol('identity-forbidden');
+/** How long before the known end of the session the server is asked again. */
+const ASK_BEFORE_END_MS_V1 = 30_000;
 const isCurrent = (identity: PlatformIdentityV1 | null) =>
   identity?.authenticated === true &&
   (identity.expiresAt === undefined || Date.parse(identity.expiresAt) > Date.now());
@@ -144,16 +146,26 @@ export function usePlatformIdentityV1() {
       document.removeEventListener('visibilitychange', focus);
     };
   }, [refresh, stop]);
+  // A little before the known end the server is asked again: a session made longer meanwhile (in
+  // Configurações, in this tab or another) moves the end and the Centro stays on screen; the end
+  // itself still takes it away.
   useEffect(() => {
     if (!identity?.authenticated || !identity.expiresAt) return;
+    const end = Date.parse(identity.expiresAt);
     let timer: ReturnType<typeof setTimeout>;
+    let asked = false;
     const check = () => {
-      const left = Date.parse(identity.expiresAt!) - Date.now();
+      const left = end - Date.now();
       if (left <= 0) {
         void refresh(true);
         return;
       }
-      timer = setTimeout(check, Math.min(left, 2147483647));
+      if (!asked && left <= ASK_BEFORE_END_MS_V1) {
+        asked = true;
+        void refresh(true);
+      }
+      const next = asked ? left : left - ASK_BEFORE_END_MS_V1;
+      timer = setTimeout(check, Math.min(next, 2147483647));
     };
     check();
     return () => clearTimeout(timer);

@@ -415,8 +415,19 @@ async function serveSessionSettingsV1(
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const preference = await createSessionDurationPreferenceCookie(
+    env,
+    currentSession.oid,
+    input.durationHours,
+    now,
+  );
   const updatedSession = reconfigureApplicationSession(currentSession, input.durationHours, now);
-  if (!updatedSession) throw new HttpError(409, 'Reauthentication required');
+  // A length this session has already passed: kept for the next sign-in, which it asks for.
+  if (!updatedSession) {
+    const refused = json({ error: 'Reauthentication required', correlationId }, 409);
+    refused.headers.append('Set-Cookie', preference);
+    return refused;
+  }
 
   const sessionToken = await seal(updatedSession, env.SESSION_SECRET, 'admin-session');
   const headers = new Headers();
@@ -424,10 +435,7 @@ async function serveSessionSettingsV1(
     'Set-Cookie',
     secureCookie(SESSION_COOKIE, sessionToken, { maxAge: updatedSession.exp - now }),
   );
-  headers.append(
-    'Set-Cookie',
-    await createSessionDurationPreferenceCookie(env, currentSession.oid, input.durationHours, now),
-  );
+  headers.append('Set-Cookie', preference);
   console.info(
     JSON.stringify({
       message: 'administrative_session_duration_updated',
