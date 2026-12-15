@@ -1706,9 +1706,9 @@ apagados no fim, como pedido.
 
 **Medido em produção:** com quatro pessoas votando ao mesmo tempo em quatro turmas, metade dos votos
 voltou "indisponível" (16 de 32); uma pessoa sozinha não teve recusa. O registro do banco mostrou o
-motivo: "could not serialize access due to read/write dependencies among transactions". No Conselho
-real da mesma tarde houve 15 erros iguais, que a ponte ao vivo tentou de novo. Cada voto segura a
-vez do ano por cerca de 1 s.
+motivo: "could not serialize access due to read/write dependencies among transactions". Os
+registros tinham mais 15 erros iguais por volta das 14h do mesmo dia, antes deste teste. Cada voto
+segura a vez do ano por cerca de 1 s.
 
 **Causa:** toda escrita do ano já espera a vez do ano (`lockResetWriterV1`), uma de cada vez. Na
 transação `SERIALIZABLE`, a foto do banco é tirada pela primeira consulta, que é o próprio pedido da
@@ -1721,7 +1721,7 @@ acadêmica. A única nova tentativa voltava para a fila com o mesmo problema.
   gravou. A ordem continua garantida pela vez do ano. Substitui a "transação serializável" da
   BN-DEC-061 e do `RELATIONAL_COUNCIL_V3.md`.
 - As escritas do Conselho esperam a vez até 15 s (`lock_timeout` da transação), como as regras de
-  grupos já fazem. Os 5 s da conexão recusavam a sexta pessoa da fila.
+  grupos já fazem. Com os 5 s da conexão, quem esperasse atrás de umas cinco pessoas seria recusado.
 - A nova tentativa única em 40001 continua como estava.
 - Teste em banco descartável com os limites da produção: três pessoas abrem a turma enquanto outra
   escrita segura a vez por 6 s, e as três terminam em `ready`. Com `SERIALIZABLE`, duas eram

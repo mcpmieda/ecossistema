@@ -537,7 +537,7 @@ export function createRelationalCouncilV3(
             // the lock is held.
             await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             // Each write holds the year for about a second, so the connection's 5 s lock_timeout
-            // refused the sixth of several people voting at once.
+            // would refuse whoever waits behind about five others.
             await db.executeNative("SELECT set_config('lock_timeout','15s',true)", []);
             await lockResetWriterV1(db, request.year);
             if (request.operation === 'reset') return resetClassV3(db, request);

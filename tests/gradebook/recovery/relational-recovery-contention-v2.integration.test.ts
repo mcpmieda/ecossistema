@@ -331,8 +331,8 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
       lockTimeoutMilliseconds: 5_000,
     });
     // A write ahead of them, as a vote is: it holds the year's lock and commits a revision while
-    // the three wait for the lock (votes in the production Conselho of 14/12 lost this race),
-    // longer than the connection's lock_timeout, as a queue of six people voting does.
+    // the three wait for the lock (half the votes of the production test of 14/12 lost this race),
+    // longer than the connection's lock_timeout, as a queue of about six people voting would.
     const acquired = deferred();
     const release = deferred();
     const blocker = databaseA.transaction(async (transaction) => {
