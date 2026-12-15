@@ -109,7 +109,7 @@ it('removes the row and partial state after exemption on same-scope revalidation
   expect(screen.queryByText('Parcial')).toBeNull();
 });
 
-it('renders the compact asterisk from the central state, including zero and other pending marks', () => {
+it('renders the compact dot from the central state, including zero and other pending marks', () => {
   const scenarios = [
     { options: {}, partial: true },
     { options: { parallel: 0 }, partial: false },
@@ -122,7 +122,7 @@ it('renders the compact asterisk from the central state, including zero and othe
     const { cell } = parallelFixture848(options);
     const html = renderToStaticMarkup(createElement(GradeValue, { cell, mark: true }));
     expect(html.includes('Resultado parcial')).toBe(partial);
-    expect(html.includes('aria-hidden="true">*</span>')).toBe(partial);
+    expect(html.includes('rounded-full bg-current')).toBe(partial);
     expect(html).not.toContain('arredondamento');
   }
 });

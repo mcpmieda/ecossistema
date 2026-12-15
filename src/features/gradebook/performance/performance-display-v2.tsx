@@ -34,7 +34,7 @@ const toneOfV2 = (
 };
 
 /** Under the grade: the level for screen readers when complete, else the state's word (none for
- * N/C, R/R or the partial asterisk); in a table, the word is for screen readers only. */
+ * N/C, R/R or the partial dot); in a table, the word is for screen readers only. */
 function footerOfV2(
   cell: PerformanceCellV2,
   shown: { prominent: boolean; mark: boolean; pending: boolean; partialMarker: boolean },
@@ -63,7 +63,7 @@ function footerOfV2(
 
 /**
  * A mark. In a table (`mark`) it stays on one line, the state's word only for screen readers: a
- * partial result is its grade with an asterisk, a recovery still to come an empty yellow chip, and
+ * partial result is its grade with a dot, a recovery still to come an empty yellow chip, and
  * a recovery that does not apply leaves the cell blank.
  */
 export function GradeValue({
@@ -104,12 +104,11 @@ export function GradeValue({
         <span className="relative">
           {text}
           {partialMarker ? (
-            // Right after the last digit, raised: it never moves the number.
+            // A dot right after the last digit, raised: it never moves the number.
             <span
-              className="absolute left-full -top-0.5 text-[10px] font-bold leading-none"
+              className="absolute left-full top-0 size-1 rounded-full bg-current"
               title="Resultado parcial"
             >
-              <span aria-hidden="true">*</span>
               <span className="sr-only">Resultado parcial</span>
             </span>
           ) : null}

@@ -57,6 +57,19 @@ it('the pinned header follows the scroll without rebuilding the table', async ()
   // The same cells as before: the scroll did not re-render the table.
   expect(container.querySelector('tbody td')).toBe(firstCell);
 
+  // The marks dragged over the name leave only the photo, which then takes its ring.
+  const grid = container.querySelector('.performance-grid')!;
+  const scroller = container.querySelector('.table__scroll-container')!;
+  expect(grid.hasAttribute('data-photo-only')).toBe(false);
+  scroller.scrollLeft = 200;
+  scroller.dispatchEvent(new Event('scroll'));
+  await frame();
+  expect(grid.hasAttribute('data-photo-only')).toBe(true);
+  scroller.scrollLeft = 0;
+  scroller.dispatchEvent(new Event('scroll'));
+  await frame();
+  expect(grid.hasAttribute('data-photo-only')).toBe(false);
+
   headTop = 200;
   window.dispatchEvent(new Event('scroll'));
   await frame();

@@ -73,12 +73,12 @@
   background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
 
-/* A line of the matrix is as low as its mark, with a little air: more students on screen. The
+/* A line of the matrix is as low as the name with its situation, with a little air. The
    padding is set here: the compact tables' rule in styles.css is outside the layers, so it wins over the
    cell's own utility class. */
 .performance-grid .performance-grid__cell {
-  height: 1.75rem;
-  padding-block: 0.125rem;
+  height: 2.375rem;
+  padding-block: 0.1875rem;
   line-height: 1rem;
   vertical-align: middle;
 }
@@ -496,22 +496,101 @@
 }
 
 .performance-grid__row {
-  height: 1.75rem;
+  height: 2.375rem;
 }
 
-/* Number and situation take only what they show; the rest goes to the student and the marks. */
-.performance-grid .performance-grid__fit {
-  width: 1%;
-  white-space: nowrap;
+/* The number and the photo. When the marks are dragged the number and the name slide away and the
+   photo stays, as large as it was, with the marks right after it. */
+.performance-grid .performance-grid__lead {
+  position: sticky;
+  left: calc(0.09375rem - var(--performance-number));
+  z-index: 1;
+  width: 3.5rem;
+  padding-inline: 0 0.3125rem;
+}
+
+.performance-grid td.performance-grid__lead {
+  background: var(--surface);
+}
+
+.performance-grid th.performance-grid__lead {
+  background: var(--surface-secondary);
+}
+
+.performance-grid .table__row:hover td.performance-grid__lead {
+  background: color-mix(in oklab, var(--surface) 40%, var(--surface-secondary));
+}
+
+.performance-grid,
+.performance-grid-pin {
+  --performance-number: 1.25rem;
+}
+
+.performance-grid__number {
+  display: inline-block;
+  width: var(--performance-number);
+  flex: none;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* With the situation out of sight, a ring around the photo in the colour of the student's situation. It
+   is drawn outside the photo, which keeps its size. */
+.performance-grid__photo {
+  transition: box-shadow 180ms ease-out;
+}
+
+.performance-grid[data-photo-only] .performance-grid__photo {
+  box-shadow:
+    0 0 0 1.5px var(--surface),
+    0 0 0 3.5px var(--performance-situation);
+}
+
+.performance-grid__row {
+  --performance-situation: var(--success);
+}
+
+.performance-grid__row:is(
+  [data-situation='special'],
+  [data-situation='origin'],
+  [data-situation='transferred'],
+  [data-situation='approved-council']
+) {
+  --performance-situation: var(--accent);
+}
+
+.performance-grid__row[data-situation='approved-recovery'] {
+  --performance-situation: color-mix(in oklab, var(--success) 45%, var(--accent));
+}
+
+.performance-grid__row[data-situation='recovery'] {
+  --performance-situation: var(--warning);
+}
+
+.performance-grid__row[data-situation='assisted'] {
+  --performance-situation: #7c3aed;
+}
+
+.performance-grid__row[data-situation='withdrawn'] {
+  --performance-situation: var(--danger);
+}
+
+.performance-grid__row[data-situation='deceased'] {
+  --performance-situation: var(--muted);
+}
+
+/* A mark reached by the keyboard stops beside the photo, not under it. */
+.performance-grid .table__scroll-container {
+  scroll-padding-left: 2.5rem;
 }
 
 /* A column of marks is as wide as a mark needs, so the marks stand close together and the room
    left goes to the student's name. On a wide table the marks (and their chips) grow a little, up
-   to 4rem, and come closer to the names: what is left after about 30rem for the number, the
-   situation and the name, shared among the columns. */
+   to 4rem, and come closer to the names: what is left after about 20rem for the number and
+   the name, shared among the columns. */
 .performance-grid {
   container-type: inline-size;
-  --performance-mark: clamp(2.75rem, calc((100cqi - 30rem) / var(--performance-marks, 12)), 4rem);
+  --performance-mark: clamp(2.75rem, calc((100cqi - 20rem) / var(--performance-marks, 12)), 4rem);
 }
 
 .performance-grid .performance-grid__mark {
@@ -545,7 +624,7 @@
    letters. */
 :is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
   .performance-grade[data-pending] {
-  background: color-mix(in oklab, var(--warning) 22%, transparent);
+  background: color-mix(in oklab, var(--warning) var(--performance-pending, 22%), transparent);
 }
 
 /* The column under the pointer, in the same tone the row gets. */
@@ -606,6 +685,7 @@
 .performance-grid-pin__track {
   display: flex;
   align-items: center;
+  transform: translateX(calc(-1 * var(--performance-scroll, 0px)));
 }
 
 .performance-grid-pin__track > span {
@@ -614,6 +694,22 @@
   padding: 0.375rem 0.5rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Over the photos, as in the table: the labels of the marks pass under it. */
+.performance-grid-pin__track > :first-child {
+  z-index: 1;
+  padding-inline: 0;
+  background: var(--default);
+  transform: translateX(
+    max(0px, calc(var(--performance-scroll, 0px) + 0.09375rem - var(--performance-number)))
+  );
+}
+
+.performance-grid-pin__track > :first-child > span {
+  display: inline-block;
+  width: var(--performance-number);
+  text-align: center;
 }
 
 .performance-grid-pin__track > .performance-grid-pin__value {
@@ -663,6 +759,10 @@
    is kept as it is, and what is read again shows as a skeleton until its own arrives. */
 .performance-workspace .tabs__panel[data-held] .table__body td {
   color: transparent;
+}
+
+.performance-workspace .tabs__panel[data-held] .performance-grid__row {
+  --performance-situation: var(--surface);
 }
 
 .performance-workspace
@@ -755,23 +855,85 @@
   color: var(--muted);
 }
 
-/* Every chip of the column is as wide as the column, so their colours end on one line. Its text
-   stands in the middle; one that does not fit starts at the left, where it slides from. */
-.performance-grid .performance-status-chip {
-  display: flex;
-  width: 100%;
-  justify-content: center;
+/* The name and, under it, the situation, both from the same edge. Always as wide as the longest
+   result, "Reprovado por não comparecimento", so the marks stay in place from a trimester to the
+   year. */
+.performance-grid__student {
+  display: grid;
+  min-width: 11.9rem;
+  justify-items: start;
+  gap: 0.125rem;
 }
 
-.performance-grid .performance-status-chip > * {
-  min-width: 0;
-  flex: 0 1 auto;
+.performance-grid__student .performance-status-chip {
+  min-height: 1rem;
+  margin-left: 0.25rem;
+  padding: 0 0.45rem;
+  line-height: 1rem;
 }
 
-/* The year's result in a chip as wide as the longest one, "Reprovado por não comparecimento"
-   (183px in Geist, measured), on every screen: every result stands still. */
-.performance-grid .performance-status-chip--year {
-  width: 11.75rem;
+/* On a computer the whole line is in the colour of the situation, clear behind the name and almost
+   white behind the marks, and under the name the situation is words alone. */
+@container (min-width: 40rem) {
+  .performance-grid__row[data-tinted] {
+    --performance-tint: 2.5%;
+    --performance-tint-name: 15%;
+    --performance-pending: 30%;
+  }
+
+  .performance-grid__row[data-tinted]:hover {
+    --performance-tint: 9%;
+    --performance-tint-name: 21%;
+  }
+
+  .performance-grid .performance-grid__row[data-tinted] .performance-grid__cell {
+    background: color-mix(
+      in oklab,
+      var(--performance-situation) var(--performance-tint),
+      var(--surface)
+    );
+  }
+
+  .performance-grid .performance-grid__row[data-tinted] .performance-grid__lead {
+    --performance-tint: var(--performance-tint-name);
+  }
+
+  .performance-grid .performance-grid__row[data-tinted] [role='rowheader'] {
+    background: linear-gradient(
+      to right,
+      color-mix(
+        in oklab,
+        var(--performance-situation) var(--performance-tint-name),
+        var(--surface)
+      ),
+      color-mix(in oklab, var(--performance-situation) var(--performance-tint), var(--surface))
+    );
+  }
+
+  .performance-grid .performance-grid__row[data-tinted] [data-col-hover] {
+    --performance-tint: 9%;
+  }
+
+  .performance-grid .performance-grid__row,
+  .performance-grid .performance-grid__cell {
+    height: 2rem;
+    padding-block: 0.125rem;
+  }
+
+  .performance-grid__student {
+    gap: 0.0625rem;
+  }
+
+  .performance-grid__student .performance-status-chip {
+    min-height: 0.8125rem;
+    padding: 0;
+    background: none;
+    line-height: 0.8125rem;
+  }
+
+  .performance-grid__student .performance-status-chip > * {
+    padding: 0;
+  }
 }
 
 .performance-matrix-filters {

@@ -77,9 +77,10 @@ it("keeps the grid roles and names, and React Aria's two ways in", () => {
   expect(body).toHaveLength(rows.length);
   for (const row of body) {
     expect(row.getAttribute('role')).toBe('row');
-    const student = row.cells[2]!;
+    const student = row.cells[1]!;
     expect(student.getAttribute('role')).toBe('rowheader');
-    expect(row.getAttribute('aria-labelledby')).toBe(student.id);
+    // Named by the student alone, without the situation written under the name.
+    expect(row.getAttribute('aria-labelledby')).toBe(student.querySelector('button')!.id);
     expect([...row.cells].filter((cell) => cell.getAttribute('role') === 'gridcell')).toHaveLength(
       row.cells.length - 1,
     );
@@ -91,7 +92,7 @@ it("keeps the grid roles and names, and React Aria's two ways in", () => {
 it('moves like React Aria: rows, cells, header and back', () => {
   const { table, columns } = renderGrid();
   const lastRow = table.tBodies[0]!.rows.length - 1;
-  const lastColumn = 3 + columns.length - 1;
+  const lastColumn = 2 + columns.length - 1;
   act(() => table.focus());
   expect(place()).toBe('row 0');
   press('ArrowDown');
@@ -99,16 +100,15 @@ it('moves like React Aria: rows, cells, header and back', () => {
   press('ArrowRight');
   expect(place()).toBe('cell 1:0');
   press('ArrowRight');
+  expect(place()).toBe('cell 1:1+button');
   press('ArrowRight');
   expect(place()).toBe('cell 1:2+button');
-  press('ArrowRight');
-  expect(place()).toBe('cell 1:3+button');
   press('ArrowUp');
-  expect(place()).toBe('cell 0:3+button');
+  expect(place()).toBe('cell 0:2+button');
   press('ArrowUp');
-  expect(place()).toBe('head 3+button');
+  expect(place()).toBe('head 2+button');
   press('ArrowDown');
-  expect(place()).toBe('cell 0:3+button');
+  expect(place()).toBe('cell 0:2+button');
   press('End');
   expect(place()).toBe(`cell 0:${lastColumn}+button`);
   press('ArrowRight');
@@ -146,7 +146,7 @@ it('moves like React Aria: rows, cells, header and back', () => {
 
 it('keeps the page still where React Aria did: Up/Down at the edges, Space on a header cell', () => {
   const { table, columns } = renderGrid();
-  const lastColumn = 3 + columns.length - 1;
+  const lastColumn = 2 + columns.length - 1;
   act(() => table.focus());
   press('ArrowUp');
   expect(place()).toBe('head 0');
@@ -168,9 +168,8 @@ it('keeps one Tab stop on the last focused place, and Enter or Space for the con
   press('ArrowRight');
   press('ArrowRight');
   press('ArrowRight');
-  press('ArrowRight');
   const grade = document.activeElement as HTMLButtonElement;
-  expect(place()).toBe('cell 0:3+button');
+  expect(place()).toBe('cell 0:2+button');
   expect(tabStops(table)).toEqual([grade]);
   // The grid lets Enter and Space through to the native button.
   expect(fireEvent.keyDown(grade, { key: 'Enter' })).toBe(true);
@@ -178,14 +177,14 @@ it('keeps one Tab stop on the last focused place, and Enter or Space for the con
   fireEvent.click(grade);
   expect(open).toHaveBeenCalledTimes(1);
   // A click elsewhere moves the stop there.
-  const other = table.tBodies[0]!.rows[1]!.cells[5]!.querySelector('button')!;
+  const other = table.tBodies[0]!.rows[1]!.cells[4]!.querySelector('button')!;
   act(() => other.focus());
   expect(tabStops(table)).toEqual([other]);
 });
 
 it('hands the focus of a clicked cell to its control, as React Aria did', () => {
   const { table } = renderGrid();
-  const cell = table.tBodies[0]!.rows[1]!.cells[3]!;
+  const cell = table.tBodies[0]!.rows[1]!.cells[2]!;
   act(() => cell.focus());
   expect(document.activeElement).toBe(cell.querySelector('button'));
   expect(tabStops(table)).toEqual([cell.querySelector('button')]);
@@ -270,8 +269,7 @@ it("follows React Aria's Mac keys: Option moves, Ctrl is left to the page", () =
   press('ArrowDown', { altKey: true });
   expect(place()).toBe('row 1');
   press('ArrowRight');
-  press('ArrowRight');
-  expect(place()).toBe('cell 1:1');
+  expect(place()).toBe('cell 1:0');
   expect(press('Home', { ctrlKey: true })).toBe(true);
-  expect(place()).toBe('cell 1:1');
+  expect(place()).toBe('cell 1:0');
 });
