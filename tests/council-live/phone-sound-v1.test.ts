@@ -95,6 +95,18 @@ describe('O som do voto no celular', () => {
     expect(started).toHaveLength(1);
   });
 
+  it('sounds also on an iPhone set to silent', async () => {
+    const session = { type: 'auto' };
+    Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true });
+    try {
+      const sound = await loadV1();
+      sound.preloadVoteSoundV1();
+      expect(session.type).toBe('playback');
+    } finally {
+      Reflect.deleteProperty(navigator, 'audioSession');
+    }
+  });
+
   it('votes in silence when the sound has not arrived or the phone has no audio', async () => {
     vi.stubGlobal(
       'fetch',
