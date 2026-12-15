@@ -465,9 +465,11 @@ export function mergeAdditionsV1(first: LinkAdditionsV1, second: LinkAdditionsV1
 
 /**
  * One destination: refresh every link cache it holds from the sources' saved values, exactly as
- * Excel's "update links" with the sources closed, and ask Excel to recalculate when the file is
- * next opened. Cells, formulas, VBA and protection are not touched. Nothing is produced when the
- * cache already matches the sources, so a refresh never writes the same file twice.
+ * Excel's "update links" with the sources closed, and recalculate what depends on them. Excel is
+ * asked to recalculate everything when the file is next opened only if something was left for it.
+ * Formulas, VBA and protection are not touched. Nothing is produced when the cache already matches
+ * the sources and, with `verify`, the saved results match the cache: the same file is never written
+ * twice.
  */
 export async function refreshDestinationLinksV1(input: {
   readonly bytes: Uint8Array;
@@ -482,6 +484,8 @@ export async function refreshDestinationLinksV1(input: {
   readonly recalculate?: boolean;
   /** Link values Excel's saved results still follow (a previous write did not recalculate). */
   readonly pending?: PendingLinkValuesV1 | null;
+  /** Also look for saved results that do not match an unchanged link copy (BN-DEC-096). */
+  readonly verify?: boolean;
 }): Promise<RefreshOutcomeV1> {
   const { pkg, format, links } = await readDestinationLinksV1(input.bytes);
   if (!format || links.length === 0)
@@ -504,14 +508,23 @@ export async function refreshDestinationLinksV1(input: {
     changedCells += refreshed.part.changed;
     parts.push(refreshed.part);
   }
-  if (replacements.size === 0)
-    return { outcome: 'unchanged', bytes: null, changedCells: 0, parts, recalc: null };
+  const linksChanged = replacements.size > 0;
   const pending = input.pending ?? null;
+  const verify = input.verify === true && input.recalculate === true && pending === null;
+  if (!linksChanged && !(verify && format === 'xlsb'))
+    return { outcome: 'unchanged', bytes: null, changedCells: 0, parts, recalc: null };
   const after = format === 'xlsb' ? linkCopiesAfterV1(links, replacements) : null;
   const report = input.recalculate
     ? await recalculateCellsV1(pkg, format, links, after, replacements, pending)
     : null;
-  const recalc = await recalcOnOpenPartV1(pkg, format);
+  // Only saved results were put right: nothing new is left for Excel to calculate.
+  if (!linksChanged) {
+    if (replacements.size === 0)
+      return { outcome: 'unchanged', bytes: null, changedCells: 0, parts, recalc: null };
+    const bytes = await rewriteZipPackageV1(pkg, replacements);
+    return { outcome: 'changed', bytes, changedCells: 0, parts, recalc: report, pending: null };
+  }
+  const recalc = recalculatedWholeV1(report) ? null : await recalcOnOpenPartV1(pkg, format);
   if (recalc) replacements.set(recalc.name, recalc.bytes);
   return {
     outcome: 'changed',
@@ -522,6 +535,10 @@ export async function refreshDestinationLinksV1(input: {
     pending: pendingAfterWriteV1(format, report, pending, links, after),
   };
 }
+
+/** Every formula that depends on the links was recalculated: none is left for Excel. */
+const recalculatedWholeV1 = (report: RecalcReportV1 | null): boolean =>
+  report?.blocked === null && report.skipped === 0;
 
 /** The link copies after this write (.xlsb); null when one cannot be read back. */
 function linkCopiesAfterV1(

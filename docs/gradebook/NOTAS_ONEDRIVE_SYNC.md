@@ -109,7 +109,7 @@ Uma publicação nem sempre reinicia o Durable Object coordenador: em 14/11 ele 
 O Worker também mantém em dia os vínculos entre planilhas do OneDrive da secretaria: Relação e simulados → planilhas dos professores. Faz o mesmo que o "Atualizar vínculos" do Excel com as origens fechadas:
 
 - regrava só a cópia das células da origem que o Excel guarda em cada vínculo (`xl/externalLinks/externalLinkN.bin` ou `.xml`), com os valores salvos na origem;
-- marca "recalcular tudo ao abrir" (BrtCalcProp `recalcID=0` + `fFullCalcOnLoad`; no `.xlsx`, `calcPr fullCalcOnLoad="1"`).
+- marca "recalcular tudo ao abrir" (BrtCalcProp `recalcID=0` + `fFullCalcOnLoad`; no `.xlsx`, `calcPr fullCalcOnLoad="1"`) só quando alguma fórmula ficou para o Excel calcular (BN-DEC-096).
 
 Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes do ZIP que não mudam são copiadas byte a byte.
 
@@ -134,7 +134,7 @@ Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes
 - Não usar a rota REST `$value` do SharePoint para isso: no teste de 19/11 ela ignorou o `If-Match` e gravou por cima de uma edição.
 
 **Depois.**
-- Ao abrir, o Excel (PC ou Web) recalcula com os valores novos, sem pedir para atualizar vínculos.
+- Com a marca, o Excel recalcula tudo com os valores novos ao abrir, sem pedir para atualizar vínculos. Sem ela, a planilha já tem os resultados novos (seção "Recálculo das células").
 - O Excel para a Web salva o recálculo ao fechar, mesmo sem edição (testado em 19/11/2026).
 - Até alguém abrir, quem lê a planilha fechada (por exemplo, a leitura automática) vê os resultados do último salvamento.
 - Por isso a gravação do Worker não faz a leitura automática reler uma planilha de professor cujas notas já tinham sido lidas na versão sobrescrita; o salvamento do recálculo, ao abrir, é lido normalmente.
@@ -217,6 +217,7 @@ Ao atualizar um vínculo, o Worker recalcula também as fórmulas que dependem d
 - Texto que o Excel poderia converter em número numa conta (data, hora, `1E3`, moeda) não é adivinhado: a fórmula fica como estava. O mesmo vale para `CONT.SE`/`SOMASE` com critério numérico (`7` ou `"7"`) quando a faixa tem esse número guardado como texto: nenhuma planilha salva pelo Excel mostra ainda se ele conta essa célula (falta acrescentar `=CONT.SE(faixa com 7 e "7";7)` à planilha `FUNCOES`).
 - `INDIRETO` ou `DESLOC` com endereço calculado, fora da cadeia, pode ler uma célula que mudou: aí nada é recalculado naquele arquivo (o vínculo é atualizado como antes).
 - Só `.xlsb`. `.xlsx` e outros formatos ficam como antes, e o painel avisa.
+- **Célula que só repete o vínculo e foi salva errada (BN-DEC-096):** uma fórmula que é apenas uma célula da origem (`=[1]Folha!A1`) e tem outro valor salvo recebe o valor da cópia do vínculo que está no próprio arquivo, e o que depende dela é recalculado com a mesma prova. Isso é conferido na atualização que relê todos os vínculos (conferência das 03:00, "Conferir tudo") e 1 min depois de uma leitura que reteve aluno pelo nome. Sem diferença, nada é gravado.
 - Funções calculadas: `SOMA`, `MÉDIA`, `MÍNIMO`, `MÁXIMO`, `CONT.NÚM`, `CONT.VALORES`, `CONTAR.VAZIO`, `E`, `OU`, `NÃO`, `SE`, `SEERRO`, `SENÃO.DISP`, `SES`, `É.CÉL.VAZIA` e demais `É…`, `INT`, `ABS`, `MOD`, `ARRED`, `ARREDONDAR.PARA.CIMA`, `ARREDONDAR.PARA.BAIXO`, `NÚM.CARACT`, `ARRUMAR`, `MAIÚSCULA`, `MINÚSCULA`, `ESQUERDA`, `DIREITA`, `EXT.TEXTO`, `CONCATENAR`, `&`, `CONT.SE`, `CONT.SES`, `SOMASE`, `SOMASES`, `PROCV`, `CORRESP`, `ÍNDICE`, `MAIOR`, `MENOR`, `ESCOLHER`, `SOMARPRODUTO`, `LIN`, matrizes (`{=…}` e `A1#`) e nomes definidos. Texto e números seguem o Excel em português (vírgula decimal, `VERDADEIRO`/`FALSO`).
 
 **Painel.** Em **Vínculos entre planilhas** não há liga/desliga do recálculo (D10). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.

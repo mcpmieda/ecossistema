@@ -338,6 +338,7 @@ export async function runLinkRefreshV1(
       loadSource: loader.load,
       recalculate: input.recalculate === true,
       pending,
+      verify: input.onlySources === null,
     });
     linksRead = true;
     loader.unavailable += refreshed.parts.filter(
