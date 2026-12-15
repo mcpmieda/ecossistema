@@ -195,7 +195,7 @@ async function screen() {
     return answer;
   };
   const props = () => ({
-    live: { room, send } as unknown as CouncilLiveV1,
+    live: { room, send, leads: true } as unknown as CouncilLiveV1,
     workspace: on.workspace!,
     student: on.selected!,
   });

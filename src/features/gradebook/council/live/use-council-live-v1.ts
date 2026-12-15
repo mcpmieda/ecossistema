@@ -20,6 +20,11 @@ export function useCouncilLiveV1() {
   const [connected, setConnected] = useState(true);
   // The room's QR on the screen again, for someone arriving late.
   const [showingCode, setShowingCode] = useState(false);
+  /** This screen chose what the phones see (it opened or started the vote, or a class or a student
+   * was chosen on it); until then it follows the room and sends it nothing, so another screen
+   * opening the Conselho during the meeting never takes the phones. */
+  const [leads, setLeads] = useState(false);
+  const lead = useCallback(() => setLeads(true), []);
   const code = room?.code ?? null;
   const codeRef = useRef(code);
   codeRef.current = code;
@@ -93,11 +98,13 @@ export function useCouncilLiveV1() {
     [take],
   );
   const send = useCallback(
-    (command: CommandOfV1) =>
-      codeRef.current
+    (command: CommandOfV1) => {
+      if (command.operation === 'start') lead();
+      return codeRef.current
         ? run({ ...command, code: codeRef.current } as CouncilLiveCommandV1)
-        : Promise.resolve(null),
-    [run],
+        : Promise.resolve(null);
+    },
+    [run, lead],
   );
   return {
     room,
@@ -106,9 +113,14 @@ export function useCouncilLiveV1() {
     connected,
     showingCode,
     setShowingCode,
+    leads,
+    lead,
     // The school's room still open is given again instead of a second one, whoever opens it; a new
     // one shows the year the Conselho is looking at.
-    open: (year: number | null) => run(year ? { operation: 'open', year } : { operation: 'open' }),
+    open: (year: number | null) => {
+      lead();
+      return run(year ? { operation: 'open', year } : { operation: 'open' });
+    },
     send,
   };
 }
