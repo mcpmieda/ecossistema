@@ -272,17 +272,15 @@ async function inTurnV1<T>(read: () => Promise<T>): Promise<T> {
 
 export const keptSheetsV1 = (year: number, classId: number) => SHEETS_V1.get(keyV1(year, classId));
 /** Whether a roster kept gives its place to the one sheets just read carry: it is from before a
- * change this browser made, of no stamp known ("0", sheets carried it too) or of an older one. */
+ * change this browser made, of no stamp known ("0") or of an older one. */
 const supersededV1 = (roster: StudentRecordsRosterV1, stamp: string) =>
   !trustedV1(roster) ||
   roster.stamp === '0' ||
   (roster.stamp !== stamp && olderV1(roster.stamp, stamp) === roster.stamp);
-/** The gradebook's stamp known when a reading of sheets was asked for ("0": none known). The
- * sheets carry the stamp of all they read, not the gradebook's: the roster they give is at least as
- * new as this one, and with it it is checked like any other. */
-const GRADES_BEFORE_V1 = new WeakMap<object, string>();
-/** The gradebook's stamp known when the sheets kept were asked for ("0": none known). */
-export const gradesBeforeV1 = (sheets: object) => GRADES_BEFORE_V1.get(sheets) ?? '0';
+/** When each reading of sheets was asked for. */
+const ASKED_AT_V1 = new WeakMap<object, number>();
+/** How long ago the sheets kept were asked for. */
+export const sheetsAgeV1 = (sheets: object) => Date.now() - (ASKED_AT_V1.get(sheets) ?? 0);
 
 /** A class's sheets. Once kept, they give the class's roster too, unless one as new is kept. */
 export async function readSheetsV1(year: number, classId: number, again = false) {
@@ -290,29 +288,28 @@ export async function readSheetsV1(year: number, classId: number, again = false)
   const read = await SHEETS_V1.read(
     key,
     async () => {
-      const grades = knownStampV1(year, 'grades') ?? '0';
+      const asked = Date.now();
       const response = await markedV1(() =>
         inTurnV1(() =>
           withPerformanceReadDeadlineV1((signal) => requestStudentRecordsV1(year, classId, signal)),
         ),
       );
-      GRADES_BEFORE_V1.set(response, grades);
+      ASKED_AT_V1.set(response, asked);
       return response;
     },
     again,
   );
   const roster = ROSTERS_V1.get(key);
-  const grades = GRADES_BEFORE_V1.get(read) ?? '0';
   if (
     read.state === 'ready' &&
     SHEETS_V1.get(key) === read &&
-    (!roster || supersededV1(roster, grades))
+    (!roster || supersededV1(roster, read.grades))
   ) {
     const carried: StudentRecordsRosterV1 = {
       contractVersion: 1,
       state: 'roster',
       year: read.year,
-      stamp: grades,
+      stamp: read.grades,
       classGroup: read.classGroup,
       students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
     };

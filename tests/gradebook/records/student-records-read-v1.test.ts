@@ -21,6 +21,7 @@ const sheets = (stamp: string, name = 'ALUNO SINTETICO UM') => ({
   state: 'ready',
   year: 2026,
   stamp,
+  grades: '3',
   classGroup: { id: 10, label: '6A', name: '6º ANO A' },
   regime: [1, 2, 3].map(() => ({ maximumMilli: 30000, minimumMilli: 18000 })),
   schoolDays: null,
@@ -111,14 +112,9 @@ it('keeps the roster the sheets carry, and forgets everything once the server re
         : Response.json(sheets('5'));
     }),
   );
-  // No gradebook stamp known yet: the roster the sheets carry is checked at the next look.
+  // The roster the sheets carry has the gradebook's stamp they came with: the sheets' counts the
+  // attendance, which a roster does not read.
   expect((await readSheetsV1(2026, 10)).state).toBe('ready');
-  expect(keptRosterV1(2026, 10)?.stamp).toBe('0');
-  // With the gradebook's stamp known before the reading, the roster carries that one: the sheets'
-  // counts the attendance, which a roster does not read.
-  expect(await readStampsV1(2026)).toEqual({ stamp: '5', grades: '3' });
-  expect(knownStampV1(2026, 'grades')).toBe('3');
-  expect((await readSheetsV1(2026, 10, true)).state).toBe('ready');
   expect(keptSheetsV1(2026, 10)?.stamp).toBe('5');
   expect(keptRosterV1(2026, 10)).toMatchObject({
     state: 'roster',

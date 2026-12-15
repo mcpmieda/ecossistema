@@ -10,7 +10,6 @@ import {
   ROSTERS_TOGETHER_V1,
   SHEETS_TOGETHER_V1,
   entriesOfV1,
-  gradesBeforeV1,
   keptClassesV1,
   keptRosterV1,
   keptSheetV1,
@@ -20,6 +19,7 @@ import {
   readSheetsV1,
   readStampsV1,
   serialOfV1,
+  sheetsAgeV1,
   trustedV1,
   type StampsV1,
   type StudentEntryV1,
@@ -156,12 +156,15 @@ async function readAllV1(year: number, classIds: readonly number[], kind: Readin
 }
 /** Whether a stamp tells something ("0" is a database that keeps no counts). */
 const toldV1 = (stamp: string | undefined): stamp is string => stamp !== undefined && stamp !== '0';
+/** How long the class on top stays as read when only the rest changed. */
+const ATTENDANCE_KEPT_MS_V1 = 5 * 60_000;
 /**
  * Whether the sheets kept of a class are read again at a check. From before a change this browser
  * made, always; with other marks in the Banco, every class drawn. When only the rest changed (the
- * attendance, which the diary collectors write all through a school day) or nothing tells whether
- * anything did, the class on top alone, and only as the person comes back: the others stay as they
- * are on screen and are read again when they come on top or go to paper, which checks by itself.
+ * attendance, which the diary collectors write all through a school day), the class on top alone,
+ * once its reading is ATTENDANCE_KEPT_MS_V1 old; when nothing tells whether anything did, the class
+ * on top as the person comes back. The others stay as they are on screen and are read again when
+ * they come on top or go to paper, which checks by itself.
  */
 function sheetsStaleV1(
   year: number,
@@ -175,7 +178,8 @@ function sheetsStaleV1(
   if (!trustedV1(kept)) return true;
   if (!toldV1(stamps?.stamp)) return top && returning;
   if (kept.stamp === stamps.stamp) return false;
-  return top || gradesBeforeV1(kept) !== stamps.grades;
+  if (kept.grades !== stamps.grades) return true;
+  return top && sheetsAgeV1(kept) >= ATTENDANCE_KEPT_MS_V1;
 }
 /**
  * What the memory keeps of the classes given is checked, and read again only if the data changed
@@ -213,7 +217,7 @@ async function readStaleV1(
   return read.every(Boolean);
 }
 
-/** The other classes' rosters, read while `on`; how many could not be read. */
+/** The other classes' rosters, read while `on` (a search); how many could not be read. */
 function useOtherRostersV1(on: boolean, year: number | null, others: readonly number[]) {
   const [missed, setMissed] = useState(0);
   useEffect(() => {
@@ -270,9 +274,8 @@ function failureOfV1(
  * The students of the class chosen, or of every class of the year: first who they are and their
  * situations (the roster, a light reading), then the sheets of the classes the page asks for with
  * `need` (the student on screen, the report cards listed). What was read before is on screen at
- * once and checked against the stamp; the other classes' rosters are read quietly once the class
- * on screen is in, for a search and for the next class chosen. With `everywhere` (a search) the
- * other classes' students come in `others`.
+ * once and checked against the stamp. With `everywhere` (a search) the other classes' rosters are
+ * read once the class on screen is in, and their students come in `others`.
  */
 export function useStudentRecordsV1(active: boolean, everywhere = false) {
   const year = useGradebookYear()?.year ?? null;
@@ -331,9 +334,9 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   // And when the person comes back to the window; what is being read on screen goes first.
   useLiveRefreshV1(() => verify(true), { active, canRefresh: () => !pending && !reading });
 
-  // The other classes' rosters, read once what is on screen is in and while the area is open:
-  // a search finds its students at once, and the next class chosen has its list.
-  const missed = useOtherRostersV1(active && !pending && !reading, year, others);
+  // The other classes' rosters, for a search, once what is on screen is in; kept, they give the
+  // next class chosen its list at once.
+  const missed = useOtherRostersV1(active && everywhere && !pending && !reading, year, others);
   const entries = useEntriesV1(year, wanted);
   const elsewhere = useEntriesV1(year, others, everywhere);
   const sheetOf = useMemo(() => sheetOfAtV1(sheetsVersion), [sheetsVersion]);

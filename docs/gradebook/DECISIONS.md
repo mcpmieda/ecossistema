@@ -1780,3 +1780,28 @@ e o voto lia a turma duas vezes.
 
 **Contrato:** nenhum alterado (`options.collect` do leitor do Desempenho passa a valer também para
 `student-detail`). Sem migration.
+
+## BN-DEC-092 - Ficha: a frequência sozinha não relê a turma a cada troca, e as outras relações só na busca
+
+**Data:** 15/12/2026. **Origem:** revisão do carregamento da Ficha e do Boletim pedida pelo
+responsável em 15/12/2026, decisões 3 e 4 da revisão ("Resolva 1 3 e 4"). **Substitui, da
+BN-DEC-074, a segunda parte de "Adiantar"** (as relações das outras turmas lidas em silêncio).
+
+**Visto no código:** os coletores do diário escrevem a frequência o dia inteiro, e cada lançamento
+muda o carimbo da ficha. A cada troca para uma turma já lida, a turma de cima era relida (cerca de
+1 s de banco) mesmo com as notas iguais. A primeira leitura de cada turma nem sabia o carimbo das
+notas e era relida na primeira mudança qualquer. E, a cada abertura da página, as relações das
+outras 14 turmas eram lidas, com ou sem busca.
+
+**Decisão:**
+- A ficha traz o carimbo das notas (`grades`), tirado junto com o seu, antes da leitura.
+- Quando só a frequência mudou (notas iguais), a turma de cima é relida se a leitura dela tem 5
+  minutos ou mais; antes disso, fica como está. Notas mudadas, uma mudança feita neste navegador e a
+  impressão continuam relendo como antes.
+- As relações das outras turmas só são lidas numa busca; lidas, ficam na memória da página e a
+  turma escolhida depois aparece na hora. Sem busca, a turma escolhida lê a sua relação e a sua
+  ficha juntas, como na primeira abertura.
+
+**Contrato alterado (BN-DEC-051):** em `student-records-v1`, a resposta da ficha (`ready`) ganha
+`grades`. Uma página aberta antes da publicação mostra "não pôde ser lida" na ficha até ser
+recarregada. Sem migration.
