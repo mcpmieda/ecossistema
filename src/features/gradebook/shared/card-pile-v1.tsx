@@ -7,7 +7,7 @@ export const cardPileStillV1 = () =>
 /** Long enough for the last card of a pile to finish leaving or coming in (card-pile-v1.css). */
 export const CARD_PILE_SETTLE_MS_V1 = 1200;
 
-type CardV1 = { readonly node: ReactNode; readonly skeleton: boolean };
+type CardV1 = { readonly node: ReactNode };
 type ViewV1 = {
   readonly identity: string;
   readonly id: number;
@@ -20,18 +20,15 @@ type ViewV1 = {
  * the left and the new one comes in from the right, as the Conselho's pile does with a class. */
 export function CardPileV1({
   identity,
-  skeleton = false,
   children,
 }: Readonly<{
   identity: string;
-  /** The card is a placeholder: it fades instead of flying. */
-  skeleton?: boolean;
   children: ReactNode;
 }>) {
   // What is on screen, for the card that leaves.
-  const shown = useRef<CardV1>({ node: children, skeleton });
+  const shown = useRef<CardV1>({ node: children });
   useLayoutEffect(() => {
-    shown.current = { node: children, skeleton };
+    shown.current = { node: children };
   });
   const [view, setView] = useState<ViewV1>(() => ({ identity, id: 0, enter: false, layers: [] }));
   if (view.identity !== identity) {
@@ -60,19 +57,13 @@ export function CardPileV1({
           key={`p${layer.id}`}
           className="card-pile"
           data-motion="leave"
-          data-skeleton={layer.skeleton || undefined}
           aria-hidden="true"
           inert
         >
           {layer.node}
         </div>
       ))}
-      <div
-        key={`p${view.id}`}
-        className="card-pile"
-        data-motion={view.enter ? 'enter' : undefined}
-        data-skeleton={skeleton || undefined}
-      >
+      <div key={`p${view.id}`} className="card-pile" data-motion={view.enter ? 'enter' : undefined}>
         {children}
       </div>
     </>
