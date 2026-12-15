@@ -126,8 +126,8 @@ const votersV1 = (room: RoomV1) => room.seats.filter(votesV1);
 const onCardV1 = (room: RoomV1, classId: number, studentId: number) =>
   room.card?.classId === classId && room.card.studentId === studentId;
 
-/** The counts of a student: the Centro's votes, every phone's choice (one who left still counts on
- * the students it voted on before), and the director's tie-break while they are even. */
+/** The counts of a student: the Centro's votes, every phone's choice, and the director's tie-break
+ * while they are even. */
 function totalV1(votes: BallotV1) {
   let approve = 0;
   let reject = 0;
@@ -152,8 +152,18 @@ function settledV1(votes: BallotV1): BallotV1 {
   return votes.tiebreak && !totalV1(votes).even ? { ...votes, tiebreak: null } : votes;
 }
 
+/** The votes that count on a student: the ones its result was shown with; before that, only those
+ * of who votes in the room now. One who left counts again once back under the same name, and one
+ * back under another name never twice. */
+function countedV1(room: RoomV1, votes: BallotV1): BallotV1 {
+  if (votes.revealed) return votes;
+  const voters = new Set(votersV1(room).map((seat) => seat.id));
+  const choices = Object.entries(votes.choices).filter(([id]) => voters.has(id));
+  return { ...votes, choices: Object.fromEntries(choices) };
+}
+
 function countsV1(room: RoomV1) {
-  const total = totalV1(room.votes);
+  const total = totalV1(countedV1(room, room.votes));
   const voters = votersV1(room);
   const voted = voters.filter((seat) => room.votes.choices[seat.id] !== undefined).length;
   const unknown = unknownOfV1(room.votes).length;
@@ -221,7 +231,8 @@ function leavingV1(votes: BallotV1, id: string, twin: SeatV1 | undefined): Ballo
 
 /**
  * A seat leaves (on its own, or taken out). Its vote and tie-break on the student shown go with it
- * (someone who should not be there), and the ones it gave before stay. When the same person is in
+ * (someone who should not be there), and the ones it gave before stay, counted only once it is back
+ * (`countedV1`) or where their result was shown. When the same person is in
  * the room again (another phone), everything it gave passes to that seat, with the coordinator's
  * choice of whether it votes; otherwise the seat and that choice are remembered, so the same
  * person joining later takes them back. A seat already gone is no failure.
@@ -274,7 +285,7 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
 
 /** The coordinator says whether a seat votes, whatever profile it chose. One that stops voting
  * loses its vote and tie-break on the student shown, unless its result was shown already; the ones
- * it gave before stay. */
+ * it gave before stay, counted once it votes again. */
 export function voterV1(room: RoomV1, id: string, votes: boolean): RoomV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat || votesV1(seat) === votes) return room;
@@ -379,11 +390,13 @@ export function dropUnknownVoteV1(room: RoomV1, at: AtV1, n: number): ChangeV1 {
   return withUnknownV1(room, at, (unknown) => unknown.filter((vote) => vote.n !== n));
 }
 
-/** The result of the student shown, on every screen at once; there must be a vote to show. */
+/** The result of the student shown, on every screen at once, with the votes that count then; there
+ * must be a vote to show. */
 export function revealV1(room: RoomV1): ChangeV1 {
-  const { approve, reject } = totalV1(room.votes);
+  const votes = countedV1(room, room.votes);
+  const { approve, reject } = totalV1(votes);
   if (room.ballot !== 'open' || approve + reject === 0) return 'invalid-request';
-  return { ...room, votes: { ...room.votes, revealed: true } };
+  return { ...room, votes: { ...votes, revealed: true } };
 }
 
 /** The Conselho clears a student's votes, or a whole class's: the room forgets them first. */
