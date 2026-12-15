@@ -1722,8 +1722,7 @@ acadêmica. A única nova tentativa voltava para a fila com o mesmo problema.
   BN-DEC-061 e do `RELATIONAL_COUNCIL_V3.md`.
 - As escritas do Conselho esperam a vez até 15 s (`lock_timeout` da transação), como as regras de
   grupos já fazem. Os 5 s da conexão recusavam a sexta pessoa da fila.
-- Sem a foto serializável não há mais o erro 40001 nesse caminho: a nova tentativa sai, com o teste
-  dela.
+- A nova tentativa única em 40001 continua como estava.
 - Teste em banco descartável com os limites da produção: três pessoas abrem a turma enquanto outra
   escrita segura a vez por 6 s, e as três terminam em `ready`. Com `SERIALIZABLE`, duas eram
   recusadas; sem os 15 s, as três.

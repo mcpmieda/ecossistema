@@ -209,6 +209,25 @@ describe('relational Council V3 lifecycle', () => {
         SELECT id AS student_id,ano AS academic_year,nome AS name FROM gradebook.aluno`);
     }
   });
+  it('retries one PostgreSQL serialization abort before returning the contracted response', async () => {
+    let attempts = 0;
+    const retryingDatabase = {
+      ...database,
+      async transaction<T>(
+        operation: Parameters<GradebookPostgresDatabaseV1['transaction']>[0],
+      ): Promise<T> {
+        attempts += 1;
+        if (attempts === 1) {
+          throw Object.assign(new Error('synthetic-serialization-abort'), { code: '40001' });
+        }
+        return database.transaction(operation) as Promise<T>;
+      },
+    };
+    const response = await createRelationalCouncilV3(retryingDatabase, ACTOR).execute(CLASSES);
+    expect(response).toMatchObject({ state: 'ready', operation: 'classes' });
+    expect(attempts).toBe(2);
+  });
+
   it('keeps eligibility calculated and opens the meeting once', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     const initial = await service.execute(request('workspace'));
