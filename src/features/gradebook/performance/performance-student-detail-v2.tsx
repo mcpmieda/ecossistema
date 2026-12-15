@@ -16,30 +16,40 @@ type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-
 type TermV2 = 1 | 2 | 3;
 type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2) => void;
 
-/** A component's total of the year, as the matrix of the year shows it; a dash without one. */
-function YearTotalV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
+/** A component's mark in a table of the year; a dash without one. */
+function YearMarkV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
   if (!cell) return <span className="performance-grade">—</span>;
-  return <GradeValue cell={cell} partialAsMarker />;
+  return <GradeValue cell={cell} mark />;
 }
-/** The student's whole year: each component's trimesters and its total of the year. */
+type YearLineV2 = {
+  readonly offerId: number;
+  readonly label: string;
+  readonly terms: readonly PerformanceCellV2[];
+  readonly total: PerformanceCellV2 | undefined;
+};
+/** A table of the year: each component's trimesters and its total. */
 function YearTableV2({
-  detail,
+  label,
+  heading,
+  lines,
+  visibleTerms,
+  studentId,
   openComponent,
 }: Readonly<{
-  detail: Extract<Detail, { operation: 'student-detail' }>;
+  label: string;
+  heading: string;
+  lines: readonly YearLineV2[];
+  visibleTerms: readonly (0 | 1 | 2)[];
+  studentId: number;
   openComponent: OpenComponentV2;
 }>) {
-  const student = detail.row.student;
-  const visibleTerms = ([0, 1, 2] as const).filter((index) =>
-    detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
-  );
-  return visibleTerms.length ? (
+  return (
     <Table className="performance-detail-table">
       <Table.ScrollContainer>
-        <Table.Content aria-label="Notas do aluno por trimestre">
+        <Table.Content aria-label={label}>
           <Table.Header>
             <Table.Column id="component" isRowHeader>
-              Componente
+              {heading}
             </Table.Column>
             {visibleTerms.map((index) => (
               <Table.Column key={index} id={`term-${index}`}>
@@ -52,16 +62,16 @@ function YearTableV2({
             <Table.Column id="total">Total</Table.Column>
           </Table.Header>
           <Table.Body>
-            {detail.trajectory.map((offering, index) => (
-              <Table.Row id={offering.offerId} key={offering.offerId}>
+            {lines.map((line) => (
+              <Table.Row id={line.offerId} key={line.offerId}>
                 <Table.Cell>
                   <Button
                     size="sm"
                     variant="ghost"
                     className="h-auto whitespace-normal text-left"
-                    onPress={() => openComponent(student.id, offering.offerId)}
+                    onPress={() => openComponent(studentId, line.offerId)}
                   >
-                    {detail.offers[index]!.subject.label}
+                    {line.label}
                   </Button>
                 </Table.Cell>
                 {visibleTerms.map((term) => (
@@ -70,12 +80,10 @@ function YearTableV2({
                       size="sm"
                       variant="ghost"
                       className="performance-detail-table__grade"
-                      aria-label={`${detail.offers[index]!.subject.label}, ${term + 1}º trimestre`}
-                      onPress={() =>
-                        openComponent(student.id, offering.offerId, (term + 1) as TermV2)
-                      }
+                      aria-label={`${line.label}, ${term + 1}º trimestre`}
+                      onPress={() => openComponent(studentId, line.offerId, (term + 1) as TermV2)}
                     >
-                      <GradeValue cell={offering.terms[term]} partialAsMarker />
+                      <YearMarkV2 cell={line.terms[term]} />
                     </Button>
                   </Table.Cell>
                 ))}
@@ -84,12 +92,10 @@ function YearTableV2({
                     size="sm"
                     variant="ghost"
                     className="performance-detail-table__grade"
-                    aria-label={`${detail.offers[index]!.subject.label}, total do ano`}
-                    onPress={() => openComponent(student.id, offering.offerId)}
+                    aria-label={`${line.label}, total do ano`}
+                    onPress={() => openComponent(studentId, line.offerId)}
                   >
-                    <YearTotalV2
-                      cell={detail.row.cells.find((item) => item.offerId === offering.offerId)}
-                    />
+                    <YearMarkV2 cell={line.total} />
                   </Button>
                 </Table.Cell>
               </Table.Row>
@@ -98,8 +104,54 @@ function YearTableV2({
         </Table.Content>
       </Table.ScrollContainer>
     </Table>
-  ) : (
-    <p className="text-sm text-muted">Nenhuma nota lançada.</p>
+  );
+}
+/** The student's whole year: the grades by trimester and, under them, the recoveries, in the same
+ * columns. A component with no recovery in any trimester is not listed in the second. */
+function StudentYearV2({
+  detail,
+  openComponent,
+}: Readonly<{
+  detail: Extract<Detail, { operation: 'student-detail' }>;
+  openComponent: OpenComponentV2;
+}>) {
+  const visibleTerms = ([0, 1, 2] as const).filter((index) =>
+    detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
+  );
+  if (!visibleTerms.length) return <p className="text-sm text-muted">Nenhuma nota lançada.</p>;
+  const label = (index: number) => detail.offers[index]!.subject.label;
+  const grades = detail.trajectory.map((offering, index) => ({
+    offerId: offering.offerId,
+    label: label(index),
+    terms: offering.terms,
+    // The component's total of the year, as the matrix of the year shows it.
+    total: detail.row.cells.find((item) => item.offerId === offering.offerId),
+  }));
+  const recoveries = detail.trajectory.flatMap((offering, index) =>
+    offering.recovery?.terms.some(
+      (cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure',
+    )
+      ? [{ offerId: offering.offerId, label: label(index), ...offering.recovery }]
+      : [],
+  );
+  const table = { visibleTerms, studentId: detail.row.student.id, openComponent };
+  return (
+    <>
+      <YearTableV2
+        {...table}
+        label="Notas do aluno por trimestre"
+        heading="Componente"
+        lines={grades}
+      />
+      {recoveries.length ? (
+        <YearTableV2
+          {...table}
+          label="Recuperação do aluno por trimestre"
+          heading="Recuperação"
+          lines={recoveries}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -206,7 +258,7 @@ export function PerformanceStudentDetailV2({
       </Drawer.Header>
       <Drawer.Body ref={drawerBody} className="flex min-w-0 flex-col gap-5 pt-5">
         {detail.operation === 'student-detail' ? (
-          <YearTableV2 detail={detail} openComponent={openComponent} />
+          <StudentYearV2 detail={detail} openComponent={openComponent} />
         ) : (
           <>
             {shownTerms.map((term) => {
@@ -261,9 +313,9 @@ export function PerformanceStudentDetailV2({
                     </Table.Content>
                   </Table>
                   {term.showRecovery === true ? (
-                    <div className="mt-4 flex items-center justify-between border-t border-separator pt-3">
+                    <div className="performance-detail-recovery mt-4 flex items-center justify-between border-t border-separator pt-3">
                       <span className="text-sm font-medium">Recuperação final</span>
-                      <GradeValue cell={term.recovery} />
+                      <GradeValue cell={term.recovery} mark />
                     </div>
                   ) : null}
                 </section>

@@ -314,8 +314,15 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     } as const;
     const request: PerformanceRequestV2 =
       target.offerId === undefined
-        ? // The whole year of the student: its row brings each component's total of the year.
-          { ...scope, period: 'annual', mode: 'regular', operation: 'student-detail' }
+        ? // The whole year of the student: its row brings each component's total of the year,
+          // and each component its recovery.
+          {
+            ...scope,
+            period: 'annual',
+            mode: 'regular',
+            operation: 'student-detail',
+            recovery: true,
+          }
         : { ...scope, operation: 'cell-detail', offerId: target.offerId };
     const key = JSON.stringify(request);
     const kept = DETAILS_V1.get(key);

@@ -72,6 +72,9 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
       /** Every trimester of every component in full, as `cell-detail` gives one (the Conselho's
        * phones). */
       detail: z.literal(true).optional(),
+      /** Each component's recovery by trimester and its total after the recovery (the Centro's
+       * student panel). */
+      recovery: z.literal(true).optional(),
     })
     .strict(),
   z
@@ -276,6 +279,10 @@ export const performanceResponseSchemaV2 = z.union([
               offerId: id,
               terms: z.tuple([cell, cell, cell]),
               detail: z.tuple([termDetail, termDetail, termDetail]).optional(),
+              recovery: z
+                .object({ terms: z.tuple([cell, cell, cell]), total: cell })
+                .strict()
+                .optional(),
             })
             .strict(),
         )
@@ -356,11 +363,15 @@ export function performanceResponseMatchesV2(
       request.operation === 'student-detail' &&
       response.row.student.id === request.studentId &&
       response.trajectory.length === offerIds.length &&
-      response.trajectory.every(
-        (value, index) =>
+      response.trajectory.every((value, index) => {
+        // The recovery comes when it was asked for, and only then.
+        const recovery = value.recovery ? [...value.recovery.terms, value.recovery.total] : [];
+        return (
           value.offerId === offerIds[index] &&
-          value.terms.every((item) => item.offerId === value.offerId),
-      )
+          (value.recovery !== undefined) === (request.recovery === true) &&
+          [...value.terms, ...recovery].every((item) => item.offerId === value.offerId)
+        );
+      })
     );
   return (
     request.operation === 'matrix' &&

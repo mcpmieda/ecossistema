@@ -519,8 +519,8 @@
 }
 
 /* A mark of the matrix, filled in its level's colour as the Conselho's table fills it (the
-   student's grades by trimester too). */
-:is(.performance-grid, .performance-detail-table) .performance-grade {
+   student's grades by trimester and a trimester's recovery too). */
+:is(.performance-grid, .performance-detail-table, .performance-detail-recovery) .performance-grade {
   display: inline-block;
   min-width: 2.35rem;
   padding: 0.12rem 0.1rem;
@@ -529,14 +529,22 @@
   line-height: 1.2;
 }
 
-:is(.performance-grid, .performance-detail-table) .performance-grade[data-level='at-or-above'] {
+:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+  .performance-grade[data-level='at-or-above'] {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
 }
 
-:is(.performance-grid, .performance-detail-table) .performance-grade[data-level='below'] {
+:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+  .performance-grade[data-level='below'] {
   background: color-mix(in oklab, var(--danger) 15%, transparent);
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
+}
+
+/* A recovery still to come: an empty chip in the yellow of "Em recuperação". */
+:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+  .performance-grade[data-pending] {
+  background: color-mix(in oklab, var(--warning) 15%, transparent);
 }
 
 /* The column under the pointer, in the same tone the row gets. */
@@ -759,17 +767,10 @@
   flex: 0 1 auto;
 }
 
-/* The year's result in a chip as wide as "Reprovado pelo conselho": a longer one slides inside
-   it. */
+/* The year's result in a chip as wide as "Reprovado pelo regimento" (137px in Geist, measured),
+   on every screen: a longer one slides inside it. */
 .performance-grid .performance-status-chip--year {
-  width: 8.4rem;
-}
-
-/* On a phone the chip gives room back to the student's name. */
-@media (max-width: 760px) {
-  .performance-grid .performance-status-chip--year {
-    width: 6.4rem;
-  }
+  width: 8.75rem;
 }
 
 .performance-matrix-filters {
@@ -814,20 +815,22 @@
   display: none;
 }
 
+/* The component and, beside it, the trimesters and the year's total in sight at once, in the same
+   columns in the grades and in the recoveries under them, on every screen. */
+.performance-detail-table table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.performance-detail-table th:first-child,
+.performance-detail-table td:first-child {
+  width: 37%;
+}
+
 @media (max-width: 640px) {
-  .performance-detail-table table {
-    width: 100%;
-    min-width: 0;
-    table-layout: fixed;
-  }
   .performance-detail-table th,
   .performance-detail-table td {
     padding-inline: 0.3rem;
-  }
-  /* The component and, beside it, the three trimesters and the year's total in sight at once. */
-  .performance-detail-table th:first-child,
-  .performance-detail-table td:first-child {
-    width: 37%;
   }
   .performance-detail-table th:not(:first-child),
   .performance-detail-table td:not(:first-child) {
@@ -1338,19 +1341,19 @@
 }
 
 /* The student's grades by trimester in short lines, so every component is in sight: each line as
-   tall as a grade's chip and its button. */
+   tall as a grade's chip and its button, as low as the matrix's. */
 .performance-detail-table .table__body .table__cell {
-  padding-block: 0.2rem;
+  padding-block: 0.125rem;
 }
 
 .performance-detail-table .table__cell .button {
-  min-height: 1.75rem;
+  min-height: 1.5rem;
   height: auto;
 }
 
 .performance-detail-table .performance-detail-table__grade {
   min-width: 0;
-  padding: 0.15rem 0.25rem;
+  padding: 0.1rem 0.25rem;
 }
 
 /* The photo in a component's breakdown: from the top of the name's letters to the foot of the

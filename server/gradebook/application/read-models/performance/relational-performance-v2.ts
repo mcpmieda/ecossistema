@@ -549,6 +549,18 @@ export async function readRelationalPerformanceV2(
           performanceCellV2(value, 3, 'regular'),
         ],
         ...(request.detail === true ? { detail: cellDetailTermsV2(value) } : {}),
+        ...(request.recovery === true
+          ? {
+              recovery: {
+                terms: [
+                  performanceCellV2(value, 1, 'recovery'),
+                  performanceCellV2(value, 2, 'recovery'),
+                  performanceCellV2(value, 3, 'recovery'),
+                ],
+                total: performanceCellV2(value, 'annual', 'recovery'),
+              },
+            }
+          : {}),
       })),
     };
   }
