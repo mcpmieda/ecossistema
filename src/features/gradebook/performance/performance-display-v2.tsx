@@ -87,6 +87,10 @@ export function GradeValue({
   const partialMarker = cell.state === 'partial' && mark;
   const pending = mark && cell.state === 'recovery-pending';
   const footer = footerOfV2(cell, { prominent, mark, pending, partialMarker });
+  // Always with its decimal, as the Conselho's table shows a grade. Empty, the chip keeps a
+  // grade's height.
+  const code = pending ? '\u00a0' : SHORT_STATE[cell.state];
+  const text = code ?? (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli));
   return (
     <span
       className={`inline-flex flex-col items-center ${prominent ? 'gap-0.5' : 'gap-0'} ${tone}`}
@@ -98,12 +102,7 @@ export function GradeValue({
         className={`performance-grade font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
       >
         <span className="relative">
-          {/* Always with its decimal, as the Conselho's table shows a grade. Empty, the chip keeps
-              a grade's height. */}
-          {pending
-            ? '\u00a0'
-            : (SHORT_STATE[cell.state] ??
-              (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli)))}
+          {text}
           {partialMarker ? (
             // Right after the last digit, raised: it never moves the number.
             <span
