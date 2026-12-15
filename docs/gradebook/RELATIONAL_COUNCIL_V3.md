@@ -79,10 +79,12 @@ Não há fechamento nem reabertura. "Concluída" não é estado da sessão: a te
 deriva de `session.state: 'open'` com `summary.pending` igual a zero. Uma decisão
 nova substitui a anterior: não há histórico de sessão, decisão ou votação.
 
-`vote` e `reason` (BN-DEC-052) rodam como `open`: `READ COMMITTED`, na fila do
-bloqueio de escritor do reset do ano, esperando até 15 s e com uma nova tentativa
-em 40001. Eles exigem a
-reunião aberta e leem a turma antes de gravar. `vote` só vale para quem é
+`vote` e `reason` (BN-DEC-052) exigem a reunião aberta e leem a turma antes de
+gravar, em três transações (BN-DEC-090): a conferência lê a turma em
+`REPEATABLE READ, READ ONLY`, sem a vez do ano; a gravação roda como `open`
+(`READ COMMITTED`, na fila do bloqueio de escritor do reset do ano, esperando até
+15 s), confere de novo só a reunião aberta e não lê a turma; a resposta é lida
+depois do commit. Cada transação tem uma nova tentativa em 40001. `vote` só vale para quem é
 deliberado; `absence` também; `no-show` e `repeat` só para o aluno com
 recuperação em branco ou para trocar o que o próprio Conselho marcou; `reason:
 null` limpa votos e decisão de qualquer aluno da pauta. Votos e motivo nunca

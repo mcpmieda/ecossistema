@@ -173,6 +173,41 @@ function failingClassDatabase(classId: number) {
     },
   };
 }
+/** The statements of each transaction opened through `recordingDatabase`, in order. */
+const transactions: string[][] = [];
+/** The same database, recording its statements; `before` runs ahead of the transaction it numbers
+ * (from 0), outside any transaction. */
+function recordingDatabase(before?: (index: number) => Promise<void>) {
+  let opened = 0;
+  return {
+    ...database,
+    async transaction<T>(operation: Parameters<GradebookPostgresDatabaseV1['transaction']>[0]) {
+      await before?.(opened);
+      opened += 1;
+      const statements: string[] = [];
+      transactions.push(statements);
+      return database.transaction((db) =>
+        operation(
+          new Proxy(db, {
+            get(target, key) {
+              const value: unknown = Reflect.get(target, key, target);
+              if (typeof value !== 'function') return value;
+              if (key !== 'query' && key !== 'executeNative') return value.bind(target);
+              return (sql: string, values: readonly unknown[] = []) => {
+                statements.push(sql);
+                return (value as (sql: string, values: readonly unknown[]) => unknown).call(
+                  target,
+                  sql,
+                  values,
+                );
+              };
+            },
+          }),
+        ),
+      ) as Promise<T>;
+    },
+  };
+}
 const SEEDED_DECISION =
   'INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES ($1,$2,$3)';
 const INVALID = { contractVersion: 3, state: 'invalid-request' };
@@ -994,6 +1029,58 @@ describe('relational Council V3 lifecycle', () => {
       expect(await rows()).toEqual({ decisions: [], votes: [] });
       // Not for a student out of the class, nor for an unknown one.
       expect(await vote(4, 1, 0)).toEqual({ contractVersion: 3, state: 'not-found' });
+    } finally {
+      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
+    }
+  });
+
+  it("holds the year's lock for a vote or reason only while it writes", async () => {
+    const service = createRelationalCouncilV3(recordingDatabase(), ACTOR);
+    await service.execute(request('open'));
+    try {
+      transactions.length = 0;
+      expect(
+        await service.execute(request('vote', { studentId: 1, approve: 2, reject: 1 })),
+      ).toMatchObject({ state: 'ready', workspace: { summary: { approved: 1 } } });
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
+      ).toMatchObject({ state: 'ready', workspace: { summary: { absence: 1 } } });
+      const reads = (statements: readonly string[]) =>
+        statements.some((sql) => sql.includes('max_componentes_conselho'));
+      const locked = transactions.filter((statements) =>
+        statements.some((sql) => sql.includes('ensure_year_coordination_v1')),
+      );
+      // One write each, which never reads the class: the check before it and the answer after it
+      // read the class without the year's lock.
+      expect(locked).toHaveLength(2);
+      expect(locked.some(reads)).toBe(false);
+      expect(transactions.filter(reads)).toHaveLength(4);
+    } finally {
+      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
+    }
+  });
+
+  it('records no vote for a meeting zeroed while the vote waited for its turn', async () => {
+    await createRelationalCouncilV3(database, ACTOR).execute(request('open'));
+    try {
+      // The class is zeroed after the vote was checked and before it writes, as when the reset
+      // goes first in the year's turn.
+      const service = createRelationalCouncilV3(
+        recordingDatabase(async (index) => {
+          if (index === 1)
+            await createRelationalCouncilV3(database, ACTOR).execute(request('reset'));
+        }),
+        ACTOR,
+      );
+      expect(
+        await service.execute(request('vote', { studentId: 1, approve: 2, reject: 1 })),
+      ).toEqual(INVALID);
+      expect(
+        (await pg.query('SELECT count(*)::integer AS n FROM gradebook.conselho_votacao')).rows,
+      ).toEqual([{ n: 0 }]);
+      expect(await sessionRows()).not.toContainEqual(expect.objectContaining({ turma_id: 10 }));
     } finally {
       await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
         DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
