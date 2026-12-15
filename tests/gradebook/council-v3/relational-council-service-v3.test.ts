@@ -1297,8 +1297,17 @@ describe('student records (Ficha)', () => {
       grades: expect.stringMatching(/^\d+$/u),
     });
     const response = await records(10);
-    // The sheets carry both, taken before them.
-    expect(response).toMatchObject({
+    expect(response.state === 'ready' && /^\d+$/u.test(response.stamp)).toBe(true);
+    // The gradebook's stamp only for who asks for it: a page from before it reads on.
+    expect(response).not.toHaveProperty('grades');
+    expect(
+      await createStudentRecordsV1(database).execute({
+        contractVersion: 1,
+        year: 2026,
+        classId: 10,
+        grades: true,
+      }),
+    ).toMatchObject({
       state: 'ready',
       stamp: expect.stringMatching(/^\d+$/u),
       grades: expect.stringMatching(/^\d+$/u),
