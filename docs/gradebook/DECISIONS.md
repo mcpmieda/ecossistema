@@ -1806,3 +1806,30 @@ outras 14 turmas eram lidas, com ou sem busca.
 `grades: true`, e a resposta (`ready`) traz `grades` só para quem a pede: uma página aberta antes
 da publicação continua lendo a ficha (o contrato estrito dela recusaria um campo que não conhece).
 Sem migration.
+
+## BN-DEC-093 - Busca do Boletim e ficha rápida, também com "Todos"
+
+**Data:** 15/12/2026. **Origem:** pedido do responsável em 15/12/2026 ("Implemente o boletim/ficha
+com todos marcado na busca rápida… a busca parece lenta, até na hora do clique"). **Substitui**, da
+BN-DEC-074, a leitura da ficha completa de todos os boletins mostrados com "Todos" e, da BN-DEC-092,
+o começo da leitura das outras relações (que era a primeira letra digitada).
+
+**Medido (preview local, modo de desenvolvimento; produção é mais rápida):**
+- Antes: cada aluno achado com "Todos" pedia a ficha completa da sua turma inteira. Em produção, a
+  busca "silva" leu 13 turmas, duas por vez, e o boletim clicado podia esperar no fim dessa fila.
+- Antes: enquanto essas fichas eram lidas, a leitura das listas das outras turmas parava.
+- Antes: a primeira letra levava 110 ms de processamento; "andrade" de uma vez, 427 ms.
+- Depois: de 21 a 56 ms por tecla; as listas começam no clique da busca. Para "andrade", nenhuma
+  ficha a mais (antes, 3 turmas). A turma do aluno clicado é pedida em menos de 0,1 s. "Todas" com
+  "Todos" (374 boletins) leu 1 turma a mais, não as 17.
+
+**Decisão:**
+- Com "Todos", a ficha completa é lida para a turma do aluno em cima e para as turmas dos boletins
+  que chegam perto da tela, à medida que chegam. A impressão continua lendo o que falta.
+- As relações das outras turmas são lidas a partir do clique na busca e não esperam as fichas: a
+  lista achada é o que a pessoa espera.
+- A caixa de busca recebe cada tecla na hora; a lista e os boletins acompanham sem segurar as
+  teclas. Um boletim só é desenhado de novo quando os dados dele mudam, e o que chega perto da tela
+  é desenhado sem segurar um clique ou uma tecla.
+
+**Contrato:** nenhum alterado. Sem migration.

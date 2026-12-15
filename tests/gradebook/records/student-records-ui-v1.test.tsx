@@ -644,6 +644,70 @@ it('finds the students of the other classes in a search, reading only the sheets
   expect(askedV1(fetcher, 'sheets', 12)).toBe(0);
 }, 30_000);
 
+it('starts reading the other classes for a search at its first click, before any key', async () => {
+  const fetcher = serverV1({ sheets: [RECORDS, OTHER] });
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(askedV1(fetcher, 'roster', 11)).toBe(0);
+  act(() => screen.getByRole('searchbox', { name: 'Buscar aluno' }).focus());
+  await waitFor(() => expect(askedV1(fetcher, 'roster', 11)).toBe(1));
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
+}, 30_000);
+
+it('reads, with every report card on screen, only the classes whose cards come near it', async () => {
+  // Seven students in 6A, then 6B: the first six cards are drawn at once, the others as they come
+  // near the screen.
+  const many: ReadyV1 = {
+    ...RECORDS,
+    students: [1, 2, 3, 4, 5, 6, 7].map((id) =>
+      student(id, `ALUNO SINTETICO ${id}`, 'APROVADO DIRETO', 70000),
+    ),
+  };
+  const observed: { element: Element; callback: IntersectionObserverCallback }[] = [];
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private readonly callback: IntersectionObserverCallback) {}
+      observe(element: Element) {
+        observed.push({ element, callback: this.callback });
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    },
+  );
+  window.sessionStorage.setItem('ecossistema-view-v1:records-kind', JSON.stringify('report'));
+  window.sessionStorage.setItem(
+    'ecossistema-view-v1:records-report',
+    JSON.stringify({ mono: false, upTo: 3, printedOn: '', all: true }),
+  );
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', JSON.stringify('all'));
+  const fetcher = serverV1({ sheets: [many, OTHER] });
+  vi.stubGlobal('fetch', fetcher);
+  page();
+  await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO 1' });
+  await waitFor(() => expect(document.querySelectorAll('.records-reports__item')).toHaveLength(8));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  // The card of 6B is far below: its class is not read for it.
+  expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
+  const far = observed.find((item) => item.element.id === 'report-11:4')!;
+  act(() =>
+    far.callback(
+      [{ isIntersecting: true, target: far.element } as unknown as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    ),
+  );
+  expect(
+    await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO QUATRO' }),
+  ).toBeTruthy();
+  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
+}, 30_000);
+
 it('opens on the class chosen before, read together with the classes', async () => {
   window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '11');
   const classes = gateV1();
