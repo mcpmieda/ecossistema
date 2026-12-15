@@ -1728,3 +1728,30 @@ acadêmica. A única nova tentativa voltava para a fila com o mesmo problema.
   recusadas; sem os 15 s, as três.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-090 - Voto do Conselho segura a vez do ano só para gravar
+
+**Data:** 14/12/2026. **Origem:** pedido do responsável depois do teste da BN-DEC-089: "Sim. Abra uma
+nova pr escreva a especificação e o resultado, implemente, confira quantas vezes precisar, corrija
+quantas vezes precisar, faça merge".
+
+**Medido em produção antes:** cada voto lia a turma inteira duas vezes (para conferir o pedido e
+para a resposta) dentro da vez do ano, e segurava a vez por cerca de 0,8 s. Com 4 pessoas votando
+juntas, o voto levou 2,6 s no meio da fila (máximo 3,5 s); com 8, 5,6 s (máximo 7,9 s). Leituras da
+turma rendem lado a lado: 8 leituras uma de cada vez somaram 3,2 s, e as mesmas 8 ao mesmo tempo
+terminaram em 0,76 s. O tempo é ida e volta ao banco, não processador dele.
+
+**Decisão:** `vote` e `reason` passam a ser três transações:
+- conferência: lê a turma em `REPEATABLE READ, READ ONLY`, sem a vez do ano, e recusa o pedido como
+  antes (reunião não aberta, aluno fora da pauta, pedido que não cabe no aluno);
+- gravação: pega a vez do ano (BN-DEC-089), confere de novo só se a reunião continua aberta (um
+  "Zerar turma" que passou na frente não deixa voto para trás) e grava, sem ler a turma;
+- resposta: lê a turma depois do commit, como a leitura `workspace`.
+
+Uma nota que muda o caso do aluno entre a conferência e a gravação equivale a uma nota que chega
+logo depois do voto: o cálculo deixa de honrar a decisão nos dois casos (BN-DEC-049). Se a leitura da
+resposta falhar depois da gravação, o voto já está gravado e a ponte ao vivo o repete sem efeito novo;
+o aviso pós-commit ao Portal é só um empurrão, e a fila de publicação continua valendo. `open` e
+`reset` não mudam: são raros e continuam lendo a turma dentro da vez.
+
+**Contrato:** nenhum alterado. Sem migration.

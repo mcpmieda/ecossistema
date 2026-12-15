@@ -408,13 +408,64 @@ function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV
   return relationalCouncilBlankRecoveryV3(student);
 }
 
+/** One transaction, with the single retry the Conselho keeps for SQLSTATE 40001. */
+type TransactionV3 = <T>(work: (db: GradebookPostgresTransactionV1) => Promise<T>) => Promise<T>;
+
+async function readOnlyV3(db: GradebookPostgresTransactionV1): Promise<void> {
+  await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+}
+
+/** The year's turn for a write of the Conselho. */
+async function lockYearWriterV3(db: GradebookPostgresTransactionV1, year: number): Promise<void> {
+  // Every writer of the year waits for its lock, so writes already run one at a time. A
+  // serializable snapshot is taken by the lock's own query, before the wait: whoever waited saw
+  // none of the write ahead of it and was aborted (with 4 people voting at once, half the votes
+  // came back "unavailable"). Read committed sees each write once the lock is held.
+  await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
+  // A queue of people voting at once can wait longer than the connection's 5 s lock_timeout.
+  await db.executeNative("SELECT set_config('lock_timeout','15s',true)", []);
+  await lockResetWriterV1(db, year);
+}
+
 /** A student's votes or reason, with the meeting open. What is recorded replaces what was: votes
- * or a reason, never both, and nothing of the one before is kept (BN-DEC-049). */
+ * or a reason, never both, and nothing of the one before is kept (BN-DEC-049).
+ * Reading the class is most of a vote, and readings run side by side while the year's lock lets
+ * one write through at a time: with both readings under the lock, each vote held it for about
+ * 0.8 s and 8 people voting at once waited up to 8 s. So the request is checked on a reading of
+ * its own before the lock, the lock covers only the write, and the answer is read after the
+ * commit. A grade that changes the student's case after the check is the same as one that arrives
+ * right after the vote: the calculation stops honouring the decision either way. */
 async function recordStudentV3(
-  db: GradebookPostgresTransactionV1,
+  transaction: TransactionV3,
   request: StudentRequestV3,
   actorId: string,
 ): Promise<RelationalCouncilResponseV3> {
+  const refused = await transaction(async (db) => {
+    await readOnlyV3(db);
+    const workspace = await readWorkspace(db, request.year, request.classId);
+    if (typeof workspace === 'string') return fail(workspace);
+    // Nothing is recorded before the meeting opens (BN-DEC-049) nor while it is closed.
+    if (workspace.session.state !== 'open') return fail('invalid-request');
+    const student = workspace.students.find((item) => item.id === request.studentId);
+    if (!student) return fail('not-found');
+    return acceptsV3(request, student) ? null : fail('invalid-request');
+  });
+  if (refused) return refused;
+  const notWritten = await transaction((db) => writeStudentV3(db, request, actorId));
+  if (notWritten) return notWritten;
+  return transaction(async (db) => {
+    await readOnlyV3(db);
+    return ready(db, request);
+  });
+}
+
+/** The write of a checked request, under the year's lock. */
+async function writeStudentV3(
+  db: GradebookPostgresTransactionV1,
+  request: StudentRequestV3,
+  actorId: string,
+): Promise<RelationalCouncilResponseV3 | null> {
+  await lockYearWriterV3(db, request.year);
   const classRow = await first(
     db,
     `SELECT s.estado FROM gradebook.turma t
@@ -423,13 +474,8 @@ async function recordStudentV3(
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
-  // Nothing is recorded before the meeting opens (BN-DEC-049) nor while it is closed.
+  // Again under the lock: a reset while this waited would otherwise leave a vote behind it.
   if (sessionStateV3(classRow.estado) !== 'open') return fail('invalid-request');
-  const workspace = await readWorkspace(db, request.year, request.classId);
-  if (typeof workspace === 'string') return fail(workspace);
-  const student = workspace.students.find((item) => item.id === request.studentId);
-  if (!student) return fail('not-found');
-  if (!acceptsV3(request, student)) return fail('invalid-request');
   const before = await first(
     db,
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
@@ -467,7 +513,7 @@ async function recordStudentV3(
     changed,
     studentIds: changed ? [request.studentId] : [],
   });
-  return ready(db, request);
+  return null;
 }
 
 /** Every class of the year with where it stands, each one whole too when asked for (`whole`),
@@ -527,35 +573,28 @@ export function createRelationalCouncilV3(
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return fail('unavailable');
       const request = parsed.data;
-      const executeTransaction = () =>
-        transactional.transaction(async (db) => {
-          if (request.operation !== 'classes' && request.operation !== 'workspace') {
-            // Every writer of the year waits for its lock, so writes already run one at a time.
-            // A serializable snapshot is taken by the lock's own query, before the wait: whoever
-            // waited saw none of the write ahead of it and was aborted (with 4 people voting at
-            // once, half the votes came back "unavailable"). Read committed sees each write once
-            // the lock is held.
-            await db.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
-            // Each write holds the year for about a second, so the connection's 5 s lock_timeout
-            // would refuse whoever waits behind about five others.
-            await db.executeNative("SELECT set_config('lock_timeout','15s',true)", []);
-            await lockResetWriterV1(db, request.year);
-            if (request.operation === 'reset') return resetClassV3(db, request);
-            return request.operation === 'open'
-              ? setSessionV3(db, request, actorId)
-              : recordStudentV3(db, request, actorId);
-          }
-          await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-          if (request.operation === 'workspace') return ready(db, request);
-          return readClassesV3(db, request, listedChars);
-        });
-      let response: unknown;
-      try {
-        response = await executeTransaction();
-      } catch (cause) {
-        if (!serializationFailure(cause)) throw cause;
-        response = await executeTransaction();
-      }
+      const transaction: TransactionV3 = async (work) => {
+        try {
+          return await transactional.transaction(work);
+        } catch (cause) {
+          if (!serializationFailure(cause)) throw cause;
+          return transactional.transaction(work);
+        }
+      };
+      const response: unknown =
+        request.operation === 'vote' || request.operation === 'reason'
+          ? await recordStudentV3(transaction, request, actorId)
+          : await transaction(async (db) => {
+              if (request.operation === 'open' || request.operation === 'reset') {
+                await lockYearWriterV3(db, request.year);
+                return request.operation === 'reset'
+                  ? resetClassV3(db, request)
+                  : setSessionV3(db, request, actorId);
+              }
+              await readOnlyV3(db);
+              if (request.operation === 'workspace') return ready(db, request);
+              return readClassesV3(db, request, listedChars);
+            });
       const checked = relationalCouncilResponseSchemaV3.parse(response);
       if (!relationalCouncilResponseMatchesV3(request, checked))
         throw new Error('inconsistent-council-response');
