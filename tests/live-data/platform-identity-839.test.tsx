@@ -136,3 +136,40 @@ it('ignores an obsolete initial response during StrictMode replay', async () => 
   await flush();
   expect(vi.getTimerCount()).toBe(0);
 });
+it('keeps the Centro on screen past the old end once the session was made longer', async () => {
+  let end = now + 8 * 3_600_000;
+  // The server takes a moment to answer, as over the network.
+  fetcher.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return Response.json(identity('synthetic-session', end));
+  });
+  const seen: (string | null)[] = [];
+  renderHook(() => {
+    const value = usePlatformIdentityV1();
+    seen.push(value.identity?.expiresAt ?? null);
+    return value;
+  });
+  await advance(500);
+  // "Aplicar duração" with 30 dias, and the screen left in front for hours (no focus to recheck).
+  end = now + 720 * 3_600_000;
+  seen.length = 0;
+  // Just past the old end, then the time the server takes to answer.
+  await advance(8 * 3_600_000 - 500 + 50);
+  await flush();
+  await advance(1_000);
+  await flush();
+  expect(seen).not.toContain(null);
+  expect(seen.at(-1)).toBe(new Date(end).toISOString());
+});
+it('asks again a little before the end, and ends the Centro when the server says it is over', async () => {
+  fetcher.mockImplementation(async () =>
+    Response.json(identity('synthetic-session', now + 120_000)),
+  );
+  const { result } = renderHook(usePlatformIdentityV1);
+  await flush();
+  fetcher.mockImplementation(async () => Response.json({ authenticated: false }));
+  await advance(100_000);
+  await flush();
+  // Asked a little before the end: the server said the session is over.
+  expect(result.current.identity).toEqual({ authenticated: false });
+});
