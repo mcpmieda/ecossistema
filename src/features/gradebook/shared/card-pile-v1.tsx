@@ -63,11 +63,7 @@ export function CardPileV1({
           {layer.node}
         </div>
       ))}
-      <div
-        key={`p${view.id}`}
-        className="card-pile"
-        data-motion={view.enter ? 'enter' : undefined}
-      >
+      <div key={`p${view.id}`} className="card-pile" data-motion={view.enter ? 'enter' : undefined}>
         {children}
       </div>
     </>
