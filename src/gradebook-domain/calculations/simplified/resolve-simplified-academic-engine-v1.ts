@@ -72,6 +72,8 @@ interface SimplifiedComponentRecoveryInputV1 {
   /** Failed by the school's rules (regimento): the component with a recovery that applies fails
    * by it, whatever the sheet holds, since the student does not take the recoveries. */
   readonly regiment?: boolean;
+  /** A special student (`specialStudentV1`): no recovery ever applies, whatever the grades. */
+  readonly special?: boolean;
 }
 
 export const SIMPLIFIED_COMPONENT_CLASSIFICATIONS_V1 = [
@@ -292,7 +294,7 @@ export function resolveSimplifiedComponentRecoveryV1(
   assertMilli(input.minimumApprovalMilli, 'minimumApprovalMilli', false);
   const terms = orderedTerms(input.terms);
   const originalTotal = terms[1].roundedMilli + terms[2].roundedMilli + terms[3].roundedMilli;
-  const recoveryRequired = originalTotal < input.minimumApprovalMilli;
+  const recoveryRequired = input.special !== true && originalTotal < input.minimumApprovalMilli;
 
   const recoveryTerms = {} as Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>;
   let failsRegiment = false;
@@ -355,6 +357,13 @@ export function resolveSimplifiedComponentRecoveryV1(
  */
 export const gradesDecideYearV1 = (status: number | null): boolean =>
   status === null || status === 7;
+
+/**
+ * A special student (status 1 in the class list) is approved by the status (BN-DEC-095): no
+ * recovery applies to them, every grade of theirs reads at or above the minimum, even a zero, and
+ * the Conselho does not deliberate on them.
+ */
+export const specialStudentV1 = (status: number | null): boolean => status === 1;
 
 /**
  * The regimento: a student whose year leaves at least `limit` trimester recoveries (the terms

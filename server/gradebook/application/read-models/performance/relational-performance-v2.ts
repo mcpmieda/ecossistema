@@ -29,6 +29,7 @@ import {
 } from '../../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import {
   gradesDecideYearV1,
+  specialStudentV1,
   resolveSimplifiedRegimentV1,
   type SimplifiedInstrumentSlotV1,
   type SimplifiedAcademicTermV1,
@@ -493,6 +494,7 @@ export async function readRelationalPerformanceV2(
     // A recovery the sheet left blank and the Conselho recorded as missed (N/C) enters the
     // calculation of every component of the student.
     const { missingRecovery } = councilRecordV1(nullable(value.decisao));
+    const special = specialStudentV1(student(value).status);
     const projectAll = (failsRegiment: boolean) =>
       offers.map((offering) => {
         const group = grouped.get(`${integer(value.id)}:${offering.id}`);
@@ -503,6 +505,7 @@ export async function readRelationalPerformanceV2(
           common.context.minimumApprovalMilli,
           missingRecovery,
           failsRegiment,
+          special,
         );
       });
     const projections = projectAll(false);

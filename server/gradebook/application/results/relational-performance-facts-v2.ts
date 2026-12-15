@@ -47,6 +47,8 @@ export interface PerformanceProjectionV2 {
   readonly recovery: SimplifiedComponentRecoveryOutcomeV1 | null;
   readonly closing: PerformanceClosingV2;
   readonly minimumApprovalMilli: number;
+  /** A special student's component (`specialStudentV1`): no recovery, every grade in blue. */
+  readonly special?: boolean;
 }
 
 export function performanceRecoveryCellIsRelevantV2(cell: PerformanceCellV2): boolean {
@@ -63,6 +65,7 @@ export function projectPerformanceFactsV2(
   minimumApprovalMilli: number,
   missingRecovery?: 'NC',
   regiment = false,
+  special = false,
 ): PerformanceProjectionV2 {
   const terms = TERMS.map((term) => {
     const instruments = facts.filter((fact) => fact.term === term);
@@ -83,9 +86,10 @@ export function projectPerformanceFactsV2(
           minimumApprovalMilli,
           missingRecovery,
           regiment,
+          special,
         })
       : null;
-  return { offerId, facts, closing, terms, recovery, minimumApprovalMilli };
+  return { offerId, facts, closing, terms, recovery, minimumApprovalMilli, special };
 }
 
 type TermOutcomeV2 = PerformanceProjectionV2['terms'][number];
@@ -127,6 +131,8 @@ function recoveryResultV2(
   period: PerformancePeriodV2,
   applicable: boolean | null,
 ): CellResultV2 {
+  // A special student takes no recovery: not even an "R/R" typed in the sheet reads as one.
+  if (projection.special === true) return { state: 'not-applicable', valueMilli: null };
   const recovery = projection.recovery;
   if (period !== 'annual' && recovery?.recoveryTerms[period].source === 'RR')
     return { state: 'repeat-failure', valueMilli: null };
@@ -208,6 +214,7 @@ export function performanceCellV2(
           valueMilli,
           maximumMilli,
           minimumApprovalMilli: projection.minimumApprovalMilli,
+          special: projection.special === true,
         })
       : null;
   return {

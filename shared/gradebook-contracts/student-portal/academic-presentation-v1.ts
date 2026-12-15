@@ -16,6 +16,8 @@ export const academicPresentationInputSchemaV1 = z
     valueMilli: z.number().int().nonnegative().safe().nullable(),
     maximumMilli: z.number().int().safe().nullable(),
     minimumApprovalMilli: z.number().int().positive().safe().nullable(),
+    /** A special student (BN-DEC-095): every classified grade reads at or above the minimum. */
+    special: z.boolean().optional(),
   })
   .strict();
 export type AcademicPresentationInputV1 = z.infer<typeof academicPresentationInputSchemaV1>;
