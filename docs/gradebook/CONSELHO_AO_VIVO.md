@@ -65,8 +65,10 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   Conselho (`relational-council-v3`) na turma do próprio cartão; uma gravação que falha pela rede é
   refeita sozinha enquanto a sala vive, e uma recusada não é repetida.
   Cada mudança tem uma revisão, e as telas descartam uma resposta mais velha que chega atrasada.
-  Antes do resultado, quem sai leva o voto do aluno em tela; depois, o resultado fica como foi
-  mostrado. Quem volta com o mesmo nome e perfil recebe os seus de volta. Limite: 600 alunos guardados por sala. Sem migration, sem tabela nova, sem histórico
+  Antes do resultado, só contam os votos de quem vota e está na sala: quem sai leva o voto do aluno
+  em tela, e os dos alunos guardados só voltam a contar se a pessoa voltar com o mesmo nome e perfil
+  (com outro nome, vota de novo e nada conta duas vezes). Depois, o resultado fica como foi
+  mostrado. Limite: 600 alunos guardados por sala. Sem migration, sem tabela nova, sem histórico
   (BN-DEC-049/052).
 - **Sala da escola (BN-DEC-073):** o servidor guarda o código da sala num objeto da escola
   (`school`), e `open`/`mine` devolvem essa sala a qualquer conta enquanto ela vive. O objeto
@@ -110,7 +112,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | PC da coordenadora recarregou ou saiu pelo menu | O servidor guarda a sala da escola: volta à mesma sala, no mesmo aluno; os celulares nem percebem |
 | Duas coordenadoras (contas diferentes) abrem o Conselho | Entram na mesma sala, mesmo abrindo ao mesmo tempo. Uma tela aberta durante a reunião só acompanha a turma e o aluno dos celulares até alguém escolher uma turma ou um aluno nela; daí em diante as duas comandam e o último escolhido vale. Tocar de novo no aluno da tela leva os celulares de volta a ele |
 | Celular recarregou com a rede fraca | Tenta de novo até a sala responder; não cria outro lugar |
-| Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta |
+| Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta. Outro nome: vota de novo, e o voto antigo deixa de contar nos alunos ainda sem resultado |
 | Tela cheia | As janelas (Zerar, Encerrar) abrem dentro dela |
 | Várias turmas na reunião | A sala é da reunião: trocar a turma no PC troca nos celulares |
 
