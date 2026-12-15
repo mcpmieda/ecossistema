@@ -338,6 +338,43 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     if (plain.state !== 'ready' || plain.operation !== 'student-detail') throw new Error('ready');
     expect(plain.trajectory.every((offer) => offer.detail === undefined)).toBe(true);
   });
+  it('gives each component its recovery by trimester and its total after it when asked', async () => {
+    const request: PerformanceRequestV2 = {
+      transportVersion: 2,
+      operation: 'student-detail',
+      year: 2026,
+      classId: 10,
+      period: 'annual',
+      mode: 'regular',
+      studentId: 2,
+      recovery: true,
+    };
+    const result = await service().execute(request);
+    expect(performanceResponseMatchesV2(request, result)).toBe(true);
+    if (result.state !== 'ready' || result.operation !== 'student-detail') throw new Error('ready');
+    const offer = result.trajectory[0]!;
+    // The same recovery a component's breakdown gives for each trimester.
+    const breakdown = await service().execute({
+      transportVersion: 2,
+      operation: 'cell-detail',
+      year: 2026,
+      classId: 10,
+      period: 'annual',
+      mode: 'regular',
+      studentId: 2,
+      offerId: offer.offerId,
+    });
+    if (breakdown.state !== 'ready' || breakdown.operation !== 'cell-detail')
+      throw new Error('ready');
+    expect(offer.recovery?.terms).toEqual(breakdown.terms.map((term) => term.recovery));
+    expect(offer.recovery?.total.offerId).toBe(offer.offerId);
+    // Not asked, it does not come; and a reading that brings it unasked is refused.
+    const plain = await service().execute({ ...request, recovery: undefined });
+    if (plain.state !== 'ready' || plain.operation !== 'student-detail') throw new Error('ready');
+    expect(plain.trajectory.every((item) => item.recovery === undefined)).toBe(true);
+    expect(performanceResponseMatchesV2({ ...request, recovery: undefined }, result)).toBe(false);
+    expect(performanceResponseMatchesV2(request, plain)).toBe(false);
+  });
 
   it('loads only the requested student and offer in a cell detail', async () => {
     const request: PerformanceRequestV2 = {

@@ -33,33 +33,60 @@ const toneOfV2 = (
   return level === 'at-or-above' ? 'text-accent' : 'text-foreground';
 };
 
-export function GradeValue({
-  cell,
-  prominent = false,
-  partialAsMarker = false,
-}: {
-  readonly cell: PerformanceCellV2;
-  readonly prominent?: boolean;
-  readonly partialAsMarker?: boolean;
-}) {
-  const tone = toneOfV2(cell.level);
-  const partialMarker = cell.state === 'partial' && partialAsMarker;
-  // Under the grade: the level for screen readers when complete, else the state (not for N/C, R/R or a marker).
-  let footer: ReactNode = null;
+/** Under the grade: the level for screen readers when complete, else the state's word (none for
+ * N/C, R/R or the partial asterisk); in a table, the word is for screen readers only. */
+function footerOfV2(
+  cell: PerformanceCellV2,
+  shown: { prominent: boolean; mark: boolean; pending: boolean; partialMarker: boolean },
+): ReactNode {
   if (cell.state === 'complete')
-    footer = (
+    return (
       <span className="sr-only">
         {cell.level === 'below' ? 'Abaixo do limite' : 'No limite ou acima'}
       </span>
     );
-  else if (cell.state !== 'no-show' && cell.state !== 'repeat-failure' && !partialMarker)
-    footer = prominent ? (
+  if (shown.pending) return <span className="sr-only">Recuperação pendente</span>;
+  if (cell.state === 'no-show' || cell.state === 'repeat-failure' || shown.partialMarker)
+    return null;
+  if (shown.prominent)
+    return (
       <Chip size="sm" color={cell.state === 'partial' ? 'warning' : 'default'} variant="soft">
         <Chip.Label>{stateText[cell.state]}</Chip.Label>
       </Chip>
-    ) : (
-      <span className="text-[10px] leading-tight">{stateText[cell.state]}</span>
     );
+  return (
+    <span className={shown.mark ? 'sr-only' : 'text-[10px] leading-tight'}>
+      {stateText[cell.state]}
+    </span>
+  );
+}
+
+/**
+ * A mark. In a table (`mark`) it stays on one line, the state's word only for screen readers: a
+ * partial result is its grade with an asterisk, a recovery still to come an empty yellow chip, and
+ * a recovery that does not apply leaves the cell blank.
+ */
+export function GradeValue({
+  cell,
+  prominent = false,
+  mark = false,
+}: {
+  readonly cell: PerformanceCellV2;
+  readonly prominent?: boolean;
+  readonly mark?: boolean;
+}) {
+  if (mark && cell.state === 'not-applicable')
+    // A blank space, so the empty cell keeps the line of the grades beside it.
+    return (
+      <span className="text-sm leading-4">
+        {'\u00a0'}
+        <span className="sr-only">{stateText[cell.state]}</span>
+      </span>
+    );
+  const tone = toneOfV2(cell.level);
+  const partialMarker = cell.state === 'partial' && mark;
+  const pending = mark && cell.state === 'recovery-pending';
+  const footer = footerOfV2(cell, { prominent, mark, pending, partialMarker });
   return (
     <span
       className={`inline-flex flex-col items-center ${prominent ? 'gap-0.5' : 'gap-0'} ${tone}`}
@@ -67,12 +94,16 @@ export function GradeValue({
       {/* The grade's own box: in the matrix it is filled in its level's colour. */}
       <span
         data-level={cell.level}
+        data-pending={pending || undefined}
         className={`performance-grade font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
       >
         <span className="relative">
-          {/* Always with its decimal, as the Conselho's table shows a grade. */}
-          {SHORT_STATE[cell.state] ??
-            (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli))}
+          {/* Always with its decimal, as the Conselho's table shows a grade. Empty, the chip keeps
+              a grade's height. */}
+          {pending
+            ? '\u00a0'
+            : (SHORT_STATE[cell.state] ??
+              (cell.valueMilli === null ? '—' : reportNumberV3(cell.valueMilli)))}
           {partialMarker ? (
             // Right after the last digit, raised: it never moves the number.
             <span

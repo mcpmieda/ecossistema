@@ -101,9 +101,7 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
     () =>
       rows.map((row) => ({
         student: row.student,
-        values: row.cells.map((cell) => (
-          <GradeValue key={cell.offerId} cell={cell} partialAsMarker />
-        )),
+        values: row.cells.map((cell) => <GradeValue key={cell.offerId} cell={cell} mark />),
         below: row.cells.map((cell) => cell.level === 'below'),
         annual: yearResultV2(value.period, row),
       })),

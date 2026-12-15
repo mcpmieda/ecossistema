@@ -120,11 +120,27 @@ it('renders the compact asterisk from the central state, including zero and othe
   ];
   for (const { options, partial } of scenarios) {
     const { cell } = parallelFixture848(options);
-    const html = renderToStaticMarkup(createElement(GradeValue, { cell, partialAsMarker: true }));
+    const html = renderToStaticMarkup(createElement(GradeValue, { cell, mark: true }));
     expect(html.includes('Resultado parcial')).toBe(partial);
     expect(html.includes('aria-hidden="true">*</span>')).toBe(partial);
     expect(html).not.toContain('arredondamento');
   }
+});
+
+it('keeps a recovery mark on one line: pending in an empty chip, not applicable blank', () => {
+  const { cell } = parallelFixture848({});
+  const base = { ...cell, valueMilli: null, level: 'not-classified' as const };
+  const html = (state: typeof cell.state) =>
+    renderToStaticMarkup(createElement(GradeValue, { cell: { ...base, state }, mark: true }));
+  const pending = html('recovery-pending');
+  expect(pending).toContain('data-pending="true"');
+  expect(pending).not.toContain('REC');
+  expect(pending).toContain('<span class="sr-only">Recuperação pendente</span>');
+  const blank = html('not-applicable');
+  expect(blank).not.toContain('performance-grade');
+  expect(blank).toContain('<span class="sr-only">Não se aplica</span>');
+  // Any other word stays for screen readers only, so the line keeps one mark's height.
+  expect(html('unavailable')).toContain('<span class="sr-only">Indisponível</span>');
 });
 
 it.each([null, 0, 5000])(

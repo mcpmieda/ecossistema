@@ -65,6 +65,19 @@ const row = {
   formalCouncilDecision: null,
   cells: [cell],
 };
+/** A recovery still to come, and one that does not apply in that trimester. */
+const pendingRecovery = {
+  ...cell,
+  valueMilli: null,
+  state: 'recovery-pending',
+  level: 'not-classified',
+  sourceReferenceMilli: null,
+  sourceComparison: 'unavailable',
+  recoveryApplicable: true,
+};
+const noRecovery = { ...pendingRecovery, state: 'not-applicable', recoveryApplicable: false };
+/** The recovery of the student's component, by trimester and its total, as the server sends it. */
+let detailRecovery: { terms: unknown[]; total: unknown };
 const belowCell = {
   ...cell,
   valueMilli: 12000,
@@ -151,6 +164,10 @@ beforeEach(() => {
     dispatchEvent: () => true,
   }));
   measuring.clear();
+  detailRecovery = {
+    terms: [noRecovery, pendingRecovery, noRecovery],
+    total: pendingRecovery,
+  };
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -193,7 +210,13 @@ beforeEach(() => {
         operation: 'student-detail',
         row,
         offers: [offering],
-        trajectory: [{ offerId: 10, terms: [cell, cell, cell] }],
+        trajectory: [
+          {
+            offerId: 10,
+            terms: [cell, cell, cell],
+            ...(body.recovery === true ? { recovery: detailRecovery } : {}),
+          },
+        ],
       });
     if (body.operation === 'cell-detail')
       return reply({
@@ -493,6 +516,34 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(window.location.hash).toBe('#/banco-de-notas?area=performance');
     expect(host.textContent).toContain(student.name);
     expect(requests.some((value) => value.operation === 'center')).toBe(false);
+  });
+  it('lists the recoveries under the year: a pending one in a yellow chip, the others blank', async () => {
+    await loaded();
+    await click(student.name);
+    expect(requests.find((value) => value.operation === 'student-detail')?.recovery).toBe(true);
+    const table = document.querySelector('[aria-label="Recuperação do aluno por trimestre"]')!;
+    const marks = [1, 2, 3].map((term) =>
+      table.querySelector(`[aria-label="${offering.subject.label}, ${term}º trimestre"]`),
+    );
+    expect(marks.map((mark) => mark?.querySelector('[data-pending]') !== null)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // Blank: no chip and no word on screen, the state for screen readers only.
+    expect(marks[0]?.querySelector('.performance-grade')).toBeNull();
+    expect(marks[0]?.querySelector('.sr-only')?.textContent).toBe('Não se aplica');
+    expect(table.textContent).not.toContain('REC');
+    expect(table.querySelector('[aria-label$="total do ano"] [data-pending]')).not.toBeNull();
+    await closeDetail();
+  });
+  it('lists no recovery table when no component has a recovery', async () => {
+    detailRecovery = { terms: [noRecovery, noRecovery, noRecovery], total: noRecovery };
+    await loaded();
+    await click(student.name);
+    expect(document.querySelector('[aria-label="Notas do aluno por trimestre"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Recuperação do aluno por trimestre"]')).toBeNull();
+    await closeDetail();
   });
   it.each([2, 3] as const)(
     'opens a component detail at trimester %i selected in the matrix',

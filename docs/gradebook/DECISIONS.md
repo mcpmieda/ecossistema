@@ -1833,3 +1833,32 @@ o começo da leitura das outras relações (que era a primeira letra digitada).
   é desenhado sem segurar um clique ou uma tecla.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-094 - Recuperação no Desempenho: chip amarelo, em branco e tabela na janela do aluno
+
+**Data:** 15/12/2026. **Origem:** pedidos do responsável em 15/12/2026, com fotos da Matriz de
+resultados e da janela do aluno no celular.
+
+**Decisão:**
+- Na Matriz de resultados (Recuperação), a recuperação que se aplica e ainda não tem nota é um chip
+  amarelo vazio (sem "REC", sem zero); a que não se aplica fica em branco. Nota lançada, N/C e R/R
+  ficam como estavam. Toda marca da tabela cabe numa linha: a palavra do estado ("Indisponível",
+  "Não se aplica", "Recuperação pendente") fica só para leitores de tela. Assim a lista da
+  Recuperação tem as linhas e a coluna do aluno do Regular (antes, a coluna Aluno caía de 239 px
+  para 116 px no celular e o nome quebrava em até cinco linhas).
+- A coluna Situação tem a largura fixa de "Reprovado pelo regimento" (140 px na fonte Geist) em
+  todas as telas, no Regular e na Recuperação: ele cabe parado. Resultados mais compridos
+  ("Reprovado por não comparecimento", "Reprovado pelo conselho anterior") continuam deslizando
+  dentro do chip. No celular a coluna do aluno mantém a largura que tinha.
+- Na janela do aluno, embaixo das notas do ano, uma tabela de recuperação com as mesmas colunas
+  (trimestres e total depois da recuperação): chip amarelo quando se aplica e falta a nota, em
+  branco no trimestre em que não se aplica. Disciplina sem nenhuma recuperação não é listada; sem
+  nenhuma, a tabela não aparece. A "Recuperação final" da janela de um componente usa o mesmo chip.
+- As tabelas da janela do aluno e da janela do componente ficam com linhas baixas, como as da
+  matriz (ano: de 35 px para 29 px; avaliações: de 45 px para 31 px).
+
+**Contrato alterado (BN-DEC-051):** em `relational-performance-v2`, o pedido `student-detail` ganha
+a marca `recovery: true`, e cada componente da resposta traz `recovery` (`terms` dos três trimestres
+e `total` do ano) só para quem a pede: uma página aberta antes da publicação continua lendo o
+detalhe. Os valores vêm do mesmo núcleo da Matriz (`performanceCellV2` em modo recuperação); a tela
+não calcula nada. Sem migration.
