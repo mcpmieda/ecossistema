@@ -166,7 +166,8 @@ function countsV1(room: RoomV1) {
 }
 
 /** A new seat; the same person who left (same name and role) gets their seat id back, and with it
- * their votes. */
+ * their votes. The coordinator's choice of whether that person votes goes with them: the one kept
+ * when they left, or the one of their phone still in the room. */
 export function joinRoomV1(
   room: RoomV1,
   person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
@@ -177,7 +178,9 @@ export function joinRoomV1(
   const name = person.name.replace(/\s+/gu, ' ');
   const key = personV1({ name, role: person.role });
   const { [key]: back, ...departed } = room.departed;
-  const { [key]: votes, ...chosen } = room.chosen ?? {};
+  const { [key]: left, ...chosen } = room.chosen ?? {};
+  const votes =
+    left ?? room.seats.find((seat) => personV1(seat) === key && seat.votes !== undefined)?.votes;
   const id = back && !room.seats.some((seat) => seat.id === back) ? back : ids.id;
   const seat: SeatV1 = {
     id,
@@ -250,13 +253,19 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
           ...Object.entries(room.chosen ?? {}).slice(-199),
           [personV1(seat), seat.votes],
         ]);
+  let votes = room.votes.revealed
+    ? frozenV1(room.votes, id, twin)
+    : leavingV1(room.votes, id, twin);
+  // The other phone takes the choice of not voting: before the result, its vote on the student
+  // shown goes too, as with `voterV1`.
+  if (twin && !votesV1(twin) && !room.votes.revealed) votes = handOverV1(votes, twin.id, null);
   return {
     ...room,
     seats: room.seats.flatMap((item) => {
       if (item.id === id) return [];
       return item.id === twin?.id ? [twin] : [item];
     }),
-    votes: room.votes.revealed ? frozenV1(room.votes, id, twin) : leavingV1(room.votes, id, twin),
+    votes,
     kept,
     departed,
     chosen,
@@ -350,7 +359,10 @@ function withUnknownV1(
   )
     return 'invalid-request';
   const unknown = change(unknownOfV1(room.votes));
-  return unknown ? { ...room, votes: settledV1({ ...room.votes, unknown }) } : 'invalid-request';
+  if (!unknown) return 'invalid-request';
+  // No longer only what the Conselho had: kept when the student leaves the screen.
+  const { recorded: _recorded, ...votes } = room.votes;
+  return { ...room, votes: settledV1({ ...votes, unknown }) };
 }
 
 /** A vote of the Centro ("Desconhecido"): each is its own, so a quick second tap is a second vote. */
