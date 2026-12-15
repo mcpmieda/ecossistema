@@ -464,6 +464,38 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1 });
   });
 
+  it('counts before the result only who votes in the room now: back under another name, once', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await ana.vote(1, 'approve');
+    await bia.vote(1, 'reject');
+    await live.show(2);
+    await live.call('/api/council-live/leave', {}, ana.cookie);
+    const again = await live.phone('Ana');
+    await live.show(1, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1, voted: 1 });
+    await again.vote(1, 'approve');
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voted: 2 });
+    await live.call('/api/council-live/leave', {}, again.cookie);
+    await live.reveal();
+    // The full name back after the result: the result stays as it was shown.
+    const full = await live.phone('Ana Lima');
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1, revealed: true });
+    expect((await full.seat()).seat.mine).toBeNull();
+    // Made to follow, a vote on a student without result stops counting until it votes again.
+    await live.show(3);
+    await bia.vote(3, 'reject');
+    await live.show(4);
+    await live.voter('Bia Rocha', false);
+    await live.show(3, NONE);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0 });
+    await live.voter('Bia Rocha', true);
+    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 1, voted: 1 });
+  });
+
   it('shows each phone the year and who is in the room, by first name only', async () => {
     const live = await sitting({}, 2025);
     const ana = await live.phone('Ana Maria Luz');
