@@ -34,15 +34,6 @@
     calc(220ms + (var(--n, 0) - var(--i, 0)) * 110ms) both;
 }
 
-/* The white card while a class is read fades in place. */
-.card-pile[data-skeleton][data-motion='enter'] > * {
-  animation: card-pile-shows 220ms ease-out 160ms both;
-}
-
-.card-pile[data-skeleton][data-motion='leave'] > * {
-  animation: card-pile-hides 200ms ease-in both;
-}
-
 @keyframes card-pile-falls {
   60% {
     opacity: 1;
@@ -67,14 +58,9 @@
   }
 }
 
+/* A white card fading in place (the Conselho's pile while its first class is read). */
 @keyframes card-pile-shows {
   from {
-    opacity: 0;
-  }
-}
-
-@keyframes card-pile-hides {
-  to {
     opacity: 0;
   }
 }

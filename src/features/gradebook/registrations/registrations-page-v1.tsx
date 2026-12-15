@@ -253,31 +253,6 @@ function ClassCardV1({
   );
 }
 
-/** A white card in the shape of the class's, while the first one is read. */
-function CardSkeletonV1() {
-  return (
-    <div className="registrations-card" aria-hidden="true">
-      <header className="registrations-card__header">
-        <Skeleton className="registrations-card__badge rounded-full" />
-        <div className="registrations-card__name">
-          <Skeleton className="h-4 w-40 max-w-full rounded-lg" />
-          <Skeleton className="mt-2 h-3 w-24 rounded-lg" />
-        </div>
-      </header>
-      <ul className="registrations-rows">
-        {Array.from({ length: 8 }, (_, index) => (
-          <li key={index} className="registrations-row">
-            <span className="registrations-row__student">
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="h-3 w-48 max-w-full rounded-lg" />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** Nothing to show yet: no class chosen, or none in the year. */
 function EmptyV1({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   return (
@@ -581,10 +556,9 @@ function RegistrationsV1({
           {classId === null ? null : (
             <div className="registrations-stage">
               <div className="registrations-deck">
-                <CardPileV1
-                  identity={roster && open ? `${year}:${roster.classId}` : 'loading'}
-                  skeleton={!(roster && open)}
-                >
+                {/* Nothing in its place while the first class is read: it arrives as the
+                    others do. */}
+                <CardPileV1 identity={roster && open ? `${year}:${roster.classId}` : 'loading'}>
                   {roster && open ? (
                     <ClassCardV1
                       item={open}
@@ -595,9 +569,7 @@ function RegistrationsV1({
                       onMark={(studentId, value) => void save(studentId, value)}
                       onMarkAll={markAll}
                     />
-                  ) : (
-                    <CardSkeletonV1 />
-                  )}
+                  ) : null}
                 </CardPileV1>
               </div>
             </div>
