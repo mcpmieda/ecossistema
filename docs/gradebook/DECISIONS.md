@@ -1755,3 +1755,28 @@ o aviso pós-commit ao Portal é só um empurrão, e a fila de publicação cont
 `reset` não mudam: são raros e continuam lendo a turma dentro da vez.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-091 - Voto do Conselho confere só o aluno, numa transação
+
+**Data:** 14/12/2026. **Origem:** resultado medido da BN-DEC-090, no mesmo pedido do responsável
+("confira quantas vezes precisar, corrija quantas vezes precisar"). **Substitui a BN-DEC-090.**
+
+**Medido em produção com a BN-DEC-090:** com 4 pessoas o voto melhorou (meio da fila de 2,6 s para
+1,3 s; rodada de 22,6 s para 13,2 s), mas com 8 piorou (meio da fila de 5,6 s para 6,2 s, mais lento
+de 7,9 s para 10,9 s, rodada de 34,4 s para 48,8 s). Os registros de espera mostram por quê: a vez
+do ano passou a trocar de mãos a cada 1,2–1,5 s, contra 0,6–0,7 s antes. Com as leituras fora da
+vez, até 8 delas disputavam o processador do banco com a gravação, que fica com só uma fatia dele.
+O banco de produção trabalha, na prática, com cerca de um processador: mudar a ordem não ganha nada,
+só gastar menos ganha. A consulta das notas da turma custa de 100 a 270 ms de banco a cada leitura,
+e o voto lia a turma duas vezes.
+
+**Decisão:**
+- `vote` e `reason` voltam a ser uma transação na vez do ano, como antes da BN-DEC-090: sem disputa
+  e sem o caso do "Zerar turma" entre a conferência e a gravação.
+- A conferência lê só o aluno (`student-detail` do Desempenho relacional, que agora também entrega as
+  projeções ao Conselho) com o mesmo cálculo da leitura da turma; a resposta continua lendo a turma.
+- Teste de equivalência: para cada aluno das turmas do teste, limpar, votar, faltar e não comparecer
+  dão o mesmo resultado que a leitura da turma indica.
+
+**Contrato:** nenhum alterado (`options.collect` do leitor do Desempenho passa a valer também para
+`student-detail`). Sem migration.

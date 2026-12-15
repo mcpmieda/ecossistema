@@ -19,7 +19,11 @@ import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { RELATIONAL_COUNCIL_LIMITS_V3 } from '../../../shared/gradebook-contracts/council/relational-council-v3';
+import {
+  RELATIONAL_COUNCIL_LIMITS_V3,
+  relationalCouncilBlankRecoveryV3,
+  relationalCouncilVotableV3,
+} from '../../../shared/gradebook-contracts/council/relational-council-v3';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACTOR = '22222222-2222-4222-8222-222222222222';
@@ -175,15 +179,11 @@ function failingClassDatabase(classId: number) {
 }
 /** The statements of each transaction opened through `recordingDatabase`, in order. */
 const transactions: string[][] = [];
-/** The same database, recording its statements; `before` runs ahead of the transaction it numbers
- * (from 0), outside any transaction. */
-function recordingDatabase(before?: (index: number) => Promise<void>) {
-  let opened = 0;
+/** The same database, recording its statements. */
+function recordingDatabase() {
   return {
     ...database,
-    async transaction<T>(operation: Parameters<GradebookPostgresDatabaseV1['transaction']>[0]) {
-      await before?.(opened);
-      opened += 1;
+    transaction<T>(operation: Parameters<GradebookPostgresDatabaseV1['transaction']>[0]) {
       const statements: string[] = [];
       transactions.push(statements);
       return database.transaction((db) =>
@@ -1035,7 +1035,7 @@ describe('relational Council V3 lifecycle', () => {
     }
   });
 
-  it("holds the year's lock for a vote or reason only while it writes", async () => {
+  it("checks a vote or reason on the student's own marks and reads the class's once, for the answer", async () => {
     const service = createRelationalCouncilV3(recordingDatabase(), ACTOR);
     await service.execute(request('open'));
     try {
@@ -1046,43 +1046,66 @@ describe('relational Council V3 lifecycle', () => {
       expect(
         await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
       ).toMatchObject({ state: 'ready', workspace: { summary: { absence: 1 } } });
-      const reads = (statements: readonly string[]) =>
-        statements.some((sql) => sql.includes('max_componentes_conselho'));
-      const locked = transactions.filter((statements) =>
-        statements.some((sql) => sql.includes('ensure_year_coordination_v1')),
-      );
-      // One write each, which never reads the class: the check before it and the answer after it
-      // read the class without the year's lock.
-      expect(locked).toHaveLength(2);
-      expect(locked.some(reads)).toBe(false);
-      expect(transactions.filter(reads)).toHaveLength(4);
+      // The marks are the heavy part of a reading; one transaction for each write.
+      const marks = transactions
+        .flat()
+        .filter((sql) => sql.includes('n.instrumento_id IS NOT NULL AS observed'));
+      const ofTheStudent = marks.filter((sql) => sql.includes('AND v.aluno_id='));
+      expect(transactions).toHaveLength(2);
+      expect(ofTheStudent).toHaveLength(2);
+      expect(marks.length - ofTheStudent.length).toBe(2);
     } finally {
       await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
         DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
     }
   });
 
-  it('records no vote for a meeting zeroed while the vote waited for its turn', async () => {
-    await createRelationalCouncilV3(database, ACTOR).execute(request('open'));
+  it("checks a vote or reason exactly as the class's reading shows the student", async () => {
+    const service = createRelationalCouncilV3(database, ACTOR);
+    const outcomes: unknown[] = [];
+    const expected: unknown[] = [];
     try {
-      // The class is zeroed after the vote was checked and before it writes, as when the reset
-      // goes first in the year's turn.
-      const service = createRelationalCouncilV3(
-        recordingDatabase(async (index) => {
-          if (index === 1)
-            await createRelationalCouncilV3(database, ACTOR).execute(request('reset'));
-        }),
-        ACTOR,
-      );
-      expect(
-        await service.execute(request('vote', { studentId: 1, approve: 2, reject: 1 })),
-      ).toEqual(INVALID);
-      expect(
-        (await pg.query('SELECT count(*)::integer AS n FROM gradebook.conselho_votacao')).rows,
-      ).toEqual([{ n: 0 }]);
-      expect(await sessionRows()).not.toContainEqual(expect.objectContaining({ turma_id: 10 }));
+      for (const classId of [10, 11, 12]) {
+        await service.execute(request('open', { classId }));
+        const workspace = await readWorkspace(classId);
+        const roster = (
+          await pg.query<{ aluno_id: number }>(
+            'SELECT aluno_id FROM gradebook.vinculo WHERE turma_id=$1 ORDER BY aluno_id',
+            [classId],
+          )
+        ).rows.map((row) => row.aluno_id);
+        expect(roster.length).toBeGreaterThan(0);
+        for (const studentId of roster) {
+          const seen = workspace.students.find((item) => item.id === studentId);
+          const fits = (accepted: boolean) => {
+            if (!seen) return 'not-found';
+            return accepted ? 'ready' : 'invalid-request';
+          };
+          for (const [fields, accepted] of [
+            [{ operation: 'reason', reason: null }, true],
+            [
+              { operation: 'vote', approve: 1, reject: 0 },
+              seen && relationalCouncilVotableV3(seen),
+            ],
+            [{ operation: 'reason', reason: 'absence' }, seen && relationalCouncilVotableV3(seen)],
+            [
+              { operation: 'reason', reason: 'no-show' },
+              seen && relationalCouncilBlankRecoveryV3(seen),
+            ],
+          ] as const) {
+            const { operation, ...rest } = fields;
+            const response = await service.execute(
+              request(operation, { classId, studentId, ...rest }),
+            );
+            outcomes.push([classId, studentId, fields, response.state]);
+            expected.push([classId, studentId, fields, fits(accepted === true)]);
+            await service.execute(request('reason', { classId, studentId, reason: null }));
+          }
+        }
+      }
+      expect(outcomes).toEqual(expected);
     } finally {
-      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
+      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id IN (10,11,12);
         DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
     }
   });

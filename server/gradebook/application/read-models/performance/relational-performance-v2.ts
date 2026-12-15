@@ -528,6 +528,7 @@ export async function readRelationalPerformanceV2(
   }
   if (request.operation === 'student-detail') {
     const projections = project(students[0]!);
+    options.collect?.(new Map([[integer(students[0]!.id), projections]]));
     return {
       ...common,
       ...selected,

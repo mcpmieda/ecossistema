@@ -199,11 +199,15 @@ function sessionStateV3(estado: unknown): 'not-opened' | 'open' | 'closed' {
   return integer(estado) === SESSION_CLOSED_V3 ? 'closed' : 'open';
 }
 
-async function readWorkspace(
+/** The students of the class the Conselho sees, from the class's reading or from one student's:
+ * the same calculation either way, so a vote is checked exactly as its class shows the student.
+ * `studentId` reads only that student's marks. */
+async function readCouncilStudentsV3(
   db: GradebookPostgresTransactionV1,
   year: number,
   classId: number,
-): Promise<RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3> {
+  studentId?: number,
+) {
   const base = await first(
     db,
     `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado,
@@ -215,26 +219,24 @@ async function readWorkspace(
   );
   if (!base) return 'not-found';
   const projectionMap = new Map<number, readonly PerformanceProjectionV2[]>();
+  const scope = { transportVersion: 2, year, classId, period: 'annual', mode: 'regular' } as const;
   const performance = await readRelationalPerformanceV2(
     db,
-    {
-      transportVersion: 2,
-      operation: 'matrix',
-      year,
-      classId,
-      period: 'annual',
-      mode: 'regular',
-      statuses: [...ALL_STATUSES],
-    },
+    studentId === undefined
+      ? { ...scope, operation: 'matrix', statuses: [...ALL_STATUSES] }
+      : { ...scope, operation: 'student-detail', studentId },
     {
       collect: (value) => {
-        for (const [studentId, projections] of value) projectionMap.set(studentId, projections);
+        for (const [id, projections] of value) projectionMap.set(id, projections);
       },
     },
   );
+  if (performance.state === 'not-found' && studentId !== undefined) return 'not-found';
   if (performance.state !== 'ready')
     return performance.state === 'scope-too-large' ? 'scope-too-large' : 'unavailable';
-  if (performance.operation !== 'matrix') return 'unavailable';
+  if (performance.operation !== 'matrix' && performance.operation !== 'student-detail')
+    return 'unavailable';
+  const rows = performance.operation === 'matrix' ? performance.rows : [performance.row];
 
   // What the Conselho recorded for the students of the class: a decision or reason, and votes.
   const records = new Map(
@@ -246,8 +248,9 @@ async function readWorkspace(
         LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=v.aluno_id
         LEFT JOIN gradebook.conselho_votacao cv
           ON cv.ano=v.ano AND cv.turma_id=v.turma_id AND cv.aluno_id=v.aluno_id
-        WHERE v.ano=$1 AND v.turma_id=$2 AND (cd.aluno_id IS NOT NULL OR cv.aluno_id IS NOT NULL)`,
-        [year, classId],
+        WHERE v.ano=$1 AND v.turma_id=$2 AND (cd.aluno_id IS NOT NULL OR cv.aluno_id IS NOT NULL)
+          AND ($3::integer IS NULL OR v.aluno_id=$3::integer)`,
+        [year, classId, studentId ?? null],
       )
     ).map((row) => [integer(row.aluno_id), row]),
   );
@@ -257,7 +260,7 @@ async function readWorkspace(
   };
   // Only who is before the Conselho is sent: the ones it deliberates on and the ones it takes
   // notice of. The marks of the rest of the class would be most of the answer, unread.
-  const students: RelationalCouncilStudentV3[] = performance.rows.flatMap((row) => {
+  const students: RelationalCouncilStudentV3[] = rows.flatMap((row) => {
     const projections = projectionMap.get(row.student.id) ?? [];
     const studentCase = eligibility(
       row.calculatedAnnual,
@@ -283,6 +286,17 @@ async function readWorkspace(
       components: councilComponentsV3(performance.offers, projections),
     };
   });
+  return { base, total: rows.length, students };
+}
+
+async function readWorkspace(
+  db: GradebookPostgresTransactionV1,
+  year: number,
+  classId: number,
+): Promise<RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3> {
+  const read = await readCouncilStudentsV3(db, year, classId);
+  if (typeof read === 'string') return read;
+  const { base, students } = read;
   // The counts follow who the Conselho deliberates on, which includes a recovery still to be
   // recorded.
   const votable = students.filter(relationalCouncilVotableV3);
@@ -291,7 +305,7 @@ async function readWorkspace(
     classGroup: { id: integer(base.id), label: text(base.codigo), name: text(base.nome) },
     session: { state: sessionStateV3(base.estado) },
     summary: {
-      total: performance.rows.length,
+      total: read.total,
       decided: votable.filter((student) => student.decision).length,
       pending: votable.filter((student) => !student.decision).length,
       approved: votable.filter((student) => student.decision?.code === 1).length,
@@ -408,13 +422,6 @@ function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV
   return relationalCouncilBlankRecoveryV3(student);
 }
 
-/** One transaction, with the single retry the Conselho keeps for SQLSTATE 40001. */
-type TransactionV3 = <T>(work: (db: GradebookPostgresTransactionV1) => Promise<T>) => Promise<T>;
-
-async function readOnlyV3(db: GradebookPostgresTransactionV1): Promise<void> {
-  await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-}
-
 /** The year's turn for a write of the Conselho. */
 async function lockYearWriterV3(db: GradebookPostgresTransactionV1, year: number): Promise<void> {
   // Every writer of the year waits for its lock, so writes already run one at a time. A
@@ -429,43 +436,14 @@ async function lockYearWriterV3(db: GradebookPostgresTransactionV1, year: number
 
 /** A student's votes or reason, with the meeting open. What is recorded replaces what was: votes
  * or a reason, never both, and nothing of the one before is kept (BN-DEC-049).
- * Reading the class is most of a vote, and readings run side by side while the year's lock lets
- * one write through at a time: with both readings under the lock, each vote held it for about
- * 0.8 s and 8 people voting at once waited up to 8 s. So the request is checked on a reading of
- * its own before the lock, the lock covers only the write, and the answer is read after the
- * commit. A grade that changes the student's case after the check is the same as one that arrives
- * right after the vote: the calculation stops honouring the decision either way. */
+ * The production database works on about one core, and reading the marks of the whole class is
+ * most of a vote: it was read twice, once to check the request and once for the answer. The check
+ * reads only the student, with the same calculation; the answer still reads the class. */
 async function recordStudentV3(
-  transaction: TransactionV3,
-  request: StudentRequestV3,
-  actorId: string,
-): Promise<RelationalCouncilResponseV3> {
-  const refused = await transaction(async (db) => {
-    await readOnlyV3(db);
-    const workspace = await readWorkspace(db, request.year, request.classId);
-    if (typeof workspace === 'string') return fail(workspace);
-    // Nothing is recorded before the meeting opens (BN-DEC-049) nor while it is closed.
-    if (workspace.session.state !== 'open') return fail('invalid-request');
-    const student = workspace.students.find((item) => item.id === request.studentId);
-    if (!student) return fail('not-found');
-    return acceptsV3(request, student) ? null : fail('invalid-request');
-  });
-  if (refused) return refused;
-  const notWritten = await transaction((db) => writeStudentV3(db, request, actorId));
-  if (notWritten) return notWritten;
-  return transaction(async (db) => {
-    await readOnlyV3(db);
-    return ready(db, request);
-  });
-}
-
-/** The write of a checked request, under the year's lock. */
-async function writeStudentV3(
   db: GradebookPostgresTransactionV1,
   request: StudentRequestV3,
   actorId: string,
-): Promise<RelationalCouncilResponseV3 | null> {
-  await lockYearWriterV3(db, request.year);
+): Promise<RelationalCouncilResponseV3> {
   const classRow = await first(
     db,
     `SELECT s.estado FROM gradebook.turma t
@@ -474,8 +452,13 @@ async function writeStudentV3(
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
-  // Again under the lock: a reset while this waited would otherwise leave a vote behind it.
+  // Nothing is recorded before the meeting opens (BN-DEC-049) nor while it is closed.
   if (sessionStateV3(classRow.estado) !== 'open') return fail('invalid-request');
+  const read = await readCouncilStudentsV3(db, request.year, request.classId, request.studentId);
+  if (typeof read === 'string') return fail(read);
+  const student = read.students[0];
+  if (!student) return fail('not-found');
+  if (!acceptsV3(request, student)) return fail('invalid-request');
   const before = await first(
     db,
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
@@ -513,7 +496,7 @@ async function writeStudentV3(
     changed,
     studentIds: changed ? [request.studentId] : [],
   });
-  return null;
+  return ready(db, request);
 }
 
 /** Every class of the year with where it stands, each one whole too when asked for (`whole`),
@@ -573,28 +556,26 @@ export function createRelationalCouncilV3(
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return fail('unavailable');
       const request = parsed.data;
-      const transaction: TransactionV3 = async (work) => {
-        try {
-          return await transactional.transaction(work);
-        } catch (cause) {
-          if (!serializationFailure(cause)) throw cause;
-          return transactional.transaction(work);
-        }
-      };
-      const response: unknown =
-        request.operation === 'vote' || request.operation === 'reason'
-          ? await recordStudentV3(transaction, request, actorId)
-          : await transaction(async (db) => {
-              if (request.operation === 'open' || request.operation === 'reset') {
-                await lockYearWriterV3(db, request.year);
-                return request.operation === 'reset'
-                  ? resetClassV3(db, request)
-                  : setSessionV3(db, request, actorId);
-              }
-              await readOnlyV3(db);
-              if (request.operation === 'workspace') return ready(db, request);
-              return readClassesV3(db, request, listedChars);
-            });
+      const executeTransaction = () =>
+        transactional.transaction(async (db) => {
+          if (request.operation !== 'classes' && request.operation !== 'workspace') {
+            await lockYearWriterV3(db, request.year);
+            if (request.operation === 'reset') return resetClassV3(db, request);
+            return request.operation === 'open'
+              ? setSessionV3(db, request, actorId)
+              : recordStudentV3(db, request, actorId);
+          }
+          await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+          if (request.operation === 'workspace') return ready(db, request);
+          return readClassesV3(db, request, listedChars);
+        });
+      let response: unknown;
+      try {
+        response = await executeTransaction();
+      } catch (cause) {
+        if (!serializationFailure(cause)) throw cause;
+        response = await executeTransaction();
+      }
       const checked = relationalCouncilResponseSchemaV3.parse(response);
       if (!relationalCouncilResponseMatchesV3(request, checked))
         throw new Error('inconsistent-council-response');
