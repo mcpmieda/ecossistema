@@ -106,7 +106,7 @@ export async function requestStudentRecordsV1(
   classId: number,
   signal?: AbortSignal,
 ): Promise<StudentRecordsResponseV1> {
-  const request = { contractVersion: 1 as const, year, classId };
+  const request = { contractVersion: 1 as const, year, classId, grades: true as const };
   const response = await postV1(request, signal);
   if (refusedV1(response)) return REFUSED_V1;
   const parsed = studentRecordsResponseSchemaV1.safeParse(await response.json().catch(() => null));
@@ -303,13 +303,13 @@ export async function readSheetsV1(year: number, classId: number, again = false)
   if (
     read.state === 'ready' &&
     SHEETS_V1.get(key) === read &&
-    (!roster || supersededV1(roster, read.grades))
+    (!roster || supersededV1(roster, read.grades ?? '0'))
   ) {
     const carried: StudentRecordsRosterV1 = {
       contractVersion: 1,
       state: 'roster',
       year: read.year,
-      stamp: read.grades,
+      stamp: read.grades ?? '0',
       classGroup: read.classGroup,
       students: read.students.map(({ id, name, situation }) => ({ id, name, situation })),
     };

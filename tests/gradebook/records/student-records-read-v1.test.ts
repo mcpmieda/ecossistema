@@ -102,19 +102,22 @@ it('gives up a stamp that never answers, so that what waits for it goes on', asy
 
 it('keeps the roster the sheets carry, and forgets everything once the server refuses', async () => {
   let refused = false;
+  const bodies: unknown[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init?: RequestInit) => {
       if (refused) return new Response(null, { status: 403 });
       const asked = JSON.parse(String(init?.body)) as { operation?: string };
+      bodies.push(asked);
       return asked.operation === 'stamp'
         ? Response.json({ contractVersion: 1, state: 'stamp', stamp: '5', grades: '3' })
         : Response.json(sheets('5'));
     }),
   );
-  // The roster the sheets carry has the gradebook's stamp they came with: the sheets' counts the
-  // attendance, which a roster does not read.
+  // The roster the sheets carry has the gradebook's stamp they came with, asked for with them: the
+  // sheets' counts the attendance, which a roster does not read.
   expect((await readSheetsV1(2026, 10)).state).toBe('ready');
+  expect(bodies).toEqual([{ contractVersion: 1, year: 2026, classId: 10, grades: true }]);
   expect(keptSheetsV1(2026, 10)?.stamp).toBe('5');
   expect(keptRosterV1(2026, 10)).toMatchObject({
     state: 'roster',

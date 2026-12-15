@@ -24,7 +24,13 @@ const months = z.array(count.nullable()).length(12);
 const milli = z.number().int().min(0).max(1_000_000);
 
 export const studentRecordsRequestSchemaV1 = z
-  .object({ contractVersion: z.literal(1), year, classId: id })
+  .object({
+    contractVersion: z.literal(1),
+    year,
+    classId: id,
+    /** Asks for the gradebook's stamp with the sheets: a page from before it never takes it. */
+    grades: z.literal(true).optional(),
+  })
   .strict();
 export type StudentRecordsRequestV1 = z.infer<typeof studentRecordsRequestSchemaV1>;
 
@@ -164,8 +170,8 @@ export const studentRecordsResponseSchemaV1 = z.union([
       /** The stamp taken before this reading: a later one that differs may mean newer data. */
       stamp,
       /** The gradebook's stamp (`grades`), taken with `stamp`: whether the marks changed since,
-       * apart from the attendance. */
-      grades: stamp,
+       * apart from the attendance. Only when asked for. */
+      grades: stamp.optional(),
       // The full name ("6º ANO A") goes on the sheet.
       classGroup,
       /** The most a term is worth and the least that passes it, first to third. */

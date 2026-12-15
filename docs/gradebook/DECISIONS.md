@@ -1802,6 +1802,7 @@ outras 14 turmas eram lidas, com ou sem busca.
   turma escolhida depois aparece na hora. Sem busca, a turma escolhida lê a sua relação e a sua
   ficha juntas, como na primeira abertura.
 
-**Contrato alterado (BN-DEC-051):** em `student-records-v1`, a resposta da ficha (`ready`) ganha
-`grades`. Uma página aberta antes da publicação mostra "não pôde ser lida" na ficha até ser
-recarregada. Sem migration.
+**Contrato alterado (BN-DEC-051):** em `student-records-v1`, o pedido da ficha ganha a marca
+`grades: true`, e a resposta (`ready`) traz `grades` só para quem a pede: uma página aberta antes
+da publicação continua lendo a ficha (o contrato estrito dela recusaria um campo que não conhece).
+Sem migration.
