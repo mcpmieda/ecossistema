@@ -217,7 +217,8 @@ async function readStaleV1(
   return read.every(Boolean);
 }
 
-/** The other classes' rosters, read while `on` (a search); how many could not be read. */
+/** The other classes' rosters, read while `on` (a search, from its first click); how many could not
+ * be read. */
 function useOtherRostersV1(on: boolean, year: number | null, others: readonly number[]) {
   const [missed, setMissed] = useState(0);
   useEffect(() => {
@@ -274,10 +275,11 @@ function failureOfV1(
  * The students of the class chosen, or of every class of the year: first who they are and their
  * situations (the roster, a light reading), then the sheets of the classes the page asks for with
  * `need` (the student on screen, the report cards listed). What was read before is on screen at
- * once and checked against the stamp. With `everywhere` (a search) the other classes' rosters are
- * read once the class on screen is in, and their students come in `others`.
+ * once and checked against the stamp. With `seeking` (the search clicked) or `everywhere` (a name
+ * typed) the other classes' rosters are read once the class on screen is listed, and with
+ * `everywhere` their students come in `others`.
  */
-export function useStudentRecordsV1(active: boolean, everywhere = false) {
+export function useStudentRecordsV1(active: boolean, everywhere = false, seeking = false) {
   const year = useGradebookYear()?.year ?? null;
   const sheetsVersion = useRecordsMemoryV1();
   const [attempt, setAttempt] = useState(0);
@@ -334,9 +336,10 @@ export function useStudentRecordsV1(active: boolean, everywhere = false) {
   // And when the person comes back to the window; what is being read on screen goes first.
   useLiveRefreshV1(() => verify(true), { active, canRefresh: () => !pending && !reading });
 
-  // The other classes' rosters, for a search, once what is on screen is in; kept, they give the
-  // next class chosen its list at once.
-  const missed = useOtherRostersV1(active && everywhere && !pending && !reading, year, others);
+  // The other classes' rosters, for a search, once the class on screen is listed (its sheets do not
+  // hold them: the list found is what the person waits for); kept, they give the next class chosen
+  // its list at once.
+  const missed = useOtherRostersV1(active && (everywhere || seeking) && !pending, year, others);
   const entries = useEntriesV1(year, wanted);
   const elsewhere = useEntriesV1(year, others, everywhere);
   const sheetOf = useMemo(() => sheetOfAtV1(sheetsVersion), [sheetsVersion]);

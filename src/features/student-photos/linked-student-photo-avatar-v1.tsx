@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { photoImageUrlV1, photoSubjectKeyV1 } from '../../../shared/student-photos/catalog-v1';
 import {
   photoAdminSubjectV1,
@@ -34,7 +34,8 @@ export function LinkedStudentPhotoAvatarV1(props: Readonly<LinkedStudentPhotoAva
   );
 }
 /** Whether the row is on, or about to enter, the screen: its photo downloads before the others
- * (and the Boletim's list draws a report card only then). */
+ * (and the Boletim's list draws a report card only then). What comes near is drawn without holding
+ * the screen: a click or a key goes first. */
 export function useNearScreenV1(eager: boolean) {
   const [near, setNear] = useState(eager || typeof IntersectionObserver === 'undefined');
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -42,7 +43,7 @@ export function useNearScreenV1(eager: boolean) {
     if (near || !node) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+        if (entries.some((entry) => entry.isIntersecting)) startTransition(() => setNear(true));
       },
       { rootMargin: '600px' },
     );

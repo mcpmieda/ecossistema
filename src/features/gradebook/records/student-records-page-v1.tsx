@@ -2,6 +2,7 @@ import './student-records-v1.css';
 import {
   memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -96,6 +97,16 @@ const plainV1 = (text: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase('pt-BR');
+/** Each name as the search compares it, made once (the page's memory, as the names). */
+const PLAIN_NAMES_V1 = new Map<string, string>();
+function plainNameV1(name: string) {
+  let plain = PLAIN_NAMES_V1.get(name);
+  if (plain === undefined) {
+    plain = plainV1(name);
+    PLAIN_NAMES_V1.set(name, plain);
+  }
+  return plain;
+}
 
 const toggleV1 = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
   const next = new Set(set);
@@ -439,7 +450,7 @@ function useSheetsOnScreenV1(sheets: readonly StudentEntryV1[], waiting: boolean
 function listedV1(sheet: StudentEntryV1, groups: ReadonlySet<string>, wanted: string) {
   return (
     (!groups.size || groups.has(groupOfV1(sheet.student.situation))) &&
-    (!wanted || plainV1(sheet.student.name).includes(wanted))
+    (!wanted || plainNameV1(sheet.student.name).includes(wanted))
   );
 }
 /** A search in one class: the students found in the other classes, under it, as they are read. */
@@ -543,31 +554,44 @@ function SheetPileV1({
 }
 
 /** One report card of the list: the first ones at once (they unfold from the pile), the others once
- * they come near the screen, and kept drawn after that. Until then, and while its class is read, a
- * blank sheet of its size. */
-function ListedReportV1({
+ * they come near the screen, and kept drawn after that; near, it asks for its class's sheets
+ * (`onNear`). Until then, and while its class is read, a blank sheet of its size. Drawn again only
+ * when its own data changes, not at each click or key on the page. */
+const ListedReportV1 = memo(function ListedReportV1({
   entry,
   sheet,
   eager,
   render,
+  onNear,
 }: Readonly<{
   entry: StudentEntryV1;
   sheet: StudentSheetV1 | undefined;
   eager: boolean;
   render: (sheet: StudentSheetV1) => ReactNode;
+  onNear: (classId: number) => void;
 }>) {
   const [near, nearRef] = useNearScreenV1(eager);
+  const classId = entry.classGroup.id;
+  useEffect(() => {
+    if (near) onNear(classId);
+  }, [near, classId, onNear]);
   return (
     <div ref={nearRef} id={`report-${sheetKeyV1(entry)}`} className="records-reports__item">
       {near && sheet ? render(sheet) : <div className="report-page" />}
     </div>
   );
-}
+});
 /** The report cards drawn with the list: more than the screen shows, even on a phone. */
 const EAGER_REPORTS_V1 = 6;
 
 /** Every report card listed, one under the other; each is drawn once it comes near the screen. */
-function ReportListV1({ sheets, sheetOf, waiting, render }: Readonly<DrawnV1>) {
+function ReportListV1({
+  sheets,
+  sheetOf,
+  waiting,
+  render,
+  onNear,
+}: Readonly<DrawnV1 & { onNear: (classId: number) => void }>) {
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
@@ -579,6 +603,7 @@ function ReportListV1({ sheets, sheetOf, waiting, render }: Readonly<DrawnV1>) {
           sheet={sheetOf(sheet)}
           eager={index < EAGER_REPORTS_V1}
           render={render}
+          onNear={onNear}
         />
       ))}
     </div>
@@ -710,6 +735,7 @@ function useSchoolChoicesV1() {
 /** The students on screen: every report card one under the other, or the pile. */
 function SheetsV1({
   all,
+  onNear,
   ...pile
 }: Readonly<
   DrawnV1 & {
@@ -717,6 +743,7 @@ function SheetsV1({
     current: StudentEntryV1 | undefined;
     kind: KindV1;
     all: boolean;
+    onNear: (classId: number) => void;
   }
 >) {
   if (all)
@@ -726,6 +753,7 @@ function SheetsV1({
         sheetOf={pile.sheetOf}
         waiting={pile.waiting}
         render={pile.render}
+        onNear={onNear}
       />
     );
   return <SheetPileV1 {...pile} />;
@@ -1095,15 +1123,18 @@ function useDocumentV1() {
   };
 }
 
-/** The classes whose sheets the page draws: the one of the student on top or, with every report
- * card on screen (`all`), of everyone listed, the one on top first. */
+/** The classes whose sheets the page draws: the one of the student on top first and, with every
+ * report card on screen (`all`), the classes listed whose cards came near the screen (`near`): a
+ * long list (a search, every class) reads only what is seen, as it is seen. */
 function drawnClassesV1(
   top: StudentEntryV1 | undefined,
   all: boolean,
   listed: readonly StudentEntryV1[],
+  near: ReadonlySet<number>,
 ): readonly number[] {
   if (!top) return [];
-  return [...new Set((all ? [top, ...listed] : [top]).map((item) => item.classGroup.id))];
+  const seen = all ? listed.filter((item) => near.has(item.classGroup.id)) : [];
+  return [...new Set([top, ...seen].map((item) => item.classGroup.id))];
 }
 
 /** What goes to paper: the students asked for while their print is open, and the print that could
@@ -1156,9 +1187,12 @@ function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: nu
 
 export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: boolean } = {}) {
   const [search, setSearch] = useState('');
-  const wanted = plainV1(search.trim());
+  // The box takes each key at once; the list and the cards follow it without holding the keys.
+  const wanted = plainV1(useDeferredValue(search).trim());
+  // From the click on the search on, the other classes' lists are read, for the name typed.
+  const [seeking, setSeeking] = useState(false);
   // A search looks in every class: the one chosen first, the others under it.
-  const state = useStudentRecordsV1(isActive, wanted !== '');
+  const state = useStudentRecordsV1(isActive, wanted !== '', seeking);
   const [groups, setGroups] = useState<ReadonlySet<string>>(new Set());
   // The students marked for the batch; with none marked, the batch is everyone listed.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -1190,9 +1224,14 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const { reading, asked, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
-  // The sheets the page draws are read.
+  // The sheets the page draws are read; with every report card on screen, as they come near it.
+  const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
+  const nearClass = useCallback(
+    (classId: number) => setNear((ids) => (ids.has(classId) ? ids : new Set(ids).add(classId))),
+    [],
+  );
   const need = state.need;
-  const drawn = drawnClassesV1(current, reportsAll, shown).join(',');
+  const drawn = drawnClassesV1(current, reportsAll, shown, near).join(',');
   useEffect(() => need(drawn), [need, drawn]);
   // The list's order and the sheet on top, for opening a student without redrawing every row.
   const order = useRef({ keys: [] as string[], at: -1 });
@@ -1277,6 +1316,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               kind={kind}
               all={reportsAll}
               render={render}
+              onNear={nearClass}
             />
           )}
         </div>
@@ -1322,7 +1362,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
 
           {state.selected === null ? null : (
             <aside className="records-list" aria-label="Alunos">
-              <SearchField aria-label="Buscar aluno" value={search} onChange={setSearch}>
+              <SearchField
+                aria-label="Buscar aluno"
+                value={search}
+                onChange={setSearch}
+                onFocus={() => setSeeking(true)}
+              >
                 <SearchField.Group>
                   <SearchField.SearchIcon />
                   <SearchField.Input placeholder="Buscar aluno" />
