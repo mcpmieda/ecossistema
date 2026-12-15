@@ -108,7 +108,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |
 | Empate | Diretor na sala: desempate pelo celular dele. Sem diretor: não decide |
 | PC da coordenadora recarregou ou saiu pelo menu | O servidor guarda a sala da escola: volta à mesma sala, no mesmo aluno; os celulares nem percebem |
-| Duas coordenadoras (contas diferentes) abrem o Conselho | Entram na mesma sala, mesmo abrindo ao mesmo tempo; as duas comandam. Mostram o mesmo aluno aos celulares: o último mostrado vale |
+| Duas coordenadoras (contas diferentes) abrem o Conselho | Entram na mesma sala, mesmo abrindo ao mesmo tempo. Uma tela aberta durante a reunião só acompanha a turma e o aluno dos celulares até alguém escolher uma turma ou um aluno nela; daí em diante as duas comandam e o último escolhido vale. Tocar de novo no aluno da tela leva os celulares de volta a ele |
 | Celular recarregou com a rede fraca | Tenta de novo até a sala responder; não cria outro lugar |
 | Pessoa saiu e voltou (outro celular) | Mesmo nome e perfil: recebe os próprios votos de volta |
 | Tela cheia | As janelas (Zerar, Encerrar) abrem dentro dela |

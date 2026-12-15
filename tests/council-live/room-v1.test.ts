@@ -587,6 +587,58 @@ describe('Conselho ao vivo', () => {
     });
   });
 
+  it('keeps a person made to follow following on a second phone, and counts no vote of it', async () => {
+    const live = await sitting();
+    await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await live.voter('Ana Lima', false);
+    // Her phone dies: she enters again on another, with the same name and profile.
+    const again = await live.phone('Ana Lima');
+    expect((await again.seat()).seat.me.votes).toBe(false);
+    expect((await again.vote(1, 'reject')).status).toBe(409);
+    await bia.vote(1, 'approve');
+    const [first] = (await live.room()).participants.filter((person) => person.name === 'Ana Lima');
+    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
+    await live.reveal();
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0 });
+  });
+
+  it('drops the vote of the phone left of someone made to follow, before the result', async () => {
+    const live = await sitting();
+    await live.phone('Ana Lima');
+    const second = await live.phone('Ana Lima');
+    const bia = await live.phone('Bia Rocha');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await second.vote(1, 'reject');
+    await bia.vote(1, 'approve');
+    const [first] = (await live.room()).participants.filter((person) => person.name === 'Ana Lima');
+    await live.command({
+      operation: 'voter',
+      code: live.code,
+      participantId: first!.id,
+      votes: false,
+    });
+    // The phone made to follow leaves: the other one takes the choice of not voting with it.
+    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voted: 1, voters: 1 });
+  });
+
+  it("keeps a Centro's vote added to a student brought back with the Conselho's counts", async () => {
+    const live = await sitting();
+    await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1, { approve: 3, reject: 2 });
+    await live.unknown(1, 'approve');
+    expect((await live.room()).tally).toMatchObject({ approve: 4, reject: 2 });
+    await live.show(2);
+    // Back before the Conselho has 4:2 (its write still on the way, or failed).
+    await live.show(1, { approve: 3, reject: 2 });
+    expect((await live.room()).tally).toMatchObject({ approve: 4, reject: 2, revealed: true });
+  });
+
   it('lets a late teacher straight in and takes a seat out, even one already gone', async () => {
     const live = await sitting();
     await live.phone('Ana Lima');

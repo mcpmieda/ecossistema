@@ -414,8 +414,9 @@ export function useLiveCouncilBridgeV1({
 
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
+  // Only a screen that leads sends its student (see `leads` in use-council-live-v1.ts).
   const key =
-    running && student && classId && year
+    running && live.leads && student && classId && year
       ? `${year}:${classId}:${student.id}:${situation}:${votable}:${studentDataV1(student)}`
       : null;
   useEffect(() => {
@@ -509,5 +510,9 @@ export function useLiveCouncilBridgeV1({
     if (running && empty) resend.current?.();
   }, [room, live.connected]);
 
-  return { unknown, dropUnknown, hold, release, clear, settle, reveal, outcomes, touched };
+  /** The student on screen to the phones again: chosen once more after another screen showed its
+   * own. */
+  const take = () => resend.current?.();
+
+  return { unknown, dropUnknown, hold, release, clear, settle, reveal, take, outcomes, touched };
 }
