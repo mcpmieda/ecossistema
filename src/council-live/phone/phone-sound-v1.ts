@@ -42,6 +42,14 @@ function wakeOnFirstGestureV1() {
   addEventListener('keydown', wake, { capture: true, passive: true });
 }
 
+/** An iPhone mutes a page's audio with its silent switch unless the page plays as a media player
+ * (Safari 16.4+): the vote sounds also on a phone set to silent, the responsável's choice of
+ * 15/12/2026. Other browsers have no such setting for a page. */
+function soundEvenOnSilentV1() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = 'playback';
+}
+
 /** With the page: the file fetched and decoded (outside any gesture, so in an offline context,
  * which the browser never holds back), and the audio waiting for the first touch. */
 export function preloadVoteSoundV1() {
@@ -52,6 +60,7 @@ export function preloadVoteSoundV1() {
   )
     return;
   preloaded = true;
+  soundEvenOnSilentV1();
   wakeOnFirstGestureV1();
   void fetch(SOUND_URL_V1)
     .then((response) => (response.ok ? response.arrayBuffer() : null))
