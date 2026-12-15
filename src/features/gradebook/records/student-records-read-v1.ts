@@ -11,7 +11,11 @@ import {
   type StudentRecordsRosterV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { healthDeadlineV1 } from '../../../../shared/health-io-v1';
-import { createKeptReadsV1, readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
+import {
+  createKeptReadsV1,
+  readingTurnV1,
+  readTogetherV1,
+} from '../../../shared/live-data/kept-reads-v1';
 import { subscribeLiveChangesV1 } from '../../../shared/live-data/live-refresh-v1';
 import { withPerformanceReadDeadlineV1 } from '../performance/performance-read-deadline-v1';
 import { requestRelationalPerformanceV2 } from '../performance/relational-performance-client-v2';
@@ -315,7 +319,7 @@ export async function readSheetsV1(year: number, classId: number, again = false)
     // As current as the sheets it came with.
     const asked = READ_AT_V1.get(read);
     if (asked !== undefined) READ_AT_V1.set(carried, asked);
-    ROSTERS_V1.set(key, carried);
+    ROSTERS_V1.set(key, carried, readingTurnV1(read));
   }
   return read;
 }

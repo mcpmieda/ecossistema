@@ -3,12 +3,18 @@
  * and whoever asks for it meanwhile waits for the same reading. Memory only, never the browser's
  * storage: what is kept goes with the page, or when its owner forgets it (access lost).
  */
+/** Every reading of every memory in the order it was asked for, so a reading kept inside a fuller
+ * one (another memory's) is weighed against the readings of its own memory. */
+let readingsV1 = 0;
+const TURNS_V1 = new WeakMap<object, number>();
+/** When the reading that brought this response was asked for. */
+export const readingTurnV1 = (response: object): number | undefined => TURNS_V1.get(response);
+
 export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => Kept | null) {
   const kept = new Map<string, Kept>();
   const asked = new Map<string, Promise<Response>>();
   /** The reading each key's kept value came from: one asked for before it never replaces it. */
   const order = new Map<string, number>();
-  let readings = 0;
   let forgotten = 0;
   const listeners = new Set<() => void>();
   let version = 0;
@@ -18,8 +24,14 @@ export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => 
   };
   return {
     get: (key: string): Kept | undefined => kept.get(key),
-    /** Keeps a reading that came another way (inside a fuller one). */
-    set(key: string, value: Kept): void {
+    /** Keeps a reading that came another way (inside a fuller one, asked for at `turn`): one of
+     * this memory asked for after it is not replaced, and one asked for before it never replaces
+     * it. */
+    set(key: string, value: Kept, turn?: number): void {
+      if (turn !== undefined) {
+        if (turn <= (order.get(key) ?? 0)) return;
+        order.set(key, turn);
+      }
       kept.set(key, value);
       changed();
     },
@@ -29,10 +41,11 @@ export function createKeptReadsV1<Response, Kept>(keep: (response: Response) => 
     read(key: string, load: () => Promise<Response>, again = false): Promise<Response> {
       const pending = again ? undefined : asked.get(key);
       if (pending) return pending;
-      const turn = ++readings;
+      const turn = ++readingsV1;
       const since = forgotten;
       const reading = load()
         .then((response) => {
+          if (typeof response === 'object' && response !== null) TURNS_V1.set(response, turn);
           const value = keep(response);
           if (value !== null && since === forgotten && turn > (order.get(key) ?? 0)) {
             kept.set(key, value);
