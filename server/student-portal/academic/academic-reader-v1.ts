@@ -153,7 +153,6 @@ const VISIBLE_ANNUAL_SITUATION_V1: Partial<
   'APROVADO PELA RECUPERAÇÃO': 'approved-after-recovery',
   APROVADO: 'approved-special',
   'REPROVADO APÓS RECUPERAÇÃO': 'failed-after-recovery',
-  'REPROVADO PELO CONSELHO ANTERIOR': 'failed-previous-council',
   'REPROVADO POR NÃO COMPARECIMENTO': 'failed-no-show',
   'REPROVADO PELO REGIMENTO': 'failed-repeat',
 };
@@ -501,8 +500,8 @@ export class AcademicStudentReaderPostgresV1 {
           (projections.length > 0 &&
             projections.every((item) => item.sourceComplete) &&
             (formal !== null ||
-              regimentOutcome.fails ||
-              annual.councilBlock === 'above-limit' ||
+              // A failure is never the sheet's total: it has none for an N/C or a blank recovery.
+              annual.visibleResult?.startsWith('REPROVADO') === true ||
               projections.every((item) => item.sourceAgrees))),
         subjectIds: projections
           .filter((item) => item.sourceAgrees)

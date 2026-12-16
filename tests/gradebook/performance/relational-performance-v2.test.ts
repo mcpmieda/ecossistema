@@ -275,8 +275,9 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       student: { indicatorEligible: false },
       calculatedAnnual: { label: 'TRANSFERIDO' },
     });
+    // One N/C fails the year, with another component's recovery still to come (BN-DEC-099).
     expect(result.rows.find((r) => r.student.id === 4)).toMatchObject({
-      calculatedAnnual: { label: 'EM RECUPERAÇÃO' },
+      calculatedAnnual: { state: 'final', label: 'REPROVADO POR NÃO COMPARECIMENTO' },
       formalCouncilDecision: null,
     });
   });

@@ -96,7 +96,7 @@ const RECORDS: ReadyV1 = {
   schoolDays: 200,
   students: [
     student(1, 'ALUNO SINTETICO UM', 'APROVADO DIRETO', 60000),
-    student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO PELO CONSELHO ANTERIOR', 30000),
+    student(2, 'ALUNO SINTETICO DOIS', 'REPROVADO PELO CONSELHO', 30000),
     student(3, 'ALUNO SINTETICO TRES', 'REPROVADO APÓS RECUPERAÇÃO', 40000),
   ],
 };
@@ -236,7 +236,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   );
 
   // Every situation is there, each in its place; only those some student has are open. The ways of
-  // failing count together, the previous Conselho's included (BN-DEC-070).
+  // failing count together.
   const situations = screen.getByRole('group', { name: 'Situação' });
   const chips = within(situations).getAllByRole('button');
   expect(chips.map((item) => item.textContent)).toEqual([

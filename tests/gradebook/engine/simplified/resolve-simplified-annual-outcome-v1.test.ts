@@ -177,7 +177,7 @@ describe('simplified annual outcome v1', () => {
     const settled = resolve({
       components: [component('recovery-pending'), component('failed-no-show')],
     });
-    expect(settled).toMatchObject({ state: 'recovery', councilEligibility: 'not-eligible' });
+    expect(settled).toMatchObject({ state: 'final', councilEligibility: 'not-eligible' });
     expect(effectiveCouncilDecisionV1(settled, 1)).toBeNull();
   });
 
@@ -192,8 +192,8 @@ describe('simplified annual outcome v1', () => {
     ]);
   });
 
-  // BN-DEC-070: the decision table of the specification, row by row (invented data).
-  describe('council rules decision table (BN-DEC-070)', () => {
+  // BN-DEC-070, as BN-DEC-099 changed it: the decision table, row by row (invented data).
+  describe('council rules decision table (BN-DEC-070/099)', () => {
     const nap = () => component('not-approved');
     const pend = () => component('recovery-pending');
     const nc = () => component('failed-no-show');
@@ -208,7 +208,7 @@ describe('simplified annual outcome v1', () => {
     } as const;
     const previousFinal = {
       state: 'final',
-      visibleResult: 'REPROVADO PELO CONSELHO ANTERIOR',
+      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
       councilEligibility: 'not-eligible',
       councilBlock: 'previous-council',
     } as const;
@@ -219,19 +219,22 @@ describe('simplified annual outcome v1', () => {
       councilBlock: 'previous-council',
     } as const;
 
+    const missed = {
+      state: 'final',
+      visibleResult: 'REPROVADO POR NÃO COMPARECIMENTO',
+      councilEligibility: 'not-eligible',
+    } as const;
+
     it('1: above the limit with a recovery still blank fails at once', () => {
       expect(resolve({ components: [nap(), nap(), nap(), pend()] })).toMatchObject(aboveLimit);
     });
     it('2: above the limit fails', () => {
       expect(resolve({ components: [nap(), nap(), nap()] })).toMatchObject(aboveLimit);
     });
-    it('3: an N/C keeps the N/C rule above the limit', () => {
+    it('3: one N/C fails at once, above the limit or with a recovery still blank', () => {
       const annual = resolve({ components: [nap(), nap(), nap(), pend(), nc()] });
-      expect(annual).toMatchObject({
-        state: 'recovery',
-        visibleResult: 'EM RECUPERAÇÃO',
-        councilEligibility: 'not-eligible',
-      });
+      expect(annual).toMatchObject(missed);
+      expect(resolve({ components: [dir(), pend(), nc()] })).toMatchObject(missed);
       expect(annual.councilBlock).toBeUndefined();
     });
     it('4: limit 0 sends any number of failed components to the Council', () => {
@@ -272,9 +275,9 @@ describe('simplified annual outcome v1', () => {
         reasons: ['previous-council'],
       });
     });
-    it('8: approved by the previous Council with a recovery still blank waits, out of the vote', () => {
+    it('8: approved by the previous Council and one component lost fails, whatever is blank', () => {
       expect(resolve({ components: [nap(), pend()], previousCouncilApproval: true })).toMatchObject(
-        previousPending,
+        previousFinal,
       );
     });
     it('9: an N/C prevails over the previous Council', () => {
@@ -282,11 +285,7 @@ describe('simplified annual outcome v1', () => {
         components: [nap(), pend(), nc()],
         previousCouncilApproval: true,
       });
-      expect(annual).toMatchObject({
-        state: 'recovery',
-        visibleResult: 'EM RECUPERAÇÃO',
-        councilEligibility: 'not-eligible',
-      });
+      expect(annual).toMatchObject(missed);
       expect(annual.councilBlock).toBeUndefined();
     });
     it('10: approved by the previous Council can still pass the recovery', () => {
@@ -347,6 +346,46 @@ describe('simplified annual outcome v1', () => {
       expect(resolve({ components: [dir(), pend()], previousCouncilApproval: true })).toMatchObject(
         previousPending,
       );
+    });
+    it('follows the hierarchy the owner gave in every combination of results (BN-DEC-099)', () => {
+      // His words, in order: the regimento; one N/C; three or more lost; approved by the previous
+      // Conselho and one lost; a recovery still to come; all passed; one or two lost, the vote.
+      const expected = (
+        count: { rr: number; nc: number; nap: number; pend: number; rec: number },
+        marked: boolean,
+      ): readonly [string | null, boolean] => {
+        if (count.rr > 0) return ['REPROVADO PELO REGIMENTO', false];
+        if (count.nc > 0) return ['REPROVADO POR NÃO COMPARECIMENTO', false];
+        if (count.nap >= 3) return ['REPROVADO APÓS RECUPERAÇÃO', false];
+        if (marked && count.nap > 0) return ['REPROVADO APÓS RECUPERAÇÃO', false];
+        if (count.pend > 0) return ['EM RECUPERAÇÃO', !marked];
+        if (count.nap > 0) return [null, true];
+        return [count.rec > 0 ? 'APROVADO PELA RECUPERAÇÃO' : 'APROVADO DIRETO', false];
+      };
+      const made = { rr, nc, nap, pend, rec };
+      const kinds = ['rr', 'nc', 'nap', 'pend', 'rec'] as const;
+      let checked = 0;
+      for (const marked of [false, true])
+        for (let code = 0; code < 5 ** kinds.length; code += 1) {
+          // Zero to four components of each kind, with at least one approved without recovery.
+          const amounts = kinds.map((_, index) => Math.floor(code / 5 ** index) % 5);
+          const count = Object.fromEntries(
+            kinds.map((kind, index) => [kind, amounts[index]!]),
+          ) as Record<(typeof kinds)[number], number>;
+          const annual = resolve({
+            components: [
+              dir(),
+              ...kinds.flatMap((kind) => Array.from(Array(count[kind]), made[kind])),
+            ],
+            previousCouncilApproval: marked,
+          });
+          const votes = effectiveCouncilDecisionV1(annual, 1) === 1;
+          expect([annual.visibleResult, votes], JSON.stringify({ ...count, marked })).toEqual(
+            expected(count, marked),
+          );
+          checked += 1;
+        }
+      expect(checked).toBe(2 * 5 ** 5);
     });
     it('honours a recorded decision only where the Council still deliberates', () => {
       const row = (components: SimplifiedComponentRecoveryOutcomeV1[], previous: boolean) =>

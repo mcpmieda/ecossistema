@@ -1178,7 +1178,8 @@ disciplina reprova". O resto continua.
   abaixo do mínimo (limite L)".
 - **Aprovado no conselho anterior** (chave por ano em Configurações → "Conselho anterior";
   marcação por aluno na guia nova Banco de notas → Cadastros, por turma, Sim/Não/vazio): com a
-  chave ligada, o aluno marcado que iria ao Conselho é **REPROVADO PELO CONSELHO ANTERIOR**, sem
+  chave ligada, o aluno marcado que iria ao Conselho é **REPROVADO PELO CONSELHO ANTERIOR** (nome e
+  recuperação pendente substituídos pela BN-DEC-099), sem
   votação. Com recuperação pendente continua EM RECUPERAÇÃO; no Conselho fica para conhecimento
   ("Recuperação pendente") e só aceita o N/C. Com a chave desligada a marcação não faz nada.
 - Uma regra só no núcleo (`resolveSimplifiedAnnualOutcomeV1`), lida por Desempenho, Conselho,
@@ -1968,3 +1969,46 @@ situação da matrícula, "Em curso".
   decididos**; a turma abre no primeiro aluno para conhecimento, quando há.
 
 **Contrato:** nenhum campo muda; `situation` do Boletim e ficha ganha um texto novo. Sem migration.
+
+## BN-DEC-099 - Hierarquia do resultado do ano
+
+**Data:** 16/12/2026. **Origem:** explicação do responsável sobre a reprovação antes e depois das
+recuperações ("isso não pode ter erros"), confrontada com o código, e as respostas dele a quatro
+perguntas.
+
+**Substitui**, da BN-DEC-070: o nome REPROVADO PELO CONSELHO ANTERIOR; a recuperação em branco manter
+EM RECUPERAÇÃO quem já tem um N/C, ou quem foi aprovado no Conselho anterior e já perdeu uma disciplina.
+
+**Decisão.** Vale o primeiro que se aplica:
+1. a situação na Relação (assistido, falecido, transferido, desistente, especial);
+2. recuperações no limite do regimento ou acima (hoje 18): **REPROVADO PELO REGIMENTO**;
+3. um N/C, mesmo em uma disciplina só e com outra recuperação por lançar: **REPROVADO POR NÃO
+   COMPARECIMENTO** ("essa é a regra do município");
+4. mais disciplinas perdidas depois da recuperação do que o limite do Conselho (hoje 2): **REPROVADO
+   APÓS RECUPERAÇÃO**;
+5. aprovado no Conselho anterior, com a chave ligada, e uma disciplina perdida: **REPROVADO APÓS
+   RECUPERAÇÃO**, mesmo com outra por lançar;
+6. recuperação por lançar: **EM RECUPERAÇÃO**;
+7. nenhuma disciplina perdida: **APROVADO DIRETO** (60 ou mais em todas antes das recuperações) ou
+   **APROVADO PELA RECUPERAÇÃO**;
+8. uma ou duas perdidas: o Conselho decide (AGUARDANDO CONSELHO até o voto).
+
+- **Vão a voto** os dos itens 6 e 8, qualquer que seja o número de recuperações por lançar
+  (confirmado pelo responsável), menos o aprovado no Conselho anterior. Os itens 2 a 5 ficam para
+  conhecimento.
+- **"Reprovado por não comparecimento"**, o botão da votação para quando o professor não lançou o N/C,
+  não muda: apaga os votos, tira o aluno da votação nos celulares e leva ao item 3. O celular passa a
+  mostrar esse nome inteiro, não só "Reprovado". O botão não aparece para quem o item 5 já reprovou.
+- **Motivo no Conselho:** "Por causa do conselho anterior". Desempenho, Ficha, Boletim, Resumo do ano
+  e Portal mostram o resultado, "Reprovado após recuperação".
+- **Portal:** a família continua lendo "Em recuperação final" até a divulgação do resultado final.
+  Depois dela, toda reprovação calculada é liberada com os totais da planilha presentes: a de um N/C
+  nunca era, porque o total da planilha não tem como coincidir com o calculado.
+
+**Contratos alterados:** `failed-previous-council` sai de `student-portal-contracts/self-v1` e de
+`student-portal/academic-student-reader-v1`, e o rótulo REPROVADO PELO CONSELHO ANTERIOR sai de
+`performance/relational-performance-v2` (nunca usados em produção: a chave estava desligada);
+`relationalCouncilBlankRecoveryV3` segue o item 5. Sem migration.
+
+**Prova:** o teste do núcleo percorre 6.250 combinações de resultados das disciplinas, com e sem a
+marca, e compara com a lista acima.

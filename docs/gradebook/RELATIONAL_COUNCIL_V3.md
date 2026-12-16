@@ -51,10 +51,11 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
 - a lista de turmas traz sempre a contagem de cada turma: aprovados, reprovados
   (pelo Conselho ou por falta) e pendentes entre os alunos a deliberar, e os
   alunos para conhecimento; só fica sem ela a turma que não pôde ser lida;
-- aprovado no conselho anterior (BN-DEC-070): com a chave do ano ligada, o aluno
-  marcado nos Cadastros que iria ao Conselho é REPROVADO PELO CONSELHO ANTERIOR e
-  fica para conhecimento (`previous-council`); com recuperação pendente só aceita
-  o N/C;
+- aprovado no conselho anterior (BN-DEC-070/099): com a chave do ano ligada, o
+  aluno marcado nos Cadastros nunca vai a voto e fica para conhecimento
+  (`previous-council`). Com uma disciplina perdida é REPROVADO APÓS RECUPERAÇÃO,
+  mesmo com outra recuperação em branco; sem nenhuma perdida e com recuperação em
+  branco continua EM RECUPERAÇÃO e só aceita o N/C;
 - a rota exige autenticação server-side e a área `desempenho` do Centro
   (`authorizeGradebookRuntimeV1(session, ['desempenho'])`; ADMINISTRADOR tem
   todas as áreas), sempre com `Cache-Control: no-store`.
@@ -352,7 +353,8 @@ Pedidos do responsável no mesmo dia (#1558), em várias iterações no preview:
   ano num selo:
   "Reprovado" até o Conselho decidir, depois a decisão ("Aprovado pelo Conselho",
   "Reprovado pelo Conselho", "Reprovado por falta"). Sob o selo vai o motivo,
-  quando há: "Não compareceu" (N/C) ou "Pelo regimento" (R/R). A recuperação em
+  quando há: "Pelo regimento" (R/R). Desde 16/12/2026 (BN-DEC-099) o N/C é o próprio
+  selo, "Reprovado por não comparecimento", também nos celulares. A recuperação em
   branco mostra "Recuperação pendente". Não aparecem "Em curso", transferência
   nem a etiqueta "Elegível";
 - a tabela segue o boletim da escola: os componentes em colunas; em linhas, a

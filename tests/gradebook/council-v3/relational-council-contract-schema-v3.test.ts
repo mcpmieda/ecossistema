@@ -358,6 +358,13 @@ describe('relational Council V3 contract', () => {
         components: [pending],
       }),
     ).toBe(true);
+    // One component already lost decides the year of who the previous Conselho approved.
+    expect(
+      relationalCouncilBlankRecoveryV3({
+        ...student(1, 'previous-council'),
+        components: [pending, { ...component, result: 'not-approved' }],
+      }),
+    ).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'previous-council'))).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'above-limit'))).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'eligible'))).toBe(false);

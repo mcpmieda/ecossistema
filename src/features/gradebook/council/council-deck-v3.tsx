@@ -12,6 +12,7 @@ import {
 import { Meter, Modal, Skeleton } from '@heroui/react';
 import { Check, Clock3, X } from 'lucide-react';
 import {
+  relationalCouncilBlankRecoveryV3,
   relationalCouncilInformedV3,
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
@@ -50,10 +51,10 @@ const SITUATION_V3 = {
  * words under the seal of the year's end. */
 const NOTICE_V3 = {
   'failed-no-show': {
-    situation: 'Reprovado',
+    situation: 'Reprovado por não comparecimento',
     tone: 'danger',
-    reason: 'Não compareceu',
-    queue: 'Não compareceu à recuperação',
+    reason: null,
+    queue: 'Reprovado por não comparecimento',
   },
   'failed-repeat': {
     situation: 'Reprovado',
@@ -77,8 +78,8 @@ const NOTICE_V3 = {
   'previous-council': {
     situation: 'Reprovado',
     tone: 'danger',
-    reason: 'Conselho anterior',
-    queue: 'Aprovado no conselho anterior',
+    reason: 'Por causa do conselho anterior',
+    queue: 'Reprovado por causa do conselho anterior',
   },
 } as const;
 const noticeV3 = (student: RelationalCouncilStudentV3) =>
@@ -269,13 +270,18 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     const reason = `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`;
     return { ...notice, reason };
   }
-  // Approved by the previous Council with a recovery still blank: it may still pass it.
+  // Approved by the previous Council with only blank recoveries: it may still pass them.
   if (
     notice &&
     student.eligibility.code === 'previous-council' &&
-    student.components.some((component) => component.result === 'recovery-pending')
+    relationalCouncilBlankRecoveryV3(student)
   )
-    return { ...notice, situation: 'Recuperação pendente', tone: 'warning' };
+    return {
+      situation: 'Recuperação pendente',
+      tone: 'warning',
+      reason: 'Aprovado no conselho anterior',
+      queue: 'Aprovado no conselho anterior',
+    };
   return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
 }
 

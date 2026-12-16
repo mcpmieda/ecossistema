@@ -884,7 +884,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
         title: 'Para conhecimento',
         count: '2',
         cards: [
-          `${noShow.name}Não compareceu à recuperação`,
+          `${noShow.name}Reprovado por não comparecimento`,
           `${repeated.name}Reprovado pelo regimento`,
         ],
       },
@@ -906,7 +906,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
 
     await press(queueCard(noShow.name));
     expect(card()?.getAttribute('aria-label')).toBe(noShow.name);
-    expect(situation()).toEqual(['strong:Reprovado', 'span:Não compareceu']);
+    expect(situation()).toEqual(['strong:Reprovado por não comparecimento']);
     expect(card()?.getAttribute('data-tone')).toBe('danger');
     // N/C stands for the mark; with no recovery total, the year's total is the one of the terms.
     expect(report().slice(1, 3)).toEqual([
@@ -964,7 +964,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
         count: '3',
         cards: [
           `${aboveLimit.name}Reprovado após recuperação`,
-          `${previousCouncil.name}Aprovado no conselho anterior`,
+          `${previousCouncil.name}Reprovado por causa do conselho anterior`,
           `${previousPending.name}Aprovado no conselho anterior`,
         ],
       },
@@ -977,11 +977,14 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]);
     expect(card()?.getAttribute('data-tone')).toBe('danger');
     await press(queueCard(previousCouncil.name));
-    expect(situation()).toEqual(['strong:Reprovado', 'span:Conselho anterior']);
+    expect(situation()).toEqual(['strong:Reprovado', 'span:Por causa do conselho anterior']);
     expect(card()?.getAttribute('data-tone')).toBe('danger');
     // Still able to pass the recovery: pending, not failed.
     await press(queueCard(previousPending.name));
-    expect(situation()).toEqual(['strong:Recuperação pendente', 'span:Conselho anterior']);
+    expect(situation()).toEqual([
+      'strong:Recuperação pendente',
+      'span:Aprovado no conselho anterior',
+    ]);
     expect(card()?.getAttribute('data-tone')).toBe('warning');
   }, 15_000);
 
@@ -999,11 +1002,11 @@ describe('relational Council V3 client and HeroUI journey', () => {
       {
         title: 'Para conhecimento',
         count: '1',
-        cards: [`${noShow.name}Não compareceu à recuperação`],
+        cards: [`${noShow.name}Reprovado por não comparecimento`],
       },
     ]);
     expect(host.textContent).not.toContain('Fila concluída');
-    expect(situation()).toEqual(['strong:Reprovado', 'span:Não compareceu']);
+    expect(situation()).toEqual(['strong:Reprovado por não comparecimento']);
   }, 15_000);
 
   it('moves through the queue with one card, the others drawn behind at their side', async () => {

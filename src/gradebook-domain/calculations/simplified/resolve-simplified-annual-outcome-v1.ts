@@ -8,7 +8,6 @@ export const SIMPLIFIED_VISIBLE_ANNUAL_RESULTS_V1 = [
   'EM RECUPERAÇÃO',
   'APROVADO PELA RECUPERAÇÃO',
   'REPROVADO APÓS RECUPERAÇÃO',
-  'REPROVADO PELO CONSELHO ANTERIOR',
   'REPROVADO POR NÃO COMPARECIMENTO',
   'REPROVADO PELO REGIMENTO',
   'APROVADO',
@@ -115,23 +114,21 @@ type OutcomeCountsV1 = Pick<
   'failedComponentCount' | 'approvedDirectComponentCount' | 'approvedAfterRecoveryComponentCount'
 >;
 
-/** A recovery still blank: EM RECUPERAÇÃO. Um N/C já decide o ano; quem foi aprovado no Conselho
- * anterior não vai a voto, mas ainda pode passar na recuperação. */
+/** A recovery still blank: EM RECUPERAÇÃO. Quem foi aprovado no Conselho anterior não vai a voto,
+ * mas ainda pode passar na recuperação. */
 function recoveryOutcomeV1(
   base: OutcomeCountsV1,
-  hasNoShow: boolean,
   previousCouncilApproval: boolean,
 ): SimplifiedAnnualOutcomeV1 {
   const outcome = {
     ...base,
     state: 'recovery',
     visibleResult: 'EM RECUPERAÇÃO',
-    councilEligibility: 'not-eligible',
     reasons: ['component:recovery-pending'],
   } as const;
-  if (hasNoShow) return outcome;
-  if (previousCouncilApproval) return { ...outcome, councilBlock: 'previous-council' };
-  return { ...outcome, councilEligibility: 'not-applicable' };
+  return previousCouncilApproval
+    ? { ...outcome, councilEligibility: 'not-eligible', councilBlock: 'previous-council' }
+    : { ...outcome, councilEligibility: 'not-applicable' };
 }
 
 function approvedOutcomeV1(base: OutcomeCountsV1): SimplifiedAnnualOutcomeV1 {
@@ -204,7 +201,19 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
-  if (aboveLimit && !hasNoShow) {
+  // One N/C fails the year by itself, whatever is still to be recorded (BN-DEC-099).
+  if (hasNoShow) {
+    return {
+      ...base,
+      state: 'final',
+      visibleResult: 'REPROVADO POR NÃO COMPARECIMENTO',
+      councilEligibility: 'not-eligible',
+      reasons: ['component:failed-no-show'],
+    };
+  }
+
+  // Already lost beyond what the Council may vote on: a blank recovery changes nothing.
+  if (aboveLimit) {
     return {
       ...base,
       state: 'final',
@@ -216,32 +225,21 @@ export function resolveSimplifiedAnnualOutcomeV1(
       ],
     };
   }
-
-  if (input.components.some((component) => component.classification === 'recovery-pending'))
-    return recoveryOutcomeV1(base, hasNoShow, input.previousCouncilApproval);
-
-  if (hasNoShow) {
+  if (input.previousCouncilApproval && failedComponentCount > 0) {
     return {
       ...base,
       state: 'final',
-      visibleResult: 'REPROVADO POR NÃO COMPARECIMENTO',
-      councilEligibility: 'not-eligible',
-      reasons: ['component:failed-no-show'],
-    };
-  }
-
-  if (failedComponentCount === 0) return approvedOutcomeV1(base);
-
-  if (input.previousCouncilApproval) {
-    return {
-      ...base,
-      state: 'final',
-      visibleResult: 'REPROVADO PELO CONSELHO ANTERIOR',
+      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
       councilEligibility: 'not-eligible',
       councilBlock: 'previous-council',
       reasons: ['previous-council'],
     };
   }
+
+  if (input.components.some((component) => component.classification === 'recovery-pending'))
+    return recoveryOutcomeV1(base, input.previousCouncilApproval);
+
+  if (failedComponentCount === 0) return approvedOutcomeV1(base);
 
   return {
     ...base,
