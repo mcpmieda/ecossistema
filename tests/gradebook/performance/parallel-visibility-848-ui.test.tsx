@@ -122,7 +122,7 @@ it('renders the compact dot from the central state, including zero and other pen
     const { cell } = parallelFixture848(options);
     const html = renderToStaticMarkup(createElement(GradeValue, { cell, mark: true }));
     expect(html.includes('Resultado parcial')).toBe(partial);
-    expect(html.includes('rounded-full bg-current')).toBe(partial);
+    expect(html.includes('performance-grade__partial')).toBe(partial);
     expect(html).not.toContain('arredondamento');
   }
 });
