@@ -1641,6 +1641,17 @@ describe('student records (Ficha)', () => {
     expect(await light.json()).toMatchObject({ state: 'roster' });
     expect((await send('ADMINISTRADOR', { ...roster, classId: 999 })).status).toBe(404);
     expect((await send('PROFESSOR', roster)).status).toBe(403);
+    // The disciplinary records too; without the attendance (this database) they are unavailable,
+    // never an empty list.
+    const incidents = { ...roster, operation: 'incidents' };
+    const refusals = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await send('PROFESSOR', incidents)).status).toBe(403);
+    expect((await send(null, incidents)).status).toBe(401);
+    const missing = await send('ADMINISTRADOR', incidents);
+    expect(missing.status).toBe(503);
+    expect(missing.headers.get('Cache-Control')).toContain('no-store');
+    expect(await missing.json()).toEqual({ contractVersion: 1, state: 'unavailable' });
+    refusals.mockRestore();
     // The operation it replaced is refused, not answered with the sheets.
     expect((await send('ADMINISTRADOR', { ...roster, operation: 'situations' })).status).toBe(400);
   });

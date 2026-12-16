@@ -33,6 +33,9 @@ const STATUS_V1: Record<StudentRecordsResponseV1['state'], number> = {
   unavailable: 503,
 };
 
+/** The readings asked for by name; without one, the sheets. */
+const READINGS_V1 = ['stamp', 'roster', 'incidents'] as const;
+
 /** The Ficha's read: a class's students, for who may read Desempenho and the Conselho. */
 export async function handleStudentRecordsRequestV1(
   request: Request,
@@ -60,20 +63,11 @@ export async function handleStudentRecordsRequestV1(
   try {
     const service = createStudentRecordsV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
     const operation = (payload as { operation?: unknown } | null)?.operation;
-    if (operation === 'stamp') {
-      const stamp = await service.stamp(payload);
-      return noStoreJsonV1(stamp, stamp.state === 'stamp' ? 200 : STATUS_V1[stamp.state]);
-    }
-    if (operation === 'roster') {
-      const read = await service.roster(payload);
-      return noStoreJsonV1(read, read.state === 'roster' ? 200 : STATUS_V1[read.state]);
-    }
-    if (operation === 'incidents') {
-      const read = await service.incidents(payload);
-      return noStoreJsonV1(read, read.state === 'incidents' ? 200 : STATUS_V1[read.state]);
-    }
-    const response = await service.execute(payload);
-    return noStoreJsonV1(response, STATUS_V1[response.state]);
+    const reading = READINGS_V1.find((name) => name === operation) ?? 'execute';
+    const response = await service[reading](payload);
+    // Only a failure has a status of its own: each reading answers with its name.
+    const failed: Partial<Record<string, number>> = STATUS_V1;
+    return noStoreJsonV1(response, failed[response.state] ?? 200);
   } catch {
     return answer('unavailable');
   }
