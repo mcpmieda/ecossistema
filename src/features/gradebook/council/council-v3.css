@@ -777,8 +777,10 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   white-space: nowrap;
 }
 
+/* Beside the term's name: the card's colour stays under it, not over its last letter. */
 .council-report tbody th:not([rowspan]) {
   left: 2.8rem;
+  box-shadow: none;
 }
 
 .council-report tbody th[rowspan] {
@@ -818,7 +820,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
-/* Some assessment not done: the Desempenho's dot, on the chip's top right corner. */
+/* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
+   figures, as in the Boletim: a circle cut out of a box a little larger than the chip. */
 .council-report td > [data-partial] {
   position: relative;
 }
@@ -826,12 +829,9 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 .council-report td > [data-partial]::after {
   content: '';
   position: absolute;
-  top: 0;
-  right: 1px;
-  width: 0.25rem;
-  height: 0.25rem;
-  border-radius: 50%;
+  inset: -0.1em;
   background: currentColor;
+  clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
 }
 
 /* The component the student did not pass: its whole column, from the name to the total. */

@@ -335,20 +335,18 @@
   background: #fef3c7;
   color: #92400e;
 }
-/* Some assessment not done: the Desempenho's dot, on the chip's top right corner. In whole pixels, so
-   every one comes out round on the screen and on paper. */
+/* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
+   figures. It follows the mark's size, as the card does; a circle cut out of a box a little larger
+   than the chip, so it comes out round at any size, on the screen and on paper. */
 .report-table td > [data-partial] {
   position: relative;
 }
 .report-table td > [data-partial]::after {
   content: '';
   position: absolute;
-  top: 0;
-  right: 1px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
+  inset: -0.1em;
   background: currentColor;
+  clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
 }
 /* In black and white the chips at the minimum keep a thin outline, and those below it (the red ones
    in colour) stand out dark, the figures white. */
@@ -359,10 +357,10 @@
   background: #3f3f46;
   color: #fff;
 }
-/* The white dot of a dark chip, inside it: on its corner it would be lost in the paper. */
+/* The dot of a dark chip, dark as well, at the same tip: a white ring keeps it apart. */
 .report-page[data-mono] .report-table td > [data-level='below'][data-partial]::after {
-  top: 2px;
-  right: 2px;
+  background: radial-gradient(circle at calc(100% - 0.22em) 0.22em, #3f3f46 0.14em, #fff 0.17em);
+  clip-path: circle(0.27em at calc(100% - 0.22em) 0.22em);
 }
 /* The notices and information: a box of a fixed height under the table, in its grey and corners,
    its edges on the table's; the text in its middle, with the lines as they were written, in the
