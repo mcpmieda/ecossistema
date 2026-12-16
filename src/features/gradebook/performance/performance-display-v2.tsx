@@ -103,11 +103,7 @@ export function GradeValue({
       >
         {text}
         {partialMarker ? (
-          // A dot on the chip's top right corner, however wide it is: it never moves the number.
-          <span
-            className="absolute right-[0.1875rem] top-px size-1 rounded-full bg-current"
-            title="Resultado parcial"
-          >
+          <span className="performance-grade__partial" title="Resultado parcial">
             <span className="sr-only">Resultado parcial</span>
           </span>
         ) : null}

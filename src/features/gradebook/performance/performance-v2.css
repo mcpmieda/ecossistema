@@ -638,6 +638,16 @@
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
+   figures and never moving them, as in the Boletim and the Conselho: a circle cut out of a box a
+   little larger than the chip. */
+.performance-grade__partial {
+  position: absolute;
+  inset: -0.1em;
+  background: currentColor;
+  clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
+}
+
 /* An assessment's own mark, with up to three decimals: every chip as wide as the longest. */
 .performance-detail-marks .performance-grade {
   min-width: 2.9rem;
