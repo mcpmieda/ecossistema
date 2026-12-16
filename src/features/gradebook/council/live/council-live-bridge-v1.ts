@@ -128,6 +128,8 @@ export function useLiveCouncilBridgeV1({
   /** What was cleared in the room and not yet in the Conselho (year:class: or year:class:student):
    * a student shown meanwhile starts from nothing, not from the counts being erased. */
   const settling = useRef(new Set<string>());
+  /** A class's Ficha arrived: the student on screen shows it. */
+  const [, setRead] = useState(0);
   /** Sends the student on screen to the room again, unless it is being sent. */
   const resend = useRef<(() => void) | undefined>(undefined);
   const room = live.room;
@@ -142,8 +144,12 @@ export function useLiveCouncilBridgeV1({
     };
     records.current.set(key, entry);
     void entry.promise.then((read) => {
-      if (read.size) entry.read = read;
-      else if (records.current.get(key) === entry) records.current.delete(key);
+      if (!read.size) {
+        if (records.current.get(key) === entry) records.current.delete(key);
+        return;
+      }
+      entry.read = read;
+      setRead((count) => count + 1);
     });
     return entry;
   };
@@ -298,16 +304,20 @@ export function useLiveCouncilBridgeV1({
       ? { send: current.send, classId: card.classId }
       : null;
   };
-  /** A vote of the Centro on the student shown, for someone without a phone ("Desconhecido"),
-   * after the result too. The Conselho records the result, not each vote. */
+  /** A manual vote of the Centro on the student shown, for someone without a phone, after the
+   * result too. The Conselho records the result, not each vote. */
   const unknown = (studentId: number, choice: 'approve' | 'reject') => {
     const at = onScreen(studentId);
     if (at) void at.send({ operation: 'unknown', classId: at.classId, studentId, choice });
   };
-  /** One of the Centro's votes taken away (given by mistake). */
-  const dropUnknown = (studentId: number, n: number) => {
+  /** The last of the Centro's votes for one side taken away (given by mistake). */
+  const dropUnknown = (studentId: number, choice: 'approve' | 'reject') => {
     const at = onScreen(studentId);
-    if (at) void at.send({ operation: 'unknown-drop', classId: at.classId, studentId, n });
+    const last = latest.current.live.room?.tally.unknown
+      .filter((vote) => vote.choice === choice)
+      .at(-1);
+    if (at && last)
+      void at.send({ operation: 'unknown-drop', classId: at.classId, studentId, n: last.n });
   };
   /** Stops recording a student's counts: a reason was chosen. */
   const hold = (at: AtV1, studentId: number) => {
@@ -518,5 +528,22 @@ export function useLiveCouncilBridgeV1({
    * own. */
   const take = () => resend.current?.();
 
-  return { unknown, dropUnknown, hold, release, clear, settle, reveal, take, outcomes, touched };
+  /** What the Ficha says of the student on screen, as the phones have it. */
+  const record = student
+    ? records.current.get(`${year}:${classId}`)?.read?.get(student.id)
+    : undefined;
+
+  return {
+    record,
+    unknown,
+    dropUnknown,
+    hold,
+    release,
+    clear,
+    settle,
+    reveal,
+    take,
+    outcomes,
+    touched,
+  };
 }

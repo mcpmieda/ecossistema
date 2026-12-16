@@ -1,8 +1,20 @@
 import './council-live-v1.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertDialog, Button, Card, Chip, Popover, Switch } from '@heroui/react';
-import { Check, Eye, Maximize2, Minimize2, QrCode, RotateCcw, Users, X } from 'lucide-react';
+import { AlertDialog, Button, Card, Chip, Popover, ProgressCircle, Switch } from '@heroui/react';
+import {
+  Check,
+  Eye,
+  Hand,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  QrCode,
+  RotateCcw,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   councilLiveFirstNameV1,
   type CouncilLiveParticipantV1,
@@ -334,8 +346,9 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
   );
 }
 
-/** The room in the side panel: its state, who is in it, the QR and the full screen, and the way
- * on (start with who came, or end). */
+/** The room in the side panel: its state, who is in it, the Centro's own votes (always there with
+ * nobody to vote by phone), the QR and the full screen, and the way on (start with who came, or
+ * end). */
 function RoomControlsV1({
   room,
   live,
@@ -355,17 +368,30 @@ function RoomControlsV1({
     <>
       <div className="council-meeting__bar">
         <RoomStateV1 room={room} live={live} />
-        <Popover>
-          <Button size="sm" variant="secondary" className="council-meeting__people">
-            <Users size={15} aria-hidden="true" />
-            {room.participants.length} na sala
-          </Button>
-          <Popover.Content className="council-meeting__popover">
-            <Popover.Dialog aria-label="Pessoas na sala">
-              <PeopleV1 room={room} live={live} />
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
+        <div className="council-meeting__votes">
+          <Popover>
+            <Button size="sm" variant="secondary">
+              <Users size={15} aria-hidden="true" />
+              {room.participants.length} na sala
+            </Button>
+            <Popover.Content className="council-meeting__popover">
+              <Popover.Dialog aria-label="Pessoas na sala">
+                <PeopleV1 room={room} live={live} />
+              </Popover.Dialog>
+            </Popover.Content>
+          </Popover>
+          {lobby ? null : (
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={!live.phones}
+              onPress={live.toggleManual}
+            >
+              <Hand size={15} aria-hidden="true" />
+              {live.phones && live.manual ? 'Ocultar manual' : 'Votação manual'}
+            </Button>
+          )}
+        </div>
         <Button
           isIconOnly
           size="sm"
@@ -578,83 +604,217 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
   );
 }
 
-/** The vote for the student on screen: how many voted and who (each of the Centro's votes as
- * "Desconhecido", with its × for one given by mistake), and the result, shown to every screen at
- * once when the coordinator asks for it. `idle`: the student is not voted on, and only the place
- * is kept. */
-export function CouncilLiveBallotV1({
+const NAMES_V1 = new Intl.ListFormat('pt-BR');
+/** Up to this many missing are named beside the count. */
+const NAMED_V1 = 5;
+
+/** How many voted, in a ring; with nobody voting by phone, how many votes the Centro gave. Alone
+ * (the manual votes hidden), with how many are missing and, when few, who. */
+function CountV1({
   room,
-  idle,
-  busy,
-  onReveal,
+  phones,
+  alone,
+}: Readonly<{ room: CouncilLiveRoomV1; phones: boolean; alone: boolean }>) {
+  const { voted, voters } = room.tally;
+  const missing = room.participants.filter((person) => person.votes && !person.voted);
+  const all = phones && !missing.length;
+  const left = missing.length === 1 ? 'Falta 1 voto' : `Faltam ${missing.length} votos`;
+  return (
+    <div className="council-live-ballot__count" data-all={all || undefined}>
+      <ProgressCircle
+        aria-label="Quantos votaram"
+        className="council-live-ballot__ring"
+        color={all ? 'success' : 'accent'}
+        value={voted}
+        maxValue={Math.max(voters, 1)}
+      >
+        <ProgressCircle.Track>
+          <ProgressCircle.TrackCircle />
+          <ProgressCircle.FillCircle />
+        </ProgressCircle.Track>
+        <output aria-live="polite">
+          <strong>{voted}</strong>
+          {phones ? `de ${voters}` : voted === 1 ? 'voto' : 'votos'}
+        </output>
+      </ProgressCircle>
+      {alone ? (
+        <p>
+          <strong>{all ? 'Todos votaram' : left}</strong>
+          {missing.length && missing.length <= NAMED_V1 ? (
+            <span>{NAMES_V1.format(missing.map((person) => person.name))}</span>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** One side of the vote: its count and, for the manual votes, the buttons that add one and take the
+ * last one back. */
+function SideV1({
+  kind,
+  label,
+  value,
+  winner,
+  manual,
+  onAdd,
   onDrop,
 }: Readonly<{
+  kind: 'approve' | 'reject';
+  label: string;
+  value: number;
+  winner: boolean;
+  /** The Centro's votes on this side; none while the manual votes are hidden. */
+  manual: number | null;
+  onAdd: () => void;
+  onDrop: () => void;
+}>) {
+  const Mark = kind === 'approve' ? Check : X;
+  return (
+    <fieldset
+      className="council-live-ballot__side"
+      data-kind={kind}
+      data-winner={winner || undefined}
+      aria-label={label}
+    >
+      <span className="council-live-ballot__mark" aria-hidden="true">
+        <Mark size={18} strokeWidth={3} />
+      </span>
+      <strong aria-hidden="true">{label}</strong>
+      {manual ? (
+        <button
+          type="button"
+          aria-label={`Tirar um voto manual de ${label.toLowerCase()}`}
+          onClick={onDrop}
+        >
+          <Minus size={15} aria-hidden="true" />
+        </button>
+      ) : null}
+      <output aria-live="polite">{value}</output>
+      {manual === null ? null : (
+        <button
+          type="button"
+          aria-label={`Um voto manual para ${label.toLowerCase()}`}
+          disabled={value === 99}
+          onClick={onAdd}
+        >
+          <Plus size={15} aria-hidden="true" />
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
+/** Who votes, in colour once voted, so who is missing shows at a glance, and each of the Centro's
+ * votes. */
+function VotersV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
+  const people = room.participants.filter((person) => person.votes);
+  const { unknown } = room.tally;
+  return (
+    <ul className="council-live-ballot__people" aria-label="Quem vota">
+      {people.map((person) => (
+        <li key={person.id} data-voted={person.voted || undefined}>
+          <span className="council-live-ballot__face">
+            <PersonFaceV1 look={person.look} />
+            {person.voted ? <Check size={9} strokeWidth={4.5} aria-hidden="true" /> : null}
+          </span>
+          {person.name}
+          <span className="sr-only">{person.voted ? ', já votou' : ', ainda não votou'}</span>
+        </li>
+      ))}
+      {unknown.map((vote) => (
+        <li key={`u${vote.n}`} data-voted>
+          <span className="council-live-ballot__face">
+            <UnknownFaceV1 />
+            <Check size={9} strokeWidth={4.5} aria-hidden="true" />
+          </span>
+          Manual
+        </li>
+      ))}
+      {people.length || unknown.length ? null : (
+        <li className="council-live-ballot__none">Nenhum voto ainda</li>
+      )}
+    </ul>
+  );
+}
+
+/** What stands in place of the vote for a student nobody votes on. */
+export type BallotNoticeV1 = { readonly title: string; readonly detail?: string };
+
+/** The vote for the student on screen, in one card under the student's: how many voted and who, the
+ * Centro's own votes (`manual`: for who has no phone, or with nobody in the room) and the result,
+ * shown to every screen at once when the coordinator asks for it, with each side's votes. A student
+ * nobody votes on has the same card, with why (`notice`): the student's never moves. */
+export function CouncilLiveBallotV1({
+  room,
+  phones,
+  manual,
+  notice,
+  busy,
+  onReveal,
+  onVote,
+  onDrop,
+  children,
+}: Readonly<{
   room: CouncilLiveRoomV1;
-  idle?: boolean;
+  /** Someone in the room votes by phone. */
+  phones: boolean;
+  manual: boolean;
+  notice: BallotNoticeV1 | null;
   busy: boolean;
   onReveal: () => void;
-  onDrop: (n: number) => void;
+  onVote: (choice: 'approve' | 'reject') => void;
+  onDrop: (choice: 'approve' | 'reject') => void;
+  /** What is said of the student, over the vote. */
+  children: ReactNode;
 }>) {
-  if (room.ballot !== 'open') return null;
-  const { voted, voters, approve, reject, unknown } = room.tally;
-  const people = room.participants.filter((person) => person.votes);
+  if (notice)
+    return (
+      <div className="council-live-ballot">
+        {children}
+        <p className="council-live-ballot__notice">
+          <strong>{notice.title}</strong>
+          {notice.detail}
+        </p>
+      </div>
+    );
+  const { voted, voters, approve, reject, unknown, tiebreak, revealed } = room.tally;
   // Voting or not, the director in the room breaks the tie.
   const director = room.participants.some((person) => person.role === 'director');
-  const everyone = voters > 0 && voted >= voters;
-  return (
-    <div className="council-live-ballot" inert={idle || undefined}>
-      <div className="council-live-ballot__progress">
-        <output aria-live="polite">
-          {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
-        </output>
-        <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
-      </div>
-      {people.length || unknown.length ? (
-        <ul className="council-live-ballot__people" aria-label="Quem vota">
-          {people.map((person) => (
-            <li key={person.id}>
-              <Chip
-                size="sm"
-                variant={person.voted ? 'soft' : 'secondary'}
-                color={person.voted ? 'success' : 'default'}
-              >
-                <PersonFaceV1 look={person.look} className="council-live-ballot__face" />
-                <Chip.Label>
-                  {person.name}
-                  <span className="sr-only">
-                    {person.voted ? ', já votou' : ', ainda não votou'}
-                  </span>
-                </Chip.Label>
-                {person.voted ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
-              </Chip>
-            </li>
-          ))}
-          {unknown.map((vote) => (
-            <li key={`u${vote.n}`}>
-              <Chip size="sm" variant="soft" color="success">
-                <UnknownFaceV1 />
-                <Chip.Label>Desconhecido</Chip.Label>
-                <button
-                  type="button"
-                  className="council-live-ballot__drop"
-                  aria-label="Apagar este voto de Desconhecido"
-                  disabled={busy}
-                  onClick={() => onDrop(vote.n)}
-                >
-                  <X size={13} strokeWidth={3} aria-hidden="true" />
-                </button>
-              </Chip>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <OutcomeV1
-        room={room}
-        director={director}
-        ready={everyone}
-        isDisabled={busy || approve + reject === 0}
-        onReveal={onReveal}
+  const outcome = revealed ? outcomeOf({ approve, reject }, tiebreak) : null;
+  const sides = manual || revealed;
+  const side = (kind: 'approve' | 'reject', label: string) => {
+    const added = unknown.filter((vote) => vote.choice === kind).length;
+    // Before the result only the Centro's own votes: nobody sees the totals until it is shown.
+    const total = kind === 'approve' ? approve : reject;
+    return (
+      <SideV1
+        kind={kind}
+        label={label}
+        value={revealed ? total : added}
+        winner={outcome === (kind === 'approve' ? 'approved' : 'rejected')}
+        manual={manual ? added : null}
+        onAdd={() => onVote(kind)}
+        onDrop={() => onDrop(kind)}
       />
+    );
+  };
+  return (
+    <div className="council-live-ballot">
+      {children}
+      <div className="council-live-ballot__main" data-sides={sides || undefined}>
+        {sides ? side('approve', 'Aprovar') : null}
+        <CountV1 room={room} phones={phones} alone={!sides} />
+        <OutcomeV1
+          room={room}
+          director={director}
+          ready={phones && voted >= voters}
+          isDisabled={busy || approve + reject === 0}
+          onReveal={onReveal}
+        />
+        {sides ? side('reject', 'Reprovar') : null}
+      </div>
+      <VotersV1 room={room} />
     </div>
   );
 }
@@ -662,9 +822,9 @@ export function CouncilLiveBallotV1({
 /** A figure without a face of its own, for a vote of the Centro. */
 function UnknownFaceV1() {
   return (
-    <svg viewBox="0 0 24 24" className="council-live-ballot__face" aria-hidden="true">
-      <circle cx="12" cy="8.5" r="5" className="council-live-ballot__unknown" />
-      <path d="M3 23 C3 16 7.5 14 12 14 S21 16 21 23 Z" className="council-live-ballot__unknown" />
+    <svg viewBox="0 0 24 24" className="council-live-ballot__unknown" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="5" />
+      <path d="M3 23 C3 16 7.5 14 12 14 S21 16 21 23 Z" />
     </svg>
   );
 }

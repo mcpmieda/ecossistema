@@ -344,11 +344,67 @@ async function createBackend(server: ViteDevServer) {
         );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
-        if (response) return response;
+        if (!response) continue;
+        return pathname === '/api/gradebook/student-records'
+          ? withInventedAttendanceV1(response)
+          : response;
       }
       return null;
     },
   };
+}
+
+type InventedSheetsV1 = {
+  readonly state?: string;
+  readonly year?: number;
+  readonly students?: readonly { readonly id: number; readonly frequency: unknown }[];
+};
+/** The sheets with an invented attendance where there is none: the preview has no attendance schema
+ * to read it from. Lessons on weekdays from February to December, but July's recess; the absences
+ * by the student's number. */
+async function withInventedAttendanceV1(response: Response): Promise<Response> {
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as InventedSheetsV1 | null;
+  if (body?.state !== 'ready' || !body.students) return response;
+  const first = `${body.year}-02-02`;
+  const LESSONS = 5;
+  const invented = (id: number) => {
+    const months = new Array<number>(12).fill(0);
+    let days = '';
+    let lessons = 0;
+    for (let index = 0; index < 318; index++) {
+      const date = new Date(Date.parse(`${first}T12:00:00Z`) + index * 86_400_000);
+      const recess = date.getUTCMonth() === 6 && date.getUTCDate() < 20;
+      if (recess || date.getUTCDay() % 6 === 0) {
+        days += '-';
+        continue;
+      }
+      const draw = (index * 37 + id * 53) % 97;
+      const [letter, missed] =
+        draw < id % 7 ? ['a', LESSONS] : draw < 8 ? ['s', 2] : draw < 10 ? ['j', 0] : ['o', 0];
+      days += letter;
+      months[date.getUTCMonth()]! += missed as number;
+      lessons += LESSONS;
+    }
+    const sum = (from: number, to: number) => months.slice(from, to).reduce((a, b) => a + b, 0);
+    return {
+      days: { first, days },
+      lessons,
+      absences: sum(0, 12),
+      months,
+      terms: [sum(0, 5), sum(5, 8), sum(8, 12)],
+      subjects: [],
+    };
+  };
+  return Response.json({
+    ...body,
+    students: body.students.map((student) => ({
+      ...student,
+      frequency: student.frequency ?? invented(student.id),
+    })),
+  });
 }
 
 /** The disciplinary records, invented: the preview has no attendance schema to read them from. None

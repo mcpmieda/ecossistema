@@ -147,7 +147,6 @@ export const councilLiveCardSchemaV1 = z
       .max(COUNCIL_LIVE_LIMITS_V1.components),
     /** The year's attendance as the Ficha prints it ("92,0%"), or none. */
     presence: z.string().max(12).nullable(),
-    absences: z.number().int().min(0).max(100_000).nullable(),
     /** The year day by day, when the Centro could read it. */
     attendance: attendance.nullable().optional(),
     /** The student's disciplinary records, newest first (none: an empty list); null when the Centro

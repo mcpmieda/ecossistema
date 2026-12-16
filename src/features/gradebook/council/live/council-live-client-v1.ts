@@ -107,7 +107,7 @@ export function qrPathV1(link: string): { size: number; path: string } {
  * records. */
 export type LiveRecordV1 = Pick<
   CouncilLiveCardV1,
-  'number' | 'presence' | 'absences' | 'attendance' | 'incidents'
+  'number' | 'presence' | 'attendance' | 'incidents'
 >;
 const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   style: 'percent',
@@ -148,7 +148,6 @@ export async function readClassRecordsV1(
         {
           number: student.number,
           presence,
-          absences: frequency?.absences ?? null,
           attendance: frequency?.days ?? null,
           incidents: incidents && incidentsOfV1(incidents.get(student.id) ?? []),
         },
@@ -288,7 +287,6 @@ export function liveCardV1(input: {
       terms: termsOfV1(component, input.detail?.get(component.offerId)),
     })),
     presence: input.record?.presence ?? null,
-    absences: input.record?.absences ?? null,
     attendance: input.record?.attendance ?? null,
     incidents: input.record?.incidents ?? null,
   };

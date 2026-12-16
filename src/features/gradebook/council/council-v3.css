@@ -1,6 +1,6 @@
 /* The named groups of the page are fieldsets, without the browser's frame; `:where` keeps this
    below each group's own rules. */
-fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote__counter) {
+fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-live-ballot__side) {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -551,114 +551,48 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   background: color-mix(in oklab, var(--danger) 9%, var(--surface));
 }
 
-/* What the Conselho records, under the card: the two counts side by side, a tie under them and
-   the reasons in a row. */
-.council-vote {
-  display: grid;
-  width: 100%;
-  max-width: 48rem;
-  gap: 0.6rem;
-  padding: 0 1.25rem;
-}
-
-/* Side by side while both fit whole; on a phone, one under the other. */
-.council-vote__counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 0.6rem;
-}
-
-.council-vote__counter {
-  --council-vote: var(--success);
+/* The reasons that take the place of votes, and clearing, quiet under the vote. Its line stays when
+   there is none. */
+.council-reasons {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-  border: 1px solid color-mix(in oklab, var(--council-vote) 35%, var(--separator));
-  border-radius: var(--radius-2xl);
-  background: color-mix(in oklab, var(--council-vote) 8%, var(--surface));
-}
-
-.council-vote__counter[data-kind='reject'] {
-  --council-vote: var(--danger);
-}
-
-.council-vote__label {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.35rem;
-  color: color-mix(in oklab, var(--council-vote) 75%, var(--foreground));
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-
-.council-vote__counter > button {
-  display: grid;
-  flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
-  place-items: center;
-  border: 1px solid var(--separator);
-  border-radius: 999px;
-  background: var(--surface);
-  color: inherit;
-  cursor: pointer;
-}
-
-.council-vote__counter > button:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.council-vote__counter > output {
-  min-width: 2ch;
-  font-size: 1.15rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-  text-align: center;
-}
-
-/* The reasons and clearing in one row whenever the card has room for them. */
-.council-vote__reasons {
-  display: flex;
+  min-height: 2rem;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.3rem;
 }
 
-.council-vote__reasons > button {
+.council-reasons > button {
+  display: inline-flex;
   height: 2rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--separator);
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.75rem;
+  border: 0;
   border-radius: 999px;
-  background: var(--surface);
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  transition: background-color 160ms var(--platform-ease);
 }
 
-.council-vote__reasons > button[aria-pressed='true'] {
-  border-color: color-mix(in oklab, var(--danger) 35%, var(--separator));
+.council-reasons > button:hover {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+
+.council-reasons > button[aria-pressed='true'] {
   background: var(--danger-soft);
   color: var(--danger-soft-foreground);
 }
 
-.council-vote__reasons > .council-vote__clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  border-style: dashed;
-  background: transparent;
-}
-
-.council-vote__reasons > button:disabled {
+.council-reasons > button:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
-.council-vote button:focus-visible {
+.council-reasons > button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -941,17 +875,14 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   }
 
   /* All of it in sight, with nobody scrolling: on a screen shorter than the card with its vote
-     (45rem, with two rows of people) everything is drawn smaller, the same for every student.
-     Below three quarters it could not be read: only then the page scrolls. */
+     (45.5rem, or more with a second row of people) everything is drawn smaller, the same for every
+     student. Below three quarters it could not be read: only then the page scrolls. */
   .council-stage {
-    zoom: clamp(0.75, var(--council-room) / 45rem, 1);
+    zoom: clamp(0.75, var(--council-room) / 45.5rem, 1);
   }
 
-  /* As tall with the reasons alone, or with nothing to record: from one student to the next
-     nothing changes place. */
-  .council-vote {
-    min-height: 5.525rem;
-    align-content: end;
+  .council-stage:has(.council-live-ballot__people > :nth-child(18)) {
+    zoom: clamp(0.75, var(--council-room) / 49rem, 1);
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside
@@ -1066,10 +997,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
   .council-stage {
     padding-bottom: 1.1rem;
-  }
-
-  .council-vote:empty {
-    display: none;
   }
 }
 

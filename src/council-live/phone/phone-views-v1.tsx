@@ -350,8 +350,8 @@ function StatV1({
 /**
  * The student as the coordinator's screen shows it: the card on a pile (the student before it and
  * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the
- * absences, the attendance and the disciplinary records, and the marks with the ones below the
- * minimum first. The photo opens big, a component its trimesters, the attendance the year, the
+ * count below the minimum, the attendance and the disciplinary records, and the marks with the ones
+ * below the minimum first. The photo opens big, a component its trimesters, the attendance the year, the
  * records each account. A pile `leaving` (another class came) only moves away.
  */
 export function StudentCardV1({
@@ -440,7 +440,7 @@ export function StudentCardV1({
           ) : null}
         </div>
         <div className="ph-stats mx-4 mb-3">
-          <StatV1 value={card.absences} label="Faltas" />
+          <StatV1 value={below.length} label="Abaixo do mínimo" low={below.length > 0} />
           <StatV1 value={card.presence} label="Frequência" onOpen={hasYear ? onYear : undefined} />
           <StatV1
             value={incidents?.length}

@@ -10,11 +10,9 @@ import {
   Clock3,
   Eraser,
   Gavel,
-  Plus,
   RefreshCw,
   Scale,
   Users,
-  X,
 } from 'lucide-react';
 import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
@@ -36,8 +34,10 @@ import {
   situationV3,
   StudentDeckV3,
 } from './council-deck-v3';
-import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
+import { CouncilLiveBallotV1, CouncilMeetingV1, type BallotNoticeV1 } from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
+import { CouncilRecordV1 } from './live/council-record-v1';
+import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
@@ -212,8 +212,8 @@ function liveVotableV3(room: CouncilLiveRoomV1 | null, student: RelationalCounci
 type RoomTallyV3 = CouncilLiveRoomV1['tally'];
 const NO_VOTES_V3 = { approve: 0, reject: 0 };
 
-/** The room while it has not taken the student on screen (yet, or one it does not vote on): the
- * same vote, with nobody having voted, so the block under the card keeps its place. */
+/** The room while it has not taken the student on screen yet: the same vote, with nobody having
+ * voted, so the card under the student's keeps its place until the room answers. */
 const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
   ...room,
   ballot: 'open',
@@ -229,54 +229,31 @@ const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
   },
 });
 
-/** One count of votes, with its button to add a vote of the Centro. */
-function VoteCounterV3({
-  kind,
-  label,
-  value,
-  disabled,
-  onAdd,
-}: Readonly<{
-  kind: 'approve' | 'reject';
-  label: string;
-  value: number;
-  disabled: boolean;
-  onAdd: () => void;
-}>) {
-  return (
-    <fieldset className="council-vote__counter" data-kind={kind} aria-label={label}>
-      <span className="council-vote__label" aria-hidden="true">
-        {kind === 'approve' ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
-        {label}
-      </span>
-      <output aria-live="polite">{value}</output>
-      <button
-        type="button"
-        aria-label={`Um voto a mais para ${label.toLowerCase()}`}
-        disabled={disabled || value === 99}
-        onClick={onAdd}
-      >
-        <Plus size={16} />
-      </button>
-    </fieldset>
-  );
+/** What stands in place of the vote for a student nobody votes on: why it is only for information,
+ * or the reason recorded. */
+function ballotNoticeV3(
+  room: CouncilLiveRoomV1 | null,
+  student: RelationalCouncilStudentV3,
+): BallotNoticeV1 | null {
+  if (liveVotableV3(room, student)) return null;
+  const detail = noticeSentenceV3(student);
+  return detail
+    ? { title: 'Para conhecimento', detail }
+    : { title: situationV3(student).situation };
 }
 
-/** What the Conselho records for the student on top while the meeting goes on: the Centro's votes
- * (someone without a phone), before and after the result is shown, the result once shown; and the
- * reasons that take the place of votes. A tie decides nothing. A reason pressed again, or
- * clearing, takes away what was recorded. `tally` is the room's, while it has the student. */
-function CouncilVoteV3({
+/** The reasons the Conselho records in place of votes, and clearing, under the vote. A reason
+ * pressed again, or clearing, takes away what was recorded. `tally` is the room's, while it has the
+ * student. With none to record, only the place. */
+function CouncilReasonsV3({
   student,
   tally,
   busy,
-  onVote,
   onReason,
 }: Readonly<{
   student: RelationalCouncilStudentV3;
   tally: RoomTallyV3 | null;
   busy: boolean;
-  onVote: (choice: 'approve' | 'reject') => void;
   onReason: (reason: CouncilReasonV3) => void;
 }>) {
   const deliberated = relationalCouncilVotableV3(student);
@@ -285,61 +262,30 @@ function CouncilVoteV3({
   const reasons = REASONS_V3.filter(([reason]) =>
     reason === 'absence' ? deliberated : blankRecovery,
   );
-  // Nothing to record: only the place.
-  if (!reasons.length) return <div className="council-vote" />;
-  const revealed = tally?.revealed === true;
-  // Before the result only the Centro's own votes; nobody sees the totals until it is shown.
-  const own = (choice: 'approve' | 'reject') =>
-    tally?.unknown.filter((vote) => vote.choice === choice).length ?? 0;
-  const counts = revealed ? tally : { approve: own('approve'), reject: own('reject') };
+  if (!reasons.length) return <div className="council-reasons" />;
   const recorded =
     code !== null ||
     (student.votes?.approve ?? 0) + (student.votes?.reject ?? 0) > 0 ||
     (tally !== null && tally.approve + tally.reject > 0);
   return (
-    <fieldset className="council-vote" aria-label="Voto do Conselho">
-      {deliberated ? (
-        <div className="council-vote__counts">
-          <VoteCounterV3
-            kind="approve"
-            label="Aprovar"
-            value={counts.approve}
-            disabled={tally === null}
-            onAdd={() => onVote('approve')}
-          />
-          <VoteCounterV3
-            kind="reject"
-            label="Reprovar"
-            value={counts.reject}
-            disabled={tally === null}
-            onAdd={() => onVote('reject')}
-          />
-        </div>
+    <fieldset className="council-reasons" aria-label="Decisão sem votos">
+      {reasons.map(([reason, label, value]) => (
+        <button
+          key={reason}
+          type="button"
+          aria-pressed={code === value}
+          disabled={busy}
+          onClick={() => onReason(code === value ? null : reason)}
+        >
+          {label}
+        </button>
+      ))}
+      {recorded ? (
+        <button type="button" disabled={busy} onClick={() => onReason(null)}>
+          <Eraser size={14} aria-hidden="true" />
+          Limpar votação
+        </button>
       ) : null}
-      <div className="council-vote__reasons">
-        {reasons.map(([reason, label, value]) => (
-          <button
-            key={reason}
-            type="button"
-            aria-pressed={code === value}
-            disabled={busy}
-            onClick={() => onReason(code === value ? null : reason)}
-          >
-            {label}
-          </button>
-        ))}
-        {recorded ? (
-          <button
-            type="button"
-            className="council-vote__clear"
-            disabled={busy}
-            onClick={() => onReason(null)}
-          >
-            <Eraser size={14} aria-hidden="true" />
-            Limpar votação
-          </button>
-        ) : null}
-      </div>
     </fieldset>
   );
 }
@@ -819,23 +765,34 @@ function CouncilStudentV3({
         liveOutcomes={liveOutcomes}
         onSelect={onChoose}
       >
-        {/* While the room takes the student, the same block with nobody having voted yet. */}
+        {/* While the room takes the student, the same card with nobody having voted yet. */}
         {running ? (
           <CouncilLiveBallotV1
             room={tally ? room : waitingRoomV3(room)}
-            idle={!liveVotableV3(room, selected)}
+            phones={live.phones}
+            manual={live.manual}
+            notice={ballotNoticeV3(room, selected)}
             busy={live.busy || !tally}
             onReveal={tally ? ballot.reveal : () => undefined}
-            onDrop={(n) => ballot.dropUnknown(selected.id, n)}
-          />
+            onVote={(choice) => ballot.unknown(selected.id, choice)}
+            onDrop={(choice) => ballot.dropUnknown(selected.id, choice)}
+          >
+            <CouncilRecordV1
+              key={selected.id}
+              name={selected.name}
+              below={
+                selected.components.filter((item) => FAILED_RESULTS_V3.has(item.result)).length
+              }
+              record={ballot.record}
+            />
+          </CouncilLiveBallotV1>
         ) : null}
         {running ? (
-          <CouncilVoteV3
+          <CouncilReasonsV3
             key={selected.id}
             student={selected}
             tally={tally}
             busy={state.busy.command || state.loading}
-            onVote={(choice) => ballot.unknown(selected.id, choice)}
             onReason={(reason) => {
               // A reason replaces the votes: the room stops recording them before it is written.
               // Clearing goes to the room first, so a vote arriving meanwhile brings nothing back.
