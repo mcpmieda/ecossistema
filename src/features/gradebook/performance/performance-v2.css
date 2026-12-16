@@ -622,7 +622,7 @@
    letters. */
 :is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
   .performance-grade[data-pending] {
-  background: color-mix(in oklab, var(--warning) var(--performance-pending, 22%), transparent);
+  background: color-mix(in oklab, var(--warning) var(--performance-pending-tint, 22%), transparent);
 }
 
 /* The column under the pointer, in the same tone the row gets. */
@@ -876,7 +876,7 @@
   .performance-grid__row[data-tinted] {
     --performance-tint: 2.5%;
     --performance-tint-name: 15%;
-    --performance-pending: 30%;
+    --performance-pending-tint: 30%;
   }
 
   .performance-grid__row[data-tinted]:hover {
