@@ -151,13 +151,15 @@
   font-size: 0.62rem;
   line-height: 0.95rem;
 }
-/* Clearing the chosen situations: after them, in the last column, never moving. */
+/* Clearing the chosen situations: after them, beside the last one or, alone on its line, across it. */
 .records-situations > .records-situations__clear {
-  grid-column: -2 / -1;
   justify-content: center;
   gap: 0.25rem;
   padding-inline: 0.5rem;
   color: var(--muted);
+}
+.records-situations > .records-situations__clear:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 /* A situation no student of the classes on screen has: in its place, faded, until one comes. */
 .records-situations > .records-chip:disabled {
@@ -443,63 +445,10 @@
 ::view-transition-old(records-after):only-child {
   animation: records-pile-empties 130ms ease-out both;
 }
-/* While the sheets move, a click reaches the page under them (the next student, Um a um or Todos)
-   instead of waiting for the motion to end. */
+/* While the sheets move, a click reaches the page under them (the next student) instead of waiting
+   for the motion to end. */
 :root:has(.records-page)::view-transition {
   pointer-events: none;
-}
-/* Um a um ↔ Todos: the cards in sight fly between the list and the pile, the first above the rest;
-   the page around them changes at once (its old picture is not kept over the new one). */
-:root[data-records-fold]::view-transition-old(root) {
-  display: none;
-}
-::view-transition-group(records-fold-0),
-::view-transition-group(records-fold-1),
-::view-transition-group(records-fold-2),
-::view-transition-group(records-fold-3) {
-  animation-duration: 620ms;
-  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-}
-::view-transition-group(records-fold-0) {
-  z-index: 4;
-}
-::view-transition-group(records-fold-1) {
-  z-index: 3;
-}
-::view-transition-group(records-fold-2) {
-  z-index: 2;
-}
-/* One card after the other, never two leaving the pile at once: down to Todos the second starts
-   first and each one under it a little later; up to Um a um, the lowest first. Each card's picture
-   waits with it. */
-:root[data-records-fold='out']::view-transition {
-  --records-fold-1: 0ms;
-  --records-fold-2: 110ms;
-  --records-fold-3: 220ms;
-}
-:root[data-records-fold='in']::view-transition {
-  --records-fold-0: 220ms;
-  --records-fold-1: 110ms;
-}
-::view-transition-group(records-fold-0),
-::view-transition-old(records-fold-0),
-::view-transition-new(records-fold-0) {
-  animation-delay: var(--records-fold-0, 0ms);
-}
-::view-transition-group(records-fold-1),
-::view-transition-old(records-fold-1),
-::view-transition-new(records-fold-1) {
-  animation-delay: var(--records-fold-1, 0ms);
-}
-::view-transition-group(records-fold-2),
-::view-transition-old(records-fold-2),
-::view-transition-new(records-fold-2) {
-  animation-delay: var(--records-fold-2, 0ms);
-}
-::view-transition-group(records-fold-3),
-::view-transition-old(records-fold-3),
-::view-transition-new(records-fold-3) {
-  animation-delay: var(--records-fold-3, 0ms);
 }
 @keyframes records-to-pile {
   75% {
@@ -608,6 +557,9 @@
 .records-row {
   display: flex;
   align-items: center;
+  /* Every class together has hundreds of lines: the ones out of sight cost nothing to draw. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2rem;
   border-radius: 0.75rem;
   transition: background-color 120ms ease;
 }

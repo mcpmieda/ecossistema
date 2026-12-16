@@ -73,7 +73,9 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Aprovado pelo conselho', ['APROVADO PELO CONSELHO']],
   ['Reprovado', ['REPROVADO APÓS RECUPERAÇÃO', 'REPROVADO PELO CONSELHO']],
   ['Reprovado pelo regimento', ['REPROVADO PELO REGIMENTO']],
-  ['Reprovado por falta', ['REPROVADO POR FALTA', 'REPROVADO POR NÃO COMPARECIMENTO']],
+  // Missed the recovery (N/C); failed for absence is the Conselho's, for who did not attend classes.
+  ['Reprovado por N/C', ['REPROVADO POR NÃO COMPARECIMENTO']],
+  ['Reprovado por falta', ['REPROVADO POR FALTA']],
   ['Assistido', ['ASSISTIDO']],
   ['Transferido', ['TRANSFERIDO']],
   ['Desistente', ['DESISTENTE']],
@@ -580,10 +582,14 @@ const ListedReportV1 = memo(function ListedReportV1({
     </div>
   );
 });
-/** The report cards drawn with the list: more than the screen shows, even on a phone. */
-const EAGER_REPORTS_V1 = 6;
+/** The report cards drawn with the list: the ones that fit on the screen, by a card's size there (at
+ * most 46rem wide, 200 by 71,75: `.report-page`). */
+const eagerReportsV1 = () =>
+  Math.ceil(window.innerHeight / ((Math.min(window.innerWidth, 736) * 71.75) / 200));
 
-/** Every report card listed, one under the other; each is drawn once it comes near the screen. */
+/** Every report card listed, one under the other; each is drawn once it comes near the screen. The
+ * list comes with the first ones, and the rest of it right after, without holding the screen: every
+ * class together has hundreds of them. */
 function ReportListV1({
   sheets,
   sheetOf,
@@ -591,16 +597,18 @@ function ReportListV1({
   render,
   onNear,
 }: Readonly<DrawnV1 & { onNear: (classId: number) => void }>) {
+  const [eager] = useState(eagerReportsV1);
+  const placed = useDeferredValue(sheets.length, eager);
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
     <div className="records-reports">
-      {sheets.map((sheet, index) => (
+      {sheets.slice(0, placed).map((sheet, index) => (
         <ListedReportV1
           key={sheetKeyV1(sheet)}
           entry={sheet}
           sheet={sheetOf(sheet)}
-          eager={index < EAGER_REPORTS_V1}
+          eager={index < eager}
           render={render}
           onNear={onNear}
         />
@@ -872,58 +880,63 @@ function slideV1(forward: boolean, apply: () => void) {
   else document.startViewTransition(() => flushSync(apply));
 }
 
-/* Um a um ↔ Todos: the report cards in sight fly to their places in the other view, the first to
-   the top of the pile and the ones under it to the sheets behind it (and back), as the browser's
-   view transition moves pictures of them; only these few, the rest of the page changes at once. */
-const FOLD_NAMES_V1 = 4;
-const FOLD_PREFIX_V1 = 'records-fold-';
-const inSightV1 = (element: Element) => {
-  const box = element.getBoundingClientRect();
-  return box.bottom > 0 && box.top < window.innerHeight;
-};
+/* Um a um ↔ Todos: the report cards in sight go to their places in the other view, the first to
+   the top of the pile and the ones under it to the sheets behind it (and back). The other view is
+   on screen at once and its own cards move, from where the ones before them were: nothing waits for
+   the browser to take pictures of the page, and the motion costs it no layout. */
+const FOLD_CARDS_V1 = 4;
+const FOLD_MS_V1 = 340;
+/** One card after the other, never two leaving the pile at once. */
+const FOLD_STEP_MS_V1 = 40;
 /** The report cards listed in sight, from the top. */
-const listedInSightV1 = () =>
-  [...document.querySelectorAll('.records-reports__item')]
-    .filter(inSightV1)
-    .slice(0, FOLD_NAMES_V1);
+function listedInSightV1() {
+  const found: HTMLElement[] = [];
+  for (const element of document.querySelectorAll<HTMLElement>('.records-reports__item')) {
+    const box = element.getBoundingClientRect();
+    if (box.top >= window.innerHeight || found.length === FOLD_CARDS_V1) break;
+    if (box.bottom > 0) found.push(element);
+  }
+  return found;
+}
 /** The pile, top first, then the sheets after it, nearest first. */
 const pileV1 = () =>
   [
-    document.querySelector('.records-preview__paper'),
-    document.querySelector(".records-deck__behind[data-side='after'][data-depth='1']"),
-    document.querySelector(".records-deck__behind[data-side='after'][data-depth='2']"),
+    document.querySelector<HTMLElement>('.records-preview__paper'),
+    document.querySelector<HTMLElement>(".records-deck__behind[data-side='after'][data-depth='1']"),
+    document.querySelector<HTMLElement>(".records-deck__behind[data-side='after'][data-depth='2']"),
   ].filter((element) => element !== null);
-function nameFoldV1(elements: readonly Element[]) {
-  for (const element of document.querySelectorAll<HTMLElement>('.records-page [style]'))
-    if (element.style.viewTransitionName.startsWith(FOLD_PREFIX_V1))
-      element.style.viewTransitionName = '';
-  elements.forEach((element, index) => {
-    (element as HTMLElement).style.viewTransitionName = FOLD_PREFIX_V1 + index;
-  });
-}
-/** The latest fold asked for: a click during one starts the next from where the page is. */
-let foldingV1 = 0;
+/** Where a card is on screen, in the middle of a motion too. */
+const placeV1 = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width };
+};
 /** Even where the system asks for less motion (owner decision of 09/12/2026). The page stays where
  * it is: folding, the card in sight goes on top of the pile. */
 function foldV1(toAll: boolean, apply: () => void) {
-  const fold = ++foldingV1;
-  if (!document.startViewTransition) {
-    apply();
-    return;
-  }
-  nameFoldV1(toAll ? pileV1() : listedInSightV1());
-  const root = document.documentElement;
-  root.dataset.recordsFold = toAll ? 'out' : 'in';
-  const transition = document.startViewTransition(() => {
-    // Another click came before this fold began: only the last one changes the page.
-    if (fold !== foldingV1) return;
-    flushSync(apply);
-    nameFoldV1(toAll ? listedInSightV1() : pileV1());
-  });
-  void transition.finished.finally(() => {
-    if (fold !== foldingV1) return;
-    delete root.dataset.recordsFold;
-    nameFoldV1([]);
+  const from = (toAll ? pileV1() : listedInSightV1()).map(placeV1);
+  flushSync(apply);
+  (toAll ? listedInSightV1() : pileV1()).forEach((element, index) => {
+    const start = from[index] ?? from.at(-1);
+    if (!start || !('animate' in element)) return;
+    const end = placeV1(element);
+    // The first above the rest while they cross.
+    element.style.zIndex = String(FOLD_CARDS_V1 - index);
+    const motion = element.animate(
+      [
+        {
+          translate: `${start.x - end.x}px ${start.y - end.y}px`,
+          scale: String(start.width / end.width),
+        },
+        { translate: '0px 0px', scale: '1' },
+      ],
+      {
+        duration: FOLD_MS_V1,
+        delay: index * FOLD_STEP_MS_V1,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+        fill: 'backwards',
+      },
+    );
+    void motion.finished.finally(() => element.style.removeProperty('z-index'));
   });
 }
 
@@ -1210,8 +1223,6 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     render,
     one,
   } = useDocumentV1();
-  // Um a um or Todos as clicked, marked at once; the report cards follow with their motion.
-  const [wantAll, setWantAll] = useState<boolean | null>(null);
 
   const sheets = useSheetsOnScreenV1(state.entries, state.pending);
   const counts = useMemo(() => situationCountsV1(sheets, groups), [sheets, groups]);
@@ -1285,10 +1296,9 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
           {kind === 'report' ? (
             <ReportToolsV1
               options={options}
-              all={wantAll ?? allReports}
+              all={allReports}
               onOptions={setOptions}
               onAll={(all) => {
-                setWantAll(all);
                 // Folding, the card in sight (the first listed when none is) goes on top of the
                 // pile; read before the page changes.
                 const inSight = listedInSightV1()[0]?.id.replace(/^report-/u, '');
@@ -1296,7 +1306,6 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
                 foldV1(all, () => {
                   if (!all && top) setCurrentKey(sheetKeyV1(top));
                   setAllReports(all);
-                  setWantAll(null);
                 });
               }}
             />

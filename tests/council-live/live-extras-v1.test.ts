@@ -251,6 +251,34 @@ describe('the card the Centro sends to the phones', () => {
     expect(second!.items).toEqual([]);
   });
 
+  it('says which marks go with the dot of an assessment not done', () => {
+    const partial = (valueMilli: number) => ({ ...grade(valueMilli), state: 'partial' as const });
+    const missed: CouncilComponentV3 = {
+      ...component(11, 'MATEMÁTICA'),
+      terms: [partial(18_000), grade(20_000), grade(21_000)],
+      annual: partial(59_000),
+    };
+    const components = [missed, component(12, 'HISTÓRIA')];
+    const detail = [term([]), term([]), term([])];
+    const card = liveCardV1({
+      ...base,
+      student: { ...student, components },
+      detail: new Map(components.map((item) => [item.offerId, detail as never])),
+    });
+    expect(councilLiveCardSchemaV1.safeParse(card).success).toBe(true);
+    expect(card.components.map((item) => item.partial)).toEqual([true, undefined]);
+    expect(card.components[0]!.terms!.map((item) => item.partial)).toEqual([
+      true,
+      undefined,
+      undefined,
+    ]);
+    // The year's total with the recovery complete is the mark shown: nothing is missing from it.
+    const recovered = { ...missed, recovery: grade(60_000) };
+    const after = liveCardV1({ ...base, student: { ...student, components: [recovered] } });
+    expect(after.components[0]).toMatchObject({ mark: '60,0' });
+    expect(after.components[0]!.partial).toBeUndefined();
+  });
+
   it('leaves the assessments out of a card too heavy, and says so', () => {
     const many = Array.from({ length: 16 }, (_, index) => ({
       slot: 1,

@@ -102,7 +102,8 @@ function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
   ) : null;
 }
 
-/** One mark of the report card, on its own background: at or above the minimum, or below it. */
+/** One mark of the report card, on its own background: at or above the minimum, or below it; a dot
+ * on its corner, as in the Desempenho, when some assessment was not done. */
 function ReportCellV3({
   grade,
   failed,
@@ -126,8 +127,9 @@ function ReportCellV3({
   return (
     <td data-failed={failed}>
       {mark ? (
-        <span data-level={grade.level}>
+        <span data-level={grade.level} data-partial={grade.state === 'partial' || undefined}>
           {mark}
+          {grade.state === 'partial' ? <span className="sr-only"> (parcial)</span> : null}
           {/* N/C and R/R say it themselves; only a number needs the words. */}
           {grade.level === 'below' &&
           grade.state !== 'no-show' &&
