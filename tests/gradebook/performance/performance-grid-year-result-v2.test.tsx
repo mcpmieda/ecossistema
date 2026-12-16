@@ -5,7 +5,10 @@ import {
   PerformanceGridV2,
   YearResultChipV2,
 } from '../../../src/features/gradebook/performance/performance-grid-v2';
-import { yearResultV2 } from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
+import {
+  failedByPreviousCouncilV2,
+  yearResultV2,
+} from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
 
 afterEach(cleanup);
 
@@ -72,6 +75,37 @@ it("shows the year's result in the student's chip, and the status where there is
     'Nº',
     'Aluno',
   ]);
+});
+
+it("marks with a dot who failed because of the previous year's Conselho, and says it aloud", () => {
+  const failed = 'REPROVADO APÓS RECUPERAÇÃO';
+  render(
+    <PerformanceGridV2
+      label="Matriz"
+      columns={[]}
+      open={() => undefined}
+      rows={[
+        {
+          student: student(1, 'ALUNO SINTETICO UM'),
+          values: [],
+          annual: failed,
+          previousCouncil: true,
+        },
+        { student: student(2, 'ALUNO SINTETICO DOIS'), values: [], annual: failed },
+      ]}
+    />,
+  );
+  const dotted = (label: string) =>
+    screen.getByLabelText(label).hasAttribute('data-previous-council');
+  expect(dotted('Reprovado após recuperação por causa do conselho anterior')).toBe(true);
+  expect(dotted('Reprovado após recuperação')).toBe(false);
+  // Only once failed for it: with a recovery still blank the student is still to be voted on.
+  const blocked = (state: string, councilBlock: string | null) =>
+    failedByPreviousCouncilV2({ calculatedAnnual: { state, councilBlock } as never });
+  expect(blocked('final', 'previous-council')).toBe(true);
+  expect(blocked('recovery', 'previous-council')).toBe(false);
+  expect(blocked('final', 'above-limit')).toBe(false);
+  expect(failedByPreviousCouncilV2({ calculatedAnnual: null })).toBe(false);
 });
 
 it('gives the result only for the whole year, the Conselho decision before the calculated one', () => {

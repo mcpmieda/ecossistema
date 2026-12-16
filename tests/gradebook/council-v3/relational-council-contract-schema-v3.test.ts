@@ -336,7 +336,11 @@ describe('relational Council V3 contract', () => {
     const withEligibility = (code: string, extra: object) => {
       const item = student(1, code);
       const { regiment: _r, aboveLimit: _a, ...bare } = item.eligibility as Record<string, unknown>;
-      return withStudent({ ...item, eligibility: { ...bare, ...extra } });
+      const answer = withStudent({ ...item, eligibility: { ...bare, ...extra } });
+      if (code !== 'recovery-pending') return answer;
+      // Voted on, so counted as pending and not for information.
+      const summary = { ...emptySummary, total: 1, pending: 1 };
+      return { ...answer, workspace: { ...answer.workspace, summary } };
     };
     expect(answers(withEligibility('failed-repeat', { regiment }))).toBe(true);
     expect(answers(withEligibility('failed-repeat', {}))).toBe(false);
@@ -344,27 +348,16 @@ describe('relational Council V3 contract', () => {
     expect(answers(withEligibility('above-limit', {}))).toBe(false);
     expect(answers(withEligibility('previous-council', {}))).toBe(true);
     expect(answers(withEligibility('previous-council', { aboveLimit }))).toBe(false);
+    expect(answers(withEligibility('recovery-pending', { previousCouncil: true }))).toBe(true);
+    expect(answers(withEligibility('previous-council', { previousCouncil: true }))).toBe(false);
     expect(answers(withEligibility('failed-no-show', { regiment }))).toBe(false);
     expect(answers(withEligibility('above-limit', { aboveLimit, regiment }))).toBe(false);
   });
 
   it('lets the Conselho mark a blank recovery as missed only where one is still blank', () => {
-    const pending = { ...component, result: 'recovery-pending' };
     expect(relationalCouncilBlankRecoveryV3(student(1, 'recovery-pending'))).toBe(true);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'failed-no-show', { code: 4 }))).toBe(true);
-    expect(
-      relationalCouncilBlankRecoveryV3({
-        ...student(1, 'previous-council'),
-        components: [pending],
-      }),
-    ).toBe(true);
     // One component already lost decides the year of who the previous Conselho approved.
-    expect(
-      relationalCouncilBlankRecoveryV3({
-        ...student(1, 'previous-council'),
-        components: [pending, { ...component, result: 'not-approved' }],
-      }),
-    ).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'previous-council'))).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'above-limit'))).toBe(false);
     expect(relationalCouncilBlankRecoveryV3(student(1, 'eligible'))).toBe(false);

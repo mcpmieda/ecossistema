@@ -831,7 +831,7 @@
   color: var(--accent);
 }
 
-/* Yellow is of recovery pending alone. */
+/* Yellow is of recovery pending and, beside a result, of the previous year's Conselho. */
 .performance-status-chip--recovery {
   background: color-mix(in oklab, var(--warning) 15%, transparent);
   color: color-mix(in oklab, var(--warning) 72%, var(--foreground));
@@ -860,6 +860,24 @@
 .performance-status-chip--deceased {
   background: var(--surface-secondary);
   color: var(--muted);
+}
+
+/* Failed because the previous year's Conselho had approved the student: a yellow dot on the corner
+   of the result. */
+.performance-status-chip[data-previous-council] {
+  position: relative;
+}
+
+.performance-status-chip[data-previous-council]::before {
+  content: '';
+  position: absolute;
+  top: -0.0625rem;
+  left: -0.0625rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--warning);
+  box-shadow: 0 0 0 1.5px var(--surface);
 }
 
 /* The name and, under it, the situation, both from the same edge. Always as wide as the longest
@@ -940,6 +958,15 @@
 
   .performance-grid__student .performance-status-chip > * {
     padding: 0;
+  }
+
+  /* Words alone: the dot stands before them, not over the first letter. */
+  .performance-grid__student .performance-status-chip[data-previous-council]::before {
+    top: 0;
+    left: -0.5rem;
+    width: 0.375rem;
+    height: 0.375rem;
+    box-shadow: none;
   }
 }
 

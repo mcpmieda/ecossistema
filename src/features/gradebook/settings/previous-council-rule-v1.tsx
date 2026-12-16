@@ -2,8 +2,8 @@ import { Card, Label, Skeleton, Switch } from '@heroui/react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useYearSettingV1, YearSettingChipV1, YearSettingFailureV1 } from './year-setting-v1';
 
-/** Conselho anterior: a student the previous year's Conselho approved cannot be approved by the
- * Conselho again (BN-DEC-070). Off by default; the marks are made in Cadastros. */
+/** Conselho anterior: a student the previous year's Conselho approved fails at the first component
+ * lost, with no vote (BN-DEC-070/100). Off by default; the marks are made in Cadastros. */
 export function PreviousCouncilRuleV1({ isActive = true }: Readonly<{ isActive?: boolean }>) {
   const scope = useGradebookYear();
   if (!scope?.year) return null;
@@ -49,7 +49,7 @@ function PreviousCouncilRuleEditorV1({
               <Switch.Thumb />
             </Switch.Control>
             <Switch.Content>
-              <Label>Aprovado no conselho anterior não pode ser aprovado pelo Conselho</Label>
+              <Label>Aprovado no conselho anterior é reprovado se perder uma disciplina</Label>
             </Switch.Content>
           </Switch>
         )}

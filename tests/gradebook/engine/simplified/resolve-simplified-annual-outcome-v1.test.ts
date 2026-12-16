@@ -215,7 +215,7 @@ describe('simplified annual outcome v1', () => {
     const previousPending = {
       state: 'recovery',
       visibleResult: 'EM RECUPERAÇÃO',
-      councilEligibility: 'not-eligible',
+      councilEligibility: 'not-applicable',
       councilBlock: 'previous-council',
     } as const;
 
@@ -297,10 +297,10 @@ describe('simplified annual outcome v1', () => {
       });
       expect(annual.councilBlock).toBeUndefined();
     });
-    it('11: the limit comes before the previous Council', () => {
+    it('11: the previous Council stays the reason when more components are lost', () => {
       expect(
         resolve({ components: [nap(), nap(), nap()], previousCouncilApproval: true }),
-      ).toMatchObject(aboveLimit);
+      ).toMatchObject(previousFinal);
     });
     it('12: the regimento comes first, whatever the limit', () => {
       for (const maxCouncilComponents of [0, 2]) {
@@ -342,14 +342,15 @@ describe('simplified annual outcome v1', () => {
         }),
       ).toMatchObject(previousFinal);
     });
-    it('15: approved by the previous Council with only a blank recovery waits, out of the vote', () => {
+    it('15: approved by the previous Council with only a blank recovery goes to the vote', () => {
       expect(resolve({ components: [dir(), pend()], previousCouncilApproval: true })).toMatchObject(
         previousPending,
       );
     });
     it('follows the hierarchy the owner gave in every combination of results (BN-DEC-099)', () => {
       // His words, in order: the regimento; one N/C; three or more lost; approved by the previous
-      // Conselho and one lost; a recovery still to come; all passed; one or two lost, the vote.
+      // Conselho and one lost; a recovery still to come, the vote, also for who that Conselho
+      // approved (BN-DEC-100); all passed; one or two lost, the vote.
       const expected = (
         count: { rr: number; nc: number; nap: number; pend: number; rec: number },
         marked: boolean,
@@ -358,7 +359,7 @@ describe('simplified annual outcome v1', () => {
         if (count.nc > 0) return ['REPROVADO POR NÃO COMPARECIMENTO', false];
         if (count.nap >= 3) return ['REPROVADO APÓS RECUPERAÇÃO', false];
         if (marked && count.nap > 0) return ['REPROVADO APÓS RECUPERAÇÃO', false];
-        if (count.pend > 0) return ['EM RECUPERAÇÃO', !marked];
+        if (count.pend > 0) return ['EM RECUPERAÇÃO', true];
         if (count.nap > 0) return [null, true];
         return [count.rec > 0 ? 'APROVADO PELA RECUPERAÇÃO' : 'APROVADO DIRETO', false];
       };
@@ -392,7 +393,7 @@ describe('simplified annual outcome v1', () => {
         resolve({ components, previousCouncilApproval: previous });
       expect(effectiveCouncilDecisionV1(row([nap(), nap()], true), 1)).toBeNull();
       expect(effectiveCouncilDecisionV1(row([nap(), pend()], true), 1)).toBeNull();
-      expect(effectiveCouncilDecisionV1(row([dir(), pend()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(row([dir(), pend()], true), 1)).toBe(1);
       expect(effectiveCouncilDecisionV1(row([nap(), nap()], false), 1)).toBe(1);
     });
   });

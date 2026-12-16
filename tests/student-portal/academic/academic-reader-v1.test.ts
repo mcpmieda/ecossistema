@@ -235,6 +235,15 @@ describe('official academic snapshot and self allowlist', () => {
       result: 'failed',
       annualSituation: 'failed-after-recovery',
     });
+    // With a recovery still to be recorded nothing is lost yet: voted on like any other (BN-DEC-100).
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=NULL,rec2=NULL,rec3=NULL WHERE aluno_id=910001',
+    );
+    const [pending] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    expect(read({ ...pending!, previous_council: true })).toMatchObject({
+      result: 'approved',
+      annualSituation: 'approved-by-council',
+    });
   });
 
   it('releases the result of a student above the limit even when the sheet total disagrees (BN-DEC-070)', async () => {

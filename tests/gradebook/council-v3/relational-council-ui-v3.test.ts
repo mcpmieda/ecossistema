@@ -127,9 +127,15 @@ const aboveLimit = cased(7, 'ALUNO ACIMA DO LIMITE', 'above-limit', {
     aboveLimit: { count: 3, limit: 2 },
   },
 });
-// Approved by the previous year's Conselho, with nothing left to record and with a recovery blank.
+// Approved by the previous year's Conselho, with one component lost and with only a recovery blank.
 const previousCouncil = cased(8, 'ALUNA DO CONSELHO ANTERIOR', 'previous-council');
-const previousPending = cased(9, 'ALUNO DO CONSELHO ANTERIOR', 'previous-council', {
+const previousPending = cased(9, 'ALUNO DO CONSELHO ANTERIOR', 'recovery-pending', {
+  eligibility: {
+    eligible: false,
+    code: 'recovery-pending',
+    failedComponentCount: 0,
+    previousCouncil: true,
+  },
   components: recoveryPending.components,
 });
 // The hook keeps the classes of each year while its module lives: every test reads years of its own.
@@ -955,20 +961,26 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(spoken().filter((cell) => cell?.includes('não aprovado'))).toEqual([]);
   }, 15_000);
 
-  it('shows for information the students above the limit and approved by the previous Conselho', async () => {
+  it('shows for information who is above the limit or lost one after the previous Conselho, and votes on who still has only a recovery blank', async () => {
     current = workspace([student, aboveLimit, previousCouncil, previousPending]);
     await openJourney();
     expect(board()).toEqual([
       {
         title: 'Para conhecimento',
-        count: '3',
+        count: '2',
         cards: [
           `${aboveLimit.name}Reprovado após recuperação`,
           `${previousCouncil.name}Reprovado por causa do conselho anterior`,
+        ],
+      },
+      {
+        title: 'A deliberar',
+        count: '2',
+        cards: [
+          `${student.name}1 componente abaixo`,
           `${previousPending.name}Aprovado no conselho anterior`,
         ],
       },
-      { title: 'A deliberar', count: '1', cards: [`${student.name}1 componente abaixo`] },
     ]);
     await press(queueCard(aboveLimit.name));
     expect(situation()).toEqual([

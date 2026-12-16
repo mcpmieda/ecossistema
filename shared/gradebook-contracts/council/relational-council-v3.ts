@@ -141,6 +141,9 @@ const eligibility = z
     regiment: z.object({ count, limit: count }).strict().optional(),
     // With `above-limit`: the components below the minimum and the year's limit.
     aboveLimit: z.object({ count, limit: count }).strict().optional(),
+    // With `recovery-pending`: approved by the previous year's Conselho, so the first component
+    // lost fails the year. The vote goes on all the same.
+    previousCouncil: z.literal(true).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -148,6 +151,8 @@ const eligibility = z
       ctx.addIssue({ code: 'custom', message: 'regiment only with failed-repeat' });
     if ((value.aboveLimit !== undefined) !== (value.code === 'above-limit'))
       ctx.addIssue({ code: 'custom', message: 'aboveLimit only with above-limit' });
+    if (value.previousCouncil && value.code !== 'recovery-pending')
+      ctx.addIssue({ code: 'custom', message: 'previousCouncil only with recovery-pending' });
   });
 type EligibilityOfV3 = {
   readonly eligibility: { readonly eligible: boolean; readonly code: string };
@@ -157,26 +162,19 @@ type EligibilityOfV3 = {
 export const relationalCouncilVotableV3 = (student: EligibilityOfV3): boolean =>
   student.eligibility.eligible || student.eligibility.code === 'recovery-pending';
 /** Students the Conselho only takes notice of: the ones already failed, for missing a recovery
- * (N/C), by the regimento (R/R), above the year's limit of components below the minimum, or
- * approved by the previous year's Conselho (BN-DEC-070). The Conselho sees their year to confirm
- * it; they are not deliberated on and do not enter the counts of the class. */
+ * (N/C), by the regimento (R/R), above the year's limit of components below the minimum, or with
+ * one lost after the previous year's Conselho approved them (BN-DEC-070). The Conselho sees their
+ * year to confirm it; they are not deliberated on and do not enter the counts of the class. */
 export const relationalCouncilInformedV3 = (student: EligibilityOfV3): boolean =>
   student.eligibility.code === 'failed-no-show' ||
   student.eligibility.code === 'failed-repeat' ||
   student.eligibility.code === 'above-limit' ||
   student.eligibility.code === 'previous-council';
-/** Students whose blank recovery the Conselho may still mark as missed (N/C): not the one approved
- * by the previous year's Conselho who has already lost a component, failed whatever is blank. */
+/** Students whose blank recovery the Conselho may mark as missed (N/C), or has marked. */
 export const relationalCouncilBlankRecoveryV3 = (student: {
   readonly eligibility: { readonly code: string };
   readonly decision: { readonly code: number } | null;
-  readonly components: readonly { readonly result: string }[];
-}): boolean =>
-  student.eligibility.code === 'recovery-pending' ||
-  student.decision?.code === 4 ||
-  (student.eligibility.code === 'previous-council' &&
-    student.components.some((component) => component.result === 'recovery-pending') &&
-    !student.components.some((component) => component.result === 'not-approved'));
+}): boolean => student.eligibility.code === 'recovery-pending' || student.decision?.code === 4;
 
 const student = z
   .object({

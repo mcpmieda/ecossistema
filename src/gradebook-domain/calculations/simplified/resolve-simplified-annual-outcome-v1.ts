@@ -35,7 +35,8 @@ export interface SimplifiedAnnualOutcomeV1 {
   readonly approvedDirectComponentCount: number;
   readonly approvedAfterRecoveryComponentCount: number;
   readonly councilEligibility: 'not-applicable' | 'eligible' | 'not-eligible';
-  /** Por que o Conselho não delibera, quando é por uma destas duas regras. */
+  /** Por que o Conselho não delibera, quando é por uma destas duas regras. Com recuperação por
+   * lançar, `previous-council` não impede o voto: avisa que a primeira disciplina perdida reprova. */
   readonly councilBlock?: 'above-limit' | 'previous-council';
   readonly reasons: readonly string[];
 }
@@ -83,16 +84,14 @@ function statusOutcomeV1(
 
 /**
  * A recorded Council decision counts only while the calculated result still sends the student to
- * the Council: eligible, or with a recovery still to be recorded, which the Council votes on too,
- * unless an N/C, the limit or an approval by the previous year's Council already settles the year. When grades
- * change afterwards, the old decision stops applying and the calculated result shows.
+ * the Council: eligible, or with a recovery still to be recorded, which the Council votes on too.
+ * When grades change afterwards, the old decision stops applying and the calculated result shows.
  */
 export function effectiveCouncilDecisionV1<T>(
   annual: Pick<SimplifiedAnnualOutcomeV1, 'councilEligibility' | 'state'> | null,
   decision: T | null,
 ): T | null {
-  if (annual?.councilEligibility === 'eligible') return decision;
-  return annual?.state === 'recovery' && annual.councilEligibility !== 'not-eligible'
+  return annual?.councilEligibility === 'eligible' || annual?.state === 'recovery'
     ? decision
     : null;
 }
@@ -113,23 +112,6 @@ type OutcomeCountsV1 = Pick<
   SimplifiedAnnualOutcomeV1,
   'failedComponentCount' | 'approvedDirectComponentCount' | 'approvedAfterRecoveryComponentCount'
 >;
-
-/** A recovery still blank: EM RECUPERAÇÃO. Quem foi aprovado no Conselho anterior não vai a voto,
- * mas ainda pode passar na recuperação. */
-function recoveryOutcomeV1(
-  base: OutcomeCountsV1,
-  previousCouncilApproval: boolean,
-): SimplifiedAnnualOutcomeV1 {
-  const outcome = {
-    ...base,
-    state: 'recovery',
-    visibleResult: 'EM RECUPERAÇÃO',
-    reasons: ['component:recovery-pending'],
-  } as const;
-  return previousCouncilApproval
-    ? { ...outcome, councilEligibility: 'not-eligible', councilBlock: 'previous-council' }
-    : { ...outcome, councilEligibility: 'not-applicable' };
-}
 
 function approvedOutcomeV1(base: OutcomeCountsV1): SimplifiedAnnualOutcomeV1 {
   if (base.approvedAfterRecoveryComponentCount > 0)
@@ -212,6 +194,18 @@ export function resolveSimplifiedAnnualOutcomeV1(
     };
   }
 
+  // The first component lost fails whoever the previous Council approved. It comes before the limit
+  // so that the reason stays the same when the other recoveries arrive; the result is one.
+  if (input.previousCouncilApproval && failedComponentCount > 0) {
+    return {
+      ...base,
+      state: 'final',
+      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
+      councilEligibility: 'not-eligible',
+      councilBlock: 'previous-council',
+      reasons: ['previous-council'],
+    };
+  }
   // Already lost beyond what the Council may vote on: a blank recovery changes nothing.
   if (aboveLimit) {
     return {
@@ -225,19 +219,17 @@ export function resolveSimplifiedAnnualOutcomeV1(
       ],
     };
   }
-  if (input.previousCouncilApproval && failedComponentCount > 0) {
+
+  // A recovery still blank goes to the vote, whoever the student is (BN-DEC-100).
+  if (input.components.some((component) => component.classification === 'recovery-pending'))
     return {
       ...base,
-      state: 'final',
-      visibleResult: 'REPROVADO APÓS RECUPERAÇÃO',
-      councilEligibility: 'not-eligible',
-      councilBlock: 'previous-council',
-      reasons: ['previous-council'],
+      state: 'recovery',
+      visibleResult: 'EM RECUPERAÇÃO',
+      councilEligibility: 'not-applicable',
+      ...(input.previousCouncilApproval ? { councilBlock: 'previous-council' } : {}),
+      reasons: ['component:recovery-pending'],
     };
-  }
-
-  if (input.components.some((component) => component.classification === 'recovery-pending'))
-    return recoveryOutcomeV1(base, input.previousCouncilApproval);
 
   if (failedComponentCount === 0) return approvedOutcomeV1(base);
 
