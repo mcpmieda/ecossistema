@@ -1846,8 +1846,8 @@ resultados e da janela do aluno no celular.
   "Não se aplica", "Recuperação pendente") fica só para leitores de tela. Assim a lista da
   Recuperação tem as linhas e a coluna do aluno do Regular (antes, a coluna Aluno caía de 239 px
   para 116 px no celular e o nome quebrava em até cinco linhas).
-- A coluna Situação tem a largura fixa do resultado mais comprido, "Reprovado por não
-  comparecimento" (188 px na fonte Geist), em todas as telas, no Regular e na Recuperação: todo
+- **(Coluna Situação substituída pela BN-DEC-097; o chip amarelo continua.)** A coluna Situação tem
+  a largura fixa do resultado mais comprido, "Reprovado por não comparecimento" (188 px na fonte Geist), em todas as telas, no Regular e na Recuperação: todo
   resultado cabe parado. No celular a coluna do aluno mantém a largura que tinha. O chip amarelo
   vazio tem um amarelo um pouco mais forte que o fundo de "Em recuperação" (22% contra 15%), para
   ter a mesma força que aquele chip tem com as letras (pedido do mesmo dia).
@@ -1924,3 +1924,26 @@ planilha). As 12 planilhas que ainda
 tinham a marca foram recalculadas e salvas. Planilha nova deve nascer com essa forma do critério.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-097 - Listas do Desempenho: situação embaixo do nome, foto parada e linha na cor da situação
+
+**Data:** 15/12/2026. **Origem:** pedidos do responsável em 15/12/2026, vendo cada versão no preview:
+a situação embaixo do nome "sem aumentar muito a linha"; no celular, só a foto ao arrastar as notas,
+com "uma borda, tipo stories do Instagram", na cor da situação; no computador, a linha com a cor "até
+o fim, atrás do nome do aluno e atrás das notas"; bolinhas no lugar dos asteriscos.
+
+**Decisão** (substitui o item da coluna Situação da BN-DEC-094):
+- A coluna Situação sai das listas de notas do Desempenho (Resultado, Quantitativo, Qualitativo e
+  Avaliações). A situação fica embaixo do nome, que continua abrindo a janela do aluno. A coluna do
+  aluno tem a largura do resultado mais comprido, então as notas não mudam de lugar entre o Regular,
+  a Recuperação, os trimestres e o ano.
+- **Celular:** linha de 39 px (antes 29 px). Ao arrastar as notas, o número e o nome saem e a foto
+  fica parada, do mesmo tamanho (28 px), com um anel na cor da situação enquanto ela não aparece.
+- **Computador** (lista com 640 px ou mais): linha de 33 px, na cor da situação até o fim: clara atrás
+  do nome e quase branca atrás das notas. A situação é só o texto. "Em curso" deixa a linha branca,
+  para uma turma inteira não parecer aprovada nos trimestres.
+- O chip amarelo da recuperação pendente continua com 22% e, sobre a linha colorida, tem 30%.
+- O resultado parcial é uma bolinha no lugar do asterisco, na mesma posição, nas listas e nas tabelas
+  da janela do aluno. As outras perspectivas e o PDF continuam com o asterisco.
+
+**Contrato:** nenhum alterado. Só tela, sem migration.

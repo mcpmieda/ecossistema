@@ -45,8 +45,8 @@ it("shows the year's result in the student's chip, and the status where there is
     />,
   );
   const tone = (label: string) =>
-    [...screen.getByLabelText(label).classList].filter(
-      (name) => name.startsWith('performance-status-chip--') && !name.endsWith('--year'),
+    [...screen.getByLabelText(label).classList].filter((name) =>
+      name.startsWith('performance-status-chip--'),
     );
   expect(tone('Aprovado direto')).toEqual(['performance-status-chip--regular']);
   expect(tone('Aprovado pela recuperação')).toEqual(['performance-status-chip--approved-recovery']);
@@ -55,10 +55,15 @@ it("shows the year's result in the student's chip, and the status where there is
   expect(tone('Em recuperação')).toEqual(['performance-status-chip--recovery']);
   expect(tone('Transferido')).toEqual(['performance-status-chip--transferred']);
   expect(tone('Em curso')).toEqual(['performance-status-chip--regular']);
-  // The result is nowhere else in the grid.
+  // The line takes the colour only where the situation says something: not for "Em curso".
+  const tinted = (name: string) =>
+    screen.getByRole('button', { name }).closest('tr')!.hasAttribute('data-tinted');
+  expect(tinted('ALUNO SINTETICO UM')).toBe(true);
+  expect(tinted('ALUNO SINTETICO QUATRO')).toBe(true);
+  expect(tinted('ALUNO SINTETICO CINCO')).toBe(false);
+  // The result stands under the name, with no column of its own.
   expect(screen.getAllByRole('columnheader').map((item) => item.textContent)).toEqual([
     'Nº',
-    'Situação',
     'Aluno',
   ]);
 });
