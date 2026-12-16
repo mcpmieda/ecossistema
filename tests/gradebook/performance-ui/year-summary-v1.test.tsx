@@ -72,11 +72,12 @@ describe('countYearV1', () => {
       'REPROVADO PELO REGIMENTO',
       'REPROVADO POR NÃO COMPARECIMENTO',
       'EM RECUPERAÇÃO',
+      'AGUARDANDO CONSELHO',
       'TRANSFERIDO',
       'ESTAVA NO 6B',
       'SITUAÇÃO NOVA',
     ]);
-    expect(counts.total).toBe(9);
+    expect(counts.total).toBe(10);
     expect(counts.approved).toBe(3);
     expect(counts.failed).toBe(2);
     const group = (id: string) => counts.groups.find((item) => item.id === id)!;
@@ -92,7 +93,14 @@ describe('countYearV1', () => {
       'Por falta',
       'Por não comparecimento',
     ]);
-    expect(group('open').total).toBe(1);
+    expect(group('open')).toMatchObject({
+      total: 2,
+      items: [
+        { label: 'Em recuperação', count: 1 },
+        { label: 'Aguardando Conselho', count: 1 },
+        { label: 'Em curso', count: 0 },
+      ],
+    });
     // Moved from another class and a situation nobody named: still counted, never lost.
     expect(group('other').items).toEqual([
       { label: 'Transferidos', count: 1 },

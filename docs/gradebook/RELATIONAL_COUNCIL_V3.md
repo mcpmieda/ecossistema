@@ -259,8 +259,8 @@ numa faixa azul-clara e a fila rolando dentro dela (sem passar a rolagem para a
 página), e o cartão do aluno ocupa o resto desde o topo; em telas menores, turmas,
 números e fila ficam acima do cartão, com a fila em faixas que deslizam. A linha da
 reunião mostra o estado (Ainda não iniciada, Aberta ou Concluída) e o botão "Abrir
-reunião" só enquanto ela não está aberta. A fila tem até três grupos: "A deliberar",
-"Decididos" e "Para conhecimento", com o título preso no alto enquanto a lista
+reunião" só enquanto ela não está aberta. A fila tem até três grupos: "Para
+conhecimento", "A deliberar" e "Decididos", nesta ordem, com o título preso no alto enquanto a lista
 rola, a foto de cada aluno e a contagem de quem ainda é daquele grupo. Cada botão
 de turma mostra quantos faltam decidir (ponto âmbar e número) ou um ✓ verde quando
 não falta ninguém, e lê em voz alta todas as contagens; código de turma longo
@@ -345,7 +345,8 @@ Pedidos do responsável no mesmo dia (#1558), em várias iterações no preview:
   num ponto por aluno sob o cartão, na cor do grupo dele. Ao trocar, o cartão sai
   para um lado e o novo entra pelo outro, no sentido da fila (transição do
   navegador; sem ela, a troca é imediata);
-- a ordem dos alunos é a da fila: a deliberar, decididos, para conhecimento;
+- a ordem dos alunos é a da fila: para conhecimento, a deliberar, decididos (desde
+  15/12/2026, BN-DEC-098);
 - o cartão traz a foto, o nome, a turma por extenso (`classGroup.name`, "6º ANO A",
   que voltou ao contrato em 03/12/2026 no lugar do número) e a situação de fim de
   ano num selo:

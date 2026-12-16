@@ -1,4 +1,7 @@
-import { performanceResultCountsV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import {
+  calculatedAnnualLabelV2,
+  performanceResultCountsV2,
+} from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { Accordion, Button, Card, Chip, Meter } from '@heroui/react';
 import {
   ArrowDown,
@@ -332,7 +335,7 @@ export function PerformanceStudentLearningV1({
       {value.period === 'annual' ? (
         <div className="flex flex-wrap gap-2">
           <Chip variant="soft">
-            Resultado calculado: {student.annualResult?.label ?? 'Indisponível'}
+            Resultado calculado: {calculatedAnnualLabelV2(student.annualResult) ?? 'Indisponível'}
           </Chip>
           {student.councilDecision ? (
             <Chip variant="soft">Conselho: {student.councilDecision.label}</Chip>

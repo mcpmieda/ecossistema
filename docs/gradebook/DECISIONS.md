@@ -1947,3 +1947,24 @@ o fim, atrás do nome do aluno e atrás das notas"; bolinhas no lugar dos asteri
   da janela do aluno. As outras perspectivas e o PDF continuam com o asterisco.
 
 **Contrato:** nenhum alterado. Só tela, sem migration.
+
+## BN-DEC-098 - "Aguardando Conselho" e "Para conhecimento" primeiro na fila do Conselho
+
+**Data:** 15/12/2026. **Origem:** pergunta do responsável sobre três alunos "Em curso" no fim do ano
+("não existe mais a opção de em curso"), a escolha dele entre as sugestões e o pedido sobre a fila.
+
+**Causa.** O aluno com todas as recuperações lançadas, ainda abaixo do mínimo em disciplinas dentro
+do limite, depende só do voto do Conselho: o cálculo não lhe dá resultado. As telas punham no lugar a
+situação da matrícula, "Em curso".
+
+**Decisão:**
+- Esse aluno é **"Aguardando Conselho"** no Desempenho, na Ficha, na lista e nos filtros do Boletim e
+  ficha e no Resumo do ano (em "Em aberto"), com cor própria (magenta), até a decisão. O cálculo e a
+  fila do Conselho não mudam. O texto sai de um lugar só, `calculatedAnnualLabelV2`.
+- No **Boletim**, que vai para a família, ele lê "EM RECUPERAÇÃO", como o Portal já mostra.
+- "Em curso" permanece nos filtros e no Resumo do ano: só aparece em aluno sem nenhuma disciplina para
+  calcular.
+- Na fila do Conselho, na pilha e na votação, a ordem passa a ser **para conhecimento, a deliberar,
+  decididos**; a turma abre no primeiro aluno para conhecimento, quando há.
+
+**Contrato:** nenhum campo muda; `situation` do Boletim e ficha ganha um texto novo. Sem migration.

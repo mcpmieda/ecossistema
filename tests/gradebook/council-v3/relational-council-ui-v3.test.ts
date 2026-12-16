@@ -881,14 +881,6 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(tally('6A')?.getAttribute('aria-label')).toBe('2 pendentes');
     expect(board()).toEqual([
       {
-        title: 'A deliberar',
-        count: '2',
-        cards: [
-          `${student.name}1 componente abaixo`,
-          `${recoveryPending.name}Recuperação ainda não lançada`,
-        ],
-      },
-      {
         title: 'Para conhecimento',
         count: '2',
         cards: [
@@ -896,12 +888,20 @@ describe('relational Council V3 client and HeroUI journey', () => {
           `${repeated.name}Reprovado pelo regimento`,
         ],
       },
+      {
+        title: 'A deliberar',
+        count: '2',
+        cards: [
+          `${student.name}1 componente abaixo`,
+          `${recoveryPending.name}Recuperação ainda não lançada`,
+        ],
+      },
     ]);
     expect(dots().map((dot) => dot.getAttribute('data-kind'))).toEqual([
-      'pending',
-      'pending',
       'informed',
       'informed',
+      'pending',
+      'pending',
     ]);
 
     await press(queueCard(noShow.name));
@@ -959,7 +959,6 @@ describe('relational Council V3 client and HeroUI journey', () => {
     current = workspace([student, aboveLimit, previousCouncil, previousPending]);
     await openJourney();
     expect(board()).toEqual([
-      { title: 'A deliberar', count: '1', cards: [`${student.name}1 componente abaixo`] },
       {
         title: 'Para conhecimento',
         count: '3',
@@ -969,6 +968,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
           `${previousPending.name}Aprovado no conselho anterior`,
         ],
       },
+      { title: 'A deliberar', count: '1', cards: [`${student.name}1 componente abaixo`] },
     ]);
     await press(queueCard(aboveLimit.name));
     expect(situation()).toEqual([
@@ -1010,14 +1010,14 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const names = ['PRIMEIRO', 'SEGUNDO', 'TERCEIRO', 'QUARTO', 'QUINTO', 'SEXTO'].map(
       (name) => `ALUNO ${name}`,
     );
-    // Given out of order: the pile follows the queue, pending, decided and for information.
+    // Given out of order: the pile follows the queue, for information, pending and decided.
     current = workspace([
-      cased(5, names[4]!, 'failed-no-show'),
-      cased(4, names[3]!, 'eligible', { decision: { code: 2 } }),
-      cased(1, names[0]!, 'eligible'),
-      cased(6, names[5]!, 'failed-repeat'),
-      cased(2, names[1]!, 'eligible'),
-      cased(3, names[2]!, 'recovery-pending'),
+      cased(1, names[0]!, 'failed-no-show'),
+      cased(6, names[5]!, 'eligible', { decision: { code: 2 } }),
+      cased(3, names[2]!, 'eligible'),
+      cased(2, names[1]!, 'failed-repeat'),
+      cased(4, names[3]!, 'eligible'),
+      cased(5, names[4]!, 'recovery-pending'),
     ]);
     await openJourney();
     // One card, the first of the queue; the students after it are drawn behind at the right.
@@ -1033,12 +1033,12 @@ describe('relational Council V3 client and HeroUI journey', () => {
       expect(dot.hasAttribute('aria-label') || dot.hasAttribute('aria-current')).toBe(false);
     }
     expect(dots().map((dot) => dot.getAttribute('data-kind'))).toEqual([
+      'informed',
+      'informed',
       'pending',
       'pending',
       'pending',
       'decided',
-      'informed',
-      'informed',
     ]);
     expect(currentDot()).toEqual([0]);
 
@@ -1053,14 +1053,14 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await press(dots().at(-1));
     expect(deck()).toEqual({ cards: [names[5]], before: true, after: false });
     expect(currentDot()).toEqual([5]);
-    expect(situation()).toEqual(['strong:Reprovado', 'span:18 recuperações (limite 18)']);
+    expect(situation()).toEqual(['strong:Reprovado pelo Conselho']);
     await press(queueCard(names[4]!));
     expect(card()?.getAttribute('aria-label')).toBe(names[4]);
     expect(currentDot()).toEqual([4]);
     // Choosing in the queue moves the pile too.
-    await press(queueCard(names[3]!));
-    expect(card()?.getAttribute('aria-label')).toBe(names[3]);
-    expect(situation()).toEqual(['strong:Reprovado pelo Conselho']);
+    await press(queueCard(names[1]!));
+    expect(card()?.getAttribute('aria-label')).toBe(names[1]);
+    expect(situation()).toEqual(['strong:Reprovado', 'span:18 recuperações (limite 18)']);
     // Moving through the students reads nothing again.
     expect(sent('workspace')).toHaveLength(1);
   }, 15_000);

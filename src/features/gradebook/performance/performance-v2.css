@@ -519,7 +519,7 @@
   background: var(--surface-secondary);
 }
 
-.performance-grid .table__row:hover td.performance-grid__lead {
+.performance-grid__row:hover .performance-grid__lead {
   background: color-mix(in oklab, var(--surface) 40%, var(--surface-secondary));
 }
 
@@ -563,6 +563,10 @@
 
 .performance-grid__row[data-situation='recovery'] {
   --performance-situation: var(--warning);
+}
+
+.performance-grid__row[data-situation='council'] {
+  --performance-situation: #c026d3;
 }
 
 .performance-grid__row[data-situation='assisted'] {
@@ -831,6 +835,11 @@
 .performance-status-chip--recovery {
   background: color-mix(in oklab, var(--warning) 15%, transparent);
   color: color-mix(in oklab, var(--warning) 72%, var(--foreground));
+}
+
+.performance-status-chip--council {
+  background: color-mix(in oklab, #c026d3 12%, transparent);
+  color: color-mix(in oklab, #c026d3 78%, var(--foreground));
 }
 
 .performance-status-chip--assisted {
