@@ -2034,6 +2034,8 @@ pendente e sem nenhuma disciplina perdida) não tinha sido perguntado a ele.
 - **Desempenho:** na lista do ano, uma bolinha amarela no canto superior esquerdo do resultado de quem
   foi reprovado por causa do Conselho anterior; na janela do aluno e na do componente, o chip amarelo
   "Conselho anterior" ao lado do resultado, também no pendente (confirmado por ele).
+- A bolinha do resultado parcial (BN-DEC-097) fica na ponta superior direita do quadrinho da nota, em
+  qualquer largura, e não mais colada ao número (pedido dele no mesmo dia).
 - **Configurações:** a chave passa a dizer "Aprovado no conselho anterior é reprovado se perder uma
   disciplina".
 - O cartão e a pilha do Conselho não guardam a cor do voto mostrado de quem uma nota reprovou depois.
