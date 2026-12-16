@@ -333,6 +333,15 @@ async function createBackend(server: ViteDevServer) {
         return importHandler(request(), env, () => undefined, importObservation()).catch(
           importError,
         );
+      if (pathname === '/api/gradebook/student-records' && body.includes('"incidents"'))
+        return inventedIncidentsV1(JSON.parse(body.toString('utf8')), async (classId) =>
+          (
+            await pg.query<{ id: number; numero: number }>(
+              'SELECT aluno_id AS id,numero FROM gradebook.vinculo WHERE turma_id=$1 ORDER BY numero',
+              [classId],
+            )
+          ).rows.map((row) => ({ id: row.id, count: row.numero % 4 })),
+        );
       for (const route of routes) {
         const response = await route(request(), env, () => undefined);
         if (response) return response;
@@ -340,6 +349,29 @@ async function createBackend(server: ViteDevServer) {
       return null;
     },
   };
+}
+
+/** The disciplinary records, invented: the preview has no attendance schema to read them from. None
+ * to three for each student, by the number in the class. */
+async function inventedIncidentsV1(
+  asked: { year: number; classId: number },
+  studentsOf: (classId: number) => Promise<readonly { id: number; count: number }[]>,
+): Promise<Response> {
+  const account =
+    'Relato inventado para o preview: o estudante saiu da sala sem autorização durante a aula, foi chamado pela coordenação e a família foi avisada. Combinou-se que o fato não se repetiria e que a situação seria acompanhada nas semanas seguintes pela equipe da escola.';
+  const invented = [
+    { kind: 'SUSPENSÃO', date: '2026-10-21', days: 3, description: account },
+    { kind: 'ADVERTÊNCIA', date: '2026-08-12', days: null, description: account },
+    { kind: 'OUTRAS', date: '2026-04-07', days: null, description: 'Relato curto, inventado.' },
+  ];
+  const students = (await studentsOf(asked.classId)).filter((student) => student.count > 0);
+  return Response.json({
+    contractVersion: 1,
+    state: 'incidents',
+    year: asked.year,
+    classId: asked.classId,
+    students: students.map(({ id, count }) => ({ id, incidents: invented.slice(0, count) })),
+  });
 }
 
 const describeError = (error: unknown) =>

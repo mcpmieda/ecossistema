@@ -68,6 +68,10 @@ export async function handleStudentRecordsRequestV1(
       const read = await service.roster(payload);
       return noStoreJsonV1(read, read.state === 'roster' ? 200 : STATUS_V1[read.state]);
     }
+    if (operation === 'incidents') {
+      const read = await service.incidents(payload);
+      return noStoreJsonV1(read, read.state === 'incidents' ? 200 : STATUS_V1[read.state]);
+    }
     const response = await service.execute(payload);
     return noStoreJsonV1(response, STATUS_V1[response.state]);
   } catch {

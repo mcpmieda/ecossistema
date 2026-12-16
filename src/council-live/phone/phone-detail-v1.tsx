@@ -3,14 +3,15 @@ import { Drawer } from '@heroui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CouncilLiveCardV1,
+  CouncilLiveIncidentV1,
   CouncilLiveTermV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import { numberOf, PhoneMarkV1 } from './phone-views-v1';
 
 /*
  * What a teacher opens from the card: a component's three trimesters, and one trimester's
- * assessments; the student's year day by day. Bottom sheets (HeroUI's Drawer), the card stays
- * behind.
+ * assessments; the student's year day by day; the disciplinary records. Bottom sheets (HeroUI's
+ * Drawer), the card stays behind.
  */
 
 type ComponentV1 = CouncilLiveCardV1['components'][number];
@@ -170,6 +171,79 @@ function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+// ---------- The disciplinary records ----------
+/** "2026-08-12" as "12/08/2026". */
+const dayTextV1 = (date: string) => date.split('-').reverse().join('/');
+/** How serious each is, for its colour: a suspension red, a warning yellow. */
+const SERIOUS_V1: Readonly<Record<string, string>> = {
+  suspensão: 'suspension',
+  advertência: 'warning',
+};
+const seriousV1 = (kind: string) => SERIOUS_V1[kind.toLocaleLowerCase('pt-BR')];
+
+/** One record: what, when, the days, and its account, the first lines until tapped. */
+function IncidentV1({ incident }: { readonly incident: CouncilLiveIncidentV1 }) {
+  const [whole, setWhole] = useState(false);
+  return (
+    <li className="ph-incident">
+      <button
+        type="button"
+        aria-expanded={whole}
+        disabled={incident.text === null}
+        onClick={() => setWhole((value) => !value)}
+      >
+        <span className="ph-incident__head">
+          <b data-serious={seriousV1(incident.kind)}>{incident.kind}</b>
+          <span>{dayTextV1(incident.date)}</span>
+          {incident.days ? (
+            <span>
+              {incident.days} {incident.days === 1 ? 'dia' : 'dias'}
+            </span>
+          ) : null}
+        </span>
+        <span className="ph-incident__text" data-whole={whole || undefined}>
+          {incident.text ?? 'O relato não chegou a este celular.'}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** The student's disciplinary records, newest first. */
+export function IncidentsSheetV1({
+  card,
+  open,
+  onClose,
+}: {
+  readonly card: CouncilLiveCardV1;
+  readonly open: boolean;
+  readonly onClose: () => void;
+}) {
+  const incidents = card.incidents ?? [];
+  const kinds = [...new Set(incidents.map((item) => item.kind))];
+  return (
+    <SheetV1 open={open} onClose={onClose}>
+      <Drawer.Header className="pr-14">
+        <Drawer.Heading className="text-lg leading-6 font-semibold">
+          Ocorrências · {incidents.length}
+        </Drawer.Heading>
+        <p className="m-0 text-sm text-muted">
+          {kinds
+            .map((kind) => `${kind}: ${incidents.filter((item) => item.kind === kind).length}`)
+            .join(' · ')}
+        </p>
+      </Drawer.Header>
+      <Drawer.Body className="ph-sheet__body">
+        <ul className="ph-incidents">
+          {incidents.map((incident, index) => (
+            <IncidentV1 key={`${incident.date}:${index}`} incident={incident} />
+          ))}
+        </ul>
+      </Drawer.Body>
+    </SheetV1>
   );
 }
 

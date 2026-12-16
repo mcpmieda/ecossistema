@@ -95,6 +95,18 @@ const attendance = z
   })
   .strict();
 
+/** A disciplinary record: what it was ("Advertência"), when, the days of a suspension and the
+ * whole account (`text` null: left out of a card too heavy). */
+const incident = z
+  .object({
+    kind: label(80),
+    date: z.iso.date(),
+    days: z.number().int().min(0).max(366).nullable(),
+    text: label(8000).nullable(),
+  })
+  .strict();
+export type CouncilLiveIncidentV1 = z.infer<typeof incident>;
+
 /** What the phones see of the student on the coordinator's screen: only this student, only what
  * the Conselho reads (no filiation, address or birth date). */
 export const councilLiveCardSchemaV1 = z
@@ -136,6 +148,9 @@ export const councilLiveCardSchemaV1 = z
     absences: z.number().int().min(0).max(100_000).nullable(),
     /** The year day by day, when the Centro could read it. */
     attendance: attendance.nullable().optional(),
+    /** The student's disciplinary records, newest first (none: an empty list); null when the Centro
+     * could not read them. */
+    incidents: z.array(incident).max(500).nullable().optional(),
   })
   .strict();
 export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;

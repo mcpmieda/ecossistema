@@ -34,7 +34,8 @@ export const isCouncilLiveCodeV1 = (value: string) => CODE_V1.test(value);
 export const isCouncilLiveNameV1 = (value: string) =>
   value.length >= 2 && value.length <= COUNCIL_LIVE_LIMITS_V1.name && !/[\0<>]/u.test(value);
 
-/** Which extras a card carries (its photo, each trimester, the year day by day) for the student
+/** Which extras a card carries (its photo, each trimester, the year day by day, the disciplinary
+ * records) for the student
  * shown, so the room sends them once to each phone: the phone says which it has. */
 export function councilLiveExtrasKeyV1(
   card: {
@@ -42,11 +43,12 @@ export function councilLiveExtrasKeyV1(
     readonly studentId: number;
     readonly photo: string | null;
     readonly attendance?: unknown;
+    readonly incidents?: unknown;
     readonly components: readonly { readonly terms?: unknown }[];
   } | null,
 ): string {
   if (!card) return '';
-  const text = `${card.photo ?? ''}|${JSON.stringify(card.attendance ?? null)}|${JSON.stringify(card.components.map((item) => item.terms ?? null))}`;
+  const text = `${card.photo ?? ''}|${JSON.stringify(card.attendance ?? null)}|${JSON.stringify(card.incidents ?? null)}|${JSON.stringify(card.components.map((item) => item.terms ?? null))}`;
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index++)
     hash = Math.imul(hash ^ (text.codePointAt(index) ?? 0), 0x01000193);

@@ -138,6 +138,7 @@ const card: CouncilLiveCardV1 = {
   presence: '88,0%',
   absences: 21,
   attendance: { first: '2026-02-02', days: 'oosaj-.' },
+  incidents: [{ kind: 'Suspensão', date: '2026-08-12', days: 3, text: 'Relato sintético.' }],
 };
 
 describe('the card the phones see', () => {
@@ -165,6 +166,8 @@ describe('the card the phones see', () => {
     const light = withoutExtrasV1({ card }).card!;
     expect(light.photo).toBeNull();
     expect(light.attendance).toBeUndefined();
+    expect(light.incidents).toBeUndefined();
+    expect(extrasKeyV1({ ...card, incidents: [] })).not.toBe(extrasKeyV1(card));
     expect(light.components[0]).toEqual({ subject: 'MATEMÁTICA', mark: '35,0', below: true });
     expect(extrasKeyV1(card)).toMatch(/^3:7:[0-9a-z]+$/u);
     expect(extrasKeyV1({ ...card, attendance: null })).not.toBe(extrasKeyV1(card));
@@ -277,6 +280,25 @@ describe('the card the Centro sends to the phones', () => {
     const after = liveCardV1({ ...base, student: { ...student, components: [recovered] } });
     expect(after.components[0]).toMatchObject({ mark: '60,0' });
     expect(after.components[0]!.partial).toBeUndefined();
+  });
+
+  it('sends the disciplinary records of the student, and tells none from not read', () => {
+    const of = (incidents: CouncilLiveCardV1['incidents']) =>
+      liveCardV1({
+        ...base,
+        record: { number: 4, presence: null, absences: null, attendance: null, incidents },
+      });
+    const one = { kind: 'Advertência', date: '2026-03-10', days: null, text: 'Relato sintético.' };
+    expect(of([one]).incidents).toEqual([one]);
+    expect(of([]).incidents).toEqual([]);
+    expect(of(null).incidents).toBeNull();
+    expect(liveCardV1(base).incidents).toBeNull();
+    // Accounts too long for the room: what and when each was still goes.
+    const heavy = of(Array.from({ length: 15 }, () => ({ ...one, text: 'x'.repeat(8000) })));
+    expect(JSON.stringify(heavy).length).toBeLessThanOrEqual(80_000);
+    expect(heavy.incidents).toHaveLength(15);
+    expect(heavy.incidents![0]).toEqual({ ...one, text: null });
+    expect(councilLiveCardSchemaV1.safeParse(heavy).success).toBe(true);
   });
 
   it('leaves the assessments out of a card too heavy, and says so', () => {

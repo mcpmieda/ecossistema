@@ -6,11 +6,16 @@ import {
   type CouncilLiveCardV1,
   type CouncilLiveCommandV1,
   type CouncilLiveFailureV1,
+  type CouncilLiveIncidentV1,
   type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
+import type { StudentIncidentV1 } from '../../../../../shared/gradebook-contracts/records/student-records-v1';
 import type { RelationalCouncilStudentV3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { connectLiveV1 } from '../../../../council-live/live-line-v1';
-import { requestStudentRecordsV1 } from '../../records/student-records-read-v1';
+import {
+  requestStudentIncidentsV1,
+  requestStudentRecordsV1,
+} from '../../records/student-records-read-v1';
 import type { PerformanceResponseV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { requestRelationalPerformanceV2 } from '../../performance/relational-performance-client-v2';
 import { meetsAnnualMinimumMilliV1 } from '../../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
@@ -98,10 +103,11 @@ export function qrPathV1(link: string): { size: number; path: string } {
   return { size: modules.size + quiet * 2, path };
 }
 
-/** What the Ficha adds to a card: the student's number and the year's attendance. */
+/** What the Ficha adds to a card: the student's number, the year's attendance and the disciplinary
+ * records. */
 export type LiveRecordV1 = Pick<
   CouncilLiveCardV1,
-  'number' | 'presence' | 'absences' | 'attendance'
+  'number' | 'presence' | 'absences' | 'attendance' | 'incidents'
 >;
 const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   style: 'percent',
@@ -109,14 +115,27 @@ const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 });
 
-/** The number and attendance of each student of a class, as the Ficha reads them; empty when the
- * Ficha cannot be read (the card then goes without them). */
+/** The disciplinary records as the room takes them: "SUSPENSÃO" as "Suspensão", and the account
+ * without the signs it refuses. */
+const incidentsOfV1 = (incidents: readonly StudentIncidentV1[]): CouncilLiveIncidentV1[] =>
+  incidents.map((item) => ({
+    kind: (item.kind.charAt(0) + item.kind.slice(1).toLocaleLowerCase('pt-BR')).slice(0, 80),
+    date: item.date,
+    days: item.days,
+    text: item.description.replace(/[\0<>]/gu, ' ').trim() || null,
+  }));
+/** The number, the attendance and the disciplinary records of each student of a class, as the Ficha
+ * reads them; empty when the Ficha cannot be read (the card then goes without them). The records
+ * are a reading of their own: without them the rest still goes. */
 export async function readClassRecordsV1(
   year: number,
   classId: number,
   signal: AbortSignal,
 ): Promise<ReadonlyMap<number, LiveRecordV1>> {
-  const records = await requestStudentRecordsV1(year, classId, signal).catch(() => null);
+  const [records, incidents] = await Promise.all([
+    requestStudentRecordsV1(year, classId, signal).catch(() => null),
+    requestStudentIncidentsV1(year, classId, signal).catch(() => null),
+  ]);
   if (records?.state !== 'ready') return new Map();
   return new Map(
     records.students.map((student) => {
@@ -131,6 +150,7 @@ export async function readClassRecordsV1(
           presence,
           absences: frequency?.absences ?? null,
           attendance: frequency?.days ?? null,
+          incidents: incidents && incidentsOfV1(incidents.get(student.id) ?? []),
         },
       ];
     }),
@@ -268,15 +288,22 @@ export function liveCardV1(input: {
     presence: input.record?.presence ?? null,
     absences: input.record?.absences ?? null,
     attendance: input.record?.attendance ?? null,
+    incidents: input.record?.incidents ?? null,
   };
-  // A card too heavy for the room goes without the assessments (the trimesters stay).
+  // A card too heavy for the room goes without the assessments (the trimesters stay); still too
+  // heavy, without the accounts of the disciplinary records (what and when each was stays).
   if (JSON.stringify(card).length <= CARD_BYTES_V1) return card;
-  return {
+  const lighter: CouncilLiveCardV1 = {
     ...card,
     components: card.components.map((component) => ({
       ...component,
       terms: component.terms?.map((term) => ({ ...term, items: null })),
     })),
+  };
+  if (JSON.stringify(lighter).length <= CARD_BYTES_V1) return lighter;
+  return {
+    ...lighter,
+    incidents: lighter.incidents?.map((item) => ({ ...item, text: null })) ?? null,
   };
 }
 

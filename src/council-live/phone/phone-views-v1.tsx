@@ -312,11 +312,49 @@ export function PhoneMarkV1({
   );
 }
 
+/** One of the counts under the name; with something to open, a button with its arrow. */
+function StatV1({
+  value,
+  label,
+  low = false,
+  onOpen,
+}: {
+  readonly value: string | number | null | undefined;
+  readonly label: string;
+  readonly low?: boolean;
+  readonly onOpen?: () => void;
+}) {
+  const number = (
+    <span
+      className={`block text-lg leading-6 font-semibold tracking-tight ${low ? 'text-danger' : ''}`}
+    >
+      {value ?? '—'}
+    </span>
+  );
+  if (!onOpen)
+    return (
+      <div>
+        {number}
+        <span className="block text-[0.7rem] text-muted">{label}</span>
+      </div>
+    );
+  return (
+    <button type="button" className="ph-stats__tap" onClick={onOpen}>
+      {number}
+      <span className="ph-stats__link text-[0.7rem]">
+        {label}
+        <ChevronRight size={11} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
 /**
  * The student as the coordinator's screen shows it: the card on a pile (the student before it and
- * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the counts, and
- * the marks with the ones below the minimum first. The photo opens big, a component its
- * trimesters, the attendance the year. A pile `leaving` (another class came) only moves away.
+ * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the
+ * absences, the attendance and the disciplinary records, and the marks with the ones below the
+ * minimum first. The photo opens big, a component its trimesters, the attendance the year, the
+ * records each account. A pile `leaving` (another class came) only moves away.
  */
 export function StudentCardV1({
   deck: { card, outcome, result, before },
@@ -324,17 +362,20 @@ export function StudentCardV1({
   onPhoto,
   onSubject,
   onYear,
+  onIncidents,
 }: {
   readonly deck: DeckV1;
   readonly leaving?: boolean;
   readonly onPhoto?: () => void;
   readonly onSubject: (subject: string) => void;
   readonly onYear: () => void;
+  readonly onIncidents: () => void;
 }) {
   const status = statusOf(card, outcome);
   const below = card.components.filter((component) => component.below);
   const others = card.components.filter((component) => !component.below);
   const hasYear = Boolean(card.attendance?.days);
+  const incidents = card.incidents;
   const voters = result ? result.approve + result.reject : 0;
   const photo = (
     <Avatar className="ph-deck__photo">
@@ -401,38 +442,14 @@ export function StudentCardV1({
           ) : null}
         </div>
         <div className="ph-stats mx-4 mb-3">
-          <div>
-            <p className="m-0 text-lg leading-6 font-semibold tracking-tight">
-              {card.absences ?? '—'}
-            </p>
-            <p className="m-0 text-[0.7rem] text-muted">Faltas</p>
-          </div>
-          {hasYear ? (
-            <button type="button" className="ph-stats__tap" onClick={onYear}>
-              <span className="block text-lg leading-6 font-semibold tracking-tight">
-                {card.presence ?? '—'}
-              </span>
-              <span className="ph-stats__link text-[0.7rem]">
-                Frequência
-                <ChevronRight size={11} aria-hidden="true" />
-              </span>
-            </button>
-          ) : (
-            <div>
-              <p className="m-0 text-lg leading-6 font-semibold tracking-tight">
-                {card.presence ?? '—'}
-              </p>
-              <p className="m-0 text-[0.7rem] text-muted">Frequência</p>
-            </div>
-          )}
-          <div>
-            <p
-              className={`m-0 text-lg leading-6 font-semibold tracking-tight ${below.length ? 'text-danger' : ''}`}
-            >
-              {below.length}
-            </p>
-            <p className="m-0 text-[0.7rem] text-muted">Abaixo do mínimo</p>
-          </div>
+          <StatV1 value={card.absences} label="Faltas" />
+          <StatV1 value={card.presence} label="Frequência" onOpen={hasYear ? onYear : undefined} />
+          <StatV1
+            value={incidents?.length}
+            label="Ocorrências"
+            low={Boolean(incidents?.length)}
+            onOpen={incidents?.length ? onIncidents : undefined}
+          />
         </div>
         <div className="border-t border-separator px-4 pt-2.5 pb-4">
           {[
