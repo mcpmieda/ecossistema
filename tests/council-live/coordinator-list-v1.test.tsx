@@ -158,12 +158,8 @@ it('shows the result in the button’s place once revealed', () => {
   expect(screen.queryByRole('button', { name: 'Mostrar resultado' })).toBeNull();
   expect(screen.getByText('Aprovado')).toBeTruthy();
   expect(screen.getByText('3 a 1')).toBeTruthy();
-  // Even, with a director who votes in the room: the tie waits for the tie-break.
-  const director = person('p2', 'Diretor Teste', 'director');
-  const even = {
-    ...tally({ approve: 1, reject: 1, voted: 1, revealed: true }),
-    participants: [room.participants[0]!, director],
-  };
+  // Even, with the director in the room: the tie waits for the tie-break.
+  const even = tally({ approve: 1, reject: 1, voted: 1, revealed: true });
   rerender(<CouncilLiveBallotV1 room={even} busy={false} onReveal={() => {}} onDrop={() => {}} />);
   expect(screen.getByText('Empate')).toBeTruthy();
   expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
@@ -179,10 +175,16 @@ it('shows the result in the button’s place once revealed', () => {
   expect(screen.getByText('Desempate do diretor: Reprovar')).toBeTruthy();
 });
 
-it('awaits no tie-break from a director who does not vote', () => {
-  render(
+it('keeps the director who does not vote out of who votes, and awaits nobody without one', () => {
+  const even = tally({ approve: 1, reject: 1, revealed: true });
+  const { rerender } = render(
+    <CouncilLiveBallotV1 room={even} busy={false} onReveal={() => {}} onDrop={() => {}} />,
+  );
+  expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Quem vota' }).textContent).not.toContain('Diretor');
+  rerender(
     <CouncilLiveBallotV1
-      room={tally({ approve: 1, reject: 1, revealed: true })}
+      room={{ ...even, participants: [even.participants[0]!] }}
       busy={false}
       onReveal={() => {}}
       onDrop={() => {}}
@@ -190,7 +192,6 @@ it('awaits no tie-break from a director who does not vote', () => {
   );
   expect(screen.getByText('Empate')).toBeTruthy();
   expect(screen.queryByText('Aguardando o desempate do diretor')).toBeNull();
-  expect(screen.getByRole('list', { name: 'Quem vota' }).textContent).not.toContain('Diretor');
 });
 
 it('without a full screen, covers the page with the QR and keeps what is under it out of reach', () => {

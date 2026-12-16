@@ -595,7 +595,8 @@ export function CouncilLiveBallotV1({
   if (room.ballot !== 'open') return null;
   const { voted, voters, approve, reject, unknown } = room.tally;
   const people = room.participants.filter((person) => person.votes);
-  const director = people.some((person) => person.role === 'director');
+  // Voting or not, the director in the room breaks the tie.
+  const director = room.participants.some((person) => person.role === 'director');
   const everyone = voters > 0 && voted >= voters;
   return (
     <div className="council-live-ballot">

@@ -283,6 +283,11 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   const bia = await other('Bia Rocha', 'teacher');
   const carla = await other('Carla Dias', 'teacher');
   const davi = await other('Davi Diretor', 'director');
+  // The coordinator turns the director's vote on before starting.
+  const { participants } = await roomNow();
+  const director = participants.find((item) => item.name === 'Davi Diretor')!;
+  expect(director.votes).toBe(false);
+  await command({ operation: 'voter', participantId: director.id, votes: true });
   await command({ operation: 'start' });
   const um = cardOf(10, '6A', 1, 'ALUNO SINTETICO UM');
   await command({ operation: 'show', card: um, votable: true, counted: NONE });

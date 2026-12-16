@@ -17,8 +17,8 @@ export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
   hours: 8,
 });
 
-/** Who is in a room: who votes (everyone but who only follows) and the director, who also breaks a
- * tie. */
+/** Who is in a room: the teacher votes, the director breaks a tie and who only follows does neither;
+ * the coordinator may give the vote to anyone, or take it. */
 export const COUNCIL_LIVE_ROLES_V1 = ['teacher', 'director', 'observer'] as const;
 
 /** The room's chairs (0–21: three rows, back to front) in the order people take them, spread out,

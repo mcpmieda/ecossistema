@@ -21,7 +21,7 @@ export type SeatV1 = {
   readonly secret: string;
   readonly name: string;
   readonly role: CouncilLiveRoleV1;
-  /** The coordinator's choice of whether it votes; without it, the profile says. */
+  /** The coordinator's choice of whether it votes; without it, only a teacher does. */
   readonly votes?: boolean;
   /** Which drawn figure it is on every screen (rooms opened before it: its place in the room). */
   readonly look?: number;
@@ -108,7 +108,10 @@ export function createRoomV1(
 const keyV1 = (classId: number, studentId: number) => `${classId}:${studentId}`;
 const personV1 = (seat: { readonly name: string; readonly role: CouncilLiveRoleV1 }) =>
   `${seat.role}:${seat.name.toLocaleLowerCase('pt-BR')}`;
-const votesV1 = (seat: SeatV1) => seat.votes ?? seat.role !== 'observer';
+/** Who votes: a teacher, or whoever the coordinator turned on (the director comes in turned off). */
+const votesV1 = (seat: SeatV1) => seat.votes ?? seat.role === 'teacher';
+/** The tie-break is the director's, voting or not. */
+const breaksTieV1 = (seat: SeatV1) => seat.role === 'director';
 const lookOfV1 = (room: RoomV1, seat: SeatV1) => seat.look ?? room.seats.indexOf(seat);
 /** The first figure nobody in the room has. */
 function freeLookV1(room: RoomV1): number {
@@ -284,8 +287,8 @@ export function removeSeatV1(room: RoomV1, id: string): RoomV1 {
 }
 
 /** The coordinator says whether a seat votes, whatever profile it chose. One that stops voting
- * loses its vote and tie-break on the student shown, unless its result was shown already; the ones
- * it gave before stay, counted once it votes again. */
+ * loses its vote on the student shown, unless its result was shown already; the ones it gave before
+ * stay, counted once it votes again. A director's tie-break does not depend on it. */
 export function voterV1(room: RoomV1, id: string, votes: boolean): RoomV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat || votesV1(seat) === votes) return room;
@@ -432,9 +435,9 @@ export function voteV1(
 ): ChangeV1 {
   const seat = room.seats.find((item) => item.id === id);
   if (!seat) return 'not-found';
-  if (room.ballot !== 'open' || !onCardV1(room, vote.classId, vote.studentId) || !votesV1(seat))
+  if (room.ballot !== 'open' || !onCardV1(room, vote.classId, vote.studentId))
     return 'invalid-request';
-  if (!vote.tiebreak && room.votes.revealed) return 'invalid-request';
+  if (!vote.tiebreak && (room.votes.revealed || !votesV1(seat))) return 'invalid-request';
   if (!vote.tiebreak)
     return {
       ...room,
@@ -444,7 +447,7 @@ export function voteV1(
       }),
     };
   const counts = countsV1(room);
-  if (seat.role !== 'director' || !counts.even || !counts.revealed || room.votes.tiebreak)
+  if (!breaksTieV1(seat) || !counts.even || !counts.revealed || room.votes.tiebreak)
     return 'invalid-request';
   return { ...room, votes: { ...room.votes, tiebreak: { choice: vote.choice, by: id } } };
 }
@@ -519,11 +522,10 @@ export function seatViewV1(room: RoomV1, seat: SeatV1): CouncilLiveSeatV1 {
   const inside = room.phase === 'running';
   const counts = countsV1(room);
   const shown = inside && counts.revealed;
-  const director = room.seats.some((item) => item.role === 'director' && votesV1(item));
   let tiebreak: CouncilLiveSeatV1['tiebreak'] = null;
   if (shown && counts.even) tiebreak = counts.tiebreak;
-  if (shown && counts.even && !tiebreak && director)
-    tiebreak = seat.role === 'director' && votesV1(seat) ? 'ask' : 'wait';
+  if (shown && counts.even && !tiebreak && room.seats.some(breaksTieV1))
+    tiebreak = breaksTieV1(seat) ? 'ask' : 'wait';
   return {
     code: room.code,
     revision: room.revision,
