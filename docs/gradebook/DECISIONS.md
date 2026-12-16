@@ -2085,3 +2085,30 @@ publicação deve ser encerrada e aberta de novo.
 
 **Medido** no preview, 374 alunos em "Todas": do clique ao início do movimento, "Todos" de 0,65 s para
 0,14 s e "Um a um" de 0,58 s para 0,10 s; com uma turma, de 0,25 s para 0,12 s e de 0,19 s para 0,06 s.
+
+## BN-DEC-103 - Ocorrências do aluno no celular do professor, na votação do Conselho
+
+**Data:** 16/12/2026. **Origem:** pedido do responsável e as respostas dele a duas perguntas.
+
+**Complementa** a BN-DEC-064 (o que o celular mostra do aluno em tela).
+
+**Decisão.**
+- **No cartão do celular**, os três números sob a situação passam a ser Faltas, Frequência e
+  **Ocorrências**, com a quantidade do aluno: 0 quando não tem, "—" quando não foi possível ler. O
+  "Abaixo do mínimo" saiu dali porque o mesmo número já está no título da lista de notas, logo abaixo;
+  o cartão não cresceu.
+- **Ao tocar**, uma janela com as ocorrências, da mais nova para a mais antiga: tipo, data, dias da
+  suspensão e o relato completo (três linhas, inteiro ao tocar).
+- **Todos na sala veem**, visita inclusive, e com o relato inteiro (escolha dele, avisado de que a
+  entrada é só pelo código e de que o texto pode citar outros alunos).
+- A tela da coordenação, a Ficha e o Boletim não mostram ocorrências.
+
+**Leitura.** As ocorrências são as que o Coletor traz do Smecel (`attendance.incident_v2`), com os
+mesmos filtros do Portal (attendance 0018): só o que ainda está no Smecel e cujo vínculo com o aluno
+continua válido na Conciliação. Operação `incidents` em `POST /api/gradebook/student-records`, com a
+permissão da Ficha, lida uma vez por turma durante a votação; se falhar, o cartão vai sem ela. O
+celular não consulta o banco. Sem migration.
+
+**Contratos alterados:** `records/student-records-v1` (operação `incidents`) e `council-live-v1`
+(`card.incidents`, opcional, entre os extras enviados uma vez a cada celular; num cartão pesado demais
+saem primeiro as avaliações e depois os relatos).

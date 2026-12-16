@@ -1178,6 +1178,18 @@ describe('frequency V2 private PostgreSQL service', () => {
           )
         ).rows[0]!.n,
       );
+    // What the Conselho's phones show of the class (BN-DEC-103), by student.
+    const forConselho = async () => {
+      const read = await createStudentRecordsV1(database).incidents({
+        contractVersion: 1,
+        operation: 'incidents',
+        year: 2026,
+        classId: 101,
+      });
+      return read.state === 'incidents' ? read.students : read.state;
+    };
+    // Never collected: not known, which is not the same as none.
+    expect(await forConselho()).toBe('not-found');
     expect(await service.execute(capture([record(), suspension]), actor)).toMatchObject({
       operation: 'incident-collect',
       changed: true,
@@ -1207,6 +1219,26 @@ describe('frequency V2 private PostgreSQL service', () => {
         removed: false,
         description: 'Descrição sintética da ocorrência.',
         leave_days: null,
+      },
+    ]);
+    // Only who is in the class, each record once; the one without a student in the Centro is out.
+    expect(await forConselho()).toEqual([
+      {
+        id: 1,
+        incidents: expect.arrayContaining([
+          {
+            kind: 'ADVERTÊNCIA',
+            date: '2026-01-08',
+            days: null,
+            description: 'Descrição sintética da ocorrência.',
+          },
+          {
+            kind: 'SUSPENSÃO',
+            date: '2026-01-08',
+            days: 2,
+            description: 'Descrição sintética da ocorrência.',
+          },
+        ]),
       },
     ]);
     // The same content again (any computer, any order) is freshness only: the server decides.
@@ -1262,6 +1294,13 @@ describe('frequency V2 private PostgreSQL service', () => {
       await service.execute(capture([edited], { observedAt: '2026-01-14T12:00:00Z' }), actor),
     ).toMatchObject({ removedIncidents: 1 });
     expect((await rows()).find((r) => r.id === '9002')).toMatchObject({ removed: true });
+    // As the Smecel has it now: the text corrected, without the one taken away.
+    expect(await forConselho()).toEqual([
+      {
+        id: 1,
+        incidents: [expect.objectContaining({ description: 'Descrição sintética corrigida.' })],
+      },
+    ]);
     await service.execute(
       capture([edited, suspension], { observedAt: '2026-01-15T12:00:00Z' }),
       actor,
@@ -1298,6 +1337,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       `UPDATE gradebook.student_source_link_v1 SET review_required=true WHERE student_uid='${uid}'`,
     );
     expect((await linkHolds()).filter((row) => row.holds)).toEqual([]);
+    expect(await forConselho()).toEqual([]);
     await pg.exec(
       `UPDATE gradebook.student_source_link_v1 SET review_required=false WHERE student_uid='${uid}'`,
     );

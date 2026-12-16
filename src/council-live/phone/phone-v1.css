@@ -480,6 +480,7 @@ body {
 }
 
 .ph-stats__tap {
+  padding: 0;
   border: 0;
   border-left: 1px solid var(--separator);
   background: transparent;
@@ -493,8 +494,9 @@ body {
 }
 
 .ph-stats__link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.1rem;
   color: var(--accent);
   font-weight: 600;
@@ -821,6 +823,79 @@ b[data-partial]::after {
   right: 0.6rem;
   opacity: 0.5;
   translate: 0 -50%;
+}
+
+/* The disciplinary records: each one its kind in its colour, the day, the days of a suspension and
+   the first lines of the account, whole once tapped. */
+.ph-incidents {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-incident > button {
+  display: grid;
+  width: 100%;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--default);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ph-incident > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ph-incident__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-incident__head > b {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted) 16%, transparent);
+  color: var(--foreground);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.ph-incident__head > b[data-serious='warning'] {
+  background: color-mix(in oklab, var(--warning) 20%, transparent);
+  color: color-mix(in oklab, var(--warning) 60%, var(--foreground));
+}
+
+.ph-incident__head > b[data-serious='suspension'] {
+  background: var(--danger-soft);
+  color: var(--danger-soft-foreground);
+}
+
+.ph-incident__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ph-incident__text[data-whole] {
+  display: block;
 }
 
 .ph-term__head {

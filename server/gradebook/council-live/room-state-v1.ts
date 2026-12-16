@@ -464,8 +464,8 @@ export function endV1(room: RoomV1): RoomV1 {
   };
 }
 
-/** The student's card without what weighs (its photo, each trimester, the year day by day): for
- * who has it already (or never shows it). */
+/** The student's card without what weighs (its photo, each trimester, the year day by day, the
+ * disciplinary records): for who has it already (or never shows it). */
 export function withoutExtrasV1<T extends { readonly card: CouncilLiveCardV1 | null }>(view: T): T {
   const card = view.card;
   if (!card) return view;
@@ -475,6 +475,7 @@ export function withoutExtrasV1<T extends { readonly card: CouncilLiveCardV1 | n
       ...card,
       photo: null,
       attendance: undefined,
+      incidents: undefined,
       components: card.components.map(({ terms: _terms, ...component }) => component),
     },
   };

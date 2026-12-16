@@ -160,6 +160,41 @@ export const studentRecordsRosterResponseSchemaV1 = z.union([
 ]);
 export type StudentRecordsRosterResponseV1 = z.infer<typeof studentRecordsRosterResponseSchemaV1>;
 export type StudentRecordsRosterV1 = Extract<StudentRecordsRosterResponseV1, { state: 'roster' }>;
+/** The disciplinary records of a class's students (the Smecel's "Ocorrências"), newest first: what
+ * the Conselho's phones show. Only who has some is in it. Personal data: never in a log. */
+export const studentIncidentsRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('incidents') })
+  .strict();
+const incident = z
+  .object({
+    /** "ADVERTÊNCIA", "SUSPENSÃO", "OUTRAS": as the Smecel says it. */
+    kind: label,
+    date: z.iso.date(),
+    /** The school days of a suspension; null where the Smecel leaves it blank. */
+    days: z.number().int().min(0).max(366).nullable(),
+    description: z
+      .string()
+      .min(1)
+      .max(8000)
+      .refine((value) => !value.includes('\0')),
+  })
+  .strict();
+export type StudentIncidentV1 = z.infer<typeof incident>;
+export const studentIncidentsResponseSchemaV1 = z.union([
+  z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      state: z.literal('incidents'),
+      year,
+      classId: id,
+      students: z
+        .array(z.object({ id, incidents: z.array(incident).min(1).max(500) }).strict())
+        .max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+    })
+    .strict(),
+]);
+export type StudentIncidentsResponseV1 = z.infer<typeof studentIncidentsResponseSchemaV1>;
 export const studentRecordsResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z

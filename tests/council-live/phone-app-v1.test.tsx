@@ -394,6 +394,48 @@ it('opens a component’s trimesters, one trimester’s assessments and the year
   expect(screen.getByText('Terça, 3 de março', { exact: false })).toBeTruthy();
 });
 
+it('shows how many disciplinary records the student has, and opens each account', async () => {
+  const user = userEvent.setup();
+  const card = OPEN.card!;
+  const seatWith = (incidents: typeof card.incidents) => ({
+    status: 200,
+    body: { state: 'ready', seat: { ...OPEN, card: { ...card, incidents } } },
+  });
+  let seat = seatWith([
+    { kind: 'Suspensão', date: '2026-08-12', days: 3, text: 'Relato sintético da suspensão.' },
+    {
+      kind: 'Advertência',
+      date: '2026-03-10',
+      days: null,
+      text: 'Relato sintético da advertência.',
+    },
+  ]);
+  answers = { seat: () => seat };
+  const { unmount } = render(<PhoneAppV1 />);
+  await user.click(await screen.findByRole('button', { name: /^2\s?Ocorrências/u }));
+  expect(await screen.findByText('Ocorrências · 2')).toBeTruthy();
+  expect(screen.getByText('Suspensão: 1 · Advertência: 1')).toBeTruthy();
+  expect(screen.getByText('12/08/2026')).toBeTruthy();
+  expect(screen.getByText('3 dias')).toBeTruthy();
+  const first = screen.getByRole('button', { name: /Relato sintético da suspensão/u });
+  expect(first.getAttribute('aria-expanded')).toBe('false');
+  await user.click(first);
+  expect(first.getAttribute('aria-expanded')).toBe('true');
+  unmount();
+  // None: a zero, with nothing to open. Not read: a dash, never a zero.
+  for (const [incidents, shown] of [
+    [[], '0'],
+    [null, '—'],
+  ] as const) {
+    seat = seatWith(incidents as typeof card.incidents);
+    const page = render(<PhoneAppV1 />);
+    const label = await screen.findByText('Ocorrências');
+    expect(label.parentElement?.textContent).toBe(`${shown}Ocorrências`);
+    expect(screen.queryByRole('button', { name: /Ocorrências/u })).toBeNull();
+    page.unmount();
+  }
+});
+
 it('keeps the director’s tie-break final once given', async () => {
   const broken: CouncilLiveSeatV1 = {
     ...OPEN,

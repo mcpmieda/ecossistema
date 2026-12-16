@@ -1,10 +1,14 @@
 import {
+  studentIncidentsRequestSchemaV1,
+  studentIncidentsResponseSchemaV1,
   studentRecordsRequestSchemaV1,
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
   studentRecordsRosterRequestSchemaV1,
   studentRecordsRosterResponseSchemaV1,
   studentRecordsStampRequestSchemaV1,
+  type StudentIncidentsResponseV1,
+  type StudentIncidentV1,
   type StudentRecordsRosterResponseV1,
   type StudentRecordsStampResponseV1,
   type StudentRecordV1,
@@ -141,7 +145,7 @@ function addressV1(form: Row): string | null {
  */
 async function apartV1<T>(
   database: GradebookPostgresTransactionalPortV1,
-  part: 'profiles' | 'forms' | 'terms' | 'frequency',
+  part: 'profiles' | 'forms' | 'terms' | 'frequency' | 'incidents',
   none: T,
   read: (db: GradebookPostgresReadPortV1) => Promise<T>,
 ): Promise<T> {
@@ -368,6 +372,45 @@ async function readFrequencyV1(
   return { schoolDays: read.schoolDays, years };
 }
 
+/** The disciplinary records of who is in the class, newest first, by student; null while the
+ * collector never read the year. As the Portal shows them to the family: only what the Smecel still
+ * has and whose link to the student still holds in the Conciliação (attendance 0018). */
+async function readIncidentsV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+): Promise<ReadonlyMap<number, readonly StudentIncidentV1[]> | null> {
+  const known = await db.query<Row>(
+    'SELECT academic_year FROM attendance.incident_state_v2 WHERE academic_year=$1',
+    [year],
+  );
+  if (!known.length) return null;
+  const rows = await db.query<Row>(
+    `SELECT a.id,v.kind,v.occurred_on::text AS occurred_on,v.leave_days,v.description
+    FROM gradebook.vinculo b
+    JOIN gradebook.aluno a ON a.ano=b.ano AND a.id=b.aluno_id
+    JOIN attendance.incident_v2 i ON i.academic_year=b.ano AND i.student_uid=a.student_uid
+    JOIN attendance.incident_version_v2 v ON v.id=i.current_version_id
+    WHERE b.ano=$1 AND b.turma_id=$2 AND b.situacao IS DISTINCT FROM 6 AND i.removed_at IS NULL
+      AND gradebook.reconciliation_evidence_valid_v2(i.academic_year,i.student_uid,i.class_id,i.source_ids_json,i.observation_ids_json)
+    ORDER BY a.id,v.occurred_on DESC,i.first_seen_at DESC,v.id`,
+    [year, classId],
+  );
+  const students = new Map<number, StudentIncidentV1[]>();
+  for (const row of rows) {
+    const id = Number(row.id);
+    const incidents = students.get(id) ?? [];
+    incidents.push({
+      kind: String(row.kind),
+      date: String(row.occurred_on),
+      days: row.leave_days === null ? null : Number(row.leave_days),
+      description: String(row.description),
+    });
+    students.set(id, incidents);
+  }
+  return students;
+}
+
 type MatrixRowV1 = Extract<
   Awaited<ReturnType<typeof readRelationalPerformanceV2>>,
   { operation: 'matrix' }
@@ -545,6 +588,30 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           name: row.student.name,
           situation: situationOfV1(row),
         })),
+      });
+    },
+    /** The disciplinary records, for the Conselho's phones: apart from the sheets, which never carry
+     * them. 'not-found' while the collector never read the year, so nobody is told "none". */
+    async incidents(input: unknown): Promise<StudentIncidentsResponseV1> {
+      const parsed = studentIncidentsRequestSchemaV1.safeParse(input);
+      if (!parsed.success) return { contractVersion: 1, state: 'invalid-request' };
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return { contractVersion: 1, state: 'unavailable' };
+      const { year, classId } = parsed.data;
+      const read = await apartV1<Awaited<ReturnType<typeof readIncidentsV1>> | 'failed'>(
+        transactional,
+        'incidents',
+        'failed',
+        (db) => readIncidentsV1(db, year, classId),
+      );
+      if (read === 'failed') return { contractVersion: 1, state: 'unavailable' };
+      if (read === null) return { contractVersion: 1, state: 'not-found' };
+      return studentIncidentsResponseSchemaV1.parse({
+        contractVersion: 1,
+        state: 'incidents',
+        year,
+        classId,
+        students: [...read].map(([id, incidents]) => ({ id, incidents })),
       });
     },
     /** Only the stamp: what the screen asks before reading the classes again. */

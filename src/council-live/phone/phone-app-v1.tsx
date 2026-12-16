@@ -22,7 +22,7 @@ import {
   voteV1,
   type PhoneResultV1,
 } from './phone-api-v1';
-import { SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
+import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { CREST_V1 } from './phone-room-v1';
 import { playVoteSoundV1 } from './phone-sound-v1';
 import {
@@ -113,6 +113,7 @@ function withExtrasV1(current: CouncilLiveSeatV1, next: CouncilLiveSeatV1): Coun
       ...card,
       photo: card.photo ?? before.photo,
       attendance: card.attendance ?? before.attendance,
+      incidents: card.incidents ?? before.incidents,
       components: card.components.map((component) => ({
         ...component,
         terms:
@@ -410,6 +411,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
                 leaving
                 onSubject={noopV1}
                 onYear={noopV1}
+                onIncidents={noopV1}
               />
             ) : null}
             <StudentV1
@@ -450,6 +452,7 @@ function StudentV1({ deck }: { readonly deck: DeckV1 }) {
   const { card } = deck;
   const [subject, setSubject] = useState<string | null>(null);
   const [year, setYear] = useState(false);
+  const [incidents, setIncidents] = useState(false);
   const [photo, setPhoto] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -461,6 +464,7 @@ function StudentV1({ deck }: { readonly deck: DeckV1 }) {
         onPhoto={() => setPhoto(true)}
         onSubject={setSubject}
         onYear={() => setYear(true)}
+        onIncidents={() => setIncidents(true)}
       />
       <PhotoV1 card={card} open={photo} onClose={() => setPhoto(false)} />
       <SubjectSheetV1
@@ -468,6 +472,7 @@ function StudentV1({ deck }: { readonly deck: DeckV1 }) {
         onClose={() => setSubject(null)}
       />
       <YearSheetV1 card={card} open={year} onClose={() => setYear(false)} />
+      <IncidentsSheetV1 card={card} open={incidents} onClose={() => setIncidents(false)} />
     </>
   );
 }
