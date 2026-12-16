@@ -548,6 +548,7 @@ body {
 }
 
 .ph-marks__row {
+  position: relative;
   display: grid;
   min-height: 1.75rem;
   align-items: center;
@@ -571,20 +572,31 @@ body {
   white-space: nowrap;
 }
 
-/* Some assessment not done: the Desempenho's dot, after the last digit, never moving it. */
-b[data-partial] {
-  position: relative;
-}
-
+/* Some assessment not done: a dot on the very tip of the row's top right corner, clear of the
+   figures, as in the Boletim: a circle cut out of a box a little larger than the row. */
 b[data-partial]::after {
   content: '';
   position: absolute;
-  top: 0.15em;
-  left: calc(100% + 1px);
-  width: 0.25rem;
-  height: 0.25rem;
-  border-radius: 50%;
+  inset: -0.1em;
   background: currentColor;
+  clip-path: circle(0.15em at calc(100% - 0.26em) 0.26em);
+}
+
+/* In a sheet the mark has no box of its own: the dot stands after its last digit, with room before
+   what follows; the trimesters' marks all keep that room, so they stay in line. */
+.ph-sheet b[data-partial] {
+  position: relative;
+}
+
+.ph-sheet b[data-partial],
+.ph-term__head b {
+  margin-right: 0.2em;
+}
+
+.ph-sheet b[data-partial]::after {
+  inset: 0 -0.4em 0 auto;
+  width: 0.4em;
+  clip-path: circle(0.14em at 0.2em 0.34em);
 }
 
 .ph-marks__row[data-low] {
