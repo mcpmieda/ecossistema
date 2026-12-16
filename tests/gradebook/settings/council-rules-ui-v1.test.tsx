@@ -70,7 +70,7 @@ it('turns the previous Conselho rule on and off, and says when it could not save
   const user = userEvent.setup();
   render(<PreviousCouncilRuleV1 />);
   const rule = await screen.findByRole('switch', {
-    name: 'Aprovado no conselho anterior não pode ser aprovado pelo Conselho',
+    name: 'Aprovado no conselho anterior é reprovado se perder uma disciplina',
   });
   expect((rule as HTMLInputElement).checked).toBe(false);
   await user.click(rule);

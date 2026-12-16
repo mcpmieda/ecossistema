@@ -1178,10 +1178,9 @@ disciplina reprova". O resto continua.
   abaixo do mínimo (limite L)".
 - **Aprovado no conselho anterior** (chave por ano em Configurações → "Conselho anterior";
   marcação por aluno na guia nova Banco de notas → Cadastros, por turma, Sim/Não/vazio): com a
-  chave ligada, o aluno marcado que iria ao Conselho é **REPROVADO PELO CONSELHO ANTERIOR** (nome e
-  recuperação pendente substituídos pela BN-DEC-099), sem
-  votação. Com recuperação pendente continua EM RECUPERAÇÃO; no Conselho fica para conhecimento
-  ("Recuperação pendente") e só aceita o N/C. Com a chave desligada a marcação não faz nada.
+  chave ligada, o aluno marcado que iria ao Conselho é **REPROVADO PELO CONSELHO ANTERIOR** (nome
+  substituído pela BN-DEC-099), sem votação. Com recuperação pendente e nenhuma perdida continua EM
+  RECUPERAÇÃO e vai a voto (BN-DEC-100). Com a chave desligada a marcação não faz nada.
 - Uma regra só no núcleo (`resolveSimplifiedAnnualOutcomeV1`), lida por Desempenho, Conselho,
   Ficha, Boletim e Portal. A tabela de decisão de 15 linhas da especificação é o teste do núcleo.
 - **Portal:** "Reprovado pelo Conselho anterior", como os outros resultados do Conselho, só depois
@@ -1994,8 +1993,8 @@ EM RECUPERAÇÃO quem já tem um N/C, ou quem foi aprovado no Conselho anterior 
 8. uma ou duas perdidas: o Conselho decide (AGUARDANDO CONSELHO até o voto).
 
 - **Vão a voto** os dos itens 6 e 8, qualquer que seja o número de recuperações por lançar
-  (confirmado pelo responsável), menos o aprovado no Conselho anterior. Os itens 2 a 5 ficam para
-  conhecimento.
+  (confirmado pelo responsável); a exceção que esta decisão fazia ao aprovado no Conselho anterior
+  saiu na BN-DEC-100. Os itens 2 a 5 ficam para conhecimento.
 - **"Reprovado por não comparecimento"**, o botão da votação para quando o professor não lançou o N/C,
   não muda: apaga os votos, tira o aluno da votação nos celulares e leva ao item 3. O celular passa a
   mostrar esse nome inteiro, não só "Reprovado". O botão não aparece para quem o item 5 já reprovou.
@@ -2012,3 +2011,36 @@ EM RECUPERAÇÃO quem já tem um N/C, ou quem foi aprovado no Conselho anterior 
 
 **Prova:** o teste do núcleo percorre 6.250 combinações de resultados das disciplinas, com e sem a
 marca, e compara com a lista acima.
+
+## BN-DEC-100 - Aprovado no Conselho anterior com recuperação por lançar vai a voto
+
+**Data:** 16/12/2026. **Origem:** correção do responsável no mesmo dia: o aluno pendente "precisa ir a
+voto e estar fora de para conhecimento", também o aprovado no Conselho anterior.
+
+**Substitui**: da BN-DEC-070 e da BN-DEC-099, o aprovado no Conselho anterior com recuperação por
+lançar ficar para conhecimento. A exceção vinha da especificação de 11/12/2026 e o caso (marcado,
+pendente e sem nenhuma disciplina perdida) não tinha sido perguntado a ele.
+
+**Decisão.**
+- **Marcado, com recuperação por lançar e nenhuma disciplina perdida:** EM RECUPERAÇÃO, a deliberar,
+  com voto, "Reprovado por falta" e "Reprovado por não comparecimento", como qualquer pendente. O
+  cartão e a fila escrevem "Aprovado no conselho anterior".
+- **A nota que chega depois** do voto, ou do "Reprovado por não comparecimento" marcado pela
+  coordenação, é a que vale (confirmado por ele): perdeu a disciplina, REPROVADO APÓS RECUPERAÇÃO;
+  passou em todas, APROVADO PELA RECUPERAÇÃO.
+- **Marcado que já perdeu uma** continua reprovado na hora e para conhecimento. As outras
+  recuperações continuam entrando; o motivo segue "por causa do conselho anterior" mesmo que ele
+  passe do limite de disciplinas (o item 5 da BN-DEC-099 vem antes do 4; o resultado é o mesmo).
+- **Desempenho:** na lista do ano, uma bolinha amarela no canto superior esquerdo do resultado de quem
+  foi reprovado por causa do Conselho anterior; na janela do aluno e na do componente, o chip amarelo
+  "Conselho anterior" ao lado do resultado, também no pendente (confirmado por ele).
+- A bolinha do resultado parcial (BN-DEC-097) fica na ponta superior direita do quadrinho da nota, em
+  qualquer largura, e não mais colada ao número (pedido dele no mesmo dia).
+- **Configurações:** a chave passa a dizer "Aprovado no conselho anterior é reprovado se perder uma
+  disciplina".
+- O cartão e a pilha do Conselho não guardam a cor do voto mostrado de quem uma nota reprovou depois.
+
+**Contrato alterado:** `council/relational-council-v3` ganha `eligibility.previousCouncil`, só com
+`recovery-pending`. Uma tela do Conselho aberta antes da publicação precisa ser recarregada. Em
+`performance/relational-performance-v2`, `councilBlock: 'previous-council'` com `state: 'recovery'`
+não impede mais o voto (`councilEligibility: 'not-applicable'`). Sem migration.

@@ -99,20 +99,18 @@ export function GradeValue({
       <span
         data-level={cell.level}
         data-pending={pending || undefined}
-        className={`performance-grade font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
+        className={`performance-grade relative font-semibold tabular-nums ${prominent ? 'text-4xl tracking-tight' : 'text-sm leading-4'}`}
       >
-        <span className="relative">
-          {text}
-          {partialMarker ? (
-            // A dot right after the last digit, raised: it never moves the number.
-            <span
-              className="absolute left-full top-0 size-1 rounded-full bg-current"
-              title="Resultado parcial"
-            >
-              <span className="sr-only">Resultado parcial</span>
-            </span>
-          ) : null}
-        </span>
+        {text}
+        {partialMarker ? (
+          // A dot on the chip's top right corner, however wide it is: it never moves the number.
+          <span
+            className="absolute right-[0.1875rem] top-px size-1 rounded-full bg-current"
+            title="Resultado parcial"
+          >
+            <span className="sr-only">Resultado parcial</span>
+          </span>
+        ) : null}
       </span>
       {footer}
     </span>

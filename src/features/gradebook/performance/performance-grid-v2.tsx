@@ -36,6 +36,8 @@ interface PerformanceGridRowV2 {
   /** The year's result in words ("APROVADO DIRETO"), when the grid is of the whole year: it takes
    * the place of the enrolment status in the student's chip. */
   readonly annual?: string | null;
+  /** Failed because the previous year's Conselho had approved them: a dot on the chip says so. */
+  readonly previousCouncil?: boolean;
 }
 const STATUS_TONE: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
   1: 'special',
@@ -57,7 +59,7 @@ const SITUATION_WIDTH = 120;
 const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
 /** The colour of a year's result: each way of passing its own, yellow for recovery pending (no
- * other chip is yellow), magenta for waiting for the Conselho, red for failing, grey for the year
+ * other result is yellow), magenta for waiting for the Conselho, red for failing, grey for the year
  * still under way. A result that is none of these keeps the enrolment status' colour. */
 function annualTone(annual: string): string | null {
   if (annual === 'APROVADO PELA RECUPERAÇÃO') return 'approved-recovery';
@@ -81,6 +83,18 @@ export function YearResultChipV2({ result }: Readonly<{ result: string | null }>
       className={`performance-status-chip performance-status-chip--${annualTone(result) ?? 'regular'} performance-result-chip`}
     >
       <Chip.Label className="whitespace-nowrap">{label}</Chip.Label>
+    </Chip>
+  );
+}
+/** Beside the year's result: the previous year's Conselho had approved the student. */
+export function PreviousCouncilChipV2() {
+  return (
+    <Chip
+      size="sm"
+      variant="soft"
+      className="performance-status-chip performance-status-chip--recovery performance-result-chip"
+    >
+      <Chip.Label className="whitespace-nowrap">Conselho anterior</Chip.Label>
     </Chip>
   );
 }
@@ -176,7 +190,10 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               <Chip
                 size="sm"
                 variant="soft"
-                aria-label={chip.label}
+                aria-label={
+                  row.previousCouncil ? `${chip.label} por causa do conselho anterior` : chip.label
+                }
+                data-previous-council={row.previousCouncil || undefined}
                 className={`performance-status-chip performance-status-chip--${chip.tone}`}
               >
                 <Chip.Label className="whitespace-nowrap">{chip.label}</Chip.Label>

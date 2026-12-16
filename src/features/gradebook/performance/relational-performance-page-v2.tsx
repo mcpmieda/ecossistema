@@ -21,7 +21,7 @@ import {
 } from './performance-analytics-workspace-v6';
 import { PerformanceStudentDetailV2 } from './performance-student-detail-v2';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
-import { PerformanceResultMatrixV2, yearResultV2 } from './performance-result-matrix-v2';
+import { PerformanceResultMatrixV2 } from './performance-result-matrix-v2';
 import { PerformanceGridBarV2, PerformanceGridYearV2 } from './performance-grid-v2';
 import { PerformanceAnalysisPanelV3 } from './performance-analysis-panel-v3';
 import {
@@ -493,14 +493,13 @@ function DetailPlaceholderV2({
 
 type DetailStepV2 = { studentId: number; offerId?: number; term?: 1 | 2 | 3 };
 
-/** The result of the year of the student whose component is open, from the class' grades read. */
-function yearResultOfV2(
+/** The line of the student whose component is open, from the class' grades read. */
+function yearRowOfV2(
   matrix: { rows: readonly PerformanceRowV2[] } | null | undefined,
   detail: { operation: string; student?: { id: number } },
 ) {
   const id = detail.operation === 'cell-detail' ? detail.student?.id : undefined;
-  const row = id === undefined ? undefined : matrix?.rows.find((item) => item.student.id === id);
-  return row ? yearResultV2('annual', row) : null;
+  return matrix?.rows.find((item) => item.student.id === id) ?? null;
 }
 
 /** What "Voltar" says: back to the year notes, to the previous detail, to the indicator list it
@@ -1082,7 +1081,7 @@ export function RelationalPerformancePageV2({
                 detail={detail}
                 focusPeriod={focusTerm ?? state.filters.period}
                 openComponent={open}
-                yearResult={yearResultOfV2(state.matrix, detail)}
+                yearRow={yearRowOfV2(state.matrix, detail)}
                 onYear={
                   detail.operation === 'cell-detail' ? () => openYear(detail.student.id) : undefined
                 }

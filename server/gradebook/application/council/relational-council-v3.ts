@@ -121,6 +121,7 @@ type CouncilCaseV3 = {
   readonly failedComponentCount: number;
   readonly regiment?: { readonly count: number; readonly limit: number };
   readonly aboveLimit?: { readonly count: number; readonly limit: number };
+  readonly previousCouncil?: true;
 };
 function eligibility(
   annual: {
@@ -145,8 +146,7 @@ function eligibility(
     code = 'definitions-unavailable';
   else if (annual.councilEligibility === 'eligible') code = 'eligible';
   else if (annual.state === 'in-progress') code = 'in-progress';
-  else if (annual.state === 'recovery' && annual.councilEligibility !== 'not-eligible')
-    code = 'recovery-pending';
+  else if (annual.state === 'recovery') code = 'recovery-pending';
   else if (projections.some((item) => classified(item, 'failed-repeat'))) code = 'failed-repeat';
   else if (projections.some((item) => classified(item, 'failed-no-show'))) code = 'failed-no-show';
   else if (annual.councilBlock === 'above-limit') code = 'above-limit';
@@ -158,6 +158,8 @@ function eligibility(
       failedComponentCount,
       aboveLimit: { count: failedComponentCount, limit: limits.council },
     };
+  if (code === 'recovery-pending' && annual?.councilBlock === 'previous-council')
+    return { eligible: false, code, failedComponentCount, previousCouncil: true };
   if (code !== 'failed-repeat')
     return { eligible: code === 'eligible', code, failedComponentCount };
   const { count } = resolveSimplifiedRegimentV1(

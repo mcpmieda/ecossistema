@@ -6,11 +6,12 @@ import type {
   PerformanceCellV2,
   PerformancePeriodV2,
   PerformanceReadyV2,
+  PerformanceRowV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import { GradeValue, gradeText } from './performance-display-v2';
-import { YearResultChipV2 } from './performance-grid-v2';
-import { yearResultV2 } from './performance-result-matrix-v2';
+import { PreviousCouncilChipV2, YearResultChipV2 } from './performance-grid-v2';
+import { previousCouncilV2, yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 type TermV2 = 1 | 2 | 3;
@@ -155,17 +156,28 @@ function StudentYearV2({
   );
 }
 
+/** The student's result of the year and, beside it, whether the previous Conselho approved them. */
+function YearOutcomeV2({ row }: Readonly<{ row: PerformanceRowV2 | null }>) {
+  if (row === null) return null;
+  return (
+    <>
+      <YearResultChipV2 result={yearResultV2('annual', row)} />
+      {previousCouncilV2(row) ? <PreviousCouncilChipV2 /> : null}
+    </>
+  );
+}
+
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
   openComponent,
-  yearResult = null,
+  yearRow = null,
   onYear,
 }: {
   readonly detail: Detail;
-  /** The student's result of the year, for the breakdown of one component (the whole student's
-   * detail has it in its own row). */
-  readonly yearResult?: string | null;
+  /** The student's line in the class' grades, for the result of the year in the breakdown of one
+   * component (the whole student's detail has its own). */
+  readonly yearRow?: PerformanceRowV2 | null;
   /** The whole year of the student, from the breakdown of one component. */
   readonly onYear?: () => void;
   readonly focusPeriod: PerformancePeriodV2;
@@ -235,13 +247,7 @@ export function PerformanceStudentDetailV2({
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
-              <YearResultChipV2
-                result={
-                  detail.operation === 'student-detail'
-                    ? yearResultV2('annual', detail.row)
-                    : yearResult
-                }
-              />
+              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
               {student.status === null ? null : (
                 <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
               )}

@@ -51,11 +51,12 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
 - a lista de turmas traz sempre a contagem de cada turma: aprovados, reprovados
   (pelo Conselho ou por falta) e pendentes entre os alunos a deliberar, e os
   alunos para conhecimento; só fica sem ela a turma que não pôde ser lida;
-- aprovado no conselho anterior (BN-DEC-070/099): com a chave do ano ligada, o
-  aluno marcado nos Cadastros nunca vai a voto e fica para conhecimento
-  (`previous-council`). Com uma disciplina perdida é REPROVADO APÓS RECUPERAÇÃO,
-  mesmo com outra recuperação em branco; sem nenhuma perdida e com recuperação em
-  branco continua EM RECUPERAÇÃO e só aceita o N/C;
+- aprovado no conselho anterior (BN-DEC-070/099/100): com a chave do ano ligada, o
+  aluno marcado nos Cadastros com uma disciplina perdida é REPROVADO APÓS
+  RECUPERAÇÃO, mesmo com outra recuperação em branco, e fica para conhecimento
+  (`previous-council`). Sem nenhuma perdida e com recuperação em branco continua
+  EM RECUPERAÇÃO e vai a voto como os demais (`recovery-pending`, com
+  `previousCouncil`, que escreve "Aprovado no conselho anterior" sob o selo);
 - a rota exige autenticação server-side e a área `desempenho` do Centro
   (`authorizeGradebookRuntimeV1(session, ['desempenho'])`; ADMINISTRADOR tem
   todas as áreas), sempre com `Cache-Control: no-store`.

@@ -44,6 +44,15 @@ export const yearResultV2 = (
     ? (row.formalCouncilDecision?.label ?? calculatedAnnualLabelV2(row.calculatedAnnual))
     : null;
 
+type YearRowV2 = Pick<PerformanceMatrixV2['rows'][number], 'calculatedAnnual'>;
+/** Approved by the previous year's Conselho: failed at the first component lost, or with a recovery
+ * still to come and none lost yet. */
+export const previousCouncilV2 = (row: YearRowV2): boolean =>
+  row.calculatedAnnual?.councilBlock === 'previous-council';
+/** The first of the two: already failed for it. */
+export const failedByPreviousCouncilV2 = (row: YearRowV2): boolean =>
+  row.calculatedAnnual?.state === 'final' && previousCouncilV2(row);
+
 export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2({
   value,
   open,
@@ -105,6 +114,7 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
         values: row.cells.map((cell) => <GradeValue key={cell.offerId} cell={cell} mark />),
         below: row.cells.map((cell) => cell.level === 'below'),
         annual: yearResultV2(value.period, row),
+        previousCouncil: value.period === 'annual' && failedByPreviousCouncilV2(row),
       })),
     [rows, value.period],
   );

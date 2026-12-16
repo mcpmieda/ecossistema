@@ -89,4 +89,22 @@ describe('Conselho pile of cards', () => {
     await draw(0, new Map([[2, 'approved']]));
     expect(behind()).toEqual(['after:rejected']);
   });
+
+  it('drops the colour once a grade that arrived fails the student, no longer voted on', async () => {
+    const eligibility = {
+      eligible: false,
+      code: 'previous-council',
+      failedComponentCount: 1,
+    } as const;
+    queue = [{ ...student(1), eligibility }, { ...student(2), eligibility }, student(3)];
+    await draw(
+      0,
+      new Map([
+        [1, 'approved'],
+        [2, 'approved'],
+      ]),
+    );
+    expect(host.querySelector('.council-card')?.hasAttribute('data-outcome')).toBe(false);
+    expect(behind()).toEqual(['after:white']);
+  });
 });

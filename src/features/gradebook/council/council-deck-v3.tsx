@@ -12,7 +12,6 @@ import {
 import { Meter, Modal, Skeleton } from '@heroui/react';
 import { Check, Clock3, X } from 'lucide-react';
 import {
-  relationalCouncilBlankRecoveryV3,
   relationalCouncilInformedV3,
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
@@ -261,7 +260,7 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     return { situation, tone, reason: null, queue: null };
   }
   const notice = noticeV3(student);
-  const { regiment, aboveLimit } = student.eligibility;
+  const { regiment, aboveLimit, previousCouncil } = student.eligibility;
   // The regimento says how far the year went: its recoveries against the year's limit.
   if (notice && regiment)
     return { ...notice, reason: `${regiment.count} recuperações (limite ${regiment.limit})` };
@@ -270,15 +269,10 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     const reason = `${aboveLimit.count} disciplinas abaixo do mínimo (limite ${aboveLimit.limit})`;
     return { ...notice, reason };
   }
-  // Approved by the previous Council with only blank recoveries: it may still pass them.
-  if (
-    notice &&
-    student.eligibility.code === 'previous-council' &&
-    relationalCouncilBlankRecoveryV3(student)
-  )
+  // The vote knows who the previous Council approved: the first component lost fails the year.
+  if (notice && previousCouncil)
     return {
-      situation: 'Recuperação pendente',
-      tone: 'warning',
+      ...notice,
       reason: 'Aprovado no conselho anterior',
       queue: 'Aprovado no conselho anterior',
     };
@@ -700,6 +694,8 @@ type PileDataV3 = {
 /** What the room shows of a student: the card on top's own state first, then what the room has
  * revealed of it in this meeting, which counts before the Conselho has it recorded. */
 function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
+  // A grade that arrived after the result was shown may have failed the student: no longer voted on.
+  if (relationalCouncilInformedV3(student)) return undefined;
   const own = student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined;
   if (own !== undefined) return own;
   // Only until the record has it: a record that says otherwise (a write refused or given up, a
