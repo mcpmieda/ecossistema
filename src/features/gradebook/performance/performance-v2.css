@@ -496,6 +496,8 @@
 }
 
 .performance-grid__row {
+  --performance-situation: var(--success);
+
   height: 2.375rem;
 }
 
@@ -544,10 +546,6 @@
   box-shadow:
     0 0 0 1.5px var(--surface),
     0 0 0 3.5px var(--performance-situation);
-}
-
-.performance-grid__row {
-  --performance-situation: var(--success);
 }
 
 .performance-grid__row:is(
