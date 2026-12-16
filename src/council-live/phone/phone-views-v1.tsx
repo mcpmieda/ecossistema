@@ -151,7 +151,7 @@ export function WaitV1({
             <Spinner color="accent" />
           </span>
           <Card.Header>
-            <Card.Title>Aguardando o primeiro aluno</Card.Title>
+            <Card.Title>Aguardando o início da reunião</Card.Title>
             <Card.Description>
               A votação aparece aqui quando a coordenação começar.
             </Card.Description>
@@ -624,12 +624,15 @@ export function TiebreakV1({ asked }: { readonly asked: boolean }) {
   );
 }
 
-/** A student shown without a vote open for them. */
-export function IdleV1() {
+/** A student shown without a vote open for them: only for information, with why, or not voted on
+ * now. */
+export function IdleV1({ notice }: { readonly notice: string | undefined }) {
   return (
     <Card className="items-center py-4 text-center">
-      <Card.Title className="text-base font-semibold">Sem votação para este aluno</Card.Title>
-      <Card.Description>Aguarde o próximo aluno.</Card.Description>
+      <Card.Title className="text-base font-semibold">
+        {notice ? 'Para conhecimento' : 'Sem votação para este aluno'}
+      </Card.Title>
+      <Card.Description>{notice ?? 'Aguarde o próximo aluno.'}</Card.Description>
     </Card>
   );
 }

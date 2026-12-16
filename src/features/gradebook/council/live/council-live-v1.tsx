@@ -580,14 +580,17 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
 
 /** The vote for the student on screen: how many voted and who (each of the Centro's votes as
  * "Desconhecido", with its × for one given by mistake), and the result, shown to every screen at
- * once when the coordinator asks for it. */
+ * once when the coordinator asks for it. `idle`: the student is not voted on, and only the place
+ * is kept. */
 export function CouncilLiveBallotV1({
   room,
+  idle,
   busy,
   onReveal,
   onDrop,
 }: Readonly<{
   room: CouncilLiveRoomV1;
+  idle?: boolean;
   busy: boolean;
   onReveal: () => void;
   onDrop: (n: number) => void;
@@ -599,52 +602,52 @@ export function CouncilLiveBallotV1({
   const director = room.participants.some((person) => person.role === 'director');
   const everyone = voters > 0 && voted >= voters;
   return (
-    <div className="council-live-ballot">
+    <div className="council-live-ballot" inert={idle || undefined}>
       <div className="council-live-ballot__progress">
         <output aria-live="polite">
           {voted} de {voters} {voters === 1 ? 'votou' : 'votaram'}
         </output>
         <meter min={0} max={Math.max(voters, 1)} value={voted} aria-hidden="true" />
-        {people.length || unknown.length ? (
-          <ul className="council-live-ballot__people" aria-label="Quem vota">
-            {people.map((person) => (
-              <li key={person.id}>
-                <Chip
-                  size="sm"
-                  variant={person.voted ? 'soft' : 'secondary'}
-                  color={person.voted ? 'success' : 'default'}
-                >
-                  <PersonFaceV1 look={person.look} className="council-live-ballot__face" />
-                  <Chip.Label>
-                    {person.name}
-                    <span className="sr-only">
-                      {person.voted ? ', já votou' : ', ainda não votou'}
-                    </span>
-                  </Chip.Label>
-                  {person.voted ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
-                </Chip>
-              </li>
-            ))}
-            {unknown.map((vote) => (
-              <li key={`u${vote.n}`}>
-                <Chip size="sm" variant="soft" color="success">
-                  <UnknownFaceV1 />
-                  <Chip.Label>Desconhecido</Chip.Label>
-                  <button
-                    type="button"
-                    className="council-live-ballot__drop"
-                    aria-label="Apagar este voto de Desconhecido"
-                    disabled={busy}
-                    onClick={() => onDrop(vote.n)}
-                  >
-                    <X size={13} strokeWidth={3} aria-hidden="true" />
-                  </button>
-                </Chip>
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
+      {people.length || unknown.length ? (
+        <ul className="council-live-ballot__people" aria-label="Quem vota">
+          {people.map((person) => (
+            <li key={person.id}>
+              <Chip
+                size="sm"
+                variant={person.voted ? 'soft' : 'secondary'}
+                color={person.voted ? 'success' : 'default'}
+              >
+                <PersonFaceV1 look={person.look} className="council-live-ballot__face" />
+                <Chip.Label>
+                  {person.name}
+                  <span className="sr-only">
+                    {person.voted ? ', já votou' : ', ainda não votou'}
+                  </span>
+                </Chip.Label>
+                {person.voted ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
+              </Chip>
+            </li>
+          ))}
+          {unknown.map((vote) => (
+            <li key={`u${vote.n}`}>
+              <Chip size="sm" variant="soft" color="success">
+                <UnknownFaceV1 />
+                <Chip.Label>Desconhecido</Chip.Label>
+                <button
+                  type="button"
+                  className="council-live-ballot__drop"
+                  aria-label="Apagar este voto de Desconhecido"
+                  disabled={busy}
+                  onClick={() => onDrop(vote.n)}
+                >
+                  <X size={13} strokeWidth={3} aria-hidden="true" />
+                </button>
+              </Chip>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <OutcomeV1
         room={room}
         director={director}

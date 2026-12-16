@@ -264,6 +264,7 @@ export function liveCardV1(input: {
   readonly classId: number;
   readonly classLabel: string;
   readonly situation: string;
+  readonly notice?: string;
   readonly record: LiveRecordV1 | undefined;
   readonly photo: string | null;
   readonly detail?: ReadonlyMap<number, TermDetailsV1>;
@@ -277,6 +278,7 @@ export function liveCardV1(input: {
     name: student.name.slice(0, 200),
     number: input.record?.number ?? null,
     situation: input.situation.slice(0, 120),
+    notice: input.notice,
     photo: input.photo,
     components: student.components.slice(0, COUNCIL_LIVE_LIMITS_V1.components).map((component) => ({
       subject: component.subject.slice(0, 80),

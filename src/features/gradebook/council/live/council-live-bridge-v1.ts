@@ -75,6 +75,7 @@ export function useLiveCouncilBridgeV1({
   student,
   queue,
   situation,
+  notice,
   votable,
   votes,
   onVote,
@@ -86,6 +87,8 @@ export function useLiveCouncilBridgeV1({
   /** The class's students in the queue's order, for reading ahead. */
   queue: readonly RelationalCouncilStudentV3[];
   situation: string;
+  /** Why the student is shown only for information; none for one the Conselho votes on. */
+  notice?: string;
   /** The Conselho can decide on the student now by votes. */
   votable: boolean;
   /** The counts the Conselho has recorded for the student. */
@@ -417,7 +420,7 @@ export function useLiveCouncilBridgeV1({
   // Only a screen that leads sends its student (see `leads` in use-council-live-v1.ts).
   const key =
     running && live.leads && student && classId && year
-      ? `${year}:${classId}:${student.id}:${situation}:${votable}:${studentDataV1(student)}`
+      ? `${year}:${classId}:${student.id}:${situation}:${notice}:${votable}:${studentDataV1(student)}`
       : null;
   useEffect(() => {
     if (!key || !student || !workspace) return;
@@ -450,6 +453,7 @@ export function useLiveCouncilBridgeV1({
           classId: workspace.classGroup.id,
           classLabel: workspace.classGroup.name,
           situation,
+          notice,
           record,
           photo,
           detail,

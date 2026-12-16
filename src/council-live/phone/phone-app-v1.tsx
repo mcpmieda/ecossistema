@@ -56,6 +56,12 @@ const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
   full: 'A sala está cheia',
   ended: 'Esta reunião já terminou',
 };
+/** Why the room did not take this phone in. */
+function joinErrorV1(result: Exclude<PhoneResultV1, { state: 'ready' }>) {
+  if (result.state === 'director-taken')
+    return `${result.director ?? 'Alguém'} já entrou como diretor na reunião.`;
+  return JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.';
+}
 
 /** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
  * kept), so the next meeting has it ready. */
@@ -435,8 +441,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
 }
 
 const WORDS_V1 = { approved: 'Aprovado', rejected: 'Reprovado' } as const;
-/** What a screen reader hears of the vote: the decision, or the tie (never each vote). */
+/** What a screen reader hears of the vote: the decision, the tie (never each vote) or why there is
+ * none. */
 function statusOfV1(seat: CouncilLiveSeatV1) {
+  if (seat.card?.notice) return `Para conhecimento: ${seat.card.notice}`;
   if (seat.tiebreak === 'ask') return 'Empate: escolha o desempate';
   if (seat.tiebreak === 'wait') return 'Empate: aguardando o desempate do diretor';
   if (!seat.result) return '';
@@ -538,7 +546,7 @@ function EntryV1({
       return onSeat(result.seat);
     }
     if (result.state === 'not-found' || result.state === 'ended') setAskCode(true);
-    setError(JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.');
+    setError(joinErrorV1(result));
   };
 
   return (
@@ -617,7 +625,10 @@ function EntryV1({
                     className="sr-only"
                     value={each}
                     checked={on}
-                    onChange={() => setRole(each)}
+                    onChange={() => {
+                      setRole(each);
+                      setError(null);
+                    }}
                   />
                   <span className="ph-role__icon" aria-hidden="true">
                     <Icon size={18} />
@@ -737,7 +748,7 @@ function BallotV1({
   if (seat.ballot === 'idle')
     return (
       <footer className="ph-ballot" ref={measureSheetV1}>
-        <IdleV1 />
+        <IdleV1 notice={seat.card?.notice} />
       </footer>
     );
   const given = givenV1(seat);

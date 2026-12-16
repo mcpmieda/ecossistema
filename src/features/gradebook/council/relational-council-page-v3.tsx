@@ -29,7 +29,13 @@ import {
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { outcomeV3, queueKindV3, situationV3, StudentDeckV3 } from './council-deck-v3';
+import {
+  noticeSentenceV3,
+  outcomeV3,
+  queueKindV3,
+  situationV3,
+  StudentDeckV3,
+} from './council-deck-v3';
 import { CouncilLiveBallotV1, CouncilMeetingV1 } from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
@@ -206,8 +212,8 @@ function liveVotableV3(room: CouncilLiveRoomV1 | null, student: RelationalCounci
 type RoomTallyV3 = CouncilLiveRoomV1['tally'];
 const NO_VOTES_V3 = { approve: 0, reject: 0 };
 
-/** The room while it has not taken the student on screen yet: the same vote, with nobody having
- * voted, so the block under the card keeps its place until the room answers. */
+/** The room while it has not taken the student on screen (yet, or one it does not vote on): the
+ * same vote, with nobody having voted, so the block under the card keeps its place. */
 const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
   ...room,
   ballot: 'open',
@@ -279,7 +285,8 @@ function CouncilVoteV3({
   const reasons = REASONS_V3.filter(([reason]) =>
     reason === 'absence' ? deliberated : blankRecovery,
   );
-  if (!reasons.length) return null;
+  // Nothing to record: only the place.
+  if (!reasons.length) return <div className="council-vote" />;
   const revealed = tally?.revealed === true;
   // Before the result only the Centro's own votes; nobody sees the totals until it is shown.
   const own = (choice: 'approve' | 'reject') =>
@@ -813,9 +820,10 @@ function CouncilStudentV3({
         onSelect={onChoose}
       >
         {/* While the room takes the student, the same block with nobody having voted yet. */}
-        {running && liveVotableV3(room, selected) ? (
+        {running ? (
           <CouncilLiveBallotV1
             room={tally ? room : waitingRoomV3(room)}
+            idle={!liveVotableV3(room, selected)}
             busy={live.busy || !tally}
             onReveal={tally ? ballot.reveal : () => undefined}
             onDrop={(n) => ballot.dropUnknown(selected.id, n)}
@@ -921,6 +929,7 @@ export function RelationalCouncilPageV3() {
     student: selected,
     queue,
     situation: selected ? situationV3(selected).situation : '',
+    notice: selected ? noticeSentenceV3(selected) : undefined,
     votable: liveVotableV3(room, selected),
     votes: selected?.votes ?? NO_VOTES_V3,
     onVote: state.vote,

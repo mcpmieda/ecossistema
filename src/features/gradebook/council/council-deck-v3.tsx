@@ -88,8 +88,8 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
 const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
 const TERM_NAMES_V3 = ['1º trimestre', '2º trimestre', '3º trimestre'] as const;
 
-/** A mark's cell opens its component: a shortcut for the mouse; the keyboard opens it from the
- * component's name. */
+/** A mark's cell opens its trimester, or the component's year from the final mark: a shortcut for
+ * the mouse; the keyboard opens the year from the component's name. */
 function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
   return onOpen ? (
     <button
@@ -143,21 +143,24 @@ function ReportCellV3({
   );
 }
 
+/** What a press on the report card opens: a component's year, or one of its trimesters (0 to 2). */
+type OpenedV3 = { readonly offerId: number; readonly term: number | undefined };
+
 /** The student's year as the school's report card lays it out: a column for each component, a
  * row for each term's mark and REC, and the year's total. The column of a component the student
- * did not pass, or whose recovery is still to come, is tinted. A component's name or any of its
- * marks opens its trimesters. */
+ * did not pass, or whose recovery is still to come, is tinted. A component's name or its final
+ * mark opens its year; a mark or REC of a trimester, that trimester alone. */
 function StudentReportV3({
   student,
   onOpen,
 }: {
   readonly student: RelationalCouncilStudentV3;
-  readonly onOpen?: (offerId: number) => void;
+  readonly onOpen?: (opened: OpenedV3) => void;
 }) {
   const failed = (component: CouncilComponentV3) =>
     FAILED_RESULTS_V3.has(component.result) || undefined;
-  const open = (component: CouncilComponentV3) =>
-    onOpen ? () => onOpen(component.offerId) : undefined;
+  const open = (component: CouncilComponentV3, term?: number) =>
+    onOpen ? () => onOpen({ offerId: component.offerId, term }) : undefined;
   return (
     <div className="council-report__scroll">
       <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
@@ -185,7 +188,7 @@ function StudentReportV3({
                     type="button"
                     className="council-report__open"
                     aria-label={`Avaliações de ${component.subject}`}
-                    onClick={() => onOpen(component.offerId)}
+                    onClick={open(component)}
                   />
                 ) : null}
               </th>
@@ -204,7 +207,7 @@ function StudentReportV3({
                   key={component.offerId}
                   grade={component.terms[term]!}
                   failed={failed(component)}
-                  onOpen={open(component)}
+                  onOpen={open(component, term)}
                 />
               ))}
             </tr>
@@ -215,7 +218,7 @@ function StudentReportV3({
                   key={component.offerId}
                   grade={component.termRecoveries[term]!}
                   failed={failed(component)}
-                  onOpen={open(component)}
+                  onOpen={open(component, term)}
                 />
               ))}
             </tr>
@@ -279,6 +282,21 @@ export function situationV3(student: RelationalCouncilStudentV3): {
       queue: 'Aprovado no conselho anterior',
     };
   return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+}
+
+/** Why a student is shown only for information, in a sentence for the phones; none for one the
+ * Conselho votes on. */
+export function noticeSentenceV3(student: RelationalCouncilStudentV3): string | undefined {
+  const { code, regiment, aboveLimit, failedComponentCount: lost } = student.eligibility;
+  if (code === 'failed-no-show') return 'O aluno não compareceu à recuperação e foi reprovado.';
+  // Reaching the regimento's limit already fails; the limit of components is failed past it.
+  if (regiment)
+    return `Aluno com ${regiment.count} recuperações, sendo que ${regiment.limit} já reprovam pelo regimento.`;
+  if (aboveLimit)
+    return `Aluno com ${aboveLimit.count} disciplinas abaixo do mínimo, sendo que o limite é ${aboveLimit.limit}.`;
+  if (code === 'previous-council')
+    return `Aprovado no conselho anterior, o aluno perdeu ${lost} ${lost === 1 ? 'disciplina' : 'disciplinas'} e foi reprovado.`;
+  return undefined;
 }
 
 type OutcomeV3 = 'approved' | 'rejected';
@@ -418,16 +436,19 @@ function TermDetailV3({
   );
 }
 
-/** A component of the student's year in full: each trimester with its assessments. The marks
- * are the card's; the assessments come with the same reading the phones get. */
+/** A component of the student's year in full, each trimester with its assessments, or only the
+ * trimester asked for (`only`). The marks are the card's; the assessments come with the same
+ * reading the phones get. */
 function ComponentDetailV3({
   student,
   component,
+  only,
   detail,
   onClose,
 }: {
   readonly student: RelationalCouncilStudentV3;
   readonly component: CouncilComponentV3;
+  readonly only: number | undefined;
   readonly detail: StudentDetailV3 | null | undefined;
   readonly onClose: () => void;
 }) {
@@ -444,28 +465,36 @@ function ComponentDetailV3({
           <Modal.Header className="pr-12">
             <Modal.Heading>{component.subject}</Modal.Heading>
             <p className="m-0 text-sm text-muted">
-              {student.name} · Nota final{' '}
-              <b
-                className={`tabular-nums ${total.level === 'below' ? 'text-danger' : 'text-foreground'}`}
-              >
-                {reportMarkV3(total) || '—'}
-              </b>
+              {student.name}
+              {only === undefined ? (
+                <>
+                  {' '}
+                  · Nota final{' '}
+                  <b
+                    className={`tabular-nums ${total.level === 'below' ? 'text-danger' : 'text-foreground'}`}
+                  >
+                    {reportMarkV3(total) || '—'}
+                  </b>
+                </>
+              ) : null}
             </p>
           </Modal.Header>
           <Modal.Body className="grid gap-3">
             {state === 'failed' ? (
               <p className="m-0 text-sm text-danger">Não foi possível carregar as avaliações.</p>
             ) : null}
-            {TERM_NAMES_V3.map((name, index) => (
-              <TermDetailV3
-                key={name}
-                name={name}
-                grade={component.terms[index]!}
-                recovery={component.termRecoveries[index]!}
-                term={terms?.find((term) => term.term === index + 1)}
-                state={state}
-              />
-            ))}
+            {TERM_NAMES_V3.map((name, index) =>
+              only === undefined || only === index ? (
+                <TermDetailV3
+                  key={name}
+                  name={name}
+                  grade={component.terms[index]!}
+                  recovery={component.termRecoveries[index]!}
+                  term={terms?.find((term) => term.term === index + 1)}
+                  state={state}
+                />
+              ) : null,
+            )}
           </Modal.Body>
         </Modal.Dialog>
       </Modal.Container>
@@ -553,9 +582,9 @@ function StudentCardV3({
     photoSubject.success ? photoSubject.data : undefined,
   );
   const [zoom, setZoom] = useState(false);
-  const [opened, setOpened] = useState<number | null>(null);
+  const [opened, setOpened] = useState<OpenedV3 | null>(null);
   const detail = useStudentDetailV3(year, classId, student, opened !== null);
-  const component = student.components.find((each) => each.offerId === opened);
+  const component = student.components.find((each) => each.offerId === opened?.offerId);
   return (
     <>
       <header className="council-card__header">
@@ -605,6 +634,7 @@ function StudentCardV3({
         <ComponentDetailV3
           student={student}
           component={component}
+          only={opened?.term}
           detail={detail}
           onClose={() => setOpened(null)}
         />

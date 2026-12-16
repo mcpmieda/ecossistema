@@ -81,7 +81,7 @@ const CLEARED_KEPT_V1 = 20;
 const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, unknown: [] };
 const unknownOfV1 = (votes: BallotV1) => votes.unknown ?? [];
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
-export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'ended';
+export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'director-taken' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
 
 export function createRoomV1(
@@ -112,6 +112,8 @@ const personV1 = (seat: { readonly name: string; readonly role: CouncilLiveRoleV
 const votesV1 = (seat: SeatV1) => seat.votes ?? seat.role === 'teacher';
 /** The tie-break is the director's, voting or not. */
 const breaksTieV1 = (seat: SeatV1) => seat.role === 'director';
+/** The room's director: one at a time. */
+export const directorV1 = (room: RoomV1) => room.seats.find(breaksTieV1);
 const lookOfV1 = (room: RoomV1, seat: SeatV1) => seat.look ?? room.seats.indexOf(seat);
 /** The first figure nobody in the room has. */
 function freeLookV1(room: RoomV1): number {
@@ -180,7 +182,8 @@ function countsV1(room: RoomV1) {
 
 /** A new seat; the same person who left (same name and role) gets their seat id back, and with it
  * their votes. The coordinator's choice of whether that person votes goes with them: the one kept
- * when they left, or the one of their phone still in the room. */
+ * when they left, or the one of their phone still in the room. A second director waits for the
+ * first to leave (or to be taken out), whatever the name. */
 export function joinRoomV1(
   room: RoomV1,
   person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
@@ -188,6 +191,7 @@ export function joinRoomV1(
 ): ChangeV1 {
   if (room.phase === 'ended') return 'ended';
   if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
+  if (person.role === 'director' && directorV1(room)) return 'director-taken';
   const name = person.name.replace(/\s+/gu, ' ');
   const key = personV1({ name, role: person.role });
   const { [key]: back, ...departed } = room.departed;

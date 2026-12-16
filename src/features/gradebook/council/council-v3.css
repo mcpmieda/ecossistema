@@ -132,6 +132,16 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
    the student or above it. */
 .council-page {
   container-type: inline-size;
+  /* The height in sight under the section tabs (and a gap), and the site's foot line after the
+     page. shortcut: measure them if the tabs or the foot change. */
+  --council-room: calc(100dvh - 3.75rem);
+  --council-foot: 4.85rem;
+}
+
+/* In full screen the page itself is the screen, but its edges. */
+.council-page:fullscreen {
+  --council-room: calc(100dvh - 2.5rem);
+  --council-foot: 0rem;
 }
 
 /* The classes, the counts with the queue, and the student, in this order on a narrow page. */
@@ -304,10 +314,10 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 /* The stage: the card of the student, with the dots of the queue under it, straight on the page. */
 .council-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 1rem;
-  /* No room above: the card starts level with the column at the right. */
-  padding: 0 0.75rem 1.1rem;
+  padding: 0 0.75rem;
   /* The piles coming in and leaving sideways stay inside the student's column: no sideways
      scroll of the page, nothing over the column at the right. Up and down nothing is cut. */
   overflow-x: clip;
@@ -899,13 +909,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
   /* The column at the right stays in sight, as tall as the screen: the classes and the counts
      at the top and, under them, the queue going down inside it, so the page never has to. It
-     holds at the page's top edge, so at rest its top is on one line with the student's.
-     shortcut: 3.75rem stands for the section tabs above it and a gap under it; measure them if
-     the tabs change. */
+     holds at the page's top edge. */
   .council-layout > .council-side {
     position: sticky;
     top: 0;
-    max-height: calc(100dvh - 3.75rem);
+    max-height: var(--council-room);
     grid-column: 2;
     grid-row: 1;
     /* The classes, the counts, the meeting (when there is one) and the queue, which takes what is
@@ -925,10 +933,25 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
     min-height: 8rem;
   }
 
-  /* In full screen the page itself is the screen: the column takes all of it but its edges. */
-  .council-page:fullscreen .council-layout > .council-side {
-    top: 0;
-    max-height: calc(100dvh - 2.5rem);
+  /* The student and the vote in the middle of the height in sight. */
+  .council-layout__student {
+    display: grid;
+    min-height: calc(var(--council-room) - var(--council-foot));
+    align-content: center;
+  }
+
+  /* All of it in sight, with nobody scrolling: on a screen shorter than the card with its vote
+     (45rem, with two rows of people) everything is drawn smaller, the same for every student.
+     Below three quarters it could not be read: only then the page scrolls. */
+  .council-stage {
+    zoom: clamp(0.75, var(--council-room) / 45rem, 1);
+  }
+
+  /* As tall with the reasons alone, or with nothing to record: from one student to the next
+     nothing changes place. */
+  .council-vote {
+    min-height: 5.525rem;
+    align-content: end;
   }
 
   /* Over the queue the strip stands up: the counts two by two, each number over its label beside
@@ -1039,6 +1062,14 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
   .council-board__cards > * {
     scroll-snap-align: start;
+  }
+
+  .council-stage {
+    padding-bottom: 1.1rem;
+  }
+
+  .council-vote:empty {
+    display: none;
   }
 }
 

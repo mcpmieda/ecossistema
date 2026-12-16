@@ -120,6 +120,8 @@ export const councilLiveCardSchemaV1 = z
     number: z.number().int().min(1).max(32767).nullable(),
     /** The year's result in words, as the Conselho shows it. */
     situation: label(120),
+    /** Why the student is shown only for information; absent for one the Conselho votes on. */
+    notice: label(160).optional(),
     /** A small photo (data:image/jpeg;base64,…), or none. */
     photo: z
       .string()
@@ -351,5 +353,12 @@ export const councilLiveVoteSchemaV1 = z
   })
   .strict();
 
+/** `director-taken`: a director is in the room already; the answer brings that person's name. */
 export type CouncilLiveFailureV1 =
-  'invalid-request' | 'not-found' | 'not-authorized' | 'full' | 'ended' | 'unavailable';
+  | 'invalid-request'
+  | 'not-found'
+  | 'not-authorized'
+  | 'full'
+  | 'director-taken'
+  | 'ended'
+  | 'unavailable';

@@ -221,18 +221,30 @@
   font-size: 0.75rem;
 }
 
-/* The vote on the phones, under the card: how many voted and who at the left, the result at the
-   right; the same columns as the counts under it (.council-vote__counts), one under the other on
-   a phone. */
+/* The vote on the phones, under the card: how many voted at the left, the result at the right and
+   who votes under both; the same columns as the counts under it (.council-vote__counts), one under
+   the other on a phone. */
 .council-live-ballot {
   display: grid;
   width: 100%;
   max-width: 48rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  /* Never more than two: the row of people under them spans both. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(13rem, 50% - 0.3rem)), 1fr));
   align-items: center;
   gap: 0.6rem;
   margin-top: 1.1rem;
   padding: 0 1.25rem;
+}
+
+/* A student without a vote: its place stays, so the card does not move from one to the next. */
+.council-live-ballot[inert] {
+  visibility: hidden;
+}
+
+@container (width < 52rem) {
+  .council-live-ballot[inert] {
+    display: none;
+  }
 }
 
 .council-live-ballot + .council-vote {
@@ -259,6 +271,8 @@
 /* Who votes, the ones who voted marked: who is still missing shows at a glance. */
 .council-live-ballot__people {
   display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
   flex-wrap: wrap;
   gap: 0.3rem;
   margin: 0;

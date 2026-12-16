@@ -10,6 +10,7 @@ import {
 import {
   clearV1,
   createRoomV1,
+  directorV1,
   endV1,
   dropUnknownVoteV1,
   joinRoomV1,
@@ -80,6 +81,7 @@ const FAILURE_STATUS_V1: Record<RoomFailureV1, number> = {
   'invalid-request': 409,
   'not-found': 404,
   full: 409,
+  'director-taken': 409,
   ended: 410,
 };
 const failed = (failure: RoomFailureV1) => json({ state: failure }, FAILURE_STATUS_V1[failure]);
@@ -263,6 +265,8 @@ export class CouncilRoomHostV1 {
     if (!parsed.success) return failed('invalid-request');
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
     const change = joinRoomV1(room, parsed.data, ids);
+    if (change === 'director-taken')
+      return json({ state: change, director: directorV1(room)?.name }, FAILURE_STATUS_V1[change]);
     // Present before the room is sent to the coordinator.
     if (typeof change !== 'string') this.heard.set(change.seats.at(-1)!.id, Date.now());
     return this.apply(change, (next) => {

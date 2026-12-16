@@ -13,13 +13,18 @@ import type {
 /** What a request gave: the seat, the server's refusal, or no answer at all (no network). */
 export type PhoneResultV1 =
   | { readonly state: 'ready'; readonly seat: CouncilLiveSeatV1 }
-  | { readonly state: CouncilLiveFailureV1 | 'offline' };
+  | {
+      readonly state: CouncilLiveFailureV1 | 'offline';
+      /** With `director-taken`: who is in the room as the director. */
+      readonly director?: string;
+    };
 
 const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
   'invalid-request',
   'not-found',
   'not-authorized',
   'full',
+  'director-taken',
   'ended',
   'unavailable',
 ]);
@@ -53,9 +58,10 @@ function readAnswerV1(data: unknown): PhoneResultV1 {
   const answer = data as LooseV1;
   if (answer?.state === 'ready')
     return isSeatV1(answer.seat) ? { state: 'ready', seat: answer.seat } : { state: 'unavailable' };
-  return typeof answer?.state === 'string' && FAILURES_V1.has(answer.state)
-    ? { state: answer.state as CouncilLiveFailureV1 }
-    : { state: 'unavailable' };
+  if (typeof answer?.state !== 'string' || !FAILURES_V1.has(answer.state))
+    return { state: 'unavailable' };
+  const state = answer.state as CouncilLiveFailureV1;
+  return typeof answer.director === 'string' ? { state, director: answer.director } : { state };
 }
 
 /** A request that hangs (a phone between networks) gives up instead of waiting for minutes: the
