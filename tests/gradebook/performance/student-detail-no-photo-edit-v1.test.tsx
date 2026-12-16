@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Drawer } from '@heroui/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
@@ -86,5 +86,61 @@ it("says beside the result who the previous year's Conselho approved", () => {
   expect(chip()).not.toBeNull();
   rerender(panel({ detail, focusPeriod: 2 }));
   expect(chip()).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+/** The fixture's breakdown with every trimester on screen. */
+const breakdown = (options: Parameters<typeof parallelFixture848>[0]) => {
+  const { detail } = parallelFixture848(options);
+  return {
+    ...detail,
+    terms: detail.terms.map((term) => ({
+      ...term,
+      hasGrades: true,
+    })) as unknown as typeof detail.terms,
+  };
+};
+const quietPhotos = () =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+
+it('runs the line round the trimester asked for, and round none in the whole year', async () => {
+  quietPhotos();
+  const detail = breakdown({});
+  const { rerender } = render(panel({ detail, focusPeriod: 2 }));
+  const traced = () =>
+    [...document.querySelectorAll('.reading-trace')].map((line) =>
+      line.closest('section')?.getAttribute('aria-label'),
+    );
+  expect(traced()).toEqual(['2º trimestre']);
+  const phase = () => document.querySelector('.reading-trace')?.getAttribute('data-phase');
+  await waitFor(() => expect(phase()).toBe('run'));
+  await waitFor(() => expect(phase()).toBe('idle'), { timeout: 4000 });
+  rerender(panel({ detail, focusPeriod: 3 }));
+  expect(traced()).toEqual(['3º trimestre']);
+  rerender(panel({ detail, focusPeriod: 'annual' }));
+  expect(traced()).toEqual([]);
+  vi.unstubAllGlobals();
+});
+
+it("shows each assessment's mark in its colour, against the minimum in proportion to its own maximum", () => {
+  quietPhotos();
+  // Out of 6,75 (60% is 4,05), 6,75 and 16,5 (60% is 9,9).
+  const detail = breakdown({ av1: 4050, av2: 4049, qualitative: 0 });
+  const { rerender } = render(panel({ detail, focusPeriod: 2 }));
+  const marks = () =>
+    [
+      ...screen
+        .getByRole('region', { name: '2º trimestre' })
+        .querySelectorAll<HTMLElement>('.performance-detail-marks .performance-grade'),
+    ].map((mark) => `${mark.dataset.level}:${mark.textContent}`);
+  expect(marks()).toEqual(['at-or-above:4,05', 'below:4,049 (abaixo do mínimo)']);
+  expect(screen.getByText('Tirou zero')).not.toBeNull();
+  // A special student's marks all read at the minimum (BN-DEC-095).
+  const special = { ...detail, student: { ...detail.student, status: 1 as const } };
+  rerender(panel({ detail: special, focusPeriod: 2 }));
+  expect(marks()).toEqual(['at-or-above:4,05', 'at-or-above:4,049']);
   vi.unstubAllGlobals();
 });

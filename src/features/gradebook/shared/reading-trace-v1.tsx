@@ -39,7 +39,8 @@ function useTraceBoxV1(svg: RefObject<SVGSVGElement | null>) {
 /** Data on its way: a line drawing the card's border from its top left corner round, as far as
  * what has arrived (`share`, from 0 to 1; null creeps on); once all of it is in, the line closes
  * and fades. It lies on the card's edge and moves nothing. The card is its parent: positioned,
- * with its corner (border-radius) and `overflow: hidden` (Boletim e ficha, the year's summary). */
+ * with its corner (border-radius) (Boletim e ficha, the year's summary, and the trimester the
+ * Desempenho's panel opens on). */
 export function ReadingTraceV1({
   active,
   share,

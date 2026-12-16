@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Button, Drawer, Table } from '@heroui/react';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
@@ -9,6 +9,9 @@ import type {
   PerformanceRowV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
+import { specialStudentV1 } from '../../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
+import { resolveStudentMarkPresentationV1 } from '../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
+import { ReadingTraceV1 } from '../shared/reading-trace-v1';
 import { GradeValue, gradeText } from './performance-display-v2';
 import { PreviousCouncilChipV2, YearResultChipV2 } from './performance-grid-v2';
 import { previousCouncilV2, yearResultV2 } from './performance-result-matrix-v2';
@@ -167,6 +170,61 @@ function YearOutcomeV2({ row }: Readonly<{ row: PerformanceRowV2 | null }>) {
   );
 }
 
+/** How long the line runs round the trimester asked for before it closes and fades. */
+const TERM_TRACE_MS_V2 = 900;
+/** The trimester asked for, pointed out as the panel opens on it: the line of the Boletim e ficha
+ * once round its border (`card`), from when the panel stops sliding in. */
+function TermTraceV2({ card }: Readonly<{ card: RefObject<HTMLElement | null> }>) {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    let left = Number.NaN;
+    const settle = () => {
+      const now = card.current?.getBoundingClientRect().left ?? Number.NaN;
+      if (now === left && now < window.innerWidth) {
+        setActive(true);
+        timer = window.setTimeout(() => setActive(false), TERM_TRACE_MS_V2);
+        return;
+      }
+      left = now;
+      frame = window.requestAnimationFrame(settle);
+    };
+    let frame = window.requestAnimationFrame(settle);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [card]);
+  return <ReadingTraceV1 active={active} share={null} />;
+}
+
+/** An assessment's mark in the chip of the grades' table: blue from the year's minimum up, in
+ * proportion to its own maximum, red below it. */
+function AssessmentMarkV2({
+  instrument,
+  detail,
+}: Readonly<{
+  instrument: Extract<Detail, { operation: 'cell-detail' }>['terms'][number]['instruments'][number];
+  detail: Extract<Detail, { operation: 'cell-detail' }>;
+}>) {
+  const { notDone, valueMilli, maximumMilli } = instrument;
+  if (notDone || valueMilli === 0)
+    return <GranularStatusV1 notDone={notDone} zero={valueMilli === 0} />;
+  if (valueMilli === null || !maximumMilli) return gradeText(valueMilli);
+  const meets = resolveStudentMarkPresentationV1({
+    valueMilli,
+    maximumMilli,
+    minimumApprovalMilli: detail.context.minimumApprovalMilli,
+    special: specialStudentV1(detail.student.status),
+  });
+  return (
+    <span className="performance-grade" data-level={meets ? 'at-or-above' : 'below'}>
+      {gradeText(valueMilli)}
+      {meets ? null : <span className="sr-only"> (abaixo do mínimo)</span>}
+    </span>
+  );
+}
+
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
@@ -278,8 +336,14 @@ export function PerformanceStudentDetailV2({
                   ref={(element) => {
                     if (term.term === focusPeriod) focusedTerm.current = element;
                   }}
-                  className="rounded-xl border border-separator p-4"
+                  className="relative rounded-xl border border-separator p-4"
                 >
+                  {term.term === focusPeriod ? (
+                    <TermTraceV2
+                      key={`${student.id}:${offerId}:${focusPeriod}`}
+                      card={focusedTerm}
+                    />
+                  ) : null}
                   <div className="mb-4 flex items-center justify-between gap-4">
                     <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
                     <div className="flex items-center gap-3">
@@ -287,7 +351,7 @@ export function PerformanceStudentDetailV2({
                       <GradeValue cell={term.regular} prominent />
                     </div>
                   </div>
-                  <Table>
+                  <Table className="performance-detail-marks">
                     <Table.Content aria-label={`Avaliações do ${term.term}º trimestre`}>
                       <Table.Header>
                         <Table.Column id="activity" isRowHeader>
@@ -300,15 +364,8 @@ export function PerformanceStudentDetailV2({
                         {instruments.map((instrument) => (
                           <Table.Row key={instrument.slot} id={instrument.slot}>
                             <Table.Cell>{instrument.label}</Table.Cell>
-                            <Table.Cell className="font-medium tabular-nums">
-                              {instrument.notDone || instrument.valueMilli === 0 ? (
-                                <GranularStatusV1
-                                  notDone={instrument.notDone}
-                                  zero={instrument.valueMilli === 0}
-                                />
-                              ) : (
-                                gradeText(instrument.valueMilli)
-                              )}
+                            <Table.Cell className="font-semibold tabular-nums">
+                              <AssessmentMarkV2 instrument={instrument} detail={detail} />
                             </Table.Cell>
                             <Table.Cell className="tabular-nums text-muted">
                               {gradeText(instrument.maximumMilli)}
