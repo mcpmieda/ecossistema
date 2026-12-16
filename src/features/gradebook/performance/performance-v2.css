@@ -601,7 +601,13 @@
 
 /* A mark of the matrix, filled in its level's colour as the Conselho's table fills it (the
    student's grades by trimester and a trimester's recovery too). */
-:is(.performance-grid, .performance-detail-table, .performance-detail-recovery) .performance-grade {
+:is(
+    .performance-grid,
+    .performance-detail-table,
+    .performance-detail-recovery,
+    .performance-detail-marks
+  )
+  .performance-grade {
   display: inline-block;
   min-width: 2.35rem;
   padding: 0.12rem 0.1rem;
@@ -610,21 +616,42 @@
   line-height: 1.2;
 }
 
-:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+:is(
+    .performance-grid,
+    .performance-detail-table,
+    .performance-detail-recovery,
+    .performance-detail-marks
+  )
   .performance-grade[data-level='at-or-above'] {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
 }
 
-:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+:is(
+    .performance-grid,
+    .performance-detail-table,
+    .performance-detail-recovery,
+    .performance-detail-marks
+  )
   .performance-grade[data-level='below'] {
   background: color-mix(in oklab, var(--danger) 15%, transparent);
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* An assessment's own mark, with up to three decimals: every chip as wide as the longest. */
+.performance-detail-marks .performance-grade {
+  min-width: 2.9rem;
+  text-align: center;
+}
+
 /* A recovery still to come: an empty chip as strong a yellow as "Em recuperação" looks with its
    letters. */
-:is(.performance-grid, .performance-detail-table, .performance-detail-recovery)
+:is(
+    .performance-grid,
+    .performance-detail-table,
+    .performance-detail-recovery,
+    .performance-detail-marks
+  )
   .performance-grade[data-pending] {
   background: color-mix(in oklab, var(--warning) var(--performance-pending-tint, 22%), transparent);
 }

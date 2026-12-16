@@ -2044,3 +2044,18 @@ pendente e sem nenhuma disciplina perdida) não tinha sido perguntado a ele.
 `recovery-pending`. Uma tela do Conselho aberta antes da publicação precisa ser recarregada. Em
 `performance/relational-performance-v2`, `councilBlock: 'previous-council'` com `state: 'recovery'`
 não impede mais o voto (`councilEligibility: 'not-applicable'`). Sem migration.
+
+## BN-DEC-101 - Detalhe da nota: trimestre clicado em destaque e notas na cor do mínimo
+
+**Data:** 16/12/2026. **Origem:** pedido do responsável, visto no preview e aprovado com a velocidade
+apresentada.
+
+**Decisão.** Desempenho → Notas, na aba lateral que abre ao clicar em uma nota:
+- a linha de carregamento do Boletim e ficha (`ReadingTraceV1`) dá uma volta na borda do trimestre
+  clicado, em cerca de 1,3 s, e some. Começa quando a aba termina de entrar; sem trimestre escolhido
+  (nota do ano), não aparece. Com "reduzir movimento", a borda acende e apaga, sem desenho;
+- cada avaliação mostra a nota no quadrinho da tabela principal: azul no mínimo ou acima, vermelho
+  abaixo, com o mínimo do ano em proporção ao máximo da própria avaliação, como no Conselho. Aluno
+  especial, sempre azul (BN-DEC-095). "Tirou zero" e "Não fez" não mudam.
+
+Sem mudança de contrato nem de cálculo.
