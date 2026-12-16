@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsRosterV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
 import {
@@ -75,6 +76,7 @@ const YEAR_GROUPS_V1: readonly YearGroupV1[] = [
     title: 'Em aberto',
     items: [
       { label: 'Em recuperação', matches: isV1('EM RECUPERAÇÃO'), always: true },
+      { label: 'Aguardando Conselho', matches: isV1(AWAITING_COUNCIL_V2), always: true },
       { label: 'Em curso', matches: isV1('EM CURSO'), always: true },
     ],
   },

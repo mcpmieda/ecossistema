@@ -11,6 +11,7 @@ import {
   type CouncilComponentV3,
   type CouncilGradeV3,
 } from '../council/council-marks-v3';
+import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentSheetV1 } from './student-records-read-v1';
 import type { ReportCardNoticeSizeV1 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
@@ -106,6 +107,9 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
   const { student, classGroup, year, regime } = sheet;
   const { components } = student;
   const { upTo } = options;
+  // The family reads here what the Portal tells it: in recovery until the Conselho decides.
+  const situation =
+    student.situation === AWAITING_COUNCIL_V2 ? 'EM RECUPERAÇÃO' : student.situation;
   const minimumMilli = regime.reduce((sum, term) => sum + term.minimumMilli, 0);
   // Once the last term has marks the row gives the year's result; until then, what is missing.
   const final =
@@ -142,9 +146,9 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
           ) : (
             <ReportQrV1 value={qr ?? SAMPLE_QR_V1} />
           )}
-          <p className="report-card__situation" data-tone={toneV1(student.situation)}>
+          <p className="report-card__situation" data-tone={toneV1(situation)}>
             <small>Situação</small>
-            <strong>{student.situation}</strong>
+            <strong>{situation}</strong>
           </p>
         </div>
 

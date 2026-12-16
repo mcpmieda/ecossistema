@@ -1371,7 +1371,11 @@ describe('student records (Ficha)', () => {
       [2, 2],
       [3, 3],
     ]);
-    const [, approved, transferred] = response.students;
+    const [waiting, approved, transferred] = response.students;
+    // Before the Conselho with no decision: waiting for it, not the enrolment's "EM CURSO".
+    const council = (await readWorkspace(10)).students.find((item) => item.id === waiting!.id);
+    expect(council).toMatchObject({ eligibility: { code: 'eligible' }, decision: null });
+    expect(waiting!.situation).toBe('AGUARDANDO CONSELHO');
     expect(approved).toMatchObject({
       situation: 'APROVADO DIRETO',
       // No attendance in this database: the sheet's attendance stays blank.

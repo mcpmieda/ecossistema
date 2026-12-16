@@ -176,6 +176,14 @@ const row = z
   })
   .strict();
 export type PerformanceRowV2 = z.infer<typeof row>;
+/** The year of a student with every recovery recorded whom only the Conselho's vote decides. */
+export const AWAITING_COUNCIL_V2 = 'AGUARDANDO CONSELHO';
+/** The calculated year in words. The calculation gives a student the Conselho decides no result;
+ * every screen and document takes the words for it from here (BN-DEC-098). */
+export const calculatedAnnualLabelV2 = (
+  annual: Pick<NonNullable<PerformanceRowV2['calculatedAnnual']>, 'state' | 'label'> | null,
+): string | null =>
+  annual?.state === 'council-eligible' ? AWAITING_COUNCIL_V2 : (annual?.label ?? null);
 export type PerformanceOfferV2 = z.infer<typeof offer>;
 const count = z.number().int().min(0).max(100_000);
 const statistics = z

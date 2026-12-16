@@ -28,6 +28,7 @@ import {
   ToggleButtonGroup,
 } from '@heroui/react';
 import { Printer, X } from 'lucide-react';
+import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { reportCardQrResultV1 } from '../../../../shared/student-portal-contracts/report-card-qr-v1';
 import {
@@ -66,6 +67,7 @@ const FAILURE_V1: Record<StudentRecordsFailureV1, string> = {
 const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Em curso', ['EM CURSO']],
   ['Em recuperação', ['EM RECUPERAÇÃO']],
+  ['Aguardando conselho', [AWAITING_COUNCIL_V2]],
   ['Aprovado direto', ['APROVADO DIRETO']],
   ['Aprovado pela recuperação', ['APROVADO PELA RECUPERAÇÃO']],
   ['Aprovado pelo conselho', ['APROVADO PELO CONSELHO']],

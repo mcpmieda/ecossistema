@@ -242,6 +242,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
   expect(chips.map((item) => item.textContent)).toEqual([
     'Em curso0',
     'Em recuperação0',
+    'Aguardando conselho0',
     'Aprovado direto1',
     'Aprovado pela recuperação0',
     'Aprovado pelo conselho0',
@@ -744,6 +745,22 @@ it('reads, with every report card on screen, only the classes whose cards come n
   ).toBeTruthy();
   expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
 }, 30_000);
+
+it('tells the family in the Boletim what the Portal does while the Conselho has not voted', async () => {
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '10');
+  const waiting = {
+    ...RECORDS,
+    students: [student(1, 'ALUNO SINTETICO UM', 'AGUARDANDO CONSELHO', 57000)],
+  };
+  vi.stubGlobal('fetch', serverV1({ sheets: [waiting] }));
+  page();
+  // The Ficha and the list are the school's: they say who the Conselho still has to vote on.
+  const sheet = await screen.findByRole('article', { name: /ALUNO SINTETICO UM/ });
+  expect(sheet.querySelector('.record-seal strong')?.textContent).toBe('Aguardando conselho');
+  fireEvent.click(screen.getByRole('tab', { name: 'Boletim' }));
+  const card = await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO UM' });
+  expect(card.querySelector('.report-card__situation strong')?.textContent).toBe('EM RECUPERAÇÃO');
+});
 
 it('opens on the class chosen before, read together with the classes', async () => {
   window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '11');

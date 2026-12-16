@@ -476,8 +476,8 @@ function QueueColumnV3({
   );
 }
 
-/** The queue, one group under the other: who is still to be discussed, who already has a
- * decision and who is there only for the Conselho to take notice of. */
+/** The queue, one group under the other: first who is there only for the Conselho to take notice
+ * of, then who is still to be discussed and who already has a decision. */
 function CouncilBoardV3({
   pending,
   decided,
@@ -494,6 +494,15 @@ function CouncilBoardV3({
 }>) {
   return (
     <fieldset className="council-board" aria-label="Fila do Conselho" aria-busy={column.loading}>
+      {informed.length ? (
+        <QueueColumnV3
+          kind="informed"
+          title="Para conhecimento"
+          dot="bg-muted"
+          students={informed}
+          {...column}
+        />
+      ) : null}
       {pending.length + decided.length ? (
         <QueueColumnV3
           kind="pending"
@@ -519,21 +528,12 @@ function CouncilBoardV3({
           {...column}
         />
       ) : null}
-      {informed.length ? (
-        <QueueColumnV3
-          kind="informed"
-          title="Para conhecimento"
-          dot="bg-muted"
-          students={informed}
-          {...column}
-        />
-      ) : null}
     </fieldset>
   );
 }
 
-/** The queue of a class: who is still to be discussed, who already has a decision, and who is
- * there only for the Conselho to take notice of. It keeps, for the class on screen, the groups it
+/** The queue of a class: who is there only for the Conselho to take notice of, who is still to be
+ * discussed and who already has a decision. It keeps, for the class on screen, the groups it
  * had when the class was read: a student just decided stays where it is, in its colour, and goes
  * to its group when the class is read again (a reload, or another class chosen). A class shown at
  * once from what was kept takes its groups from its reading of now, when it arrives (`opened`). */
@@ -557,7 +557,7 @@ function useCouncilQueueV3(workspace: RelationalCouncilWorkspaceV3 | null, opene
   const pending = students.filter((student) => kindOf(student) === 'pending');
   const decided = students.filter((student) => kindOf(student) === 'decided');
   const informed = students.filter((student) => kindOf(student) === 'informed');
-  return { pending, decided, informed, queue: [...pending, ...decided, ...informed] };
+  return { pending, decided, informed, queue: [...informed, ...pending, ...decided] };
 }
 
 /** The width of the queue's scrollbar, for the CSS to keep the students at the card's edge. */

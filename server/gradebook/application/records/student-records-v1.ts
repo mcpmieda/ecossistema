@@ -12,6 +12,7 @@ import {
   type StudentRecordsResponseV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import type { PerformanceProjectionV2 } from '../results/relational-performance-facts-v2';
+import { calculatedAnnualLabelV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
 import { councilComponentsV3 } from '../council/relational-council-v3';
 import {
@@ -376,7 +377,7 @@ type MatrixRowV1 = Extract<
  * else the enrolment. */
 const situationOfV1 = (row: MatrixRowV1): string =>
   row.formalCouncilDecision?.label ??
-  row.calculatedAnnual?.label ??
+  calculatedAnnualLabelV2(row.calculatedAnnual) ??
   row.student.statusLabel.toUpperCase();
 
 const classGroupV1 = (base: Row) => ({

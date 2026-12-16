@@ -17,7 +17,10 @@ import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
-import type { PerformanceRowV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import {
+  AWAITING_COUNCIL_V2,
+  type PerformanceRowV2,
+} from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 
 interface PerformanceGridColumnV2 {
   readonly key: string;
@@ -54,14 +57,15 @@ const SITUATION_WIDTH = 120;
 const byName = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
 /** The colour of a year's result: each way of passing its own, yellow for recovery pending (no
- * other chip is yellow), red for failing, grey for the year still under way. A result that is
- * none of these keeps the enrolment status' colour. */
+ * other chip is yellow), magenta for waiting for the Conselho, red for failing, grey for the year
+ * still under way. A result that is none of these keeps the enrolment status' colour. */
 function annualTone(annual: string): string | null {
   if (annual === 'APROVADO PELA RECUPERAÇÃO') return 'approved-recovery';
   if (annual === 'APROVADO PELO CONSELHO') return 'approved-council';
   if (annual.startsWith('APROVADO')) return 'regular';
   if (annual.startsWith('REPROVADO')) return 'withdrawn';
   if (annual === 'EM RECUPERAÇÃO') return 'recovery';
+  if (annual === AWAITING_COUNCIL_V2) return 'council';
   return annual === 'EM CURSO' ? 'deceased' : null;
 }
 /** A student's result of the year in its chip, with the colours of the grid's: none while the

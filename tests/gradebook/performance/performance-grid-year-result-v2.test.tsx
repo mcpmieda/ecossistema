@@ -38,6 +38,11 @@ it("shows the year's result in the student's chip, and the status where there is
           annual: 'REPROVADO APÓS RECUPERAÇÃO',
         },
         { student: student(6, 'ALUNO SINTETICO SEIS'), values: [], annual: 'EM RECUPERAÇÃO' },
+        {
+          student: student(7, 'ALUNO SINTETICO SETE'),
+          values: [],
+          annual: 'AGUARDANDO CONSELHO',
+        },
         // A result that is the status itself keeps the status' colour.
         { student: student(4, 'ALUNO SINTETICO QUATRO', 4), values: [], annual: 'TRANSFERIDO' },
         { student: student(5, 'ALUNO SINTETICO CINCO'), values: [], annual: null },
@@ -53,6 +58,7 @@ it("shows the year's result in the student's chip, and the status where there is
   expect(tone('Reprovado após recuperação')).toEqual(['performance-status-chip--withdrawn']);
   // Recovery pending: the one yellow chip.
   expect(tone('Em recuperação')).toEqual(['performance-status-chip--recovery']);
+  expect(tone('Aguardando conselho')).toEqual(['performance-status-chip--council']);
   expect(tone('Transferido')).toEqual(['performance-status-chip--transferred']);
   expect(tone('Em curso')).toEqual(['performance-status-chip--regular']);
   // The line takes the colour only where the situation says something: not for "Em curso".
@@ -84,6 +90,17 @@ it('gives the result only for the whole year, the Conselho decision before the c
   expect(
     yearResultV2('annual', { formalCouncilDecision: null, calculatedAnnual: null }),
   ).toBeNull();
+  // Every recovery recorded and only the vote left: not the enrolment's "Em curso".
+  const waiting = { state: 'council-eligible', label: null } as never;
+  expect(yearResultV2('annual', { formalCouncilDecision: null, calculatedAnnual: waiting })).toBe(
+    'AGUARDANDO CONSELHO',
+  );
+  expect(
+    yearResultV2('annual', {
+      formalCouncilDecision: { label: 'APROVADO PELO CONSELHO' } as never,
+      calculatedAnnual: waiting,
+    }),
+  ).toBe('APROVADO PELO CONSELHO');
 });
 
 it("shows the student's result of the year in the detail only once there is one", () => {

@@ -8,9 +8,10 @@ import {
   ListChecks,
   Table2,
 } from 'lucide-react';
-import type {
-  PerformanceMatrixV2,
-  PerformanceStatusV2,
+import {
+  calculatedAnnualLabelV2,
+  type PerformanceMatrixV2,
+  type PerformanceStatusV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
 import { GradeValue, subjectText } from './performance-display-v2';
@@ -40,7 +41,7 @@ export const yearResultV2 = (
   row: Pick<PerformanceMatrixV2['rows'][number], 'formalCouncilDecision' | 'calculatedAnnual'>,
 ): string | null =>
   period === 'annual'
-    ? (row.formalCouncilDecision?.label ?? row.calculatedAnnual?.label ?? null)
+    ? (row.formalCouncilDecision?.label ?? calculatedAnnualLabelV2(row.calculatedAnnual))
     : null;
 
 export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2({
