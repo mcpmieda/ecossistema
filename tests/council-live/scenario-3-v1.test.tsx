@@ -249,7 +249,7 @@ it('shows a result before every phone voted; nobody votes after it, a changed mi
   expect(caio.seat().mine).toBeNull();
 });
 
-it('leaves a tie without colour when no director votes, and asks the director who votes', async () => {
+it('leaves a tie without colour when there is no director, and asks the one in the room, who does not vote', async () => {
   const live = await sittingV1();
   const ana = await live.phone('Ana Lima');
   const bia = await live.phone('Bia Rocha');
@@ -265,10 +265,11 @@ it('leaves a tie without colour when no director votes, and asks the director wh
   expect(screen.queryByText('Aguardando o desempate do diretor')).toBeNull();
   cleanup();
 
-  // The director votes, and the vote is even with theirs in it: asked once it is shown.
+  // The director comes in without a vote: asked once the tie is shown.
   const davi = await live.phone('Davi Diretor', 'director');
   await live.show(5);
-  await davi.bySocket(5, 'approve');
+  expect(await davi.bySocket(5, 'approve')).toMatchObject({ state: 'invalid-request' });
+  await bia.bySocket(5, 'approve');
   await ana.bySocket(5, 'reject');
   // No tie-break before the result.
   expect(await davi.bySocket(5, 'reject', true)).toMatchObject({ state: 'invalid-request' });
@@ -279,7 +280,7 @@ it('leaves a tie without colour when no director votes, and asks the director wh
   panel(await live.state());
   expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
   cleanup();
-  // Their own vote stays closed; the tie-break is open, by request too.
+  // A vote of theirs stays closed; the tie-break is open, by request too.
   expect(await davi.bySocket(5, 'reject')).toMatchObject({ state: 'invalid-request' });
   expect(await davi.byRequest(5, 'reject', true)).toBe(200);
   expect((await live.state()).tally).toMatchObject({ approve: 1, reject: 2, tiebreak: 'reject' });
@@ -290,10 +291,12 @@ it('leaves a tie without colour when no director votes, and asks the director wh
   expect(screen.getByText('Desempate do diretor: Reprovar')).toBeTruthy();
 });
 
-it('asks nobody once the director is taken off the vote after the result, and keeps what was shown', async () => {
+it('asks the director whatever the switch says, and keeps what was shown', async () => {
   const live = await sittingV1();
   const ana = await live.phone('Ana Lima');
   const davi = await live.phone('Davi Diretor', 'director');
+  // Turned on before the meeting: votes like anyone.
+  await live.command({ operation: 'voter', participantId: davi.id, votes: true });
   await live.command({ operation: 'start' });
   await live.show(6);
   await ana.bySocket(6, 'approve');
@@ -301,8 +304,7 @@ it('asks nobody once the director is taken off the vote after the result, and ke
   await live.reveal();
   expect(davi.seat().tiebreak).toBe('ask');
 
-  // Off the vote: the result shown stays as it was (their vote in it), nobody waits for a tie-break
-  // and theirs is refused, on the socket and by request.
+  // Off the vote: the result shown stays as it was (their vote in it), and they still break it.
   await live.command({ operation: 'voter', participantId: davi.id, votes: false });
   const off = await live.state();
   expect(off.tally).toMatchObject({
@@ -313,26 +315,20 @@ it('asks nobody once the director is taken off the vote after the result, and ke
     revealed: true,
     tiebreak: null,
   });
-  expect(ana.seat()).toMatchObject({ result: { approve: 1, reject: 1 }, tiebreak: null });
-  expect(davi.seat()).toMatchObject({ me: { votes: false }, tiebreak: null, tiebreakMine: false });
-  expect(await davi.bySocket(6, 'approve', true)).toMatchObject({ state: 'invalid-request' });
-  expect(await davi.byRequest(6, 'approve', true)).toBe(409);
+  expect(ana.seat()).toMatchObject({ result: { approve: 1, reject: 1 }, tiebreak: 'wait' });
+  expect(davi.seat()).toMatchObject({ me: { votes: false }, tiebreak: 'ask', tiebreakMine: false });
   panel(off);
   expect(screen.getByText('Empate')).toBeTruthy();
-  expect(screen.queryByText('Aguardando o desempate do diretor')).toBeNull();
+  expect(screen.getByText('Aguardando o desempate do diretor')).toBeTruthy();
   cleanup();
-
-  // Back on the vote, still even: asked again, and their tie-break counts.
-  await live.command({ operation: 'voter', participantId: davi.id, votes: true });
-  expect(davi.seat().tiebreak).toBe('ask');
   expect(await davi.bySocket(6, 'approve', true)).toMatchObject({ state: 'ready' });
-  // A tie-break given, then off the vote: it stays as shown, and nobody changes it.
-  await live.command({ operation: 'voter', participantId: davi.id, votes: false });
+  // Given, it stays as shown, and nobody changes it.
   expect((await live.state()).tally).toMatchObject({ approve: 2, reject: 1, tiebreak: 'approve' });
   expect(await davi.bySocket(6, 'reject', true)).toMatchObject({ state: 'invalid-request' });
   expect(ana.seat()).toMatchObject({ result: { approve: 2, reject: 1 }, tiebreak: 'approve' });
-  // Cleared, the vote opens again for everyone who votes.
+  // Cleared, the vote opens again for who votes: no longer the director.
   await live.command({ operation: 'clear', classId: 10, studentId: 6 });
   expect(ana.seat()).toMatchObject({ result: null, mine: null, tiebreak: null });
   expect(await ana.bySocket(6, 'reject')).toMatchObject({ state: 'ready' });
+  expect(await davi.bySocket(6, 'reject')).toMatchObject({ state: 'invalid-request' });
 });

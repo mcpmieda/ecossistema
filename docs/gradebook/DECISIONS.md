@@ -2112,3 +2112,25 @@ celular não consulta o banco. Sem migration.
 **Contratos alterados:** `records/student-records-v1` (operação `incidents`) e `council-live-v1`
 (`card.incidents`, opcional, entre os extras enviados uma vez a cada celular; num cartão pesado demais
 saem primeiro as avaliações e depois os relatos).
+
+## BN-DEC-104 - O diretor entra sem voto e desempata
+
+**Data:** 16/12/2026. **Origem:** pedido do responsável: "o diretor ele não vota, só desempata", com a
+chave desligada ao entrar, "para se caso mudar a legislação, só ligar ali".
+
+**Substitui**, da BN-DEC-062/064/065: o diretor votar por padrão; "só desempata o diretor que vota" e
+"diretor desmarcado não desempata".
+
+**Decisão.**
+- Quem entra como **diretor** chega com a chave **Vota** desligada. A coordenação pode ligá-la na lista
+  da sala, antes de iniciar ou durante a votação; ligada, o diretor vota e também desempata. A escolha
+  acompanha a pessoa na mesma reunião; a reunião seguinte começa de novo com ela desligada.
+- **O desempate é do perfil, não da chave:** com o resultado mostrado em empate, o celular do diretor
+  pede o desempate na hora, sem ninguém acionar. Com mais de um diretor na sala, vale o primeiro que
+  responder. Quem entrou como diretor por engano deve ser tirado da sala (×).
+- Sem voto, o diretor não conta em "X de Y votaram" nem aparece em quem vota. O celular diz "Você só
+  desempata" na espera e "Se der empate, o desempate aparece aqui" durante a votação.
+- O professor continua votando e a visita continua só assistindo. Sem diretor na sala, o empate segue
+  com o voto do Centro, como antes.
+
+Sem mudança na forma do contrato `council-live-v1` e sem migration.

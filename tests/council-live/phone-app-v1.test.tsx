@@ -114,7 +114,7 @@ it('joins with the code of the link once the role is chosen, and remembers the r
         status: 200,
         body: {
           state: 'ready',
-          seat: { ...LOBBY, me: { name, role, look: 0, votes: role !== 'observer' } },
+          seat: { ...LOBBY, me: { name, role, look: 0, votes: role === 'teacher' } },
         },
       };
     },
@@ -260,6 +260,21 @@ it('votes or follows as the coordinator chose, over the profile', async () => {
   answers = seatOf({ ...LOBBY, me: { ...LOBBY.me, votes: false } });
   render(<PhoneAppV1 />);
   expect(await screen.findByText('Você só assiste')).toBeTruthy();
+  cleanup();
+  for (const [votes, says] of [
+    [false, 'Você só desempata'],
+    [true, 'Você vota e desempata'],
+  ] as const) {
+    answers = seatOf({ ...LOBBY, me: { ...LOBBY.me, role: 'director', votes } });
+    render(<PhoneAppV1 />);
+    expect(await screen.findByText(says)).toBeTruthy();
+    cleanup();
+  }
+  // The director without a vote follows it, told where the tie-break comes.
+  answers = seatOf({ ...OPEN, me: { ...OPEN.me, role: 'director', votes: false } });
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Se der empate, o desempate aparece aqui.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Aprovar' })).toBeNull();
 });
 
 it('shows how many voted, and the result only once everyone sees it', async () => {
@@ -317,7 +332,7 @@ it('closes the vote once the result is shown, and opens it again when it is clea
   expect(document.querySelector('.ph-deck__card')?.hasAttribute('data-outcome')).toBe(false);
 });
 
-it('asks the director for the tie-break', async () => {
+it('asks the director for the tie-break, though without a vote', async () => {
   answers = {
     seat: () => ({
       status: 200,
@@ -325,8 +340,7 @@ it('asks the director for the tie-break', async () => {
         state: 'ready',
         seat: {
           ...OPEN,
-          me: { ...OPEN.me, role: 'director' },
-          mine: 'approve',
+          me: { ...OPEN.me, role: 'director', votes: false },
           voted: 4,
           result: { approve: 2, reject: 2 },
           tiebreak: 'ask',

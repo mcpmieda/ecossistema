@@ -520,7 +520,15 @@ describe('Conselho ao vivo', () => {
     const davi = await live.phone('Davi Diretor', 'director');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    expect((await live.room()).tally.voters).toBe(2);
+    // Only the teacher: the director comes in with the switch off, to break a tie.
+    expect((await live.room()).tally.voters).toBe(1);
+    expect((await live.room()).participants.map((person) => person.votes)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect((await davi.seat()).seat.me).toMatchObject({ role: 'director', votes: false });
+    expect((await davi.vote(1, 'reject')).status).toBe(409);
 
     // Someone who chose to follow is made a voter, and the phone is told.
     await live.voter('Caio Segue', true);
@@ -530,21 +538,24 @@ describe('Conselho ao vivo', () => {
     await ana.vote(1, 'reject');
     await live.voter('Ana Lima', false);
     expect((await ana.seat()).seat.me.votes).toBe(false);
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voters: 2 });
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voters: 1 });
     expect((await ana.vote(1, 'reject')).status).toBe(409);
-    // A director who does not vote is not asked for the tie-break.
-    await davi.vote(1, 'reject');
+    // The director turned on votes as anyone, and turned off again loses that vote.
+    await live.voter('Davi Diretor', true);
+    expect((await davi.vote(1, 'reject')).status).toBe(200);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voters: 2 });
     await live.voter('Davi Diretor', false);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voters: 1 });
     await live.voter('Ana Lima', true);
     await ana.vote(1, 'reject');
     expect((await ana.seat()).seat.result).toBeNull();
     await live.reveal();
     expect((await ana.seat()).seat).toMatchObject({
       result: { approve: 1, reject: 1 },
-      tiebreak: null,
+      tiebreak: 'wait',
     });
-    expect((await davi.seat()).seat.tiebreak).toBeNull();
-    expect((await davi.vote(1, 'approve', true)).status).toBe(409);
+    // The tie asks the director by itself, though he does not vote.
+    expect((await davi.seat()).seat).toMatchObject({ me: { votes: false }, tiebreak: 'ask' });
     // The same choice again keeps the vote.
     expect((await live.voter('Ana Lima', true)).status).toBe(200);
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1, voted: 2 });
@@ -563,19 +574,19 @@ describe('Conselho ao vivo', () => {
     const engano = await live.phone('Edu Engano', 'director');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    // Only the director who votes is asked for the tie-break; shown, it stays when they are made
-    // to follow.
-    await live.voter('Edu Engano', false);
+    // Every director is asked for the tie-break, voting or not, and the first one to answer breaks
+    // it; shown, it stays whatever the switch says.
+    await live.voter('Davi Diretor', true);
     await ana.vote(1, 'approve');
     await bia.vote(1, 'reject');
     await davi.vote(1, 'approve');
     await live.unknown(1, 'reject');
     expect((await live.room()).tally).toMatchObject({ approve: 2, reject: 2, revealed: false });
     await live.reveal();
-    expect((await engano.seat()).seat.tiebreak).toBe('wait');
+    expect((await engano.seat()).seat.tiebreak).toBe('ask');
     expect((await davi.seat()).seat.tiebreak).toBe('ask');
-    expect((await engano.vote(1, 'reject', true)).status).toBe(409);
     await davi.vote(1, 'approve', true);
+    expect((await engano.vote(1, 'reject', true)).status).toBe(409);
     expect((await live.room()).tally).toMatchObject({ approve: 3, tiebreak: 'approve' });
     await live.voter('Davi Diretor', false);
     expect((await live.room()).tally).toMatchObject({

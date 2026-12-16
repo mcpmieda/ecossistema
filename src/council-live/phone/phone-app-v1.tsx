@@ -680,7 +680,7 @@ type VoteQueueV1 = {
  * vote on its way stays with the student (`queue`), so the new screen shows it and a new tap joins
  * it. Each phone sees how many voted, and the counts only once the coordinator shows them: nobody
  * votes following the others. The result closes the vote (until the coordinator clears it); only
- * even votes still ask the director for the tie-break, final once given.
+ * even votes still ask the director, who votes or not, for the tie-break, final once given.
  */
 function BallotV1({
   seat,
@@ -753,7 +753,7 @@ function BallotV1({
         />
       ) : null}
       {asked || seat.tiebreak === 'wait' ? <TiebreakV1 asked={asked} /> : null}
-      {votes && (!revealed || asked) ? (
+      {(votes && !revealed) || asked ? (
         <ChoicesV1
           shown={shown}
           pending={pending !== null}
@@ -761,7 +761,7 @@ function BallotV1({
           onVote={(choice) => void vote(choice)}
         />
       ) : (
-        !revealed && <WatchingV1 />
+        !revealed && <WatchingV1 breaksTie={seat.me.role === 'director'} />
       )}
       {revealed ? null : (
         <ProgressV1

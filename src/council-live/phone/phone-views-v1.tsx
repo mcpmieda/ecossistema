@@ -42,15 +42,13 @@ export const ROLES_V1: readonly {
   readonly Icon: typeof Eye;
 }[] = [
   { role: 'teacher', label: 'Sou professor', hint: 'Vota', Icon: GraduationCap },
-  { role: 'director', label: 'Sou diretor', hint: 'Vota e desempata', Icon: Gavel },
+  { role: 'director', label: 'Sou diretor', hint: 'Só desempata', Icon: Gavel },
   { role: 'observer', label: 'Sou visita', hint: 'Só assiste', Icon: Eye },
 ];
-const hintOf = (role: CouncilLiveRoleV1) =>
-  ROLES_V1.find((item) => item.role === role)?.hint.toLowerCase() ?? 'vota';
-/** What this phone does: the profile's hint, or the coordinator's choice over it. */
-function doesV1(me: CouncilLiveSeatV1['me']) {
-  if (me.votes === (me.role !== 'observer')) return hintOf(me.role);
-  return me.votes ? 'vota' : 'só assiste';
+/** What this phone does, as the coordinator's switch says; the director always breaks a tie. */
+function doesV1({ role, votes }: CouncilLiveSeatV1['me']) {
+  if (role === 'director') return votes ? 'vota e desempata' : 'só desempata';
+  return votes ? 'vota' : 'só assiste';
 }
 
 function initials(name: string) {
@@ -637,11 +635,15 @@ export function IdleV1() {
 }
 
 /** Who only follows: the vote goes on without them. */
-export function WatchingV1() {
+export function WatchingV1({ breaksTie }: { readonly breaksTie: boolean }) {
   return (
     <Card className="items-center py-4 text-center">
       <Card.Title className="text-base font-semibold">Você acompanha esta votação</Card.Title>
-      <Card.Description>A coordenação mostra o resultado.</Card.Description>
+      <Card.Description>
+        {breaksTie
+          ? 'Se der empate, o desempate aparece aqui.'
+          : 'A coordenação mostra o resultado.'}
+      </Card.Description>
     </Card>
   );
 }

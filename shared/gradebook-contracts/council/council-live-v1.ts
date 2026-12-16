@@ -157,7 +157,7 @@ export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;
 
 export const councilLiveChoiceV1 = z.enum(['approve', 'reject']);
 export type CouncilLiveChoiceV1 = z.infer<typeof councilLiveChoiceV1>;
-/** Who votes: everyone but who only follows; the director also breaks a tie. */
+/** Who comes in: the teacher votes and the director breaks a tie (see `COUNCIL_LIVE_ROLES_V1`). */
 export const councilLiveRoleV1 = z.enum(COUNCIL_LIVE_ROLES_V1);
 export type CouncilLiveRoleV1 = z.infer<typeof councilLiveRoleV1>;
 
@@ -346,7 +346,7 @@ export const councilLiveVoteSchemaV1 = z
     classId: id,
     studentId: id,
     choice: councilLiveChoiceV1,
-    /** The director's vote to break a tie, beside the director's own. */
+    /** The director's choice to break a tie: beside the director's own vote, when there is one. */
     tiebreak: z.literal(true).optional(),
   })
   .strict();
