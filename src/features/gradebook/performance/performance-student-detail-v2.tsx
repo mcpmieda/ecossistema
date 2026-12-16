@@ -156,6 +156,17 @@ function StudentYearV2({
   );
 }
 
+/** The student's result of the year and, beside it, whether the previous Conselho approved them. */
+function YearOutcomeV2({ row }: Readonly<{ row: PerformanceRowV2 | null }>) {
+  if (row === null) return null;
+  return (
+    <>
+      <YearResultChipV2 result={yearResultV2('annual', row)} />
+      {previousCouncilV2(row) ? <PreviousCouncilChipV2 /> : null}
+    </>
+  );
+}
+
 export function PerformanceStudentDetailV2({
   detail,
   focusPeriod,
@@ -182,7 +193,6 @@ export function PerformanceStudentDetailV2({
       ? detail.terms.filter((term) => term.hasGrades === true)
       : [];
   const operation = detail.operation;
-  const year = detail.operation === 'student-detail' ? detail.row : yearRow;
   const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
   useLayoutEffect(() => {
@@ -237,8 +247,7 @@ export function PerformanceStudentDetailV2({
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
-              {year ? <YearResultChipV2 result={yearResultV2('annual', year)} /> : null}
-              {year && previousCouncilV2(year) ? <PreviousCouncilChipV2 /> : null}
+              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
               {student.status === null ? null : (
                 <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
               )}
