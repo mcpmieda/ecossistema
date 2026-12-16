@@ -170,10 +170,10 @@ describe('official academic snapshot and self allowlist', () => {
       INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,justificativa,registrado_por) VALUES (910001,1,'SYNTHETIC ONLY','11111111-1111-4111-8111-111111111111');`);
     const result = await readOfficialInTransactionV1(sql, link, revision);
     expect(result!.subjects[1]!.periods.slice(3)[0]!.final).toEqual({ kind: 'nc' });
-    // Another component's recovery is still to come: the year stays in recovery, the approval waits.
+    // Another component's recovery is still to come: one N/C fails the year all the same.
     expect(result!.profile).toMatchObject({
-      result: 'in-progress',
-      annualSituation: 'in-recovery',
+      result: 'failed',
+      annualSituation: 'failed-no-show',
     });
   });
 
@@ -233,7 +233,7 @@ describe('official academic snapshot and self allowlist', () => {
     });
     expect(read({ previous_council: true })).toMatchObject({
       result: 'failed',
-      annualSituation: 'failed-previous-council',
+      annualSituation: 'failed-after-recovery',
     });
   });
 
@@ -255,6 +255,24 @@ describe('official academic snapshot and self allowlist', () => {
     const within = read(2);
     expect(within.student.profile.annualSituation).toBe('in-recovery');
     expect(within.finalAuthority.global).toBe(false);
+  });
+
+  it('releases the result of a student one N/C fails, which no sheet total can agree with (BN-DEC-099)', async () => {
+    // Every total in the sheet, and the recoveries of one component missed.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET am2_fonte=0,u_fonte=12345,rec_nc_mask=7 WHERE aluno_id=910001',
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const missed = new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(
+      link,
+      revision,
+      row!,
+    )!;
+    expect(missed.student.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-no-show',
+    });
+    expect(missed.finalAuthority.global).toBe(true);
   });
 
   it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {

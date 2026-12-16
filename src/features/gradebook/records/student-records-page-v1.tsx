@@ -71,10 +71,7 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Aprovado direto', ['APROVADO DIRETO']],
   ['Aprovado pela recuperação', ['APROVADO PELA RECUPERAÇÃO']],
   ['Aprovado pelo conselho', ['APROVADO PELO CONSELHO']],
-  [
-    'Reprovado',
-    ['REPROVADO APÓS RECUPERAÇÃO', 'REPROVADO PELO CONSELHO', 'REPROVADO PELO CONSELHO ANTERIOR'],
-  ],
+  ['Reprovado', ['REPROVADO APÓS RECUPERAÇÃO', 'REPROVADO PELO CONSELHO']],
   ['Reprovado pelo regimento', ['REPROVADO PELO REGIMENTO']],
   ['Reprovado por falta', ['REPROVADO POR FALTA', 'REPROVADO POR NÃO COMPARECIMENTO']],
   ['Assistido', ['ASSISTIDO']],

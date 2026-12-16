@@ -165,7 +165,8 @@ export const relationalCouncilInformedV3 = (student: EligibilityOfV3): boolean =
   student.eligibility.code === 'failed-repeat' ||
   student.eligibility.code === 'above-limit' ||
   student.eligibility.code === 'previous-council';
-/** Students whose blank recovery the Conselho may still mark as missed (N/C). */
+/** Students whose blank recovery the Conselho may still mark as missed (N/C): not the one approved
+ * by the previous year's Conselho who has already lost a component, failed whatever is blank. */
 export const relationalCouncilBlankRecoveryV3 = (student: {
   readonly eligibility: { readonly code: string };
   readonly decision: { readonly code: number } | null;
@@ -174,7 +175,8 @@ export const relationalCouncilBlankRecoveryV3 = (student: {
   student.eligibility.code === 'recovery-pending' ||
   student.decision?.code === 4 ||
   (student.eligibility.code === 'previous-council' &&
-    student.components.some((component) => component.result === 'recovery-pending'));
+    student.components.some((component) => component.result === 'recovery-pending') &&
+    !student.components.some((component) => component.result === 'not-approved'));
 
 const student = z
   .object({

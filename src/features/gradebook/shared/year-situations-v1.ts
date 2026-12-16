@@ -57,11 +57,6 @@ const YEAR_GROUPS_V1: readonly YearGroupV1[] = [
     items: [
       { label: 'Após a recuperação', matches: isV1('REPROVADO APÓS RECUPERAÇÃO'), always: true },
       { label: 'Pelo Conselho', matches: isV1('REPROVADO PELO CONSELHO'), always: true },
-      {
-        label: 'Pelo Conselho anterior',
-        matches: isV1('REPROVADO PELO CONSELHO ANTERIOR'),
-        always: false,
-      },
       { label: 'Pelo regimento', matches: isV1('REPROVADO PELO REGIMENTO'), always: true },
       { label: 'Por falta', matches: isV1('REPROVADO POR FALTA'), always: true },
       {
