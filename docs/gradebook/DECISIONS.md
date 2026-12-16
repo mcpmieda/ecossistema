@@ -2059,3 +2059,29 @@ apresentada.
   especial, sempre azul (BN-DEC-095). "Tirou zero" e "Não fez" não mudam.
 
 Sem mudança de contrato nem de cálculo.
+
+## BN-DEC-102 - Reprovado por N/C à parte, ponto de atividade não feita e troca rápida no Boletim
+
+**Data:** 16/12/2026. **Origem:** pedidos do responsável no mesmo dia.
+
+**Substitui**: o filtro "Reprovado por falta" do Boletim e ficha, que somava as duas situações; e, da
+BN-DEC-067, a forma do movimento Um a um ↔ Todos (a transição de imagens do navegador).
+
+**Decisão.**
+- **Filtros do Boletim e ficha:** "Reprovado por N/C" é quem não compareceu à recuperação;
+  "Reprovado por falta", só quem o Conselho reprovou por não ser frequente. Com um filtro a mais,
+  "Limpar" ocupa a linha inteira quando fica sozinho nela.
+- **Ponto de atividade não feita**, o mesmo do Desempenho (`state: 'partial'`): no Boletim, na tela e no
+  papel, no boletim do Conselho e no celular do professor (na nota final da disciplina e em cada
+  trimestre). O total do ano com a recuperação completa não leva ponto. A Ficha não mudou.
+- **Um a um ↔ Todos:** a outra vista entra na hora e os próprios cartões se movem, de onde estavam os
+  anteriores, sem o navegador fotografar a página. A lista entra com os boletins que cabem na tela e
+  completa o resto em seguida; as linhas dos alunos fora da vista não são desenhadas. Os cartões
+  continuam saindo da pilha um depois do outro, mesmo com "reduzir movimento".
+
+**Contrato alterado:** `council-live-v1`: `card.components[].partial` e `terms[].partial`, opcionais. A
+sala (Worker do Portal) é publicada antes do Centro no mesmo deploy; uma sala aberta durante a
+publicação deve ser encerrada e aberta de novo.
+
+**Medido** no preview, 374 alunos em "Todas": do clique ao início do movimento, "Todos" de 0,65 s para
+0,14 s e "Um a um" de 0,58 s para 0,10 s; com uma turma, de 0,25 s para 0,12 s e de 0,19 s para 0,06 s.

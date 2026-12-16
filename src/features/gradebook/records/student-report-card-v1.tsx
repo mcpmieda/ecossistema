@@ -65,10 +65,21 @@ function neededV1(component: CouncilComponentV3, minimumMilli: number, upTo: num
   return Math.max(0, minimumMilli - (total - hidden));
 }
 
-/** A mark in its chip, blue at or above the minimum and red below it. */
+/** A mark in its chip, blue at or above the minimum and red below it; a dot on its corner, as in the
+ * Desempenho, when some assessment was not done. */
 function Mark({ grade, shown }: Readonly<{ grade: CouncilGradeV3; shown: boolean }>) {
   const text = shown ? reportMarkV3(grade) : '';
-  return <td>{text ? <span data-level={grade.level}>{text}</span> : null}</td>;
+  const partial = grade.state === 'partial';
+  return (
+    <td>
+      {text ? (
+        <span data-level={grade.level} data-partial={partial || undefined}>
+          {text}
+          {partial ? <span className="sr-only"> (parcial)</span> : null}
+        </span>
+      ) : null}
+    </td>
+  );
 }
 
 function qrDrawingV1(value: string) {

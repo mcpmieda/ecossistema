@@ -5,7 +5,7 @@ import type {
   CouncilLiveCardV1,
   CouncilLiveTermV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
-import { numberOf } from './phone-views-v1';
+import { numberOf, PhoneMarkV1 } from './phone-views-v1';
 
 /*
  * What a teacher opens from the card: a component's three trimesters, and one trimester's
@@ -50,7 +50,11 @@ function TermRowV1({ term, label }: { readonly term: CouncilLiveTermV1; readonly
       <span className="ph-term__head">
         <span className="font-semibold">{label}</span>
         <span className="tabular-nums">
-          <b className={term.low ? 'text-danger' : ''}>{term.mark ?? '—'}</b>
+          <PhoneMarkV1
+            mark={term.mark}
+            partial={term.partial}
+            className={term.low ? 'text-danger' : undefined}
+          />
           {term.max ? <span className="text-muted"> / {term.max}</span> : null}
         </span>
       </span>
@@ -83,6 +87,7 @@ export function SubjectSheetV1({
   const term = at === null ? null : (terms[at] ?? null);
   const low = term ? term.low : shown?.below;
   const mark = term ? term.mark : shown?.mark;
+  const partial = term ? term.partial : shown?.partial;
   let body: ReactNode = (
     <p className="m-0 text-sm text-muted">Os trimestres não chegaram a este celular.</p>
   );
@@ -119,9 +124,11 @@ export function SubjectSheetV1({
         </Drawer.Heading>
         <p className="m-0 text-sm text-muted">
           {term ? 'Nota do trimestre ' : 'Nota final '}
-          <b className={`text-base tabular-nums ${low ? 'text-danger' : 'text-foreground'}`}>
-            {mark || '—'}
-          </b>
+          <PhoneMarkV1
+            mark={mark}
+            partial={partial}
+            className={`text-base tabular-nums ${low ? 'text-danger' : 'text-foreground'}`}
+          />
           {term?.max ? ` de ${term.max}` : null}
         </p>
       </Drawer.Header>

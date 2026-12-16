@@ -335,6 +335,21 @@
   background: #fef3c7;
   color: #92400e;
 }
+/* Some assessment not done: the Desempenho's dot, on the chip's top right corner. In whole pixels, so
+   every one comes out round on the screen and on paper. */
+.report-table td > [data-partial] {
+  position: relative;
+}
+.report-table td > [data-partial]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
 /* In black and white the chips at the minimum keep a thin outline, and those below it (the red ones
    in colour) stand out dark, the figures white. */
 .report-page[data-mono] .report-table td > [data-level='at-or-above'] {
@@ -343,6 +358,11 @@
 .report-page[data-mono] .report-table td > [data-level='below'] {
   background: #3f3f46;
   color: #fff;
+}
+/* The white dot of a dark chip, inside it: on its corner it would be lost in the paper. */
+.report-page[data-mono] .report-table td > [data-level='below'][data-partial]::after {
+  top: 2px;
+  right: 2px;
 }
 /* The notices and information: a box of a fixed height under the table, in its grey and corners,
    its edges on the table's; the text in its middle, with the lines as they were written, in the

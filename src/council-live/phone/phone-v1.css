@@ -569,6 +569,22 @@ body {
   white-space: nowrap;
 }
 
+/* Some assessment not done: the Desempenho's dot, after the last digit, never moving it. */
+b[data-partial] {
+  position: relative;
+}
+
+b[data-partial]::after {
+  content: '';
+  position: absolute;
+  top: 0.15em;
+  left: calc(100% + 1px);
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .ph-marks__row[data-low] {
   background: var(--danger-soft);
   color: var(--danger-soft-foreground);

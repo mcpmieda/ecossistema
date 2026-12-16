@@ -961,6 +961,33 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(spoken().filter((cell) => cell?.includes('não aprovado'))).toEqual([]);
   }, 15_000);
 
+  it('marks with the dot the marks of who did not do some assessment', async () => {
+    const partial = { state: 'partial' as const };
+    const missed = {
+      ...student,
+      components: [
+        {
+          ...mathematics,
+          terms: [
+            { ...mathematics.terms[0], ...partial },
+            mathematics.terms[1],
+            mathematics.terms[2],
+          ],
+        } satisfies Component,
+        { ...portuguese, annual: { ...portuguese.annual, ...partial } },
+      ],
+    };
+    current = workspace([missed]);
+    await openJourney();
+    const dotted = [...(card()?.querySelectorAll('.council-report [data-partial]') ?? [])];
+    // The term's own mark and, with no recovery, the year's; Matemática's year is the recovery's.
+    expect(dotted.map(drawn)).toEqual(['10,0', '75,0']);
+    expect(dotted.map((item) => item.textContent)).toEqual([
+      '10,0 (parcial) (abaixo do mínimo)',
+      '75,0 (parcial)',
+    ]);
+  }, 15_000);
+
   it('shows for information who is above the limit or lost one after the previous Conselho, and votes on who still has only a recovery blank', async () => {
     current = workspace([student, aboveLimit, previousCouncil, previousPending]);
     await openJourney();

@@ -63,6 +63,8 @@ const councilLiveTermSchemaV1 = z
     max: markText,
     rec: markText,
     low: z.boolean(),
+    /** Some assessment was not done: the mark goes with a dot. */
+    partial: z.literal(true).optional(),
     items: z
       .array(
         z
@@ -121,6 +123,8 @@ export const councilLiveCardSchemaV1 = z
             subject: label(80),
             mark: z.string().max(12),
             below: z.boolean(),
+            /** Some assessment of the year was not done: the mark goes with a dot. */
+            partial: z.literal(true).optional(),
             /** The three trimesters, when the Centro could read them. */
             terms: z.array(councilLiveTermSchemaV1).max(3).optional(),
           })

@@ -294,6 +294,24 @@ export type DeckV1 = {
 /** Where a layer is in the pile (0 on top), for when it moves. */
 const layerV1 = (index: number) => ({ '--i': index }) as CSSProperties;
 
+/** A mark; a dot after it, as in the Desempenho, when some assessment was not done. */
+export function PhoneMarkV1({
+  mark,
+  partial,
+  className,
+}: {
+  readonly mark: string | null | undefined;
+  readonly partial: true | undefined;
+  readonly className?: string;
+}) {
+  return (
+    <b className={className} data-partial={partial}>
+      {mark || '—'}
+      {partial ? <span className="sr-only"> (parcial)</span> : null}
+    </b>
+  );
+}
+
 /**
  * The student as the coordinator's screen shows it: the card on a pile (the student before it and
  * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the counts, and
@@ -438,7 +456,7 @@ export function StudentCardV1({
                       onClick={() => onSubject(component.subject)}
                     >
                       <span className="ph-marks__name">{component.subject}</span>
-                      <b>{component.mark || '—'}</b>
+                      <PhoneMarkV1 mark={component.mark} partial={component.partial} />
                       <ChevronRight size={13} className="ph-marks__more" aria-hidden="true" />
                     </button>
                   ))}

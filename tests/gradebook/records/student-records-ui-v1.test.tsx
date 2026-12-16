@@ -248,6 +248,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
     'Aprovado pelo conselho0',
     'Reprovado2',
     'Reprovado pelo regimento0',
+    'Reprovado por N/C0',
     'Reprovado por falta0',
     'Assistido0',
     'Transferido0',
@@ -302,6 +303,35 @@ it('counts a special student apart, by the name the Desempenho gives it', async 
   expect(chips.slice(-2).map((item) => item.textContent)).toEqual(['Aluno especial1', 'Limpar']);
   fireEvent.click(chips.find((item) => item.title === 'Aluno especial')!);
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+});
+
+it('tells who missed the recovery (N/C) from who the Conselho failed for absence', async () => {
+  const apart: ReadyV1 = {
+    ...RECORDS,
+    students: [
+      student(5, 'ALUNO SINTETICO CINCO', 'REPROVADO POR NÃO COMPARECIMENTO', 50000),
+      student(6, 'ALUNO SINTETICO SEIS', 'REPROVADO POR FALTA', 50000),
+    ],
+  };
+  vi.stubGlobal('fetch', serverV1({ sheets: [apart] }));
+  page();
+  const list = await screen.findByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+  const situations = screen.getByRole('group', { name: 'Situação' });
+  const listed = () =>
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+  for (const [filter, name] of [
+    ['Reprovado por N/C', 'ALUNO SINTETICO CINCO'],
+    ['Reprovado por falta', 'ALUNO SINTETICO SEIS'],
+  ] as const) {
+    const chip = within(situations).getByTitle(filter);
+    expect(chip.textContent).toBe(`${filter}1`);
+    fireEvent.click(chip);
+    expect(listed()).toEqual([expect.stringContaining(name)]);
+    fireEvent.click(chip);
+  }
 });
 
 it('lays the batch out apart from the screen, prints it once and clears it after the print', async () => {
@@ -760,6 +790,66 @@ it('tells the family in the Boletim what the Portal does while the Conselho has 
   fireEvent.click(screen.getByRole('tab', { name: 'Boletim' }));
   const card = await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO UM' });
   expect(card.querySelector('.report-card__situation strong')?.textContent).toBe('EM RECUPERAÇÃO');
+});
+
+it('marks with the dot, in the Boletim, who did not do some assessment', async () => {
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '10');
+  const base = student(1, 'ALUNO SINTETICO UM', 'APROVADO DIRETO', 60000);
+  const [component] = base.components as unknown as [{ terms: object[]; annual: object }];
+  const partial = {
+    ...base,
+    components: [
+      {
+        ...component,
+        terms: [{ ...component.terms[0], state: 'partial' }, ...component.terms.slice(1)],
+        annual: { ...component.annual, state: 'partial' },
+      },
+    ] as unknown as [never],
+  };
+  vi.stubGlobal('fetch', serverV1({ sheets: [{ ...RECORDS, students: [partial] }] }));
+  page();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Boletim' }));
+  const card = await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO UM' });
+  expect(
+    [...card.querySelectorAll('.report-table [data-partial]')].map((item) => item.textContent),
+  ).toEqual(['20,0 (parcial)', '60,0 (parcial)']);
+});
+
+it('moves the report cards themselves between Um a um and Todos, with the click', async () => {
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '10');
+  vi.stubGlobal('fetch', serverV1());
+  // Every card where a screen would have it: 300px from the one before.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const at = [...document.querySelectorAll('.records-reports__item')].indexOf(this);
+    return new DOMRect(0, Math.max(at, 0) * 300, 700, 250);
+  });
+  const moved: string[] = [];
+  const animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+    moved.push(`${this.className}:${String(frames[0]!.translate)}`);
+    return { finished: Promise.resolve() };
+  });
+  Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+  try {
+    page();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Boletim' }));
+    await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO UM' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Todos' }));
+    // Already there and moving when the click ends: nothing waited for.
+    expect(screen.getAllByRole('article', { name: /^Boletim de/u }).length).toBeGreaterThan(1);
+    expect(moved.map((item) => item.replace(/^.*:/u, ''))).toEqual([
+      '0px 0px',
+      '0px -300px',
+      '0px -600px',
+    ]);
+    moved.length = 0;
+    fireEvent.click(screen.getByRole('radio', { name: 'Um a um' }));
+    expect(screen.getAllByRole('article', { name: /^Boletim de/u })).toHaveLength(1);
+    expect(moved[0]).toBe('records-preview__paper:0px 0px');
+    expect(moved).toHaveLength(3);
+  } finally {
+    Reflect.deleteProperty(Element.prototype, 'animate');
+    vi.restoreAllMocks();
+  }
 });
 
 it('opens on the class chosen before, read together with the classes', async () => {

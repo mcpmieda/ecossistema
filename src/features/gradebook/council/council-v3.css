@@ -818,6 +818,22 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* Some assessment not done: the Desempenho's dot, on the chip's top right corner. */
+.council-report td > [data-partial] {
+  position: relative;
+}
+
+.council-report td > [data-partial]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 /* The component the student did not pass: its whole column, from the name to the total. */
 .council-report [data-failed] {
   background: color-mix(in oklab, var(--danger) 7%, transparent);

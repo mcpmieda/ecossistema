@@ -7,7 +7,7 @@
 Como o Conselho (BN-DEC-060): a folha à esquerda e um cartão à direita, encostado na borda da tela, que acompanha a rolagem e termina onde a folha termina.
 
 - **Cartão:** as turmas (número par de colunas, "Todas" antes delas), as situações e os botões de impressão nas mesmas duas colunas, e a lista de alunos com busca. Tudo dividido pelas mesmas bordas.
-- **Situação:** só as situações que algum aluno em tela tem, com a contagem. Reprovado, Reprovado após recuperação e Reprovado pelo Conselho contam juntos em "Reprovado"; Reprovado por falta e por não comparecimento, em "Reprovado por falta".
+- **Situação:** só as situações que algum aluno em tela tem, com a contagem. Reprovado, Reprovado após recuperação e Reprovado pelo Conselho contam juntos em "Reprovado". Desde 16/12/2026 (pedido do responsável), "Reprovado por N/C" é quem não compareceu à recuperação e "Reprovado por falta", só quem o Conselho reprovou por não ser frequente às aulas.
 - **Lote:** ninguém vem marcado. Sem marcados, **Imprimir lote** imprime todos os alunos listados; com marcados, só eles. **Imprimir ficha** imprime a que está em tela.
 - **Busca:** numa turma escolhida, procura também nas outras (lidas em segundo plano, três por vez): primeiro os alunos da turma, depois "Outras turmas", com a turma de cada um.
 - **Folha:** em pilha, como os cartões do Conselho: até duas folhas brancas atrás de cada lado (os alunos anteriores e os seguintes da lista); trocar de aluno passa a folha para a pilha de um lado e traz a outra da pilha do outro lado (View Transitions do navegador; sem animação para quem pede menos movimento). Enquanto a turma é lida, uma folha em branco guarda o lugar.

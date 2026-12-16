@@ -207,6 +207,9 @@ function itemValueV1(item: TermDetailsV1[number]['instruments'][number]) {
   if (item.notDone) return 'Não fez';
   return item.valueMilli === null ? null : reportNumberV3(item.valueMilli);
 }
+/** Said of a mark only when some assessment was not done. */
+const partialOfV1 = (grade: CouncilComponentV3['annual']) =>
+  grade.state === 'partial' ? { partial: true as const } : {};
 /** The three trimesters of a component, with the assessments of each. */
 function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefined) {
   if (!detail) return undefined;
@@ -217,6 +220,7 @@ function termsOfV1(component: CouncilComponentV3, detail: TermDetailsV1 | undefi
       max: reportNumberV3(term.regular.maximumMilli),
       rec: recoveryOfV1(component.termRecoveries[index]!),
       low: grade.level === 'below',
+      ...partialOfV1(grade),
       // As the Desempenho shows them: the parallel test only where it applies.
       items: term.instruments
         .filter((item) => item.slot !== 3 || term.showParallel === true)
@@ -258,6 +262,7 @@ export function liveCardV1(input: {
       subject: component.subject.slice(0, 80),
       mark: reportMarkV3(finalGradeV3(component)).slice(0, 12),
       below: FAILED_RESULTS_V3.has(component.result),
+      ...partialOfV1(finalGradeV3(component)),
       terms: termsOfV1(component, input.detail?.get(component.offerId)),
     })),
     presence: input.record?.presence ?? null,
