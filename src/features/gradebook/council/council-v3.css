@@ -158,6 +158,29 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   gap: 1rem;
 }
 
+/* The data on screen is not the latest (the connection dropped): said in a corner, over the page
+   and always in sight, taking no room of its own (the margin takes back its gap). */
+.council-stale {
+  position: sticky;
+  z-index: 5;
+  bottom: 0.5rem;
+  height: 0;
+  margin-top: -1rem;
+}
+
+.council-stale > p {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: min(17rem, 100%);
+  padding: 0.55rem 0.8rem;
+  pointer-events: none;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: 0 12px 30px -18px var(--foreground);
+}
+
 /* The right column: the class's counts and its meeting, then the queue. */
 /* One card: the counts and the meeting at the top, on a light tint, then the queue. */
 .council-side {

@@ -290,16 +290,14 @@ function CouncilReasonsV3({
   );
 }
 
-/** The reads in progress, the last failure and a stale live read. `loading` only while nothing is
+/** The reads in progress and the last failure. `loading` only while nothing is
  * on screen: a class read in place of another shows placeholders instead, so nothing moves. */
 function CouncilStatusV3({
   loading,
   failure,
-  stale,
 }: Readonly<{
   loading: boolean;
   failure: RelationalCouncilFailureV3 | null;
-  stale: boolean;
 }>) {
   return (
     // Empty, it stays in the page for the announcements but out of the flow: no row and no gap.
@@ -319,7 +317,6 @@ function CouncilStatusV3({
           </Alert.Content>
         </Alert>
       ) : null}
-      <LiveReadNoticeV1 failed={stale} />
     </div>
   );
 }
@@ -987,7 +984,6 @@ export function RelationalCouncilPageV3() {
             <CouncilStatusV3
               loading={!workspace && (state.busy.classes || state.busy.workspace)}
               failure={state.failure}
-              stale={state.stale}
             />
             {!workspace && idle ? <CouncilEmptyV3 hasClasses={state.classes.length > 0} /> : null}
             {workspace && selected ? (
@@ -1002,6 +998,9 @@ export function RelationalCouncilPageV3() {
                 onChoose={choose}
               />
             ) : null}
+            <div className="council-stale" aria-live="polite">
+              <LiveReadNoticeV1 failed={state.stale} />
+            </div>
           </div>
         </div>
       </section>
