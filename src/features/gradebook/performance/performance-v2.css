@@ -931,11 +931,26 @@
   gap: 0.125rem;
 }
 
+/* The situation in words alone: the line has its colour. */
 .performance-grid__student .performance-status-chip {
   min-height: 1rem;
   margin-left: 0.25rem;
-  padding: 0 0.45rem;
+  padding: 0;
+  background: none;
   line-height: 1rem;
+}
+
+.performance-grid__student .performance-status-chip > * {
+  padding: 0;
+}
+
+/* The dot of the previous Conselho stands before the words, not over the first letter. */
+.performance-grid__student .performance-status-chip[data-previous-council]::before {
+  top: 0;
+  left: -0.5rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  box-shadow: none;
 }
 
 /* The whole line in its colour, in the list and in the student's panel, on every screen. */
@@ -959,7 +974,7 @@
   }
 }
 
-/* On a computer the lines are lower and, under the name, the situation is words alone. */
+/* On a computer the lines are lower. */
 @container (min-width: 40rem) {
   .performance-grid .performance-grid__row,
   .performance-grid .performance-grid__cell {
@@ -973,22 +988,7 @@
 
   .performance-grid__student .performance-status-chip {
     min-height: 0.8125rem;
-    padding: 0;
-    background: none;
     line-height: 0.8125rem;
-  }
-
-  .performance-grid__student .performance-status-chip > * {
-    padding: 0;
-  }
-
-  /* Words alone: the dot stands before them, not over the first letter. */
-  .performance-grid__student .performance-status-chip[data-previous-council]::before {
-    top: 0;
-    left: -0.5rem;
-    width: 0.375rem;
-    height: 0.375rem;
-    box-shadow: none;
   }
 }
 

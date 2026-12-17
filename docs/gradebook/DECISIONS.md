@@ -2210,7 +2210,8 @@ computador.
   em "Não fez", branco sem nota. O mínimo é o da BN-DEC-101; no aluno especial, sempre verde, também o
   zero (BN-DEC-095).
 - **No celular**, a linha tem a mesma cor, na lista (do ano e dos trimestres) e na janela do aluno
-  (pedido seguinte dele, no mesmo dia). O anel da foto ao arrastar e o fundo da situação continuam.
+  (pedido seguinte dele, no mesmo dia), e a situação embaixo do nome é só o texto, como no computador
+  (escolha dele). A altura da linha e o anel da foto ao arrastar continuam.
 
 **Código.** As cores e a linha (`.performance-line`) são uma peça só para a lista e para a janela. As
 tabelas da janela deixam de usar a tabela do React Aria e passam a ser nativas, com o teclado e os botões
