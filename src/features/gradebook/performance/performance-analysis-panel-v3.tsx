@@ -13,7 +13,7 @@ import {
   PerformanceDashboardWidgetsV5,
   type PerformanceDashboardSelectionV5,
 } from './performance-dashboard-widgets-v5';
-import { PerformanceGridV2 } from './performance-grid-v2';
+import { PerformanceGridV2, trimesterToneV2 } from './performance-grid-v2';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 const STATE: Record<AnalysisReadingV3['state'], string> = {
@@ -129,6 +129,11 @@ export function PerformanceAnalysisPanelV3({
       rows.map((row) => ({
         student: students.get(row.studentId)!,
         below: row.values.map((reading) => reading.bucket === 'below'),
+        tone: trimesterToneV2(
+          value.matrix.period,
+          students.get(row.studentId)!,
+          row.values.map((reading) => reading.bucket),
+        ),
         values: row.values.map((reading) => {
           const granular =
             value.lens === 'assessments' &&
@@ -148,7 +153,7 @@ export function PerformanceAnalysisPanelV3({
           );
         }),
       })),
-    [rows, students, value.lens],
+    [rows, students, value.lens, value.matrix.period],
   );
   const selectionLabel =
     selection?.kind === 'group'

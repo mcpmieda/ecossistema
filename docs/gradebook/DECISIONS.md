@@ -1941,7 +1941,8 @@ o fim, atrás do nome do aluno e atrás das notas"; bolinhas no lugar dos asteri
   fica parada, do mesmo tamanho (28 px), com um anel na cor da situação enquanto ela não aparece.
 - **Computador** (lista com 640 px ou mais): linha de 33 px, na cor da situação até o fim: clara atrás
   do nome e quase branca atrás das notas. A situação é só o texto. "Em curso" deixa a linha branca,
-  para uma turma inteira não parecer aprovada nos trimestres.
+  para uma turma inteira não parecer aprovada nos trimestres **(nos trimestres, a cor da linha passou a
+  ser a das notas: BN-DEC-106)**.
 - O chip amarelo da recuperação pendente continua com 22% e, sobre a linha colorida, tem 30%.
 - O resultado parcial é uma bolinha no lugar do asterisco, na mesma posição, nas listas e nas tabelas
   da janela do aluno. As outras perspectivas e o PDF continuam com o asterisco.
@@ -2182,3 +2183,36 @@ quando há o que zerar; e a fila do Conselho em linhas.
 
 O Worker do Portal (a sala) é publicado antes do Centro e fora de reunião. Sem migration e sem mudança
 de cálculo.
+
+## BN-DEC-106 - Cor da linha pelas notas nos trimestres e nas tabelas da janela do aluno
+
+**Data:** 17/12/2026. **Origem:** pedido do responsável, com imagens: a tabela da janela do aluno "com a
+cor da situação igual à tabela principal"; nos trimestres, "não segue a cor do resultado do fim do ano",
+"alguma nota abaixo do mínimo, a linha fica vermelha, senão fica verde"; nas avaliações, "verde para as
+notas acima do mínimo e vermelho para as abaixo"; e carregamentos mais rápidos nessas tabelas.
+
+**Substitui:** da BN-DEC-097, a linha branca de "Em curso" nos trimestres.
+
+**Decisão.**
+- **Lista do ano:** não muda, em nenhuma das quatro perspectivas. No Resultado, a linha segue o
+  resultado do aluno.
+- **Lista de um trimestre** (Resultado, Quantitativo, Qualitativo e Avaliações): vermelha com alguma nota
+  abaixo do mínimo, ou N/C; senão verde. Na Recuperação, amarela com alguma ainda por lançar e nenhuma
+  perdida. Sem nada que a tela mostre como nota, branca; o trimestre já montado e ainda sem lançamento
+  mostra 0,0 em vermelho, como antes, e a linha acompanha. Quem a matrícula decide (transferido,
+  desistente, assistido, falecido, especial) continua na cor da situação. No celular, o anel da foto
+  segue a mesma cor.
+- **Janela do aluno, por disciplina:** verde se passou direto; verde-azulado se passou na recuperação;
+  amarelo com recuperação por lançar; vermelho se perdeu. A linha da Recuperação tem a cor da mesma
+  disciplina nas Notas.
+- **Avaliações de um trimestre:** verde no mínimo ou acima, vermelho abaixo e em "Tirou zero", amarelo
+  em "Não fez", branco sem nota. O mínimo é o da BN-DEC-101; no aluno especial, sempre verde, também o
+  zero (BN-DEC-095).
+- A cor na janela do aluno vale também no celular.
+
+**Código.** As cores e a linha (`.performance-line`) são uma peça só para a lista e para a janela. As
+tabelas da janela deixam de usar a tabela do React Aria e passam a ser nativas, com o teclado e os botões
+da lista, e cada nota ocupa menos elementos na página. Medido num notebook comum, do dado recebido à
+tela: a janela do aluno abre cerca de 30% mais rápido e a de uma disciplina, cerca de 15%.
+
+**Contrato:** nenhum alterado. Só tela, sem migration e sem mudança de cálculo.

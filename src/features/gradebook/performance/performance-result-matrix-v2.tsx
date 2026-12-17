@@ -14,8 +14,8 @@ import {
   type PerformanceStatusV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
-import { GradeValue, subjectText } from './performance-display-v2';
-import { PerformanceGridV2 } from './performance-grid-v2';
+import { GradeMark, subjectText } from './performance-display-v2';
+import { PerformanceGridV2, cellMarkV2, trimesterToneV2 } from './performance-grid-v2';
 
 const statusKey = (status: PerformanceStatusV2) =>
   status === null ? 'status-current' : `status-${status}`;
@@ -111,10 +111,11 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
     () =>
       rows.map((row) => ({
         student: row.student,
-        values: row.cells.map((cell) => <GradeValue key={cell.offerId} cell={cell} mark />),
+        values: row.cells.map((cell) => <GradeMark key={cell.offerId} cell={cell} />),
         below: row.cells.map((cell) => cell.level === 'below'),
         annual: yearResultV2(value.period, row),
         previousCouncil: value.period === 'annual' && failedByPreviousCouncilV2(row),
+        tone: trimesterToneV2(value.period, row.student, row.cells.map(cellMarkV2)),
       })),
     [rows, value.period],
   );

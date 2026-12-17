@@ -496,9 +496,32 @@
 }
 
 .performance-grid__row {
-  --performance-situation: var(--success);
-
   height: 2.375rem;
+}
+
+/* A line in the colour of its situation, of the list of students and of the tables of the student's
+   panel: clear behind the name (`name`) and almost white behind the marks. */
+.performance-line {
+  --performance-situation: var(--muted);
+  --performance-tint: 2.5%;
+  --performance-tint-name: 15%;
+  --performance-line: color-mix(
+    in oklab,
+    var(--performance-situation) var(--performance-tint),
+    var(--surface)
+  );
+  --performance-line-name: color-mix(
+    in oklab,
+    var(--performance-situation) var(--performance-tint-name),
+    var(--surface)
+  );
+}
+
+@media (hover: hover) {
+  .performance-line:hover {
+    --performance-tint: 9%;
+    --performance-tint-name: 21%;
+  }
 }
 
 /* The number and the photo. When the marks are dragged the number and the name slide away and the
@@ -548,7 +571,11 @@
     0 0 0 3.5px var(--performance-situation);
 }
 
-.performance-grid__row:is(
+.performance-line[data-situation='regular'] {
+  --performance-situation: var(--success);
+}
+
+.performance-line:is(
   [data-situation='special'],
   [data-situation='origin'],
   [data-situation='transferred'],
@@ -557,28 +584,24 @@
   --performance-situation: var(--accent);
 }
 
-.performance-grid__row[data-situation='approved-recovery'] {
+.performance-line[data-situation='approved-recovery'] {
   --performance-situation: color-mix(in oklab, var(--success) 45%, var(--accent));
 }
 
-.performance-grid__row[data-situation='recovery'] {
+.performance-line[data-situation='recovery'] {
   --performance-situation: var(--warning);
 }
 
-.performance-grid__row[data-situation='council'] {
+.performance-line[data-situation='council'] {
   --performance-situation: #c026d3;
 }
 
-.performance-grid__row[data-situation='assisted'] {
+.performance-line[data-situation='assisted'] {
   --performance-situation: #7c3aed;
 }
 
-.performance-grid__row[data-situation='withdrawn'] {
+.performance-line[data-situation='withdrawn'] {
   --performance-situation: var(--danger);
-}
-
-.performance-grid__row[data-situation='deceased'] {
-  --performance-situation: var(--muted);
 }
 
 /* A mark reached by the keyboard stops beside the photo, not under it. */
@@ -599,41 +622,28 @@
   width: var(--performance-mark);
 }
 
-/* A mark of the matrix, filled in its level's colour as the Conselho's table fills it (the
-   student's grades by trimester and a trimester's recovery too). */
-:is(
-    .performance-grid,
-    .performance-detail-table,
-    .performance-detail-recovery,
-    .performance-detail-marks
-  )
-  .performance-grade {
+/* A mark of a table, filled in its level's colour as the Conselho's table fills it: in the list of
+   students, in the tables of the student's panel and in a trimester's recovery. */
+.performance-grade {
+  position: relative;
   display: inline-block;
   min-width: 2.35rem;
   padding: 0.12rem 0.1rem;
   border-radius: 0.45rem;
+  color: var(--foreground);
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   line-height: 1.2;
+  text-align: center;
 }
 
-:is(
-    .performance-grid,
-    .performance-detail-table,
-    .performance-detail-recovery,
-    .performance-detail-marks
-  )
-  .performance-grade[data-level='at-or-above'] {
+.performance-grade[data-level='at-or-above'] {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: color-mix(in oklab, var(--accent) 78%, var(--foreground));
 }
 
-:is(
-    .performance-grid,
-    .performance-detail-table,
-    .performance-detail-recovery,
-    .performance-detail-marks
-  )
-  .performance-grade[data-level='below'] {
+.performance-grade[data-level='below'] {
   background: color-mix(in oklab, var(--danger) 15%, transparent);
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
@@ -641,7 +651,8 @@
 /* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
    figures and never moving them, as in the Boletim and the Conselho: a circle cut out of a box a
    little larger than the chip. */
-.performance-grade__partial {
+.performance-grade[data-partial]::after {
+  content: '';
   position: absolute;
   inset: -0.1em;
   background: currentColor;
@@ -651,18 +662,11 @@
 /* An assessment's own mark, with up to three decimals: every chip as wide as the longest. */
 .performance-detail-marks .performance-grade {
   min-width: 2.9rem;
-  text-align: center;
 }
 
 /* A recovery still to come: an empty chip as strong a yellow as "Em recuperação" looks with its
    letters. */
-:is(
-    .performance-grid,
-    .performance-detail-table,
-    .performance-detail-recovery,
-    .performance-detail-marks
-  )
-  .performance-grade[data-pending] {
+.performance-grade[data-pending] {
   background: color-mix(in oklab, var(--warning) var(--performance-pending-tint, 22%), transparent);
 }
 
@@ -937,43 +941,24 @@
 /* On a computer the whole line is in the colour of the situation, clear behind the name and almost
    white behind the marks, and under the name the situation is words alone. */
 @container (min-width: 40rem) {
-  .performance-grid__row[data-tinted] {
-    --performance-tint: 2.5%;
-    --performance-tint-name: 15%;
+  .performance-grid .performance-line[data-tinted] {
     --performance-pending-tint: 30%;
-  }
 
-  .performance-grid__row[data-tinted]:hover {
-    --performance-tint: 9%;
-    --performance-tint-name: 21%;
-  }
+    & > .table__cell {
+      background: var(--performance-line);
+    }
 
-  .performance-grid .performance-grid__row[data-tinted] .performance-grid__cell {
-    background: color-mix(
-      in oklab,
-      var(--performance-situation) var(--performance-tint),
-      var(--surface)
-    );
-  }
+    & > .performance-grid__lead {
+      background: var(--performance-line-name);
+    }
 
-  .performance-grid .performance-grid__row[data-tinted] .performance-grid__lead {
-    --performance-tint: var(--performance-tint-name);
-  }
+    & > [role='rowheader'] {
+      background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
+    }
 
-  .performance-grid .performance-grid__row[data-tinted] [role='rowheader'] {
-    background: linear-gradient(
-      to right,
-      color-mix(
-        in oklab,
-        var(--performance-situation) var(--performance-tint-name),
-        var(--surface)
-      ),
-      color-mix(in oklab, var(--performance-situation) var(--performance-tint), var(--surface))
-    );
-  }
-
-  .performance-grid .performance-grid__row[data-tinted] [data-col-hover] {
-    --performance-tint: 9%;
+    & > [data-col-hover] {
+      background: color-mix(in oklab, var(--performance-situation) 9%, var(--surface));
+    }
   }
 
   .performance-grid .performance-grid__row,
@@ -1569,9 +1554,17 @@
   }
 }
 
-/* The grades table of the drawer never scrolls on its own: no stray scrollbar over its corner. */
-.performance-detail-table .table__scroll-container {
-  overflow-y: hidden;
+/* The lines of the student's panel, in colour on every screen. */
+.performance-detail-drawer .performance-line[data-tinted] {
+  --performance-pending-tint: 30%;
+
+  & > .table__cell {
+    background: var(--performance-line);
+  }
+
+  & > [role='rowheader'] {
+    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
+  }
 }
 
 /* The student's grades by trimester in short lines, so every component is in sight: each line as

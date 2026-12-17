@@ -1,5 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Button, Drawer, Table } from '@heroui/react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { Button, Drawer } from '@heroui/react';
+import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
+import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import type {
@@ -12,22 +22,104 @@ import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import { specialStudentV1 } from '../../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import { ReadingTraceV1 } from '../shared/reading-trace-v1';
-import { GradeValue, gradeText } from './performance-display-v2';
-import { PreviousCouncilChipV2, YearResultChipV2 } from './performance-grid-v2';
+import { GradeMark, GradeValue, gradeText } from './performance-display-v2';
+import {
+  PreviousCouncilChipV2,
+  YearResultChipV2,
+  componentToneV2,
+  marksToneV2,
+} from './performance-grid-v2';
 import { previousCouncilV2, yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 type TermV2 = 1 | 2 | 3;
 type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2) => void;
 
-/** A component's mark in a table of the year; a dash without one. */
-function YearMarkV2({ cell }: Readonly<{ cell: PerformanceCellV2 | undefined }>) {
-  if (!cell) return <span className="performance-grade">—</span>;
-  return <GradeValue cell={cell} mark />;
+type DetailLineV2 = {
+  readonly id: number;
+  /** The colour of the line (`marksToneV2`, `componentToneV2`); without one it stays white. */
+  readonly tone: string | null;
+  readonly cells: readonly ReactNode[];
+};
+/** A table of the panel, built as the list of students (`PerformanceGridV2`): native, with HeroUI's
+ * classes, the grid's keyboard and each line in the colour of its marks. */
+function DetailTableV2({
+  label,
+  className,
+  columns,
+  lines,
+}: Readonly<{
+  label: string;
+  className: string;
+  columns: readonly { readonly id: string; readonly label: ReactNode }[];
+  lines: readonly DetailLineV2[];
+}>) {
+  const id = useId();
+  const navigation = useGridNavigationV1();
+  return (
+    <div className={`table-root table-root--primary ${className}`} data-slot="table">
+      <table
+        ref={navigation.ref}
+        role="grid"
+        aria-label={label}
+        data-slot="table-content"
+        className="table__content"
+        onFocus={navigation.onFocus}
+        onBlur={navigation.onBlur}
+        onKeyDown={navigation.onKeyDown}
+      >
+        <thead data-slot="table-header" className="table__header">
+          <tr role="row">
+            {columns.map((column) => (
+              <th
+                key={column.id}
+                role="columnheader"
+                tabIndex={-1}
+                data-slot="table-column"
+                className="table__column"
+              >
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody data-slot="table-body" className="table__body">
+          {lines.map((line) => (
+            <tr
+              key={line.id}
+              role="row"
+              tabIndex={-1}
+              data-slot="table-row"
+              data-key={line.id}
+              data-situation={line.tone ?? undefined}
+              data-tinted={line.tone !== null || undefined}
+              aria-labelledby={`${id}-${line.id}`}
+              className="table__row performance-line"
+            >
+              {line.cells.map((cell, index) => (
+                <td
+                  key={columns[index]!.id}
+                  id={index === 0 ? `${id}-${line.id}` : undefined}
+                  role={index === 0 ? 'rowheader' : 'gridcell'}
+                  tabIndex={-1}
+                  data-slot="table-cell"
+                  className="table__cell"
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
+
 type YearLineV2 = {
   readonly offerId: number;
   readonly label: string;
+  readonly tone: string | null;
   readonly terms: readonly PerformanceCellV2[];
   readonly total: PerformanceCellV2 | undefined;
 };
@@ -47,67 +139,57 @@ function YearTableV2({
   studentId: number;
   openComponent: OpenComponentV2;
 }>) {
+  const grade = (line: YearLineV2, name: string, term?: TermV2) => {
+    const cell = term === undefined ? line.total : line.terms[term - 1];
+    return (
+      <CellButtonV1
+        tabIndex={-1}
+        className="performance-detail-table__grade"
+        aria-label={`${line.label}, ${name}`}
+        onClick={() => openComponent(studentId, line.offerId, term)}
+      >
+        {cell ? <GradeMark cell={cell} /> : <span className="performance-grade">—</span>}
+      </CellButtonV1>
+    );
+  };
   return (
-    <Table className="performance-detail-table">
-      <Table.ScrollContainer>
-        <Table.Content aria-label={label}>
-          <Table.Header>
-            <Table.Column id="component" isRowHeader>
-              {heading}
-            </Table.Column>
-            {visibleTerms.map((index) => (
-              <Table.Column key={index} id={`term-${index}`}>
-                {index + 1}º <span className="performance-detail-table__long">trimestre</span>
-                <span className="performance-detail-table__short" aria-hidden="true">
-                  tri
-                </span>
-              </Table.Column>
-            ))}
-            <Table.Column id="total">Total</Table.Column>
-          </Table.Header>
-          <Table.Body>
-            {lines.map((line) => (
-              <Table.Row id={line.offerId} key={line.offerId}>
-                <Table.Cell>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-auto whitespace-normal text-left"
-                    onPress={() => openComponent(studentId, line.offerId)}
-                  >
-                    {line.label}
-                  </Button>
-                </Table.Cell>
-                {visibleTerms.map((term) => (
-                  <Table.Cell key={term}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="performance-detail-table__grade"
-                      aria-label={`${line.label}, ${term + 1}º trimestre`}
-                      onPress={() => openComponent(studentId, line.offerId, (term + 1) as TermV2)}
-                    >
-                      <YearMarkV2 cell={line.terms[term]} />
-                    </Button>
-                  </Table.Cell>
-                ))}
-                <Table.Cell>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="performance-detail-table__grade"
-                    aria-label={`${line.label}, total do ano`}
-                    onPress={() => openComponent(studentId, line.offerId)}
-                  >
-                    <YearMarkV2 cell={line.total} />
-                  </Button>
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
+    <DetailTableV2
+      label={label}
+      className="performance-detail-table"
+      columns={[
+        { id: 'component', label: heading },
+        ...visibleTerms.map((index) => ({
+          id: `term-${index}`,
+          label: (
+            <>
+              {index + 1}º <span className="performance-detail-table__long">trimestre</span>
+              <span className="performance-detail-table__short" aria-hidden="true">
+                tri
+              </span>
+            </>
+          ),
+        })),
+        { id: 'total', label: 'Total' },
+      ]}
+      lines={lines.map((line) => ({
+        id: line.offerId,
+        tone: line.tone,
+        cells: [
+          <CellButtonV1
+            key="component"
+            tabIndex={-1}
+            className="h-auto whitespace-normal text-left"
+            onClick={() => openComponent(studentId, line.offerId)}
+          >
+            {line.label}
+          </CellButtonV1>,
+          ...visibleTerms.map((index) =>
+            grade(line, `${index + 1}º trimestre`, (index + 1) as TermV2),
+          ),
+          grade(line, 'total do ano'),
+        ],
+      }))}
+    />
   );
 }
 /** The student's whole year: the grades by trimester and, under them, the recoveries, in the same
@@ -124,18 +206,22 @@ function StudentYearV2({
   );
   if (!visibleTerms.length) return <p className="text-sm text-muted">Nenhuma nota lançada.</p>;
   const label = (index: number) => detail.offers[index]!.subject.label;
-  const grades = detail.trajectory.map((offering, index) => ({
-    offerId: offering.offerId,
-    label: label(index),
-    terms: offering.terms,
+  const grades = detail.trajectory.map((offering, index) => {
     // The component's total of the year, as the matrix of the year shows it.
-    total: detail.row.cells.find((item) => item.offerId === offering.offerId),
-  }));
+    const total = detail.row.cells.find((item) => item.offerId === offering.offerId);
+    return {
+      offerId: offering.offerId,
+      label: label(index),
+      tone: componentToneV2(total, offering.recovery?.total),
+      terms: offering.terms,
+      total,
+    };
+  });
   const recoveries = detail.trajectory.flatMap((offering, index) =>
     offering.recovery?.terms.some(
       (cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure',
     )
-      ? [{ offerId: offering.offerId, label: label(index), ...offering.recovery }]
+      ? [{ ...grades[index]!, ...offering.recovery }]
       : [],
   );
   const table = { visibleTerms, studentId: detail.row.student.id, openComponent };
@@ -198,30 +284,71 @@ function TermTraceV2({ card }: Readonly<{ card: RefObject<HTMLElement | null> }>
   return <ReadingTraceV1 active={active} share={null} />;
 }
 
-/** An assessment's mark in the chip of the grades' table: blue from the year's minimum up, in
- * proportion to its own maximum, red below it. */
-function AssessmentMarkV2({
-  instrument,
-  detail,
-}: Readonly<{
-  instrument: Extract<Detail, { operation: 'cell-detail' }>['terms'][number]['instruments'][number];
-  detail: Extract<Detail, { operation: 'cell-detail' }>;
-}>) {
-  const { notDone, valueMilli, maximumMilli } = instrument;
-  if (notDone || valueMilli === 0)
-    return <GranularStatusV1 notDone={notDone} zero={valueMilli === 0} />;
-  if (valueMilli === null || !maximumMilli) return gradeText(valueMilli);
+type CellDetailV2 = Extract<Detail, { operation: 'cell-detail' }>;
+type InstrumentV2 = CellDetailV2['terms'][number]['instruments'][number];
+/** What an assessment says of itself for `marksToneV2`: at the year's minimum or above, in
+ * proportion to its own maximum, or below it; not done; null with no mark. */
+function assessmentMarkV2(
+  { notDone, valueMilli, maximumMilli }: InstrumentV2,
+  detail: CellDetailV2,
+): 'at-or-above' | 'below' | 'not-done' | null {
+  if (notDone) return 'not-done';
   const meets = resolveStudentMarkPresentationV1({
     valueMilli,
     maximumMilli,
     minimumApprovalMilli: detail.context.minimumApprovalMilli,
     special: specialStudentV1(detail.student.status),
   });
+  if (meets === null) return null;
+  return meets ? 'at-or-above' : 'below';
+}
+/** An assessment's mark in the chip of the grades' table, in the colour of what it says. */
+function AssessmentGradeV2({
+  instrument,
+  mark,
+}: Readonly<{ instrument: InstrumentV2; mark: ReturnType<typeof assessmentMarkV2> }>) {
+  const { notDone, valueMilli } = instrument;
+  if (notDone || valueMilli === 0)
+    return <GranularStatusV1 notDone={notDone} zero={valueMilli === 0} />;
   return (
-    <span className="performance-grade" data-level={meets ? 'at-or-above' : 'below'}>
+    <span className="performance-grade" data-level={mark ?? undefined}>
       {gradeText(valueMilli)}
-      {meets ? null : <span className="sr-only"> (abaixo do mínimo)</span>}
+      {mark === 'below' ? <span className="sr-only"> (abaixo do mínimo)</span> : null}
     </span>
+  );
+}
+const ASSESSMENT_COLUMNS_V2 = [
+  { id: 'activity', label: 'Avaliação / atividade' },
+  { id: 'grade', label: 'Nota' },
+  { id: 'maximum', label: 'Máximo' },
+];
+/** A trimester's assessments, each line in the colour of its mark. */
+function AssessmentsV2({
+  term,
+  detail,
+}: Readonly<{ term: CellDetailV2['terms'][number]; detail: CellDetailV2 }>) {
+  return (
+    <DetailTableV2
+      label={`Avaliações do ${term.term}º trimestre`}
+      className="performance-detail-marks"
+      columns={ASSESSMENT_COLUMNS_V2}
+      lines={term.instruments
+        .filter((instrument) => instrument.slot !== 3 || term.showParallel === true)
+        .map((instrument) => {
+          const mark = assessmentMarkV2(instrument, detail);
+          return {
+            id: instrument.slot,
+            tone: mark === null ? null : marksToneV2([mark]),
+            cells: [
+              instrument.label,
+              <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
+              <span key="maximum" className="tabular-nums text-muted">
+                {gradeText(instrument.maximumMilli)}
+              </span>,
+            ],
+          };
+        })}
+    />
   );
 }
 
@@ -259,8 +386,8 @@ export function PerformanceStudentDetailV2({
     const spacer = focusSpacer.current;
     if (operation !== 'cell-detail' || focusPeriod === 'annual') return;
     if (body === null || target === null || spacer === null) return;
-    // The tables fill in right after this commit, still before the screen is painted: the first
-    // measure places the trimester, so the panel is never shown at its top and then moved.
+    // The first measure comes once the panel is laid out, still before the screen is painted: it
+    // places the trimester, so the panel is never shown at its top and then moved.
     const observer = new ResizeObserver(() => {
       observer.disconnect();
       spacer.style.height = '0px';
@@ -325,65 +452,34 @@ export function PerformanceStudentDetailV2({
           <StudentYearV2 detail={detail} openComponent={openComponent} />
         ) : (
           <>
-            {shownTerms.map((term) => {
-              const instruments = term.instruments.filter(
-                (instrument) => instrument.slot !== 3 || term.showParallel === true,
-              );
-              return (
-                <section
-                  key={term.term}
-                  aria-label={`${term.term}º trimestre`}
-                  ref={(element) => {
-                    if (term.term === focusPeriod) focusedTerm.current = element;
-                  }}
-                  className="relative rounded-xl border border-separator p-4"
-                >
-                  {term.term === focusPeriod ? (
-                    <TermTraceV2
-                      key={`${student.id}:${offerId}:${focusPeriod}`}
-                      card={focusedTerm}
-                    />
-                  ) : null}
-                  <div className="mb-4 flex items-center justify-between gap-4">
-                    <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted">Nota do trimestre</span>
-                      <GradeValue cell={term.regular} prominent />
-                    </div>
+            {shownTerms.map((term) => (
+              <section
+                key={term.term}
+                aria-label={`${term.term}º trimestre`}
+                ref={(element) => {
+                  if (term.term === focusPeriod) focusedTerm.current = element;
+                }}
+                className="relative rounded-xl border border-separator p-4"
+              >
+                {term.term === focusPeriod ? (
+                  <TermTraceV2 key={`${student.id}:${offerId}:${focusPeriod}`} card={focusedTerm} />
+                ) : null}
+                <div className="mb-4 flex items-center justify-between gap-4">
+                  <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-muted">Nota do trimestre</span>
+                    <GradeValue cell={term.regular} />
                   </div>
-                  <Table className="performance-detail-marks">
-                    <Table.Content aria-label={`Avaliações do ${term.term}º trimestre`}>
-                      <Table.Header>
-                        <Table.Column id="activity" isRowHeader>
-                          Avaliação / atividade
-                        </Table.Column>
-                        <Table.Column id="grade">Nota</Table.Column>
-                        <Table.Column id="maximum">Máximo</Table.Column>
-                      </Table.Header>
-                      <Table.Body>
-                        {instruments.map((instrument) => (
-                          <Table.Row key={instrument.slot} id={instrument.slot}>
-                            <Table.Cell>{instrument.label}</Table.Cell>
-                            <Table.Cell className="font-semibold tabular-nums">
-                              <AssessmentMarkV2 instrument={instrument} detail={detail} />
-                            </Table.Cell>
-                            <Table.Cell className="tabular-nums text-muted">
-                              {gradeText(instrument.maximumMilli)}
-                            </Table.Cell>
-                          </Table.Row>
-                        ))}
-                      </Table.Body>
-                    </Table.Content>
-                  </Table>
-                  {term.showRecovery === true ? (
-                    <div className="performance-detail-recovery mt-4 flex items-center justify-between border-t border-separator pt-3">
-                      <span className="text-sm font-medium">Recuperação final</span>
-                      <GradeValue cell={term.recovery} mark />
-                    </div>
-                  ) : null}
-                </section>
-              );
-            })}
+                </div>
+                <AssessmentsV2 term={term} detail={detail} />
+                {term.showRecovery === true ? (
+                  <div className="mt-4 flex items-center justify-between border-t border-separator pt-3">
+                    <span className="text-sm font-medium">Recuperação final</span>
+                    <GradeMark cell={term.recovery} />
+                  </div>
+                ) : null}
+              </section>
+            ))}
             {shownTerms.length === 0 ? (
               <p className="text-sm text-muted">Nenhuma nota lançada.</p>
             ) : null}
