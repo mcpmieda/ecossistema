@@ -681,7 +681,7 @@
 
 .council-live-full {
   /* As big as the screen lets it, with the title and the code in its card, and the drawing beside. */
-  --council-live-qr: min(100dvh - 17rem, 26vw);
+  --council-live-qr: min(100dvh - 13rem, 30vw);
   --council-live-edge: 1.5rem;
 
   position: absolute;
@@ -731,12 +731,14 @@
   box-shadow: 0 24px 50px -24px color-mix(in oklab, var(--foreground) 45%, transparent);
 }
 
+/* Hung high on the wall; the QR brings its own white margin. */
 .council-live-full__join.card {
   display: grid;
   grid-column: 1;
+  align-self: start;
   justify-items: center;
-  gap: 0.75rem;
-  padding: 1.1rem 1.25rem;
+  gap: 0;
+  padding: 0.9rem 0.4rem;
 }
 
 .council-live-full__title {
@@ -760,7 +762,7 @@
 
 .council-live-full__code {
   color: var(--foreground);
-  font-size: clamp(2rem, var(--council-live-qr) / 6.5, 4rem);
+  font-size: clamp(2rem, var(--council-live-qr) / 7, 4rem);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   letter-spacing: 0.14em;
