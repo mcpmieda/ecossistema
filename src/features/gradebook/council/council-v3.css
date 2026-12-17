@@ -757,6 +757,26 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* One line from one trimester to the next, and over the totals: from edge to edge, fading at both
+   ends, faint enough for any colour of the card. */
+.council-report :is(tbody + tbody, tfoot) {
+  position: relative;
+}
+
+.council-report :is(tbody + tbody, tfoot)::before {
+  position: absolute;
+  z-index: 2;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 20%, transparent) 12% 88%,
+    transparent
+  );
+  content: '';
+  inset: 0 0 auto;
+}
+
 /* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
    figures, as in the Boletim: a circle cut out of a box a little larger than the chip. */
 .council-report td > [data-partial] {
@@ -771,9 +791,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
 }
 
-/* The component the student did not pass: its whole column, from the name to the total. */
+/* The component the student did not pass: its whole column, from the name to the total, a little
+   apart from the one beside it. */
 .council-report [data-failed] {
-  background: color-mix(in oklab, var(--danger) 7%, transparent);
+  border-inline: 2px solid transparent;
+  background: color-mix(in oklab, var(--danger) 7%, transparent) padding-box;
 }
 
 .council-report thead th[data-failed] {
