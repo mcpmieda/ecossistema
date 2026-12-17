@@ -407,12 +407,14 @@ body {
   object-fit: contain;
 }
 
+/* The year's end, as wide as the counts under it and with their corners. */
 .ph-deck__status {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.75rem;
   background: var(--ph-tone-soft);
   color: var(--ph-tone-ink);
   font-size: 0.8rem;

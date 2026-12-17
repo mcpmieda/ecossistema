@@ -433,13 +433,13 @@ export function StudentCardV1({
             </p>
           </div>
         </div>
-        <div className="grid justify-items-start gap-1 px-4 pb-2.5">
+        <div className="grid gap-1 px-4 pb-2.5 text-center">
           <span className="ph-deck__status">
             <status.Icon size={15} aria-hidden="true" />
             {status.text}
           </span>
           {result && outcome ? (
-            <span className="pl-1 text-xs font-medium text-muted">
+            <span className="text-xs font-medium text-muted">
               {result.approve} a {result.reject} · {voters} {voters === 1 ? 'voto' : 'votos'}
             </span>
           ) : null}
