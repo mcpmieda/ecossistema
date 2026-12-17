@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   relationalCouncilVotableV3,
   type RelationalCouncilStudentV3,
@@ -21,7 +21,7 @@ type AtV1 = { readonly year: number; readonly classId: number };
 /** What is cleared: a class or, without one, every class of the year; and it as a scope of keys. */
 type ClearedAtV1 = { readonly year: number; readonly classId?: number };
 const scopeV1 = ({ year, classId }: ClearedAtV1, studentId?: number) =>
-  `${year}:${classId === undefined ? '' : `${classId}:${studentId ?? ''}`}`;
+  classId === undefined ? `${year}:` : `${year}:${classId}:${studentId ?? ''}`;
 /** Whether a student (year:class:student) is in what was cleared. */
 const inScopeV1 = (scope: string) => (key: string) =>
   key === scope || (scope.endsWith(':') && key.startsWith(scope));
@@ -145,7 +145,7 @@ export function useLiveCouncilBridgeV1({
    * erased. */
   const settling = useRef(new Set<string>());
   /** A class's Ficha arrived: the student on screen shows it. */
-  const [, setRead] = useState(0);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   /** Sends the student on screen to the room again, unless it is being sent. */
   const resend = useRef<(() => void) | undefined>(undefined);
   const room = live.room;
@@ -165,7 +165,7 @@ export function useLiveCouncilBridgeV1({
         return;
       }
       entry.read = read;
-      setRead((count) => count + 1);
+      redraw();
     });
     return entry;
   };

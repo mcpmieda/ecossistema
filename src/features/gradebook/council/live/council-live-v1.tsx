@@ -843,7 +843,7 @@ function VotersV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
             <UnknownFaceV1 />
             <Check size={9} strokeWidth={4.5} aria-hidden="true" />
           </span>
-          Manual
+          <span>Manual</span>
         </li>
       ))}
       {people.length || unknown.length ? null : (

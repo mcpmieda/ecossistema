@@ -416,8 +416,8 @@ export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV
 /** The last of the Centro's votes for one side taken away; none left to take is no failure. */
 export function dropUnknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
   return withUnknownV1(room, at, (unknown) => {
-    const last = unknown.filter((vote) => vote.choice === choice).at(-1);
-    return unknown.filter((vote) => vote !== last);
+    const last = Math.max(...unknown.map((vote) => (vote.choice === choice ? vote.n : 0)));
+    return unknown.filter((vote) => vote.n !== last);
   });
 }
 

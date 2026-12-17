@@ -757,8 +757,8 @@ function RoomV1({
       viewBox="0 0 360 440"
       preserveAspectRatio="xMidYMax meet"
       className="ph-room"
-      // With chairs to press it is no longer one picture.
-      role={onChair ? 'group' : 'img'}
+      // With chairs to press it is no longer one picture: a group, which a drawing has no element for.
+      role={onChair ? 'group' : 'img'} // NOSONAR
       aria-label={`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} na sala`}
     >
       <SceneryV1 year={year} door={door} />

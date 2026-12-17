@@ -370,6 +370,12 @@ async function withInventedAttendanceV1(response: Response): Promise<Response> {
   if (body?.state !== 'ready' || !body.students) return response;
   const first = `${body.year}-02-02`;
   const LESSONS = 5;
+  /** The letter of an invented day and the lessons missed in it. */
+  const dayOf = (draw: number, id: number): readonly [string, number] => {
+    if (draw < id % 7) return ['a', LESSONS];
+    if (draw < 8) return ['s', 2];
+    return [draw < 10 ? 'j' : 'o', 0];
+  };
   const invented = (id: number) => {
     const months = new Array<number>(12).fill(0);
     let days = '';
@@ -381,11 +387,9 @@ async function withInventedAttendanceV1(response: Response): Promise<Response> {
         days += '-';
         continue;
       }
-      const draw = (index * 37 + id * 53) % 97;
-      const [letter, missed] =
-        draw < id % 7 ? ['a', LESSONS] : draw < 8 ? ['s', 2] : draw < 10 ? ['j', 0] : ['o', 0];
+      const [letter, missed] = dayOf((index * 37 + id * 53) % 97, id);
       days += letter;
-      months[date.getUTCMonth()]! += missed as number;
+      months[date.getUTCMonth()]! += missed;
       lessons += LESSONS;
     }
     const sum = (from: number, to: number) => months.slice(from, to).reduce((a, b) => a + b, 0);

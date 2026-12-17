@@ -540,8 +540,6 @@ export function useRelationalCouncilV3() {
       }
       const onScreen = chosen();
       showWorkspace(target, response.workspace, onScreen);
-      // Cleared, its students are all where they started.
-      if (onScreen && write.command.operation === 'reset') setOpened((count) => count + 1);
       return onScreen ? 'shown' : 'recorded';
     } catch {
       if (chosen()) setFailure('unavailable');
@@ -683,7 +681,12 @@ export function useRelationalCouncilV3() {
     selectClass,
     openSession: (at?: CouncilAtV3) => shown({ operation: 'open' }, at),
     /** The class's Conselho from nothing, its meeting not started. */
-    resetSession: (at?: CouncilAtV3) => shown({ operation: 'reset' }, at),
+    resetSession: async (at?: CouncilAtV3) => {
+      const done = await shown({ operation: 'reset' }, at);
+      // Its students are all where they started.
+      if (done) setOpened((count) => count + 1);
+      return done;
+    },
     /** Another screen cleared a class (`whole`) or a student of it or, with null, all of them. */
     readCleared: async (cleared: number | null, whole: boolean) => {
       if (year !== null) await readCleared(year, cleared, whole);
