@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Drawer } from '@heroui/react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
@@ -12,11 +12,15 @@ afterEach(() => {
 });
 
 /** The student's panel, open. */
-const panel = (props: Omit<ComponentProps<typeof PerformanceStudentDetailV2>, 'openComponent'>) => (
+const panel = ({
+  openComponent = vi.fn(),
+  ...props
+}: Omit<ComponentProps<typeof PerformanceStudentDetailV2>, 'openComponent'> &
+  Partial<Pick<ComponentProps<typeof PerformanceStudentDetailV2>, 'openComponent'>>) => (
   <Drawer.Backdrop isOpen onOpenChange={vi.fn()}>
     <Drawer.Content placement="right">
       <Drawer.Dialog>
-        <PerformanceStudentDetailV2 {...props} openComponent={vi.fn()} />
+        <PerformanceStudentDetailV2 {...props} openComponent={openComponent} />
       </Drawer.Dialog>
     </Drawer.Content>
   </Drawer.Backdrop>
@@ -138,9 +142,72 @@ it("shows each assessment's mark in its colour, against the minimum in proportio
     ].map((mark) => `${mark.dataset.level}:${mark.textContent}`);
   expect(marks()).toEqual(['at-or-above:4,05', 'below:4,049 (abaixo do mínimo)']);
   expect(screen.getByText('Tirou zero')).not.toBeNull();
+  // Each line in the colour of its mark: the parallel recovery was not done, in yellow.
+  const lines = () =>
+    [
+      ...screen
+        .getByRole('grid', { name: 'Avaliações do 2º trimestre' })
+        .querySelectorAll<HTMLElement>('tbody tr'),
+    ].map((line) => line.dataset.situation);
+  expect(lines()).toEqual(['regular', 'withdrawn', 'recovery', 'withdrawn']);
   // A special student's marks all read at the minimum (BN-DEC-095).
   const special = { ...detail, student: { ...detail.student, status: 1 as const } };
   rerender(panel({ detail: special, focusPeriod: 2 }));
   expect(marks()).toEqual(['at-or-above:4,05', 'at-or-above:4,049']);
+  expect(lines()).toEqual(['regular', 'regular', 'recovery', 'regular']);
+  // With no mark yet the line has no colour.
+  const blank = detail.terms.map((term) => ({
+    ...term,
+    instruments: [{ ...term.instruments[0]!, valueMilli: null }],
+  })) as unknown as typeof detail.terms;
+  rerender(panel({ detail: { ...detail, terms: blank }, focusPeriod: 2 }));
+  expect(lines()).toEqual([undefined]);
+  vi.unstubAllGlobals();
+});
+
+it("colours each component of the year, and opens a grade's trimester by click or keyboard", () => {
+  quietPhotos();
+  const { detail, matrix, cell } = parallelFixture848({});
+  const total = { ...cell, state: 'complete' as const, valueMilli: 50000, level: 'below' as const };
+  const pending = {
+    ...cell,
+    state: 'recovery-pending' as const,
+    valueMilli: null,
+    level: 'not-classified' as const,
+    recoveryApplicable: true,
+  };
+  const year = {
+    ...detail,
+    operation: 'student-detail' as const,
+    offers: [detail.offer],
+    row: { ...matrix.rows[0]!, cells: [total] },
+    trajectory: [
+      {
+        offerId: detail.offer.id,
+        terms: [cell, cell, cell] as [typeof cell, typeof cell, typeof cell],
+        recovery: {
+          terms: [pending, pending, pending] as [typeof pending, typeof pending, typeof pending],
+          total: pending,
+        },
+      },
+    ],
+  };
+  const openComponent = vi.fn();
+  render(panel({ detail: year, focusPeriod: 'annual', openComponent }));
+  const grids = ['Notas do aluno por trimestre', 'Recuperação do aluno por trimestre'].map((name) =>
+    screen.getByRole('grid', { name }),
+  );
+  expect(
+    grids.map((grid) => grid.querySelector<HTMLElement>('tbody tr')?.dataset.situation),
+  ).toEqual(['recovery', 'recovery']);
+  const grade = (name: RegExp) => within(grids[0]!).getByRole('button', { name });
+  fireEvent.click(grade(/2º trimestre$/u));
+  expect(openComponent).toHaveBeenLastCalledWith(848001, 848001, 2);
+  fireEvent.click(grade(/total do ano$/u));
+  expect(openComponent).toHaveBeenLastCalledWith(848001, 848001, undefined);
+  // The arrows walk the line, as in the list of students.
+  grade(/2º trimestre$/u).focus();
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(grade(/3º trimestre$/u));
   vi.unstubAllGlobals();
 });

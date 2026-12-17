@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Drawer } from '@heroui/react';
 import { PerformanceStudentDetailV2 } from '../../../src/features/gradebook/performance/performance-student-detail-v2';
-import { GradeValue } from '../../../src/features/gradebook/performance/performance-display-v2';
+import { GradeMark } from '../../../src/features/gradebook/performance/performance-display-v2';
 import userEvent from '@testing-library/user-event';
 import { StudentPortalWorkspaceV1 } from '../../../src/features/student-portal/workspace/student-workspace-v1';
 import {
@@ -120,9 +120,9 @@ it('renders the compact dot from the central state, including zero and other pen
   ];
   for (const { options, partial } of scenarios) {
     const { cell } = parallelFixture848(options);
-    const html = renderToStaticMarkup(createElement(GradeValue, { cell, mark: true }));
+    const html = renderToStaticMarkup(createElement(GradeMark, { cell }));
     expect(html.includes('Resultado parcial')).toBe(partial);
-    expect(html.includes('performance-grade__partial')).toBe(partial);
+    expect(html.includes('data-partial="true"')).toBe(partial);
     expect(html).not.toContain('arredondamento');
   }
 });
@@ -131,14 +131,14 @@ it('keeps a recovery mark on one line: pending in an empty chip, not applicable 
   const { cell } = parallelFixture848({});
   const base = { ...cell, valueMilli: null, level: 'not-classified' as const };
   const html = (state: typeof cell.state) =>
-    renderToStaticMarkup(createElement(GradeValue, { cell: { ...base, state }, mark: true }));
+    renderToStaticMarkup(createElement(GradeMark, { cell: { ...base, state } }));
   const pending = html('recovery-pending');
   expect(pending).toContain('data-pending="true"');
   expect(pending).not.toContain('REC');
   expect(pending).toContain('<span class="sr-only">Recuperação pendente</span>');
   const blank = html('not-applicable');
-  expect(blank).not.toContain('performance-grade');
-  expect(blank).toContain('<span class="sr-only">Não se aplica</span>');
+  expect(blank).not.toContain('data-pending');
+  expect(blank).toContain('>\u00a0<span class="sr-only">Não se aplica</span>');
   // Any other word stays for screen readers only, so the line keeps one mark's height.
   expect(html('unavailable')).toContain('<span class="sr-only">Indisponível</span>');
 });

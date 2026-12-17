@@ -4,11 +4,16 @@ import { afterEach, expect, it } from 'vitest';
 import {
   PerformanceGridV2,
   YearResultChipV2,
+  componentToneV2,
+  trimesterToneV2,
 } from '../../../src/features/gradebook/performance/performance-grid-v2';
 import {
+  PerformanceResultMatrixV2,
   failedByPreviousCouncilV2,
   yearResultV2,
 } from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
+import type { PerformanceCellV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { parallelFixture848 } from './parallel-visibility-fixture-848';
 
 afterEach(cleanup);
 
@@ -135,6 +140,114 @@ it('gives the result only for the whole year, the Conselho decision before the c
       calculatedAnnual: waiting,
     }),
   ).toBe('APROVADO PELO CONSELHO');
+});
+
+const mark = (
+  state: PerformanceCellV2['state'],
+  level: PerformanceCellV2['level'] = 'not-classified',
+) => ({ ...parallelFixture848().cell, state, level });
+/** Each line's colour, with a + when the line is filled with it. */
+const colours = () =>
+  [...document.querySelectorAll<HTMLElement>('tbody tr')].map(
+    (line) => `${line.dataset.situation ?? ''}${'tinted' in line.dataset ? '+' : ''}`,
+  );
+const good = mark('complete', 'at-or-above');
+const low = mark('partial', 'below');
+
+it("colours a trimester's line by its grades and the year's by its result", () => {
+  const { matrix } = parallelFixture848();
+  const offers = [1, 2].map((id) => ({ ...matrix.offers[0]!, id }));
+  const row = (id: number, cells: PerformanceCellV2[], status: 4 | 7 | null = null) => ({
+    ...matrix.rows[0]!,
+    student: {
+      ...matrix.rows[0]!.student,
+      id,
+      name: `ALUNO SINTETICO ${id}`,
+      status,
+      indicatorEligible: status !== 4,
+    },
+    // The year's result never reaches a trimester's line.
+    calculatedAnnual: {
+      state: 'final' as const,
+      label: 'APROVADO PELA RECUPERAÇÃO' as const,
+      councilEligibility: 'not-applicable' as const,
+      councilBlock: null,
+    },
+    cells: cells.map((cell, index) => ({ ...cell, offerId: index + 1 })),
+  });
+  const rows = [
+    row(1, [good, good]),
+    row(2, [good, low]),
+    row(3, [good, mark('no-show')]),
+    row(4, [good, mark('recovery-pending')]),
+    row(5, [mark('not-recorded'), mark('unavailable')]),
+    // Transferred: the enrolment says it, whatever the grades.
+    row(6, [good, low], 4),
+    // Was in another class: the grades decide the year, with or without one here.
+    row(7, [good, good], 7),
+    row(8, [mark('not-recorded'), mark('unavailable')], 7),
+  ];
+  const list = (period: 1 | 'annual') => (
+    <PerformanceResultMatrixV2
+      value={{ ...matrix, offers, rows, period }}
+      open={() => undefined}
+      allowedIds={null}
+      focusOffer={() => undefined}
+      statusOptions={[]}
+      statuses={[null, 4, 7]}
+      onStatusesChange={() => undefined}
+    />
+  );
+  const { rerender } = render(list(1));
+  expect(colours()).toEqual([
+    'regular+',
+    'withdrawn+',
+    'withdrawn+',
+    'recovery+',
+    '',
+    'transferred+',
+    'regular+',
+    '',
+  ]);
+  rerender(list('annual'));
+  expect(new Set(colours())).toEqual(new Set(['approved-recovery+']));
+});
+
+it("colours the other perspectives' lines by their marks in a trimester only", () => {
+  const { matrix } = parallelFixture848();
+  const student = matrix.rows[0]!.student;
+  const away = { ...student, id: 2, name: 'ALUNO SINTETICO 2', status: 4 as const };
+  const students = [student, { ...away, indicatorEligible: false }];
+  const marked = (period: 1 | 'annual', bucket: 'above' | 'below' | 'incomplete') =>
+    students.map((item) =>
+      trimesterToneV2(period, item, [item.indicatorEligible ? bucket : 'excluded']),
+    );
+  expect(marked(1, 'above')).toEqual(['regular', undefined]);
+  expect(marked(1, 'below')).toEqual(['withdrawn', undefined]);
+  expect(marked(1, 'incomplete')).toEqual([null, undefined]);
+  expect(marked('annual', 'below')).toEqual([undefined, undefined]);
+  // With none of its own a line follows the student's situation, "Em curso" staying white.
+  render(
+    <PerformanceGridV2
+      label="Matriz"
+      columns={[]}
+      open={() => undefined}
+      rows={students.map((item) => ({ student: item, values: [] }))}
+    />,
+  );
+  expect(colours()).toEqual(['transferred+', 'regular']);
+});
+
+it("gives a component's year the colour of how it was passed, or lost", () => {
+  expect(componentToneV2(good, undefined)).toBe('regular');
+  expect(componentToneV2(low, good)).toBe('approved-recovery');
+  expect(componentToneV2(low, mark('recovery-pending'))).toBe('recovery');
+  expect(componentToneV2(low, low)).toBe('withdrawn');
+  expect(componentToneV2(low, mark('no-show'))).toBe('withdrawn');
+  // Failed by the regimento: no recovery applies any more.
+  expect(componentToneV2(low, mark('not-applicable'))).toBe('withdrawn');
+  expect(componentToneV2(mark('unavailable'), mark('unavailable'))).toBeNull();
+  expect(componentToneV2(undefined, undefined)).toBeNull();
 });
 
 it("shows the student's result of the year in the detail only once there is one", () => {

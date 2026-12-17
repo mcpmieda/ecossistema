@@ -531,8 +531,8 @@ describe('real shell, shared year and rendered performance journey', () => {
       false,
     ]);
     // Blank: no chip and no word on screen, the state for screen readers only.
-    expect(marks[0]?.querySelector('.performance-grade')).toBeNull();
     expect(marks[0]?.querySelector('.sr-only')?.textContent).toBe('Não se aplica');
+    expect(marks[0]?.textContent).toBe('\u00a0Não se aplica');
     expect(table.textContent).not.toContain('REC');
     expect(table.querySelector('[aria-label$="total do ano"] [data-pending]')).not.toBeNull();
     await closeDetail();

@@ -19,6 +19,8 @@ import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import {
   AWAITING_COUNCIL_V2,
+  type PerformanceCellV2,
+  type PerformancePeriodV2,
   type PerformanceRowV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 
@@ -38,6 +40,9 @@ interface PerformanceGridRowV2 {
   readonly annual?: string | null;
   /** Failed because the previous year's Conselho had approved them: a dot on the chip says so. */
   readonly previousCouncil?: boolean;
+  /** The colour of the line by its marks (`trimesterToneV2`), null with none that says something;
+   * undefined, the line takes the colour of the chip. */
+  readonly tone?: string | null;
 }
 const STATUS_TONE: Record<Exclude<PerformanceRowV2['student']['status'], null>, string> = {
   1: 'special',
@@ -69,6 +74,39 @@ function annualTone(annual: string): string | null {
   if (annual === 'EM RECUPERAÇÃO') return 'recovery';
   if (annual === AWAITING_COUNCIL_V2) return 'council';
   return annual === 'EM CURSO' ? 'deceased' : null;
+}
+/** The colour of a line by the marks in it, the first that applies: red with one below the minimum
+ * (or an N/C), yellow with one still to come or not done, green with the rest. */
+const MARK_TONES_V2: readonly (readonly [tone: string, marks: readonly string[]])[] = [
+  ['withdrawn', ['below', 'no-show']],
+  ['recovery', ['recovery-pending', 'not-done']],
+  ['regular', ['at-or-above', 'above']],
+];
+/** The colour of a line by its marks; none without a mark that says something. */
+export const marksToneV2 = (marks: readonly string[]): string | null =>
+  MARK_TONES_V2.find(([, names]) => marks.some((mark) => names.includes(mark)))?.[0] ?? null;
+/** What a grade says of itself for `marksToneV2`: its level or, with none, its state. */
+export const cellMarkV2 = (cell: PerformanceCellV2): string =>
+  cell.level === 'not-classified' ? cell.state : cell.level;
+/** The colour of a student's line in a trimester: that of its marks, not of the year's result. In the
+ * year, or for a student whose enrolment decides it (transferred, withdrawn...), the line keeps
+ * following the chip. */
+export const trimesterToneV2 = (
+  period: PerformancePeriodV2,
+  student: PerformanceRowV2['student'],
+  marks: readonly string[],
+): string | null | undefined =>
+  period === 'annual' || !student.indicatorEligible ? undefined : marksToneV2(marks);
+/** A component's year in the colours of the year's results: passed outright, passed by the
+ * recovery, recovery still to come or lost; none while it has no total. */
+export function componentToneV2(
+  total: PerformanceCellV2 | undefined,
+  recovery: PerformanceCellV2 | undefined,
+): string | null {
+  const tone = total ? marksToneV2([cellMarkV2(total)]) : null;
+  if (tone !== 'withdrawn') return tone;
+  const after = recovery ? marksToneV2([cellMarkV2(recovery)]) : null;
+  return after === 'regular' ? 'approved-recovery' : (after ?? tone);
 }
 /** A student's result of the year in its chip, with the colours of the grid's: none while the
  * year is still under way. */
@@ -144,16 +182,17 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
 }) {
   const studentName = `${gridId}-${row.id}-student`;
   const chip = statusChip(row);
+  const ownTone = row.tone !== undefined;
   return (
     <tr
       role="row"
       tabIndex={-1}
       data-slot="table-row"
       data-key={row.id}
-      data-situation={chip.tone}
-      data-tinted={chip.telling || undefined}
+      data-situation={ownTone ? (row.tone ?? undefined) : chip.tone}
+      data-tinted={(ownTone ? row.tone !== null : chip.telling) || undefined}
       aria-labelledby={studentName}
-      className="table__row performance-grid__row"
+      className="table__row performance-line performance-grid__row"
     >
       {headers.map((header, column) => {
         const index = column - FIXED_COLUMNS;
