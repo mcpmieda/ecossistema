@@ -217,8 +217,10 @@
   transform: translate(-50%, -60%);
 }
 
-.pa-entry-crest.school-mark--pulse {
-  animation: school-mark-pulse 1.8s ease-in-out infinite;
+/* The coin, round under its halo, turns while the halo stays. */
+.pa-entry-coin {
+  width: 104px;
+  border-radius: 50%;
 }
 
 .pa-entry-check {
@@ -388,7 +390,6 @@
 @media (prefers-reduced-motion: reduce) {
   .pa-entry::before,
   .pa-entry-crest,
-  .pa-entry-crest.school-mark--pulse,
   .pa-entry-check,
   .pa-entry-check path,
   .pa-entry-skeleton span {

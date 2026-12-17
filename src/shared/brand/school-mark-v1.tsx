@@ -10,29 +10,23 @@ export const SCHOOL_LOGO_SRC_V1 = new URL(
 ).href;
 
 /**
- * Decorative crest. `shine` passes a soft light across it when it appears and on hover; `pulse` is the
- * opening/loading beat. Both stop under prefers-reduced-motion. Callers name it for assistive
- * technology when it stands alone (it is aria-hidden here).
+ * Decorative crest. `shine` passes a soft light across it when it appears and on hover, except under
+ * prefers-reduced-motion. While something loads, the crest turns as a coin instead
+ * (`SchoolCoinV1`). Callers name it for assistive technology when it stands alone (it is
+ * aria-hidden here).
  */
 export function SchoolMarkV1({
   size = 40,
   shine = true,
-  pulse = false,
   className,
 }: Readonly<{
   size?: number;
   shine?: boolean;
-  pulse?: boolean;
   className?: string;
 }>) {
   return (
     <span
-      className={[
-        'school-mark',
-        shine ? 'school-mark--shine' : '',
-        pulse ? 'school-mark--pulse' : '',
-        className ?? '',
-      ]
+      className={['school-mark', shine ? 'school-mark--shine' : '', className ?? '']
         .filter(Boolean)
         .join(' ')}
       style={{ '--school-mark-size': `${size}px` } as CSSProperties}
@@ -44,9 +38,6 @@ export function SchoolMarkV1({
 }
 
 /** The crest in the Centro's header and menus: 44 px, or 36 px when compact. */
-export function BrandMark({
-  compact = false,
-  pulse = false,
-}: Readonly<{ compact?: boolean; pulse?: boolean }>) {
-  return <SchoolMarkV1 size={compact ? 36 : 44} pulse={pulse} />;
+export function BrandMark({ compact = false }: Readonly<{ compact?: boolean }>) {
+  return <SchoolMarkV1 size={compact ? 36 : 44} />;
 }

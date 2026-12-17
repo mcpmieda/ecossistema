@@ -27,7 +27,7 @@ import {
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
-import { CoinV1 } from '../../../council-live/phone/phone-coin-v1';
+import { SchoolCoinV1 } from '../../../shared/brand/school-coin-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
   noticeSentenceV3,
@@ -317,7 +317,7 @@ function CouncilStatusV3({
     <div className="empty:absolute" aria-live="polite">
       {loading ? (
         <p className="grid min-h-64 place-content-center justify-items-center gap-3 text-sm text-muted">
-          <CoinV1 className="w-16" />
+          <SchoolCoinV1 className="w-16" />
           Carregando…
         </p>
       ) : null}

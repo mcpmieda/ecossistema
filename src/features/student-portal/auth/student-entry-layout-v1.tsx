@@ -1,6 +1,7 @@
 import { useId, useRef, type ReactNode } from 'react';
 import { Check, CircleAlert, LockKeyhole } from 'lucide-react';
 import { SCHOOL_NAME_V1, SchoolMarkV1 } from '../../../shared/brand/school-mark-v1';
+import { SchoolCoinV1 } from '../../../shared/brand/school-coin-v1';
 import '../shell/student-shell-v1.css';
 import './student-entry-layout-v1.css';
 
@@ -10,12 +11,11 @@ const academicYearV1 = () => new Date().getFullYear();
 function CoverV1({ splash = false }: Readonly<{ splash?: boolean }>) {
   return (
     <>
-      <SchoolMarkV1
-        size={splash ? 104 : 84}
-        pulse={splash}
-        shine={!splash}
-        className="pa-entry-crest"
-      />
+      {splash ? (
+        <SchoolCoinV1 className="pa-entry-crest pa-entry-coin" />
+      ) : (
+        <SchoolMarkV1 size={84} className="pa-entry-crest" />
+      )}
       <p className="pa-entry-eyebrow">Portal do Aluno</p>
       <p className="pa-entry-school">{SCHOOL_NAME_V1}</p>
       {splash ? null : <span className="pa-entry-year">Ano letivo {academicYearV1()}</span>}
@@ -61,8 +61,8 @@ export function StudentEntryLayoutV1({ children }: Readonly<{ children: ReactNod
 }
 
 /**
- * Opening screen while the session is checked, like an app launch: the crest pulses on the blue
- * cover. Right after a sign-in it confirms it and sketches the marks list that is on its way.
+ * Opening screen while the session is checked, like an app launch: the crest turns as a coin on
+ * the blue cover. Right after a sign-in it confirms it and sketches the marks list that is on its way.
  */
 export function StudentSplashV1({ entered = false }: Readonly<{ entered?: boolean }>) {
   return (

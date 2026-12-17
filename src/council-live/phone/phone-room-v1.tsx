@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Chip } from '@heroui/react';
 import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
+import { SCHOOL_CREST_V1 } from '../../shared/brand/school-coin-v1';
 
 /*
  * The waiting room drawn: the coordinator at the desk with the notebook and the projector, the
@@ -15,7 +16,6 @@ import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
  */
 
 /** The school's seal with a clear background: a file of the page, kept by the phone a week. */
-export const CREST_V1 = new URL('./council-crest.png', import.meta.url).href;
 
 type PersonV1 = CouncilLiveSeatV1['people'][number];
 
@@ -407,7 +407,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
         <rect x="6" y="3" width="172" height="90" rx="3" className="ph-room__glow" />
         <rect x="10" y="6" width="164" height="82" rx="2" fill="url(#ph-screen)" />
         <circle cx="92" cy="25" r="24" fill="url(#ph-halo)" className="ph-room__halo" />
-        <image href={CREST_V1} x="74" y="7" width="36" height="36" />
+        <image href={SCHOOL_CREST_V1} x="74" y="7" width="36" height="36" />
         <text x="92" y="57" textAnchor="middle" className="ph-room__title">
           {year ? `Conselho de Classe ${year}` : 'Conselho de Classe'}
         </text>
