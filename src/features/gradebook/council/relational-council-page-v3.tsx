@@ -1,5 +1,5 @@
 import './council-v3.css';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SVGProps } from 'react';
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
 import { Alert, Button, Modal, Skeleton } from '@heroui/react';
 import {
@@ -13,8 +13,12 @@ import {
   RefreshCw,
   Scale,
   Users,
+  X,
 } from 'lucide-react';
-import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
+import {
+  councilLiveFirstNameV1,
+  type CouncilLiveRoomV1,
+} from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import {
   relationalCouncilBlankRecoveryV3,
@@ -126,20 +130,31 @@ function Metric({
   );
 }
 
-/** A line of the queue while another class is read: as tall as a student's, with nothing in it. */
+/** A student's place in the queue while another class is read: a circle and a bar for the name. */
 function QueueSkeletonV3() {
   return (
-    <div className="council-queue-card" aria-hidden="true">
-      <Skeleton className="council-queue-card__photo rounded-full" />
-      <span className="min-w-0">
-        <Skeleton className="council-queue-card__skeleton" />
-        <Skeleton className="council-queue-card__detail council-queue-card__skeleton" />
-      </span>
+    <div className="council-queue__student" aria-hidden="true">
+      <Skeleton className="council-queue__photo" />
+      <Skeleton className="council-queue__skeleton" />
     </div>
   );
 }
 
-function QueueCard({
+/** An "i" alone: the circle is the mark's. */
+function InformedV3(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" {...props}>
+      <path d="M12 11v9M12 4v.01" />
+    </svg>
+  );
+}
+
+/** What the corner of a student's photo says: the Conselho's decision, or that the student is there
+ * only for it to take notice of. */
+const QUEUE_MARKS_V3 = { approved: Check, rejected: X, informed: InformedV3 } as const;
+
+/** A student of the queue: the photo, grey until the Conselho decides, and the first name. */
+function QueueStudentV3({
   student,
   year,
   selected,
@@ -151,41 +166,34 @@ function QueueCard({
   readonly onSelect: () => void;
 }) {
   const kind = queueKindV3(student);
-  let mark = <Clock3 size={17} className="text-warning" aria-label="A deliberar" />;
-  if (kind === 'informed')
-    mark = <CircleAlert size={17} className="text-muted" aria-hidden="true" />;
-  else if (kind === 'decided')
-    mark = <CheckCircle2 size={17} className="text-success" aria-label="Decidido" />;
-  const { situation, queue } = situationV3(student);
+  const mark = kind === 'informed' ? kind : outcomeV3(student);
+  const Mark = mark && QUEUE_MARKS_V3[mark];
+  const firstName = councilLiveFirstNameV1(student.name);
   return (
     <button
       type="button"
-      className="council-queue-card"
+      className="council-queue__student"
       // The phones' card takes the photo from here (see screenPhotoV1).
       data-student-id={student.id}
-      data-selected={selected || undefined}
-      data-outcome={outcomeV3(student)}
+      data-mark={mark}
       onClick={onSelect}
       aria-pressed={selected}
+      aria-label={`${student.name}: ${kind === 'pending' ? 'A deliberar' : situationV3(student).situation}`}
     >
-      <LinkedStudentPhotoAvatarV1
-        decorative
-        size="sm"
-        loading="lazy"
-        className="pa-student-avatar council-queue-card__photo"
-        fallbackTone={student.id % 6}
-        subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
-      />
-      <span className="min-w-0">
-        <strong className="line-clamp-2 break-words text-sm">{student.name}</strong>
-        <span className="council-queue-card__detail block truncate text-xs text-muted">
-          {queue ??
-            (kind === 'decided'
-              ? situation
-              : `${countedV3(student.eligibility.failedComponentCount, 'componente', 'componentes')} abaixo`)}
-        </span>
+      <span className="council-queue__photo">
+        <LinkedStudentPhotoAvatarV1
+          decorative
+          size="md"
+          loading="lazy"
+          className="pa-student-avatar"
+          fallbackTone={student.id % 6}
+          subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+        />
+        {Mark ? <Mark strokeWidth={4} aria-hidden="true" /> : null}
       </span>
-      {mark}
+      <span className="council-queue__name">
+        {firstName.charAt(0) + firstName.slice(1).toLocaleLowerCase('pt-BR')}
+      </span>
     </button>
   );
 }
@@ -368,7 +376,7 @@ function CouncilSummaryV3({
   );
 }
 
-/** One group of the queue: its title, how many it has and a card for each student; while another
+/** One group of the queue: its title, how many it has and each student's photo; while another
  * class is read, a placeholder in place of each. */
 function QueueColumnV3({
   kind,
@@ -406,12 +414,12 @@ function QueueColumnV3({
           )}
         </span>
       </header>
-      <div className="council-board__cards" data-loading={loading || undefined}>
+      <div className="council-board__students" data-loading={loading || undefined}>
         {students.map((student) =>
           loading ? (
             <QueueSkeletonV3 key={student.id} />
           ) : (
-            <QueueCard
+            <QueueStudentV3
               key={student.id}
               student={student}
               year={year}
@@ -420,7 +428,7 @@ function QueueColumnV3({
             />
           ),
         )}
-        {/* What is said under the cards keeps its place while another class is read. */}
+        {/* What is said under the students keeps its place while another class is read. */}
         {children}
       </div>
     </section>
@@ -521,6 +529,27 @@ function trackScrollbarV3(node: HTMLDivElement | null) {
   return () => observer.disconnect();
 }
 
+/** The queue goes along with the student on screen, who may come from the buttons beside the vote:
+ * only the queue moves (or, in one column, the group's row), never the page. */
+function useQueueFollowsV3(studentId: number | undefined, loading: boolean) {
+  useEffect(() => {
+    const student = document.querySelector(`.council-queue [data-student-id="${studentId}"]`);
+    if (!student || loading) return;
+    for (const box of ['.council-board__students', '.council-queue']) {
+      const within = student.closest(box);
+      if (!within) continue;
+      const [at, seen] = [student.getBoundingClientRect(), within.getBoundingClientRect()];
+      // The group's title stays over the top of the queue; the ring of the photo needs its room.
+      const title = student.closest('section')?.firstElementChild?.clientHeight ?? 0;
+      const room = 12;
+      within.scrollBy(
+        Math.min(0, at.left - seen.left) + Math.max(0, at.right - seen.right),
+        Math.min(0, at.top - room - title - seen.top) + Math.max(0, at.bottom + room - seen.bottom),
+      );
+    }
+  }, [studentId, loading]);
+}
+
 /** Where the page's windows open: inside the page while it is in full screen. */
 const fullscreenContainerV3 = () =>
   (document.fullscreenElement as HTMLElement | null) ?? document.body;
@@ -580,6 +609,7 @@ function CouncilSideV3({
 }>) {
   const workspace = state.workspace;
   const reset = resetOfV3(state, ballot, live.room);
+  useQueueFollowsV3(selectedId, state.loading);
   // Every student of the class on screen voted: someone decided and no one left to decide.
   const kinds = state.loading
     ? []
@@ -748,6 +778,12 @@ function CouncilStudentV3({
       .filter(([key]) => key.startsWith(prefix))
       .map(([key, outcome]) => [Number(key.slice(prefix.length)), outcome]),
   );
+  /** Goes to the student at this place of the queue; none past its ends, nor while another class
+   * is read. */
+  const goTo = (place: number) => {
+    const student = state.loading ? undefined : queue[place];
+    return student ? () => onChoose(student.id) : null;
+  };
   return (
     <div className="council-layout__student min-w-0">
       <StudentDeckV3
@@ -770,6 +806,9 @@ function CouncilStudentV3({
             phones={live.phones}
             manual={live.manual}
             notice={ballotNoticeV3(room, selected)}
+            steps={
+              queue.length > 1 ? { previous: goTo(position - 1), next: goTo(position + 1) } : null
+            }
             busy={live.busy || !tally}
             onReveal={tally ? ballot.reveal : () => undefined}
             onVote={(choice) => ballot.unknown(selected.id, choice)}

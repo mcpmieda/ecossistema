@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { AlertDialog, Button, Card, Chip, Popover, ProgressCircle, Switch } from '@heroui/react';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Hand,
   Maximize2,
@@ -608,8 +610,13 @@ export function CouncilMeetingV1({
   );
 }
 
-/** The result shown, in its colour, and the director's tie-break when the votes are even. */
-function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; director: boolean }>) {
+/** The result shown, in its colour: how many voted under it, or the director's tie-break when the
+ * votes are even. */
+function RevealedV1({
+  room,
+  director,
+  counted,
+}: Readonly<{ room: CouncilLiveRoomV1; director: boolean; counted: string }>) {
   const { approve, reject, tiebreak } = room.tally;
   const outcome = outcomeOf({ approve, reject }, tiebreak);
   let word = 'Empate';
@@ -619,15 +626,12 @@ function RevealedV1({ room, director }: Readonly<{ room: CouncilLiveRoomV1; dire
   if (tiebreak) tie = `Desempate do diretor: ${tiebreak === 'approve' ? 'Aprovar' : 'Reprovar'}`;
   else if (!outcome && director) tie = 'Aguardando o desempate do diretor';
   return (
-    <span className="council-live-ballot__revealed" data-outcome={outcome ?? undefined}>
-      <span className="council-live-ballot__word">
-        <strong>{word}</strong>
-        <span>
-          {approve} a {reject}
-        </span>
+    <>
+      <strong className="council-live-score__word">{word}</strong>
+      <span className="council-live-score__note" data-tie={tie ? true : undefined}>
+        {tie ?? counted}
       </span>
-      {tie ? <span className="council-live-ballot__tie">{tie}</span> : null}
-    </span>
+    </>
   );
 }
 
@@ -635,23 +639,17 @@ const NAMES_V1 = new Intl.ListFormat('pt-BR');
 /** Up to this many missing are named beside the count. */
 const NAMED_V1 = 5;
 
-/** How many voted, in a ring; with nobody voting by phone, how many votes the Centro gave. Alone
- * (the manual votes hidden), with how many are missing and, when few, who. */
-function CountV1({
-  room,
-  phones,
-  alone,
-}: Readonly<{ room: CouncilLiveRoomV1; phones: boolean; alone: boolean }>) {
+/** How many of the phones voted, in a ring, how many are missing and, when few, who. */
+function CountV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
   const { voted, voters } = room.tally;
   const missing = room.participants.filter((person) => person.votes && !person.voted);
-  const all = phones && !missing.length;
   const left = missing.length === 1 ? 'Falta 1 voto' : `Faltam ${missing.length} votos`;
   return (
-    <div className="council-live-ballot__count" data-all={all || undefined}>
+    <div className="council-live-score__count">
       <ProgressCircle
         aria-label="Quantos votaram"
-        className="council-live-ballot__ring"
-        color={all ? 'success' : 'accent'}
+        className="council-live-score__ring"
+        color={missing.length ? 'accent' : 'success'}
         value={voted}
         maxValue={Math.max(voters, 1)}
       >
@@ -661,23 +659,21 @@ function CountV1({
         </ProgressCircle.Track>
         <output aria-live="polite">
           <strong>{voted}</strong>
-          {phones ? `de ${voters}` : voted === 1 ? 'voto' : 'votos'}
+          {`de ${voters}`}
         </output>
       </ProgressCircle>
-      {alone ? (
-        <p>
-          <strong>{all ? 'Todos votaram' : left}</strong>
-          {missing.length && missing.length <= NAMED_V1 ? (
-            <span>{NAMES_V1.format(missing.map((person) => person.name))}</span>
-          ) : null}
-        </p>
-      ) : null}
+      <p>
+        <strong>{missing.length ? left : 'Todos votaram'}</strong>
+        {missing.length && missing.length <= NAMED_V1 ? (
+          <span>{NAMES_V1.format(missing.map((person) => person.name))}</span>
+        ) : null}
+      </p>
     </div>
   );
 }
 
-/** One side of the vote: its count and, for the manual votes, the buttons that add one and take the
- * last one back. */
+/** One side of the score: its count and, for the manual votes, the buttons that take the last one
+ * back and add one. */
 function SideV1({
   kind,
   label,
@@ -699,36 +695,59 @@ function SideV1({
   const Mark = kind === 'approve' ? Check : X;
   return (
     <fieldset
-      className="council-live-ballot__side"
+      className="council-live-score__side"
       data-kind={kind}
       data-winner={winner || undefined}
       aria-label={label}
     >
-      <span className="council-live-ballot__mark" aria-hidden="true">
-        <Mark size={18} strokeWidth={3} />
+      <span className="council-live-score__mark" aria-hidden="true">
+        <Mark size={20} strokeWidth={3} />
       </span>
-      <strong aria-hidden="true">{label}</strong>
-      {manual ? (
-        <button
-          type="button"
-          aria-label={`Tirar um voto manual de ${label.toLowerCase()}`}
-          onClick={onDrop}
-        >
-          <Minus size={15} aria-hidden="true" />
-        </button>
-      ) : null}
-      <output aria-live="polite">{value}</output>
+      <span className="council-live-score__total">
+        <output aria-live="polite">{value}</output>
+        <span aria-hidden="true">{label}</span>
+      </span>
       {manual === null ? null : (
-        <button
-          type="button"
-          aria-label={`Um voto manual para ${label.toLowerCase()}`}
-          disabled={value === 99}
-          onClick={onAdd}
-        >
-          <Plus size={15} aria-hidden="true" />
-        </button>
+        <span className="council-live-score__manual">
+          <button
+            type="button"
+            aria-label={`Tirar um voto manual de ${label.toLowerCase()}`}
+            disabled={manual === 0}
+            onClick={onDrop}
+          >
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Um voto manual para ${label.toLowerCase()}`}
+            disabled={value === 99}
+            onClick={onAdd}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        </span>
       )}
     </fieldset>
+  );
+}
+
+/** The line under the score: how much of the room voted and, once the result is shown, how the
+ * votes split. */
+function BarV1({
+  tally,
+  phones,
+}: Readonly<{ tally: CouncilLiveRoomV1['tally']; phones: boolean }>) {
+  const { revealed, approve, reject, voted, voters } = tally;
+  // With nobody voting by phone there is no one to wait for: the line fills with the result.
+  const parts = revealed
+    ? { approve, reject }
+    : { voted: phones ? voted : 0, missing: phones ? Math.max(voters - voted, 0) : 1 };
+  return (
+    <div className="council-live-score__bar" aria-hidden="true">
+      {Object.entries(parts).map(([kind, votes]) => (
+        <span key={kind} data-kind={kind} style={{ flexGrow: votes }} />
+      ))}
+    </div>
   );
 }
 
@@ -768,48 +787,49 @@ function VotersV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
 /** What stands in place of the vote for a student nobody votes on. */
 export type BallotNoticeV1 = { readonly title: string; readonly detail?: string };
 
-/** The vote for the student on screen, in one card under the student's: how many voted and who, the
- * Centro's own votes (`manual`: for who has no phone, or with nobody in the room) and the result,
- * shown to every screen at once when the coordinator asks for it, with each side's votes. A student
- * nobody votes on has the same card, with why (`notice`): the student's never moves. */
-export function CouncilLiveBallotV1({
-  room,
-  phones,
-  manual,
-  notice,
-  busy,
-  onReveal,
-  onVote,
-  onDrop,
+/** The student before or after, at the edges of the card: always in the same place, to go through the
+ * class without moving the pointer. */
+function StepV1({
+  label,
+  onPress,
   children,
-}: Readonly<{
+}: Readonly<{ label: string; onPress: (() => void) | null; children: ReactNode }>) {
+  return (
+    <Button
+      isIconOnly
+      variant="tertiary"
+      className="council-live-ballot__step"
+      aria-label={label}
+      isDisabled={!onPress}
+      onPress={() => onPress?.()}
+    >
+      {children}
+    </Button>
+  );
+}
+
+type VoteV1 = Readonly<{
   room: CouncilLiveRoomV1;
   /** Someone in the room votes by phone. */
   phones: boolean;
   manual: boolean;
-  notice: BallotNoticeV1 | null;
   busy: boolean;
   onReveal: () => void;
   onVote: (choice: 'approve' | 'reject') => void;
   onDrop: (choice: 'approve' | 'reject') => void;
-  /** What is said of the student, over the vote. */
-  children: ReactNode;
-}>) {
-  if (notice)
-    return (
-      <div className="council-live-ballot">
-        {children}
-        <p className="council-live-ballot__notice">
-          <strong>{notice.title}</strong>
-          {notice.detail}
-        </p>
-      </div>
-    );
+}>;
+
+/** How the vote goes, in one piece: the count and the button of the result; with the manual votes or
+ * the result, the two sides face each other, over the line of the votes. */
+function ScoreV1({ room, phones, manual, busy, onReveal, onVote, onDrop }: VoteV1) {
   const { voted, voters, approve, reject, unknown, tiebreak, revealed } = room.tally;
   // Voting or not, the director in the room breaks the tie.
   const director = room.participants.some((person) => person.role === 'director');
   const outcome = revealed ? outcomeOf({ approve, reject }, tiebreak) : null;
   const sides = manual || revealed;
+  const all = phones && voted >= voters;
+  let counted = voted === 1 ? '1 voto' : `${voted} votos`;
+  if (phones) counted = `${voted} de ${voters} ${voted === 1 ? 'votou' : 'votaram'}`;
   const side = (kind: 'approve' | 'reject', label: string) => {
     const added = unknown.filter((vote) => vote.choice === kind).length;
     // Before the result only the Centro's own votes: nobody sees the totals until it is shown.
@@ -827,21 +847,67 @@ export function CouncilLiveBallotV1({
     );
   };
   return (
+    <div
+      className="council-live-score"
+      data-sides={sides || undefined}
+      data-outcome={revealed ? (outcome ?? 'tie') : undefined}
+    >
+      {sides ? side('approve', 'Aprovar') : <CountV1 room={room} />}
+      <OutcomeV1
+        room={room}
+        director={director}
+        counted={counted}
+        ready={all}
+        isDisabled={busy || approve + reject === 0}
+        onReveal={onReveal}
+      />
+      {sides ? side('reject', 'Reprovar') : null}
+      {sides ? <BarV1 tally={room.tally} phones={phones} /> : null}
+    </div>
+  );
+}
+
+/** The vote for the student on screen, in one card under the student's: how many voted and who, the
+ * Centro's own votes (`manual`: for who has no phone, or with nobody in the room) and the result,
+ * shown to every screen at once when the coordinator asks for it, with each side's votes. A student
+ * nobody votes on has the same card, with why (`notice`): the student's never moves. */
+export function CouncilLiveBallotV1({
+  notice,
+  steps,
+  children,
+  ...vote
+}: VoteV1 &
+  Readonly<{
+    notice: BallotNoticeV1 | null;
+    /** The students before and after (none at an end), in a class of more than one. */
+    steps: Readonly<{ previous: (() => void) | null; next: (() => void) | null }> | null;
+    /** What is said of the student, over the vote. */
+    children: ReactNode;
+  }>) {
+  return (
     <div className="council-live-ballot">
       {children}
-      <div className="council-live-ballot__main" data-sides={sides || undefined}>
-        {sides ? side('approve', 'Aprovar') : null}
-        <CountV1 room={room} phones={phones} alone={!sides} />
-        <OutcomeV1
-          room={room}
-          director={director}
-          ready={phones && voted >= voters}
-          isDisabled={busy || approve + reject === 0}
-          onReveal={onReveal}
-        />
-        {sides ? side('reject', 'Reprovar') : null}
+      <div className="council-live-ballot__row">
+        {steps ? (
+          <StepV1 label="Aluno anterior" onPress={steps.previous}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </StepV1>
+        ) : null}
+        {notice ? (
+          <p className="council-live-ballot__notice">
+            <strong>{notice.title}</strong>
+            {notice.detail}
+          </p>
+        ) : (
+          <ScoreV1 {...vote} />
+        )}
+        {steps ? (
+          <StepV1 label="Próximo aluno" onPress={steps.next}>
+            <ChevronRight size={20} aria-hidden="true" />
+          </StepV1>
+        ) : null}
       </div>
-      <VotersV1 room={room} />
+      {notice ? null : <VotersV1 room={vote.room} />}
     </div>
   );
 }
@@ -861,12 +927,15 @@ function UnknownFaceV1() {
 function OutcomeV1({
   room,
   director,
+  counted,
   ready,
   isDisabled,
   onReveal,
 }: Readonly<{
   room: CouncilLiveRoomV1;
   director: boolean;
+  /** How many voted, in words. */
+  counted: string;
   ready: boolean;
   isDisabled: boolean;
   onReveal: () => void;
@@ -880,23 +949,25 @@ function OutcomeV1({
     wasRevealed.current = revealed;
   }, [revealed]);
   return (
-    <div ref={box} tabIndex={-1} className="council-live-ballot__outcome">
+    <div ref={box} tabIndex={-1} className="council-live-score__outcome">
       <output aria-live="polite">
-        {revealed ? <RevealedV1 room={room} director={director} /> : null}
+        {revealed ? <RevealedV1 room={room} director={director} counted={counted} /> : null}
       </output>
       {revealed ? null : (
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          className="council-live-ballot__reveal"
-          data-ready={ready || undefined}
-          isDisabled={isDisabled}
-          onPress={onReveal}
-        >
-          <Eye size={18} aria-hidden="true" />
-          Mostrar resultado
-        </Button>
+        <>
+          <Button
+            variant="primary"
+            fullWidth
+            className="council-live-score__reveal"
+            data-ready={ready || undefined}
+            isDisabled={isDisabled}
+            onPress={onReveal}
+          >
+            <Eye size={18} aria-hidden="true" />
+            Mostrar resultado
+          </Button>
+          <span className="council-live-score__note">{counted}</span>
+        </>
       )}
     </div>
   );

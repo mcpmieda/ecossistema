@@ -38,13 +38,13 @@ import {
  * lays it out, and where each student stands (its situation and outcome) for the queue as well.
  */
 
-/** What the Conselho decided, in the words of the card and of the queue. */
+/** What the Conselho decided, in the words of the card. */
 const SITUATION_V3 = {
   1: ['Aprovado pelo Conselho', 'success'],
   2: ['Reprovado pelo Conselho', 'danger'],
   3: ['Reprovado por falta', 'danger'],
 } as const;
-/** What the card and the queue say of a student out of the ordinary: the one shown only for
+/** What the card says of a student out of the ordinary: the one shown only for
  * information (N/C in the sheet, the regimento, the year's limit or the previous Council) and the
  * one voted on with a recovery still to be recorded. `reason`, when there is one, goes in small
  * words under the seal of the year's end. */
@@ -53,32 +53,27 @@ const NOTICE_V3 = {
     situation: 'Reprovado por não comparecimento',
     tone: 'danger',
     reason: null,
-    queue: 'Reprovado por não comparecimento',
   },
   'failed-repeat': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: 'Pelo regimento',
-    queue: 'Reprovado pelo regimento',
   },
   'recovery-pending': {
     situation: 'Recuperação pendente',
     tone: 'warning',
     reason: null,
-    queue: 'Recuperação ainda não lançada',
   },
   // Its reason is always the count against the limit (situationV3).
   'above-limit': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: null,
-    queue: 'Reprovado após recuperação',
   },
   'previous-council': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: 'Por causa do conselho anterior',
-    queue: 'Reprovado por causa do conselho anterior',
   },
 } as const;
 const noticeV3 = (student: RelationalCouncilStudentV3) =>
@@ -251,18 +246,17 @@ export function queueKindV3(student: RelationalCouncilStudentV3) {
   return student.decision ? 'decided' : 'pending';
 }
 
-/** The year's end of a student, its tone, why (under the seal) and what the queue says of it:
- * not approved until the Conselho says otherwise. */
+/** The year's end of a student, its tone and why (under the seal): not approved until the Conselho
+ * says otherwise. */
 export function situationV3(student: RelationalCouncilStudentV3): {
   readonly situation: string;
   readonly tone: 'success' | 'danger' | 'warning';
   readonly reason: string | null;
-  readonly queue: string | null;
 } {
   const code = student.decision?.code;
   if ((code === 1 || code === 2 || code === 3) && queueKindV3(student) === 'decided') {
     const [situation, tone] = SITUATION_V3[code];
-    return { situation, tone, reason: null, queue: null };
+    return { situation, tone, reason: null };
   }
   const notice = noticeV3(student);
   const { regiment, aboveLimit, previousCouncil } = student.eligibility;
@@ -279,9 +273,8 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     return {
       ...notice,
       reason: 'Aprovado no conselho anterior',
-      queue: 'Aprovado no conselho anterior',
     };
-  return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+  return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null };
 }
 
 /** Why a student is shown only for information, in a sentence for the phones; none for one the
@@ -303,7 +296,7 @@ type OutcomeV3 = 'approved' | 'rejected';
 /** What the room shows of the student on top: its result once shown, `none` while it is not. */
 export type LiveOutcomeV3 = OutcomeV3 | 'none';
 
-/** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
+/** What the Conselho recorded, for the colour of the card and the mark of the photo in the queue: green when
  * approved, red when rejected; none while nothing is recorded. */
 export function outcomeV3(student: RelationalCouncilStudentV3): OutcomeV3 | undefined {
   const code = student.decision?.code;

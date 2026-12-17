@@ -235,7 +235,7 @@
   container-type: inline-size;
   display: grid;
   width: calc(min(100%, 48rem) - 2.5rem);
-  min-height: 13.75rem;
+  min-height: 14.85rem;
   grid-template-rows: auto minmax(0, 1fr);
   padding: 0.75rem;
   border: 1px solid var(--separator);
@@ -244,29 +244,22 @@
   box-shadow: 0 18px 40px -34px var(--foreground);
 }
 
-.council-live-ballot__main {
+/* The score, or why nobody votes, between the buttons of the student before and after: these stay at
+   the middle of the score's height, whichever it is. */
+.council-live-ballot__row {
+  --council-score: 5.25rem;
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
 }
 
-.council-live-ballot__main > .council-live-ballot__side {
-  order: 1;
+.council-live-ballot__row:has(> .council-live-ballot__step) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
-@container (width >= 36rem) {
-  .council-live-ballot__main {
-    grid-template-columns: minmax(0, 1fr) 15rem;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .council-live-ballot__main[data-sides] {
-    grid-template-columns: minmax(0, 1fr) auto 11.5rem minmax(0, 1fr);
-  }
-
-  .council-live-ballot__main > .council-live-ballot__side {
-    order: 0;
-  }
+.council-live-ballot__step {
+  margin-block: calc((var(--council-score) - 2.25rem) / 2);
 }
 
 /* The components below the minimum, the attendance and the disciplinary records: three equal places
@@ -274,7 +267,7 @@
 .council-record {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.6rem;
   border-radius: var(--radius-xl);
   background: color-mix(in oklab, var(--default) 60%, transparent);
 }
@@ -323,14 +316,19 @@
   color: var(--accent);
 }
 
+/* Narrow: each number over its words. */
 @container (width < 30rem) {
   .council-record svg {
     display: none;
   }
 
   .council-record > * {
+    height: 2.9rem;
+    flex-direction: column-reverse;
+    gap: 0.1rem;
     padding: 0 0.2rem;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
+    line-height: 1.2;
   }
 
   .council-record > button {
@@ -338,41 +336,82 @@
   }
 }
 
-/* How many voted, in a ring, and who is missing on its own ground. */
-.council-live-ballot__count {
+/* The score, in one piece, its colour fading to the right as the student's card does: the accent
+   while the vote goes on and, once the result is shown, the result's, as on the card (see
+   council-v3.css) or the one of a tie. */
+.council-live-score {
+  --council-tone: var(--accent);
+  --council-card-bg: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --council-card-bg-end: color-mix(in oklab, var(--accent) 4%, var(--surface));
+  display: grid;
+  min-height: var(--council-score);
+  align-items: center;
+  gap: 0.45rem 0.9rem;
+  padding: 0.5rem 0.85rem 0.55rem;
+  border-radius: var(--radius-2xl);
+  background: linear-gradient(90deg, var(--council-card-bg) 6.5rem, var(--council-card-bg-end));
+  transition:
+    --council-card-bg 300ms ease-out,
+    --council-card-bg-end 300ms ease-out;
+}
+
+.council-live-score[data-outcome='approved'] {
+  --council-tone: var(--success);
+}
+
+.council-live-score[data-outcome='rejected'] {
+  --council-tone: var(--danger);
+}
+
+.council-live-score[data-outcome='tie'] {
+  --council-tone: var(--warning);
+  --council-outcome: var(--warning);
+  --council-outcome-rest: 26%;
+  --council-outcome-rest-end: 5%;
+  --council-outcome-peak: 33%;
+  --council-outcome-peak-end: 8%;
+}
+
+.council-live-score[data-sides] {
+  grid-template-areas:
+    'outcome'
+    'approve'
+    'reject'
+    'bar';
+}
+
+@container (width >= 34rem) {
+  .council-live-score {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+
+  .council-live-score[data-sides] {
+    grid-template:
+      'approve outcome reject'
+      'bar bar bar' / minmax(0, 1fr) minmax(9.5rem, auto) minmax(0, 1fr);
+  }
+}
+
+.council-live-score__count {
   display: flex;
   min-width: 0;
-  height: 4rem;
   align-items: center;
-  justify-content: center;
   gap: 0.8rem;
 }
 
-.council-live-ballot__count:has(> p) {
-  justify-content: start;
-  padding: 0 1rem 0 0.4rem;
-  border-radius: var(--radius-2xl);
-  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
-  transition: background-color 300ms ease-out;
-}
-
-.council-live-ballot__count[data-all]:has(> p) {
-  background: color-mix(in oklab, var(--success) 10%, var(--surface));
-}
-
-.council-live-ballot__count > p {
+.council-live-score__count > p {
   display: grid;
   min-width: 0;
   margin: 0;
   line-height: 1.3;
 }
 
-.council-live-ballot__count > p > strong {
+.council-live-score__count > p > strong {
   font-size: 1.05rem;
   letter-spacing: -0.01em;
 }
 
-.council-live-ballot__count > p > span {
+.council-live-score__count > p > span {
   overflow: hidden;
   color: var(--muted);
   font-size: 0.78rem;
@@ -380,17 +419,17 @@
   white-space: nowrap;
 }
 
-.council-live-ballot__ring {
+.council-live-score__ring {
   position: relative;
   flex: none;
 }
 
-.council-live-ballot__ring .progress-circle__track {
+.council-live-score__ring .progress-circle__track {
   width: 3.5rem;
   height: 3.5rem;
 }
 
-.council-live-ballot__ring > output {
+.council-live-score__ring > output {
   position: absolute;
   display: grid;
   align-content: center;
@@ -402,69 +441,80 @@
   line-height: 1.15;
 }
 
-.council-live-ballot__ring strong {
+.council-live-score__ring strong {
   color: var(--foreground);
   font-size: 1.05rem;
   line-height: 1;
 }
 
-/* A side of the vote, green or red: soft while the vote goes on, full in the side that won. */
-.council-live-ballot__side {
+/* A side: its mark, its number and the buttons of the manual votes. */
+.council-live-score__side {
   --council-side: var(--success);
-  --council-side-foreground: var(--success-foreground);
   display: flex;
-  height: 4rem;
+  min-width: 0;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0 0.5rem;
-  border-radius: var(--radius-2xl);
-  background: color-mix(in oklab, var(--council-side) 9%, var(--surface));
-  transition: background-color 300ms ease-out;
+  gap: 0.6rem;
+  grid-area: approve;
 }
 
-.council-live-ballot__side[data-kind='reject'] {
+.council-live-score__side[data-kind='reject'] {
   --council-side: var(--danger);
-  --council-side-foreground: var(--danger-foreground);
+  grid-area: reject;
 }
 
-.council-live-ballot__mark {
+.council-live-score__mark {
   display: grid;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 2.4rem;
+  height: 2.4rem;
   flex: none;
   place-items: center;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--council-side) 18%, var(--surface));
+  background: color-mix(in oklab, var(--council-side) 15%, var(--surface));
   color: var(--council-side);
 }
 
-.council-live-ballot__side > strong {
-  flex: 1;
-  color: color-mix(in oklab, var(--council-side) 70%, var(--foreground));
-  font-size: 0.88rem;
+.council-live-score__total {
+  display: grid;
+  gap: 0.15rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.1;
 }
 
-.council-live-ballot__side > output {
-  min-width: 1.4rem;
-  font-size: 1.3rem;
+.council-live-score__total > output {
+  color: var(--foreground);
+  font-size: 1.6rem;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
-  text-align: center;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 
-.council-live-ballot__side[data-winner] {
+/* The result shown: the side that won in full colour, the other a step back. */
+.council-live-score[data-outcome] .council-live-score__total > output {
+  color: var(--muted);
+}
+
+.council-live-score__side[data-winner] > .council-live-score__mark {
   background: var(--council-side);
+  color: #fff;
 }
 
-.council-live-ballot__side[data-winner] > :is(strong, output) {
-  color: var(--council-side-foreground);
+.council-live-score .council-live-score__side[data-winner] > .council-live-score__total > output {
+  color: color-mix(in oklab, var(--council-side) 75%, var(--foreground));
 }
 
-.council-live-ballot__side > button {
+.council-live-score__manual {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.council-live-score__manual > button {
   display: grid;
   width: 1.75rem;
   height: 1.75rem;
-  flex: none;
   place-items: center;
   border: 1px solid color-mix(in oklab, var(--council-side) 30%, transparent);
   border-radius: 999px;
@@ -473,14 +523,133 @@
   cursor: pointer;
 }
 
-.council-live-ballot__side > button:disabled {
+.council-live-score__manual > button:disabled {
   cursor: default;
   opacity: 0.4;
 }
 
-.council-live-ballot__side > button:focus-visible {
+.council-live-score__manual > button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Side by side, they face each other, the marks at the edges. */
+@container (width >= 34rem) {
+  .council-live-score__side[data-kind='reject'] {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+
+  [data-kind='reject'] > .council-live-score__manual {
+    margin-inline: 0 auto;
+  }
+}
+
+/* Not wide enough for all of it: the sides with the manual votes go without their mark. */
+@container (34rem <= width < 40rem) {
+  .council-live-score__mark:has(~ .council-live-score__manual) {
+    display: none;
+  }
+}
+
+/* How much of the room voted; with the result, the votes of each side. */
+.council-live-score__bar {
+  display: flex;
+  overflow: hidden;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--council-tone) 14%, var(--surface));
+  grid-area: bar;
+}
+
+.council-live-score__bar > span {
+  flex-basis: 0;
+  transition: flex-grow 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.council-live-score__bar > [data-kind='voted'] {
+  background: var(--council-tone);
+}
+
+.council-live-score__bar > [data-kind='approve'] {
+  background: var(--success);
+}
+
+.council-live-score__bar > [data-kind='reject'] {
+  background: var(--danger);
+  box-shadow: -2px 0 0 var(--surface);
+}
+
+/* The button and the result take each other's place. */
+.council-live-score__outcome,
+.council-live-score__outcome > output {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-align: center;
+}
+
+.council-live-score__outcome:focus {
+  outline: none;
+}
+
+.council-live-score__outcome > output:empty {
+  position: absolute;
+}
+
+[data-sides] > .council-live-score__outcome {
+  grid-area: outcome;
+}
+
+.council-live-score__word {
+  color: color-mix(in oklab, var(--council-tone) 80%, var(--foreground));
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.council-live-score__note {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.council-live-score__note[data-tie] {
+  color: color-mix(in oklab, var(--warning) 60%, var(--foreground));
+  font-weight: 700;
+}
+
+/* The ring beside it says it already. */
+.council-live-score:not([data-sides]) .council-live-score__note {
+  display: none;
+}
+
+/* Everyone voted: the button calls for the result, a ring going out of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .council-live-score__reveal[data-ready]:not([data-disabled]) {
+    animation: council-live-ready 1.4s ease-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-live-score__reveal[data-ready]:not([data-disabled]) {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+
+  .council-live-score__bar > span {
+    transition: none;
+  }
+}
+
+@keyframes council-live-ready {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0.7rem transparent;
+  }
 }
 
 /* Who votes: the figure in grey until the vote arrives, then in colour with a check. A name of two
@@ -491,7 +660,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.4rem 0.1rem;
-  margin: 0.75rem 0 0;
+  margin: 0.5rem 0 0;
   padding: 0.7rem 0 0;
   border-top: 1px solid var(--separator);
   list-style: none;
@@ -581,79 +750,6 @@
   .council-live-ballot {
     width: calc(100% - 1.8rem);
   }
-}
-
-/* The button and the result take each other's place in a box of one height. */
-.council-live-ballot__outcome {
-  display: grid;
-  min-height: 3rem;
-  align-content: center;
-  text-align: center;
-}
-
-.council-live-ballot__outcome:focus {
-  outline: none;
-}
-
-/* Everyone voted: the button calls for the result, a ring going out of it. */
-@media (prefers-reduced-motion: no-preference) {
-  .council-live-ballot__reveal[data-ready]:not([data-disabled]) {
-    animation: council-live-ready 1.4s ease-out infinite;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .council-live-ballot__reveal[data-ready]:not([data-disabled]) {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent);
-  }
-}
-
-@keyframes council-live-ready {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0.7rem transparent;
-  }
-}
-
-.council-live-ballot__revealed {
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-}
-
-.council-live-ballot__word {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.council-live-ballot__word > strong {
-  font-size: 1.35rem;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.council-live-ballot__word > span {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.council-live-ballot__revealed[data-outcome='approved'] strong {
-  color: var(--success);
-}
-
-.council-live-ballot__revealed[data-outcome='rejected'] strong {
-  color: var(--danger);
-}
-
-.council-live-ballot__tie {
-  color: var(--warning);
-  font-size: 0.75rem;
-  font-weight: 700;
 }
 
 /* The whole screen, for the projector. */
