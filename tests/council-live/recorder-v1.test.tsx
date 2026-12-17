@@ -35,7 +35,6 @@ const roomOf = (
     photo: null,
     components: [],
     presence: null,
-    absences: null,
   },
   ballot: 'open',
   tally: {
@@ -48,6 +47,7 @@ const roomOf = (
     revealed: false,
     ...tally,
   },
+  cleared: null,
 });
 /** The result shown: `approve` to `reject`. */
 const shown = (revision: number, approve: number, reject: number) =>
@@ -76,6 +76,7 @@ const liveOf = (room: CouncilLiveRoomV1, send = vi.fn<SendV1>(async () => room))
 
 let onVote: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<RecordedV1>>>;
 let onOpen: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<boolean>>>;
+let onCleared: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<void>>>;
 function mount(props: Props, strict = false) {
   return renderHook(
     ({ live, workspace }: Props) =>
@@ -89,6 +90,7 @@ function mount(props: Props, strict = false) {
         votes: { approve: 0, reject: 0 },
         onVote,
         onOpen,
+        onCleared,
       }),
     { initialProps: props, ...(strict ? { wrapper: StrictMode } : {}) },
   );
@@ -104,6 +106,7 @@ beforeEach(() => {
   );
   onVote = vi.fn(async () => 'done' as RecordedV1);
   onOpen = vi.fn(async () => true);
+  onCleared = vi.fn(async () => undefined);
 });
 /** The room with another student of the class on its card. */
 const onCard = (room: CouncilLiveRoomV1, studentId: number): CouncilLiveRoomV1 => ({
@@ -278,12 +281,12 @@ it("sends the Centro's votes and their removal to the room, and records nothing 
     studentId: 7,
     choice: 'reject',
   });
-  act(() => hook.result.current.dropUnknown(7, 1));
+  act(() => hook.result.current.dropUnknown(7, 'approve'));
   expect(live.send).toHaveBeenLastCalledWith({
     operation: 'unknown-drop',
     classId: 3,
     studentId: 7,
-    n: 1,
+    choice: 'approve',
   });
   // Only for the student on screen.
   act(() => hook.result.current.unknown(8, 'approve'));
@@ -295,6 +298,83 @@ it("sends the Centro's votes and their removal to the room, and records nothing 
   hook.rerender({ live: after, workspace: workspaceOf('open') });
   act(() => hook.result.current.unknown(7, 'approve'));
   expect(after.send).toHaveBeenCalledTimes(1);
+});
+
+describe('what is cleared', () => {
+  /** The room once a class, a student of it or (null) every class was cleared. */
+  const after = (revision: number, classId: number | null, studentId: number | null) => ({
+    ...roomOf(revision),
+    cleared: { n: 1, classId, studentId },
+  });
+
+  it('lets go of what another screen cleared, and reads it again once the Conselho has it', async () => {
+    onVote.mockResolvedValue('retry');
+    const workspace = workspaceOf('open');
+    const hook = mount({ live: liveOf(shown(3, 2, 1)), workspace });
+    await wait(300);
+    expect(onVote).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.outcomes.size).toBe(1);
+    hook.rerender({ live: liveOf(after(4, null, null)), workspace });
+    expect(hook.result.current.outcomes.size).toBe(0);
+    expect(hook.result.current.touched.size).toBe(0);
+    await wait(3_500);
+    expect(onCleared).not.toHaveBeenCalled();
+    await wait(1_000);
+    expect(onCleared.mock.calls).toEqual([[null, true]]);
+    // The write that was still being tried would bring the vote back.
+    await wait(60_000);
+    expect(onVote).toHaveBeenCalledTimes(1);
+  });
+
+  it('says whether it was a class or one of its students, and nothing of a room just found', async () => {
+    const workspace = workspaceOf('open');
+    // Cleared before this screen saw the room: nothing kept is of before.
+    const found = mount({ live: liveOf(after(4, 3, null)), workspace });
+    await wait(10_000);
+    expect(onCleared).not.toHaveBeenCalled();
+    found.rerender({
+      live: liveOf({ ...roomOf(5), cleared: { n: 2, classId: 3, studentId: 7 } }),
+      workspace,
+    });
+    await wait(5_000);
+    expect(onCleared.mock.calls).toEqual([[3, false]]);
+  });
+
+  it('does not take its own clearing for another screen’s', async () => {
+    const send = vi.fn<SendV1>(async () => after(4, null, null));
+    const workspace = workspaceOf('open');
+    const hook = mount({ live: liveOf(shown(3, 2, 1), send), workspace });
+    await wait(300);
+    await act(async () => {
+      expect(await hook.result.current.clear({ year: 2025 })).toBe(true);
+      hook.rerender({ live: liveOf(after(4, null, null), send), workspace });
+    });
+    hook.result.current.settle({ year: 2025 });
+    expect(send).toHaveBeenLastCalledWith({ operation: 'clear-all' });
+    await wait(10_000);
+    expect(onCleared).not.toHaveBeenCalled();
+  });
+
+  it('clears the votes of a meeting it did not know of, and nothing while the room does not answer', async () => {
+    const send = vi.fn<SendV1>(async () => roomOf(5));
+    const clearing = async (find: () => Promise<CouncilLiveRoomV1 | null | undefined>) => {
+      const live = { room: null, send, find, leads: true } as unknown as CouncilLiveV1;
+      const hook = mount({ live, workspace: null });
+      let done: boolean | undefined;
+      await act(async () => {
+        done = await hook.result.current.clear({ year: 2025 });
+      });
+      return done;
+    };
+    expect(await clearing(async () => roomOf(4))).toBe(true);
+    expect(send).toHaveBeenLastCalledWith({ operation: 'clear-all' });
+    expect(await clearing(async () => undefined)).toBe(false);
+    expect(await clearing(async () => null)).toBe(true);
+    // A meeting of another year keeps its votes.
+    const other = { ...roomOf(4), card: { ...roomOf(4).card!, year: 2026 } };
+    expect(await clearing(async () => other)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('records a result shown also after React mounts the page twice (its development check)', async () => {
@@ -369,6 +449,7 @@ describe('the student on screen', () => {
           votes,
           onVote,
           onOpen,
+          onCleared,
         }),
       { initialProps: props },
     );

@@ -27,7 +27,7 @@ import {
   type CouncilComponentV3,
 } from '../council-marks-v3';
 
-export type LiveResultV1 =
+type LiveResultV1 =
   | { readonly state: 'ready'; readonly room: CouncilLiveRoomV1 }
   | { readonly state: CouncilLiveFailureV1 };
 

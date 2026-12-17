@@ -183,8 +183,7 @@ const participant = z
   })
   .strict();
 export type CouncilLiveParticipantV1 = z.infer<typeof participant>;
-/** A vote given on the Centro for someone without a phone ("Desconhecido"): `n` names it, so the
- * coordinator can take that one away. */
+/** A vote given on the Centro for someone without a phone ("Manual"); `n` tells them apart. */
 const unknownVote = z.object({ n: id, choice: councilLiveChoiceV1 }).strict();
 /** The counts on the student shown as they go: the phones', the Centro's and the director's
  * tie-break added up; `unknown` is each of the Centro's votes, `tiebreak` the director's while it
@@ -198,6 +197,16 @@ const tally = votes.extend({
    * cleared. */
   revealed: z.boolean(),
 });
+
+/** Votes cleared: a student's, a class's when `studentId` is null, or every class's when `classId` is
+ * too. `n` grows with each. */
+const clearing = z
+  .object({
+    n: z.number().int().min(1),
+    classId: id.nullable(),
+    studentId: id.nullable(),
+  })
+  .strict();
 
 /** The coordinator's view of the room. */
 const revision = z.number().int().min(0);
@@ -213,6 +222,8 @@ export const councilLiveRoomSchemaV1 = z
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
     tally,
+    /** The last clearing, for the other screens of the Centro to let go of what it took away. */
+    cleared: clearing.nullable(),
   })
   .strict();
 export type CouncilLiveRoomV1 = z.infer<typeof councilLiveRoomSchemaV1>;
@@ -261,20 +272,8 @@ export const councilLiveSeatSchemaV1 = z
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
     /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
-    /** The latest clearings of votes (a student's, a class's when `studentId` is null, or every
-     * class's when `classId` is too): `n` grows with each, and the phone drops the results it saw
-     * of them. */
-    cleared: z
-      .array(
-        z
-          .object({
-            n: z.number().int().min(1),
-            classId: id.nullable(),
-            studentId: id.nullable(),
-          })
-          .strict(),
-      )
-      .max(20),
+    /** The latest clearings: the phone drops the results it saw of them. */
+    cleared: z.array(clearing).max(20),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
@@ -317,7 +316,7 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       code: councilLiveCodeV1,
       classId: id,
       studentId: id,
-      n: id,
+      choice: councilLiveChoiceV1,
     })
     .strict(),
   /** The result of the student shown, on every screen: the vote closes until it is cleared. */

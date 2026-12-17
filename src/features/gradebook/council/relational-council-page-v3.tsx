@@ -61,7 +61,7 @@ const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   unavailable: 'O Conselho está temporariamente indisponível. Tente de novo em instantes.',
   'scope-too-large': 'Há turmas ou alunos demais para ler de uma vez.',
 };
-/** One or many, in words: the counts are read aloud and label the summary. */
+/** One or many, in words: the counts of a class are read aloud. */
 const countedV3 = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -230,7 +230,6 @@ const NO_VOTES_V3 = { approve: 0, reject: 0 };
  * voted, so the card under the student's keeps its place until the room answers. */
 const waitingRoomV3 = (room: CouncilLiveRoomV1): CouncilLiveRoomV1 => ({
   ...room,
-  ballot: 'open',
   participants: room.participants.map((person) => ({ ...person, voted: false })),
   tally: {
     ...room.tally,
@@ -535,10 +534,9 @@ function useQueueFollowsV3(studentId: number | undefined, loading: boolean) {
       // The group's title stays over the top of the queue; the ring of the photo needs its room.
       const title = student.closest('section')?.firstElementChild?.clientHeight ?? 0;
       const room = 12;
-      within.scrollBy(
-        Math.min(0, at.left - seen.left) + Math.max(0, at.right - seen.right),
-        Math.min(0, at.top - room - title - seen.top) + Math.max(0, at.bottom + room - seen.bottom),
-      );
+      within.scrollLeft += Math.min(0, at.left - seen.left) + Math.max(0, at.right - seen.right);
+      within.scrollTop +=
+        Math.min(0, at.top - room - title - seen.top) + Math.max(0, at.bottom + room - seen.bottom);
     }
   }, [studentId, loading]);
 }
@@ -739,8 +737,8 @@ function CouncilEmptyV3({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
   );
 }
 
-/** The student on screen: the deck and, while the meeting goes on, the vote on the phones and
- * the counts. */
+/** The student on screen: the deck and, while the meeting goes on, the vote and the reasons that take
+ * its place. */
 function CouncilStudentV3({
   state,
   live,
@@ -811,8 +809,9 @@ function CouncilStudentV3({
             steps={
               queue.length > 1 ? { previous: goTo(position - 1), next: goTo(position + 1) } : null
             }
-            busy={live.busy || !tally}
-            onReveal={tally ? ballot.reveal : () => undefined}
+            waiting={!tally}
+            busy={live.busy}
+            onReveal={ballot.reveal}
             onVote={(choice) => ballot.unknown(selected.id, choice)}
             onDrop={(choice) => ballot.dropUnknown(selected.id, choice)}
           >
@@ -858,7 +857,7 @@ function CouncilStudentV3({
  * opened, one closed, or one just cleared. Once per reading of the class, so a refused opening is
  * not tried in a loop; the next reading tries again. Not in the lobby: a meeting cancelled there
  * opens nothing. */
-function useMeetingOpensClassV3(state: CouncilStateV3, live: CouncilLiveStateV1, votable: number) {
+function useMeetingOpensClassV3(state: CouncilStateV3, live: CouncilLiveStateV1) {
   const workspace = state.workspace;
   // A screen that only follows the room shows no class to the phones, so it opens none.
   const meeting = live.room?.phase === 'running' && live.leads;
@@ -868,7 +867,7 @@ function useMeetingOpensClassV3(state: CouncilStateV3, live: CouncilLiveStateV1,
       !meeting ||
       !workspace ||
       state.loading ||
-      !votable ||
+      !workspace.students.some(relationalCouncilVotableV3) ||
       workspace.session.state === 'open' ||
       tried.current === workspace
     )
@@ -898,9 +897,6 @@ export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const workspace = state.workspace;
-  // Who the Conselho deliberates on: the eligible students and the ones with a recovery still to
-  // be recorded.
-  const votable = (workspace?.students ?? []).filter(relationalCouncilVotableV3);
   // The pile follows the queue.
   const board = useCouncilQueueV3(workspace, state.opened);
   const queue = board.queue;
@@ -930,8 +926,9 @@ export function RelationalCouncilPageV3() {
     votes: selected?.votes ?? NO_VOTES_V3,
     onVote: state.vote,
     onOpen: (at) => state.openSession(at),
+    onCleared: state.readCleared,
   });
-  useMeetingOpensClassV3(state, live, votable.length);
+  useMeetingOpensClassV3(state, live);
   useFollowRoomClassV3(state, live);
   // The vote ended after going on: its summary, of the classes it went through (or the one open).
   const voted = useVotedClassesV3(room);

@@ -620,16 +620,23 @@ export function CouncilMeetingV1({
   // A control gone, or turned off, with the focus on it (the cover, Zerar turma and Zerar escola, the
   // room's buttons when it starts or ends): the focus comes back here, never taken from elsewhere nor on the first render.
   const phase = room?.phase ?? null;
-  const clearable = `${Boolean(resets?.onClass)} ${Boolean(resets?.onSchool)}`;
-  const before = useRef({ phase, clearable, covered });
+  const onClass = Boolean(resets?.onClass);
+  const onSchool = Boolean(resets?.onSchool);
+  const before = useRef({ phase, onClass, onSchool, covered });
   useEffect(() => {
     const was = before.current;
-    before.current = { phase, clearable, covered };
+    before.current = { phase, onClass, onSchool, covered };
     const uncovered = was.covered && !covered;
-    const removed = was.clearable !== clearable || (was.phase !== null && was.phase !== phase);
-    if (uncovered || (removed && document.activeElement === document.body)) self.current?.focus();
-  }, [phase, clearable, covered]);
-  const clearing = resets ? <ResetsV1 {...resets} /> : null;
+    const removed =
+      (was.onClass && !onClass) ||
+      (was.onSchool && !onSchool) ||
+      (was.phase !== null && was.phase !== phase);
+    const at = document.activeElement;
+    const lost = at === document.body || at?.matches('.council-meeting :disabled');
+    if (uncovered || (removed && lost)) self.current?.focus();
+  }, [phase, onClass, onSchool, covered]);
+  // Another class on screen meanwhile (this screen may only follow): its question closes.
+  const clearing = resets ? <ResetsV1 key={resets.classLabel} {...resets} /> : null;
   return (
     <section ref={self} tabIndex={-1} className="council-meeting" aria-label="Votação">
       {room ? (
@@ -702,22 +709,23 @@ function CountV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
   const left = missing.length === 1 ? 'Falta 1 voto' : `Faltam ${missing.length} votos`;
   return (
     <div className="council-live-score__count">
-      <ProgressCircle
-        aria-label="Quantos votaram"
-        className="council-live-score__ring"
-        color={missing.length ? 'accent' : 'success'}
-        value={voted}
-        maxValue={Math.max(voters, 1)}
-      >
-        <ProgressCircle.Track>
-          <ProgressCircle.TrackCircle />
-          <ProgressCircle.FillCircle />
-        </ProgressCircle.Track>
+      {/* The count beside the ring, not in it: what is inside a progress bar is not read aloud. */}
+      <div className="council-live-score__ring">
+        <ProgressCircle
+          aria-label="Quantos votaram"
+          color={missing.length ? 'accent' : 'success'}
+          value={voted}
+          maxValue={Math.max(voters, 1)}
+        >
+          <ProgressCircle.Track>
+            <ProgressCircle.TrackCircle />
+            <ProgressCircle.FillCircle />
+          </ProgressCircle.Track>
+        </ProgressCircle>
         <output aria-live="polite">
-          <strong>{voted}</strong>
-          {`de ${voters}`}
+          <strong>{voted}</strong> de {voters}
         </output>
-      </ProgressCircle>
+      </div>
       <p>
         <strong>{missing.length ? left : 'Todos votaram'}</strong>
         {missing.length && missing.length <= NAMED_V1 ? (
@@ -736,6 +744,7 @@ function SideV1({
   value,
   winner,
   manual,
+  waiting,
   onAdd,
   onDrop,
 }: Readonly<{
@@ -745,6 +754,8 @@ function SideV1({
   winner: boolean;
   /** The Centro's votes on this side; none while the manual votes are hidden. */
   manual: number | null;
+  /** The room has not taken the student yet: a vote now would be lost. */
+  waiting: boolean;
   onAdd: () => void;
   onDrop: () => void;
 }>) {
@@ -768,15 +779,17 @@ function SideV1({
           <button
             type="button"
             aria-label={`Tirar um voto manual de ${label.toLowerCase()}`}
-            disabled={manual === 0}
-            onClick={onDrop}
+            disabled={waiting}
+            // Not `disabled`: the focus stays on it as the last vote goes.
+            aria-disabled={manual === 0 || undefined}
+            onClick={manual ? onDrop : undefined}
           >
             <Minus size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label={`Um voto manual para ${label.toLowerCase()}`}
-            disabled={value === 99}
+            disabled={waiting || value === 99}
             onClick={onAdd}
           >
             <Plus size={15} aria-hidden="true" />
@@ -869,6 +882,8 @@ type VoteV1 = Readonly<{
   /** Someone in the room votes by phone. */
   phones: boolean;
   manual: boolean;
+  /** The room has not taken the student on screen yet. */
+  waiting: boolean;
   busy: boolean;
   onReveal: () => void;
   onVote: (choice: 'approve' | 'reject') => void;
@@ -877,7 +892,7 @@ type VoteV1 = Readonly<{
 
 /** How the vote goes, in one piece: the count and the button of the result; with the manual votes or
  * the result, the two sides face each other, over the line of the votes. */
-function ScoreV1({ room, phones, manual, busy, onReveal, onVote, onDrop }: VoteV1) {
+function ScoreV1({ room, phones, manual, waiting, busy, onReveal, onVote, onDrop }: VoteV1) {
   const { voted, voters, approve, reject, unknown, tiebreak, revealed } = room.tally;
   // Voting or not, the director in the room breaks the tie.
   const director = room.participants.some((person) => person.role === 'director');
@@ -897,6 +912,7 @@ function ScoreV1({ room, phones, manual, busy, onReveal, onVote, onDrop }: VoteV
         value={revealed ? total : added}
         winner={outcome === (kind === 'approve' ? 'approved' : 'rejected')}
         manual={manual ? added : null}
+        waiting={waiting}
         onAdd={() => onVote(kind)}
         onDrop={() => onDrop(kind)}
       />
@@ -914,7 +930,7 @@ function ScoreV1({ room, phones, manual, busy, onReveal, onVote, onDrop }: VoteV
         director={director}
         counted={counted}
         ready={all}
-        isDisabled={busy || approve + reject === 0}
+        isDisabled={busy || waiting || approve + reject === 0}
         onReveal={onReveal}
       />
       {sides ? side('reject', 'Reprovar') : null}
@@ -940,10 +956,17 @@ export function CouncilLiveBallotV1({
     /** What is said of the student, over the vote. */
     children: ReactNode;
   }>) {
+  const row = useRef<HTMLDivElement>(null);
+  const [first, last] = [steps?.previous === null, steps?.next === null];
+  // At an end of the class the button turns off: the focus left on it goes to the other one.
+  useEffect(() => {
+    if (document.activeElement?.matches('.council-live-ballot__step:disabled'))
+      row.current?.querySelector<HTMLElement>('.council-live-ballot__step:not(:disabled)')?.focus();
+  }, [first, last]);
   return (
     <div className="council-live-ballot">
       {children}
-      <div className="council-live-ballot__row">
+      <div ref={row} className="council-live-ballot__row">
         {steps ? (
           <StepV1 label="Aluno anterior" onPress={steps.previous}>
             <ChevronLeft size={20} aria-hidden="true" />

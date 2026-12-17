@@ -117,7 +117,7 @@ function TopV1({
 /** Always on the page, so a screen reader hears the notice when it appears. */
 export function OfflineV1({ offline }: { readonly offline: boolean }) {
   return (
-    <output className="ph-offline-region">
+    <output>
       {offline ? (
         <span className="ph-offline">
           <WifiOff size={15} aria-hidden="true" />

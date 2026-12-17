@@ -250,7 +250,7 @@ export class CouncilRoomHostV1 {
       case 'unknown':
         return this.apply(unknownVoteV1(room, command, command.choice), ready);
       case 'unknown-drop':
-        return this.apply(dropUnknownVoteV1(room, command, command.n), ready);
+        return this.apply(dropUnknownVoteV1(room, command, command.choice), ready);
       case 'reveal':
         return this.apply(revealV1(room), ready);
       case 'clear':
@@ -273,7 +273,7 @@ export class CouncilRoomHostV1 {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
-    const change = joinRoomV1(room, parsed.data, ids);
+    const change = joinRoomV1(room, parsed.data, ids, this.online(room));
     if (change === 'director-taken')
       return json({ state: change, director: directorV1(room)?.name }, FAILURE_STATUS_V1[change]);
     // Present before the room is sent to the coordinator.

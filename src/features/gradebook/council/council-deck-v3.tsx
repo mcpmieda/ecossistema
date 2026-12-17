@@ -85,8 +85,8 @@ const TERM_NAMES_V3 = ['1º trimestre', '2º trimestre', '3º trimestre'] as con
 
 /** A mark's cell opens its trimester, or the component's year from the final mark: a shortcut for
  * the mouse; the keyboard opens the year from the component's name. */
-function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
-  return onOpen ? (
+function OpenCellV3({ onOpen }: { readonly onOpen: () => void }) {
+  return (
     <button
       type="button"
       className="council-report__open"
@@ -94,7 +94,7 @@ function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
       aria-hidden="true"
       onClick={onOpen}
     />
-  ) : null;
+  );
 }
 
 /** One mark of the report card, on its own background: at or above the minimum, or below it; a dot
@@ -106,7 +106,7 @@ function ReportCellV3({
 }: {
   readonly grade: CouncilGradeV3;
   readonly failed: true | undefined;
-  readonly onOpen: (() => void) | undefined;
+  readonly onOpen: () => void;
 }) {
   // A recovery the student owes and the sheet has not brought yet: a mark of its own, no number.
   if (grade.state === 'recovery-pending')
@@ -150,12 +150,12 @@ function StudentReportV3({
   onOpen,
 }: {
   readonly student: RelationalCouncilStudentV3;
-  readonly onOpen?: (opened: OpenedV3) => void;
+  readonly onOpen: (opened: OpenedV3) => void;
 }) {
   const failed = (component: CouncilComponentV3) =>
     FAILED_RESULTS_V3.has(component.result) || undefined;
-  const open = (component: CouncilComponentV3, term?: number) =>
-    onOpen ? () => onOpen({ offerId: component.offerId, term }) : undefined;
+  const open = (component: CouncilComponentV3, term?: number) => () =>
+    onOpen({ offerId: component.offerId, term });
   return (
     <div className="council-report__scroll">
       <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
@@ -178,14 +178,12 @@ function StudentReportV3({
                       : ' (não aprovado)'}
                   </span>
                 ) : null}
-                {onOpen ? (
-                  <button
-                    type="button"
-                    className="council-report__open"
-                    aria-label={`Avaliações de ${component.subject}`}
-                    onClick={open(component)}
-                  />
-                ) : null}
+                <button
+                  type="button"
+                  className="council-report__open"
+                  aria-label={`Avaliações de ${component.subject}`}
+                  onClick={open(component)}
+                />
               </th>
             ))}
           </tr>
@@ -846,13 +844,7 @@ function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
       </td>
     ));
   return (
-    <div
-      className="card-pile council-pile"
-      data-motion={motion}
-      data-skeleton
-      aria-hidden="true"
-      inert
-    >
+    <div className="card-pile council-pile" data-motion={motion} aria-hidden="true" inert>
       <div className="council-deck__slot" style={{ '--i': 0 } as CardStyleV3}>
         <div className="council-card">
           <header className="council-card__header">

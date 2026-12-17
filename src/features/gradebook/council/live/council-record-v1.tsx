@@ -9,7 +9,8 @@ import {
 } from '../../../../council-live/phone/phone-records-v1';
 import type { LiveRecordV1 } from './council-live-client-v1';
 
-/** One of the numbers; with something to open, a button. */
+/** One of the numbers; with something to open, a button. The place of its arrow is kept (`null`)
+ * while there is nothing to open, so the number does not move as it arrives. */
 function ItemV1({
   icon,
   label,
@@ -21,20 +22,22 @@ function ItemV1({
   label: string;
   value: string | number | null | undefined;
   alert?: boolean;
-  onOpen?: () => void;
+  onOpen?: (() => void) | null;
 }>) {
   const content = (
     <>
       {icon}
       {label}
       <strong data-alert={alert || undefined}>{value ?? '—'}</strong>
+      {onOpen === undefined ? null : (
+        <ChevronRight size={14} className={onOpen ? undefined : 'invisible'} aria-hidden="true" />
+      )}
     </>
   );
   if (!onOpen) return <span>{content}</span>;
   return (
     <button type="button" onClick={onOpen}>
       {content}
-      <ChevronRight size={14} aria-hidden="true" />
     </button>
   );
 }
@@ -85,14 +88,14 @@ export function CouncilRecordV1({
           icon={<CalendarDays size={15} />}
           label="Frequência"
           value={record?.presence}
-          onOpen={attendance ? () => setOpen('year') : undefined}
+          onOpen={attendance ? () => setOpen('year') : null}
         />
         <ItemV1
           icon={<TriangleAlert size={15} />}
           label="Ocorrências"
           value={record?.incidents?.length}
           alert={incidents.length > 0}
-          onOpen={incidents.length ? () => setOpen('incidents') : undefined}
+          onOpen={incidents.length ? () => setOpen('incidents') : null}
         />
       </div>
       {open === 'year' && attendance ? (

@@ -292,6 +292,7 @@ function runningRoom(): CouncilLiveRoomV1 {
       tiebreak: null,
       revealed: false,
     },
+    cleared: null,
   };
 }
 const NO_TALLY = runningRoom().tally;
@@ -458,23 +459,29 @@ const classButtons = () => all<HTMLButtonElement>('button.class-button');
 const labelOf = (item: HTMLButtonElement) => item.firstChild?.textContent;
 const classButton = (label: string) => classButtons().find((item) => labelOf(item) === label);
 const tally = (label: string) => classButton(label)?.querySelector('.council-tally') ?? null;
-/** The coordinator's + for approving, under the card. */
+/** The coordinator's + for approving, under the card: there with nobody voting by phone. */
 const more = () =>
-  host.querySelector<HTMLButtonElement>('button[aria-label="Um voto a mais para aprovar"]');
+  host.querySelector<HTMLButtonElement>('button[aria-label="Um voto manual para aprovar"]');
 /** The meeting's block: starting the vote on the phones, the room, clearing the class. */
 const meeting = () => host.querySelector('.council-meeting');
-const summary = () => host.querySelector('[aria-label="Resumo do Conselho"]');
+/** The school's counts, under its classes. */
+const summary = () => host.querySelector('[aria-label="Totais da escola no Conselho"]');
+/** The queue of the class open. */
+const queue = () => host.querySelector('.council-board');
 const kpis = () => all('.council-kpi').map((item) => item.textContent);
-/** The groups of the queue: title, count and what each card says. */
+/** The groups of the queue: title, count and what each student's photo says aloud. */
 const board = () =>
   all('.council-board__column').map((column) => ({
     title: column.querySelector('header strong')?.textContent,
     count: column.querySelector('header strong + span')?.textContent,
-    cards: [...column.querySelectorAll('.council-queue-card')].map((card) => card.textContent),
+    students: [...column.querySelectorAll('.council-queue__student')].map((item) =>
+      item.getAttribute('aria-label'),
+    ),
   }));
 const queueCard = (name: string) =>
-  all<HTMLButtonElement>('.council-queue-card').find((card) => card.textContent?.includes(name));
-/** The card on top of the pile. */
+  all<HTMLButtonElement>('.council-queue__student').find((item) =>
+    item.getAttribute('aria-label')?.startsWith(name),
+  );
 /** The cards drawn on the pile on screen (not the ones leaving it). */
 const shownCards = () =>
   all<HTMLElement>('.council-deck article.council-card').filter(
@@ -536,7 +543,7 @@ const click = (label: string) => press(button(label));
 async function openJourney() {
   await mount();
   await openClass('6A');
-  await waitFor(() => summary() !== null);
+  await waitFor(() => queue() !== null);
 }
 
 describe('relational Council V3 client and HeroUI journey', () => {
@@ -613,20 +620,20 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await act(async () => reading.resolve());
     await waitFor(() => host.textContent?.includes(student.name) === true);
     expect(host.textContent).not.toContain('Carregando');
-    expect(kpis()).toEqual(['3alunos', '2elegíveis', '2a deliberar', '0decididos']);
-    // The class counts its three students; only the two before the Conselho came and are shown.
-    // Each card says how many components are below the minimum; nobody is decided or only for
-    // information, so neither group is there.
-    expect(host.querySelector('.council-board')?.getAttribute('aria-label')).toBe(
-      'Fila do Conselho',
-    );
+    // The school's counts are of who is before the Conselho: two of the class's three students.
+    expect(kpis()).toEqual(['2alunos', '2elegíveis', '2a deliberar', '0decididos']);
+    // Nobody is decided or only for information, so neither group is there.
+    expect(queue()?.getAttribute('aria-label')).toBe('Fila do Conselho');
     expect(board()).toEqual([
       {
         title: 'A deliberar',
         count: '2',
-        cards: [`${student.name}1 componente abaixo`, `${second.name}2 componentes abaixo`],
+        students: [`${student.name}: A deliberar`, `${second.name}: A deliberar`],
       },
     ]);
+    // Under each photo, the name as it is called; grey, with no mark, while nothing is decided.
+    expect(all('.council-queue__name').map((item) => item.textContent)).toEqual(['Aluno', 'Aluna']);
+    expect(queueCard(student.name)?.hasAttribute('data-mark')).toBe(false);
     expect(queueCard(student.name)?.getAttribute('aria-pressed')).toBe('true');
     expect(queueCard(second.name)?.getAttribute('aria-pressed')).toBe('false');
     // The card on top: who it is and the year's end, not approved until the Conselho decides.
@@ -728,7 +735,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ).toEqual([]);
     expect(all('fieldset').map((item) => item.getAttribute('aria-label'))).toEqual([
       'Turmas do Conselho',
-      'Resumo do Conselho',
+      'Totais da escola no Conselho',
       'Fila do Conselho',
     ]);
   }, 15_000);
@@ -744,14 +751,16 @@ describe('relational Council V3 client and HeroUI journey', () => {
   it('closes the open class when it is pressed again, back to asking for one', async () => {
     await openJourney();
     await openClass('6A');
-    await waitFor(() => summary() === null);
+    await waitFor(() => queue() === null);
+    // The school's counts are of every class: they stay.
+    expect(summary()).not.toBeNull();
     expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('false');
     expect(host.querySelector('.council-stage')).toBeNull();
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     // Closing reads nothing; opening it again reads the class once more.
     expect(sent('workspace')).toHaveLength(1);
     await openClass('6A');
-    await waitFor(() => summary() !== null);
+    await waitFor(() => queue() !== null);
     expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('true');
     expect(sent('workspace')).toHaveLength(2);
   }, 15_000);
@@ -759,11 +768,13 @@ describe('relational Council V3 client and HeroUI journey', () => {
   it('offers to start the vote on the phones, and no button to open or close a meeting', async () => {
     await openJourney();
     expect(meeting()?.textContent).toContain('Iniciar votação');
-    for (const gone of ['Abrir reunião', 'Fechar reunião', 'Reabrir reunião', 'Zerar turma'])
+    for (const gone of ['Abrir reunião', 'Fechar reunião', 'Reabrir reunião'])
       expect(button(gone)).toBeUndefined();
-    expect(host.querySelector('.council-session')).toBeNull();
+    // Nothing recorded: the clearings are there, turned off.
+    for (const clearing of ['Zerar turma', 'Zerar escola'])
+      expect(button(clearing)?.disabled).toBe(true);
     // Without the room nothing is voted, and nothing opens the class's meeting.
-    expect(host.querySelector('.council-vote')).toBeNull();
+    expect(host.querySelector('.council-live-ballot')).toBeNull();
     expect(sent('open')).toHaveLength(0);
     expect(host.textContent).not.toMatch(RETIRED_TEXT);
   }, 15_000);
@@ -775,10 +786,10 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(sent('open')).toEqual([{ contractVersion: 3, operation: 'open', year, classId: 10 }]);
     await waitFor(() => more()?.disabled === false);
     // The meeting opened by itself: nothing to clear yet.
-    expect(button('Zerar turma')).toBeUndefined();
+    expect(button('Zerar turma')?.disabled).toBe(true);
     // A vote counted by hand in the room is something to clear.
     await press(more());
-    await waitFor(() => button('Zerar turma') !== undefined);
+    await waitFor(() => button('Zerar turma')?.disabled === false);
     await click('Zerar turma');
     const confirm = () =>
       [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Zerar');
@@ -792,7 +803,26 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await settle();
     expect(sent('open')).toHaveLength(2);
     // Cleared and open again: nothing to clear.
-    await waitFor(() => button('Zerar turma') === undefined);
+    await waitFor(() => button('Zerar turma')?.disabled === true);
+  }, 15_000);
+
+  it('puts the students back among the ones to decide once the class is cleared', async () => {
+    const decided = cased(1, 'ALUNO DECIDIDO', 'eligible', { decision: { code: 1 } });
+    current = workspace([decided, cased(3, 'ALUNA PENDENTE', 'eligible')], 'open');
+    await openJourney();
+    expect(board().map((item) => item.title)).toEqual(['A deliberar', 'Decididos']);
+    await click('Zerar turma');
+    const confirm = () =>
+      [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Zerar');
+    await waitFor(() => confirm() !== undefined);
+    current = workspace(
+      current.students.map((item) => ({ ...item, decision: null, votes: null })),
+      'not-opened',
+    );
+    await press(confirm());
+    await waitFor(() => sent('reset').length === 1);
+    await waitFor(() => board().length === 1);
+    expect(board()[0]).toMatchObject({ title: 'A deliberar', count: '2' });
   }, 15_000);
 
   it('tries a refused opening only on the next reading of the class, never in a loop', async () => {
@@ -828,8 +858,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     gate.resolve();
     await waitFor(() => board()[0]?.count === '0');
     expect(board()).toEqual([
-      { title: 'A deliberar', count: '0', cards: [] },
-      { title: 'Decididos', count: '1', cards: [`${decided.name}Aprovado pelo Conselho`] },
+      { title: 'A deliberar', count: '0', students: [] },
+      { title: 'Decididos', count: '1', students: [`${decided.name}: Aprovado pelo Conselho`] },
     ]);
   }, 15_000);
 
@@ -839,19 +869,22 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const absent = cased(7, 'ALUNO REPROVADO POR FALTA', 'eligible', { decision: { code: 3 } });
     current = workspace([passed, failed, absent], 'open');
     await openJourney();
-    expect(kpis()).toEqual(['4alunos', '3elegíveis', '0a deliberar', '3decididos']);
+    expect(kpis()).toEqual(['3alunos', '3elegíveis', '0a deliberar', '3decididos']);
     expect(board()).toEqual([
-      { title: 'A deliberar', count: '0', cards: [] },
+      { title: 'A deliberar', count: '0', students: [] },
       {
         title: 'Decididos',
         count: '3',
-        cards: [
-          `${passed.name}Aprovado pelo Conselho`,
-          `${failed.name}Reprovado pelo Conselho`,
-          `${absent.name}Reprovado por falta`,
+        students: [
+          `${passed.name}: Aprovado pelo Conselho`,
+          `${failed.name}: Reprovado pelo Conselho`,
+          `${absent.name}: Reprovado por falta`,
         ],
       },
     ]);
+    expect(
+      [passed, failed, absent].map(({ name }) => queueCard(name)?.getAttribute('data-mark')),
+    ).toEqual(['approved', 'rejected', 'rejected']);
     expect(host.querySelector('.council-board__empty')?.textContent).toBe('Fila concluída');
     // The card says what was decided, in the colour of the decision.
     expect(situation()).toEqual(['strong:Aprovado pelo Conselho']);
@@ -874,7 +907,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(deck()).toEqual({ cards: ['ALUNO SINTETICO'], before: false, after: false });
     expect(host.querySelector('.council-pager')).toBeNull();
     // Decided: there is something to clear.
-    expect(button('Zerar turma')).toBeDefined();
+    expect(button('Zerar turma')?.disabled).toBe(false);
+    expect(button('Zerar escola')?.disabled).toBe(false);
   }, 15_000);
 
   it('shows for information the students already failed (N/C, the regimento), and deliberates on a recovery still to be recorded', async () => {
@@ -883,26 +917,25 @@ describe('relational Council V3 client and HeroUI journey', () => {
     current = workspace([student, noShow, repeated, recoveryPending]);
     await openJourney();
     // Who is deliberated on: the eligible student and the one with the recovery to be recorded.
-    expect(kpis()).toEqual(['5alunos', '2elegíveis', '2a deliberar', '0decididos']);
+    expect(kpis()).toEqual(['4alunos', '2elegíveis', '2a deliberar', '0decididos']);
     expect(tally('6A')?.getAttribute('aria-label')).toBe('2 pendentes');
     expect(board()).toEqual([
       {
         title: 'Para conhecimento',
         count: '2',
-        cards: [
-          `${noShow.name}Reprovado por não comparecimento`,
-          `${repeated.name}Reprovado pelo regimento`,
+        students: [
+          `${noShow.name}: Reprovado por não comparecimento`,
+          `${repeated.name}: Reprovado`,
         ],
       },
       {
         title: 'A deliberar',
         count: '2',
-        cards: [
-          `${student.name}1 componente abaixo`,
-          `${recoveryPending.name}Recuperação ainda não lançada`,
-        ],
+        students: [`${student.name}: A deliberar`, `${recoveryPending.name}: A deliberar`],
       },
     ]);
+    // Only for information, whatever was once decided about the student.
+    expect(queueCard(repeated.name)?.getAttribute('data-mark')).toBe('informed');
     expect(dots().map((dot) => dot.getAttribute('data-kind'))).toEqual([
       'informed',
       'informed',
@@ -995,18 +1028,12 @@ describe('relational Council V3 client and HeroUI journey', () => {
       {
         title: 'Para conhecimento',
         count: '2',
-        cards: [
-          `${aboveLimit.name}Reprovado após recuperação`,
-          `${previousCouncil.name}Reprovado por causa do conselho anterior`,
-        ],
+        students: [`${aboveLimit.name}: Reprovado`, `${previousCouncil.name}: Reprovado`],
       },
       {
         title: 'A deliberar',
         count: '2',
-        cards: [
-          `${student.name}1 componente abaixo`,
-          `${previousPending.name}Aprovado no conselho anterior`,
-        ],
+        students: [`${student.name}: A deliberar`, `${previousPending.name}: A deliberar`],
       },
     ]);
     await press(queueCard(aboveLimit.name));
@@ -1035,13 +1062,13 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(classButtons().map(labelOf)).toEqual(['6A']);
     expect(tally('6A')).toBeNull();
     expect(button('Iniciar votação')).toBeDefined();
-    expect(button('Zerar turma')).toBeUndefined();
-    expect(kpis()).toEqual(['2alunos', '0elegíveis', '0a deliberar', '0decididos']);
+    expect(button('Zerar turma')?.disabled).toBe(true);
+    expect(kpis()).toEqual(['1aluno', '0elegíveis', '0a deliberar', '0decididos']);
     expect(board()).toEqual([
       {
         title: 'Para conhecimento',
         count: '1',
-        cards: [`${noShow.name}Reprovado por não comparecimento`],
+        students: [`${noShow.name}: Reprovado por não comparecimento`],
       },
     ]);
     expect(host.textContent).not.toContain('Fila concluída');
@@ -1140,6 +1167,8 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(read('7E')).toEqual({ label: 'Contagem indisponível', shown: '', done: false });
     expect(tally('7F')).toBeNull();
     expect(classButton('7F')?.textContent).toBe('7F');
+    // A class could not be read: the school's sum would come short, so it is not given.
+    expect(kpis()).toEqual(['—alunos', '—elegíveis', '—a deliberar', '—decididos']);
     for (const item of classButtons()) {
       expect(item.querySelector('.council-tally')?.getAttribute('role') ?? 'img').toBe('img');
       expect(item.getAttribute('aria-pressed')).toBe('false');
@@ -1183,9 +1212,9 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await waitFor(() => classButton('6A') === undefined);
     expect(classButtons().map(labelOf)).toEqual(['7A']);
     expect(classButton('7A')?.getAttribute('aria-pressed')).toBe('false');
-    expect(summary()).toBeNull();
-    expect(button('Zerar turma')).toBeUndefined();
-    expect(host.querySelector('.council-board')).toBeNull();
+    expect(kpis()).toEqual(['1aluno', '1elegível', '1a deliberar', '0decididos']);
+    expect(button('Zerar turma')?.disabled).toBe(true);
+    expect(queue()).toBeNull();
     expect(host.querySelector('.council-stage')).toBeNull();
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     expect(host.textContent).not.toMatch(RETIRED_TEXT);
@@ -1225,10 +1254,10 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await openClass('6A');
     await waitFor(() => host.textContent?.includes('Operação não concluída') === true);
     expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('true');
-    expect(summary()).toBeNull();
+    expect(queue()).toBeNull();
     workspaceFails = false;
     await click('Tentar novamente');
-    await waitFor(() => summary() !== null);
+    await waitFor(() => queue() !== null);
     expect(host.textContent).not.toContain('Operação não concluída');
     expect(sent('workspace')).toHaveLength(2);
     expect(sent('classes')).toHaveLength(1);
@@ -1265,7 +1294,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
   it('reopens after a reload the class that was open in the tab', async () => {
     keepView({ year, classId: 10 });
     await mount();
-    await waitFor(() => summary() !== null);
+    await waitFor(() => queue() !== null);
     expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('true');
     expect(host.textContent).toContain(student.name);
     // The class was read once the classes said it is still one of them.
@@ -1285,7 +1314,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
       await waitFor(() => host.textContent?.includes('Escolha uma turma') === true);
       await settle();
       expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('false');
-      expect(summary()).toBeNull();
+      expect(queue()).toBeNull();
       await unmount();
     }
     expect(sent('workspace')).toHaveLength(0);
@@ -1304,13 +1333,13 @@ describe('relational Council V3 client and HeroUI journey', () => {
     };
     await mount(createElement(Probe));
     await openClass('6A');
-    await waitFor(() => summary() !== null);
+    await waitFor(() => queue() !== null);
     listed = [{ id: 51, label: '9A', tally: counts(1, 0, 1) }];
     await act(async () => selectYear(year - 1));
     await waitFor(() => classButton('9A') !== undefined);
     expect(classButtons().map(labelOf)).toEqual(['9A']);
     expect(classButton('9A')?.getAttribute('aria-pressed')).toBe('false');
-    expect(summary()).toBeNull();
+    expect(queue()).toBeNull();
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     // The other year was asked only for its classes.
     expect(requests.filter((request) => request.year === year - 1)).toEqual([
@@ -1320,7 +1349,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
 });
 
 describe('relational Council V3 class switch', () => {
-  it('keeps the panel while another class is read, with placeholders in place of its numbers, and shows a class seen before at once', async () => {
+  it('keeps the panel while another class is read, with placeholders in place of its students, and shows a class seen before at once', async () => {
     listed = [
       { id: 10, label: '6A' },
       { id: 11, label: '6B', tally: counts(0, 0, 1) },
@@ -1337,33 +1366,35 @@ describe('relational Council V3 class switch', () => {
     workspaceGate = reading.promise;
     current = second;
     await openClass('6B');
-    // The class before stays, its layout too; only the numbers and the lines wait.
+    // The class before stays, its layout too; only its students wait. The school's counts are of
+    // every class: nothing in them waits.
+    const placeholders = () => all('.council-queue__skeleton');
     expect(host.querySelector('.council-side')).toBe(side);
-    expect(summary()).not.toBeNull();
-    expect(host.querySelectorAll('.council-kpi__skeleton')).toHaveLength(4);
-    expect(all('.council-queue-card')).toHaveLength(1);
+    expect(kpis()).toEqual(['2alunos', '2elegíveis', '2a deliberar', '0decididos']);
+    expect(placeholders()).toHaveLength(1);
+    expect(all('.council-queue__student')).toHaveLength(1);
     expect(queueCard(student.name)).toBeUndefined();
     expect(host.textContent).not.toContain('Carregando');
     await act(async () => reading.resolve());
     await waitFor(() => queueCard(other.name) !== undefined);
-    expect(host.querySelectorAll('.council-kpi__skeleton')).toHaveLength(0);
+    expect(placeholders()).toHaveLength(0);
     expect(card()?.getAttribute('aria-label')).toBe(other.name);
     // Back to the first class: on screen at once, read again quietly.
     workspaceGate = deferred().promise;
     current = first;
     await openClass('6A');
     expect(queueCard(student.name)).toBeDefined();
-    expect(host.querySelectorAll('.council-kpi__skeleton')).toHaveLength(0);
+    expect(placeholders()).toHaveLength(0);
     expect(sent('workspace').filter((item) => item.classId === 10)).toHaveLength(2);
   }, 15_000);
 });
 
 describe('relational Council V3 votes', () => {
   const reasons = () =>
-    all('.council-vote__reasons > button:not(.council-vote__clear)').map(
-      (item) => item.textContent,
-    );
-  const counted = () => all('.council-vote__counter output').map((item) => item.textContent);
+    all('.council-reasons > button')
+      .map((item) => item.textContent)
+      .filter((text) => text !== 'Limpar votação');
+  const counted = () => all('.council-live-score__total > output').map((item) => item.textContent);
 
   it('votes only while the room goes on, and records the result only once it is shown', async () => {
     current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible'), recoveryPending]);
@@ -1372,18 +1403,17 @@ describe('relational Council V3 votes', () => {
     await waitFor(() => more()?.disabled === false);
     // The student on top is deliberated on: the two counts, and absence among the reasons.
     expect(reasons()).toEqual(['Reprovado por falta']);
-    expect(host.querySelector('.council-vote__clear')).toBeNull();
+    expect(button('Limpar votação')).toBeUndefined();
     // Two taps in a row are two votes of the Centro, sent to the room; nothing is written to the
     // Conselho.
     await press(more());
     await press(more());
     await waitFor(() => counted()[0] === '2');
     expect(liveRequests.filter((item) => item.operation === 'unknown')).toHaveLength(2);
-    expect(host.querySelector('button[aria-label="Um voto a menos para aprovar"]')).toBeNull();
     expect(sent('vote')).toHaveLength(0);
-    // Not shown yet: the card has no colour and there is no tie to say.
+    // Not shown yet: the card has no colour, nor has the score.
     expect(card()?.hasAttribute('data-outcome')).toBe(false);
-    expect(host.querySelector('.council-vote__tie')).toBeNull();
+    expect(host.querySelector('.council-live-score')?.hasAttribute('data-outcome')).toBe(false);
     await click('Mostrar resultado');
     await waitFor(() => sent('vote').length === 1);
     expect(sent('vote').at(-1)).toEqual({
@@ -1402,9 +1432,19 @@ describe('relational Council V3 votes', () => {
     await press(more());
     await waitFor(() => sent('vote').length === 2);
     expect(sent('vote').at(-1)).toMatchObject({ studentId: 1, approve: 3, reject: 0 });
-    // Decided, the student keeps its place at the top of the queue, in its colour.
-    await waitFor(() => queueCard(student.name)?.getAttribute('data-outcome') === 'approved');
-    expect(all('.council-queue-card')[0]?.textContent).toContain(student.name);
+    // Decided, the student keeps its place at the top of the queue, with the mark of it.
+    await waitFor(() => queueCard(student.name)?.getAttribute('data-mark') === 'approved');
+    expect(all('.council-queue__student')[0]).toBe(queueCard(student.name));
+    expect(kpis()).toEqual(['3alunos', '3elegíveis', '2a deliberar', '1decidido']);
+    // From one student to the next beside the vote, and back.
+    const step = (label: string) =>
+      host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    expect(step('Aluno anterior')?.disabled).toBe(true);
+    await press(step('Próximo aluno'));
+    await waitFor(() => card()?.getAttribute('aria-label') === 'ALUNA SEGUNDA');
+    await press(step('Aluno anterior'));
+    await waitFor(() => card()?.getAttribute('aria-label') === student.name);
+    await waitFor(() => button('Limpar votação')?.disabled === false);
     // Clearing takes it all away, in the room first.
     await click('Limpar votação');
     await waitFor(() => sent('reason').length === 1);

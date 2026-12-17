@@ -54,17 +54,13 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: var(--muted);
 }
 
-/* One thin strip: the school's counts. */
+/* One thin strip, on a light tint: the school's counts. */
 .council-summary {
   display: flex;
   min-height: 3.25rem;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: var(--surface);
+  padding: 0.5rem var(--council-side-inset);
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
   font-size: 0.875rem;
 }
 
@@ -182,26 +178,20 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
   background: var(--surface);
-  /* Every row of the card starts and ends at the same edges: the classes, the counts, the meeting,
-     the phones and the queue. */
+  /* Every row of the card starts and ends at the same edges: the classes, the counts, the meeting
+     and the queue. */
   --council-side-inset: 0.65rem;
 }
 
-.council-side > .council-summary {
-  padding-inline: var(--council-side-inset);
-  border: 0;
-  border-radius: 0;
-  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
+/* The queue, one group under the other: who is there only for the Conselho to take notice of, who is
+   still to be discussed and who already has a decision. */
+.council-board {
+  display: grid;
 }
 
-.council-side .council-board {
-  gap: 0;
-}
-
-.council-side .council-board__column {
-  border: 0;
-  border-radius: 0;
-  background: none;
+.council-board__column {
+  min-width: 0;
+  padding: 0.65rem;
 }
 
 /* The line between two groups goes through the middle of the second one's title. */
@@ -212,21 +202,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 
 .council-board__column + .council-board__column > header {
   margin-top: -0.9rem;
-}
-
-/* The queue, one group under the other: who is still to be discussed, who already has a
-   decision and who is there only for the Conselho to take notice of. */
-.council-board {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.council-board__column {
-  min-width: 0;
-  padding: 0.65rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: color-mix(in oklab, var(--surface-secondary) 64%, transparent);
 }
 
 /* The group's title in a chip raised over the line: its mark, as the photos have theirs, and how
@@ -380,11 +355,10 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: #fff;
 }
 
+/* On two lines when the initial that tells two of the same name apart would not fit. */
 .council-queue__name {
-  overflow: hidden;
   max-width: 100%;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .council-queue__skeleton {
@@ -400,7 +374,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   border-radius: var(--radius-sm);
 }
 
-/* The stage: the card of the student, with the dots of the queue under it, straight on the page. */
+/* The stage: the card of the student, the vote under it and the dots of the queue, straight on the
+   page. */
 .council-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -536,9 +511,9 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 
 /* What the Conselho recorded, on the card and on the score of the vote under it: green when
    approved, red when rejected. The colour breathes, slowly, while it stays; when a vote brings it
-   to the card, it comes in strong, with a ring that opens and fades. A card shown already decided does not
-   play the coming in, so going from one student to another stays calm. */
-/* A deep green or red, strong at the left and fading clearly to the right. */
+   to the card, it comes in strong, with a ring that opens and fades. A card shown already decided
+   does not play the coming in, so going from one student to another stays calm. A deep green or red,
+   strong at the left and fading clearly to the right. */
 :is(.council-card, .council-live-score):is(
   [data-outcome='approved'],
   [data-outcome-was='approved']
@@ -971,15 +946,14 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
     zoom: clamp(0.75, var(--council-room) / 46.5rem, 1);
   }
 
-  .council-stage:has(.council-live-ballot__people > :nth-child(18)) {
+  .council-stage:has(.council-live-ballot__people > :nth-child(15)) {
     zoom: clamp(0.75, var(--council-room) / 50rem, 1);
   }
 
   /* Over the queue the four counts share one line: each number beside its small icon, over its
      label. */
-  .council-side .council-summary {
+  .council-summary {
     min-height: 0;
-    padding: 0.5rem var(--council-side-inset);
   }
 
   .council-side .council-kpi-group {
@@ -1026,8 +1000,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   /* The queue goes down inside the column, and its scroll stays in it: at its end the page does
      not go on. A plain box scrolls, not the fieldset, whose scroll the browser keeps in a box of
      its own. */
-  .council-layout .council-queue {
-    min-height: 0;
+  .council-queue {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -1038,7 +1011,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   .council-layout .council-board__column {
     padding: 0.4rem max(0px, calc(var(--council-side-inset) - var(--council-queue-scrollbar, 0px)))
       0.4rem var(--council-side-inset);
-    border-radius: var(--radius-2xl);
   }
 
   /* Each group's title stays at the top of the queue while its students go by. */
@@ -1089,7 +1061,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
     padding: 0 0.9rem;
   }
 
-  .council-card__header,
   .council-report__scroll {
     --council-report-pad: 1rem;
   }
@@ -1135,7 +1106,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 
   .council-pager > button {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
-    animation: none;
   }
 }
 

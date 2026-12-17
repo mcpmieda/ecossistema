@@ -1,6 +1,6 @@
 /* The Conselho ao vivo on the coordinator's screen (BN-DEC-062). */
 
-/* The meeting under the class's counts: every button on the same two edges. It measures its own
+/* The meeting under the school's counts: every button on the same two edges. It measures its own
    width, for the people and the manual votes to share the state's row only when they fit. */
 .council-meeting {
   display: grid;
@@ -9,7 +9,7 @@
 }
 
 .council-side > .council-meeting {
-  padding: 0.6rem var(--council-side-inset, 0.65rem);
+  padding: 0.6rem var(--council-side-inset);
   border-top: 1px solid var(--separator);
 }
 
@@ -146,7 +146,6 @@
   --council-live-columns: 0.5rem minmax(0, 1fr) 2.5rem 2rem;
 
   display: grid;
-  min-height: 0;
   gap: 0.25rem;
 }
 
@@ -238,9 +237,8 @@
   font-size: 0.75rem;
 }
 
-/* The vote, in one card as wide as the student's above it: the student's attendance and records, the
-   Centro's votes at both ends with the count and the result between them, and who votes in a row
-   under a line. One under the other on a narrow screen. */
+/* The vote, in one card as wide as the student's above it: what is said of the student, the score
+   between the buttons of the student before and after, and who votes in a row under a line. */
 .council-live-ballot {
   container-type: inline-size;
   display: grid;
@@ -422,11 +420,8 @@
 }
 
 .council-live-score__count > p > span {
-  overflow: hidden;
   color: var(--muted);
   font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .council-live-score__ring {
@@ -461,7 +456,6 @@
 .council-live-score__side {
   --council-side: var(--success);
   display: flex;
-  min-width: 0;
   align-items: center;
   gap: 0.6rem;
   grid-area: approve;
@@ -533,7 +527,7 @@
   cursor: pointer;
 }
 
-.council-live-score__manual > button:disabled {
+.council-live-score__manual > button:is(:disabled, [aria-disabled='true']) {
   cursor: default;
   opacity: 0.4;
 }
@@ -974,7 +968,7 @@
     display: none;
   }
 
-  .council-live-full__aside {
+  .council-live-full > .council-live-full__aside {
     margin-left: 0;
   }
 }

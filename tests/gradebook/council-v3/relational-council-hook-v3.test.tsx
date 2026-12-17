@@ -77,7 +77,7 @@ function answering(
     return answer(request);
   });
 }
-const classId = (request: Request) => (request.operation === 'classes' ? 0 : request.classId);
+const classId = (request: Request) => ('classId' in request ? request.classId : 0);
 const asked = () => send.mock.calls.map(([request]) => request.operation);
 const advance = (ms: number) =>
   act(async () => {
@@ -558,8 +558,8 @@ describe('relational Council V3 hook: classes that come whole', () => {
     const hook = await enter();
     // The list itself carries no reading: only the class, its label and its count.
     expect(hook.result.current.classes).toEqual([
-      { id: 10, label: '6A', tally: tally(1) },
-      { id: 11, label: '6B', tally: tally(1) },
+      { id: 10, label: '6A', tally: tally(1), recorded: false },
+      { id: 11, label: '6B', tally: tally(1), recorded: false },
     ]);
     await act(async () => {
       void hook.result.current.selectClass(11);
@@ -862,18 +862,21 @@ describe('relational Council V3 hook: votes and reasons', () => {
     expect(asked().slice(-4)).toEqual(['vote', 'reset-school', 'workspace', 'classes']);
     expect(hook.result.current.classes[1]).toMatchObject({
       tally: { approved: 0, rejected: 0, pending: 3, forInformation: 2 },
-      recorded: false,
     });
     expect(hook.result.current.busy).toEqual(IDLE);
   });
 
-  it('keeps the counts and shows the failure when the school could not be cleared', async () => {
+  it('shows the failure when the clearing of the school has no answer, and keeps nothing of before', async () => {
+    // It may have been done: what was kept of the classes could bring the votes back.
     answering({
-      classes: () => catalog(10),
-      workspace: () => read(10),
-      'reset-school': () => UNAVAILABLE,
+      classes: () => catalog(10, 11),
+      workspace: (request) => read(classId(request)),
+      'reset-school': () => {
+        throw new TypeError('network');
+      },
     });
     const hook = await enter();
+    await choose(hook, 11);
     await choose(hook, 10);
     const before = hook.result.current.classes;
     let done: Promise<boolean> | undefined;
@@ -882,8 +885,68 @@ describe('relational Council V3 hook: votes and reasons', () => {
     });
     await settle();
     expect(await done).toBe(false);
-    expect(hook.result.current.classes).toBe(before);
+    expect(hook.result.current.classes.map((item) => item.tally)).toEqual(
+      before.map((item) => item.tally),
+    );
     expect(hook.result.current.failure).toBe('unavailable');
+    expect(hook.result.current.busy).toEqual(IDLE);
+    // The other class is read before it is shown again.
+    const reading = held();
+    answering({ workspace: () => reading.answer });
+    act(() => void hook.result.current.selectClass(11));
+    await act(async () => {});
+    expect(hook.result.current.workspace?.classGroup.id).toBe(10);
+    await act(async () => reading.give(read(11)));
+    expect(hook.result.current.workspace?.classGroup.id).toBe(11);
+  });
+
+  it('takes the class off the screen when it cannot be read after the school was cleared', async () => {
+    let cleared = false;
+    answering({
+      classes: () => catalog(10),
+      workspace: () => (cleared ? UNAVAILABLE : read(10)),
+      'reset-school': () => {
+        cleared = true;
+        return { contractVersion: 3, state: 'ready', operation: 'reset-school', year };
+      },
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    let done: Promise<boolean> | undefined;
+    act(() => {
+      done = hook.result.current.resetSchool();
+    });
+    await settle();
+    expect(await done).toBe(true);
+    // Never with the votes of before under it.
+    expect(hook.result.current.workspace).toBeNull();
+    expect(hook.result.current.failure).toBe('unavailable');
+  });
+
+  it('leaves the year chosen meanwhile as it is when the clearing of another one is answered', async () => {
+    const first = held();
+    answering({
+      classes: (request) => ({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'classes',
+        year: request.year,
+        classes: request.year === year ? [{ id: 10, label: '6A', tally: tally(1) }] : [],
+      }),
+      'reset-school': () => first.answer,
+    });
+    const hook = await enter();
+    act(() => void hook.result.current.resetSchool());
+    await act(async () => {});
+    shared.year = year + 50;
+    hook.rerender();
+    await act(async () => {});
+    expect(hook.result.current.classes).toEqual([]);
+    await act(async () =>
+      first.give({ contractVersion: 3, state: 'ready', operation: 'reset-school', year }),
+    );
+    await settle();
+    expect(hook.result.current.classes).toEqual([]);
     expect(hook.result.current.busy).toEqual(IDLE);
   });
 

@@ -116,8 +116,22 @@ export function useCouncilLiveV1() {
     },
     [run, lead],
   );
+  /** The school's room, looked for again by a screen that has none (opened before the meeting):
+   * null when there is none, undefined when it did not answer. */
+  const find = useCallback(async () => {
+    const result = await commandLiveV1({ operation: 'mine' });
+    if (result.state !== 'ready' && result.state !== 'not-found' && result.state !== 'ended') {
+      setFailure(result.state);
+      return undefined;
+    }
+    const found = take(result);
+    // For the command that follows, before React has drawn the room.
+    codeRef.current = found?.code ?? null;
+    return found;
+  }, [take]);
   return {
     room,
+    find,
     failure,
     busy,
     connected,

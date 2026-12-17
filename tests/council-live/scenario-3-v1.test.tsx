@@ -37,7 +37,6 @@ const card = (studentId: number): CouncilLiveCardV1 => ({
   photo: null,
   components: [{ subject: 'Matemática', mark: '55,5', below: true }],
   presence: '92,0%',
-  absences: 8,
 });
 
 type SentV1 = { type: string; id?: number; state?: string; seat?: CouncilLiveSeatV1 };
@@ -128,8 +127,8 @@ async function sittingV1() {
     command({ operation: 'show', card: card(studentId), votable, counted: NONE });
   const unknown = (studentId: number, choice: 'approve' | 'reject') =>
     command({ operation: 'unknown', classId: 10, studentId, choice });
-  const drop = (studentId: number, n: number) =>
-    command({ operation: 'unknown-drop', classId: 10, studentId, n });
+  const drop = (studentId: number, choice: 'approve' | 'reject') =>
+    command({ operation: 'unknown-drop', classId: 10, studentId, choice });
   const reveal = () => command({ operation: 'reveal' });
   const lastRoom = () =>
     centro.sent.filter((message) => message.type === 'room').at(-1) as unknown as {
@@ -143,10 +142,18 @@ const panel = (room: CouncilLiveRoomV1) =>
   render(
     <CouncilLiveBallotV1
       room={room}
+      phones
+      manual={false}
+      notice={null}
+      steps={null}
+      waiting={false}
       busy={false}
       onReveal={() => undefined}
+      onVote={() => undefined}
       onDrop={() => undefined}
-    />,
+    >
+      {null}
+    </CouncilLiveBallotV1>,
   );
 
 it("refuses a result without a vote, shows one of the Centro's votes only, and closes the ballot to the phones", async () => {
@@ -161,7 +168,7 @@ it("refuses a result without a vote, shows one of the Centro's votes only, and c
   expect((await live.reveal()).status).toBe(409);
   // A vote of the Centro and its removal leave nothing to show.
   await live.unknown(2, 'approve');
-  await live.drop(2, 1);
+  await live.drop(2, 'approve');
   expect((await live.reveal()).status).toBe(409);
   panel(await live.state());
   expect(screen.getByRole('button', { name: 'Mostrar resultado' }).hasAttribute('disabled')).toBe(
@@ -205,7 +212,7 @@ it("refuses a result without a vote, shows one of the Centro's votes only, and c
   expect(ana.seat().mine).toBeNull();
   panel(await live.state());
   expect(screen.getByText('Empate')).toBeTruthy();
-  expect(screen.getAllByText('Desconhecido')).toHaveLength(4);
+  expect(screen.getAllByText('Manual')).toHaveLength(4);
 });
 
 it('shows a result before every phone voted; nobody votes after it, a changed mind neither', async () => {

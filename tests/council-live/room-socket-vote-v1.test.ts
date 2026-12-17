@@ -20,7 +20,6 @@ const card: CouncilLiveCardV1 = {
   photo: 'data:image/jpeg;base64,AAAA',
   components: [{ subject: 'Matemática', mark: '55,5', below: true }],
   presence: '92,0%',
-  absences: 8,
 };
 
 /** A socket as the Durable Object hands it over: what it was opened as, and what it was sent. */

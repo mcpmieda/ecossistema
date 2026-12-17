@@ -195,7 +195,12 @@ it('keeps the open Council class, with its new count, while it has students only
   await windowReturns();
   expect(send.mock.calls.map(([request]) => request.operation)).toEqual(['workspace']);
   expect(hook.result.current.classes).toEqual([
-    { id: 10, label: '6A', tally: { approved: 0, rejected: 0, pending: 0, forInformation: 1 } },
+    {
+      id: 10,
+      label: '6A',
+      tally: { approved: 0, rejected: 0, pending: 0, forInformation: 1 },
+      recorded: false,
+    },
   ]);
   expect(hook.result.current.classId).toBe(10);
   expect(hook.result.current.workspace).toEqual(informed);

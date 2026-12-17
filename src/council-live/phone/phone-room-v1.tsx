@@ -130,15 +130,9 @@ function TorsoV1({ look }: { readonly look: number }) {
 
 /** A person's drawn figure from the shoulders up, the same one the room draws for them: beside
  * their name in a list, or as their picture on their phone. */
-export function PersonFaceV1({
-  look,
-  className,
-}: {
-  readonly look: number;
-  readonly className?: string;
-}) {
+export function PersonFaceV1({ look }: { readonly look: number }) {
   return (
-    <svg viewBox="-16 -14 32 34" className={className} aria-hidden="true">
+    <svg viewBox="-16 -14 32 34" aria-hidden="true">
       <TorsoV1 look={look} />
       <HeadV1 look={look} />
     </svg>
@@ -186,7 +180,7 @@ function TagV1({
 }: {
   readonly name: string;
   readonly room: number;
-  readonly me?: boolean;
+  readonly me: boolean;
 }) {
   const name = me ? full : shortV1(full, room);
   // "Você" is bigger and bolder.
@@ -593,13 +587,15 @@ const withoutV1 =
   <T extends { readonly id: number }>(current: readonly T[]) =>
     current.filter((each) => each.id !== id);
 
-/** A free chair, to press. */
-function FreeChairV1({ onPress }: { readonly onPress: () => void }) {
+/** A free chair, to press, called by its row and place. */
+function FreeChairV1({ slot, onPress }: { readonly slot: number; readonly onPress: () => void }) {
+  const { row } = seatOf(slot);
+  const place = slot - SEATS_V1.findIndex((seat) => seat.row === row) + 1;
   return (
     <g
       role="button"
       tabIndex={0}
-      aria-label="Sentar nesta cadeira"
+      aria-label={`Sentar na fileira ${row + 1}, cadeira ${place}`}
       className="ph-room__free"
       onClick={onPress}
       onKeyDown={(event) => {
@@ -799,7 +795,11 @@ function RoomV1({
               );
             return (
               <g key={seat.id} transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
-                {press && !on ? <FreeChairV1 onPress={() => press(slot)} /> : <ChairV1 />}
+                {press && !on ? (
+                  <FreeChairV1 slot={slot} onPress={() => press(slot)} />
+                ) : (
+                  <ChairV1 />
+                )}
               </g>
             );
           })}

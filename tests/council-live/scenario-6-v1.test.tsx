@@ -39,7 +39,6 @@ const cardOf = (
   photo: photoOf(String.fromCodePoint(64 + studentId)),
   components: [{ subject: 'MATEMATICA', mark: '4,5', below: true }],
   presence: '92,0%',
-  absences: 8,
 });
 
 /** A socket as the room holds it, tied to the phone's end of the line. */
@@ -275,7 +274,7 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   expect((name as HTMLInputElement).value).toBe('Mariana Souza');
   await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
   expect(screen.getByText('Mariana Souza')).toBeTruthy();
   await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
   expect((await roomNow()).participants.map((item) => item.name)).toEqual(['Mariana Souza']);

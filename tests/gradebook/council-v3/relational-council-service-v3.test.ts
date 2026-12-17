@@ -216,7 +216,7 @@ async function readWorkspace(classId: number) {
   const response = await createRelationalCouncilV3(database, ACTOR).execute(
     request('workspace', { classId }),
   );
-  if (response.state !== 'ready' || response.operation === 'classes')
+  if (response.state !== 'ready' || !('workspace' in response))
     throw new Error('workspace-missing');
   return response.workspace;
 }
@@ -283,7 +283,7 @@ describe('relational Council V3 lifecycle', () => {
         },
       },
     });
-    if (initial.state !== 'ready' || initial.operation === 'classes')
+    if (initial.state !== 'ready' || !('workspace' in initial))
       throw new Error('initial-workspace-missing');
     const eligibleStudent = initial.workspace.students.find((student) => student.id === 1);
     expect(eligibleStudent).toMatchObject({
@@ -328,7 +328,7 @@ describe('relational Council V3 lifecycle', () => {
     });
 
     // Only the current state travels: no version, no timeline, no snapshots, no count.
-    if (opened.state !== 'ready' || opened.operation === 'classes')
+    if (opened.state !== 'ready' || !('workspace' in opened))
       throw new Error('opened-workspace-missing');
     expect(Object.keys(opened.workspace).sort()).toEqual([
       'classGroup',

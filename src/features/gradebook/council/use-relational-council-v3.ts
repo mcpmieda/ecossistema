@@ -78,10 +78,8 @@ const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassV
       id,
       label,
       tally: tally ?? null,
-      // Without the class whole, its decisions; not read at all, it may have something.
-      recorded: workspace
-        ? councilRecordedV3(workspace)
-        : !tally || tally.approved + tally.rejected > 0,
+      // Without the class whole its count does not tell a tie or a reason: it may have something.
+      recorded: workspace ? councilRecordedV3(workspace) : true,
     }))
     .filter((item) => item.tally === null || listedV3(item.tally) > 0);
 
@@ -149,6 +147,9 @@ export function useRelationalCouncilV3() {
   const [classesStale, setClassesStale] = useState(false);
   const [workspaceStale, setWorkspaceStale] = useState(false);
   const [busy, setBusy] = useState({ classes: true, workspace: false, command: false });
+  /** The year on screen now, for what comes back after it changed. */
+  const yearNow = useRef(year);
+  yearNow.current = year;
   // Counts the classes opened from what was kept once their own reading arrived, and the clearings.
   const [opened, setOpened] = useState(0);
   const writes = useRef<(CouncilWriteV3 | CouncilSchoolWriteV3)[]>([]);
@@ -549,50 +550,53 @@ export function useRelationalCouncilV3() {
     }
   }
 
-  /** Every class of the year cleared. What is kept of them is of before: the counts start again at
-   * once, the class on screen is read again and, after it, all of them. */
-  async function sendSchool(target: number): Promise<CouncilOutcomeV3> {
-    setFailure(null);
-    try {
-      const response = await requestRelationalCouncilV3({
-        contractVersion: 3,
-        operation: 'reset-school',
-        year: target,
-        confirmation: COUNCIL_RESET_SCHOOL_PHRASE_V3,
-      });
-      if (response.state === 'not-authorized') {
-        loseAccess();
-        return 'refused';
-      }
-      if (response.state !== 'ready') {
-        setFailure(response.state);
-        return 'failed';
-      }
-    } catch {
-      setFailure('unavailable');
-      return 'failed';
-    }
-    CLASSES_READ_V3.drop(String(target));
-    for (const key of KNOWN_WORKSPACES_V3.keys())
-      if (key.startsWith(`${target}:`)) KNOWN_WORKSPACES_V3.delete(key);
-    if (target !== year) return 'recorded';
-    showClasses(
-      target,
-      (KNOWN_CLASSES_V3.get(target) ?? []).map((item) => ({
-        ...item,
-        recorded: false,
-        tally: item.tally && {
-          ...item.tally,
-          approved: 0,
-          rejected: 0,
-          pending: item.tally.pending + item.tally.approved + item.tally.rejected,
-        },
-      })),
-    );
+  /** What is kept of a class, or (null) of every class of the year, is of before they were cleared
+   * (or, with `whole` false, one of its students): the class on screen is read again (and leaves it
+   * if it cannot be), and then the others. */
+  async function readCleared(target: number, cleared: number | null, whole = true) {
+    if (cleared === null) {
+      CLASSES_READ_V3.drop(String(target));
+      for (const key of KNOWN_WORKSPACES_V3.keys())
+        if (key.startsWith(`${target}:`)) KNOWN_WORKSPACES_V3.delete(key);
+    } else KNOWN_WORKSPACES_V3.delete(workspaceKeyV3(target, cleared));
+    if (target !== yearNow.current) return;
     const open = selectedClass.current;
-    if (open !== null) await loadWorkspace(open, loadedClass.current === open, true);
-    void loadClasses(true);
-    return 'shown';
+    if (open !== null && (cleared === null || cleared === open))
+      await loadWorkspace(open, false, whole);
+    if (cleared === null) void loadClasses(true);
+  }
+
+  /** Every class of the year cleared: the counts start again at once, and the classes are read. With
+   * no answer it may have been done or not: what is kept goes all the same. */
+  async function sendSchool(target: number): Promise<CouncilOutcomeV3> {
+    const response = await requestRelationalCouncilV3({
+      contractVersion: 3,
+      operation: 'reset-school',
+      year: target,
+      confirmation: COUNCIL_RESET_SCHOOL_PHRASE_V3,
+    }).catch(() => ({ state: 'unavailable' }) as const);
+    if (response.state === 'not-authorized') {
+      loseAccess();
+      return 'refused';
+    }
+    if (response.state === 'ready' && target === yearNow.current)
+      showClasses(
+        target,
+        (KNOWN_CLASSES_V3.get(target) ?? []).map((item) => ({
+          ...item,
+          recorded: false,
+          tally: item.tally && {
+            ...item.tally,
+            approved: 0,
+            rejected: 0,
+            pending: item.tally.pending + item.tally.approved + item.tally.rejected,
+          },
+        })),
+      );
+    await readCleared(target, null);
+    if (response.state === 'ready') return 'shown';
+    setFailure(response.state);
+    return 'failed';
   }
 
   /** Writes go one at a time, in the order they were made, so the last click is the one recorded.
@@ -680,6 +684,10 @@ export function useRelationalCouncilV3() {
     openSession: (at?: CouncilAtV3) => shown({ operation: 'open' }, at),
     /** The class's Conselho from nothing, its meeting not started. */
     resetSession: (at?: CouncilAtV3) => shown({ operation: 'reset' }, at),
+    /** Another screen cleared a class (`whole`) or a student of it or, with null, all of them. */
+    readCleared: async (cleared: number | null, whole: boolean) => {
+      if (year !== null) await readCleared(year, cleared, whole);
+    },
     /** The same for every class of the year. */
     resetSchool: () =>
       new Promise<boolean>((resolve) => {

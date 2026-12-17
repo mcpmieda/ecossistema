@@ -482,6 +482,8 @@ body {
 }
 
 .ph-stats__tap {
+  display: grid;
+  align-content: start;
   padding: 0;
   border: 0;
   border-left: 1px solid var(--separator);
@@ -664,7 +666,6 @@ b[data-partial]::after {
   gap: 0.25rem;
   border: 0;
   border-radius: 1.5rem;
-  color: #fff;
   font: inherit;
   font-size: 1.125rem;
   font-weight: 600;
@@ -1196,10 +1197,6 @@ b[data-partial]::after {
   gap: 0.9rem;
   padding: calc(0.9rem + env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right))
     calc(1rem + env(safe-area-inset-bottom)) max(0.9rem, env(safe-area-inset-left));
-  background: var(--background);
-  color: var(--foreground);
-  font-family: 'Geist Variable', system-ui, sans-serif;
-  font-size: 1rem;
 }
 
 /* The room takes the height left; a taller phone shows more of the wall. */

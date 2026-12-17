@@ -24,7 +24,12 @@ const roomOf = (count: number) => {
   let room = createRoomV1('ABC234', 'school', 0, 2026);
   for (let n = 0; n < count; n++)
     room = changed(
-      joinRoomV1(room, { name: `Pessoa ${n}`, role: 'teacher' }, { id: `s${n}`, secret: 'x' }),
+      joinRoomV1(
+        room,
+        { name: `Pessoa ${n}`, role: 'teacher' },
+        { id: `s${n}`, secret: 'x' },
+        new Set(),
+      ),
     );
   return room;
 };
@@ -102,7 +107,7 @@ const seated = () =>
   [...document.querySelectorAll('.ph-room__tag')]
     .filter((node) => !node.closest('.ph-room__walker'))
     .map((node) => node.textContent);
-const free = () => screen.queryAllByRole('button', { name: 'Sentar nesta cadeira' });
+const free = () => screen.queryAllByRole('button', { name: /^Sentar na fileira/u });
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 describe('the walk to another chair', () => {
@@ -202,6 +207,9 @@ describe('the walk to another chair', () => {
     fireEvent.keyDown(free().at(-1)!, { key: 'Enter' });
     fireEvent.keyDown(free()[0]!, { key: 'a' });
     expect(onChair.mock.calls).toEqual([[0], [21]]);
+    // Each called by its row and place.
+    expect(free()[0]!.getAttribute('aria-label')).toBe('Sentar na fileira 1, cadeira 1');
+    expect(free().at(-1)!.getAttribute('aria-label')).toBe('Sentar na fileira 3, cadeira 7');
     view.rerender(scene(people(21), { onChair }));
     expect(walkers()).toEqual(['Você']);
     expect(free()).toEqual([]);

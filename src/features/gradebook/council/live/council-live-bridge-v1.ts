@@ -18,10 +18,17 @@ type VotesV1 = { readonly approve: number; readonly reject: number };
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 
 type AtV1 = { readonly year: number; readonly classId: number };
-/** What is cleared: a class or, without one, every class of the year; and how its keys start. */
+/** What is cleared: a class or, without one, every class of the year; and it as a scope of keys. */
 type ClearedAtV1 = { readonly year: number; readonly classId?: number };
-const prefixV1 = ({ year, classId }: ClearedAtV1) =>
-  classId === undefined ? `${year}:` : `${year}:${classId}:`;
+const scopeV1 = ({ year, classId }: ClearedAtV1, studentId?: number) =>
+  `${year}:${classId === undefined ? '' : `${classId}:${studentId ?? ''}`}`;
+/** Whether a student (year:class:student) is in what was cleared. */
+const inScopeV1 = (scope: string) => (key: string) =>
+  key === scope || (scope.endsWith(':') && key.startsWith(scope));
+/** The Conselho erases right after the room does: another screen's clearing is read back from it
+ * this much later. shortcut: a Conselho slower than this is read as it was; ask it for a mark of the
+ * clearing if that is ever seen. */
+const CLEARED_READ_MS_V1 = 4_000;
 /** What recording a count came to: recorded, to try again (it failed on its way) or refused (the
  * class's meeting not open, a student no longer there: trying again changes nothing). */
 export type RecordedV1 = 'done' | 'retry' | 'refused';
@@ -37,7 +44,7 @@ type PendingV1 = {
   readonly waits?: number;
 };
 /** The colour of a result shown in the room: none for a tie the director has not broken. */
-export type LiveOutcomeV1 = 'approved' | 'rejected' | 'none';
+type LiveOutcomeV1 = 'approved' | 'rejected' | 'none';
 type TallyV1 = NonNullable<CouncilLiveV1['room']>['tally'];
 /** The colour the room's result gives a card: none until it is shown. */
 export function liveOutcomeV1(tally: TallyV1): LiveOutcomeV1 {
@@ -84,6 +91,7 @@ export function useLiveCouncilBridgeV1({
   votes,
   onVote,
   onOpen,
+  onCleared,
 }: Readonly<{
   live: CouncilLiveV1;
   workspace: RelationalCouncilWorkspaceV3 | null;
@@ -100,9 +108,12 @@ export function useLiveCouncilBridgeV1({
   onVote: (studentId: number, approve: number, reject: number, at?: AtV1) => Promise<RecordedV1>;
   /** Opens a class's meeting: a result refused because it was not open is tried once more after. */
   onOpen: (at: AtV1) => Promise<unknown>;
+  /** Another screen cleared a class (`whole`), a student of it or (null) all of them: what is kept of
+   * them is read again. */
+  onCleared: (classId: number | null, whole: boolean) => Promise<unknown>;
 }>) {
-  const latest = useRef({ live, votes, onVote, onOpen, workspace, student, queue });
-  latest.current = { live, votes, onVote, onOpen, workspace, student, queue };
+  const latest = useRef({ live, votes, onVote, onOpen, onCleared, workspace, student, queue });
+  latest.current = { live, votes, onVote, onOpen, onCleared, workspace, student, queue };
   const records = useRef(new Map<string, KeptV1<RecordsV1>>());
   const details = useRef(new Map<string, KeptV1<DetailV1>>());
   /** The counts last recorded of each student (year:class:student → "approve:reject"). */
@@ -318,11 +329,7 @@ export function useLiveCouncilBridgeV1({
   /** The last of the Centro's votes for one side taken away (given by mistake). */
   const dropUnknown = (studentId: number, choice: 'approve' | 'reject') => {
     const at = onScreen(studentId);
-    const last = latest.current.live.room?.tally.unknown
-      .filter((vote) => vote.choice === choice)
-      .at(-1);
-    if (at && last)
-      void at.send({ operation: 'unknown-drop', classId: at.classId, studentId, n: last.n });
+    if (at) void at.send({ operation: 'unknown-drop', classId: at.classId, studentId, choice });
   };
   /** Stops recording a student's counts: a reason was chosen. */
   const hold = (at: AtV1, studentId: number) => {
@@ -340,42 +347,45 @@ export function useLiveCouncilBridgeV1({
     written.current.delete(key);
     setReleased((value) => value + 1);
   };
+  /** What this screen has of cleared votes goes: nothing counted up to this revision of the room is
+   * recorded or tried again, nor coloured. */
+  const forget = (inScope: (key: string) => boolean, upTo: number) => {
+    for (const [key, entry] of pending.current)
+      if (inScope(key) && entry.revision <= upTo) pending.current.delete(key);
+    for (const key of tries.current.keys())
+      if (inScope(key) && !pending.current.has(key)) tries.current.delete(key);
+    for (const key of written.current.keys())
+      if (inScope(key) && !pending.current.has(key)) written.current.delete(key);
+    for (const key of held.current) if (inScope(key)) held.current.delete(key);
+    forgetOutcomes(inScope);
+    setTouched((keys) =>
+      [...keys].some(inScope) ? new Set([...keys].filter((key) => !inScope(key))) : keys,
+    );
+  };
   /** The room forgets a student's votes, a class's or (no class) the school's, before the Conselho
    * does; true when the Conselho may go on (no room, or the room did it). Nothing counted up to the
    * room's answer is recorded or tried again after it (the room broadcasts the clearing before it
    * answers); a vote that reached the room after it is. */
   const clear = async (at: ClearedAtV1, studentId?: number) => {
     const current = latest.current.live;
-    const prefix = prefixV1(at);
-    const scope = studentId === undefined ? prefix : `${prefix}${studentId}`;
-    const inScope = (key: string) =>
-      key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`);
+    const scope = scopeV1(at, studentId);
+    const inScope = inScopeV1(scope);
     settling.current.add(scope);
-    setTouched((keys) =>
-      [...keys].some(inScope) ? new Set([...keys].filter((key) => !inScope(key))) : keys,
-    );
-    const forget = (upTo: number) => {
-      for (const [key, entry] of pending.current)
-        if (inScope(key) && entry.revision <= upTo) pending.current.delete(key);
-      for (const key of tries.current.keys())
-        if (inScope(key) && !pending.current.has(key)) tries.current.delete(key);
-      for (const key of written.current.keys())
-        if (inScope(key) && !pending.current.has(key)) written.current.delete(key);
-      for (const key of held.current) if (inScope(key)) held.current.delete(key);
-    };
-    forget(Number.POSITIVE_INFINITY);
-    forgetOutcomes(inScope);
-    if (!current.room) return true;
-    const card = current.room.card;
+    forget(inScope, Number.POSITIVE_INFINITY);
+    // A meeting this screen does not know of (opened after it, on another) forgets them too, or it
+    // would give them back; with no answer about it, nothing is cleared.
+    const on = current.room ?? (await current.find());
+    if (on === undefined) return false;
+    // A meeting of another year has none of this one's.
+    if (!on || (on.card?.year ?? on.year ?? at.year) !== at.year) return true;
     const answer = await current.send(
       at.classId === undefined
         ? { operation: 'clear-all' }
         : { operation: 'clear', classId: at.classId, studentId },
     );
     if (!answer) return false;
-    forget(answer.revision);
-    forgetOutcomes(inScope);
-    const cardKey = card && `${card.year}:${card.classId}:${card.studentId}`;
+    forget(inScope, answer.revision);
+    const cardKey = on.card && `${on.card.year}:${on.card.classId}:${on.card.studentId}`;
     if (cardKey && inScope(cardKey) && !pending.current.has(cardKey))
       written.current.set(cardKey, '0:0');
     return true;
@@ -383,10 +393,36 @@ export function useLiveCouncilBridgeV1({
   /** The Conselho has the clearing (or it did not happen): the students shown start from its
    * counts again. */
   const settle = (at: ClearedAtV1, studentId?: number) => {
-    const prefix = prefixV1(at);
-    settling.current.delete(studentId === undefined ? prefix : `${prefix}${studentId}`);
+    settling.current.delete(scopeV1(at, studentId));
   };
   const reveal = () => void latest.current.live.send({ operation: 'reveal' });
+
+  // Votes another screen cleared: what this one keeps of them is of before, and would bring them back
+  // (a remembered class shown again). It goes at once, the students count as erased meanwhile, and
+  // the Conselho is read again.
+  const cleared = room?.cleared ?? null;
+  const clearedSeen = useRef<{ code: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!room) return;
+    const before = clearedSeen.current;
+    clearedSeen.current = { code: room.code, n: cleared?.n ?? 0 };
+    const on = latest.current.workspace?.context.year ?? room.card?.year ?? room.year;
+    // The first view of a room brings nothing new; nor does this screen's own clearing.
+    if (!cleared || !on || before?.code !== room.code || cleared.n <= before.n) return;
+    if (settling.current.size) return;
+    const scope = scopeV1(
+      { year: on, classId: cleared.classId ?? undefined },
+      cleared.studentId ?? undefined,
+    );
+    settling.current.add(scope);
+    forget(inScopeV1(scope), room.revision);
+    setTimeout(() => {
+      if (left.current) return;
+      void latest.current
+        .onCleared(cleared.classId, cleared.studentId === null)
+        .finally(() => settling.current.delete(scope));
+    }, CLEARED_READ_MS_V1);
+  }, [room?.code, cleared?.n]);
 
   // While the meeting is on, the class on screen is read ahead: its Ficha and the trimesters of the
   // students it deliberates on, from the one on screen on, a few at a time. Only for this
@@ -456,9 +492,7 @@ export function useLiveCouncilBridgeV1({
     /** True once the room shows it. */
     const show = async () => {
       const { live: current } = latest.current;
-      const erased = [...settling.current].some(
-        (scope) => studentKey === scope || (scope.endsWith(':') && studentKey.startsWith(scope)),
-      );
+      const erased = [...settling.current].some((scope) => inScopeV1(scope)(studentKey));
       const counted = erased ? { approve: 0, reject: 0 } : latest.current.votes;
       const shown = current.room?.card;
       // Another student starts from the Conselho's counts: they are what is recorded.

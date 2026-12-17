@@ -188,12 +188,19 @@ export function joinRoomV1(
   room: RoomV1,
   person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
   ids: { readonly id: string; readonly secret: string },
+  online: ReadonlySet<string>,
 ): ChangeV1 {
   if (room.phase === 'ended') return 'ended';
-  if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
-  if (person.role === 'director' && directorV1(room)) return 'director-taken';
   const name = person.name.replace(/\s+/gu, ' ');
   const key = personV1({ name, role: person.role });
+  const director = person.role === 'director' ? directorV1(room) : undefined;
+  if (director) {
+    if (online.has(director.id) || personV1(director) !== key) return 'director-taken';
+    // The same director again, the first phone gone (no battery, an answer lost): the seat left
+    // behind gives way, and its votes come back as with anyone who leaves and enters again.
+    return joinRoomV1(removeSeatV1(room, director.id), person, ids, online);
+  }
+  if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
   const { [key]: back, ...departed } = room.departed;
   const { [key]: left, ...chosen } = room.chosen ?? {};
   const votes =
@@ -397,7 +404,7 @@ function withUnknownV1(
   return { ...room, votes: settledV1({ ...votes, unknown }) };
 }
 
-/** A vote of the Centro ("Desconhecido"): each is its own, so a quick second tap is a second vote. */
+/** A vote of the Centro ("Manual"): each is its own, so a quick second tap is a second vote. */
 export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
   return withUnknownV1(room, at, (unknown) => {
     if (unknown.length >= 99) return null;
@@ -406,9 +413,12 @@ export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV
   });
 }
 
-/** One of the Centro's votes taken away; one already gone is no failure. */
-export function dropUnknownVoteV1(room: RoomV1, at: AtV1, n: number): ChangeV1 {
-  return withUnknownV1(room, at, (unknown) => unknown.filter((vote) => vote.n !== n));
+/** The last of the Centro's votes for one side taken away; none left to take is no failure. */
+export function dropUnknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
+  return withUnknownV1(room, at, (unknown) => {
+    const last = unknown.filter((vote) => vote.choice === choice).at(-1);
+    return unknown.filter((vote) => vote !== last);
+  });
 }
 
 /** The result of the student shown, on every screen at once, with the votes that count then; there
@@ -536,6 +546,7 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
       tiebreak: counts.tiebreak,
       revealed: counts.revealed,
     },
+    cleared: room.cleared?.at(-1) ?? null,
   };
 }
 

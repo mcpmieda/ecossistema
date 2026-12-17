@@ -208,8 +208,8 @@ const classButton = (classId: number) =>
     (item) => item.querySelector('.class-button__label')?.textContent === LABELS[classId],
   );
 const queueCard = (name: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>('button.council-queue-card')].find((item) =>
-    item.textContent?.includes(name),
+  [...host.querySelectorAll<HTMLButtonElement>('button.council-queue__student')].find((item) =>
+    item.getAttribute('aria-label')?.startsWith(name),
   );
 /** The card on top of the pile on screen (not one leaving). */
 const topCard = () =>
@@ -377,7 +377,7 @@ it('keeps a result shown in class A across a trip to class B, opens B by itself 
   await press(classButton(A));
   await until(() => reads.length > readsBefore);
   expect(queueCard('ALUNO SINTETICO UM')).toBeTruthy();
-  expect(host.querySelector('.council-kpi-group')?.getAttribute('aria-busy')).toBe('false');
+  expect(host.querySelector('.council-board')?.getAttribute('aria-busy')).toBe('false');
   await until(async () => (await roomNow()).card?.studentId === 5);
   // The students shown before come back as the room kept them: shown, coloured, locked.
   for (const [id, name, outcome, result] of [
