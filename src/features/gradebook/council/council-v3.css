@@ -54,7 +54,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: var(--muted);
 }
 
-/* One thin strip: the class's counts. */
+/* One thin strip: the school's counts. */
 .council-summary {
   display: flex;
   min-height: 3.25rem;
@@ -120,14 +120,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   letter-spacing: -0.03em;
 }
 
-/* In place of a number while another class is read: as tall as the number, two digits wide. */
-.council-kpi__skeleton {
-  width: 1.35rem;
-  height: 1.1rem;
-  flex: none;
-  border-radius: var(--radius-sm);
-}
-
 /* The page measures its own width, which the side menu changes, for the queue to go beside
    the student or above it. */
 .council-page {
@@ -181,8 +173,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   box-shadow: 0 12px 30px -18px var(--foreground);
 }
 
-/* The right column: the class's counts and its meeting, then the queue. */
-/* One card: the counts and the meeting at the top, on a light tint, then the queue. */
+/* The right column, one card: the classes, the school's counts on a light tint, the meeting and the
+   queue. */
 .council-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

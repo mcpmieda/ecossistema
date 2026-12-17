@@ -103,25 +103,23 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
 const unfinishedV3 = (tally: RelationalCouncilTallyV3 | null) =>
   tally !== null && tally.pending > 0 && tally.approved + tally.rejected > 0;
 
-/** One count of the class; while another class is read, a placeholder of its size. */
+/** One count of the school; a dash while it is not known. */
 function Metric({
   icon,
   label,
   value,
-  loading,
   tone = 'accent',
 }: {
   readonly icon: ReactNode;
   readonly label: string;
-  readonly value: number;
-  readonly loading: boolean;
+  readonly value: number | null;
   readonly tone?: 'accent' | 'success' | 'warning';
 }) {
   return (
     <div className={`council-kpi council-kpi--${tone}`}>
       <span className="council-kpi__icon">{icon}</span>
       <div>
-        {loading ? <Skeleton className="council-kpi__skeleton" /> : <strong>{value}</strong>}
+        <strong>{value ?? '—'}</strong>
         <span>{label}</span>
       </div>
     </div>
@@ -328,45 +326,46 @@ function CouncilStatusV3({
   );
 }
 
-/** The counts of the class, over the meeting and the queue. */
+/** The counts of the whole school, under its classes: everyone before the Conselho, the ones it only
+ * takes notice of included; who it decides on; and, of these, who is still to be decided and who
+ * already is. Not known while a class could not be read: the sum would come short. */
 function CouncilSummaryV3({
-  workspace,
-  votable,
-  loading,
-}: Readonly<{
-  workspace: RelationalCouncilWorkspaceV3;
-  votable: number;
-  loading: boolean;
-}>) {
-  const { total, pending, decided } = workspace.summary;
+  tallies,
+}: Readonly<{ tallies: readonly (RelationalCouncilTallyV3 | null)[] }>) {
+  const read = tallies.filter((tally) => tally !== null);
+  const sum = (count: (tally: RelationalCouncilTallyV3) => number) =>
+    read.length === tallies.length ? read.reduce((all, tally) => all + count(tally), 0) : null;
+  const decided = (tally: RelationalCouncilTallyV3) => tally.approved + tally.rejected;
+  const votable = (tally: RelationalCouncilTallyV3) => tally.pending + decided(tally);
+  const counts = {
+    everyone: sum((tally) => votable(tally) + tally.forInformation),
+    votable: sum(votable),
+    pending: sum((tally) => tally.pending),
+    decided: sum(decided),
+  };
   return (
     <div className="council-summary">
-      <fieldset className="council-kpi-group" aria-label="Resumo do Conselho" aria-busy={loading}>
+      <fieldset className="council-kpi-group" aria-label="Totais da escola no Conselho">
         <Metric
           icon={<Users size={15} />}
-          label={total === 1 ? 'aluno' : 'alunos'}
-          value={total}
-          loading={loading}
+          label={counts.everyone === 1 ? 'aluno' : 'alunos'}
+          value={counts.everyone}
         />
         <Metric
           icon={<Scale size={15} />}
-          // Who is deliberated on, so that it is always the sum of the two counts beside it.
-          label={votable === 1 ? 'elegível' : 'elegíveis'}
-          value={votable}
-          loading={loading}
+          label={counts.votable === 1 ? 'elegível' : 'elegíveis'}
+          value={counts.votable}
         />
         <Metric
           icon={<Clock3 size={15} />}
           label="a deliberar"
-          value={pending}
-          loading={loading}
+          value={counts.pending}
           tone="warning"
         />
         <Metric
           icon={<CheckCircle2 size={15} />}
-          label={decided === 1 ? 'decidido' : 'decididos'}
-          value={decided}
-          loading={loading}
+          label={counts.decided === 1 ? 'decidido' : 'decididos'}
+          value={counts.decided}
           tone="success"
         />
       </fieldset>
@@ -590,13 +589,12 @@ function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: Council
   };
 }
 
-/** The classes, their counts, the meeting and the queue. */
+/** The classes, the school's counts, the meeting and the queue. */
 function CouncilSideV3({
   state,
   live,
   board,
   selectedId,
-  votable,
   onChoose,
   ballot,
   onEnded,
@@ -605,7 +603,6 @@ function CouncilSideV3({
   live: CouncilLiveStateV1;
   board: ReturnType<typeof useCouncilQueueV3>;
   selectedId: number | undefined;
-  votable: number;
   onChoose: (studentId: number) => void;
   ballot: CouncilBridgeV3;
   onEnded: () => void;
@@ -640,8 +637,8 @@ function CouncilSideV3({
           }}
         />
       ) : null}
-      {workspace ? (
-        <CouncilSummaryV3 workspace={workspace} votable={votable} loading={state.loading} />
+      {state.classes.length ? (
+        <CouncilSummaryV3 tallies={state.classes.map((item) => item.tally)} />
       ) : null}
       {/* The meeting covers every class, and the way out of the full screen is in it: always
           there, whatever the class. */}
@@ -1007,7 +1004,6 @@ export function RelationalCouncilPageV3() {
             live={live}
             board={board}
             selectedId={selected?.id}
-            votable={votable.length}
             onChoose={choose}
             ballot={ballot}
             onEnded={endMeeting}
