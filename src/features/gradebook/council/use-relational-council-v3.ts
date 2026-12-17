@@ -567,6 +567,7 @@ export function useRelationalCouncilV3() {
   /** Every class of the year cleared: the counts start again at once, and the classes are read. With
    * no answer it may have been done or not: what is kept goes all the same. */
   async function sendSchool(target: number): Promise<CouncilOutcomeV3> {
+    setFailure(null);
     const response = await requestRelationalCouncilV3({
       contractVersion: 3,
       operation: 'reset-school',

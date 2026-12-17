@@ -319,8 +319,8 @@ type OutcomeV3 = 'approved' | 'rejected';
 /** What the room shows of the student on top: its result once shown, `none` while it is not. */
 export type LiveOutcomeV3 = OutcomeV3 | 'none';
 
-/** What the Conselho recorded, for the colour of the card and the mark of the photo in the queue: green when
- * approved, red when rejected; none while nothing is recorded. */
+/** What the Conselho recorded, for the colour of the card and the mark of the photo in the queue:
+ * green when approved, red when rejected; none while nothing is recorded. */
 export function outcomeV3(student: RelationalCouncilStudentV3): OutcomeV3 | undefined {
   const code = student.decision?.code;
   if (code === undefined) return undefined;

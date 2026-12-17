@@ -376,8 +376,9 @@ export function useLiveCouncilBridgeV1({
     // would give them back; with no answer about it, nothing is cleared.
     const on = current.room ?? (await current.find());
     if (on === undefined) return false;
-    // A meeting of another year has none of this one's.
-    if (!on || (on.card?.year ?? on.year ?? at.year) !== at.year) return true;
+    if (!on) return true;
+    // Every class: of the meeting's own year only, or another year's clearing would take its votes.
+    if (at.classId === undefined && (on.card?.year ?? on.year ?? at.year) !== at.year) return true;
     const answer = await current.send(
       at.classId === undefined
         ? { operation: 'clear-all' }

@@ -357,12 +357,15 @@ describe('what is cleared', () => {
 
   it('clears the votes of a meeting it did not know of, and nothing while the room does not answer', async () => {
     const send = vi.fn<SendV1>(async () => roomOf(5));
-    const clearing = async (find: () => Promise<CouncilLiveRoomV1 | null | undefined>) => {
+    const clearing = async (
+      find: () => Promise<CouncilLiveRoomV1 | null | undefined>,
+      classId?: number,
+    ) => {
       const live = { room: null, send, find, leads: true } as unknown as CouncilLiveV1;
       const hook = mount({ live, workspace: null });
       let done: boolean | undefined;
       await act(async () => {
-        done = await hook.result.current.clear({ year: 2025 });
+        done = await hook.result.current.clear({ year: 2025, classId });
       });
       return done;
     };
@@ -374,6 +377,9 @@ describe('what is cleared', () => {
     const other = { ...roomOf(4), card: { ...roomOf(4).card!, year: 2026 } };
     expect(await clearing(async () => other)).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
+    // A class is of one year: its votes go whatever the meeting shows now.
+    expect(await clearing(async () => other, 3)).toBe(true);
+    expect(send).toHaveBeenLastCalledWith({ operation: 'clear', classId: 3, studentId: undefined });
   });
 });
 
