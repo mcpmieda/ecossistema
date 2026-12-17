@@ -29,13 +29,40 @@ const isCurrent = (identity: PlatformIdentityV1 | null) =>
   identity?.authenticated === true &&
   (identity.expiresAt === undefined || Date.parse(identity.expiresAt) > Date.now());
 
-/** Existing /api/me identity, not a new session or permission system. No browser storage.
- * Background failure preserves only an unexpired identity; confirmed denial clears it.
+/** The last identity the server confirmed in this browser, so the Centro opens at once and asks
+ * /api/me behind it. Only what the screen shows and opens with (name, roles, capabilities, the end
+ * of the session): the server still authorizes every reading, and a refused session, an anonymous
+ * answer or a sign-out erases it. */
+const KEPT_KEY_V1 = 'platform-identity-v1';
+function keptIdentityV1(): PlatformIdentityV1 | null {
+  try {
+    const stored = window.localStorage.getItem(KEPT_KEY_V1);
+    const parsed = stored === null ? null : identityResponse.safeParse(JSON.parse(stored));
+    return parsed?.success && isCurrent(parsed.data) ? parsed.data : null;
+  } catch {
+    // Blocked storage or a malformed entry: the Centro waits for /api/me, as on a first visit.
+    return null;
+  }
+}
+function keepIdentityV1(identity: PlatformIdentityV1 | null) {
+  try {
+    if (identity?.authenticated) window.localStorage.setItem(KEPT_KEY_V1, JSON.stringify(identity));
+    else window.localStorage.removeItem(KEPT_KEY_V1);
+  } catch {
+    // Without storage the next opening simply waits for /api/me.
+  }
+}
+/** Erases the kept identity: the person signs out. */
+export const forgetIdentityV1 = () => keepIdentityV1(null);
+
+/** Existing /api/me identity, not a new session or permission system. The last confirmed identity
+ * opens the Centro while /api/me is asked; background failure preserves only an unexpired
+ * identity; confirmed denial clears it.
  */
 export function usePlatformIdentityV1() {
-  const [identity, setIdentity] = useState<PlatformIdentityV1 | null>(null);
+  const [identity, setIdentity] = useState<PlatformIdentityV1 | null>(keptIdentityV1);
   const [accessError, setAccessError] = useState(false);
-  const known = useRef<PlatformIdentityV1 | null>(null);
+  const known = useRef<PlatformIdentityV1 | null>(identity);
   const active = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const lastAt = useRef(-Infinity);
@@ -89,6 +116,7 @@ export function usePlatformIdentityV1() {
         if (!mounted.current || current !== generation.current) return;
         if (result.authenticated && result.expiresAt && Date.parse(result.expiresAt) <= Date.now())
           throw FORBIDDEN;
+        keepIdentityV1(result);
         // The same identity keeps the object already shown, so the Centro does not render again.
         if (JSON.stringify(known.current) === JSON.stringify(result)) return;
         known.current = result;
@@ -96,6 +124,7 @@ export function usePlatformIdentityV1() {
       } catch (error) {
         if (controller.signal.aborted || !mounted.current || current !== generation.current) return;
         if (error === FORBIDDEN || !isCurrent(known.current)) {
+          if (error === FORBIDDEN) forgetIdentityV1();
           known.current = null;
           setIdentity(null);
           setAccessError(true);

@@ -122,6 +122,15 @@ async function readAccountViews(): Promise<Record<string, unknown> | null> {
   }
 }
 
+/** Whether this tab already holds the person's views (it was opened before, by the same person). */
+export function tabHoldsViewsOfV1(owner: string): boolean {
+  try {
+    return window.sessionStorage.getItem(OWNER_KEY_V1) === owner;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Called once the account is known and before any screen reads its view. A tab that changes
  * hands forgets the previous person's choices; the account's saved views fill what this tab

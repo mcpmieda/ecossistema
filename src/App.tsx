@@ -31,6 +31,7 @@ import { useBackClosesOverlayV1 } from './platform/back-closes-overlay-v1';
 import { defaultNotesSectionId } from './platform/notes-module';
 import { modulesForCapabilitiesV1 } from './platform/modules-for-capabilities-v1';
 import {
+  forgetIdentityV1,
   usePlatformIdentityV1,
   type PlatformIdentityV1 as Identity,
 } from './platform/platform-identity-v1';
@@ -39,6 +40,7 @@ import {
   readSessionViewV1,
   rememberAddressV1,
   startAccountViewsV1,
+  tabHoldsViewsOfV1,
   writeSessionViewV1,
 } from './shared/ui/session-view-v1';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from './features/student-photos/photo-store-v1';
@@ -194,10 +196,12 @@ function AuthErrorExperience({ correlationId }: Readonly<AuthFailure>) {
     </main>
   );
 }
-/** Signing out erases the student photos this browser kept, before the page leaves. */
+/** Signing out erases what this browser kept of the person (the identity the Centro opens with,
+ * the student photos) before the page leaves. */
 function signOutV1(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   const form = event.currentTarget;
+  forgetIdentityV1();
   void forgetPhotoStoreV1().finally(() => form.submit());
 }
 function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
@@ -227,13 +231,14 @@ function RestrictedExperience({ name }: Readonly<{ name?: string }>) {
     </main>
   );
 }
-/** The person's last views are in place before any screen reads them. */
+/** The person's last views are in place before any screen reads them. A tab that already holds
+ * them (a reload, with an address) opens at once and takes the account's views behind it. */
 function AccountViewsGateV1({
   owner,
   photos: seesPhotos,
   children,
 }: Readonly<{ owner: string; photos: boolean; children: ReactNode }>) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !OPENED_WITHOUT_ADDRESS_V1 && tabHoldsViewsOfV1(owner));
   useEffect(() => {
     let active = true;
     // The photos this browser keeps for the person are in place too: the first list opens with them.

@@ -12,6 +12,10 @@ const identity = (key = 'synthetic-session', expiry = now + 60_000) => ({
   capabilities: ['platform.snapshot.read', 'platform.settings.read'],
 });
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
+/** The browser's storage. jsdom's queues a timer for its storage event on every write, which the
+ * fake clock counts: here it is a plain map, so a timer left over is the hook's own. */
+const stored = new Map<string, string>();
+const KEPT = 'platform-identity-v1';
 const flush = () =>
   act(async () => {
     for (let i = 0; i < 30; i++) await Promise.resolve();
@@ -27,6 +31,14 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   fetcher = vi.fn<typeof fetch>(async () => Response.json(identity()));
   vi.stubGlobal('fetch', fetcher);
+  stored.clear();
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => stored.get(key) ?? null);
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key, value) => {
+    stored.set(key, String(value));
+  });
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation((key) => {
+    stored.delete(key);
+  });
 });
 afterEach(async () => {
   cleanup();
@@ -34,6 +46,32 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+it('opens with the identity last confirmed here and asks the server behind it', async () => {
+  stored.set(KEPT, JSON.stringify(identity('synthetic-kept')));
+  let answer!: (response: Response) => void;
+  fetcher.mockReturnValueOnce(new Promise<Response>((done) => (answer = done)));
+  const { result } = renderHook(usePlatformIdentityV1);
+  expect(result.current.identity?.identityKey).toBe('synthetic-kept');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await act(async () => answer(Response.json(identity('synthetic-session'))));
+  await flush();
+  expect(result.current.identity?.identityKey).toBe('synthetic-session');
+  expect(JSON.parse(stored.get(KEPT)!).identityKey).toBe('synthetic-session');
+});
+it.each([401, 403])('forgets the kept identity when the server refuses it (%i)', async (status) => {
+  stored.set(KEPT, JSON.stringify(identity('synthetic-kept')));
+  fetcher.mockResolvedValueOnce(new Response(null, { status }));
+  const { result } = renderHook(usePlatformIdentityV1);
+  await flush();
+  expect(result.current.identity?.authenticated ?? false).toBe(false);
+  expect(stored.has(KEPT)).toBe(false);
+});
+it('does not open with a kept identity whose session already ended, or a malformed one', () => {
+  stored.set(KEPT, JSON.stringify(identity('synthetic-kept', now - 1)));
+  expect(renderHook(usePlatformIdentityV1).result.current.identity).toBeNull();
+  stored.set(KEPT, '{"authenticated":true}');
+  expect(renderHook(usePlatformIdentityV1).result.current.identity).toBeNull();
 });
 it('rechecks on return without polling or repeated focus reads', async () => {
   const { result } = renderHook(usePlatformIdentityV1);

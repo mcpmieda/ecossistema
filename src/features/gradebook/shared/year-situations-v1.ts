@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsRosterV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
-import { readTogetherV1 } from '../../../shared/live-data/kept-reads-v1';
+
 import {
   ROSTERS_TOGETHER_V1,
   keptRosterV1,
@@ -170,23 +170,6 @@ const readClassV1 = (year: number, classId: number, again = false): Promise<Kept
     (read) => (read.state === 'roster' ? (keptOfV1(read) ?? null) : null),
     () => null,
   );
-
-/**
- * The classes not read yet, read quietly a few at a time (the whole school while one class's year
- * is open), so that asking for them shows their numbers at once. Returns what stops it.
- */
-export function prefetchYearSituationsV1(year: number, classIds: readonly number[]): () => void {
-  let stopped = false;
-  void readTogetherV1(
-    classIds.filter((id) => !trustedClassV1(year, id)),
-    ROSTERS_TOGETHER_V1,
-    (classId) => readClassV1(year, classId),
-    () => stopped,
-  );
-  return () => {
-    stopped = true;
-  };
-}
 
 type ReadingV1 = {
   readonly scope: string;

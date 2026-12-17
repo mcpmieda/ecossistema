@@ -2219,3 +2219,20 @@ da lista, e cada nota ocupa menos elementos na página. Medido num notebook comu
 tela: a janela do aluno abre cerca de 30% mais rápido e a de uma disciplina, cerca de 15%.
 
 **Contrato:** nenhum alterado. Só tela, sem migration e sem mudança de cálculo.
+
+## BN-DEC-107 - "Toda escola" lê as turmas quando é aberta
+
+**Data:** 17/12/2026. **Origem:** pedido do responsável para atacar os gargalos medidos no site real.
+
+**Substitui:** a leitura antecipada da situação de todas as turmas sempre que o Desempenho fica com
+"Ano" aberto (commit `7760f6af`, 13/12/2026, sem decisão própria).
+
+**Decisão.**
+- O Resumo do ano de "Toda escola" lê as turmas quando é aberto, cinco por vez, com a linha de
+  progresso que já tinha. Turma já lida na página (pelo próprio resumo ou pelo Boletim e ficha)
+  aparece na hora.
+- **Motivo, medido em produção em 17/12/2026:** cada abertura do Desempenho com "Ano" pedia a situação
+  das 17 turmas, de 0,5 a 1 s cada no servidor, mesmo sem ninguém abrir "Toda escola". Eram leituras
+  disputando o banco com o que a pessoa estava vendo.
+
+**Contrato:** nenhum alterado. Sem migration.

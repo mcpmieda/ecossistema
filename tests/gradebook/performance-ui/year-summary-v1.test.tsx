@@ -1,9 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  countYearV1,
-  prefetchYearSituationsV1,
-} from '../../../src/features/gradebook/shared/year-situations-v1';
+import { countYearV1 } from '../../../src/features/gradebook/shared/year-situations-v1';
 import { YearSummaryV1 } from '../../../src/features/gradebook/shared/year-summary-v1';
 import { ClassTabsV1 } from '../../../src/shared/ui/class-tabs-v1';
 import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
@@ -216,25 +213,6 @@ describe('YearSummaryV1', () => {
     notifyLiveChangeV1('gradebook', { broadcast: false });
     window.dispatchEvent(new Event('focus'));
     await waitFor(() => expect(asked(fetcher, 'roster')).toBe(3), { timeout: 4_000 });
-  });
-
-  it('opens the whole school with its numbers once its classes were read ahead', async () => {
-    const fetcher = serverV1({ 5: ['APROVADO DIRETO'], 6: ['REPROVADO POR FALTA'] }, '3');
-    vi.stubGlobal('fetch', fetcher);
-    prefetchYearSituationsV1(2026, [5, 6]);
-    await waitFor(() => expect(asked(fetcher, 'roster')).toBe(2));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    render(
-      <YearSummaryV1
-        heading="Resumo do ano letivo"
-        scope="Toda a escola"
-        year={2026}
-        classIds={[5, 6]}
-      />,
-    );
-    expect(screen.getByText('1 de 2 alunos')).toBeTruthy();
-    expect(screen.getByText('Toda a escola · 2 turmas · 2 alunos')).toBeTruthy();
-    expect(asked(fetcher, 'roster')).toBe(2);
   });
 
   it('says when a class could not be read and reads it again on request', async () => {

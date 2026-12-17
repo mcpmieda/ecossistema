@@ -42,7 +42,6 @@ import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
-import { prefetchYearSituationsV1 } from '../shared/year-situations-v1';
 
 /** The perspective and what was picked inside it, kept for the tab across a reload. */
 const VIEW_KEY_V2 = 'gradebook-performance-view';
@@ -624,12 +623,6 @@ export function RelationalPerformancePageV2({
     () => state.classes?.classes.map((item) => item.id) ?? [],
     [state.classes],
   );
-  // While the year is open, every class's situations are read quietly: "Toda escola" opens with
-  // its numbers.
-  useEffect(() => {
-    if (!annual || !isActive || viewYear === null || !schoolClassIds.length) return;
-    return prefetchYearSituationsV1(viewYear, schoolClassIds);
-  }, [annual, isActive, viewYear, schoolClassIds]);
   useEffect(() => {
     // What was picked belongs to its year: another year starts clean.
     if (viewYear !== null && storedView && storedView.year !== viewYear)
