@@ -931,36 +931,51 @@
   gap: 0.125rem;
 }
 
+/* The situation in words alone: the line has its colour. */
 .performance-grid__student .performance-status-chip {
   min-height: 1rem;
   margin-left: 0.25rem;
-  padding: 0 0.45rem;
+  padding: 0;
+  background: none;
   line-height: 1rem;
 }
 
-/* On a computer the whole line is in the colour of the situation, clear behind the name and almost
-   white behind the marks, and under the name the situation is words alone. */
-@container (min-width: 40rem) {
-  .performance-grid .performance-line[data-tinted] {
-    --performance-pending-tint: 30%;
+.performance-grid__student .performance-status-chip > * {
+  padding: 0;
+}
 
-    & > .table__cell {
-      background: var(--performance-line);
-    }
+/* The dot of the previous Conselho stands before the words, not over the first letter. */
+.performance-grid__student .performance-status-chip[data-previous-council]::before {
+  top: 0;
+  left: -0.5rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  box-shadow: none;
+}
 
-    & > .performance-grid__lead {
-      background: var(--performance-line-name);
-    }
+/* The whole line in its colour, in the list and in the student's panel, on every screen. */
+.performance-line[data-tinted] {
+  --performance-pending-tint: 30%;
 
-    & > [role='rowheader'] {
-      background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
-    }
-
-    & > [data-col-hover] {
-      background: color-mix(in oklab, var(--performance-situation) 9%, var(--surface));
-    }
+  & > .table__cell {
+    background: var(--performance-line);
   }
 
+  & > .performance-grid__lead {
+    background: var(--performance-line-name);
+  }
+
+  & > [role='rowheader'] {
+    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
+  }
+
+  & > .table__cell[data-col-hover] {
+    background: color-mix(in oklab, var(--performance-situation) 9%, var(--surface));
+  }
+}
+
+/* On a computer the lines are lower. */
+@container (min-width: 40rem) {
   .performance-grid .performance-grid__row,
   .performance-grid .performance-grid__cell {
     height: 2rem;
@@ -973,22 +988,7 @@
 
   .performance-grid__student .performance-status-chip {
     min-height: 0.8125rem;
-    padding: 0;
-    background: none;
     line-height: 0.8125rem;
-  }
-
-  .performance-grid__student .performance-status-chip > * {
-    padding: 0;
-  }
-
-  /* Words alone: the dot stands before them, not over the first letter. */
-  .performance-grid__student .performance-status-chip[data-previous-council]::before {
-    top: 0;
-    left: -0.5rem;
-    width: 0.375rem;
-    height: 0.375rem;
-    box-shadow: none;
   }
 }
 
@@ -1551,19 +1551,6 @@
   /* The year sits in the top corner of the header; the period takes its own row below. */
   .performance-head > [aria-label='Contexto acadêmico atual'] {
     order: 1;
-  }
-}
-
-/* The lines of the student's panel, in colour on every screen. */
-.performance-detail-drawer .performance-line[data-tinted] {
-  --performance-pending-tint: 30%;
-
-  & > .table__cell {
-    background: var(--performance-line);
-  }
-
-  & > [role='rowheader'] {
-    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
   }
 }
 

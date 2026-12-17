@@ -2191,7 +2191,8 @@ cor da situação igual à tabela principal"; nos trimestres, "não segue a cor 
 "alguma nota abaixo do mínimo, a linha fica vermelha, senão fica verde"; nas avaliações, "verde para as
 notas acima do mínimo e vermelho para as abaixo"; e carregamentos mais rápidos nessas tabelas.
 
-**Substitui:** da BN-DEC-097, a linha branca de "Em curso" nos trimestres.
+**Substitui:** da BN-DEC-097, a linha branca de "Em curso" nos trimestres e a cor da linha só no
+computador.
 
 **Decisão.**
 - **Lista do ano:** não muda, em nenhuma das quatro perspectivas. No Resultado, a linha segue o
@@ -2208,7 +2209,9 @@ notas acima do mínimo e vermelho para as abaixo"; e carregamentos mais rápidos
 - **Avaliações de um trimestre:** verde no mínimo ou acima, vermelho abaixo e em "Tirou zero", amarelo
   em "Não fez", branco sem nota. O mínimo é o da BN-DEC-101; no aluno especial, sempre verde, também o
   zero (BN-DEC-095).
-- A cor na janela do aluno vale também no celular.
+- **No celular**, a linha tem a mesma cor, na lista (do ano e dos trimestres) e na janela do aluno
+  (pedido seguinte dele, no mesmo dia), e a situação embaixo do nome é só o texto, como no computador
+  (escolha dele). A altura da linha e o anel da foto ao arrastar continuam.
 
 **Código.** As cores e a linha (`.performance-line`) são uma peça só para a lista e para a janela. As
 tabelas da janela deixam de usar a tabela do React Aria e passam a ser nativas, com o teclado e os botões
