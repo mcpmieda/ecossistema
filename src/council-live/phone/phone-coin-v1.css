@@ -1,0 +1,52 @@
+/* The school's crest as a coin (phone-coin-v1.tsx): it rests on each side and turns to the other. */
+.crest-coin {
+  display: block;
+  aspect-ratio: 1;
+  flex: none;
+  perspective: 18rem;
+}
+
+.crest-coin > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: crest-coin 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  transform-style: preserve-3d;
+}
+
+.crest-coin img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  inset: 0;
+}
+
+.crest-coin img + img {
+  transform: rotateY(180deg);
+}
+
+@keyframes crest-coin {
+  0%,
+  20% {
+    transform: rotateY(0);
+  }
+
+  50%,
+  70% {
+    transform: rotateY(180deg);
+  }
+
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crest-coin > span {
+    animation: none;
+  }
+}

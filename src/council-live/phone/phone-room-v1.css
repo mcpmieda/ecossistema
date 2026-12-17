@@ -251,11 +251,10 @@
 .ph-room__chair {
   fill: #4b5563;
 }
-.ph-room__chair--empty {
-  fill: none;
-  stroke: rgb(20 23 53 / 0.22);
-  stroke-dasharray: 3 3;
-  stroke-width: 1.5;
+.ph-room__chair-frame {
+  stroke: #374151;
+  stroke-linecap: round;
+  stroke-width: 2.4;
 }
 .ph-room__chair-shine {
   fill: #fff;

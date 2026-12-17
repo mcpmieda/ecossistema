@@ -92,6 +92,34 @@
         phone.style.zoom = Math.min(1, (height - 45) / PHONE);
       }).observe(centro);
 
+      // The pane this opens in asks every page for less motion, whatever the computer says: the two
+      // are shown moving all the same, as the teachers and the projector see them.
+      const asks = (query) => {
+        if (/prefers-reduced-motion:\s*reduce/.test(query)) return 'not all';
+        return query.replace(/\(prefers-reduced-motion:\s*no-preference\)/, '(min-width: 0px)');
+      };
+      const move = (rules) => {
+        for (const rule of rules) {
+          const query = rule.media?.mediaText;
+          if (query && asks(query) !== query) rule.media.mediaText = asks(query);
+          if (rule.cssRules) move(rule.cssRules);
+        }
+      };
+      for (const frame of [centro.firstElementChild, phone])
+        frame.addEventListener('load', () => {
+          const page = frame.contentWindow;
+          const { head, styleSheets } = frame.contentDocument;
+          const match = page.matchMedia.bind(page);
+          page.matchMedia = (query) => match(asks(query));
+          const moving = () => [...styleSheets].forEach((sheet) => move(sheet.cssRules));
+          moving();
+          new MutationObserver(moving).observe(head, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+          });
+        });
+
       // Hide or show the phone; the choice stays for the next time.
       const show = (hidden) => {
         document.body.dataset.phone = hidden ? 'hidden' : 'shown';

@@ -1,7 +1,7 @@
 import './council-v3.css';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
-import { Alert, Button, Modal, Skeleton, Spinner } from '@heroui/react';
+import { Alert, Button, Modal, Skeleton } from '@heroui/react';
 import {
   Check,
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
+import { CoinV1 } from '../../../council-live/phone/phone-coin-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
   noticeSentenceV3,
@@ -303,8 +304,8 @@ function CouncilStatusV3({
     // Empty, it stays in the page for the announcements but out of the flow: no row and no gap.
     <div className="empty:absolute" aria-live="polite">
       {loading ? (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Spinner size="sm" />
+        <p className="grid min-h-64 place-content-center justify-items-center gap-3 text-sm text-muted">
+          <CoinV1 className="w-16" />
           Carregando…
         </p>
       ) : null}

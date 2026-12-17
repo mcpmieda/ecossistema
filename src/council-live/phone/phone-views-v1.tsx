@@ -19,6 +19,7 @@ import type {
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { CoinV1 } from './phone-coin-v1';
 import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
 
 /*
@@ -130,9 +131,12 @@ export function OfflineV1({ offline }: { readonly offline: boolean }) {
 /** In the room before the first student: the room drawn, who arrives, who this phone is. */
 export function WaitV1({
   seat,
+  entering,
   onLeave,
 }: {
   readonly seat: CouncilLiveSeatV1;
+  /** This phone has just come in: its person walks to the chair. */
+  readonly entering: boolean;
   readonly onLeave: () => void;
 }) {
   return (
@@ -143,13 +147,11 @@ export function WaitV1({
         onLeave={onLeave}
       />
       <Card className="ph-lobby__scene">
-        <RoomSceneV1 people={seat.people} year={seat.year} />
+        <RoomSceneV1 people={seat.people} year={seat.year} entering={entering} />
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">
-          <span className="ph-lobby__spinner">
-            <Spinner color="accent" />
-          </span>
+          <CoinV1 className="ph-lobby__coin" />
           <Card.Header>
             <Card.Title>Aguardando o início da reunião</Card.Title>
             <Card.Description>

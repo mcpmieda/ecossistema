@@ -1215,14 +1215,8 @@ b[data-partial]::after {
   gap: 1rem;
 }
 
-.ph-lobby__spinner {
-  display: grid;
+.ph-lobby__coin {
   width: 3.5rem;
-  height: 3.5rem;
-  flex: none;
-  place-items: center;
-  border-radius: 1rem;
-  background: var(--accent-soft);
 }
 
 .ph-lobby__status .card__title {
