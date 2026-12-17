@@ -78,6 +78,11 @@ const ROLE_LABELS_V1: Record<CouncilLiveRoleV1, string> = {
   director: 'Diretor',
   observer: 'Visita',
 };
+/** Whether a person votes, in words; who is no teacher is said first. */
+function voteSaidV1({ role, votes }: CouncilLiveParticipantV1) {
+  if (role === 'teacher') return votes ? 'Vota' : 'Não vota';
+  return votes ? `${ROLE_LABELS_V1[role]} · vota` : ROLE_LABELS_V1[role];
+}
 
 /** The room could not be opened, or did not answer a command. */
 function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
@@ -92,11 +97,13 @@ function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
 }
 
 /** One person of the room: present or not, who they are, whether they vote (the coordinator's
- * choice, over the profile chosen on the phone), and the way out. */
+ * choice, over the profile chosen on the phone), and the way out. `says`: the vote in words, where
+ * no heading names the switches. */
 function PersonV1({
   person,
   live,
-}: Readonly<{ person: CouncilLiveParticipantV1; live: CouncilLiveV1 }>) {
+  says = false,
+}: Readonly<{ person: CouncilLiveParticipantV1; live: CouncilLiveV1; says?: boolean }>) {
   return (
     <li className="council-live-person" data-online={person.online || undefined}>
       <span className="council-live-person__dot" aria-hidden="true" />
@@ -104,7 +111,9 @@ function PersonV1({
         {person.name}
         <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
       </span>
-      <span className="council-live-person__role">{ROLE_LABELS_V1[person.role]}</span>
+      <span className="council-live-person__role">
+        {says ? voteSaidV1(person) : ROLE_LABELS_V1[person.role]}
+      </span>
       <Switch
         size="sm"
         className="council-live-person__votes"
@@ -147,6 +156,21 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
           <PersonV1 key={person.id} person={person} live={live} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Who came in, written on the wall of the room drawn, each with whether they vote. */
+function WallV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+  const people = room.participants;
+  return (
+    <div className="council-live-wall">
+      <p>{people.length ? `${people.length} na sala` : 'Ninguém entrou ainda'}</p>
+      <ul aria-label="Pessoas na sala">
+        {people.map((person) => (
+          <PersonV1 key={person.id} person={person} live={live} says />
         ))}
       </ul>
     </div>
@@ -210,8 +234,9 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
   );
 }
 
-/** The screen people join from: the room the phones show drawn over the whole screen, the QR as
- * big as the screen lets it, and who came in with the buttons. */
+/** The screen people join from: the room the phones show, with everyone in it, drawn over the whole
+ * screen; over it, the QR and the buttons, each no bigger than what it holds, and who came in on
+ * the wall. */
 function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) {
   const { room, live, full, host } = props;
   const cover = useRef<HTMLElement>(null);
@@ -266,17 +291,19 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
           </span>
         </p>
       </Card>
-      <Card className="council-live-full__side">
-        <PeopleV1 room={room} live={live} />
-        {/* Under the people, so a warning coming and going never moves them. */}
-        {live.connected ? null : (
-          <Chip color="warning" variant="soft" className="self-start">
-            <Chip.Label>Reconectando…</Chip.Label>
-          </Chip>
-        )}
-        <RoomFailureV1 live={live} />
-        <CoverActionsV1 {...props} />
-      </Card>
+      <div className="council-live-full__aside">
+        <WallV1 room={room} live={live} />
+        <Card className="council-live-full__side">
+          {/* Over the buttons, in a card that grows upwards: a warning never moves them. */}
+          {live.connected ? null : (
+            <Chip color="warning" variant="soft" className="self-start">
+              <Chip.Label>Reconectando…</Chip.Label>
+            </Chip>
+          )}
+          <RoomFailureV1 live={live} />
+          <CoverActionsV1 {...props} />
+        </Card>
+      </div>
     </section>,
     host,
   );
