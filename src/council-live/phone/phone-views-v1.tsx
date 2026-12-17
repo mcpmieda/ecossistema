@@ -19,7 +19,7 @@ import type {
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
-import { CoinV1 } from './phone-coin-v1';
+import { SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
 import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
 
 /*
@@ -154,7 +154,7 @@ export function WaitV1({
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">
-          <CoinV1 className="ph-lobby__coin" />
+          <SchoolCoinV1 className="ph-lobby__coin" />
           <Card.Header>
             <Card.Title>Aguardando o início da reunião</Card.Title>
             <Card.Description>

@@ -25,6 +25,7 @@ import {
 import { PageContent } from './platform/pages';
 import { BrandMark, initials } from './platform/presentation';
 import { SCHOOL_NAME_V1 } from './shared/brand/school-mark-v1';
+import { SchoolCoinV1 } from './shared/brand/school-coin-v1';
 import { useDrawerSwipeV1 } from './platform/drawer-swipe-v1';
 import { useBackClosesOverlayV1 } from './platform/back-closes-overlay-v1';
 import { defaultNotesSectionId } from './platform/notes-module';
@@ -118,7 +119,7 @@ function SessionCheckExperience() {
       aria-label="Carregando Centro de Administração"
     >
       <div className="grid justify-items-center gap-4 text-muted">
-        <BrandMark pulse />
+        <SchoolCoinV1 className="w-11" />
         <Spinner size="sm" color="accent" />
       </div>
     </main>

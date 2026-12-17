@@ -23,9 +23,8 @@ import {
   voteV1,
   type PhoneResultV1,
 } from './phone-api-v1';
-import { CoinV1 } from './phone-coin-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
-import { CREST_V1 } from './phone-room-v1';
+import { SCHOOL_CREST_V1, SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
 import { playVoteSoundV1 } from './phone-sound-v1';
 import {
   ChoicesV1,
@@ -510,7 +509,7 @@ function StudentV1({ deck }: { readonly deck: DeckV1 }) {
 function SplashV1() {
   return (
     <main className="ph-splash" aria-busy="true">
-      <CoinV1 front="/icon-192.png" className="ph-splash__crest" />
+      <SchoolCoinV1 front="/icon-192.png" className="ph-splash__crest" />
       <p className="ph-splash__title">Conselho de Classe</p>
     </main>
   );
@@ -578,7 +577,7 @@ function EntryV1({
       }}
     >
       <div className="flex flex-col items-center gap-1 text-center">
-        <img src={CREST_V1} alt="" className="ph-entry__crest" />
+        <img src={SCHOOL_CREST_V1} alt="" className="ph-entry__crest" />
         <h1 className="m-0 text-2xl font-semibold tracking-tight">Conselho de Classe</h1>
         <p className="m-0 text-sm text-muted">Votação pelo celular</p>
       </div>
