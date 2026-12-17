@@ -757,13 +757,13 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
-/* One line from one trimester to the next, and over the totals: from edge to edge, fading at both
-   ends, faint enough for any colour of the card. */
-.council-report :is(tbody + tbody, tfoot) {
+/* One line over each trimester and over the totals: from edge to edge, fading at both ends, faint
+   enough for any colour of the card. */
+.council-report :is(tbody, tfoot) {
   position: relative;
 }
 
-.council-report :is(tbody + tbody, tfoot)::before {
+.council-report :is(tbody, tfoot)::before {
   position: absolute;
   z-index: 2;
   height: 1px;
@@ -889,27 +889,52 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
     zoom: clamp(0.75, var(--council-room) / 49rem, 1);
   }
 
-  /* Over the queue the strip stands up: the counts two by two, each number over its label beside
-     its icon. */
+  /* Over the queue the four counts share one line: each number beside its small icon, over its
+     label. */
   .council-side .council-summary {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 0.5rem;
+    min-height: 0;
     padding: 0.5rem var(--council-side-inset);
   }
 
   .council-side .council-kpi-group {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem 0.75rem;
+    width: 100%;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .council-side .council-kpi {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 0.15rem 0.25rem;
   }
 
   .council-side .council-kpi > div {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.1rem;
+    display: contents;
+  }
+
+  .council-side .council-kpi__icon {
+    width: 1.2rem;
+    border-radius: var(--radius-md);
+  }
+
+  .council-side .council-kpi__icon > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  .council-side .council-kpi strong {
+    align-self: center;
+    font-size: 1rem;
+  }
+
+  .council-side .council-kpi span:last-child {
+    grid-column: 1 / -1;
+    font-size: 0.68rem;
     line-height: 1.1;
+    text-align: center;
   }
 
   /* The queue goes down inside the column, and its scroll stays in it: at its end the page does
