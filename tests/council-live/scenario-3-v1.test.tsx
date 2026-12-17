@@ -66,6 +66,7 @@ async function sittingV1() {
     clear: async () => {
       kept = null;
     },
+    spent: async () => false,
     loadPointer: async () => null,
     storePointer: async () => undefined,
     wakeAt: async () => undefined,

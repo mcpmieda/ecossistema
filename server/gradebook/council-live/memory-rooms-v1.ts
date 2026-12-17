@@ -10,6 +10,7 @@ export function memoryCouncilRoomsV1() {
     if (!host) {
       let kept: RoomV1 | null = null;
       let pointer: string | null = null;
+      let spent = false;
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
@@ -17,7 +18,9 @@ export function memoryCouncilRoomsV1() {
         },
         clear: async () => {
           kept = null;
+          spent = true;
         },
+        spent: async () => spent,
         loadPointer: async () => pointer,
         storePointer: async (code) => {
           pointer = code;
