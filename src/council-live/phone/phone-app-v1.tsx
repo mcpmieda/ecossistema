@@ -181,8 +181,10 @@ function trackDecidedV1(
   for (const clear of seat.cleared.filter((item) => item.n > applied))
     for (const item of decided.values())
       if (
-        item.classId === clear.classId &&
-        (clear.studentId === null || item.key === keyOfV1({ ...clear, studentId: clear.studentId }))
+        clear.classId === null ||
+        (item.classId === clear.classId &&
+          (clear.studentId === null ||
+            item.key === keyOfV1({ classId: clear.classId, studentId: clear.studentId })))
       )
         decided.delete(item.key);
   const card = seat.card;

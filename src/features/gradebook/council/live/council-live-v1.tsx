@@ -1,7 +1,18 @@
 import './council-live-v1.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertDialog, Button, Card, Chip, Popover, ProgressCircle, Switch } from '@heroui/react';
+import {
+  AlertDialog,
+  Button,
+  Card,
+  Chip,
+  Input,
+  Label,
+  Popover,
+  ProgressCircle,
+  Switch,
+  TextField,
+} from '@heroui/react';
 import {
   Check,
   ChevronLeft,
@@ -23,6 +34,7 @@ import {
   type CouncilLiveRoleV1,
   type CouncilLiveRoomV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
+import { COUNCIL_RESET_SCHOOL_PHRASE_V3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { qrPathV1, roomLinkV1 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
 import { PersonFaceV1, RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
@@ -311,12 +323,14 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
   );
 }
 
+/** A question before something that cannot be undone; with a `phrase`, only once it is typed. */
 function ConfirmV1({
   open,
   onOpenChange,
   heading,
   body,
   action,
+  phrase,
   onConfirm,
 }: Readonly<{
   open: boolean;
@@ -324,24 +338,43 @@ function ConfirmV1({
   heading: string;
   body: string;
   action: string;
+  phrase?: string;
   onConfirm: () => void;
 }>) {
+  const [typed, setTyped] = useState('');
+  const close = () => {
+    setTyped('');
+    onOpenChange(false);
+  };
   return (
-    <AlertDialog.Backdrop isOpen={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Backdrop isOpen={open} onOpenChange={(next) => (next ? undefined : close())}>
       <AlertDialog.Container size="sm" placement="center">
         <AlertDialog.Dialog>
           <AlertDialog.Header>
             <AlertDialog.Heading>{heading}</AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body>{body}</AlertDialog.Body>
+          <AlertDialog.Body className="grid gap-4">
+            {body}
+            {phrase ? (
+              <TextField fullWidth value={typed} onChange={setTyped}>
+                <Label>
+                  Digite <strong>{phrase}</strong> para confirmar
+                </Label>
+                <Input autoComplete="off" spellCheck={false} placeholder={phrase} />
+              </TextField>
+            ) : null}
+          </AlertDialog.Body>
           <AlertDialog.Footer>
-            <Button variant="secondary" onPress={() => onOpenChange(false)}>
+            <Button variant="secondary" onPress={close}>
               Cancelar
             </Button>
             <Button
               variant="danger"
+              isDisabled={
+                phrase !== undefined && typed.trim().toLocaleUpperCase('pt-BR') !== phrase
+              }
               onPress={() => {
-                onOpenChange(false);
+                close();
                 onConfirm();
               }}
             >
@@ -376,20 +409,22 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
 }
 
 /** The room in the side panel: its state, who is in it, the Centro's own votes (always there with
- * nobody to vote by phone), the QR and the full screen, and the way on (start with who came, or
- * end). */
+ * nobody to vote by phone), the QR and the full screen, the clearings (`children`) and, last, the
+ * way on (start with who came, or end). */
 function RoomControlsV1({
   room,
   live,
   full,
   concluded,
   onToggle,
+  children,
 }: Readonly<{
   room: CouncilLiveRoomV1;
   live: CouncilLiveV1;
   full: boolean;
   concluded: boolean;
   onToggle: () => void;
+  children: ReactNode;
 }>) {
   const [ending, setEnding] = useState(false);
   const lobby = room.phase === 'lobby';
@@ -437,6 +472,7 @@ function RoomControlsV1({
         </Button>
         <FullscreenToggleV1 full={full} onToggle={onToggle} />
       </div>
+      {children}
       {lobby ? (
         <>
           <Button variant="primary" fullWidth isDisabled={live.busy} onPress={() => startV1(live)}>
@@ -476,52 +512,75 @@ function RoomControlsV1({
   );
 }
 
-/** Clearing the class's Conselho, asked first. */
-function ResetV1({
-  classLabel,
-  busy,
-  onReset,
-}: Readonly<{ classLabel: string; busy: boolean; onReset: () => void }>) {
-  const [asking, setAsking] = useState(false);
+/** Clearing the Conselho of the class on screen and of the whole school: null when there is nothing
+ * to clear. */
+export type CouncilResetsV1 = {
+  readonly year: number;
+  readonly classLabel: string;
+  readonly busy: boolean;
+  readonly onClass: (() => void) | null;
+  readonly onSchool: (() => void) | null;
+};
+
+/** The two clearings, side by side and always there, each asked first; the school's only with its
+ * phrase typed. */
+function ResetsV1({ year, classLabel, busy, onClass, onSchool }: CouncilResetsV1) {
+  const [asking, setAsking] = useState<'class' | 'school' | null>(null);
   return (
-    <>
+    <div className="council-meeting__resets">
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        fullWidth
-        className="council-meeting__reset"
-        isDisabled={busy}
-        onPress={() => setAsking(true)}
+        isDisabled={busy || !onClass}
+        onPress={() => setAsking('class')}
       >
         <RotateCcw size={15} aria-hidden="true" />
         Zerar turma
       </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        isDisabled={busy || !onSchool}
+        onPress={() => setAsking('school')}
+      >
+        <RotateCcw size={15} aria-hidden="true" />
+        Zerar escola
+      </Button>
       <ConfirmV1
-        open={asking}
-        onOpenChange={setAsking}
+        open={asking === 'class'}
+        onOpenChange={() => setAsking(null)}
         heading={`Zerar o Conselho do ${classLabel}?`}
         body="Os votos, as decisões e os motivos de todos os alunos da turma serão apagados. Não dá para desfazer."
         action="Zerar"
-        onConfirm={onReset}
+        onConfirm={() => onClass?.()}
       />
-    </>
+      <ConfirmV1
+        open={asking === 'school'}
+        onOpenChange={() => setAsking(null)}
+        heading="Zerar o Conselho da escola inteira?"
+        body={`Os votos, as decisões e os motivos de todos os alunos, em todas as turmas de ${year}, serão apagados. Não dá para desfazer.`}
+        action="Zerar escola"
+        phrase={COUNCIL_RESET_SCHOOL_PHRASE_V3}
+        onConfirm={() => onSchool?.()}
+      />
+    </div>
   );
 }
 
-/** The meeting in the side panel, under the class's counts: starting it (the room for the phones,
- * in full screen), the room while it goes on, and clearing the class. The screen people join from
+/** The meeting in the side panel, under the school's counts: starting it (the room for the phones,
+ * in full screen), the room while it goes on, and clearing the class or the school. The screen people join from
  * covers the full screen. With every student of the class on screen voted (`concluded`), the way
  * out calls for itself. */
 export function CouncilMeetingV1({
   live,
   year,
-  reset,
+  resets,
   concluded = false,
   onEnded,
 }: Readonly<{
   live: CouncilLiveV1;
   year: number | null;
-  reset: { classLabel: string; busy: boolean; onReset: () => void } | null;
+  resets: CouncilResetsV1 | null;
   concluded?: boolean;
   /** The room is gone after the vote went on in it (not a lobby cancelled): its summary opens. */
   onEnded?: () => void;
@@ -558,28 +617,25 @@ export function CouncilMeetingV1({
     }
     wasOpen.current = open;
   }, [open]);
-  // A control gone with the focus on it (the cover, Zerar turma, the room's buttons when it starts
-  // or ends): the focus comes back here, never taken from elsewhere nor on the first render.
+  // A control gone, or turned off, with the focus on it (the cover, Zerar turma and Zerar escola, the
+  // room's buttons when it starts or ends): the focus comes back here, never taken from elsewhere nor on the first render.
   const phase = room?.phase ?? null;
-  const hasReset = reset !== null;
-  const before = useRef({ phase, hasReset, covered });
+  const clearable = `${Boolean(resets?.onClass)} ${Boolean(resets?.onSchool)}`;
+  const before = useRef({ phase, clearable, covered });
   useEffect(() => {
     const was = before.current;
-    before.current = { phase, hasReset, covered };
+    before.current = { phase, clearable, covered };
     const uncovered = was.covered && !covered;
-    const removed = (was.hasReset && !hasReset) || (was.phase !== null && was.phase !== phase);
+    const removed = was.clearable !== clearable || (was.phase !== null && was.phase !== phase);
     if (uncovered || (removed && document.activeElement === document.body)) self.current?.focus();
-  }, [phase, hasReset, covered]);
+  }, [phase, clearable, covered]);
+  const clearing = resets ? <ResetsV1 {...resets} /> : null;
   return (
     <section ref={self} tabIndex={-1} className="council-meeting" aria-label="Votação">
       {room ? (
-        <RoomControlsV1
-          room={room}
-          live={live}
-          full={full}
-          concluded={concluded}
-          onToggle={toggle}
-        />
+        <RoomControlsV1 room={room} live={live} full={full} concluded={concluded} onToggle={toggle}>
+          {clearing}
+        </RoomControlsV1>
       ) : (
         <>
           {/* The way out of the full screen stays where it is during the meeting. */}
@@ -599,10 +655,10 @@ export function CouncilMeetingV1({
           >
             Iniciar votação
           </Button>
+          {clearing}
         </>
       )}
       <RoomFailureV1 live={live} />
-      {reset ? <ResetV1 {...reset} /> : null}
       {room && host ? (
         <CoverV1 room={room} live={live} full={full} host={host} onToggle={toggle} />
       ) : null}

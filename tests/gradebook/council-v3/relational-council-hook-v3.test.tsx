@@ -825,6 +825,68 @@ describe('relational Council V3 hook: votes and reasons', () => {
     expect(written()).toEqual(['10 reason 1: absence']);
   });
 
+  it('clears the whole school after what was being written, and reads the classes again', async () => {
+    const first = held();
+    const decided = { approved: 1, rejected: 1, pending: 1, forInformation: 2 };
+    let cleared = false;
+    const counts = () => (cleared ? { ...decided, approved: 0, rejected: 0, pending: 3 } : decided);
+    answering({
+      classes: () => ({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'classes',
+        year,
+        classes: [10, 11].map((id) => ({ id, label: LABELS[id]!, tally: counts() })),
+      }),
+      workspace: (request) => read(classId(request)),
+      vote: () => first.answer,
+      'reset-school': () => {
+        cleared = true;
+        return { contractVersion: 3, state: 'ready', operation: 'reset-school', year };
+      },
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    expect(hook.result.current.classes[1]).toMatchObject({ tally: decided, recorded: true });
+    let done: Promise<boolean> | undefined;
+    act(() => {
+      void hook.result.current.vote(1, 1, 0);
+      done = hook.result.current.resetSchool();
+    });
+    await act(async () => {});
+    // The vote on its way first.
+    expect(asked()).not.toContain('reset-school');
+    await act(async () => first.give(OPEN_10));
+    await settle();
+    expect(await done).toBe(true);
+    expect(asked().slice(-4)).toEqual(['vote', 'reset-school', 'workspace', 'classes']);
+    expect(hook.result.current.classes[1]).toMatchObject({
+      tally: { approved: 0, rejected: 0, pending: 3, forInformation: 2 },
+      recorded: false,
+    });
+    expect(hook.result.current.busy).toEqual(IDLE);
+  });
+
+  it('keeps the counts and shows the failure when the school could not be cleared', async () => {
+    answering({
+      classes: () => catalog(10),
+      workspace: () => read(10),
+      'reset-school': () => UNAVAILABLE,
+    });
+    const hook = await enter();
+    await choose(hook, 10);
+    const before = hook.result.current.classes;
+    let done: Promise<boolean> | undefined;
+    act(() => {
+      done = hook.result.current.resetSchool();
+    });
+    await settle();
+    expect(await done).toBe(false);
+    expect(hook.result.current.classes).toBe(before);
+    expect(hook.result.current.failure).toBe('unavailable');
+    expect(hook.result.current.busy).toEqual(IDLE);
+  });
+
   it('drops what waits on a class whose write failed, and shows the failure', async () => {
     const first = held();
     answering({

@@ -261,11 +261,18 @@ export const councilLiveSeatSchemaV1 = z
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
     /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
-    /** The latest clearings of votes (a student's, or a class's when `studentId` is null): `n`
-     * grows with each, and the phone drops the results it saw of them. */
+    /** The latest clearings of votes (a student's, a class's when `studentId` is null, or every
+     * class's when `classId` is too): `n` grows with each, and the phone drops the results it saw
+     * of them. */
     cleared: z
       .array(
-        z.object({ n: z.number().int().min(1), classId: id, studentId: id.nullable() }).strict(),
+        z
+          .object({
+            n: z.number().int().min(1),
+            classId: id.nullable(),
+            studentId: id.nullable(),
+          })
+          .strict(),
       )
       .max(20),
   })
@@ -324,6 +331,8 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       studentId: id.optional(),
     })
     .strict(),
+  /** The same for every class. */
+  z.object({ operation: z.literal('clear-all'), code: councilLiveCodeV1 }).strict(),
   z.object({ operation: z.literal('remove'), code: councilLiveCodeV1, participantId }).strict(),
   /** The coordinator says who votes, over the profile chosen on the phone. */
   z

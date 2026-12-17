@@ -255,6 +255,8 @@ export class CouncilRoomHostV1 {
         return this.apply(revealV1(room), ready);
       case 'clear':
         return this.apply(clearV1(room, command.classId, command.studentId), ready);
+      case 'clear-all':
+        return this.apply(clearV1(room), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
       case 'voter':

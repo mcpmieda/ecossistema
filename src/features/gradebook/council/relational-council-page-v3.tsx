@@ -37,12 +37,21 @@ import {
   situationV3,
   StudentDeckV3,
 } from './council-deck-v3';
-import { CouncilLiveBallotV1, CouncilMeetingV1, type BallotNoticeV1 } from './live/council-live-v1';
+import {
+  CouncilLiveBallotV1,
+  CouncilMeetingV1,
+  type BallotNoticeV1,
+  type CouncilResetsV1,
+} from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
 import { CouncilRecordV1 } from './live/council-record-v1';
 import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
-import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
+import {
+  councilRecordedV3,
+  useRelationalCouncilV3,
+  type CouncilReasonV3,
+} from './use-relational-council-v3';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
@@ -373,12 +382,17 @@ function CouncilSummaryV3({
   );
 }
 
+/** The groups of the queue, each with its title and the mark of it. */
+const QUEUE_GROUPS_V3 = {
+  informed: { title: 'Para conhecimento', Mark: InformedV3 },
+  pending: { title: 'A deliberar', Mark: Clock3 },
+  decided: { title: 'Decididos', Mark: Check },
+} as const;
+
 /** One group of the queue: its title, how many it has and each student's photo; while another
  * class is read, a placeholder in place of each. */
 function QueueColumnV3({
   kind,
-  title,
-  dot,
   students,
   names,
   year,
@@ -388,8 +402,6 @@ function QueueColumnV3({
   children,
 }: Readonly<{
   kind: ReturnType<typeof queueKindV3>;
-  title: string;
-  dot: string;
   students: readonly RelationalCouncilStudentV3[];
   names: ReadonlyMap<number, string>;
   year: number;
@@ -398,10 +410,11 @@ function QueueColumnV3({
   onSelect: (studentId: number) => void;
   children?: ReactNode;
 }>) {
+  const { title, Mark } = QUEUE_GROUPS_V3[kind];
   return (
-    <section className="council-board__column">
+    <section className="council-board__column" data-kind={kind}>
       <header>
-        <span className={`size-2 rounded-full ${dot}`} />
+        <Mark strokeWidth={3} aria-hidden="true" />
         <strong>{title}</strong>
         {/* A student just decided stays in its place until the class is read again: the count is
             of the ones that still are what the group says. */}
@@ -455,23 +468,9 @@ function CouncilBoardV3({
   const column = { ...rest, names: queueNamesV3([...informed, ...pending, ...decided]) };
   return (
     <fieldset className="council-board" aria-label="Fila do Conselho" aria-busy={column.loading}>
-      {informed.length ? (
-        <QueueColumnV3
-          kind="informed"
-          title="Para conhecimento"
-          dot="bg-muted"
-          students={informed}
-          {...column}
-        />
-      ) : null}
+      {informed.length ? <QueueColumnV3 kind="informed" students={informed} {...column} /> : null}
       {pending.length + decided.length ? (
-        <QueueColumnV3
-          kind="pending"
-          title="A deliberar"
-          dot="bg-warning"
-          students={pending}
-          {...column}
-        >
+        <QueueColumnV3 kind="pending" students={pending} {...column}>
           {pending.some((student) => queueKindV3(student) === 'pending') ? null : (
             <p className="council-board__empty">
               <Check size={16} />
@@ -480,15 +479,7 @@ function CouncilBoardV3({
           )}
         </QueueColumnV3>
       ) : null}
-      {decided.length ? (
-        <QueueColumnV3
-          kind="decided"
-          title="Decididos"
-          dot="bg-success"
-          students={decided}
-          {...column}
-        />
-      ) : null}
+      {decided.length ? <QueueColumnV3 kind="decided" students={decided} {...column} /> : null}
     </fieldset>
   );
 }
@@ -560,32 +551,43 @@ type CouncilStateV3 = ReturnType<typeof useRelationalCouncilV3>;
 type CouncilLiveStateV1 = ReturnType<typeof useCouncilLiveV1>;
 type CouncilBridgeV3 = ReturnType<typeof useLiveCouncilBridgeV1>;
 
-/** What clearing the class on screen needs, when it has something to clear: a decision, votes or
- * a reason recorded for a student, or votes the room has for one of its students (cast, by the
- * Centro or shown). The class's meeting opens by itself, so an open meeting alone is nothing to
- * clear. The room forgets first, so a vote arriving meanwhile cannot bring the class's votes
+/** Clearing the class on screen and the whole school, each only when it has something to clear: a
+ * decision, votes or a reason recorded for a student, or votes the room has for one of its students
+ * (cast, by the Centro or shown). A class's meeting opens by itself, so an open meeting alone is
+ * nothing to clear. The room forgets first, so a vote arriving meanwhile cannot bring the votes
  * back. */
-function resetOfV3(state: CouncilStateV3, ballot: CouncilBridgeV3, room: CouncilLiveRoomV1 | null) {
-  const workspace = state.workspace;
-  if (!workspace) return null;
-  const at = { year: workspace.context.year, classId: workspace.classGroup.id };
-  const inRoom =
-    (room?.card?.year === at.year && room.card.classId === at.classId && room.tally.voted > 0) ||
+function resetsOfV3(
+  state: CouncilStateV3,
+  ballot: CouncilBridgeV3,
+  room: CouncilLiveRoomV1 | null,
+): CouncilResetsV1 | null {
+  const { year, workspace } = state;
+  if (year === null || !state.classes.length) return null;
+  const classAt = workspace && { year, classId: workspace.classGroup.id };
+  const inRoom = (classId?: number) =>
+    (room?.card?.year === year &&
+      (classId === undefined || room.card.classId === classId) &&
+      room.tally.voted > 0) ||
     [...ballot.outcomes.keys(), ...ballot.touched].some((key) =>
-      key.startsWith(`${at.year}:${at.classId}:`),
+      key.startsWith(classId === undefined ? `${year}:` : `${year}:${classId}:`),
     );
-  const recorded = workspace.students.some(
-    (student) => student.decision !== null || student.votes !== null,
-  );
-  if (!recorded && !inRoom) return null;
+  const clearing = (at: Parameters<CouncilBridgeV3['clear']>[0], reset: () => Promise<boolean>) =>
+    void ballot
+      .clear(at)
+      .then((go) => go && reset())
+      .finally(() => ballot.settle(at));
   return {
-    classLabel: workspace.classGroup.label,
+    year,
+    classLabel: workspace?.classGroup.label ?? '',
     busy: state.busy.command || state.loading,
-    onReset: () =>
-      void ballot
-        .clear(at)
-        .then((go) => go && state.resetSession(at))
-        .finally(() => ballot.settle(at)),
+    onClass:
+      classAt && (councilRecordedV3(workspace) || inRoom(classAt.classId))
+        ? () => clearing(classAt, () => state.resetSession(classAt))
+        : null,
+    onSchool:
+      state.classes.some((item) => item.recorded) || inRoom()
+        ? () => clearing({ year }, state.resetSchool)
+        : null,
   };
 }
 
@@ -608,7 +610,7 @@ function CouncilSideV3({
   onEnded: () => void;
 }>) {
   const workspace = state.workspace;
-  const reset = resetOfV3(state, ballot, live.room);
+  const resets = resetsOfV3(state, ballot, live.room);
   useQueueFollowsV3(selectedId, state.loading);
   // Every student of the class on screen voted: someone decided and no one left to decide.
   const kinds = state.loading
@@ -645,7 +647,7 @@ function CouncilSideV3({
       <CouncilMeetingV1
         live={live}
         year={state.year}
-        reset={reset}
+        resets={resets}
         concluded={concluded}
         onEnded={onEnded}
       />

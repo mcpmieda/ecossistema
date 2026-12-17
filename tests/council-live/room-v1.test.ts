@@ -22,7 +22,6 @@ const card = (studentId: number, classId = 10): CouncilLiveCardV1 => ({
   photo: null,
   components: [{ subject: 'Matemática', mark: '55,5', below: true }],
   presence: '92,0%',
-  absences: 88,
 });
 
 const sessionOf = async (oid: string) =>
@@ -366,6 +365,27 @@ describe('Conselho ao vivo', () => {
     expect(cleared.at(-1)).toEqual({ n: cleared.length, classId: 10, studentId: null });
     expect(cleared.at(-2)).toMatchObject({ classId: 10, studentId: null });
     expect(cleared[0]).toEqual({ n: 1, classId: 10, studentId: 1 });
+  });
+
+  it('forgets the votes of every class at once, the student shown included', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    for (const studentId of [1, 2]) {
+      await live.show(studentId);
+      await ana.vote(studentId, 'approve');
+      await live.reveal();
+    }
+    expect((await live.command({ operation: 'clear-all', code: live.code })).status).toBe(200);
+    expect((await live.room()).tally).toMatchObject({ voted: 0, revealed: false });
+    expect((await ana.seat()).seat).toMatchObject({
+      mine: null,
+      result: null,
+      ballot: 'open',
+      cleared: [{ n: 1, classId: null, studentId: null }],
+    });
+    await live.show(1);
+    expect((await live.room()).tally).toMatchObject({ voted: 0, revealed: false });
   });
 
   it('brings a student back shown: as the room left it, or with the counts the Conselho has', async () => {

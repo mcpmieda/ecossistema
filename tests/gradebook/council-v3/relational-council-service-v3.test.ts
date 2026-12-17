@@ -1172,6 +1172,78 @@ describe('relational Council V3 lifecycle', () => {
     }
   });
 
+  it('zeroes the whole school with its phrase: every class of the year, and nothing else', async () => {
+    const service = createRelationalCouncilV3(database, ACTOR);
+    const recorded = async () =>
+      (
+        await pg.query<Record<string, number>>(`SELECT
+          (SELECT count(*) FROM gradebook.conselho_decisao d JOIN gradebook.aluno a ON a.id=d.aluno_id WHERE a.ano=2026)::integer AS decisions,
+          (SELECT count(*) FROM gradebook.conselho_votacao WHERE ano=2026)::integer AS votes,
+          (SELECT count(*) FROM gradebook.conselho_sessao WHERE ano=2026)::integer AS meetings,
+          (SELECT count(*) FROM gradebook.conselho_decisao WHERE aluno_id=90)::integer AS other_decisions,
+          (SELECT count(*) FROM gradebook.conselho_votacao WHERE ano=2025)::integer AS other_votes,
+          (SELECT count(*) FROM gradebook.conselho_sessao WHERE ano=2025)::integer AS other_meetings,
+          (SELECT count(*) FROM gradebook.aluno WHERE conselho_anterior)::integer AS previous_council`)
+      ).rows[0];
+    const school = (confirmation?: string, year = 2026) =>
+      service.execute({ contractVersion: 3, operation: 'reset-school', year, confirmation });
+    await pg.exec(`
+      INSERT INTO gradebook.aluno (id,ano,nome) VALUES (90,2025,'ALUNO DE OUTRO ANO');
+      INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id) VALUES (2025,20,1,90);
+      INSERT INTO gradebook.conselho_sessao (ano,turma_id,estado,atualizado_por) VALUES (2025,20,1,'${ACTOR}');
+      INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES (90,1,'${ACTOR}');
+      INSERT INTO gradebook.conselho_votacao (ano,turma_id,aluno_id,favoraveis,contrarios,registrado_por,registrado_em)
+        VALUES (2025,20,90,3,1,'${ACTOR}',now());
+      UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por='${ACTOR}' WHERE id=7;
+    `);
+    try {
+      await service.execute(request('open'));
+      await service.execute(request('open', { classId: 11 }));
+      await service.execute(request('vote', { studentId: 1, approve: 2, reject: 1 }));
+      // A tie: votes with no decision.
+      await service.execute(request('vote', { classId: 11, studentId: 5, approve: 1, reject: 1 }));
+      await service.execute(request('reason', { classId: 11, studentId: 6, reason: 'no-show' }));
+      const full = {
+        decisions: 2,
+        votes: 2,
+        meetings: 2,
+        other_decisions: 1,
+        other_votes: 1,
+        other_meetings: 1,
+        previous_council: 1,
+      };
+      expect(await recorded()).toEqual(full);
+      // Without its phrase, or with another, nothing goes.
+      for (const phrase of [undefined, '', 'ZERAR', 'zerar escola'])
+        expect(await school(phrase)).toEqual(INVALID);
+      expect(await school('ZERAR ESCOLA', 2031)).toEqual({
+        contractVersion: 3,
+        state: 'not-found',
+      });
+      expect(await recorded()).toEqual(full);
+      const before = await resetCounter();
+
+      expect(await school('ZERAR ESCOLA')).toEqual({
+        contractVersion: 3,
+        state: 'ready',
+        operation: 'reset-school',
+        year: 2026,
+      });
+      // The other year and who the previous Conselho approved stay.
+      expect(await recorded()).toEqual({ ...full, decisions: 0, votes: 0, meetings: 0 });
+      // The Portal publishes the students again.
+      expect(await resetCounter()).toBe(before + 1);
+      expect((await readWorkspace(11)).session.state).toBe('not-opened');
+      // Nothing to clear: the same answer.
+      expect(await school('ZERAR ESCOLA')).toMatchObject({ state: 'ready' });
+    } finally {
+      await pg.exec(`DELETE FROM gradebook.conselho_votacao; DELETE FROM gradebook.conselho_decisao;
+        DELETE FROM gradebook.conselho_sessao; DELETE FROM gradebook.vinculo WHERE aluno_id=90;
+        DELETE FROM gradebook.aluno WHERE id=90;
+        UPDATE gradebook.aluno SET conselho_anterior=NULL,conselho_anterior_por=NULL WHERE id=7`);
+    }
+  });
+
   it('takes a blank recovery the Conselho records as missed into the calculation', async () => {
     const service = createRelationalCouncilV3(database, ACTOR);
     await service.execute(request('open', { classId: 11 }));

@@ -321,7 +321,7 @@ async function readWorkspace(
 
 async function ready(
   db: GradebookPostgresTransactionV1,
-  request: Exclude<RelationalCouncilRequestV3, { operation: 'classes' }>,
+  request: Exclude<RelationalCouncilRequestV3, { operation: 'classes' | 'reset-school' }>,
 ): Promise<RelationalCouncilResponseV3> {
   const workspace = await readWorkspace(db, request.year, request.classId);
   return typeof workspace === 'string'
@@ -398,6 +398,27 @@ async function resetClassV3(
     studentIds,
   });
   return ready(db, request);
+}
+
+/** The Conselho of the whole school from nothing: as `resetClassV3`, for every class of the year in
+ * one go. Who the previous year's Conselho approved is of Cadastros, and stays. */
+async function resetSchoolV3(
+  db: GradebookPostgresTransactionV1,
+  year: number,
+): Promise<RelationalCouncilResponseV3> {
+  if (!(await first(db, 'SELECT ano FROM gradebook.ano_letivo WHERE ano=$1', [year])))
+    return fail('not-found');
+  await db.executeNative('DELETE FROM gradebook.conselho_votacao WHERE ano=$1', [year]);
+  const decisions = await db.executeNative(
+    `DELETE FROM gradebook.conselho_decisao d USING gradebook.aluno a
+    WHERE a.id=d.aluno_id AND a.ano=$1 RETURNING d.aluno_id`,
+    [year],
+  );
+  await db.executeNative('DELETE FROM gradebook.conselho_sessao WHERE ano=$1', [year]);
+  // The Portal publishes again the students whose year changed.
+  const studentIds = decisions.rows.map((row) => integer(row.aluno_id));
+  await recordResetWriteV1(db, year, 'council', { changed: studentIds.length > 0, studentIds });
+  return { contractVersion: 3, state: 'ready', operation: 'reset-school', year };
 }
 
 /** Votes decide by majority: more for than against approves, more against rejects; a tie, or no
@@ -563,6 +584,7 @@ export function createRelationalCouncilV3(
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await lockYearWriterV3(db, request.year);
             if (request.operation === 'reset') return resetClassV3(db, request);
+            if (request.operation === 'reset-school') return resetSchoolV3(db, request.year);
             return request.operation === 'open'
               ? setSessionV3(db, request, actorId)
               : recordStudentV3(db, request, actorId);

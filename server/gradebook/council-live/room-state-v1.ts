@@ -73,7 +73,7 @@ export type RoomV1 = {
 };
 type ClearedV1 = {
   readonly n: number;
-  readonly classId: number;
+  readonly classId: number | null;
   readonly studentId: number | null;
 };
 /** Clearings remembered for the phones: more than any phone misses while reconnecting. */
@@ -420,20 +420,25 @@ export function revealV1(room: RoomV1): ChangeV1 {
   return { ...room, votes: { ...votes, revealed: true } };
 }
 
-/** The Conselho clears a student's votes, or a whole class's: the room forgets them first. */
-export function clearV1(room: RoomV1, classId: number, studentId?: number): RoomV1 {
-  const kept = Object.fromEntries(
-    Object.entries(room.kept).filter(([key]) =>
-      studentId === undefined ? !key.startsWith(`${classId}:`) : key !== keyV1(classId, studentId),
-    ),
-  );
-  const onCard =
-    room.card?.classId === classId &&
-    (studentId === undefined || room.card.studentId === studentId);
+/** The Conselho clears a student's votes, a whole class's or, with no class, every one's: the room
+ * forgets them first. */
+export function clearV1(room: RoomV1, classId?: number, studentId?: number): RoomV1 {
+  const clears = (key: string) => {
+    if (classId === undefined) return true;
+    return studentId === undefined
+      ? key.startsWith(`${classId}:`)
+      : key === keyV1(classId, studentId);
+  };
+  const kept = Object.fromEntries(Object.entries(room.kept).filter(([key]) => !clears(key)));
+  const onCard = room.card !== null && clears(keyV1(room.card.classId, room.card.studentId));
   const before = room.cleared ?? [];
   const cleared = [
     ...before.slice(-(CLEARED_KEPT_V1 - 1)),
-    { n: (before.at(-1)?.n ?? 0) + 1, classId, studentId: studentId ?? null },
+    {
+      n: (before.at(-1)?.n ?? 0) + 1,
+      classId: classId ?? null,
+      studentId: studentId ?? null,
+    },
   ];
   return onCard ? { ...room, kept, cleared, votes: NO_BALLOT_V1 } : { ...room, kept, cleared };
 }

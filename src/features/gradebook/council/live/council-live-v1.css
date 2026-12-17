@@ -71,7 +71,17 @@
   }
 }
 
-.council-meeting__reset {
+.council-meeting__resets {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.council-meeting__resets > .button {
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 0.35rem;
+  padding-inline: 0.45rem;
+  border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
   color: var(--muted);
 }
 

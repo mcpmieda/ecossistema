@@ -38,6 +38,8 @@ const classCommandV3 = <T extends string>(operation: T) =>
   z
     .object({ contractVersion: z.literal(3), operation: z.literal(operation), year, classId: id })
     .strict();
+/** What the coordinator types to clear the whole school: the server refuses it without. */
+export const COUNCIL_RESET_SCHOOL_PHRASE_V3 = 'ZERAR ESCOLA';
 export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation', [
   // Every class of the year, each with where it stands: one whole reading for each class. With
   // `whole`, each class comes with that reading too, for it to open at once (asked for by the
@@ -57,6 +59,15 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
   // The Conselho of the class from nothing: every vote, decision and reason of its students goes,
   // and its meeting with them, as if it had never started (BN-DEC-061).
   classCommandV3('reset'),
+  // The same for every class of the year at once, all of it or nothing.
+  z
+    .object({
+      contractVersion: z.literal(3),
+      operation: z.literal('reset-school'),
+      year,
+      confirmation: z.literal(COUNCIL_RESET_SCHOOL_PHRASE_V3),
+    })
+    .strict(),
   // With the meeting open: the votes for and against a student, which decide by majority (a tie
   // decides nothing), and replace whatever was recorded for the student before.
   z
@@ -276,6 +287,15 @@ export const relationalCouncilResponseSchemaV3 = z.union([
       workspace,
     })
     .strict(),
+  // The classes are read again after it.
+  z
+    .object({
+      contractVersion: z.literal(3),
+      state: z.literal('ready'),
+      operation: z.literal('reset-school'),
+      year,
+    })
+    .strict(),
 ]);
 export type RelationalCouncilResponseV3 = z.infer<typeof relationalCouncilResponseSchemaV3>;
 /** A component's year as the Conselho reads it; the Ficha shows the same. */
@@ -298,8 +318,10 @@ export function relationalCouncilResponseMatchesV3(
             item.workspace.classGroup.id === item.id),
       )
     );
+  if (request.operation === 'reset-school')
+    return response.operation === 'reset-school' && response.year === request.year;
   return (
-    response.operation !== 'classes' &&
+    'workspace' in response &&
     response.workspace.context.year === request.year &&
     response.workspace.classGroup.id === request.classId
   );

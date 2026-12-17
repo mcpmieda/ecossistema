@@ -18,6 +18,10 @@ type VotesV1 = { readonly approve: number; readonly reject: number };
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 
 type AtV1 = { readonly year: number; readonly classId: number };
+/** What is cleared: a class or, without one, every class of the year; and how its keys start. */
+type ClearedAtV1 = { readonly year: number; readonly classId?: number };
+const prefixV1 = ({ year, classId }: ClearedAtV1) =>
+  classId === undefined ? `${year}:` : `${year}:${classId}:`;
 /** What recording a count came to: recorded, to try again (it failed on its way) or refused (the
  * class's meeting not open, a student no longer there: trying again changes nothing). */
 export type RecordedV1 = 'done' | 'retry' | 'refused';
@@ -125,8 +129,9 @@ export function useLiveCouncilBridgeV1({
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   /** A student let go (a reason that did not land) is recorded again on the room's next view. */
   const [released, setReleased] = useState(0);
-  /** What was cleared in the room and not yet in the Conselho (year:class: or year:class:student):
-   * a student shown meanwhile starts from nothing, not from the counts being erased. */
+  /** What was cleared in the room and not yet in the Conselho (year:, year:class: or
+   * year:class:student): a student shown meanwhile starts from nothing, not from the counts being
+   * erased. */
   const settling = useRef(new Set<string>());
   /** A class's Ficha arrived: the student on screen shows it. */
   const [, setRead] = useState(0);
@@ -335,13 +340,13 @@ export function useLiveCouncilBridgeV1({
     written.current.delete(key);
     setReleased((value) => value + 1);
   };
-  /** The room forgets a student's votes, or a class's, before the Conselho does; true when the
-   * Conselho may go on (no room, or the room did it). Nothing counted up to the room's answer is
-   * recorded or tried again after it (the room broadcasts the clearing before it answers); a vote
-   * that reached the room after it is. */
-  const clear = async (at: AtV1, studentId?: number) => {
+  /** The room forgets a student's votes, a class's or (no class) the school's, before the Conselho
+   * does; true when the Conselho may go on (no room, or the room did it). Nothing counted up to the
+   * room's answer is recorded or tried again after it (the room broadcasts the clearing before it
+   * answers); a vote that reached the room after it is. */
+  const clear = async (at: ClearedAtV1, studentId?: number) => {
     const current = latest.current.live;
-    const prefix = `${at.year}:${at.classId}:`;
+    const prefix = prefixV1(at);
     const scope = studentId === undefined ? prefix : `${prefix}${studentId}`;
     const inScope = (key: string) =>
       key.startsWith(prefix) && (studentId === undefined || key === `${prefix}${studentId}`);
@@ -362,7 +367,11 @@ export function useLiveCouncilBridgeV1({
     forgetOutcomes(inScope);
     if (!current.room) return true;
     const card = current.room.card;
-    const answer = await current.send({ operation: 'clear', classId: at.classId, studentId });
+    const answer = await current.send(
+      at.classId === undefined
+        ? { operation: 'clear-all' }
+        : { operation: 'clear', classId: at.classId, studentId },
+    );
     if (!answer) return false;
     forget(answer.revision);
     forgetOutcomes(inScope);
@@ -373,8 +382,8 @@ export function useLiveCouncilBridgeV1({
   };
   /** The Conselho has the clearing (or it did not happen): the students shown start from its
    * counts again. */
-  const settle = (at: AtV1, studentId?: number) => {
-    const prefix = `${at.year}:${at.classId}:`;
+  const settle = (at: ClearedAtV1, studentId?: number) => {
+    const prefix = prefixV1(at);
     settling.current.delete(studentId === undefined ? prefix : `${prefix}${studentId}`);
   };
   const reveal = () => void latest.current.live.send({ operation: 'reveal' });
