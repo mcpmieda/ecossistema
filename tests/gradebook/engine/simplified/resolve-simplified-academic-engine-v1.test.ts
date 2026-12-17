@@ -269,4 +269,23 @@ describe('reprovado pelo regimento', () => {
     });
     expect(approved.classification).toBe('approved-direct');
   });
+
+  it('takes a recovery with "R/R" typed that the Conselho recorded as missed as N/C, as the Portal does', () => {
+    const terms = [
+      completeTerm(1, 10_000),
+      completeTerm(2, 20_000),
+      completeTerm(3, 20_000),
+    ] as const;
+    const missed = (first: 'RR' | null) =>
+      resolveSimplifiedComponentRecoveryV1({
+        terms,
+        recovery: { 1: first, 2: null, 3: 25_000 },
+        minimumApprovalMilli: 60_000,
+        missingRecovery: 'NC',
+      });
+    // The Centro reads "R/R" typed; the Portal, which never receives it, reads the same blank.
+    expect(missed('RR').recoveryTerms[1].source).toBe('NC');
+    expect(missed('RR').classification).toBe('failed-no-show');
+    expect(missed('RR')).toEqual(missed(null));
+  });
 });

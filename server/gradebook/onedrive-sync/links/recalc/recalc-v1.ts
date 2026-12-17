@@ -482,23 +482,29 @@ function dependenciesV1(
  * A formula that only repeats a link cell (=[1]Folha!A1) and was saved with another value (an Excel
  * that calculated it wrong, BN-DEC-096): the saved value becomes the old link value. The cell then
  * counts as changed, its readers are still proved against what was saved, and all of them get the
- * link copy's value.
+ * link copy's value. The first wrong value of a link cell stays: another formula that repeats the
+ * same cell, saved right, never takes the change back.
  */
 function adoptSavedRepeatsV1(
   model: WorkbookModelV1,
   units: readonly UnitV1[],
   before: Map<string, LinkIndexV1>,
 ): void {
+  const adopted = new Set<string>();
   for (const unit of units) {
     const read = unit.externalReads?.[0];
     if (!read || unit.externalReads?.length !== 1 || isArrayUnitV1(unit)) continue;
     const { area } = read;
     if (area.r1 !== area.r2 || area.c1 !== area.c2 || unitTokensV1(model, unit).length !== 1)
       continue;
-    const cells = before.get(read.part)?.bySheet.get(read.sheet.toLocaleUpperCase('pt-BR'));
+    const sheet = read.sheet.toLocaleUpperCase('pt-BR');
+    const cells = before.get(read.part)?.bySheet.get(sheet);
     const key = cellKeyV1(area.r1, area.c1);
+    const at = `${read.part}|${sheet}|${key}`;
     const saved = unit.cells[0]!.value;
-    if (cells && !sameScalarV1(saved, cells.get(key) ?? 0)) cells.set(key, saved);
+    if (!cells || adopted.has(at) || sameScalarV1(saved, cells.get(key) ?? 0)) continue;
+    cells.set(key, saved);
+    adopted.add(at);
   }
 }
 

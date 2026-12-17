@@ -418,7 +418,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(performanceResponseMatchesV2(request, plain)).toBe(false);
   });
 
-  it('loads only the requested student and offer in a cell detail', async () => {
+  it('loads only the requested student in a cell detail, every component for the regimento', async () => {
     const request: PerformanceRequestV2 = {
       transportVersion: 2,
       operation: 'cell-detail',
@@ -438,7 +438,47 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(performanceResponseMatchesV2(request, result)).toBe(true);
     expect(queries).toHaveLength(6);
     expect(queries[5]).toContain('AND v.aluno_id=');
-    expect(queries[5]).toContain('AND o.id=');
+    // Only the component asked for names its assessments.
+    expect(queries[5]).toContain('CASE WHEN o.id=');
+  });
+
+  it("gives a component's breakdown the regimento the student's whole year has", async () => {
+    // Every trimester of both components below 60%: six recoveries, the limit is four.
+    await pg.exec(
+      'ALTER TABLE gradebook.ano_letivo ADD COLUMN IF NOT EXISTS max_recuperacoes_regimento integer; UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=4 WHERE ano=2026;',
+    );
+    try {
+      const scope = { transportVersion: 2, year: 2026, classId: 10, mode: 'regular' } as const;
+      const year = await service().execute({
+        ...scope,
+        operation: 'student-detail',
+        period: 'annual',
+        studentId: 3,
+        recovery: true,
+      });
+      if (year.state !== 'ready' || year.operation !== 'student-detail') throw new Error('ready');
+      expect(year.row.calculatedAnnual?.label).toBe('REPROVADO PELO REGIMENTO');
+      for (const offering of year.trajectory) {
+        const breakdown = await service().execute({
+          ...scope,
+          operation: 'cell-detail',
+          period: 1,
+          studentId: 3,
+          offerId: offering.offerId,
+        });
+        if (breakdown.state !== 'ready' || breakdown.operation !== 'cell-detail')
+          throw new Error('ready');
+        // No recovery for whom the regimento failed: the same in the breakdown as in the year.
+        expect(breakdown.terms.map((term) => term.recovery)).toEqual(offering.recovery?.terms);
+        expect(breakdown.terms.map((term) => term.recovery.state)).toEqual([
+          'not-applicable',
+          'not-applicable',
+          'not-applicable',
+        ]);
+      }
+    } finally {
+      await pg.exec('UPDATE gradebook.ano_letivo SET max_recuperacoes_regimento=NULL;');
+    }
   });
   it('shows the quantitative AV1 + AV2 maximum for the parallel exam', async () => {
     await pg.exec(

@@ -283,6 +283,34 @@ describe('recalculation of what depends on the links (#1541)', () => {
     expect((await refresh(result.bytes!, true, true)).outcome).toBe('unchanged');
   });
 
+  it('a name saved wrong is put right even when a later formula repeats the same link saved right', async () => {
+    const updated = (await refresh(RECALC_DESTINO_V1, true)).bytes!;
+    // Turma!G2 repeats the same link as A2 (Bruno), saved right; A2, read first, was saved wrong.
+    const records = readBiff12RecordsV1((await readZipEntryV1(readZipPackageV1(updated), TURMA))!);
+    let row = -1;
+    let link: Uint8Array | undefined;
+    for (const record of records) {
+      const view = new DataView(record.data.buffer, record.data.byteOffset, record.data.byteLength);
+      if (record.type === ROW_HEADER) row = view.getUint32(0, true);
+      else if (
+        record.type >= 0x08 &&
+        record.type <= 0x0b &&
+        row === 1 &&
+        view.getUint32(0, true) === 0
+      ) {
+        const end = 12 + view.getUint32(8, true) * 2;
+        const size = view.getUint32(end + 2, true);
+        link = record.data.slice(end + 6, end + 6 + size);
+      }
+    }
+    const twice = await editFormulaCell(updated, TURMA, 1, 6, savedText('Bruno', link));
+    const wrong = await editFormulaCell(twice, TURMA, 1, 0, savedText('Duda'));
+    const result = await refresh(wrong, true, true);
+    expect(result.outcome).toBe('changed');
+    const after = await valuesOf(result.bytes!);
+    expect([after.get('Turma!A2'), after.get('Turma!G2')]).toEqual(['Bruno', 'Bruno']);
+  });
+
   it('a try without recalculation (after one that did not finish): only the link copy changes', async () => {
     const before = await valuesOf(RECALC_DESTINO_V1);
     const result = await refresh(RECALC_DESTINO_V1, false);

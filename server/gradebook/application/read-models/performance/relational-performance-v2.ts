@@ -259,13 +259,12 @@ async function readStudentsV2(
   );
 }
 
-/** The class's offers (or the one asked for), in subject order. */
+/** The class's offers, in subject order: one component's detail needs them all too, for the
+ * regimento counts the recoveries of every component. */
 async function readOffersV2(db: GradebookPostgresReadPortV1, request: PerformanceDetailRequestV2) {
-  const specificOffer = request.operation === 'cell-detail';
   const offersQuery = parameters();
   const offersYear = offersQuery.param(request.year);
   const offersClass = offersQuery.param(request.classId);
-  const offersFilter = specificOffer ? `AND o.id=${offersQuery.param(request.offerId)}` : '';
   const offersLimit = offersQuery.param(PERFORMANCE_LIMITS_V2.offers + 1);
   return (
     await all(
@@ -274,7 +273,7 @@ async function readOffersV2(db: GradebookPostgresReadPortV1, request: Performanc
     FROM gradebook.oferta o
     JOIN gradebook.disciplina d ON d.id=o.disciplina_id AND d.ano=o.ano
     JOIN gradebook.professor p ON p.id=o.professor_id AND p.ano=o.ano
-    WHERE o.ano=${offersYear} AND o.turma_id=${offersClass} ${offersFilter}
+    WHERE o.ano=${offersYear} AND o.turma_id=${offersClass}
     ORDER BY d.nome COLLATE "C",o.id LIMIT ${offersLimit}`,
       offersQuery.values,
     )
@@ -283,15 +282,15 @@ async function readOffersV2(db: GradebookPostgresReadPortV1, request: Performanc
     .sort(orderOffers);
 }
 
-/** The instrument description column: the detail's own, one chosen offer's, labels within the
- * import limit, or none. */
+/** The instrument description column: every one (one student in full), one chosen offer's, labels
+ * within the import limit, or none. */
 function factsDescriptionV2(
   factsQuery: ReturnType<typeof parameters>,
-  specificOffer: boolean,
+  named: boolean,
   options: PerformanceOptionsV2,
 ) {
   // One SQL expression, chosen by the reading's scope.
-  if (specificOffer /* NOSONAR */) {
+  if (named /* NOSONAR */) {
     return 'i.descricao';
   } else if (options.descriptionOfferId !== undefined) {
     return `CASE WHEN o.id=${factsQuery.param(options.descriptionOfferId)} THEN i.descricao ELSE NULL::text END`;
@@ -310,22 +309,25 @@ async function readGroupedFactsV2(
   assessmentNames: ReturnType<typeof assessmentNamesSchemaV1.parse>,
 ) {
   const specificStudent = request.operation !== 'matrix';
-  const specificOffer = request.operation === 'cell-detail';
   const grouped = new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
   // The V6 label budget is the import limit. Do not truncate a compound description into a
   // participation alias: oversized labels keep their original source and use a generic label.
   const factsQuery = parameters();
-  // One student in full (the Conselho's phones) names its assessments as one cell does.
-  const named =
-    specificOffer || (request.operation === 'student-detail' && request.detail === true);
-  const description = factsDescriptionV2(factsQuery, named, options);
-  // One query for the entire bounded scope. A detail restricts SQL, not just its response.
+  // One student in full (the Conselho's phones) names its assessments as one cell does, and one
+  // cell names its own.
+  const named = request.operation === 'student-detail' && request.detail === true;
+  const description = factsDescriptionV2(
+    factsQuery,
+    named,
+    request.operation === 'cell-detail' ? { descriptionOfferId: request.offerId } : options,
+  );
+  // One query for the entire bounded scope. A detail restricts SQL to its student, not just its
+  // response.
   const factsYear = factsQuery.param(request.year);
   const factsClass = factsQuery.param(request.classId);
   const factsStudent = specificStudent
     ? `AND v.aluno_id=${factsQuery.param(request.studentId)}`
     : '';
-  const factsOffer = specificOffer ? `AND o.id=${factsQuery.param(request.offerId)}` : '';
   const facts = await all(
     db,
     `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
@@ -336,7 +338,7 @@ async function readGroupedFactsV2(
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
     LEFT JOIN gradebook.fechamento f ON f.oferta_id=o.id AND f.aluno_id=v.aluno_id
     WHERE v.ano=${factsYear} AND v.turma_id=${factsClass} AND v.situacao IS DISTINCT FROM 6
-      ${factsStudent} ${factsOffer}
+      ${factsStudent}
     ORDER BY v.aluno_id,o.id,i.trimestre,i.slot`,
     factsQuery.values,
   );
@@ -468,12 +470,13 @@ export async function readRelationalPerformanceV2(
     mode: request.mode,
   };
   const specificStudent = request.operation !== 'matrix';
-  const specificOffer = request.operation === 'cell-detail';
   const students = await readStudentsV2(db, request);
   if (specificStudent && students.length === 0) return fail('not-found');
   if (students.length > PERFORMANCE_LIMITS_V2.students) return fail('scope-too-large');
   const offers = await readOffersV2(db, request);
-  if (specificOffer && offers.length === 0) return fail('not-found');
+  const asked =
+    request.operation === 'cell-detail' ? offers.findIndex(({ id }) => id === request.offerId) : 0;
+  if (asked < 0) return fail('not-found');
   if (
     offers.length > PERFORMANCE_LIMITS_V2.offers ||
     students.length * offers.length > PERFORMANCE_LIMITS_V2.pairs
@@ -519,13 +522,13 @@ export async function readRelationalPerformanceV2(
       : projections;
   };
   if (request.operation === 'cell-detail') {
-    const projection = project(students[0]!)[0]!;
+    const projection = project(students[0]!)[asked]!;
     return {
       ...common,
       ...selected,
       operation: 'cell-detail',
       student: student(students[0]!),
-      offer: offers[0]!,
+      offer: offers[asked]!,
       terms: cellDetailTermsV2(projection),
     };
   }

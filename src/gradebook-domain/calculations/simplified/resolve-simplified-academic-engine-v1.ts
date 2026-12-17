@@ -304,9 +304,12 @@ export function resolveSimplifiedComponentRecoveryV1(
     if (typeof recorded === 'number') assertMilli(recorded, `recovery[${termNumber}]`);
     const applicable = recoveryRequired && term.roundedMilli * 5 < term.termMaximumMilli * 3;
     // The source is what the sheet holds, "R/R" typed in it included: that is only how the
-    // recovery reads, and counts as one still to come.
+    // recovery reads, and counts as one still to come. A recovery still to come that the Conselho
+    // recorded as missed is N/C, blank or "R/R" alike: the Portal, which never sees "R/R", reads it
+    // so too.
+    const toCome = recorded === null || recorded === 'RR';
     const source: SimplifiedRecoveryValueV1 =
-      recorded === null && applicable && input.missingRecovery ? input.missingRecovery : recorded;
+      toCome && applicable && input.missingRecovery ? input.missingRecovery : recorded;
     if (applicable && input.regiment) failsRegiment = true;
     const replacement = recoveryReplacementV1(term, source, applicable);
 
