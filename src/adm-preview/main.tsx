@@ -15,6 +15,7 @@ import {
   previewReconciliationV1,
 } from '../student-portal-admin-preview/preview-fetch-v1';
 import { previewAuditV1 } from './audit-preview-v1';
+import { previewFullscreenV1 } from './fullscreen-preview-v1';
 import { previewOneDriveSyncV1 } from './onedrive-sync-preview-v1';
 import { previewGroupsV1 } from './groups-preview-v1';
 
@@ -292,6 +293,7 @@ class SilentSocket extends EventTarget {
   }
 }
 window.WebSocket = SilentSocket as unknown as typeof WebSocket;
+previewFullscreenV1();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Preview root missing');
