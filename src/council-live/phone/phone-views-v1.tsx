@@ -19,6 +19,7 @@ import type {
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { CoinV1 } from './phone-coin-v1';
 import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
 
 /*
@@ -116,7 +117,7 @@ function TopV1({
 /** Always on the page, so a screen reader hears the notice when it appears. */
 export function OfflineV1({ offline }: { readonly offline: boolean }) {
   return (
-    <output className="ph-offline-region">
+    <output>
       {offline ? (
         <span className="ph-offline">
           <WifiOff size={15} aria-hidden="true" />
@@ -130,9 +131,15 @@ export function OfflineV1({ offline }: { readonly offline: boolean }) {
 /** In the room before the first student: the room drawn, who arrives, who this phone is. */
 export function WaitV1({
   seat,
+  entering,
+  onChair,
   onLeave,
 }: {
   readonly seat: CouncilLiveSeatV1;
+  /** This phone has just come in: its person walks to the chair. */
+  readonly entering: boolean;
+  /** Another chair, pressed on the drawing. */
+  readonly onChair: (chair: number) => void;
   readonly onLeave: () => void;
 }) {
   return (
@@ -143,15 +150,13 @@ export function WaitV1({
         onLeave={onLeave}
       />
       <Card className="ph-lobby__scene">
-        <RoomSceneV1 people={seat.people} year={seat.year} />
+        <RoomSceneV1 people={seat.people} year={seat.year} entering={entering} onChair={onChair} />
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">
-          <span className="ph-lobby__spinner">
-            <Spinner color="accent" />
-          </span>
+          <CoinV1 className="ph-lobby__coin" />
           <Card.Header>
-            <Card.Title>Aguardando o primeiro aluno</Card.Title>
+            <Card.Title>Aguardando o início da reunião</Card.Title>
             <Card.Description>
               A votação aparece aqui quando a coordenação começar.
             </Card.Description>
@@ -350,8 +355,8 @@ function StatV1({
 /**
  * The student as the coordinator's screen shows it: the card on a pile (the student before it and
  * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the
- * absences, the attendance and the disciplinary records, and the marks with the ones below the
- * minimum first. The photo opens big, a component its trimesters, the attendance the year, the
+ * count below the minimum, the attendance and the disciplinary records, and the marks with the ones
+ * below the minimum first. The photo opens big, a component its trimesters, the attendance the year, the
  * records each account. A pile `leaving` (another class came) only moves away.
  */
 export function StudentCardV1({
@@ -428,19 +433,19 @@ export function StudentCardV1({
             </p>
           </div>
         </div>
-        <div className="grid justify-items-start gap-1 px-4 pb-2.5">
+        <div className="grid gap-1 px-4 pb-2.5 text-center">
           <span className="ph-deck__status">
             <status.Icon size={15} aria-hidden="true" />
             {status.text}
           </span>
           {result && outcome ? (
-            <span className="pl-1 text-xs font-medium text-muted">
+            <span className="text-xs font-medium text-muted">
               {result.approve} a {result.reject} · {voters} {voters === 1 ? 'voto' : 'votos'}
             </span>
           ) : null}
         </div>
         <div className="ph-stats mx-4 mb-3">
-          <StatV1 value={card.absences} label="Faltas" />
+          <StatV1 value={below.length} label="Abaixo do mínimo" low={below.length > 0} />
           <StatV1 value={card.presence} label="Frequência" onOpen={hasYear ? onYear : undefined} />
           <StatV1
             value={incidents?.length}
@@ -624,12 +629,15 @@ export function TiebreakV1({ asked }: { readonly asked: boolean }) {
   );
 }
 
-/** A student shown without a vote open for them. */
-export function IdleV1() {
+/** A student shown without a vote open for them: only for information, with why, or not voted on
+ * now. */
+export function IdleV1({ notice }: { readonly notice: string | undefined }) {
   return (
     <Card className="items-center py-4 text-center">
-      <Card.Title className="text-base font-semibold">Sem votação para este aluno</Card.Title>
-      <Card.Description>Aguarde o próximo aluno.</Card.Description>
+      <Card.Title className="text-base font-semibold">
+        {notice ? 'Para conhecimento' : 'Sem votação para este aluno'}
+      </Card.Title>
+      <Card.Description>{notice ?? 'Aguarde o próximo aluno.'}</Card.Description>
     </Card>
   );
 }

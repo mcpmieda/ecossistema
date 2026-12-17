@@ -13,13 +13,18 @@ import type {
 /** What a request gave: the seat, the server's refusal, or no answer at all (no network). */
 export type PhoneResultV1 =
   | { readonly state: 'ready'; readonly seat: CouncilLiveSeatV1 }
-  | { readonly state: CouncilLiveFailureV1 | 'offline' };
+  | {
+      readonly state: CouncilLiveFailureV1 | 'offline';
+      /** With `director-taken`: who is in the room as the director. */
+      readonly director?: string;
+    };
 
 const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
   'invalid-request',
   'not-found',
   'not-authorized',
   'full',
+  'director-taken',
   'ended',
   'unavailable',
 ]);
@@ -53,9 +58,10 @@ function readAnswerV1(data: unknown): PhoneResultV1 {
   const answer = data as LooseV1;
   if (answer?.state === 'ready')
     return isSeatV1(answer.seat) ? { state: 'ready', seat: answer.seat } : { state: 'unavailable' };
-  return typeof answer?.state === 'string' && FAILURES_V1.has(answer.state)
-    ? { state: answer.state as CouncilLiveFailureV1 }
-    : { state: 'unavailable' };
+  if (typeof answer?.state !== 'string' || !FAILURES_V1.has(answer.state))
+    return { state: 'unavailable' };
+  const state = answer.state as CouncilLiveFailureV1;
+  return typeof answer.director === 'string' ? { state, director: answer.director } : { state };
 }
 
 /** A request that hangs (a phone between networks) gives up instead of waiting for minutes: the
@@ -73,6 +79,7 @@ const PATHS_V1 = {
   seat: '/api/council-live/seat',
   join: '/api/council-live/join',
   vote: '/api/council-live/vote',
+  chair: '/api/council-live/chair',
 } as const;
 
 async function request(
@@ -104,6 +111,8 @@ async function request(
 export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
+/** Another chair of the waiting room; refused when someone took it first. */
+export const chairV1 = (chair: number) => request('chair', { chair });
 /** The seat's open line, to vote on; votes wait for their answer by id. */
 let lineSendV1: ((text: string) => boolean) | null = null;
 const answersV1 = new Map<number, (result: PhoneResultV1) => void>();

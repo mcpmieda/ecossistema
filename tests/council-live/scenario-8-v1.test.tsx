@@ -140,7 +140,6 @@ describe('Phone pile', () => {
     photo: null,
     components: [{ subject: 'MATEMATICA', mark: '4,5', below: true }],
     presence: '92,0%',
-    absences: 16,
   });
   const base: CouncilLiveSeatV1 = {
     code: 'ABC234',

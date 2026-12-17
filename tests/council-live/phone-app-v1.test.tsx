@@ -42,7 +42,6 @@ const OPEN: CouncilLiveSeatV1 = {
       { subject: 'HISTORIA', mark: '7,0', below: false },
     ],
     presence: '92,0%',
-    absences: 16,
   },
 };
 
@@ -130,7 +129,7 @@ it('joins with the code of the link once the role is chosen, and remembers the r
   expect(enter).toHaveProperty('disabled', false);
   await user.click(enter);
 
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
   expect(requests.find((request) => request.path === 'join')?.body).toEqual({
     code: 'ABC234',
     name: 'Mariana Souza',
@@ -157,7 +156,7 @@ it('leaves the seat of another room only when entering the one of the link', asy
   expect(requests.some((request) => request.path === 'leave')).toBe(false);
   await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
   expect(requests.map((request) => request.path).filter((path) => path !== 'seat')).toEqual([
     'leave',
     'join',
@@ -182,8 +181,8 @@ it('draws who is in the room, by first name, with this phone as Você', async ()
     }),
   };
   render(<PhoneAppV1 />);
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
-  expect(screen.getByRole('img', { name: '3 pessoas na sala' })).toBeTruthy();
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
+  expect(screen.getByRole('group', { name: '3 pessoas na sala' })).toBeTruthy();
   // A name longer than the tag's room is cut, never reaching the next chair's.
   for (const name of ['Ana', 'Wwww…', 'Você']) expect(screen.getByText(name)).toBeTruthy();
   expect(screen.getByText('Conselho de Classe 2026')).toBeTruthy();
@@ -692,6 +691,6 @@ it('takes the seat the room made when the answer to joining was lost, without a 
   await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
   await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText('Aguardando o primeiro aluno')).toBeTruthy();
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
   expect(requests.filter((request) => request.path === 'join')).toHaveLength(1);
 });

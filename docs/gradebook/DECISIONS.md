@@ -2134,3 +2134,51 @@ chave desligada ao entrar, "para se caso mudar a legislação, só ligar ali".
   com o voto do Centro, como antes.
 
 Sem mudança na forma do contrato `council-live-v1` e sem migration.
+
+## BN-DEC-105 - Conselho ao vivo: painel da votação, alunos em fotos, um diretor por vez e Zerar escola
+
+**Data:** 16/12/2026. **Origem:** pedidos do responsável ao longo do dia, vistos no preview (PR #1736).
+
+**Substitui:** da BN-DEC-104, "com mais de um diretor na sala, vale o primeiro que responder"; da
+BN-DEC-103, os números do cartão do celular (Faltas sai) e "a tela da coordenação não mostra
+ocorrências"; da BN-DEC-052/062, os + e − sempre à vista; da BN-DEC-061, "Zerar turma" só aparecer
+quando há o que zerar; e a fila do Conselho em linhas.
+
+**Decisão.**
+- **Um diretor por vez.** Com um diretor na sala, na espera ou na reunião, quem tenta entrar como
+  diretor vê "Fulano já entrou como diretor na reunião." e só entra quando o primeiro sai ou é tirado. A
+  mesma pessoa volta por outro aparelho quando o primeiro está sem ligação (bateria, por exemplo).
+- **Votação manual só por necessidade.** Com alguém votando pelo celular, os controles de + e − ficam
+  escondidos até o botão **Votação manual** (que vira **Ocultar manual**). Sem ninguém que vote pelo
+  celular, eles ficam sempre à mostra e o botão fica apagado. Votos por celular e à mão continuam
+  valendo juntos. O voto à mão aparece como "Manual" em quem votou, e o − tira o último daquele lado
+  (antes, "Desconhecido" com um × em cada um).
+- **Zerar escola**, ao lado de Zerar turma: apaga votos, decisões, motivos e reuniões de todas as
+  turmas do ano, de uma vez só, depois de digitar **ZERAR ESCOLA**. Outros anos e o aprovado no
+  conselho anterior (Cadastros) não mudam. Os dois botões ficam sempre à vista, apagados quando não há
+  o que zerar. Depois de zerar, os alunos voltam para "A deliberar".
+- **Contagens da escola.** A faixa azul soma todas as turmas: alunos diante do Conselho (os para
+  conhecimento incluídos), elegíveis, a deliberar e decididos. Os números da turma ficam no botão dela e
+  nos títulos da fila. Com alguma turma sem leitura, a soma não é mostrada.
+- **Alunos em fotos.** A fila mostra a foto e o primeiro nome (com a inicial do segundo quando o
+  primeiro se repete na turma): apagada até a decisão, acesa com ✓ ou ✕ depois, e "i" em quem é só para
+  conhecimento. Ao lado da votação, botões de aluno anterior e próximo.
+- **Painel da votação** sob o cartão: abaixo do mínimo, frequência e ocorrências do aluno, com o
+  calendário e os relatos iguais aos do celular; o placar numa peça só, na cor do resultado; e quem
+  votou. Tudo cabe na tela de um notebook: numa tela baixa o conjunto diminui (até 75%) em vez de rolar.
+- **Clicar na nota de um trimestre** abre só aquele trimestre, com a recuperação.
+- **No celular:** "Abaixo do mínimo" no lugar de Faltas; o motivo de quem é para conhecimento, numa
+  frase; "Aguardando o início da reunião" na espera; som do voto 30% mais alto.
+- **Sala de espera desenhada:** cada pessoa entra andando até a cadeira e, enquanto espera, toca numa
+  cadeira livre para trocar de lugar. Todas as telas veem.
+
+**Contratos alterados.**
+- `council-live-v1`: `card.notice` (opcional); `card.absences` sai; resposta `director-taken`; comando
+  `clear-all`; `unknown-drop` leva `choice` no lugar de `n`; `cleared[].classId` aceita nulo; a visão da
+  sala no Centro ganha `cleared`, para as outras telas largarem o que foi zerado; rota
+  `POST /api/council-live/chair`.
+- `council/relational-council-v3`: operação `reset-school`, com a frase de confirmação conferida no
+  servidor.
+
+O Worker do Portal (a sala) é publicado antes do Centro e fora de reunião. Sem migration e sem mudança
+de cálculo.

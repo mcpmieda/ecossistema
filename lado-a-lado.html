@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <title>Preview · Centro e celular</title>
     <!-- Local preview only (npm run dev:admin-preview opens here): the Centro and a teacher's
-         phone side by side, the phone following the room the Centro opened. Never built. -->
+         phone side by side, the phone following the room the Centro opened. Each is drawn smaller
+         when it does not fit: the Centro as on a computer's screen, the phone whole. Never built. -->
     <style>
       html,
       body {
@@ -21,9 +22,14 @@
       }
       .centro {
         flex: 1;
-        border: 0;
+        min-width: 0;
+        overflow: hidden;
         border-radius: 12px;
         background: #fff;
+      }
+      .centro iframe {
+        border: 0;
+        transform-origin: 0 0;
       }
       .side {
         display: flex;
@@ -59,7 +65,9 @@
     </style>
   </head>
   <body>
-    <iframe class="centro" src="/adm-preview.html#/banco-de-notas?area=council" title="Centro"></iframe>
+    <div class="centro" id="centro">
+      <iframe src="/adm-preview.html#/banco-de-notas?area=council" title="Centro"></iframe>
+    </div>
     <div class="side">
       <button class="toggle" id="toggle" type="button"></button>
       <iframe class="phone" id="phone" title="Celular do professor"></iframe>
@@ -67,6 +75,50 @@
     <script>
       const phone = document.getElementById('phone');
       const toggle = document.getElementById('toggle');
+
+      // The Centro as wide as a notebook's screen and the phone at its own size, each drawn smaller
+      // to fit what there is.
+      const NOTEBOOK = 1280;
+      const PHONE = 780;
+      const centro = document.getElementById('centro');
+      new ResizeObserver(() => {
+        const { clientWidth: width, clientHeight: height } = centro;
+        const scale = Math.min(1, width / NOTEBOOK);
+        Object.assign(centro.firstElementChild.style, {
+          width: `${width / scale}px`,
+          height: `${height / scale}px`,
+          transform: `scale(${scale})`,
+        });
+        phone.style.zoom = Math.min(1, (height - 45) / PHONE);
+      }).observe(centro);
+
+      // The pane this opens in asks every page for less motion, whatever the computer says: the two
+      // are shown moving all the same, as the teachers and the projector see them.
+      const asks = (query) => {
+        if (/prefers-reduced-motion:\s*reduce/.test(query)) return 'not all';
+        return query.replace(/\(prefers-reduced-motion:\s*no-preference\)/, '(min-width: 0px)');
+      };
+      const move = (rules) => {
+        for (const rule of rules) {
+          const query = rule.media?.mediaText;
+          if (query && asks(query) !== query) rule.media.mediaText = asks(query);
+          if (rule.cssRules) move(rule.cssRules);
+        }
+      };
+      for (const frame of [centro.firstElementChild, phone])
+        frame.addEventListener('load', () => {
+          const page = frame.contentWindow;
+          const { head, styleSheets } = frame.contentDocument;
+          const match = page.matchMedia.bind(page);
+          page.matchMedia = (query) => match(asks(query));
+          const moving = () => [...styleSheets].forEach((sheet) => move(sheet.cssRules));
+          moving();
+          new MutationObserver(moving).observe(head, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+          });
+        });
 
       // Hide or show the phone; the choice stays for the next time.
       const show = (hidden) => {

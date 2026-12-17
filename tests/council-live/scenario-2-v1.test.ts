@@ -152,6 +152,7 @@ it('clears a student after and before the result, votes again and records the ne
         votes: student.votes ?? { approve: 0, reject: 0 },
         onVote,
         onOpen: async () => true,
+        onCleared: async () => undefined,
       }),
     { initialProps: props() },
   );

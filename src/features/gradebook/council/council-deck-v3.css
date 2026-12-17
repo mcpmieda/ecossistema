@@ -140,7 +140,7 @@
   outline-offset: 4px;
 }
 
-/* A component's name or any of its marks opens its trimesters. */
+/* A component's name or any of its marks opens its year or its trimester. */
 .council-report thead th,
 .council-report td {
   position: relative;

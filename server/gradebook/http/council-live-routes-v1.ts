@@ -11,6 +11,7 @@ import { requestErrorStatusV1 } from '../../http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import {
   COUNCIL_LIVE_ALPHABET_V1,
+  councilLiveChairSchemaV1,
   councilLiveCodeV1,
   councilLiveCommandSchemaV1,
   councilLiveJoinSchemaV1,
@@ -257,7 +258,7 @@ async function joinV1(request: Request, env: RuntimeEnv) {
   return response;
 }
 
-/** A phone's seat, vote or leaving, passed to its room. */
+/** A phone's seat, vote, change of chair or leaving, passed to its room. */
 async function askSeatRoomV1(
   room: ReturnType<typeof roomOfV1>,
   request: Request,
@@ -272,13 +273,16 @@ async function askSeatRoomV1(
   }
   if (action === 'leave' && request.method === 'POST')
     return room.fetch('https://room/leave', post({}, headers));
-  if (action !== 'vote' || request.method !== 'POST') throw new HttpError(404, 'Not found');
-  const vote = councilLiveVoteSchemaV1.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
-  if (!vote.success) throw new HttpError(400, 'Bad request');
-  return room.fetch('https://room/vote', post(vote.data, headers));
+  if ((action !== 'vote' && action !== 'chair') || request.method !== 'POST')
+    throw new HttpError(404, 'Not found');
+  const schema = action === 'vote' ? councilLiveVoteSchemaV1 : councilLiveChairSchemaV1;
+  const body = schema.safeParse(await readBoundedJson(request, PHONE_BYTES_V1));
+  if (!body.success) throw new HttpError(400, 'Bad request');
+  return room.fetch(`https://room/${action}`, post(body.data, headers));
 }
 
-/** A phone: joining with the room's code, then its seat, its vote, leaving and its socket. */
+/** A phone: joining with the room's code, then its seat, its vote, its chair, leaving and its
+ * socket. */
 async function servePhoneV1(request: Request, env: RuntimeEnv, action: string) {
   enforceOfficialOrigin(request, env);
   if (request.method !== 'GET' || action === 'socket') enforceWriteOrigin(request, env);

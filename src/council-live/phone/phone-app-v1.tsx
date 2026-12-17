@@ -15,6 +15,7 @@ import type {
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  chairV1,
   connectSeatV1,
   fetchSeatV1,
   joinV1,
@@ -22,6 +23,7 @@ import {
   voteV1,
   type PhoneResultV1,
 } from './phone-api-v1';
+import { CoinV1 } from './phone-coin-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { CREST_V1 } from './phone-room-v1';
 import { playVoteSoundV1 } from './phone-sound-v1';
@@ -48,7 +50,8 @@ type ViewV1 =
   | { readonly kind: 'loading' }
   /** `code` the room just left; `leaveFirst`, a seat in another room still to leave. */
   | { readonly kind: 'entry'; readonly code?: string; readonly leaveFirst?: boolean }
-  | { readonly kind: 'seat'; readonly seat: CouncilLiveSeatV1 }
+  /** `entering`: right after Entrar, until the room's next view. */
+  | { readonly kind: 'seat'; readonly seat: CouncilLiveSeatV1; readonly entering?: true }
   | { readonly kind: 'ended' };
 
 const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
@@ -56,6 +59,12 @@ const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
   full: 'A sala está cheia',
   ended: 'Esta reunião já terminou',
 };
+/** Why the room did not take this phone in. */
+function joinErrorV1(result: Exclude<PhoneResultV1, { state: 'ready' }>) {
+  if (result.state === 'director-taken')
+    return `${result.director ?? 'Alguém'} já entrou como diretor na reunião.`;
+  return JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.';
+}
 
 /** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
  * kept), so the next meeting has it ready. */
@@ -172,8 +181,10 @@ function trackDecidedV1(
   for (const clear of seat.cleared.filter((item) => item.n > applied))
     for (const item of decided.values())
       if (
-        item.classId === clear.classId &&
-        (clear.studentId === null || item.key === keyOfV1({ ...clear, studentId: clear.studentId }))
+        clear.classId === null ||
+        (item.classId === clear.classId &&
+          (clear.studentId === null ||
+            item.key === keyOfV1({ classId: clear.classId, studentId: clear.studentId })))
       )
         decided.delete(item.key);
   const card = seat.card;
@@ -273,6 +284,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     update();
   }, []);
   const askSeat = useCallback(() => fetchSeatV1(extrasKeyOf(seatRef.current)), []);
+  /** A change of chair is on its way: one at a time. */
+  const sitting = useRef(false);
   if (view.kind === 'seat') {
     named.current = view.seat.me;
     clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
@@ -378,7 +391,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           }
           decidedRoom.current = seat.code;
           target.current = seat;
-          setView({ kind: 'seat', seat });
+          setView({ kind: 'seat', seat, entering: true });
         }}
       />
     );
@@ -391,6 +404,14 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     target.current = null;
     letSleepV1();
     setView({ kind: 'entry', code, leaveFirst: !left });
+  };
+  const sit = async (chair: number) => {
+    if (sitting.current) return;
+    sitting.current = true;
+    const result = await chairV1(chair);
+    sitting.current = false;
+    // Refused (someone sat there first, or the meeting went on): the room as the server has it.
+    apply(result.state === 'invalid-request' ? await askSeat() : result);
   };
   const card = view.seat.card;
   return (
@@ -428,15 +449,22 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           />
         </SeatV1>
       ) : (
-        <WaitV1 seat={view.seat} onLeave={() => void leave()} />
+        <WaitV1
+          seat={view.seat}
+          entering={view.entering ?? false}
+          onChair={(chair) => void sit(chair)}
+          onLeave={() => void leave()}
+        />
       )}
     </>
   );
 }
 
 const WORDS_V1 = { approved: 'Aprovado', rejected: 'Reprovado' } as const;
-/** What a screen reader hears of the vote: the decision, or the tie (never each vote). */
+/** What a screen reader hears of the vote: the decision, the tie (never each vote) or why there is
+ * none. */
 function statusOfV1(seat: CouncilLiveSeatV1) {
+  if (seat.card?.notice) return `Para conhecimento: ${seat.card.notice}`;
   if (seat.tiebreak === 'ask') return 'Empate: escolha o desempate';
   if (seat.tiebreak === 'wait') return 'Empate: aguardando o desempate do diretor';
   if (!seat.result) return '';
@@ -477,12 +505,12 @@ function StudentV1({ deck }: { readonly deck: DeckV1 }) {
   );
 }
 
-/** What the page shows before it knows whether this phone is already in a room: the same as the
- * HTML paints before the script arrives, so nothing jumps. */
+/** What the page shows before it knows whether this phone is already in a room: the crest as the
+ * HTML paints it before the script arrives, so nothing jumps, then turning. */
 function SplashV1() {
   return (
     <main className="ph-splash" aria-busy="true">
-      <img src="/icon-192.png" alt="" className="ph-splash__crest" width="72" height="72" />
+      <CoinV1 front="/icon-192.png" className="ph-splash__crest" />
       <p className="ph-splash__title">Conselho de Classe</p>
     </main>
   );
@@ -538,7 +566,7 @@ function EntryV1({
       return onSeat(result.seat);
     }
     if (result.state === 'not-found' || result.state === 'ended') setAskCode(true);
-    setError(JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.');
+    setError(joinErrorV1(result));
   };
 
   return (
@@ -617,7 +645,10 @@ function EntryV1({
                     className="sr-only"
                     value={each}
                     checked={on}
-                    onChange={() => setRole(each)}
+                    onChange={() => {
+                      setRole(each);
+                      setError(null);
+                    }}
                   />
                   <span className="ph-role__icon" aria-hidden="true">
                     <Icon size={18} />
@@ -737,7 +768,7 @@ function BallotV1({
   if (seat.ballot === 'idle')
     return (
       <footer className="ph-ballot" ref={measureSheetV1}>
-        <IdleV1 />
+        <IdleV1 notice={seat.card?.notice} />
       </footer>
     );
   const given = givenV1(seat);

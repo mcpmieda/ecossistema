@@ -25,6 +25,16 @@ export function useCouncilLiveV1() {
    * opening the Conselho during the meeting never takes the phones. */
   const [leads, setLeads] = useState(false);
   const lead = useCallback(() => setLeads(true), []);
+  /** Someone in the room votes by phone. */
+  const phones = room?.participants.some((person) => person.votes) ?? false;
+  /** The Centro's own votes beside the phones': hidden until asked for, or left open when the first
+   * phone arrives in the middle of a count. With no phone they are the only way to vote. */
+  const [manual, setManual] = useState({ phones, open: false });
+  if (manual.phones !== phones)
+    setManual({
+      phones,
+      open: phones && room?.tally.revealed === false && room.tally.unknown.length > 0,
+    });
   const code = room?.code ?? null;
   const codeRef = useRef(code);
   codeRef.current = code;
@@ -106,13 +116,30 @@ export function useCouncilLiveV1() {
     },
     [run, lead],
   );
+  /** The school's room, looked for again by a screen that has none (opened before the meeting):
+   * null when there is none, undefined when it did not answer. */
+  const find = useCallback(async () => {
+    const result = await commandLiveV1({ operation: 'mine' });
+    if (result.state !== 'ready' && result.state !== 'not-found' && result.state !== 'ended') {
+      setFailure(result.state);
+      return undefined;
+    }
+    const found = take(result);
+    // For the command that follows, before React has drawn the room.
+    codeRef.current = found?.code ?? null;
+    return found;
+  }, [take]);
   return {
     room,
+    find,
     failure,
     busy,
     connected,
     showingCode,
     setShowingCode,
+    phones,
+    manual: !phones || manual.open,
+    toggleManual: () => setManual((current) => ({ ...current, open: !current.open })),
     leads,
     lead,
     // The school's room still open is given again instead of a second one, whoever opens it; a new

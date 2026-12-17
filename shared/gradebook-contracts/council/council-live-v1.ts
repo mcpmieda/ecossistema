@@ -120,6 +120,8 @@ export const councilLiveCardSchemaV1 = z
     number: z.number().int().min(1).max(32767).nullable(),
     /** The year's result in words, as the Conselho shows it. */
     situation: label(120),
+    /** Why the student is shown only for information; absent for one the Conselho votes on. */
+    notice: label(160).optional(),
     /** A small photo (data:image/jpeg;base64,…), or none. */
     photo: z
       .string()
@@ -145,7 +147,6 @@ export const councilLiveCardSchemaV1 = z
       .max(COUNCIL_LIVE_LIMITS_V1.components),
     /** The year's attendance as the Ficha prints it ("92,0%"), or none. */
     presence: z.string().max(12).nullable(),
-    absences: z.number().int().min(0).max(100_000).nullable(),
     /** The year day by day, when the Centro could read it. */
     attendance: attendance.nullable().optional(),
     /** The student's disciplinary records, newest first (none: an empty list); null when the Centro
@@ -182,8 +183,7 @@ const participant = z
   })
   .strict();
 export type CouncilLiveParticipantV1 = z.infer<typeof participant>;
-/** A vote given on the Centro for someone without a phone ("Desconhecido"): `n` names it, so the
- * coordinator can take that one away. */
+/** A vote given on the Centro for someone without a phone ("Manual"); `n` tells them apart. */
 const unknownVote = z.object({ n: id, choice: councilLiveChoiceV1 }).strict();
 /** The counts on the student shown as they go: the phones', the Centro's and the director's
  * tie-break added up; `unknown` is each of the Centro's votes, `tiebreak` the director's while it
@@ -197,6 +197,16 @@ const tally = votes.extend({
    * cleared. */
   revealed: z.boolean(),
 });
+
+/** Votes cleared: a student's, a class's when `studentId` is null, or every class's when `classId` is
+ * too. `n` grows with each. */
+const clearing = z
+  .object({
+    n: z.number().int().min(1),
+    classId: id.nullable(),
+    studentId: id.nullable(),
+  })
+  .strict();
 
 /** The coordinator's view of the room. */
 const revision = z.number().int().min(0);
@@ -212,6 +222,8 @@ export const councilLiveRoomSchemaV1 = z
     card: councilLiveCardSchemaV1.nullable(),
     ballot,
     tally,
+    /** The last clearing, for the other screens of the Centro to let go of what it took away. */
+    cleared: clearing.nullable(),
   })
   .strict();
 export type CouncilLiveRoomV1 = z.infer<typeof councilLiveRoomSchemaV1>;
@@ -260,13 +272,8 @@ export const councilLiveSeatSchemaV1 = z
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
     /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
-    /** The latest clearings of votes (a student's, or a class's when `studentId` is null): `n`
-     * grows with each, and the phone drops the results it saw of them. */
-    cleared: z
-      .array(
-        z.object({ n: z.number().int().min(1), classId: id, studentId: id.nullable() }).strict(),
-      )
-      .max(20),
+    /** The latest clearings: the phone drops the results it saw of them. */
+    cleared: z.array(clearing).max(20),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
@@ -309,7 +316,7 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       code: councilLiveCodeV1,
       classId: id,
       studentId: id,
-      n: id,
+      choice: councilLiveChoiceV1,
     })
     .strict(),
   /** The result of the student shown, on every screen: the vote closes until it is cleared. */
@@ -323,6 +330,8 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       studentId: id.optional(),
     })
     .strict(),
+  /** The same for every class. */
+  z.object({ operation: z.literal('clear-all'), code: councilLiveCodeV1 }).strict(),
   z.object({ operation: z.literal('remove'), code: councilLiveCodeV1, participantId }).strict(),
   /** The coordinator says who votes, over the profile chosen on the phone. */
   z
@@ -341,6 +350,8 @@ export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;
 export const councilLiveJoinSchemaV1 = z
   .object({ code: councilLiveCodeV1, name: councilLiveNameV1, role: councilLiveRoleV1 })
   .strict();
+/** Another chair of the waiting room, taken from the phone. */
+export const councilLiveChairSchemaV1 = z.object({ chair: chair.unwrap() }).strict();
 export const councilLiveVoteSchemaV1 = z
   .object({
     classId: id,
@@ -351,5 +362,12 @@ export const councilLiveVoteSchemaV1 = z
   })
   .strict();
 
+/** `director-taken`: a director is in the room already; the answer brings that person's name. */
 export type CouncilLiveFailureV1 =
-  'invalid-request' | 'not-found' | 'not-authorized' | 'full' | 'ended' | 'unavailable';
+  | 'invalid-request'
+  | 'not-found'
+  | 'not-authorized'
+  | 'full'
+  | 'director-taken'
+  | 'ended'
+  | 'unavailable';

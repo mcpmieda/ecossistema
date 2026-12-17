@@ -324,8 +324,8 @@ describe('Zerar turma no meio da votação', () => {
 
     // Student 2, before the result: phones vote, then Zerar turma again.
     await press(
-      [...host.querySelectorAll<HTMLButtonElement>('.council-queue-card')].find((item) =>
-        item.textContent?.includes('ALUNA SINTETICA DOIS'),
+      [...host.querySelectorAll<HTMLButtonElement>('.council-queue__student')].find((item) =>
+        item.getAttribute('aria-label')?.startsWith('ALUNA SINTETICA DOIS'),
       ),
     );
     await until(async () => (await roomNow()).card?.studentId === 2);
@@ -343,8 +343,8 @@ describe('Zerar turma no meio da votação', () => {
     expect(await bia.vote(2, 'approve')).toBe(200);
     // Student 1 shown again comes back open and empty (the room forgot it with its class).
     await press(
-      [...host.querySelectorAll<HTMLButtonElement>('.council-queue-card')].find((item) =>
-        item.textContent?.includes('ALUNO SINTETICO UM'),
+      [...host.querySelectorAll<HTMLButtonElement>('.council-queue__student')].find((item) =>
+        item.getAttribute('aria-label')?.startsWith('ALUNO SINTETICO UM'),
       ),
     );
     await until(async () => (await roomNow()).card?.studentId === 1);
@@ -372,7 +372,6 @@ describe('Zerar turma no meio da votação', () => {
       photo: null,
       components: [{ subject: 'MATEMATICA', mark: '4,5', below: true }],
       presence: '92,0%',
-      absences: 16,
     });
     const base: CouncilLiveSeatV1 = {
       code: 'ABC234',

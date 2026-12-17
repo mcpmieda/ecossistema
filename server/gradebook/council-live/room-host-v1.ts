@@ -2,14 +2,17 @@ import { z } from 'zod';
 import { councilLiveExtrasKeyV1 as extrasKeyV1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import {
   councilLiveCardSchemaV1,
+  councilLiveChairSchemaV1,
   councilLiveCodeV1,
   councilLiveCommandSchemaV1,
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  chairV1,
   clearV1,
   createRoomV1,
+  directorV1,
   endV1,
   dropUnknownVoteV1,
   joinRoomV1,
@@ -80,6 +83,7 @@ const FAILURE_STATUS_V1: Record<RoomFailureV1, number> = {
   'invalid-request': 409,
   'not-found': 404,
   full: 409,
+  'director-taken': 409,
   ended: 410,
 };
 const failed = (failure: RoomFailureV1) => json({ state: failure }, FAILURE_STATUS_V1[failure]);
@@ -166,13 +170,18 @@ export class CouncilRoomHostV1 {
       return json({ state: 'ready', seat: has ? withoutExtrasV1(view) : view });
     }
     if (path === '/leave') return this.apply(removeSeatV1(room, seat.id), () => json({}));
+    // The phone that votes, or moves, has the student's extras already.
+    const ready = (next: RoomV1) =>
+      json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) });
     if (path === '/vote') {
       const body = councilLiveVoteSchemaV1.safeParse(input);
       if (!body.success) return failed('invalid-request');
-      // The phone that votes has the student's extras already.
-      return this.apply(voteV1(room, seat.id, body.data), (next) =>
-        json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) }),
-      );
+      return this.apply(voteV1(room, seat.id, body.data), ready);
+    }
+    if (path === '/chair') {
+      const body = councilLiveChairSchemaV1.safeParse(input);
+      if (!body.success) return failed('invalid-request');
+      return this.apply(chairV1(room, seat.id, body.data.chair), ready);
     }
     return failed('not-found');
   }
@@ -241,11 +250,13 @@ export class CouncilRoomHostV1 {
       case 'unknown':
         return this.apply(unknownVoteV1(room, command, command.choice), ready);
       case 'unknown-drop':
-        return this.apply(dropUnknownVoteV1(room, command, command.n), ready);
+        return this.apply(dropUnknownVoteV1(room, command, command.choice), ready);
       case 'reveal':
         return this.apply(revealV1(room), ready);
       case 'clear':
         return this.apply(clearV1(room, command.classId, command.studentId), ready);
+      case 'clear-all':
+        return this.apply(clearV1(room), ready);
       case 'remove':
         return this.apply(removeSeatV1(room, command.participantId), ready);
       case 'voter':
@@ -262,7 +273,9 @@ export class CouncilRoomHostV1 {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
-    const change = joinRoomV1(room, parsed.data, ids);
+    const change = joinRoomV1(room, parsed.data, ids, this.online(room));
+    if (change === 'director-taken')
+      return json({ state: change, director: directorV1(room)?.name }, FAILURE_STATUS_V1[change]);
     // Present before the room is sent to the coordinator.
     if (typeof change !== 'string') this.heard.set(change.seats.at(-1)!.id, Date.now());
     return this.apply(change, (next) => {

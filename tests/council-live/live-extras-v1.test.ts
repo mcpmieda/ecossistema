@@ -136,7 +136,6 @@ const card: CouncilLiveCardV1 = {
     },
   ],
   presence: '88,0%',
-  absences: 21,
   attendance: { first: '2026-02-02', days: 'oosaj-.' },
   incidents: [{ kind: 'Suspensão', date: '2026-08-12', days: 3, text: 'Relato sintético.' }],
 };
@@ -286,7 +285,7 @@ describe('the card the Centro sends to the phones', () => {
     const of = (incidents: CouncilLiveCardV1['incidents']) =>
       liveCardV1({
         ...base,
-        record: { number: 4, presence: null, absences: null, attendance: null, incidents },
+        record: { number: 4, presence: null, attendance: null, incidents },
       });
     const one = { kind: 'Advertência', date: '2026-03-10', days: null, text: 'Relato sintético.' };
     expect(of([one]).incidents).toEqual([one]);

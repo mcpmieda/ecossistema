@@ -72,7 +72,10 @@ async function serveRelationalCouncilV3(
       session.oid,
     ).execute(parsed.data);
     // Votes and reasons change what the Portal and the other screens show; opening does not.
-    if (response.state === 'ready' && ['vote', 'reason', 'reset'].includes(response.operation))
+    if (
+      response.state === 'ready' &&
+      ['vote', 'reason', 'reset', 'reset-school'].includes(response.operation)
+    )
       afterCommit?.(session);
     return noStoreJsonV1(response, councilStatusV3(response.state));
   } catch {

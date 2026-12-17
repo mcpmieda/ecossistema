@@ -27,7 +27,7 @@ import {
   type CouncilComponentV3,
 } from '../council-marks-v3';
 
-export type LiveResultV1 =
+type LiveResultV1 =
   | { readonly state: 'ready'; readonly room: CouncilLiveRoomV1 }
   | { readonly state: CouncilLiveFailureV1 };
 
@@ -107,7 +107,7 @@ export function qrPathV1(link: string): { size: number; path: string } {
  * records. */
 export type LiveRecordV1 = Pick<
   CouncilLiveCardV1,
-  'number' | 'presence' | 'absences' | 'attendance' | 'incidents'
+  'number' | 'presence' | 'attendance' | 'incidents'
 >;
 const PERCENT_V1 = new Intl.NumberFormat('pt-BR', {
   style: 'percent',
@@ -148,7 +148,6 @@ export async function readClassRecordsV1(
         {
           number: student.number,
           presence,
-          absences: frequency?.absences ?? null,
           attendance: frequency?.days ?? null,
           incidents: incidents && incidentsOfV1(incidents.get(student.id) ?? []),
         },
@@ -264,6 +263,7 @@ export function liveCardV1(input: {
   readonly classId: number;
   readonly classLabel: string;
   readonly situation: string;
+  readonly notice?: string;
   readonly record: LiveRecordV1 | undefined;
   readonly photo: string | null;
   readonly detail?: ReadonlyMap<number, TermDetailsV1>;
@@ -277,6 +277,7 @@ export function liveCardV1(input: {
     name: student.name.slice(0, 200),
     number: input.record?.number ?? null,
     situation: input.situation.slice(0, 120),
+    notice: input.notice,
     photo: input.photo,
     components: student.components.slice(0, COUNCIL_LIVE_LIMITS_V1.components).map((component) => ({
       subject: component.subject.slice(0, 80),
@@ -286,7 +287,6 @@ export function liveCardV1(input: {
       terms: termsOfV1(component, input.detail?.get(component.offerId)),
     })),
     presence: input.record?.presence ?? null,
-    absences: input.record?.absences ?? null,
     attendance: input.record?.attendance ?? null,
     incidents: input.record?.incidents ?? null,
   };

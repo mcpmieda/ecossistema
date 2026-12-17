@@ -38,13 +38,13 @@ import {
  * lays it out, and where each student stands (its situation and outcome) for the queue as well.
  */
 
-/** What the Conselho decided, in the words of the card and of the queue. */
+/** What the Conselho decided, in the words of the card. */
 const SITUATION_V3 = {
   1: ['Aprovado pelo Conselho', 'success'],
   2: ['Reprovado pelo Conselho', 'danger'],
   3: ['Reprovado por falta', 'danger'],
 } as const;
-/** What the card and the queue say of a student out of the ordinary: the one shown only for
+/** What the card says of a student out of the ordinary: the one shown only for
  * information (N/C in the sheet, the regimento, the year's limit or the previous Council) and the
  * one voted on with a recovery still to be recorded. `reason`, when there is one, goes in small
  * words under the seal of the year's end. */
@@ -53,32 +53,27 @@ const NOTICE_V3 = {
     situation: 'Reprovado por não comparecimento',
     tone: 'danger',
     reason: null,
-    queue: 'Reprovado por não comparecimento',
   },
   'failed-repeat': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: 'Pelo regimento',
-    queue: 'Reprovado pelo regimento',
   },
   'recovery-pending': {
     situation: 'Recuperação pendente',
     tone: 'warning',
     reason: null,
-    queue: 'Recuperação ainda não lançada',
   },
   // Its reason is always the count against the limit (situationV3).
   'above-limit': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: null,
-    queue: 'Reprovado após recuperação',
   },
   'previous-council': {
     situation: 'Reprovado',
     tone: 'danger',
     reason: 'Por causa do conselho anterior',
-    queue: 'Reprovado por causa do conselho anterior',
   },
 } as const;
 const noticeV3 = (student: RelationalCouncilStudentV3) =>
@@ -88,10 +83,10 @@ const noticeV3 = (student: RelationalCouncilStudentV3) =>
 const TERM_LABELS_V3 = ['1º tri.', '2º tri.', '3º tri.'] as const;
 const TERM_NAMES_V3 = ['1º trimestre', '2º trimestre', '3º trimestre'] as const;
 
-/** A mark's cell opens its component: a shortcut for the mouse; the keyboard opens it from the
- * component's name. */
-function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
-  return onOpen ? (
+/** A mark's cell opens its trimester, or the component's year from the final mark: a shortcut for
+ * the mouse; the keyboard opens the year from the component's name. */
+function OpenCellV3({ onOpen }: { readonly onOpen: () => void }) {
+  return (
     <button
       type="button"
       className="council-report__open"
@@ -99,7 +94,7 @@ function OpenCellV3({ onOpen }: { readonly onOpen: (() => void) | undefined }) {
       aria-hidden="true"
       onClick={onOpen}
     />
-  ) : null;
+  );
 }
 
 /** One mark of the report card, on its own background: at or above the minimum, or below it; a dot
@@ -111,7 +106,7 @@ function ReportCellV3({
 }: {
   readonly grade: CouncilGradeV3;
   readonly failed: true | undefined;
-  readonly onOpen: (() => void) | undefined;
+  readonly onOpen: () => void;
 }) {
   // A recovery the student owes and the sheet has not brought yet: a mark of its own, no number.
   if (grade.state === 'recovery-pending')
@@ -143,21 +138,24 @@ function ReportCellV3({
   );
 }
 
+/** What a press on the report card opens: a component's year, or one of its trimesters (0 to 2). */
+type OpenedV3 = { readonly offerId: number; readonly term: number | undefined };
+
 /** The student's year as the school's report card lays it out: a column for each component, a
  * row for each term's mark and REC, and the year's total. The column of a component the student
- * did not pass, or whose recovery is still to come, is tinted. A component's name or any of its
- * marks opens its trimesters. */
+ * did not pass, or whose recovery is still to come, is tinted. A component's name or its final
+ * mark opens its year; a mark or REC of a trimester, that trimester alone. */
 function StudentReportV3({
   student,
   onOpen,
 }: {
   readonly student: RelationalCouncilStudentV3;
-  readonly onOpen?: (offerId: number) => void;
+  readonly onOpen: (opened: OpenedV3) => void;
 }) {
   const failed = (component: CouncilComponentV3) =>
     FAILED_RESULTS_V3.has(component.result) || undefined;
-  const open = (component: CouncilComponentV3) =>
-    onOpen ? () => onOpen(component.offerId) : undefined;
+  const open = (component: CouncilComponentV3, term?: number) => () =>
+    onOpen({ offerId: component.offerId, term });
   return (
     <div className="council-report__scroll">
       <table className="council-report" aria-label={`Notas do ano de ${student.name}`}>
@@ -180,14 +178,12 @@ function StudentReportV3({
                       : ' (não aprovado)'}
                   </span>
                 ) : null}
-                {onOpen ? (
-                  <button
-                    type="button"
-                    className="council-report__open"
-                    aria-label={`Avaliações de ${component.subject}`}
-                    onClick={() => onOpen(component.offerId)}
-                  />
-                ) : null}
+                <button
+                  type="button"
+                  className="council-report__open"
+                  aria-label={`Avaliações de ${component.subject}`}
+                  onClick={open(component)}
+                />
               </th>
             ))}
           </tr>
@@ -204,7 +200,7 @@ function StudentReportV3({
                   key={component.offerId}
                   grade={component.terms[term]!}
                   failed={failed(component)}
-                  onOpen={open(component)}
+                  onOpen={open(component, term)}
                 />
               ))}
             </tr>
@@ -215,7 +211,7 @@ function StudentReportV3({
                   key={component.offerId}
                   grade={component.termRecoveries[term]!}
                   failed={failed(component)}
-                  onOpen={open(component)}
+                  onOpen={open(component, term)}
                 />
               ))}
             </tr>
@@ -248,18 +244,42 @@ export function queueKindV3(student: RelationalCouncilStudentV3) {
   return student.decision ? 'decided' : 'pending';
 }
 
-/** The year's end of a student, its tone, why (under the seal) and what the queue says of it:
- * not approved until the Conselho says otherwise. */
+const PARTICLES_V3 = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
+
+/** What each student of the class is called under its photo: the first name; for two of the same,
+ * with the initial of the next one ("Ana C."), or all of it when the initials are the same too. */
+export function queueNamesV3(students: readonly { readonly id: number; readonly name: string }[]) {
+  const called = students.map((student) => {
+    const [first = '', next] = student.name
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .split(/\s+/u)
+      .filter((word) => !PARTICLES_V3.has(word))
+      .map((word) => word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1));
+    const ways = next ? [first, `${first} ${next.charAt(0)}.`, `${first} ${next}`] : [first];
+    return { id: student.id, ways };
+  });
+  return new Map(
+    called.map(({ id, ways }) => {
+      const alone = ways.findIndex(
+        (way, n) => !called.some((other) => other.id !== id && other.ways[n] === way),
+      );
+      return [id, ways.at(alone) ?? ''];
+    }),
+  );
+}
+
+/** The year's end of a student, its tone and why (under the seal): not approved until the Conselho
+ * says otherwise. */
 export function situationV3(student: RelationalCouncilStudentV3): {
   readonly situation: string;
   readonly tone: 'success' | 'danger' | 'warning';
   readonly reason: string | null;
-  readonly queue: string | null;
 } {
   const code = student.decision?.code;
   if ((code === 1 || code === 2 || code === 3) && queueKindV3(student) === 'decided') {
     const [situation, tone] = SITUATION_V3[code];
-    return { situation, tone, reason: null, queue: null };
+    return { situation, tone, reason: null };
   }
   const notice = noticeV3(student);
   const { regiment, aboveLimit, previousCouncil } = student.eligibility;
@@ -276,17 +296,31 @@ export function situationV3(student: RelationalCouncilStudentV3): {
     return {
       ...notice,
       reason: 'Aprovado no conselho anterior',
-      queue: 'Aprovado no conselho anterior',
     };
-  return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null, queue: null };
+  return notice ?? { situation: 'Reprovado', tone: 'danger', reason: null };
+}
+
+/** Why a student is shown only for information, in a sentence for the phones; none for one the
+ * Conselho votes on. */
+export function noticeSentenceV3(student: RelationalCouncilStudentV3): string | undefined {
+  const { code, regiment, aboveLimit, failedComponentCount: lost } = student.eligibility;
+  if (code === 'failed-no-show') return 'O aluno não compareceu à recuperação e foi reprovado.';
+  // Reaching the regimento's limit already fails; the limit of components is failed past it.
+  if (regiment)
+    return `Aluno com ${regiment.count} recuperações, sendo que ${regiment.limit} já reprovam pelo regimento.`;
+  if (aboveLimit)
+    return `Aluno com ${aboveLimit.count} disciplinas abaixo do mínimo, sendo que o limite é ${aboveLimit.limit}.`;
+  if (code === 'previous-council')
+    return `Aprovado no conselho anterior, o aluno perdeu ${lost} ${lost === 1 ? 'disciplina' : 'disciplinas'} e foi reprovado.`;
+  return undefined;
 }
 
 type OutcomeV3 = 'approved' | 'rejected';
 /** What the room shows of the student on top: its result once shown, `none` while it is not. */
 export type LiveOutcomeV3 = OutcomeV3 | 'none';
 
-/** What the Conselho recorded, for the colour of the card and of its line in the queue: green when
- * approved, red when rejected; none while nothing is recorded. */
+/** What the Conselho recorded, for the colour of the card and the mark of the photo in the queue:
+ * green when approved, red when rejected; none while nothing is recorded. */
 export function outcomeV3(student: RelationalCouncilStudentV3): OutcomeV3 | undefined {
   const code = student.decision?.code;
   if (code === undefined) return undefined;
@@ -418,16 +452,19 @@ function TermDetailV3({
   );
 }
 
-/** A component of the student's year in full: each trimester with its assessments. The marks
- * are the card's; the assessments come with the same reading the phones get. */
+/** A component of the student's year in full, each trimester with its assessments, or only the
+ * trimester asked for (`only`). The marks are the card's; the assessments come with the same
+ * reading the phones get. */
 function ComponentDetailV3({
   student,
   component,
+  only,
   detail,
   onClose,
 }: {
   readonly student: RelationalCouncilStudentV3;
   readonly component: CouncilComponentV3;
+  readonly only: number | undefined;
   readonly detail: StudentDetailV3 | null | undefined;
   readonly onClose: () => void;
 }) {
@@ -444,28 +481,36 @@ function ComponentDetailV3({
           <Modal.Header className="pr-12">
             <Modal.Heading>{component.subject}</Modal.Heading>
             <p className="m-0 text-sm text-muted">
-              {student.name} · Nota final{' '}
-              <b
-                className={`tabular-nums ${total.level === 'below' ? 'text-danger' : 'text-foreground'}`}
-              >
-                {reportMarkV3(total) || '—'}
-              </b>
+              {student.name}
+              {only === undefined ? (
+                <>
+                  {' '}
+                  · Nota final{' '}
+                  <b
+                    className={`tabular-nums ${total.level === 'below' ? 'text-danger' : 'text-foreground'}`}
+                  >
+                    {reportMarkV3(total) || '—'}
+                  </b>
+                </>
+              ) : null}
             </p>
           </Modal.Header>
           <Modal.Body className="grid gap-3">
             {state === 'failed' ? (
               <p className="m-0 text-sm text-danger">Não foi possível carregar as avaliações.</p>
             ) : null}
-            {TERM_NAMES_V3.map((name, index) => (
-              <TermDetailV3
-                key={name}
-                name={name}
-                grade={component.terms[index]!}
-                recovery={component.termRecoveries[index]!}
-                term={terms?.find((term) => term.term === index + 1)}
-                state={state}
-              />
-            ))}
+            {TERM_NAMES_V3.map((name, index) =>
+              only === undefined || only === index ? (
+                <TermDetailV3
+                  key={name}
+                  name={name}
+                  grade={component.terms[index]!}
+                  recovery={component.termRecoveries[index]!}
+                  term={terms?.find((term) => term.term === index + 1)}
+                  state={state}
+                />
+              ) : null,
+            )}
           </Modal.Body>
         </Modal.Dialog>
       </Modal.Container>
@@ -553,9 +598,9 @@ function StudentCardV3({
     photoSubject.success ? photoSubject.data : undefined,
   );
   const [zoom, setZoom] = useState(false);
-  const [opened, setOpened] = useState<number | null>(null);
+  const [opened, setOpened] = useState<OpenedV3 | null>(null);
   const detail = useStudentDetailV3(year, classId, student, opened !== null);
-  const component = student.components.find((each) => each.offerId === opened);
+  const component = student.components.find((each) => each.offerId === opened?.offerId);
   return (
     <>
       <header className="council-card__header">
@@ -605,6 +650,7 @@ function StudentCardV3({
         <ComponentDetailV3
           student={student}
           component={component}
+          only={opened?.term}
           detail={detail}
           onClose={() => setOpened(null)}
         />
@@ -798,13 +844,7 @@ function SkeletonPileV3({ motion }: Readonly<{ motion: MotionV3 }>) {
       </td>
     ));
   return (
-    <div
-      className="card-pile council-pile"
-      data-motion={motion}
-      data-skeleton
-      aria-hidden="true"
-      inert
-    >
+    <div className="card-pile council-pile" data-motion={motion} aria-hidden="true" inert>
       <div className="council-deck__slot" style={{ '--i': 0 } as CardStyleV3}>
         <div className="council-card">
           <header className="council-card__header">

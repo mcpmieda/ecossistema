@@ -50,7 +50,7 @@ vi.mock(
         new Map(
           [1, 2, 3, 4, 5, 6, 7, 8].map((id) => [
             id,
-            { number: id, presence: null, absences: null, attendance: null },
+            { number: id, presence: null, attendance: null },
           ]),
         ),
     ),
@@ -211,6 +211,7 @@ async function screen() {
         votes: { approve: 0, reject: 0 },
         onVote: async () => 'done' as RecordedV1,
         onOpen: async () => true,
+        onCleared: async () => undefined,
       }),
     { initialProps: props() },
   );

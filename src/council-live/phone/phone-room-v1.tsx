@@ -7,7 +7,8 @@ import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
 /*
  * The waiting room drawn: the coordinator at the desk with the notebook and the projector, the
  * Conselho's screen on the whiteboard and everyone in the room on the chairs, each with a first
- * name over the head. Whoever arrives comes in through the door and walks to a chair. Plain SVG
+ * name over the head. Whoever arrives comes in through the door and walks to a chair, and walks to
+ * another when they press it on their phone. Plain SVG
  * and CSS (no images but the school's seal); the slow decorations change in steps, so a phone
  * repaints little, and everything stays still for whoever asks the system for less motion. The
  * Centro shows the same room on its full screen while people join.
@@ -66,7 +67,10 @@ const PANTS_V1 = ['#334155', '#3b4a6b', '#4b3b2b', '#1f2937'];
 /** Short hair only, so no figure reads as a man or a woman. */
 const STYLES_V1 = ['short', 'curly', 'buzz', 'swept', 'wavy'] as const;
 const DOOR_V1 = { x: 36, y: 142, s: 0.8 };
+/** From the door to a chair. */
 const WALK_MS_V1 = 2800;
+/** From one chair to another: longer the further it is, up to this. */
+const MOVE_MS_V1 = 2400;
 /** A new arrival leaves the door this long after the one before. */
 const GAP_MS_V1 = 450;
 /** More than this many waiting at the door sit down at once instead of parading in. */
@@ -126,30 +130,27 @@ function TorsoV1({ look }: { readonly look: number }) {
 
 /** A person's drawn figure from the shoulders up, the same one the room draws for them: beside
  * their name in a list, or as their picture on their phone. */
-export function PersonFaceV1({
-  look,
-  className,
-}: {
-  readonly look: number;
-  readonly className?: string;
-}) {
+export function PersonFaceV1({ look }: { readonly look: number }) {
   return (
-    <svg viewBox="-16 -14 32 34" className={className} aria-hidden="true">
+    <svg viewBox="-16 -14 32 34" aria-hidden="true">
       <TorsoV1 look={look} />
       <HeadV1 look={look} />
     </svg>
   );
 }
 
-function ChairV1({ empty }: { readonly empty?: boolean }) {
+/** A chair from behind, empty or with someone on it: the legs, the seat, and the back on its two
+ * posts. */
+function ChairV1() {
   return (
-    <g className={empty ? 'ph-room__chair ph-room__chair--empty' : 'ph-room__chair'}>
-      <rect x="-12" y="27" width="3" height="7" rx="1" />
-      <rect x="9" y="27" width="3" height="7" rx="1" />
-      <rect x="-15" y="13" width="30" height="15" rx="5" />
-      {empty ? null : (
-        <rect x="-12" y="15.5" width="24" height="2" rx="1" className="ph-room__chair-shine" />
-      )}
+    <g className="ph-room__chair">
+      <path
+        d="M-11 28 L-13 37 M11 28 L13 37 M-9 20 V28 M9 20 V28"
+        className="ph-room__chair-frame"
+      />
+      <rect x="-14" y="26" width="28" height="4.5" rx="2.2" />
+      <rect x="-14" y="13.5" width="28" height="9.5" rx="3.8" />
+      <rect x="-10.5" y="15.3" width="21" height="1.8" rx="1" className="ph-room__chair-shine" />
     </g>
   );
 }
@@ -179,7 +180,7 @@ function TagV1({
 }: {
   readonly name: string;
   readonly room: number;
-  readonly me?: boolean;
+  readonly me: boolean;
 }) {
   const name = me ? full : shortV1(full, room);
   // "Você" is bigger and bolder.
@@ -226,27 +227,42 @@ function SeatedV1({
   );
 }
 
-/** From the door, down and across to the chair, the name going along. */
+/** How long a walk takes. */
+function walkMsV1(from: number | null, to: number) {
+  if (from === null) return WALK_MS_V1;
+  const [a, b] = [seatOf(from), seatOf(to)];
+  return Math.min(MOVE_MS_V1, 700 + Math.hypot(a.x - b.x, a.y - b.y) * 9);
+}
+
+/** From the door, or from another chair (`from`), across to the chair, the name going along. */
 function WalkerV1({
+  from,
   slot,
   look,
   name,
+  me,
 }: {
+  readonly from: number | null;
   readonly slot: number;
   readonly look: number;
   readonly name: string;
+  readonly me: boolean;
 }) {
   const seat = seatOf(slot);
   const { pants, shirt } = lookOf(look);
+  const start = from === null ? DOOR_V1 : seatOf(from);
   const style = {
-    '--x0': `${DOOR_V1.x}px`,
-    '--y0': `${DOOR_V1.y}px`,
-    '--s0': DOOR_V1.s,
+    '--x0': `${start.x}px`,
+    '--y0': `${start.y}px`,
+    // Out of the door, or up from the chair to the way behind its row.
+    '--ya': `${from === null ? start.y + 14 : start.y - 18 * start.s}px`,
+    '--s0': start.s,
+    '--o0': from === null ? 0 : 1,
     '--yb': `${seat.y - 18 * seat.s}px`,
     '--x1': `${seat.x}px`,
     '--y1': `${seat.y}px`,
     '--s1': seat.s,
-    animationDuration: `${WALK_MS_V1}ms`,
+    animationDuration: `${walkMsV1(from, slot)}ms`,
   } as CSSProperties;
   return (
     <g className="ph-room__walker" style={style}>
@@ -271,7 +287,7 @@ function WalkerV1({
         <rect x="13" y="10" width="5" height="13" rx="2.5" fill={shirt} className="ph-room__leg" />
         <HeadV1 look={look} />
       </g>
-      <TagV1 name={name} room={seat.room} />
+      <TagV1 name={me ? 'Você' : name} room={seat.room} me={me} />
     </g>
   );
 }
@@ -540,113 +556,147 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
   );
 }
 
-/** Each person on the chair the room gave them, the same on every screen; who was not on it in the
- * view before just came (`fresh`), and who has no chair waits outside (`outside`). */
-function chairsV1(before: ReadonlyMap<string, number>, people: readonly PersonV1[]) {
+/** Each person on the chair the room gave them, the same on every screen, by who they are (no two in
+ * a room have one figure); who has no chair waits outside. */
+function chairsV1(people: readonly PersonV1[]) {
   const chairs = new Map<string, number>();
-  const names = new Map<number, string>();
-  const looks = new Map<number, number>();
-  const fresh: number[] = [];
-  let mine: number | null = null;
-  let outside = 0;
+  const seated = new Map<number, { readonly key: string; readonly person: PersonV1 }>();
   for (const person of people) {
-    const slot = person.chair;
-    if (slot === null) {
-      outside += 1;
-      continue;
-    }
-    const key = `${slot}:${person.role}:${person.name}:${person.look}`;
-    chairs.set(key, slot);
-    names.set(slot, person.name);
-    looks.set(slot, person.look);
-    if (person.me) mine = slot;
-    if (!before.has(key)) fresh.push(slot);
+    if (person.chair === null) continue;
+    const key = `${person.role}:${person.look}:${person.name}`;
+    chairs.set(key, person.chair);
+    seated.set(person.chair, { key, person });
   }
-  return { chairs, names, looks, fresh, mine, outside };
+  const mine = [...seated.values()].find(({ person }) => person.me)?.key ?? null;
+  return { chairs, seated, mine, outside: people.length - chairs.size };
 }
 
-/** Whose chair this is, among the people the room drew last. */
-const keyOfChairV1 = (chairs: ReadonlyMap<string, number> | null, slot: number) =>
-  [...(chairs ?? new Map<string, number>())].find(([, chair]) => chair === slot)?.[0];
-/** A walk or sparkle in place of the chair's last one; and one taken off by its ticket. */
+/** A walk going on: whose, from which chair (null: the door) and to which. */
+type WalkV1 = {
+  readonly id: number;
+  readonly key: string;
+  readonly from: number | null;
+  readonly to: number;
+};
+/** A walk or sparkle in place of the person's last one; and one taken off by its ticket. */
 const withV1 =
-  <T extends { readonly slot: number }>(item: T) =>
-  (current: readonly T[]) => [...current.filter((each) => each.slot !== item.slot), item];
+  <T extends { readonly key: string }>(item: T) =>
+  (current: readonly T[]) => [...current.filter((each) => each.key !== item.key), item];
 const withoutV1 =
   (id: number) =>
   <T extends { readonly id: number }>(current: readonly T[]) =>
     current.filter((each) => each.id !== id);
 
+/** A free chair, to press, called by its row and place. */
+function FreeChairV1({ slot, onPress }: { readonly slot: number; readonly onPress: () => void }) {
+  const { row } = seatOf(slot);
+  const place = slot - SEATS_V1.findIndex((seat) => seat.row === row) + 1;
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={`Sentar na fileira ${row + 1}, cadeira ${place}`}
+      className="ph-room__free"
+      onClick={onPress}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onPress();
+      }}
+    >
+      {/* Bigger than the chair, for a finger. */}
+      <rect x="-20" y="-2" width="40" height="44" className="ph-room__free-area" />
+      <ChairV1 />
+    </g>
+  );
+}
+
 /**
- * The room as the seat sees it. Each person keeps a chair while there (the same name and role
- * keep it across updates); who appears after the first view walks in from the door, one after
- * the other, and the name that arrived goes to `onArrival`.
+ * The room as the seat sees it. Who appears after the first view walks in from the door, one after
+ * the other, and the name that arrived goes to `onArrival`; who changed chairs walks from the one to
+ * the other. On the phone of who just came in (`entering`), that person walks in too, with everyone
+ * else seated. With `onChair` (a phone), a free chair is pressed to go to it, once its person is
+ * seated.
  */
 function RoomV1({
   people,
   year,
+  entering,
   onArrival,
+  onChair,
 }: {
   readonly people: readonly PersonV1[];
   readonly year: number | null;
+  readonly entering: boolean;
   readonly onArrival: (name: string) => void;
+  readonly onChair: ((chair: number) => void) | undefined;
 }) {
+  const { chairs, seated, mine, outside } = chairsV1(people);
+  /** The chairs of the view before, the first one seating everyone but who is entering. */
   const committed = useRef<ReadonlyMap<string, number> | null>(null);
-  const { chairs, names, looks, fresh, mine, outside } = chairsV1(
-    committed.current ?? new Map(),
-    people,
+  const before = committed.current;
+  const fresh = before
+    ? [...chairs.keys()].filter((key) => !before.has(key))
+    : [mine].filter((key) => key !== null && entering);
+  const moved = [...chairs].filter(([key, slot]) => before?.has(key) && before.get(key) !== slot);
+  /** What this view brings, as text: the effect below runs once for it. */
+  const news = JSON.stringify({
+    fresh,
+    moved: moved.map(([key]) => [key, before?.get(key)]),
+  });
+  const queue = useRef<string[]>([]);
+  // Many at once (the start of a meeting, a reconnection) sit down without the parade.
+  const parade = (keys: readonly unknown[]) =>
+    keys.length > 0 && queue.current.length + keys.length <= QUEUE_V1;
+  // Who will walk stays off the chair from this very drawing, not one later: else they flash seated
+  // before they set out.
+  const coming = new Set<string | null>(
+    stillV1() ? [] : [...(parade(fresh) ? fresh : []), ...moved.map(([key]) => key)],
   );
-  // The first view seats everyone; only who comes after walks in.
-  const arrivedKey = committed.current ? fresh.join(',') : '';
-  const queue = useRef<number[]>([]);
-  // Who will walk in stays off the chair from this very drawing, not one later: else they flash
-  // seated before the door opens.
-  const parade = (slots: readonly number[]) =>
-    slots.length > 0 && !stillV1() && queue.current.length + slots.length <= QUEUE_V1;
-  const coming = new Set(arrivedKey && parade(fresh) ? fresh : []);
-  const named = useRef(names);
-  const arrival = useRef(onArrival);
-  /** Each walk and sparkle by its own ticket, so a chair taken again never ends the new one. */
+  const latest = useRef({ seated, onArrival });
+  /** Each walk and sparkle by its own ticket, so a newer one is never ended by the one before. */
   const ticket = useRef(0);
-  const [walking, setWalking] = useState<readonly { id: number; slot: number; key: string }[]>([]);
-  const [waiting, setWaiting] = useState<ReadonlySet<number>>(new Set());
-  const [sparkles, setSparkles] = useState<readonly { id: number; slot: number }[]>([]);
+  const [walking, setWalking] = useState<readonly WalkV1[]>([]);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  const [sparkles, setSparkles] = useState<readonly { id: number; key: string }[]>([]);
   const [door, setDoor] = useState(0);
 
   useEffect(() => {
     committed.current = chairs;
-    named.current = names;
-    arrival.current = onArrival;
+    latest.current = { seated, onArrival };
   });
 
   // The door lets one in at a time while someone waits at it, and rests when nobody does.
   const runner = useRef({
     tick: null as ReturnType<typeof setInterval> | null,
     timers: new Set<ReturnType<typeof setTimeout>>(),
+    /** Who is on the way to a chair, by the ticket of the walk. */
+    walkers: new Map<string, number>(),
   });
   useEffect(() => {
     const own = runner.current;
     return () => {
       if (own.tick) clearInterval(own.tick);
+      own.tick = null;
       own.timers.forEach(clearTimeout);
+      own.timers.clear();
+      own.walkers.clear();
+      queue.current = [];
     };
   }, []);
 
   useEffect(() => {
-    if (!arrivedKey) return;
-    const slots = arrivedKey.split(',').map(Number);
+    const { fresh: arrived, moved: changed } = JSON.parse(news) as {
+      fresh: string[];
+      moved: [string, number][];
+    };
+    const nameOf = (key: string) => key.slice(key.indexOf(':', key.indexOf(':') + 1) + 1);
     // Without motion, who arrives alone is still said.
     if (stillV1()) {
-      const name = slots.length === 1 ? named.current.get(slots[0]!) : undefined;
-      if (name) arrival.current(name);
+      if (arrived.length === 1) latest.current.onArrival(nameOf(arrived[0]!));
       return;
     }
-    // Many at once (the start of a meeting, a reconnection) sit down without the parade.
-    if (!parade(slots)) return;
-    queue.current.push(...slots.filter((slot) => !queue.current.includes(slot)));
-    setWaiting((current) => new Set([...current, ...slots]));
     const own = runner.current;
-    if (own.tick) return;
     const later = (ms: number, run: () => void) => {
       const timer = setTimeout(() => {
         own.timers.delete(timer);
@@ -654,81 +704,109 @@ function RoomV1({
       }, ms);
       own.timers.add(timer);
     };
-    // Each walks in when let through and sits when the walk ends.
+    // The walk is the person's, to the chair they have as they set out: one who left meanwhile
+    // neither sits nor sparkles, and one who chose another chair on the way goes on to it.
+    const walk = (key: string, from: number | null) => {
+      const to = committed.current?.get(key);
+      if (to === undefined || to === from) return;
+      const id = ++ticket.current;
+      own.walkers.set(key, id);
+      setWalking(withV1<WalkV1>({ id, key, from, to }));
+      later(walkMsV1(from, to), () => {
+        // Out and in again meanwhile: the walk is the one from the door.
+        if (own.walkers.get(key) !== id) return;
+        own.walkers.delete(key);
+        setWalking(withoutV1(id));
+        const now = committed.current?.get(key);
+        if (now === undefined) return;
+        if (now !== to) return walk(key, to);
+        setSparkles(withV1({ id, key }));
+        later(1300, () => setSparkles(withoutV1(id)));
+      });
+    };
+    // Who is at the door or on the way already goes to the new chair from there.
+    for (const [key, from] of changed)
+      if (!own.walkers.has(key) && !queue.current.includes(key)) walk(key, from);
+    if (!parade(arrived)) return;
+    queue.current.push(...arrived.filter((key) => !queue.current.includes(key)));
+    setWaiting((current) => new Set([...current, ...arrived]));
+    if (own.tick) return;
     const letIn = () => {
-      const slot = queue.current.shift();
-      if (slot === undefined) {
+      const key = queue.current.shift();
+      if (key === undefined) {
         if (own.tick) clearInterval(own.tick);
         own.tick = null;
         return;
       }
-      setWaiting((current) => new Set([...current].filter((item) => item !== slot)));
-      const name = named.current.get(slot);
-      if (!name) return;
-      const id = ++ticket.current;
-      // The walk is this person's: one who left meanwhile neither sits nor sparkles.
-      const key = keyOfChairV1(committed.current, slot);
-      if (key === undefined) return;
-      setWalking(withV1({ id, slot, key }));
+      setWaiting((current) => new Set([...current].filter((item) => item !== key)));
+      if (!committed.current?.has(key)) return;
+      walk(key, null);
       setDoor((count) => count + 1);
-      arrival.current(name);
-      later(WALK_MS_V1, () => {
-        setWalking(withoutV1(id));
-        if (committed.current?.get(key) !== slot) return;
-        setSparkles(withV1({ id, slot }));
-        later(1300, () => setSparkles(withoutV1(id)));
-      });
+      latest.current.onArrival(nameOf(key));
     };
     letIn();
     own.tick = setInterval(letIn, GAP_MS_V1);
-  }, [arrivedKey]);
+  }, [news]);
 
+  /** On the chair: there, and not on the way to it. */
+  const sits = (key: string) =>
+    !waiting.has(key) && !coming.has(key) && !walking.some((walk) => walk.key === key);
+  const press = onChair && mine !== null && !sits(mine) ? undefined : onChair;
   return (
-    <svg
+    // With chairs to press it is no longer one picture: a group, which a drawing has no element for.
+    <svg // NOSONAR
       viewBox="0 0 360 440"
       preserveAspectRatio="xMidYMax meet"
       className="ph-room"
-      role="img"
+      role={onChair ? 'group' : 'img'}
       aria-label={`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} na sala`}
     >
       <SceneryV1 year={year} door={door} />
       {ROWS_V1.map((line, row) => (
         <g key={line.y}>
           {walking
-            .filter(({ slot, key }) => seatOf(slot).row === row && chairs.get(key) === slot)
-            .map(({ id, slot }) => (
-              <WalkerV1
-                key={`w${id}`}
-                slot={slot}
-                look={looks.get(slot)!}
-                name={names.get(slot)!}
-              />
-            ))}
+            .filter(({ key, to }) => seatOf(to).row === row && chairs.has(key))
+            .map(({ id, key, from, to }) => {
+              const { person } = seated.get(chairs.get(key)!)!;
+              return (
+                <WalkerV1
+                  key={`w${id}`}
+                  from={from}
+                  slot={to}
+                  look={person.look}
+                  name={person.name}
+                  me={key === mine}
+                />
+              );
+            })}
           {SEATS_V1.map((seat, slot) => {
             if (seat.row !== row) return null;
-            const name = names.get(slot);
-            const walks = walking.some(
-              (item) => item.slot === slot && chairs.get(item.key) === slot,
-            );
-            if (name && !walks && !waiting.has(slot) && !coming.has(slot))
+            const on = seated.get(slot);
+            if (on && sits(on.key))
               return (
                 <SeatedV1
                   key={seat.id}
                   slot={slot}
-                  look={looks.get(slot)!}
-                  name={name}
-                  sat={sparkles.some((item) => item.slot === slot)}
-                  me={slot === mine}
+                  look={on.person.look}
+                  name={on.person.name}
+                  sat={sparkles.some((item) => item.key === on.key)}
+                  me={on.key === mine}
                 />
               );
             return (
               <g key={seat.id} transform={`translate(${seat.x} ${seat.y}) scale(${seat.s})`}>
-                <ChairV1 empty />
+                {press && !on ? (
+                  <FreeChairV1 slot={slot} onPress={() => press(slot)} />
+                ) : (
+                  <ChairV1 />
+                )}
               </g>
             );
           })}
           {sparkles
-            .filter(({ slot }) => seatOf(slot).row === row && names.has(slot))
+            .filter(({ key }) => chairs.has(key) && sits(key))
+            .map(({ id, key }) => ({ id, slot: chairs.get(key)! }))
+            .filter(({ slot }) => seatOf(slot).row === row)
             .map(({ id, slot }) => (
               <SparkleV1 key={`s${id}`} slot={slot} />
             ))}
@@ -744,14 +822,19 @@ function RoomV1({
   );
 }
 
-/** The room, and who just came in said over it; it fills the box it is put in. */
+/** The room, and who just came in said over it; it fills the box it is put in. `entering`: the
+ * person of this phone has just come in. `onChair`: a free chair pressed. */
 export function RoomSceneV1({
   people,
   year,
+  entering = false,
+  onChair,
   className,
 }: {
   readonly people: readonly PersonV1[];
   readonly year: number | null;
+  readonly entering?: boolean;
+  readonly onChair?: (chair: number) => void;
   readonly className?: string;
 }) {
   const [arrival, setArrival] = useState<{ readonly name: string; readonly n: number } | null>(
@@ -762,6 +845,8 @@ export function RoomSceneV1({
       <RoomV1
         people={people}
         year={year}
+        entering={entering}
+        onChair={onChair}
         onArrival={(name) => setArrival((current) => ({ name, n: (current?.n ?? 0) + 1 }))}
       />
       <output className="ph-scene__arrival">

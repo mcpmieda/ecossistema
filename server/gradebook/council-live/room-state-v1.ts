@@ -73,7 +73,7 @@ export type RoomV1 = {
 };
 type ClearedV1 = {
   readonly n: number;
-  readonly classId: number;
+  readonly classId: number | null;
   readonly studentId: number | null;
 };
 /** Clearings remembered for the phones: more than any phone misses while reconnecting. */
@@ -81,7 +81,7 @@ const CLEARED_KEPT_V1 = 20;
 const NO_BALLOT_V1: BallotV1 = { choices: {}, tiebreak: null, unknown: [] };
 const unknownOfV1 = (votes: BallotV1) => votes.unknown ?? [];
 const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
-export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'ended';
+export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'director-taken' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
 
 export function createRoomV1(
@@ -112,6 +112,8 @@ const personV1 = (seat: { readonly name: string; readonly role: CouncilLiveRoleV
 const votesV1 = (seat: SeatV1) => seat.votes ?? seat.role === 'teacher';
 /** The tie-break is the director's, voting or not. */
 const breaksTieV1 = (seat: SeatV1) => seat.role === 'director';
+/** The room's director: one at a time. */
+export const directorV1 = (room: RoomV1) => room.seats.find(breaksTieV1);
 const lookOfV1 = (room: RoomV1, seat: SeatV1) => seat.look ?? room.seats.indexOf(seat);
 /** The first figure nobody in the room has. */
 function freeLookV1(room: RoomV1): number {
@@ -180,16 +182,25 @@ function countsV1(room: RoomV1) {
 
 /** A new seat; the same person who left (same name and role) gets their seat id back, and with it
  * their votes. The coordinator's choice of whether that person votes goes with them: the one kept
- * when they left, or the one of their phone still in the room. */
+ * when they left, or the one of their phone still in the room. A second director waits for the
+ * first to leave (or to be taken out), whatever the name. */
 export function joinRoomV1(
   room: RoomV1,
   person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
   ids: { readonly id: string; readonly secret: string },
+  online: ReadonlySet<string>,
 ): ChangeV1 {
   if (room.phase === 'ended') return 'ended';
-  if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
   const name = person.name.replace(/\s+/gu, ' ');
   const key = personV1({ name, role: person.role });
+  const director = person.role === 'director' ? directorV1(room) : undefined;
+  if (director) {
+    if (online.has(director.id) || personV1(director) !== key) return 'director-taken';
+    // The same director again, the first phone gone (no battery, an answer lost): the seat left
+    // behind gives way, and its votes come back as with anyone who leaves and enters again.
+    return joinRoomV1(removeSeatV1(room, director.id), person, ids, online);
+  }
+  if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
   const { [key]: back, ...departed } = room.departed;
   const { [key]: left, ...chosen } = room.chosen ?? {};
   const votes =
@@ -208,6 +219,20 @@ export function joinRoomV1(
     seats: [...room.seats, votes === undefined ? seat : { ...seat, votes }],
     departed,
     chosen,
+  };
+}
+
+/** A person takes another chair, a free one, while the room waits for its first student (the phones
+ * show no chairs after it). Who has none, the chairs having been all taken, takes one the same
+ * way. */
+export function chairV1(room: RoomV1, id: string, chair: number): ChangeV1 {
+  if (room.phase === 'ended') return 'ended';
+  if (!room.seats.some((seat) => seat.id === id)) return 'not-found';
+  const taken = room.seats.some((seat) => seat.id !== id && seat.chair === chair);
+  if (room.card || taken) return 'invalid-request';
+  return {
+    ...room,
+    seats: room.seats.map((seat) => (seat.id === id ? { ...seat, chair } : seat)),
   };
 }
 
@@ -379,7 +404,7 @@ function withUnknownV1(
   return { ...room, votes: settledV1({ ...votes, unknown }) };
 }
 
-/** A vote of the Centro ("Desconhecido"): each is its own, so a quick second tap is a second vote. */
+/** A vote of the Centro ("Manual"): each is its own, so a quick second tap is a second vote. */
 export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
   return withUnknownV1(room, at, (unknown) => {
     if (unknown.length >= 99) return null;
@@ -388,9 +413,12 @@ export function unknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV
   });
 }
 
-/** One of the Centro's votes taken away; one already gone is no failure. */
-export function dropUnknownVoteV1(room: RoomV1, at: AtV1, n: number): ChangeV1 {
-  return withUnknownV1(room, at, (unknown) => unknown.filter((vote) => vote.n !== n));
+/** The last of the Centro's votes for one side taken away; none left to take is no failure. */
+export function dropUnknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveChoiceV1): ChangeV1 {
+  return withUnknownV1(room, at, (unknown) => {
+    const last = Math.max(...unknown.map((vote) => (vote.choice === choice ? vote.n : 0)));
+    return unknown.filter((vote) => vote.n !== last);
+  });
 }
 
 /** The result of the student shown, on every screen at once, with the votes that count then; there
@@ -402,20 +430,25 @@ export function revealV1(room: RoomV1): ChangeV1 {
   return { ...room, votes: { ...votes, revealed: true } };
 }
 
-/** The Conselho clears a student's votes, or a whole class's: the room forgets them first. */
-export function clearV1(room: RoomV1, classId: number, studentId?: number): RoomV1 {
-  const kept = Object.fromEntries(
-    Object.entries(room.kept).filter(([key]) =>
-      studentId === undefined ? !key.startsWith(`${classId}:`) : key !== keyV1(classId, studentId),
-    ),
-  );
-  const onCard =
-    room.card?.classId === classId &&
-    (studentId === undefined || room.card.studentId === studentId);
+/** The Conselho clears a student's votes, a whole class's or, with no class, every one's: the room
+ * forgets them first. */
+export function clearV1(room: RoomV1, classId?: number, studentId?: number): RoomV1 {
+  const clears = (key: string) => {
+    if (classId === undefined) return true;
+    return studentId === undefined
+      ? key.startsWith(`${classId}:`)
+      : key === keyV1(classId, studentId);
+  };
+  const kept = Object.fromEntries(Object.entries(room.kept).filter(([key]) => !clears(key)));
+  const onCard = room.card !== null && clears(keyV1(room.card.classId, room.card.studentId));
   const before = room.cleared ?? [];
   const cleared = [
     ...before.slice(-(CLEARED_KEPT_V1 - 1)),
-    { n: (before.at(-1)?.n ?? 0) + 1, classId, studentId: studentId ?? null },
+    {
+      n: (before.at(-1)?.n ?? 0) + 1,
+      classId: classId ?? null,
+      studentId: studentId ?? null,
+    },
   ];
   return onCard ? { ...room, kept, cleared, votes: NO_BALLOT_V1 } : { ...room, kept, cleared };
 }
@@ -513,6 +546,7 @@ export function roomViewV1(room: RoomV1, online: ReadonlySet<string>): CouncilLi
       tiebreak: counts.tiebreak,
       revealed: counts.revealed,
     },
+    cleared: room.cleared?.at(-1) ?? null,
   };
 }
 

@@ -1,6 +1,6 @@
 /* The named groups of the page are fieldsets, without the browser's frame; `:where` keeps this
    below each group's own rules. */
-fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote__counter) {
+fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-live-score__side) {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -54,17 +54,13 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   color: var(--muted);
 }
 
-/* One thin strip: the class's counts. */
+/* One thin strip, on a light tint: the school's counts. */
 .council-summary {
   display: flex;
   min-height: 3.25rem;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: var(--surface);
+  padding: 0.5rem var(--council-side-inset);
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
   font-size: 0.875rem;
 }
 
@@ -120,18 +116,20 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   letter-spacing: -0.03em;
 }
 
-/* In place of a number while another class is read: as tall as the number, two digits wide. */
-.council-kpi__skeleton {
-  width: 1.35rem;
-  height: 1.1rem;
-  flex: none;
-  border-radius: var(--radius-sm);
-}
-
 /* The page measures its own width, which the side menu changes, for the queue to go beside
    the student or above it. */
 .council-page {
   container-type: inline-size;
+  /* The height in sight under the section tabs (and a gap), and the site's foot line after the
+     page. shortcut: measure them if the tabs or the foot change. */
+  --council-room: calc(100dvh - 3.75rem);
+  --council-foot: 4.85rem;
+}
+
+/* In full screen the page itself is the screen, but its edges. */
+.council-page:fullscreen {
+  --council-room: calc(100dvh - 2.5rem);
+  --council-foot: 0rem;
 }
 
 /* The classes, the counts with the queue, and the student, in this order on a narrow page. */
@@ -148,8 +146,31 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   gap: 1rem;
 }
 
-/* The right column: the class's counts and its meeting, then the queue. */
-/* One card: the counts and the meeting at the top, on a light tint, then the queue. */
+/* The data on screen is not the latest (the connection dropped): said in a corner, over the page
+   and always in sight, taking no room of its own (the margin takes back its gap). */
+.council-stale {
+  position: sticky;
+  z-index: 5;
+  bottom: 0.5rem;
+  height: 0;
+  margin-top: -1rem;
+}
+
+.council-stale > p {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: min(17rem, 100%);
+  padding: 0.55rem 0.8rem;
+  pointer-events: none;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: 0 12px 30px -18px var(--foreground);
+}
+
+/* The right column, one card: the classes, the school's counts on a light tint, the meeting and the
+   queue. */
 .council-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -157,74 +178,85 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
   background: var(--surface);
-  /* Every row of the card starts and ends at the same edges: the classes, the counts, the meeting,
-     the phones and the queue. */
+  /* Every row of the card starts and ends at the same edges: the classes, the counts, the meeting
+     and the queue. */
   --council-side-inset: 0.65rem;
 }
 
-.council-side > .council-summary {
-  padding-inline: var(--council-side-inset);
-  border: 0;
-  border-radius: 0;
-  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
-}
-
-.council-side .council-board {
-  gap: 0;
-}
-
-.council-side .council-board__column {
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.council-side .council-board__column + .council-board__column {
-  border-top: 1px solid var(--separator);
-}
-
-/* The queue, one group under the other: who is still to be discussed, who already has a
-   decision and who is there only for the Conselho to take notice of. */
+/* The queue, one group under the other: who is there only for the Conselho to take notice of, who is
+   still to be discussed and who already has a decision. */
 .council-board {
   display: grid;
-  gap: 0.75rem;
 }
 
 .council-board__column {
   min-width: 0;
   padding: 0.65rem;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-3xl);
-  background: color-mix(in oklab, var(--surface-secondary) 64%, transparent);
 }
 
+/* The line between two groups goes through the middle of the second one's title. */
+.council-side .council-board__column + .council-board__column {
+  padding-top: 0;
+  border-top: 1px solid var(--separator);
+}
+
+.council-board__column + .council-board__column > header {
+  margin-top: -0.9rem;
+}
+
+/* The group's title in a chip raised over the line: its mark, as the photos have theirs, and how
+   many it has. */
 .council-board__column > header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  width: max-content;
+  height: 1.8rem;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
-  padding: 0 0.35rem;
-  font-size: 0.76rem;
+  gap: 0.45rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent),
+    0 6px 14px -8px color-mix(in oklab, var(--foreground) 35%, transparent);
+  font-size: 0.74rem;
+  letter-spacing: -0.005em;
 }
 
-.council-board__column > header > span:last-child {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.council-board__column > header > svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background: var(--council-kind);
+  color: #fff;
 }
 
-.council-board__cards {
+.council-board__column > header > span {
   display: grid;
-  max-height: 24rem;
-  gap: 0.5rem;
-  overflow-y: auto;
-  padding: 0.2rem;
-  scrollbar-width: thin;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  place-items: center;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--council-kind) 16%, var(--surface));
+  color: color-mix(in oklab, var(--council-kind) 55%, var(--foreground));
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.council-board__students {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem 0.2rem;
+  padding: 0.65rem 0 1.2rem;
 }
 
 .council-board__empty {
   display: flex;
-  min-height: 5rem;
+  min-height: 3rem;
+  grid-column: 1 / -1;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
@@ -232,67 +264,108 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   font-size: 0.75rem;
 }
 
-.council-queue-card {
+/* A student of the queue: the photo in a circle and the first name. Grey while nothing is decided,
+   in colour once it is, with the mark of the decision at its corner; who is there only for the
+   Conselho to take notice of is always in colour. The one on screen has a ring. */
+.council-queue__student {
+  --council-mark: var(--muted);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  width: 100%;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-2xl);
-  background: var(--surface);
-  color: inherit;
-  box-shadow: 0 8px 22px -22px var(--foreground);
+  min-width: 0;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
   cursor: pointer;
-  text-align: left;
-  transition:
-    border-color 160ms var(--platform-ease),
-    background-color 300ms ease-out,
-    box-shadow 160ms var(--platform-ease),
-    transform 160ms var(--platform-ease);
+  font-size: 0.68rem;
+  line-height: 1.15;
 }
 
-.council-queue-card:hover {
-  border-color: var(--separator);
-  transform: translateY(-1px);
+.council-queue__student[data-mark] {
+  color: var(--foreground);
 }
 
-.council-queue-card[data-selected='true'] {
-  border-color: color-mix(in oklab, var(--accent) 42%, var(--separator));
-  background: color-mix(in oklab, var(--accent) 7%, var(--surface));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 10%, transparent);
+.council-queue__student[data-mark='approved'] {
+  --council-mark: var(--success);
 }
 
-.council-queue-card:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.council-queue__student[data-mark='rejected'] {
+  --council-mark: var(--danger);
 }
 
-/* The student's photo opens the line (a coloured circle while there is none). */
-.council-queue-card__photo {
-  width: 1.9rem;
-  height: 1.9rem;
-  flex: none;
-}
-
-/* A line while another class is read: the name and its detail as bars of their lines' height,
-   still under the pointer. */
-.council-queue-card[aria-hidden] {
+.council-queue__student[aria-hidden] {
   pointer-events: none;
 }
 
-.council-queue-card__skeleton {
-  width: 70%;
-  height: 0.75rem;
-  margin-block: 0.25rem;
-  border-radius: var(--radius-sm);
+.council-queue__student:focus-visible {
+  outline: none;
 }
 
-.council-queue-card__detail.council-queue-card__skeleton {
-  width: 45%;
+.council-queue__photo {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 160ms var(--platform-ease);
+}
+
+.council-queue__photo > .pa-student-avatar {
+  width: 100%;
+  height: 100%;
+  transition:
+    filter 300ms ease-out,
+    opacity 300ms ease-out;
+}
+
+.council-queue__student:not([data-mark]) > .council-queue__photo > .pa-student-avatar {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.council-queue__student:hover:not([data-mark]) > .council-queue__photo > .pa-student-avatar {
+  opacity: 0.75;
+}
+
+.council-queue__student[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.council-queue__student[aria-pressed='true'] > .council-queue__photo {
+  outline-color: var(--accent);
+}
+
+.council-queue__student:focus-visible > .council-queue__photo {
+  outline-color: var(--focus);
+}
+
+.council-queue__photo > svg {
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0.18rem;
+  border: 1.5px solid var(--surface);
+  border-radius: 999px;
+  background: var(--council-mark);
+  color: #fff;
+}
+
+/* On two lines when the initial that tells two of the same name apart would not fit. */
+.council-queue__name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.council-queue__skeleton {
+  width: 2.2rem;
   height: 0.6rem;
-  margin-block: 0.2rem;
+  margin-block: 0.09rem;
+  border-radius: var(--radius-sm);
 }
 
 .council-board__skeleton {
@@ -301,13 +374,14 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   border-radius: var(--radius-sm);
 }
 
-/* The stage: the card of the student, with the dots of the queue under it, straight on the page. */
+/* The stage: the card of the student, the vote under it and the dots of the queue, straight on the
+   page. */
 .council-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 1rem;
-  /* No room above: the card starts level with the column at the right. */
-  padding: 0 0.75rem 1.1rem;
+  padding: 0 0.75rem;
   /* The piles coming in and leaving sideways stay inside the student's column: no sideways
      scroll of the page, nothing over the column at the right. Up and down nothing is cut. */
   overflow-x: clip;
@@ -435,12 +509,15 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
     0 0 0 5px color-mix(in oklab, var(--council-tone) 55%, transparent);
 }
 
-/* What the Conselho recorded, on the card and on its line in the queue: green when approved, red
-   when rejected. On the card the colour breathes, slowly, while it stays; when a vote brings it,
-   it comes in strong, with a ring that opens and fades. A card shown already decided does not
-   play the coming in, so going from one student to another stays calm. */
-/* A deep green or red, strong at the left and fading clearly to the right. */
-.council-card:is([data-outcome='approved'], [data-outcome-was='approved']) {
+/* What the Conselho recorded, on the card and on the score of the vote under it: green when
+   approved, red when rejected. The colour breathes, slowly, while it stays; when a vote brings it
+   to the card, it comes in strong, with a ring that opens and fades. A card shown already decided
+   does not play the coming in, so going from one student to another stays calm. A deep green or red,
+   strong at the left and fading clearly to the right. */
+:is(.council-card, .council-live-score):is(
+  [data-outcome='approved'],
+  [data-outcome-was='approved']
+) {
   --council-outcome: color-mix(in oklab, var(--success) 78%, black);
   --council-outcome-rest: 30%;
   --council-outcome-rest-end: 6%;
@@ -448,7 +525,10 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   --council-outcome-peak-end: 9%;
 }
 
-.council-card:is([data-outcome='rejected'], [data-outcome-was='rejected']) {
+:is(.council-card, .council-live-score):is(
+  [data-outcome='rejected'],
+  [data-outcome-was='rejected']
+) {
   --council-outcome: color-mix(in oklab, var(--danger) 80%, black);
   --council-outcome-rest: 24%;
   --council-outcome-rest-end: 4%;
@@ -462,7 +542,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent);
 }
 
-.council-card[data-outcome] {
+:is(.council-card, .council-live-score)[data-outcome] {
   --council-card-bg: color-mix(
     in oklab,
     var(--council-outcome) var(--council-outcome-rest),
@@ -531,124 +611,49 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   }
 }
 
-.council-queue-card[data-outcome='approved'] {
-  border-color: color-mix(in oklab, var(--success) 45%, var(--separator));
-  background: color-mix(in oklab, var(--success) 17%, var(--surface));
-}
-
-.council-queue-card[data-outcome='rejected'] {
-  border-color: color-mix(in oklab, var(--danger) 30%, var(--separator));
-  background: color-mix(in oklab, var(--danger) 9%, var(--surface));
-}
-
-/* What the Conselho records, under the card: the two counts side by side, a tie under them and
-   the reasons in a row. */
-.council-vote {
-  display: grid;
-  width: 100%;
-  max-width: 48rem;
-  gap: 0.6rem;
-  padding: 0 1.25rem;
-}
-
-/* Side by side while both fit whole; on a phone, one under the other. */
-.council-vote__counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 0.6rem;
-}
-
-.council-vote__counter {
-  --council-vote: var(--success);
+/* The reasons that take the place of votes, and clearing, quiet under the vote. Its line stays when
+   there is none. */
+.council-reasons {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-  border: 1px solid color-mix(in oklab, var(--council-vote) 35%, var(--separator));
-  border-radius: var(--radius-2xl);
-  background: color-mix(in oklab, var(--council-vote) 8%, var(--surface));
-}
-
-.council-vote__counter[data-kind='reject'] {
-  --council-vote: var(--danger);
-}
-
-.council-vote__label {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.35rem;
-  color: color-mix(in oklab, var(--council-vote) 75%, var(--foreground));
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-
-.council-vote__counter > button {
-  display: grid;
-  flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
-  place-items: center;
-  border: 1px solid var(--separator);
-  border-radius: 999px;
-  background: var(--surface);
-  color: inherit;
-  cursor: pointer;
-}
-
-.council-vote__counter > button:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-
-.council-vote__counter > output {
-  min-width: 2ch;
-  font-size: 1.15rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-  text-align: center;
-}
-
-/* The reasons and clearing in one row whenever the card has room for them. */
-.council-vote__reasons {
-  display: flex;
+  min-height: 2rem;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
 }
 
-.council-vote__reasons > button {
+.council-reasons > button {
+  display: inline-flex;
   height: 2rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--separator);
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 20%, transparent);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
   cursor: pointer;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  transition: background-color 160ms var(--platform-ease);
 }
 
-.council-vote__reasons > button[aria-pressed='true'] {
-  border-color: color-mix(in oklab, var(--danger) 35%, var(--separator));
+.council-reasons > button:hover {
+  background: color-mix(in oklab, var(--foreground) 6%, var(--surface));
+  color: var(--foreground);
+}
+
+.council-reasons > button[aria-pressed='true'] {
+  border-color: color-mix(in oklab, var(--danger) 35%, transparent);
   background: var(--danger-soft);
   color: var(--danger-soft-foreground);
 }
 
-.council-vote__reasons > .council-vote__clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  border-style: dashed;
-  background: transparent;
-}
-
-.council-vote__reasons > button:disabled {
+.council-reasons > button:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
-.council-vote button:focus-visible {
+.council-reasons > button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -679,16 +684,16 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
     opacity 200ms ease;
 }
 
-/* Where a student is in the queue, for its dot. */
-.council-pager > [data-kind='pending'] {
+/* Where a student is in the queue, for its dot, and the colour of each group's title. */
+:is(.council-pager, .council-board) > [data-kind='pending'] {
   --council-kind: var(--warning);
 }
 
-.council-pager > [data-kind='decided'] {
+:is(.council-pager, .council-board) > [data-kind='decided'] {
   --council-kind: var(--success);
 }
 
-.council-pager > [data-kind='informed'] {
+:is(.council-pager, .council-board) > [data-kind='informed'] {
   --council-kind: var(--muted);
 }
 
@@ -717,10 +722,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   scrollbar-width: thin;
 }
 
-/* The grid lines are faint enough for any colour of the card. */
 .council-report {
-  --council-grid: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --council-grid-strong: color-mix(in oklab, var(--foreground) 18%, transparent);
   width: 100%;
   min-width: 33rem;
   border-collapse: separate;
@@ -788,10 +790,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   font-size: 0.72rem;
 }
 
-.council-report tbody tr:not([data-rec]) > :not([rowspan]) {
-  border-top: 1px solid var(--council-grid);
-}
-
 .council-report td,
 .council-report tbody th:not([rowspan]) {
   height: 1.8rem;
@@ -800,7 +798,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
 .council-report td > span {
   display: inline-block;
-  /* Never wider than its cell: on a phone's narrow column the mark stays between its lines. */
+  /* Never wider than its cell: on a phone's narrow column the mark stays in its own. */
   min-width: min(2.3rem, 100%);
   max-width: 100%;
   box-sizing: border-box;
@@ -820,6 +818,26 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* One line over each trimester and over the totals: from edge to edge, fading at both ends, faint
+   enough for any colour of the card. */
+.council-report :is(tbody, tfoot) {
+  position: relative;
+}
+
+.council-report :is(tbody, tfoot)::before {
+  position: absolute;
+  z-index: 2;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 20%, transparent) 12% 88%,
+    transparent
+  );
+  content: '';
+  inset: 0 0 auto;
+}
+
 /* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
    figures, as in the Boletim: a circle cut out of a box a little larger than the chip. */
 .council-report td > [data-partial] {
@@ -834,9 +852,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
 }
 
-/* The component the student did not pass: its whole column, from the name to the total. */
+/* The component the student did not pass: its whole column, from the name to the total, a little
+   apart from the one beside it. */
 .council-report [data-failed] {
-  background: color-mix(in oklab, var(--danger) 7%, transparent);
+  border-inline: 2px solid transparent;
+  background: color-mix(in oklab, var(--danger) 7%, transparent) padding-box;
 }
 
 .council-report thead th[data-failed] {
@@ -866,10 +886,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   height: 2.3rem;
 }
 
-.council-report tfoot td {
-  border-top: 1px solid var(--council-grid-strong);
-}
-
 .council-report tfoot th {
   color: inherit;
   font-size: 0.76rem;
@@ -881,15 +897,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   font-weight: 750;
 }
 
-/* Grid lines only among the grades: a hairline between the components and between the terms
-   (none between a term's mark and its REC), and a firmer one over the totals. The components'
-   names, the terms' labels and the totals have none. */
-.council-report tbody :is(td:not(:last-child), th:not([rowspan])) {
-  border-right: 1px solid var(--council-grid);
-}
-
 /* With room enough (the Conselho's own width, with the side menu open or not): the student takes
-   the room and the queue is a compact list at the right, one line for each student. */
+   the room and the queue is at the right, four photos to a line. */
 @container (width >= 52rem) {
   /* The classes, the counts and the queue in the column at the right; the student from the top
      at the left. */
@@ -899,13 +908,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
   /* The column at the right stays in sight, as tall as the screen: the classes and the counts
      at the top and, under them, the queue going down inside it, so the page never has to. It
-     holds at the page's top edge, so at rest its top is on one line with the student's.
-     shortcut: 3.75rem stands for the section tabs above it and a gap under it; measure them if
-     the tabs change. */
+     holds at the page's top edge. */
   .council-layout > .council-side {
     position: sticky;
     top: 0;
-    max-height: calc(100dvh - 3.75rem);
+    max-height: var(--council-room);
     grid-column: 2;
     grid-row: 1;
     /* The classes, the counts, the meeting (when there is one) and the queue, which takes what is
@@ -925,47 +932,78 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
     min-height: 8rem;
   }
 
-  /* In full screen the page itself is the screen: the column takes all of it but its edges. */
-  .council-page:fullscreen .council-layout > .council-side {
-    top: 0;
-    max-height: calc(100dvh - 2.5rem);
+  /* The student and the vote in the middle of the height in sight. */
+  .council-layout__student {
+    display: grid;
+    min-height: calc(var(--council-room) - var(--council-foot));
+    align-content: center;
   }
 
-  /* Over the queue the strip stands up: the counts two by two, each number over its label beside
-     its icon. */
-  .council-side .council-summary {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 0.5rem;
-    padding: 0.5rem var(--council-side-inset);
+  /* All of it in sight, with nobody scrolling: on a screen shorter than the card with its vote
+     (46.5rem, or more with a second row of people) everything is drawn smaller, the same for every
+     student. Below three quarters it could not be read: only then the page scrolls. */
+  .council-stage {
+    zoom: clamp(0.75, var(--council-room) / 46.5rem, 1);
+  }
+
+  .council-stage:has(.council-live-ballot__people > :nth-child(15)) {
+    zoom: clamp(0.75, var(--council-room) / 50rem, 1);
+  }
+
+  /* Over the queue the four counts share one line: each number beside its small icon, over its
+     label. */
+  .council-summary {
+    min-height: 0;
   }
 
   .council-side .council-kpi-group {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem 0.75rem;
+    width: 100%;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .council-side .council-kpi {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 0.15rem 0.25rem;
   }
 
   .council-side .council-kpi > div {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.1rem;
+    display: contents;
+  }
+
+  .council-side .council-kpi__icon {
+    width: 1.2rem;
+    border-radius: var(--radius-md);
+  }
+
+  .council-side .council-kpi__icon > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  .council-side .council-kpi strong {
+    align-self: center;
+    font-size: 1rem;
+  }
+
+  .council-side .council-kpi span:last-child {
+    grid-column: 1 / -1;
+    font-size: 0.68rem;
     line-height: 1.1;
+    text-align: center;
   }
 
   /* The queue goes down inside the column, and its scroll stays in it: at its end the page does
      not go on. A plain box scrolls, not the fieldset, whose scroll the browser keeps in a box of
      its own. */
-  .council-layout .council-queue {
-    min-height: 0;
+  .council-queue {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-  }
-
-  .council-layout .council-board {
-    gap: 0.5rem;
   }
 
   /* The queue's scrollbar (measured: none where it floats over the list) takes its part of the
@@ -973,50 +1011,13 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   .council-layout .council-board__column {
     padding: 0.4rem max(0px, calc(var(--council-side-inset) - var(--council-queue-scrollbar, 0px)))
       0.4rem var(--council-side-inset);
-    border-radius: var(--radius-2xl);
   }
 
   /* Each group's title stays at the top of the queue while its students go by. */
   .council-layout .council-board__column > header {
     position: sticky;
     z-index: 1;
-    top: 0;
-    min-height: 1.7rem;
-    background: var(--surface);
-    font-size: 0.72rem;
-  }
-
-  .council-layout .council-board__cards {
-    max-height: none;
-    gap: 0.25rem;
-    overflow: visible;
-    padding: 0.1rem 0;
-  }
-
-  .council-layout .council-queue-card {
-    gap: 0.45rem;
-    padding: 0.3rem 0.45rem;
-    border-radius: var(--radius-xl);
-    box-shadow: none;
-  }
-
-  .council-layout .council-queue-card strong {
-    font-size: 0.76rem;
-    -webkit-line-clamp: 1;
-  }
-
-  .council-layout .council-queue-card__detail {
-    display: none;
-  }
-
-  .council-layout .council-queue-card__photo {
-    width: 1.6rem;
-    height: 1.6rem;
-  }
-
-  .council-layout .council-queue-card > svg {
-    width: 0.85rem;
-    height: 0.85rem;
+    top: 0.2rem;
   }
 }
 
@@ -1029,16 +1030,20 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 
 /* One column: each group of the queue becomes a row to slide, so the student stays close. */
 @container (width < 52rem) {
-  .council-board__cards {
-    grid-auto-columns: minmax(13rem, 16rem);
+  .council-board__students {
+    grid-auto-columns: 4rem;
     grid-auto-flow: column;
-    max-height: none;
+    grid-template-columns: none;
     overflow: auto hidden;
     scroll-snap-type: x proximity;
   }
 
-  .council-board__cards > * {
+  .council-board__students > * {
     scroll-snap-align: start;
+  }
+
+  .council-stage {
+    padding-bottom: 1.1rem;
   }
 }
 
@@ -1056,7 +1061,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
     padding: 0 0.9rem;
   }
 
-  .council-card__header,
   .council-report__scroll {
     --council-report-pad: 1rem;
   }
@@ -1090,17 +1094,18 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .council-queue-card {
+  .council-queue__photo,
+  .council-queue__photo > .pa-student-avatar {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 
-  .council-card {
+  .council-card,
+  .council-live-score {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 
   .council-pager > button {
     transition: none !important; /* NOSONAR reduced motion wins over every motion rule */
-    animation: none;
   }
 }
 
@@ -1144,8 +1149,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-vote, .council-vote_
   }
 }
 
-/* Another class on its way: the note under the cards keeps its room, unseen. */
-.council-board__cards[data-loading] > .council-board__empty {
+/* Another class on its way: the note under the students keeps its room, unseen. */
+.council-board__students[data-loading] > .council-board__empty {
   visibility: hidden;
 }
 

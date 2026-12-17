@@ -43,6 +43,11 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
   como se o Conselho nunca tivesse começado. O aluno que foi para outra turma
   ("Foi para") mantém o que o Conselho da turma nova registrou. Não há
   histórico nem desfazer;
+- a escola inteira pode ser zerada (`reset-school`, BN-DEC-105), com `{ year,
+  confirmation: 'ZERAR ESCOLA' }`: numa transação só, saem os votos, as decisões,
+  os motivos e as reuniões de todas as turmas do ano. A frase é conferida no
+  servidor. Outros anos e o `conselho_anterior` dos Cadastros não mudam. A
+  resposta traz só o ano; a tela relê as turmas;
 - turma sem ninguém a deliberar não tem reunião a abrir. A aba lista só as turmas
   que têm alguém para o Conselho, a deliberar ou para conhecimento;
 - a elegibilidade é calculada na hora, pelas notas, sem trava no sistema: uma
@@ -455,3 +460,11 @@ turma, autorização e estados da interface, inclusive a votação na tela. Eles
 substituem restauração institucional, ensaio de contenção PostgreSQL
 multi-sessão, aceite acadêmico #347 nem a validação visual única com o
 responsável. Boletins seguem a adaptação própria #654; Relatórios continuam pendentes na FINAL-1.
+
+## Telas — 16/12/2026
+
+A BN-DEC-105 mudou a tela do Conselho e vale por cima das descrições acima: a fila é de fotos (não de
+linhas), com botões de aluno anterior e próximo ao lado da votação; a faixa de contagens é da escola,
+somada das contagens de cada turma (`tally`), e o `summary.total` deixou de ser mostrado; Zerar turma e
+Zerar escola ficam sempre à vista, apagados quando não há o que zerar. Depois de zerar, a turma em tela
+volta a agrupar os alunos do começo.

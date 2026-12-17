@@ -6,6 +6,9 @@
 
 const SOUND_URL_V1 = new URL('./vote-sound.mp3', import.meta.url).href;
 
+/** The vote sounds 30% louder than the file (its peak, 0.75, still fits: nothing distorts). */
+const LOUDNESS_V1 = 1.3;
+
 let decoded: AudioBuffer | null = null;
 let output: AudioContext | null = null;
 let preloaded = false;
@@ -21,7 +24,9 @@ function startV1(buffer: AudioBuffer) {
   const context = outputV1();
   const source = context.createBufferSource();
   source.buffer = buffer;
-  source.connect(context.destination);
+  const louder = context.createGain();
+  louder.gain.value = LOUDNESS_V1;
+  source.connect(louder).connect(context.destination);
   source.start();
 }
 

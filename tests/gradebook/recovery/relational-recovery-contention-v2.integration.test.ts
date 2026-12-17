@@ -299,7 +299,7 @@ integration('relational recovery and contention V2 on disposable PostgreSQL', ()
     expect(responses).toHaveLength(2);
     for (const response of responses) {
       expect(response.state).toBe('ready');
-      if (response.state !== 'ready' || response.operation === 'classes') {
+      if (response.state !== 'ready' || !('workspace' in response)) {
         throw new Error('recovery-council-open-not-ready');
       }
       expect(response.workspace.session.state).toBe('open');
