@@ -753,12 +753,12 @@ function RoomV1({
     !waiting.has(key) && !coming.has(key) && !walking.some((walk) => walk.key === key);
   const press = onChair && mine !== null && !sits(mine) ? undefined : onChair;
   return (
-    <svg
+    // With chairs to press it is no longer one picture: a group, which a drawing has no element for.
+    <svg // NOSONAR
       viewBox="0 0 360 440"
       preserveAspectRatio="xMidYMax meet"
       className="ph-room"
-      // With chairs to press it is no longer one picture: a group, which a drawing has no element for.
-      role={onChair ? 'group' : 'img'} // NOSONAR
+      role={onChair ? 'group' : 'img'}
       aria-label={`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} na sala`}
     >
       <SceneryV1 year={year} door={door} />
