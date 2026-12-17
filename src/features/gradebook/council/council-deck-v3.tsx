@@ -246,6 +246,31 @@ export function queueKindV3(student: RelationalCouncilStudentV3) {
   return student.decision ? 'decided' : 'pending';
 }
 
+const PARTICLES_V3 = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
+
+/** What each student of the class is called under its photo: the first name; for two of the same,
+ * with the initial of the next one ("Ana C."), or all of it when the initials are the same too. */
+export function queueNamesV3(students: readonly { readonly id: number; readonly name: string }[]) {
+  const called = students.map((student) => {
+    const [first = '', next] = student.name
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .split(/\s+/u)
+      .filter((word) => !PARTICLES_V3.has(word))
+      .map((word) => word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1));
+    const ways = next ? [first, `${first} ${next.charAt(0)}.`, `${first} ${next}`] : [first];
+    return { id: student.id, ways };
+  });
+  return new Map(
+    called.map(({ id, ways }) => {
+      const alone = ways.findIndex(
+        (way, n) => !called.some((other) => other.id !== id && other.ways[n] === way),
+      );
+      return [id, ways.at(alone) ?? ''];
+    }),
+  );
+}
+
 /** The year's end of a student, its tone and why (under the seal): not approved until the Conselho
  * says otherwise. */
 export function situationV3(student: RelationalCouncilStudentV3): {

@@ -15,10 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {
-  councilLiveFirstNameV1,
-  type CouncilLiveRoomV1,
-} from '../../../../shared/gradebook-contracts/council/council-live-v1';
+import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import {
   relationalCouncilBlankRecoveryV3,
@@ -36,6 +33,7 @@ import {
   noticeSentenceV3,
   outcomeV3,
   queueKindV3,
+  queueNamesV3,
   situationV3,
   StudentDeckV3,
 } from './council-deck-v3';
@@ -153,14 +151,17 @@ function InformedV3(props: SVGProps<SVGSVGElement>) {
  * only for it to take notice of. */
 const QUEUE_MARKS_V3 = { approved: Check, rejected: X, informed: InformedV3 } as const;
 
-/** A student of the queue: the photo, grey until the Conselho decides, and the first name. */
+/** A student of the queue: the photo, grey until the Conselho decides, and the name under it. */
 function QueueStudentV3({
   student,
+  name,
   year,
   selected,
   onSelect,
 }: {
   readonly student: RelationalCouncilStudentV3;
+  /** What it is called here (see queueNamesV3). */
+  readonly name: string | undefined;
   readonly year: number;
   readonly selected: boolean;
   readonly onSelect: () => void;
@@ -168,7 +169,6 @@ function QueueStudentV3({
   const kind = queueKindV3(student);
   const mark = kind === 'informed' ? kind : outcomeV3(student);
   const Mark = mark && QUEUE_MARKS_V3[mark];
-  const firstName = councilLiveFirstNameV1(student.name);
   return (
     <button
       type="button"
@@ -191,9 +191,7 @@ function QueueStudentV3({
         />
         {Mark ? <Mark strokeWidth={4} aria-hidden="true" /> : null}
       </span>
-      <span className="council-queue__name">
-        {firstName.charAt(0) + firstName.slice(1).toLocaleLowerCase('pt-BR')}
-      </span>
+      <span className="council-queue__name">{name}</span>
     </button>
   );
 }
@@ -383,6 +381,7 @@ function QueueColumnV3({
   title,
   dot,
   students,
+  names,
   year,
   selectedId,
   loading,
@@ -393,6 +392,7 @@ function QueueColumnV3({
   title: string;
   dot: string;
   students: readonly RelationalCouncilStudentV3[];
+  names: ReadonlyMap<number, string>;
   year: number;
   selectedId: number | undefined;
   loading: boolean;
@@ -422,6 +422,7 @@ function QueueColumnV3({
             <QueueStudentV3
               key={student.id}
               student={student}
+              name={names.get(student.id)}
               year={year}
               selected={selectedId === student.id}
               onSelect={() => onSelect(student.id)}
@@ -441,7 +442,7 @@ function CouncilBoardV3({
   pending,
   decided,
   informed,
-  ...column
+  ...rest
 }: Readonly<{
   pending: readonly RelationalCouncilStudentV3[];
   decided: readonly RelationalCouncilStudentV3[];
@@ -451,6 +452,8 @@ function CouncilBoardV3({
   loading: boolean;
   onSelect: (studentId: number) => void;
 }>) {
+  // The same name in another group is the same name in the class.
+  const column = { ...rest, names: queueNamesV3([...informed, ...pending, ...decided]) };
   return (
     <fieldset className="council-board" aria-label="Fila do Conselho" aria-busy={column.loading}>
       {informed.length ? (
