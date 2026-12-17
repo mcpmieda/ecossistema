@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { councilLiveExtrasKeyV1 as extrasKeyV1 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import {
   councilLiveCardSchemaV1,
+  councilLiveChairSchemaV1,
   councilLiveCodeV1,
   councilLiveCommandSchemaV1,
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  chairV1,
   clearV1,
   createRoomV1,
   directorV1,
@@ -168,13 +170,18 @@ export class CouncilRoomHostV1 {
       return json({ state: 'ready', seat: has ? withoutExtrasV1(view) : view });
     }
     if (path === '/leave') return this.apply(removeSeatV1(room, seat.id), () => json({}));
+    // The phone that votes, or moves, has the student's extras already.
+    const ready = (next: RoomV1) =>
+      json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) });
     if (path === '/vote') {
       const body = councilLiveVoteSchemaV1.safeParse(input);
       if (!body.success) return failed('invalid-request');
-      // The phone that votes has the student's extras already.
-      return this.apply(voteV1(room, seat.id, body.data), (next) =>
-        json({ state: 'ready', seat: withoutExtrasV1(seatViewV1(next, seat)) }),
-      );
+      return this.apply(voteV1(room, seat.id, body.data), ready);
+    }
+    if (path === '/chair') {
+      const body = councilLiveChairSchemaV1.safeParse(input);
+      if (!body.success) return failed('invalid-request');
+      return this.apply(chairV1(room, seat.id, body.data.chair), ready);
     }
     return failed('not-found');
   }

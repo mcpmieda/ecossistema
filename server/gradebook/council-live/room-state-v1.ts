@@ -215,6 +215,20 @@ export function joinRoomV1(
   };
 }
 
+/** A person takes another chair, a free one, while the room waits for its first student (the phones
+ * show no chairs after it). Who has none, the chairs having been all taken, takes one the same
+ * way. */
+export function chairV1(room: RoomV1, id: string, chair: number): ChangeV1 {
+  if (room.phase === 'ended') return 'ended';
+  if (!room.seats.some((seat) => seat.id === id)) return 'not-found';
+  const taken = room.seats.some((seat) => seat.id !== id && seat.chair === chair);
+  if (room.card || taken) return 'invalid-request';
+  return {
+    ...room,
+    seats: room.seats.map((seat) => (seat.id === id ? { ...seat, chair } : seat)),
+  };
+}
+
 /** Moves a seat's choice to another (`to`), or drops it (`to` null), with its tie-break. */
 function handOverV1(votes: BallotV1, from: string, to: string | null): BallotV1 {
   const { [from]: choice, ...rest } = votes.choices;

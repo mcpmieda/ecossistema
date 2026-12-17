@@ -342,6 +342,8 @@ export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;
 export const councilLiveJoinSchemaV1 = z
   .object({ code: councilLiveCodeV1, name: councilLiveNameV1, role: councilLiveRoleV1 })
   .strict();
+/** Another chair of the waiting room, taken from the phone. */
+export const councilLiveChairSchemaV1 = z.object({ chair: chair.unwrap() }).strict();
 export const councilLiveVoteSchemaV1 = z
   .object({
     classId: id,

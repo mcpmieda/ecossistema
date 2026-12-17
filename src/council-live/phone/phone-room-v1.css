@@ -260,6 +260,18 @@
   fill: #fff;
   opacity: 0.14;
 }
+/* A free chair on the phone: pressed, its person goes to it. */
+.ph-room__free {
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ph-room__free-area {
+  fill: transparent;
+}
+.ph-room__free:is(:hover, :active, :focus-visible) > .ph-room__chair {
+  fill: var(--accent);
+}
 .ph-room__me {
   fill: var(--accent);
   opacity: 0.18;
@@ -322,10 +334,10 @@
   0% {
     translate: var(--x0) var(--y0);
     scale: var(--s0);
-    opacity: 0;
+    opacity: var(--o0);
   }
   10% {
-    translate: var(--x0) calc(var(--y0) + 14px);
+    translate: var(--x0) var(--ya);
     scale: var(--s0);
     opacity: 1;
   }

@@ -132,11 +132,14 @@ export function OfflineV1({ offline }: { readonly offline: boolean }) {
 export function WaitV1({
   seat,
   entering,
+  onChair,
   onLeave,
 }: {
   readonly seat: CouncilLiveSeatV1;
   /** This phone has just come in: its person walks to the chair. */
   readonly entering: boolean;
+  /** Another chair, pressed on the drawing. */
+  readonly onChair: (chair: number) => void;
   readonly onLeave: () => void;
 }) {
   return (
@@ -147,7 +150,7 @@ export function WaitV1({
         onLeave={onLeave}
       />
       <Card className="ph-lobby__scene">
-        <RoomSceneV1 people={seat.people} year={seat.year} entering={entering} />
+        <RoomSceneV1 people={seat.people} year={seat.year} entering={entering} onChair={onChair} />
       </Card>
       <Card className="ph-lobby__status">
         <div className="ph-lobby__waiting">

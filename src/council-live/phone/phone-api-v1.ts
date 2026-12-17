@@ -79,6 +79,7 @@ const PATHS_V1 = {
   seat: '/api/council-live/seat',
   join: '/api/council-live/join',
   vote: '/api/council-live/vote',
+  chair: '/api/council-live/chair',
 } as const;
 
 async function request(
@@ -110,6 +111,8 @@ async function request(
 export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
   request('join', { code, name, role });
+/** Another chair of the waiting room; refused when someone took it first. */
+export const chairV1 = (chair: number) => request('chair', { chair });
 /** The seat's open line, to vote on; votes wait for their answer by id. */
 let lineSendV1: ((text: string) => boolean) | null = null;
 const answersV1 = new Map<number, (result: PhoneResultV1) => void>();

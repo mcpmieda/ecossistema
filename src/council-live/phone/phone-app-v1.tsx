@@ -15,6 +15,7 @@ import type {
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  chairV1,
   connectSeatV1,
   fetchSeatV1,
   joinV1,
@@ -281,6 +282,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     update();
   }, []);
   const askSeat = useCallback(() => fetchSeatV1(extrasKeyOf(seatRef.current)), []);
+  /** A change of chair is on its way: one at a time. */
+  const sitting = useRef(false);
   if (view.kind === 'seat') {
     named.current = view.seat.me;
     clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
@@ -400,6 +403,14 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     letSleepV1();
     setView({ kind: 'entry', code, leaveFirst: !left });
   };
+  const sit = async (chair: number) => {
+    if (sitting.current) return;
+    sitting.current = true;
+    const result = await chairV1(chair);
+    sitting.current = false;
+    // Refused (someone sat there first, or the meeting went on): the room as the server has it.
+    apply(result.state === 'invalid-request' ? await askSeat() : result);
+  };
   const card = view.seat.card;
   return (
     <>
@@ -436,7 +447,12 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           />
         </SeatV1>
       ) : (
-        <WaitV1 seat={view.seat} entering={view.entering ?? false} onLeave={() => void leave()} />
+        <WaitV1
+          seat={view.seat}
+          entering={view.entering ?? false}
+          onChair={(chair) => void sit(chair)}
+          onLeave={() => void leave()}
+        />
       )}
     </>
   );
