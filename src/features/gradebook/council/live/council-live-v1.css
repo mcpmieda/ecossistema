@@ -862,6 +862,29 @@
   border-radius: var(--radius-xl);
 }
 
+/* The room asked for and not answered yet: the QR's place, kept. */
+.council-live-full__qr[data-waiting] {
+  display: block;
+  aspect-ratio: 1;
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .council-live-full__qr[data-waiting] {
+    animation: council-live-beat 1.6s ease-in-out infinite;
+  }
+
+  svg.council-live-full__qr {
+    animation: council-live-qr-in 0.25s ease-out;
+  }
+}
+
+@keyframes council-live-qr-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .council-live-full__link {
   display: grid;
   justify-items: center;

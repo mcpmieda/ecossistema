@@ -1304,11 +1304,11 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const reading = deferred();
     classesGate = reading.promise;
     await mount();
-    const start = () => host.querySelector('.council-start');
+    const start = () => host.querySelector('.council-room-start');
     expect(start()).toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
     await act(async () => reading.resolve());
-    // Read, the vote is offered under the room, with the eye beside it; the column stays hidden.
+    // Read, the vote is offered in the room, with the eye beside it; the column stays hidden.
     await waitFor(() => start() !== null);
     expect(start()?.textContent).toContain('Iniciar votação');
     expect(eye()).not.toBeNull();

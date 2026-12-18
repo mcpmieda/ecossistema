@@ -12,10 +12,7 @@ import {
 import type { StudentIncidentV1 } from '../../../../../shared/gradebook-contracts/records/student-records-v1';
 import type { RelationalCouncilStudentV3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { connectLiveV1 } from '../../../../council-live/live-line-v1';
-import {
-  requestStudentIncidentsV1,
-  requestStudentRecordsV1,
-} from '../../records/student-records-read-v1';
+import { readSheetsV1, requestStudentIncidentsV1 } from '../../records/student-records-read-v1';
 import type { PerformanceResponseV2 } from '../../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { requestRelationalPerformanceV2 } from '../../performance/relational-performance-client-v2';
 import { meetsAnnualMinimumMilliV1 } from '../../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
@@ -125,16 +122,16 @@ const incidentsOfV1 = (incidents: readonly StudentIncidentV1[]): CouncilLiveInci
     text: item.description.replace(/[\0<>]/gu, ' ').trim() || null,
   }));
 /** The number, the attendance and the disciplinary records of each student of a class, as the Ficha
- * reads them; empty when the Ficha cannot be read (the card then goes without them). The records
- * are a reading of their own: without them the rest still goes. */
+ * reads them (its sheets in their turn, and kept for it); empty when the Ficha cannot be read (the
+ * card then goes without them). The records are a reading of their own: without them the rest
+ * still goes. */
 export async function readClassRecordsV1(
   year: number,
   classId: number,
-  signal: AbortSignal,
 ): Promise<ReadonlyMap<number, LiveRecordV1>> {
   const [records, incidents] = await Promise.all([
-    requestStudentRecordsV1(year, classId, signal).catch(() => null),
-    requestStudentIncidentsV1(year, classId, signal).catch(() => null),
+    readSheetsV1(year, classId).catch(() => null),
+    requestStudentIncidentsV1(year, classId).catch(() => null),
   ]);
   if (records?.state !== 'ready') return new Map();
   return new Map(

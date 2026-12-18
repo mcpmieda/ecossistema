@@ -58,6 +58,10 @@ export type RoomContextV1 = {
   /** In the school's own object (no room in it): the code of the school's room. */
   loadPointer(): Promise<string | null>;
   storePointer(code: string): Promise<void>;
+  /** In the school's own object: the code of its next room, reached ahead (see `next`); null
+   * takes it away. */
+  loadNext(): Promise<string | null>;
+  storeNext(code: string | null): Promise<void>;
   wakeAt(time: number): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
@@ -138,6 +142,9 @@ export class CouncilRoomHostV1 {
     const path = new URL(request.url).pathname;
     if (path === '/pointer') return json({ code: await this.ctx.loadPointer() });
     if (path === '/claim') return this.claim(body);
+    if (path === '/next') return this.next(body);
+    // Reached once ahead of its meeting: the object is there, nothing read or kept.
+    if (path === '/warm') return new Response(null, { status: 204 });
     await this.ensureLoaded();
     if (path === '/create') return this.create(body);
     const room = this.room;
@@ -190,10 +197,18 @@ export class CouncilRoomHostV1 {
     return failed('not-found');
   }
 
+  /** In the school's object, one after the other: two screens at once get one code. */
+  private inTurn(work: () => Promise<string>): Promise<Response> {
+    const turn = this.claims.then(work);
+    this.claims = turn.catch(() => undefined);
+    return turn.then((code) => json({ code }));
+  }
+
   /**
-   * The school's room, claimed: the code it has, or the candidate when it has none, or in place of
-   * `replace` when that is the code it still has (a room ended or never made). Claims run one after
-   * the other, so screens opening at once (any account) all get one code and meet in one room.
+   * The school's room, claimed: the code it has or, when it has none or in place of `replace` (a
+   * room ended or never made), the next code reached ahead (see `next`), else the candidate. Claims
+   * run one after the other, so screens opening at once (any account) all get one code and meet in
+   * one room.
    */
   private claim(input: unknown): Promise<Response> {
     const parsed = z
@@ -202,32 +217,57 @@ export class CouncilRoomHostV1 {
       .safeParse(input);
     if (!parsed.success) return Promise.resolve(failed('invalid-request'));
     const { candidate, replace } = parsed.data;
-    const turn = this.claims.then(async () => {
+    return this.inTurn(async () => {
       const current = await this.ctx.loadPointer();
       if (current !== null && current !== replace) return current;
-      await this.ctx.storePointer(candidate);
-      return candidate;
+      const next = await this.ctx.loadNext();
+      const code = next ?? candidate;
+      await this.ctx.storePointer(code);
+      if (next) await this.ctx.storeNext(null);
+      return code;
     });
-    this.claims = turn.catch(() => undefined);
-    return turn.then((code) => json({ code }));
   }
 
-  /** A new room under this code; a code still in use is refused, so the Centro draws another. */
+  /**
+   * The code of the school's next room, chosen ahead (the candidate, when none is) so the Centro
+   * reaches its object before the meeting: the first request to an object of a new name waits for
+   * Cloudflare to check the whole world for it (some hundreds of milliseconds, measured at about
+   * 0.5 s on 18/12/2026), and opening the vote should not.
+   */
+  private next(input: unknown): Promise<Response> {
+    const parsed = z.object({ candidate: councilLiveCodeV1 }).strict().safeParse(input);
+    if (!parsed.success) return Promise.resolve(failed('invalid-request'));
+    return this.inTurn(async () => {
+      const next = await this.ctx.loadNext();
+      if (next) return next;
+      await this.ctx.storeNext(parsed.data.candidate);
+      return parsed.data.candidate;
+    });
+  }
+
+  /**
+   * The room under this code for `owner`, in one request: a new one made, or the live one (made a
+   * moment ago by another screen, or the meeting going on). One of another owner (an older room of
+   * one account) is not given, and one that ended or a code already used is refused, so the Centro
+   * draws another code: a code serves one meeting, and whoever kept it, or its QR, never enters the
+   * next one.
+   */
   private async create(input: unknown): Promise<Response> {
-    const code = z
+    const parsed = z
       .object({
         code: councilLiveCodeV1,
         owner: z.string().min(1).max(200),
         year: z.number().int().min(2000).max(2100).nullable(),
       })
       .safeParse(input);
-    if (!code.success) return failed('invalid-request');
-    if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
-    // A code serves one meeting: whoever kept it, or its QR, never enters the next one.
-    if (this.room || (await this.ctx.spent())) return failed('ended');
-    const room = await this.save(
-      createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year),
-    );
+    if (!parsed.success) return failed('invalid-request');
+    const { code, owner, year } = parsed.data;
+    const kept = this.room;
+    if (kept && kept.owner !== owner) return json({ state: 'not-authorized' }, 403);
+    if (kept?.phase === 'ended') return failed('ended');
+    if (kept) return json({ state: 'ready', room: this.roomView(kept) });
+    if (await this.ctx.spent()) return failed('ended');
+    const room = await this.save(createRoomV1(code, owner, Date.now(), year));
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }

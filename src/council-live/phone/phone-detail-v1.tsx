@@ -138,6 +138,13 @@ export function SubjectSheetV1({
   );
 }
 
+/** The colour of an assessment's mark, the bar's: the red of the trimester's mark, or the darker
+ * shade of the bar's green (the bar's own is too light to read as text). None without a mark. */
+function inkOfV1(item: NonNullable<CouncilLiveTermV1['items']>[number], low: boolean) {
+  if (!item.max || item.value === null || item.value === 'Não fez') return undefined;
+  return low ? 'text-danger' : 'text-success-soft-foreground';
+}
+
 /** One trimester's assessments and its recovery. */
 function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
   return (
@@ -151,7 +158,7 @@ function AssessmentsV1({ term }: { readonly term: CouncilLiveTermV1 }) {
             <i style={{ width: `${shareOf(item.value, item.max) * 100}%` }} />
           </span>
           <span className="tabular-nums">
-            {item.value ?? '—'}
+            <span className={inkOfV1(item, item.low ?? term.low)}>{item.value ?? '—'}</span>
             {item.max && item.value !== 'Não fez' ? (
               <span className="text-muted"> / {item.max}</span>
             ) : null}

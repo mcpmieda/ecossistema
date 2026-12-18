@@ -1,5 +1,5 @@
 import './phone-room-v1.css';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Chip } from '@heroui/react';
 import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
@@ -469,7 +469,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
         </g>
       ))}
       {/* A wall clock, seen on taller phones. */}
-      <g transform="translate(180 -62)">
+      <g transform="translate(180 -62)" className="ph-room__wall-clock">
         <circle r="17" className="ph-room__clock" />
         <circle r="14" fill="#fff" />
         <path d="M0 0 V-8" className="ph-room__hand ph-room__hand--hour" />
@@ -915,19 +915,22 @@ function RoomV1({
 }
 
 /** The room, and who just came in said over it; it fills the box it is put in. `entering`: the
- * person of this phone has just come in. `onChair`: a free chair pressed. */
+ * person of this phone has just come in. `onChair`: a free chair pressed. `children`: what stands
+ * in the room, over the drawing. */
 export function RoomSceneV1({
   people,
   year,
   entering = false,
   onChair,
   className,
+  children,
 }: {
   readonly people: readonly PersonV1[];
   readonly year: number | null;
   readonly entering?: boolean;
   readonly onChair?: (chair: number) => void;
   readonly className?: string;
+  readonly children?: ReactNode;
 }) {
   const [arrival, setArrival] = useState<{ readonly name: string; readonly n: number } | null>(
     null,
@@ -950,6 +953,7 @@ export function RoomSceneV1({
           </span>
         ) : null}
       </output>
+      {children}
     </div>
   );
 }

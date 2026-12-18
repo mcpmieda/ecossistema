@@ -451,6 +451,7 @@ async function serveSessionSettingsV1(
 
 /** Collector, frequency, health, public demo and the Painel do Aluno's admin service. */
 async function routeServicesV1(
+  context: Context,
   request: Request,
   env: ValidEnvV1,
   url: URL,
@@ -458,7 +459,9 @@ async function routeServicesV1(
   const collectorResponse = await handleCollectorRequestV1(request, env);
   if (collectorResponse) return collectorResponse;
   // Before the Banco's routes: the room needs no database.
-  const councilLiveResponse = await handleCouncilLiveRequestV1(request, env);
+  const councilLiveResponse = await handleCouncilLiveRequestV1(request, env, (work) =>
+    context.waitUntil(work),
+  );
   if (councilLiveResponse) return councilLiveResponse;
   const frequencyResponse = await handleFrequencyAdminRequestV2(request, env);
   if (frequencyResponse) return frequencyResponse;
@@ -541,7 +544,7 @@ async function route(context: Context, correlationId: string): Promise<Response>
   const url = new URL(request.url);
   enforceOfficialOrigin(request, env);
   const response =
-    (await routeServicesV1(request, env, url)) ??
+    (await routeServicesV1(context, request, env, url)) ??
     (await routeSessionV1(request, env, url, correlationId)) ??
     (await routeGradebookV1(context, request, env, url));
   if (response) return response;

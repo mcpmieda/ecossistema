@@ -22,6 +22,11 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
       spent: async () => (await ctx.storage.get<boolean>('spent')) === true,
       loadPointer: async () => (await ctx.storage.get<string>('pointer')) ?? null,
       storePointer: (code) => ctx.storage.put('pointer', code),
+      loadNext: async () => (await ctx.storage.get<string>('next')) ?? null,
+      storeNext: async (code) => {
+        if (code === null) await ctx.storage.delete('next');
+        else await ctx.storage.put('next', code);
+      },
       wakeAt: (time) => ctx.storage.setAlarm(time),
       sockets: () => ctx.getWebSockets(),
       accept: (attachment: AttachmentV1) => {

@@ -12,6 +12,7 @@ import {
   useLiveCouncilBridgeV1,
   type RecordedV1,
 } from '../../src/features/gradebook/council/live/council-live-bridge-v1';
+import { readClassRecordsV1 } from '../../src/features/gradebook/council/live/council-live-client-v1';
 import type { CouncilLiveV1 } from '../../src/features/gradebook/council/live/use-council-live-v1';
 import type {
   CouncilLiveCardV1,
@@ -203,6 +204,8 @@ async function screen() {
     ({ live: line, workspace, student }: ReturnType<typeof props>) =>
       useLiveCouncilBridgeV1({
         live: line,
+        schoolYear: null,
+        classIds: [],
         workspace,
         student,
         queue: workspace.students,
@@ -297,4 +300,45 @@ it('reads the class ahead at most 3 at a time, also when the class is read again
   await at.sync();
   const ahead = reads.inFlight.filter((entry) => entry.studentId !== 6).map((e) => e.studentId);
   expect(ahead.length, `read ahead at once: ${ahead}`).toBeLessThanOrEqual(3);
+});
+
+it("reads every class's Ficha from the room's opening, a class at a time, with no class on screen yet", async () => {
+  const records = vi.mocked(readClassRecordsV1);
+  const kept = records.getMockImplementation()!;
+  const waiting: (() => void)[] = [];
+  records.mockClear();
+  records.mockImplementation(
+    () => new Promise((resolve) => waiting.push(() => resolve(new Map()))),
+  );
+  try {
+    const live = {
+      room: { code: 'ABCDEF', phase: 'lobby' },
+      leads: true,
+    } as unknown as CouncilLiveV1;
+    renderHook(() =>
+      useLiveCouncilBridgeV1({
+        live,
+        schoolYear: AT.year,
+        classIds: [10, 11, 12],
+        workspace: null,
+        student: null,
+        queue: [],
+        situation: '',
+        votable: false,
+        votes: { approve: 0, reject: 0 },
+        onVote: async () => 'done' as RecordedV1,
+        onOpen: async () => true,
+        onCleared: async () => undefined,
+      }),
+    );
+    const read = () => records.mock.calls.map(([year, classId]) => `${year}:${classId}`);
+    for (const [index, classId] of [10, 11, 12].entries()) {
+      await act(async () => undefined);
+      expect(read()).toEqual([10, 11, 12].slice(0, index + 1).map((id) => `${AT.year}:${id}`));
+      expect(read().at(-1)).toBe(`${AT.year}:${classId}`);
+      await act(async () => waiting.shift()!());
+    }
+  } finally {
+    records.mockImplementation(kept);
+  }
 });

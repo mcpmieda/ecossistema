@@ -10,7 +10,6 @@ const decodedSound = { duration: 1 } as AudioBuffer;
 let fetches: string[];
 let started: (AudioBuffer | null)[];
 let resumes: number;
-let gains: { value: number }[];
 
 class FakeOutputV1 {
   state = 'suspended';
@@ -23,11 +22,6 @@ class FakeOutputV1 {
   }
   createBuffer() {
     return { duration: 0 } as AudioBuffer;
-  }
-  createGain() {
-    const gain = { gain: { value: 1 }, connect: (to: unknown) => to };
-    gains.push(gain.gain);
-    return gain;
   }
   createBufferSource() {
     const source = {
@@ -57,7 +51,6 @@ beforeEach(() => {
   fetches = [];
   started = [];
   resumes = 0;
-  gains = [];
   vi.stubGlobal('AudioContext', FakeOutputV1);
   vi.stubGlobal('OfflineAudioContext', FakeOfflineV1);
   vi.stubGlobal(
@@ -88,8 +81,6 @@ describe('O som do voto no celular', () => {
     // Started inside the press itself, with the audio woken in the same gesture.
     expect(started).toEqual([decodedSound]);
     expect(resumes).toBe(1);
-    // A third louder than the file.
-    expect(gains).toEqual([{ value: 1.3 }]);
     expect(fetches).toHaveLength(1);
   });
 

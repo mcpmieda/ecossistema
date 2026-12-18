@@ -9,6 +9,7 @@ import {
   CircleAlert,
   Clock3,
   Eraser,
+  Eye,
   Gavel,
   RefreshCw,
   Scale,
@@ -43,9 +44,10 @@ import {
   StudentDeckV3,
 } from './council-deck-v3';
 import {
+  beginVoteV1,
   CouncilLiveBallotV1,
   CouncilMeetingV1,
-  StartVoteV1,
+  roomPeopleV1,
   type BallotNoticeV1,
   type CouncilResetsV1,
 } from './live/council-live-v1';
@@ -601,6 +603,7 @@ function CouncilSideV3({
   onChoose,
   ballot,
   onEnded,
+  onCancelled,
   onShow,
   focusEye,
 }: Readonly<{
@@ -611,6 +614,7 @@ function CouncilSideV3({
   onChoose: (studentId: number) => void;
   ballot: CouncilBridgeV3;
   onEnded: () => void;
+  onCancelled: () => void;
   onShow: (shown: boolean, byEye: boolean) => void;
   focusEye: boolean;
 }>) {
@@ -655,6 +659,7 @@ function CouncilSideV3({
         resets={resets}
         concluded={concluded}
         onEnded={onEnded}
+        onCancelled={onCancelled}
         onShow={onShow}
         focusEye={focusEye}
       />
@@ -732,22 +737,82 @@ const EMPTY_ROOM_PEOPLE_V3: CouncilLiveSeatV1['people'] = [
   0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 18, 19, 21,
 ].map((chair, look) => ({ name: '', role: 'teacher', look, chair, me: false }));
 
-/** No class on screen: the room drawn and, under it, the way to start the vote (`start`, while the
- * classes are hidden) or what to do next. */
+/** Starting the vote and, at its end, the eye that shows the classes: a banner of the room drawn,
+ * hung by two strings from the lamps' cords high on the wall, over the clock. `focusEye`: the eye
+ * just moved here, and the focus with it. */
+function RoomStartV3({
+  live,
+  year,
+  onShow,
+  focusEye,
+}: Readonly<{
+  live: CouncilLiveStateV1;
+  year: number | null;
+  onShow: (shown: boolean, byEye: boolean) => void;
+  focusEye: boolean;
+}>) {
+  return (
+    <div className="council-room-start">
+      {/* In the drawing's units, from the left cord (x 64) to the right one (x 296), from 80 over
+          the drawing's top. */}
+      <svg viewBox="0 0 232 48" className="council-room-start__banner" aria-hidden="true">
+        <path d="M0 6 L34 12 M232 6 L198 12" className="council-room-start__string" />
+        <path d="M36 15 H20 L27 29 L20 43 H36 Z M196 15 H212 L205 29 L212 43 H196 Z" />
+        <rect x="32" y="10" width="168" height="28" rx="2" className="council-room-start__cloth" />
+        <path d="M170 14 V34" className="council-room-start__stitch" />
+      </svg>
+      <button
+        type="button"
+        className="council-room-start__vote"
+        disabled={live.busy}
+        onClick={() => beginVoteV1(live, year, onShow)}
+      >
+        Iniciar votação
+      </button>
+      <button
+        type="button"
+        className="council-room-start__eye"
+        // The column of the classes, with the focus in it, has just gone: the focus comes here.
+        autoFocus={focusEye} // NOSONAR
+        aria-label="Consultar os alunos do Conselho"
+        onClick={() => onShow(true, true)}
+      >
+        <Eye aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** No class on screen: the room drawn down to the foot of the page, with who is in the vote's room
+ * (`room`; the teachers with no names while there is none), and in it the way to start the vote
+ * (`start`, while the classes are hidden) or, under it, what to do next. `year`: the Conselho's,
+ * shown while no room says its own. */
 function CouncilEmptyV3({
   hasClasses,
+  room,
   year,
   start,
-}: Readonly<{ hasClasses: boolean; year: number | null; start: ReactNode }>) {
-  let foot = start ?? <strong className="text-lg">Escolha uma turma para abrir a pauta</strong>;
+}: Readonly<{
+  hasClasses: boolean;
+  room: CouncilLiveRoomV1 | null;
+  year: number | null;
+  start: ReactNode;
+}>) {
+  let foot: ReactNode = start ? null : (
+    <strong className="text-lg">Escolha uma turma para abrir a pauta</strong>
+  );
   if (!hasClasses)
     foot = <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>;
   return (
-    <div className="grid min-h-64 place-items-center pb-6 text-center">
-      <div className="w-full">
-        <RoomSceneV1 people={EMPTY_ROOM_PEOPLE_V3} year={year} className="council-empty-room" />
-        {foot}
-      </div>
+    <div className="council-empty">
+      <RoomSceneV1
+        people={room ? roomPeopleV1(room.participants) : EMPTY_ROOM_PEOPLE_V3}
+        year={room?.year ?? year}
+        className="council-empty__room"
+      >
+        {hasClasses ? start : null}
+      </RoomSceneV1>
+      {foot}
     </div>
   );
 }
@@ -932,6 +997,8 @@ export function RelationalCouncilPageV3() {
   );
   const ballot = useLiveCouncilBridgeV1({
     live,
+    schoolYear: state.year,
+    classIds: state.classes.map((item) => item.id),
     workspace,
     student: selected,
     queue,
@@ -1044,6 +1111,7 @@ export function RelationalCouncilPageV3() {
               onChoose={choose}
               ballot={ballot}
               onEnded={endMeeting}
+              onCancelled={() => show(false, true)}
               onShow={show}
               focusEye={focusEye}
             />
@@ -1067,16 +1135,11 @@ export function RelationalCouncilPageV3() {
             {!workspace && idle ? (
               <CouncilEmptyV3
                 hasClasses={state.classes.length > 0}
+                room={room}
                 year={state.year}
                 start={
                   sideShown ? null : (
-                    <StartVoteV1
-                      live={live}
-                      year={state.year}
-                      shown={false}
-                      onShow={show}
-                      focusEye={focusEye}
-                    />
+                    <RoomStartV3 live={live} year={state.year} onShow={show} focusEye={focusEye} />
                   )
                 }
               />
@@ -1093,10 +1156,10 @@ export function RelationalCouncilPageV3() {
                 onChoose={choose}
               />
             ) : null}
-            <div className="council-stale" aria-live="polite">
-              <LiveReadNoticeV1 failed={state.stale} />
-            </div>
           </div>
+        </div>
+        <div className="council-stale" aria-live="polite">
+          <LiveReadNoticeV1 failed={state.stale} />
         </div>
       </section>
       {ended ? <CouncilEndV3 ended={ended} onClose={() => setEnded(null)} /> : null}

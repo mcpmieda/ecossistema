@@ -780,6 +780,62 @@ describe('Conselho ao vivo', () => {
     expect((await live.command({ operation: 'mine' })).body.room.code).toBe(next);
   });
 
+  it('reaches the next room ahead and opens it in one request to its object', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    /** Each request to an object: its name and the path. */
+    const asked: string[] = [];
+    const logged = {
+      idFromName: rooms.idFromName,
+      get: (id: unknown) => ({
+        fetch: (input: string, init?: RequestInit) => {
+          asked.push(`${String(id)} ${new URL(input).pathname}`);
+          return rooms.get(id).fetch(input, init);
+        },
+      }),
+    };
+    const env = { ...testEnv, COUNCIL_ROOM: logged } as unknown as RuntimeEnv;
+    const session = await sessionOf('00000000-0000-4000-8000-000000000001');
+    const command = async (body: Record<string, unknown>) => {
+      const after: Promise<unknown>[] = [];
+      const response = await handleCouncilLiveRequestV1(
+        new Request(`${ORIGIN}/api/gradebook/council-live`, {
+          method: 'POST',
+          headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: session },
+          body: JSON.stringify(body),
+        }),
+        env,
+        (work) => after.push(work),
+      );
+      await Promise.all(after);
+      return {
+        status: response!.status,
+        body: (await response!.json()) as { room: CouncilLiveRoomV1 },
+      };
+    };
+    const reached = () =>
+      asked
+        .filter((line) => line.endsWith(' /warm'))
+        .map((line) => line.slice('council-room:'.length, line.indexOf(' ')));
+
+    // The Conselho opened with no meeting: the next room's object is reached ahead.
+    expect((await command({ operation: 'mine' })).status).toBe(404);
+    expect(reached()).toHaveLength(1);
+    const [ahead] = reached();
+    asked.length = 0;
+    // The vote started: that room, in one request to its object.
+    const opened = await command({ operation: 'open', year: 2026 });
+    expect(opened.status).toBe(201);
+    expect(opened.body.room.code).toBe(ahead);
+    expect(asked.filter((line) => line.startsWith(`council-room:${ahead} `))).toEqual([
+      `council-room:${ahead} /create`,
+    ]);
+    // The one after it is reached too, for a meeting started again without leaving.
+    const following = reached().find((code) => code !== ahead);
+    expect(following).toBeDefined();
+    await command({ operation: 'end', code: ahead });
+    expect((await command({ operation: 'open', year: 2026 })).body.room.code).toBe(following);
+  });
+
   it('never opens the next meeting under a code already used, even once its room was erased', async () => {
     // The rooms in memory, each host reachable: its alarm erases the room an hour after it ended.
     const hosts = new Map<string, CouncilRoomHostV1>();
@@ -788,6 +844,7 @@ describe('Conselho ao vivo', () => {
       if (!host) {
         let kept: RoomV1 | null = null;
         let pointer: string | null = null;
+        let next: string | null = null;
         let spent = false;
         host = new CouncilRoomHostV1({
           load: async () => kept,
@@ -802,6 +859,10 @@ describe('Conselho ao vivo', () => {
           loadPointer: async () => pointer,
           storePointer: async (code) => {
             pointer = code;
+          },
+          loadNext: async () => next,
+          storeNext: async (code) => {
+            next = code;
           },
           wakeAt: async () => undefined,
           sockets: () => [],
@@ -891,7 +952,7 @@ describe('Conselho ao vivo', () => {
         const room = rooms.get(id);
         return {
           fetch: async (input: string, init?: RequestInit) => {
-            if (failNext && String(id) !== 'council-room:school' && input.endsWith('/command')) {
+            if (failNext && String(id) !== 'council-room:school' && input.endsWith('/create')) {
               failNext = false;
               return new Response('{}', { status: 500 });
             }

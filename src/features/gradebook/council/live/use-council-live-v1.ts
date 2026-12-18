@@ -17,6 +17,8 @@ export function useCouncilLiveV1() {
   const [room, setRoom] = useState<CouncilLiveRoomV1 | null>(null);
   const [failure, setFailure] = useState<CouncilLiveFailureV1 | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The room asked for and not answered yet: its screen shows at once, the QR when it comes. */
+  const [opening, setOpening] = useState(false);
   const [connected, setConnected] = useState(true);
   // The room's QR on the screen again, for someone arriving late.
   const [showingCode, setShowingCode] = useState(false);
@@ -136,6 +138,7 @@ export function useCouncilLiveV1() {
     find,
     failure,
     busy,
+    opening,
     connected,
     showingCode,
     setShowingCode,
@@ -148,7 +151,10 @@ export function useCouncilLiveV1() {
     // one shows the year the Conselho is looking at.
     open: (year: number | null) => {
       lead();
-      return run(year ? { operation: 'open', year } : { operation: 'open' });
+      setOpening(true);
+      return run(year ? { operation: 'open', year } : { operation: 'open' }).finally(() =>
+        setOpening(false),
+      );
     },
     send,
   };

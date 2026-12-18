@@ -9,10 +9,12 @@ resultado só com todos, desempate do diretor).
 Desde 08/12/2026 (BN-DEC-066) a reunião é uma só: **Iniciar votação** abre a sala e vale para todas
 as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 
-1. **Coordenadora, no PC:** no Conselho, toca em **Iniciar votação** (abaixo das contagens). A tela
-   entra em tela cheia com a sala desenhada dos celulares, o QR grande com o endereço `…/conselho` e
-   o código, e quem entrou escrito na parede. Sair da tela cheia não encerra nada: o botão de QR no painel
-   volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
+1. **Coordenadora, no PC:** no Conselho, toca em **Iniciar votação**: na faixa dourada pendurada na
+   sala desenhada (com o olho, que mostra as turmas, na ponta) ou, com as turmas à mostra, abaixo das
+   contagens. A tela entra em tela cheia na hora com a sala desenhada dos celulares, o QR grande com o
+   endereço `…/conselho` e o código (o lugar do QR fica reservado até a sala responder), e quem entrou
+   escrito na parede. **Cancelar** volta à primeira tela, com as turmas escondidas. Sair da tela cheia
+   não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
    letras), escolhe o perfil (professor, diretor, vice-diretor, coordenador ou "Vou acompanhar") e
@@ -22,7 +24,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    segundo vê o nome de quem já entrou e espera ele sair.
 3. **Coordenadora:** confere quem entrou (no painel, o botão "N na sala" abre a lista com a chave
    **Vota** e o **×**) e toca **Iniciar com os presentes**.
-4. O aluno do cartão no PC aparece em todos os celulares no mesmo cartão. Cada turma mostrada abre
+4. Antes de escolher a turma, o PC mostra a sala com quem entrou, cada um com o nome. O aluno do
+   cartão no PC aparece em todos os celulares no mesmo cartão. Cada turma mostrada abre
    sozinha no Conselho. Tocar numa nota de trimestre do cartão no PC abre aquele trimestre, com a
    recuperação; no nome da disciplina ou na nota final, o ano. Tocar na foto (PC ou celular) amplia. Os
    alunos da turma ficam em fotos à direita, e **Aluno anterior** e **Próximo aluno** ao lado da
@@ -80,7 +83,11 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 - **Sala da escola (BN-DEC-073):** o servidor guarda o código da sala num objeto da escola
   (`school`), e `open`/`mine` devolvem essa sala a qualquer conta enquanto ela vive. O objeto
   entrega o código numa fila (`claim`): telas abrindo ao mesmo tempo recebem o mesmo, e a sala que
-  a outra acabou de criar é a desta. Uma sala encerrada é trocada por outra só se ninguém a trocou
+  a outra acabou de criar é a desta. Conferir e criar a sala é um pedido só (`create` devolve também
+  a sala viva). O código da próxima reunião é escolhido e o objeto dele acessado de antemão (`next` e
+  `warm`, depois do `mine` sem sala e depois de abrir uma): o primeiro acesso a um nome novo de
+  Durable Object espera a Cloudflare conferir o nome no mundo todo (cerca de 0,5 s medido em
+  18/12/2026), e abrir a votação não espera mais por isso. Uma sala encerrada é trocada por outra só se ninguém a trocou
   antes, e o código dela não volta: a sala apagada guarda só que o código foi usado, e a próxima
   reunião recebe outro (um celular com o QR antigo não cai na reunião nova). Nada fica no navegador
   do Centro.
@@ -88,7 +95,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   frequência e o ano dia a dia da Ficha (`student-records-v1`, uma letra por dia, `yearDaysV1`), a
   foto do cartão reduzida a JPEG de 160 px e os trimestres com as avaliações do Desempenho
   (`student-detail` com `detail: true`), lidos de antemão para os alunos da turma em tela, três por
-  vez; cada avaliação vem marcada abaixo ou acima do mínimo do ano. Uma nota mudada durante a
+  vez; cada avaliação vem marcada abaixo ou acima do mínimo do ano. A Ficha de todas as turmas é lida
+  desde a abertura da sala, uma turma por vez, na mesma fila das fichas do Centro: o primeiro aluno de
+  qualquer turma já chega com a frequência. Uma nota mudada durante a
   reunião chega pela atualização da turma e o cartão é reenviado. Nada de outro aluno vai à sala. Foto, trimestres e o ano vão a cada
   celular uma vez por aluno; um cartão grande demais vai sem as avaliações. O celular nunca consulta
   o banco.
