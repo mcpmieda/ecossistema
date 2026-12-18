@@ -418,6 +418,22 @@ async function readClassGradedTermsV2(db: GradebookPostgresReadPortV1, offerId: 
   return new Set(rows.map((row) => integer(row.trimestre)));
 }
 
+/** A component's trimesters and, asked by its window (`wholeYear`), its year: the recoveries' total
+ * as it stands and, per trimester, whether the class has grades in it. */
+async function cellDetailYearV2(
+  db: GradebookPostgresReadPortV1,
+  request: Extract<PerformanceRequestV2, { operation: 'cell-detail' }>,
+  projection: PerformanceProjectionV2,
+) {
+  const terms = cellDetailTermsV2(projection);
+  if (request.wholeYear !== true) return { terms };
+  const graded = await readClassGradedTermsV2(db, request.offerId);
+  return {
+    terms: terms.map((term) => ({ ...term, classGraded: graded.has(term.term) })) as typeof terms,
+    recoveryTotal: performanceCellV2(projection, 'annual', 'recovery', { provisional: true }),
+  };
+}
+
 /** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
  * moment the regimento starts to count (owner decision of 09/12/2026). Read with the class. */
 const THIRD_TERM_READY_SQL_V2 = `EXISTS (SELECT 1 FROM gradebook.oferta o WHERE o.turma_id=t.id)
@@ -535,29 +551,15 @@ export async function readRelationalPerformanceV2(
       ? projectAll(true)
       : projections;
   };
-  if (request.operation === 'cell-detail') {
-    const projection = project(students[0]!)[asked]!;
-    const terms = cellDetailTermsV2(projection);
-    if (request.wholeYear !== true)
-      return {
-        ...common,
-        ...selected,
-        operation: 'cell-detail',
-        student: student(students[0]!),
-        offer: offers[asked]!,
-        terms,
-      };
-    const graded = await readClassGradedTermsV2(db, request.offerId);
+  if (request.operation === 'cell-detail')
     return {
       ...common,
       ...selected,
       operation: 'cell-detail',
       student: student(students[0]!),
       offer: offers[asked]!,
-      terms: terms.map((term) => ({ ...term, classGraded: graded.has(term.term) })) as typeof terms,
-      recoveryTotal: performanceCellV2(projection, 'annual', 'recovery', { provisional: true }),
+      ...(await cellDetailYearV2(db, request, project(students[0]!)[asked]!)),
     };
-  }
   if (request.operation === 'student-detail') {
     const projections = project(students[0]!);
     options.collect?.(new Map([[integer(students[0]!.id), projections]]));

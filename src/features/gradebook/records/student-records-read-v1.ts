@@ -284,7 +284,9 @@ const SEALS_V1 = {
 };
 export function subscribeSealsV1(listener: () => void) {
   SEALS_V1.listeners.add(listener);
-  return () => void SEALS_V1.listeners.delete(listener);
+  return () => {
+    SEALS_V1.listeners.delete(listener);
+  };
 }
 export const knownSealsV1 = () => SEALS_V1.known;
 function noticeSealsV1() {
@@ -320,7 +322,11 @@ export function askSealsV1(ids: readonly number[]): Promise<void> {
       });
     for (const id of missing) SEALS_V1.asked.set(id, reading);
   }
-  return Promise.all(ids.map((id) => SEALS_V1.asked.get(id))).then(() => undefined);
+  const waiting = ids.flatMap((id) => {
+    const asked = SEALS_V1.asked.get(id);
+    return asked ? [asked] : [];
+  });
+  return Promise.all(waiting).then(() => undefined);
 }
 
 export function forgetStudentRecordsV1() {

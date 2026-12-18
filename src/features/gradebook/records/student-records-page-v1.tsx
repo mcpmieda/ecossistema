@@ -960,9 +960,9 @@ function foldV1(toAll: boolean, apply: () => void) {
     fill: 'backwards',
   });
   const arriving = toAll ? listedInSightV1() : pileV1();
-  const motions = arriving.map((element, index) => {
+  const motions = arriving.flatMap((element, index) => {
     const start = from[index] ?? from.at(-1);
-    if (!start) return null;
+    if (!start) return [];
     const end = placeV1(element);
     // The first above the rest while they cross.
     element.style.zIndex = String(FOLD_CARDS_V1 - index);
@@ -983,7 +983,7 @@ function foldV1(toAll: boolean, apply: () => void) {
       );
       void fade.finished.finally(() => cover.remove());
     }
-    return motion.finished;
+    return [motion.finished];
   });
   // The order they crossed in holds till the last one lands, all at once: one sheet back in its
   // place under the pile while the one behind it still had its order of the way would come over it.

@@ -518,6 +518,22 @@
     var(--foreground) var(--performance-shade),
     color-mix(in oklab, var(--performance-situation) var(--performance-tint-name), var(--surface))
   );
+
+  & > .table__cell {
+    background: var(--performance-line);
+  }
+
+  & > .performance-grid__lead {
+    background: var(--performance-line-name);
+  }
+
+  & > [role='rowheader'] {
+    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
+  }
+
+  & > .table__cell[data-col-hover] {
+    background: color-mix(in oklab, var(--foreground) 5%, var(--performance-line));
+  }
 }
 
 @media (hover: hover) {
@@ -1023,24 +1039,6 @@
   --performance-tint: 2.5%;
   --performance-tint-name: 15%;
   --performance-pending-tint: 30%;
-}
-
-.performance-line {
-  & > .table__cell {
-    background: var(--performance-line);
-  }
-
-  & > .performance-grid__lead {
-    background: var(--performance-line-name);
-  }
-
-  & > [role='rowheader'] {
-    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
-  }
-
-  & > .table__cell[data-col-hover] {
-    background: color-mix(in oklab, var(--foreground) 5%, var(--performance-line));
-  }
 }
 
 /* On a computer the lines are lower. */

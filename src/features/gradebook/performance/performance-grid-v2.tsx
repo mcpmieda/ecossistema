@@ -343,15 +343,15 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   };
   /** The cells of the column under the pointer, its headers included, so the next column clears
    * only those. */
-  const marked = useRef<Element[]>([]);
+  const marked = useRef<HTMLElement[]>([]);
   const markColumn = (column: number) => {
-    marked.current.forEach((cell) => cell.removeAttribute('data-col-hover'));
+    marked.current.forEach((cell) => delete cell.dataset.colHover);
     marked.current = [];
     if (column < FIXED_COLUMNS) return;
     const lines = [...(root.current?.querySelector('tbody')?.rows ?? [])];
     for (const cell of [...headCells(column), ...lines.map((line) => line.cells[column])]) {
-      if (!cell) continue;
-      cell.setAttribute('data-col-hover', '');
+      if (!(cell instanceof HTMLElement)) continue;
+      cell.dataset.colHover = '';
       marked.current.push(cell);
     }
   };
@@ -371,7 +371,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
   };
   /** A click anywhere on the number, the photo, the name or the situation opens the student, as
    * the name does: the name stays its button for the keyboard. */
-  const openStudent = (event: MouseEvent<HTMLDivElement>) => {
+  const openStudent = (event: MouseEvent<HTMLTableElement>) => {
     const target = event.target as Element;
     const cell = target.closest<HTMLTableCellElement>('tbody td');
     if (!cell || cell.cellIndex >= FIXED_COLUMNS || target.closest('button')) return;
@@ -482,7 +482,6 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
       style={{ '--performance-marks': columns.length || 1 } as CSSProperties}
       onPointerOver={point}
       onPointerLeave={leave}
-      onClick={openStudent}
     >
       {typeof document === 'undefined'
         ? null
@@ -518,6 +517,9 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
             onFocus={navigation.onFocus}
             onBlur={navigation.onBlur}
             onKeyDown={navigation.onKeyDown}
+            // The number, the photo and the situation widen the name's button for the pointer; the
+            // keyboard reaches the student through that button, in the grid's own navigation.
+            onClick={openStudent}
           >
             <thead data-slot="table-header" className="table__header">
               <tr role="row">

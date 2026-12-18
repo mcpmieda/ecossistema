@@ -346,6 +346,97 @@ export {
 export type PerformanceReadyV2 = Extract<PerformanceResponseV2, { state: 'ready' }>;
 export type PerformanceMatrixV2 = Extract<PerformanceReadyV2, { operation: 'matrix' }>;
 
+type RequestOfV2<O extends PerformanceRequestV2['operation']> = Extract<
+  PerformanceRequestV2,
+  { operation: O }
+>;
+type ResponseOfV2<O extends PerformanceReadyV2['operation']> = Extract<
+  PerformanceReadyV2,
+  { operation: O }
+>;
+
+/** A page of classes: within its limit, each class once, and the next page right after it. */
+function classesMatchV2(request: RequestOfV2<'classes'>, response: ResponseOfV2<'classes'>) {
+  return (
+    response.classes.length <= request.limit &&
+    new Set(response.classes.map((value) => value.id)).size === response.classes.length &&
+    (response.nextOffset === null || response.nextOffset === request.offset + request.limit)
+  );
+}
+
+/** A component's breakdown: its student and its offer, and the component's year when it was asked
+ * for, and only then. */
+function cellDetailMatchesV2(
+  request: RequestOfV2<'cell-detail'>,
+  response: ResponseOfV2<'cell-detail'>,
+) {
+  const wholeYear = request.wholeYear === true;
+  return (
+    response.student.id === request.studentId &&
+    response.offer.id === request.offerId &&
+    (response.recoveryTotal?.offerId ?? null) === (wholeYear ? request.offerId : null) &&
+    response.terms.every(
+      (term, index) =>
+        term.term === index + 1 &&
+        (term.classGraded !== undefined) === wholeYear &&
+        term.regular.offerId === request.offerId &&
+        term.recovery.offerId === request.offerId,
+    )
+  );
+}
+
+/** Each offer and each student once, every row with a cell per offer in the offers' order. */
+function rowsMatchV2(rows: readonly PerformanceRowV2[], offerIds: readonly number[]) {
+  return (
+    new Set(offerIds).size === offerIds.length &&
+    new Set(rows.map((value) => value.student.id)).size === rows.length &&
+    rows.every(
+      (value) =>
+        value.cells.length === offerIds.length &&
+        value.cells.every((item, index) => item.offerId === offerIds[index]),
+    )
+  );
+}
+
+/** What was not asked for does not come: a provisional total, the previous Conselho's mark. */
+function onlyAskedV2(
+  request: RequestOfV2<'matrix' | 'student-detail'>,
+  response: ResponseOfV2<'matrix' | 'student-detail'>,
+  rows: readonly PerformanceRowV2[],
+) {
+  const totals = [
+    ...rows.flatMap((value) => value.cells),
+    ...(response.operation === 'student-detail'
+      ? response.trajectory.flatMap((value) => (value.recovery ? [value.recovery.total] : []))
+      : []),
+  ];
+  return (
+    (request.provisional === true || totals.every((item) => item.provisional === undefined)) &&
+    (request.previousCouncil === true || rows.every((value) => !value.student.previousCouncil))
+  );
+}
+
+/** The student's year: their row and a line per offer, with the recovery when it was asked for,
+ * and only then. */
+function studentDetailMatchesV2(
+  request: RequestOfV2<'student-detail'>,
+  response: ResponseOfV2<'student-detail'>,
+  offerIds: readonly number[],
+) {
+  return (
+    response.row.student.id === request.studentId &&
+    response.trajectory.length === offerIds.length &&
+    response.trajectory.every((value, index) => {
+      const recovery = value.recovery ? [...value.recovery.terms, value.recovery.total] : [];
+      return (
+        value.offerId === offerIds[index] &&
+        (value.recovery !== undefined) === (request.recovery === true) &&
+        [...value.terms, ...recovery].every((item) => item.offerId === value.offerId)
+      );
+    })
+  );
+}
+
 export function performanceResponseMatchesV2(
   request: PerformanceRequestV2,
   response: PerformanceResponseV2,
@@ -354,12 +445,7 @@ export function performanceResponseMatchesV2(
   if (response.operation !== request.operation || response.context.year !== request.year)
     return false;
   if (request.operation === 'classes')
-    return (
-      response.operation === 'classes' &&
-      response.classes.length <= request.limit &&
-      new Set(response.classes.map((value) => value.id)).size === response.classes.length &&
-      (response.nextOffset === null || response.nextOffset === request.offset + request.limit)
-    );
+    return response.operation === 'classes' && classesMatchV2(request, response);
   if (
     !('classGroup' in response) ||
     response.classGroup.id !== request.classId ||
@@ -367,64 +453,18 @@ export function performanceResponseMatchesV2(
     response.mode !== request.mode
   )
     return false;
-  if (response.operation === 'cell-detail')
-    return (
-      request.operation === 'cell-detail' &&
-      response.student.id === request.studentId &&
-      response.offer.id === request.offerId &&
-      // The year of the component comes when it was asked for, and only then.
-      (response.recoveryTotal?.offerId ?? null) ===
-        (request.wholeYear === true ? request.offerId : null) &&
-      response.terms.every(
-        (term, index) =>
-          term.term === index + 1 &&
-          (term.classGraded !== undefined) === (request.wholeYear === true) &&
-          term.regular.offerId === request.offerId &&
-          term.recovery.offerId === request.offerId,
-      )
-    );
+  if (request.operation === 'cell-detail')
+    return response.operation === 'cell-detail' && cellDetailMatchesV2(request, response);
+  if (response.operation === 'cell-detail') return false;
   const offerIds = response.offers.map((value) => value.id);
-  if (new Set(offerIds).size !== offerIds.length) return false;
   const rows = response.operation === 'matrix' ? response.rows : [response.row];
-  if (new Set(rows.map((value) => value.student.id)).size !== rows.length) return false;
-  if (
-    !rows.every(
-      (value) =>
-        value.cells.length === offerIds.length &&
-        value.cells.every((item, index) => item.offerId === offerIds[index]),
-    )
-  )
-    return false;
-  // What was not asked for does not come: a provisional total, the previous Conselho's mark.
-  if (request.operation !== 'matrix' && request.operation !== 'student-detail') return false;
-  const totals = [
-    ...rows.flatMap((value) => value.cells),
-    ...(response.operation === 'student-detail'
-      ? response.trajectory.flatMap((value) => (value.recovery ? [value.recovery.total] : []))
-      : []),
-  ];
-  if (
-    (request.provisional !== true && totals.some((item) => item.provisional !== undefined)) ||
-    (request.previousCouncil !== true && rows.some((value) => value.student.previousCouncil))
-  )
-    return false;
-  if (response.operation === 'student-detail')
+  if (!rowsMatchV2(rows, offerIds) || !onlyAskedV2(request, response, rows)) return false;
+  if (request.operation === 'student-detail')
     return (
-      request.operation === 'student-detail' &&
-      response.row.student.id === request.studentId &&
-      response.trajectory.length === offerIds.length &&
-      response.trajectory.every((value, index) => {
-        // The recovery comes when it was asked for, and only then.
-        const recovery = value.recovery ? [...value.recovery.terms, value.recovery.total] : [];
-        return (
-          value.offerId === offerIds[index] &&
-          (value.recovery !== undefined) === (request.recovery === true) &&
-          [...value.terms, ...recovery].every((item) => item.offerId === value.offerId)
-        );
-      })
+      response.operation === 'student-detail' && studentDetailMatchesV2(request, response, offerIds)
     );
   return (
-    request.operation === 'matrix' &&
+    response.operation === 'matrix' &&
     rows.every((value) => request.statuses.includes(value.student.status)) &&
     response.statistics.visibleRows === rows.length &&
     rows.length * offerIds.length <= PERFORMANCE_LIMITS_V2.pairs

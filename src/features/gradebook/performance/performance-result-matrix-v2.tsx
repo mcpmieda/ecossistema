@@ -64,11 +64,11 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   readonly statuses: readonly PerformanceStatusV2[];
   readonly onStatusesChange: (statuses: PerformanceStatusV2[]) => void;
 }) {
-  const [chosen, setInvestigation] = useState<InvestigationV2>('all');
+  const [chosenInvestigation, setChosenInvestigation] = useState<InvestigationV2>('all');
   // The quick filters are the regular marks': on the recovery ones they are hidden and the class is
   // whole; the one chosen comes back with the regular marks.
   const recovery = value.mode === 'recovery';
-  const investigation = recovery ? 'all' : chosen;
+  const investigation = recovery ? 'all' : chosenInvestigation;
   const rows = useMemo(
     () =>
       value.rows
@@ -141,7 +141,7 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
               options={INVESTIGATIONS_V2}
               onChange={(keys) => {
                 const next = INVESTIGATIONS_V2.find((item) => keys.has(item.id));
-                if (next) setInvestigation(next.id);
+                if (next) setChosenInvestigation(next.id);
               }}
             />
           </div>
