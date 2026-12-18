@@ -948,6 +948,39 @@ describe('relational Council V3 lifecycle', () => {
     }
   });
 
+  it('keeps a failure for absence before the Conselho while the grades approve the student', async () => {
+    // BN-DEC-108: only the Conselho takes it back, so it still sees the student.
+    await pg.query(SEEDED_DECISION, [1, 3, ACTOR]);
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=30000,rec2=30000,rec3=30000 WHERE oferta_id=10 AND aluno_id=1',
+    );
+    try {
+      const workspace = await readWorkspace(10);
+      expect(workspace.students).toMatchObject([
+        { id: 1, eligibility: { eligible: true, code: 'eligible' }, decision: { code: 3 } },
+      ]);
+      expect(workspace.summary).toMatchObject({ decided: 1, absence: 1, pending: 0 });
+      // There it keeps the absence or takes it back; a vote would not count, so none is taken.
+      const service = createRelationalCouncilV3(database, ACTOR);
+      await service.execute(request('open'));
+      const vote = { studentId: 1, approve: 0, reject: 3 };
+      expect(await service.execute(request('vote', vote))).toEqual(INVALID);
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
+      ).toMatchObject({ state: 'ready', workspace: { summary: { absence: 1 } } });
+      // Taken back, the grades give the year and the student leaves the Conselho.
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: null })),
+      ).toMatchObject({ state: 'ready', workspace: { students: [] } });
+    } finally {
+      await pg.exec(
+        'UPDATE gradebook.fechamento SET rec1=10000,rec2=10000,rec3=10000 WHERE oferta_id=10 AND aluno_id=1',
+      );
+      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
+    }
+  });
+
   it('honours a decision only for a student it deliberates on', async () => {
     // Rows for the N/C (4) of the sheet, which the Conselho only takes notice of, and for the
     // recoveries still to be recorded (5 and 6), which it votes on.

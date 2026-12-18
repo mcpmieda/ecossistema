@@ -159,6 +159,7 @@ function makeRow(
         })
       : null;
   const decision = effectiveCouncilDecisionV1(
+    info.status,
     annual,
     councilRecordV1(nullable(source.decisao)).decision,
   );

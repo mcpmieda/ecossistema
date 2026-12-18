@@ -15,7 +15,9 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
   por falta), e o registro da recuperação em branco, 4 (não compareceu, N/C) e 5
   (reprovado pelo regimento, R/R) (BN-DEC-052). O Conselho mostra a decisão em
   vigor, a mesma que o cálculo do Desempenho honra: a decisão registrada antes de
-  uma nota mudar o caso do aluno deixa de contar, e as duas abas nunca divergem. O
+  uma nota mudar o caso do aluno deixa de contar, e as duas abas nunca divergem. A
+  exceção é o reprovado por falta (3), que vale até o Conselho mudá-lo e mantém o
+  aluno entre os que o Conselho delibera, quaisquer que sejam as notas (BN-DEC-108). O
   contrato traz só o código; a tela escreve o rótulo;
 - os votos (BN-DEC-052): quantos votaram a favor e contra, em `conselho_votacao`;
   a maioria decide (1 ou 2) e o empate, ou nenhum voto, não decide;

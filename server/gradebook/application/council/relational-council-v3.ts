@@ -174,6 +174,11 @@ function eligibility(
   };
 }
 
+/** Whether only a failure for absence in force keeps the student before the Conselho, whatever
+ * the grades say: only the Conselho takes it back (BN-DEC-108). */
+const heldForAbsenceV3 = (calculated: CouncilCaseV3, decision: number | null): boolean =>
+  decision === 3 && !relationalCouncilVotableV3({ eligibility: calculated });
+
 /** What the Conselho recorded that is in force for a student: for one it deliberates on, the
  * decision the calculation honours (a decision recorded before a grade changed the student's case
  * no longer counts, so Desempenho and the Conselho never disagree); for one it takes notice of, a
@@ -262,14 +267,21 @@ async function readCouncilStudentsV3(
   };
   // Only who is before the Conselho is sent: the ones it deliberates on and the ones it takes
   // notice of. The marks of the rest of the class would be most of the answer, unread.
+  const held = new Set<number>();
   const students: RelationalCouncilStudentV3[] = rows.flatMap((row) => {
     const projections = projectionMap.get(row.student.id) ?? [];
-    const studentCase = eligibility(
+    const calculated = eligibility(
       row.calculatedAnnual,
       projections,
       row.student.indicatorEligible,
       limits,
     );
+    // Held for absence: shown as one the Conselho deliberates on, so that it can take it back.
+    const absent = heldForAbsenceV3(calculated, row.formalCouncilDecision?.code ?? null);
+    if (absent) held.add(row.student.id);
+    const studentCase: CouncilCaseV3 = absent
+      ? { eligible: true, code: 'eligible', failedComponentCount: calculated.failedComponentCount }
+      : calculated;
     if (!beforeCouncilV3(studentCase)) return [];
     const record = records.get(row.student.id);
     return {
@@ -288,7 +300,7 @@ async function readCouncilStudentsV3(
       components: councilComponentsV3(performance.offers, projections),
     };
   });
-  return { base, total: rows.length, students };
+  return { base, total: rows.length, students, held };
 }
 
 async function readWorkspace(
@@ -437,8 +449,17 @@ function requestedCodeV3(request: StudentRequestV3): number | null {
 
 /** Whether the request fits the student as the class stands now. Votes and absence are for a
  * student the Conselho deliberates on; a missed or rules-failed recovery for one whose recovery
- * is blank, or to change what the Conselho itself recorded; clearing, for anyone before it. */
-function acceptsV3(request: StudentRequestV3, student: RelationalCouncilStudentV3): boolean {
+ * is blank, or to change what the Conselho itself recorded; clearing, for anyone before it. One
+ * held only by its absence keeps it or has it taken back, nothing else: a vote would not count. */
+function acceptsV3(
+  request: StudentRequestV3,
+  student: RelationalCouncilStudentV3,
+  heldForAbsence: boolean,
+): boolean {
+  if (heldForAbsence)
+    return (
+      request.operation !== 'vote' && (request.reason === 'absence' || request.reason === null)
+    );
   if (request.operation === 'vote' || request.reason === 'absence')
     return relationalCouncilVotableV3(student);
   if (request.reason === null) return true;
@@ -481,7 +502,7 @@ async function recordStudentV3(
   if (typeof read === 'string') return fail(read);
   const student = read.students[0];
   if (!student) return fail('not-found');
-  if (!acceptsV3(request, student)) return fail('invalid-request');
+  if (!acceptsV3(request, student, read.held.has(student.id))) return fail('invalid-request');
   const before = await first(
     db,
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',

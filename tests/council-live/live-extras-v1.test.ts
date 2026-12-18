@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   dayKindV1,
   missedOfDayV1,
@@ -10,12 +10,19 @@ import {
   type CouncilLiveCardV1,
 } from '../../shared/gradebook-contracts/council/council-live-v1';
 import { withoutExtrasV1 } from '../../server/gradebook/council-live/room-state-v1';
-import { liveCardV1 } from '../../src/features/gradebook/council/live/council-live-client-v1';
+import {
+  liveCardV1,
+  readClassRecordsV1,
+} from '../../src/features/gradebook/council/live/council-live-client-v1';
 import type {
   CouncilComponentV3,
   CouncilGradeV3,
 } from '../../src/features/gradebook/council/council-marks-v3';
 import { councilLiveExtrasKeyV1 as extrasKeyV1 } from '../../shared/gradebook-contracts/council/council-live-basics-v1';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const lessons = (shift: string, slots: number[], complete = true) => ({ shift, slots, complete });
 
@@ -298,6 +305,54 @@ describe('the card the Centro sends to the phones', () => {
     expect(heavy.incidents).toHaveLength(15);
     expect(heavy.incidents![0]).toEqual({ ...one, text: null });
     expect(councilLiveCardSchemaV1.safeParse(heavy).success).toBe(true);
+  });
+
+  it('sends "not known" for a student whose records the Conciliação cannot tie, not none', async () => {
+    const student = (id: number) => ({
+      id,
+      name: 'ALUNO SINTETICO',
+      number: id,
+      situation: 'EM CURSO',
+      enrollment: null,
+      components: [],
+      profile: null,
+      frequency: null,
+    });
+    const asked: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_route: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as { operation?: string };
+        asked.push(body);
+        return Response.json(
+          body.operation === 'incidents'
+            ? {
+                contractVersion: 1,
+                state: 'incidents',
+                year: 2026,
+                classId: 10,
+                students: [],
+                unlinked: [2],
+              }
+            : {
+                contractVersion: 1,
+                state: 'ready',
+                year: 2026,
+                stamp: '1',
+                grades: '1',
+                classGroup: { id: 10, label: '6A', name: '6º ANO A' },
+                regime: [1, 2, 3].map(() => ({ maximumMilli: 30000, minimumMilli: 18000 })),
+                schoolDays: null,
+                students: [student(1), student(2)],
+              },
+        );
+      }),
+    );
+    const records = await readClassRecordsV1(2026, 10, new AbortController().signal);
+    expect(asked).toContainEqual(
+      expect.objectContaining({ operation: 'incidents', unlinked: true }),
+    );
+    expect([records.get(1)?.incidents, records.get(2)?.incidents]).toEqual([[], null]);
   });
 
   it('leaves the assessments out of a card too heavy, and says so', () => {

@@ -1,4 +1,7 @@
-import type { SimplifiedComponentRecoveryOutcomeV1 } from './resolve-simplified-academic-engine-v1';
+import {
+  gradesDecideYearV1,
+  type SimplifiedComponentRecoveryOutcomeV1,
+} from './resolve-simplified-academic-engine-v1';
 
 export type SimplifiedEnrollmentStatusV1 = null | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -86,11 +89,15 @@ function statusOutcomeV1(
  * A recorded Council decision counts only while the calculated result still sends the student to
  * the Council: eligible, or with a recovery still to be recorded, which the Council votes on too.
  * When grades change afterwards, the old decision stops applying and the calculated result shows.
+ * A failure for absence (3) does not hang on the grades: it counts until the Council changes it,
+ * for every student whose year the grades would decide (BN-DEC-108).
  */
-export function effectiveCouncilDecisionV1<T>(
+export function effectiveCouncilDecisionV1<T extends number>(
+  status: number | null,
   annual: Pick<SimplifiedAnnualOutcomeV1, 'councilEligibility' | 'state'> | null,
   decision: T | null,
 ): T | null {
+  if (decision === 3) return gradesDecideYearV1(status) ? decision : null;
   return annual?.councilEligibility === 'eligible' || annual?.state === 'recovery'
     ? decision
     : null;

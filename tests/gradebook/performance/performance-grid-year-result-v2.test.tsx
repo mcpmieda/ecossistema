@@ -105,12 +105,19 @@ it("marks with a dot who failed because of the previous year's Conselho, and say
   expect(dotted('Reprovado após recuperação por causa do conselho anterior')).toBe(true);
   expect(dotted('Reprovado após recuperação')).toBe(false);
   // Only once failed for it: with a recovery still blank the student is still to be voted on.
-  const blocked = (state: string, councilBlock: string | null) =>
-    failedByPreviousCouncilV2({ calculatedAnnual: { state, councilBlock } as never });
+  const blocked = (state: string, councilBlock: string | null, formal: number | null = null) =>
+    failedByPreviousCouncilV2({
+      calculatedAnnual: { state, councilBlock } as never,
+      formalCouncilDecision: formal === null ? null : ({ code: formal } as never),
+    });
   expect(blocked('final', 'previous-council')).toBe(true);
   expect(blocked('recovery', 'previous-council')).toBe(false);
   expect(blocked('final', 'above-limit')).toBe(false);
-  expect(failedByPreviousCouncilV2({ calculatedAnnual: null })).toBe(false);
+  // A failure for absence that stays in force is the result, without the dot (BN-DEC-108).
+  expect(blocked('final', 'previous-council', 3)).toBe(false);
+  expect(failedByPreviousCouncilV2({ calculatedAnnual: null, formalCouncilDecision: null })).toBe(
+    false,
+  );
 });
 
 it('gives the result only for the whole year, the Conselho decision before the calculated one', () => {

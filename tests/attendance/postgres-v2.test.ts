@@ -1188,6 +1188,17 @@ describe('frequency V2 private PostgreSQL service', () => {
       });
       return read.state === 'incidents' ? read.students : read.state;
     };
+    // Who of the class has records that cannot be known: "—" on the phones, not "0".
+    const unknownToConselho = async () => {
+      const read = await createStudentRecordsV1(database).incidents({
+        contractVersion: 1,
+        operation: 'incidents',
+        year: 2026,
+        classId: 101,
+        unlinked: true,
+      });
+      return read.state === 'incidents' ? read.unlinked : read.state;
+    };
     // Never collected: not known, which is not the same as none.
     expect(await forConselho()).toBe('not-found');
     expect(await service.execute(capture([record(), suspension]), actor)).toMatchObject({
@@ -1333,11 +1344,13 @@ describe('frequency V2 private PostgreSQL service', () => {
       { id: '9002', holds: true },
       { id: '9003', holds: false },
     ]);
+    expect(await unknownToConselho()).toEqual([]);
     await pg.exec(
       `UPDATE gradebook.student_source_link_v1 SET review_required=true WHERE student_uid='${uid}'`,
     );
     expect((await linkHolds()).filter((row) => row.holds)).toEqual([]);
     expect(await forConselho()).toEqual([]);
+    expect(await unknownToConselho()).toEqual([1]);
     await pg.exec(
       `UPDATE gradebook.student_source_link_v1 SET review_required=false WHERE student_uid='${uid}'`,
     );

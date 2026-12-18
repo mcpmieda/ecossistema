@@ -161,9 +161,16 @@ export const studentRecordsRosterResponseSchemaV1 = z.union([
 export type StudentRecordsRosterResponseV1 = z.infer<typeof studentRecordsRosterResponseSchemaV1>;
 export type StudentRecordsRosterV1 = Extract<StudentRecordsRosterResponseV1, { state: 'roster' }>;
 /** The disciplinary records of a class's students (the Smecel's "Ocorrências"), newest first: what
- * the Conselho's phones show. Only who has some is in it. Personal data: never in a log. */
+ * the Conselho's phones show. Only who has some is in it. Personal data: never in a log.
+ * `unlinked` asks also who of the class has records that cannot be known. */
 export const studentIncidentsRequestSchemaV1 = z
-  .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('incidents') })
+  .object({
+    contractVersion: z.literal(1),
+    year,
+    classId: id,
+    operation: z.literal('incidents'),
+    unlinked: z.literal(true).optional(),
+  })
   .strict();
 const incident = z
   .object({
@@ -191,6 +198,9 @@ export const studentIncidentsResponseSchemaV1 = z.union([
       students: z
         .array(z.object({ id, incidents: z.array(incident).min(1).max(500) }).strict())
         .max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+      // Only when asked: who of the class has no link to the Smecel's records in the Conciliação,
+      // or a record whose link no longer holds. Their records are not known, which is not "none".
+      unlinked: z.array(id).max(RELATIONAL_COUNCIL_LIMITS_V3.students).optional(),
     })
     .strict(),
 ]);

@@ -149,7 +149,11 @@ export async function readClassRecordsV1(
           number: student.number,
           presence,
           attendance: frequency?.days ?? null,
-          incidents: incidents && incidentsOfV1(incidents.get(student.id) ?? []),
+          // Not known (no link in the Conciliação) is "—" on the card, not none.
+          incidents:
+            incidents && !incidents.unknown.has(student.id)
+              ? incidentsOfV1(incidents.byStudent.get(student.id) ?? [])
+              : null,
         },
       ];
     }),

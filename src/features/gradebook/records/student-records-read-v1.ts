@@ -117,15 +117,19 @@ export async function requestStudentRecordsV1(
     : UNAVAILABLE_V1;
 }
 
-/** The disciplinary records of a class by student (who has none is not in it), for the Conselho's
- * phones; null when they could not be read. Kept nowhere here. */
+/** The disciplinary records of a class by student (who has none is not in it), and who of the class
+ * has records that cannot be known, for the Conselho's phones; null when they could not be read.
+ * Kept nowhere here. */
 export async function requestStudentIncidentsV1(
   year: number,
   classId: number,
   signal?: AbortSignal,
-): Promise<ReadonlyMap<number, readonly StudentIncidentV1[]> | null> {
+): Promise<{
+  readonly byStudent: ReadonlyMap<number, readonly StudentIncidentV1[]>;
+  readonly unknown: ReadonlySet<number>;
+} | null> {
   const response = await postV1(
-    { contractVersion: 1, year, classId, operation: 'incidents' },
+    { contractVersion: 1, year, classId, operation: 'incidents', unlinked: true },
     signal,
   );
   const parsed = studentIncidentsResponseSchemaV1.safeParse(
@@ -133,7 +137,10 @@ export async function requestStudentIncidentsV1(
   );
   if (!parsed.success || parsed.data.state !== 'incidents') return null;
   if (parsed.data.year !== year || parsed.data.classId !== classId) return null;
-  return new Map(parsed.data.students.map((student) => [student.id, student.incidents]));
+  return {
+    byStudent: new Map(parsed.data.students.map((student) => [student.id, student.incidents])),
+    unknown: new Set(parsed.data.unlinked),
+  };
 }
 
 async function requestRosterV1(
