@@ -129,6 +129,9 @@ function mark(
       };
 }
 
+/** Failures that leave the sheet without a year's total. */
+const TOTALLESS_FAILURES_V1: ReadonlySet<string> = new Set(['failed-no-show', 'failed-repeat']);
+
 /** A recovery's mark: R/R and N/C codes, pending while blank, otherwise its grade. */
 function recoveryMarkV1(
   source: 'RR' | 'NC' | number | null,
@@ -417,21 +420,24 @@ export class AcademicStudentReaderPostgresV1 {
           (evaluation): evaluation is TermClosingEvaluationV1 => evaluation !== null,
         );
       });
-      const sourceComplete =
-        offer.closure?.annual !== null &&
-        offer.closure?.annual !== undefined &&
-        terms.every(
-          (term) =>
-            offer.closure?.[`am${term.term}`] !== null &&
-            offer.closure?.[`am${term.term}`] !== undefined,
-        );
+      // The sheet's three trimesters, and the year's total it holds (SOURCE_CONTRACT): the U of its
+      // REC tab after a recovery; for a subject that took none, which the REC tab never lists, its
+      // three trimesters added up; none after an N/C or R/R.
+      const sheetTerms = terms.map((term) => offer.closure?.[`am${term.term}`] ?? null);
+      const sourceComplete = sheetTerms.every((value) => value !== null);
+      const recovered = Object.values(recovery.recoveryTerms).some((term) => term.applicable);
+      const sheetTotal =
+        offer.closure?.annual ??
+        (sourceComplete && !recovered
+          ? sheetTerms.reduce<number>((sum, value) => sum + value!, 0)
+          : null);
       const sourceAgrees =
         sourceComplete &&
         terms.every(
-          (term) =>
-            term.coverage.complete && offer.closure?.[`am${term.term}`] === term.roundedMilli,
+          (term, index) => term.coverage.complete && sheetTerms[index] === term.roundedMilli,
         ) &&
-        offer.closure?.annual === recovery.postRecoveryTotalMilli;
+        sheetTotal !== null &&
+        sheetTotal === recovery.postRecoveryTotalMilli;
       return {
         recovery,
         sourceComplete,
@@ -442,7 +448,7 @@ export class AcademicStudentReaderPostgresV1 {
           label: offer.label,
           order,
           periods,
-          officialAnnual: mark(offer.closure?.annual ?? null, null, minimum),
+          officialAnnual: mark(sheetTotal, null, minimum),
           ...(officialOutcome === undefined ? {} : { officialOutcome }),
           ...(situation === undefined ? {} : { annualSituation: situation }),
         },
@@ -503,8 +509,14 @@ export class AcademicStudentReaderPostgresV1 {
               // A failure is never the sheet's total: it has none for an N/C or a blank recovery.
               annual.visibleResult?.startsWith('REPROVADO') === true ||
               projections.every((item) => item.sourceAgrees))),
+        // A subject's own result needs its total to agree, except a failure that has none (an
+        // N/C, the regimento): the three trimesters in the sheet are enough for it.
         subjectIds: projections
-          .filter((item) => item.sourceAgrees)
+          .filter(
+            (item) =>
+              item.sourceAgrees ||
+              (item.sourceComplete && TOTALLESS_FAILURES_V1.has(item.recovery.classification)),
+          )
           .map((item) => item.subject.subjectId),
       },
     };

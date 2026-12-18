@@ -47,11 +47,14 @@ import { useYearReachV1, YearPageLiveV1, YearSummaryV1 } from './year-summary-v1
 import { ApprovalSceneV1, type ApprovalKindV1 } from './final-result-scene-v1';
 import {
   agreesWithSixtyPercentV1,
+  approvedByCouncilV1,
   markBandV1,
   METER_MINIMUM_PERCENT_V1,
   PARTIAL_BANDS_V1,
   partialBandV1,
+  recoveriesOfV1,
   type PartialBandV1,
+  type RecoveryV1,
 } from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
 import { usePortalPageAgainV3 } from '../redesign/portal-pages-v3';
@@ -201,7 +204,15 @@ const SUBJECT_CHIPS_V1: Partial<
 /** EM RECUPERAÇÃO: the year is still open, so its subjects have no year summary to open. */
 const inRecoveryV1 = (profile: SelfResponseV1['profile']) =>
   profile.annualSituation === 'in-recovery';
-function subjectSituationV1(subject: SubjectV1): { label: string; tone: ToneV1 } | null {
+/** A subject has a year to show: its total, or its recoveries (an N/C or R/R leaves no total). */
+const hasYearV1 = (subject: SubjectV1) =>
+  subject.annualTotal !== undefined || recoveriesOfV1(subject).length > 0;
+const COUNCIL_CHIP_V1 = { label: 'Aprovado pelo Conselho', tone: 'success' } as const;
+function subjectSituationV1(
+  subject: SubjectV1,
+  profile: SelfResponseV1['profile'],
+): { label: string; tone: ToneV1 } | null {
+  if (approvedByCouncilV1(subject, profile)) return COUNCIL_CHIP_V1;
   return (subject.annualSituation && SUBJECT_CHIPS_V1[subject.annualSituation]) ?? null;
 }
 // 'ANO': the year's total of each subject, as the server sends it (annualTotalV1).
@@ -527,10 +538,9 @@ function SummaryV1({
 }>) {
   // Only periods present in the payload get a tab: the server already dropped what the admin
   // has not released.
-  const hasYear = subjects.some((subject) => subject.annualTotal !== undefined);
   const available: SummaryKeyV1[] = [
     ...visibleMainPeriodsV1(subjects),
-    ...(hasYear ? (['ANO'] as const) : []),
+    ...(subjects.some(hasYearV1) ? (['ANO'] as const) : []),
   ];
   const active = selected && available.includes(selected) ? selected : (available[0] ?? 'T1');
   // Null until the first switch, so the list does not animate twice on mount; 'still' after a
@@ -638,6 +648,7 @@ function SummaryV1({
                 >
                   <BulletinListV1
                     subjects={subjects}
+                    profile={data.profile}
                     period={item}
                     onOpenSubject={
                       item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
@@ -653,6 +664,7 @@ function SummaryV1({
                 >
                   <BulletinListV1
                     subjects={subjects}
+                    profile={data.profile}
                     period={item}
                     onOpenSubject={
                       item === 'ANO' && inRecoveryV1(data.profile) ? null : openSubject
@@ -678,16 +690,43 @@ function SummaryV1({
   );
 }
 
+const RECOVERY_CODES_V1 = { nc: 'N/C', rr: 'R/R' } as const;
+/** A recovery on the Nota final row: "1º 21,0", red below the minimum and for N/C or R/R. */
+function RecoveryChipV1({ recovery: { term, final } }: Readonly<{ recovery: RecoveryV1 }>) {
+  let color: 'accent' | 'danger' | 'default' = 'default';
+  let reading = (
+    <>
+      <b aria-hidden="true">—</b>
+      <span className="pa-visually-hidden">aguardando nota</span>
+    </>
+  );
+  if (final.kind === 'score') {
+    reading = <b>{trimesterNumber.format(final.value)}</b>;
+    if (final.meetsMinimum !== null) color = final.meetsMinimum ? 'accent' : 'danger';
+  } else if (final.kind === 'nc' || final.kind === 'rr') {
+    reading = <b>{RECOVERY_CODES_V1[final.kind]}</b>;
+    color = 'danger';
+  }
+  return (
+    <Chip size="sm" variant="soft" color={color} className="pa-list-rec">
+      <span className="pa-visually-hidden">Recuperação do </span>
+      {term.slice(1)}º<span className="pa-visually-hidden"> trimestre:</span> {reading}
+    </Chip>
+  );
+}
+
 /**
  * The Boletim list of one period: the live one, or a neighbour waiting beside it. Memoized: landing
  * on a neighbour changes none of their props, so no list renders again in that frame.
  */
 const BulletinListV1 = memo(function BulletinListV1({
   subjects,
+  profile,
   period: active,
   onOpenSubject,
 }: Readonly<{
   subjects: readonly SubjectV1[];
+  profile: SelfResponseV1['profile'];
   period: SummaryKeyV1;
   /** Null: the rows open nothing (the Nota final of a student in recovery). */
   onOpenSubject: ((subjectId: number, period?: SummaryKeyV1) => void) | null;
@@ -709,7 +748,7 @@ const BulletinListV1 = memo(function BulletinListV1({
         const mark = markOf(subject);
         const below = mark?.kind === 'score' && mark.meetsMinimum === false;
         // On a trimester tab, "Em recuperação final" only where that trimester sends it there.
-        const situation = subjectSituationV1(subject);
+        const situation = subjectSituationV1(subject, profile);
         const outcome =
           active !== 'ANO' && subject.annualSituation === 'recovery-pending' && !below
             ? null
@@ -735,6 +774,11 @@ const BulletinListV1 = memo(function BulletinListV1({
               <SubjectIconV1 label={subject.label} />
               <div className="pa-workspace-list-copy">
                 <Label className="pa-workspace-list-name">{subject.label}</Label>
+                {active === 'ANO'
+                  ? recoveriesOfV1(subject).map((recovery) => (
+                      <RecoveryChipV1 key={recovery.term} recovery={recovery} />
+                    ))
+                  : null}
                 {outcome ? (
                   <Chip
                     size="sm"
@@ -1114,12 +1158,14 @@ function useCaptionFitV1(key: string) {
 function SubjectHeaderV1({
   subject,
   subjects,
+  profile,
   onSubjectChange,
   onBack,
   result,
 }: Readonly<{
   subject: SubjectV1;
   subjects: readonly SubjectV1[];
+  profile: SelfResponseV1['profile'];
   onSubjectChange: (id: number) => void;
   onBack: () => void;
   /** Shows the official result chip; the year view tells it on its own cover. */
@@ -1157,7 +1203,7 @@ function SubjectHeaderV1({
     };
   }, [subject.subjectId]);
   // Only an official result earns a chip here; "Em curso" lives under the class in the hero.
-  const official = result ? subjectSituationV1(subject) : null;
+  const official = result ? subjectSituationV1(subject, profile) : null;
   return (
     <div className="pa-subject-head">
       <h2 className="pa-visually-hidden" tabIndex={-1}>
@@ -1604,17 +1650,20 @@ function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {
 const SubjectYearV1 = memo(function SubjectYearV1({
   subject,
   subjects,
+  profile,
   year,
   sky,
 }: Readonly<{
   subject: SubjectV1;
   subjects: readonly SubjectV1[];
+  profile: SelfResponseV1['profile'];
   year: number;
   sky: number;
 }>) {
   return (
     <YearSummaryV1
       subject={subject}
+      council={approvedByCouncilV1(subject, profile)}
       year={year}
       sky={sky}
       minimum={yearMinimumV1(subjects)}
@@ -1662,7 +1711,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   // Opened from the Boletim's Nota final: the discipline's year on one screen, without the
   // trimester cards. A subject with no total yet, or a student in recovery, shows the trimesters.
   const yearViewOf = (subject: SubjectV1) =>
-    subjectPeriod === 'ANO' && subject.annualTotal !== undefined && !inRecoveryV1(data.profile);
+    subjectPeriod === 'ANO' && hasYearV1(subject) && !inRecoveryV1(data.profile);
   const yearView = !!selectedSubject && yearViewOf(selectedSubject);
   const current = {
     area,
@@ -1738,34 +1787,10 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     { follow: subjectFollow },
   );
   const subjectIds = useMemo(() => subjects.map((subject) => subject.subjectId), [subjects]);
-  // A discipline's year chosen on the bar: it is drawn beside the one on screen (when it is not
-  // already there) and then glides in, as under a finger. Nothing of the page is copied.
-  const [called, setCalled] = useState<number | null>(null);
-  const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId, yearView ? called : null);
-  const glideTo = (subjectId: number) => {
-    const tabs = orderOf(subjectId) - orderOf(shownSubjectId);
-    subjectDrag.glide(
-      tabs < 0 ? -1 : 1,
-      () => {
-        pendingTop.current = 'subject';
-        setCalled(null);
-        go({ area: 'subject', subjectId }, undefined, null, 'still');
-      },
-      Math.abs(tabs),
-    );
-  };
-  const glideNow = useRef(glideTo);
-  useLayoutEffect(() => {
-    glideNow.current = glideTo;
-  });
-  useEffect(() => {
-    if (called === null) return;
-    // Drawn and painted first, then it moves: the glide itself only slides what is already there.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => glideNow.current(called));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [called]);
+  // A discipline's year chosen on the bar comes on screen at once and slides in, while the one left
+  // stays drawn beside it until it has slid out. Nothing of the page is copied.
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const shownSubjects = useSwipeWindowV1(subjectIds, shownSubjectId, yearView ? leaving : null);
   const changeSubject = (subjectId: number) => {
     if (!selectedSubject || subjectId === selectedSubject.subjectId) return;
     const target = subjects.find((subject) => subject.subjectId === subjectId);
@@ -1775,14 +1800,21 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
       const still =
         typeof Element.prototype.animate !== 'function' ||
         globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const beside = shownSubjects.some(
-        ({ item, place }) => item === subjectId && (place === 'prev' || place === 'next'),
-      );
       if (still) {
         pendingTop.current = 'subject';
         go({ area: 'subject', subjectId }, slide, null, 'still');
-      } else if (beside) glideTo(subjectId);
-      else setCalled(subjectId);
+        return;
+      }
+      const left = selectedSubject.subjectId;
+      subjectDrag.glide(
+        slide === 'forward' ? 1 : -1,
+        () => {
+          setLeaving(left);
+          pendingTop.current = 'subject';
+          go({ area: 'subject', subjectId }, undefined, null, 'still');
+        },
+        () => startTransition(() => setLeaving(null)),
+      );
       return;
     }
     subjectStage.leave(slide);
@@ -1925,6 +1957,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
               <SubjectHeaderV1
                 subject={selectedSubject}
                 subjects={subjects}
+                profile={data.profile}
                 // Switching subjects keeps the trimester being read.
                 onSubjectChange={changeSubject}
                 onBack={() => goArea({ area: 'summary', subjectId: selectedSubject.subjectId })}
@@ -1941,15 +1974,16 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
                 <div className="pa-swipe-track" ref={subjectDrag.track}>
                   {shownSubjects.map(({ item, place }) => {
                     const subject = subjects.find((entry) => entry.subjectId === item);
-                    // Beside the one on screen: a year's neighbours, once it has come in, and at
-                    // once the one a tap has just called.
-                    const beside = yearView && (neighbours || item === called);
+                    // Beside the one on screen: a year's neighbours, once it has come in, and the
+                    // one a tap on the bar has just left, until it has slid out.
+                    const beside = yearView && (neighbours || item === leaving);
                     if (!subject || (place !== 'live' && !beside)) return null;
                     const year = yearViewOf(subject);
                     const body = year ? (
                       <SubjectYearV1
                         subject={subject}
                         subjects={subjects}
+                        profile={data.profile}
                         year={data.profile.link.academicYear}
                         sky={yearReach.sky}
                       />

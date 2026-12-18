@@ -27,7 +27,14 @@ import {
 } from 'lucide-react';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import { renderTermClosingMessageV1 } from '../../../../shared/student-portal-contracts/term-closing-v1';
-import { markBandV1, PARTIAL_BANDS_V1, partialBandV1, type PartialBandV1 } from './mark-reading-v1';
+import {
+  markBandV1,
+  PARTIAL_BANDS_V1,
+  partialBandV1,
+  recoveriesOfV1,
+  type PartialBandV1,
+  type RecoveryV1,
+} from './mark-reading-v1';
 import { YearFinishSceneV1 } from './year-finish-v1';
 import { YearLandscapeV1 } from './year-landscape-v1';
 import { YearRoadV1 } from './year-road-v1';
@@ -64,14 +71,23 @@ function termsTextV1(terms: readonly TermV1[]) {
   return `${TERM_LIST_V1.format(terms.map((term) => ORDINAL_V1[term]))} ${terms.length > 1 ? 'trimestres' : 'trimestre'}`;
 }
 
-/** The headline and its one sentence, from the subject's official situation only. */
+/**
+ * The headline and its one sentence, from the subject's official situation only, and from the
+ * Council's decision when it approved the student despite this subject (approvedByCouncilV1).
+ */
 function verdictV1(
   situation: SubjectV1['annualSituation'],
+  council: boolean,
   total: ScoreMarkV1 | null,
   minimum: number | null,
   below: readonly TermV1[],
 ): { tone: ToneV1; title: string; line: string | null } {
   const gap = total && minimum !== null ? milli(minimum) - milli(total.value) : null;
+  const short =
+    gap !== null && gap > 0
+      ? `Faltaram ${whole.format(gap / 1000)} pontos para o mínimo de ${whole.format(minimum!)}.`
+      : null;
+  if (council) return { tone: 'success', title: 'Aprovado pelo Conselho', line: short };
   switch (situation) {
     case 'approved-direct':
       return {
@@ -89,14 +105,7 @@ function verdictV1(
         line: termsTextV1(below) ? `Recuperou o ${termsTextV1(below)}.` : null,
       };
     case 'not-approved':
-      return {
-        tone: 'failed',
-        title: 'Não aprovado',
-        line:
-          gap !== null && gap > 0
-            ? `Faltaram ${whole.format(gap / 1000)} pontos para o mínimo de ${whole.format(minimum!)}.`
-            : null,
-      };
+      return { tone: 'failed', title: 'Não aprovado', line: short };
     case 'failed-no-show':
       return {
         tone: 'failed',
@@ -105,6 +114,8 @@ function verdictV1(
       };
     case 'failed-repeat':
       return { tone: 'failed', title: 'Não aprovado', line: 'Reprovado pelo regimento.' };
+    case 'recovery-pending':
+      return { tone: 'neutral', title: 'Em recuperação final', line: null };
     default:
       return { tone: 'neutral', title: 'Soma do ano', line: null };
   }
@@ -450,11 +461,48 @@ function TermStopV1({
   );
 }
 
+/** A recovery without a grade: N/C, R/R, or the grade still to be entered. */
+function recoveryReadingV1(final: PeriodV1['final']) {
+  if (final.kind === 'nc') return 'Não compareceu';
+  if (final.kind === 'rr') return 'R/R';
+  return 'Aguardando nota';
+}
+
+/** One trimester's recovery: its grade on the meter, beside the trimester's mark it replaces. */
+function RecoveryTermV1({
+  recovery: { term, final },
+  before,
+}: Readonly<{ recovery: RecoveryV1; before: ScoreMarkV1 | null }>) {
+  const score = scoreOfV1(final);
+  let band: PartialBandV1 | null = 'below';
+  if (score) band = markBandV1(final);
+  else if (final.kind === 'recovery-pending' || final.kind === 'absent') band = null;
+  return (
+    <li className="pa-year-rec" data-band={band ?? undefined}>
+      <p className="pa-year-rec-head">
+        Prova de recuperação do {ORDINAL_V1[term]} trimestre
+        {before ? <span>nota do trimestre: {mark.format(before.value)}</span> : null}
+      </p>
+      {score ? (
+        <TermScoreV1 score={score} />
+      ) : (
+        <p className="pa-year-rec-reading">{recoveryReadingV1(final)}</p>
+      )}
+    </li>
+  );
+}
+
 function RecoveryStopV1({
+  recoveries,
+  scores,
   situation,
-  below,
   gain,
-}: Readonly<{ situation: SubjectV1['annualSituation']; below: readonly TermV1[]; gain: number }>) {
+}: Readonly<{
+  recoveries: readonly RecoveryV1[];
+  scores: Record<TermV1, ScoreMarkV1 | null>;
+  situation: SubjectV1['annualSituation'];
+  gain: number;
+}>) {
   const title = useId();
   let outcome: { Icon: LucideIcon; text: string; tone: 'good' | 'below' } | null = null;
   if (situation === 'approved-after-recovery')
@@ -476,9 +524,13 @@ function RecoveryStopV1({
         <header className="pa-year-card-head">
           <h4 id={title}>Recuperação final</h4>
         </header>
-        <ul className="pa-year-recovery-terms" aria-label="Trimestres em recuperação">
-          {below.map((term) => (
-            <li key={term}>{ORDINAL_V1[term]} trimestre</li>
+        <ul className="pa-year-recs">
+          {recoveries.map((recovery) => (
+            <RecoveryTermV1
+              key={recovery.term}
+              recovery={recovery}
+              before={scores[recovery.term]}
+            />
           ))}
         </ul>
         {outcome ? (
@@ -535,16 +587,21 @@ function YearSumBarV1({
   );
 }
 
-/** The year's highlights: seals, the minimum reached in every trimester or not, the best one. */
+/**
+ * The year's highlights: seals, the minimum reached in every trimester or not, and the best one,
+ * unless a recovery replaced a trimester's mark: the sum above then shows other marks (owner,
+ * 18/12/2026).
+ */
 function YearNotesV1({
   scores,
   seals,
-}: Readonly<{ scores: Record<TermV1, ScoreMarkV1 | null>; seals: number }>) {
+  recovered,
+}: Readonly<{ scores: Record<TermV1, ScoreMarkV1 | null>; seals: number; recovered: boolean }>) {
   const percents = TERMS_V1.map((term) => [term, percentOfV1(scores[term])] as const).filter(
     (entry): entry is readonly [TermV1, number] => entry[1] !== null,
   );
   const best =
-    percents.length === 3
+    !recovered && percents.length === 3
       ? percents.reduce((top, entry) => (entry[1] > top[1] ? entry : top), percents[0]!)
       : null;
   const bestIsUnique = best && percents.filter((entry) => entry[1] === best[1]).length === 1;
@@ -582,26 +639,27 @@ function YearNotesV1({
 
 function ResultStopV1({
   scores,
+  recoveries,
   total,
   minimum,
-  recovery,
   seals,
 }: Readonly<{
   scores: Record<TermV1, ScoreMarkV1 | null>;
+  recoveries: readonly RecoveryV1[];
   total: ScoreMarkV1 | null;
   minimum: number | null;
-  recovery: number;
   seals: number;
 }>) {
   const maximum = total?.maximum ?? null;
-  const parts: YearPartV1[] = [
-    ...TERMS_V1.map((term) => ({
+  // Each trimester with the mark that counted: the recovery's grade where the student sat it.
+  const parts: YearPartV1[] = TERMS_V1.map((term) => {
+    const recovered = scoreOfV1(recoveries.find((item) => item.term === term)?.final);
+    return {
       key: term,
-      name: `${ORDINAL_V1[term]} tri`,
-      value: scores[term]?.value ?? 0,
-    })),
-    ...(recovery > 0 ? [{ key: 'REC', name: 'Recuperação', value: recovery }] : []),
-  ].filter((part) => part.value > 0);
+      name: `${ORDINAL_V1[term]} tri${recovered ? ' (recuperação)' : ''}`,
+      value: (recovered ?? scores[term])?.value ?? 0,
+    };
+  }).filter((part) => part.value > 0);
   const title = useId();
   return (
     <li className="pa-year-stop" data-band="result">
@@ -619,7 +677,7 @@ function ResultStopV1({
           ) : null}
         </header>
         {maximum ? <YearSumBarV1 parts={parts} maximum={maximum} minimum={minimum} /> : null}
-        <YearNotesV1 scores={scores} seals={seals} />
+        <YearNotesV1 scores={scores} seals={seals} recovered={recoveries.length > 0} />
       </article>
     </li>
   );
@@ -632,6 +690,7 @@ function ResultStopV1({
  */
 export function YearSummaryV1({
   subject,
+  council = false,
   year,
   minimum,
   sky = 0,
@@ -639,6 +698,8 @@ export function YearSummaryV1({
   assessmentSealed,
 }: Readonly<{
   subject: SubjectV1;
+  /** The Council approved the student despite this subject (approvedByCouncilV1). */
+  council?: boolean;
   year: number;
   /** The year's passing mark in points, only when the published marks agree with it. */
   minimum: number | null;
@@ -654,16 +715,12 @@ export function YearSummaryV1({
     T3: scoreOfV1(periodOfV1(subject, 'T3')?.final),
   };
   const below = TERMS_V1.filter((term) => scores[term]?.meetsMinimum === false);
-  const verdict = verdictV1(subject.annualSituation, total, minimum, below);
+  const verdict = verdictV1(subject.annualSituation, council, total, minimum, below);
   const sumMilli = TERMS_V1.reduce((sum, term) => sum + milli(scores[term]?.value ?? 0), 0);
   const allThree = TERMS_V1.every((term) => scores[term]);
   // An official total above the three trimesters added up: the difference came from the recovery.
   const recovery = total && allThree ? Math.max(0, milli(total.value) - sumMilli) / 1000 : 0;
-  const hadRecovery =
-    below.length > 0 &&
-    ['approved-after-recovery', 'not-approved', 'failed-no-show'].includes(
-      subject.annualSituation ?? '',
-    );
+  const recoveries = recoveriesOfV1(subject);
   const seals =
     TERMS_V1.filter(sealed).length +
     TERMS_V1.reduce(
@@ -725,14 +782,19 @@ export function YearSummaryV1({
               assessmentSealed={assessmentSealed}
             />
           ))}
-          {hadRecovery ? (
-            <RecoveryStopV1 situation={subject.annualSituation} below={below} gain={recovery} />
+          {recoveries.length ? (
+            <RecoveryStopV1
+              recoveries={recoveries}
+              scores={scores}
+              situation={subject.annualSituation}
+              gain={recovery}
+            />
           ) : null}
           <ResultStopV1
             scores={scores}
+            recoveries={recoveries}
             total={total}
             minimum={minimum}
-            recovery={recovery}
             seals={seals}
           />
           <li className="pa-year-stop pa-year-finish" data-band="result">

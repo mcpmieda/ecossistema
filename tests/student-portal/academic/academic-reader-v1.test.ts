@@ -266,10 +266,36 @@ describe('official academic snapshot and self allowlist', () => {
     expect(within.finalAuthority.global).toBe(false);
   });
 
-  it('releases the result of a student one N/C fails, which no sheet total can agree with (BN-DEC-099)', async () => {
-    // Every total in the sheet, and the recoveries of one component missed.
+  it('releases the result of a student approved directly, whose sheet has no post-recovery total', async () => {
+    // Every mark at its maximum and the three trimesters in the sheet. With no recovery the student
+    // is not in the sheet's REC tab, so there is no U (SOURCE_CONTRACT: U is post-REC only).
     await pg.exec(
-      'UPDATE gradebook.fechamento SET am2_fonte=0,u_fonte=12345,rec_nc_mask=7 WHERE aluno_id=910001',
+      'UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i WHERE i.id=n.instrumento_id AND n.aluno_id=910001',
+    );
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET am1_fonte=30000,am2_fonte=30000,am3_fonte=40000,u_fonte=NULL WHERE aluno_id=910001',
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const read = new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(
+      link,
+      revision,
+      row!,
+    )!;
+    expect(read.student.profile.annualSituation).toBe('approved-direct');
+    expect(read.finalAuthority.global).toBe(true);
+    expect([...read.finalAuthority.subjectIds].sort()).toEqual([910001, 910002]);
+    // The year's total is the sheet's own: its three trimesters added up.
+    expect(read.student.subjects.map((subject) => subject.officialAnnual)).toEqual([
+      { kind: 'score', valueMilli: 100000, maximumMilli: null, meetsMinimum: null },
+      { kind: 'score', valueMilli: 100000, maximumMilli: null, meetsMinimum: null },
+    ]);
+  });
+
+  it('releases the result of a student one N/C fails, which no sheet total can agree with (BN-DEC-099)', async () => {
+    // The three trimesters in the sheet, the recoveries missed and, as in the real sheets, no U:
+    // an N/C leaves the REC tab without a total.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET am2_fonte=0,u_fonte=NULL,rec_nc_mask=7 WHERE aluno_id=910001',
     );
     const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
     const missed = new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(
@@ -282,6 +308,12 @@ describe('official academic snapshot and self allowlist', () => {
       annualSituation: 'failed-no-show',
     });
     expect(missed.finalAuthority.global).toBe(true);
+    // Each subject's own result too: a failure that has no total waits for no total.
+    expect(missed.student.subjects.map((subject) => subject.annualSituation)).toEqual([
+      'failed-no-show',
+      'failed-no-show',
+    ]);
+    expect([...missed.finalAuthority.subjectIds].sort()).toEqual([910001, 910002]);
   });
 
   it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {

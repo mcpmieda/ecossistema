@@ -57,11 +57,8 @@ const DRAG_IGNORED_V1 =
   '[role="tablist"], button, a, input, label:not(.pa-workspace-list-name), select, summary, [role="switch"]';
 type TabFollowV1 = {
   move: (progress: number) => void;
-  /**
-   * Glides to `step` in `ms`, as long as the content's own glide (settleMsV1). `tabs`: how many
-   * tabs away the one chosen stands (a tap may choose one that is not the neighbour).
-   */
-  release: (step: DragStepV1 | 0, ms: number, tabs?: number) => void;
+  /** Glides to `step` in `ms`, as long as the content's own glide (settleMsV1). */
+  release: (step: DragStepV1 | 0, ms: number) => void;
   clear: () => void;
 };
 /**
@@ -128,10 +125,10 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
       tab.style.boxShadow = `inset 0 0 0 1px color-mix(in srgb, ${ink} ${percent}%, transparent)`;
     });
   };
-  const paint = (progress: number, tabs = 1, glide = false) => {
+  const paint = (progress: number, glide = false) => {
     const current = begin();
     if (!current) return;
-    const at = current.index + (progress < 0 ? -tabs : tabs);
+    const at = current.index + (progress < 0 ? -1 : 1);
     const to = current.tabs[at];
     const share = to ? Math.min(1, Math.abs(progress)) : 0;
     const width = current.widths[current.index]!;
@@ -144,8 +141,8 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
     }
     if (!current.scroller) return;
     const scroll = current.base + (left + wider / 2) * share;
-    // Under the finger the bar follows it; let go (or chosen by a tap), it glides the rest of
-    // the way with the highlight instead of jumping there.
+    // Under the finger the bar follows it; let go, it glides the rest of the way with the
+    // highlight instead of jumping there.
     if (glide && typeof current.scroller.scrollTo === 'function')
       current.scroller.scrollTo({ left: scroll, behavior: 'smooth' });
     else current.scroller.scrollLeft = scroll;
@@ -157,7 +154,7 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
       if (ring) for (const tab of current?.tabs ?? []) tab.style.transition = 'none';
       paint(progress);
     },
-    release: (step, ms, tabs = 1) => {
+    release: (step, ms) => {
       const current = begin();
       if (current)
         current.indicator.style.transition = ms
@@ -168,7 +165,7 @@ export function useTabFollowV1(selector: string, ring = false): TabFollowV1 {
           tab.style.transition = ms
             ? `border-color ${ms}ms ease-out, box-shadow ${ms}ms ease-out`
             : 'none';
-      paint(step, tabs, ms > 0);
+      paint(step, ms > 0);
     },
     clear: () => {
       const indicator = state.current?.indicator;
@@ -260,6 +257,8 @@ export function useDragSwipeV1(
       { duration, easing: SETTLE_EASING_V1, fill: 'forwards' },
     );
     running.current = animation;
+    // A move another one took over (a tap during it) leaves the track to that one.
+    const own = () => running.current === animation;
     const release = () => {
       running.current = null;
       busy.current = false;
@@ -267,6 +266,7 @@ export function useDragSwipeV1(
     };
     animation.finished.then(
       () => {
+        if (!own()) return;
         // `done` swaps the content and resets the offset before the animation's hold is released,
         // all in this task, so no frame ever shows the content out of place.
         done();
@@ -274,6 +274,7 @@ export function useDragSwipeV1(
         release();
       },
       () => {
+        if (!own()) return;
         if (track.current) restore();
         release();
       },
@@ -290,9 +291,9 @@ export function useDragSwipeV1(
     settle(from, 0, restore);
   };
   /** From where the content stands to the neighbour, `span` away; then `commit` puts it on screen. */
-  const land = (step: DragStepV1, from: number, span: number, commit: () => void, tabs = 1) => {
+  const land = (step: DragStepV1, from: number, span: number, commit: () => void) => {
     showPeek(step);
-    follow?.release(step, settleMsV1(-step * span - from), tabs);
+    follow?.release(step, settleMsV1(-step * span - from));
     committing.current = true;
     settle(from, -step * span, () => {
       flushSync(commit);
@@ -312,24 +313,23 @@ export function useDragSwipeV1(
     });
   };
   /**
-   * The same move without a finger (a tap on a tab): the neighbour drawn on that side glides in
-   * and `commit` puts it on screen. `tabs`: how many tabs away its tab stands. A move already on
-   * its way ends first.
+   * A move without a finger (a tap on a tab): `commit` puts the item chosen on screen at once, and
+   * it slides in from the `step` side while the one it replaced, which `commit` keeps drawn beside
+   * it, slides out. The change is done as the move starts, as a tap between trimesters does: the
+   * bar, the title and the page change together and nothing is left for the moment it arrives.
+   * `done` runs once it is in place. A move already on its way stops and this one takes over.
    */
-  const glide = (step: DragStepV1, commit: () => void, tabs = 1) => {
+  const glide = (step: DragStepV1, commit: () => void, done: () => void) => {
     const moving = running.current;
-    if (moving) {
-      // It lands at once, and this move starts from the page it leaves on screen.
-      moving.finish();
-      void moving.finished.then(
-        () => glide(step, commit, tabs),
-        () => undefined,
-      );
-      return;
-    }
+    running.current = null;
+    moving?.cancel();
+    flushSync(commit);
     clipping(true);
-    showPeek(step);
-    land(step, 0, spanPx(), commit, tabs);
+    showPeek(step === 1 ? -1 : 1);
+    settle(step * spanPx(), 0, () => {
+      restore();
+      done();
+    });
   };
   /** The gesture stops being a drag (a second finger, a cancelled touch): back in place, no step. */
   const abandon = (at: number) => {
@@ -474,15 +474,18 @@ export function useSwipeWindowV1<T>(
   items: readonly T[],
   active: T,
   /**
-   * An item called from farther away (a tap on its tab): it is drawn on its side of the one on
-   * screen, in the neighbour's place, which waits hidden, so the move to it is the same glide.
+   * An item kept beside the one on screen, however far it stands (the one a tap on a tab has just
+   * left): it is drawn on its side, in the neighbour's place, which waits hidden, so it slides out
+   * as a neighbour would. The items around it stay drawn and nothing new is drawn until it is let
+   * go, so no new neighbour takes the page's time while it slides.
    */
-  called: T | null = null,
+  kept: T | null = null,
 ): { item: T; place: SwipePlaceV1 }[] {
   const settled = useDeferredValue<T | null>(active, null);
   const at = items.indexOf(active);
-  const from = settled === null ? -1 : items.indexOf(settled);
-  const far = called === null ? -1 : items.indexOf(called);
+  const far = kept === null ? -1 : items.indexOf(kept);
+  let from = settled === null ? -1 : items.indexOf(settled);
+  if (far >= 0) from = far;
   const sideOf = (index: number): SwipePlaceV1 => (index < at ? 'prev' : 'next');
   const placeOf = (index: number): SwipePlaceV1 => {
     if (index === at) return 'live';

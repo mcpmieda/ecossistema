@@ -458,12 +458,16 @@
   column-gap: 0.45rem;
 }
 .pa-year-stop[data-band='good'],
-.pa-year-stop[data-band='excellent'] {
+.pa-year-stop[data-band='excellent'],
+.pa-year-rec[data-band='good'],
+.pa-year-rec[data-band='excellent'] {
   --pa-year-sign: #185fa5;
   --pa-year-sign-soft: rgb(24 95 165 / 0.18);
 }
 .pa-year-stop[data-band='below'],
-.pa-year-stop[data-band='needs-work'] {
+.pa-year-stop[data-band='needs-work'],
+.pa-year-rec[data-band='below'],
+.pa-year-rec[data-band='needs-work'] {
   --pa-year-sign: #a32d2d;
   --pa-year-sign-soft: rgb(163 45 45 / 0.18);
 }
@@ -772,8 +776,7 @@
   color: #791f1f;
 }
 
-.pa-year-notes,
-.pa-year-recovery-terms {
+.pa-year-notes {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -781,8 +784,7 @@
   padding: 0;
   list-style: none;
 }
-.pa-year-notes li,
-.pa-year-recovery-terms li {
+.pa-year-notes li {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -801,10 +803,45 @@
   background: #e6f1fb;
   color: #0c447c;
 }
-.pa-year-notes li[data-tone='below'],
-.pa-year-recovery-terms li {
+.pa-year-notes li[data-tone='below'] {
   background: #fcebeb;
   color: #791f1f;
+}
+/* Each trimester's recovery: the trimester and the mark it had, then the recovery's own mark. */
+.pa-year-recs {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-year-rec {
+  --pa-year-sign: #64748b;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border-radius: 0.8rem;
+  background: #f6f8fb;
+}
+.pa-year-rec-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 0.6rem;
+  margin: 0;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+.pa-year-rec-head span {
+  color: #64748b;
+  font-weight: 650;
+}
+.pa-year-rec-reading {
+  margin: 0;
+  color: color-mix(in srgb, var(--pa-year-sign) 82%, black);
+  font-size: 1.05rem;
+  font-weight: 800;
 }
 .pa-year-closing {
   display: flex;
@@ -866,13 +903,6 @@
 .pa-year-sum-part[data-part='T3'],
 .pa-year-sum-legend li[data-part='T3']::before {
   background: var(--pa-year-part-3);
-}
-.pa-year-sum-part[data-part='REC'],
-.pa-year-sum-legend li[data-part='REC']::before {
-  background: #e0a43a;
-}
-.pa-year-sum-part[data-part='REC'] {
-  color: #3d2603;
 }
 /* The minimum: a short tick above the bar, under its name, never across the values in the bar. */
 .pa-year-sum-minimum {
