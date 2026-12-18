@@ -22,6 +22,11 @@ import {
   reportCardQrRequestV1,
   reportCardQrResultV1,
 } from '../../../shared/student-portal-contracts/report-card-qr-v1';
+import {
+  reportCardSealsRequestV1,
+  reportCardSealsResultV1,
+} from '../../../shared/student-portal-contracts/report-card-seals-v1';
+import type { ZodType } from 'zod';
 
 const GRADEBOOK_STUDENT_RECORDS_ROUTE_V1 = '/api/gradebook/student-records';
 const STATUS_V1: Record<StudentRecordsResponseV1['state'], number> = {
@@ -73,18 +78,22 @@ export async function handleStudentRecordsRequestV1(
   }
 }
 
-const REPORT_CARD_QR_ROUTE_V1 = '/api/gradebook/report-card-qr';
-type ReportCardQrBindingV1 = {
-  reportCardQrs(context: TrustedAdminContextV1, request: unknown): Promise<unknown>;
-};
+type PortalReportCardBindingV1 = Record<
+  'reportCardQrs' | 'reportCardSeals',
+  (context: TrustedAdminContextV1, request: unknown) => Promise<unknown>
+>;
 
-/** The report cards going to paper: the students' Portal login QR, for who may read the Ficha. The
- * Portal only reads the active ones; nothing is created and nothing goes to its audit. */
-export async function handleReportCardQrRequestV1(
+/** A report card's reading of the Portal, for who may read the Ficha: the route, the Portal's
+ * capability, and what it asks and answers. Nothing in the Portal changes for it but the derived
+ * totals it keeps (the seals' stored counts). */
+async function portalReportCardRequestV1<T>(
   request: Request,
   env: RuntimeEnv,
+  route: string,
+  capability: keyof PortalReportCardBindingV1,
+  schemas: Readonly<{ input: ZodType; result: ZodType<T> }>,
 ): Promise<Response | null> {
-  if (new URL(request.url).pathname !== REPORT_CARD_QR_ROUTE_V1) return null;
+  if (new URL(request.url).pathname !== route) return null;
   enforceOfficialOrigin(request, env);
   if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   enforceWriteOrigin(request, env);
@@ -99,17 +108,19 @@ export async function handleReportCardQrRequestV1(
     const status = requestErrorStatusV1(cause, 500);
     return answer(status === 401 || status === 403 ? 'not-authorized' : 'unavailable', status);
   }
-  let input: ReturnType<typeof reportCardQrRequestV1.parse>;
+  let input: unknown;
   try {
-    input = reportCardQrRequestV1.parse(await readBoundedJson(request, 4096));
+    input = schemas.input.parse(await readBoundedJson(request, 4096));
   } catch {
     return answer('invalid-request', 400);
   }
-  const binding = env.PORTAL_SERVICE as Partial<ReportCardQrBindingV1> | undefined;
-  if (typeof binding?.reportCardQrs !== 'function') return answer('unavailable', 503);
+  const binding = env.PORTAL_SERVICE as Partial<PortalReportCardBindingV1> | undefined;
+  const read = binding?.[capability];
+  if (typeof read !== 'function') return answer('unavailable', 503);
   try {
-    const result = reportCardQrResultV1.safeParse(
-      await binding.reportCardQrs(
+    const result = schemas.result.safeParse(
+      await read.call(
+        binding,
         {
           actorId,
           tenantId: env.TENANT_ID,
@@ -124,6 +135,27 @@ export async function handleReportCardQrRequestV1(
   } catch {
     return answer('unavailable', 503);
   }
+}
+
+/** The report cards going to paper: the students' Portal login QR. The Portal only reads the active
+ * ones; nothing is created and nothing goes to its audit. */
+export function handleReportCardQrRequestV1(request: Request, env: RuntimeEnv) {
+  return portalReportCardRequestV1(request, env, '/api/gradebook/report-card-qr', 'reportCardQrs', {
+    input: reportCardQrRequestV1,
+    result: reportCardQrResultV1,
+  });
+}
+
+/** The report cards on screen and on paper: the students' selos brilhantes, as the Painel do Aluno
+ * counts them. */
+export function handleReportCardSealsRequestV1(request: Request, env: RuntimeEnv) {
+  return portalReportCardRequestV1(
+    request,
+    env,
+    '/api/gradebook/report-card-seals',
+    'reportCardSeals',
+    { input: reportCardSealsRequestV1, result: reportCardSealsResultV1 },
+  );
 }
 
 const REPORT_CARD_NOTICE_ROUTE_V1 = '/api/gradebook/report-card-notice';

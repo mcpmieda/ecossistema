@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COUNCIL_RESET_SCHOOL_PHRASE_V3,
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   type RelationalCouncilFailureV3,
   type RelationalCouncilRequestV3,
@@ -67,19 +68,15 @@ export type CouncilReasonV3 = Extract<
  * only takes notice of. */
 const listedV3 = (tally: RelationalCouncilTallyV3) =>
   tally.approved + tally.rejected + tally.pending + tally.forInformation;
-/** Whether the Conselho recorded anything for the students of a class: a decision, votes (a tie
- * included) or a reason. */
-export const councilRecordedV3 = (workspace: RelationalCouncilWorkspaceV3) =>
-  workspace.students.some((student) => student.decision !== null || student.votes !== null);
 /** Only the classes the Conselho has somebody to see in, plus the ones it could not read. */
 const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassViewV3[] =>
   list
-    .map(({ id, label, tally, workspace }) => ({
+    .map(({ id, label, tally, recorded }) => ({
       id,
       label,
       tally: tally ?? null,
-      // Without the class whole its count does not tell a tie or a reason: it may have something.
-      recorded: workspace ? councilRecordedV3(workspace) : true,
+      // A class that could not be read may have something.
+      recorded: recorded ?? true,
     }))
     .filter((item) => item.tally === null || listedV3(item.tally) > 0);
 
@@ -124,7 +121,7 @@ async function readCouncilClassesV3(year: number, remembered: boolean, signal: A
     () => !signal.aborted,
     async () => {
       read.answer = await requestRelationalCouncilV3(
-        { contractVersion: 3, operation: 'classes', year, whole: true },
+        { contractVersion: 3, operation: 'classes', year, whole: true, recorded: true },
         signal,
       );
       return read.answer.state === 'ready' ? CLASSES_WERE_READ_V3 : read.answer;
@@ -300,7 +297,7 @@ export function useRelationalCouncilV3() {
       currentYear,
       known.map((item) =>
         item.id === read.classGroup.id
-          ? { ...item, tally, recorded: councilRecordedV3(read) }
+          ? { ...item, tally, recorded: relationalCouncilRecordedV3(read) }
           : item,
       ),
     );

@@ -117,29 +117,6 @@
   }
 }
 
-/* The student's photo opens bigger. */
-.council-card__photo-frame {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  border-radius: 999px;
-}
-
-.council-card__photo-open {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: zoom-in;
-  inset: 0;
-}
-
-.council-card__photo-open:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-
 /* A component's name or any of its marks opens its year or its trimester. */
 .council-report thead th,
 .council-report td {
@@ -180,31 +157,6 @@
 }
 
 /* The windows the card opens: a big X to close them. */
-.council-modal__close {
-  width: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
-  height: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
-}
-
-.council-modal__close svg {
-  width: 1.35rem;
-  height: 1.35rem;
-}
-
-/* The photo as big as the screen allows, under the X. */
-.council-photo {
-  padding: 4rem 1rem 1rem;
-}
-
-.council-photo__image {
-  display: block;
-  width: 100%;
-  /* The height the window has: the modal's margins (2 × 2.5rem) and this padding (5rem). */
-  min-height: 0;
-  max-height: min(100dvh - 10rem, 44rem);
-  border-radius: var(--radius-2xl);
-  object-fit: contain;
-}
-
 /* While another class is read, the dots of the class leaving stay in place, neutral. */
 .council-pager[data-loading] > button {
   --council-kind: var(--muted);

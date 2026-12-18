@@ -8,6 +8,7 @@ import {
   relationalCouncilRequestSchemaV3,
   relationalCouncilResponseMatchesV3,
   relationalCouncilInformedV3,
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   relationalCouncilVotableV3,
   relationalCouncilResponseSchemaV3,
@@ -582,6 +583,7 @@ async function readClassesV3(
       label: text(row.codigo),
       ...(read ? { tally: relationalCouncilTallyV3(read.summary) } : {}),
       ...(read && whole ? { workspace: read } : {}),
+      ...(read && request.recorded === true ? { recorded: relationalCouncilRecordedV3(read) } : {}),
     });
   }
   return { contractVersion: 3, state: 'ready', operation: 'classes', year: request.year, classes };

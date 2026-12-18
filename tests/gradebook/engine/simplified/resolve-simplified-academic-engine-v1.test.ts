@@ -132,6 +132,8 @@ describe('simplified academic engine v1', () => {
     expect(outcome.recoveryTerms[2].applicable).toBe(false);
     expect(outcome.recoveryTerms[3].applicable).toBe(true);
     expect(outcome.classification).toBe('recovery-pending');
+    // The year as it stands while the 3rd recovery is to come: 25 + 20 + 0, the 3rd left out.
+    expect(outcome.provisionalTotalMilli).toBe(45_000);
 
     const completed = resolveSimplifiedComponentRecoveryV1({
       terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
@@ -139,7 +141,16 @@ describe('simplified academic engine v1', () => {
       minimumApprovalMilli: 60_000,
     });
     expect(completed.postRecoveryTotalMilli).toBe(70_000);
+    expect(completed.provisionalTotalMilli).toBeNull();
     expect(completed.classification).toBe('approved-after-recovery');
+    // None before the first recovery's grade is entered.
+    expect(
+      resolveSimplifiedComponentRecoveryV1({
+        terms: [completeTerm(1, 10_000), completeTerm(2, 20_000), completeTerm(3, 20_000)],
+        recovery: { 1: null, 2: null, 3: null },
+        minimumApprovalMilli: 60_000,
+      }).provisionalTotalMilli,
+    ).toBeNull();
   });
 
   it('treats N/C in an applicable final recovery as automatic no-show failure', () => {

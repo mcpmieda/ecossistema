@@ -81,7 +81,9 @@ it('lists who is in the room in a popover, with a switch for who votes sent to t
     setShowingCode: vi.fn(),
     send,
   } as unknown as CouncilLiveV1;
-  render(<CouncilMeetingV1 live={live} year={2026} resets={null} />);
+  render(
+    <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
+  );
   expect(screen.getByText('Ao vivo')).toBeTruthy();
   // The room's code is only on the screen people join from.
   expect(screen.queryByText(/ABC/u)).toBeNull();
@@ -107,7 +109,9 @@ it('starts the vote from the panel and shows nothing of a room before', async ()
     setShowingCode: vi.fn(),
     open,
   } as unknown as CouncilLiveV1;
-  render(<CouncilMeetingV1 live={live} year={2026} resets={null} />);
+  render(
+    <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
+  );
   expect(screen.queryByRole('button', { name: 'Zerar turma' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Iniciar votação' }));
   expect(open).toHaveBeenCalledWith(2026);
@@ -233,14 +237,22 @@ it('without a full screen, covers the page with the QR and keeps what is under i
     send: vi.fn(async () => null),
   } as unknown as CouncilLiveV1;
   const { container, rerender } = render(
-    <CouncilMeetingV1 live={live} year={2026} resets={null} />,
+    <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
   );
   const cover = screen.getByRole('region', { name: 'Entre pelo celular' });
   expect(cover.parentElement).toBe(document.body);
   expect(container.hasAttribute('inert')).toBe(true);
   expect(within(cover).getByRole('button', { name: 'Iniciar com os presentes' })).toBeTruthy();
   // The room ended: the cover goes and the page is reachable again.
-  rerender(<CouncilMeetingV1 live={{ ...live, room: null }} year={2026} resets={null} />);
+  rerender(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={{ ...live, room: null }}
+      year={2026}
+      resets={null}
+    />,
+  );
   expect(screen.queryByRole('region', { name: 'Entre pelo celular' })).toBeNull();
   expect(container.hasAttribute('inert')).toBe(false);
 });
@@ -274,29 +286,69 @@ const running = {
 } as unknown as CouncilLiveV1;
 
 it('brings the focus back to the meeting when a clearing is turned off or the room’s buttons go away', () => {
-  const { rerender } = render(<CouncilMeetingV1 live={running} year={2026} resets={RESETS} />);
+  const { rerender } = render(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={running}
+      year={2026}
+      resets={RESETS}
+    />,
+  );
   const meeting = screen.getByRole('region', { name: 'Votação' });
   // Nothing taken on the first render.
   expect(document.activeElement).toBe(document.body);
   const clear = screen.getByRole('button', { name: 'Zerar turma' });
   clear.focus();
-  rerender(<CouncilMeetingV1 live={running} year={2026} resets={{ ...RESETS, onClass: null }} />);
+  rerender(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={running}
+      year={2026}
+      resets={{ ...RESETS, onClass: null }}
+    />,
+  );
   // Nothing left to clear: the button stays, turned off.
   expect(clear.isConnected && clear.hasAttribute('disabled')).toBe(true);
   expect(document.activeElement).toBe(meeting);
   // Something to clear again: the page stays where the person is.
   meeting.blur();
-  rerender(<CouncilMeetingV1 live={running} year={2026} resets={RESETS} />);
+  rerender(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={running}
+      year={2026}
+      resets={RESETS}
+    />,
+  );
   expect(document.activeElement).toBe(document.body);
   screen.getByRole('button', { name: 'Encerrar votação' }).focus();
-  rerender(<CouncilMeetingV1 live={{ ...running, room: null }} year={2026} resets={null} />);
+  rerender(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={{ ...running, room: null }}
+      year={2026}
+      resets={null}
+    />,
+  );
   expect(document.activeElement).toBe(meeting);
 });
 
 it('clears the whole school only once its phrase is typed', async () => {
   const onClass = vi.fn();
   const onSchool = vi.fn();
-  render(<CouncilMeetingV1 live={running} year={2026} resets={{ ...RESETS, onClass, onSchool }} />);
+  render(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={running}
+      year={2026}
+      resets={{ ...RESETS, onClass, onSchool }}
+    />,
+  );
   const ask = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Zerar escola' }));
     return screen.findByRole('alertdialog');
@@ -322,14 +374,30 @@ it('clears the whole school only once its phrase is typed', async () => {
 it('offers the manual votes beside the phones’, and only then', async () => {
   const toggleManual = vi.fn();
   const live = { ...running, phones: true, manual: false, toggleManual };
-  const { rerender } = render(<CouncilMeetingV1 live={live} year={2026} resets={null} />);
+  const { rerender } = render(
+    <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Votação manual' }));
   expect(toggleManual).toHaveBeenCalledOnce();
-  rerender(<CouncilMeetingV1 live={{ ...live, manual: true }} year={2026} resets={null} />);
+  rerender(
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={{ ...live, manual: true }}
+      year={2026}
+      resets={null}
+    />,
+  );
   expect(screen.getByRole('button', { name: 'Ocultar manual' })).toBeTruthy();
   // Nobody votes by phone: the manual votes are always there, and the button has nothing to do.
   rerender(
-    <CouncilMeetingV1 live={{ ...live, phones: false, manual: true }} year={2026} resets={null} />,
+    <CouncilMeetingV1
+      onShow={vi.fn()}
+      focusEye={false}
+      live={{ ...live, phones: false, manual: true }}
+      year={2026}
+      resets={null}
+    />,
   );
   expect(screen.getByRole('button', { name: 'Votação manual' }).hasAttribute('disabled')).toBe(
     true,
@@ -350,7 +418,9 @@ it('in the lobby out of the full screen, the QR asks for nothing the start would
       setShowingCode,
       send,
     } as unknown as CouncilLiveV1;
-    render(<CouncilMeetingV1 live={live} year={2026} resets={null} />);
+    render(
+      <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
+    );
     // Out of the full screen there is no cover: the lobby's buttons are in the panel.
     expect(screen.queryByRole('region', { name: 'Entre pelo celular' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Mostrar o QR' }));

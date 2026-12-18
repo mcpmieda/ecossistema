@@ -2269,3 +2269,59 @@ ocorrência escondida. Nada do que aparece hoje muda.
 **Contratos alterados:** `records/student-records-v1` (operação `incidents`): o pedido aceita
 `unlinked: true`, e só então a resposta traz `unlinked`, a lista dos alunos da turma cujas ocorrências
 não se sabem. Página aberta antes da publicação não pede e continua como estava. Sem migration.
+
+## BN-DEC-109 - Recuperação em andamento no Desempenho, Conselho com a sala, selos no Boletim e trocas mais leves
+
+**Data:** 18/12/2026. **Origem:** pedidos do responsável na sessão de 18/12/2026, conferidos no preview.
+
+**Decisão.**
+- **Total do ano com recuperação em andamento:** enquanto falta alguma recuperação e já há pelo menos
+  uma lançada, o quadrinho do ano mostra o total como está (trimestres que valem mais as
+  recuperações lançadas), na cor do mínimo, com o relógio ao lado. Recuperação ainda sem nota mostra
+  só o relógio. Contagens ("Situação por componente", "Abaixo do limite", Panorama) seguem tratando
+  esse total como pendente. A soma vem do núcleo (`provisionalTotalMilli` de
+  `resolveSimplifiedComponentRecoveryV1`); o servidor só compara com o mínimo e a tela não calcula.
+- **Janela da disciplina:** os trimestres em linha do tempo, sem contorno; o trimestre que a turma
+  ainda não lançou fica apagado; a recuperação (trimestres e total) vem embaixo, quando todos os
+  trimestres estão lançados. Clicar no nome ou no Total abre a janela no topo; clicar numa nota de
+  trimestre vai até ele.
+- **Conselho anterior o ano todo:** a bolinha amarela aparece em todas as tabelas do Desempenho e o
+  selo na janela do aluno, desde a marcação em Cadastros, mesmo sem resultado. A aba Cadastros mostra
+  quantos alunos ativos ainda estão sem essa marcação.
+- **Desempenho:** destaque em cruz sob o mouse; clique no número, na foto, no nome ou na situação abre
+  o aluno; foto ampliável na janela do aluno (a mesma peça do Conselho); "Notas" antes de "Visão
+  geral"; "Notas", "Regular" e "Resultado" em azul; "Regular/Recuperação" no alto do painel; gráficos
+  recolhidos ao lado das abas ou, com o painel, abaixo dele, abrindo com um clique em qualquer ponto;
+  filtros rápidos escondidos na Recuperação (lá a turma aparece inteira).
+- **Trocas mais leves (medido no preview):** a troca de turma, período, modo e lente e a chegada da
+  leitura são transições do React; o carregamento apaga blocos inteiros (atributo `data-reading`) em
+  vez de cada nota; os botões das células têm estilo próprio, sem a classe de botão do HeroUI. O
+  recálculo de estilo e layout por troca caiu de 267–505 ms para 116–249 ms. O painel da direita
+  guarda o arranjo enquanto o Desempenho está escondido atrás de outra área.
+- **Conselho:** a tela sem turma mostra a sala da votação com professores sentados e a projeção
+  passando slides (também nos celulares e na tela cheia); turmas, totais e controles aparecem só
+  depois de "Iniciar votação" ou do olho de consulta, e o olho os esconde de novo. "Zerar escola" só
+  fica ativo com algo registrado em alguma turma, inclusive nas que não vêm inteiras.
+- **Boletim e ficha:** a quantidade de selos brilhantes abaixo da turma, a mesma contagem do Painel
+  do Aluno (sem conta, ou com zero, a linha fica em branco e guarda o lugar); juntar e espalhar os
+  boletins segue o movimento de uma pilha.
+- **Centro:** em telas de 1024 a 1599 px a base do Centro é 90 %; a moeda da escola substitui a rodinha
+  nos carregamentos; Cadastros vem antes de Conselho.
+
+**Contratos alterados (BN-DEC-051):**
+- `performance/relational-performance-v2`: `provisional` e `previousCouncil` no pedido da matriz e do
+  aluno (a célula ganha `provisional`, o aluno `previousCouncil`); `wholeYear` no pedido da célula (a
+  resposta traz `recoveryTotal` e `classGraded` por trimestre). Saem `showRecovery` e `hasGrades`
+  (opcionais, sem leitor). Sem o pedido, a resposta é a de antes: página aberta antes da publicação
+  continua funcionando; a conferência da resposta recusa total provisório ou marca do Conselho
+  anterior que não foram pedidos.
+- `council/relational-council-v3`: `recorded` no pedido das turmas; a resposta diz, por turma lida, se
+  o Conselho registrou algo nela (`relationalCouncilRecordedV3`, a regra que antes só existia na tela).
+- Novo `student-portal-contracts/report-card-seals-v1` e capacidade `reportCardSeals` do Portal (só
+  leitura; conta e guarda pela mesma rotina do job que mantém as contagens do Painel do Aluno), pela
+  rota `/api/gradebook/report-card-seals`, para quem pode ler a Ficha (limite de leitura do Painel).
+- Motor simplificado: o resultado da recuperação da disciplina ganha `provisionalTotalMilli` (o total
+  como está enquanto falta alguma recuperação e há pelo menos uma lançada; nulo nos outros casos).
+
+**Limite:** a contagem dos selos depende do Portal publicado com a capacidade nova; antes disso o
+boletim não mostra o número. Sem migration.

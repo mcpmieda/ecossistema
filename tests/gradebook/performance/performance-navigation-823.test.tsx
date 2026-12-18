@@ -11,7 +11,7 @@ import { forgetPerformanceV1 } from '../../../src/features/gradebook/performance
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 
 const context = { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 };
-const labels = ['Visão geral', 'Notas', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
+const labels = ['Notas', 'Visão geral', 'Turmas', 'Alunos', 'Componentes', 'Professores'];
 const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
 let stylesheet: HTMLStyleElement;
 let requests: Record<string, unknown>[];

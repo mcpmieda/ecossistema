@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import type {
+  StudentPortalPostgresQueryV1,
+  StudentPortalPostgresSqlV1,
+} from '../persistence/postgres-persistence-v1';
 import { authNowV1 } from '../auth/transaction-v1';
 import { sealContextsBatchV1 } from './seal-source-batch-v1';
 import { saveSealCacheV1, type SealCacheWriteV1 } from './seal-cache-v1';
@@ -21,11 +24,30 @@ const staleIdsV1 = z.array(z.object({ id: z.uuid() })).max(SEAL_WARM_BATCH_V1);
  * total against the current edition, so a total this pass misses is still counted on read.
  * Returns how many students were looked at.
  */
-export async function warmSchoolSealsV1(sql: StudentPortalPostgresSqlV1): Promise<number> {
+/**
+ * The selos brilhantes of the accounts `select` picks, counted as the ADM read counts them
+ * (countSealsV1) in one read-only snapshot; the totals counted afresh are stored after it.
+ */
+export async function countAccountSealsV1(
+  sql: StudentPortalPostgresSqlV1,
+  select: (tx: StudentPortalPostgresQueryV1) => Promise<readonly string[]>,
+): Promise<ReadonlyMap<string, number | null>> {
   const writes: SealCacheWriteV1[] = [];
-  const looked = await sql.begin(async (tx) => {
+  const counts = await sql.begin(async (tx) => {
     await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const now = await authNowV1(tx);
+    const ids = await select(tx);
+    if (!ids.length) return new Map<string, number | null>();
+    const contexts = await sealContextsBatchV1(tx, [...ids], now);
+    return countSealsV1(tx, [...contexts.values()], writes);
+  });
+  if (writes.length) await saveSealCacheV1(sql, writes);
+  return counts;
+}
+
+export async function warmSchoolSealsV1(sql: StudentPortalPostgresSqlV1): Promise<number> {
+  let looked = 0;
+  await countAccountSealsV1(sql, async (tx) => {
     // A stored total counts the edition its read saw, prepared before it was computed. An
     // edition committed during that read with an earlier prepared_at is not caught here; the
     // read compares the edition itself (fingerprint) and counts it again. A total stored with an
@@ -44,15 +66,8 @@ export async function warmSchoolSealsV1(sql: StudentPortalPostgresSqlV1): Promis
         ORDER BY c.computed_at NULLS FIRST,a.id LIMIT ${SEAL_WARM_BATCH_V1}`,
       ),
     );
-    if (!stale.length) return 0;
-    const contexts = await sealContextsBatchV1(
-      tx,
-      stale.map((row) => row.id),
-      now,
-    );
-    await countSealsV1(tx, [...contexts.values()], writes);
-    return stale.length;
+    looked = stale.length;
+    return stale.map((row) => row.id);
   });
-  if (writes.length) await saveSealCacheV1(sql, writes);
   return looked;
 }

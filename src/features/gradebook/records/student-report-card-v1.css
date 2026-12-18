@@ -135,6 +135,26 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* The selos brilhantes under the class, in the seal's gold. */
+.report-card__seals {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: #fbd27f;
+  font-size: 0.66em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.report-card__seals > svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+.report-card__seals[data-none] {
+  visibility: hidden;
+}
 .report-card__qr {
   place-self: center;
   width: 11.8cqw;

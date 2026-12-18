@@ -30,8 +30,10 @@ function clickAfterLongPressV1(event: PointerEvent<HTMLButtonElement>) {
 
 /**
  * Button inside the cells of dense tables (the grade matrices). A native button with HeroUI's
- * small ghost look: React Aria's Button runs press, hover and focus hooks per instance, and a
- * matrix holds hundreds of them, so each change of trimester or perspective mounted them all.
+ * small ghost look, written for it alone (`.cell-button-v1` in styles.css): React Aria's Button runs
+ * press, hover and focus hooks per instance, and HeroUI's button class gives each its own layer and
+ * its own variables; a matrix holds hundreds of them, restyled at each change of trimester, mode or
+ * lens.
  */
 export function CellButtonV1({
   className = '',
@@ -41,7 +43,7 @@ export function CellButtonV1({
     <button
       {...props}
       type="button"
-      className={`button button--sm button--ghost cell-button-v1${className ? ' ' + className : ''}`}
+      className={`cell-button-v1${className ? ' ' + className : ''}`}
       onPointerUp={clickAfterLongPressV1}
     />
   );

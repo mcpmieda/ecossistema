@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   Fragment,
   type ReactNode,
 } from 'react';
@@ -48,7 +49,11 @@ import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-
 import { ReferenceDateFieldV1 } from './reference-date-v1';
 import { useStudentRecordsV1 } from './use-student-records-v1';
 import {
+  askSealsV1,
+  knownSealsV1,
+  readForCardsV1,
   sheetsForPrintV1,
+  subscribeSealsV1,
   type StudentEntryV1,
   type StudentSheetV1,
 } from './student-records-read-v1';
@@ -883,18 +888,26 @@ function slideV1(forward: boolean, apply: () => void) {
 /* Um a um ↔ Todos: the report cards in sight go to their places in the other view, the first to
    the top of the pile and the ones under it to the sheets behind it (and back). The other view is
    on screen at once and its own cards move, from where the ones before them were: nothing waits for
-   the browser to take pictures of the page, and the motion costs it no layout. */
+   the browser to take pictures of the page, and the motion costs it no layout. As a pile of paper
+   does: a card turns and shrinks as it goes, a card folded keeps its face until it lies under the
+   pile, and the sheets at the left come out from under the top card once it is there. */
 const FOLD_CARDS_V1 = 4;
 const FOLD_MS_V1 = 340;
 /** One card after the other, never two leaving the pile at once. */
 const FOLD_STEP_MS_V1 = 40;
-/** The report cards listed in sight, from the top. */
+const FOLD_EASE_V1 = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** Folding, the part of its way after which a card under the pile becomes the plain sheet there. */
+const FOLD_FACE_V1 = 0.7;
+/** The report cards listed in sight, from the top. The first is the one in sight: an edge left at
+ * the top is not, a third of it (of the screen, for one taller than it) is. */
 function listedInSightV1() {
   const found: HTMLElement[] = [];
   for (const element of document.querySelectorAll<HTMLElement>('.records-reports__item')) {
     const box = element.getBoundingClientRect();
     if (box.top >= window.innerHeight || found.length === FOLD_CARDS_V1) break;
-    if (box.bottom > 0) found.push(element);
+    const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+    const first = Math.min(box.height, window.innerHeight) / 3;
+    if (shown > 0 && (found.length > 0 || shown >= first)) found.push(element);
   }
   return found;
 }
@@ -905,65 +918,137 @@ const pileV1 = () =>
     document.querySelector<HTMLElement>(".records-deck__behind[data-side='after'][data-depth='1']"),
     document.querySelector<HTMLElement>(".records-deck__behind[data-side='after'][data-depth='2']"),
   ].filter((element) => element !== null);
-/** Where a card is on screen, in the middle of a motion too. */
-const placeV1 = (element: Element) => {
+type PlaceV1 = { x: number; y: number; width: number; transform: string };
+/** Where a card is: the middle of its box as laid out, its width, and its own transform (a sheet
+ * behind is turned and shrunk about its middle and moved aside). In the middle of a motion too. */
+function placeV1(element: HTMLElement): PlaceV1 {
   const box = element.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width };
-};
+  // The browser gives a sheet's own transform as matrix(a, b, c, d, e, f); `none` is no transform.
+  const own = getComputedStyle(element).transform;
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = own.startsWith('matrix(')
+    ? own.slice(7, -1).split(',').map(Number)
+    : [];
+  return {
+    x: box.left + box.width / 2 - e,
+    y: box.top + box.height / 2 - f,
+    width: element.offsetWidth || box.width,
+    transform: `matrix(${a}, ${b}, ${c}, ${d}, ${e}, ${f})`,
+  };
+}
+/** The transform that shows a card laid out at `at` where `place` is, turned as it is there. */
+const seatV1 = (place: PlaceV1, at: PlaceV1) =>
+  `translate(${place.x - at.x}px, ${place.y - at.y}px) ${place.transform} scale(${place.width / at.width})`;
 /** Even where the system asks for less motion (owner decision of 09/12/2026). The page stays where
  * it is: folding, the card in sight goes on top of the pile. */
 function foldV1(toAll: boolean, apply: () => void) {
-  const from = (toAll ? pileV1() : listedInSightV1()).map(placeV1);
+  // A browser without motion in scripts changes the view at once.
+  if (typeof Element.prototype.animate !== 'function') {
+    apply();
+    return;
+  }
+  const leaving = toAll ? pileV1() : listedInSightV1();
+  const from = leaving.map(placeV1);
+  // Folding, each card going under the pile takes its face along: the sheet there is plain.
+  const faces = toAll
+    ? []
+    : leaving.map((element) => element.firstElementChild?.cloneNode(true) ?? null);
   flushSync(apply);
-  (toAll ? listedInSightV1() : pileV1()).forEach((element, index) => {
+  const timing = (delay: number): KeyframeAnimationOptions => ({
+    duration: FOLD_MS_V1,
+    delay,
+    easing: FOLD_EASE_V1,
+    fill: 'backwards',
+  });
+  const arriving = toAll ? listedInSightV1() : pileV1();
+  const motions = arriving.map((element, index) => {
     const start = from[index] ?? from.at(-1);
-    if (!start || !('animate' in element)) return;
+    if (!start) return null;
     const end = placeV1(element);
     // The first above the rest while they cross.
     element.style.zIndex = String(FOLD_CARDS_V1 - index);
     const motion = element.animate(
-      [
-        {
-          translate: `${start.x - end.x}px ${start.y - end.y}px`,
-          scale: String(start.width / end.width),
-        },
-        { translate: '0px 0px', scale: '1' },
-      ],
-      {
-        duration: FOLD_MS_V1,
-        delay: index * FOLD_STEP_MS_V1,
-        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        fill: 'backwards',
-      },
+      [{ transform: seatV1(start, end) }, { transform: end.transform }],
+      timing(index * FOLD_STEP_MS_V1),
     );
-    void motion.finished.finally(() => element.style.removeProperty('z-index'));
+    const face = index > 0 ? faces[index] : null;
+    if (face) {
+      const cover = document.createElement('div');
+      cover.className = 'records-fold-face';
+      cover.setAttribute('aria-hidden', 'true');
+      cover.appendChild(face);
+      element.appendChild(cover);
+      const fade = cover.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: FOLD_FACE_V1 }, { opacity: 0 }],
+        { ...timing(index * FOLD_STEP_MS_V1), easing: 'linear', fill: 'both' },
+      );
+      void fade.finished.finally(() => cover.remove());
+    }
+    return motion.finished;
   });
+  // The order they crossed in holds till the last one lands, all at once: one sheet back in its
+  // place under the pile while the one behind it still had its order of the way would come over it.
+  void Promise.allSettled(motions).then(() =>
+    arriving.forEach((element) => element.style.removeProperty('z-index')),
+  );
+  if (toAll) return;
+  // The sheets at the left, the students before the one on top, come out from under it once it
+  // lies on the pile; till then nothing shows of them.
+  const paper = arriving[0];
+  if (!paper) return;
+  const top = placeV1(paper);
+  document
+    .querySelectorAll<HTMLElement>(".records-deck__behind[data-side='before']")
+    .forEach((element) => {
+      const end = placeV1(element);
+      element.animate(
+        [
+          { transform: seatV1(top, end), opacity: 0 },
+          { transform: seatV1(top, end), opacity: 1, offset: 0.01 },
+          { transform: end.transform, opacity: 1 },
+        ],
+        timing(FOLD_MS_V1),
+      );
+    });
 }
 
 type RenderV1 = (sheet: StudentSheetV1, qr?: string | null) => ReactNode;
+type DrawV1 = (sheet: StudentSheetV1, qr?: string | null, seals?: number) => ReactNode;
+
+/** The list grows as its sheets are read: the students that come within a moment go together. */
+const SEALS_GATHER_MS_V1 = 300;
+const idsOfV1 = (entries: readonly StudentEntryV1[]) =>
+  [...new Set(entries.map((entry) => entry.student.id))].sort((a, b) => a - b);
+/** The counts of the students listed. */
+function useReportSealsV1(entries: readonly StudentEntryV1[], wanted: boolean) {
+  const seals = useSyncExternalStore(subscribeSealsV1, knownSealsV1, knownSealsV1);
+  const ids = useMemo(() => (wanted ? idsOfV1(entries).join(',') : ''), [entries, wanted]);
+  useEffect(() => {
+    if (!ids) return;
+    const timer = window.setTimeout(
+      () => void askSealsV1(ids.split(',').map(Number)),
+      SEALS_GATHER_MS_V1,
+    );
+    return () => window.clearTimeout(timer);
+  }, [ids]);
+  return seals;
+}
+/** Whether the counts of the report cards going to paper are known (or could not be read). */
+function usePrintSealsV1(entries: readonly StudentEntryV1[], wanted: boolean) {
+  const [ready, setReady] = useState(!wanted);
+  useEffect(() => {
+    if (!wanted) return;
+    let stopped = false;
+    void askSealsV1(idsOfV1(entries)).then(() => stopped || setReady(true));
+    return () => {
+      stopped = true;
+    };
+  }, [entries, wanted]);
+  return ready;
+}
 
 /** The report cards' QR for paper: each student's Portal login, read only when printing (the
  * screen shows a QR that opens nothing). A student without one, or a Portal that does not answer,
  * goes to paper without it. Kept only while the print is open. */
-async function requestReportQrsV1(sheets: readonly StudentEntryV1[], signal: AbortSignal) {
-  const qrs = new Map<number, string>();
-  const ids = [...new Set(sheets.map((sheet) => sheet.student.id))];
-  for (let start = 0; start < ids.length; start += 200) {
-    const response = await fetch('/api/gradebook/report-card-qr', {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      signal,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ contractVersion: 1, studentIds: ids.slice(start, start + 200) }),
-    });
-    const parsed = reportCardQrResultV1.safeParse(await response.json().catch(() => null));
-    if (parsed.success) for (const card of parsed.data.cards) qrs.set(card.studentId, card.qr);
-  }
-  return qrs;
-}
-
-/** The QR of the report cards going to paper; undefined while they are read. */
 function usePrintQrsV1(sheets: readonly StudentEntryV1[], wanted: boolean) {
   const [qrs, setQrs] = useState<ReadonlyMap<number, string> | undefined>(() =>
     wanted ? undefined : new Map(),
@@ -971,7 +1056,15 @@ function usePrintQrsV1(sheets: readonly StudentEntryV1[], wanted: boolean) {
   useEffect(() => {
     if (!wanted) return;
     const controller = new AbortController();
-    requestReportQrsV1(sheets, controller.signal).then(
+    readForCardsV1(
+      '/api/gradebook/report-card-qr',
+      idsOfV1(sheets),
+      (body) => {
+        const parsed = reportCardQrResultV1.safeParse(body);
+        return parsed.success ? parsed.data.cards.map((card) => [card.studentId, card.qr]) : [];
+      },
+      controller.signal,
+    ).then(
       (read) => setQrs(read),
       () => controller.signal.aborted || setQrs(new Map()),
     );
@@ -998,6 +1091,7 @@ function PrintJobV1({
   onFailure: (failure: StudentRecordsFailureV1, entries: readonly StudentEntryV1[]) => void;
 }>) {
   const qrs = usePrintQrsV1(entries, kind === 'report');
+  const sealsKnown = usePrintSealsV1(entries, kind === 'report');
   const [sheets, setSheets] = useState<readonly StudentSheetV1[] | null>(null);
   useEffect(() => {
     let stopped = false;
@@ -1011,7 +1105,7 @@ function PrintJobV1({
       stopped = true;
     };
   }, [entries, onDone, onFailure]);
-  return qrs && sheets ? (
+  return qrs && sealsKnown && sheets ? (
     <PrintSheetsV1 sheets={sheets} kind={kind} render={render} qrs={qrs} onDone={onDone} />
   ) : null;
 }
@@ -1109,10 +1203,10 @@ function useDocumentV1() {
   );
   const referenceDate = notice.referenceDate;
   const setReferenceDate = school.changeDate;
-  const render = useCallback<RenderV1>(
-    (sheet, qr) =>
+  const draw = useCallback<DrawV1>(
+    (sheet, qr, seals) =>
       report ? (
-        <StudentReportCardV1 sheet={sheet} options={options} qr={qr} />
+        <StudentReportCardV1 sheet={sheet} options={options} qr={qr} seals={seals} />
       ) : (
         <StudentRecordSheetV1 sheet={sheet} referenceDate={referenceDate} />
       ),
@@ -1129,7 +1223,7 @@ function useDocumentV1() {
     setReferenceDate,
     /** Every report card on screen at once. */
     reportsAll: report && allReports,
-    render,
+    draw,
     /** What the first print button prints. */
     one: report ? 'Imprimir boletim' : 'Imprimir ficha',
   };
@@ -1220,7 +1314,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     referenceDate,
     setReferenceDate,
     reportsAll,
-    render,
+    draw,
     one,
   } = useDocumentV1();
 
@@ -1231,6 +1325,14 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     return [sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
+  const seals = useReportSealsV1(
+    useMemo(() => [...shown, ...(printing ?? [])], [shown, printing]),
+    kind === 'report',
+  );
+  const render = useCallback<RenderV1>(
+    (sheet, qr) => draw(sheet, qr, seals.get(sheet.student.id)),
+    [draw, seals],
+  );
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const { reading, asked, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;

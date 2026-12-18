@@ -824,8 +824,10 @@ it('moves the report cards themselves between Um a um and Todos, with the click'
     return new DOMRect(0, Math.max(at, 0) * 300, 700, 250);
   });
   const moved: string[] = [];
+  // Where each card leaves from, the shift at the head of its transform (a fading face has none).
   const animate = vi.fn(function (this: Element, frames: Keyframe[]) {
-    moved.push(`${this.className}:${String(frames[0]!.translate)}`);
+    const shift = /^translate\(([^)]*)\)/u.exec(String(frames[0]!.transform))?.[1];
+    if (shift) moved.push(`${this.className}:${shift}`);
     return { finished: Promise.resolve() };
   });
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -837,14 +839,14 @@ it('moves the report cards themselves between Um a um and Todos, with the click'
     // Already there and moving when the click ends: nothing waited for.
     expect(screen.getAllByRole('article', { name: /^Boletim de/u }).length).toBeGreaterThan(1);
     expect(moved.map((item) => item.replace(/^.*:/u, ''))).toEqual([
-      '0px 0px',
-      '0px -300px',
-      '0px -600px',
+      '0px, 0px',
+      '0px, -300px',
+      '0px, -600px',
     ]);
     moved.length = 0;
     fireEvent.click(screen.getByRole('radio', { name: 'Um a um' }));
     expect(screen.getAllByRole('article', { name: /^Boletim de/u })).toHaveLength(1);
-    expect(moved[0]).toBe('records-preview__paper:0px 0px');
+    expect(moved[0]).toBe('records-preview__paper:0px, 0px');
     expect(moved).toHaveLength(3);
   } finally {
     Reflect.deleteProperty(Element.prototype, 'animate');

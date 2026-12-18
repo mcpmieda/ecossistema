@@ -42,10 +42,18 @@ const status = z.union([
 const period = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal('annual')]);
 const mode = z.enum(['regular', 'recovery']);
 const scope = { transportVersion: z.literal(2), year, classId: id, period, mode };
+/** The year's total after the recoveries entered so far, on a total still waiting for some
+ * (`provisional` of a cell); a page opened before it existed does not ask and reads as before. */
+const provisional = z.literal(true).optional();
+/** The mark of a student the previous year's Conselho approved (`previousCouncil` of a student),
+ * all year; a page opened before it existed does not ask. */
+const previousCouncil = z.literal(true).optional();
 const matrixRequest = z
   .object({
     ...scope,
     operation: z.literal('matrix'),
+    provisional,
+    previousCouncil,
     statuses: z
       .array(status)
       .min(1)
@@ -75,6 +83,8 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
       /** Each component's recovery by trimester and its total after the recovery (the Centro's
        * student panel). */
       recovery: z.literal(true).optional(),
+      provisional,
+      previousCouncil,
     })
     .strict(),
   z
@@ -83,6 +93,10 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
       operation: z.literal('cell-detail'),
       studentId: id,
       offerId: id,
+      /** The component's year in the panel: whether the class has grades in each trimester
+       * (`classGraded`) and the total after the recovery (`recoveryTotal`), as it stands while
+       * some are still to come. A page opened before it existed does not ask. */
+      wholeYear: z.literal(true).optional(),
     })
     .strict(),
 ]);
@@ -128,6 +142,12 @@ const cell = z
     sourceReferenceMilli: milli.nullable(),
     sourceComparison: comparison,
     recoveryApplicable: z.boolean().nullable(),
+    /** A year's total still waiting for recoveries: the trimesters that stand and the recoveries
+     * already entered added up, at the minimum or below it. Only for who asks (`provisional`). */
+    provisional: z
+      .object({ valueMilli: milli, level: z.enum(['at-or-above', 'below']) })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -135,6 +155,8 @@ const cell = z
     const classified = numeric || value.state === 'repeat-failure';
     if (numeric !== (value.valueMilli !== null))
       ctx.addIssue({ code: 'custom', message: 'cell value/state mismatch' });
+    if (value.provisional && value.state !== 'recovery-pending')
+      ctx.addIssue({ code: 'custom', message: 'provisional total only while pending' });
     if (classified === (value.level === 'not-classified'))
       ctx.addIssue({ code: 'custom', message: 'cell classification mismatch' });
     if (value.state === 'repeat-failure' && value.level !== 'below')
@@ -165,6 +187,8 @@ const student = z
     status,
     statusLabel: label,
     indicatorEligible: z.boolean(),
+    /** Approved by the previous year's Conselho (Cadastros), for who asks (`previousCouncil`). */
+    previousCouncil: z.literal(true).optional(),
   })
   .strict();
 const row = z
@@ -207,9 +231,9 @@ const termDetail = z
     term: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     regular: cell,
     recovery: cell,
-    hasGrades: z.boolean().optional(),
+    /** Whether the class already has grades in this trimester of the component. */
+    classGraded: z.boolean().optional(),
     showParallel: z.boolean().optional(),
-    showRecovery: z.boolean().optional(),
     quantitativeOriginalMilli: milli.nullable(),
     quantitativeConsideredMilli: milli.nullable(),
     qualitativeMilli: milli.nullable(),
@@ -305,6 +329,7 @@ export const performanceResponseSchemaV2 = z.union([
       student,
       offer,
       terms: z.tuple([termDetail, termDetail, termDetail]),
+      recoveryTotal: cell.optional(),
     })
     .strict(),
 ]);
@@ -347,9 +372,13 @@ export function performanceResponseMatchesV2(
       request.operation === 'cell-detail' &&
       response.student.id === request.studentId &&
       response.offer.id === request.offerId &&
+      // The year of the component comes when it was asked for, and only then.
+      (response.recoveryTotal?.offerId ?? null) ===
+        (request.wholeYear === true ? request.offerId : null) &&
       response.terms.every(
         (term, index) =>
           term.term === index + 1 &&
+          (term.classGraded !== undefined) === (request.wholeYear === true) &&
           term.regular.offerId === request.offerId &&
           term.recovery.offerId === request.offerId,
       )
@@ -364,6 +393,19 @@ export function performanceResponseMatchesV2(
         value.cells.length === offerIds.length &&
         value.cells.every((item, index) => item.offerId === offerIds[index]),
     )
+  )
+    return false;
+  // What was not asked for does not come: a provisional total, the previous Conselho's mark.
+  if (request.operation !== 'matrix' && request.operation !== 'student-detail') return false;
+  const totals = [
+    ...rows.flatMap((value) => value.cells),
+    ...(response.operation === 'student-detail'
+      ? response.trajectory.flatMap((value) => (value.recovery ? [value.recovery.total] : []))
+      : []),
+  ];
+  if (
+    (request.provisional !== true && totals.some((item) => item.provisional !== undefined)) ||
+    (request.previousCouncil !== true && rows.some((value) => value.student.previousCouncil))
   )
     return false;
   if (response.operation === 'student-detail')

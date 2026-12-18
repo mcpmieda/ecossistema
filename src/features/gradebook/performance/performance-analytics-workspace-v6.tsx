@@ -36,8 +36,8 @@ export const PERFORMANCE_PERSPECTIVES_V6: readonly {
   id: PerformancePerspectiveV6;
   label: string;
 }[] = [
-  { id: 'overview', label: 'Visão geral' },
   { id: 'notes', label: 'Notas' },
+  { id: 'overview', label: 'Visão geral' },
   { id: 'classes', label: 'Turmas' },
   { id: 'students', label: 'Alunos' },
   { id: 'components', label: 'Componentes' },

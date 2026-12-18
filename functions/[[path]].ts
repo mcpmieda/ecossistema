@@ -55,6 +55,7 @@ import { handlePerformanceRequestV1 } from '../server/gradebook/http/performance
 import {
   handleReportCardNoticeRequestV1,
   handleReportCardQrRequestV1,
+  handleReportCardSealsRequestV1,
   handleStudentRecordsRequestV1,
 } from '../server/gradebook/http/student-records-routes-v1';
 import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessment-names-routes-v1';
@@ -218,6 +219,8 @@ async function routeOfficialGradebookRequestV1(
 
   const reportCardQrResponse = await handleReportCardQrRequestV1(request, env);
   if (reportCardQrResponse) return reportCardQrResponse;
+  const reportCardSealsResponse = await handleReportCardSealsRequestV1(request, env);
+  if (reportCardSealsResponse) return reportCardSealsResponse;
 
   const reportCardNoticeResponse = await handleReportCardNoticeRequestV1(request, env);
   if (reportCardNoticeResponse) return reportCardNoticeResponse;

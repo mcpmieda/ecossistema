@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertDialog, Button, Skeleton, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Check, Circle, CircleDashed, ClipboardCheck, Users, X } from 'lucide-react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import { publishRegistrationsPendingV1 } from '../../../platform/registrations-pending-v1';
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import type {
@@ -326,6 +327,10 @@ function RegistrationsV1({
   onAuthorizationLost,
 }: Readonly<{ year: number; isActive: boolean; onAuthorizationLost: () => void }>) {
   const [classes, setClasses] = useState<readonly PreviousCouncilClassV1[] | null>(null);
+  // The count on the tab follows what is on screen: the reading and each mark.
+  useEffect(() => {
+    if (classes) publishRegistrationsPendingV1(year, classes);
+  }, [year, classes]);
   const [classId, setClassId] = useState<number | null>(null);
   // The class read last: while another is read it stays on screen, as in the Conselho.
   const [roster, setRoster] = useState<RosterV1 | null>(null);

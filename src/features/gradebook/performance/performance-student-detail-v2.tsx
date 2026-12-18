@@ -8,9 +8,10 @@ import {
   type RefObject,
 } from 'react';
 import { Button, Drawer } from '@heroui/react';
+import { RotateCcw } from 'lucide-react';
 import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
-import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import type {
   PerformanceCellV2,
@@ -26,14 +27,17 @@ import { GradeMark, GradeValue, gradeText } from './performance-display-v2';
 import {
   PreviousCouncilChipV2,
   YearResultChipV2,
+  cellMarkV2,
   componentToneV2,
   marksToneV2,
+  recoveryToneV2,
 } from './performance-grid-v2';
-import { previousCouncilV2, yearResultV2 } from './performance-result-matrix-v2';
+import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 type TermV2 = 1 | 2 | 3;
-type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2) => void;
+/** `term`: the trimester the breakdown opens on, or its whole year ('annual') at its top. */
+type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2 | 'annual') => void;
 
 type DetailLineV2 = {
   readonly id: number;
@@ -139,12 +143,12 @@ function YearTableV2({
   studentId: number;
   openComponent: OpenComponentV2;
 }>) {
-  const grade = (line: YearLineV2, name: string, term?: TermV2) => {
-    const cell = term === undefined ? line.total : line.terms[term - 1];
+  const grade = (line: YearLineV2, name: string, term: TermV2 | 'annual') => {
+    const cell = term === 'annual' ? line.total : line.terms[term - 1];
     return (
       <CellButtonV1
         tabIndex={-1}
-        className="performance-detail-table__grade"
+        className="performance-mark-button performance-detail-table__grade"
         aria-label={`${line.label}, ${name}`}
         onClick={() => openComponent(studentId, line.offerId, term)}
       >
@@ -179,19 +183,22 @@ function YearTableV2({
             key="component"
             tabIndex={-1}
             className="h-auto whitespace-normal text-left"
-            onClick={() => openComponent(studentId, line.offerId)}
+            onClick={() => openComponent(studentId, line.offerId, 'annual')}
           >
             {line.label}
           </CellButtonV1>,
           ...visibleTerms.map((index) =>
             grade(line, `${index + 1}º trimestre`, (index + 1) as TermV2),
           ),
-          grade(line, 'total do ano'),
+          grade(line, 'total do ano', 'annual'),
         ],
       }))}
     />
   );
 }
+/** Whether a component had a recovery in some trimester (one that applies, or R/R). */
+const hadRecoveryV2 = (terms: readonly PerformanceCellV2[]) =>
+  terms.some((cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure');
 /** The student's whole year: the grades by trimester and, under them, the recoveries, in the same
  * columns. A component with no recovery in any trimester is not listed in the second. */
 function StudentYearV2({
@@ -218,9 +225,7 @@ function StudentYearV2({
     };
   });
   const recoveries = detail.trajectory.flatMap((offering, index) =>
-    offering.recovery?.terms.some(
-      (cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure',
-    )
+    offering.recovery && hadRecoveryV2(offering.recovery.terms)
       ? [{ ...grades[index]!, ...offering.recovery }]
       : [],
   );
@@ -245,13 +250,112 @@ function StudentYearV2({
   );
 }
 
-/** The student's result of the year and, beside it, whether the previous Conselho approved them. */
+/**
+ * A component's year as a timeline: a stop for each trimester and, when it had one, the recovery
+ * (by trimester and the total after it, in the table of the student's year), each in the colour of
+ * its marks. A trimester the class has not started yet waits, faded.
+ */
+function ComponentYearV2({
+  detail,
+  focusPeriod,
+  focusedTerm,
+  openComponent,
+}: Readonly<{
+  detail: CellDetailV2;
+  focusPeriod: PerformancePeriodV2;
+  /** The trimester the panel opens on, to bring it into view and point it out. */
+  focusedTerm: RefObject<HTMLElement | null>;
+  openComponent: OpenComponentV2;
+}>) {
+  const recoveries = detail.terms.map((term) => term.recovery);
+  return (
+    <ol className="performance-timeline">
+      {detail.terms.map((term) => {
+        const waiting = term.classGraded === false;
+        return (
+          <li
+            key={term.term}
+            className="performance-timeline__stop"
+            data-situation={
+              waiting ? undefined : (marksToneV2([cellMarkV2(term.regular)]) ?? undefined)
+            }
+            data-waiting={waiting || undefined}
+          >
+            <section
+              aria-label={`${term.term}º trimestre`}
+              ref={(element) => {
+                if (term.term === focusPeriod) focusedTerm.current = element;
+              }}
+              className="relative rounded-xl"
+            >
+              {term.term === focusPeriod ? (
+                <TermTraceV2
+                  key={`${detail.student.id}:${detail.offer.id}:${focusPeriod}`}
+                  card={focusedTerm}
+                />
+              ) : null}
+              <div className="performance-timeline__head mb-4 gap-4">
+                <span className="performance-timeline__node" aria-hidden="true">
+                  {term.term}º
+                </span>
+                <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
+                {waiting ? null : (
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-muted">Nota do trimestre</span>
+                    <GradeValue cell={term.regular} />
+                  </div>
+                )}
+              </div>
+              <AssessmentsV2 term={term} detail={detail} />
+            </section>
+          </li>
+        );
+      })}
+      {/* The recovery closes a year whose trimesters the class has all started. */}
+      {hadRecoveryV2(recoveries) && detail.terms.every((term) => term.classGraded !== false) ? (
+        <li
+          className="performance-timeline__stop"
+          // Its total went below the minimum: as the student's year colours it.
+          data-situation={recoveryToneV2(detail.recoveryTotal) ?? 'withdrawn'}
+        >
+          <section aria-label="Recuperação">
+            <div className="performance-timeline__head mb-4">
+              <span className="performance-timeline__node" aria-hidden="true">
+                <RotateCcw size={14} strokeWidth={2.4} />
+              </span>
+              <h3 className="text-lg font-semibold">Recuperação</h3>
+            </div>
+            <YearTableV2
+              label="Recuperação por trimestre"
+              heading="Componente"
+              visibleTerms={[0, 1, 2]}
+              studentId={detail.student.id}
+              openComponent={openComponent}
+              lines={[
+                {
+                  offerId: detail.offer.id,
+                  label: detail.offer.subject.label,
+                  tone: recoveryToneV2(detail.recoveryTotal) ?? 'withdrawn',
+                  terms: recoveries,
+                  total: detail.recoveryTotal,
+                },
+              ]}
+            />
+          </section>
+        </li>
+      ) : null}
+    </ol>
+  );
+}
+
+/** The student's result of the year and, beside it, whether the previous Conselho approved them
+ * (all year, as the dot of the lists). */
 function YearOutcomeV2({ row }: Readonly<{ row: PerformanceRowV2 | null }>) {
   if (row === null) return null;
   return (
     <>
       <YearResultChipV2 result={yearResultV2('annual', row)} />
-      {previousCouncilV2(row) ? <PreviousCouncilChipV2 /> : null}
+      {row.student.previousCouncil ? <PreviousCouncilChipV2 /> : null}
     </>
   );
 }
@@ -373,10 +477,6 @@ export function PerformanceStudentDetailV2({
   const focusedTerm = useRef<HTMLElement | null>(null);
   const focusSpacer = useRef<HTMLDivElement | null>(null);
   const student = detail.operation === 'student-detail' ? detail.row.student : detail.student;
-  const shownTerms =
-    detail.operation === 'cell-detail'
-      ? detail.terms.filter((term) => term.hasGrades === true)
-      : [];
   const operation = detail.operation;
   const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
@@ -408,10 +508,12 @@ export function PerformanceStudentDetailV2({
         {/* In a component's breakdown the photo is as tall as the lines beside it, from the name
             to the component and its teacher. */}
         <div className={`flex min-w-0 gap-4 ${cell ? 'items-start' : 'items-center'}`}>
-          <LinkedStudentPhotoAvatarV1
+          <ZoomableStudentPhotoV1
+            name={student.name}
             decorative
             size="lg"
             className={`pa-student-avatar shrink-0 ${cell ? 'performance-detail-photo' : 'size-16'}`}
+            frameClassName={cell ? 'performance-detail-photo-frame' : undefined}
             fallbackTone={student.id % 6}
             subject={{
               source: 'gradebook',
@@ -445,45 +547,18 @@ export function PerformanceStudentDetailV2({
           </div>
         </div>
         {/* The photo is only changed on the student's record in Painel do Aluno; the Banco de
-            notas shows it. */}
+            notas shows it, and opens it big. */}
       </Drawer.Header>
       <Drawer.Body ref={drawerBody} className="flex min-w-0 flex-col gap-5 pt-5">
         {detail.operation === 'student-detail' ? (
           <StudentYearV2 detail={detail} openComponent={openComponent} />
         ) : (
-          <>
-            {shownTerms.map((term) => (
-              <section
-                key={term.term}
-                aria-label={`${term.term}º trimestre`}
-                ref={(element) => {
-                  if (term.term === focusPeriod) focusedTerm.current = element;
-                }}
-                className="relative rounded-xl border border-separator p-4"
-              >
-                {term.term === focusPeriod ? (
-                  <TermTraceV2 key={`${student.id}:${offerId}:${focusPeriod}`} card={focusedTerm} />
-                ) : null}
-                <div className="mb-4 flex items-center justify-between gap-4">
-                  <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-muted">Nota do trimestre</span>
-                    <GradeValue cell={term.regular} />
-                  </div>
-                </div>
-                <AssessmentsV2 term={term} detail={detail} />
-                {term.showRecovery === true ? (
-                  <div className="mt-4 flex items-center justify-between border-t border-separator pt-3">
-                    <span className="text-sm font-medium">Recuperação final</span>
-                    <GradeMark cell={term.recovery} />
-                  </div>
-                ) : null}
-              </section>
-            ))}
-            {shownTerms.length === 0 ? (
-              <p className="text-sm text-muted">Nenhuma nota lançada.</p>
-            ) : null}
-          </>
+          <ComponentYearV2
+            detail={detail}
+            focusPeriod={focusPeriod}
+            focusedTerm={focusedTerm}
+            openComponent={openComponent}
+          />
         )}
         <div ref={focusSpacer} aria-hidden="true" className="shrink-0" />
       </Drawer.Body>

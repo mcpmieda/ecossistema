@@ -227,20 +227,15 @@ beforeEach(() => {
         operation: 'cell-detail',
         student,
         offer: offering,
+        // The component's year, asked by its window: the recoveries' total and, per trimester,
+        // whether the class has its grades.
+        ...(body.wholeYear === true ? { recoveryTotal: detailRecovery.total } : {}),
         terms: ([1, 2, 3] as const).map((term) => ({
           term,
-          hasGrades: true,
+          ...(body.wholeYear === true ? { classGraded: true } : {}),
           showParallel: false,
-          showRecovery: false,
           regular: cell,
-          recovery: {
-            ...cell,
-            valueMilli: null,
-            state: 'not-applicable',
-            level: 'not-classified',
-            sourceReferenceMilli: null,
-            sourceComparison: 'unavailable',
-          },
+          recovery: detailRecovery.terms[term - 1],
           quantitativeOriginalMilli: 12000,
           quantitativeConsideredMilli: 12000,
           qualitativeMilli: 12000,
@@ -520,7 +515,10 @@ describe('real shell, shared year and rendered performance journey', () => {
   it('lists the recoveries under the year: a pending one in a yellow chip, the others blank', async () => {
     await loaded();
     await click(student.name);
-    expect(requests.find((value) => value.operation === 'student-detail')?.recovery).toBe(true);
+    expect(requests.find((value) => value.operation === 'student-detail')).toMatchObject({
+      recovery: true,
+      provisional: true,
+    });
     const table = document.querySelector('[aria-label="Recuperação do aluno por trimestre"]')!;
     const marks = [1, 2, 3].map((term) =>
       table.querySelector(`[aria-label="${offering.subject.label}, ${term}º trimestre"]`),
@@ -535,6 +533,45 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(marks[0]?.textContent).toBe('\u00a0Não se aplica');
     expect(table.textContent).not.toContain('REC');
     expect(table.querySelector('[aria-label$="total do ano"] [data-pending]')).not.toBeNull();
+    await closeDetail();
+  });
+  it("ends a component with its recoveries: the clock while one is to come, beside the year's total as it stands", async () => {
+    detailRecovery = {
+      terms: [
+        { ...pendingRecovery, state: 'complete', valueMilli: 15000, level: 'below' },
+        pendingRecovery,
+        noRecovery,
+      ],
+      total: { ...pendingRecovery, provisional: { valueMilli: 39000, level: 'below' } },
+    };
+    await loaded();
+    const grade = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${student.name}, ${offering.subject.label}"]`,
+    );
+    await act(async () => grade!.click());
+    await waitFor(() => document.body.textContent?.includes('Ver ano completo') === true);
+    expect(requests.find((value) => value.operation === 'cell-detail')?.wholeYear).toBe(true);
+    const table = document.querySelector('[aria-label="Recuperação por trimestre"]')!;
+    const body = document.querySelector('[data-slot="drawer-body"]')!;
+    // Under the last trimester, instead of a line in each one.
+    expect(table.compareDocumentPosition(body.querySelectorAll('section')[2]!)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+    expect(body.textContent).not.toContain('Recuperação final');
+    const mark = (name: string) =>
+      table.querySelector<HTMLElement>(
+        `[aria-label="${offering.subject.label}, ${name}"] .performance-grade`,
+      )!;
+    expect(mark('1º trimestre').textContent).toBe('15,0Abaixo do limite');
+    // Still to come: only the clock, as in the Conselho.
+    expect(mark('2º trimestre').dataset.pending).toBe('true');
+    expect(mark('2º trimestre').querySelector('svg')).not.toBeNull();
+    expect(mark('2º trimestre').textContent).toBe('Recuperação pendente');
+    const total = mark('total do ano');
+    expect(total.dataset).toMatchObject({ level: 'below', provisional: 'true' });
+    expect(total.dataset.pending).toBeUndefined();
+    expect(total.textContent).toBe('39,0Recuperação pendente');
+    expect(total.querySelector('svg')).not.toBeNull();
     await closeDetail();
   });
   it('lists no recovery table when no component has a recovery', async () => {
@@ -704,9 +741,9 @@ describe('real shell, shared year and rendered performance journey', () => {
     await select('Turma', '20');
     await waitFor(() => held.release !== undefined);
     expect(host.querySelector('[aria-label="Matriz da lente"]')).toBe(grid);
-    expect(panel()?.hasAttribute('data-held')).toBe(true);
+    expect(panel()?.hasAttribute('data-reading')).toBe(true);
     await act(async () => held.release!());
-    await waitFor(() => panel()?.hasAttribute('data-held') === false);
+    await waitFor(() => panel()?.hasAttribute('data-reading') === false);
     expect(host.querySelector('[aria-label="Matriz da lente"]')).toBe(grid);
     expect(requests.filter((value) => value.operation === 'dashboard').at(-1)).toMatchObject({
       classId: 20,
@@ -732,9 +769,9 @@ describe('real shell, shared year and rendered performance journey', () => {
     await waitFor(() => held.release !== undefined);
     // Another mode of the same class: nothing goes away while it is read.
     expect(host.querySelector('[aria-label="Matriz de Desempenho"]')).toBe(grid);
-    expect(panel()?.hasAttribute('data-held')).toBe(true);
+    expect(panel()?.hasAttribute('data-reading')).toBe(true);
     await act(async () => held.release!());
-    await waitFor(() => panel()?.hasAttribute('data-held') === false);
+    await waitFor(() => panel()?.hasAttribute('data-reading') === false);
     expect(requests.filter((value) => value.operation === 'dashboard').at(-1)).toMatchObject({
       mode: 'recovery',
     });

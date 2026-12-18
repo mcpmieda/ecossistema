@@ -69,7 +69,8 @@ it.each([null, 0, 5000])(
   'shows only the numeric exception for a normally ineligible Banco PARA (value=%s)',
   async (parallel) => {
     drawer({ qualitative: 14000, parallel });
-    await screen.findByText('ATIVIDADE SINTETICA');
+    // The component's year is on screen: the activity is in each trimester that has it.
+    await screen.findAllByText('ATIVIDADE SINTETICA');
     expect(Boolean(screen.queryByText('PARA'))).toBe(parallel !== null);
     expect(screen.queryByText('Não fez')).toBeNull();
     expect(Boolean(screen.queryByText('Tirou zero'))).toBe(parallel === 0);
@@ -103,7 +104,8 @@ it('removes the row and partial state after exemption on same-scope revalidation
   expect(screen.getByText('Parcial')).toBeTruthy();
   const next = parallelFixture848({ qualitative: 14000 });
   current.rerender(current.view(next.detail));
-  await screen.findByText('ATIVIDADE SINTETICA');
+  // The component's year is on screen: the activity is in each trimester that has it.
+  await screen.findAllByText('ATIVIDADE SINTETICA');
   expect(screen.queryByText('PARA')).toBeNull();
   expect(screen.queryByText('Não fez')).toBeNull();
   expect(screen.queryByText('Parcial')).toBeNull();
@@ -127,7 +129,7 @@ it('renders the compact dot from the central state, including zero and other pen
   }
 });
 
-it('keeps a recovery mark on one line: pending in an empty chip, not applicable blank', () => {
+it('keeps a recovery mark on one line: pending the clock alone, not applicable blank', () => {
   const { cell } = parallelFixture848({});
   const base = { ...cell, valueMilli: null, level: 'not-classified' as const };
   const html = (state: typeof cell.state) =>
@@ -135,7 +137,22 @@ it('keeps a recovery mark on one line: pending in an empty chip, not applicable 
   const pending = html('recovery-pending');
   expect(pending).toContain('data-pending="true"');
   expect(pending).not.toContain('REC');
-  expect(pending).toContain('<span class="sr-only">Recuperação pendente</span>');
+  expect(pending).toMatch(
+    /^<span[^>]*><svg[^>]*>.*<\/svg><span class="sr-only">Recuperação pendente<\/span><\/span>$/u,
+  );
+  // A total whose recoveries have started to come: the total as it stands, then the clock.
+  const started = renderToStaticMarkup(
+    createElement(GradeMark, {
+      cell: {
+        ...base,
+        state: 'recovery-pending',
+        provisional: { valueMilli: 39000, level: 'below' },
+      },
+    }),
+  );
+  expect(started).toMatch(/data-level="below"/u);
+  expect(started).not.toContain('data-pending');
+  expect(started).toMatch(/>39,0<svg/u);
   const blank = html('not-applicable');
   expect(blank).not.toContain('data-pending');
   expect(blank).toContain('>\u00a0<span class="sr-only">Não se aplica</span>');

@@ -249,6 +249,7 @@ describe('official academic values and PA compatibility', () => {
         3: { term: 3, applicable: true, source: null, replacementMilli: null },
       },
       postRecoveryTotalMilli: null,
+      provisionalTotalMilli: null,
       classification,
     };
     expect(

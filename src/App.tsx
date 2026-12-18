@@ -7,7 +7,6 @@ import {
   Dropdown,
   Label,
   Separator,
-  Spinner,
   Surface,
 } from '@heroui/react';
 import { LockKeyhole, LogOut, Menu, PanelLeft, X } from 'lucide-react';
@@ -122,7 +121,6 @@ function SessionCheckExperience() {
     >
       <div className="grid justify-items-center gap-4 text-muted">
         <SchoolCoinV1 className="w-11" />
-        <Spinner size="sm" color="accent" />
       </div>
     </main>
   );

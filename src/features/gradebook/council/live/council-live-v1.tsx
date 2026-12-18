@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
   Hand,
   Maximize2,
   Minimize2,
@@ -567,6 +568,51 @@ function ResetsV1({ year, classLabel, busy, onClass, onSchool }: CouncilResetsV1
   );
 }
 
+/**
+ * Starting the vote, with the eye beside it: under the room drawn while the classes are hidden
+ * (`shown` false) the eye shows them, to look at their students without a vote; in the column of
+ * the classes it hides them again. Starting shows them too, so a room refused is said there.
+ * `focusEye`: the eye just moved here from the other place, and the focus goes with it.
+ */
+export function StartVoteV1({
+  live,
+  year,
+  shown,
+  onShow,
+  focusEye,
+}: Readonly<{
+  live: CouncilLiveV1;
+  year: number | null;
+  shown: boolean;
+  onShow: (shown: boolean, byEye: boolean) => void;
+  focusEye: boolean;
+}>) {
+  return (
+    <div className="council-start">
+      <Button
+        variant="primary"
+        isDisabled={live.busy}
+        onPress={() => {
+          enterFullscreenV1();
+          onShow(true, false);
+          void live.open(year);
+        }}
+      >
+        Iniciar votação
+      </Button>
+      <Button
+        isIconOnly
+        variant="secondary"
+        autoFocus={focusEye}
+        aria-label={shown ? 'Ocultar os alunos do Conselho' : 'Consultar os alunos do Conselho'}
+        onPress={() => onShow(!shown, true)}
+      >
+        {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+      </Button>
+    </div>
+  );
+}
+
 /** The meeting in the side panel, under the school's counts: starting it (the room for the phones,
  * in full screen), the room while it goes on, and clearing the class or the school. The screen people join from
  * covers the full screen. With every student of the class on screen voted (`concluded`), the way
@@ -577,6 +623,8 @@ export function CouncilMeetingV1({
   resets,
   concluded = false,
   onEnded,
+  onShow,
+  focusEye,
 }: Readonly<{
   live: CouncilLiveV1;
   year: number | null;
@@ -584,6 +632,9 @@ export function CouncilMeetingV1({
   concluded?: boolean;
   /** The room is gone after the vote went on in it (not a lobby cancelled): its summary opens. */
   onEnded?: () => void;
+  /** The eye beside "Iniciar votação": hides the classes (see `StartVoteV1`). */
+  onShow: (shown: boolean, byEye: boolean) => void;
+  focusEye: boolean;
 }>) {
   const [full, toggle] = useFullscreenV1();
   const room = live.room;
@@ -651,17 +702,7 @@ export function CouncilMeetingV1({
               <FullscreenToggleV1 full={full} onToggle={toggle} />
             </div>
           ) : null}
-          <Button
-            variant="primary"
-            fullWidth
-            isDisabled={live.busy}
-            onPress={() => {
-              enterFullscreenV1();
-              void live.open(year);
-            }}
-          >
-            Iniciar votação
-          </Button>
+          <StartVoteV1 live={live} year={year} shown onShow={onShow} focusEye={focusEye} />
           {clearing}
         </>
       )}

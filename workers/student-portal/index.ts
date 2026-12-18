@@ -7,6 +7,7 @@ import { serveObservedPortalSelfV1 } from '../../server/student-portal/compositi
 import { portalAdminRpcV1 } from '../../server/student-portal/composition/admin-v1';
 import { portalReconciliationCredentialsRpcV1 } from '../../server/student-portal/composition/reconciliation-v1';
 import { portalReportCardQrRpcV1 } from '../../server/student-portal/composition/report-card-qr-v1';
+import { portalReportCardSealsRpcV1 } from '../../server/student-portal/composition/report-card-seals-v1';
 import { portalMonitoringRpcV1 } from '../../server/student-portal/composition/monitoring-v1';
 import {
   portalHistoryRpcV1,
@@ -127,6 +128,10 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
   /** The Banco's printed report cards: the students' active QR, read only. */
   async reportCardQrs(context: unknown, request: unknown) {
     return portalReportCardQrRpcV1(this.env, context, request);
+  }
+  /** The Banco's report cards: the students' selos brilhantes, as the Painel do Aluno counts them. */
+  async reportCardSeals(context: unknown, request: unknown) {
+    return portalReportCardSealsRpcV1(this.env, context, request);
   }
   async command(context: unknown, request: unknown) {
     const result = await portalAdminRpcV1(this.env, 'command', context, request);

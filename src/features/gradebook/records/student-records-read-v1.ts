@@ -1,3 +1,4 @@
+import { reportCardSealsResultV1 } from '../../../../shared/student-portal-contracts/report-card-seals-v1';
 import {
   studentIncidentsResponseSchemaV1,
   studentRecordsResponseMatchesV1,
@@ -246,9 +247,87 @@ const SHEETS_V1 = createKeptReadsV1<StudentRecordsResponseV1, StudentRecordsRead
 );
 const keyV1 = (year: number, classId: number) => `${year}:${classId}`;
 /** Nothing of the Ficha kept any more: the server refused a reading (the access was lost). */
+/** One of the report cards' readings of the Portal for these students, 200 at a time: what a
+ * Portal that does not answer leaves out stays out. */
+export async function readForCardsV1<T>(
+  path: string,
+  ids: readonly number[],
+  take: (body: unknown) => readonly (readonly [number, T])[],
+  signal?: AbortSignal,
+) {
+  const read = new Map<number, T>();
+  for (let start = 0; start < ids.length; start += 200) {
+    const response = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ contractVersion: 1, studentIds: ids.slice(start, start + 200) }),
+    });
+    for (const [id, value] of take(await response.json().catch(() => null))) read.set(id, value);
+  }
+  return read;
+}
+
+/**
+ * The selos brilhantes of the students on the report cards, as the Portal counts them (the Painel
+ * do Aluno's count), kept a minute while the Centro stays open; a student the Portal has no count
+ * for shows none. Each student's count is asked once while on its way, however many lists want it.
+ */
+const SEALS_FRESH_MS_V1 = 60_000;
+const SEALS_V1 = {
+  read: new Map<number, { readonly at: number; readonly seals: number | null }>(),
+  asked: new Map<number, Promise<void>>(),
+  known: new Map<number, number>() as ReadonlyMap<number, number>,
+  listeners: new Set<() => void>(),
+};
+export function subscribeSealsV1(listener: () => void) {
+  SEALS_V1.listeners.add(listener);
+  return () => void SEALS_V1.listeners.delete(listener);
+}
+export const knownSealsV1 = () => SEALS_V1.known;
+function noticeSealsV1() {
+  SEALS_V1.known = new Map(
+    [...SEALS_V1.read].flatMap(([id, kept]) => (kept.seals === null ? [] : [[id, kept.seals]])),
+  );
+  for (const listener of SEALS_V1.listeners) listener();
+}
+/** The counts of these students, read for those not known this last minute; done once every one of
+ * them is known (or its reading failed). */
+export function askSealsV1(ids: readonly number[]): Promise<void> {
+  const now = Date.now();
+  const missing = ids.filter(
+    (id) =>
+      !SEALS_V1.asked.has(id) &&
+      now - (SEALS_V1.read.get(id)?.at ?? -Infinity) >= SEALS_FRESH_MS_V1,
+  );
+  if (missing.length) {
+    const reading = readForCardsV1('/api/gradebook/report-card-seals', missing, (body) => {
+      const parsed = reportCardSealsResultV1.safeParse(body);
+      return parsed.success ? parsed.data.seals.map((item) => [item.studentId, item.seals]) : [];
+    })
+      .then(
+        (read) => {
+          const at = Date.now();
+          for (const id of missing) SEALS_V1.read.set(id, { at, seals: read.get(id) ?? null });
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        for (const id of missing) SEALS_V1.asked.delete(id);
+        noticeSealsV1();
+      });
+    for (const id of missing) SEALS_V1.asked.set(id, reading);
+  }
+  return Promise.all(ids.map((id) => SEALS_V1.asked.get(id))).then(() => undefined);
+}
+
 export function forgetStudentRecordsV1() {
   for (const store of [CLASSES_V1, ROSTERS_V1, SHEETS_V1]) store.forget();
   KNOWN_STAMPS_V1.clear();
+  SEALS_V1.read.clear();
+  noticeSealsV1();
 }
 /** For a screen to draw again when what is kept changes (useSyncExternalStore). */
 export const RECORDS_MEMORY_V1 = {

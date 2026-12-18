@@ -71,6 +71,16 @@
   }
 }
 
+/* "Iniciar votação" and the eye at its right, square, on the edges of the buttons under them. */
+.council-start {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.council-start > .button:first-child {
+  flex: 1 1 auto;
+}
+
 .council-meeting__resets {
   display: flex;
   gap: 0.25rem;

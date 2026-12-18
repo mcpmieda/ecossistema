@@ -44,12 +44,15 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
   // Every class of the year, each with where it stands: one whole reading for each class. With
   // `whole`, each class comes with that reading too, for it to open at once (asked for by the
   // screen that keeps them; a page loaded before it knew of them goes on getting the counts alone).
+  // With `recorded`, each class says whether the Conselho recorded anything in it, also when it
+  // does not come whole (a page loaded before it knew of it goes on without).
   z
     .object({
       contractVersion: z.literal(3),
       operation: z.literal('classes'),
       year,
       whole: z.literal(true).optional(),
+      recorded: z.literal(true).optional(),
     })
     .strict(),
   classCommandV3('workspace'),
@@ -274,8 +277,15 @@ export const relationalCouncilResponseSchemaV3 = z.union([
       year,
       classes: z
         // `tally` is absent only when the class could not be read. `workspace` is the class whole,
-        // as its own reading gives it, when asked for; absent past `listedChars`.
-        .array(reference.extend({ tally: tally.optional(), workspace: workspace.optional() }))
+        // as its own reading gives it, when asked for; absent past `listedChars`. `recorded`, when
+        // asked for, goes with every class read (see `relationalCouncilRecordedV3`).
+        .array(
+          reference.extend({
+            tally: tally.optional(),
+            workspace: workspace.optional(),
+            recorded: z.boolean().optional(),
+          }),
+        )
         .max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
     })
     .strict(),
@@ -301,6 +311,11 @@ export type RelationalCouncilResponseV3 = z.infer<typeof relationalCouncilRespon
 /** A component's year as the Conselho reads it; the Ficha shows the same. */
 export { component as relationalCouncilComponentSchemaV3 };
 
+/** Whether the Conselho recorded anything for the students of a class: a decision, votes (a tie
+ * included) or a reason. */
+export const relationalCouncilRecordedV3 = (workspace: RelationalCouncilWorkspaceV3) =>
+  workspace.students.some((student) => student.decision !== null || student.votes !== null);
+
 export function relationalCouncilResponseMatchesV3(
   request: RelationalCouncilRequestV3,
   response: RelationalCouncilResponseV3,
@@ -313,9 +328,12 @@ export function relationalCouncilResponseMatchesV3(
       response.year === request.year &&
       response.classes.every(
         (item) =>
-          !item.workspace ||
-          (item.workspace.context.year === request.year &&
-            item.workspace.classGroup.id === item.id),
+          (!item.workspace ||
+            (item.workspace.context.year === request.year &&
+              item.workspace.classGroup.id === item.id)) &&
+          (request.recorded === true
+            ? (item.tally === undefined) === (item.recorded === undefined)
+            : item.recorded === undefined),
       )
     );
   if (request.operation === 'reset-school')

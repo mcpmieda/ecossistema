@@ -44,19 +44,6 @@ export const yearResultV2 = (
     ? (row.formalCouncilDecision?.label ?? calculatedAnnualLabelV2(row.calculatedAnnual))
     : null;
 
-type YearRowV2 = Pick<PerformanceMatrixV2['rows'][number], 'calculatedAnnual'>;
-/** Approved by the previous year's Conselho: failed at the first component lost, or with a recovery
- * still to come and none lost yet. */
-export const previousCouncilV2 = (row: YearRowV2): boolean =>
-  row.calculatedAnnual?.councilBlock === 'previous-council';
-/** The first of the two: already failed for it, with no decision of the Conselho as the result. */
-export const failedByPreviousCouncilV2 = (
-  row: YearRowV2 & Pick<PerformanceMatrixV2['rows'][number], 'formalCouncilDecision'>,
-): boolean =>
-  row.formalCouncilDecision === null &&
-  row.calculatedAnnual?.state === 'final' &&
-  previousCouncilV2(row);
-
 export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2({
   value,
   open,
@@ -77,7 +64,11 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   readonly statuses: readonly PerformanceStatusV2[];
   readonly onStatusesChange: (statuses: PerformanceStatusV2[]) => void;
 }) {
-  const [investigation, setInvestigation] = useState<InvestigationV2>('all');
+  const [chosen, setInvestigation] = useState<InvestigationV2>('all');
+  // The quick filters are the regular marks': on the recovery ones they are hidden and the class is
+  // whole; the one chosen comes back with the regular marks.
+  const recovery = value.mode === 'recovery';
+  const investigation = recovery ? 'all' : chosen;
   const rows = useMemo(
     () =>
       value.rows
@@ -87,13 +78,12 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
           if (investigation === 'all') return true;
           if (!row.student.indicatorEligible) return false;
           if (investigation === 'below') return row.cells.some((cell) => cell.level === 'below');
-          // Something left undone: a blank activity, a mark not yet entered or a pending recovery.
+          // Something left undone: a blank activity or a mark not yet entered.
           const undone = row.cells.some(
             (cell) =>
               cell.state !== 'complete' &&
               cell.state !== 'no-show' &&
-              cell.state !== 'repeat-failure' &&
-              (value.mode === 'regular' || cell.recoveryApplicable === true),
+              cell.state !== 'repeat-failure',
           );
           // Partial and total split the eligible students in two: some activity undone, or all done.
           return investigation === 'partial' ? undone : !undone;
@@ -118,7 +108,6 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
         values: row.cells.map((cell) => <GradeMark key={cell.offerId} cell={cell} />),
         below: row.cells.map((cell) => cell.level === 'below'),
         annual: yearResultV2(value.period, row),
-        previousCouncil: value.period === 'annual' && failedByPreviousCouncilV2(row),
         tone: trimesterToneV2(value.period, row.student, row.cells.map(cellMarkV2)),
       })),
     [rows, value.period],
@@ -142,19 +131,21 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
             {rows.length}
           </Chip>
         </span>
-        <div className="performance-matrix-filters">
-          <FilterTagsV1
-            inline
-            single
-            label="Filtros rápidos"
-            selected={selectedInvestigation}
-            options={INVESTIGATIONS_V2}
-            onChange={(keys) => {
-              const next = INVESTIGATIONS_V2.find((item) => keys.has(item.id));
-              if (next) setInvestigation(next.id);
-            }}
-          />
-        </div>
+        {recovery ? null : (
+          <div className="performance-matrix-filters">
+            <FilterTagsV1
+              inline
+              single
+              label="Filtros rápidos"
+              selected={selectedInvestigation}
+              options={INVESTIGATIONS_V2}
+              onChange={(keys) => {
+                const next = INVESTIGATIONS_V2.find((item) => keys.has(item.id));
+                if (next) setInvestigation(next.id);
+              }}
+            />
+          </div>
+        )}
         <Dropdown>
           <Button
             size="sm"

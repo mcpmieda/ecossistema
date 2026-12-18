@@ -143,7 +143,14 @@ function makeRow(
   maxCouncilComponents: number,
   previousCouncilRule: boolean,
 ): PerformanceRowV2 {
-  const info = student(source);
+  const approvedByPreviousCouncil =
+    source.conselho_anterior === true || source.conselho_anterior === 1;
+  const info =
+    request.operation !== 'cell-detail' &&
+    request.previousCouncil === true &&
+    approvedByPreviousCouncil
+      ? { ...student(source), previousCouncil: true as const }
+      : student(source);
   const completeDefinitions = projections.every((value) => value.recovery !== null);
   // Terminal states are resolved by the central engine even when grade definitions are missing.
   // Missing component definitions are never omitted to manufacture a passing annual result.
@@ -153,9 +160,7 @@ function makeRow(
           status: info.status,
           components: projections.flatMap((value) => (value.recovery ? [value.recovery] : [])),
           maxCouncilComponents,
-          previousCouncilApproval:
-            previousCouncilRule &&
-            (source.conselho_anterior === true || source.conselho_anterior === 1),
+          previousCouncilApproval: previousCouncilRule && approvedByPreviousCouncil,
         })
       : null;
   const decision = effectiveCouncilDecisionV1(
@@ -175,7 +180,11 @@ function makeRow(
       : null,
     formalCouncilDecision:
       decision === null ? null : { code: decision, label: DECISION_LABELS[decision] },
-    cells: projections.map((value) => performanceCellV2(value, request.period, request.mode)),
+    cells: projections.map((value) =>
+      performanceCellV2(value, request.period, request.mode, {
+        provisional: request.operation !== 'cell-detail' && request.provisional === true,
+      }),
+    ),
   };
 }
 
@@ -371,19 +380,9 @@ async function readGroupedFactsV2(
 function cellDetailTermsV2(projection: PerformanceProjectionV2) {
   return TERMS.map((term) => {
     const outcome = projection.terms[term - 1] ?? null;
-    const visibility = termRecoveryVisibilityV1(
-      outcome,
-      projection.recovery?.recoveryTerms[term].applicable ?? null,
-    );
-    const hasGrades =
-      projection.facts.some(
-        (fact) => fact.term === term && (fact.valueMilli !== null || fact.observed === true),
-      ) ||
-      projection.closing.am[term - 1] !== null ||
-      projection.closing.rec[term - 1] !== null;
+    const visibility = termRecoveryVisibilityV1(outcome);
     return {
       term,
-      hasGrades,
       ...visibility,
       regular: performanceCellV2(projection, term, 'regular'),
       recovery: performanceCellV2(projection, term, 'recovery'),
@@ -403,6 +402,20 @@ function cellDetailTermsV2(projection: PerformanceProjectionV2) {
         })),
     };
   }) as Extract<PerformanceResponseV2, { operation: 'cell-detail' }>['terms'];
+}
+
+/** The trimesters of a component in which its class already has some grade. */
+async function readClassGradedTermsV2(db: GradebookPostgresReadPortV1, offerId: number) {
+  const query = parameters();
+  const offer = query.param(offerId);
+  const rows = await all(
+    db,
+    `SELECT DISTINCT i.trimestre FROM gradebook.instrumento i
+    WHERE i.oferta_id = ${offer} AND EXISTS (SELECT 1 FROM gradebook.nota n
+      WHERE n.instrumento_id = i.id AND n.valor IS NOT NULL)`,
+    query.values,
+  );
+  return new Set(rows.map((row) => integer(row.trimestre)));
 }
 
 /** Whether every component of the class already has grades of the 3º trimestre in the Banco: the
@@ -524,13 +537,25 @@ export async function readRelationalPerformanceV2(
   };
   if (request.operation === 'cell-detail') {
     const projection = project(students[0]!)[asked]!;
+    const terms = cellDetailTermsV2(projection);
+    if (request.wholeYear !== true)
+      return {
+        ...common,
+        ...selected,
+        operation: 'cell-detail',
+        student: student(students[0]!),
+        offer: offers[asked]!,
+        terms,
+      };
+    const graded = await readClassGradedTermsV2(db, request.offerId);
     return {
       ...common,
       ...selected,
       operation: 'cell-detail',
       student: student(students[0]!),
       offer: offers[asked]!,
-      terms: cellDetailTermsV2(projection),
+      terms: terms.map((term) => ({ ...term, classGraded: graded.has(term.term) })) as typeof terms,
+      recoveryTotal: performanceCellV2(projection, 'annual', 'recovery', { provisional: true }),
     };
   }
   if (request.operation === 'student-detail') {
@@ -564,7 +589,9 @@ export async function readRelationalPerformanceV2(
                   performanceCellV2(value, 2, 'recovery'),
                   performanceCellV2(value, 3, 'recovery'),
                 ],
-                total: performanceCellV2(value, 'annual', 'recovery'),
+                total: performanceCellV2(value, 'annual', 'recovery', {
+                  provisional: request.provisional,
+                }),
               },
             }
           : {}),

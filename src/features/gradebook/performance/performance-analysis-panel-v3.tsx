@@ -67,6 +67,7 @@ export function PerformanceAnalysisPanelV3({
   renderResult,
   focusOffer,
   statuses,
+  foldedSlot = null,
 }: {
   readonly value: PerformanceAnalysisV3;
   readonly dashboard: PerformanceDashboardV5;
@@ -77,6 +78,8 @@ export function PerformanceAnalysisPanelV3({
   readonly focusOffer: (offerId: number) => void;
   /** Situations listed in the lens matrix. */
   readonly statuses: readonly PerformanceStatusV2[];
+  /** Where the charts go while folded (`PerformanceDashboardWidgetsV5`). */
+  readonly foldedSlot?: Element | null;
 }) {
   const [selection, setSelection] = useState<PerformanceDashboardSelectionV5>(null);
   // A component's detail is of its class: another class closes it; a group filter stays.
@@ -189,6 +192,7 @@ export function PerformanceAnalysisPanelV3({
         selection={selection}
         onSelectionChange={setSelection}
         open={open}
+        foldedSlot={foldedSlot}
       />
       {value.lens !== 'result' && value.matrix.mode === 'recovery' ? (
         <p className="text-xs text-muted">

@@ -52,13 +52,13 @@ describe('source evidence, not per-student omission #646', () => {
     ).toEqual(['PORTUGUÊS', 'A COMPONENTE', 'Z COMPONENTE']);
   });
   it.each([
-    [7000, 10000, true, true, true],
-    // BN-DEC-033: 7000 + 11000 reaches the term limit before PARA; final REC remains independent.
-    [7000, 11000, false, false, false],
-    [8100, 1000, true, false, true],
+    [7000, 10000, true],
+    // BN-DEC-033: 7000 + 11000 reaches the term limit before PARA.
+    [7000, 11000, false],
+    [8100, 1000, false],
   ])(
-    'keeps parallel and final recovery eligibility independent (%i/%i)',
-    (quantitative, qualitative, finalRecoveryApplicable, showParallel, showRecovery) => {
+    'shows the parallel recovery only where it applies (%i/%i)',
+    (quantitative, qualitative, showParallel) => {
       const term = resolveSimplifiedTermV1({
         term: 1,
         instruments: [
@@ -68,18 +68,11 @@ describe('source evidence, not per-student omission #646', () => {
         ],
       });
       const original = structuredClone(term);
-      expect(termRecoveryVisibilityV1(term, finalRecoveryApplicable)).toEqual({
-        showParallel,
-        showRecovery,
-      });
+      expect(termRecoveryVisibilityV1(term)).toEqual({ showParallel });
       expect(term).toEqual(original);
-      expect(termRecoveryVisibilityV1(term, null).showRecovery).toBe(false);
     },
   );
-  it('does not assert recovery eligibility for a missing definition', () => {
-    expect(termRecoveryVisibilityV1(null, true)).toEqual({
-      showParallel: false,
-      showRecovery: false,
-    });
+  it('does not show a parallel recovery for a missing definition', () => {
+    expect(termRecoveryVisibilityV1(null)).toEqual({ showParallel: false });
   });
 });

@@ -150,8 +150,8 @@ describe('relational Council V3 hook: coming back to the tab', () => {
     answering({ classes: () => again.answer });
     await comeBack(hook);
     expect(send.mock.calls.map(([request]) => request)).toEqual([
-      { contractVersion: 3, operation: 'classes', year, whole: true },
-      { contractVersion: 3, operation: 'classes', year, whole: true },
+      { contractVersion: 3, operation: 'classes', year, whole: true, recorded: true },
+      { contractVersion: 3, operation: 'classes', year, whole: true, recorded: true },
     ]);
     // Nothing says it is reading, and the classes read before stay meanwhile.
     expect(hook.result.current.busy).toEqual(IDLE);
@@ -543,6 +543,7 @@ describe('relational Council V3 hook: classes that come whole', () => {
       id,
       label: LABELS[id]!,
       tally: tally(1),
+      recorded: false,
       workspace: workspaceOf(id),
     })),
   });

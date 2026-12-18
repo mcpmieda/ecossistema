@@ -109,16 +109,24 @@ it('the real App opens no live channel and reads again only when the window retu
   expect(input.value).toBe('rascunho local');
   expect(screen.queryByText(/Há atualizações a conferir/)).toBeNull();
   expect(Socket.instances).toHaveLength(0);
-  // Only reads: the side column's health dot and Conciliação badge are queried by POST; the
-  // person's last area is kept by PUT on their own saved views, never on school data.
+  // Only reads: the side column's health dot, Conciliação badge and Cadastros count (its list of
+  // classes) are queried by POST; the person's last area is kept by PUT on their own saved views,
+  // never on school data.
   const sideReads = [
     '/api/platform/system-health',
     '/api/student-reconciliation/v1',
     '/api/gradebook/view-preferences',
   ];
+  const registrationsRead = (path: unknown, init?: RequestInit) =>
+    path === '/api/gradebook/registrations' &&
+    (JSON.parse(String(init?.body)) as { operation?: string }).operation === 'classes';
   expect(
     fetcher.mock.calls.every(
-      ([path, init]) => !init?.method || init.method === 'GET' || sideReads.includes(String(path)),
+      ([path, init]) =>
+        !init?.method ||
+        init.method === 'GET' ||
+        sideReads.includes(String(path)) ||
+        registrationsRead(path, init),
     ),
   ).toBe(true);
 });

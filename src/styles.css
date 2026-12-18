@@ -69,6 +69,15 @@ html {
   background: #f4f4f5;
 }
 
+/* A notebook's screen (1024 to 1599 px wide with the browser at 100 %) shows the Centro as the
+   browser's 90 % would: every measure in rem follows the root. A larger screen, a tablet and a
+   phone keep the full size, and paper is not touched. */
+@media screen and (min-width: 64rem) and (max-width: 99.99rem) {
+  html {
+    font-size: 90%;
+  }
+}
+
 body {
   margin: 0;
   min-width: 0;
@@ -444,6 +453,59 @@ body {
   > .performance-perspectives.tabs__list-container {
   width: 100%;
   align-self: stretch;
+}
+
+/* Native buttons in matrix cells (cell-button-v1.tsx): HeroUI's small ghost button, written for
+   them alone, in its layer so the classes each cell adds still win. HeroUI's own class gives each
+   button a layer of its own and sets its variables, and a class has hundreds of them: restyling a
+   matrix took about a quarter longer with it (measured 18/12/2026). */
+@layer components {
+  .cell-button-v1 {
+    position: relative;
+    display: inline-flex;
+    width: fit-content;
+    height: calc(var(--spacing) * 9);
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 2);
+    padding-inline: calc(var(--spacing) * 3);
+    border-radius: var(--radius-3xl);
+    background-color: transparent;
+    color: var(--default-foreground);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--text-sm--line-height);
+    white-space: nowrap;
+    cursor: var(--cursor-interactive);
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 100ms var(--ease-out);
+  }
+  @media (width >= 48rem) {
+    .cell-button-v1 {
+      height: calc(var(--spacing) * 8);
+    }
+  }
+  @media (hover: hover) {
+    .cell-button-v1:hover {
+      background-color: var(--default);
+    }
+  }
+  .cell-button-v1:active {
+    background-color: var(--default);
+  }
+}
+
+/* The X of a window that fills the screen (the Conselho's, a photo made big): larger, for a finger. */
+.modal-close-large {
+  width: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+  height: 2.75rem !important; /* NOSONAR HeroUI sizes the close button inline */
+}
+
+.modal-close-large svg {
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 /* Native buttons in matrix cells: HeroUI's focus ring when reached by keyboard. */
@@ -1188,8 +1250,9 @@ body {
 .alert-dialog__backdrop {
   background: rgb(15 23 42 / 0.36);
 }
-/* A button in a table cell (every grade of a matrix is one) is not a GPU layer of its own: HeroUI
-   gives every button will-change and translateZ, hundreds per table. The press still scales. */
+/* A HeroUI button in a table cell (the actions of a list's rows) is not a GPU layer of its own:
+   HeroUI gives every button will-change and translateZ, and a list holds hundreds. The press still
+   scales. The matrices' marks are native buttons (cell-button-v1). */
 .table__cell .button {
   will-change: auto;
 }

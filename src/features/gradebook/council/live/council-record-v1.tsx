@@ -52,7 +52,7 @@ function WindowV1({
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal.Container size="lg" placement="center" scroll="inside">
         <Modal.Dialog>
-          <Modal.CloseTrigger aria-label="Fechar" className="council-modal__close" />
+          <Modal.CloseTrigger aria-label="Fechar" className="modal-close-large" />
           <Modal.Header className="pr-12">
             <Modal.Heading>{title}</Modal.Heading>
             <p className="m-0 text-sm text-muted">{summary}</p>

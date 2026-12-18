@@ -1,0 +1,37 @@
+/* An avatar that opens the photo big: a button over all of it, round as the photo. */
+.student-photo-zoom__frame {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: 999px;
+}
+
+.student-photo-zoom__open {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: zoom-in;
+  inset: 0;
+}
+
+.student-photo-zoom__open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+/* The photo as big as the screen allows, under the X. */
+.student-photo-zoom {
+  padding: 4rem 1rem 1rem;
+}
+
+.student-photo-zoom__image {
+  display: block;
+  width: 100%;
+  /* The height the window has: the modal's margins (2 × 2.5rem) and this padding (5rem). */
+  min-height: 0;
+  max-height: min(100dvh - 10rem, 44rem);
+  border-radius: var(--radius-2xl);
+  object-fit: contain;
+}

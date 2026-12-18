@@ -222,7 +222,7 @@ function SeatedV1({
         </g>
       </g>
       <ChairV1 />
-      <TagV1 name={me ? 'Você' : name} room={seat.room} me={me} />
+      {me || name ? <TagV1 name={me ? 'Você' : name} room={seat.room} me={me} /> : null}
     </g>
   );
 }
@@ -305,14 +305,123 @@ function SparkleV1({ slot }: { readonly slot: number }) {
   );
 }
 
-/** The scenery: wall, floor, lamps, door, window, plant, the whiteboard with the projection and
- * the coordinator's desk. */
-function SceneryV1({ year, door }: { readonly year: number | null; readonly door: number }) {
+/** Each slide of the projection stays this long, and the four make one turn. */
+const SLIDE_S_V1 = 6;
+const SLIDES_V1 = 4;
+/** Where slide `i` (and what moves on it) starts its turn, so the first shows from the start. */
+const slideDelayV1 = (i: number) => ({
+  animationDelay: `${i * SLIDE_S_V1 - SLIDE_S_V1 * SLIDES_V1}s`,
+});
+
+/** The projected image: the opening with the seal, a student's card, the votes coming in and the
+ * result, in turn, with a dot for each under them. */
+function ProjectionV1({ year }: { readonly year: number | null }) {
   const today = new Date().toLocaleDateString('pt-BR', {
     day: 'numeric',
     month: 'long',
     timeZone: SCHOOL_TIME_ZONE_V1,
   });
+  const votes = (x: number) =>
+    [42, 53, 64].flatMap((cy) =>
+      [x + 7, x + 21].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="4" />),
+    );
+  return (
+    <>
+      <g className="ph-room__slide" style={slideDelayV1(0)}>
+        <circle cx="92" cy="25" r="24" fill="url(#ph-halo)" className="ph-room__halo" />
+        <image href={SCHOOL_CREST_V1} x="74" y="7" width="36" height="36" />
+        <text x="92" y="57" textAnchor="middle" className="ph-room__title">
+          {year ? `Conselho de Classe ${year}` : 'Conselho de Classe'}
+        </text>
+        <text x="92" y="70" textAnchor="middle" className="ph-room__subtitle">
+          {today}
+        </text>
+      </g>
+      <g className="ph-room__slide" style={slideDelayV1(1)}>
+        <rect x="46" y="13" width="92" height="64" rx="4" className="ph-room__card" />
+        <circle cx="62" cy="30" r="9" fill="#dbeafe" />
+        <circle cx="62" cy="28" r="3.4" fill="#6366f1" />
+        <path d="M55.5 37 Q62 30.5 68.5 37 Z" fill="#6366f1" />
+        <rect x="76" y="24" width="46" height="5" rx="2.5" fill="#334155" />
+        <rect x="76" y="33" width="30" height="4" rx="2" fill="#94a3b8" />
+        {(['#22c55e', '#f59e0b', '#22c55e'] as const).map((fill, row) => (
+          <g key={row} transform={`translate(0 ${46 + row * 9})`}>
+            <rect x="54" width="38" height="4" rx="2" fill="#cbd5e1" />
+            <rect x="110" y="-1" width="20" height="6" rx="3" fill={fill} />
+          </g>
+        ))}
+      </g>
+      <g className="ph-room__slide" style={slideDelayV1(2)}>
+        <rect x="48" y="16" width="40" height="60" rx="4" fill="#dcfce7" />
+        <rect x="96" y="16" width="40" height="60" rx="4" fill="#fee2e2" />
+        <path d="M63 25.5 L66.5 29 L73 22.5" className="ph-room__mark ph-room__mark--yes" />
+        <path
+          d="M112 22.5 L118 28.5 M118 22.5 L112 28.5"
+          className="ph-room__mark ph-room__mark--no"
+        />
+        <g fill="#22c55e">{votes(48)}</g>
+        <g fill="#ef4444">{votes(96)}</g>
+        {/* Covers over the votes go up a row at a time: they come in from the bottom. */}
+        <rect
+          x="50"
+          y="36"
+          width="36"
+          height="34"
+          fill="#dcfce7"
+          className="ph-room__tally"
+          style={slideDelayV1(2)}
+        />
+        <rect
+          x="98"
+          y="36"
+          width="36"
+          height="34"
+          fill="#fee2e2"
+          className="ph-room__tally ph-room__tally--few"
+          style={slideDelayV1(2)}
+        />
+      </g>
+      <g className="ph-room__slide" style={slideDelayV1(3)}>
+        <circle cx="92" cy="44" r="21" fill="#22c55e" />
+        <circle cx="92" cy="44" r="26" className="ph-room__ring" />
+        <path
+          d="M82 44.5 L89 51.5 L103 37.5"
+          pathLength={1}
+          className="ph-room__check"
+          style={slideDelayV1(3)}
+        />
+        {(
+          [
+            [58, 26],
+            [128, 30],
+            [62, 66],
+            [124, 64],
+          ] as const
+        ).map(([cx, cy]) => (
+          <path
+            key={cx}
+            d={`M${cx} ${cy - 4} L${cx + 1.2} ${cy - 1.2} L${cx + 4} ${cy} L${cx + 1.2} ${cy + 1.2} L${cx} ${cy + 4} L${cx - 1.2} ${cy + 1.2} L${cx - 4} ${cy} L${cx - 1.2} ${cy - 1.2} Z`}
+            fill="#fde047"
+          />
+        ))}
+      </g>
+      {Array.from({ length: SLIDES_V1 }, (_, i) => (
+        <circle
+          key={i}
+          cx={142 + i * 8}
+          cy="81"
+          r="2"
+          className="ph-room__dot"
+          style={slideDelayV1(i)}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The scenery: wall, floor, lamps, door, window, plant, the whiteboard with the projection and
+ * the coordinator's desk. */
+function SceneryV1({ year, door }: { readonly year: number | null; readonly door: number }) {
   return (
     <>
       <defs>
@@ -406,24 +515,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
         <rect x="3" y="3" width="178" height="94" rx="2" fill="#fbfcfe" />
         <rect x="6" y="3" width="172" height="90" rx="3" className="ph-room__glow" />
         <rect x="10" y="6" width="164" height="82" rx="2" fill="url(#ph-screen)" />
-        <circle cx="92" cy="25" r="24" fill="url(#ph-halo)" className="ph-room__halo" />
-        <image href={SCHOOL_CREST_V1} x="74" y="7" width="36" height="36" />
-        <text x="92" y="57" textAnchor="middle" className="ph-room__title">
-          {year ? `Conselho de Classe ${year}` : 'Conselho de Classe'}
-        </text>
-        <text x="92" y="70" textAnchor="middle" className="ph-room__subtitle">
-          {today}
-        </text>
-        {[0, 1, 2].map((i) => (
-          <circle
-            key={i}
-            cx={146 + i * 8}
-            cy="81"
-            r="2"
-            className="ph-room__dot"
-            style={{ animationDelay: `${i * 0.18}s` }}
-          />
-        ))}
+        <ProjectionV1 year={year} />
         <rect x="20" y="99" width="144" height="4" rx="1.5" className="ph-room__board-frame" />
         <rect x="36" y="96.5" width="12" height="3" rx="1.2" fill="#2563eb" />
         <rect x="52" y="96.5" width="12" height="3" rx="1.2" fill="#dc2626" />

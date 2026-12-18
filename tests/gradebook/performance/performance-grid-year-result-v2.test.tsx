@@ -9,7 +9,6 @@ import {
 } from '../../../src/features/gradebook/performance/performance-grid-v2';
 import {
   PerformanceResultMatrixV2,
-  failedByPreviousCouncilV2,
   yearResultV2,
 } from '../../../src/features/gradebook/performance/performance-result-matrix-v2';
 import type { PerformanceCellV2 } from '../../../shared/gradebook-contracts/performance/relational-performance-v2';
@@ -82,8 +81,7 @@ it("shows the year's result in the student's chip, and the status where there is
   ]);
 });
 
-it("marks with a dot who failed because of the previous year's Conselho, and says it aloud", () => {
-  const failed = 'REPROVADO APÓS RECUPERAÇÃO';
+it("marks with a dot, all year, who came from the previous year's Conselho, and says it aloud", () => {
   render(
     <PerformanceGridV2
       label="Matriz"
@@ -91,33 +89,21 @@ it("marks with a dot who failed because of the previous year's Conselho, and say
       open={() => undefined}
       rows={[
         {
-          student: student(1, 'ALUNO SINTETICO UM'),
+          student: {
+            ...(student(1, 'ALUNO SINTETICO UM') as object),
+            previousCouncil: true,
+          } as never,
           values: [],
-          annual: failed,
-          previousCouncil: true,
+          annual: null,
         },
-        { student: student(2, 'ALUNO SINTETICO DOIS'), values: [], annual: failed },
+        { student: student(2, 'ALUNO SINTETICO DOIS'), values: [], annual: null },
       ]}
     />,
   );
-  const dotted = (label: string) =>
-    screen.getByLabelText(label).hasAttribute('data-previous-council');
-  expect(dotted('Reprovado após recuperação por causa do conselho anterior')).toBe(true);
-  expect(dotted('Reprovado após recuperação')).toBe(false);
-  // Only once failed for it: with a recovery still blank the student is still to be voted on.
-  const blocked = (state: string, councilBlock: string | null, formal: number | null = null) =>
-    failedByPreviousCouncilV2({
-      calculatedAnnual: { state, councilBlock } as never,
-      formalCouncilDecision: formal === null ? null : ({ code: formal } as never),
-    });
-  expect(blocked('final', 'previous-council')).toBe(true);
-  expect(blocked('recovery', 'previous-council')).toBe(false);
-  expect(blocked('final', 'above-limit')).toBe(false);
-  // A failure for absence that stays in force is the result, without the dot (BN-DEC-108).
-  expect(blocked('final', 'previous-council', 3)).toBe(false);
-  expect(failedByPreviousCouncilV2({ calculatedAnnual: null, formalCouncilDecision: null })).toBe(
-    false,
-  );
+  // In a trimester, with no result yet: the situation and the dot beside it.
+  const marked = screen.getByLabelText('Em curso, aprovado pelo conselho anterior');
+  expect(marked.hasAttribute('data-previous-council')).toBe(true);
+  expect(screen.getByLabelText('Em curso').hasAttribute('data-previous-council')).toBe(false);
 });
 
 it('gives the result only for the whole year, the Conselho decision before the calculated one', () => {

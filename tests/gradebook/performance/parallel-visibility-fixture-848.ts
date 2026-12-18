@@ -120,11 +120,7 @@ export function parallelFixture848(options: ParallelOptions848 = {}) {
       const outcome = projection.terms[term - 1]!;
       return {
         term,
-        hasGrades: term === period,
-        ...termRecoveryVisibilityV1(
-          outcome,
-          projection.recovery?.recoveryTerms[term].applicable ?? null,
-        ),
+        ...termRecoveryVisibilityV1(outcome),
         regular: performanceCellV2(projection, term, 'regular'),
         recovery: performanceCellV2(projection, term, 'recovery'),
         quantitativeOriginalMilli: outcome.quantitativeOriginalMilli,

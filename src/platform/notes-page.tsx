@@ -1,5 +1,6 @@
 import { Component, Suspense, type ReactNode } from 'react';
-import { Alert, Button, Spinner, Surface } from '@heroui/react';
+import { Alert, Button, Surface } from '@heroui/react';
+import { SchoolCoinV1 } from '../shared/brand/school-coin-v1';
 import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';
 import {
   routeLoadFailureV1,
@@ -89,7 +90,7 @@ export function NotesPage() {
             aria-busy="true"
           >
             <div className="flex items-center gap-3 text-sm text-muted">
-              <Spinner size="sm" />
+              <SchoolCoinV1 className="w-5" />
               Carregando Banco de notas…
             </div>
           </Surface>

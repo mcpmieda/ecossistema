@@ -183,10 +183,29 @@ function sourceComparisonV2(
   return valueMilli === sourceReferenceMilli ? 'match' : 'mismatch';
 }
 
+/** A year's total still waiting for recoveries, as the engine has it standing
+ * (`provisionalTotalMilli`), with its level against the minimum. */
+function provisionalTotalV2(
+  projection: PerformanceProjectionV2,
+): PerformanceCellV2['provisional'] | undefined {
+  const valueMilli = projection.recovery?.provisionalTotalMilli ?? null;
+  if (valueMilli === null) return undefined;
+  const meets = resolveStudentMarkPresentationV1({
+    valueMilli,
+    maximumMilli: SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
+    minimumApprovalMilli: projection.minimumApprovalMilli,
+    special: projection.special === true,
+  });
+  return { valueMilli, level: meets ? 'at-or-above' : 'below' };
+}
+
 export function performanceCellV2(
   projection: PerformanceProjectionV2,
   period: PerformancePeriodV2,
   mode: PerformanceModeV2,
+  /** `provisional`: a year's total after the recoveries still waiting for some carries the total
+   * as it stands (only for the pages that ask for it). */
+  options: { readonly provisional?: boolean } = {},
 ): PerformanceCellV2 {
   const term = period === 'annual' ? null : (projection.terms[period - 1] ?? null);
   const recovery = projection.recovery;
@@ -217,6 +236,10 @@ export function performanceCellV2(
           special: projection.special === true,
         })
       : null;
+  const provisional =
+    options.provisional === true && period === 'annual' && state === 'recovery-pending'
+      ? provisionalTotalV2(projection)
+      : undefined;
   return {
     ...base,
     state,
@@ -225,5 +248,6 @@ export function performanceCellV2(
     // It is not the separate central rule that determines REC eligibility.
     level: cellLevelV2(state, meetsMinimum),
     sourceComparison: sourceComparisonV2(state, base.sourceReferenceMilli, valueMilli),
+    ...(provisional ? { provisional } : {}),
   };
 }

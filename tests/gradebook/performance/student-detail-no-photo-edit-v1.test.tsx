@@ -48,46 +48,32 @@ it('the Banco de notas student panel shows the photo without ways to change it',
   vi.unstubAllGlobals();
 });
 
-it("says beside the result who the previous year's Conselho approved", () => {
+it("says beside the result, all year, who came from the previous year's Conselho", () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(() => new Promise<Response>(() => {})),
   );
   const { detail, matrix } = parallelFixture848({});
-  const yearRow = (
-    state: 'final' | 'recovery',
-    councilBlock: 'previous-council' | 'above-limit',
-  ) => ({
+  // The mark from Cadastros, with no result of the year yet.
+  const yearRow = (previousCouncil: boolean) => ({
     ...matrix.rows[0]!,
-    calculatedAnnual: {
-      state,
-      label:
-        state === 'final' ? ('REPROVADO APÓS RECUPERAÇÃO' as const) : ('EM RECUPERAÇÃO' as const),
-      councilEligibility:
-        state === 'final' ? ('not-eligible' as const) : ('not-applicable' as const),
-      councilBlock,
-    },
+    student: { ...matrix.rows[0]!.student, ...(previousCouncil ? { previousCouncil } : {}) },
   });
   const year = {
     ...detail,
     operation: 'student-detail' as const,
     offers: [detail.offer],
-    row: yearRow('final', 'previous-council'),
+    row: yearRow(true),
     trajectory: [],
   };
   const chip = () => screen.queryByText('Conselho anterior');
   // The whole year, and the breakdown of one component.
   const { rerender } = render(panel({ detail: year, focusPeriod: 'annual' }));
   expect(chip()).not.toBeNull();
-  rerender(panel({ detail, focusPeriod: 2, yearRow: yearRow('final', 'previous-council') }));
+  rerender(panel({ detail, focusPeriod: 2, yearRow: yearRow(true) }));
   expect(chip()).not.toBeNull();
-  rerender(panel({ detail, focusPeriod: 2, yearRow: yearRow('final', 'above-limit') }));
-  expect(screen.getByLabelText('Resultado final: Reprovado após recuperação')).not.toBeNull();
+  rerender(panel({ detail, focusPeriod: 2, yearRow: yearRow(false) }));
   expect(chip()).toBeNull();
-  // Also with a recovery still to come: one component lost fails the year.
-  rerender(panel({ detail, focusPeriod: 2, yearRow: yearRow('recovery', 'previous-council') }));
-  expect(screen.getByLabelText('Resultado final: Em recuperação')).not.toBeNull();
-  expect(chip()).not.toBeNull();
   rerender(panel({ detail, focusPeriod: 2 }));
   expect(chip()).toBeNull();
   vi.unstubAllGlobals();
@@ -100,7 +86,6 @@ const breakdown = (options: Parameters<typeof parallelFixture848>[0]) => {
     ...detail,
     terms: detail.terms.map((term) => ({
       ...term,
-      hasGrades: true,
     })) as unknown as typeof detail.terms,
   };
 };
@@ -204,7 +189,8 @@ it("colours each component of the year, and opens a grade's trimester by click o
   fireEvent.click(grade(/2º trimestre$/u));
   expect(openComponent).toHaveBeenLastCalledWith(848001, 848001, 2);
   fireEvent.click(grade(/total do ano$/u));
-  expect(openComponent).toHaveBeenLastCalledWith(848001, 848001, undefined);
+  // The year's total opens the component's whole year, at its top.
+  expect(openComponent).toHaveBeenLastCalledWith(848001, 848001, 'annual');
   // The arrows walk the line, as in the list of students.
   grade(/2º trimestre$/u).focus();
   fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });

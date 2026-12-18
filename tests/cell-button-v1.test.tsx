@@ -34,7 +34,7 @@ const lift = (button: HTMLElement, pointerType: string, x = 10, y = 10) =>
 it('clicks once after a long press that brought no click', () => {
   const { button, onClick } = renderButton();
   expect(button.getAttribute('type')).toBe('button');
-  expect(button.className).toContain('button button--sm button--ghost cell-button-v1');
+  expect(button.className).toContain('cell-button-v1');
   lift(button, 'touch');
   expect(onClick).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(80));

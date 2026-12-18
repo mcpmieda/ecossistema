@@ -9,6 +9,7 @@ import { GradebookYearProvider } from '../../../src/platform/gradebook-year-prov
 import type { CouncilLiveRoomV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
   relationalCouncilInformedV3,
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   relationalCouncilVotableV3,
   type RelationalCouncilStudentV3,
@@ -236,10 +237,13 @@ async function council(body: Record<string, unknown>) {
       classes: listed.map((item) => {
         const journey = item.id === current.classGroup.id;
         const tally = journey ? relationalCouncilTallyV3(current.summary) : item.tally;
+        // Asked, a class with its count says whether the Conselho recorded something in it.
+        const recorded = journey ? relationalCouncilRecordedV3(current) : false;
         return {
           id: item.id,
           label: item.label,
           ...(tally ? { tally } : {}),
+          ...(tally && body.recorded === true ? { recorded } : {}),
           ...(journey && brought && body.whole === true ? { workspace: brought } : {}),
         };
       }),
@@ -534,7 +538,16 @@ async function press(target: HTMLElement | null | undefined) {
   await act(async () => target!.click());
   await settle();
 }
+/** The eye beside "Iniciar votação": it shows the classes (and hides them from the column). */
+const eye = () =>
+  host.querySelector<HTMLButtonElement>('button[aria-label="Consultar os alunos do Conselho"]');
+/** The classes are hidden until the eye shows them (or the vote starts). */
+async function showClasses() {
+  await waitFor(() => classButtons().length > 0 || eye() !== null);
+  if (classButtons().length === 0) await press(eye());
+}
 async function openClass(label: string) {
+  await showClasses();
   await waitFor(() => classButton(label) !== undefined);
   await press(classButton(label));
 }
@@ -610,6 +623,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const reading = deferred();
     workspaceGate = reading.promise;
     await mount();
+    await showClasses();
     await waitFor(() => classButton('6A') !== undefined);
     expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('false');
     expect(classButton('6A')?.hasAttribute('data-selected')).toBe(false);
@@ -743,7 +757,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
   it('asks for the classes once on entering the tab, whole, and then only for the class', async () => {
     await openJourney();
     expect(requests).toEqual([
-      { contractVersion: 3, operation: 'classes', year, whole: true },
+      { contractVersion: 3, operation: 'classes', year, whole: true, recorded: true },
       { contractVersion: 3, operation: 'workspace', year, classId: 10 },
     ]);
   }, 15_000);
@@ -1147,6 +1161,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
       { id: 36, label: '7F', tally: counts(0, 0, 0, 2) },
     ];
     await mount();
+    await showClasses();
     await waitFor(() => classButtons().length > 0);
     expect(classButtons().map(labelOf)).toEqual(['7A', '7B', '7C', '7E', '7F']);
     // The button shows how many are still to decide, or a check once none is; read aloud, every count.
@@ -1189,6 +1204,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
   it('says so when the year has no class with students for the Conselho', async () => {
     listed = [{ id: 34, label: '7D', tally: counts(0, 0, 0) }];
     await mount();
+
     await waitFor(
       () => host.textContent?.includes('Nenhuma turma com alunos para o Conselho') === true,
     );
@@ -1205,6 +1221,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
       { id: 31, label: '7A', tally: counts(0, 0, 1) },
     ];
     await mount();
+    await showClasses();
     await waitFor(() => classButton('6A') !== undefined);
     // A grade was corrected after the classes were read.
     current = workspace([]);
@@ -1233,6 +1250,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.textContent).not.toContain('Nenhuma turma com alunos para o Conselho');
     classesFail = false;
     await click('Tentar novamente');
+    await showClasses();
     await waitFor(() => classButton('6A') !== undefined);
     expect(host.textContent).not.toContain('Operação não concluída');
     expect(button('Tentar novamente')).toBeUndefined();
@@ -1265,13 +1283,15 @@ describe('relational Council V3 client and HeroUI journey', () => {
 
   it('shows the classes read before at once on coming back to the tab, then replaces them', async () => {
     await mount();
+    await showClasses();
     await waitFor(() => classButton('6A') !== undefined);
     await unmount();
     listed = [...listed, { id: 61, label: '9B', tally: counts(0, 0, 2) }];
     const reading = deferred();
     classesGate = reading.promise;
     await mount();
-    // The new reading is still on its way.
+    // The new reading is still on its way: the classes read before are there to show at once.
+    await showClasses();
     expect(classButtons().map(labelOf)).toEqual(['6A']);
     expect(tally('6A')?.getAttribute('aria-label')).toBe('1 pendente');
     await act(async () => reading.resolve());
@@ -1284,11 +1304,15 @@ describe('relational Council V3 client and HeroUI journey', () => {
     const reading = deferred();
     classesGate = reading.promise;
     await mount();
-    expect(meeting()).toBeNull();
+    const start = () => host.querySelector('.council-start');
+    expect(start()).toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
     await act(async () => reading.resolve());
-    await waitFor(() => meeting() !== null);
-    expect(meeting()?.textContent).toContain('Iniciar votação');
+    // Read, the vote is offered under the room, with the eye beside it; the column stays hidden.
+    await waitFor(() => start() !== null);
+    expect(start()?.textContent).toContain('Iniciar votação');
+    expect(eye()).not.toBeNull();
+    expect(host.querySelector('.council-side')).toBeNull();
   }, 15_000);
 
   it('reopens after a reload the class that was open in the tab', async () => {
@@ -1299,7 +1323,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.textContent).toContain(student.name);
     // The class was read once the classes said it is still one of them.
     expect(requests).toEqual([
-      { contractVersion: 3, operation: 'classes', year, whole: true },
+      { contractVersion: 3, operation: 'classes', year, whole: true, recorded: true },
       { contractVersion: 3, operation: 'workspace', year, classId: 10 },
     ]);
   }, 15_000);
@@ -1311,8 +1335,12 @@ describe('relational Council V3 client and HeroUI journey', () => {
     ]) {
       keepView(kept);
       await mount();
-      await waitFor(() => host.textContent?.includes('Escolha uma turma') === true);
+      // No class reopened: the room with the vote and the eye, the classes hidden.
+      await waitFor(() => eye() !== null);
       await settle();
+      expect(classButtons()).toHaveLength(0);
+      await showClasses();
+      expect(host.textContent).toContain('Escolha uma turma');
       expect(classButton('6A')?.getAttribute('aria-pressed')).toBe('false');
       expect(queue()).toBeNull();
       await unmount();
@@ -1343,7 +1371,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     expect(host.textContent).toContain('Escolha uma turma para abrir a pauta');
     // The other year was asked only for its classes.
     expect(requests.filter((request) => request.year === year - 1)).toEqual([
-      { contractVersion: 3, operation: 'classes', year: year - 1, whole: true },
+      { contractVersion: 3, operation: 'classes', year: year - 1, whole: true, recorded: true },
     ]);
   }, 15_000);
 });
