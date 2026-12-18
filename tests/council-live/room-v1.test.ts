@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
+import { CouncilRoomHostV1 } from '../../server/gradebook/council-live/room-host-v1';
 import {
   createRoomV1,
   joinRoomV1,
@@ -215,7 +216,7 @@ describe('Conselho ao vivo', () => {
       role: 'director',
     });
     expect(second.status).toBe(409);
-    expect(await second.json()).toEqual({ state: 'director-taken', director: 'Davi Diretor' });
+    expect(await second.json()).toEqual({ state: 'director-taken', director: 'Davi' });
     expect((await live.room()).participants).toHaveLength(3);
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
@@ -777,6 +778,81 @@ describe('Conselho ao vivo', () => {
     const next = (await live.command({ operation: 'open' }, other)).body.room.code;
     expect(next).not.toBe(live.code);
     expect((await live.command({ operation: 'mine' })).body.room.code).toBe(next);
+  });
+
+  it('never opens the next meeting under a code already used, even once its room was erased', async () => {
+    // The rooms in memory, each host reachable: its alarm erases the room an hour after it ended.
+    const hosts = new Map<string, CouncilRoomHostV1>();
+    const hostOf = (name: string) => {
+      let host = hosts.get(name);
+      if (!host) {
+        let kept: RoomV1 | null = null;
+        let pointer: string | null = null;
+        let spent = false;
+        host = new CouncilRoomHostV1({
+          load: async () => kept,
+          store: async (room) => {
+            kept = room;
+          },
+          clear: async () => {
+            kept = null;
+            spent = true;
+          },
+          spent: async () => spent,
+          loadPointer: async () => pointer,
+          storePointer: async (code) => {
+            pointer = code;
+          },
+          wakeAt: async () => undefined,
+          sockets: () => [],
+          accept: () => null,
+        });
+        hosts.set(name, host);
+      }
+      return host;
+    };
+    const rooms = {
+      idFromName: (name: string) => name,
+      get: (name: unknown) => ({
+        fetch: (input: string, init?: RequestInit) =>
+          hostOf(String(name)).fetch(new Request(input, init)),
+      }),
+    };
+    const school = await sessionOf('00000000-0000-4000-8000-000000000001');
+    const env = { ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv;
+    const command = async (body: Record<string, unknown>) =>
+      (await handleCouncilLiveRequestV1(
+        new Request(`${ORIGIN}/api/gradebook/council-live`, {
+          method: 'POST',
+          headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: school },
+          body: JSON.stringify(body),
+        }),
+        env,
+      ))!;
+    const first = (
+      (await (await command({ operation: 'open', year: 2026 })).json()) as {
+        room: CouncilLiveRoomV1;
+      }
+    ).room.code;
+    // An hour after the meeting ends its room is erased: the school's pointer still holds the code.
+    await command({ operation: 'end', code: first });
+    await hostOf(`council-room:${first}`).alarm();
+    const next = (
+      (await (await command({ operation: 'open', year: 2026 })).json()) as {
+        room: CouncilLiveRoomV1;
+      }
+    ).room.code;
+    expect(next).not.toBe(first);
+    // Whoever kept the old code, or its QR, finds nothing to enter.
+    const join = await handleCouncilLiveRequestV1(
+      new Request(`${ORIGIN}/api/council-live/join`, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: first, name: 'Ana Lima', role: 'teacher' }),
+      }),
+      env,
+    );
+    expect(join!.status).toBe(404);
   });
 
   it('puts every screen opening at once in one room, whatever the account', async () => {

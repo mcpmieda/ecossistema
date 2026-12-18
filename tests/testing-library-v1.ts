@@ -33,8 +33,8 @@ if (typeof window !== 'undefined') {
   Element.prototype.getAnimations ??= () => [];
 }
 
-// Screens keep the operator's last view in the tab (src/shared/ui/session-view-v1.ts); one
-// test must not open on what another one picked.
+// Screens keep the operator's last view in the tab (src/shared/ui/session-view-v1.ts) and the
+// Centro the last identity (platform-identity-v1.ts); one test must not open on another's.
 afterEach(() => {
   if (typeof window !== 'undefined') window.sessionStorage.clear();
 });

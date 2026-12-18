@@ -5,6 +5,7 @@ import {
   councilLiveChairSchemaV1,
   councilLiveCodeV1,
   councilLiveCommandSchemaV1,
+  councilLiveFirstNameV1,
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
@@ -50,7 +51,10 @@ export type AttachmentV1 = z.infer<typeof attachmentV1>;
 export type RoomContextV1 = {
   load(): Promise<RoomV1 | null>;
   store(room: RoomV1): Promise<void>;
+  /** Erases the room, keeping only that its code was used: a code serves one meeting. */
   clear(): Promise<void>;
+  /** Whether a room under this code was erased already. */
+  spent(): Promise<boolean>;
   /** In the school's own object (no room in it): the code of the school's room. */
   loadPointer(): Promise<string | null>;
   storePointer(code: string): Promise<void>;
@@ -219,6 +223,8 @@ export class CouncilRoomHostV1 {
       .safeParse(input);
     if (!code.success) return failed('invalid-request');
     if (this.room && this.room.phase !== 'ended') return json({ state: 'taken' }, 409);
+    // A code serves one meeting: whoever kept it, or its QR, never enters the next one.
+    if (this.room || (await this.ctx.spent())) return failed('ended');
     const room = await this.save(
       createRoomV1(code.data.code, code.data.owner, Date.now(), code.data.year),
     );
@@ -274,8 +280,14 @@ export class CouncilRoomHostV1 {
     if (!parsed.success) return failed('invalid-request');
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
     const change = joinRoomV1(room, parsed.data, ids, this.online(room));
-    if (change === 'director-taken')
-      return json({ state: change, director: directorV1(room)?.name }, FAILURE_STATUS_V1[change]);
+    // Told to whoever has the code, before entering: the first name, as the phones show people.
+    if (change === 'director-taken') {
+      const director = directorV1(room)?.name;
+      return json(
+        { state: change, director: director && councilLiveFirstNameV1(director) },
+        FAILURE_STATUS_V1[change],
+      );
+    }
     // Present before the room is sent to the coordinator.
     if (typeof change !== 'string') this.heard.set(change.seats.at(-1)!.id, Date.now());
     return this.apply(change, (next) => {

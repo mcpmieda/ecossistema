@@ -65,6 +65,7 @@ function roomsWithSocketsV1() {
         clear: async () => {
           kept = null;
         },
+        spent: async () => false,
         loadPointer: async () => pointer,
         storePointer: async (code) => {
           pointer = code;

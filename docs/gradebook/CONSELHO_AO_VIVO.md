@@ -81,7 +81,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   (`school`), e `open`/`mine` devolvem essa sala a qualquer conta enquanto ela vive. O objeto
   entrega o código numa fila (`claim`): telas abrindo ao mesmo tempo recebem o mesmo, e a sala que
   a outra acabou de criar é a desta. Uma sala encerrada é trocada por outra só se ninguém a trocou
-  antes. Nada fica no navegador do Centro.
+  antes, e o código dela não volta: a sala apagada guarda só que o código foi usado, e a próxima
+  reunião recebe outro (um celular com o QR antigo não cai na reunião nova). Nada fica no navegador
+  do Centro.
 - **Cartão do aluno:** montado na tela da coordenadora com o que ela já tem, mais o número, a
   frequência e o ano dia a dia da Ficha (`student-records-v1`, uma letra por dia, `yearDaysV1`), a
   foto do cartão reduzida a JPEG de 160 px e os trimestres com as avaliações do Desempenho

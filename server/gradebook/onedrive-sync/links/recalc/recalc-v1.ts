@@ -479,16 +479,18 @@ function dependenciesV1(
 }
 
 /**
- * A formula that only repeats a link cell (=[1]Folha!A1) and was saved with another value (an Excel
- * that calculated it wrong, BN-DEC-096): the saved value becomes the old link value. The cell then
- * counts as changed, its readers are still proved against what was saved, and all of them get the
- * link copy's value.
+ * The formulas that only repeat a link cell (=[1]Folha!A1) and were saved with another value (an
+ * Excel that calculated them wrong, BN-DEC-096). Each starts the chain by itself; in the proof it
+ * stands at what was saved, so what reads it is proved against what Excel calculated with it, and
+ * the pass with the refreshed links puts it and its readers right. Another formula that repeats the
+ * same cell, saved right, keeps its own proof.
  */
-function adoptSavedRepeatsV1(
+function savedWrongRepeatsV1(
   model: WorkbookModelV1,
   units: readonly UnitV1[],
   before: Map<string, LinkIndexV1>,
-): void {
+): Set<number> {
+  const wrong = new Set<number>();
   for (const unit of units) {
     const read = unit.externalReads?.[0];
     if (!read || unit.externalReads?.length !== 1 || isArrayUnitV1(unit)) continue;
@@ -496,10 +498,11 @@ function adoptSavedRepeatsV1(
     if (area.r1 !== area.r2 || area.c1 !== area.c2 || unitTokensV1(model, unit).length !== 1)
       continue;
     const cells = before.get(read.part)?.bySheet.get(read.sheet.toLocaleUpperCase('pt-BR'));
-    const key = cellKeyV1(area.r1, area.c1);
     const saved = unit.cells[0]!.value;
-    if (cells && !sameScalarV1(saved, cells.get(key) ?? 0)) cells.set(key, saved);
+    if (cells && !sameScalarV1(saved, cells.get(cellKeyV1(area.r1, area.c1)) ?? 0))
+      wrong.add(unit.id);
   }
+  return wrong;
 }
 
 /* ---------------------------------------------------------------- dependency index */
@@ -707,13 +710,17 @@ function runPassV1(
   dependsOn: Map<number, number[]>,
   /** Units left as they are before calculating, with the reason. */
   excluded: ReadonlyMap<number, string>,
+  /** Units that give what was saved instead of what they calculate. */
+  asSaved: ReadonlySet<number> = new Set(),
 ): PassV1 {
   const values = new Map<number, ScalarV1>();
   const failed = new Map<number, string>();
   for (const unit of order) {
     const outcome =
       skipReasonV1(unit, dependsOn, excluded, failed) ??
-      calculateUnitV1(model, links, values, unit);
+      (asSaved.has(unit.id)
+        ? new Map(unit.cells.map((cell) => [cell, cell.value] as const))
+        : calculateUnitV1(model, links, values, unit));
     if (typeof outcome === 'string') failed.set(unit.id, outcome);
     else
       for (const [cell, value] of outcome)
@@ -948,8 +955,9 @@ function proofV1(
   order: readonly UnitV1[],
   dependsOn: Map<number, number[]>,
   circular: ReadonlyMap<number, string>,
+  savedWrong: ReadonlySet<number>,
 ): { mismatched: Set<number>; samples: string[] } {
-  const proof = runPassV1(model, linksBefore, order, dependsOn, circular);
+  const proof = runPassV1(model, linksBefore, order, dependsOn, circular, savedWrong);
   const mismatched = new Set<number>();
   const samples: string[] = [];
   for (const unit of order) {
@@ -1048,7 +1056,7 @@ export async function recalculateLinkedCellsV1(input: {
   const linksAfter = linkIndexV1(input.after);
   const store = new PrecedentsV1();
   for (const unit of units) dependenciesV1(unit, model, linksAfter, store);
-  adoptSavedRepeatsV1(model, units, linksBefore);
+  const savedWrong = savedWrongRepeatsV1(model, units, linksBefore);
 
   // The chain starts at the units that read a changed link cell. A formula that could not be read
   // (what it reads is unknown) and one left as it is by an earlier write start it too: they stay
@@ -1069,6 +1077,7 @@ export async function recalculateLinkedCellsV1(input: {
         input.proveAll ||
         unreadable(unit) ||
         staleIds.has(unit.id) ||
+        savedWrong.has(unit.id) ||
         (unit.external && readsChange(unit)),
     )
     .map((unit) => unit.id);
@@ -1091,7 +1100,14 @@ export async function recalculateLinkedCellsV1(input: {
     ...[...staleIds].map((id) => [id, 'left as it is in an earlier update'] as const),
     ...[...cyclic].map((id) => [id, 'circular reference'] as const),
   ]);
-  const { mismatched, samples } = proofV1(model, linksBefore, order, dependsOn, circular);
+  const { mismatched, samples } = proofV1(
+    model,
+    linksBefore,
+    order,
+    dependsOn,
+    circular,
+    savedWrong,
+  );
   const excluded = new Map([
     ...circular,
     ...[...mismatched].map((id) => [id, 'did not match Excel with the old values'] as const),

@@ -584,7 +584,8 @@ function resetsOfV3(
         : null,
     onSchool:
       state.classes.some((item) => item.recorded) || inRoom()
-        ? () => clearing({ year }, state.resetSchool)
+        ? () =>
+            clearing({ year, classIds: state.classes.map((item) => item.id) }, state.resetSchool)
         : null,
   };
 }

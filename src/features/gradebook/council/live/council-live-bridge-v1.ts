@@ -19,7 +19,12 @@ const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 
 type AtV1 = { readonly year: number; readonly classId: number };
 /** What is cleared: a class or, without one, every class of the year; and it as a scope of keys. */
-type ClearedAtV1 = { readonly year: number; readonly classId?: number };
+/** What is cleared: a class, or a year (with its classes, for a room that shows another year). */
+type ClearedAtV1 = {
+  readonly year: number;
+  readonly classId?: number;
+  readonly classIds?: readonly number[];
+};
 const scopeV1 = ({ year, classId }: ClearedAtV1, studentId?: number) =>
   classId === undefined ? `${year}:` : `${year}:${classId}:${studentId ?? ''}`;
 /** Whether a student (year:class:student) is in what was cleared. */
@@ -148,6 +153,9 @@ export function useLiveCouncilBridgeV1({
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   /** Sends the student on screen to the room again, unless it is being sent. */
   const resend = useRef<(() => void) | undefined>(undefined);
+  /** The student the room last showed from this screen (year:class:student): what changes of them
+   * later (a mark, the situation) goes to the phones only while they are still on that student. */
+  const sentStudent = useRef<string | null>(null);
   const room = live.room;
 
   /** The class's Ficha, read once for the meeting; a reading that failed is tried again later. */
@@ -377,14 +385,20 @@ export function useLiveCouncilBridgeV1({
     const on = current.room ?? (await current.find());
     if (on === undefined) return false;
     if (!on) return true;
-    // Every class: of the meeting's own year only, or another year's clearing would take its votes.
-    if (at.classId === undefined && (on.card?.year ?? on.year ?? at.year) !== at.year) return true;
-    const answer = await current.send(
-      at.classId === undefined
-        ? { operation: 'clear-all' }
-        : { operation: 'clear', classId: at.classId, studentId },
-    );
-    if (!answer) return false;
+    // A year: all of it in a room of that year; in a room that shows another, class by class (a
+    // class is of one year), so the votes of the year shown stay and the cleared year's go.
+    const sameYear = (on.card?.year ?? on.year ?? at.year) === at.year;
+    let commands: Parameters<CouncilLiveV1['send']>[0][];
+    if (at.classId !== undefined)
+      commands = [{ operation: 'clear', classId: at.classId, studentId }];
+    else if (sameYear) commands = [{ operation: 'clear-all' }];
+    else commands = (at.classIds ?? []).map((classId) => ({ operation: 'clear', classId }));
+    let answer: Awaited<ReturnType<typeof current.send>> = null;
+    for (const command of commands) {
+      answer = await current.send(command);
+      if (!answer) return false;
+    }
+    if (!answer) return true;
     forget(inScope, answer.revision);
     const cardKey = on.card && `${on.card.year}:${on.card.classId}:${on.card.studentId}`;
     if (cardKey && inScope(cardKey) && !pending.current.has(cardKey))
@@ -410,11 +424,11 @@ export function useLiveCouncilBridgeV1({
     const on = latest.current.workspace?.context.year ?? room.card?.year ?? room.year;
     // The first view of a room brings nothing new; nor does this screen's own clearing.
     if (!cleared || !on || before?.code !== room.code || cleared.n <= before.n) return;
-    if (settling.current.size) return;
     const scope = scopeV1(
       { year: on, classId: cleared.classId ?? undefined },
       cleared.studentId ?? undefined,
     );
+    if (settling.current.has(scope)) return;
     settling.current.add(scope);
     forget(inScopeV1(scope), room.revision);
     setTimeout(() => {
@@ -490,6 +504,13 @@ export function useLiveCouncilBridgeV1({
     let record = classRecords.read?.get(student.id);
     let detail = studentDetail.read;
     let photo = screenPhotoV1(student.id);
+    // The same student, read again, while the phones moved to another screen's: the last one shown
+    // stays theirs (choosing the student again, `take`, sends it).
+    const shownNow = latest.current.live.room?.card;
+    const movedOn =
+      sentStudent.current === studentKey &&
+      shownNow != null &&
+      (shownNow.studentId !== student.id || shownNow.classId !== workspace.classGroup.id);
     /** True once the room shows it. */
     const show = async () => {
       const { live: current } = latest.current;
@@ -515,6 +536,8 @@ export function useLiveCouncilBridgeV1({
         votable,
         counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },
       });
+      if (answer?.card?.studentId === student.id && answer.card.classId === workspace.classGroup.id)
+        sentStudent.current = studentKey;
       return answer !== null;
     };
     // A refused or lost show is sent again, a little later each time, for as long as the student
@@ -534,6 +557,7 @@ export function useLiveCouncilBridgeV1({
       if (!sending && !cancelled) void showUntilSent();
     };
     void (async () => {
+      if (movedOn) return;
       await showUntilSent();
       // Sent again only for what it adds.
       void classRecords.promise.then((read) => {
@@ -563,6 +587,10 @@ export function useLiveCouncilBridgeV1({
   // A room without a student (made again, restored) gets the one on screen again. A student
   // another screen showed stays: the last one shown is the phones', and two screens taking it back
   // would switch the phones between their students without end.
+  // Another meeting: nothing this screen showed is on its phones.
+  useEffect(() => {
+    sentStudent.current = null;
+  }, [room?.code]);
   const empty = !room?.card;
   useEffect(() => {
     if (running && empty) resend.current?.();

@@ -15,7 +15,11 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
     this.host = new CouncilRoomHostV1({
       load: async () => (await ctx.storage.get<RoomV1>('room')) ?? null,
       store: (room) => ctx.storage.put('room', room),
-      clear: () => ctx.storage.deleteAll(),
+      clear: async () => {
+        await ctx.storage.deleteAll();
+        await ctx.storage.put('spent', true);
+      },
+      spent: async () => (await ctx.storage.get<boolean>('spent')) === true,
       loadPointer: async () => (await ctx.storage.get<string>('pointer')) ?? null,
       storePointer: (code) => ctx.storage.put('pointer', code),
       wakeAt: (time) => ctx.storage.setAlarm(time),

@@ -189,6 +189,8 @@ async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
     'https://room/create',
     post({ code, owner: SCHOOL_OWNER_V1, year }),
   );
+  // The code of a meeting already over (erased since): a new code in its place.
+  if (created.status === 410) return null;
   if (created.status !== 409) return relayV1(created);
   // Made a moment ago by another screen: the same room for both.
   const again = await roomStateV1(env, code);
