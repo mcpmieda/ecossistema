@@ -903,8 +903,8 @@
   color: var(--muted);
 }
 
-/* Failed because the previous year's Conselho had approved the student: a yellow dot on the corner
-   of the result. */
+/* Failed because the previous year's Conselho had approved the student: a yellow dot before the
+   result under the name, not over its first letter. */
 .performance-status-chip[data-previous-council] {
   position: relative;
 }
@@ -912,13 +912,12 @@
 .performance-status-chip[data-previous-council]::before {
   content: '';
   position: absolute;
-  top: -0.0625rem;
-  left: -0.0625rem;
-  width: 0.4375rem;
-  height: 0.4375rem;
+  top: 0;
+  left: -0.5rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   background: var(--warning);
-  box-shadow: 0 0 0 1.5px var(--surface);
 }
 
 /* The name and, under it, the situation, both from the same edge. Always as wide as the longest
@@ -942,15 +941,6 @@
 
 .performance-grid__student .performance-status-chip > * {
   padding: 0;
-}
-
-/* The dot of the previous Conselho stands before the words, not over the first letter. */
-.performance-grid__student .performance-status-chip[data-previous-council]::before {
-  top: 0;
-  left: -0.5rem;
-  width: 0.375rem;
-  height: 0.375rem;
-  box-shadow: none;
 }
 
 /* The whole line in its colour, in the list and in the student's panel, on every screen. */
