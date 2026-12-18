@@ -7,7 +7,7 @@ import {
   type PerformanceDashboardV5,
 } from '../../../../shared/gradebook-contracts/performance/performance-dashboard-v5';
 import { requestPerformanceDashboardV5 } from './performance-dashboard-client-v5';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { PERFORMANCE_LENSES_V3 } from '../../../../shared/gradebook-contracts/performance/performance-analysis-v3';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
@@ -93,6 +93,8 @@ function dashboardRequestV5(year: number | null, selected: Filters) {
     statuses: EVERY_STATUS_V2,
     lens: selected.lens,
     offerId: selected.offerId,
+    provisional: true,
+    previousCouncil: true,
   } as const;
   // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
   // same read.
@@ -239,14 +241,17 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
       },
     );
   }
+  /** A reading on screen, as a transition: what the person does meanwhile is answered first. */
   function show(response: PerformanceDashboardV5) {
     const current = analysisOfV5(response);
-    setDashboard(response);
-    setPreviousDashboard(response.previous ?? null);
-    setMatrix(current.matrix);
-    setAnalysis(current);
-    setOffers(current.matrix.offers);
-    setHeld(false);
+    startTransition(() => {
+      setDashboard(response);
+      setPreviousDashboard(response.previous ?? null);
+      setMatrix(current.matrix);
+      setAnalysis(current);
+      setOffers(current.matrix.offers);
+      setHeld(false);
+    });
   }
   /**
    * `replacing`: what is on screen belongs to another class or trimester and goes if this fails.
@@ -322,8 +327,10 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
             mode: 'regular',
             operation: 'student-detail',
             recovery: true,
+            provisional: true,
+            previousCouncil: true,
           }
-        : { ...scope, operation: 'cell-detail', offerId: target.offerId };
+        : { ...scope, operation: 'cell-detail', offerId: target.offerId, wholeYear: true };
     const key = JSON.stringify(request);
     const kept = DETAILS_V1.get(key);
     if (kept) showDetail(target, kept);
@@ -464,8 +471,15 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
     latest.current = { select, refresh, open, closeDetail, loadClasses };
   });
   const [actions] = useState(() => ({
-    select: (next: Partial<Filters>, forceDashboard?: boolean) =>
-      latest.current.select(next, forceDashboard),
+    // Another class, trimester, mode or lens as a transition too: the click itself is answered at
+    // once, before the page is drawn again with the new choice.
+    select: (next: Partial<Filters>, forceDashboard?: boolean) => {
+      let done: Promise<void> = Promise.resolve();
+      startTransition(() => {
+        done = latest.current.select(next, forceDashboard);
+      });
+      return done;
+    },
     refresh: (forceDashboard?: boolean) => latest.current.refresh(forceDashboard),
     open: (studentId: number, offerId?: number) => latest.current.open(studentId, offerId),
     closeDetail: () => latest.current.closeDetail(),

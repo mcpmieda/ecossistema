@@ -38,6 +38,11 @@ import {
   useAuditPendingCountV1,
   useAuditPendingReaderV1,
 } from './audit-pending-v1';
+import {
+  registrationsPendingLabelV1,
+  useRegistrationsPendingCountV1,
+  useRegistrationsPendingReaderV1,
+} from './registrations-pending-v1';
 import { RECONCILIATION_PENDING_CAP_V1 } from '../../shared/student-identity/reconciliation-v1';
 import {
   portalSectionFromHash,
@@ -294,9 +299,13 @@ export function ShellSidebarV3({
   const importTabs = areas.find((area) => area.id === 'navigation.import')?.sections ?? [];
   const readsAudit = importTabs.some((item) => item.id === 'audit');
   const readsReconciliation = importTabs.some((item) => item.id === 'reconciliation');
+  const readsRegistrations = areas.some((area) =>
+    area.sections.some((item) => item.id === 'registrations'),
+  );
   const visit = `${route}:${section}`;
   useAuditPendingReaderV1(readsAudit, visit);
   useReconciliationPendingReaderV1(readsReconciliation, visit);
+  useRegistrationsPendingReaderV1(readsRegistrations, visit);
   const auditCount = useAuditPendingCountV1();
   const reconciliationCount = useReconciliationPendingCountV1();
   const pending = importPendingLabelV1(
@@ -368,12 +377,14 @@ export function ShellSectionTabsV1({
   const area = mainNavigationAreasV1(modules, route, section).find((module) => module.open);
   const auditCount = useAuditPendingCountV1();
   const reconciliationCount = useReconciliationPendingCountV1();
+  const registrationsCount = useRegistrationsPendingCountV1();
   const counts: Readonly<Record<string, string | null>> = {
     audit: auditPendingLabelV1(auditCount),
     reconciliation: reconciliationPendingLabelV1(reconciliationCount),
+    registrations: registrationsPendingLabelV1(registrationsCount),
   };
   const sections = (area?.sections ?? []).map((item) =>
-    area?.id === 'navigation.import' && item.id in counts
+    area?.route === 'banco-de-notas' && item.id in counts
       ? { ...item, count: counts[item.id] }
       : item,
   );

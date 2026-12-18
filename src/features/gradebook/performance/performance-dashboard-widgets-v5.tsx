@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Chip, Surface } from '@heroui/react';
 import {
   ArrowDown,
@@ -25,6 +26,17 @@ import { readSessionRecordV1, writeSessionViewV1 } from '../../../shared/ui/sess
 /** Whether the person left the two charts folded: kept with their last view, on any computer. */
 const CHARTS_KEY_V5 = 'gradebook-performance-charts';
 type ChartsFoldV5 = { readonly folded: boolean; readonly toggle: () => void };
+
+/** Folded, a chart is its title and the whole of it opens the two: the arrow stays the button for
+ * the keyboard and the screen reader. */
+function foldedPressV5(fold: ChartsFoldV5) {
+  return {
+    'data-folded': true,
+    onClick: (event: MouseEvent<HTMLDivElement>) => {
+      if (!(event.target as Element).closest('button')) fold.toggle();
+    },
+  };
+}
 
 /** Folds the two charts into their titles, or opens them again. */
 function FoldButtonV5({ folded, toggle }: ChartsFoldV5) {
@@ -184,7 +196,12 @@ function ComponentBarsV5({
   );
   if (fold.folded)
     return (
-      <Surface ref={card} variant="default" className="performance-widget min-w-0">
+      <Surface
+        ref={card}
+        variant="default"
+        className="performance-widget min-w-0"
+        {...foldedPressV5(fold)}
+      >
         {title}
       </Surface>
     );
@@ -498,6 +515,7 @@ function ClassPanoramaV5({
       ref={card}
       variant="default"
       className={`performance-widget performance-widget--panorama min-w-0 ${back ? 'performance-slide--back' : ''}`}
+      {...(fold.folded ? foldedPressV5(fold) : {})}
     >
       <header className="performance-widget__header">
         <span className="performance-widget__icon performance-widget__icon--accent">
@@ -594,25 +612,38 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
   selection,
   onSelectionChange,
   open,
+  foldedSlot = null,
 }: {
   readonly value: PerformanceDashboardV5;
   readonly previous?: PerformanceDashboardV5 | null;
   readonly selection: PerformanceDashboardSelectionV5;
   readonly onSelectionChange: (selection: PerformanceDashboardSelectionV5) => void;
   readonly open: (studentId: number, offerId?: number) => void;
+  /** Where the two titles go while folded: under the panel at the right, or beside the tabs of the
+   * grades. */
+  readonly foldedSlot?: Element | null;
 }) {
   const [folded, setFolded] = useState(() => readSessionRecordV1(CHARTS_KEY_V5)?.folded === true);
+  const grid = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  // Folding moves the charts to another place on the page: the keyboard follows its button there.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    grid.current?.querySelector<HTMLElement>('.performance-widget__fold')?.focus();
+  }, [folded]);
   const fold: ChartsFoldV5 = {
     folded,
     toggle: () => {
+      moved.current = foldedSlot !== null;
       setFolded(!folded);
       writeSessionViewV1(CHARTS_KEY_V5, { folded: !folded });
       // A column or group picked on a chart filters the matrix: folded, nothing says so.
       if (!folded) onSelectionChange(null);
     },
   };
-  return (
-    <div className="performance-dashboard-grid">
+  const charts = (
+    <div ref={grid} className="performance-dashboard-grid">
       <ComponentBarsV5
         value={value}
         previous={previous}
@@ -631,4 +662,5 @@ export const PerformanceDashboardWidgetsV5 = memo(function PerformanceDashboardW
       />
     </div>
   );
+  return folded && foldedSlot ? createPortal(charts, foldedSlot) : charts;
 });

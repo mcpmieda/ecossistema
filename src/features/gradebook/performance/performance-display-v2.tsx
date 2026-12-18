@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Chip } from '@heroui/react';
+import { Clock3 } from 'lucide-react';
 import type {
   PerformanceCellV2,
   PerformanceOfferV2,
@@ -48,23 +50,38 @@ const figuresV2 = (cell: PerformanceCellV2): string =>
 
 /**
  * A mark of a table, on one line and in as few elements as it takes (a class has hundreds of them):
- * a partial result is its grade with a dot, a recovery still to come an empty yellow chip, and a
- * recovery that does not apply leaves the cell blank. It is filled in its level's colour.
+ * a partial result is its grade with a dot, a recovery still to come the Conselho's clock in a
+ * yellow chip, and a recovery that does not apply leaves the cell blank. A year's total whose
+ * recoveries have started to come is the total as it stands, with the clock. It is filled in its
+ * level's colour.
  */
 export function GradeMark({ cell }: { readonly cell: PerformanceCellV2 }) {
   const spoken = spokenV2(cell);
-  const pending = cell.state === 'recovery-pending';
+  const provisional = cell.provisional;
+  const pending = cell.state === 'recovery-pending' && !provisional;
   const partial = cell.state === 'partial';
+  const clock = <Clock3 size={11} strokeWidth={2.6} aria-hidden="true" />;
+  let figures: ReactNode = figuresV2(cell);
+  if (pending) figures = clock;
+  // Blank, the cell keeps a grade's height.
+  else if (cell.state === 'not-applicable') figures = '\u00a0';
+  else if (provisional)
+    figures = (
+      <>
+        {reportNumberV3(provisional.valueMilli)}
+        {clock}
+      </>
+    );
   return (
     <span
-      data-level={cell.level}
+      data-level={provisional?.level ?? cell.level}
       data-pending={pending || undefined}
       data-partial={partial || undefined}
+      data-provisional={provisional ? true : undefined}
       title={partial ? 'Resultado parcial' : undefined}
       className="performance-grade"
     >
-      {/* Empty, the chip and the cell keep a grade's height. */}
-      {pending || cell.state === 'not-applicable' ? '\u00a0' : figuresV2(cell)}
+      {figures}
       {spoken === null ? null : <span className="sr-only">{spoken}</span>}
     </span>
   );

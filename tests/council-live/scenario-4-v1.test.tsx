@@ -17,6 +17,7 @@ import type {
   CouncilLiveSeatV1,
 } from '../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   relationalCouncilVotableV3,
   type RelationalCouncilStudentV3,
@@ -96,6 +97,9 @@ async function council(body: Record<string, unknown>) {
         id,
         label: LABELS[id],
         tally: relationalCouncilTallyV3(workspaceOf(id).summary),
+        ...(body.recorded === true
+          ? { recorded: relationalCouncilRecordedV3(workspaceOf(id)) }
+          : {}),
       })),
     });
   const classId = Number(body.classId);

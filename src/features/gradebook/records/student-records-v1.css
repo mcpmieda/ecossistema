@@ -389,6 +389,14 @@
     scale(var(--records-behind-scale));
   view-transition-name: records-after;
 }
+/* Folding, the face a card takes under the pile, over the plain sheet there, till it fades. */
+.records-fold-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
 /* The second sheet on each side, under the first and fanned out a little further. It only stands
    there: the page under the moving sheets shows it, so it costs no picture of its own. */
 .records-deck__behind[data-depth='2'] {

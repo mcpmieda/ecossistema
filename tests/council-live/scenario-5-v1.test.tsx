@@ -14,6 +14,7 @@ import { RelationalCouncilPageV3 } from '../../src/features/gradebook/council/re
 import { GradebookYearProvider } from '../../src/platform/gradebook-year-provider';
 import type { CouncilLiveRoomV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 import {
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   type RelationalCouncilStudentV3,
   type RelationalCouncilWorkspaceV3,
@@ -78,7 +79,16 @@ function council(body: Record<string, unknown>) {
       state: 'ready',
       operation: 'classes',
       year: YEAR,
-      classes: [{ id: 10, label: '6A', tally: relationalCouncilTallyV3(workspaceNow().summary) }],
+      classes: [
+        {
+          id: 10,
+          label: '6A',
+          tally: relationalCouncilTallyV3(workspaceNow().summary),
+          ...(body.recorded === true
+            ? { recorded: relationalCouncilRecordedV3(workspaceNow()) }
+            : {}),
+        },
+      ],
     });
   if (body.operation === 'open') session = 'open';
   return answer({
@@ -258,6 +268,11 @@ afterEach(async () => {
 /** The class chosen and "Iniciar votação" pressed: full screen asked inside the press. */
 async function startVote() {
   await openPage();
+  // The classes are hidden under the room until the eye shows them.
+  const eye = () =>
+    host.querySelector<HTMLButtonElement>('button[aria-label="Consultar os alunos do Conselho"]');
+  await until(() => eye() !== null);
+  await press(eye());
   await until(() => host.querySelector('button.class-button') !== null);
   await press(host.querySelector<HTMLButtonElement>('button.class-button'));
   await until(() => buttonOf('Iniciar votação') !== undefined);

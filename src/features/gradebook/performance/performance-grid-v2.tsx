@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   type CSSProperties,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -38,8 +39,6 @@ interface PerformanceGridRowV2 {
   /** The year's result in words ("APROVADO DIRETO"), when the grid is of the whole year: it takes
    * the place of the enrolment status in the student's chip. */
   readonly annual?: string | null;
-  /** Failed because the previous year's Conselho had approved them: a dot on the chip says so. */
-  readonly previousCouncil?: boolean;
   /** The colour of the line by its marks (`trimesterToneV2`), null with none that says something;
    * undefined, the line takes the colour of the chip. */
   readonly tone?: string | null;
@@ -104,9 +103,12 @@ export function componentToneV2(
   recovery: PerformanceCellV2 | undefined,
 ): string | null {
   const tone = total ? marksToneV2([cellMarkV2(total)]) : null;
-  if (tone !== 'withdrawn') return tone;
-  const after = recovery ? marksToneV2([cellMarkV2(recovery)]) : null;
-  return after === 'regular' ? 'approved-recovery' : (after ?? tone);
+  return tone === 'withdrawn' ? (recoveryToneV2(recovery) ?? tone) : tone;
+}
+/** A component's year after its recovery (`total`): passed by it, still to come or lost. */
+export function recoveryToneV2(total: PerformanceCellV2 | undefined): string | null {
+  const after = total ? marksToneV2([cellMarkV2(total)]) : null;
+  return after === 'regular' ? 'approved-recovery' : after;
 }
 /** A student's result of the year in its chip, with the colours of the grid's: none while the
  * year is still under way. */
@@ -229,10 +231,13 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
               <Chip
                 size="sm"
                 variant="soft"
+                // Approved by the previous year's Conselho: a dot beside the situation, all year.
                 aria-label={
-                  row.previousCouncil ? `${chip.label} por causa do conselho anterior` : chip.label
+                  row.student.previousCouncil
+                    ? `${chip.label}, aprovado pelo conselho anterior`
+                    : chip.label
                 }
-                data-previous-council={row.previousCouncil || undefined}
+                data-previous-council={row.student.previousCouncil}
                 className={`performance-status-chip performance-status-chip--${chip.tone}`}
               >
                 <Chip.Label className="whitespace-nowrap">{chip.label}</Chip.Label>
@@ -243,7 +248,7 @@ const PerformanceGridLineV2 = memo(function PerformanceGridLineV2({
           content = (
             <CellButtonV1
               tabIndex={-1}
-              className="min-h-6 h-auto w-full min-w-0 px-0 py-0 text-xs"
+              className="performance-mark-button min-h-6 h-auto w-full min-w-0 px-0 py-0 text-xs"
               aria-label={`${row.student.name}, ${columns[index]!.title}`}
               onClick={() => open(row.student.id, columns[index]!.offerId)}
             >
@@ -336,15 +341,16 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
       ),
     );
   };
-  /** The cells of the column under the pointer, so the next column clears only those. */
-  const marked = useRef<HTMLTableCellElement[]>([]);
+  /** The cells of the column under the pointer, its headers included, so the next column clears
+   * only those. */
+  const marked = useRef<HTMLElement[]>([]);
   const markColumn = (column: number) => {
     marked.current.forEach((cell) => delete cell.dataset.colHover);
     marked.current = [];
     if (column < FIXED_COLUMNS) return;
-    for (const line of root.current?.querySelector('tbody')?.rows ?? []) {
-      const cell = line.cells[column];
-      if (!cell) continue;
+    const lines = [...(root.current?.querySelector('tbody')?.rows ?? [])];
+    for (const cell of [...headCells(column), ...lines.map((line) => line.cells[column])]) {
+      if (!(cell instanceof HTMLElement)) continue;
       cell.dataset.colHover = '';
       marked.current.push(cell);
     }
@@ -362,6 +368,16 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     hovered.current = { row: null, column: -1 };
     markBelow(null);
     markColumn(-1);
+  };
+  /** A click anywhere on the number, the photo, the name or the situation opens the student, as
+   * the name does: the name stays its button for the keyboard. */
+  const openStudent = (event: MouseEvent<HTMLTableElement>) => {
+    const target = event.target as Element;
+    const cell = target.closest<HTMLTableCellElement>('tbody td');
+    if (!cell || cell.cellIndex >= FIXED_COLUMNS || target.closest('button')) return;
+    const key = Number(cell.parentElement?.dataset.key);
+    const line = ordered.find((item) => item.id === key);
+    if (line) open(line.student.id);
   };
 
   /** Gives each column of the pinned copy the width of the table's own: all reads, then writes. */
@@ -501,6 +517,9 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
             onFocus={navigation.onFocus}
             onBlur={navigation.onBlur}
             onKeyDown={navigation.onKeyDown}
+            // The number, the photo and the situation widen the name's button for the pointer; the
+            // keyboard reaches the student through that button, in the grid's own navigation.
+            onClick={openStudent}
           >
             <thead data-slot="table-header" className="table__header">
               <tr role="row">

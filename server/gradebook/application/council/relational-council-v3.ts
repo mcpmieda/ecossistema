@@ -8,6 +8,7 @@ import {
   relationalCouncilRequestSchemaV3,
   relationalCouncilResponseMatchesV3,
   relationalCouncilInformedV3,
+  relationalCouncilRecordedV3,
   relationalCouncilTallyV3,
   relationalCouncilVotableV3,
   relationalCouncilResponseSchemaV3,
@@ -543,6 +544,24 @@ async function recordStudentV3(
   return ready(db, request);
 }
 
+/** A class of the list: its count when it could be read, its reading when it goes whole, and
+ * whether the Conselho recorded something in it when that was asked for. */
+function listedClassV3(
+  id: number,
+  label: string,
+  read: RelationalCouncilWorkspaceV3 | null,
+  options: { readonly whole: boolean; readonly recorded: boolean },
+) {
+  if (!read) return { id, label };
+  return {
+    id,
+    label,
+    tally: relationalCouncilTallyV3(read.summary),
+    ...(options.whole ? { workspace: read } : {}),
+    ...(options.recorded ? { recorded: relationalCouncilRecordedV3(read) } : {}),
+  };
+}
+
 /** Every class of the year with where it stands, each one whole too when asked for (`whole`),
  * while the answer has room for it (`listedChars`). */
 async function readClassesV3(
@@ -577,12 +596,12 @@ async function readClassesV3(
       room -= JSON.stringify(read).length;
       whole = room >= 0;
     }
-    classes.push({
-      id: integer(row.id),
-      label: text(row.codigo),
-      ...(read ? { tally: relationalCouncilTallyV3(read.summary) } : {}),
-      ...(read && whole ? { workspace: read } : {}),
-    });
+    classes.push(
+      listedClassV3(integer(row.id), text(row.codigo), read, {
+        whole,
+        recorded: request.recorded === true,
+      }),
+    );
   }
   return { contractVersion: 3, state: 'ready', operation: 'classes', year: request.year, classes };
 }

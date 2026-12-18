@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { trustedAdminContextV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { PORTAL_ORIGIN_V1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
@@ -11,7 +12,10 @@ import { portalContextFreshV1 } from './monitoring-v1';
 import { portalDatabaseV1 } from './database-v1';
 import { portalFailureV1 } from '../runtime/http-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
-import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import type {
+  StudentPortalPostgresQueryV1,
+  StudentPortalPostgresSqlV1,
+} from '../persistence/postgres-persistence-v1';
 
 /** The listed students' active QR, enrolled this year, signed as the Painel do Aluno reprints it. */
 export async function readReportCardQrsV1(
@@ -42,14 +46,17 @@ export async function readReportCardQrsV1(
 }
 
 /**
- * Named internal capability for the Banco's printed report cards: each listed student's active QR,
- * signed as the Painel do Aluno reprints it. It reads only: no credential is created or changed and
- * no audit event is written; a student without an active QR is left out.
+ * A named internal capability for the Banco's report cards: the trusted context checked and fresh,
+ * the request as its schema says, the Portal serving, the actor's budget of the family, then the
+ * reading. Nothing goes to the audit.
  */
-export async function portalReportCardQrRpcV1(
+export async function portalReportCardRpcV1<T, R>(
   env: PortalCompositionEnvV1,
   context: unknown,
   input: unknown,
+  request: z.ZodType<T>,
+  family: 'read' | 'export',
+  read: (sql: StudentPortalPostgresSqlV1, request: T) => Promise<R>,
 ) {
   const trusted = trustedAdminContextV1.safeParse(context);
   if (!trusted.success) return portalFailureV1('forbidden');
@@ -58,17 +65,31 @@ export async function portalReportCardQrRpcV1(
     requestId: trusted.data.requestId,
   });
   if (!portalContextFreshV1(env, trusted.data)) return fail('forbidden');
-  const request = reportCardQrRequestV1.safeParse(input);
-  if (!request.success) return fail('invalid-request');
+  const parsed = request.safeParse(input);
+  if (!parsed.success) return fail('invalid-request');
   if (env.PORTAL_SERVING_ENABLED !== 'true') return fail('unavailable');
-  const limited = await limitTrustedOperationV1(env, trusted.data, 'export');
+  const limited = await limitTrustedOperationV1(env, trusted.data, family);
   if (limited) return limited;
   try {
-    const { cryptoPort } = portalKeysV1(env);
-    return await portalDatabaseV1(env, 'admin-query', (sql) =>
-      readReportCardQrsV1(sql, cryptoPort, request.data.studentIds),
-    );
+    return await portalDatabaseV1(env, 'admin-query', (sql) => read(sql, parsed.data));
   } catch {
     return fail('unavailable');
   }
+}
+
+/** The printed report cards: each listed student's active QR, signed as the Painel do Aluno
+ * reprints it. No credential is created or changed; a student without an active QR is left out. */
+export function portalReportCardQrRpcV1(
+  env: PortalCompositionEnvV1,
+  context: unknown,
+  input: unknown,
+) {
+  return portalReportCardRpcV1(
+    env,
+    context,
+    input,
+    reportCardQrRequestV1,
+    'export',
+    (sql, request) => readReportCardQrsV1(sql, portalKeysV1(env).cryptoPort, request.studentIds),
+  );
 }

@@ -108,13 +108,34 @@ function ReportQrV1({ value }: Readonly<{ value: string }>) {
   );
 }
 
+/** The selos brilhantes under the class. Its line is there without any too (and while the count is
+ * read), so every card keeps the name in the same place and nothing moves when it comes. */
+function ReportSealsV1({ seals }: Readonly<{ seals: number | undefined }>) {
+  const none = !seals;
+  return (
+    <small className="report-card__seals" data-none={none || undefined} aria-hidden={none}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" />
+      </svg>
+      {seals === 1 ? '1 selo brilhante' : `${seals ?? 0} selos brilhantes`}
+    </small>
+  );
+}
+
 /** One student's report card, a quarter of an A4 page: the same on screen and on paper. Every
- * measure follows the card's width. `qr` is the student's Portal login, given only to paper. */
+ * measure follows the card's width. `qr` is the student's Portal login, given only to paper;
+ * `seals`, the selos brilhantes the Portal counts for them. */
 export const StudentReportCardV1 = memo(function StudentReportCardV1({
   sheet,
   options,
   qr,
-}: Readonly<{ sheet: StudentSheetV1; options: ReportCardOptionsV1; qr?: string | null }>) {
+  seals,
+}: Readonly<{
+  sheet: StudentSheetV1;
+  options: ReportCardOptionsV1;
+  qr?: string | null;
+  seals?: number;
+}>) {
   const { student, classGroup, year, regime } = sheet;
   const { components } = student;
   const { upTo } = options;
@@ -150,6 +171,7 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
             <div className="report-card__name">
               <strong data-long={student.name.length > 32 || undefined}>{student.name}</strong>
               <span>{classGroup.label}</span>
+              <ReportSealsV1 seals={seals} />
             </div>
           </div>
           {qr === null ? (

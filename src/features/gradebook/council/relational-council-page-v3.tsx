@@ -15,10 +15,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { CouncilLiveRoomV1 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
+import type {
+  CouncilLiveRoomV1,
+  CouncilLiveSeatV1,
+} from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import {
   relationalCouncilBlankRecoveryV3,
+  relationalCouncilRecordedV3,
   relationalCouncilVotableV3,
   type RelationalCouncilFailureV3,
   type RelationalCouncilStudentV3,
@@ -28,6 +32,7 @@ import {
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { SchoolCoinV1 } from '../../../shared/brand/school-coin-v1';
+import { RoomSceneV1 } from '../../../council-live/phone/phone-room-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
   noticeSentenceV3,
@@ -40,6 +45,7 @@ import {
 import {
   CouncilLiveBallotV1,
   CouncilMeetingV1,
+  StartVoteV1,
   type BallotNoticeV1,
   type CouncilResetsV1,
 } from './live/council-live-v1';
@@ -47,11 +53,7 @@ import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridg
 import { CouncilRecordV1 } from './live/council-record-v1';
 import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
-import {
-  councilRecordedV3,
-  useRelationalCouncilV3,
-  type CouncilReasonV3,
-} from './use-relational-council-v3';
+import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
@@ -579,7 +581,7 @@ function resetsOfV3(
     classLabel: workspace?.classGroup.label ?? '',
     busy: state.busy.command || state.loading,
     onClass:
-      classAt && (councilRecordedV3(workspace) || inRoom(classAt.classId))
+      classAt && (relationalCouncilRecordedV3(workspace) || inRoom(classAt.classId))
         ? () => clearing(classAt, () => state.resetSession(classAt))
         : null,
     onSchool:
@@ -599,6 +601,8 @@ function CouncilSideV3({
   onChoose,
   ballot,
   onEnded,
+  onShow,
+  focusEye,
 }: Readonly<{
   state: CouncilStateV3;
   live: CouncilLiveStateV1;
@@ -607,6 +611,8 @@ function CouncilSideV3({
   onChoose: (studentId: number) => void;
   ballot: CouncilBridgeV3;
   onEnded: () => void;
+  onShow: (shown: boolean, byEye: boolean) => void;
+  focusEye: boolean;
 }>) {
   const workspace = state.workspace;
   const resets = resetsOfV3(state, ballot, live.room);
@@ -649,6 +655,8 @@ function CouncilSideV3({
         resets={resets}
         concluded={concluded}
         onEnded={onEnded}
+        onShow={onShow}
+        focusEye={focusEye}
       />
       {workspace ? (
         <div className="council-queue" ref={trackScrollbarV3}>
@@ -718,21 +726,27 @@ function useVotedClassesV3(room: CouncilLiveRoomV1 | null) {
   return voted;
 }
 
-/** Nothing to show yet: no class chosen, or none with students. */
-function CouncilEmptyV3({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
+/** The room of the vote while no class is open: the teachers seated, with no names, on fixed chairs
+ * of its three rows. */
+const EMPTY_ROOM_PEOPLE_V3: CouncilLiveSeatV1['people'] = [
+  0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 18, 19, 21,
+].map((chair, look) => ({ name: '', role: 'teacher', look, chair, me: false }));
+
+/** No class on screen: the room drawn and, under it, the way to start the vote (`start`, while the
+ * classes are hidden) or what to do next. */
+function CouncilEmptyV3({
+  hasClasses,
+  year,
+  start,
+}: Readonly<{ hasClasses: boolean; year: number | null; start: ReactNode }>) {
+  let foot = start ?? <strong className="text-lg">Escolha uma turma para abrir a pauta</strong>;
+  if (!hasClasses)
+    foot = <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>;
   return (
-    <div className="grid min-h-64 place-items-center p-8 text-center">
-      <div>
-        <Scale
-          size={72}
-          strokeWidth={1.3}
-          className="council-empty__scale mx-auto mb-4 text-muted"
-        />
-        <strong className="text-lg">
-          {hasClasses
-            ? 'Escolha uma turma para abrir a pauta'
-            : 'Nenhuma turma com alunos para o Conselho'}
-        </strong>
+    <div className="grid min-h-64 place-items-center pb-6 text-center">
+      <div className="w-full">
+        <RoomSceneV1 people={EMPTY_ROOM_PEOPLE_V3} year={year} className="council-empty-room" />
+        {foot}
       </div>
     </div>
   );
@@ -976,7 +990,29 @@ export function RelationalCouncilPageV3() {
     live.lead();
     if (to !== position) setSelectedStudentId(studentId);
   };
-  const idle = !state.busy.workspace && !state.busy.classes && !state.failure;
+  // The classes read before show at once while they are read again (the room and the eye with
+  // them); only with none known yet does the page say it is loading.
+  const known = state.classes.length > 0;
+  const idle = !state.busy.workspace && (!state.busy.classes || known) && !state.failure;
+  // The classes, their counts and the meeting stay hidden until the vote starts or the eye shows
+  // them; a class on screen (back from the history, or reopened after a reload) shows them too.
+  // Once a room is open they stay after it, with its summary, until the eye hides them again.
+  const [shown, setShown] = useState(false);
+  const [focusEye, setFocusEye] = useState(false);
+  const roomOpen = room !== null;
+  useEffect(() => {
+    if (roomOpen) setShown(true);
+  }, [roomOpen]);
+  // The eye's focus follows it once, to where it just went.
+  useEffect(() => {
+    if (focusEye) setFocusEye(false);
+  }, [focusEye]);
+  const show = (next: boolean, byEye: boolean) => {
+    setFocusEye(byEye);
+    setShown(next);
+    if (!next && state.classId !== null) void state.selectClass(null);
+  };
+  const sideShown = shown || roomOpen || state.classId !== null;
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);
@@ -997,17 +1033,21 @@ export function RelationalCouncilPageV3() {
           Conselho de Classe
         </h2>
         <div className="council-layout">
-          {/* Once read: the meeting and the way out of the full screen are in it, also when the
-              classes could not be read. */}
-          <CouncilSideV3
-            state={state}
-            live={live}
-            board={board}
-            selectedId={selected?.id}
-            onChoose={choose}
-            ballot={ballot}
-            onEnded={endMeeting}
-          />
+          {/* Once read and shown (see `sideShown`): the meeting and the way out of the full screen
+              are in it, also when the classes could not be read. */}
+          {sideShown ? (
+            <CouncilSideV3
+              state={state}
+              live={live}
+              board={board}
+              selectedId={selected?.id}
+              onChoose={choose}
+              ballot={ballot}
+              onEnded={endMeeting}
+              onShow={show}
+              focusEye={focusEye}
+            />
+          ) : null}
           <div className="council-main">
             {state.failure ? (
               <Button
@@ -1021,10 +1061,26 @@ export function RelationalCouncilPageV3() {
               </Button>
             ) : null}
             <CouncilStatusV3
-              loading={!workspace && (state.busy.classes || state.busy.workspace)}
+              loading={!workspace && ((state.busy.classes && !known) || state.busy.workspace)}
               failure={state.failure}
             />
-            {!workspace && idle ? <CouncilEmptyV3 hasClasses={state.classes.length > 0} /> : null}
+            {!workspace && idle ? (
+              <CouncilEmptyV3
+                hasClasses={state.classes.length > 0}
+                year={state.year}
+                start={
+                  sideShown ? null : (
+                    <StartVoteV1
+                      live={live}
+                      year={state.year}
+                      shown={false}
+                      onShow={show}
+                      focusEye={focusEye}
+                    />
+                  )
+                }
+              />
+            ) : null}
             {workspace && selected ? (
               <CouncilStudentV3
                 state={state}

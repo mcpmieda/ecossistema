@@ -417,6 +417,66 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(performanceResponseMatchesV2({ ...request, recovery: undefined }, result)).toBe(false);
     expect(performanceResponseMatchesV2(request, plain)).toBe(false);
   });
+  it('gives a total still waiting for recoveries as it stands, once one has come, when asked', async () => {
+    // Every trimester of student 3 went to recovery; only the 1º's has come, in component 10.
+    await pg.exec(
+      'INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec_nc_mask) VALUES (10,3,15000,0)',
+    );
+    try {
+      const totals = async (provisional?: true) =>
+        (await matrix({ mode: 'recovery', period: 'annual', provisional })).rows.find(
+          (row) => row.student.id === 3,
+        )!.cells;
+      const [started, waiting] = await totals(true);
+      expect(started).toMatchObject({
+        state: 'recovery-pending',
+        valueMilli: null,
+        provisional: { valueMilli: 15000, level: 'below' },
+      });
+      // Nothing of its recoveries has come yet: no total to show.
+      expect(waiting).toMatchObject({ state: 'recovery-pending' });
+      expect(waiting!.provisional).toBeUndefined();
+      expect((await totals()).every((cell) => cell.provisional === undefined)).toBe(true);
+
+      const scope = {
+        transportVersion: 2,
+        year: 2026,
+        classId: 10,
+        period: 'annual',
+        mode: 'regular',
+        studentId: 3,
+        provisional: true,
+      } as const;
+      const year = await service().execute({
+        ...scope,
+        operation: 'student-detail',
+        recovery: true,
+      });
+      if (year.state !== 'ready' || year.operation !== 'student-detail') throw new Error('ready');
+      expect(year.trajectory[0]!.recovery!.total).toEqual(started);
+      // The component's year in its window: asked with `wholeYear`.
+      const { provisional: _asked, ...cell } = scope;
+      const breakdown = {
+        ...cell,
+        operation: 'cell-detail',
+        offerId: 10,
+        wholeYear: true,
+      } as const;
+      const component = await service().execute(breakdown);
+      expect(performanceResponseMatchesV2(breakdown, component)).toBe(true);
+      if (component.state !== 'ready' || component.operation !== 'cell-detail')
+        throw new Error('ready');
+      expect(component.recoveryTotal).toEqual(started);
+      // Not asked, the total does not come; and one that brings it unasked is refused.
+      const plain = { ...cell, operation: 'cell-detail', offerId: 10 } as const;
+      const before = await service().execute(plain);
+      if (before.state !== 'ready' || before.operation !== 'cell-detail') throw new Error('ready');
+      expect(before.recoveryTotal).toBeUndefined();
+      expect(performanceResponseMatchesV2(plain, component)).toBe(false);
+    } finally {
+      await pg.exec('DELETE FROM gradebook.fechamento WHERE oferta_id=10 AND aluno_id=3');
+    }
+  });
 
   it('loads only the requested student in a cell detail, every component for the regimento', async () => {
     const request: PerformanceRequestV2 = {

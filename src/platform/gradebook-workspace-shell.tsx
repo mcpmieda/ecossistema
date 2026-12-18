@@ -10,7 +10,8 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Alert, Button, Spinner, Surface } from '@heroui/react';
+import { Alert, Button, Surface } from '@heroui/react';
+import { SchoolCoinV1 } from '../shared/brand/school-coin-v1';
 import { GradebookYearContextBanner, GradebookYearProvider } from './gradebook-year-provider';
 import { useGradebookYear } from './gradebook-year-context';
 import { NotesImportPanel } from '../features/gradebook/import/import-panel';
@@ -23,11 +24,11 @@ export const GRADEBOOK_WORKSPACE_SURFACES = [
   { id: 'importacao', label: 'Importação' },
   { id: 'performance', label: 'Desempenho' },
   { id: 'records', label: 'Boletim e ficha' },
+  { id: 'registrations', label: 'Cadastros' },
   { id: 'council', label: 'Conselho' },
   { id: 'audit', label: 'Auditoria' },
   { id: 'onedrive', label: 'OneDrive' },
   { id: 'reconciliation', label: 'Conciliação' },
-  { id: 'registrations', label: 'Cadastros' },
   { id: 'settings', label: 'Configurações' },
 ] as const;
 
@@ -184,7 +185,7 @@ function SurfaceLoading({ label }: { readonly label: string }) {
       aria-busy="true"
     >
       <div className="flex items-center gap-3 text-sm text-muted">
-        <Spinner size="sm" />
+        <SchoolCoinV1 className="w-5" />
         Carregando {label}…
       </div>
     </Surface>

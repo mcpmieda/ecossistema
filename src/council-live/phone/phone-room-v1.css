@@ -148,9 +148,60 @@
     system-ui,
     sans-serif;
 }
+/* The projection's slides take turns, 6 s each, fading in and out in steps; without motion the
+   first stays. What moves on a slide keeps its slide's turn. */
+.ph-room__slide {
+  animation: ph-slide 24s steps(4) infinite;
+}
+.ph-room__slide:not(:first-of-type) {
+  opacity: 0;
+}
 .ph-room__dot {
   fill: #fff;
-  animation: ph-room-dot 1.2s steps(4) infinite;
+  opacity: 0.35;
+  animation: ph-slide-dot 24s steps(1) infinite;
+}
+.ph-room__dot:first-of-type {
+  opacity: 1;
+}
+.ph-room__card {
+  fill: #fff;
+}
+.ph-room__mark {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ph-room__mark--yes {
+  stroke: #16a34a;
+}
+.ph-room__mark--no {
+  stroke: #dc2626;
+}
+.ph-room__tally {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: ph-tally 24s steps(3) infinite;
+}
+.ph-room__tally--few {
+  --ph-tally-to: 0.68;
+  animation-timing-function: steps(1, start);
+}
+.ph-room__ring {
+  fill: none;
+  stroke: #22c55e;
+  stroke-opacity: 0.4;
+  stroke-width: 2;
+}
+.ph-room__check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: ph-check 24s steps(4) infinite;
 }
 .ph-room__beam-edge {
   stroke: #fbbf24;
@@ -399,9 +450,47 @@
     opacity: 0.35;
   }
 }
-@keyframes ph-room-dot {
-  50% {
-    opacity: 0.25;
+@keyframes ph-slide {
+  0% {
+    opacity: 0;
+  }
+  2.5%,
+  25% {
+    opacity: 1;
+  }
+  27.5%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ph-slide-dot {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  25.01%,
+  100% {
+    opacity: 0.35;
+  }
+}
+@keyframes ph-tally {
+  0%,
+  6% {
+    scale: 1 1;
+  }
+  18%,
+  100% {
+    scale: 1 var(--ph-tally-to, 0);
+  }
+}
+@keyframes ph-check {
+  0%,
+  5% {
+    stroke-dashoffset: 1;
+  }
+  11%,
+  100% {
+    stroke-dashoffset: 0;
   }
 }
 @keyframes ph-dust {

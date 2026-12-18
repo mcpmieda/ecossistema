@@ -500,27 +500,62 @@
 }
 
 /* A line in the colour of its situation, of the list of students and of the tables of the student's
-   panel: clear behind the name (`name`) and almost white behind the marks. */
+   panel: clear behind the name (`name`) and almost white behind the marks; white without one. Under
+   the pointer the line and the column take the same soft grey over their colour (`shade`), twice
+   where they cross, and the name reads stronger without changing its width. */
 .performance-line {
   --performance-situation: var(--muted);
-  --performance-tint: 2.5%;
-  --performance-tint-name: 15%;
+  --performance-tint: 0%;
+  --performance-tint-name: 0%;
+  --performance-shade: 0%;
   --performance-line: color-mix(
     in oklab,
-    var(--performance-situation) var(--performance-tint),
-    var(--surface)
+    var(--foreground) var(--performance-shade),
+    color-mix(in oklab, var(--performance-situation) var(--performance-tint), var(--surface))
   );
   --performance-line-name: color-mix(
     in oklab,
-    var(--performance-situation) var(--performance-tint-name),
-    var(--surface)
+    var(--foreground) var(--performance-shade),
+    color-mix(in oklab, var(--performance-situation) var(--performance-tint-name), var(--surface))
   );
+
+  & > .table__cell {
+    background: var(--performance-line);
+  }
+
+  & > .performance-grid__lead {
+    background: var(--performance-line-name);
+  }
+
+  & > [role='rowheader'] {
+    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
+  }
+
+  & > .table__cell[data-col-hover] {
+    background: color-mix(in oklab, var(--foreground) 5%, var(--performance-line));
+  }
 }
 
 @media (hover: hover) {
   .performance-line:hover {
-    --performance-tint: 9%;
-    --performance-tint-name: 21%;
+    --performance-shade: 5%;
+  }
+
+  /* The line's own header as the column's: the name in the focus colour, and a stroke of it at the
+     start of the line, as the column's name is underlined. */
+  .performance-line:hover > [role='rowheader'] {
+    color: var(--accent);
+    text-shadow:
+      0 0 0.4px currentColor,
+      0 0 0.4px currentColor;
+  }
+
+  .performance-line:hover > [role='rowheader'] .cell-button-v1 {
+    color: var(--accent);
+  }
+
+  .performance-line:hover > :first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 }
 
@@ -534,16 +569,13 @@
   padding-inline: 0 0.3125rem;
 }
 
-.performance-grid td.performance-grid__lead {
-  background: var(--surface);
-}
-
 .performance-grid th.performance-grid__lead {
   background: var(--surface-secondary);
 }
 
-.performance-grid__row:hover .performance-grid__lead {
-  background: color-mix(in oklab, var(--surface) 40%, var(--surface-secondary));
+/* The number, the photo, the name and the situation open the student. */
+.performance-grid tbody :is(.performance-grid__lead, [role='rowheader']) {
+  cursor: pointer;
 }
 
 .performance-grid,
@@ -571,7 +603,8 @@
     0 0 0 3.5px var(--performance-situation);
 }
 
-.performance-line[data-situation='regular'] {
+.performance-line[data-situation='regular'],
+.performance-timeline__stop[data-situation='regular'] {
   --performance-situation: var(--success);
 }
 
@@ -584,11 +617,13 @@
   --performance-situation: var(--accent);
 }
 
-.performance-line[data-situation='approved-recovery'] {
+.performance-line[data-situation='approved-recovery'],
+.performance-timeline__stop[data-situation='approved-recovery'] {
   --performance-situation: color-mix(in oklab, var(--success) 45%, var(--accent));
 }
 
-.performance-line[data-situation='recovery'] {
+.performance-line[data-situation='recovery'],
+.performance-timeline__stop[data-situation='recovery'] {
   --performance-situation: var(--warning);
 }
 
@@ -600,7 +635,8 @@
   --performance-situation: #7c3aed;
 }
 
-.performance-line[data-situation='withdrawn'] {
+.performance-line[data-situation='withdrawn'],
+.performance-timeline__stop[data-situation='withdrawn'] {
   --performance-situation: var(--danger);
 }
 
@@ -664,16 +700,48 @@
   min-width: 2.9rem;
 }
 
-/* A recovery still to come: an empty chip as strong a yellow as "Em recuperação" looks with its
-   letters. */
+/* A recovery still to come: the Conselho's clock in a chip as strong a yellow as "Em recuperação"
+   looks with its letters. */
 .performance-grade[data-pending] {
   background: color-mix(in oklab, var(--warning) var(--performance-pending-tint, 22%), transparent);
+  color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+}
+/* An icon sits in the line of the figures, as tall as they are. */
+.performance-grade svg {
+  display: inline;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+  vertical-align: -0.1em;
 }
 
-/* The column under the pointer, in the same tone the row gets. */
+/* A year's total whose recoveries have started to come: the total as it stands, then the clock. */
+.performance-grade[data-provisional] svg {
+  margin-left: 0.2em;
+}
+
+/* The column under the pointer: its component's name in the focus colour and a stroke of it over
+   the column, as the line's at its start. Colour and line only, so nothing in the table moves. */
+.performance-grid__head[data-col-hover] > *,
+.performance-grid-pin__track > span[data-col-hover] > span {
+  color: var(--accent);
+}
+
+.performance-grid__head[data-col-hover],
+.performance-grid-pin__track > span[data-col-hover] {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+/* The mark under the pointer: a fine ring of the focus colour round its chip, in place of the grey
+   box of the button around it. */
+.performance-line .performance-mark-button {
+  background-color: transparent;
+}
+
 @media (hover: hover) {
-  .performance-grid .table__row .table__cell[data-col-hover] {
-    background-color: color-mix(in oklab, var(--surface) 40%, transparent);
+  .performance-line .performance-mark-button:hover > .performance-grade {
+    outline: 1.5px solid color-mix(in oklab, var(--accent) 75%, transparent);
+    outline-offset: 1px;
   }
 }
 
@@ -798,25 +866,57 @@
   position: absolute;
 }
 
-/* Another class or trimester on its way: what stays (cards, titles, labels, the tables' headers)
-   is kept as it is, and what is read again shows as a skeleton until its own arrives. */
+/* The grades of another class, trimester, mode or lens on their way: the table's body, the
+   counts and the open charts fade and pulse until their own arrive; the titles, the labels and
+   the table's header stay as they are. Whole blocks, never each mark: restyling a class's hundreds
+   of marks, twice at each switch, took the page about a tenth of a second each time (measured
+   18/12/2026). Its own attribute: a `data-held` restyles the whole panel, because other areas
+   style everything under theirs. */
+.performance-lens-panel[data-reading]
+  :is(
+    .table__body,
+    .performance-matrix-header .chip,
+    .performance-bars,
+    .performance-bars__detail,
+    .performance-panorama
+  ) {
+  animation: performance-reading 1.6s ease-in-out infinite;
+}
+
+@keyframes performance-reading {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.08;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .performance-lens-panel[data-reading]
+    :is(
+      .table__body,
+      .performance-matrix-header .chip,
+      .performance-bars,
+      .performance-bars__detail,
+      .performance-panorama
+    ) {
+    animation: none;
+    opacity: 0.2;
+  }
+}
+
+/* Another class or trimester on its way in the other perspectives: what stays (cards, titles,
+   labels, the tables' headers) is kept as it is, and what is read again shows as a skeleton until
+   its own arrives. */
 .performance-workspace .tabs__panel[data-held] .table__body td {
   color: transparent;
 }
 
-.performance-workspace .tabs__panel[data-held] .performance-grid__row {
-  --performance-situation: var(--surface);
-}
-
 .performance-workspace
   .tabs__panel[data-held]
-  :is(
-    .card__content > :not(.table-root),
-    .performance-bar,
-    .performance-panorama__item strong,
-    .performance-matrix-header .chip,
-    .table__body td > *
-  ) {
+  :is(.card__content > :not(.table-root), .table__body td > *) {
   border-color: transparent;
   border-radius: calc(var(--radius) * 0.5);
   background: color-mix(in oklab, var(--surface-tertiary) 70%, transparent);
@@ -825,16 +925,6 @@
   animation: var(--animate-pulse);
 
   & * {
-    visibility: hidden;
-  }
-}
-
-/* The ring keeps its shape, grey, with no numbers in it. */
-.performance-workspace .tabs__panel[data-held] .performance-donut {
-  filter: grayscale(1) opacity(0.3);
-  animation: var(--animate-pulse);
-
-  & .performance-donut__center > * {
     visibility: hidden;
   }
 }
@@ -903,8 +993,8 @@
   color: var(--muted);
 }
 
-/* Failed because the previous year's Conselho had approved the student: a yellow dot before the
-   result under the name, not over its first letter. */
+/* Approved by the previous year's Conselho (Cadastros): all year, a yellow dot before the situation
+   under the name, on its line and not over its first letter. */
 .performance-status-chip[data-previous-council] {
   position: relative;
 }
@@ -912,12 +1002,13 @@
 .performance-status-chip[data-previous-council]::before {
   content: '';
   position: absolute;
-  top: 0;
+  top: 50%;
   left: -0.5rem;
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 50%;
   background: var(--warning);
+  transform: translateY(-50%);
 }
 
 /* The name and, under it, the situation, both from the same edge. Always as wide as the longest
@@ -945,23 +1036,9 @@
 
 /* The whole line in its colour, in the list and in the student's panel, on every screen. */
 .performance-line[data-tinted] {
+  --performance-tint: 2.5%;
+  --performance-tint-name: 15%;
   --performance-pending-tint: 30%;
-
-  & > .table__cell {
-    background: var(--performance-line);
-  }
-
-  & > .performance-grid__lead {
-    background: var(--performance-line-name);
-  }
-
-  & > [role='rowheader'] {
-    background: linear-gradient(to right, var(--performance-line-name), var(--performance-line));
-  }
-
-  & > .table__cell[data-col-hover] {
-    background: color-mix(in oklab, var(--performance-situation) 9%, var(--surface));
-  }
 }
 
 /* On a computer the lines are lower. */
@@ -1056,7 +1133,7 @@
   .performance-detail-table td .performance-detail-table__grade {
     padding-inline: 0;
   }
-  .performance-detail-table td:first-child .button {
+  .performance-detail-table td:first-child .cell-button-v1 {
     padding-inline: 0.25rem;
     font-size: 0.8rem;
     overflow-wrap: anywhere;
@@ -1169,12 +1246,14 @@
   font-weight: 650;
 }
 
-/* Notas: the lenses and, beside them, the mode. The lenses' box gives its children to this grid,
-   so the mode's tabs sit on the lenses' line without being inside their set of tabs. */
+/* Notas: the lenses and, beside them, the mode and the folded charts. The lenses' box gives its
+   children to this grid, so the mode's tabs sit on the lenses' line without being inside their set
+   of tabs. */
 .performance-notes {
+  container: performance-notes / inline-size;
   display: grid;
   min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem 1rem;
 }
@@ -1198,6 +1277,93 @@
   justify-self: start;
 }
 
+/* Folded, the two charts are their titles: on the tabs' line and as tall as them, or on the line
+   below when the tabs leave them no room. */
+.performance-notes__charts {
+  grid-row: 1;
+  grid-column: 3;
+  min-width: 0;
+}
+
+.performance-notes__charts:empty {
+  display: none;
+}
+
+/* A pill as the tabs' groups: the icon and the button the same way in from every edge, and the two
+   as far apart as the groups. */
+.performance-folded-charts .performance-dashboard-grid {
+  gap: 1rem;
+}
+
+.performance-folded-charts .performance-widget {
+  overflow: visible;
+  border-radius: 1.25rem;
+  padding: 0 0.375rem;
+}
+
+.performance-folded-charts .performance-widget__header {
+  min-height: 2.375rem;
+}
+
+/* The whole of a folded chart opens it: the hand and a shade under the pointer, as on a button. */
+.performance-widget[data-folded] {
+  cursor: var(--cursor-interactive);
+  transition: background-color 100ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .performance-widget[data-folded]:hover {
+    background-color: var(--default);
+  }
+}
+
+.performance-folded-charts :is(.performance-widget__icon, .performance-widget__fold) {
+  width: 1.625rem;
+  min-width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 999px;
+}
+
+/* Under the panel at the right: the two side by side, on the panel's edges, the titles on two
+   lines when they need them. */
+.performance-control__charts:empty {
+  display: none;
+}
+
+.performance-control__charts .performance-dashboard-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+/* The icon and the button about as far in from the sides as from the top and the foot, which
+   leaves each title its two lines. */
+.performance-control__charts .performance-widget {
+  padding-inline: 0.3rem;
+}
+
+.performance-control__charts .performance-widget__header {
+  gap: 0.3rem;
+  padding-block: 0.3rem;
+}
+
+.performance-control__charts .performance-widget__header > span:not(.performance-widget__icon) {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.performance-control__charts .performance-widget__header h3 {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+@container performance-notes (max-width: 66rem) {
+  .performance-notes__charts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
 /* As tall as the lenses beside them, in the same letter. */
 .performance-notes > .performance-period-tabs .tabs__list-container,
 .performance-notes > .performance-period-tabs .tabs__list {
@@ -1217,6 +1383,10 @@
   .performance-notes > .performance-period-tabs {
     grid-row: 2;
     grid-column: 1;
+  }
+
+  .performance-notes__charts {
+    grid-row: 3;
   }
 }
 
@@ -1550,7 +1720,7 @@
   padding-block: 0.125rem;
 }
 
-.performance-detail-table .table__cell .button {
+.performance-detail-table .table__cell .cell-button-v1 {
   min-height: 1.5rem;
   height: auto;
 }
@@ -1565,6 +1735,9 @@
 .pa-student-avatar.performance-detail-photo {
   width: 4.85rem;
   height: 4.85rem;
+}
+
+.performance-detail-photo-frame {
   margin-top: 0.4rem;
 }
 
@@ -1884,21 +2057,30 @@
   align-items: start;
 }
 
-.performance-workspace[data-control] > :not(.performance-control) {
+.performance-workspace[data-control] > :not(.performance-control-column) {
   grid-column: 1;
 }
 
 /* On the top line of what the perspective shows (its panel starts 0.25rem lower), and there as the
-   page goes down. shortcut: 4.5rem stands for the bars above the sheet and a gap under it, as the
-   Conselho's column; measure them if the shell changes. */
-.performance-control {
+   page goes down: the panel and, under it, the two charts while folded. shortcut: 4.5rem stands for
+   the bars above the sheet and a gap under it, as the Conselho's column; measure them if the shell
+   changes. */
+.performance-control-column {
   position: sticky;
   top: 0.25rem;
   display: flex;
   max-height: calc(100dvh - 4.5rem);
+  min-height: 0;
   flex-direction: column;
   grid-row: 1 / span 4;
   grid-column: 2;
+  gap: 0.75rem;
+}
+
+.performance-control {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
   gap: 0.65rem;
   overflow: hidden auto;
   padding: 0.75rem;
@@ -2017,8 +2199,106 @@
   font-weight: 650;
 }
 
+/* Notas and Regular, the views most used: in the accent's blue, and chosen, the tab's own raised
+   pill filled with it, the words in white (over the page, Notas keeps the blue line under it). */
+.performance-workspace .tabs__tab.performance-main-tab {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.performance-workspace
+  .tabs__list-container:not(.performance-perspectives)
+  .tabs__tab.performance-main-tab[data-selected='true'] {
+  color: var(--accent-foreground);
+}
+
+.performance-workspace
+  .tabs__list-container:not(.performance-perspectives)
+  .tabs__tab.performance-main-tab
+  > .tabs__indicator {
+  background: var(--accent);
+}
+
 /* Another step of the student's panel on its way: the step on screen stays as it is, without
    placeholders (it is not stale, it is about to give way), and takes no second tap meanwhile. */
 .performance-detail-drawer[data-held] .drawer__body {
   pointer-events: none;
+}
+
+/* A component's year as a timeline (the panel of a grade): a stop for each trimester and the
+   recovery, its title on the line of the trimester's grade, joined by a line in the colour of the
+   stop it leaves, dashed towards a trimester the class has not started, which waits faded. */
+.performance-timeline {
+  --timeline-gap: 1.75rem;
+  --timeline-gutter: 2.75rem;
+  --timeline-node: 1.875rem;
+  --timeline-center: 1.25rem;
+  display: grid;
+  gap: var(--timeline-gap);
+  margin: 0;
+  padding: 0 0 0 var(--timeline-gutter);
+  list-style: none;
+}
+
+.performance-timeline__stop {
+  --performance-situation: var(--muted);
+  position: relative;
+}
+
+.performance-timeline__stop:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: var(--timeline-center);
+  bottom: calc(-1 * var(--timeline-gap) - var(--timeline-center));
+  left: calc(var(--timeline-node) / 2 - var(--timeline-gutter) - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--performance-situation) 45%, transparent);
+}
+
+.performance-timeline__stop:has(+ [data-waiting])::before {
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--muted) 45%, transparent) 0 0.35rem,
+    transparent 0.35rem 0.7rem
+  );
+}
+
+.performance-timeline__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.performance-timeline__head h3 {
+  line-height: calc(2 * var(--timeline-center));
+}
+
+.performance-timeline__node {
+  position: absolute;
+  top: var(--timeline-center);
+  left: calc(-1 * var(--timeline-gutter));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--timeline-node);
+  height: var(--timeline-node);
+  border: 2px solid var(--performance-situation);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--performance-situation) 14%, var(--overlay));
+  box-shadow: 0 0 0 4px var(--overlay);
+  color: color-mix(in oklab, var(--performance-situation) 82%, var(--foreground));
+  font-size: 0.72rem;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.performance-timeline__stop[data-waiting] .performance-timeline__node {
+  border-style: dashed;
+  background: var(--overlay);
+}
+
+.performance-timeline__stop[data-waiting] :is(h3, .performance-detail-marks) {
+  opacity: 0.5;
+  filter: grayscale(1);
 }

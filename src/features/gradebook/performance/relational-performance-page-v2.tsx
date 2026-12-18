@@ -152,7 +152,11 @@ function ModeTabsV2({
       <Tabs.ListContainer>
         <Tabs.List aria-label="Modo">
           {MODE_TABS.map((item) => (
-            <Tabs.Tab key={item.id} id={item.id}>
+            <Tabs.Tab
+              key={item.id}
+              id={item.id}
+              className={item.id === 'regular' ? 'performance-main-tab' : undefined}
+            >
               {item.label}
               <Tabs.Indicator />
             </Tabs.Tab>
@@ -262,8 +266,12 @@ function useControlPanelV2(section: HTMLElement | null): boolean {
   useLayoutEffect(() => {
     if (!section) return;
     const measure = () => {
+      const width = section.getBoundingClientRect().width;
+      // Hidden while another area of the Banco is open, the section measures nothing: the layout
+      // it had stays, so coming back shows it at once and not the other one first.
+      if (width === 0) return;
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      setWide(section.getBoundingClientRect().width >= CONTROL_PANEL_FROM_REM_V2 * rem);
+      setWide(width >= CONTROL_PANEL_FROM_REM_V2 * rem);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -492,7 +500,9 @@ function DetailPlaceholderV2({
   );
 }
 
-type DetailStepV2 = { studentId: number; offerId?: number; term?: 1 | 2 | 3 };
+/** `term`: the trimester the breakdown opens on, or the whole year ('annual') at its top; without
+ * one, the period in view. */
+type DetailStepV2 = { studentId: number; offerId?: number; term?: 1 | 2 | 3 | 'annual' };
 
 /** The line of the student whose component is open, from the class' grades read. */
 function yearRowOfV2(
@@ -521,8 +531,9 @@ function useDetailStepsV2(detail: {
   // The student whose detail was asked for: the name already on screen heads the drawer when the
   // reading fails.
   const [openingId, setOpeningId] = useState<number | null>(null);
-  // A mark clicked inside the student detail opens its breakdown on that trimester.
-  const [focusTerm, setFocusTerm] = useState<1 | 2 | 3 | null>(null);
+  // A mark clicked inside the student detail opens its breakdown on that trimester; the component's
+  // name or total, on its whole year.
+  const [focusTerm, setFocusTerm] = useState<DetailStepV2['term'] | null>(null);
   const current = useRef<DetailStepV2 | null>(null);
   const [history, setHistory] = useState<DetailStepV2[]>([]);
   // Where the detail was opened from, when that place can be reopened (the overview's list).
@@ -544,7 +555,7 @@ function useDetailStepsV2(detail: {
     [openDetail],
   );
   const open = useCallback(
-    (studentId: number, offerId?: number, term?: 1 | 2 | 3) => {
+    (studentId: number, offerId?: number, term?: DetailStepV2['term']) => {
       const previous = current.current;
       if (!isOpen.current) {
         lastFocus.current = document.activeElement as HTMLElement;
@@ -691,6 +702,9 @@ export function RelationalPerformancePageV2({
   // The period again, stuck under the shell's bars, once the bar of the grades has scrolled away
   // (not needed beside the panel).
   const [notesBar, setNotesBar] = useState<HTMLDivElement | null>(null);
+  /** Where the charts go while folded: under the panel at the right, or beside the tabs of the
+   * grades without it. */
+  const [chartsSlot, setChartsSlot] = useState<HTMLDivElement | null>(null);
   const periodTop = useScrolledAwayV2(
     notesBar,
     !wide && perspective === 'notes' && state.year !== null && state.filters.classId !== null,
@@ -797,24 +811,34 @@ export function RelationalPerformancePageV2({
       data-control={wide || undefined}
     >
       {wide ? (
-        <aside className="performance-control" aria-label="Controles de Desempenho">
-          <header className="performance-control__head">
-            {title}
-            <GradebookYearContextBanner />
-          </header>
-          <PeriodTabsV2
-            period={state.filters.period}
-            onChange={(period) => selectInPlace({ period })}
-          />
-          <div ref={setClassSlot} className="performance-control__classes" />
-          <div ref={setPerspectiveSlot} className="performance-control__perspectives" />
+        <div className="performance-control-column">
+          <aside className="performance-control" aria-label="Controles de Desempenho">
+            <header className="performance-control__head">
+              {title}
+              <GradebookYearContextBanner />
+            </header>
+            <PeriodTabsV2
+              period={state.filters.period}
+              onChange={(period) => selectInPlace({ period })}
+            />
+            {/* Regular or recovery under the period, the two choices that change every grade. */}
+            {notesShown ? <div className="performance-control__mode">{modeTabs}</div> : null}
+            <div ref={setClassSlot} className="performance-control__classes" />
+            <div ref={setPerspectiveSlot} className="performance-control__perspectives" />
+            {notesShown ? (
+              <div className="performance-control__notes">
+                <div ref={setLensSlot} className="performance-control__lenses" />
+              </div>
+            ) : null}
+          </aside>
+          {/* Folded, the two charts stand under the panel; open, over the grades. */}
           {notesShown ? (
-            <div className="performance-control__notes">
-              <div ref={setLensSlot} className="performance-control__lenses" />
-              {modeTabs}
-            </div>
+            <div
+              ref={setChartsSlot}
+              className="performance-folded-charts performance-control__charts"
+            />
           ) : null}
-        </aside>
+        </div>
       ) : (
         <header className="performance-head">
           {title}
@@ -858,7 +882,11 @@ export function RelationalPerformancePageV2({
             <Tabs.ListContainer className={wide ? undefined : 'performance-perspectives'}>
               <Tabs.List aria-label="Perspectivas de Desempenho">
                 {PERFORMANCE_PERSPECTIVES_V6.map((item) => (
-                  <Tabs.Tab id={item.id} key={item.id}>
+                  <Tabs.Tab
+                    id={item.id}
+                    key={item.id}
+                    className={item.id === 'notes' ? 'performance-main-tab' : undefined}
+                  >
                     {item.label}
                     <Tabs.Indicator />
                   </Tabs.Tab>
@@ -894,6 +922,12 @@ export function RelationalPerformancePageV2({
                       another set of tabs join its list. */}
                   <div ref={notesBlock} className="performance-notes">
                     {wide ? null : modeTabs}
+                    {wide ? null : (
+                      <div
+                        ref={setChartsSlot}
+                        className="performance-folded-charts performance-notes__charts"
+                      />
+                    )}
                     <Tabs
                       selectedKey={state.filters.lens}
                       className="performance-lens-tabs"
@@ -910,7 +944,13 @@ export function RelationalPerformancePageV2({
                           <Tabs.ListContainer className="h-10 max-w-full self-start">
                             <Tabs.List aria-label="Lentes de Desempenho">
                               {PERFORMANCE_LENSES_V3.map((lens) => (
-                                <Tabs.Tab key={lens} id={lens} className="min-w-28">
+                                <Tabs.Tab
+                                  key={lens}
+                                  id={lens}
+                                  className={
+                                    lens === 'result' ? 'min-w-28 performance-main-tab' : 'min-w-28'
+                                  }
+                                >
                                   {lensLabel[lens]}
                                   <Tabs.Indicator />
                                 </Tabs.Tab>
@@ -936,7 +976,7 @@ export function RelationalPerformancePageV2({
                           key={lens}
                           id={lens}
                           className="performance-lens-panel grid min-w-0 gap-3"
-                          data-held={state.held || undefined}
+                          data-reading={state.held || undefined}
                         >
                           {state.filters.lens === lens ? (
                             <>
@@ -972,6 +1012,7 @@ export function RelationalPerformancePageV2({
                                   open={open}
                                   statuses={state.filters.statuses}
                                   focusOffer={focusOffer}
+                                  foldedSlot={chartsSlot}
                                   renderResult={(ids) => (
                                     <PerformanceResultMatrixV2
                                       value={state.analysis!.matrix}

@@ -1109,46 +1109,6 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   }
 }
 
-/* With no class open, the scale weighs: its beam tips and the pans go up and down in turn, while
-   the post and the base stay put. The parts are the icon's paths: post, right pan, beam, left pan,
-   base. Only for whoever did not ask for less motion. */
-@media (prefers-reduced-motion: no-preference) {
-  .council-empty__scale path:nth-child(3) {
-    transform-box: view-box;
-    transform-origin: 12px 5px;
-    animation: council-scale-beam 2.6s ease-in-out infinite;
-  }
-
-  .council-empty__scale path:nth-child(2) {
-    animation: council-scale-pan 2.6s ease-in-out infinite;
-  }
-
-  /* Half a beat behind: while one pan goes down, the other goes up, with the beam. */
-  .council-empty__scale path:nth-child(4) {
-    animation: council-scale-pan 2.6s ease-in-out -1.3s infinite;
-  }
-}
-
-@keyframes council-scale-beam {
-  0%,
-  100% {
-    transform: rotate(-9deg);
-  }
-  50% {
-    transform: rotate(9deg);
-  }
-}
-
-@keyframes council-scale-pan {
-  0%,
-  100% {
-    transform: translateY(-1.1px);
-  }
-  50% {
-    transform: translateY(1.1px);
-  }
-}
-
 /* Another class on its way: the note under the students keeps its room, unseen. */
 .council-board__students[data-loading] > .council-board__empty {
   visibility: hidden;
@@ -1165,4 +1125,25 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 }
 .council-end__foot {
   padding: 0.5rem 0.25rem 0.1rem;
+}
+
+/* The vote's room (phone-room-v1) while no class is open: its wall and floor fill the box, the
+   picture stands at the bottom and the wall clock over it stays in sight. */
+.ph-scene.council-empty-room {
+  position: relative;
+  inset: auto;
+  height: clamp(20rem, 100dvh - 16rem, 42rem);
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+.council-empty-room .ph-room {
+  inset: auto 0 0;
+  height: calc(100% * 440 / 530);
+}
+
+.council-main .council-start {
+  width: min(100%, 18rem);
+  margin-inline: auto;
 }

@@ -15,13 +15,7 @@ import {
   relationalCouncilInformedV3,
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
-import {
-  photoAdminSubjectV1,
-  type PhotoAdminSubjectV1,
-} from '../../../../shared/student-photos/admin-http-v1';
-import { photoImageUrlV1 } from '../../../../shared/student-photos/catalog-v1';
-import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
-import { usePhotoMemoryV1 } from '../../student-photos/photo-memory-v1';
+import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
 import { CARD_PILE_SETTLE_MS_V1, cardPileStillV1 } from '../shared/card-pile-v1';
 import { readStudentDetailV1 } from './live/council-live-client-v1';
 import {
@@ -477,7 +471,7 @@ function ComponentDetailV3({
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal.Container size="lg" placement="center" scroll="inside">
         <Modal.Dialog>
-          <Modal.CloseTrigger aria-label="Fechar" className="council-modal__close" />
+          <Modal.CloseTrigger aria-label="Fechar" className="modal-close-large" />
           <Modal.Header className="pr-12">
             <Modal.Heading>{component.subject}</Modal.Heading>
             <p className="m-0 text-sm text-muted">
@@ -512,31 +506,6 @@ function ComponentDetailV3({
               ) : null,
             )}
           </Modal.Body>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
-  );
-}
-
-/** The student's photo, big: the 3×4 portrait when there is one, the avatar until it arrives. */
-function PhotoZoomV3({
-  subject,
-  avatar,
-  name,
-  onClose,
-}: {
-  readonly subject: PhotoAdminSubjectV1;
-  readonly avatar: string;
-  readonly name: string;
-  readonly onClose: () => void;
-}) {
-  const portrait = usePhotoMemoryV1(photoImageUrlV1(subject, 'portrait'), true);
-  return (
-    <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
-      <Modal.Container size="lg" placement="center">
-        <Modal.Dialog aria-label={`Foto de ${name}`} className="council-photo">
-          <Modal.CloseTrigger aria-label="Fechar" className="council-modal__close" />
-          <img className="council-photo__image" src={portrait ?? avatar} alt={name} />
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
@@ -585,43 +554,21 @@ function StudentCardV3({
 }>) {
   const { situation, tone, reason } = situationV3(student);
   const Mark = SEAL_MARK_V3[tone];
-  const subject: PhotoAdminSubjectV1 = {
-    source: 'gradebook',
-    academicYear: year,
-    studentIds: [student.id],
-  };
-  const photoSubject = photoAdminSubjectV1.safeParse(subject);
-  // The avatar the card shows, from the same memory: with one, the photo opens bigger.
-  const avatar = usePhotoMemoryV1(
-    photoSubject.success ? photoImageUrlV1(photoSubject.data, 'avatar') : undefined,
-    true,
-    photoSubject.success ? photoSubject.data : undefined,
-  );
-  const [zoom, setZoom] = useState(false);
   const [opened, setOpened] = useState<OpenedV3 | null>(null);
   const detail = useStudentDetailV3(year, classId, student, opened !== null);
   const component = student.components.find((each) => each.offerId === opened?.offerId);
   return (
     <>
       <header className="council-card__header">
-        <span className="council-card__photo-frame">
-          <LinkedStudentPhotoAvatarV1
-            decorative
-            size="lg"
-            loading="eager"
-            className="pa-student-avatar council-card__photo"
-            fallbackTone={student.id % 6}
-            subject={subject}
-          />
-          {avatar ? (
-            <button
-              type="button"
-              className="council-card__photo-open"
-              aria-label={`Ampliar a foto de ${student.name}`}
-              onClick={() => setZoom(true)}
-            />
-          ) : null}
-        </span>
+        <ZoomableStudentPhotoV1
+          name={student.name}
+          decorative
+          size="lg"
+          loading="eager"
+          className="pa-student-avatar council-card__photo"
+          fallbackTone={student.id % 6}
+          subject={{ source: 'gradebook', academicYear: year, studentIds: [student.id] }}
+        />
         <div className="council-card__name">
           <h3 className="break-words text-base font-bold tracking-tight sm:text-lg">
             {student.name}
@@ -638,14 +585,6 @@ function StudentCardV3({
         </p>
       </header>
       <StudentReportV3 student={student} onOpen={setOpened} />
-      {zoom && avatar && photoSubject.success ? (
-        <PhotoZoomV3
-          subject={photoSubject.data}
-          avatar={avatar}
-          name={student.name}
-          onClose={() => setZoom(false)}
-        />
-      ) : null}
       {component ? (
         <ComponentDetailV3
           student={student}

@@ -101,6 +101,9 @@ export interface SimplifiedComponentRecoveryOutcomeV1 {
     Record<SimplifiedAcademicTermV1, SimplifiedRecoveryTermOutcomeV1>
   >;
   readonly postRecoveryTotalMilli: number | null;
+  /** While some recovery is still to come and one has its grade: the total as it stands, the terms
+   * that stand and the recoveries entered added up. Null otherwise. */
+  readonly provisionalTotalMilli: number | null;
   readonly classification: SimplifiedComponentClassificationV1;
 }
 
@@ -334,6 +337,10 @@ export function resolveSimplifiedComponentRecoveryV1(
   const postRecoveryTotal = replacements.every((value): value is number => value !== null)
     ? replacements.reduce((total, value) => total + value, 0)
     : null;
+  const provisionalTotal =
+    postRecoveryTotal === null && applied.some((term) => typeof term.source === 'number')
+      ? replacements.reduce<number>((total, value) => total + (value ?? 0), 0)
+      : null;
 
   const classification = componentClassificationV1({
     failsRegiment,
@@ -349,6 +356,7 @@ export function resolveSimplifiedComponentRecoveryV1(
     recoveryRequired,
     recoveryTerms,
     postRecoveryTotalMilli: postRecoveryTotal,
+    provisionalTotalMilli: provisionalTotal,
     classification,
   };
 }

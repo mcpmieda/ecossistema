@@ -118,6 +118,8 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
             period: request.period,
             mode: request.mode,
             statuses: request.statuses,
+            ...(request.provisional ? { provisional: request.provisional } : {}),
+            ...(request.previousCouncil ? { previousCouncil: request.previousCouncil } : {}),
           },
           {
             ...(request.offerId === null ? {} : { descriptionOfferId: request.offerId }),

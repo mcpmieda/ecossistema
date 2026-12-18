@@ -32,7 +32,8 @@ export const reconciliationHrefV1 = notesAreaHref('reconciliation');
 /** The Auditoria, linked from each imported file's problems. */
 export const auditHrefV1 = notesAreaHref('audit');
 
-/** In the order of the tabs: Desempenho first and Auditoria beside Configurações. */
+/** In the order of the tabs: Desempenho first, Cadastros (who the previous Conselho approved)
+ * before the Conselho, and Auditoria beside Configurações. */
 export const notesSections: NotesSection[] = [
   {
     id: defaultNotesSectionId,
@@ -51,6 +52,12 @@ export const notesSections: NotesSection[] = [
     label: 'Boletim e ficha',
     description: 'Conferir e imprimir a ficha individual dos alunos.',
     href: notesAreaHref('records'),
+  },
+  {
+    id: 'registrations',
+    label: 'Cadastros',
+    description: 'Cadastrar quem foi aprovado no Conselho do ano anterior.',
+    href: notesAreaHref('registrations'),
   },
   {
     id: 'council',
@@ -75,12 +82,6 @@ export const notesSections: NotesSection[] = [
     label: 'Conciliação',
     description: 'Conferir pendências e conciliar alunos.',
     href: reconciliationHrefV1,
-  },
-  {
-    id: 'registrations',
-    label: 'Cadastros',
-    description: 'Cadastrar quem foi aprovado no Conselho do ano anterior.',
-    href: notesAreaHref('registrations'),
   },
   {
     id: 'settings',

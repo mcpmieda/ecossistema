@@ -87,6 +87,21 @@ const SEED = `
     WHERE (v.numero=20 AND o.disciplina_id IN (1,2,3)) OR (v.numero=18 AND o.disciplina_id=1);
   UPDATE gradebook.aluno a SET conselho_anterior=true,conselho_anterior_por='${ACTOR}'
     FROM gradebook.vinculo v WHERE v.aluno_id=a.id AND v.numero=18;
+  -- And one whose recoveries have started to come: 17 recovered Português's 1º trimestre, kept the
+  -- 2º above the minimum and still waits for the 3º's recovery.
+  UPDATE gradebook.nota n SET valor=CASE WHEN i.trimestre=1 THEN 0 ELSE i.maximo END
+    FROM gradebook.instrumento i JOIN gradebook.oferta o ON o.id=i.oferta_id
+    JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
+      AND v.numero=17 AND o.disciplina_id=1 AND i.trimestre<3;
+  INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec_nc_mask)
+    SELECT o.id,v.aluno_id,20000,0
+    FROM gradebook.oferta o JOIN gradebook.vinculo v ON v.turma_id=o.turma_id
+    WHERE v.numero=17 AND o.disciplina_id=1;
+  -- And a component whose class has not started the 3º trimestre yet: 6D's Inglês.
+  DELETE FROM gradebook.nota n USING gradebook.instrumento i, gradebook.oferta o, gradebook.turma t
+    WHERE n.instrumento_id=i.id AND i.oferta_id=o.id AND o.turma_id=t.id
+      AND t.codigo='6D' AND o.disciplina_id=11 AND i.trimestre=3;
 `;
 
 type Row = Record<string, unknown>;
@@ -106,6 +121,7 @@ const ROUTES = [
   ['council-routes-v1', 'handleCouncilWorkspaceRequestV1'],
   ['student-records-routes-v1', 'handleStudentRecordsRequestV1'],
   ['student-records-routes-v1', 'handleReportCardQrRequestV1'],
+  ['student-records-routes-v1', 'handleReportCardSealsRequestV1'],
   ['student-records-routes-v1', 'handleReportCardNoticeRequestV1'],
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
 ] as const;
@@ -281,8 +297,14 @@ async function createBackend(server: ViteDevServer) {
     GROUP_PROFESSOR_ID: '',
     GRADEBOOK_STORAGE_PROVIDER: 'postgres',
     GRADEBOOK_DATABASE: database,
-    // The Portal's report card QR, invented: a well-formed login that opens nothing.
+    // The Portal's report card QR, invented: a well-formed login that opens nothing; and the
+    // selos brilhantes, invented from the student's id (none for some).
     PORTAL_SERVICE: {
+      reportCardSeals: async (_context: unknown, input: { studentIds: number[] }) => ({
+        contractVersion: 1,
+        state: 'ready',
+        seals: input.studentIds.map((studentId) => ({ studentId, seals: (studentId * 7) % 13 })),
+      }),
       reportCardQrs: async (_context: unknown, input: { studentIds: number[] }) => ({
         contractVersion: 1,
         state: 'ready',

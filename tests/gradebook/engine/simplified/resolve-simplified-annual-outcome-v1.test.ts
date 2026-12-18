@@ -25,6 +25,7 @@ function component(
       classification === 'failed-repeat'
         ? null
         : 0,
+    provisionalTotalMilli: null,
     classification,
   };
 }
