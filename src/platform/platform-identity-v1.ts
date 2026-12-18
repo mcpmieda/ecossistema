@@ -32,8 +32,8 @@ const isCurrent = (identity: PlatformIdentityV1 | null) =>
 /** The last identity the server confirmed in this tab, so a reload opens the Centro at once and
  * asks /api/me behind it. Kept in the tab only, like its views: a new tab, or the next person at a
  * shared computer, waits for the server. Only what the screen shows and opens with (name, roles,
- * capabilities, the end of the session): the server still authorizes every reading, and a refused
- * session, an anonymous answer or a sign-out erases it. */
+ * capabilities, the end of the session): the server still authorizes every reading, and whatever
+ * takes the identity off the screen (a refused session, an anonymous answer, a sign-out) erases it. */
 const KEPT_KEY_V1 = 'platform-identity-v1';
 function keptIdentityV1(): PlatformIdentityV1 | null {
   try {
@@ -126,7 +126,7 @@ export function usePlatformIdentityV1() {
       } catch (error) {
         if (controller.signal.aborted || !mounted.current || current !== generation.current) return;
         if (error === FORBIDDEN || !isCurrent(known.current)) {
-          if (error === FORBIDDEN) forgetIdentityV1();
+          forgetIdentityV1();
           known.current = null;
           setIdentity(null);
           setAccessError(true);
