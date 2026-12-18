@@ -47,8 +47,10 @@ export function ClassTabsV1({
       </Tabs.List>
     </Tabs.ListContainer>
   );
+  // Until its place exists the list stays hidden here: tabs need their list before their panels.
   let placed: ReactNode = list;
-  if (listTarget !== undefined) placed = listTarget ? createPortal(list, listTarget) : null;
+  if (listTarget) placed = createPortal(list, listTarget);
+  else if (listTarget === null) placed = <div hidden>{list}</div>;
   return (
     <Tabs
       className="school-class-tabs"

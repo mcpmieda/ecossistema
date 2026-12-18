@@ -274,10 +274,12 @@ function useControlPanelV2(section: HTMLElement | null): boolean {
   return wide;
 }
 
-/** What goes in the control panel: there once it is on the page, where it always was without it. */
+/** What goes in the control panel: there once it is on the page, where it always was without it.
+ * Until the panel's place exists (the render that brings the panel) it stays hidden where it is:
+ * tabs need their list before their panels. */
 function placedV2(node: ReactNode, wide: boolean, slot: Element | null): ReactNode {
   if (!wide) return node;
-  return slot ? createPortal(node, slot) : null;
+  return slot ? createPortal(node, slot) : <div hidden>{node}</div>;
 }
 
 function PerformanceSelect({
