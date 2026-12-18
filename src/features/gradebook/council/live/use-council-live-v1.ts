@@ -39,9 +39,11 @@ export function useCouncilLiveV1() {
   const codeRef = useRef(code);
   codeRef.current = code;
 
+  // A room gone takes this screen's lead with it: the next meeting, opened on another, is followed.
   const forget = useCallback(() => {
     setRoom(null);
     setShowingCode(false);
+    setLeads(false);
   }, []);
   // A view older than the one on screen (an answer a later broadcast overtook) is dropped.
   const show = useCallback(

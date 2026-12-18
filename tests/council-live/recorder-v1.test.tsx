@@ -326,6 +326,22 @@ describe('what is cleared', () => {
     expect(onVote).toHaveBeenCalledTimes(1);
   });
 
+  it('takes each clearing another screen makes, even one right after another', async () => {
+    const workspace = workspaceOf('open');
+    const hook = mount({ live: liveOf(roomOf(3)), workspace });
+    await wait(10);
+    const cleared = (revision: number, n: number, studentId: number) =>
+      liveOf({ ...roomOf(revision), cleared: { n, classId: 3, studentId } });
+    hook.rerender({ live: cleared(4, 1, 7), workspace });
+    await wait(1_000);
+    hook.rerender({ live: cleared(5, 2, 8), workspace });
+    await wait(5_000);
+    expect(onCleared.mock.calls).toEqual([
+      [3, false],
+      [3, false],
+    ]);
+  });
+
   it('says whether it was a class or one of its students, and nothing of a room just found', async () => {
     const workspace = workspaceOf('open');
     // Cleared before this screen saw the room: nothing kept is of before.
@@ -360,12 +376,13 @@ describe('what is cleared', () => {
     const clearing = async (
       find: () => Promise<CouncilLiveRoomV1 | null | undefined>,
       classId?: number,
+      classIds?: number[],
     ) => {
       const live = { room: null, send, find, leads: true } as unknown as CouncilLiveV1;
       const hook = mount({ live, workspace: null });
       let done: boolean | undefined;
       await act(async () => {
-        done = await hook.result.current.clear({ year: 2025, classId });
+        done = await hook.result.current.clear({ year: 2025, classId, classIds });
       });
       return done;
     };
@@ -373,10 +390,15 @@ describe('what is cleared', () => {
     expect(send).toHaveBeenLastCalledWith({ operation: 'clear-all' });
     expect(await clearing(async () => undefined)).toBe(false);
     expect(await clearing(async () => null)).toBe(true);
-    // A meeting of another year keeps its votes.
+    // A meeting of another year keeps its votes: only the cleared year's classes go, one by one.
     const other = { ...roomOf(4), card: { ...roomOf(4).card!, year: 2026 } };
     expect(await clearing(async () => other)).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
+    expect(await clearing(async () => other, undefined, [3, 5])).toBe(true);
+    expect(send.mock.calls.slice(1).map(([command]) => command)).toEqual([
+      { operation: 'clear', classId: 3 },
+      { operation: 'clear', classId: 5 },
+    ]);
     // A class is of one year: its votes go whatever the meeting shows now.
     expect(await clearing(async () => other, 3)).toBe(true);
     expect(send).toHaveBeenLastCalledWith({ operation: 'clear', classId: 3, studentId: undefined });
@@ -437,20 +459,20 @@ describe('the student on screen', () => {
     votes: { approve: 3, reject: 1 },
     components: [],
   } as unknown as RelationalCouncilStudentV3;
-  type StudentProps = Props & { votes: { approve: number; reject: number } };
+  type StudentProps = Props & { votes: { approve: number; reject: number }; situation?: string };
   const show = (send: ReturnType<typeof vi.fn<SendV1>>) =>
     send.mock.calls
       .map(([command]) => command as { operation: string; counted?: unknown })
       .filter((command) => command.operation === 'show');
   function mountStudent(props: StudentProps) {
     return renderHook(
-      ({ live, workspace, votes }: StudentProps) =>
+      ({ live, workspace, votes, situation = 'Aprovado pelo Conselho' }: StudentProps) =>
         useLiveCouncilBridgeV1({
           live,
           workspace,
           student,
           queue: [student],
-          situation: 'Aprovado pelo Conselho',
+          situation,
           votable: true,
           votes,
           onVote,
@@ -488,6 +510,22 @@ describe('the student on screen', () => {
     hook.rerender({ live: liveOf({ ...roomOf(4), card: null }, send), ...props });
     await wait(10);
     expect(show(send)).toHaveLength(sent + 1);
+  });
+
+  it('does not take the phones back for a change of its student while another screen shows its own', async () => {
+    const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
+    const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };
+    const hook = mountStudent({ live: liveOf(onCard(roomOf(1), 9), send), ...props });
+    await wait(10);
+    const sent = show(send).length;
+    // Another screen shows its own student, then a mark of this one arrives (its situation changes).
+    hook.rerender({
+      live: liveOf(onCard(roomOf(3), 7), send),
+      ...props,
+      situation: 'Em recuperação',
+    });
+    await wait(10_000);
+    expect(show(send)).toHaveLength(sent);
   });
 
   it('sends nothing while the screen only follows the room, and its student once it leads', async () => {
