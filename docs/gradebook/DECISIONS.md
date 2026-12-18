@@ -2325,3 +2325,44 @@ não se sabem. Página aberta antes da publicação não pede e continua como es
 
 **Limite:** a contagem dos selos depende do Portal publicado com a capacidade nova; antes disso o
 boletim não mostra o número. Sem migration.
+
+## BN-DEC-110 - Conselho: sala aberta no clique, faixa de início e frequência antecipada; Desempenho aponta a recuperação
+
+**Data:** 18/12/2026. **Origem:** pedidos do responsável na sessão de 18/12/2026, conferidos no
+preview (notebook de 15", tela grande e celular); o tempo de abrir a sala foi medido em produção, só
+com leitura.
+
+**Decisão.**
+- **Iniciar votação:** a tela do QR abre no próprio clique, com o lugar do QR reservado até a sala
+  responder (antes ficava cerca de 1,25 s na tela anterior). **Cancelar** na sala de espera volta à
+  primeira tela, com as turmas escondidas e o olho desligado.
+- **Faixa de início:** na tela sem turma, "Iniciar votação" e o olho ficam numa faixa dourada (a luz
+  das luminárias e a maçaneta), escrita em azul-marinho, pendurada nos fios das luminárias no alto da
+  parede e balançando de leve; o relógio desce para baixo dela só nessa tela (os celulares e a tela
+  do QR mantêm o desenho). A sala ocupa a página até o rodapé.
+- **Sala real:** com a votação aberta e nenhuma turma escolhida, a sala mostra quem entrou, cada um
+  com o primeiro nome.
+- **Frequência no celular:** a Ficha (número, frequência e ocorrências) de todas as turmas é lida
+  desde a abertura da sala, uma turma por vez, na fila das fichas do Centro. As avaliações por
+  trimestre continuam lidas só da turma em tela: o responsável preferiu não antecipá-las.
+- **Abertura da sala:** conferir e criar a sala viram um pedido só, e o código da próxima reunião é
+  escolhido e acessado antes. O primeiro acesso a um nome novo de Durable Object custava cerca de
+  0,5 s (medido em produção). Estimativa: de cerca de 1,1 s para cerca de 0,4 s, a medir depois de
+  publicado.
+- **Som do voto:** mais 30% (+2,4 dB, -9,3 LUFS), com limitador e pico em -1 dBFS; o volume está no
+  arquivo, e o celular toca sem ganho.
+- **Notas coloridas:** no detalhe da disciplina (Centro e celular), cada nota de avaliação tem a cor
+  da barra: vermelho abaixo do mínimo, verde escuro acima (o verde da barra, como texto, tem contraste
+  de 2,2:1).
+- **Desempenho:** no modo Recuperação, clicar numa nota de recuperação da matriz abre a disciplina
+  rolada até a Recuperação, com a linha contornando a tabela dela.
+- O aviso de dados desatualizados do Conselho saiu da grade da página: antes ele criava 14 px de
+  rolagem.
+
+**Substitui:** da BN-DEC-109, o lugar de "Iniciar votação" sob a sala desenhada; da BN-DEC-105, o
+volume do som do voto (agora 30% acima dele).
+
+**Contratos alterados (BN-DEC-051):** nenhum compartilhado. Interno ao objeto da sala: `create`
+devolve também a sala viva do mesmo dono (o Centro de antes continua funcionando durante a
+publicação, que leva o Worker do Portal antes do Centro); novos `next` e `warm` no objeto. Sem
+migration.
