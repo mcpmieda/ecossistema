@@ -19,5 +19,3 @@ export const reportCardQrResultV1 = z
     cards: z.array(z.object({ studentId: z.number().int().positive(), qr: qrUrlV1 }).strict()),
   })
   .strict();
-
-export type ReportCardQrResultV1 = z.infer<typeof reportCardQrResultV1>;

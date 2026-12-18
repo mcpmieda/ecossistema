@@ -490,6 +490,23 @@ describe('student portal grade workspace', () => {
     expect(document.querySelector('.pa-approval-scene')).toBeNull();
     unmount3();
 
+    // The same subject, with the student approved by the Council: the Council's decision, so the
+    // page never says "Não aprovado" under "Aprovado pelo Conselho".
+    data.profile.annualSituation = 'approved-by-council';
+    data.profile.result = 'approved';
+    const { unmount: unmount4 } = render(<StudentPortalWorkspaceV1 data={data} />);
+    const lost = screen.getByRole('option', { name: new RegExp(first!.label, 'u') });
+    expect(within(lost).getByText('Aprovado pelo Conselho')).toBeTruthy();
+    expect(screen.queryByText('Não aprovado')).toBeNull();
+    unmount4();
+    // Its recovery still without a grade: the Council did not wait for it either.
+    first!.annualSituation = 'recovery-pending';
+    const { unmount: unmount5 } = render(<StudentPortalWorkspaceV1 data={data} />);
+    const pending = screen.getByRole('option', { name: new RegExp(first!.label, 'u') });
+    expect(within(pending).getByText('Aprovado pelo Conselho')).toBeTruthy();
+    expect(screen.queryByText('Em recuperação final')).toBeNull();
+    unmount5();
+
     data.profile.result = 'approved';
     delete first!.annualSituation;
     // Each way of being approved has its own line, and its own summit: one flag, or the Council's
@@ -605,6 +622,7 @@ describe('Nota final of a discipline', () => {
     expect(screen.getByRole('heading', { name: 'Aprovado' })).toBeTruthy();
     for (const stop of ['1º trimestre', '2º trimestre', '3º trimestre', 'Somando o ano'])
       expect(screen.getByRole('heading', { name: stop })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Recuperação final' })).toBeNull();
     // Each trimester against the one before, in shares of its points (the 3º is worth 40).
     expect(screen.getByText('Subiu de 74% para 83%')).toBeTruthy();
     expect(screen.getByText('Caiu de 83% para 75%')).toBeTruthy();
@@ -667,6 +685,133 @@ describe('Nota final of a discipline', () => {
     expect(beside!.hasAttribute('aria-hidden')).toBe(false);
     expect(live!.dataset.place).toBe('prev');
     expect(live!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('a tap on the bar changes the discipline at once and then slides it in beside the one left', async () => {
+    // A browser that animates: the disciplines' slide ends only when told to.
+    const slides: (() => void)[] = [];
+    function animate(this: Element) {
+      let done = () => undefined as void;
+      const finished = new Promise<void>((resolve) => {
+        done = resolve;
+      });
+      if (this.classList.contains('pa-swipe-track')) slides.push(done);
+      return { finished, cancel: () => undefined, finish: () => done() };
+    }
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+    onTestFinished(() => {
+      delete (Element.prototype as { animate?: unknown }).animate;
+    });
+    const data = gradesFixtureV1(true);
+    const [first, second] = [...data.subjects].sort((a, b) => a.order - b.order);
+    for (const subject of [first!, second!]) {
+      subject.periods = subject.periods.filter((period) => period.period === 'T1');
+      subject.periods.push(
+        { period: 'T2', final: score(25, 30, true) },
+        { period: 'T3', final: score(30, 40, true) },
+      );
+      subject.annualTotal = score(77.499, 100, true);
+      subject.annualSituation = 'approved-direct';
+    }
+    data.profile.annualSituation = 'approved-direct';
+    data.profile.result = 'approved';
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    await user.click(screen.getByRole('option', { name: new RegExp(first!.label, 'u') }));
+    const pages = () => [...document.querySelectorAll<HTMLElement>('.pa-year-page')];
+    await waitFor(() =>
+      expect(pages().map((page) => page.dataset.place)).toEqual(['live', 'next']),
+    );
+    const [left, chosen] = pages();
+
+    const bar = screen.getByRole('tablist', { name: 'Trocar disciplina' });
+    await user.click(within(bar).getByRole('tab', { name: new RegExp(second!.label, 'u') }));
+    // Before the slide ends: the bar, the title and the page are already the one chosen, and the
+    // one left waits beside it.
+    expect(slides).toHaveLength(1);
+    expect(
+      within(bar)
+        .getByRole('tab', { name: new RegExp(second!.label, 'u') })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByRole('heading', { name: second!.label })).toBeTruthy();
+    expect([chosen!.dataset.place, left!.dataset.place]).toEqual(['live', 'prev']);
+
+    await act(async () => slides[0]!());
+    expect([chosen!.dataset.place, left!.dataset.place]).toEqual(['live', 'prev']);
+  });
+
+  it('opens the year of a subject an N/C left without a total, with its recovery', async () => {
+    const data = gradesFixtureV1(true);
+    const first = data.subjects.find((subject) => subject.order === 1)!;
+    first.periods = [
+      { period: 'T1', final: score(12, 30, false) },
+      { period: 'T2', final: score(25, 30, true) },
+      { period: 'T3', final: score(18, 40, false) },
+      { period: 'REC1', final: { kind: 'nc' } },
+      { period: 'REC3', final: score(28, 40, true) },
+    ];
+    delete first.annualTotal;
+    first.annualSituation = 'failed-no-show';
+    data.profile.annualSituation = 'failed-no-show';
+    data.profile.result = 'failed';
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    await user.click(screen.getByRole('option', { name: new RegExp(first.label, 'u') }));
+
+    expect(screen.getByRole('heading', { name: 'Não aprovado' })).toBeTruthy();
+    expect(screen.getByText('Não compareceu à prova de recuperação.')).toBeTruthy();
+    const stop = screen.getByRole('article', { name: 'Recuperação final' });
+    expect(within(stop).getByText('Não compareceu')).toBeTruthy();
+  });
+
+  it('shows each recovery the student sat on the Nota final row and beside the trimester mark it replaces', async () => {
+    const data = gradesFixtureV1(true);
+    const first = data.subjects.find((subject) => subject.order === 1)!;
+    first.periods = [
+      { period: 'T1', final: score(12, 30, false) },
+      { period: 'T2', final: score(25, 30, true) },
+      { period: 'T3', final: score(18, 40, false) },
+      { period: 'REC1', final: score(21, 30, true) },
+      { period: 'REC3', final: { kind: 'nc' } },
+    ];
+    first.annualTotal = score(64, 100, false);
+    first.annualSituation = 'failed-no-show';
+    data.profile.annualSituation = 'failed-no-show';
+    data.profile.result = 'failed';
+    render(<StudentPortalWorkspaceV1 data={data} />);
+    const user = userEvent.setup();
+    const row = () => screen.getByRole('option', { name: new RegExp(first.label, 'u') });
+    expect(row().querySelector('.pa-list-rec')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: /Nota final/u }));
+    expect([...row().querySelectorAll('.pa-list-rec')].map((chip) => chip.textContent)).toEqual([
+      'Recuperação do 1º trimestre: 21,0',
+      'Recuperação do 3º trimestre: N/C',
+    ]);
+    await user.click(row());
+
+    const stop = screen.getByRole('article', { name: 'Recuperação final' });
+    const rows = within(stop).getAllByRole('listitem');
+    expect(rows.map((row) => [row.textContent, row.dataset.band])).toEqual([
+      ['Prova de recuperação do 1º trimestrenota do trimestre: 12,021,0de 30 pontos70%', 'good'],
+      ['Prova de recuperação do 3º trimestrenota do trimestre: 18,0Não compareceu', 'below'],
+    ]);
+    expect(within(stop).getByText('Não compareceu à prova')).toBeTruthy();
+    // The year's sum: each trimester with the mark that counted, the recovery's grade where it has
+    // one; the N/C leaves the trimester's own mark.
+    const sum = screen.getByRole('article', { name: /Somando o ano/u });
+    expect(
+      [...sum.querySelectorAll('.pa-year-sum-legend li')].map((item) => item.textContent),
+    ).toEqual(['1º tri (recuperação)', '2º tri', '3º tri']);
+    expect([...sum.querySelectorAll('.pa-year-sum-part')].map((part) => part.textContent)).toEqual([
+      '21,0',
+      '25,0',
+      '18,0',
+    ]);
+    // The best trimester is not told beside a sum that counts other marks.
+    expect(within(sum).queryByText(/^Melhor:/u)).toBeNull();
   });
 
   it('opens nothing from the Nota final while the student is in recovery', async () => {

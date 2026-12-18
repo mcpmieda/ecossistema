@@ -2,7 +2,6 @@ import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
-import { Chip } from '@heroui/react/chip';
 import { GraduationCap, LogOut, Star } from 'lucide-react';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import type { PortalLoadStateV1 } from '../shared/latest-request-v1';
@@ -47,15 +46,6 @@ const IncidentsPageV3 = lazy(() =>
 const defaultFrequencyClient = createStudentFrequencyClientV2();
 const defaultScheduleClient = createStudentScheduleClientV1();
 const defaultIncidentsClient = createStudentIncidentsClientV1();
-
-/** The year's result beside the seals; "Em curso" and an ASSISTIDO student (not-applicable) show none. */
-const OUTCOME_CHIPS_V1: Partial<
-  Record<SelfResponseV1['profile']['result'], { label: string; color: 'success' | 'danger' }>
-> = {
-  approved: { label: 'Aprovado', color: 'success' },
-  failed: { label: 'Reprovado', color: 'danger' },
-  'failed-attendance': { label: 'Reprovado por falta', color: 'danger' },
-};
 
 export interface StudentShellPropsV1 {
   children: ReactNode;
@@ -208,7 +198,6 @@ export function StudentProfileV1({
   const heading = useId();
   const [failedSrc, setFailedSrc] = useState<string>();
   const photo = portraitSrc && portraitSrc !== failedSrc ? portraitSrc : undefined;
-  const status = OUTCOME_CHIPS_V1[profile.result];
 
   return (
     <header
@@ -267,13 +256,9 @@ export function StudentProfileV1({
               </p>
             </div>
 
+            {/* The year's result is told by the Boletim's result card, not here (owner, 18/12/2026). */}
             <div className="pa-profile-meta">
               <SealCountV1 count={seals} />
-              {status ? (
-                <Chip size="sm" variant="soft" color={status.color}>
-                  {status.label}
-                </Chip>
-              ) : null}
             </div>
           </div>
 

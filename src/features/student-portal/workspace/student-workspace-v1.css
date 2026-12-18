@@ -649,8 +649,14 @@
   gap: 0.25rem 0.5rem;
 }
 
-.pa-list-outcome {
+.pa-list-outcome,
+.pa-list-rec {
   font-size: 0.66rem;
+}
+/* The recovery chips: the trimester, then its recovery's mark. */
+.pa-list-rec {
+  gap: 0.2rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .pa-tab-motion {
@@ -2551,8 +2557,13 @@
 .pa-subject-bar .tabs__list-container__scroll-prev {
   display: none;
 }
+/* The highlight passes under the other disciplines' names on its way to the one chosen. */
 .pa-subject-bar [role='tab'] {
+  z-index: 1;
   padding-inline: 0.6rem;
+}
+.pa-subject-bar [role='tab'][aria-selected='true'] {
+  z-index: 0;
 }
 /* Phone: the Boletim/Disciplina panel and the trimester panel add no
    side padding, so the cards and the list run close to the sheet's edge. */

@@ -5,8 +5,35 @@ import { isBrilliantMarkV1 } from '../../../../shared/student-portal-contracts/b
  * How a mark reads on the Portal: its band (Brilhante … Precisa melhorar) and the 60% line. Shared
  * by a discipline's trimesters and its year, so both screens read a mark the same way.
  */
-type PeriodV1 = SelfResponseV1['subjects'][number]['periods'][number];
+type SubjectV1 = SelfResponseV1['subjects'][number];
+type PeriodV1 = SubjectV1['periods'][number];
 type PartialV1 = NonNullable<PeriodV1['partials']>[number];
+
+/**
+ * A subject lost by a student the Council approved, or whose recovery the Council did not wait
+ * for: it reads as the Council's decision and not as "Não aprovado" or "Em recuperação final",
+ * which would contradict the result above it (owner, 18/12/2026). Its marks stay as the Banco
+ * sends them.
+ */
+export const approvedByCouncilV1 = (
+  subject: SubjectV1,
+  profile: Pick<SelfResponseV1['profile'], 'annualSituation'>,
+) =>
+  profile.annualSituation === 'approved-by-council' &&
+  (subject.annualSituation === 'not-approved' || subject.annualSituation === 'recovery-pending');
+
+export type RecoveryV1 = { term: 'T1' | 'T2' | 'T3'; final: PeriodV1['final'] };
+const RECOVERY_OF_V1 = { T1: 'REC1', T2: 'REC2', T3: 'REC3' } as const;
+/**
+ * The recoveries the student sat, by trimester: the server sends one only for a trimester that went
+ * to recovery, and only once the result after the recoveries is released.
+ */
+export function recoveriesOfV1(subject: SubjectV1): RecoveryV1[] {
+  return (['T1', 'T2', 'T3'] as const).flatMap((term) => {
+    const recovery = subject.periods.find((period) => period.period === RECOVERY_OF_V1[term]);
+    return recovery ? [{ term, final: recovery.final }] : [];
+  });
+}
 
 /** The minimum line of the meter: 60% (the server's meetsMinimum decides the colours). */
 export const METER_MINIMUM_PERCENT_V1 = 60;

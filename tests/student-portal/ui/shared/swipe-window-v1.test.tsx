@@ -15,22 +15,26 @@ it('draws the one on screen and, once it has settled, its two neighbours', async
   await waitFor(() => expect(places(result.current)).toEqual(['2:prev', '3:live', '4:next']));
 });
 
-it('an item called from farther away takes its side, and the neighbour it passes over waits hidden', async () => {
+it('the one a tap has just left stays beside the one chosen, and nothing new is drawn until it is let go', async () => {
   const { result, rerender } = renderHook(
-    ({ called }: { called: number | null }) => useSwipeWindowV1(ITEMS, 2, called),
-    { initialProps: { called: null as number | null } },
+    ({ active, kept }: { active: number; kept: number | null }) =>
+      useSwipeWindowV1(ITEMS, active, kept),
+    { initialProps: { active: 2, kept: null as number | null } },
   );
   await waitFor(() => expect(places(result.current)).toEqual(['1:prev', '2:live', '3:next']));
 
-  // Three tabs ahead: it stands where the next one stood, which stays drawn but out of the way.
-  rerender({ called: 5 });
-  expect(places(result.current)).toEqual(['1:prev', '2:live', '3:rest', '5:next']);
+  // Three tabs ahead: the one left stands beside it, the ones around it stay drawn out of the way.
+  rerender({ active: 5, kept: 2 });
+  expect(places(result.current)).toEqual(['1:rest', '2:prev', '3:rest', '5:live']);
+  // However long it slides, the new neighbour waits.
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(places(result.current)).toEqual(['1:rest', '2:prev', '3:rest', '5:live']);
 
-  // The neighbour itself, called: nothing changes place.
-  rerender({ called: 1 });
-  expect(places(result.current)).toEqual(['1:prev', '2:live', '3:next']);
+  // Let go: the window moves to the one on screen.
+  rerender({ active: 5, kept: null });
+  await waitFor(() => expect(places(result.current)).toEqual(['4:prev', '5:live']));
 
-  // The one already on screen, called: the same as none.
-  rerender({ called: 2 });
-  expect(places(result.current)).toEqual(['1:prev', '2:live', '3:next']);
+  // The neighbour left behind: it simply is the neighbour.
+  rerender({ active: 4, kept: 5 });
+  expect(places(result.current)).toEqual(['4:live', '5:next']);
 });

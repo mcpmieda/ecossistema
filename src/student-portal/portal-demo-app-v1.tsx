@@ -426,9 +426,9 @@ const showcasePreviewData = (thirdTerm: ThirdTermStateV1) => {
   return data;
 };
 /*
- * "Recuperação nos 3 trimestres": MATEMÁTICA falls below the minimum in the 1º, 2º and 3º
- * trimestres; the other subjects pass every trimester. All three trimesters are closed, as at the
- * end of the year.
+ * "Recuperação em todas as disciplinas": every subject ends the year below 60 points, below the
+ * minimum in one to three trimestres (MATEMÁTICA in all three). All three trimesters are closed, as
+ * at the end of the year.
  */
 const half = (value: number) => Math.round(value * 2) / 2;
 // Two assessments (10/10, or 15/15 in the 3º) and participation (10) adding up to the term mark.
@@ -447,10 +447,10 @@ const recoveryTerm = (period: 'T1' | 'T2' | 'T3', final: number) => {
 };
 const RECOVERY_CASES_V1: readonly [label: string, t1: number, t2: number, t3: number][] = [
   ['MATEMÁTICA', 12, 14.5, 18],
-  ['PORTUGUÊS', 21, 22.5, 30],
-  ['CIÊNCIAS', 24, 20, 31],
-  ['HISTÓRIA', 19, 23, 28],
-  ['GEOGRAFIA', 22, 21.5, 29.5],
+  ['PORTUGUÊS', 15, 20, 22],
+  ['CIÊNCIAS', 20, 16, 23],
+  ['HISTÓRIA', 19, 15, 25],
+  ['GEOGRAFIA', 14, 17, 26],
 ];
 let recoveryDataV1: typeof previewData | undefined;
 const recoveryPreviewData = () =>
@@ -696,8 +696,8 @@ const EXAMPLE_CLOSINGS_V1: Record<number, ClosingV1[]> = {
  * Admin simulator (preview only). The browser bundle may not import server code, so this
  * restates server/student-portal/policies/calendar-v1.ts#applyPublishedVisibilityV1 over the
  * invented data: unreleased periods are dropped, partials are removed when showPartials is off,
- * EM RECUPERAÇÃO follows the T3 release and every other situation/outcome waits for the final
- * disclosure. Keep both in sync if the rule changes.
+ * EM RECUPERAÇÃO follows the T3 release and every other situation/outcome, and the recoveries,
+ * wait for the final disclosure. Keep both in sync if the rule changes.
  */
 type PeriodIdV1 = SelfResponseV1['subjects'][number]['periods'][number]['period'];
 type AnnualSituationV1 = NonNullable<SelfResponseV1['profile']['annualSituation']>;
@@ -769,17 +769,52 @@ function geographyFailedV1(
   return recovered ? 'approved-after-recovery' : 'approved-direct';
 }
 
+type DemoPeriodV1 = SelfResponseV1['subjects'][number]['periods'][number];
+
+/** An invented recovery's grade, to match the subject's situation. */
+function demoRecoveryMarkV1(
+  maximum: number,
+  situation: SubjectSituationV1,
+  term: number,
+): DemoPeriodV1['final'] {
+  if (situation === 'failed-repeat') return { kind: 'rr' };
+  if (situation === 'recovery-pending') return { kind: 'recovery-pending' };
+  if (situation === 'failed-no-show' && term === 0) return { kind: 'nc' };
+  // Not approved: below the minimum (red); otherwise above it.
+  return score(half(maximum * (situation === 'not-approved' ? 0.5 : 0.7)), maximum);
+}
+
+/** Invented recoveries: one per trimester below the minimum of a subject that went to recovery. */
+function demoRecoveriesV1(
+  periods: readonly DemoPeriodV1[],
+  situation: SubjectSituationV1 | undefined,
+): DemoPeriodV1[] {
+  if (situation === undefined || situation === 'approved-direct') return [];
+  return TERM_PERIODS_V1.flatMap((term, index) => {
+    const final = periods.find((period) => period.period === term)?.final;
+    if (final?.kind !== 'score' || final.meetsMinimum !== false || !final.maximum) return [];
+    const period = `REC${index + 1}` as DemoPeriodV1['period'];
+    return [{ period, final: demoRecoveryMarkV1(final.maximum, situation, index) }];
+  });
+}
+
 /**
- * An invented official U: the three trimesters added up, or the 60 points of a subject the
- * recovery approved (the sample data has no recovery marks that would make it).
+ * An invented official total: the trimesters added up, each recovery's grade in its trimester's
+ * place; none after an N/C, R/R or a recovery still without a grade, as on the server.
  */
 function demoOfficialTotalV1(
-  periods: SelfResponseV1['subjects'][number]['periods'],
+  periods: readonly DemoPeriodV1[],
   situation: SubjectSituationV1 | undefined,
 ): SelfResponseV1['subjects'][number]['annualTotal'] {
-  const sum = annualTotalV1({ periods, official: undefined, situation, released: false });
-  if (sum?.kind !== 'score' || situation !== 'approved-after-recovery') return sum;
-  return { ...sum, value: Math.max(sum.value, 60) };
+  if (periods.some((item) => item.period.startsWith('REC') && item.final.kind !== 'score'))
+    return undefined;
+  const replaced = TERM_PERIODS_V1.flatMap((term, index) => {
+    const period = periods.find((item) => item.period === term);
+    const recovery = periods.find((item) => item.period === `REC${index + 1}`);
+    if (!period) return [];
+    return [recovery?.final.kind === 'score' ? { ...period, final: recovery.final } : period];
+  });
+  return annualTotalV1({ periods: replaced, official: undefined, situation, released: false });
 }
 
 /** Approved or failed once the subject's situation is decided; nothing while it is pending. */
@@ -818,11 +853,15 @@ function subjectSituationFor(
     case 'approved-after-recovery':
       return recovered ? 'approved-after-recovery' : 'approved-direct';
     case 'failed-after-recovery':
-      return recovered || key === 'historia' ? 'not-approved' : 'approved-direct';
+      // História and Geografia were lost; the other recovered subjects passed after recovery.
+      if (key === 'historia') return 'not-approved';
+      return geographyFailedV1(key, recovered, 'not-approved');
     case 'failed-no-show':
       return geographyFailedV1(key, recovered, 'failed-no-show');
     case 'failed-repeat':
-      return geographyFailedV1(key, recovered, 'failed-repeat');
+      // The regimento fails every subject that went to recovery, as in the gradebook, and
+      // Geografia always, so that a data set with no recovery still shows one.
+      return recovered || key === 'geografia' ? situation : 'approved-direct';
     default: // Council cases: one subject failed within the Council limit.
       return geographyFailedV1(key, recovered, 'not-approved');
   }
@@ -880,12 +919,19 @@ function simulateAdminV1(data: SelfResponseV1, admin: AdminSimulationV1): SelfRe
           const subjectSituation = subjectSituationFor(admin.situation, subject);
           const outcome = officialOutcomeV1(subjectSituation);
           const shownSituation = shown(subjectSituation, earlySubjectSituationV1);
-          const periods = subject.periods.filter((period) => admin.periods.includes(period.period));
+          const allPeriods = [
+            ...subject.periods,
+            ...demoRecoveriesV1(subject.periods, subjectSituation),
+          ];
+          // The recoveries show with the result after them, as on the server.
+          const periods = allPeriods.filter((period) =>
+            period.period.startsWith('REC') ? final : admin.periods.includes(period.period),
+          );
           const total =
             final || early
               ? annualTotalV1({
                   periods,
-                  official: demoOfficialTotalV1(subject.periods, subjectSituation),
+                  official: demoOfficialTotalV1(allPeriods, subjectSituation),
                   situation: shownSituation,
                   released: final,
                 })
@@ -1045,7 +1091,7 @@ function AdminSimulatorPanelV1({
           <option value="real">Como na produção (7º ANO, só T1)</option>
           <option value="example">Exemplo completo (T1–T3)</option>
           <option value="trend">Casos de tendência (2º vs 1º)</option>
-          <option value="recovery">Recuperação nos 3 trimestres (MATEMÁTICA)</option>
+          <option value="recovery">Recuperação em todas as disciplinas</option>
         </select>
         <label>{toggle('singleSubject')} Só 1 disciplina</label>
       </div>
