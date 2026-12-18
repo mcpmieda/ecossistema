@@ -500,9 +500,13 @@ function DetailPlaceholderV2({
   );
 }
 
-/** `term`: the trimester the breakdown opens on, or the whole year ('annual') at its top; without
- * one, the period in view. */
-type DetailStepV2 = { studentId: number; offerId?: number; term?: 1 | 2 | 3 | 'annual' };
+/** `term`: the trimester the breakdown opens on, the whole year ('annual') at its top, or its
+ * recovery; without one, the period in view. */
+type DetailStepV2 = {
+  studentId: number;
+  offerId?: number;
+  term?: 1 | 2 | 3 | 'annual' | 'recovery';
+};
 
 /** The line of the student whose component is open, from the class' grades read. */
 function yearRowOfV2(

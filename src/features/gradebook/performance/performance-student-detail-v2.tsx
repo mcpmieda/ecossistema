@@ -36,6 +36,8 @@ import { yearResultV2 } from './performance-result-matrix-v2';
 
 type Detail = Extract<PerformanceReadyV2, { operation: 'student-detail' | 'cell-detail' }>;
 type TermV2 = 1 | 2 | 3;
+/** Where a component's breakdown opens: a trimester, the whole year at its top, or its recovery. */
+type FocusV2 = PerformancePeriodV2 | 'recovery';
 /** `term`: the trimester the breakdown opens on, or its whole year ('annual') at its top. */
 type OpenComponentV2 = (studentId: number, offerId: number, term?: TermV2 | 'annual') => void;
 
@@ -46,17 +48,20 @@ type DetailLineV2 = {
   readonly cells: readonly ReactNode[];
 };
 /** A table of the panel, built as the list of students (`PerformanceGridV2`): native, with HeroUI's
- * classes, the grid's keyboard and each line in the colour of its marks. */
+ * classes, the grid's keyboard and each line in the colour of its marks. `children`: drawn over
+ * it, on its edge (the line that points it out). */
 function DetailTableV2({
   label,
   className,
   columns,
   lines,
+  children,
 }: Readonly<{
   label: string;
   className: string;
   columns: readonly { readonly id: string; readonly label: ReactNode }[];
   lines: readonly DetailLineV2[];
+  children?: ReactNode;
 }>) {
   const id = useId();
   const navigation = useGridNavigationV1();
@@ -116,6 +121,7 @@ function DetailTableV2({
           ))}
         </tbody>
       </table>
+      {children}
     </div>
   );
 }
@@ -127,7 +133,7 @@ type YearLineV2 = {
   readonly terms: readonly PerformanceCellV2[];
   readonly total: PerformanceCellV2 | undefined;
 };
-/** A table of the year: each component's trimesters and its total. */
+/** A table of the year: each component's trimesters and its total; `trace`, the line round it. */
 function YearTableV2({
   label,
   heading,
@@ -135,6 +141,7 @@ function YearTableV2({
   visibleTerms,
   studentId,
   openComponent,
+  trace,
 }: Readonly<{
   label: string;
   heading: string;
@@ -142,6 +149,7 @@ function YearTableV2({
   visibleTerms: readonly (0 | 1 | 2)[];
   studentId: number;
   openComponent: OpenComponentV2;
+  trace?: ReactNode;
 }>) {
   const grade = (line: YearLineV2, name: string, term: TermV2 | 'annual') => {
     const cell = term === 'annual' ? line.total : line.terms[term - 1];
@@ -193,7 +201,9 @@ function YearTableV2({
           grade(line, 'total do ano', 'annual'),
         ],
       }))}
-    />
+    >
+      {trace}
+    </DetailTableV2>
   );
 }
 /** Whether a component had a recovery in some trimester (one that applies, or R/R). */
@@ -262,8 +272,8 @@ function ComponentYearV2({
   openComponent,
 }: Readonly<{
   detail: CellDetailV2;
-  focusPeriod: PerformancePeriodV2;
-  /** The trimester the panel opens on, to bring it into view and point it out. */
+  focusPeriod: FocusV2;
+  /** The trimester or the recovery the panel opens on, to bring it into view and point it out. */
   focusedTerm: RefObject<HTMLElement | null>;
   openComponent: OpenComponentV2;
 }>) {
@@ -318,7 +328,12 @@ function ComponentYearV2({
           // Its total went below the minimum: as the student's year colours it.
           data-situation={recoveryToneV2(detail.recoveryTotal) ?? 'withdrawn'}
         >
-          <section aria-label="Recuperação">
+          <section
+            aria-label="Recuperação"
+            ref={(element) => {
+              if (focusPeriod === 'recovery') focusedTerm.current = element;
+            }}
+          >
             <div className="performance-timeline__head mb-4">
               <span className="performance-timeline__node" aria-hidden="true">
                 <RotateCcw size={14} strokeWidth={2.4} />
@@ -340,6 +355,15 @@ function ComponentYearV2({
                   total: detail.recoveryTotal,
                 },
               ]}
+              // Opened on the recovery: the line goes round the component's table.
+              trace={
+                focusPeriod === 'recovery' ? (
+                  <TermTraceV2
+                    key={`${detail.student.id}:${detail.offer.id}:recovery`}
+                    card={focusedTerm}
+                  />
+                ) : null
+              }
             />
           </section>
         </li>
@@ -469,7 +493,7 @@ export function PerformanceStudentDetailV2({
   readonly yearRow?: PerformanceRowV2 | null;
   /** The whole year of the student, from the breakdown of one component. */
   readonly onYear?: () => void;
-  readonly focusPeriod: PerformancePeriodV2;
+  readonly focusPeriod: FocusV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
   readonly openComponent: OpenComponentV2;
 }) {
@@ -487,13 +511,16 @@ export function PerformanceStudentDetailV2({
     if (operation !== 'cell-detail' || focusPeriod === 'annual') return;
     if (body === null || target === null || spacer === null) return;
     // The first measure comes once the panel is laid out, still before the screen is painted: it
-    // places the trimester, so the panel is never shown at its top and then moved.
+    // places the trimester, so the panel is never shown at its top and then moved. A trimester
+    // goes to the top, with room added under it when the panel ends first; the recovery, the
+    // last, only as far as the panel goes, the trimester before it in sight.
     const observer = new ResizeObserver(() => {
       observer.disconnect();
       spacer.style.height = '0px';
       const top =
         body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top - 20;
-      spacer.style.height = `${Math.max(0, top - (body.scrollHeight - body.clientHeight))}px`;
+      if (focusPeriod !== 'recovery')
+        spacer.style.height = `${Math.max(0, top - (body.scrollHeight - body.clientHeight))}px`;
       body.scrollTop = top;
     });
     observer.observe(target);

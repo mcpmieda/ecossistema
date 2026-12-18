@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Button, Chip, Dropdown, Label, Surface } from '@heroui/react';
 import {
   CircleAlert,
@@ -54,7 +54,8 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   onStatusesChange,
 }: {
   readonly value: PerformanceMatrixV2;
-  readonly open: (studentId: number, offerId?: number) => void;
+  /** `term` 'recovery': the breakdown opens on the component's recovery. */
+  readonly open: (studentId: number, offerId?: number, term?: 'recovery') => void;
   readonly allowedIds: readonly number[] | null;
   readonly focusOffer: (offerId: number) => void;
   readonly statusOptions: readonly {
@@ -69,6 +70,12 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   // whole; the one chosen comes back with the regular marks.
   const recovery = value.mode === 'recovery';
   const investigation = recovery ? 'all' : chosenInvestigation;
+  // A recovery mark opens the component on its recovery, pointed out; the student's name, the year.
+  const openMark = useCallback(
+    (studentId: number, offerId?: number) =>
+      open(studentId, offerId, recovery && offerId !== undefined ? 'recovery' : undefined),
+    [open, recovery],
+  );
   const rows = useMemo(
     () =>
       value.rows
@@ -187,7 +194,7 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
         label="Matriz de Desempenho"
         columns={gridColumns}
         rows={gridRows}
-        open={open}
+        open={openMark}
         focusOffer={focusOffer}
       />
     </Surface>
