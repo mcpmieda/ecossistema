@@ -379,7 +379,11 @@ async function readIncidentsV1(
   db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
-): Promise<ReadonlyMap<number, readonly StudentIncidentV1[]> | null> {
+  withUnlinked: boolean,
+): Promise<{
+  readonly students: ReadonlyMap<number, readonly StudentIncidentV1[]>;
+  readonly unlinked?: readonly number[];
+} | null> {
   const known = await db.query<Row>(
     'SELECT academic_year FROM attendance.incident_state_v2 WHERE academic_year=$1',
     [year],
@@ -408,7 +412,24 @@ async function readIncidentsV1(
     });
     students.set(id, incidents);
   }
-  return students;
+  if (!withUnlinked) return { students };
+  // Who has records the Smecel could not tie to them: no link of theirs in the Conciliação, or a
+  // record whose link no longer holds (left out above).
+  const unlinked = await db.query<Row>(
+    `SELECT a.id FROM gradebook.vinculo b
+    JOIN gradebook.aluno a ON a.ano=b.ano AND a.id=b.aluno_id
+    WHERE b.ano=$1 AND b.turma_id=$2 AND b.situacao IS DISTINCT FROM 6
+      AND (NOT EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l
+          JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id AND r.academic_year=l.academic_year
+          WHERE l.academic_year=b.ano AND l.student_uid=a.student_uid
+            AND NOT l.review_required AND NOT r.review_required)
+        OR EXISTS(SELECT 1 FROM attendance.incident_v2 i
+          WHERE i.academic_year=b.ano AND i.student_uid=a.student_uid AND i.removed_at IS NULL
+            AND gradebook.reconciliation_evidence_valid_v2(i.academic_year,i.student_uid,i.class_id,i.source_ids_json,i.observation_ids_json) IS NOT TRUE))
+    ORDER BY a.id`,
+    [year, classId],
+  );
+  return { students, unlinked: unlinked.map((row) => Number(row.id)) };
 }
 
 type MatrixRowV1 = Extract<
@@ -602,7 +623,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         transactional,
         'incidents',
         'failed',
-        (db) => readIncidentsV1(db, year, classId),
+        (db) => readIncidentsV1(db, year, classId, parsed.data.unlinked === true),
       );
       if (read === 'failed') return { contractVersion: 1, state: 'unavailable' };
       if (read === null) return { contractVersion: 1, state: 'not-found' };
@@ -611,7 +632,8 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         state: 'incidents',
         year,
         classId,
-        students: [...read].map(([id, incidents]) => ({ id, incidents })),
+        students: [...read.students].map(([id, incidents]) => ({ id, incidents })),
+        ...(read.unlinked ? { unlinked: read.unlinked } : {}),
       });
     },
     /** Only the stamp: what the screen asks before reading the classes again. */

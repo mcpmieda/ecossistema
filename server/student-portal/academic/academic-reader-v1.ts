@@ -454,7 +454,7 @@ export class AcademicStudentReaderPostgresV1 {
       maxCouncilComponents: maxCouncil,
       previousCouncilApproval,
     });
-    const formal = effectiveCouncilDecisionV1(annual, decision);
+    const formal = effectiveCouncilDecisionV1(status, annual, decision);
     let result: 'not-applicable' | 'approved' | 'failed' | 'failed-attendance' | 'in-progress';
     if (status === 2) {
       result = 'not-applicable';

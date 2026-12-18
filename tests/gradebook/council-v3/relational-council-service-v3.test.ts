@@ -948,6 +948,26 @@ describe('relational Council V3 lifecycle', () => {
     }
   });
 
+  it('keeps a failure for absence before the Conselho while the grades approve the student', async () => {
+    // BN-DEC-108: only the Conselho takes it back, so it still sees the student.
+    await pg.query(SEEDED_DECISION, [1, 3, ACTOR]);
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET rec1=30000,rec2=30000,rec3=30000 WHERE oferta_id=10 AND aluno_id=1',
+    );
+    try {
+      const workspace = await readWorkspace(10);
+      expect(workspace.students).toMatchObject([
+        { id: 1, eligibility: { eligible: true, code: 'eligible' }, decision: { code: 3 } },
+      ]);
+      expect(workspace.summary).toMatchObject({ decided: 1, absence: 1, pending: 0 });
+    } finally {
+      await pg.exec(
+        'UPDATE gradebook.fechamento SET rec1=10000,rec2=10000,rec3=10000 WHERE oferta_id=10 AND aluno_id=1',
+      );
+      await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=1');
+    }
+  });
+
   it('honours a decision only for a student it deliberates on', async () => {
     // Rows for the N/C (4) of the sheet, which the Conselho only takes notice of, and for the
     // recoveries still to be recorded (5 and 6), which it votes on.

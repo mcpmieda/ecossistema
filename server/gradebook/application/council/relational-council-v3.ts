@@ -174,6 +174,14 @@ function eligibility(
   };
 }
 
+/** A failure for absence in force keeps the student before the Conselho, as one it deliberates on,
+ * whatever the grades say: only the Conselho takes it back (BN-DEC-108). */
+function heldForAbsenceV3(studentCase: CouncilCaseV3): CouncilCaseV3 {
+  return relationalCouncilVotableV3({ eligibility: studentCase })
+    ? studentCase
+    : { eligible: true, code: 'eligible', failedComponentCount: studentCase.failedComponentCount };
+}
+
 /** What the Conselho recorded that is in force for a student: for one it deliberates on, the
  * decision the calculation honours (a decision recorded before a grade changed the student's case
  * no longer counts, so Desempenho and the Conselho never disagree); for one it takes notice of, a
@@ -264,12 +272,14 @@ async function readCouncilStudentsV3(
   // notice of. The marks of the rest of the class would be most of the answer, unread.
   const students: RelationalCouncilStudentV3[] = rows.flatMap((row) => {
     const projections = projectionMap.get(row.student.id) ?? [];
-    const studentCase = eligibility(
+    const calculated = eligibility(
       row.calculatedAnnual,
       projections,
       row.student.indicatorEligible,
       limits,
     );
+    const studentCase =
+      row.formalCouncilDecision?.code === 3 ? heldForAbsenceV3(calculated) : calculated;
     if (!beforeCouncilV3(studentCase)) return [];
     const record = records.get(row.student.id);
     return {

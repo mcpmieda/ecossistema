@@ -2236,3 +2236,32 @@ tela: a janela do aluno abre cerca de 30% mais rápido e a de uma disciplina, ce
   disputando o banco com o que a pessoa estava vendo.
 
 **Contrato:** nenhum alterado. Sem migration.
+
+## BN-DEC-108 - "Reprovado por falta" vale até o Conselho mudar, e ocorrências que não se sabem são "—"
+
+**Data:** 17/12/2026. **Origem:** respostas do responsável às decisões levantadas na PR #1740
+("1 sim", "3 sim", "4 sim").
+
+**Substitui em parte:** a regra de que toda decisão gravada do Conselho só vale enquanto as notas mandam
+o aluno ao Conselho (BN-DEC-099/100), apenas para o código 3. A BN-DEC-103 muda só no "0" do cartão.
+
+**Decisão.**
+- **Reprovado por falta (código 3):** vale até o Conselho mudá-lo, quaisquer que sejam as notas, porque
+  falta não muda com uma nota que chega depois. Não vale para quem tem o ano dado pela situação de
+  matrícula (especial, assistido, desistente, transferido, falecido). Aprovado e reprovado pelo
+  Conselho (1 e 2) continuam como antes: deixam de contar quando as notas tiram o aluno do Conselho.
+- No Conselho, o aluno com falta em vigor continua entre os que ele delibera, mesmo aprovado pelas
+  notas ou já reprovado por elas, para que o Conselho possa mudar a decisão. Desempenho, Ficha,
+  Boletim, Conselho e Portal leem a mesma regra, no núcleo (`effectiveCouncilDecisionV1`).
+- **Ocorrências no cartão do celular e da coordenação:** "—" para o aluno cujas ocorrências não se
+  pode saber. É o aluno sem ligação válida com o registro do Smecel na Conciliação, ou com ligação em
+  revisão, ou com uma ocorrência cuja ligação deixou de valer. "0" fica só para quem está ligado e não
+  tem ocorrência.
+- **Identidade do Centro na aba (PR #1740):** continua guardada só na aba, sem passar ao navegador.
+
+**Em produção, em 17/12/2026:** nenhuma decisão 3 registrada em 2026, e os 383 alunos ligados, sem
+ocorrência escondida. Nada do que aparece hoje muda.
+
+**Contratos alterados:** `records/student-records-v1` (operação `incidents`): o pedido aceita
+`unlinked: true`, e só então a resposta traz `unlinked`, a lista dos alunos da turma cujas ocorrências
+não se sabem. Página aberta antes da publicação não pede e continua como estava. Sem migration.

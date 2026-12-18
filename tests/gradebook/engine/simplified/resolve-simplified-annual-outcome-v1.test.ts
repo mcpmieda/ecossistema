@@ -144,27 +144,43 @@ describe('simplified annual outcome v1', () => {
       components: [component('not-approved'), component('approved-direct')],
     });
     expect(eligible.councilEligibility).toBe('eligible');
-    expect(effectiveCouncilDecisionV1(eligible, decided)).toBe(2);
+    expect(effectiveCouncilDecisionV1(null, eligible, decided)).toBe(2);
     // A corrected grade approves the student: the old decision no longer applies.
     const approved = resolve({
       components: [component('approved-after-recovery'), component('approved-direct')],
     });
-    expect(effectiveCouncilDecisionV1(approved, decided)).toBeNull();
+    expect(effectiveCouncilDecisionV1(null, approved, decided)).toBeNull();
     // Failing more components than the limit, R/R and terminal statuses also leave it out.
     const aboveLimit = resolve({
       components: [component('not-approved'), component('not-approved'), component('not-approved')],
     });
-    expect(effectiveCouncilDecisionV1(aboveLimit, 1)).toBeNull();
+    expect(effectiveCouncilDecisionV1(null, aboveLimit, 1)).toBeNull();
     expect(
-      effectiveCouncilDecisionV1(resolve({ components: [component('failed-repeat')] }), 1),
+      effectiveCouncilDecisionV1(null, resolve({ components: [component('failed-repeat')] }), 1),
     ).toBeNull();
     expect(
       effectiveCouncilDecisionV1(
+        4,
         resolve({ status: 4, components: [component('not-approved')] }),
         1,
       ),
     ).toBeNull();
-    expect(effectiveCouncilDecisionV1(null, 1)).toBeNull();
+    expect(effectiveCouncilDecisionV1(null, null, 1)).toBeNull();
+  });
+
+  it('keeps a failure for absence until the Council changes it, whatever the grades', () => {
+    // BN-DEC-108: the absences do not change with a grade that comes later.
+    const approved = resolve({
+      components: [component('approved-after-recovery'), component('approved-direct')],
+    });
+    expect(effectiveCouncilDecisionV1(null, approved, 3)).toBe(3);
+    expect(effectiveCouncilDecisionV1(null, approved, 2)).toBeNull();
+    const regiment = resolve({ status: 7, components: [component('failed-repeat')] });
+    expect(effectiveCouncilDecisionV1(7, regiment, 3)).toBe(3);
+    expect(effectiveCouncilDecisionV1(null, null, 3)).toBe(3);
+    // Who left, the special and the assisted have their year by their status.
+    for (const status of [1, 2, 3, 4, 5] as const)
+      expect(effectiveCouncilDecisionV1(status, resolve({ status }), 3)).toBeNull();
   });
 
   it('keeps a Council decision for a student whose recovery is still to be recorded', () => {
@@ -172,13 +188,13 @@ describe('simplified annual outcome v1', () => {
       components: [component('recovery-pending'), component('approved-direct')],
     });
     expect(pending.state).toBe('recovery');
-    expect(effectiveCouncilDecisionV1(pending, 1)).toBe(1);
+    expect(effectiveCouncilDecisionV1(null, pending, 1)).toBe(1);
     // A recovery still to come takes back no N/C.
     const settled = resolve({
       components: [component('recovery-pending'), component('failed-no-show')],
     });
     expect(settled).toMatchObject({ state: 'final', councilEligibility: 'not-eligible' });
-    expect(effectiveCouncilDecisionV1(settled, 1)).toBeNull();
+    expect(effectiveCouncilDecisionV1(null, settled, 1)).toBeNull();
   });
 
   it('splits what the Council recorded into a decision or a blank recovery for the calculation', () => {
@@ -380,7 +396,7 @@ describe('simplified annual outcome v1', () => {
             ],
             previousCouncilApproval: marked,
           });
-          const votes = effectiveCouncilDecisionV1(annual, 1) === 1;
+          const votes = effectiveCouncilDecisionV1(null, annual, 1) === 1;
           expect([annual.visibleResult, votes], JSON.stringify({ ...count, marked })).toEqual(
             expected(count, marked),
           );
@@ -391,10 +407,10 @@ describe('simplified annual outcome v1', () => {
     it('honours a recorded decision only where the Council still deliberates', () => {
       const row = (components: SimplifiedComponentRecoveryOutcomeV1[], previous: boolean) =>
         resolve({ components, previousCouncilApproval: previous });
-      expect(effectiveCouncilDecisionV1(row([nap(), nap()], true), 1)).toBeNull();
-      expect(effectiveCouncilDecisionV1(row([nap(), pend()], true), 1)).toBeNull();
-      expect(effectiveCouncilDecisionV1(row([dir(), pend()], true), 1)).toBe(1);
-      expect(effectiveCouncilDecisionV1(row([nap(), nap()], false), 1)).toBe(1);
+      expect(effectiveCouncilDecisionV1(null, row([nap(), nap()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(null, row([nap(), pend()], true), 1)).toBeNull();
+      expect(effectiveCouncilDecisionV1(null, row([dir(), pend()], true), 1)).toBe(1);
+      expect(effectiveCouncilDecisionV1(null, row([nap(), nap()], false), 1)).toBe(1);
     });
   });
 });
