@@ -883,6 +883,12 @@
   animation: performance-reading 1.6s ease-in-out infinite;
 }
 
+/* Under the fading body the table's own grey would show: white instead, one element restyled. The
+   header keeps its grey, its own background. */
+.performance-lens-panel[data-reading] .table-root--primary {
+  background: var(--surface);
+}
+
 @keyframes performance-reading {
   0%,
   100% {
