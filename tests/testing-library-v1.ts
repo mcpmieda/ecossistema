@@ -36,7 +36,5 @@ if (typeof window !== 'undefined') {
 // Screens keep the operator's last view in the tab (src/shared/ui/session-view-v1.ts) and the
 // Centro the last identity (platform-identity-v1.ts); one test must not open on another's.
 afterEach(() => {
-  if (typeof window === 'undefined') return;
-  window.sessionStorage.clear();
-  window.localStorage.clear();
+  if (typeof window !== 'undefined') window.sessionStorage.clear();
 });

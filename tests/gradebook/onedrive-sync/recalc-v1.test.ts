@@ -307,6 +307,8 @@ describe('recalculation of what depends on the links (#1541)', () => {
     const wrong = await editFormulaCell(twice, TURMA, 1, 0, savedText('Duda'));
     const result = await refresh(wrong, true, true);
     expect(result.outcome).toBe('changed');
+    // The repeat saved right is no false note, nor left aside for a later update.
+    expect(result.recalc).toMatchObject({ mismatches: 0, skipped: 0, leftAside: [] });
     const after = await valuesOf(result.bytes!);
     expect([after.get('Turma!A2'), after.get('Turma!G2')]).toEqual(['Bruno', 'Bruno']);
   });

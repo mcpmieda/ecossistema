@@ -29,14 +29,15 @@ const isCurrent = (identity: PlatformIdentityV1 | null) =>
   identity?.authenticated === true &&
   (identity.expiresAt === undefined || Date.parse(identity.expiresAt) > Date.now());
 
-/** The last identity the server confirmed in this browser, so the Centro opens at once and asks
- * /api/me behind it. Only what the screen shows and opens with (name, roles, capabilities, the end
- * of the session): the server still authorizes every reading, and a refused session, an anonymous
- * answer or a sign-out erases it. */
+/** The last identity the server confirmed in this tab, so a reload opens the Centro at once and
+ * asks /api/me behind it. Kept in the tab only, like its views: a new tab, or the next person at a
+ * shared computer, waits for the server. Only what the screen shows and opens with (name, roles,
+ * capabilities, the end of the session): the server still authorizes every reading, and a refused
+ * session, an anonymous answer or a sign-out erases it. */
 const KEPT_KEY_V1 = 'platform-identity-v1';
 function keptIdentityV1(): PlatformIdentityV1 | null {
   try {
-    const stored = window.localStorage.getItem(KEPT_KEY_V1);
+    const stored = window.sessionStorage.getItem(KEPT_KEY_V1);
     const parsed = stored === null ? null : identityResponse.safeParse(JSON.parse(stored));
     return parsed?.success && isCurrent(parsed.data) ? parsed.data : null;
   } catch {
@@ -46,8 +47,9 @@ function keptIdentityV1(): PlatformIdentityV1 | null {
 }
 function keepIdentityV1(identity: PlatformIdentityV1 | null) {
   try {
-    if (identity?.authenticated) window.localStorage.setItem(KEPT_KEY_V1, JSON.stringify(identity));
-    else window.localStorage.removeItem(KEPT_KEY_V1);
+    if (identity?.authenticated)
+      window.sessionStorage.setItem(KEPT_KEY_V1, JSON.stringify(identity));
+    else window.sessionStorage.removeItem(KEPT_KEY_V1);
   } catch {
     // Without storage the next opening simply waits for /api/me.
   }
@@ -191,7 +193,8 @@ export function usePlatformIdentityV1() {
       }
       if (!asked && left <= ASK_BEFORE_END_MS_V1) {
         asked = true;
-        void refresh(true);
+        // One already on its way answers it: asking again would cancel it.
+        if (!active.current) void refresh(true);
       }
       const next = asked ? left : left - ASK_BEFORE_END_MS_V1;
       timer = setTimeout(check, Math.min(next, 2147483647));

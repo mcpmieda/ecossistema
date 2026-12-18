@@ -153,8 +153,8 @@ export function useLiveCouncilBridgeV1({
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   /** Sends the student on screen to the room again, unless it is being sent. */
   const resend = useRef<(() => void) | undefined>(undefined);
-  /** The student this screen last sent (year:class:student): what changes of them later (a mark, the
-   * situation) goes to the phones only while they are still on that student. */
+  /** The student the room last showed from this screen (year:class:student): what changes of them
+   * later (a mark, the situation) goes to the phones only while they are still on that student. */
   const sentStudent = useRef<string | null>(null);
   const room = live.room;
 
@@ -511,7 +511,6 @@ export function useLiveCouncilBridgeV1({
       sentStudent.current === studentKey &&
       shownNow != null &&
       (shownNow.studentId !== student.id || shownNow.classId !== workspace.classGroup.id);
-    sentStudent.current = studentKey;
     /** True once the room shows it. */
     const show = async () => {
       const { live: current } = latest.current;
@@ -537,6 +536,8 @@ export function useLiveCouncilBridgeV1({
         votable,
         counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },
       });
+      if (answer?.card?.studentId === student.id && answer.card.classId === workspace.classGroup.id)
+        sentStudent.current = studentKey;
       return answer !== null;
     };
     // A refused or lost show is sent again, a little later each time, for as long as the student
@@ -586,6 +587,10 @@ export function useLiveCouncilBridgeV1({
   // A room without a student (made again, restored) gets the one on screen again. A student
   // another screen showed stays: the last one shown is the phones', and two screens taking it back
   // would switch the phones between their students without end.
+  // Another meeting: nothing this screen showed is on its phones.
+  useEffect(() => {
+    sentStudent.current = null;
+  }, [room?.code]);
   const empty = !room?.card;
   useEffect(() => {
     if (running && empty) resend.current?.();

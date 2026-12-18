@@ -287,5 +287,15 @@ describe('reprovado pelo regimento', () => {
     expect(missed('RR').recoveryTerms[1].source).toBe('NC');
     expect(missed('RR').classification).toBe('failed-no-show');
     expect(missed('RR')).toEqual(missed(null));
+    // Failed by the regimento: no recovery is to come, and "R/R" reads as the sheet has it.
+    const failed = resolveSimplifiedComponentRecoveryV1({
+      terms,
+      recovery: { 1: 'RR', 2: null, 3: 25_000 },
+      minimumApprovalMilli: 60_000,
+      missingRecovery: 'NC',
+      regiment: true,
+    });
+    expect(failed.recoveryTerms[1].source).toBe('RR');
+    expect(failed.classification).toBe('failed-repeat');
   });
 });

@@ -528,6 +528,26 @@ describe('the student on screen', () => {
     expect(show(send)).toHaveLength(sent);
   });
 
+  it('sends its student again for a change that comes before the room answered it', async () => {
+    let answer!: (room: CouncilLiveRoomV1) => void;
+    const send = vi.fn<SendV1>(() => new Promise((done) => (answer = done)));
+    const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };
+    // Chosen while the phones are on another screen's student; a mark of it arrives meanwhile.
+    const hook = mountStudent({ live: liveOf(onCard(roomOf(1), 7), send), ...props });
+    await wait(10);
+    hook.rerender({
+      live: liveOf(onCard(roomOf(1), 7), send),
+      ...props,
+      situation: 'Em recuperação',
+    });
+    await wait(10);
+    await act(async () => answer(onCard(roomOf(2), 9)));
+    const cards = send.mock.calls
+      .map(([command]) => command as { operation: string; card?: { situation: string } })
+      .filter((command) => command.operation === 'show');
+    expect(cards.at(-1)?.card?.situation).toBe('Em recuperação');
+  });
+
   it('sends nothing while the screen only follows the room, and its student once it leads', async () => {
     const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
     const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };

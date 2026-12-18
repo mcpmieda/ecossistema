@@ -306,8 +306,8 @@ export function resolveSimplifiedComponentRecoveryV1(
     // The source is what the sheet holds, "R/R" typed in it included: that is only how the
     // recovery reads, and counts as one still to come. A recovery still to come that the Conselho
     // recorded as missed is N/C, blank or "R/R" alike: the Portal, which never sees "R/R", reads it
-    // so too.
-    const toCome = recorded === null || recorded === 'RR';
+    // so too. For whom the regimento failed no recovery is to come: "R/R" stays as the sheet has it.
+    const toCome = recorded === null || (recorded === 'RR' && !input.regiment);
     const source: SimplifiedRecoveryValueV1 =
       toCome && applicable && input.missingRecovery ? input.missingRecovery : recorded;
     if (applicable && input.regiment) failsRegiment = true;
