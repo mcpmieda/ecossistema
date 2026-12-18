@@ -57,6 +57,7 @@ function roomsWithSocketsV1() {
     if (!host) {
       let kept: RoomV1 | null = null;
       let pointer: string | null = null;
+      let next: string | null = null;
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
@@ -69,6 +70,10 @@ function roomsWithSocketsV1() {
         loadPointer: async () => pointer,
         storePointer: async (code) => {
           pointer = code;
+        },
+        loadNext: async () => next,
+        storeNext: async (code) => {
+          next = code;
         },
         wakeAt: async () => undefined,
         sockets: () => open as unknown as WebSocket[],

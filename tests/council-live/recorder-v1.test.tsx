@@ -82,6 +82,8 @@ function mount(props: Props, strict = false) {
     ({ live, workspace }: Props) =>
       useLiveCouncilBridgeV1({
         live,
+        schoolYear: null,
+        classIds: [],
         workspace,
         student: null,
         queue: [],
@@ -469,6 +471,8 @@ describe('the student on screen', () => {
       ({ live, workspace, votes, situation = 'Aprovado pelo Conselho' }: StudentProps) =>
         useLiveCouncilBridgeV1({
           live,
+          schoolYear: null,
+          classIds: [],
           workspace,
           student,
           queue: [student],

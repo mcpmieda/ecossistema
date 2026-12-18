@@ -68,13 +68,19 @@ function randomCodeV1(): string {
   return [...bytes].map((byte) => COUNCIL_LIVE_ALPHABET_V1[byte % 29]).join('');
 }
 
+/** Work a request leaves going after its answer: the Worker's `waitUntil`; elsewhere (the local
+ * preview, the tests) it just goes on. */
+type LaterV1 = (work: Promise<unknown>) => void;
+const goesOnV1: LaterV1 = (work) => void work.catch(() => undefined);
+
 export async function handleCouncilLiveRequestV1(
   request: Request,
   env: RuntimeEnv,
+  later: LaterV1 = goesOnV1,
 ): Promise<Response | null> {
   const path = new URL(request.url).pathname;
   if (path === COUNCIL_LIVE_PATH_V1 || path === COUNCIL_LIVE_SOCKET_PATH_V1)
-    return guardedV1(() => serveCoordinatorV1(request, env, path));
+    return guardedV1(() => serveCoordinatorV1(request, env, path, later));
   if (path.startsWith(COUNCIL_LIVE_PHONE_PREFIX_V1))
     return guardedV1(() =>
       servePhoneV1(request, env, path.slice(COUNCIL_LIVE_PHONE_PREFIX_V1.length)),
@@ -96,7 +102,7 @@ async function guardedV1(serve: () => Promise<Response>): Promise<Response> {
 }
 
 /** The coordinator: every command, and the socket the screen follows the room with. */
-async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: string) {
+async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: string, later: LaterV1) {
   enforceOfficialOrigin(request, env);
   // A socket's handshake carries the page's origin too: another site cannot open it.
   enforceWriteOrigin(request, env);
@@ -129,6 +135,7 @@ async function serveCoordinatorV1(request: Request, env: RuntimeEnv, path: strin
   return schoolRoomV1(
     env,
     command.data.operation === 'open' ? (command.data.year ?? null) : undefined,
+    later,
   );
 }
 
@@ -145,12 +152,6 @@ async function roomStateV1(env: RuntimeEnv, code: string): Promise<RoomStateV1> 
   };
 }
 const liveV1 = (state: RoomStateV1) => state.status === 200 && state.body?.room?.phase !== 'ended';
-/** A room the school may put another in place of: ended, gone, or not the school's (an older one
- * of an account). Any other answer (the room not answering) keeps it: never a second room. */
-const replaceableV1 = (state: RoomStateV1) =>
-  state.status === 404 ||
-  state.status === 403 ||
-  (state.status === 200 && state.body?.room?.phase === 'ended');
 
 /** The school's room as its object claims it (see `claim` in room-host-v1.ts). */
 async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
@@ -165,37 +166,47 @@ async function claimV1(env: RuntimeEnv, replace?: string): Promise<string> {
   return code.data;
 }
 
-/** The school's room still open, only looked for (`mine`). */
-async function keptRoomV1(env: RuntimeEnv): Promise<Response> {
+/** The code of the school's next room, chosen now and its object reached (see `next` in
+ * room-host-v1.ts): the next opening does not wait for Cloudflare to check the new name. A
+ * failure only leaves the next opening as slow as before. */
+async function reachNextRoomV1(env: RuntimeEnv): Promise<void> {
+  try {
+    const answer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch(
+      'https://room/next',
+      post({ candidate: randomCodeV1() }),
+    );
+    const code = councilLiveCodeV1.safeParse(
+      ((await answer.json().catch(() => null)) as { code?: unknown } | null)?.code,
+    );
+    if (code.success) await roomOfV1(env, code.data).fetch('https://room/warm');
+  } catch {
+    // Only the next opening's speed is at stake.
+  }
+}
+
+/** The school's room still open, only looked for (`mine`); with none, the next one is reached
+ * ahead, after the answer: the Conselho asks this when it opens, before its vote is started. */
+async function keptRoomV1(env: RuntimeEnv, later: LaterV1): Promise<Response> {
   const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer');
   const kept = (await pointer.json()) as { code?: string | null };
   if (kept.code) {
     const current = await roomStateV1(env, kept.code);
     if (liveV1(current)) return noStoreJsonV1(current.body);
   }
+  later(reachNextRoomV1(env));
   return noStoreJsonV1({ state: 'not-found' }, 404);
 }
 
-/** The room under a code claimed for the school: the live one, a new one made, or null when the
- * code must give way (ended, gone, not the school's). Anything else is a room not answering. */
+/** The room under a code claimed for the school, in one request to its object: the live one or a
+ * new one made, or null when the code must give way (ended, already used, not the school's: an
+ * older one of an account). Any other answer is a room not answering: never a second room. */
 async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
-  const current = await roomStateV1(env, code);
-  if (liveV1(current)) return noStoreJsonV1(current.body);
-  if (current.status !== 404) {
-    if (replaceableV1(current)) return null;
-    throw new HttpError(503, 'Unavailable');
-  }
-  const created = await roomOfV1(env, code).fetch(
+  const answer = await roomOfV1(env, code).fetch(
     'https://room/create',
     post({ code, owner: SCHOOL_OWNER_V1, year }),
   );
-  // The code of a meeting already over (erased since): a new code in its place.
-  if (created.status === 410) return null;
-  if (created.status !== 409) return relayV1(created);
-  // Made a moment ago by another screen: the same room for both.
-  const again = await roomStateV1(env, code);
-  if (liveV1(again)) return noStoreJsonV1(again.body);
-  if (replaceableV1(again)) return null;
+  if (answer.status === 200 || answer.status === 201) return relayV1(answer);
+  if (answer.status === 403 || answer.status === 410) return null;
   throw new HttpError(503, 'Unavailable');
 }
 
@@ -205,14 +216,22 @@ async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
  * one. Two screens opening at once meet in it: the school's object hands both the same code, and
  * the room made a moment ago by the other is the one this one gets.
  */
-/** `year`: the year to open a new room in; `undefined` only looks for the room already open. */
-async function schoolRoomV1(env: RuntimeEnv, year: number | null | undefined): Promise<Response> {
-  if (year === undefined) return keptRoomV1(env);
+/** `year`: the year to open a new room in; `undefined` only looks for the room already open. A room
+ * opened has the next one reached ahead too, for a meeting started again without leaving. */
+async function schoolRoomV1(
+  env: RuntimeEnv,
+  year: number | null | undefined,
+  later: LaterV1,
+): Promise<Response> {
+  if (year === undefined) return keptRoomV1(env, later);
   let replace: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = await claimV1(env, replace);
     const room = await roomUnderV1(env, code, year);
-    if (room) return room;
+    if (room) {
+      later(reachNextRoomV1(env));
+      return room;
+    }
     // Ended, or the code of a room that is not the school's (an older one of an account): a new
     // code in its place, unless another screen has put one already.
     replace = code;

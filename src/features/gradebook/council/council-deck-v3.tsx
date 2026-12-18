@@ -351,7 +351,8 @@ function recoveryTextV3(grade: CouncilGradeV3) {
   return reportMarkV3(grade) || null;
 }
 
-/** One assessment of a trimester: its bar and its mark of how much. */
+/** One assessment of a trimester: its bar and its mark of how much, both in the colour of whether
+ * it reached the minimum. */
 function AssessmentV3({
   item,
   low,
@@ -362,6 +363,12 @@ function AssessmentV3({
   let value = '—';
   if (item.notDone) value = 'Não fez';
   else if (item.valueMilli !== null) value = reportNumberV3(item.valueMilli);
+  const below = item.low ?? low;
+  const marked = Boolean(item.maximumMilli) && !item.notDone && item.valueMilli !== null;
+  // The red of the trimester's mark; the bar's green is too light to read as text (2.2:1 on white),
+  // its darker shade is not (5.5:1).
+  let ink: string | undefined;
+  if (marked) ink = below ? 'text-danger' : 'text-success-soft-foreground';
   return (
     <li className="council-term__item text-sm">
       <span className="min-w-0 break-words">{item.label}</span>
@@ -371,7 +378,7 @@ function AssessmentV3({
           size="sm"
           value={item.valueMilli ?? 0}
           maxValue={item.maximumMilli}
-          color={(item.low ?? low) ? 'danger' : 'success'}
+          color={below ? 'danger' : 'success'}
         >
           <Meter.Track>
             <Meter.Fill />
@@ -381,7 +388,7 @@ function AssessmentV3({
         <span />
       )}
       <span className="text-right tabular-nums">
-        {value}
+        <span className={ink}>{value}</span>
         {item.maximumMilli && !item.notDone ? (
           <span className="text-muted"> / {reportNumberV3(item.maximumMilli)}</span>
         ) : null}

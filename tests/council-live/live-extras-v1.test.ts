@@ -348,7 +348,7 @@ describe('the card the Centro sends to the phones', () => {
         );
       }),
     );
-    const records = await readClassRecordsV1(2026, 10, new AbortController().signal);
+    const records = await readClassRecordsV1(2026, 10);
     expect(asked).toContainEqual(
       expect.objectContaining({ operation: 'incidents', unlinked: true }),
     );

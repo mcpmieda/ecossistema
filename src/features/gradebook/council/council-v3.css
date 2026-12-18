@@ -147,13 +147,12 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 }
 
 /* The data on screen is not the latest (the connection dropped): said in a corner, over the page
-   and always in sight, taking no room of its own (the margin takes back its gap). */
+   and always in sight, taking no room of its own (after the layout, out of its grid's gaps). */
 .council-stale {
   position: sticky;
   z-index: 5;
   bottom: 0.5rem;
   height: 0;
-  margin-top: -1rem;
 }
 
 .council-stale > p {
@@ -1127,23 +1126,139 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   padding: 0.5rem 0.25rem 0.1rem;
 }
 
-/* The vote's room (phone-room-v1) while no class is open: its wall and floor fill the box, the
-   picture stands at the bottom and the wall clock over it stays in sight. */
-.ph-scene.council-empty-room {
-  position: relative;
-  inset: auto;
-  height: clamp(20rem, 100dvh - 16rem, 42rem);
-  margin-bottom: 1rem;
-  overflow: hidden;
-  border-radius: 1rem;
+/* The vote's room (phone-room-v1) while no class is open, down to the foot of the page (what to do
+   next under it, when there is something to say): its wall and floor fill the box, the picture
+   stands at the bottom and the wall clock over it stays in sight. */
+.council-empty {
+  display: flex;
+  height: max(20rem, var(--council-room) - var(--council-foot));
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: center;
 }
 
-.council-empty-room .ph-room {
+.ph-scene.council-empty__room {
+  position: relative;
+  min-height: 0;
+  flex: 1 1 auto;
+  inset: auto;
+  overflow: hidden;
+  border-radius: 1rem;
+  /* The picture's unit (one of its 360 × 440), for what stands in it. */
+  container-type: size;
+}
+
+.council-empty__room .ph-room {
   inset: auto 0 0;
   height: calc(100% * 440 / 530);
 }
 
-.council-main .council-start {
-  width: min(100%, 18rem);
-  margin-inline: auto;
+/* Under the banner, the clock comes down from -62 to -16, between it and the whiteboard. */
+.council-empty__room:has(.council-room-start) .ph-room__wall-clock {
+  translate: 0 46px;
+}
+
+/* "Iniciar votação" and the eye on a banner of the room drawn (see RoomStartV3), in its units: it
+   grows with the picture, hung from the lamps' cords (x 64 and 296) high on the wall (its cloth
+   from -70 to -42 of the 440, in the 90 the box keeps over the picture), with the clock moved down
+   under it, over the whiteboard (its top at 12). In the gold of the lamps' light and the door's
+   knob, written in the navy of the room: on the light blue wall it stands out from the navy lamps,
+   clock and screen. It sways a little, as the room's slow decorations do. */
+.council-room-start {
+  --unit: min(100cqw / 360, 100cqh / 530);
+
+  position: absolute;
+  bottom: calc(472 * var(--unit));
+  left: calc(50% - 116 * var(--unit));
+  width: calc(232 * var(--unit));
+  height: calc(48 * var(--unit));
+  font-size: calc(12 * var(--unit));
+  transform-origin: 50% 12%;
+}
+
+.council-room-start__banner {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: #d97706;
+}
+
+.council-room-start__string {
+  fill: none;
+  stroke: rgb(20 23 53 / 0.3);
+  stroke-width: 1.2;
+}
+
+.council-room-start__cloth {
+  fill: #fbbf24;
+}
+
+.council-room-start__stitch {
+  stroke: rgb(27 31 94 / 0.35);
+  stroke-dasharray: 2 2;
+}
+
+.council-room-start > button {
+  position: absolute;
+  top: calc(10 * var(--unit));
+  height: calc(28 * var(--unit));
+  display: grid;
+  place-items: center;
+  border-radius: calc(2 * var(--unit));
+  color: #1b1f5e;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.council-room-start > button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.3);
+}
+
+.council-room-start > button:active:not(:disabled) {
+  background: rgb(27 31 94 / 0.1);
+}
+
+.council-room-start > button:focus-visible {
+  outline: 0.15em solid #1b1f5e;
+  outline-offset: -0.15em;
+}
+
+.council-room-start__vote {
+  left: calc(32 * var(--unit));
+  width: calc(138 * var(--unit));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.council-room-start__vote:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.council-room-start__eye {
+  left: calc(170 * var(--unit));
+  width: calc(30 * var(--unit));
+}
+
+.council-room-start__eye > svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .council-room-start {
+    animation: council-room-sway 7s ease-in-out infinite;
+  }
+}
+
+@keyframes council-room-sway {
+  0%,
+  100% {
+    rotate: -0.6deg;
+  }
+
+  50% {
+    rotate: 0.6deg;
+  }
 }

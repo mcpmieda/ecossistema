@@ -4,10 +4,9 @@
  * (no Web Audio, the file not arrived, the browser refusing) votes in silence.
  */
 
+/** Played as it is: the file has the loudness (-9.3 LUFS, 18/12/2026), its peaks held by a limiter
+ * at -1 dBFS, so nothing distorts. */
 const SOUND_URL_V1 = new URL('./vote-sound.mp3', import.meta.url).href;
-
-/** The vote sounds 30% louder than the file (its peak, 0.75, still fits: nothing distorts). */
-const LOUDNESS_V1 = 1.3;
 
 let decoded: AudioBuffer | null = null;
 let output: AudioContext | null = null;
@@ -24,9 +23,7 @@ function startV1(buffer: AudioBuffer) {
   const context = outputV1();
   const source = context.createBufferSource();
   source.buffer = buffer;
-  const louder = context.createGain();
-  louder.gain.value = LOUDNESS_V1;
-  source.connect(louder).connect(context.destination);
+  source.connect(context.destination);
   source.start();
 }
 

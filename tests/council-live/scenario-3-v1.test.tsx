@@ -69,6 +69,8 @@ async function sittingV1() {
     spent: async () => false,
     loadPointer: async () => null,
     storePointer: async () => undefined,
+    loadNext: async () => null,
+    storeNext: async () => undefined,
     wakeAt: async () => undefined,
     sockets: () => sockets as unknown as WebSocket[],
     accept: () => null,

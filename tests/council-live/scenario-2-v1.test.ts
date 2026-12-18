@@ -144,6 +144,8 @@ it('clears a student after and before the result, votes again and records the ne
     ({ live: line, workspace, student, situation }: ReturnType<typeof props>) =>
       useLiveCouncilBridgeV1({
         live: line,
+        schoolYear: null,
+        classIds: [],
         workspace,
         student,
         queue: [student],

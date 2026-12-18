@@ -178,8 +178,10 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
 }
 
 /** Who came in, written on the wall of the room drawn, each with whether they vote. */
-function WallV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
-  const people = room.participants;
+function WallV1({
+  people,
+  live,
+}: Readonly<{ people: CouncilLiveRoomV1['participants']; live: CouncilLiveV1 }>) {
   return (
     <div className="council-live-wall">
       <p>{people.length ? `${people.length} na sala` : 'Ninguém entrou ainda'}</p>
@@ -209,7 +211,24 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
   );
 }
 
-type CoverPropsV1 = Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1; full: boolean }>;
+/** The people of the room as its drawing seats them, each with the first name. */
+export function roomPeopleV1(participants: CouncilLiveRoomV1['participants']) {
+  return participants.map((person) => ({
+    name: councilLiveFirstNameV1(person.name),
+    role: person.role,
+    look: person.look,
+    chair: person.chair,
+    me: false,
+  }));
+}
+
+/** `room`: none while it is being opened. */
+type CoverPropsV1 = Readonly<{
+  room: CouncilLiveRoomV1 | null;
+  year: number | null;
+  live: CouncilLiveV1;
+  full: boolean;
+}>;
 
 /** Starts with who came in: the vote shows, not the QR asked for before. */
 function startV1(live: CouncilLiveV1) {
@@ -218,11 +237,12 @@ function startV1(live: CouncilLiveV1) {
 }
 
 function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
-  const lobby = room.phase === 'lobby';
+  const lobby = room?.phase !== 'running';
+  const busy = live.busy || !room;
   return (
     <div className="council-live-full__actions">
       {lobby ? (
-        <Button variant="primary" isDisabled={live.busy} onPress={() => startV1(live)}>
+        <Button variant="primary" isDisabled={busy} onPress={() => startV1(live)}>
           Iniciar com os presentes
         </Button>
       ) : (
@@ -239,7 +259,7 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
       {lobby ? (
         <Button
           variant="ghost"
-          isDisabled={live.busy}
+          isDisabled={busy}
           onPress={() => void live.send({ operation: 'end' })}
         >
           Cancelar
@@ -251,21 +271,12 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
 
 /** The screen people join from: the room the phones show, with everyone in it, drawn over the whole
  * screen; over it, the QR and the buttons, each no bigger than what it holds, and who came in on
- * the wall. */
+ * the wall. It shows as the room is asked for, the QR's place kept until the room answers. */
 function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) {
-  const { room, live, full, host } = props;
+  const { room, year, live, full, host } = props;
   const cover = useRef<HTMLElement>(null);
-  const people = useMemo(
-    () =>
-      room.participants.map((person) => ({
-        name: councilLiveFirstNameV1(person.name),
-        role: person.role,
-        look: person.look,
-        chair: person.chair,
-        me: false,
-      })),
-    [room.participants],
-  );
+  const participants = room?.participants;
+  const people = useMemo(() => roomPeopleV1(participants ?? []), [participants]);
   // The page under it may have been scrolled: the cover starts at its top. The focus, left on a
   // button now gone, comes to the cover.
   useEffect(() => {
@@ -290,24 +301,34 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
       className={full ? 'council-live-full' : 'council-live-full council-live-full--overlay'}
       aria-labelledby="council-live-full-title"
     >
-      <RoomSceneV1 people={people} year={room.year} className="council-live-full__room" />
+      <RoomSceneV1 people={people} year={room?.year ?? year} className="council-live-full__room" />
       <Card className="council-live-full__join">
         <h3 id="council-live-full-title" className="council-live-full__title">
           Entre pelo celular
         </h3>
-        <RoomQrV1 code={room.code} />
+        {room ? (
+          <RoomQrV1 code={room.code} />
+        ) : (
+          <span className="council-live-full__qr" data-waiting aria-hidden="true" />
+        )}
         <p className="council-live-full__link">
           {location.host}/conselho
-          <span
-            className="council-live-full__code"
-            aria-label={`Código ${[...room.code].join(' ')}`}
-          >
-            {room.code.slice(0, 3)} {room.code.slice(3)}
-          </span>
+          {room ? (
+            <span
+              className="council-live-full__code"
+              aria-label={`Código ${[...room.code].join(' ')}`}
+            >
+              {room.code.slice(0, 3)} {room.code.slice(3)}
+            </span>
+          ) : (
+            <span className="council-live-full__code" aria-hidden="true">
+              {'\u00a0'}
+            </span>
+          )}
         </p>
       </Card>
       <div className="council-live-full__aside">
-        <WallV1 room={room} live={live} />
+        <WallV1 people={participants ?? []} live={live} />
         <Card className="council-live-full__side">
           {/* Over the buttons, in a card that grows upwards: a warning never moves them. */}
           {live.connected ? null : (
@@ -568,35 +589,34 @@ function ResetsV1({ year, classLabel, busy, onClass, onSchool }: CouncilResetsV1
   );
 }
 
+/** Whether the classes show (`shown`), and whether the eye did it (its focus follows it). */
+type OnShowV1 = (shown: boolean, byEye: boolean) => void;
+
+/** Starts the vote, inside the press (the full screen asks for the person's gesture): the classes
+ * show too, so a room refused is said there. */
+export function beginVoteV1(live: CouncilLiveV1, year: number | null, onShow: OnShowV1) {
+  enterFullscreenV1();
+  onShow(true, false);
+  void live.open(year);
+}
+
 /**
- * Starting the vote, with the eye beside it: under the room drawn while the classes are hidden
- * (`shown` false) the eye shows them, to look at their students without a vote; in the column of
- * the classes it hides them again. Starting shows them too, so a room refused is said there.
- * `focusEye`: the eye just moved here from the other place, and the focus goes with it.
+ * Starting the vote in the column of the classes, with the eye beside it that hides them again
+ * (the room drawn has its own, see the page). `focusEye`: the eye just moved here from the room,
+ * and the focus goes with it.
  */
-export function StartVoteV1({
+function StartVoteV1({
   live,
   year,
-  shown,
   onShow,
   focusEye,
-}: Readonly<{
-  live: CouncilLiveV1;
-  year: number | null;
-  shown: boolean;
-  onShow: (shown: boolean, byEye: boolean) => void;
-  focusEye: boolean;
-}>) {
+}: Readonly<{ live: CouncilLiveV1; year: number | null; onShow: OnShowV1; focusEye: boolean }>) {
   return (
     <div className="council-start">
       <Button
         variant="primary"
         isDisabled={live.busy}
-        onPress={() => {
-          enterFullscreenV1();
-          onShow(true, false);
-          void live.open(year);
-        }}
+        onPress={() => beginVoteV1(live, year, onShow)}
       >
         Iniciar votação
       </Button>
@@ -604,10 +624,10 @@ export function StartVoteV1({
         isIconOnly
         variant="secondary"
         autoFocus={focusEye}
-        aria-label={shown ? 'Ocultar os alunos do Conselho' : 'Consultar os alunos do Conselho'}
-        onPress={() => onShow(!shown, true)}
+        aria-label="Ocultar os alunos do Conselho"
+        onPress={() => onShow(false, true)}
       >
-        {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+        <EyeOff size={18} />
       </Button>
     </div>
   );
@@ -623,6 +643,7 @@ export function CouncilMeetingV1({
   resets,
   concluded = false,
   onEnded,
+  onCancelled,
   onShow,
   focusEye,
 }: Readonly<{
@@ -630,16 +651,19 @@ export function CouncilMeetingV1({
   year: number | null;
   resets: CouncilResetsV1 | null;
   concluded?: boolean;
-  /** The room is gone after the vote went on in it (not a lobby cancelled): its summary opens. */
+  /** The room is gone after the vote went on in it: its summary opens. */
   onEnded?: () => void;
+  /** The room is gone before the vote started in it (cancelled, or past its hours). */
+  onCancelled?: () => void;
   /** The eye beside "Iniciar votação": hides the classes (see `StartVoteV1`). */
-  onShow: (shown: boolean, byEye: boolean) => void;
+  onShow: OnShowV1;
   focusEye: boolean;
 }>) {
   const [full, toggle] = useFullscreenV1();
   const room = live.room;
   const self = useRef<HTMLElement>(null);
-  const host = room && (room.phase === 'lobby' || live.showingCode) ? coverHostV1(full) : null;
+  const covering = room ? room.phase === 'lobby' || live.showingCode : live.opening;
+  const host = covering ? coverHostV1(full) : null;
   const covered = host !== null;
   // Out of the full screen, the QR asked for during the vote is not waiting to come back.
   const wasFull = useRef(full);
@@ -648,7 +672,8 @@ export function CouncilMeetingV1({
     wasFull.current = full;
   }, [full, live.setShowingCode]);
   // The vote over (ended or cancelled here, on another screen, or past the room's hours): the
-  // full screen opened for it closes with it, and a vote that went on gives its summary.
+  // full screen opened for it closes with it; a vote that went on gives its summary, one that
+  // never started goes back to the start.
   const open = room !== null;
   const wasOpen = useRef(open);
   const ran = useRef(false);
@@ -656,14 +681,15 @@ export function CouncilMeetingV1({
   useEffect(() => {
     if (running) ran.current = true;
   }, [running]);
-  const ended = useRef(onEnded);
+  const after = useRef({ onEnded, onCancelled });
   useEffect(() => {
-    ended.current = onEnded;
+    after.current = { onEnded, onCancelled };
   });
   useEffect(() => {
     if (wasOpen.current && !open) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-      if (ran.current) ended.current?.();
+      if (ran.current) after.current.onEnded?.();
+      else after.current.onCancelled?.();
       ran.current = false;
     }
     wasOpen.current = open;
@@ -702,13 +728,13 @@ export function CouncilMeetingV1({
               <FullscreenToggleV1 full={full} onToggle={toggle} />
             </div>
           ) : null}
-          <StartVoteV1 live={live} year={year} shown onShow={onShow} focusEye={focusEye} />
+          <StartVoteV1 live={live} year={year} onShow={onShow} focusEye={focusEye} />
           {clearing}
         </>
       )}
       <RoomFailureV1 live={live} />
-      {room && host ? (
-        <CoverV1 room={room} live={live} full={full} host={host} onToggle={toggle} />
+      {host ? (
+        <CoverV1 room={room} year={year} live={live} full={full} host={host} onToggle={toggle} />
       ) : null}
     </section>
   );

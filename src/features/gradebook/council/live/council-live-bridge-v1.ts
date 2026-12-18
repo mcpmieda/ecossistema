@@ -12,6 +12,7 @@ import {
   type LiveRecordV1,
 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
+import { readTogetherV1 } from '../../../../shared/live-data/kept-reads-v1';
 
 type VotesV1 = { readonly approve: number; readonly reject: number };
 
@@ -87,6 +88,8 @@ const studentDataV1 = (student: RelationalCouncilStudentV3) => JSON.stringify(st
  */
 export function useLiveCouncilBridgeV1({
   live,
+  schoolYear,
+  classIds,
   workspace,
   student,
   queue,
@@ -99,6 +102,9 @@ export function useLiveCouncilBridgeV1({
   onCleared,
 }: Readonly<{
   live: CouncilLiveV1;
+  /** The Conselho's year and its classes, whose Ficha is read ahead from the room's opening. */
+  schoolYear: number | null;
+  classIds: readonly number[];
   workspace: RelationalCouncilWorkspaceV3 | null;
   student: RelationalCouncilStudentV3 | null;
   /** The class's students in the queue's order, for reading ahead. */
@@ -163,9 +169,7 @@ export function useLiveCouncilBridgeV1({
     const key = `${year}:${classId}`;
     const kept = records.current.get(key);
     if (kept) return kept;
-    const entry: KeptV1<RecordsV1> = {
-      promise: readClassRecordsV1(year, classId, new AbortController().signal),
-    };
+    const entry: KeptV1<RecordsV1> = { promise: readClassRecordsV1(year, classId) };
     records.current.set(key, entry);
     void entry.promise.then((read) => {
       if (!read.size) {
@@ -484,6 +488,24 @@ export function useLiveCouncilBridgeV1({
     };
     // A new reading of the class (a mark changed) reads again only what changed.
   }, [meeting, workspace]);
+
+  // From the room's opening, while everyone comes in, every class's Ficha is read too, a class at a
+  // time (its sheets take turns with the rest of the page): the first student of whichever class
+  // is opened goes to the phones with the attendance already.
+  const classList = classIds.join();
+  useEffect(() => {
+    if (!meeting || !live.leads || schoolYear === null || !classList) return;
+    let stopped = false;
+    void readTogetherV1(
+      classList.split(',').map(Number),
+      1,
+      (id) => recordsOf(schoolYear, id).promise,
+      () => stopped || left.current,
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [meeting, live.leads, schoolYear, classList]);
 
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
