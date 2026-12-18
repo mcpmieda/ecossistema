@@ -784,17 +784,18 @@ function RoomStartV3({
 }
 
 /** No class on screen: the room drawn down to the foot of the page, with who is in the vote's room
- * (the teachers with no names while there is none), and in it the way to start the vote (`start`,
- * while the classes are hidden) or, under it, what to do next. */
+ * (`room`; the teachers with no names while there is none), and in it the way to start the vote
+ * (`start`, while the classes are hidden) or, under it, what to do next. `year`: the Conselho's,
+ * shown while no room says its own. */
 function CouncilEmptyV3({
   hasClasses,
+  room,
   year,
-  people,
   start,
 }: Readonly<{
   hasClasses: boolean;
+  room: CouncilLiveRoomV1 | null;
   year: number | null;
-  people: CouncilLiveSeatV1['people'];
   start: ReactNode;
 }>) {
   let foot: ReactNode = start ? null : (
@@ -804,7 +805,11 @@ function CouncilEmptyV3({
     foot = <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>;
   return (
     <div className="council-empty">
-      <RoomSceneV1 people={people} year={year} className="council-empty__room">
+      <RoomSceneV1
+        people={room ? roomPeopleV1(room.participants) : EMPTY_ROOM_PEOPLE_V3}
+        year={room?.year ?? year}
+        className="council-empty__room"
+      >
         {hasClasses ? start : null}
       </RoomSceneV1>
       {foot}
@@ -1130,8 +1135,8 @@ export function RelationalCouncilPageV3() {
             {!workspace && idle ? (
               <CouncilEmptyV3
                 hasClasses={state.classes.length > 0}
-                year={room?.year ?? state.year}
-                people={room ? roomPeopleV1(room.participants) : EMPTY_ROOM_PEOPLE_V3}
+                room={room}
+                year={state.year}
                 start={
                   sideShown ? null : (
                     <RoomStartV3 live={live} year={state.year} onShow={show} focusEye={focusEye} />
