@@ -2251,12 +2251,16 @@ o aluno ao Conselho (BN-DEC-099/100), apenas para o código 3. A BN-DEC-103 muda
   matrícula (especial, assistido, desistente, transferido, falecido). Aprovado e reprovado pelo
   Conselho (1 e 2) continuam como antes: deixam de contar quando as notas tiram o aluno do Conselho.
 - No Conselho, o aluno com falta em vigor continua entre os que ele delibera, mesmo aprovado pelas
-  notas ou já reprovado por elas, para que o Conselho possa mudar a decisão. Desempenho, Ficha,
+  notas ou já reprovado por elas, para que o Conselho possa mudar a decisão. Para esse aluno o
+  Conselho mantém a falta ou a retira; voto não é aceito, porque não valeria. Desempenho, Ficha,
   Boletim, Conselho e Portal leem a mesma regra, no núcleo (`effectiveCouncilDecisionV1`).
 - **Ocorrências no cartão do celular e da coordenação:** "—" para o aluno cujas ocorrências não se
   pode saber. É o aluno sem ligação válida com o registro do Smecel na Conciliação, ou com ligação em
   revisão, ou com uma ocorrência cuja ligação deixou de valer. "0" fica só para quem está ligado e não
   tem ocorrência.
+- **Limite:** a ocorrência que o coletor não prendeu a ninguém não conta para nenhum aluno. Quase
+  sempre é de alguém fora da Relação, e o coletor não guarda a turma do Centro dela, então não há como
+  saber de qual aluno é quando o nome não casou. Fica pendente na Conciliação.
 - **Identidade do Centro na aba (PR #1740):** continua guardada só na aba, sem passar ao navegador.
 
 **Em produção, em 17/12/2026:** nenhuma decisão 3 registrada em 2026, e os 383 alunos ligados, sem

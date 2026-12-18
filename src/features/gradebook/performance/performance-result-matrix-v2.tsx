@@ -49,9 +49,13 @@ type YearRowV2 = Pick<PerformanceMatrixV2['rows'][number], 'calculatedAnnual'>;
  * still to come and none lost yet. */
 export const previousCouncilV2 = (row: YearRowV2): boolean =>
   row.calculatedAnnual?.councilBlock === 'previous-council';
-/** The first of the two: already failed for it. */
-export const failedByPreviousCouncilV2 = (row: YearRowV2): boolean =>
-  row.calculatedAnnual?.state === 'final' && previousCouncilV2(row);
+/** The first of the two: already failed for it, with no decision of the Conselho as the result. */
+export const failedByPreviousCouncilV2 = (
+  row: YearRowV2 & Pick<PerformanceMatrixV2['rows'][number], 'formalCouncilDecision'>,
+): boolean =>
+  row.formalCouncilDecision === null &&
+  row.calculatedAnnual?.state === 'final' &&
+  previousCouncilV2(row);
 
 export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2({
   value,

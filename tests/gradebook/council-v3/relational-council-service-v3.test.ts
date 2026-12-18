@@ -960,11 +960,24 @@ describe('relational Council V3 lifecycle', () => {
         { id: 1, eligibility: { eligible: true, code: 'eligible' }, decision: { code: 3 } },
       ]);
       expect(workspace.summary).toMatchObject({ decided: 1, absence: 1, pending: 0 });
+      // There it keeps the absence or takes it back; a vote would not count, so none is taken.
+      const service = createRelationalCouncilV3(database, ACTOR);
+      await service.execute(request('open'));
+      const vote = { studentId: 1, approve: 0, reject: 3 };
+      expect(await service.execute(request('vote', vote))).toEqual(INVALID);
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
+      ).toMatchObject({ state: 'ready', workspace: { summary: { absence: 1 } } });
+      // Taken back, the grades give the year and the student leaves the Conselho.
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: null })),
+      ).toMatchObject({ state: 'ready', workspace: { students: [] } });
     } finally {
       await pg.exec(
         'UPDATE gradebook.fechamento SET rec1=10000,rec2=10000,rec3=10000 WHERE oferta_id=10 AND aluno_id=1',
       );
-      await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=1');
+      await pg.exec(`DELETE FROM gradebook.conselho_sessao WHERE turma_id=10;
+        DELETE FROM gradebook.conselho_decisao; DELETE FROM gradebook.conselho_votacao`);
     }
   });
 

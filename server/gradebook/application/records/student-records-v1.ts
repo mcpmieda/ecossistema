@@ -415,6 +415,9 @@ async function readIncidentsV1(
   if (!withUnlinked) return { students };
   // Who has records the Smecel could not tie to them: no link of theirs in the Conciliação, or a
   // record whose link no longer holds (left out above).
+  // shortcut: a record the collector tied to nobody is not counted for anyone, since most often it is
+  // of someone outside the Relação; telling a name it could not match apart needs the collector to
+  // keep the Centro class of such a record.
   const unlinked = await db.query<Row>(
     `SELECT a.id FROM gradebook.vinculo b
     JOIN gradebook.aluno a ON a.ano=b.ano AND a.id=b.aluno_id
