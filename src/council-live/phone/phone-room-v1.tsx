@@ -441,12 +441,12 @@ type SideThingV1 = (typeof LEFT_V1)[number];
 const SIDES_V1: readonly { x: number; k: number; thing: SideThingV1 }[] = [
   ...LAMPS_V1.slice(0, 9).map((lamp, i) => {
     const k = 8 - i;
-    return { x: lamp + 108, k, thing: LEFT_V1[k % LEFT_V1.length] };
+    return { x: lamp + 108, k, thing: LEFT_V1[k % LEFT_V1.length]! };
   }),
   ...LAMPS_V1.slice(10, 19).map((lamp, k) => ({
     x: lamp + 124,
     k,
-    thing: RIGHT_V1[k % RIGHT_V1.length],
+    thing: RIGHT_V1[k % RIGHT_V1.length]!,
   })),
 ];
 const WINDOWS_V1 = SIDES_V1.filter(({ thing }) => thing === 'window');
@@ -462,7 +462,7 @@ const FLAGS_V1 = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
 
 /** A tree outside standing at (x, y), `s` its size, `tone` which of the greens. */
 function TreeV1({ x, y, s, tone }: { x: number; y: number; s: number; tone: number }) {
-  const [light, mid, dark] = TREE_GREENS_V1[tone % TREE_GREENS_V1.length];
+  const [light, mid, dark] = TREE_GREENS_V1[tone % TREE_GREENS_V1.length]!;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <path
