@@ -477,6 +477,57 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       await pg.exec('DELETE FROM gradebook.fechamento WHERE oferta_id=10 AND aluno_id=3');
     }
   });
+  it('says of an N/C total whether a recovery is still to come, when asked', async () => {
+    // Every trimester of student 3 went to recovery: N/C in the 1º, the others still blank.
+    await pg.exec(
+      'INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec_nc_mask) VALUES (10,3,1)',
+    );
+    try {
+      const total = async (extra = {}) =>
+        (await matrix({ mode: 'recovery', period: 'annual', ...extra })).rows.find(
+          (row) => row.student.id === 3,
+        )!.cells[0]!;
+      expect(await total({ noShowPending: true })).toMatchObject({
+        state: 'no-show',
+        noShowPending: true,
+      });
+      // Not asked, it does not come; and a reading that brings it unasked is refused.
+      expect((await total()).noShowPending).toBeUndefined();
+      const asked = matrixRequest({ mode: 'recovery', period: 'annual', noShowPending: true });
+      const reading = await service().execute(asked);
+      expect(performanceResponseMatchesV2(asked, reading)).toBe(true);
+      expect(
+        performanceResponseMatchesV2(
+          matrixRequest({ mode: 'recovery', period: 'annual' }),
+          reading,
+        ),
+      ).toBe(false);
+      // The component's year in its window says the same.
+      const breakdown = {
+        transportVersion: 2,
+        year: 2026,
+        classId: 10,
+        period: 'annual',
+        mode: 'regular',
+        studentId: 3,
+        operation: 'cell-detail',
+        offerId: 10,
+        wholeYear: true,
+        noShowPending: true,
+      } as const;
+      const component = await service().execute(breakdown);
+      expect(performanceResponseMatchesV2(breakdown, component)).toBe(true);
+      expect(component).toMatchObject({ recoveryTotal: { state: 'no-show', noShowPending: true } });
+      // N/C in every trimester: nothing is to come.
+      await pg.exec(
+        'UPDATE gradebook.fechamento SET rec_nc_mask=7 WHERE oferta_id=10 AND aluno_id=3',
+      );
+      expect(await total({ noShowPending: true })).toMatchObject({ state: 'no-show' });
+      expect((await total({ noShowPending: true })).noShowPending).toBeUndefined();
+    } finally {
+      await pg.exec('DELETE FROM gradebook.fechamento WHERE oferta_id=10 AND aluno_id=3');
+    }
+  });
 
   it('loads only the requested student in a cell detail, every component for the regimento', async () => {
     const request: PerformanceRequestV2 = {

@@ -648,14 +648,11 @@
 /* A column of marks is as wide as a mark needs, so the marks stand close together and the room
    left goes to the student's name. On a wide table the marks (and their chips) grow a little, up
    to 4rem, and come closer to the names: what is left after about 20rem for the number and
-   the name, shared among the columns. */
-.performance-grid {
-  container-type: inline-size;
-  --performance-mark: clamp(2.75rem, calc((100cqi - 20rem) / var(--performance-marks, 12)), 4rem);
-}
-
+   the name, shared among the columns (`--performance-mark`, set by the table when its width
+   changes). A container query did it, and made every layout of the page style the whole table
+   again: 29 ms against 4 ms on a computer, measured 19/12/2026. */
 .performance-grid .performance-grid__mark {
-  width: var(--performance-mark);
+  width: var(--performance-mark, 2.75rem);
 }
 
 /* A mark of a table, filled in its level's colour as the Conselho's table fills it: in the list of
@@ -743,7 +740,8 @@
   vertical-align: -0.1em;
 }
 
-/* A year's total whose recoveries have started to come: the total as it stands, then the clock. */
+/* A year's total whose recoveries have started to come, or its N/C with one still to come: the
+   total as it stands, then the clock. */
 .performance-grade[data-provisional] svg {
   margin-left: 0.2em;
 }
@@ -773,16 +771,18 @@
   }
 }
 
-/* The chip of a mark as wide as its column leaves. */
+/* The chip of a mark as wide as its column leaves: its cell (the column less 0.125rem each side)
+   less 0.15rem. From the cell: hundreds of chips sized from the table's width made every layout of
+   the page lay them out again. */
 .performance-grid .performance-grade {
-  min-width: calc(var(--performance-mark) - 0.4rem);
+  min-width: calc(100% - 0.15rem);
 }
 
 /* A component's name stands in a box of a grade's size, over the grades of its column (the copy
    pinned under the top bar too, whose columns take the table's widths), so it can take the chip
    below without moving anything. */
 .performance-grid__head.performance-grid__mark > * {
-  width: calc(var(--performance-mark) - 0.4rem);
+  width: calc(100% - 0.15rem);
 }
 
 .performance-grid-pin__track > .performance-grid-pin__value > span {
@@ -1069,19 +1069,19 @@
   --performance-pending-tint: 30%;
 }
 
-/* On a computer the lines are lower. */
-@container (min-width: 40rem) {
-  .performance-grid .performance-grid__row,
-  .performance-grid .performance-grid__cell {
+/* On a computer (a table of 40rem or more, `data-wide`) the lines are lower. */
+.performance-grid[data-wide] {
+  & .performance-grid__row,
+  & .performance-grid__cell {
     height: 2rem;
     padding-block: 0.125rem;
   }
 
-  .performance-grid__student {
+  & .performance-grid__student {
     gap: 0.0625rem;
   }
 
-  .performance-grid__student .performance-status-chip {
+  & .performance-grid__student .performance-status-chip {
     min-height: 0.8125rem;
     line-height: 0.8125rem;
   }

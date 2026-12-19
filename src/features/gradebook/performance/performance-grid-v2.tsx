@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -380,6 +379,27 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     if (line) open(line.student.id);
   };
 
+  /** The width of a column of marks for the room the table has (`--performance-mark`): what is
+   * left after about 20rem for the number and the name, shared among the columns, from 2.75rem to
+   * 4rem; and the lower lines of a computer from 40rem (`data-wide`). Set when the width or the
+   * columns change, never at each layout of the page. */
+  const sizeColumns = () => {
+    const grid = root.current;
+    if (!grid) return;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const width = grid.clientWidth;
+    const share = (width - 20 * rem) / Math.max(1, columns.length);
+    grid.style.setProperty(
+      '--performance-mark',
+      `${Math.min(4 * rem, Math.max(2.75 * rem, share))}px`,
+    );
+    grid.toggleAttribute('data-wide', width >= 40 * rem);
+  };
+  const sizeLatest = useRef(sizeColumns);
+  useLayoutEffect(() => {
+    sizeLatest.current = sizeColumns;
+    sizeColumns();
+  }, [columns.length]);
   /** Gives each column of the pinned copy the width of the table's own: all reads, then writes. */
   const measure = () => {
     const head = root.current?.querySelector('.table__scroll-container thead');
@@ -442,6 +462,7 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
         frame = 0;
         const sized = remeasure;
         remeasure = false;
+        if (sized) sizeLatest.current();
         alignLatest.current(sized);
       });
     };
@@ -450,6 +471,8 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     const scroller = root.current?.querySelector('.table__scroll-container');
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize);
     if (scroller) observer?.observe(scroller);
+    // The marks' width follows the table's own.
+    if (root.current) observer?.observe(root.current);
     // Captured: on a computer the page scrolls inside the sheet, not the window.
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('resize', onResize);
@@ -478,8 +501,6 @@ export const PerformanceGridV2 = memo(function PerformanceGridV2({
     <div
       ref={root}
       className="performance-grid min-w-0"
-      // How many columns of marks share the room the table has left for them.
-      style={{ '--performance-marks': columns.length || 1 } as CSSProperties}
       onPointerOver={point}
       onPointerLeave={leave}
     >

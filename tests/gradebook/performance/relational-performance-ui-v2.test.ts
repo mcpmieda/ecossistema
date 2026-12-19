@@ -574,6 +574,38 @@ describe('real shell, shared year and rendered performance journey', () => {
     expect(total.querySelector('svg')).not.toBeNull();
     await closeDetail();
   });
+  it('shows an N/C total with a recovery still to come as a total still waiting: N/C and the clock', async () => {
+    const noShow = { ...pendingRecovery, state: 'no-show' };
+    detailRecovery = {
+      terms: [noRecovery, noShow, pendingRecovery],
+      total: { ...noShow, noShowPending: true },
+    };
+    await loaded();
+    const grade = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${student.name}, ${offering.subject.label}"]`,
+    );
+    await act(async () => grade!.click());
+    await waitFor(() => document.body.textContent?.includes('Ver ano completo') === true);
+    expect(requests.find((value) => value.operation === 'cell-detail')?.noShowPending).toBe(true);
+    const table = document.querySelector('[aria-label="Recuperação por trimestre"]')!;
+    const total = table.querySelector<HTMLElement>(
+      `[aria-label="${offering.subject.label}, total do ano"] .performance-grade`,
+    )!;
+    expect(total.textContent).toBe('N/CRecuperação pendente');
+    expect(total.dataset.provisional).toBe('true');
+    expect(total.querySelector('svg')).not.toBeNull();
+    // Nothing still to come: the N/C alone.
+    await closeDetail();
+    detailRecovery = { terms: [noRecovery, noShow, noRecovery], total: noShow };
+    await act(async () => grade!.click());
+    await waitFor(() => document.body.textContent?.includes('Ver ano completo') === true);
+    const alone = document.querySelector<HTMLElement>(
+      `[aria-label="Recuperação por trimestre"] [aria-label="${offering.subject.label}, total do ano"] .performance-grade`,
+    )!;
+    expect(alone.textContent).toBe('N/C');
+    expect(alone.querySelector('svg')).toBeNull();
+    await closeDetail();
+  });
   it('lists no recovery table when no component has a recovery', async () => {
     detailRecovery = { terms: [noRecovery, noRecovery, noRecovery], total: noRecovery };
     await loaded();

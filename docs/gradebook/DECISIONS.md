@@ -2483,3 +2483,28 @@ uma depois da outra (107 em 2026), e cada abertura trazia do banco ~11 MB, metad
 Desempenho, 2025 e 2026) depois da publicação.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-114 - N/C com recuperação ainda por vir mostra o relógio; matriz do Desempenho mais leve
+
+**Data:** 19/12/2026. **Origem:** pedido do responsável, com prints do celular: "quando o NC vem da
+planilha, se eu coloco só no espaço de uma nota de recuperação, na tabela de desempenho fica como se
+tivesse colocado em tudo [...] Faz igual a nota: coloca um relógio do lado", e o relato de travadas
+ao abrir o detalhe de uma nota.
+
+**Decisão.**
+- **N/C com relógio:** o total do ano de uma disciplina reprovada por N/C, que ainda tem recuperação
+  de outro trimestre por lançar (aplicável e em branco, ou "R/R" digitado), aparece como "N/C" com o
+  relógio ao lado, como o total parcial de uma nota. Sem recuperação por vir, só "N/C". O resultado
+  não muda: o N/C continua reprovando na hora (BN-DEC-099). A regra "recuperação ainda por vir" é a
+  do núcleo (`recoveryToComeV1`), a mesma que o cálculo já usava.
+- **Matriz mais leve:** a largura das colunas de nota deixou de vir de uma consulta de contêiner
+  (`container-type` e `cqi`) e passou a ser calculada pela própria tabela quando a largura muda
+  (`--performance-mark` e `data-wide`). As pílulas de nota ocupam a própria célula. Recalcular o
+  layout da página com a matriz caiu de 65 ms para 4–6 ms num computador (medido no preview, celular
+  e computador), com as mesmas larguras.
+- **Foto ampliada:** abre já no formato 3×4; a miniatura aparece no alto do mesmo quadro até a foto
+  chegar, e a janela não cresce.
+
+**Contratos alterados (BN-DEC-051):** `relational-performance-v2` — `noShowPending` (opcional) nos
+pedidos `matrix`, `student-detail` e `cell-detail` e na célula; só vem para quem pede (uma página
+aberta antes da publicação não pede e continua funcionando). Sem migration.

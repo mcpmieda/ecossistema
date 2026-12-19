@@ -2,6 +2,7 @@ import { performanceResultCountsV2 } from '../../../../shared/gradebook-contract
 import {
   resolveSimplifiedTermV1,
   resolveSimplifiedComponentRecoveryV1,
+  recoveryToComeV1,
   SIMPLIFIED_ANNUAL_MAXIMUM_MILLI_V1,
   SIMPLIFIED_TERM_MAXIMUM_MILLI_V1,
   type SimplifiedAcademicTermV1,
@@ -204,8 +205,9 @@ export function performanceCellV2(
   period: PerformancePeriodV2,
   mode: PerformanceModeV2,
   /** `provisional`: a year's total after the recoveries still waiting for some carries the total
-   * as it stands (only for the pages that ask for it). */
-  options: { readonly provisional?: boolean } = {},
+   * as it stands; `noShowPending`: an N/C total says whether a recovery is still to come (only for
+   * the pages that ask for them). */
+  options: { readonly provisional?: boolean; readonly noShowPending?: boolean } = {},
 ): PerformanceCellV2 {
   const term = period === 'annual' ? null : (projection.terms[period - 1] ?? null);
   const recovery = projection.recovery;
@@ -240,6 +242,12 @@ export function performanceCellV2(
     options.provisional === true && period === 'annual' && state === 'recovery-pending'
       ? provisionalTotalV2(projection)
       : undefined;
+  const noShowPending =
+    options.noShowPending === true &&
+    period === 'annual' &&
+    state === 'no-show' &&
+    recovery !== null &&
+    Object.values(recovery.recoveryTerms).some(recoveryToComeV1);
   return {
     ...base,
     state,
@@ -249,5 +257,6 @@ export function performanceCellV2(
     level: cellLevelV2(state, meetsMinimum),
     sourceComparison: sourceComparisonV2(state, base.sourceReferenceMilli, valueMilli),
     ...(provisional ? { provisional } : {}),
+    ...(noShowPending ? { noShowPending: true as const } : {}),
   };
 }
