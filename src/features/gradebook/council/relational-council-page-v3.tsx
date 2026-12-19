@@ -49,6 +49,7 @@ import {
   beginVoteV1,
   CouncilLiveBallotV1,
   CouncilMeetingV1,
+  RoomStateV1,
   roomPeopleV1,
   type BallotNoticeV1,
   type CouncilResetsV1,
@@ -1248,6 +1249,7 @@ export function RelationalCouncilPageV3() {
             />
           ) : null}
           <div className="council-main">
+            {room ? <RoomStateV1 room={room} live={live} /> : null}
             {state.failure ? (
               <Button
                 variant="secondary"

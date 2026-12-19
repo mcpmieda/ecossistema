@@ -439,8 +439,12 @@ function ConfirmV1({
   );
 }
 
-/** Where the meeting stands, or that the line to the room dropped. */
-function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+/** Where the meeting stands, or that the line to the room dropped: at the top left of the page,
+ * red while the vote is on. */
+export function RoomStateV1({
+  room,
+  live,
+}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
   if (!live.connected)
     return (
       <Chip color="warning" variant="soft" className="council-meeting__state">
@@ -450,7 +454,7 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
   const running = room.phase === 'running';
   return (
     <Chip
-      color={running ? 'accent' : 'default'}
+      color={running ? 'danger' : 'default'}
       variant="soft"
       className="council-meeting__state"
       data-live={running || undefined}
@@ -460,7 +464,7 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
   );
 }
 
-/** The room in the side panel: its state, who is in it, the Centro's own votes (always there with
+/** The room in the side panel: who is in it, the Centro's own votes (always there with
  * nobody to vote by phone), the QR and the full screen, the clearings (`children`) and, last, the
  * way on (start with who came, or end). */
 function RoomControlsV1({
@@ -483,7 +487,6 @@ function RoomControlsV1({
   return (
     <>
       <div className="council-meeting__bar">
-        <RoomStateV1 room={room} live={live} />
         <div className="council-meeting__votes">
           <Popover>
             <Button size="sm" variant="secondary">

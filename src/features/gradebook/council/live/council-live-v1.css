@@ -23,20 +23,32 @@
   justify-content: flex-end;
 }
 
-/* The state, who is in the room and the manual votes, the QR and the full screen; on a narrow panel
-   the people and the manual votes go under them, together as wide as the buttons below. */
+/* The QR and the full screen, and under them who is in the room and the manual votes, together as
+   wide as the buttons below. */
 .council-meeting__bar {
   display: grid;
   grid-template-areas:
-    'state . qr full'
-    'votes votes votes votes';
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+    '. qr full'
+    'votes votes votes';
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.45rem 0.25rem;
 }
 
+/* The meeting's state at the top left of the page, over the empty corner beside the card; on a
+   narrow page, where the card takes the whole width, on its own line over it. */
 .council-meeting__state {
-  grid-area: state;
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+}
+
+@container council-page (width < 52rem) {
+  .council-meeting__state {
+    position: static;
+    justify-self: start;
+  }
 }
 
 .council-meeting__votes {

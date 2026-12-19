@@ -141,6 +141,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 }
 
 .council-main {
+  position: relative;
   display: grid;
   min-width: 0;
   gap: 1rem;
