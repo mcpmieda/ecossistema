@@ -157,6 +157,29 @@ describe('equivalência funcional do leitor — objetos, sem benchmark de parsin
     expect(result.diagnostics.some((value) => value.code === 'source-unavailable')).toBe(true);
   });
 
+  it('H-R07b: U da REC com fórmula que salva texto vazio é vazia, não indisponível (BN-DEC-112)', () => {
+    // Student 2 has every cell readable and a U of its own in the fixture.
+    const workbook = fixture('teacher');
+    workbook.Sheets['6AREC']!.U6 = { t: 'str', v: '', f: 'IF(SUM(R6:T6)=0,"",SUM(R6:T6))' };
+    const result = output(workbook);
+    if (result.kind !== 'request' || result.request.operation !== 'persist-notas')
+      throw new Error('Fixture docente deve produzir pedido de notas.');
+    const sheet = result.summary.gradeSheets.find((value) => value.name === '6AREC');
+    const student = sheet?.students.find((value) => value.row === 6);
+    expect(student?.recovery?.resultObservations.totalAfterRecovery).toStrictEqual({
+      classification: 'empty',
+      rawValue: '',
+    });
+    // Blank clears a U kept from an erased recovery; ['u'] would keep it.
+    const row = result.request.ofertas[0]!.recuperacao!.find(([numero]) => numero === 2);
+    expect(row?.[4]).toBeNull();
+    expect(
+      result.diagnostics.filter(
+        (value) => value.sheetName === '6AREC' && value.cellAddress === 'U6',
+      ),
+    ).toEqual([]);
+  });
+
   it('H-R09: fullref não amplia o domínio de captura', () => {
     const result = output(fixture('dimensions-fullref'));
     expect(result.kind).toBe('request');

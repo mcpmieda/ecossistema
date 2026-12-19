@@ -294,7 +294,8 @@ function readResultCellObservationV4(
   return manualResultObservationV4(cell);
 }
 
-/** A formula keeps its cached number (zero apart), or reports the error or missing cache. */
+/** A formula keeps its cached number (zero apart) or its saved empty text, which is blank as in
+ * the snapshot; otherwise it reports the error or missing cache. */
 function formulaResultObservationV4(
   cell: Cell,
   formula: string,
@@ -310,6 +311,9 @@ function formulaResultObservationV4(
           cachedValue: cell.v,
         };
   }
+  // The REC tab's U answers "" when there was no recovery: blank, not a value to keep (BN-DEC-112).
+  if (cell.t !== 'e' && typeof cell.v === 'string' && cell.v.trim() === '')
+    return { classification: 'empty', rawValue: '' };
   return {
     classification: 'formula-error-or-missing-cache',
     rawValue,
