@@ -260,11 +260,43 @@ function deckOfV1(seat: CouncilLiveSeatV1): DeckV1 {
   };
 }
 
+/** The card on screen: the class's pile leaving under it while another class comes, and the
+ * confetti of a student just approved over it. */
+function StageV1({
+  seat,
+  card,
+  leaving,
+  confetti,
+}: Readonly<{
+  seat: CouncilLiveSeatV1;
+  card: NonNullable<CouncilLiveSeatV1['card']>;
+  leaving: DeckV1 | null;
+  confetti: number;
+}>) {
+  return (
+    <div className="ph-stage" data-switch={leaving ? '' : undefined}>
+      {leaving ? (
+        <StudentCardV1
+          key={keyOfV1(leaving.card)}
+          deck={leaving}
+          leaving
+          onSubject={noopV1}
+          onYear={noopV1}
+          onIncidents={noopV1}
+        />
+      ) : null}
+      <StudentV1 key={keyOfV1(card)} deck={deckOfV1(seat)} />
+      {confetti ? <ConfettiV1 key={confetti} /> : null}
+    </div>
+  );
+}
+
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
   const seatRef = useRef<CouncilLiveSeatV1 | null>(null);
-  seatRef.current = view.kind === 'seat' ? view.seat : null;
+  const seatNow = view.kind === 'seat' ? view.seat : null;
+  seatRef.current = seatNow;
 
   /** The students this phone saw decided (`trackDecidedV1`). */
   const decided = useRef(new Map<string, DecidedV1[number]>());
@@ -315,7 +347,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
 
-  const confetti = useResultCueV1(view.kind === 'seat' ? view.seat : null);
+  const confetti = useResultCueV1(seatNow);
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
   // page asks again instead of showing the entry, which would make a second seat. Another room's
@@ -449,20 +481,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           status={statusOfV1(view.seat)}
           onLeave={() => void leave()}
         >
-          <div className="ph-stage" data-switch={leaving ? '' : undefined}>
-            {leaving ? (
-              <StudentCardV1
-                key={keyOfV1(leaving.card)}
-                deck={leaving}
-                leaving
-                onSubject={noopV1}
-                onYear={noopV1}
-                onIncidents={noopV1}
-              />
-            ) : null}
-            <StudentV1 key={keyOfV1(card)} deck={deckOfV1(view.seat)} />
-            {confetti ? <ConfettiV1 key={confetti} /> : null}
-          </div>
+          <StageV1 seat={view.seat} card={card} leaving={leaving} confetti={confetti} />
           <BallotV1
             key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}`}
             seat={view.seat}

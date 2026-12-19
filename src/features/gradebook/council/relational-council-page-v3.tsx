@@ -1107,6 +1107,53 @@ function useFollowRoomClassV3(state: CouncilStateV3, live: CouncilLiveStateV1) {
   }, [to, state.classId]);
 }
 
+/** The vote ended after going on: its summary (what the meeting decided and the whole school's
+ * year), opened once the full screen has gone; the way to end it and to close the summary. */
+function useCouncilEndV3(
+  state: ReturnType<typeof useRelationalCouncilV3>,
+  room: CouncilLiveRoomV1 | null,
+) {
+  const meeting = useMeetingRecordV3(room);
+  const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
+  // The wait for the full screen to go, dropped if the page goes first.
+  const waiting = useRef<(() => void) | null>(null);
+  useEffect(() => () => waiting.current?.(), []);
+  const endMeeting = () => {
+    if (state.year === null) return;
+    const classIds = state.schoolClassIds.length
+      ? state.schoolClassIds
+      : state.classes.map((item) => item.id);
+    if (!classIds.length) return;
+    const summary = {
+      year: state.year,
+      classIds,
+      decided: [...meeting.current.decided.values()],
+      people: meeting.current.people.size,
+      at: new Date(),
+    };
+    // Opened once the full screen has gone (the page holds its windows while it is the screen, and
+    // they would stay inside it); if the browser keeps it, inside it, where it is seen.
+    if (!document.fullscreenElement) {
+      setEnded(summary);
+      return;
+    }
+    const stop = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('fullscreenchange', open);
+      waiting.current = null;
+    };
+    const open = () => {
+      stop();
+      setEnded(summary);
+    };
+    const timer = window.setTimeout(open, 1000);
+    document.addEventListener('fullscreenchange', open);
+    waiting.current?.();
+    waiting.current = stop;
+  };
+  return [ended, endMeeting, () => setEnded(null)] as const;
+}
+
 export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
@@ -1147,44 +1194,7 @@ export function RelationalCouncilPageV3() {
   useMeetingOpensClassV3(state, live);
   useFollowRoomClassV3(state, live);
   // The vote ended after going on: what it decided and the whole school's year.
-  const meeting = useMeetingRecordV3(room);
-  const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
-  // The wait for the full screen to go, dropped if the page goes first.
-  const waiting = useRef<(() => void) | null>(null);
-  useEffect(() => () => waiting.current?.(), []);
-  const endMeeting = () => {
-    if (state.year === null) return;
-    const classIds = state.schoolClassIds.length
-      ? state.schoolClassIds
-      : state.classes.map((item) => item.id);
-    if (!classIds.length) return;
-    const summary = {
-      year: state.year,
-      classIds,
-      decided: [...meeting.current.decided.values()],
-      people: meeting.current.people.size,
-      at: new Date(),
-    };
-    // Opened once the full screen has gone (the page holds its windows while it is the screen, and
-    // they would stay inside it); if the browser keeps it, inside it, where it is seen.
-    if (!document.fullscreenElement) {
-      setEnded(summary);
-      return;
-    }
-    const stop = () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('fullscreenchange', open);
-      waiting.current = null;
-    };
-    const open = () => {
-      stop();
-      setEnded(summary);
-    };
-    const timer = window.setTimeout(open, 1000);
-    document.addEventListener('fullscreenchange', open);
-    waiting.current?.();
-    waiting.current = stop;
-  };
+  const [ended, endMeeting, closeEnd] = useCouncilEndV3(state, room);
   // The results are recorded as they are shown: another student or class asks nothing, and a class
   // left unfinished blinks among the others.
   const choose = (studentId: number) => {
@@ -1301,7 +1311,7 @@ export function RelationalCouncilPageV3() {
           <LiveReadNoticeV1 failed={state.stale} />
         </div>
       </section>
-      {ended ? <CouncilEndV3 ended={ended} onClose={() => setEnded(null)} /> : null}
+      {ended ? <CouncilEndV3 ended={ended} onClose={closeEnd} /> : null}
     </PortalProviderV3>
   );
 }
