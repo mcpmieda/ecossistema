@@ -509,6 +509,12 @@ async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number
   };
 }
 type PerformanceYearContextV2 = NonNullable<Awaited<ReturnType<typeof readYearContextV2>>>;
+/** A class as its reading gives it: its row, students and offers. */
+type PerformanceClassRowsV2 = {
+  readonly classRow: Row;
+  readonly students: readonly Row[];
+  readonly offers: PerformanceOfferV2[];
+};
 
 /** Why a class's students and offers cannot be answered, before any mark is read. */
 function classScopeFailureV2(
@@ -563,7 +569,7 @@ export async function readRelationalPerformanceV2(
           context.assessmentNames,
         )
       : NO_MARKS_V2;
-  return performanceOfClassV2(db, request, options, context, classRow, students, offers, marks);
+  return performanceOfClassV2(db, request, options, context, { classRow, students, offers }, marks);
 }
 
 /** The whole year in one reading (the Conselho's list of classes): the statements of a class's
@@ -615,9 +621,7 @@ export async function readRelationalPerformanceYearV2(
         request,
         options,
         context,
-        classRow,
-        classStudents,
-        classOffers,
+        { classRow, students: classStudents, offers: classOffers },
         marks,
       );
     },
@@ -630,9 +634,7 @@ async function performanceOfClassV2(
   request: PerformanceDetailRequestV2,
   options: PerformanceReadOptionsV2,
   { common, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
-  classRow: Row,
-  students: readonly Row[],
-  offers: PerformanceOfferV2[],
+  { classRow, students, offers }: PerformanceClassRowsV2,
   marks: PerformanceMarksV2,
 ): Promise<PerformanceResponseV2> {
   const selected = {
