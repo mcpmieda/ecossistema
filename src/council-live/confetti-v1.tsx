@@ -14,6 +14,7 @@ const BITS_V1 = Array.from({ length: 40 }, (_, i) => {
   const angle = ((-160 + noiseV1(i, 1) * 140) * Math.PI) / 180;
   const speed = 150 + noiseV1(i, 2) * 170;
   return {
+    id: i,
     style: {
       '--x': `${Math.round(Math.cos(angle) * speed)}px`,
       '--up': `${Math.round(Math.sin(angle) * speed * 0.9)}px`,
@@ -34,8 +35,8 @@ const BITS_V1 = Array.from({ length: 40 }, (_, i) => {
 export function ConfettiV1() {
   return (
     <div className="confetti" aria-hidden="true">
-      {BITS_V1.map(({ style }, i) => (
-        <span key={i} style={style} />
+      {BITS_V1.map(({ id, style }) => (
+        <span key={id} style={style} />
       ))}
     </div>
   );

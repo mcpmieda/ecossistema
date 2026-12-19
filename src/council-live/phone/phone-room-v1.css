@@ -732,6 +732,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The ones that run without end, named for the checkers; the rule under them stills them all. */
+  .ph-room__cloud,
+  .ph-room__leaves,
+  .ph-room__steam,
+  .ph-room__coordinator,
+  .ph-room__eyes,
+  .ph-room__look,
+  .ph-room__sparkle,
+  .ph-side__cloud,
+  .ph-side__crown {
+    animation: none;
+  }
+
   .ph-room * {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }

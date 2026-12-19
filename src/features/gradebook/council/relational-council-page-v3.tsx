@@ -737,7 +737,7 @@ function CouncilEndV3({
               {ended.decided.length ? (
                 <section className="council-end__meeting" aria-labelledby="council-end-meeting">
                   <h3 id="council-end-meeting">
-                    Nesta reunião
+                    Nesta reunião{' '}
                     <span>
                       {ended.decided.length} {ended.decided.length === 1 ? 'aluno' : 'alunos'}
                     </span>
@@ -844,7 +844,8 @@ function useMeetingRecordV3(room: CouncilLiveRoomV1 | null) {
   useEffect(() => {
     if (!clearing || clearing.n <= cleared.current) return;
     cleared.current = clearing.n;
-    for (const item of [...record.current.decided.values()])
+    // A Map may lose the entry it is on while going through it.
+    for (const item of record.current.decided.values())
       if (
         clearing.classId === null ||
         (item.classId === clearing.classId &&

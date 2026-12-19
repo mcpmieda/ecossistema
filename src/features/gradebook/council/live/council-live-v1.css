@@ -1066,12 +1066,14 @@
   translate: -144px 102px;
 }
 
-/* A narrow screen keeps the QR, the people and the buttons, without the drawing. */
+/* A narrow screen keeps the QR, the people and the buttons, without the drawing; the signs stand
+   under the people, not hung. */
 @media (width < 60rem) {
   .council-live-full {
     --council-live-qr: min(100dvh - 17rem, 38vw);
 
     grid-template-columns: auto 0 minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .council-live-full > .council-live-full__room {
@@ -1080,11 +1082,6 @@
 
   .council-live-full > .council-live-full__aside {
     margin-left: 0;
-  }
-
-  /* Without the room, the signs stand under the people, not hung. */
-  .council-live-full {
-    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .council-live-full > .council-live-full__join {

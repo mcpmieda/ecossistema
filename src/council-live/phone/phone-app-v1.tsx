@@ -224,6 +224,24 @@ function goesBackV1(
   return at >= 0 && at < keys.indexOf(keyOfV1(from));
 }
 
+/** The card on screen turning green or red (the coordinator showed the result): its sound, and
+ * confetti when it is green. The count of confetti thrown, as the key of the next one. */
+function useResultCueV1(seat: CouncilLiveSeatV1 | null) {
+  const drawnResult = useRef<DrawnResultV1>(null);
+  const [confetti, setConfetti] = useState(0);
+  const cardKey = seat?.card ? keyOfV1(seat.card) : null;
+  const outcomeNow = seat ? outcomeOf(seat.result, seat.tiebreak) : null;
+  useEffect(() => {
+    const now = cardKey === null ? null : { key: cardKey, outcome: outcomeNow };
+    const arrived = resultArrivedV1(drawnResult.current, now);
+    drawnResult.current = now;
+    if (!arrived) return;
+    playResultSoundV1(arrived);
+    if (arrived === 'approved') setConfetti((n) => n + 1);
+  }, [cardKey, outcomeNow]);
+  return confetti;
+}
+
 /** The seat's card on its pile, as on the Centro. */
 function deckOfV1(seat: CouncilLiveSeatV1): DeckV1 {
   return {
@@ -288,20 +306,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
 
-  // The card on screen turning green or red (the coordinator showed the result): its sound, and
-  // confetti when it is green.
-  const drawnResult = useRef<DrawnResultV1>(null);
-  const [confetti, setConfetti] = useState(0);
-  const cardKey = view.kind === 'seat' && view.seat.card ? keyOfV1(view.seat.card) : null;
-  const outcomeNow = view.kind === 'seat' ? outcomeOf(view.seat.result, view.seat.tiebreak) : null;
-  useEffect(() => {
-    const now = cardKey === null ? null : { key: cardKey, outcome: outcomeNow };
-    const arrived = resultArrivedV1(drawnResult.current, now);
-    drawnResult.current = now;
-    if (!arrived) return;
-    playResultSoundV1(arrived);
-    if (arrived === 'approved') setConfetti((n) => n + 1);
-  }, [cardKey, outcomeNow]);
+  const confetti = useResultCueV1(view.kind === 'seat' ? view.seat : null);
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
   // page asks again instead of showing the entry, which would make a second seat. Another room's

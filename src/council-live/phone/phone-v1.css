@@ -190,6 +190,14 @@ body {
   font-size: 16px;
 }
 
+/* On the white card the field kept fading away: a shadow a little deeper than the field's own,
+   until it takes the focus ring. */
+.ph-entry__input:not(:focus, [data-focused='true']) {
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.1),
+    0 3px 10px rgb(15 23 42 / 0.1);
+}
+
 .ph-entry__input--code {
   font-weight: 650;
   letter-spacing: 0.25em;

@@ -461,7 +461,7 @@ const PENNANTS_V1: readonly (readonly [number, number])[] = [
 const FLAGS_V1 = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
 
 /** A tree outside standing at (x, y), `s` its size, `tone` which of the greens. */
-function TreeV1({ x, y, s, tone }: { x: number; y: number; s: number; tone: number }) {
+function TreeV1({ x, y, s, tone }: Readonly<{ x: number; y: number; s: number; tone: number }>) {
   const [light, mid, dark] = TREE_GREENS_V1[tone % TREE_GREENS_V1.length]!;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -478,6 +478,12 @@ function TreeV1({ x, y, s, tone }: { x: number; y: number; s: number; tone: numb
     </g>
   );
 }
+
+/** The line of the hills behind the yard: one bump every 200 units across the whole width. */
+const HILLS_V1 = `M-2100 120 V86 ${Array.from(
+  { length: 23 },
+  (_, i) => 'Q' + (-2000 + i * 200) + ' ' + (i % 2 ? 70 : 78) + ' ' + (-1900 + i * 200) + ' 86',
+).join(' ')} V120 Z`;
 
 /** What is seen through the side windows: the sky, the sun, clouds, the hills, the school's fence
  * and the trees of the yard, one picture behind all of them. */
@@ -496,10 +502,7 @@ function OutsideV1({ uid }: { readonly uid: string }) {
           </g>
         </g>
       ))}
-      <path
-        d={`M-2100 120 V86 ${Array.from({ length: 23 }, (_, i) => `Q${-2000 + i * 200} ${i % 2 ? 70 : 78} ${-1900 + i * 200} 86`).join(' ')} V120 Z`}
-        className="ph-side__hill"
-      />
+      <path d={HILLS_V1} className="ph-side__hill" />
       <rect x="-2100" y="80" width="4500" height="24" fill={`url(#ph-fence-${uid})`} />
       <rect x="-2100" y="100" width="4500" height="20" fill="#9fd47f" />
       {Array.from({ length: 64 }, (_, i) => -2080 + i * 70).map((x, i) => (
@@ -516,7 +519,7 @@ function OutsideV1({ uid }: { readonly uid: string }) {
 }
 
 /** A bookcase against the wall, its middle at 0: three shelves of books and a plant on top. */
-function ShelfV1({ k }: { k: number }) {
+function ShelfV1({ k }: Readonly<{ k: number }>) {
   const books = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#0ea5e9', '#f97316'];
   return (
     <>
@@ -557,7 +560,7 @@ function ShelfV1({ k }: { k: number }) {
 }
 
 /** A notice board with notes pinned, over a low cupboard with a globe on it; its middle at 0. */
-function BoardV1({ k }: { k: number }) {
+function BoardV1({ k }: Readonly<{ k: number }>) {
   const papers = ['#fff', '#fde68a', '#bfdbfe', '#fbcfe8', '#bbf7d0'];
   return (
     <>
@@ -619,7 +622,7 @@ function SideDoorV1() {
 }
 
 /** A row of lockers, their middle at 0. */
-function LockersV1({ k }: { k: number }) {
+function LockersV1({ k }: Readonly<{ k: number }>) {
   return (
     <>
       {[0, 1, 2, 3, 4].map((i) => (
@@ -639,7 +642,7 @@ function LockersV1({ k }: { k: number }) {
 }
 
 /** A plant in a big pot standing on the floor, `s` its size. */
-function FloorPlantV1({ x, y, s }: { x: number; y: number; s: number }) {
+function FloorPlantV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <ellipse cy="1" rx="16" ry="4" className="ph-side__shade" />
@@ -656,7 +659,7 @@ function FloorPlantV1({ x, y, s }: { x: number; y: number; s: number }) {
 }
 
 /** A reading corner on the floor: a round rug, two beanbags and books, `s` its size. */
-function ReadingV1({ x, y, s }: { x: number; y: number; s: number }) {
+function ReadingV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <ellipse rx="78" ry="24" className="ph-side__rug" />
@@ -673,7 +676,7 @@ function ReadingV1({ x, y, s }: { x: number; y: number; s: number }) {
 }
 
 /** An easel with a child's drawing on it, `s` its size. */
-function EaselV1({ x, y, s }: { x: number; y: number; s: number }) {
+function EaselV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <ellipse cy="1" rx="18" ry="4" className="ph-side__shade" />
@@ -688,7 +691,7 @@ function EaselV1({ x, y, s }: { x: number; y: number; s: number }) {
 }
 
 /** A basket of balls, `s` its size. */
-function BallsV1({ x, y, s }: { x: number; y: number; s: number }) {
+function BallsV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <ellipse cy="1" rx="20" ry="4" className="ph-side__shade" />
