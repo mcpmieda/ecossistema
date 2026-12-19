@@ -485,6 +485,13 @@ const HILLS_V1 = `M-2100 120 V86 ${Array.from(
   (_, i) => 'Q' + (-2000 + i * 200) + ' ' + (i % 2 ? 70 : 78) + ' ' + (-1900 + i * 200) + ' 86',
 ).join(' ')} V120 Z`;
 
+/** The trees of the yard, one every 70 units, only the ones some window shows (a crown reaches
+ * about 22 units out of its trunk): the others would stay drawn behind the walls. */
+const TREES_V1 = Array.from({ length: 64 }, (_, i) => ({
+  i,
+  x: -2080 + i * 70 + (i % 3) * 14,
+})).filter(({ x }) => WINDOWS_V1.some((window) => Math.abs(x - window.x) < 52 + 24));
+
 /** What is seen through the side windows: the sky, the sun, clouds, the hills, the school's fence
  * and the trees of the yard, one picture behind all of them. */
 function OutsideV1({ uid }: { readonly uid: string }) {
@@ -505,14 +512,8 @@ function OutsideV1({ uid }: { readonly uid: string }) {
       <path d={HILLS_V1} className="ph-side__hill" />
       <rect x="-2100" y="80" width="4500" height="24" fill={`url(#ph-fence-${uid})`} />
       <rect x="-2100" y="100" width="4500" height="20" fill="#9fd47f" />
-      {Array.from({ length: 64 }, (_, i) => -2080 + i * 70).map((x, i) => (
-        <TreeV1
-          key={x}
-          x={x + (i % 3) * 14}
-          y={106 + (i % 2) * 4}
-          s={0.55 + (i % 3) * 0.08}
-          tone={i}
-        />
+      {TREES_V1.map(({ i, x }) => (
+        <TreeV1 key={i} x={x} y={106 + (i % 2) * 4} s={0.55 + (i % 3) * 0.08} tone={i} />
       ))}
     </>
   );
