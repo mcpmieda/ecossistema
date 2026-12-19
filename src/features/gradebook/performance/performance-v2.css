@@ -1261,6 +1261,14 @@
   box-shadow: none;
 }
 
+/* A class under the pointer: the same fine ring of the focus colour as a mark of the grades. */
+@media (hover: hover) {
+  :is(.performance-control__classes, .performance-workspace > .school-class-tabs) .tabs__tab:hover {
+    outline: 1.5px solid color-mix(in oklab, var(--accent) 75%, transparent);
+    outline-offset: 1px;
+  }
+}
+
 /* "Toda escola", after the classes (the year chosen): a little apart, its words whole. */
 .performance-workspace .school-class-tabs .tabs__tab.school-class-tabs__all {
   margin-left: 0.35rem;
