@@ -18,8 +18,8 @@ const GROUP_LOOK_V1: Record<YearGroupIdV1, { tone: string; icon: typeof CircleCh
   other: { tone: 'neutral', icon: ArrowLeftRight },
 };
 
+/** The approval and each group's share alike, to a tenth: the cards add up to what leads. */
 const RATE_V1 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
-const SHARE_V1 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
 const shareOfV1 = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 const studentsV1 = (count: number) => `${count} ${count === 1 ? 'aluno' : 'alunos'}`;
 type GroupV1Data = YearCountsV1['groups'][number];
@@ -29,7 +29,7 @@ const baseOfV1 = (group: GroupV1Data, counts: YearCountsV1) =>
   group.id === 'other' ? counts.total : counts.counted;
 /** A group's share of the approval's base; none for the others, which are outside it. */
 const groupShareV1 = (group: GroupV1Data, counts: YearCountsV1) =>
-  group.id === 'other' ? null : SHARE_V1.format(shareOfV1(group.total, counts.counted));
+  group.id === 'other' ? null : RATE_V1.format(shareOfV1(group.total, counts.counted));
 
 /** The whole split in its groups, one block each in proportion, a gap between them; the groups
  * under it name each one with its count. */
