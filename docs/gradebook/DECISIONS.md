@@ -2422,3 +2422,33 @@ reprovado ou sem decisão), para o celular desenhar a mesma pilha do Centro. O c
 página aberta antes da publicação (Centro ou celular) não lê um cartão com `pile` até ser recarregada,
 por isso a publicação é feita fora de reunião. Sem migration.
 
+## BN-DEC-112 - Reprovado por N/C sai no Portal com trimestre em branco; U vazia é vazia
+
+**Data:** 19/12/2026. **Origem:** conferência do Banco 2026 com as 18 planilhas dos professores e
+simulação do Portal pedidas pelo responsável, que mandou corrigir os dois pontos abaixo (#1755).
+
+**Achados (19/12/2026, produção).** O Banco é igual às planilhas: AM, recuperações (N/C e R/R), U,
+notas e máximos, menos as linhas "FOI PARA", que a importação descarta de propósito. Os resultados por
+disciplina conferem com a coluna RESULTADO da aba VG. Simulando o Portal com o próprio leitor, sobre as
+edições preparadas (iguais às de produção por impressão digital), 347 dos 352 alunos recebem o
+resultado final; ficam de fora 5 com trimestres em branco (AM zero fica em branco pela BN-DEC-031).
+Quatro são do regimento e já leem "Reprovado pelo regimento" pela chave "Antes da recuperação"; um,
+reprovado por N/C, leria "Em recuperação final".
+
+**Decisão.**
+- **Portal:** um N/C reprova na hora (BN-DEC-099, item 3), e nenhum trimestre em branco muda isso. O
+  aluno reprovado por N/C recebe o resultado final, e cada disciplina com N/C o seu, sem os três AM na
+  planilha. O regimento e as demais situações continuam pedindo os três AM (e o total que bate, onde
+  há total). Com a regra nova, 348 dos 352 alunos recebem o resultado; os resultados não mudam.
+- **Importação:** a fórmula que salva texto vazio (a U da aba REC de quem não fez recuperação) é
+  resultado vazio, como o snapshot já a lia, e não "fórmula sem resultado salvo". Antes, a U vazia
+  seguia como ilegível e o Banco mantinha o valor anterior: uma recuperação apagada deixaria a U antiga
+  como total do ano e tiraria a autorização do aluno, sem aviso. Nas planilhas reais, as 4.572 células
+  ilegíveis (todas U vazias) passam a 0; o Banco já não tinha U antiga, então nada muda nele.
+
+**Substitui:** da BN-DEC-099, "toda reprovação calculada é liberada com os totais da planilha
+presentes", para a reprovação por N/C.
+
+**Contratos alterados (BN-DEC-051):** nenhum. A observação de resultado usa a classificação `empty`,
+que o contrato já tinha. Sem migration.
+

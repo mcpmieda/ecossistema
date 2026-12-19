@@ -207,6 +207,7 @@ Na semântica vigente da #431, AC/AD/AE usa `1` como único marcador aplicável.
 | Número manual negativo         | lançamento preservado e ocorrência de Auditoria                                                      |
 | Fórmula com resultado não zero | valor válido; preservar fórmula e cache                                                              |
 | Fórmula com resultado zero     | ausência de lançamento na regra vigente                                                              |
+| Fórmula com texto vazio salvo  | vazia, como a célula vazia; a U da REC de quem não fez recuperação (BN-DEC-112)                      |
 | Fórmula sem cache/erro         | ocorrência de origem; não inventar valor                                                             |
 | Texto em campo numérico        | inválido, salvo regra explicitamente documentada                                                     |
 | Não aplicável                  | excluído do cálculo correspondente, sem virar zero                                                   |

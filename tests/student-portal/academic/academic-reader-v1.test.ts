@@ -316,6 +316,25 @@ describe('official academic snapshot and self allowlist', () => {
     expect([...missed.finalAuthority.subjectIds].sort()).toEqual([910001, 910002]);
   });
 
+  it('releases an N/C failure even with a trimester the sheet left blank (BN-DEC-112)', async () => {
+    // A student who stopped coming: the 3º trimestre blank in the sheet and the recoveries missed.
+    await pg.exec(
+      'UPDATE gradebook.fechamento SET am2_fonte=0,am3_fonte=NULL,u_fonte=NULL,rec_nc_mask=7 WHERE aluno_id=910001',
+    );
+    const [row] = await sql.unsafe(ACADEMIC_STUDENT_QUERY_V1, [2026, 910001]);
+    const missed = new AcademicStudentReaderPostgresV1().projectPreparedSourceV2(
+      link,
+      revision,
+      row!,
+    )!;
+    expect(missed.student.profile).toMatchObject({
+      result: 'failed',
+      annualSituation: 'failed-no-show',
+    });
+    expect(missed.finalAuthority.global).toBe(true);
+    expect([...missed.finalAuthority.subjectIds].sort()).toEqual([910001, 910002]);
+  });
+
   it('keeps a Council decision while the recovery is still to be recorded, and ignores it once the grades approve', async () => {
     // Recovery still pending: the Council votes on that student too, so its decision shows.
     await pg.exec(

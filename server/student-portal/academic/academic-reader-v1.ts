@@ -129,9 +129,6 @@ function mark(
       };
 }
 
-/** Failures that leave the sheet without a year's total. */
-const TOTALLESS_FAILURES_V1: ReadonlySet<string> = new Set(['failed-no-show', 'failed-repeat']);
-
 /** A recovery's mark: R/R and N/C codes, pending while blank, otherwise its grade. */
 function recoveryMarkV1(
   source: 'RR' | 'NC' | number | null,
@@ -503,20 +500,26 @@ export class AcademicStudentReaderPostgresV1 {
       finalAuthority: {
         global:
           status === 1 ||
+          // An N/C fails the year at once (BN-DEC-099 item 3): no trimester the sheet left blank
+          // can change it (BN-DEC-112).
+          annualSituation === 'failed-no-show' ||
           (projections.length > 0 &&
             projections.every((item) => item.sourceComplete) &&
             (formal !== null ||
               // A failure is never the sheet's total: it has none for an N/C or a blank recovery.
               annual.visibleResult?.startsWith('REPROVADO') === true ||
               projections.every((item) => item.sourceAgrees))),
-        // A subject's own result needs its total to agree, except a failure that has none (an
-        // N/C, the regimento): the three trimesters in the sheet are enough for it.
+        // A subject's own result needs its total to agree, except a failure that has none: the
+        // regimento's, with the three trimesters in the sheet, and an N/C's, as typed.
         subjectIds: projections
-          .filter(
-            (item) =>
+          .filter((item) => {
+            const failure = item.recovery.classification;
+            return (
               item.sourceAgrees ||
-              (item.sourceComplete && TOTALLESS_FAILURES_V1.has(item.recovery.classification)),
-          )
+              failure === 'failed-no-show' ||
+              (item.sourceComplete && failure === 'failed-repeat')
+            );
+          })
           .map((item) => item.subject.subjectId),
       },
     };
