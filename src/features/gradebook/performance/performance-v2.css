@@ -2239,6 +2239,8 @@
   --timeline-gap: 1.75rem;
   --timeline-gutter: 2rem;
   --timeline-node: 0.875rem;
+  /* Room at the left for the dot's ring, which the panel's edge would cut. */
+  --timeline-inset: 0.4rem;
   --timeline-center: 1.25rem;
   display: grid;
   gap: var(--timeline-gap);
@@ -2257,7 +2259,7 @@
   position: absolute;
   top: var(--timeline-center);
   bottom: calc(-1 * var(--timeline-gap) - var(--timeline-center));
-  left: calc(var(--timeline-node) / 2 - var(--timeline-gutter) - 1px);
+  left: calc(var(--timeline-inset) + var(--timeline-node) / 2 - var(--timeline-gutter) - 1px);
   width: 2px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--performance-situation) 35%, transparent);
@@ -2291,7 +2293,7 @@
 .performance-timeline__node {
   position: absolute;
   top: var(--timeline-center);
-  left: calc(-1 * var(--timeline-gutter));
+  left: calc(var(--timeline-inset) - var(--timeline-gutter));
   z-index: 1;
   width: var(--timeline-node);
   height: var(--timeline-node);
