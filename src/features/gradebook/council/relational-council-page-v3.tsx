@@ -60,6 +60,7 @@ import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -707,6 +708,7 @@ const END_AT_V3 = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: SCHOOL_TIME_ZONE_V1,
 });
 
 /** The Conselho over, as the phones end it: the seal, what this meeting decided (by class, each
@@ -732,6 +734,9 @@ function CouncilEndV3({
                   {ended.people === 1 ? 'participante' : 'participantes'}
                 </p>
               </div>
+              <Button variant="primary" className="ml-auto self-start" onPress={onClose}>
+                Fechar
+              </Button>
             </header>
             <div className="council-end__grid">
               {ended.decided.length ? (
@@ -761,7 +766,7 @@ function CouncilEndV3({
                           </h4>
                           <ul>
                             {rows.map((item) => (
-                              <li key={item.key} title={`${item.name} · ${item.classLabel}`}>
+                              <li key={item.key}>
                                 <span className="council-end__photo">
                                   <LinkedStudentPhotoAvatarV1
                                     decorative
@@ -776,6 +781,9 @@ function CouncilEndV3({
                                     }}
                                   />
                                   <Mark strokeWidth={4} aria-hidden="true" />
+                                </span>
+                                <span className="council-end__first" aria-hidden="true">
+                                  {item.name.split(' ')[0]}
                                 </span>
                                 <span className="sr-only">{`${item.name}, ${item.classLabel}`}</span>
                               </li>
@@ -797,11 +805,6 @@ function CouncilEndV3({
               />
             </div>
           </Modal.Body>
-          <Modal.Footer className="council-end__foot">
-            <Button variant="primary" onPress={onClose}>
-              Fechar
-            </Button>
-          </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
@@ -828,18 +831,8 @@ function useMeetingRecordV3(room: CouncilLiveRoomV1 | null) {
   useEffect(() => {
     for (const person of participants ?? []) record.current.people.add(person.id);
   }, [participants]);
-  const card = room?.card ?? null;
-  const outcome = room?.tally.revealed ? liveOutcomeV1(room.tally) : 'none';
-  useEffect(() => {
-    if (!card) return;
-    const key = `${card.year}:${card.classId}:${card.studentId}`;
-    if (outcome === 'none') {
-      record.current.decided.delete(key);
-      return;
-    }
-    const { year, studentId, classId, classLabel, name } = card;
-    record.current.decided.set(key, { key, year, studentId, classId, classLabel, name, outcome });
-  }, [card, outcome]);
+  // The clearings first, as the phones take them: a clearing seen with the student shown after it
+  // does not take that student away.
   const clearing = room?.cleared ?? null;
   useEffect(() => {
     if (!clearing || clearing.n <= cleared.current) return;
@@ -853,6 +846,18 @@ function useMeetingRecordV3(room: CouncilLiveRoomV1 | null) {
       )
         record.current.decided.delete(item.key);
   }, [clearing]);
+  const card = room?.card ?? null;
+  const outcome = room?.tally.revealed ? liveOutcomeV1(room.tally) : 'none';
+  useEffect(() => {
+    if (!card) return;
+    const key = `${card.year}:${card.classId}:${card.studentId}`;
+    if (outcome === 'none') {
+      record.current.decided.delete(key);
+      return;
+    }
+    const { year, studentId, classId, classLabel, name } = card;
+    record.current.decided.set(key, { key, year, studentId, classId, classLabel, name, outcome });
+  }, [card, outcome]);
   return record;
 }
 
@@ -1249,7 +1254,7 @@ export function RelationalCouncilPageV3() {
               focusEye={focusEye}
             />
           ) : null}
-          <div className="council-main">
+          <div className="council-main" data-failed={state.failure ? '' : undefined}>
             {room ? <RoomStateV1 room={room} live={live} /> : null}
             {state.failure ? (
               <Button

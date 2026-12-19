@@ -725,7 +725,7 @@ b[data-partial]::after {
 /* The word and the thumb in white on the green, as on the red; the green a little deeper, so the
    white reads. */
 .ph-vote__option[data-choice='approve'] {
-  background: color-mix(in oklab, var(--success) 85%, black);
+  background: color-mix(in oklab, var(--success) 75%, black);
   color: #fff;
 }
 
@@ -990,7 +990,7 @@ b[data-partial]::after {
   align-items: center;
   gap: 0.3rem;
   margin: 0;
-  color: var(--ph-mark);
+  color: color-mix(in oklab, var(--ph-mark) 55%, var(--foreground));
   font-size: 0.8rem;
   font-weight: 700;
 }

@@ -690,20 +690,27 @@ type PileDataV3 = {
 };
 /** What the room shows of a student: the card on top's own state first, then what the room has
  * revealed of it in this meeting, which counts before the Conselho has it recorded. */
-function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
-  // A grade that arrived after the result was shown may have failed the student: no longer voted on.
+/** What the room showed of a student, only until the record has it: a record that says otherwise
+ * (a write refused or given up, a reason) wins. A grade that arrived after the result was shown may
+ * have failed the student: no longer voted on. */
+function shownLiveV3(student: RelationalCouncilStudentV3, revealed: LiveOutcomeV3 | undefined) {
   if (relationalCouncilInformedV3(student)) return undefined;
-  const own = student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined;
-  if (own !== undefined) return own;
-  // Only until the record has it: a record that says otherwise (a write refused or given up, a
-  // reason) wins.
-  const revealed = data.liveOutcomes?.get(student.id);
   const recorded = outcomeV3(student);
   return recorded === undefined || recorded === revealed ? revealed : undefined;
 }
-/** The colour of a student's card behind the one on top. */
+function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
+  if (relationalCouncilInformedV3(student)) return undefined;
+  const own = student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined;
+  return own ?? shownLiveV3(student, data.liveOutcomes?.get(student.id));
+}
+/** The colour of a student's card behind the one on top, the same on the Centro and on the phones
+ * (the bridge sends it with the card): what the room showed, or what the Conselho recorded. */
+export const behindOutcomeV3 = (
+  student: RelationalCouncilStudentV3,
+  revealed: LiveOutcomeV3 | undefined,
+) => outcomeV3(shownStudentV3(student, shownLiveV3(student, revealed)));
 const pileOutcomeV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
-  outcomeV3(shownStudentV3(student, liveOfV3(data, student)));
+  behindOutcomeV3(student, data.liveOutcomes?.get(student.id));
 type LeavingCardV3 = {
   readonly student: RelationalCouncilStudentV3;
   readonly live: LiveOutcomeV3 | undefined;

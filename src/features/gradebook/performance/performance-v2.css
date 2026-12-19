@@ -2317,7 +2317,7 @@
   padding: 0.15rem 0.75rem;
   border-radius: 999px;
   background: color-mix(in oklab, var(--performance-situation) 13%, var(--surface));
-  color: color-mix(in oklab, var(--performance-situation) 78%, var(--foreground));
+  color: color-mix(in oklab, var(--performance-situation) 55%, var(--foreground));
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.4rem;

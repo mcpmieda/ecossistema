@@ -113,8 +113,9 @@ export function resultArrivedV1(before: DrawnResultV1, now: DrawnResultV1): Outc
   return now.outcome;
 }
 
-/** The card turning green or red on screen: its result's sound. The audio was woken by this
- * phone's touches before (entering the room, voting); untouched, the browser keeps it silent. */
+/** The card turning green or red on screen: its result's sound, only while the audio is on (woken
+ * by this phone's touches: entering the room, voting). Asleep, a result is not kept to sound later
+ * with the next ones at the next touch. */
 export function playResultSoundV1(outcome: OutcomeV1) {
-  playV1(RESULT_URLS_V1[outcome]);
+  if (output?.state === 'running') playV1(RESULT_URLS_V1[outcome]);
 }

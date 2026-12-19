@@ -51,6 +51,13 @@
   }
 }
 
+/* With a failure, "Tentar novamente" stands where the state goes: the state takes a line of its
+   own over it, never over the way back. */
+.council-main[data-failed] > .council-meeting__state {
+  position: static;
+  justify-self: start;
+}
+
 .council-meeting__votes {
   display: flex;
   grid-area: votes;
@@ -844,6 +851,12 @@
 
 /* The wall clock stands about 85 units over the 440 of the drawing: the height leaves it in
    sight. */
+/* The signs hang at the top of the room: who comes in is said at its foot. */
+.council-live-full__room .ph-scene__arrival {
+  top: auto;
+  bottom: 1rem;
+}
+
 .council-live-full__room .ph-room {
   inset: auto auto 0 50%;
   width: min(100%, 100dvh * 360 / 530);

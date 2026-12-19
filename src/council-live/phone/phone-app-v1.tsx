@@ -224,6 +224,9 @@ function goesBackV1(
   return at >= 0 && at < keys.indexOf(keyOfV1(from));
 }
 
+/** How long the confetti flies (its longest delay and flight, `confetti-v1.css`). */
+const CONFETTI_MS_V1 = 1_900;
+
 /** The card on screen turning green or red (the coordinator showed the result): its sound, and
  * confetti when it is green. The count of confetti thrown, as the key of the next one. */
 function useResultCueV1(seat: CouncilLiveSeatV1 | null) {
@@ -239,6 +242,12 @@ function useResultCueV1(seat: CouncilLiveSeatV1 | null) {
     playResultSoundV1(arrived);
     if (arrived === 'approved') setConfetti((n) => n + 1);
   }, [cardKey, outcomeNow]);
+  // Gone once thrown: drawn again (the voting screen left and entered), it would burst again.
+  useEffect(() => {
+    if (!confetti) return;
+    const done = setTimeout(() => setConfetti(0), CONFETTI_MS_V1);
+    return () => clearTimeout(done);
+  }, [confetti]);
   return confetti;
 }
 
