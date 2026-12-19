@@ -952,31 +952,89 @@ b[data-partial]::after {
   animation: ph-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-.ph-ended__class {
-  margin: 0 0 0.35rem;
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* The approved and the failed side by side, as on the Centro's end. */
+.ph-ended__groups {
+  display: grid;
+  width: 100%;
+  margin-top: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  text-align: left;
 }
 
-.ph-ended__row {
+.ph-ended__group {
+  --ph-mark: var(--success);
+
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--ph-mark) 8%, var(--surface));
+}
+
+.ph-ended__group[data-outcome='rejected'] {
+  --ph-mark: var(--danger);
+}
+
+.ph-ended__group h3 {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 0.75rem;
-  background: var(--default);
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--ph-mark);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
-.ph-ended__photo.avatar {
-  flex: none;
+.ph-ended__group h3 > span {
+  min-width: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ph-mark) 16%, var(--surface));
+  text-align: center;
 }
 
-/* The initials stand out from the row's own grey. */
-.ph-ended__photo > .avatar__fallback {
-  background: var(--surface);
+.ph-ended__group ul {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  gap: 0.5rem 0.4rem;
+  list-style: none;
+}
+
+.ph-ended__group li {
+  display: grid;
+  width: 2.6rem;
+  justify-items: center;
+  gap: 0.2rem;
+}
+
+.ph-ended__photo {
+  position: relative;
+  display: block;
+}
+
+.ph-ended__photo > svg {
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.15rem;
+  width: 1rem;
+  height: 1rem;
+  padding: 0.16rem;
+  border: 1.5px solid var(--surface);
+  border-radius: 999px;
+  background: var(--ph-mark);
+  color: #fff;
+}
+
+.ph-ended__first {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.62rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Another student: the pile moves as on the Centro ---------- */

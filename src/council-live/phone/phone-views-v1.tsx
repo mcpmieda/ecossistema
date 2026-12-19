@@ -186,16 +186,12 @@ export type DecidedV1 = readonly {
 }[];
 
 const byTextV1 = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
-/** The students decided by class, the classes and the names in order. */
-function byClassV1(decided: DecidedV1) {
-  const classes = new Map<number, DecidedV1[number][]>();
-  for (const item of decided)
-    classes.set(item.classId, [...(classes.get(item.classId) ?? []), item]);
-  const groups = [...classes.values()];
-  for (const rows of groups) rows.sort((a, b) => byTextV1(a.name, b.name));
-  groups.sort((a, b) => byTextV1(a[0]!.classLabel, b[0]!.classLabel));
-  return groups;
-}
+/** The approved and the failed, as the Centro's end shows them: each a small photo with the mark of
+ * the decision at its corner, and the first name under it (a phone has no hover). */
+const ENDED_GROUPS_V1 = [
+  { outcome: 'approved', title: 'Aprovados', Mark: Check },
+  { outcome: 'rejected', title: 'Reprovados', Mark: X },
+] as const;
 
 export function EndedV1({
   me,
@@ -233,32 +229,44 @@ export function EndedV1({
                 </div>
               ))}
             </div>
-            {byClassV1(decided).map((rows) => (
-              <section key={rows[0]!.classId} className="mt-2 w-full text-left">
-                <h3 className="ph-ended__class">{rows[0]!.classLabel}</h3>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {rows.map((item) => (
-                    <li key={item.key} className="ph-ended__row">
-                      <Avatar size="sm" className="ph-ended__photo">
-                        {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
-                        <Avatar.Fallback>{initials(item.name)}</Avatar.Fallback>
-                      </Avatar>
-                      <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
-                      <Chip
-                        size="sm"
-                        variant="soft"
-                        color={item.outcome === 'approved' ? 'success' : 'danger'}
-                      >
-                        {item.outcome === 'approved' ? <Check size={12} /> : <X size={12} />}
-                        <Chip.Label>
-                          {item.outcome === 'approved' ? 'Aprovado' : 'Reprovado'}
-                        </Chip.Label>
-                      </Chip>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            <div className="ph-ended__groups">
+              {ENDED_GROUPS_V1.map(({ outcome, title, Mark }) => {
+                const rows = decided
+                  .filter((item) => item.outcome === outcome)
+                  .sort((a, b) => byTextV1(a.name, b.name));
+                return (
+                  <section
+                    key={outcome}
+                    className="ph-ended__group"
+                    data-outcome={outcome}
+                    aria-label={title}
+                  >
+                    <h3>
+                      <Mark size={13} strokeWidth={3} aria-hidden="true" />
+                      {title}
+                      <span>{rows.length}</span>
+                    </h3>
+                    <ul>
+                      {rows.map((item) => (
+                        <li key={item.key}>
+                          <span className="ph-ended__photo">
+                            <Avatar size="sm">
+                              {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
+                              <Avatar.Fallback>{initials(item.name)}</Avatar.Fallback>
+                            </Avatar>
+                            <Mark strokeWidth={4} aria-hidden="true" />
+                          </span>
+                          <span className="ph-ended__first" aria-hidden="true">
+                            {item.name.split(' ')[0]}
+                          </span>
+                          <span className="sr-only">{`${item.name}, ${item.classLabel}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
           </>
         ) : null}
       </Card>

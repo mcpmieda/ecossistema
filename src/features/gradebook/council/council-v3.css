@@ -341,7 +341,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   outline-color: var(--focus);
 }
 
-.council-queue__photo > svg {
+/* The decision's mark at a photo's corner, in the queue and at the Conselho's end. */
+:is(.council-queue__photo, .council-end__photo) > svg {
   position: absolute;
   right: -0.2rem;
   bottom: -0.15rem;
@@ -1115,14 +1116,123 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   visibility: hidden;
 }
 
-/* The Conselho over: its summary as wide as the four groups need, the window around it light. */
+/* The Conselho over, as the phones end it: the seal and when, what the meeting decided (its counts
+   and its students by class) and, under it, the whole school's year. */
 .modal__dialog.council-end {
-  width: min(62rem, calc(100vw - 2rem));
+  width: min(76rem, calc(100vw - 2rem));
   max-width: none;
-  padding: 0.75rem;
+  padding: 1rem;
 }
 .council-end__body {
+  display: grid;
   padding: 0;
+  gap: 1rem;
+}
+.council-end__head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.25rem 0.25rem 0;
+}
+.council-end__head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.council-end__head p {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.council-end__seal {
+  display: grid;
+  width: 3.75rem;
+  height: 3.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.council-end__grid {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+.council-end__meeting {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+}
+.council-end__meeting h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.council-end__meeting h3 > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+/* The approved and the failed side by side, each a row of small photos with the mark of the
+   decision at the corner (as in the queue), the name and class on hover. */
+.council-end__groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.council-end__group {
+  --council-mark: var(--success);
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--council-mark) 7%, var(--surface));
+}
+.council-end__group[data-mark='rejected'] {
+  --council-mark: var(--danger);
+}
+.council-end__group h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--council-mark);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.council-end__group h4 > span {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--council-mark) 16%, var(--surface));
+  text-align: center;
+}
+.council-end__group ul {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  gap: 0.45rem;
+  list-style: none;
+}
+.council-end__photo {
+  position: relative;
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.council-end__photo > .pa-student-avatar {
+  width: 100%;
+  height: 100%;
 }
 .council-end__foot {
   padding: 0.5rem 0.25rem 0.1rem;

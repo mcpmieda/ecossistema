@@ -137,6 +137,8 @@ export function useRelationalCouncilV3() {
   const clearAuthorization = sharedYear?.clearAuthorization;
   const active = useLiveRefreshScopeV1();
   const [classes, setClasses] = useState<readonly CouncilClassViewV3[]>([]);
+  /** Every class of the year, the ones with nobody for the Conselho too: the whole school. */
+  const [schoolClassIds, setSchoolClassIds] = useState<readonly number[]>([]);
   const [classId, setClassId] = useState<number | null>(null);
   const [workspace, setWorkspace] = useState<RelationalCouncilWorkspaceV3 | null>(null);
   const [failure, setFailure] = useState<RelationalCouncilFailureV3 | null>(null);
@@ -251,6 +253,7 @@ export function useRelationalCouncilV3() {
       if ((OWN_ASKED_V3.get(key) ?? 0) < asked) KNOWN_WORKSPACES_V3.set(key, item.workspace);
     }
     const fresh = councilClassesV3(read);
+    setSchoolClassIds(read.map((item) => item.id));
     const list = fresh.map((item) => (item.id === open?.id ? open : item));
     // The open class's own count and the one just read disagree: one of them is old, so the list
     // is not kept as current and the next check reads it again.
@@ -665,6 +668,7 @@ export function useRelationalCouncilV3() {
   return {
     year,
     classes,
+    schoolClassIds,
     classId,
     workspace,
     /** Changes when the class on screen, shown from what was kept or cleared, has been read again. */
