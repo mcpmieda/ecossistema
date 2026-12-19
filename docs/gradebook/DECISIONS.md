@@ -2400,6 +2400,12 @@ conferidos por ele ao vivo no preview do Edge, no notebook, em tela grande e no 
   embaixo, o resultado do ano de **toda a escola**, sem barra de rolagem. O celular mostra os mesmos
   dois grupos. O cartão do resultado do ano não vai ao celular (o responsável preferiu não).
 - **Resumo do ano:** as porcentagens dos grupos com uma casa decimal, como a aprovação.
+- **Leveza:** das 64 árvores do pátio, só as 18 que as janelas mostram são desenhadas (a tela do QR
+  cai de 1.703 para 1.381 peças, abertura cerca de 25% mais leve no preview), e no celular em pé os
+  lados da sala não são desenhados nem animados.
+- **Sonar:** os 29 apontamentos antigos da `main` (comentário do responsável na PR) e os 16 desta PR
+  resolvidos sem mudar comportamento: grupos, acesso, reconciliação e a página do Desempenho divididos
+  em funções com nome, e correções pequenas.
 - **Desempenho, detalhe do aluno:** linha do tempo com ponto pequeno e título em etiqueta colorida;
   a nota do trimestre num quadro próprio ao lado das avaliações; as etiquetas do resultado ao lado do
   nome; "Ver ano completo" no topo, ao lado de "Voltar". Na lista de turmas, o contorno azul das notas
@@ -2412,6 +2418,7 @@ corpo da tabela quase sumindo na troca do Desempenho.
 
 **Contratos alterados (BN-DEC-051):** `shared/gradebook-contracts/council/council-live-v1.ts`, o
 cartão mostrado ganha `pile` opcional (`before`/`after`, até quatro no total, cada um aprovado,
-reprovado ou sem decisão), para o celular desenhar a mesma pilha do Centro. Opcional: o celular de
-antes e o Centro de antes continuam funcionando durante a publicação. Sem migration.
+reprovado ou sem decisão), para o celular desenhar a mesma pilha do Centro. O cartão é estrito: uma
+página aberta antes da publicação (Centro ou celular) não lê um cartão com `pile` até ser recarregada,
+por isso a publicação é feita fora de reunião. Sem migration.
 
