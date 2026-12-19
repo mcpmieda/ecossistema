@@ -1635,7 +1635,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       notes,
       changed: true,
     });
-    expect((await kept()).length).toBe(2);
+    expect(await kept()).toHaveLength(2);
     // Neither the receipts nor the report's notes hold any of it.
     const [stored] = (
       await pg.query(

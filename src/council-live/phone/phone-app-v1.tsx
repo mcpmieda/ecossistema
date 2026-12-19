@@ -25,7 +25,13 @@ import {
 } from './phone-api-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { SCHOOL_CREST_V1, SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
-import { playVoteSoundV1 } from './phone-sound-v1';
+import {
+  playResultSoundV1,
+  playVoteSoundV1,
+  resultArrivedV1,
+  type DrawnResultV1,
+} from './phone-sound-v1';
+import { ConfettiV1 } from '../confetti-v1';
 import {
   ChoicesV1,
   EndedV1,
@@ -218,29 +224,79 @@ function goesBackV1(
   return at >= 0 && at < keys.indexOf(keyOfV1(from));
 }
 
-/** The seat's card on its pile, as on the Centro: behind it, the student before it at the left
- * (in its colour once decided) and the next one at the right. */
-function deckOfV1(
-  seat: CouncilLiveSeatV1,
-  decided: ReadonlyMap<string, DecidedV1[number]>,
-  seen: SeenV1,
-): DeckV1 {
-  const card = seat.card!;
-  const keys = seen.get(card.classId) ?? [];
-  const previous = keys[keys.indexOf(keyOfV1(card)) - 1];
+/** How long the confetti flies (its longest delay and flight, `confetti-v1.css`). */
+const CONFETTI_MS_V1 = 1_900;
+
+/** The card on screen turning green or red (the coordinator showed the result): its sound, and
+ * confetti when it is green. The count of confetti thrown, as the key of the next one. */
+function useResultCueV1(seat: CouncilLiveSeatV1 | null) {
+  const drawnResult = useRef<DrawnResultV1>(null);
+  const [confetti, setConfetti] = useState(0);
+  const cardKey = seat?.card ? keyOfV1(seat.card) : null;
+  const outcomeNow = seat ? outcomeOf(seat.result, seat.tiebreak) : null;
+  useEffect(() => {
+    const now = cardKey === null ? null : { key: cardKey, outcome: outcomeNow };
+    const arrived = resultArrivedV1(drawnResult.current, now);
+    drawnResult.current = now;
+    if (!arrived) return;
+    playResultSoundV1(arrived);
+    if (arrived === 'approved') setConfetti((n) => n + 1);
+  }, [cardKey, outcomeNow]);
+  // Gone once thrown: drawn again (the voting screen left and entered), it would burst again.
+  useEffect(() => {
+    if (!confetti) return;
+    const done = setTimeout(() => setConfetti(0), CONFETTI_MS_V1);
+    return () => clearTimeout(done);
+  }, [confetti]);
+  return confetti;
+}
+
+/** The seat's card on its pile, as on the Centro. */
+function deckOfV1(seat: CouncilLiveSeatV1): DeckV1 {
   return {
-    card,
+    card: seat.card!,
     outcome: outcomeOf(seat.result, seat.tiebreak),
     result: seat.result,
-    before: previous === undefined ? undefined : (decided.get(previous)?.outcome ?? null),
   };
+}
+
+/** The card on screen: the class's pile leaving under it while another class comes, and the
+ * confetti of a student just approved over it. */
+function StageV1({
+  seat,
+  card,
+  leaving,
+  confetti,
+}: Readonly<{
+  seat: CouncilLiveSeatV1;
+  card: NonNullable<CouncilLiveSeatV1['card']>;
+  leaving: DeckV1 | null;
+  confetti: number;
+}>) {
+  return (
+    <div className="ph-stage" data-switch={leaving ? '' : undefined}>
+      {leaving ? (
+        <StudentCardV1
+          key={keyOfV1(leaving.card)}
+          deck={leaving}
+          leaving
+          onSubject={noopV1}
+          onYear={noopV1}
+          onIncidents={noopV1}
+        />
+      ) : null}
+      <StudentV1 key={keyOfV1(card)} deck={deckOfV1(seat)} />
+      {confetti ? <ConfettiV1 key={confetti} /> : null}
+    </div>
+  );
 }
 
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
   const seatRef = useRef<CouncilLiveSeatV1 | null>(null);
-  seatRef.current = view.kind === 'seat' ? view.seat : null;
+  const seatNow = view.kind === 'seat' ? view.seat : null;
+  seatRef.current = seatNow;
 
   /** The students this phone saw decided (`trackDecidedV1`). */
   const decided = useRef(new Map<string, DecidedV1[number]>());
@@ -277,7 +333,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     // Another class: the whole pile leaves to the left while the new one comes from the right.
     const drawn = seatRef.current;
     if (drawn?.card && movesV1()) {
-      setLeaving(deckOfV1(drawn, decided.current, seen.current));
+      setLeaving(deckOfV1(drawn));
       switching.current = setTimeout(() => setLeaving(null), SWITCH_MS_V1);
     }
     update();
@@ -290,6 +346,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
     if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
+
+  const confetti = useResultCueV1(seatNow);
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
   // page asks again instead of showing the entry, which would make a second seat. Another room's
@@ -423,22 +481,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
           status={statusOfV1(view.seat)}
           onLeave={() => void leave()}
         >
-          <div className="ph-stage" data-switch={leaving ? '' : undefined}>
-            {leaving ? (
-              <StudentCardV1
-                key={keyOfV1(leaving.card)}
-                deck={leaving}
-                leaving
-                onSubject={noopV1}
-                onYear={noopV1}
-                onIncidents={noopV1}
-              />
-            ) : null}
-            <StudentV1
-              key={keyOfV1(card)}
-              deck={deckOfV1(view.seat, decided.current, seen.current)}
-            />
-          </div>
+          <StageV1 seat={view.seat} card={card} leaving={leaving} confetti={confetti} />
           <BallotV1
             key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}`}
             seat={view.seat}

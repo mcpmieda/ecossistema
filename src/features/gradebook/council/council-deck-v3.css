@@ -17,26 +17,34 @@
   inset: 0;
 }
 
-/* Behind the card on top, fanned out: the student before it at the left and the one after it at
-   the right, a little raised on the diagonal; white while undecided, green or red once decided. */
+/* Behind the card on top, fanned out: up to four of the class's students (`PileV3`), the ones
+   before it at the left and the ones after it at the right, each further one (`--d`) a little more
+   out and turned, and under the nearer; a little raised on the diagonal; the card's pale yellow
+   while undecided, green or red once decided. A card that goes one place further or nearer in a
+   step slides there. */
 .council-deck__behind {
+  --council-behind-far: calc(var(--d, 1) - 1);
+
   position: relative;
-  z-index: 1;
+  z-index: calc(1 - var(--d, 1));
   border: 1px solid var(--separator);
   border-radius: var(--radius-3xl);
-  background: var(--surface);
+  background: color-mix(in oklab, #fde047 18%, var(--surface));
   box-shadow: 0 16px 32px -28px var(--foreground);
   transform-origin: 50% 100%;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .council-deck__behind[data-side='before'] {
-  transform: translateX(calc(-1 * var(--council-behind-x)))
-    rotate(calc(-1 * var(--council-behind-turn))) scale(var(--council-behind-scale));
+  transform: translateX(calc(-1 * var(--council-behind-x) * (1 + 0.7 * var(--council-behind-far))))
+    rotate(calc(-1 * var(--council-behind-turn) * (1 + 0.6 * var(--council-behind-far))))
+    scale(calc(1 - (1 - var(--council-behind-scale)) * var(--d, 1)));
 }
 
 .council-deck__behind[data-side='after'] {
-  transform: translateX(var(--council-behind-x)) rotate(var(--council-behind-turn))
-    scale(var(--council-behind-scale));
+  transform: translateX(calc(var(--council-behind-x) * (1 + 0.7 * var(--council-behind-far))))
+    rotate(calc(var(--council-behind-turn) * (1 + 0.6 * var(--council-behind-far))))
+    scale(calc(1 - (1 - var(--council-behind-scale)) * var(--d, 1)));
 }
 
 .council-deck__behind[data-outcome='approved'] {
@@ -65,17 +73,19 @@
   animation: council-from-pile 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.council-deck__behind:is(
-  [data-side='after'][data-step='next'],
-  [data-side='before'][data-step='previous']
-) {
+/* Of the cards behind, only the ones that come in with the step show in: at the pile the next card
+   rises from, at once; at the pile the card on top goes to, once it lands. */
+.council-deck__behind[data-new]:is(
+    [data-side='after'][data-step='next'],
+    [data-side='before'][data-step='previous']
+  ) {
   animation: card-pile-shows 130ms ease-out both;
 }
 
-.council-deck__behind:is(
-  [data-side='before'][data-step='next'],
-  [data-side='after'][data-step='previous']
-) {
+.council-deck__behind[data-new]:is(
+    [data-side='before'][data-step='next'],
+    [data-side='after'][data-step='previous']
+  ) {
   animation: council-pile-lands 520ms linear both;
 }
 
@@ -214,5 +224,11 @@
     grid-template-columns: minmax(0, 1fr) 2.75rem 4.75rem;
     column-gap: 0.6rem;
     font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-deck__behind {
+    transition: none;
   }
 }

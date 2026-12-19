@@ -107,6 +107,9 @@ const incident = z
   .strict();
 export type CouncilLiveIncidentV1 = z.infer<typeof incident>;
 
+/** A student's card behind on the coordinator's pile: what the Conselho decided, or null. */
+const pileOutcome = z.enum(['approved', 'rejected']).nullable();
+
 /** What the phones see of the student on the coordinator's screen: only this student, only what
  * the Conselho reads (no filiation, address or birth date). */
 export const councilLiveCardSchemaV1 = z
@@ -152,6 +155,17 @@ export const councilLiveCardSchemaV1 = z
     /** The student's disciplinary records, newest first (none: an empty list); null when the Centro
      * could not read them. */
     incidents: z.array(incident).max(500).nullable().optional(),
+    /** The cards behind it on the coordinator's pile (at most four), nearest first: the class's
+     * students before it and after it, each by what the Conselho decided (null: not yet). Absent
+     * from a card sent before the pile went to the phones. */
+    pile: z
+      .object({
+        before: z.array(pileOutcome).max(4),
+        after: z.array(pileOutcome).max(4),
+      })
+      .strict()
+      .refine((pile) => pile.before.length + pile.after.length <= 4)
+      .optional(),
   })
   .strict();
 export type CouncilLiveCardV1 = z.infer<typeof councilLiveCardSchemaV1>;

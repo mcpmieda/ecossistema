@@ -7,6 +7,22 @@ export const cardPileStillV1 = () =>
 /** Long enough for the last card of a pile to finish leaving or coming in (card-pile-v1.css). */
 export const CARD_PILE_SETTLE_MS_V1 = 1200;
 
+/** The cards behind the one on top (`position` in `queue`), at most four, nearest first: two of the
+ * ones before it at the left and two of the ones after it at the right, one side taking the
+ * other's place where that one has fewer (the first of a class shows four at the right). */
+export function pileBehindV1<T>(queue: readonly T[], position: number) {
+  const left = position;
+  const right = queue.length - position - 1;
+  let before = Math.min(2, left);
+  let after = Math.min(2, right);
+  before += Math.min(4 - before - after, left - before);
+  after += Math.min(4 - before - after, right - after);
+  return {
+    before: queue.slice(position - before, position).reverse(),
+    after: queue.slice(position + 1, position + 1 + after),
+  };
+}
+
 type CardV1 = { readonly node: ReactNode };
 type ViewV1 = {
   readonly identity: string;

@@ -352,10 +352,13 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   await waitFor(() => expect(outcome()).toBe('approved'));
 
   // Student 2: even votes. The teacher waits for the director's tie-break, without buttons.
-  const dois = cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS');
+  const dois = {
+    ...cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
+    pile: { before: ['approved' as const], after: [] },
+  };
   await command({ operation: 'show', card: dois, votable: true, counted: NONE });
   expect(await screen.findByText('ALUNA SINTETICA DOIS')).toBeTruthy();
-  // The one decided before stands behind at the left in its colour, as on the Centro.
+  // The one decided before stands behind at the left in its colour, as the Centro's pile sends it.
   expect(
     document
       .querySelector(
@@ -381,7 +384,8 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   expect(ballotButtons()).toEqual([]);
   expect(outcome()).toBe('rejected');
 
-  // Another class, nobody votes, then the end: the report has the two decided, by class, with photos.
+  // Another class, nobody votes, then the end: the report has the two decided, the approved and the
+  // failed apart, each a small photo with its mark.
   await command({
     operation: 'show',
     card: cardOf(11, '7B', 3, 'ALUNO SINTETICO TRES'),
@@ -391,18 +395,20 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   expect(await screen.findByText('ALUNO SINTETICO TRES')).toBeTruthy();
   await command({ operation: 'end' });
   expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-  expect(
-    [...document.querySelectorAll('.ph-ended__class')].map((item) => item.textContent),
-  ).toEqual(['6A']);
-  const rows = [...document.querySelectorAll('.ph-ended__row')];
-  // By name within the class, each with its outcome.
-  expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringMatching(/ALUNA SINTETICA DOIS.*Reprovado/u),
-    expect.stringMatching(/ALUNO SINTETICO UM.*Aprovado/u),
+  const group = (outcome: string) => [
+    ...document.querySelectorAll(`.ph-ended__group[data-outcome="${outcome}"] li`),
+  ];
+  expect(group('approved').map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/ALUNO SINTETICO UM/u),
   ]);
-  // A small photo before each name, the student's own.
+  expect(group('rejected').map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/ALUNA SINTETICA DOIS/u),
+  ]);
+  // The student's own photo.
   expect(
-    rows.map((row) => row.firstElementChild?.querySelector('img')?.getAttribute('src')),
+    [...group('rejected'), ...group('approved')].map((item) =>
+      item.querySelector('img')?.getAttribute('src'),
+    ),
   ).toEqual([photoOf('B'), photoOf('A')]);
   expect(screen.queryByText('ALUNO SINTETICO TRES')).toBeNull();
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();

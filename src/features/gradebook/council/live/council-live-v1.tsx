@@ -40,6 +40,7 @@ import { qrPathV1, roomLinkV1 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
 import { PersonFaceV1, RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
 import { outcomeOf } from '../../../../council-live/phone/phone-views-v1';
+import { useTraceBoxV1 } from '../../shared/reading-trace-v1';
 
 /** The page, or the whole screen for the projector. */
 function useFullscreenV1() {
@@ -236,36 +237,63 @@ function startV1(live: CouncilLiveV1) {
   void live.send({ operation: 'start' });
 }
 
+/** The full screen's buttons, as the Conselho's signs hung at the top of the room: starting with
+ * who came in (or back to the vote) on its own line, leaving the full screen and cancelling under
+ * it. */
 function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
   const lobby = room?.phase !== 'running';
   const busy = live.busy || !room;
   return (
-    <div className="council-live-full__actions">
-      {lobby ? (
-        <Button variant="primary" isDisabled={busy} onPress={() => startV1(live)}>
-          Iniciar com os presentes
-        </Button>
-      ) : (
-        <Button variant="primary" onPress={() => live.setShowingCode(false)}>
-          Voltar à votação
-        </Button>
-      )}
-      {full ? (
-        <Button variant="secondary" onPress={onToggle}>
-          <Minimize2 size={16} aria-hidden="true" />
-          Sair da tela cheia
-        </Button>
-      ) : null}
-      {lobby ? (
-        <Button
-          variant="ghost"
-          isDisabled={busy}
-          onPress={() => void live.send({ operation: 'end' })}
+    <div className="council-live-full__signs">
+      <div className="council-live-signs">
+        <button
+          type="button"
+          className="council-sign council-sign--marquee"
+          disabled={lobby && busy}
+          onClick={() => (lobby ? startV1(live) : live.setShowingCode(false))}
         >
-          Cancelar
-        </Button>
-      ) : null}
+          <span className="council-sign__lights" aria-hidden="true" />
+          {lobby ? 'Iniciar com os presentes' : 'Voltar à votação'}
+        </button>
+        {full ? (
+          <button type="button" className="council-sign council-sign--cream" onClick={onToggle}>
+            <Minimize2 aria-hidden="true" />
+            Sair da tela cheia
+          </button>
+        ) : null}
+        {lobby ? (
+          <button
+            type="button"
+            className="council-sign council-sign--cream"
+            disabled={busy}
+            onClick={() => void live.send({ operation: 'end' })}
+          >
+            Cancelar
+          </button>
+        ) : null}
+      </div>
     </div>
+  );
+}
+
+/** Round the QR's card all the time, a stretch of the blue line the tables draw while they read
+ * (ReadingTraceV1), so the eye finds where to aim the phone. */
+function QrTraceV1() {
+  const svg = useRef<SVGSVGElement>(null);
+  const { width, height, radius } = useTraceBoxV1(svg);
+  return (
+    <svg ref={svg} className="reading-trace council-live-full__trace" aria-hidden="true">
+      {width > 0 ? (
+        <rect
+          x="1"
+          y="1"
+          width={width - 2}
+          height={height - 2}
+          rx={Math.max(radius - 1, 0)}
+          pathLength="100"
+        />
+      ) : null}
+    </svg>
   );
 }
 
@@ -303,6 +331,7 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
     >
       <RoomSceneV1 people={people} year={room?.year ?? year} className="council-live-full__room" />
       <Card className="council-live-full__join">
+        <QrTraceV1 />
         <h3 id="council-live-full-title" className="council-live-full__title">
           Entre pelo celular
         </h3>
@@ -327,18 +356,19 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
           )}
         </p>
       </Card>
+      <CoverActionsV1 {...props} />
       <div className="council-live-full__aside">
         <WallV1 people={participants ?? []} live={live} />
-        <Card className="council-live-full__side">
-          {/* Over the buttons, in a card that grows upwards: a warning never moves them. */}
-          {live.connected ? null : (
-            <Chip color="warning" variant="soft" className="self-start">
-              <Chip.Label>Reconectando…</Chip.Label>
-            </Chip>
-          )}
-          <RoomFailureV1 live={live} />
-          <CoverActionsV1 {...props} />
-        </Card>
+        {live.connected && !live.failure ? null : (
+          <Card className="council-live-full__side">
+            {live.connected ? null : (
+              <Chip color="warning" variant="soft" className="self-start">
+                <Chip.Label>Reconectando…</Chip.Label>
+              </Chip>
+            )}
+            <RoomFailureV1 live={live} />
+          </Card>
+        )}
       </div>
     </section>,
     host,
@@ -409,8 +439,13 @@ function ConfirmV1({
   );
 }
 
-/** Where the meeting stands, or that the line to the room dropped. */
-function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+/** Where the meeting stands, or that the line to the room dropped: at the top left of the page,
+ * red while the vote is on. */
+export function RoomStateV1({
+  room,
+  live,
+}: Readonly<{ room: CouncilLiveRoomV1 | null; live: CouncilLiveV1 }>) {
+  if (!room) return null;
   if (!live.connected)
     return (
       <Chip color="warning" variant="soft" className="council-meeting__state">
@@ -420,7 +455,7 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
   const running = room.phase === 'running';
   return (
     <Chip
-      color={running ? 'accent' : 'default'}
+      color={running ? 'danger' : 'default'}
       variant="soft"
       className="council-meeting__state"
       data-live={running || undefined}
@@ -430,7 +465,7 @@ function RoomStateV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: C
   );
 }
 
-/** The room in the side panel: its state, who is in it, the Centro's own votes (always there with
+/** The room in the side panel: who is in it, the Centro's own votes (always there with
  * nobody to vote by phone), the QR and the full screen, the clearings (`children`) and, last, the
  * way on (start with who came, or end). */
 function RoomControlsV1({
@@ -453,7 +488,6 @@ function RoomControlsV1({
   return (
     <>
       <div className="council-meeting__bar">
-        <RoomStateV1 room={room} live={live} />
         <div className="council-meeting__votes">
           <Popover>
             <Button size="sm" variant="secondary">
@@ -618,7 +652,7 @@ function StartVoteV1({
         isDisabled={live.busy}
         onPress={() => beginVoteV1(live, year, onShow)}
       >
-        Iniciar votação
+        Abrir votação
       </Button>
       <Button
         isIconOnly
@@ -655,7 +689,7 @@ export function CouncilMeetingV1({
   onEnded?: () => void;
   /** The room is gone before the vote started in it (cancelled, or past its hours). */
   onCancelled?: () => void;
-  /** The eye beside "Iniciar votação": hides the classes (see `StartVoteV1`). */
+  /** The eye beside "Abrir votação": hides the classes (see `StartVoteV1`). */
   onShow: OnShowV1;
   focusEye: boolean;
 }>) {
@@ -1040,7 +1074,7 @@ export function CouncilLiveBallotV1({
           </StepV1>
         ) : null}
         {notice ? (
-          <p className="council-live-ballot__notice">
+          <p className="council-live-ballot__notice" data-detail={notice.detail ? '' : undefined}>
             <strong>{notice.title}</strong>
             {notice.detail}
           </p>

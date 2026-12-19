@@ -16,8 +16,9 @@ const TRACE_EASE_V1: Record<TracePhaseV1, string> = {
   close: 'stroke-dashoffset 400ms ease-in-out',
   fade: 'opacity 350ms ease',
 };
-/** The card's own measure, and its corner, for the line to follow its border. */
-function useTraceBoxV1(svg: RefObject<SVGSVGElement | null>) {
+/** The card's own measure, and its corner, for the line to follow its border (also the QR's
+ * running line, in the Conselho's full screen). */
+export function useTraceBoxV1(svg: RefObject<SVGSVGElement | null>) {
   const [box, setBox] = useState({ width: 0, height: 0, radius: 0 });
   useLayoutEffect(() => {
     const node = svg.current;

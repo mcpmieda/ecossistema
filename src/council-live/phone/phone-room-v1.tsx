@@ -1,5 +1,5 @@
 import './phone-room-v1.css';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Chip } from '@heroui/react';
 import type { CouncilLiveSeatV1 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
@@ -315,7 +315,7 @@ const slideDelayV1 = (i: number) => ({
 
 /** The projected image: the opening with the seal, a student's card, the votes coming in and the
  * result, in turn, with a dot for each under them. */
-function ProjectionV1({ year }: { readonly year: number | null }) {
+function ProjectionV1({ year, uid }: { readonly year: number | null; readonly uid: string }) {
   const today = new Date().toLocaleDateString('pt-BR', {
     day: 'numeric',
     month: 'long',
@@ -328,7 +328,7 @@ function ProjectionV1({ year }: { readonly year: number | null }) {
   return (
     <>
       <g className="ph-room__slide" style={slideDelayV1(0)}>
-        <circle cx="92" cy="25" r="24" fill="url(#ph-halo)" className="ph-room__halo" />
+        <circle cx="92" cy="25" r="24" fill={`url(#ph-halo-${uid})`} className="ph-room__halo" />
         <image href={SCHOOL_CREST_V1} x="74" y="7" width="36" height="36" />
         <text x="92" y="57" textAnchor="middle" className="ph-room__title">
           {year ? `Conselho de Classe ${year}` : 'Conselho de Classe'}
@@ -419,51 +419,440 @@ function ProjectionV1({ year }: { readonly year: number | null }) {
   );
 }
 
+/** The greens of the trees outside: light, middle and dark. */
+const TREE_GREENS_V1 = [
+  ['#6cc35a', '#4caf50', '#3d8f41'],
+  ['#86cf63', '#5fb04f', '#468c3c'],
+  ['#5dbb6c', '#3f9f55', '#2f7d43'],
+] as const;
+
+/** The lamps over the room every 232, its own two (64 and 296) among them, as far as a wide screen
+ * reaches. */
+const LAMPS_V1 = Array.from({ length: 20 }, (_, i) => 64 + (i - 9) * 232);
+
+/** What stands on the wall between two lamps at the room's sides, from the nearest out. */
+const LEFT_V1 = ['shelf', 'window', 'board', 'door', 'window', 'lockers'] as const;
+const RIGHT_V1 = ['window', 'shelf', 'window', 'board', 'window', 'lockers'] as const;
+type SideThingV1 = (typeof LEFT_V1)[number];
+
+/** Between two lamps at the room's sides, its middle at `x` and `k` how far from the room: a little
+ * off the middle, away from the room, so the nearest window's frame stays out of a phone's picture
+ * (0 to 360). */
+const SIDES_V1: readonly { x: number; k: number; thing: SideThingV1 }[] = [
+  ...LAMPS_V1.slice(0, 9).map((lamp, i) => {
+    const k = 8 - i;
+    return { x: lamp + 108, k, thing: LEFT_V1[k % LEFT_V1.length]! };
+  }),
+  ...LAMPS_V1.slice(10, 19).map((lamp, k) => ({
+    x: lamp + 124,
+    k,
+    thing: RIGHT_V1[k % RIGHT_V1.length]!,
+  })),
+];
+const WINDOWS_V1 = SIDES_V1.filter(({ thing }) => thing === 'window');
+
+/** The strings of little flags from lamp to lamp at the sides, past the room's top. */
+const PENNANTS_V1: readonly (readonly [number, number])[] = [
+  [-168, -20],
+  [380, 528],
+  ...LAMPS_V1.slice(0, 8).map((lamp) => [lamp, lamp + 232] as const),
+  ...LAMPS_V1.slice(11, 19).map((lamp) => [lamp, lamp + 232] as const),
+];
+const FLAGS_V1 = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
+
+/** A tree outside standing at (x, y), `s` its size, `tone` which of the greens. */
+function TreeV1({ x, y, s, tone }: Readonly<{ x: number; y: number; s: number; tone: number }>) {
+  const [light, mid, dark] = TREE_GREENS_V1[tone % TREE_GREENS_V1.length]!;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path
+        d="M-4 0 L-3 -34 L3 -34 L4 0 Z M0 -26 L-9 -40 M1 -30 L8 -42"
+        className="ph-side__trunk"
+      />
+      <g className="ph-side__crown">
+        <circle cx="-12" cy="-44" r="15" fill={dark} />
+        <circle cx="12" cy="-46" r="15" fill={mid} />
+        <circle cy="-60" r="17" fill={mid} />
+        <circle cx="-4" cy="-52" r="12" fill={light} />
+      </g>
+    </g>
+  );
+}
+
+/** The line of the hills behind the yard: one bump every 200 units across the whole width. */
+const HILLS_V1 = `M-2100 120 V86 ${Array.from(
+  { length: 23 },
+  (_, i) => 'Q' + (-2000 + i * 200) + ' ' + (i % 2 ? 70 : 78) + ' ' + (-1900 + i * 200) + ' 86',
+).join(' ')} V120 Z`;
+
+/** The trees of the yard, one every 70 units, only the ones some window shows (a crown reaches
+ * about 22 units out of its trunk): the others would stay drawn behind the walls. */
+const TREES_V1 = Array.from({ length: 64 }, (_, i) => ({
+  i,
+  x: -2080 + i * 70 + (i % 3) * 14,
+})).filter(({ x }) => WINDOWS_V1.some((window) => Math.abs(x - window.x) < 52 + 24));
+
+/** What is seen through the side windows: the sky, the sun, clouds, the hills, the school's fence
+ * and the trees of the yard, one picture behind all of them. */
+function OutsideV1({ uid }: { readonly uid: string }) {
+  return (
+    <>
+      <rect x="-2100" y="10" width="4500" height="110" fill={`url(#ph-sky-${uid})`} />
+      <circle cx="446" cy="40" r="20" className="ph-side__sun-glow" />
+      <circle cx="446" cy="40" r="11" fill="#fde047" />
+      {[-1900, -1500, -1160, -820, -520, -240, 520, 860, 1180, 1500, 1860, 2200].map((x, i) => (
+        <g key={x} transform={`translate(${x} ${30 + (i % 3) * 9})`}>
+          <g className={i % 2 ? 'ph-side__cloud ph-side__cloud--late' : 'ph-side__cloud'}>
+            <ellipse rx="20" ry="7" fill="#fff" />
+            <ellipse cx="-8" cy="-5" rx="10" ry="7" fill="#fff" />
+            <ellipse cx="7" cy="-7" rx="11" ry="8" fill="#fff" />
+          </g>
+        </g>
+      ))}
+      <path d={HILLS_V1} className="ph-side__hill" />
+      <rect x="-2100" y="80" width="4500" height="24" fill={`url(#ph-fence-${uid})`} />
+      <rect x="-2100" y="100" width="4500" height="20" fill="#9fd47f" />
+      {TREES_V1.map(({ i, x }) => (
+        <TreeV1 key={i} x={x} y={106 + (i % 2) * 4} s={0.55 + (i % 3) * 0.08} tone={i} />
+      ))}
+    </>
+  );
+}
+
+/** A bookcase against the wall, its middle at 0: three shelves of books and a plant on top. */
+function ShelfV1({ k }: Readonly<{ k: number }>) {
+  const books = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#0ea5e9', '#f97316'];
+  return (
+    <>
+      <rect x="-52" y="36" width="104" height="114" rx="3" className="ph-room__door-frame" />
+      <rect x="-46" y="42" width="92" height="102" rx="2" className="ph-side__shelf-back" />
+      {[0, 1, 2].map((shelf) => (
+        <g key={shelf} transform={`translate(-44 ${70 + shelf * 32})`}>
+          {Array.from({ length: 9 }, (_, i) => {
+            const tall = 16 + ((i * 7 + shelf * 3 + k) % 4) * 3;
+            return (
+              <rect
+                key={i}
+                x={i * 9.6 + (i > 5 ? 4 : 0)}
+                y={-tall}
+                width="8"
+                height={tall}
+                rx="1"
+                fill={books[(i + shelf * 2 + k) % books.length]}
+              />
+            );
+          })}
+          <rect x="-2" width="92" height="4" rx="1" className="ph-room__door-frame" />
+        </g>
+      ))}
+      <g transform="translate(30 36)">
+        <g className="ph-room__leaves">
+          <path d="M0 -10 C-8 -18 -12 -14 -10 -8 C-7 -6 -3 -7 0 -10 Z" fill="#2f9e44" />
+          <path d="M0 -10 C8 -19 12 -14 10 -8 C7 -5 3 -7 0 -10 Z" fill="#237a35" />
+        </g>
+        <path d="M-6 -10 H6 L5 0 H-5 Z" fill="#c2410c" />
+      </g>
+      <g transform="translate(-30 36)">
+        <rect x="-8" y="-12" width="16" height="12" rx="2" fill="#fbbf24" />
+        <rect x="-5" y="-16" width="10" height="4" rx="1" fill="#f97316" />
+      </g>
+    </>
+  );
+}
+
+/** A notice board with notes pinned, over a low cupboard with a globe on it; its middle at 0. */
+function BoardV1({ k }: Readonly<{ k: number }>) {
+  const papers = ['#fff', '#fde68a', '#bfdbfe', '#fbcfe8', '#bbf7d0'];
+  return (
+    <>
+      <rect x="-48" y="14" width="96" height="68" rx="3" className="ph-room__door-frame" />
+      <rect x="-44" y="18" width="88" height="60" rx="2" className="ph-side__cork" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <g
+          key={i}
+          transform={`translate(${-38 + (i % 3) * 28} ${22 + Math.floor(i / 3) * 27}) rotate(${((i + k) % 3) * 3 - 3})`}
+        >
+          <rect width="22" height="20" rx="1" fill={papers[(i + k) % papers.length]} />
+          <path d="M4 8 H18 M4 12 H15 M4 16 H17" className="ph-side__lines" />
+          <circle cx="11" cy="2.5" r="1.6" fill={i % 2 ? '#2563eb' : '#dc2626'} />
+        </g>
+      ))}
+      <rect x="-42" y="112" width="84" height="38" rx="3" className="ph-room__door-panel" />
+      <path d="M0 116 V146" className="ph-side__seam" />
+      <circle cx="-5" cy="131" r="1.8" fill="#fbbf24" />
+      <circle cx="5" cy="131" r="1.8" fill="#fbbf24" />
+      <g transform="translate(-22 112)">
+        <path d="M-6 0 H6 L3 -4 H-3 Z M0 -4 V-8" className="ph-side__stand" />
+        <circle cy="-17" r="10" fill="#38bdf8" />
+        <path
+          d="M-6 -22 C-2 -24 2 -20 0 -16 C-3 -14 -7 -17 -6 -22 Z M3 -14 C6 -15 8 -12 6 -10 C4 -9 2 -11 3 -14 Z"
+          fill="#22c55e"
+        />
+        <path d="M-11 -17 A11 11 0 0 1 9 -24" className="ph-side__stand" />
+      </g>
+    </>
+  );
+}
+
+/** Another door, to the corridor, with its glass and plate, and backpacks hung beside it. */
+function SideDoorV1() {
+  return (
+    <>
+      <g transform="translate(-40 76)">
+        <rect x="-3" y="-3" width="46" height="77" rx="3" className="ph-room__door-frame" />
+        <rect width="40" height="74" rx="1" className="ph-room__door-panel" />
+        <rect x="9" y="8" width="22" height="18" rx="2" className="ph-side__glass" />
+        <circle cx="33" cy="40" r="2.4" fill="#fbbf24" />
+        <rect x="8" y="-16" width="24" height="9" rx="2" className="ph-side__plate" />
+        <path d="M13 -11.5 H27" className="ph-side__plate-text" />
+      </g>
+      <rect x="14" y="78" width="40" height="4" rx="2" className="ph-room__door-frame" />
+      {[
+        [20, '#ef4444'],
+        [36, '#3b82f6'],
+        [50, '#22c55e'],
+      ].map(([x, color]) => (
+        <g key={x} transform={`translate(${x} 82)`}>
+          <path d="M-5 4 Q0 -2 5 4" className="ph-side__strap" />
+          <rect x="-7" y="3" width="14" height="20" rx="5" fill={color as string} />
+          <rect x="-5" y="13" width="10" height="7" rx="2" fill="#fff" opacity=".35" />
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** A row of lockers, their middle at 0. */
+function LockersV1({ k }: Readonly<{ k: number }>) {
+  return (
+    <>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i} transform={`translate(${-62 + i * 25} 58)`}>
+          <rect
+            width="24"
+            height="92"
+            rx="2"
+            className={(i + k) % 2 ? 'ph-side__locker ph-side__locker--alt' : 'ph-side__locker'}
+          />
+          <path d="M6 8 H18 M6 12 H18 M6 16 H18" className="ph-side__vent" />
+          <rect x="17" y="40" width="3" height="10" rx="1.5" className="ph-side__handle" />
+        </g>
+      ))}
+    </>
+  );
+}
+
+/** A plant in a big pot standing on the floor, `s` its size. */
+function FloorPlantV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cy="1" rx="16" ry="4" className="ph-side__shade" />
+      <g className="ph-room__leaves">
+        <path d="M0 -24 C-14 -38 -22 -32 -19 -22 C-14 -17 -6 -19 0 -24 Z" fill="#2f9e44" />
+        <path d="M0 -24 C14 -40 22 -32 19 -22 C13 -16 5 -19 0 -24 Z" fill="#237a35" />
+        <path d="M0 -24 C-3 -46 6 -50 8 -42 C8 -34 4 -28 0 -24 Z" fill="#2f9e44" />
+        <path d="M0 -24 C-8 -44 -16 -46 -14 -38 C-12 -32 -5 -27 0 -24 Z" fill="#3fae55" />
+      </g>
+      <path d="M-11 -24 H11 L8 0 H-8 Z" fill="#c2410c" />
+      <rect x="-12" y="-26" width="24" height="4" rx="1.5" fill="#9a3412" />
+    </g>
+  );
+}
+
+/** A reading corner on the floor: a round rug, two beanbags and books, `s` its size. */
+function ReadingV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse rx="78" ry="24" className="ph-side__rug" />
+      <ellipse rx="68" ry="19" className="ph-side__rug-line" />
+      <path d="M-50 2 C-54 -16 -24 -20 -20 -2 C-22 6 -46 8 -50 2 Z" fill="#f97316" />
+      <path d="M-46 -6 C-42 -12 -32 -12 -28 -6" className="ph-side__seam" />
+      <path d="M22 4 C18 -14 48 -18 52 0 C50 8 26 10 22 4 Z" fill="#8b5cf6" />
+      <path d="M26 -4 C30 -10 40 -10 44 -4" className="ph-side__seam" />
+      <rect x="-10" y="-2" width="16" height="4" rx="1" fill="#3b82f6" />
+      <rect x="-8" y="-6" width="14" height="4" rx="1" fill="#ef4444" />
+      <rect x="-6" y="-10" width="12" height="4" rx="1" fill="#f59e0b" />
+    </g>
+  );
+}
+
+/** An easel with a child's drawing on it, `s` its size. */
+function EaselV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cy="1" rx="18" ry="4" className="ph-side__shade" />
+      <path d="M-14 0 L0 -62 L14 0 M0 -62 V0 M-11 -14 H11" className="ph-side__easel" />
+      <rect x="-20" y="-58" width="40" height="34" rx="1.5" fill="#fff" stroke="#cbd5e1" />
+      <circle cx="10" cy="-49" r="4" fill="#fde047" />
+      <path d="M-14 -30 L-6 -40 L2 -30 Z" fill="#ef4444" />
+      <rect x="-12" y="-30" width="12" height="4" fill="#f59e0b" />
+      <path d="M-18 -27 Q0 -31 18 -27" stroke="#22c55e" strokeWidth="2" fill="none" />
+    </g>
+  );
+}
+
+/** A basket of balls, `s` its size. */
+function BallsV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cy="1" rx="20" ry="4" className="ph-side__shade" />
+      <circle cx="-8" cy="-24" r="9" fill="#f97316" />
+      <circle cx="8" cy="-25" r="9" fill="#fff" stroke="#1f2937" strokeWidth=".8" />
+      <path d="M8 -29 L11 -26 L9 -22 H6 L5 -26 Z" fill="#1f2937" />
+      <circle cy="-32" r="8" fill="#facc15" />
+      <path d="M-16 -18 H16 L13 0 H-13 Z" className="ph-side__basket" />
+      <path d="M-14 -12 H14 M-13 -6 H13" className="ph-side__seam" />
+    </g>
+  );
+}
+
+/** The room going on at its sides, seen only where the screen is wider than the picture (a phone
+ * held upright shows the room alone): the same wall and floor, more lamps with flags strung
+ * between them, bookcases, notice boards, lockers, another door, plants and a reading corner, and
+ * through big windows the yard outside. */
+function RoomSidesV1({ uid }: { readonly uid: string }) {
+  return (
+    <g className="ph-sides">
+      <defs>
+        <linearGradient id={`ph-sky-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#9fd4fb" />
+          <stop offset="1" stopColor="#e6f5ff" />
+        </linearGradient>
+        <pattern id={`ph-fence-${uid}`} width="10" height="24" patternUnits="userSpaceOnUse">
+          <path d="M3 24 V5 L5 2 L7 5 V24 Z" fill="#fff" stroke="#cbd5e1" strokeWidth=".5" />
+          <rect y="10" width="10" height="2.5" fill="#f1f5f9" />
+          <rect y="18" width="10" height="2.5" fill="#f1f5f9" />
+        </pattern>
+        <clipPath id={`ph-outside-${uid}`}>
+          {WINDOWS_V1.map(({ x }) => (
+            <rect key={x} x={x - 52} y="17" width="104" height="92" rx="2" />
+          ))}
+        </clipPath>
+      </defs>
+      {PENNANTS_V1.map(([from, to]) => {
+        const at = (t: number) => ({
+          x: from + (to - from) * t,
+          y: -78 + 4 * 22 * t * (1 - t),
+        });
+        return (
+          <g key={from}>
+            <path
+              d={`M${from} -78 Q${(from + to) / 2} -34 ${to} -78`}
+              className="ph-side__pennant-string"
+            />
+            {Array.from({ length: Math.floor((to - from) / 18) }, (_, i) => {
+              const { x, y } = at((i + 0.7) / Math.floor((to - from) / 18 + 0.4));
+              return (
+                <path
+                  key={i}
+                  d={`M${x - 5} ${y} H${x + 5} L${x} ${y + 11} Z`}
+                  fill={FLAGS_V1[(i + Math.abs(from)) % FLAGS_V1.length]}
+                />
+              );
+            })}
+          </g>
+        );
+      })}
+      {WINDOWS_V1.map(({ x }) => (
+        <rect
+          key={x}
+          x={x - 56}
+          y="13"
+          width="112"
+          height="100"
+          rx="5"
+          className="ph-room__window"
+        />
+      ))}
+      <g clipPath={`url(#ph-outside-${uid})`}>
+        <OutsideV1 uid={uid} />
+      </g>
+      {WINDOWS_V1.map(({ x }) => (
+        <g key={x} transform={`translate(${x} 0)`}>
+          <path d="M0 17 V109 M-52 63 H52" className="ph-room__window-bar ph-side__window-bar" />
+          <rect x="-60" y="112" width="120" height="6" rx="2" className="ph-side__sill" />
+        </g>
+      ))}
+      {SIDES_V1.map(({ x, k, thing }) => (
+        <g key={x} transform={`translate(${x} 0)`}>
+          {thing === 'shelf' ? <ShelfV1 k={k} /> : null}
+          {thing === 'board' ? <BoardV1 k={k} /> : null}
+          {thing === 'door' ? <SideDoorV1 /> : null}
+          {thing === 'lockers' ? <LockersV1 k={k} /> : null}
+        </g>
+      ))}
+      <ReadingV1 x={560} y={300} s={1.2} />
+      <ReadingV1 x={-300} y={330} s={1.3} />
+      <EaselV1 x={-150} y={250} s={1.15} />
+      <EaselV1 x={760} y={240} s={1.1} />
+      <BallsV1 x={470} y={200} s={0.95} />
+      <BallsV1 x={-520} y={230} s={1} />
+      <FloorPlantV1 x={398} y={440} s={1.8} />
+      <FloorPlantV1 x={-40} y={440} s={1.8} />
+      <FloorPlantV1 x={880} y={420} s={1.7} />
+      <FloorPlantV1 x={-700} y={420} s={1.7} />
+      <FloorPlantV1 x={1300} y={430} s={1.8} />
+      <FloorPlantV1 x={-1150} y={430} s={1.8} />
+      <ReadingV1 x={1100} y={320} s={1.25} />
+      <ReadingV1 x={-940} y={300} s={1.2} />
+    </g>
+  );
+}
+
 /** The scenery: wall, floor, lamps, door, window, plant, the whiteboard with the projection and
  * the coordinator's desk. */
-function SceneryV1({ year, door }: { readonly year: number | null; readonly door: number }) {
+function SceneryV1({
+  year,
+  door,
+  uid,
+}: {
+  readonly year: number | null;
+  readonly door: number;
+  readonly uid: string;
+}) {
   return (
     <>
       <defs>
-        <linearGradient id="ph-floor" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`ph-floor-${uid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ebd5bf" />
           <stop offset="1" stopColor="#e0bf9c" />
         </linearGradient>
-        <linearGradient id="ph-screen" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`ph-screen-${uid}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#1b1f5e" />
           <stop offset="1" stopColor="#2d3290" />
         </linearGradient>
-        <radialGradient id="ph-halo">
+        <radialGradient id={`ph-halo-${uid}`}>
           <stop offset="0" stopColor="#fff" stopOpacity=".35" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="ph-beam" x1="0" y1="1" x2="0" y2="0">
+        <linearGradient id={`ph-beam-${uid}`} x1="0" y1="1" x2="0" y2="0">
           <stop offset="0" stopColor="#fde68a" stopOpacity=".95" />
           <stop offset=".5" stopColor="#fcd34d" stopOpacity=".5" />
           <stop offset="1" stopColor="#fcd34d" stopOpacity=".25" />
         </linearGradient>
-        <linearGradient id="ph-cone" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`ph-cone-${uid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fde68a" stopOpacity=".45" />
           <stop offset="1" stopColor="#fde68a" stopOpacity="0" />
         </linearGradient>
-        <clipPath id="ph-pane">
+        <clipPath id={`ph-pane-${uid}`}>
           <rect width="38" height="62" rx="4" />
         </clipPath>
       </defs>
       {/* Wall and floor reach far past the picture, so a phone of any shape, or a whole screen
           around the picture, is filled. */}
       <rect x="-2000" y="-800" width="4360" height="950" className="ph-room__wall" />
-      <rect x="-2000" y="150" width="4360" height="290" fill="url(#ph-floor)" />
+      <rect x="-2000" y="150" width="4360" height="290" fill={`url(#ph-floor-${uid})`} />
       <path
         d={Array.from({ length: 9 }, (_, i) => `M-2000 ${172 + i * 30} H2360`).join(' ')}
         className="ph-room__plank"
       />
+      <RoomSidesV1 uid={uid} />
       <ellipse cx="180" cy="318" rx="200" ry="110" className="ph-room__rug" />
       <ellipse cx="180" cy="318" rx="186" ry="98" className="ph-room__rug-line" />
-      {[64, 296].map((x) => (
+      {LAMPS_V1.map((x) => (
         <g key={x} transform={`translate(${x} 0)`}>
           <path d="M0 -800 V2" className="ph-room__cord" />
-          <path d="M-13 14 L13 14 L40 150 L-40 150 Z" fill="url(#ph-cone)" />
+          <path d="M-13 14 L13 14 L40 150 L-40 150 Z" fill={`url(#ph-cone-${uid})`} />
           <path d="M-13 14 L-6 2 H6 L13 14 Z" className="ph-room__lamp" />
           <ellipse cy="15" rx="5" ry="2" className="ph-room__bulb" />
         </g>
@@ -488,7 +877,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
       </g>
       <g transform="translate(300 34)">
         <rect x="-3" y="-3" width="44" height="68" rx="5" className="ph-room__window" />
-        <g clipPath="url(#ph-pane)">
+        <g clipPath={`url(#ph-pane-${uid})`}>
           <rect width="38" height="62" fill="#8fd3ff" />
           <circle cx="28" cy="14" r="7" fill="#fde047" />
           <g className="ph-room__cloud">
@@ -514,8 +903,8 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
         <rect width="184" height="100" rx="4" className="ph-room__board-frame" />
         <rect x="3" y="3" width="178" height="94" rx="2" fill="#fbfcfe" />
         <rect x="6" y="3" width="172" height="90" rx="3" className="ph-room__glow" />
-        <rect x="10" y="6" width="164" height="82" rx="2" fill="url(#ph-screen)" />
-        <ProjectionV1 year={year} />
+        <rect x="10" y="6" width="164" height="82" rx="2" fill={`url(#ph-screen-${uid})`} />
+        <ProjectionV1 year={year} uid={uid} />
         <rect x="20" y="99" width="144" height="4" rx="1.5" className="ph-room__board-frame" />
         <rect x="36" y="96.5" width="12" height="3" rx="1.2" fill="#2563eb" />
         <rect x="52" y="96.5" width="12" height="3" rx="1.2" fill="#dc2626" />
@@ -530,7 +919,7 @@ function SceneryV1({ year, door }: { readonly year: number | null; readonly door
           strokeWidth=".6"
         />
       </g>
-      <path d="M233 140 L92 102 L268 102 Z" fill="url(#ph-beam)" />
+      <path d="M233 140 L92 102 L268 102 Z" fill={`url(#ph-beam-${uid})`} />
       <path d="M233 140 L92 102 M233 140 L268 102" className="ph-room__beam-edge" />
       {[0, 1, 2, 3, 4].map((i) => (
         <circle
@@ -752,6 +1141,9 @@ function RoomV1({
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [sparkles, setSparkles] = useState<readonly { id: number; key: string }[]>([]);
   const [door, setDoor] = useState(0);
+  // Each room drawn names its own gradients and clips: two on one page (the Centro's and its full
+  // screen) would otherwise fill and clip one with the other's.
+  const uid = useId().replace(/\W/g, '');
 
   useEffect(() => {
     committed.current = chairs;
@@ -853,7 +1245,7 @@ function RoomV1({
       role={onChair ? 'group' : 'img'}
       aria-label={`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'} na sala`}
     >
-      <SceneryV1 year={year} door={door} />
+      <SceneryV1 year={year} door={door} uid={uid} />
       {ROWS_V1.map((line, row) => (
         <g key={line.y}>
           {walking

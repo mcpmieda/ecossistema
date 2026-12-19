@@ -84,7 +84,8 @@ it('lists who is in the room in a popover, with a switch for who votes sent to t
   render(
     <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
   );
-  expect(screen.getByText('Ao vivo')).toBeTruthy();
+  // The room's state is the page's, at its top left: not in the side panel.
+  expect(screen.queryByText('Ao vivo')).toBeNull();
   // The room's code is only on the screen people join from.
   expect(screen.queryByText(/ABC/u)).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: '2 na sala' }));
@@ -113,7 +114,7 @@ it('starts the vote from the panel and shows nothing of a room before', async ()
     <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
   );
   expect(screen.queryByRole('button', { name: 'Zerar turma' })).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Iniciar votação' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir votação' }));
   expect(open).toHaveBeenCalledWith(2026);
 });
 

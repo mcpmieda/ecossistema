@@ -101,6 +101,20 @@ const finishV1 = (result: GroupDeleteResultV1, stage?: string) => {
   });
 };
 
+/** The deletion this callback comes back for: its cookie, unsealed, with the same state. */
+async function pendingDeleteV1(
+  request: Request,
+  env: RuntimeEnv,
+  url: URL,
+): Promise<DeleteTransactionV1 | null> {
+  const raw = readCookie(request, GROUP_DELETE_COOKIE_V1);
+  const state = url.searchParams.get('state');
+  if (!raw || !state) return null;
+  const transaction = await unseal<DeleteTransactionV1>(raw, env.SESSION_SECRET, 'group-delete');
+  if (transaction?.state !== state) return null;
+  return transaction;
+}
+
 /**
  * The way back from Microsoft for a deletion; null when this callback is an ordinary sign-in (no
  * deletion in progress, or another state). The delegated token is used once and never kept.
@@ -111,11 +125,8 @@ export async function handleGroupDeleteCallbackV1(
   url: URL,
   now = Math.floor(Date.now() / 1000),
 ): Promise<Response | null> {
-  const raw = readCookie(request, GROUP_DELETE_COOKIE_V1);
-  const state = url.searchParams.get('state');
-  if (!raw || !state) return null;
-  const transaction = await unseal<DeleteTransactionV1>(raw, env.SESSION_SECRET, 'group-delete');
-  if (!transaction || transaction.state !== state) return null;
+  const transaction = await pendingDeleteV1(request, env, url);
+  if (!transaction) return null;
 
   if (transaction.exp <= now) return finishV1('falhou', 'expired');
   const error = url.searchParams.get('error');

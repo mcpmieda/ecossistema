@@ -164,130 +164,24 @@ async function viewV1(
 }
 
 async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<GroupsResponseV1> {
-  const { graph, store, env, session } = context;
   switch (input.operation) {
-    case 'list': {
-      // Asked at once: it does not depend on the groups (it answers false on any failure).
-      const canDelete = canDeleteGroupsV1(context);
-      // Without the database the role groups are still listed.
-      const managed = await (store?.managedGroups() ?? Promise.resolve([])).catch((error) => {
-        console.error(
-          JSON.stringify({
-            event: 'groups_managed_read_failed',
-            message: error instanceof Error ? error.name : 'unknown',
-          }),
-        );
-        return [];
-      });
-      const groups = await Promise.all([
-        ...roleGroupsV1(env).map(([groupId, role]) => viewV1(graph, groupId, role, role)),
-        ...managed.map((group) => viewV1(graph, group.id, null, group.name)),
-      ]);
-      return {
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'list',
-        groups,
-        canDelete: await canDelete,
-      };
-    }
-    case 'members': {
-      await reachableV1(context, input.groupId);
-      const [members, titles] = await Promise.all([
-        graph.members(input.groupId).catch(groupGoneV1),
-        ruleTitlesV1(context, input.groupId),
-      ]);
-      for (const member of members)
-        member.byRule =
-          member.enabled !== false &&
-          member.jobTitle !== null &&
-          titles.has(cargoKeyV1(member.jobTitle));
-      members.sort((left, right) =>
-        (left.name ?? left.email ?? '').localeCompare(right.name ?? right.email ?? '', 'pt-BR'),
-      );
-      return {
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'members',
-        groupId: input.groupId,
-        members,
-      };
-    }
+    case 'list':
+      return listGroupsV1(context);
+    case 'members':
+      return groupMembersV1(context, input.groupId);
     case 'find-people':
       return {
         contractVersion: 1,
         state: 'ok',
         operation: 'find-people',
-        people: await graph.findPeople(input.query),
+        people: await context.graph.findPeople(input.query),
       };
-    case 'history': {
-      if (!store) throw new GroupsRefusalV1('unavailable', 503);
-      return {
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'history',
-        changes: await store.history(input.groupId ?? null, 100),
-      };
-    }
-    case 'add-member': {
-      const reach = await reachableV1(context, input.groupId);
-      const person = await graph.person(input.email);
-      if (!person) throw new GroupsRefusalV1('person-not-found', 404);
-      const groupName = reach.name ?? reach.role;
-      const target = person.email ?? input.email;
-      try {
-        const result = await graph.addMember(input.groupId, person.id).catch(groupGoneV1);
-        await recordV1(context, {
-          action: 'add-member',
-          groupId: input.groupId,
-          groupName,
-          target,
-          outcome: result === 'added' ? 'done' : 'unchanged',
-        });
-        return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
-      } catch (error) {
-        await recordV1(context, {
-          action: 'add-member',
-          groupId: input.groupId,
-          groupName,
-          target,
-          outcome: 'failed',
-        });
-        throw error;
-      }
-    }
-    case 'remove-member': {
-      const reach = await reachableV1(context, input.groupId);
-      // Nobody removes themselves from the admin group: they would lose the Centro at once.
-      if (sameIdV1(input.groupId, env.GROUP_ADMIN_ID) && sameIdV1(input.personId, session.oid))
-        throw new GroupsRefusalV1('self-removal', 409);
-      const groupName = reach.name ?? reach.role;
-      const target =
-        (await graph.person(input.personId).catch(() => null))?.email ?? input.personId;
-      try {
-        const result = await graph.removeMember(input.groupId, input.personId);
-        // Graph answers "not a member" also when the group itself is gone.
-        if (result === 'not-member' && !(await graph.group(input.groupId)))
-          throw new GroupsRefusalV1('group-not-found', 404);
-        await recordV1(context, {
-          action: 'remove-member',
-          groupId: input.groupId,
-          groupName,
-          target,
-          outcome: result === 'removed' ? 'done' : 'unchanged',
-        });
-        return { contractVersion: 1, state: 'ok', operation: 'remove-member', result };
-      } catch (error) {
-        await recordV1(context, {
-          action: 'remove-member',
-          groupId: input.groupId,
-          groupName,
-          target,
-          outcome: 'failed',
-        });
-        throw error;
-      }
-    }
+    case 'history':
+      return groupHistoryV1(context, input.groupId);
+    case 'add-member':
+      return addMemberV1(context, input);
+    case 'remove-member':
+      return removeMemberV1(context, input);
     case 'delete-start':
       // Answered with its cookie by the handler.
       throw new HttpError(400, 'Invalid request');
@@ -297,79 +191,221 @@ async function runV1(context: ContextV1, input: GroupsRequestV1): Promise<Groups
       return saveRuleV1(context, input);
     case 'delete-rule':
       return deleteRuleV1(context, input.ruleId);
-    case 'create-group': {
-      const ownerId = env.GROUPS_OWNER_ID;
-      if (!store || !ownerId) throw new GroupsRefusalV1('unavailable', 503);
-      const managed = await store.managedGroups();
-      const roleNames = await Promise.all(
-        roleGroupsV1(env).map(([groupId]) => graph.group(groupId).catch(() => null)),
-      );
-      const taken = [...managed.map((group) => group.name), ...roleNames.map((g) => g?.name)];
-      if (taken.some((name) => name && sameName(name, input.name)))
-        throw new GroupsRefusalV1('name-taken', 409);
-      const mailNickname = mailNicknameV1(input.name);
-      let created;
-      try {
-        created = await graph.createGroup({
-          name: input.name,
-          description: input.description || null,
-          mailNickname,
-          ownerId,
-        });
-      } catch (error) {
-        // A lost answer (timeout, 5xx) may hide a group Entra did create: look for it first,
-        // again after a moment, since a new group takes a little to show up in searches.
-        const ambiguous = error instanceof GraphError && error.status >= 500;
-        created = ambiguous ? await findCreatedV1(graph, mailNickname) : null;
-        if (!created) {
-          await recordV1(context, {
-            action: 'create-group',
-            groupId: null,
-            groupName: input.name,
-            target: null,
-            outcome: 'failed',
-          });
-          // Entra refuses a name its naming policy does not accept.
-          if (error instanceof GraphError && error.status === 400)
-            throw new GroupsRefusalV1('invalid-request', 400);
-          throw error;
-        }
-      }
-      // The history keeps the new group's id even if the Centro cannot keep the group itself.
-      await recordV1(context, {
-        action: 'create-group',
+    case 'create-group':
+      return createGroupV1(context, input);
+  }
+}
+
+async function listGroupsV1(context: ContextV1): Promise<GroupsResponseV1> {
+  const { graph, store, env } = context;
+  // Asked at once: it does not depend on the groups (it answers false on any failure).
+  const canDelete = canDeleteGroupsV1(context);
+  // Without the database the role groups are still listed.
+  const managed = await (store?.managedGroups() ?? Promise.resolve([])).catch((error) => {
+    console.error(
+      JSON.stringify({
+        event: 'groups_managed_read_failed',
+        message: error instanceof Error ? error.name : 'unknown',
+      }),
+    );
+    return [];
+  });
+  const groups = await Promise.all([
+    ...roleGroupsV1(env).map(([groupId, role]) => viewV1(graph, groupId, role, role)),
+    ...managed.map((group) => viewV1(graph, group.id, null, group.name)),
+  ]);
+  return {
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'list',
+    groups,
+    canDelete: await canDelete,
+  };
+}
+
+async function groupMembersV1(context: ContextV1, groupId: string): Promise<GroupsResponseV1> {
+  await reachableV1(context, groupId);
+  const [members, titles] = await Promise.all([
+    context.graph.members(groupId).catch(groupGoneV1),
+    ruleTitlesV1(context, groupId),
+  ]);
+  for (const member of members)
+    member.byRule =
+      member.enabled !== false &&
+      member.jobTitle !== null &&
+      titles.has(cargoKeyV1(member.jobTitle));
+  members.sort((left, right) =>
+    (left.name ?? left.email ?? '').localeCompare(right.name ?? right.email ?? '', 'pt-BR'),
+  );
+  return {
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'members',
+    groupId,
+    members,
+  };
+}
+
+async function groupHistoryV1(
+  context: ContextV1,
+  groupId: string | undefined,
+): Promise<GroupsResponseV1> {
+  if (!context.store) throw new GroupsRefusalV1('unavailable', 503);
+  return {
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'history',
+    changes: await context.store.history(groupId ?? null, 100),
+  };
+}
+
+/**
+ * Runs a change of members and writes it to the history: done when the answer is `done`,
+ * unchanged for any other answer, failed (before the error goes on) when it fails.
+ */
+async function recordedV1<T>(
+  context: ContextV1,
+  change: Omit<Parameters<typeof recordV1>[1], 'outcome'>,
+  done: NoInfer<T>,
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    const result = await run();
+    await recordV1(context, { ...change, outcome: result === done ? 'done' : 'unchanged' });
+    return result;
+  } catch (error) {
+    await recordV1(context, { ...change, outcome: 'failed' });
+    throw error;
+  }
+}
+
+async function addMemberV1(
+  context: ContextV1,
+  input: { groupId: string; email: string },
+): Promise<GroupsResponseV1> {
+  const { graph } = context;
+  const reach = await reachableV1(context, input.groupId);
+  const person = await graph.person(input.email);
+  if (!person) throw new GroupsRefusalV1('person-not-found', 404);
+  const change = {
+    action: 'add-member' as const,
+    groupId: input.groupId,
+    groupName: reach.name ?? reach.role,
+    target: person.email ?? input.email,
+  };
+  const result = await recordedV1(context, change, 'added', () =>
+    graph.addMember(input.groupId, person.id).catch(groupGoneV1),
+  );
+  return { contractVersion: 1, state: 'ok', operation: 'add-member', result, person };
+}
+
+async function removeMemberV1(
+  context: ContextV1,
+  input: { groupId: string; personId: string },
+): Promise<GroupsResponseV1> {
+  const { graph, env, session } = context;
+  const reach = await reachableV1(context, input.groupId);
+  // Nobody removes themselves from the admin group: they would lose the Centro at once.
+  if (sameIdV1(input.groupId, env.GROUP_ADMIN_ID) && sameIdV1(input.personId, session.oid))
+    throw new GroupsRefusalV1('self-removal', 409);
+  const change = {
+    action: 'remove-member' as const,
+    groupId: input.groupId,
+    groupName: reach.name ?? reach.role,
+    target: (await graph.person(input.personId).catch(() => null))?.email ?? input.personId,
+  };
+  const result = await recordedV1(context, change, 'removed', async () => {
+    const answer = await graph.removeMember(input.groupId, input.personId);
+    // Graph answers "not a member" also when the group itself is gone.
+    if (answer === 'not-member' && !(await graph.group(input.groupId)))
+      throw new GroupsRefusalV1('group-not-found', 404);
+    return answer;
+  });
+  return { contractVersion: 1, state: 'ok', operation: 'remove-member', result };
+}
+
+async function createGroupV1(
+  context: ContextV1,
+  input: { name: string; description?: string },
+): Promise<GroupsResponseV1> {
+  const { graph, store, env, session } = context;
+  const ownerId = env.GROUPS_OWNER_ID;
+  if (!store || !ownerId) throw new GroupsRefusalV1('unavailable', 503);
+  const managed = await store.managedGroups();
+  const roleNames = await Promise.all(
+    roleGroupsV1(env).map(([groupId]) => graph.group(groupId).catch(() => null)),
+  );
+  const taken = [...managed.map((group) => group.name), ...roleNames.map((g) => g?.name)];
+  if (taken.some((name) => name && sameName(name, input.name)))
+    throw new GroupsRefusalV1('name-taken', 409);
+  const created = await createInEntraV1(context, input, ownerId);
+  // The history keeps the new group's id even if the Centro cannot keep the group itself.
+  await recordV1(context, {
+    action: 'create-group',
+    groupId: created.id,
+    groupName: input.name,
+    target: null,
+    outcome: 'done',
+  });
+  try {
+    await store.addManagedGroup({ id: created.id, name: input.name, createdBy: session.name });
+  } catch {
+    console.error(
+      JSON.stringify({
+        event: 'groups_create_unrecorded',
         groupId: created.id,
-        groupName: input.name,
-        target: null,
-        outcome: 'done',
-      });
-      try {
-        await store.addManagedGroup({ id: created.id, name: input.name, createdBy: session.name });
-      } catch {
-        console.error(
-          JSON.stringify({
-            event: 'groups_create_unrecorded',
-            groupId: created.id,
-            correlationId: context.correlationId,
-          }),
-        );
-        throw new GroupsRefusalV1('group-unrecorded', 503);
-      }
-      return {
-        contractVersion: 1,
-        state: 'ok',
-        operation: 'create-group',
-        group: {
-          id: created.id,
-          name: created.name || input.name,
-          description: created.description,
-          mail: created.mail,
-          role: null,
-          memberCount: 0,
-          available: true,
-        },
-      };
-    }
+        correlationId: context.correlationId,
+      }),
+    );
+    throw new GroupsRefusalV1('group-unrecorded', 503);
+  }
+  return {
+    contractVersion: 1,
+    state: 'ok',
+    operation: 'create-group',
+    group: {
+      id: created.id,
+      name: created.name || input.name,
+      description: created.description,
+      mail: created.mail,
+      role: null,
+      memberCount: 0,
+      available: true,
+    },
+  };
+}
+
+/** Creates the group in Entra; a failure is written to the history before it goes on. */
+async function createInEntraV1(
+  context: ContextV1,
+  input: { name: string; description?: string },
+  ownerId: string,
+) {
+  const mailNickname = mailNicknameV1(input.name);
+  try {
+    return await context.graph.createGroup({
+      name: input.name,
+      description: input.description || null,
+      mailNickname,
+      ownerId,
+    });
+  } catch (error) {
+    // A lost answer (timeout, 5xx) may hide a group Entra did create: look for it first,
+    // again after a moment, since a new group takes a little to show up in searches.
+    const ambiguous = error instanceof GraphError && error.status >= 500;
+    const found = ambiguous ? await findCreatedV1(context.graph, mailNickname) : null;
+    if (found) return found;
+    await recordV1(context, {
+      action: 'create-group',
+      groupId: null,
+      groupName: input.name,
+      target: null,
+      outcome: 'failed',
+    });
+    // Entra refuses a name its naming policy does not accept.
+    if (error instanceof GraphError && error.status === 400)
+      throw new GroupsRefusalV1('invalid-request', 400);
+    throw error;
   }
 }
 

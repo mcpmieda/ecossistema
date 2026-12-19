@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Cenário: a vida da tela da coordenação. "Iniciar votação" entra na tela cheia no próprio clique,
+// Cenário: a vida da tela da coordenação. "Abrir votação" entra na tela cheia no próprio clique,
 // a sala de espera, "Iniciar com os presentes", sair da tela cheia sem encerrar, recarregar a página
 // e voltar à mesma sala, o QR, "Encerrar votação" (que sai da tela cheia) — e o botão de sair da
 // tela cheia sempre presente enquanto ela durar.
@@ -265,19 +265,21 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-/** The class chosen and "Iniciar votação" pressed: full screen asked inside the press. */
+/** The class chosen and "Abrir votação" pressed: full screen asked inside the press. */
 async function startVote() {
   await openPage();
   // The classes are hidden under the room until the eye shows them.
   const eye = () =>
-    host.querySelector<HTMLButtonElement>('button[aria-label="Consultar os alunos do Conselho"]');
+    [...host.querySelectorAll<HTMLButtonElement>('.council-room-start button')].find((item) =>
+      item.textContent?.includes('Ver alunos'),
+    ) ?? null;
   await until(() => eye() !== null);
   await press(eye());
   await until(() => host.querySelector('button.class-button') !== null);
   await press(host.querySelector<HTMLButtonElement>('button.class-button'));
-  await until(() => buttonOf('Iniciar votação') !== undefined);
+  await until(() => buttonOf('Abrir votação') !== undefined);
   let askedInPress = 0;
-  await press(buttonOf('Iniciar votação'), () => (askedInPress = fullscreenAsks.length));
+  await press(buttonOf('Abrir votação'), () => (askedInPress = fullscreenAsks.length));
   expect(askedInPress).toBe(1);
   expect(fullscreenAsks[0]?.classList.contains('council-page')).toBe(true);
 }
@@ -338,14 +340,14 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(() => buttonOf('Encerrar') !== undefined);
     await press(buttonOf('Encerrar'));
     await until(async () => (await serverRoom()) === null);
-    await until(() => buttonOf('Iniciar votação') !== undefined);
+    await until(() => buttonOf('Abrir votação') !== undefined);
     await until(() => fullElement === null);
     expect(exitControl()).toBeUndefined();
     // The vote went on: its summary opens, of the class it went through.
     const summary = () =>
-      document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]');
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]');
     await until(() => summary() !== null);
-    expect(summary()?.querySelector('h3')?.textContent).toBe('Conselho encerrado');
+    expect(summary()?.querySelector('h2')?.textContent).toBe('Conselho encerrado');
   }, 30_000);
 
   it('shows the screen people join from at the press, and the QR in its place once the room answers', async () => {
@@ -379,31 +381,35 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await press(buttonOf('Cancelar'));
     await until(async () => (await serverRoom()) === null);
-    await until(() => buttonOf('Iniciar votação') !== undefined);
+    await until(() => buttonOf('Abrir votação') !== undefined);
     await settle();
-    expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
+    expect(
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]'),
+    ).toBeNull();
   }, 30_000);
 
   it('goes back to the start, the classes hidden, when the meeting is cancelled before it starts', async () => {
     await openPage();
     await until(() => host.querySelector('.council-room-start') !== null);
-    await press(buttonOf('Iniciar votação'));
+    await press(buttonOf('Abrir votação'));
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await until(() => buttonOf('Iniciar com os presentes')?.disabled === false);
     await press(buttonOf('Cancelar'));
     await until(async () => (await serverRoom()) === null);
     await until(() => host.querySelector('.council-side') === null);
     await settle();
-    expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
+    expect(
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]'),
+    ).toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
     expect(host.querySelector('.council-room-start')).not.toBeNull();
-    expect(labelled('Consultar os alunos do Conselho')).toBeDefined();
+    expect(buttonOf('Ver alunos')).toBeDefined();
   }, 30_000);
 
   it('shows the room as it is, with who came in, until a class is chosen', async () => {
     await openPage();
     await until(() => host.querySelector('.council-room-start') !== null);
-    await press(buttonOf('Iniciar votação'));
+    await press(buttonOf('Abrir votação'));
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await liveCall(
       '/api/council-live/join',
@@ -467,7 +473,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     expect(exitControl()).toBeTruthy();
     // The summary does not wait for a full screen that stays: it opens inside it a moment later.
     await until(
-      () => document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]') !== null,
+      () => document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]') !== null,
     );
   }, 30_000);
 

@@ -310,15 +310,12 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
         last = stops.at(-1);
       if (!first || !last) return;
       const active = document.activeElement;
-      if (!drawer.contains(active)) {
+      if (!drawer.contains(active) || (!event.shiftKey && active === last)) {
         event.preventDefault();
         first.focus();
       } else if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
       }
     };
     // The drawer only exists on phones; a window that grows past them closes it.

@@ -119,7 +119,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 /* The page measures its own width, which the side menu changes, for the queue to go beside
    the student or above it. */
 .council-page {
-  container-type: inline-size;
+  container: council-page / inline-size;
   /* The height in sight under the section tabs (and a gap), and the site's foot line after the
      page. shortcut: measure them if the tabs or the foot change. */
   --council-room: calc(100dvh - 3.75rem);
@@ -141,6 +141,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 }
 
 .council-main {
+  position: relative;
   display: grid;
   min-width: 0;
   gap: 1rem;
@@ -341,7 +342,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   outline-color: var(--focus);
 }
 
-.council-queue__photo > svg {
+/* The decision's mark at a photo's corner, in the queue and at the Conselho's end. */
+:is(.council-queue__photo, .council-end__photo) > svg {
   position: absolute;
   right: -0.2rem;
   bottom: -0.15rem;
@@ -418,9 +420,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   initial-value: transparent;
 }
 
+/* Before the decision the card is a soft lemon yellow, far from the red's warm tones, strong at
+   the left and fading to the right as the green and the red do. */
 .council-card {
-  --council-card-bg: var(--surface);
-  --council-card-bg-end: var(--surface);
+  --council-card-bg: color-mix(in oklab, #fde047 18%, var(--surface));
+  --council-card-bg-end: color-mix(in oklab, #fde047 4%, var(--surface));
   position: relative;
   z-index: 3;
   overflow: hidden;
@@ -817,8 +821,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
-/* One line over each trimester and over the totals: from edge to edge, fading at both ends, faint
-   enough for any colour of the card. */
+/* One hairline over each trimester and over the totals: from edge to edge, fading at both ends,
+   faint enough for any colour of the card. */
 .council-report :is(tbody, tfoot) {
   position: relative;
 }
@@ -830,7 +834,7 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in oklab, var(--foreground) 20%, transparent) 12% 88%,
+    color-mix(in oklab, var(--foreground) 11%, transparent) 15% 85%,
     transparent
   );
   content: '';
@@ -1113,22 +1117,143 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   visibility: hidden;
 }
 
-/* The Conselho over: its summary as wide as the four groups need, the window around it light. */
+/* The Conselho over, as the phones end it: the seal and when, what the meeting decided (its counts
+   and its students by class) and, under it, the whole school's year. */
 .modal__dialog.council-end {
-  width: min(62rem, calc(100vw - 2rem));
+  width: min(76rem, calc(100vw - 2rem));
   max-width: none;
-  padding: 0.75rem;
+  padding: 1rem;
 }
 .council-end__body {
+  display: grid;
   padding: 0;
+  gap: 0.75rem;
 }
-.council-end__foot {
-  padding: 0.5rem 0.25rem 0.1rem;
+.council-end__head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.25rem 0.25rem 0;
+}
+.council-end__head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.council-end__head p {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.council-end__seal {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.council-end__grid {
+  display: grid;
+  align-items: start;
+  gap: 0.75rem;
+}
+.council-end__meeting {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+}
+.council-end__meeting h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.council-end__meeting h3 > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+/* The approved and the failed side by side, each a row of small photos with the mark of the
+   decision at the corner (as in the queue), the name and class on hover. */
+.council-end__groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.council-end__group {
+  --council-mark: var(--success);
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--council-mark) 7%, var(--surface));
+}
+.council-end__group[data-mark='rejected'] {
+  --council-mark: var(--danger);
+}
+.council-end__group h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: color-mix(in oklab, var(--council-mark) 55%, var(--foreground));
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.council-end__group h4 > span {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--council-mark) 16%, var(--surface));
+  text-align: center;
+}
+.council-end__group ul {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  gap: 0.45rem;
+  list-style: none;
+}
+/* Each student a small photo, the mark at its corner, the first name under it (a tablet has no
+   hover to tell who it is). */
+.council-end__group li {
+  display: grid;
+  width: 2.9rem;
+  justify-items: center;
+  gap: 0.15rem;
+}
+.council-end__first {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.62rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.council-end__photo {
+  position: relative;
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.council-end__photo > .pa-student-avatar {
+  width: 100%;
+  height: 100%;
 }
 
 /* The vote's room (phone-room-v1) while no class is open, down to the foot of the page (what to do
-   next under it, when there is something to say): its wall and floor fill the box, the picture
-   stands at the bottom and the wall clock over it stays in sight. */
+   next under it, when there is something to say): the picture stands at the bottom, with the
+   school around the room at its sides on a wide screen, and the wall clock over it stays in sight. */
 .council-empty {
   display: flex;
   height: max(20rem, var(--council-room) - var(--council-foot));
@@ -1148,107 +1273,225 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   container-type: size;
 }
 
+/* The chalkboard and the signs hang at the top of the room: who comes in is said at its foot. */
+.council-empty__room .ph-scene__arrival {
+  top: auto;
+  bottom: 1rem;
+}
+
 .council-empty__room .ph-room {
   inset: auto 0 0;
-  height: calc(100% * 440 / 530);
+  height: calc(100% * 440 / 540);
 }
 
-/* Under the banner, the clock comes down from -62 to -16, between it and the whiteboard. */
+/* Under the signs, the clock comes down from -62 to -12, between them and the whiteboard. */
 .council-empty__room:has(.council-room-start) .ph-room__wall-clock {
-  translate: 0 46px;
+  translate: 0 50px;
 }
 
-/* "Iniciar votação" and the eye on a banner of the room drawn (see RoomStartV3), in its units: it
-   grows with the picture, hung from the lamps' cords (x 64 and 296) high on the wall (its cloth
-   from -70 to -42 of the 440, in the 90 the box keeps over the picture), with the clock moved down
-   under it, over the whiteboard (its top at 12). In the gold of the lamps' light and the door's
-   knob, written in the navy of the room: on the light blue wall it stands out from the navy lamps,
-   clock and screen. It sways a little, as the room's slow decorations do. */
-.council-room-start {
-  --unit: min(100cqw / 360, 100cqh / 530);
-
-  position: absolute;
-  bottom: calc(472 * var(--unit));
-  left: calc(50% - 116 * var(--unit));
-  width: calc(232 * var(--unit));
-  height: calc(48 * var(--unit));
-  font-size: calc(12 * var(--unit));
-  transform-origin: 50% 12%;
-}
-
-.council-room-start__banner {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  fill: #d97706;
-}
-
-.council-room-start__string {
-  fill: none;
-  stroke: rgb(20 23 53 / 0.3);
-  stroke-width: 1.2;
-}
-
-.council-room-start__cloth {
-  fill: #fbbf24;
-}
-
-.council-room-start__stitch {
-  stroke: rgb(27 31 94 / 0.35);
-  stroke-dasharray: 2 2;
-}
-
-.council-room-start > button {
-  position: absolute;
-  top: calc(10 * var(--unit));
-  height: calc(28 * var(--unit));
-  display: grid;
-  place-items: center;
-  border-radius: calc(2 * var(--unit));
-  color: #1b1f5e;
+/* The Conselho's signs (RoomStartV3 on the page, CoverActionsV1 on its full screen): buttons drawn as
+   boards hung from the ceiling by two strings, in the room's units (`--unit`, one of the 360 of its
+   picture's width, set where they hang). The marquee in the room's navy with bulbs blinking round
+   it, the cream board, both framed in the gold of the lamps' light; each stands on its gold edge
+   and sinks on it when pressed. */
+.council-sign {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  border: calc(3 * var(--unit)) solid #f2b134;
+  border-radius: calc(9 * var(--unit));
+  background: var(--board);
+  box-shadow:
+    0 calc(4 * var(--unit)) 0 #b7791f,
+    0 calc(8 * var(--unit)) calc(12 * var(--unit)) rgb(20 23 53 / 0.25);
+  color: var(--ink);
   cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.council-room-start > button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.3);
-}
-
-.council-room-start > button:active:not(:disabled) {
-  background: rgb(27 31 94 / 0.1);
-}
-
-.council-room-start > button:focus-visible {
-  outline: 0.15em solid #1b1f5e;
-  outline-offset: -0.15em;
-}
-
-.council-room-start__vote {
-  left: calc(32 * var(--unit));
-  width: calc(138 * var(--unit));
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.02em;
   white-space: nowrap;
+  transition:
+    translate 0.12s,
+    box-shadow 0.12s,
+    filter 0.15s;
 }
 
-.council-room-start__vote:disabled {
+/* The two strings, from the frame's top up past the top of the screen, cut where the room's box
+   ends. */
+.council-sign::before,
+.council-sign::after,
+.council-chalkboard::before,
+.council-chalkboard::after {
+  position: absolute;
+  bottom: calc(100% + 3 * var(--unit));
+  width: calc(1.2 * var(--unit));
+  height: 100vh;
+  background: rgb(20 23 53 / 0.3);
+  content: '';
+}
+
+.council-sign::before,
+.council-chalkboard::before {
+  left: 16%;
+}
+
+.council-sign::after,
+.council-chalkboard::after {
+  right: 16%;
+}
+
+.council-sign > svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+.council-sign:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.council-sign:active:not(:disabled) {
+  box-shadow:
+    0 calc(1 * var(--unit)) 0 #b7791f,
+    0 calc(3 * var(--unit)) calc(6 * var(--unit)) rgb(20 23 53 / 0.25);
+  translate: 0 calc(3 * var(--unit));
+}
+
+.council-sign:focus-visible {
+  outline: calc(2.5 * var(--unit)) solid #1b1f5e;
+  outline-offset: calc(3 * var(--unit));
+}
+
+.council-sign:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
+.council-sign--marquee {
+  --board: radial-gradient(120% 140% at 50% 0%, #2d3290, #1b1f5e 70%);
+  --ink: #fff7e0;
+
+  text-shadow: 0 0 calc(6 * var(--unit)) rgb(253 230 138 / 0.55);
+}
+
+/* The marquee's bulbs: a ring of warm dots just inside the frame. */
+.council-sign__lights {
+  position: absolute;
+  inset: calc(2.5 * var(--unit));
+  border: calc(2.4 * var(--unit)) dotted #fde68a;
+  border-radius: calc(6 * var(--unit));
+  filter: drop-shadow(0 0 calc(1.5 * var(--unit)) #fbbf24);
+  pointer-events: none;
+}
+
+.council-sign--cream {
+  --board: linear-gradient(#fffaf0, #f6e7c8);
+  --ink: #1b1f5e;
+}
+
+/* "Abrir votação" and "Ver alunos" on the page: side by side from -88 to -40 (in the 100 the box
+   keeps over the picture), over the clock moved down under them. */
+.council-room-start {
+  --unit: min(100cqw / 360, 100cqh / 540);
+
+  position: absolute;
+  bottom: calc(480 * var(--unit));
+  left: calc(50% - 173 * var(--unit));
+  display: flex;
+  height: calc(48 * var(--unit));
+  gap: calc(8 * var(--unit));
+  transform-origin: 50% 0;
+}
+
+.council-room-start__vote {
+  width: calc(192 * var(--unit));
+  font-size: calc(17 * var(--unit));
+}
+
 .council-room-start__eye {
-  left: calc(170 * var(--unit));
-  width: calc(30 * var(--unit));
+  width: calc(146 * var(--unit));
+  font-size: calc(15 * var(--unit));
 }
 
-.council-room-start__eye > svg {
-  width: 1.25em;
-  height: 1.25em;
+/* "Escolha uma turma para abrir a pauta" while the classes show: hung where the signs were, a
+   chalkboard in a wooden frame, not a button, its arrow nudging towards the classes. */
+.council-chalkboard {
+  position: relative;
+  display: flex;
+  width: calc(346 * var(--unit));
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  margin: 0;
+  border: calc(4 * var(--unit)) solid #b07a45;
+  border-radius: calc(6 * var(--unit));
+  background: #2f4f3e;
+  box-shadow:
+    inset 0 0 calc(8 * var(--unit)) rgb(0 0 0 / 0.35),
+    0 calc(6 * var(--unit)) calc(10 * var(--unit)) rgb(20 23 53 / 0.2);
+  color: #f8fafc;
+  font-size: calc(15 * var(--unit));
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
+.council-chalkboard > svg {
+  --council-chalkboard-nudge: 0.3em 0;
+
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  color: #fde68a;
+}
+
+/* The classes over the room on a narrow page: the arrow points up to them. */
+@container council-page (width < 52rem) {
+  .council-chalkboard > svg {
+    --council-chalkboard-nudge: 0 -0.3em;
+
+    rotate: -90deg;
+  }
+}
+
+/* The signs sway a little, as the room's slow decorations do, and the marquee's bulbs blink. */
 @media (prefers-reduced-motion: no-preference) {
-  .council-room-start {
+  .council-room-start,
+  .council-live-signs {
     animation: council-room-sway 7s ease-in-out infinite;
+  }
+
+  .council-sign--marquee:not(:disabled) .council-sign__lights {
+    animation: council-room-lights 0.8s steps(1) infinite alternate;
+  }
+
+  .council-chalkboard > svg {
+    animation: council-chalkboard-point 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes council-chalkboard-point {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  50% {
+    translate: var(--council-chalkboard-nudge);
+  }
+}
+
+@keyframes council-room-lights {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.4;
   }
 }
 

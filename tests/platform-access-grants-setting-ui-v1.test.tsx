@@ -104,7 +104,7 @@ it('a change made meanwhile is said once, the list is read again and the form st
   expect(
     await screen.findByText('O acesso foi alterado por outra pessoa. Confira e salve de novo.'),
   ).toBeTruthy();
-  await waitFor(() => expect(fetcher.mock.calls.length).toBe(before + 2));
+  await waitFor(() => expect(fetcher.mock.calls).toHaveLength(before + 2));
   expect((screen.getByRole('textbox', { name: 'E-mail' }) as HTMLInputElement).value).toBe('');
 });
 

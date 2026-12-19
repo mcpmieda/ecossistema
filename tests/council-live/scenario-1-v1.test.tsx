@@ -425,14 +425,14 @@ describe('Zerar turma no meio da votação', () => {
     await wake({
       ...base,
       revision: 3,
-      card: card(7, 'ALUNO SINTETICO SETE'),
+      card: { ...card(7, 'ALUNO SINTETICO SETE'), pile: { before: [null], after: [] } },
       voted: 0,
       result: null,
       cleared: [{ n: 1, classId: 3, studentId: null }],
     });
     expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeTruthy();
-    // The class has no decision any more: the student before (8) is behind at the left, white, as on
-    // the Centro.
+    // The class has no decision any more: the Centro's pile sends the student before (8) undecided,
+    // behind at the left.
     const before = document.querySelector(
       '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="before"]',
     );

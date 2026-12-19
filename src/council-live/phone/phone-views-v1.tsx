@@ -30,7 +30,7 @@ import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
  */
 
 type VotesV1 = NonNullable<CouncilLiveSeatV1['result']>;
-type OutcomeV1 = 'approved' | 'rejected';
+export type OutcomeV1 = 'approved' | 'rejected';
 
 const CHOICE_LABELS_V1: Record<CouncilLiveChoiceV1, string> = {
   approve: 'Aprovar',
@@ -186,16 +186,12 @@ export type DecidedV1 = readonly {
 }[];
 
 const byTextV1 = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
-/** The students decided by class, the classes and the names in order. */
-function byClassV1(decided: DecidedV1) {
-  const classes = new Map<number, DecidedV1[number][]>();
-  for (const item of decided)
-    classes.set(item.classId, [...(classes.get(item.classId) ?? []), item]);
-  const groups = [...classes.values()];
-  for (const rows of groups) rows.sort((a, b) => byTextV1(a.name, b.name));
-  groups.sort((a, b) => byTextV1(a[0]!.classLabel, b[0]!.classLabel));
-  return groups;
-}
+/** The approved and the failed, as the Centro's end shows them: each a small photo with the mark of
+ * the decision at its corner, and the first name under it (a phone has no hover). */
+const ENDED_GROUPS_V1 = [
+  { outcome: 'approved', title: 'Aprovados', Mark: Check },
+  { outcome: 'rejected', title: 'Reprovados', Mark: X },
+] as const;
 
 export function EndedV1({
   me,
@@ -233,32 +229,44 @@ export function EndedV1({
                 </div>
               ))}
             </div>
-            {byClassV1(decided).map((rows) => (
-              <section key={rows[0]!.classId} className="mt-2 w-full text-left">
-                <h3 className="ph-ended__class">{rows[0]!.classLabel}</h3>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {rows.map((item) => (
-                    <li key={item.key} className="ph-ended__row">
-                      <Avatar size="sm" className="ph-ended__photo">
-                        {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
-                        <Avatar.Fallback>{initials(item.name)}</Avatar.Fallback>
-                      </Avatar>
-                      <span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span>
-                      <Chip
-                        size="sm"
-                        variant="soft"
-                        color={item.outcome === 'approved' ? 'success' : 'danger'}
-                      >
-                        {item.outcome === 'approved' ? <Check size={12} /> : <X size={12} />}
-                        <Chip.Label>
-                          {item.outcome === 'approved' ? 'Aprovado' : 'Reprovado'}
-                        </Chip.Label>
-                      </Chip>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            <div className="ph-ended__groups">
+              {ENDED_GROUPS_V1.map(({ outcome, title, Mark }) => {
+                const rows = decided
+                  .filter((item) => item.outcome === outcome)
+                  .sort((a, b) => byTextV1(a.name, b.name));
+                return (
+                  <section
+                    key={outcome}
+                    className="ph-ended__group"
+                    data-outcome={outcome}
+                    aria-label={title}
+                  >
+                    <h3>
+                      <Mark size={13} strokeWidth={3} aria-hidden="true" />
+                      {title}
+                      <span>{rows.length}</span>
+                    </h3>
+                    <ul>
+                      {rows.map((item) => (
+                        <li key={item.key}>
+                          <span className="ph-ended__photo">
+                            <Avatar size="sm">
+                              {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
+                              <Avatar.Fallback>{initials(item.name)}</Avatar.Fallback>
+                            </Avatar>
+                            <Mark strokeWidth={4} aria-hidden="true" />
+                          </span>
+                          <span className="ph-ended__first" aria-hidden="true">
+                            {item.name.split(' ')[0]}
+                          </span>
+                          <span className="sr-only">{`${item.name}, ${item.classLabel}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
           </>
         ) : null}
       </Card>
@@ -285,14 +293,12 @@ function statusOf(card: CouncilLiveCardV1, outcome: OutcomeV1 | null) {
   return { tone: 'warning', text: card.situation, Icon: Clock3 } as const;
 }
 
-/** A card on the screen's pile: the student on top and, behind it as on the Centro, the student
- * before it and the next one. */
+/** A card on the screen's pile: the student on top and, behind it, the cards the Centro's pile has
+ * (`card.pile`). */
 export type DeckV1 = {
   readonly card: CouncilLiveCardV1;
   readonly outcome: OutcomeV1 | null;
   readonly result: VotesV1 | null;
-  /** The student before it in the class, in its colour once decided; undefined: none seen. */
-  readonly before: OutcomeV1 | null | undefined;
 };
 /** Where a layer is in the pile (0 on top), for when it moves. */
 const layerV1 = (index: number) => ({ '--i': index }) as CSSProperties;
@@ -353,14 +359,14 @@ function StatV1({
 }
 
 /**
- * The student as the coordinator's screen shows it: the card on a pile (the student before it and
- * the next one fanned out behind, as on the Centro), the photo in the colour of the year's end, the
+ * The student as the coordinator's screen shows it: the card on a pile (up to four of the class's
+ * students fanned out behind, as on the Centro's), the photo in the colour of the year's end, the
  * count below the minimum, the attendance and the disciplinary records, and the marks with the ones
  * below the minimum first. The photo opens big, a component its trimesters, the attendance the year, the
  * records each account. A pile `leaving` (another class came) only moves away.
  */
 export function StudentCardV1({
-  deck: { card, outcome, result, before },
+  deck: { card, outcome, result },
   leaving,
   onPhoto,
   onSubject,
@@ -380,6 +386,10 @@ export function StudentCardV1({
   const hasYear = Boolean(card.attendance?.days);
   const incidents = card.incidents;
   const voters = result ? result.approve + result.reject : 0;
+  const behind = [
+    ...(card.pile?.before ?? []).map((decided, at) => ({ side: 'before', depth: at + 1, decided })),
+    ...(card.pile?.after ?? []).map((decided, at) => ({ side: 'after', depth: at + 1, decided })),
+  ].sort((one, other) => one.depth - other.depth);
   const photo = (
     <Avatar className="ph-deck__photo">
       {card.photo ? <Avatar.Image src={card.photo} alt="" /> : null}
@@ -392,21 +402,18 @@ export function StudentCardV1({
       data-leaving={leaving || undefined}
       aria-hidden={leaving || undefined}
       inert={leaving}
-      style={{ '--n': before === undefined ? 1 : 2 } as CSSProperties}
+      style={{ '--n': behind.length } as CSSProperties}
     >
-      {before === undefined ? null : (
+      {behind.map(({ side, depth, decided }, index) => (
         <div
+          key={`${side}${depth}`}
           className="ph-deck__behind"
-          data-side="before"
-          data-outcome={before ?? undefined}
-          style={layerV1(1)}
+          data-side={side}
+          data-depth={depth}
+          data-outcome={decided ?? undefined}
+          style={{ ...layerV1(index + 1), '--d': depth } as CSSProperties}
         />
-      )}
-      <div
-        className="ph-deck__behind"
-        data-side="after"
-        style={layerV1(before === undefined ? 1 : 2)}
-      />
+      ))}
       <article
         className="ph-deck__card"
         data-outcome={outcome ?? undefined}

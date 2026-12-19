@@ -235,7 +235,7 @@ describe('#1513 Grupos: only the Secretaria manages, and only the reachable grou
     store.port.managedGroups = () => Promise.reject(new Error('down'));
     const answer = await groups({ operation: 'list' });
     expect(answer.status).toBe(200);
-    expect((answer.body.groups as unknown[]).length).toBe(5);
+    expect(answer.body.groups as unknown[]).toHaveLength(5);
   });
 
   it('never reads or changes a group of the tenant the Centro did not create', async () => {

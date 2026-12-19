@@ -12,6 +12,8 @@ import {
   type LiveRecordV1,
 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
+import { pileBehindV1 } from '../../shared/card-pile-v1';
+import { behindOutcomeV3 } from '../council-deck-v3';
 import { readTogetherV1 } from '../../../../shared/live-data/kept-reads-v1';
 
 type VotesV1 = { readonly approve: number; readonly reject: number };
@@ -131,6 +133,8 @@ export function useLiveCouncilBridgeV1({
   const written = useRef(new Map<string, string>());
   /** Students whose counts the room no longer records (a reason chosen), until votable again. */
   const held = useRef(new Set<string>());
+  /** The student last sent and whether it was votable, for `held`. */
+  const heldShown = useRef('');
   const pending = useRef(new Map<string, PendingV1>());
   const tries = useRef(new Map<string, number>());
   /** Writes sent and not answered yet. */
@@ -509,17 +513,31 @@ export function useLiveCouncilBridgeV1({
 
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
+  // The cards behind it on the Centro's pile, for the phones' (sent again when one is decided).
+  const position = student ? queue.findIndex((item) => item.id === student.id) : -1;
+  const behind = position >= 0 ? pileBehindV1(queue, position) : null;
+  const behindOf = (item: (typeof queue)[number]) =>
+    behindOutcomeV3(item, outcomes.get(`${year}:${classId}:${item.id}`)) ?? null;
+  const pile = behind && {
+    before: behind.before.map(behindOf),
+    after: behind.after.map(behindOf),
+  };
+  const pileKey = pile ? JSON.stringify(pile) : '';
   // Only a screen that leads sends its student (see `leads` in use-council-live-v1.ts).
   const key =
     running && live.leads && student && classId && year
-      ? `${year}:${classId}:${student.id}:${situation}:${notice}:${votable}:${studentDataV1(student)}`
+      ? `${year}:${classId}:${student.id}:${situation}:${notice}:${votable}:${studentDataV1(student)}:${pileKey}`
       : null;
   useEffect(() => {
     if (!key || !student || !workspace) return;
     let cancelled = false;
     const at = workspace.context.year;
     const studentKey = `${at}:${workspace.classGroup.id}:${student.id}`;
-    if (votable) held.current.delete(studentKey);
+    // Votable again (shown anew, or its reason taken away): its counts are recorded again. The same
+    // student sent again only for its pile does not lift a reason still on its way.
+    const shownAs = `${studentKey}:${votable}`;
+    if (votable && heldShown.current !== shownAs) held.current.delete(studentKey);
+    heldShown.current = shownAs;
     const classRecords = recordsOf(at, workspace.classGroup.id);
     const studentDetail = detailOf(at, workspace.classGroup.id, student);
     // The card goes at once with what is ready; the rest follows as it arrives.
@@ -554,6 +572,7 @@ export function useLiveCouncilBridgeV1({
           record,
           photo,
           detail,
+          pile: pile ?? undefined,
         }),
         votable,
         counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },

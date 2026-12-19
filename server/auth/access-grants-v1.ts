@@ -52,8 +52,9 @@ export const normalizeAccessEmailV1 = (value: string): string => value.trim().to
  * returns a Postgres array as its literal, never as a list.
  */
 export function areasFromDatabaseV1(value: unknown): AccessArea[] {
-  const values: unknown[] =
-    typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [];
+  let values: unknown[] = [];
+  if (typeof value === 'string') values = value.split(',');
+  else if (Array.isArray(value)) values = value;
   return ACCESS_AREA_IDS.filter((area) => values.includes(area));
 }
 

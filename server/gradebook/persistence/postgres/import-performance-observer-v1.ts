@@ -450,8 +450,8 @@ export function createImportPerformanceObserverV1() {
       metrics.maximumGroupBytes = Math.max(metrics.maximumGroupBytes, bytes);
     },
     groupFinished(success: boolean) {
-      if (success)
-        metrics.groupedStatementsCompleted++; // NOSONAR the observer port reports one outcome per group
+      // The observer port reports one outcome per group.
+      if (success) /* NOSONAR */ metrics.groupedStatementsCompleted++;
       else metrics.groupedStatementsFailed++;
     },
     finalizerElapsed(started: number) {

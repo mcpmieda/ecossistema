@@ -7,8 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Button, Drawer } from '@heroui/react';
-import { RotateCcw } from 'lucide-react';
+import { Drawer } from '@heroui/react';
 import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
 import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
@@ -305,18 +304,10 @@ function ComponentYearV2({
                 />
               ) : null}
               <div className="performance-timeline__head mb-4 gap-4">
-                <span className="performance-timeline__node" aria-hidden="true">
-                  {term.term}º
-                </span>
+                <span className="performance-timeline__node" aria-hidden="true" />
                 <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
-                {waiting ? null : (
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-muted">Nota do trimestre</span>
-                    <GradeValue cell={term.regular} />
-                  </div>
-                )}
               </div>
-              <AssessmentsV2 term={term} detail={detail} />
+              <AssessmentsV2 term={term} detail={detail} waiting={waiting} />
             </section>
           </li>
         );
@@ -335,9 +326,7 @@ function ComponentYearV2({
             }}
           >
             <div className="performance-timeline__head mb-4">
-              <span className="performance-timeline__node" aria-hidden="true">
-                <RotateCcw size={14} strokeWidth={2.4} />
-              </span>
+              <span className="performance-timeline__node" aria-hidden="true" />
               <h3 className="text-lg font-semibold">Recuperação</h3>
             </div>
             <YearTableV2
@@ -450,33 +439,47 @@ const ASSESSMENT_COLUMNS_V2 = [
   { id: 'grade', label: 'Nota' },
   { id: 'maximum', label: 'Máximo' },
 ];
-/** A trimester's assessments, each line in the colour of its mark. */
+/** A trimester's assessments, each line in the colour of its mark, and beside them, in a frame
+ * of its own as tall as theirs, the trimester's grade once the class has started it. */
 function AssessmentsV2({
   term,
   detail,
-}: Readonly<{ term: CellDetailV2['terms'][number]; detail: CellDetailV2 }>) {
+  waiting,
+}: Readonly<{ term: CellDetailV2['terms'][number]; detail: CellDetailV2; waiting: boolean }>) {
   return (
-    <DetailTableV2
-      label={`Avaliações do ${term.term}º trimestre`}
-      className="performance-detail-marks"
-      columns={ASSESSMENT_COLUMNS_V2}
-      lines={term.instruments
-        .filter((instrument) => instrument.slot !== 3 || term.showParallel === true)
-        .map((instrument) => {
-          const mark = assessmentMarkV2(instrument, detail);
-          return {
-            id: instrument.slot,
-            tone: mark === null ? null : marksToneV2([mark]),
-            cells: [
-              instrument.label,
-              <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
-              <span key="maximum" className="tabular-nums text-muted">
-                {gradeText(instrument.maximumMilli)}
-              </span>,
-            ],
-          };
-        })}
-    />
+    <div className="performance-detail-term">
+      <DetailTableV2
+        label={`Avaliações do ${term.term}º trimestre`}
+        className="performance-detail-marks"
+        columns={ASSESSMENT_COLUMNS_V2}
+        lines={term.instruments
+          .filter((instrument) => instrument.slot !== 3 || term.showParallel === true)
+          .map((instrument) => {
+            const mark = assessmentMarkV2(instrument, detail);
+            return {
+              id: instrument.slot,
+              tone: mark === null ? null : marksToneV2([mark]),
+              cells: [
+                instrument.label,
+                <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
+                <span key="maximum" className="tabular-nums text-muted">
+                  {gradeText(instrument.maximumMilli)}
+                </span>,
+              ],
+            };
+          })}
+      />
+      {waiting ? null : (
+        <div className="table-root table-root--primary performance-detail-total">
+          <span className="px-4 py-1.5 text-center text-xs font-medium leading-[1.3] text-muted">
+            Nota do trimestre
+          </span>
+          <div className="performance-detail-total__grade">
+            <GradeValue cell={term.regular} />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -485,14 +488,11 @@ export function PerformanceStudentDetailV2({
   focusPeriod,
   openComponent,
   yearRow = null,
-  onYear,
 }: {
   readonly detail: Detail;
   /** The student's line in the class' grades, for the result of the year in the breakdown of one
    * component (the whole student's detail has its own). */
   readonly yearRow?: PerformanceRowV2 | null;
-  /** The whole year of the student, from the breakdown of one component. */
-  readonly onYear?: () => void;
   readonly focusPeriod: FocusV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
   readonly openComponent: OpenComponentV2;
@@ -553,15 +553,10 @@ export function PerformanceStudentDetailV2({
               <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
                 {student.name}
               </Drawer.Heading>
-              {cell && onYear ? (
-                <Button size="sm" variant="secondary" className="shrink-0" onPress={onYear}>
-                  Ver ano completo
-                </Button>
-              ) : null}
+              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
-              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
               {student.status === null ? null : (
                 <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
               )}

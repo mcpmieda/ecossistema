@@ -6,14 +6,16 @@ resultado só com todos, desempate do diretor).
 
 ## Para quem usa
 
-Desde 08/12/2026 (BN-DEC-066) a reunião é uma só: **Iniciar votação** abre a sala e vale para todas
+Desde 08/12/2026 (BN-DEC-066) a reunião é uma só: **Abrir votação** abre a sala e vale para todas
 as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 
-1. **Coordenadora, no PC:** no Conselho, toca em **Iniciar votação**: na faixa dourada pendurada na
-   sala desenhada (com o olho, que mostra as turmas, na ponta) ou, com as turmas à mostra, abaixo das
-   contagens. A tela entra em tela cheia na hora com a sala desenhada dos celulares, o QR grande com o
-   endereço `…/conselho` e o código (o lugar do QR fica reservado até a sala responder), e quem entrou
-   escrito na parede. **Cancelar** volta à primeira tela, com as turmas escondidas. Sair da tela cheia
+1. **Coordenadora, no PC:** no Conselho, toca em **Abrir votação**: na placa azul pendurada no alto
+   da sala desenhada (ao lado de **Ver alunos**, que mostra as turmas) ou, com as turmas à mostra,
+   abaixo das contagens. A tela entra em tela cheia na hora com a sala desenhada dos celulares, o QR
+   grande no meio da altura, com a linha azul correndo em volta, o endereço `…/conselho` e o código
+   (o lugar do QR fica reservado até a sala responder), e quem entrou escrito na parede. As placas
+   **Iniciar com os presentes**, **Sair da tela cheia** e **Cancelar** ficam penduradas no alto.
+   **Cancelar** volta à primeira tela, com as turmas escondidas. Sair da tela cheia
    não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
@@ -36,18 +38,21 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    celular, eles já ficam à mostra. Quem é só "para conhecimento" não vai a voto: o PC e os celulares
    dizem o motivo.
 6. **Mostrar resultado** (no painel abaixo do cartão) pisca quando todos votaram e pode
-   ser tocado antes. Ao tocar, o cartão fica verde ou vermelho ao mesmo tempo no PC e nos celulares, e
-   só então o resultado é gravado no Conselho. Depois disso a votação do aluno fica fechada: os
+   ser tocado antes. Ao tocar, o cartão (amarelo-claro até ali) fica verde ou vermelho ao mesmo tempo
+   no PC e nos celulares, o celular toca o som do resultado (piano elétrico, um para cada lado) e o
+   aprovado solta confete; só então o resultado é gravado no Conselho. Depois disso a votação do aluno fica fechada: os
    celulares mostram só o resultado. Só **Limpar votação** (o aluno) ou **Zerar turma** reabrem.
 7. **Empate:** com diretor na sala, o celular dele pede o desempate depois do resultado; sem
    diretor, o empate não decide.
-8. **Pilha:** no PC, atrás do cartão ficam o aluno anterior (à esquerda) e o próximo (à direita),
-   em leque, verdes ou vermelhos quando já decididos. Trocar de turma derruba os cartões para a
+8. **Pilha:** atrás do cartão ficam até quatro alunos, os anteriores à esquerda e os próximos à
+   direita (um lado completa o outro no começo e no fim da turma), em leque, cada um amarelo-claro,
+   verde ou vermelho, iguais no PC e nos celulares. Trocar de turma derruba os cartões para a
    esquerda, um após o outro, e traz os da nova turma pela direita do mesmo jeito, no mesmo
    movimento (no PC e nos celulares).
    Uma turma deixada com alunos por decidir pisca.
-9. **Encerrar votação** (vermelho, no painel) fecha a sala: os celulares mostram o relatório dos
-   alunos que cada um viu decididos, por turma, com a foto. **Zerar turma** e **Zerar escola** ficam
+9. **Encerrar votação** (vermelho, no painel) fecha a sala: o PC mostra "Conselho encerrado" com os
+   alunos decididos na reunião (Aprovados e Reprovados, em fotos com V ou X) e o resultado do ano de
+   toda a escola; os celulares mostram os alunos que cada um viu decididos, nos mesmos dois grupos. **Zerar turma** e **Zerar escola** ficam
    apagados quando não há o que zerar e não encerram a votação. Zerar escola pede a frase ZERAR ESCOLA,
    apaga o Conselho de todas as turmas do ano e não tem volta.
 

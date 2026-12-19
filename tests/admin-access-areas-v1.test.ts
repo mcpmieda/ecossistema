@@ -163,9 +163,9 @@ describe('#1513: areas of the Centro opened to people outside the admin group', 
       roles: ['ADMINISTRADOR'],
     });
     const before = memory.reads();
-    expect((await readSession(call('/api/me', await cookieFor(admin)), testEnv))?.areas).toBe(
-      undefined,
-    );
+    expect(
+      (await readSession(call('/api/me', await cookieFor(admin)), testEnv))?.areas,
+    ).toBeUndefined();
     expect(memory.reads()).toBe(before);
   });
 

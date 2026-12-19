@@ -283,7 +283,7 @@ export function mailNicknameV1(name: string, random = crypto.randomUUID()): stri
     .replace(/[̀-ͯ]/gu, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, '-')
-    .replace(/^-+|-+$/gu, '')
+    .replace(/^-|-$/gu, '')
     .slice(0, 40);
   return `${base || 'grupo'}-${random.replaceAll('-', '').slice(0, 6)}`;
 }

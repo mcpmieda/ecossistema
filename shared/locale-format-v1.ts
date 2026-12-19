@@ -77,29 +77,32 @@ const LOCAL_DAY_MONTH_TIME_V1 = /* @__PURE__ */ new Intl.DateTimeFormat('pt-BR',
   minute: '2-digit',
 });
 
+/** What `new Date(value)` accepts here. */
+type DateInputV1 = string | number | Date;
+
 /** `toLocaleString` answers 'Invalid Date' for an invalid date where `format` would throw. */
-function dateTextV1(format: Intl.DateTimeFormat, value: string | number | Date): string {
+function dateTextV1(format: Intl.DateTimeFormat, value: DateInputV1): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'Invalid Date' : format.format(date);
 }
 
 /** Same text as `new Date(value).toLocaleString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 })`. */
-export function schoolDateTimeTextV1(value: string | number | Date): string {
+export function schoolDateTimeTextV1(value: DateInputV1): string {
   return dateTextV1(SCHOOL_DATE_TIME_V1, value);
 }
 
 /** Same text as `new Date(value).toLocaleTimeString('pt-BR', { timeZone: SCHOOL_TIME_ZONE_V1 })`. */
-export function schoolTimeTextV1(value: string | number | Date): string {
+export function schoolTimeTextV1(value: DateInputV1): string {
   return dateTextV1(SCHOOL_TIME_V1, value);
 }
 
 /** Same text as `new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: SCHOOL_TIME_ZONE_V1 })`. */
-export function schoolShortDateTimeTextV1(value: string | number | Date): string {
+export function schoolShortDateTimeTextV1(value: DateInputV1): string {
   return dateTextV1(SCHOOL_SHORT_DATE_TIME_V1, value);
 }
 
 /** Same text as `new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium', timeZone: SCHOOL_TIME_ZONE_V1 })`. */
-export function schoolShortDateMediumTimeTextV1(value: string | number | Date): string {
+export function schoolShortDateMediumTimeTextV1(value: DateInputV1): string {
   return dateTextV1(SCHOOL_SHORT_DATE_MEDIUM_TIME_V1, value);
 }
 
@@ -143,6 +146,6 @@ export function schoolInstantOfV1(local: string): number {
 }
 
 /** Device's time zone. Same text as `new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })`. */
-export function localDayMonthTimeTextV1(value: string | number | Date): string {
+export function localDayMonthTimeTextV1(value: DateInputV1): string {
   return dateTextV1(LOCAL_DAY_MONTH_TIME_V1, value);
 }

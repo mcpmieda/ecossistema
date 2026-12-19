@@ -83,6 +83,9 @@ const councilClassesV3 = (list: readonly CouncilClass[]): readonly CouncilClassV
 /** The last classes read in each year, kept while the Centro stays open: the Conselho shows them
  * at once when it is opened again, and the reading that follows replaces them. */
 const KNOWN_CLASSES_V3 = new Map<number, readonly CouncilClassViewV3[]>();
+/** Every class of each year read, the ones with nobody for the Conselho too: the whole school,
+ * kept beside the classes so a list answered as still current has it as well. */
+const SCHOOL_CLASS_IDS_V3 = new Map<number, readonly number[]>();
 /** The reading of each year's classes with the stamp of the data known just before it (the Ficha's
  * stamp covers the grades and what the Conselho records): while the stamp is the same and this
  * browser changed nothing, the classes are not read again, which costs a whole reading per class. */
@@ -100,6 +103,7 @@ const OWN_ASKED_V3 = new Map<string, number>();
 /** Nothing of the Conselho kept any more: the server refused a reading (the access was lost). */
 function forgetCouncilV3() {
   KNOWN_CLASSES_V3.clear();
+  SCHOOL_CLASS_IDS_V3.clear();
   CLASSES_READ_V3.forget();
   KNOWN_WORKSPACES_V3.clear();
   OWN_ASKED_V3.clear();
@@ -251,6 +255,10 @@ export function useRelationalCouncilV3() {
       if ((OWN_ASKED_V3.get(key) ?? 0) < asked) KNOWN_WORKSPACES_V3.set(key, item.workspace);
     }
     const fresh = councilClassesV3(read);
+    SCHOOL_CLASS_IDS_V3.set(
+      currentYear,
+      read.map((item) => item.id),
+    );
     const list = fresh.map((item) => (item.id === open?.id ? open : item));
     // The open class's own count and the one just read disagree: one of them is old, so the list
     // is not kept as current and the next check reads it again.
@@ -665,6 +673,8 @@ export function useRelationalCouncilV3() {
   return {
     year,
     classes,
+    /** Every class of the year, the ones with nobody for the Conselho too: the whole school. */
+    schoolClassIds: (year === null ? undefined : SCHOOL_CLASS_IDS_V3.get(year)) ?? [],
     classId,
     workspace,
     /** Changes when the class on screen, shown from what was kept or cleared, has been read again. */

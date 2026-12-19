@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type SVGProps } from 'reac
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
 import { Alert, Button, Modal, Skeleton } from '@heroui/react';
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
   Circle,
@@ -14,6 +15,7 @@ import {
   RefreshCw,
   Scale,
   Users,
+  Vote,
   X,
 } from 'lucide-react';
 import type {
@@ -47,6 +49,7 @@ import {
   beginVoteV1,
   CouncilLiveBallotV1,
   CouncilMeetingV1,
+  RoomStateV1,
   roomPeopleV1,
   type BallotNoticeV1,
   type CouncilResetsV1,
@@ -57,6 +60,7 @@ import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
 import { useRelationalCouncilV3, type CouncilReasonV3 } from './use-relational-council-v3';
 import { YearSummaryV1 } from '../shared/year-summary-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
 const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'invalid-request': 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
@@ -210,8 +214,8 @@ function QueueStudentV3({
 /** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
  * and, for a recovery the sheet left blank, missed (N/C). */
 const REASONS_V3 = [
-  ['absence', 'Reprovado por falta', 3],
-  ['no-show', 'Reprovado por não comparecimento', 4],
+  ['absence', 'Reprovar por falta', 3],
+  ['no-show', 'Reprovar por não comparecimento à prova', 4],
 ] as const;
 /** The decisions a reason makes, not votes. */
 const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
@@ -680,12 +684,35 @@ function CouncilSideV3({
   );
 }
 
+/** A student decided before everyone in the meeting, as the closing screen lists it. */
+type MeetingDecidedV3 = {
+  readonly key: string;
+  readonly year: number;
+  readonly studentId: number;
+  readonly classId: number;
+  readonly classLabel: string;
+  readonly name: string;
+  readonly outcome: 'approved' | 'rejected';
+};
 type CouncilEndedV3 = {
   readonly year: number;
-  readonly classes: readonly { readonly id: number; readonly label: string }[];
+  /** Every class of the year: the whole school's result. */
+  readonly classIds: readonly number[];
+  readonly decided: readonly MeetingDecidedV3[];
+  /** Everyone who came into the room during the meeting. */
+  readonly people: number;
+  readonly at: Date;
 };
+const END_AT_V3 = new Intl.DateTimeFormat('pt-BR', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: SCHOOL_TIME_ZONE_V1,
+});
 
-/** The Conselho over: how the year ended for the classes the vote went through, read now (the
+/** The Conselho over, as the phones end it: the seal, what this meeting decided (by class, each
+ * student with the result shown), and how the year ended for the whole school, read now (the
  * decisions just recorded included). */
 function CouncilEndV3({
   ended,
@@ -694,41 +721,144 @@ function CouncilEndV3({
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal.Container size="lg" placement="center" scroll="inside">
-        <Modal.Dialog className="council-end" aria-label="Conselho encerrado">
+        <Modal.Dialog className="council-end" aria-labelledby="council-end-title">
           <Modal.Body className="council-end__body">
-            <YearSummaryV1
-              heading="Conselho encerrado"
-              scope={ended.classes.map((item) => item.label).join(', ')}
-              year={ended.year}
-              classIds={ended.classes.map((item) => item.id)}
-              fresh
-              icon={Gavel}
-            />
+            <header className="council-end__head">
+              <span className="council-end__seal" aria-hidden="true">
+                <Check size={30} strokeWidth={2.6} />
+              </span>
+              <div className="min-w-0">
+                <h2 id="council-end-title">Conselho encerrado</h2>
+                <p>
+                  {END_AT_V3.format(ended.at)} · {ended.people}{' '}
+                  {ended.people === 1 ? 'participante' : 'participantes'}
+                </p>
+              </div>
+              <Button variant="primary" className="ml-auto self-start" onPress={onClose}>
+                Fechar
+              </Button>
+            </header>
+            <div className="council-end__grid">
+              {ended.decided.length ? (
+                <section className="council-end__meeting" aria-labelledby="council-end-meeting">
+                  <h3 id="council-end-meeting">
+                    Nesta reunião{' '}
+                    <span>
+                      {ended.decided.length} {ended.decided.length === 1 ? 'aluno' : 'alunos'}
+                    </span>
+                  </h3>
+                  <div className="council-end__groups">
+                    {(['approved', 'rejected'] as const).map((outcome) => {
+                      const rows = ended.decided.filter((item) => item.outcome === outcome);
+                      const Mark = QUEUE_MARKS_V3[outcome];
+                      const title = outcome === 'approved' ? 'Aprovados' : 'Reprovados';
+                      return (
+                        <section
+                          key={outcome}
+                          className="council-end__group"
+                          data-mark={outcome}
+                          aria-label={title}
+                        >
+                          <h4>
+                            <Mark size={14} strokeWidth={3} aria-hidden="true" />
+                            {title}
+                            <span>{rows.length}</span>
+                          </h4>
+                          <ul>
+                            {rows.map((item) => (
+                              <li key={item.key}>
+                                <span className="council-end__photo">
+                                  <LinkedStudentPhotoAvatarV1
+                                    decorative
+                                    size="sm"
+                                    loading="lazy"
+                                    className="pa-student-avatar"
+                                    fallbackTone={item.studentId % 6}
+                                    subject={{
+                                      source: 'gradebook',
+                                      academicYear: item.year,
+                                      studentIds: [item.studentId],
+                                    }}
+                                  />
+                                  <Mark strokeWidth={4} aria-hidden="true" />
+                                </span>
+                                <span className="council-end__first" aria-hidden="true">
+                                  {item.name.split(' ')[0]}
+                                </span>
+                                <span className="sr-only">{`${item.name}, ${item.classLabel}`}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+              <YearSummaryV1
+                heading="Resultado do ano"
+                scope="Toda a escola"
+                year={ended.year}
+                classIds={ended.classIds}
+                fresh
+                icon={Gavel}
+              />
+            </div>
           </Modal.Body>
-          <Modal.Footer className="council-end__foot">
-            <Button variant="primary" onPress={onClose}>
-              Fechar
-            </Button>
-          </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
   );
 }
 
-/** The classes the vote went through, in the order of the classes: the class of each student the
- * phones were shown, kept from the room's start to its end. */
-function useVotedClassesV3(room: CouncilLiveRoomV1 | null) {
-  const voted = useRef(new Set<number>());
+/** What the closing screen tells of this meeting, kept from the room's start to its end: the
+ * students decided before everyone, in the order decided, as the phones list them (a result shown
+ * counts, shown again it keeps its place, one taken back or cleared goes), and everyone who came
+ * into the room. */
+function useMeetingRecordV3(room: CouncilLiveRoomV1 | null) {
+  const record = useRef({
+    decided: new Map<string, MeetingDecidedV3>(),
+    people: new Set<string>(),
+  });
+  const cleared = useRef(0);
   const code = room?.code ?? null;
-  const cardClass = room?.card?.classId ?? null;
   useEffect(() => {
-    if (code !== null) voted.current = new Set();
+    if (code === null) return;
+    record.current = { decided: new Map(), people: new Set() };
+    cleared.current = 0;
   }, [code]);
+  const participants = room?.participants;
   useEffect(() => {
-    if (cardClass !== null) voted.current.add(cardClass);
-  }, [cardClass]);
-  return voted;
+    for (const person of participants ?? []) record.current.people.add(person.id);
+  }, [participants]);
+  // The clearings first, as the phones take them: a clearing seen with the student shown after it
+  // does not take that student away.
+  const clearing = room?.cleared ?? null;
+  useEffect(() => {
+    if (!clearing || clearing.n <= cleared.current) return;
+    cleared.current = clearing.n;
+    // A Map may lose the entry it is on while going through it.
+    for (const item of record.current.decided.values())
+      if (
+        clearing.classId === null ||
+        (item.classId === clearing.classId &&
+          (clearing.studentId === null || item.studentId === clearing.studentId))
+      )
+        record.current.decided.delete(item.key);
+  }, [clearing]);
+  const card = room?.card ?? null;
+  const outcome = room?.tally.revealed ? liveOutcomeV1(room.tally) : 'none';
+  useEffect(() => {
+    if (!card) return;
+    const key = `${card.year}:${card.classId}:${card.studentId}`;
+    if (outcome === 'none') {
+      record.current.decided.delete(key);
+      return;
+    }
+    const { year, studentId, classId, classLabel, name } = card;
+    record.current.decided.set(key, { key, year, studentId, classId, classLabel, name, outcome });
+  }, [card, outcome]);
+  return record;
 }
 
 /** The room of the vote while no class is open: the teachers seated, with no names, on fixed chairs
@@ -737,9 +867,9 @@ const EMPTY_ROOM_PEOPLE_V3: CouncilLiveSeatV1['people'] = [
   0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 18, 19, 21,
 ].map((chair, look) => ({ name: '', role: 'teacher', look, chair, me: false }));
 
-/** Starting the vote and, at its end, the eye that shows the classes: a banner of the room drawn,
- * hung by two strings from the lamps' cords high on the wall, over the clock. `focusEye`: the eye
- * just moved here, and the focus with it. */
+/** Starting the vote and, beside it, the eye that shows the classes: two signs of the room drawn,
+ * hung from the ceiling over the clock. `focusEye`: the eye just moved here, and the focus with
+ * it. */
 function RoomStartV3({
   live,
   year,
@@ -753,39 +883,46 @@ function RoomStartV3({
 }>) {
   return (
     <div className="council-room-start">
-      {/* In the drawing's units, from the left cord (x 64) to the right one (x 296), from 80 over
-          the drawing's top. */}
-      <svg viewBox="0 0 232 48" className="council-room-start__banner" aria-hidden="true">
-        <path d="M0 6 L34 12 M232 6 L198 12" className="council-room-start__string" />
-        <path d="M36 15 H20 L27 29 L20 43 H36 Z M196 15 H212 L205 29 L212 43 H196 Z" />
-        <rect x="32" y="10" width="168" height="28" rx="2" className="council-room-start__cloth" />
-        <path d="M170 14 V34" className="council-room-start__stitch" />
-      </svg>
       <button
         type="button"
-        className="council-room-start__vote"
+        className="council-sign council-sign--marquee council-room-start__vote"
         disabled={live.busy}
         onClick={() => beginVoteV1(live, year, onShow)}
       >
-        Iniciar votação
+        <span className="council-sign__lights" aria-hidden="true" />
+        <Vote aria-hidden="true" />
+        Abrir votação
       </button>
       <button
         type="button"
-        className="council-room-start__eye"
+        className="council-sign council-sign--cream council-room-start__eye"
         // The column of the classes, with the focus in it, has just gone: the focus comes here.
         autoFocus={focusEye} // NOSONAR
-        aria-label="Consultar os alunos do Conselho"
         onClick={() => onShow(true, true)}
       >
         <Eye aria-hidden="true" />
+        Ver alunos
       </button>
+    </div>
+  );
+}
+
+/** The classes beside the room and none chosen: what to do next, on a board hung where the signs
+ * were (a board, not a button), its arrow pointing to the classes. */
+function ChooseClassV3() {
+  return (
+    <div className="council-room-start">
+      <p className="council-chalkboard">
+        Escolha uma turma para abrir a pauta
+        <ArrowRight aria-hidden="true" />
+      </p>
     </div>
   );
 }
 
 /** No class on screen: the room drawn down to the foot of the page, with who is in the vote's room
  * (`room`; the teachers with no names while there is none), and in it the way to start the vote
- * (`start`, while the classes are hidden) or, under it, what to do next. `year`: the Conselho's,
+ * (`start`, while the classes are hidden) or what to do next. `year`: the Conselho's,
  * shown while no room says its own. */
 function CouncilEmptyV3({
   hasClasses,
@@ -798,11 +935,6 @@ function CouncilEmptyV3({
   year: number | null;
   start: ReactNode;
 }>) {
-  let foot: ReactNode = start ? null : (
-    <strong className="text-lg">Escolha uma turma para abrir a pauta</strong>
-  );
-  if (!hasClasses)
-    foot = <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>;
   return (
     <div className="council-empty">
       <RoomSceneV1
@@ -810,9 +942,11 @@ function CouncilEmptyV3({
         year={room?.year ?? year}
         className="council-empty__room"
       >
-        {hasClasses ? start : null}
+        {hasClasses ? (start ?? <ChooseClassV3 />) : null}
       </RoomSceneV1>
-      {foot}
+      {hasClasses ? null : (
+        <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>
+      )}
     </div>
   );
 }
@@ -973,6 +1107,53 @@ function useFollowRoomClassV3(state: CouncilStateV3, live: CouncilLiveStateV1) {
   }, [to, state.classId]);
 }
 
+/** The vote ended after going on: its summary (what the meeting decided and the whole school's
+ * year), opened once the full screen has gone; the way to end it and to close the summary. */
+function useCouncilEndV3(
+  state: ReturnType<typeof useRelationalCouncilV3>,
+  room: CouncilLiveRoomV1 | null,
+) {
+  const meeting = useMeetingRecordV3(room);
+  const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
+  // The wait for the full screen to go, dropped if the page goes first.
+  const waiting = useRef<(() => void) | null>(null);
+  useEffect(() => () => waiting.current?.(), []);
+  const endMeeting = () => {
+    if (state.year === null) return;
+    const classIds = state.schoolClassIds.length
+      ? state.schoolClassIds
+      : state.classes.map((item) => item.id);
+    if (!classIds.length) return;
+    const summary = {
+      year: state.year,
+      classIds,
+      decided: [...meeting.current.decided.values()],
+      people: meeting.current.people.size,
+      at: new Date(),
+    };
+    // Opened once the full screen has gone (the page holds its windows while it is the screen, and
+    // they would stay inside it); if the browser keeps it, inside it, where it is seen.
+    if (!document.fullscreenElement) {
+      setEnded(summary);
+      return;
+    }
+    const stop = () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('fullscreenchange', open);
+      waiting.current = null;
+    };
+    const open = () => {
+      stop();
+      setEnded(summary);
+    };
+    const timer = window.setTimeout(open, 1000);
+    document.addEventListener('fullscreenchange', open);
+    waiting.current?.();
+    waiting.current = stop;
+  };
+  return [ended, endMeeting, () => setEnded(null)] as const;
+}
+
 export function RelationalCouncilPageV3() {
   const state = useRelationalCouncilV3();
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
@@ -1012,41 +1193,8 @@ export function RelationalCouncilPageV3() {
   });
   useMeetingOpensClassV3(state, live);
   useFollowRoomClassV3(state, live);
-  // The vote ended after going on: its summary, of the classes it went through (or the one open).
-  const voted = useVotedClassesV3(room);
-  const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
-  // The wait for the full screen to go, dropped if the page goes first.
-  const waiting = useRef<(() => void) | null>(null);
-  useEffect(() => () => waiting.current?.(), []);
-  const endMeeting = () => {
-    const ids = new Set(voted.current);
-    if (!ids.size && workspace) ids.add(workspace.classGroup.id);
-    if (!ids.size || state.year === null) return;
-    const classes = state.classes
-      .filter((item) => ids.has(item.id))
-      .map((item) => ({ id: item.id, label: item.label }));
-    if (!classes.length) return;
-    const summary = { year: state.year, classes };
-    // Opened once the full screen has gone (the page holds its windows while it is the screen, and
-    // they would stay inside it); if the browser keeps it, inside it, where it is seen.
-    if (!document.fullscreenElement) {
-      setEnded(summary);
-      return;
-    }
-    const stop = () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('fullscreenchange', open);
-      waiting.current = null;
-    };
-    const open = () => {
-      stop();
-      setEnded(summary);
-    };
-    const timer = window.setTimeout(open, 1000);
-    document.addEventListener('fullscreenchange', open);
-    waiting.current?.();
-    waiting.current = stop;
-  };
+  // The vote ended after going on: what it decided and the whole school's year.
+  const [ended, endMeeting, closeEnd] = useCouncilEndV3(state, room);
   // The results are recorded as they are shown: another student or class asks nothing, and a class
   // left unfinished blinks among the others.
   const choose = (studentId: number) => {
@@ -1117,6 +1265,7 @@ export function RelationalCouncilPageV3() {
             />
           ) : null}
           <div className="council-main">
+            <RoomStateV1 room={room} live={live} />
             {state.failure ? (
               <Button
                 variant="secondary"
@@ -1162,7 +1311,7 @@ export function RelationalCouncilPageV3() {
           <LiveReadNoticeV1 failed={state.stale} />
         </div>
       </section>
-      {ended ? <CouncilEndV3 ended={ended} onClose={() => setEnded(null)} /> : null}
+      {ended ? <CouncilEndV3 ended={ended} onClose={closeEnd} /> : null}
     </PortalProviderV3>
   );
 }

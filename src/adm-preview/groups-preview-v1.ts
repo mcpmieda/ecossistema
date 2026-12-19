@@ -126,194 +126,238 @@ const refuse = (state: string) => ({ contractVersion: 1, state });
 const record = (change: Omit<GroupChangeV1, 'at' | 'actor'>) =>
   changes.unshift({ ...change, at: new Date().toISOString(), actor: 'Administração sintética' });
 
+type PreviewReplyV1 = { status: number; value: object };
+type PreviewRequestV1 = {
+  input: Record<string, string | undefined>;
+  body: string;
+  group: PreviewGroupV1 | undefined;
+};
+type PreviewRuleCommandV1 = {
+  ruleId?: string;
+  etag?: string;
+  cargo: string;
+  action: 'ADICIONAR' | 'IGNORAR';
+  groupId?: string;
+  active: boolean;
+  note?: string;
+};
+
+function previewListV1(): PreviewReplyV1 {
+  return {
+    status: 200,
+    value: ok({ operation: 'list', groups: groups.map(view), canDelete: true }),
+  };
+}
+
+function previewMembersV1({ group }: PreviewRequestV1): PreviewReplyV1 {
+  if (!group) return { status: 403, value: refuse('not-allowed') };
+  return {
+    status: 200,
+    value: ok({
+      operation: 'members',
+      groupId: group.id,
+      members: people
+        .filter((person) => group.members.has(person.id))
+        .map((person) => ({ ...person, byRule: byRuleV1(person, group.id) })),
+    }),
+  };
+}
+
+function previewFindPeopleV1({ input }: PreviewRequestV1): PreviewReplyV1 {
+  const text = (input.query ?? '').toLowerCase();
+  return {
+    status: 200,
+    value: ok({
+      operation: 'find-people',
+      people: people.filter(
+        (person) => person.name?.toLowerCase().startsWith(text) || person.email?.startsWith(text),
+      ),
+    }),
+  };
+}
+
+function previewHistoryV1({ input }: PreviewRequestV1): PreviewReplyV1 {
+  return {
+    status: 200,
+    value: ok({
+      operation: 'history',
+      changes: changes.filter((change) => !input.groupId || change.groupId === input.groupId),
+    }),
+  };
+}
+
+function previewAddMemberV1({ input, group }: PreviewRequestV1): PreviewReplyV1 {
+  if (!group) return { status: 403, value: refuse('not-allowed') };
+  const person = people.find((item) => item.email === input.email?.trim().toLowerCase());
+  if (!person) return { status: 404, value: refuse('person-not-found') };
+  const result = group.members.has(person.id) ? 'already-member' : 'added';
+  group.members.add(person.id);
+  record({
+    action: 'add-member',
+    groupId: group.id,
+    groupName: group.name,
+    target: person.email,
+    outcome: result === 'added' ? 'done' : 'unchanged',
+  });
+  return { status: 200, value: ok({ operation: 'add-member', result, person }) };
+}
+
+function previewRemoveMemberV1({ input, group }: PreviewRequestV1): PreviewReplyV1 {
+  if (!group) return { status: 403, value: refuse('not-allowed') };
+  if (group.role === 'ADMINISTRADOR' && input.personId === people[0]!.id)
+    return { status: 409, value: refuse('self-removal') };
+  const result = group.members.delete(input.personId ?? '') ? 'removed' : 'not-member';
+  record({
+    action: 'remove-member',
+    groupId: group.id,
+    groupName: group.name,
+    target: people.find((item) => item.id === input.personId)?.email ?? null,
+    outcome: result === 'removed' ? 'done' : 'unchanged',
+  });
+  return { status: 200, value: ok({ operation: 'remove-member', result }) };
+}
+
+function previewCreateGroupV1({ input }: PreviewRequestV1): PreviewReplyV1 {
+  const name = (input.name ?? '').trim();
+  if (groups.some((item) => plainV1(item.name) === plainV1(name)))
+    return { status: 409, value: refuse('name-taken') };
+  const created: PreviewGroupV1 = {
+    id: `20000000-0000-4000-8000-${String(groups.length).padStart(12, '0')}`,
+    name,
+    description: input.description ?? null,
+    mail: null,
+    role: null,
+    available: true,
+    members: new Set(),
+  };
+  groups.push(created);
+  record({
+    action: 'create-group',
+    groupId: created.id,
+    groupName: name,
+    target: null,
+    outcome: 'done',
+  });
+  return { status: 200, value: ok({ operation: 'create-group', group: view(created) }) };
+}
+
+function previewRulesV1(): PreviewReplyV1 {
+  return {
+    status: 200,
+    value: ok({ operation: 'rules', rules, people: reviewPeople, log: flowLog }),
+  };
+}
+
+/** The rule as the preview keeps it once saved. */
+function previewRuleV1(
+  command: PreviewRuleCommandV1,
+  cargoKey: string,
+  target: PreviewGroupV1 | undefined,
+): GroupRuleV1 {
+  return {
+    id: command.ruleId ?? String(nextRuleId++),
+    cargo: command.cargo.trim(),
+    cargoKey,
+    action: command.action,
+    groupId: command.action === 'ADICIONAR' ? (target?.id ?? null) : null,
+    groupName: command.action === 'ADICIONAR' ? (target?.name ?? null) : null,
+    active: command.active,
+    note: command.note ?? null,
+    reviewedAt: new Date().toISOString(),
+    reviewedBy: 'Administração sintética',
+    etag: `"preview,${Date.now()}"`,
+  };
+}
+
+function previewSaveRuleV1({ body }: PreviewRequestV1): PreviewReplyV1 {
+  const command = JSON.parse(body) as PreviewRuleCommandV1;
+  const cargoKey = command.cargo.trim().toLowerCase();
+  if (command.action === 'ADICIONAR' && !command.groupId)
+    return { status: 400, value: refuse('invalid-request') };
+  const existing = rules.find((item) => item.id === command.ruleId);
+  if (command.ruleId && !existing) return { status: 404, value: refuse('rule-not-found') };
+  if (existing && command.etag && existing.etag !== command.etag)
+    return { status: 409, value: refuse('rule-changed') };
+  const target = groups.find((item) => item.id === command.groupId);
+  if (command.action === 'ADICIONAR' && !target)
+    return { status: 403, value: refuse('not-allowed') };
+  if (
+    command.active &&
+    rules.some((item) => item.active && item.cargoKey === cargoKey && item.id !== command.ruleId)
+  )
+    return { status: 409, value: refuse('rule-duplicate') };
+  const saved = previewRuleV1(command, cargoKey, target);
+  record({
+    action: 'save-rule',
+    groupId: saved.groupId,
+    groupName: saved.groupName,
+    target: cargoKey,
+    outcome: 'done',
+  });
+  const index = rules.findIndex((item) => item.id === saved.id);
+  if (index >= 0) rules[index] = saved;
+  else rules.push(saved);
+  rules.sort((left, right) => left.cargoKey.localeCompare(right.cargoKey, 'pt-BR'));
+  return { status: 200, value: ok({ operation: 'save-rule', rule: saved }) };
+}
+
+function previewDeleteRuleV1({ input }: PreviewRequestV1): PreviewReplyV1 {
+  const index = rules.findIndex((item) => item.id === input.ruleId);
+  if (index < 0) return { status: 404, value: refuse('rule-not-found') };
+  const [removed] = rules.splice(index, 1);
+  record({
+    action: 'delete-rule',
+    groupId: removed!.groupId,
+    groupName: removed!.groupName,
+    target: removed!.cargoKey,
+    outcome: 'done',
+  });
+  return { status: 200, value: ok({ operation: 'delete-rule' }) };
+}
+
+function previewDeleteStartV1({ input, group }: PreviewRequestV1): PreviewReplyV1 {
+  if (!group || group.role) return { status: 403, value: refuse('delete-not-allowed') };
+  if ((input.confirmName ?? '').trim() !== group.name)
+    return { status: 400, value: refuse('name-mismatch') };
+  if (rules.some((item) => item.active && item.groupId === group.id))
+    return { status: 409, value: refuse('group-has-rules') };
+  // The preview has no Microsoft sign-in: the group goes at once and the page comes back as
+  // it would from Microsoft.
+  groups.splice(groups.indexOf(group), 1);
+  record({
+    action: 'delete-group',
+    groupId: group.id,
+    groupName: group.name,
+    target: null,
+    outcome: 'done',
+  });
+  return {
+    status: 200,
+    value: ok({ operation: 'delete-start', authorizeUrl: '#/configuracoes?grupos=excluido' }),
+  };
+}
+
+// A Map, not an object: an inherited name such as "toString" is not an operation.
+const PREVIEW_OPERATIONS_V1 = new Map<string, (request: PreviewRequestV1) => PreviewReplyV1>([
+  ['list', previewListV1],
+  ['members', previewMembersV1],
+  ['find-people', previewFindPeopleV1],
+  ['history', previewHistoryV1],
+  ['add-member', previewAddMemberV1],
+  ['remove-member', previewRemoveMemberV1],
+  ['create-group', previewCreateGroupV1],
+  ['rules', previewRulesV1],
+  ['save-rule', previewSaveRuleV1],
+  ['delete-rule', previewDeleteRuleV1],
+  ['delete-start', previewDeleteStartV1],
+]);
+
 /** The answer of POST /api/platform/groups in the preview, with its status. */
-export function previewGroupsV1(body: string): { status: number; value: object } {
-  const input = JSON.parse(body) as Record<string, string | undefined>;
+export function previewGroupsV1(body: string): PreviewReplyV1 {
+  const input = JSON.parse(body) as PreviewRequestV1['input'];
   const group = groups.find((item) => item.id === input.groupId);
-  switch (input.operation) {
-    case 'list':
-      return {
-        status: 200,
-        value: ok({ operation: 'list', groups: groups.map(view), canDelete: true }),
-      };
-    case 'members':
-      if (!group) return { status: 403, value: refuse('not-allowed') };
-      return {
-        status: 200,
-        value: ok({
-          operation: 'members',
-          groupId: group.id,
-          members: people
-            .filter((person) => group.members.has(person.id))
-            .map((person) => ({ ...person, byRule: byRuleV1(person, group.id) })),
-        }),
-      };
-    case 'find-people': {
-      const text = (input.query ?? '').toLowerCase();
-      return {
-        status: 200,
-        value: ok({
-          operation: 'find-people',
-          people: people.filter(
-            (person) =>
-              person.name?.toLowerCase().startsWith(text) || person.email?.startsWith(text),
-          ),
-        }),
-      };
-    }
-    case 'history':
-      return {
-        status: 200,
-        value: ok({
-          operation: 'history',
-          changes: changes.filter((change) => !input.groupId || change.groupId === input.groupId),
-        }),
-      };
-    case 'add-member': {
-      if (!group) return { status: 403, value: refuse('not-allowed') };
-      const person = people.find((item) => item.email === input.email?.trim().toLowerCase());
-      if (!person) return { status: 404, value: refuse('person-not-found') };
-      const result = group.members.has(person.id) ? 'already-member' : 'added';
-      group.members.add(person.id);
-      record({
-        action: 'add-member',
-        groupId: group.id,
-        groupName: group.name,
-        target: person.email,
-        outcome: result === 'added' ? 'done' : 'unchanged',
-      });
-      return { status: 200, value: ok({ operation: 'add-member', result, person }) };
-    }
-    case 'remove-member': {
-      if (!group) return { status: 403, value: refuse('not-allowed') };
-      if (group.role === 'ADMINISTRADOR' && input.personId === people[0]!.id)
-        return { status: 409, value: refuse('self-removal') };
-      const result = group.members.delete(input.personId ?? '') ? 'removed' : 'not-member';
-      record({
-        action: 'remove-member',
-        groupId: group.id,
-        groupName: group.name,
-        target: people.find((item) => item.id === input.personId)?.email ?? null,
-        outcome: result === 'removed' ? 'done' : 'unchanged',
-      });
-      return { status: 200, value: ok({ operation: 'remove-member', result }) };
-    }
-    case 'create-group': {
-      const name = (input.name ?? '').trim();
-      if (groups.some((item) => plainV1(item.name) === plainV1(name)))
-        return { status: 409, value: refuse('name-taken') };
-      const created: PreviewGroupV1 = {
-        id: `20000000-0000-4000-8000-${String(groups.length).padStart(12, '0')}`,
-        name,
-        description: input.description ?? null,
-        mail: null,
-        role: null,
-        available: true,
-        members: new Set(),
-      };
-      groups.push(created);
-      record({
-        action: 'create-group',
-        groupId: created.id,
-        groupName: name,
-        target: null,
-        outcome: 'done',
-      });
-      return { status: 200, value: ok({ operation: 'create-group', group: view(created) }) };
-    }
-    case 'rules':
-      return {
-        status: 200,
-        value: ok({ operation: 'rules', rules, people: reviewPeople, log: flowLog }),
-      };
-    case 'save-rule': {
-      const command = JSON.parse(body) as {
-        ruleId?: string;
-        etag?: string;
-        cargo: string;
-        action: 'ADICIONAR' | 'IGNORAR';
-        groupId?: string;
-        active: boolean;
-        note?: string;
-      };
-      const cargoKey = command.cargo.trim().toLowerCase();
-      if (command.action === 'ADICIONAR' && !command.groupId)
-        return { status: 400, value: refuse('invalid-request') };
-      const existing = rules.find((item) => item.id === command.ruleId);
-      if (command.ruleId && !existing) return { status: 404, value: refuse('rule-not-found') };
-      if (existing && command.etag && existing.etag !== command.etag)
-        return { status: 409, value: refuse('rule-changed') };
-      const target = groups.find((item) => item.id === command.groupId);
-      if (command.action === 'ADICIONAR' && !target)
-        return { status: 403, value: refuse('not-allowed') };
-      if (
-        command.active &&
-        rules.some(
-          (item) => item.active && item.cargoKey === cargoKey && item.id !== command.ruleId,
-        )
-      )
-        return { status: 409, value: refuse('rule-duplicate') };
-      const saved: GroupRuleV1 = {
-        id: command.ruleId ?? String(nextRuleId++),
-        cargo: command.cargo.trim(),
-        cargoKey,
-        action: command.action,
-        groupId: command.action === 'ADICIONAR' ? (target?.id ?? null) : null,
-        groupName: command.action === 'ADICIONAR' ? (target?.name ?? null) : null,
-        active: command.active,
-        note: command.note ?? null,
-        reviewedAt: new Date().toISOString(),
-        reviewedBy: 'Administração sintética',
-        etag: `"preview,${Date.now()}"`,
-      };
-      record({
-        action: 'save-rule',
-        groupId: saved.groupId,
-        groupName: saved.groupName,
-        target: cargoKey,
-        outcome: 'done',
-      });
-      const index = rules.findIndex((item) => item.id === saved.id);
-      if (index >= 0) rules[index] = saved;
-      else rules.push(saved);
-      rules.sort((left, right) => left.cargoKey.localeCompare(right.cargoKey, 'pt-BR'));
-      return { status: 200, value: ok({ operation: 'save-rule', rule: saved }) };
-    }
-    case 'delete-rule': {
-      const index = rules.findIndex((item) => item.id === input.ruleId);
-      if (index < 0) return { status: 404, value: refuse('rule-not-found') };
-      const [removed] = rules.splice(index, 1);
-      record({
-        action: 'delete-rule',
-        groupId: removed!.groupId,
-        groupName: removed!.groupName,
-        target: removed!.cargoKey,
-        outcome: 'done',
-      });
-      return { status: 200, value: ok({ operation: 'delete-rule' }) };
-    }
-    case 'delete-start': {
-      if (!group || group.role) return { status: 403, value: refuse('delete-not-allowed') };
-      if ((input.confirmName ?? '').trim() !== group.name)
-        return { status: 400, value: refuse('name-mismatch') };
-      if (rules.some((item) => item.active && item.groupId === group.id))
-        return { status: 409, value: refuse('group-has-rules') };
-      // The preview has no Microsoft sign-in: the group goes at once and the page comes back as
-      // it would from Microsoft.
-      groups.splice(groups.indexOf(group), 1);
-      record({
-        action: 'delete-group',
-        groupId: group.id,
-        groupName: group.name,
-        target: null,
-        outcome: 'done',
-      });
-      return {
-        status: 200,
-        value: ok({ operation: 'delete-start', authorizeUrl: '#/configuracoes?grupos=excluido' }),
-      };
-    }
-    default:
-      return { status: 400, value: refuse('invalid-request') };
-  }
+  const operation = PREVIEW_OPERATIONS_V1.get(input.operation ?? '');
+  return operation
+    ? operation({ input, body, group })
+    : { status: 400, value: refuse('invalid-request') };
 }
