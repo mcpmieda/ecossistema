@@ -93,12 +93,12 @@ async function read() {
   expect(performanceAnalyticsResponseSchemaV6.safeParse(value).success).toBe(true);
   return value;
 }
-it('recognizes divided participation from real SQL source labels in the same six-query snapshot', async () => {
+it('recognizes divided participation from real SQL source labels in the same seven-query snapshot', async () => {
   const before = await pg.query(
     'SELECT instrumento_id,aluno_id,valor FROM gradebook.nota ORDER BY instrumento_id,aluno_id',
   );
   const value = await read();
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
   expect(value.learning.students.map((item) => item.studentId)).toEqual([1, 2]);
   expect(value.learning.participation.recorded).toBe(8);
@@ -177,7 +177,7 @@ it('preserves the existing single-offer description query and its bound paramete
   expect(result.state).toBe('ready');
   if (result.state !== 'ready') throw new Error('analysis-not-ready');
   expect(result.view.columns.map((item) => item.label)).toContain('PART I');
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
 });
 it('does not expose the internal description option as an uncontrolled public request field', async () => {
   expect(
@@ -188,9 +188,9 @@ it('does not expose the internal description option as an uncontrolled public re
   ).toEqual({ transportVersion: 6, state: 'invalid-request' });
   expect(queries).toHaveLength(0);
 });
-it('returns each student dimension from the same six read-only queries', async () => {
+it('returns each student dimension from the same seven read-only queries', async () => {
   const current = await read();
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
   expect(current.learning.students.map((student) => student.studentId)).toEqual([1, 2]);
   const first = current.learning.students[0]!.dimensions;

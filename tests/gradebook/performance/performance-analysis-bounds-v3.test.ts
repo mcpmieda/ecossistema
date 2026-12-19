@@ -92,7 +92,7 @@ it.each(['result', 'quantitative', 'qualitative', 'assessments'])(
     expect(result.rows).toHaveLength(100);
     expect(result.columns).toHaveLength(lens === 'assessments' ? 39 : 10);
     expect(result.rows.every((row) => row.values.length === result.columns.length)).toBe(true);
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries.join('\n')).not.toMatch(
       /\b(INSERT|UPDATE|DELETE)\b|academic_entity|academic_record/u,
     );
@@ -117,7 +117,7 @@ it('keeps all V6 perspectives within 1,000 pairs and 2MB', async () => {
   expect(value.components).toHaveLength(10);
   expect(value.components.every((item) => item.instruments.length === 39)).toBe(true);
   expect(value.learning.students).toHaveLength(100);
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThan(2_000_000);
   expect(gzipSync(JSON.stringify(value)).length).toBeLessThan(500_000);
 }, 15_000);
@@ -146,7 +146,7 @@ it.each([true, false])(
       expect(result.columns).toHaveLength(count);
       expect(result.columns.some((column) => column.slot === 3)).toBe(recorded);
       expect(result.rows.every((row) => row.values.length === count)).toBe(true);
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThan(2_000_000);
       expect(gzipSync(JSON.stringify(response)).length).toBeLessThan(500_000);
       queries.length = 0;
@@ -169,7 +169,7 @@ it.each([true, false])(
             item.instruments.some((instrument) => instrument.slot === 3) === recorded,
         ),
       ).toBe(true);
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(Buffer.byteLength(JSON.stringify(value))).toBeLessThan(2_000_000);
       expect(gzipSync(JSON.stringify(value)).length).toBeLessThan(500_000);
     } finally {
@@ -196,7 +196,7 @@ describe('bounded complete performance matrix, with synthetic data only', () => 
     statuses: [null, 7],
   };
   it.each([1, 2, 3, 'annual'])(
-    'reads exactly 1,000 pairs in six statements for period %s',
+    'reads exactly 1,000 pairs in seven statements for period %s',
     async (period) => {
       const result = await createRelationalPerformanceV2(db).execute({ ...request, period });
       expect(result.state).toBe('ready');
@@ -206,7 +206,7 @@ describe('bounded complete performance matrix, with synthetic data only', () => 
       expect(result.offers).toHaveLength(10);
       expect(result.rows.every((row) => row.cells.length === 10)).toBe(true);
       expect(result.statistics.completeCells).toBe(1000);
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(queries.join('\n')).not.toMatch(
         /\b(INSERT|UPDATE|DELETE)\b|academic_entity|academic_record/u,
       );

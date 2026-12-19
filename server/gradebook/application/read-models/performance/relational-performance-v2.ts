@@ -242,54 +242,77 @@ async function readClassesV2(
   };
 }
 
-/** The class's students (or the one asked for), bounded to one more than the limit. */
-async function readStudentsV2(
-  db: GradebookPostgresReadPortV1,
-  request: PerformanceDetailRequestV2,
-) {
-  const specificStudent = request.operation !== 'matrix';
-  const studentsQuery = parameters();
-  const studentsYear = studentsQuery.param(request.year);
-  const studentsClass = studentsQuery.param(request.classId);
-  const studentsFilter = specificStudent
-    ? `AND a.id=${studentsQuery.param(request.studentId)}`
-    : '';
-  const studentsLimit = studentsQuery.param(PERFORMANCE_LIMITS_V2.students + 1);
+/** What one reading covers: a whole year (the Conselho's list of classes), one class of it, or one
+ * student of the class. The same statements read all three; only their filter changes. */
+type PerformanceScopeV2 = {
+  readonly year: number;
+  readonly classId?: number;
+  readonly studentId?: number;
+};
+
+/** The rows a reading may bring: one more than a class's limit, or than the year's classes'. */
+function scopeLimitV2(scope: PerformanceScopeV2, perClass: number): number {
+  return (
+    (scope.classId === undefined ? PERFORMANCE_LIMITS_V2.classesPage * perClass : perClass) + 1
+  );
+}
+
+/** The enrolments of the scope, as `v`. */
+function enrolmentFilterV2(query: ReturnType<typeof parameters>, scope: PerformanceScopeV2) {
+  return [
+    `v.ano=${query.param(scope.year)}`,
+    ...(scope.classId === undefined ? [] : [`v.turma_id=${query.param(scope.classId)}`]),
+    'v.situacao IS DISTINCT FROM 6',
+    ...(scope.studentId === undefined ? [] : [`v.aluno_id=${query.param(scope.studentId)}`]),
+  ].join(' AND ');
+}
+
+/** The classes of the scope, each with whether its regimento already counts. */
+async function readClassRowsV2(db: GradebookPostgresReadPortV1, scope: PerformanceScopeV2) {
+  const query = parameters();
+  const classFilter = scope.classId === undefined ? '' : `AND t.id = ${query.param(scope.classId)}`;
   return all(
     db,
-    `SELECT a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao,a.conselho_anterior
+    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready
+    FROM gradebook.turma t WHERE t.ano = ${query.param(scope.year)} ${classFilter}`,
+    query.values,
+  );
+}
+
+/** The students of the scope, in class order, bounded to one more than the limit. */
+async function readStudentsV2(db: GradebookPostgresReadPortV1, scope: PerformanceScopeV2) {
+  const query = parameters();
+  const filter = enrolmentFilterV2(query, scope);
+  return all(
+    db,
+    `SELECT v.turma_id,a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao,a.conselho_anterior
     FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id AND a.ano=v.ano
     LEFT JOIN gradebook.student_presentation_v1 presentation ON presentation.student_id=a.id AND presentation.academic_year=a.ano
     LEFT JOIN gradebook.turma tr ON tr.id=v.turma_relacionada_id AND tr.ano=v.ano
     LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=a.id
-    WHERE v.ano=${studentsYear} AND v.turma_id=${studentsClass} AND v.situacao IS DISTINCT FROM 6 ${studentsFilter}
-    ORDER BY v.numero,a.id LIMIT ${studentsLimit}`,
-    studentsQuery.values,
+    WHERE ${filter}
+    ORDER BY v.turma_id,v.numero,a.id LIMIT ${query.param(scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.students))}`,
+    query.values,
   );
 }
 
-/** The class's offers, in subject order: one component's detail needs them all too, for the
- * regimento counts the recoveries of every component. */
-async function readOffersV2(db: GradebookPostgresReadPortV1, request: PerformanceDetailRequestV2) {
-  const offersQuery = parameters();
-  const offersYear = offersQuery.param(request.year);
-  const offersClass = offersQuery.param(request.classId);
-  const offersLimit = offersQuery.param(PERFORMANCE_LIMITS_V2.offers + 1);
-  return (
-    await all(
-      db,
-      `SELECT o.id,o.disciplina_id,d.nome AS disciplina_nome,o.professor_id,p.nome AS professor_nome
+/** The offers of the scope's classes, bounded to one more than the limit. One component's detail
+ * needs them all too, for the regimento counts the recoveries of every component. */
+async function readOffersV2(db: GradebookPostgresReadPortV1, scope: PerformanceScopeV2) {
+  const query = parameters();
+  const classFilter =
+    scope.classId === undefined ? '' : `AND o.turma_id=${query.param(scope.classId)}`;
+  return all(
+    db,
+    `SELECT o.turma_id,o.id,o.disciplina_id,d.nome AS disciplina_nome,o.professor_id,p.nome AS professor_nome
     FROM gradebook.oferta o
     JOIN gradebook.disciplina d ON d.id=o.disciplina_id AND d.ano=o.ano
     JOIN gradebook.professor p ON p.id=o.professor_id AND p.ano=o.ano
-    WHERE o.ano=${offersYear} AND o.turma_id=${offersClass}
-    ORDER BY d.nome COLLATE "C",o.id LIMIT ${offersLimit}`,
-      offersQuery.values,
-    )
-  )
-    .map(offer)
-    .sort(orderOffers);
+    WHERE o.ano=${query.param(scope.year)} ${classFilter}
+    ORDER BY o.turma_id,d.nome COLLATE "C",o.id LIMIT ${query.param(scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.offers))}`,
+    query.values,
+  );
 }
 
 /** The instrument description column: every one (one student in full), one chosen offer's, labels
@@ -311,69 +334,76 @@ function factsDescriptionV2(
   }
 }
 
-/** Every instrument, mark and closing of the bounded scope, grouped by student and offer. */
-async function readGroupedFactsV2(
+/** The marks of a scope, by student and offer (`aluno:oferta`): each instrument with its mark, in
+ * term and slot order, and the closing (AM, REC and U of the sheet). */
+type PerformanceMarksV2 = {
+  readonly facts: ReadonlyMap<string, readonly PerformanceFactV2[]>;
+  readonly closings: ReadonlyMap<string, PerformanceClosingV2>;
+};
+const NO_MARKS_V2: PerformanceMarksV2 = { facts: new Map(), closings: new Map() };
+const marksKeyV2 = (studentId: number, offerId: number) => `${studentId}:${offerId}`;
+
+/** Every instrument, mark and closing of the bounded scope. A detail restricts SQL to its student,
+ * not just its response. The closing is read on its own: joined to every instrument row it was
+ * about half of what a reading brought. Sorting is left to the grouping, where it costs nothing;
+ * for a whole year the database had to sort on disk. */
+async function readMarksV2(
   db: GradebookPostgresReadPortV1,
-  request: PerformanceDetailRequestV2,
-  options: PerformanceOptionsV2,
+  scope: PerformanceScopeV2,
+  description: (query: ReturnType<typeof parameters>) => string,
   assessmentNames: ReturnType<typeof assessmentNamesSchemaV1.parse>,
-) {
-  const specificStudent = request.operation !== 'matrix';
-  const grouped = new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
-  // The V6 label budget is the import limit. Do not truncate a compound description into a
-  // participation alias: oversized labels keep their original source and use a generic label.
+): Promise<PerformanceMarksV2> {
   const factsQuery = parameters();
-  // One student in full (the Conselho's phones) names its assessments as one cell does, and one
-  // cell names its own.
-  const named = request.operation === 'student-detail' && request.detail === true;
-  const description = factsDescriptionV2(
-    factsQuery,
-    named,
-    request.operation === 'cell-detail' ? { descriptionOfferId: request.offerId } : options,
-  );
-  // One query for the entire bounded scope. A detail restricts SQL to its student, not just its
-  // response.
-  const factsYear = factsQuery.param(request.year);
-  const factsClass = factsQuery.param(request.classId);
-  const factsStudent = specificStudent
-    ? `AND v.aluno_id=${factsQuery.param(request.studentId)}`
-    : '';
-  const facts = await all(
+  const descriptionColumn = description(factsQuery);
+  const rows = await all(
     db,
     `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
-    ${description} AS descricao,
-    f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,f.rec_rr_mask,f.u_fonte
+    ${descriptionColumn} AS descricao
     FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
-    LEFT JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
+    JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
-    LEFT JOIN gradebook.fechamento f ON f.oferta_id=o.id AND f.aluno_id=v.aluno_id
-    WHERE v.ano=${factsYear} AND v.turma_id=${factsClass} AND v.situacao IS DISTINCT FROM 6
-      ${factsStudent}
-    ORDER BY v.aluno_id,o.id,i.trimestre,i.slot`,
+    WHERE ${enrolmentFilterV2(factsQuery, scope)}`,
     factsQuery.values,
   );
-  for (const row of facts) {
-    const key = `${integer(row.aluno_id)}:${integer(row.oferta_id)}`;
-    const group = grouped.get(key) ?? { facts: [], closing: closing(row) };
-    if (row.slot !== null) {
-      const slot = integer(row.slot) as SimplifiedInstrumentSlotV1;
-      group.facts.push({
-        term: integer(row.trimestre) as SimplifiedAcademicTermV1,
+  const facts = new Map<string, PerformanceFactV2[]>();
+  for (const row of rows) {
+    const key = marksKeyV2(integer(row.aluno_id), integer(row.oferta_id));
+    const slot = integer(row.slot) as SimplifiedInstrumentSlotV1;
+    const group = facts.get(key) ?? [];
+    group.push({
+      term: integer(row.trimestre) as SimplifiedAcademicTermV1,
+      slot,
+      maximumMilli: nullable(row.maximo),
+      valueMilli: nullable(row.valor),
+      observed: row.observed === true || row.observed === 1,
+      label: assessmentLabelV1(
         slot,
-        maximumMilli: nullable(row.maximo),
-        valueMilli: nullable(row.valor),
-        observed: row.observed === true || row.observed === 1,
-        label: assessmentLabelV1(
-          slot,
-          integer(row.trimestre),
-          assessmentNames,
-          typeof row.descricao === 'string' ? row.descricao : null,
-        ),
-      });
-    }
-    grouped.set(key, group);
+        integer(row.trimestre),
+        assessmentNames,
+        typeof row.descricao === 'string' ? row.descricao : null,
+      ),
+    });
+    facts.set(key, group);
   }
-  return grouped;
+  for (const group of facts.values()) group.sort((a, b) => a.term - b.term || a.slot - b.slot);
+  const closingsQuery = parameters();
+  const closings = await all(
+    db,
+    `SELECT f.aluno_id,f.oferta_id,f.am1_fonte,f.am2_fonte,f.am3_fonte,f.rec1,f.rec2,f.rec3,f.rec_nc_mask,f.rec_rr_mask,f.u_fonte
+    FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
+    JOIN gradebook.fechamento f ON f.oferta_id=o.id AND f.aluno_id=v.aluno_id
+    WHERE ${enrolmentFilterV2(closingsQuery, scope)}`,
+    closingsQuery.values,
+  );
+  return {
+    facts,
+    closings: new Map(
+      closings.map((row) => [
+        marksKeyV2(integer(row.aluno_id), integer(row.oferta_id)),
+        closing(row),
+      ]),
+    ),
+  };
 }
 
 /** The three terms of a cell detail: grades, recovery visibility, both cells and the instruments. */
@@ -442,16 +472,12 @@ const THIRD_TERM_READY_SQL_V2 = `EXISTS (SELECT 1 FROM gradebook.oferta o WHERE 
       JOIN gradebook.nota n ON n.instrumento_id=i.id
       WHERE i.oferta_id=o.id AND i.trimestre=3 AND n.valor IS NOT NULL))`;
 
-export async function readRelationalPerformanceV2(
-  db: GradebookPostgresReadPortV1,
-  request: PerformanceRequestV2,
-  options: {
-    readonly descriptionOfferId?: number;
-    /** Internal V6 opt-in; preserve source labels in this same bounded snapshot query. */
-    readonly includeInstrumentDescriptions?: boolean;
-    readonly collect?: (values: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void;
-  } = {},
-): Promise<PerformanceResponseV2> {
+type PerformanceReadOptionsV2 = PerformanceOptionsV2 & {
+  readonly collect?: (values: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void;
+};
+
+/** The year as every reading of it starts: its rules, and the moment of the snapshot. */
+async function readYearContextV2(db: GradebookPostgresReadPortV1, yearId: number) {
   const yearQuery = parameters();
   const [year] = await all(
     db,
@@ -460,36 +486,157 @@ export async function readRelationalPerformanceV2(
     COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit,
     COALESCE((to_jsonb(y)->>'bloquear_conselho_anterior')::boolean,false) AS previous_council_rule,
     to_char(transaction_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS read_at
-    FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(request.year)}`,
+    FROM gradebook.ano_letivo y WHERE ano = ${yearQuery.param(yearId)}`,
     yearQuery.values,
   );
-  if (!year) return fail('not-found');
-  const assessmentNames = assessmentNamesSchemaV1.parse(year.assessment_names ?? {});
-  const common = {
-    transportVersion: 2,
-    state: 'ready',
-    authority: 'calculated-preview',
-    context: {
-      year: integer(year.ano),
-      minimumApprovalMilli: integer(year.minimo_aprovacao),
-      maxCouncilComponents: integer(year.max_componentes_conselho),
-    },
-    readAt: text(year.read_at),
-  } as const;
-  // Not in common.context: that schema is strict and goes in every answer.
-  const previousCouncilRule =
-    year.previous_council_rule === true || year.previous_council_rule === 1;
-  if (request.operation === 'classes') return readClassesV2(db, request, common);
-  const classQuery = parameters();
-  const classYearParam = classQuery.param(request.year);
-  const classIdParam = classQuery.param(request.classId);
-  const [classRow] = await all(
-    db,
-    `SELECT t.id, t.codigo, t.nome, ${THIRD_TERM_READY_SQL_V2} AS third_term_ready
-    FROM gradebook.turma t WHERE t.ano = ${classYearParam} AND t.id = ${classIdParam}`,
-    classQuery.values,
-  );
+  if (!year) return null;
+  return {
+    assessmentNames: assessmentNamesSchemaV1.parse(year.assessment_names ?? {}),
+    common: {
+      transportVersion: 2,
+      state: 'ready',
+      authority: 'calculated-preview',
+      context: {
+        year: integer(year.ano),
+        minimumApprovalMilli: integer(year.minimo_aprovacao),
+        maxCouncilComponents: integer(year.max_componentes_conselho),
+      },
+      readAt: text(year.read_at),
+    } as const,
+    // Not in common.context: that schema is strict and goes in every answer.
+    previousCouncilRule: year.previous_council_rule === true || year.previous_council_rule === 1,
+    regimentLimit: integer(year.regiment_limit),
+  };
+}
+type PerformanceYearContextV2 = NonNullable<Awaited<ReturnType<typeof readYearContextV2>>>;
+/** A class as its reading gives it: its row, students and offers. */
+type PerformanceClassRowsV2 = {
+  readonly classRow: Row;
+  readonly students: readonly Row[];
+  readonly offers: PerformanceOfferV2[];
+};
+
+/** Why a class's students and offers cannot be answered, before any mark is read. */
+function classScopeFailureV2(
+  request: PerformanceDetailRequestV2,
+  students: readonly Row[],
+  offers: readonly PerformanceOfferV2[],
+): PerformanceFailureV2 | null {
+  if (request.operation !== 'matrix' && students.length === 0) return 'not-found';
+  if (students.length > PERFORMANCE_LIMITS_V2.students) return 'scope-too-large';
+  if (request.operation === 'cell-detail' && !offers.some(({ id }) => id === request.offerId))
+    return 'not-found';
+  if (
+    offers.length > PERFORMANCE_LIMITS_V2.offers ||
+    students.length * offers.length > PERFORMANCE_LIMITS_V2.pairs
+  )
+    return 'scope-too-large';
+  if (new Set(offers.map((value) => value.subject.id)).size !== offers.length)
+    return 'ambiguous-offers';
+  return null;
+}
+
+export async function readRelationalPerformanceV2(
+  db: GradebookPostgresReadPortV1,
+  request: PerformanceRequestV2,
+  options: PerformanceReadOptionsV2 = {},
+): Promise<PerformanceResponseV2> {
+  const context = await readYearContextV2(db, request.year);
+  if (!context) return fail('not-found');
+  if (request.operation === 'classes') return readClassesV2(db, request, context.common);
+  const scope: PerformanceScopeV2 = {
+    year: request.year,
+    classId: request.classId,
+    ...(request.operation === 'matrix' ? {} : { studentId: request.studentId }),
+  };
+  const [classRow] = await readClassRowsV2(db, scope);
   if (!classRow) return fail('not-found');
+  const students = await readStudentsV2(db, scope);
+  const offers = (await readOffersV2(db, scope)).map(offer).sort(orderOffers);
+  const failure = classScopeFailureV2(request, students, offers);
+  if (failure) return fail(failure);
+  // One student in full (the Conselho's phones) names its assessments as one cell does, and one
+  // cell names its own.
+  const named = request.operation === 'student-detail' && request.detail === true;
+  const descriptionOptions =
+    request.operation === 'cell-detail' ? { descriptionOfferId: request.offerId } : options;
+  const marks =
+    students.length && offers.length
+      ? await readMarksV2(
+          db,
+          scope,
+          (query) => factsDescriptionV2(query, named, descriptionOptions),
+          context.assessmentNames,
+        )
+      : NO_MARKS_V2;
+  return performanceOfClassV2(db, request, options, context, { classRow, students, offers }, marks);
+}
+
+/** The whole year in one reading (the Conselho's list of classes): the statements of a class's
+ * reading without its class, each class then answered exactly as its own reading answers it. The
+ * list read class by class took 2 + 7 statements a class; on a slow network each one waited. */
+export async function readRelationalPerformanceYearV2(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+) {
+  const context = await readYearContextV2(db, year);
+  if (!context) return 'not-found';
+  const scope: PerformanceScopeV2 = { year };
+  const classRows = await readClassRowsV2(db, scope);
+  const students = await readStudentsV2(db, scope);
+  const offers = await readOffersV2(db, scope);
+  if (
+    students.length >= scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.students) ||
+    offers.length >= scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.offers)
+  )
+    return 'scope-too-large';
+  const marks = await readMarksV2(db, scope, () => 'NULL::text', context.assessmentNames);
+  const byClass = (rows: readonly Row[]) => {
+    const grouped = new Map<number, Row[]>();
+    for (const row of rows) {
+      const classId = integer(row.turma_id);
+      const group = grouped.get(classId);
+      if (group) group.push(row);
+      else grouped.set(classId, [row]);
+    }
+    return grouped;
+  };
+  const studentsByClass = byClass(students);
+  const offersByClass = byClass(offers);
+  return {
+    /** A class's matrix, as `readRelationalPerformanceV2` answers the same request. */
+    matrix(
+      request: Extract<PerformanceRequestV2, { operation: 'matrix' }>,
+      options: Pick<PerformanceReadOptionsV2, 'collect'> = {},
+    ): Promise<PerformanceResponseV2> {
+      if (request.year !== year) throw new Error('performance-year-mismatch');
+      const classRow = classRows.find((row) => integer(row.id) === request.classId);
+      if (!classRow) return Promise.resolve(fail('not-found'));
+      const classStudents = studentsByClass.get(request.classId) ?? [];
+      const classOffers = (offersByClass.get(request.classId) ?? []).map(offer).sort(orderOffers);
+      const failure = classScopeFailureV2(request, classStudents, classOffers);
+      if (failure) return Promise.resolve(fail(failure));
+      return performanceOfClassV2(
+        db,
+        request,
+        options,
+        context,
+        { classRow, students: classStudents, offers: classOffers },
+        marks,
+      );
+    },
+  };
+}
+
+/** A class's answer from its rows: the calculation every reading shares. */
+async function performanceOfClassV2(
+  db: GradebookPostgresReadPortV1,
+  request: PerformanceDetailRequestV2,
+  options: PerformanceReadOptionsV2,
+  { common, previousCouncilRule, regimentLimit }: PerformanceYearContextV2,
+  { classRow, students, offers }: PerformanceClassRowsV2,
+  marks: PerformanceMarksV2,
+): Promise<PerformanceResponseV2> {
   const selected = {
     classGroup: {
       id: integer(classRow.id),
@@ -499,28 +646,10 @@ export async function readRelationalPerformanceV2(
     period: request.period,
     mode: request.mode,
   };
-  const specificStudent = request.operation !== 'matrix';
-  const students = await readStudentsV2(db, request);
-  if (specificStudent && students.length === 0) return fail('not-found');
-  if (students.length > PERFORMANCE_LIMITS_V2.students) return fail('scope-too-large');
-  const offers = await readOffersV2(db, request);
   const asked =
     request.operation === 'cell-detail' ? offers.findIndex(({ id }) => id === request.offerId) : 0;
-  if (asked < 0) return fail('not-found');
-  if (
-    offers.length > PERFORMANCE_LIMITS_V2.offers ||
-    students.length * offers.length > PERFORMANCE_LIMITS_V2.pairs
-  )
-    return fail('scope-too-large');
-  if (new Set(offers.map((value) => value.subject.id)).size !== offers.length)
-    return fail('ambiguous-offers');
-
-  const grouped =
-    students.length && offers.length
-      ? await readGroupedFactsV2(db, request, options, assessmentNames)
-      : new Map<string, { facts: PerformanceFactV2[]; closing: PerformanceClosingV2 }>();
   const regiment = {
-    limit: integer(year.regiment_limit),
+    limit: regimentLimit,
     ready: classRow.third_term_ready === true || classRow.third_term_ready === 1,
   };
   const project = (value: Row) => {
@@ -530,11 +659,11 @@ export async function readRelationalPerformanceV2(
     const special = specialStudentV1(student(value).status);
     const projectAll = (failsRegiment: boolean) =>
       offers.map((offering) => {
-        const group = grouped.get(`${integer(value.id)}:${offering.id}`);
+        const key = marksKeyV2(integer(value.id), offering.id);
         return projectPerformanceFactsV2(
           offering.id,
-          group?.facts ?? [],
-          group?.closing ?? EMPTY_PERFORMANCE_CLOSING_V2,
+          marks.facts.get(key) ?? [],
+          marks.closings.get(key) ?? EMPTY_PERFORMANCE_CLOSING_V2,
           common.context.minimumApprovalMilli,
           missingRecovery,
           failsRegiment,

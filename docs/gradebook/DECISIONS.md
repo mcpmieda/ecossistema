@@ -2452,3 +2452,34 @@ presentes", para a reprovação por N/C.
 **Contratos alterados (BN-DEC-051):** nenhum. A observação de resultado usa a classificação `empty`,
 que o contrato já tinha. Sem migration.
 
+
+## BN-DEC-113 - Conselho: a lista de turmas lê a escola de uma vez
+
+**Data:** 19/12/2026. **Origem:** lentidão do Conselho no dia (a rede da Cloudflare em São Paulo
+ficou lenta e a primeira abertura levou 3 min 10 s); estudo pedido pelo responsável e "Pode fazer"
+para a opção 1.
+
+**Achado.** Conferido nas decisões: a lista mostrar só turmas com alunos para o Conselho, com a
+contagem no botão (23/11), o resultado da escola toda (BN-DEC-111), a releitura só quando o carimbo
+muda (BN-DEC-076) e as turmas inteiras num pedido (BN-DEC-077) são do responsável. Ler turma a turma
+não foi: a BN-DEC-076 deixou "a primeira leitura da lista" fora. Eram 2 + 7 consultas por turma,
+uma depois da outra (107 em 2026), e cada abertura trazia do banco ~11 MB, metade disso o fechamento
+(AM, REC, U) repetido em cada linha de nota.
+
+**Decisão.**
+- A lista de turmas (`classes`) lê o ano inteiro numa transação de 9 consultas, qualquer que seja o
+  número de turmas: turmas com a sessão, o ano, alunos, disciplinas, notas, fechamentos e o que o
+  Conselho registrou. Cada turma é respondida dessas linhas pelo mesmo cálculo da leitura da turma
+  sozinha (`readRelationalPerformanceYearV2`, as mesmas consultas sem o filtro da turma).
+- Em toda leitura do Desempenho (turma, aluno, célula, painéis, Ficha) o fechamento vem numa consulta
+  própria, uma linha por aluno e disciplina, e não mais junto de cada nota; as notas são ordenadas
+  ao agrupar, não no banco (para a escola toda o banco ordenava em disco). Uma leitura de turma
+  passa de 6 para 7 consultas, com cerca de metade dos dados.
+- Uma leitura do ano que falha deixa todas as turmas da lista sem contagem (antes, as turmas depois
+  da que falhou); a lista continua na tela e cada turma é lida ao ser escolhida.
+
+**Medido no banco de produção (2026):** notas da escola numa consulta 134 ms, fechamentos 2 ms; antes,
+15 × 54–70 ms. Resultado idêntico ao de antes conferido em produção turma a turma (Conselho e
+Desempenho, 2025 e 2026) depois da publicação.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
