@@ -2232,12 +2232,13 @@
 }
 
 /* A component's year as a timeline (the panel of a grade): a stop for each trimester and the
-   recovery, its title on the line of the trimester's grade, joined by a line in the colour of the
-   stop it leaves, dashed towards a trimester the class has not started, which waits faded. */
+   recovery, its title on the line of the trimester's grade, each a filled bead in its colour with a
+   soft halo, joined by a rounded line that fades from the colour of the stop it leaves, with a
+   light glow; dashed towards a trimester the class has not started, which waits faded. */
 .performance-timeline {
   --timeline-gap: 1.75rem;
   --timeline-gutter: 2.75rem;
-  --timeline-node: 1.875rem;
+  --timeline-node: 2.125rem;
   --timeline-center: 1.25rem;
   display: grid;
   gap: var(--timeline-gap);
@@ -2256,10 +2257,15 @@
   position: absolute;
   top: var(--timeline-center);
   bottom: calc(-1 * var(--timeline-gap) - var(--timeline-center));
-  left: calc(var(--timeline-node) / 2 - var(--timeline-gutter) - 1px);
-  width: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--performance-situation) 45%, transparent);
+  left: calc(var(--timeline-node) / 2 - var(--timeline-gutter) - 2px);
+  width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--performance-situation) 75%, transparent),
+    color-mix(in oklab, var(--performance-situation) 20%, transparent)
+  );
+  box-shadow: 0 0 8px color-mix(in oklab, var(--performance-situation) 28%, transparent);
 }
 
 .performance-timeline__stop:has(+ [data-waiting])::before {
@@ -2289,19 +2295,30 @@
   place-items: center;
   width: var(--timeline-node);
   height: var(--timeline-node);
-  border: 2px solid var(--performance-situation);
+  border: 0;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--performance-situation) 14%, var(--overlay));
-  box-shadow: 0 0 0 4px var(--overlay);
-  color: color-mix(in oklab, var(--performance-situation) 82%, var(--foreground));
-  font-size: 0.72rem;
-  font-weight: 700;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in oklab, var(--performance-situation) 70%, white),
+    var(--performance-situation) 70%
+  );
+  box-shadow:
+    0 0 0 4px var(--overlay),
+    0 0 0 7px color-mix(in oklab, var(--performance-situation) 18%, transparent),
+    0 4px 10px -2px color-mix(in oklab, var(--performance-situation) 45%, transparent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
   transform: translateY(-50%);
 }
 
 .performance-timeline__stop[data-waiting] .performance-timeline__node {
-  border-style: dashed;
+  border: 2px dashed color-mix(in oklab, var(--muted) 60%, transparent);
   background: var(--overlay);
+  box-shadow: 0 0 0 4px var(--overlay);
+  color: var(--muted);
+  text-shadow: none;
 }
 
 .performance-timeline__stop[data-waiting] :is(h3, .performance-detail-marks) {
