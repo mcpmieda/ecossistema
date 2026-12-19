@@ -724,9 +724,10 @@ function usePerformanceViewV2(isActive: boolean) {
  * height while the other one is read, and that bar's period stands where the header's own does. */
 function useGradesHoldV2(
   select: RelationalReadV2['select'],
-  hasGrades: boolean,
+  grades: RelationalReadV2['analysis'],
   readingGrades: boolean,
 ) {
+  const hasGrades = grades !== null;
   // There the period stands where the header's own does, as if it had stayed on screen (their
   // right edges meet); the classes take the room at its left.
   const periodTabs = useRef<HTMLDivElement>(null);
@@ -756,9 +757,10 @@ function useGradesHoldV2(
     },
     [select, hasGrades],
   );
+  // Released once the grades chosen are on screen: read, or kept from before (then nothing was read).
   useEffect(() => {
     if (!readingGrades) notesBlock.current?.style.removeProperty('min-height');
-  }, [readingGrades, hasGrades]);
+  }, [readingGrades, grades]);
   return { periodTabs, alignPeriodBar, notesBlock, selectInPlace };
 }
 
@@ -1148,7 +1150,7 @@ export function RelationalPerformancePageV2({
   );
   const { periodTabs, alignPeriodBar, notesBlock, selectInPlace } = useGradesHoldV2(
     select,
-    state.analysis !== null,
+    state.analysis,
     state.busy.matrix,
   );
   const focusOffer = useCallback(
