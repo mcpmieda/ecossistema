@@ -306,14 +306,8 @@ function ComponentYearV2({
               <div className="performance-timeline__head mb-4 gap-4">
                 <span className="performance-timeline__node" aria-hidden="true" />
                 <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
-                {waiting ? null : (
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-muted">Nota do trimestre</span>
-                    <GradeValue cell={term.regular} />
-                  </div>
-                )}
               </div>
-              <AssessmentsV2 term={term} detail={detail} />
+              <AssessmentsV2 term={term} detail={detail} waiting={waiting} />
             </section>
           </li>
         );
@@ -445,33 +439,47 @@ const ASSESSMENT_COLUMNS_V2 = [
   { id: 'grade', label: 'Nota' },
   { id: 'maximum', label: 'Máximo' },
 ];
-/** A trimester's assessments, each line in the colour of its mark. */
+/** A trimester's assessments, each line in the colour of its mark, and beside them, in a frame
+ * of its own as tall as theirs, the trimester's grade once the class has started it. */
 function AssessmentsV2({
   term,
   detail,
-}: Readonly<{ term: CellDetailV2['terms'][number]; detail: CellDetailV2 }>) {
+  waiting,
+}: Readonly<{ term: CellDetailV2['terms'][number]; detail: CellDetailV2; waiting: boolean }>) {
   return (
-    <DetailTableV2
-      label={`Avaliações do ${term.term}º trimestre`}
-      className="performance-detail-marks"
-      columns={ASSESSMENT_COLUMNS_V2}
-      lines={term.instruments
-        .filter((instrument) => instrument.slot !== 3 || term.showParallel === true)
-        .map((instrument) => {
-          const mark = assessmentMarkV2(instrument, detail);
-          return {
-            id: instrument.slot,
-            tone: mark === null ? null : marksToneV2([mark]),
-            cells: [
-              instrument.label,
-              <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
-              <span key="maximum" className="tabular-nums text-muted">
-                {gradeText(instrument.maximumMilli)}
-              </span>,
-            ],
-          };
-        })}
-    />
+    <div className="performance-detail-term">
+      <DetailTableV2
+        label={`Avaliações do ${term.term}º trimestre`}
+        className="performance-detail-marks"
+        columns={ASSESSMENT_COLUMNS_V2}
+        lines={term.instruments
+          .filter((instrument) => instrument.slot !== 3 || term.showParallel === true)
+          .map((instrument) => {
+            const mark = assessmentMarkV2(instrument, detail);
+            return {
+              id: instrument.slot,
+              tone: mark === null ? null : marksToneV2([mark]),
+              cells: [
+                instrument.label,
+                <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
+                <span key="maximum" className="tabular-nums text-muted">
+                  {gradeText(instrument.maximumMilli)}
+                </span>,
+              ],
+            };
+          })}
+      />
+      {waiting ? null : (
+        <div className="table-root table-root--primary performance-detail-total">
+          <span className="px-4 py-1.5 text-center text-xs font-medium leading-[1.3] text-muted">
+            Nota do trimestre
+          </span>
+          <div className="performance-detail-total__grade">
+            <GradeValue cell={term.regular} />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -545,10 +553,10 @@ export function PerformanceStudentDetailV2({
               <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
                 {student.name}
               </Drawer.Heading>
+              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
-              <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
               {student.status === null ? null : (
                 <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
               )}

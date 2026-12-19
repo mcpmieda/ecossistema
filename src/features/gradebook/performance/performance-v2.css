@@ -695,6 +695,34 @@
   clip-path: circle(0.15em at calc(100% - 0.22em) 0.22em);
 }
 
+/* A trimester: its assessments and, beside them, its grade in a frame of its own as tall as the
+   table; on a narrow screen the grade goes under them. The table takes the room left over. */
+.performance-detail-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.performance-detail-term > .performance-detail-marks {
+  flex: 100 1 20rem;
+  min-width: 0;
+}
+
+.performance-detail-total {
+  display: flex;
+  flex: 1 0 9rem;
+  flex-direction: column;
+}
+
+.performance-detail-total__grade {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 0.75rem;
+  border-radius: min(32px, var(--radius-2xl));
+  background: var(--surface);
+}
+
 /* An assessment's own mark, with up to three decimals: every chip as wide as the longest. */
 .performance-detail-marks .performance-grade {
   min-width: 2.9rem;
