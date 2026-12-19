@@ -22,7 +22,11 @@ import {
   performanceCellV2,
   type PerformanceProjectionV2,
 } from '../results/relational-performance-facts-v2';
-import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
+import {
+  readRelationalPerformanceV2,
+  readRelationalPerformanceYearV2,
+} from '../read-models/performance/relational-performance-v2';
+import type { PerformanceResponseV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { resolveSimplifiedRegimentV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import {
   type GradebookPostgresWritePortV1,
@@ -207,6 +211,66 @@ function sessionStateV3(estado: unknown): 'not-opened' | 'open' | 'closed' {
   return integer(estado) === SESSION_CLOSED_V3 ? 'closed' : 'open';
 }
 
+/** The classes of the year as the Conselho opens them (or the one asked for), in list order, with
+ * the year's limits and the state of each meeting. */
+function readCouncilClassesV3(
+  db: GradebookPostgresTransactionV1,
+  year: number,
+  classId: number | null,
+  limit = 1,
+) {
+  return all(
+    db,
+    `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado,
+    COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit
+    FROM gradebook.turma t JOIN gradebook.ano_letivo y ON y.ano=t.ano
+    LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
+    WHERE t.ano=$1 AND ($2::integer IS NULL OR t.id=$2::integer)
+    ORDER BY t.codigo COLLATE "C",t.id LIMIT $3`,
+    [year, classId, limit],
+  );
+}
+
+/** What the Conselho recorded for the students of a class, or of the whole year: a decision or
+ * reason, and votes, by class and student. */
+async function readCouncilRecordsV3(
+  db: GradebookPostgresTransactionV1,
+  year: number,
+  classId: number | null,
+  studentId: number | null,
+) {
+  const rows = await all(
+    db,
+    `SELECT v.turma_id,v.aluno_id,cd.decisao,cv.favoraveis,cv.contrarios
+    FROM gradebook.vinculo v
+    LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=v.aluno_id
+    LEFT JOIN gradebook.conselho_votacao cv
+      ON cv.ano=v.ano AND cv.turma_id=v.turma_id AND cv.aluno_id=v.aluno_id
+    WHERE v.ano=$1 AND ($2::integer IS NULL OR v.turma_id=$2::integer)
+      AND (cd.aluno_id IS NOT NULL OR cv.aluno_id IS NOT NULL)
+      AND ($3::integer IS NULL OR v.aluno_id=$3::integer)`,
+    [year, classId, studentId],
+  );
+  return new Map(
+    rows.map((row) => [recordKeyV3(integer(row.turma_id), integer(row.aluno_id)), row]),
+  );
+}
+const recordKeyV3 = (classId: number, studentId: number) => `${classId}:${studentId}`;
+
+const councilPerformanceScopeV3 = (year: number, classId: number) =>
+  ({ transportVersion: 2, year, classId, period: 'annual', mode: 'regular' }) as const;
+
+/** The projections a performance reading hands over, by student. */
+function projectionCollectorV3() {
+  const projections = new Map<number, readonly PerformanceProjectionV2[]>();
+  return {
+    projections,
+    collect: (value: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => {
+      for (const [id, item] of value) projections.set(id, item);
+    },
+  };
+}
+
 /** The students of the class the Conselho sees, from the class's reading or from one student's:
  * the same calculation either way, so a vote is checked exactly as its class shows the student.
  * `studentId` reads only that student's marks. */
@@ -216,52 +280,39 @@ async function readCouncilStudentsV3(
   classId: number,
   studentId?: number,
 ) {
-  const base = await first(
-    db,
-    `SELECT t.id,t.codigo,t.nome,y.max_componentes_conselho,s.estado,
-    COALESCE((to_jsonb(y)->>'max_recuperacoes_regimento')::integer,0) AS regiment_limit
-    FROM gradebook.turma t JOIN gradebook.ano_letivo y ON y.ano=t.ano
-    LEFT JOIN gradebook.conselho_sessao s ON s.ano=t.ano AND s.turma_id=t.id
-    WHERE t.ano=$1 AND t.id=$2`,
-    [year, classId],
-  );
+  const [base] = await readCouncilClassesV3(db, year, classId);
   if (!base) return 'not-found';
-  const projectionMap = new Map<number, readonly PerformanceProjectionV2[]>();
-  const scope = { transportVersion: 2, year, classId, period: 'annual', mode: 'regular' } as const;
+  const collector = projectionCollectorV3();
+  const scope = councilPerformanceScopeV3(year, classId);
   const performance = await readRelationalPerformanceV2(
     db,
     studentId === undefined
       ? { ...scope, operation: 'matrix', statuses: [...ALL_STATUSES] }
       : { ...scope, operation: 'student-detail', studentId },
-    {
-      collect: (value) => {
-        for (const [id, projections] of value) projectionMap.set(id, projections);
-      },
-    },
+    collector,
   );
   if (performance.state === 'not-found' && studentId !== undefined) return 'not-found';
+  const records =
+    performance.state === 'ready'
+      ? await readCouncilRecordsV3(db, year, classId, studentId ?? null)
+      : new Map<string, Row>();
+  return councilStudentsOfV3(base, performance, collector.projections, records);
+}
+
+/** The students of a class the Conselho sees, from its base row, its performance reading and what
+ * the Conselho recorded: the one calculation for a class read alone and for the whole year. */
+function councilStudentsOfV3(
+  base: Row,
+  performance: PerformanceResponseV2,
+  projectionMap: ReadonlyMap<number, readonly PerformanceProjectionV2[]>,
+  records: ReadonlyMap<string, Row>,
+) {
   if (performance.state !== 'ready')
     return performance.state === 'scope-too-large' ? 'scope-too-large' : 'unavailable';
   if (performance.operation !== 'matrix' && performance.operation !== 'student-detail')
     return 'unavailable';
   const rows = performance.operation === 'matrix' ? performance.rows : [performance.row];
-
-  // What the Conselho recorded for the students of the class: a decision or reason, and votes.
-  const records = new Map(
-    (
-      await all(
-        db,
-        `SELECT v.aluno_id,cd.decisao,cv.favoraveis,cv.contrarios
-        FROM gradebook.vinculo v
-        LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=v.aluno_id
-        LEFT JOIN gradebook.conselho_votacao cv
-          ON cv.ano=v.ano AND cv.turma_id=v.turma_id AND cv.aluno_id=v.aluno_id
-        WHERE v.ano=$1 AND v.turma_id=$2 AND (cd.aluno_id IS NOT NULL OR cv.aluno_id IS NOT NULL)
-          AND ($3::integer IS NULL OR v.aluno_id=$3::integer)`,
-        [year, classId, studentId ?? null],
-      )
-    ).map((row) => [integer(row.aluno_id), row]),
-  );
+  const classId = integer(base.id);
   const limits = {
     council: integer(base.max_componentes_conselho),
     regiment: integer(base.regiment_limit),
@@ -284,7 +335,7 @@ async function readCouncilStudentsV3(
       ? { eligible: true, code: 'eligible', failedComponentCount: calculated.failedComponentCount }
       : calculated;
     if (!beforeCouncilV3(studentCase)) return [];
-    const record = records.get(row.student.id);
+    const record = records.get(recordKeyV3(classId, row.student.id));
     return {
       id: row.student.id,
       name: row.student.name,
@@ -309,7 +360,14 @@ async function readWorkspace(
   year: number,
   classId: number,
 ): Promise<RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3> {
-  const read = await readCouncilStudentsV3(db, year, classId);
+  return workspaceOfV3(year, await readCouncilStudentsV3(db, year, classId));
+}
+
+/** A class's workspace from the students the Conselho sees in it. */
+function workspaceOfV3(
+  year: number,
+  read: Awaited<ReturnType<typeof readCouncilStudentsV3>>,
+): RelationalCouncilWorkspaceV3 | RelationalCouncilFailureV3 {
   if (typeof read === 'string') return read;
   const { base, students } = read;
   // The counts follow who the Conselho deliberates on, which includes a recovery still to be
@@ -562,6 +620,34 @@ function listedClassV3(
   };
 }
 
+/** The whole year in one reading: every class's marks and what the Conselho recorded. */
+async function readCouncilYearV3(db: GradebookPostgresTransactionV1, year: number) {
+  const performance = await readRelationalPerformanceYearV2(db, year);
+  if (typeof performance === 'string') return null;
+  return { performance, records: await readCouncilRecordsV3(db, year, null, null) };
+}
+
+/** A class's workspace from the year read at once. */
+async function schoolWorkspaceV3(
+  school: NonNullable<Awaited<ReturnType<typeof readCouncilYearV3>>>,
+  year: number,
+  base: Row,
+) {
+  const collector = projectionCollectorV3();
+  const performance = await school.performance.matrix(
+    {
+      ...councilPerformanceScopeV3(year, integer(base.id)),
+      operation: 'matrix',
+      statuses: [...ALL_STATUSES],
+    },
+    collector,
+  );
+  return workspaceOfV3(
+    year,
+    councilStudentsOfV3(base, performance, collector.projections, school.records),
+  );
+}
+
 /** Every class of the year with where it stands, each one whole too when asked for (`whole`),
  * while the answer has room for it (`listedChars`). */
 async function readClassesV3(
@@ -570,24 +656,21 @@ async function readClassesV3(
   listedChars: number,
 ): Promise<RelationalCouncilResponseV3> {
   const limit = RELATIONAL_COUNCIL_LIMITS_V3.classes;
-  const rows = await all(
-    db,
-    `SELECT id,codigo FROM gradebook.turma WHERE ano=$1 ORDER BY codigo COLLATE "C",id LIMIT $2`,
-    [request.year, limit + 1],
-  );
+  const rows = await readCouncilClassesV3(db, request.year, null, limit + 1);
   // A year with more classes than one reading covers is refused whole, never cut short.
   if (rows.length > limit) return fail('scope-too-large');
+  // The whole year is read at once and each class answered from it exactly as its own reading
+  // answers it, so a tally never disagrees with its workspace. A reading that breaks leaves every
+  // class without a tally (a database error ends the transaction); a class whose answer fails, in
+  // whatever way, goes without one. Either is shown as unreadable and neither takes the list.
+  const school = rows.length ? await readCouncilYearV3(db, request.year).catch(() => null) : null;
   const classes = [];
   // The room left for classes sent whole; none unless they were asked for.
   let room = request.whole === true ? listedChars : -1;
   for (const row of rows) {
-    // The tally is the class's own reading, so it can never disagree with its workspace. A class
-    // whose reading failed, in whatever way, goes without one and is shown as unreadable; it does
-    // not take the list with it. (A database error ends the transaction, so the classes after it
-    // go without a tally too.)
-    const workspace = await readWorkspace(db, request.year, integer(row.id)).catch(
-      () => 'unavailable' as const,
-    );
+    const workspace = school
+      ? await schoolWorkspaceV3(school, request.year, row).catch(() => 'unavailable' as const)
+      : 'unavailable';
     const read = typeof workspace === 'string' ? null : workspace;
     // Asked for, the reading goes with its count, for the class to open at once, while the
     // answer stays within its size.

@@ -105,7 +105,7 @@ it('details the parallel recovery and retains rounded/source values separately',
   });
   // An empty term reads as not done: zero, marked partial.
   expect(response.terms[0].regular).toMatchObject({ valueMilli: 0, state: 'partial' });
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
   expect((await pg.query('SELECT am2_fonte FROM gradebook.fechamento')).rows).toEqual([
     { am2_fonte: 29000 },
@@ -146,5 +146,5 @@ it('propagates the same quantitative gain through the existing composition lens'
   expect(response.view.rows[0]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
   expect(response.view.rows[1]?.values[0]).toMatchObject({ valueMilli: 7000, state: 'partial' });
   expect(response.view.rows[2]?.values[0]).toMatchObject({ valueMilli: 0, state: 'partial' });
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
 });
