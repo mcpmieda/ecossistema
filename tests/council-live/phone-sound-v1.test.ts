@@ -99,20 +99,21 @@ describe('O som do voto no celular', () => {
     const alice = (outcome: 'approved' | 'rejected' | null) => ({ key: '7:1', outcome });
     const bruno = (outcome: 'approved' | 'rejected' | null) => ({ key: '7:2', outcome });
 
-    sound.playResultSoundV1(alice(null), alice('approved'));
-    sound.playResultSoundV1(bruno(null), bruno('rejected'));
+    expect(sound.resultArrivedV1(alice(null), alice('approved'))).toBe('approved');
+    expect(sound.resultArrivedV1(bruno(null), bruno('rejected'))).toBe('rejected');
+    sound.playResultSoundV1('approved');
+    sound.playResultSoundV1('rejected');
     expect(started).toEqual([
       decodedOf.get('result-approve.mp3'),
       decodedOf.get('result-reject.mp3'),
     ]);
 
     // Opening on a decided card, the same result drawn again, a decided student coming back or
-    // no result yet: silence.
-    sound.playResultSoundV1(null, alice('approved'));
-    sound.playResultSoundV1(alice('approved'), alice('approved'));
-    sound.playResultSoundV1(alice('approved'), bruno('rejected'));
-    sound.playResultSoundV1(alice(null), alice(null));
-    expect(started).toHaveLength(2);
+    // no result yet: nothing arrived.
+    expect(sound.resultArrivedV1(null, alice('approved'))).toBeNull();
+    expect(sound.resultArrivedV1(alice('approved'), alice('approved'))).toBeNull();
+    expect(sound.resultArrivedV1(alice('approved'), bruno('rejected'))).toBeNull();
+    expect(sound.resultArrivedV1(alice(null), alice(null))).toBeNull();
   });
 
   it('wakes the audio on the first touch, before any vote', async () => {
@@ -147,9 +148,7 @@ describe('O som do voto no celular', () => {
     missing.preloadSoundsV1();
     await settleV1();
     expect(() => missing.playVoteSoundV1()).not.toThrow();
-    expect(() =>
-      missing.playResultSoundV1({ key: 'a', outcome: null }, { key: 'a', outcome: 'approved' }),
-    ).not.toThrow();
+    expect(() => missing.playResultSoundV1('approved')).not.toThrow();
     expect(started).toEqual([]);
 
     vi.stubGlobal('AudioContext', undefined);

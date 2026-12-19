@@ -345,9 +345,9 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     expect(exitControl()).toBeUndefined();
     // The vote went on: its summary opens, of the class it went through.
     const summary = () =>
-      document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]');
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]');
     await until(() => summary() !== null);
-    expect(summary()?.querySelector('h3')?.textContent).toBe('Conselho encerrado');
+    expect(summary()?.querySelector('h2')?.textContent).toBe('Conselho encerrado');
   }, 30_000);
 
   it('shows the screen people join from at the press, and the QR in its place once the room answers', async () => {
@@ -383,7 +383,9 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(async () => (await serverRoom()) === null);
     await until(() => buttonOf('Abrir votação') !== undefined);
     await settle();
-    expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
+    expect(
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]'),
+    ).toBeNull();
   }, 30_000);
 
   it('goes back to the start, the classes hidden, when the meeting is cancelled before it starts', async () => {
@@ -396,7 +398,9 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(async () => (await serverRoom()) === null);
     await until(() => host.querySelector('.council-side') === null);
     await settle();
-    expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
+    expect(
+      document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]'),
+    ).toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
     expect(host.querySelector('.council-room-start')).not.toBeNull();
     expect(buttonOf('Ver alunos')).toBeDefined();
@@ -469,7 +473,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     expect(exitControl()).toBeTruthy();
     // The summary does not wait for a full screen that stays: it opens inside it a moment later.
     await until(
-      () => document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]') !== null,
+      () => document.querySelector('[role="dialog"][aria-labelledby="council-end-title"]') !== null,
     );
   }, 30_000);
 

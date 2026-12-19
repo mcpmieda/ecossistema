@@ -1493,6 +1493,6 @@ describe('relational Council V3 votes', () => {
     // calculated, never recorded.
     await press(queueCard(recoveryPending.name));
     await waitFor(() => reasons().length === 2);
-    expect(reasons()).toEqual(['Reprovar por falta', 'Reprovar por não comparecimento']);
+    expect(reasons()).toEqual(['Reprovar por falta', 'Reprovar por não comparecimento à prova']);
   }, 15_000);
 });

@@ -2366,3 +2366,52 @@ volume do som do voto (agora 30% acima dele).
 devolve também a sala viva do mesmo dono (o Centro de antes continua funcionando durante a
 publicação, que leva o Worker do Portal antes do Centro); novos `next` e `warm` no objeto. Sem
 migration.
+
+## BN-DEC-111 - Conselho: a sala desenhada inteira, placas, resultado com som e confete, pilha de quatro; Desempenho mais limpo
+
+**Data:** 18/12/2026. **Origem:** pedidos do responsável na sessão de 18/12/2026 (PR #1747),
+conferidos por ele ao vivo no preview do Edge, no notebook, em tela grande e no celular.
+
+**Decisão.**
+- **Sala desenhada:** em tela larga, a sala continua pelos lados como um ambiente só (mais
+  luminárias com bandeirinhas, estantes, mural, armários, segunda porta, janelas para o pátio com céu,
+  morros, cerca e árvores, cantinhos de leitura, cavaletes, bolas e vasos); no celular em pé nada muda.
+  Nuvens e árvores param com "reduzir movimento".
+- **Placas:** "Abrir votação" (antes "Iniciar votação") e "Ver alunos" (antes o olho sozinho) são
+  placas desenhadas, penduradas no alto da sala: a primeira azul-marinho com moldura dourada e luzes,
+  a segunda creme. Na tela do QR, "Iniciar com os presentes" é a placa grande e, embaixo, lado a lado,
+  "Sair da tela cheia" e "Cancelar". Sem turma escolhida, uma lousa com seta diz "Escolha uma turma
+  para abrir a pauta" (não é botão).
+- **QR:** no meio da altura da tela, com a linha azul das tabelas correndo sempre em volta.
+- **Resultado:** os botões Aprovar e Reprovar mantêm o som de sempre. Quando a coordenadora mostra o
+  resultado, o celular toca sozinho o piano elétrico escolhido pelo responsável ("Sons do Conselho":
+  acorde aberto para aprovado, duas notas descendo para reprovado), uma vez, por volta de -15 LUFS; e o
+  cartão aprovado solta confete (no Centro e no celular).
+- **Cartão:** amarelo-claro antes da decisão (também os de trás). A pilha mostra até quatro cartões
+  atrás (dois de cada lado; um lado completa o outro), cada um na cor do próprio aluno, iguais no
+  Centro e no celular. A troca de turma cai e chega com movimento de queda e encaixe.
+- **Botões:** "Reprovar por falta" e "Reprovar por não comparecimento à prova" (só o texto do botão;
+  a situação gravada não muda). O "Aprovar" do celular tem letra e joinha brancos sobre um verde um
+  pouco mais escuro. A explicação de "Para conhecimento" tem letra maior. As linhas entre os
+  trimestres do boletim ficaram mais finas e suaves. O selo "Ao vivo" fica vermelho, no canto superior
+  esquerdo da página (no celular, acima do cartão).
+- **Encerramento:** "Conselho encerrado" mostra a reunião como no celular (selo, data, hora,
+  participantes e os decididos em dois grupos, Aprovados e Reprovados, em fotos pequenas com V ou X) e,
+  embaixo, o resultado do ano de **toda a escola**, sem barra de rolagem. O celular mostra os mesmos
+  dois grupos. O cartão do resultado do ano não vai ao celular (o responsável preferiu não).
+- **Resumo do ano:** as porcentagens dos grupos com uma casa decimal, como a aprovação.
+- **Desempenho, detalhe do aluno:** linha do tempo com ponto pequeno e título em etiqueta colorida;
+  a nota do trimestre num quadro próprio ao lado das avaliações; as etiquetas do resultado ao lado do
+  nome; "Ver ano completo" no topo, ao lado de "Voltar". Na lista de turmas, o contorno azul das notas
+  ao passar o mouse e "Toda escola" com contorno fixo. A troca de turma esmaece a tabela pela metade,
+  sem o branco.
+
+**Substitui:** da BN-DEC-110, a faixa dourada de início e o volume do voto como som do resultado; da
+BN-DEC-105, o cartão branco antes da decisão e a pilha de um cartão de cada lado; da BN-DEC-109, o
+corpo da tabela quase sumindo na troca do Desempenho.
+
+**Contratos alterados (BN-DEC-051):** `shared/gradebook-contracts/council/council-live-v1.ts`, o
+cartão mostrado ganha `pile` opcional (`before`/`after`, até quatro no total, cada um aprovado,
+reprovado ou sem decisão), para o celular desenhar a mesma pilha do Centro. Opcional: o celular de
+antes e o Centro de antes continuam funcionando durante a publicação. Sem migration.
+

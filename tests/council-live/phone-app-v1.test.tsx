@@ -556,15 +556,14 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   expect(document.querySelector(BEFORE)).toBeNull();
   await wake({ ...OPEN, revision: 6, phase: 'ended', card: null, ballot: 'idle', voted: 0 });
   expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-  const classes = [...document.querySelectorAll('.ph-ended__class')].map(
-    (item) => item.textContent,
-  );
-  expect(classes).toEqual(['6A', '7B']);
-  expect(screen.getByText('ALUNO SINTETICO DOIS').closest('li')?.textContent).toContain(
-    'Reprovado',
-  );
-  expect(screen.getByText('ALUNA SINTETICA TRES').closest('section')?.textContent).toContain('7B');
-  expect(screen.queryByText('ALUNO SINTETICO UM')).toBeNull();
+  // The approved and the failed apart, each with the name and the class said to a screen reader.
+  const group = (outcome: string) =>
+    [...document.querySelectorAll(`.ph-ended__group[data-outcome="${outcome}"] .sr-only`)].map(
+      (item) => item.textContent,
+    );
+  expect(group('rejected')).toEqual([expect.stringMatching(/^ALUNO SINTETICO DOIS, /u)]);
+  expect(group('approved')).toEqual([expect.stringMatching(/^ALUNA SINTETICA TRES, .*7B/u)]);
+  expect(screen.queryByText(/ALUNO SINTETICO UM/u)).toBeNull();
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
 });
 
@@ -663,9 +662,9 @@ it('drops from the pile and the end the decisions the coordinator cleared', asyn
     cleared: [{ n: 1, classId: 3, studentId: null }],
   });
   expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-  expect(screen.getByText('ALUNO 5')).toBeTruthy();
-  expect(screen.queryByText('ALUNO 1')).toBeNull();
-  expect(screen.queryByText('ALUNO 2')).toBeNull();
+  expect(screen.getByText(/^ALUNO 5, /u)).toBeTruthy();
+  expect(screen.queryByText(/^ALUNO 1, /u)).toBeNull();
+  expect(screen.queryByText(/^ALUNO 2, /u)).toBeNull();
 });
 
 it('opens the student’s photo big, and closes it', async () => {
