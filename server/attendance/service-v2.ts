@@ -605,8 +605,9 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       ? null
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
   // The school year ends on the last school day of the calendar marked in the ADM (owner decision
-  // 19/12/2026): after it the Coletor starts nothing by the agenda (its buttons still collect), so
-  // no agenda time is near any more. No calendar marked: the year never ends by itself.
+  // 19/12/2026): after it the Coletor no longer starts the frequency by its agenda (its button
+  // still collects), so none of its times is near any more; the student report keeps its own. No
+  // calendar marked: the year never ends by itself.
   const [calendar] = await tx.query<Row>(
     `SELECT c.days_json,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
     FROM (SELECT 1) one LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=$1`,
@@ -629,7 +630,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     [
       year,
       actor.tenantId,
-      onlineSecondsV2(yearOver ? null : schedule, yearOver ? null : reportSchedule, Date.now()),
+      onlineSecondsV2(yearOver ? null : schedule, reportSchedule, Date.now()),
       FREQUENCY_FAILURE_RETENTION_DAYS_V2,
     ],
   );
