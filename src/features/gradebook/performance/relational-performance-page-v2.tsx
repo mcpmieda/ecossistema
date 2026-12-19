@@ -328,6 +328,7 @@ function PerformanceSelect({
 }
 
 type AnalyticsReadV2 = ReturnType<typeof usePerformanceAnalyticsV6>;
+type RelationalReadV2 = ReturnType<typeof useRelationalPerformanceV2>;
 type AnalyticsWorkspacePropsV2 = Parameters<typeof PerformanceAnalyticsWorkspaceV6>[0];
 
 /** The same empty list on every render while the classes are not read, for the memoized matrix. */
@@ -617,9 +618,19 @@ function useDetailStepsV2(detail: {
   };
 }
 
-export function RelationalPerformancePageV2({
-  isActive = true,
-}: { readonly isActive?: boolean } = {}) {
+type DetailStepsV2 = ReturnType<typeof useDetailStepsV2>;
+
+/** "Toda escola", after the classes while the year is chosen: the year's summary of every class.
+ * Another period goes back to the class that was open. */
+function useSchoolChoiceV2(annual: boolean) {
+  const [schoolChosen, setSchoolChosen] = useState(false);
+  if (schoolChosen && !annual) setSchoolChosen(false);
+  return { school: schoolChosen && annual, setSchoolChosen };
+}
+
+/** The perspective and what was picked inside it, kept for the tab across a reload and walked back
+ * by the phone's back button, with the readings of the class and of the indicators they show. */
+function usePerformanceViewV2(isActive: boolean) {
   const [storedView] = useState(readStoredViewV2);
   const [perspective, setPerspective] = useState<PerformancePerspectiveV6>(
     storedView?.perspective ?? 'overview',
@@ -630,12 +641,8 @@ export function RelationalPerformancePageV2({
   const state = useRelationalPerformanceV2(perspective === 'notes', isActive);
   const { select, refresh, closeDetail } = state;
   const viewYear = state.year;
-  // "Toda escola", after the classes while the year is chosen: the year's summary of every class.
-  // Another period goes back to the class that was open.
   const annual = state.filters.period === 'annual';
-  const [schoolChosen, setSchoolChosen] = useState(false);
-  if (schoolChosen && !annual) setSchoolChosen(false);
-  const school = schoolChosen && annual;
+  const { school, setSchoolChosen } = useSchoolChoiceV2(annual);
   const schoolClassIds = useMemo(
     () => state.classes?.classes.map((item) => item.id) ?? [],
     [state.classes],
@@ -696,23 +703,30 @@ export function RelationalPerformancePageV2({
     (period: PerformancePeriodV2) => void select({ period }),
     [select],
   );
-  // On a wide page every choice stands in a panel at the right that stays in sight; the classes,
-  // the perspectives and the lenses keep their own tabs, drawn there.
-  const [section, setSection] = useState<HTMLElement | null>(null);
-  const wide = useControlPanelV2(section);
-  const [classSlot, setClassSlot] = useState<HTMLDivElement | null>(null);
-  const [perspectiveSlot, setPerspectiveSlot] = useState<HTMLDivElement | null>(null);
-  const [lensSlot, setLensSlot] = useState<HTMLDivElement | null>(null);
-  // The period again, stuck under the shell's bars, once the bar of the grades has scrolled away
-  // (not needed beside the panel).
-  const [notesBar, setNotesBar] = useState<HTMLDivElement | null>(null);
-  /** Where the charts go while folded: under the panel at the right, or beside the tabs of the
-   * grades without it. */
-  const [chartsSlot, setChartsSlot] = useState<HTMLDivElement | null>(null);
-  const periodTop = useScrolledAwayV2(
-    notesBar,
-    !wide && perspective === 'notes' && state.year !== null && state.filters.classId !== null,
-  );
+  return {
+    state,
+    analytics,
+    perspective,
+    selection,
+    annual,
+    school,
+    setSchoolChosen,
+    schoolClassIds,
+    navigate,
+    openAssessmentNotes,
+    changeSelection,
+    changePeriod,
+    choosePeriod,
+  };
+}
+
+/** The period and the class chosen in the bar stuck under the shell's bars: the grades keep their
+ * height while the other one is read, and that bar's period stands where the header's own does. */
+function useGradesHoldV2(
+  select: RelationalReadV2['select'],
+  hasGrades: boolean,
+  readingGrades: boolean,
+) {
   // There the period stands where the header's own does, as if it had stayed on screen (their
   // right edges meet); the classes take the room at its left.
   const periodTabs = useRef<HTMLDivElement>(null);
@@ -734,7 +748,6 @@ export function RelationalPerformancePageV2({
   // Chosen there, the grades keep their height while the other period or class is read: the page
   // stays put.
   const notesBlock = useRef<HTMLDivElement>(null);
-  const hasGrades = state.analysis !== null;
   const selectInPlace = useCallback(
     (change: { period: PerformancePeriodV2 } | { classId: number }) => {
       const block = notesBlock.current;
@@ -743,50 +756,45 @@ export function RelationalPerformancePageV2({
     },
     [select, hasGrades],
   );
-  const readingGrades = state.busy.matrix;
   useEffect(() => {
     if (!readingGrades) notesBlock.current?.style.removeProperty('min-height');
   }, [readingGrades, hasGrades]);
-  const focusOffer = useCallback(
-    (offerId: number) => void select({ lens: 'assessments', offerId }),
-    [select],
-  );
-  const changeStatuses = useCallback(
-    (statuses: PerformanceStatusV2[]) => void select({ statuses }),
-    [select],
-  );
-  const {
-    openingId,
-    focusTerm,
-    open,
-    openFromAnalytics,
-    close,
-    goBack,
-    openYear,
-    backLabel,
-    depth,
-  } = useDetailStepsV2({ isOpen: state.detailOpen, open: state.open, close: closeDetail });
-  const lensLabel: Record<PerformanceLensV3, string> = {
-    result: 'Resultado',
-    quantitative: 'Quantitativo',
-    qualitative: 'Qualitativo',
-    assessments: 'Avaliações',
-  };
-  const sharedYear = useGradebookYear();
-  useEffect(() => {
-    const next = state.classes?.nextOffset;
-    if (next != null && !state.busy.classes && !state.failure) void state.loadClasses(next);
-  }, [state.classes, state.busy.classes, state.failure]);
-  if (state.year === null)
-    // The year is still being read right after the page opens or reloads: that is loading, not
-    // a lost session. When it cannot be read, the year selector says why and offers to retry.
-    return <YearPendingV2 loading={!!sharedYear?.loading} />;
-  const detail = state.detail;
-  const openingName = openingNameV2(openingId, state.matrix, analytics.data);
-  const selectedClass = state.classes?.classes.find((item) => item.id === state.filters.classId);
-  const notesShown = perspective === 'notes' && state.filters.classId !== null;
-  const shown = school ? 'overview' : perspective;
-  const yearScope = yearScopeV2(annual ? state.year : null, school, schoolClassIds, selectedClass);
+  return { periodTabs, alignPeriodBar, notesBlock, selectInPlace };
+}
+
+type GradesHoldV2 = ReturnType<typeof useGradesHoldV2>;
+
+/** The page's title and period: the panel at the right of a wide page, with the places where the
+ * classes, the perspectives, the lenses and the folded charts are drawn, or the header over it. */
+function PerformanceControlBarV2({
+  state,
+  wide,
+  school,
+  selectedClass,
+  notesShown,
+  modeTabs,
+  periodTabs,
+  choosePeriod,
+  selectInPlace,
+  setClassSlot,
+  setPerspectiveSlot,
+  setLensSlot,
+  setChartsSlot,
+}: Readonly<{
+  state: RelationalReadV2;
+  wide: boolean;
+  school: boolean;
+  selectedClass: { readonly id: number; readonly label: string } | undefined;
+  notesShown: boolean;
+  modeTabs: ReactNode;
+  periodTabs: GradesHoldV2['periodTabs'];
+  choosePeriod: (period: PerformancePeriodV2) => void;
+  selectInPlace: GradesHoldV2['selectInPlace'];
+  setClassSlot: (slot: HTMLDivElement | null) => void;
+  setPerspectiveSlot: (slot: HTMLDivElement | null) => void;
+  setLensSlot: (slot: HTMLDivElement | null) => void;
+  setChartsSlot: (slot: HTMLDivElement | null) => void;
+}>) {
   const title = (
     <>
       <span className="performance-head__icon" aria-hidden="true">
@@ -804,6 +812,386 @@ export function RelationalPerformancePageV2({
       </div>
     </>
   );
+  return wide ? (
+    <div className="performance-control-column">
+      <aside className="performance-control" aria-label="Controles de Desempenho">
+        <header className="performance-control__head">
+          {title}
+          <GradebookYearContextBanner />
+        </header>
+        <PeriodTabsV2
+          period={state.filters.period}
+          onChange={(period) => selectInPlace({ period })}
+        />
+        {/* Regular or recovery under the period, the two choices that change every grade. */}
+        {notesShown ? <div className="performance-control__mode">{modeTabs}</div> : null}
+        <div ref={setClassSlot} className="performance-control__classes" />
+        <div ref={setPerspectiveSlot} className="performance-control__perspectives" />
+        {notesShown ? (
+          <div className="performance-control__notes">
+            <div ref={setLensSlot} className="performance-control__lenses" />
+          </div>
+        ) : null}
+      </aside>
+      {/* Folded, the two charts stand under the panel; open, over the grades. */}
+      {notesShown ? (
+        <div
+          ref={setChartsSlot}
+          className="performance-folded-charts performance-control__charts"
+        />
+      ) : null}
+    </div>
+  ) : (
+    <header className="performance-head">
+      {title}
+      <PeriodTabsV2 ref={periodTabs} period={state.filters.period} onChange={choosePeriod} />
+      <GradebookYearContextBanner />
+    </header>
+  );
+}
+
+const LENS_LABELS_V2: Record<PerformanceLensV3, string> = {
+  result: 'Resultado',
+  quantitative: 'Quantitativo',
+  qualitative: 'Qualitativo',
+  assessments: 'Avaliações',
+};
+
+/** The grades of the class open (`classId`): the classes and the period stuck under the shell's
+ * bars once the lenses' bar has scrolled away, the mode, and the lenses with their charts. */
+function PerformanceLensesV2({
+  state,
+  classId,
+  wide,
+  periodTop,
+  modeTabs,
+  lensSlot,
+  chartsSlot,
+  setChartsSlot,
+  setNotesBar,
+  alignPeriodBar,
+  notesBlock,
+  selectInPlace,
+  open,
+  focusOffer,
+  changeStatuses,
+}: Readonly<{
+  state: RelationalReadV2;
+  classId: number;
+  wide: boolean;
+  periodTop: number | null;
+  modeTabs: ReactNode;
+  lensSlot: HTMLDivElement | null;
+  chartsSlot: HTMLDivElement | null;
+  setChartsSlot: (slot: HTMLDivElement | null) => void;
+  setNotesBar: (bar: HTMLDivElement | null) => void;
+  alignPeriodBar: GradesHoldV2['alignPeriodBar'];
+  notesBlock: GradesHoldV2['notesBlock'];
+  selectInPlace: GradesHoldV2['selectInPlace'];
+  open: DetailStepsV2['open'];
+  focusOffer: (offerId: number) => void;
+  changeStatuses: (statuses: PerformanceStatusV2[]) => void;
+}>) {
+  return (
+    <PerformanceGridYearV2.Provider value={state.year}>
+      <PerformanceGridBarV2.Provider value={periodTop}>
+        {periodTop !== null ? (
+          <div ref={alignPeriodBar} className="performance-period-bar" style={{ top: periodTop }}>
+            <StickyClassTabsV2
+              items={state.classes?.classes ?? []}
+              selectedId={classId}
+              onChange={(next) => selectInPlace({ classId: next })}
+            />
+            <PeriodTabsV2
+              period={state.filters.period}
+              onChange={(period) => selectInPlace({ period })}
+            />
+          </div>
+        ) : null}
+        {/* The mode's tabs stand beside the lenses' but outside their box: tabs inside
+            another set of tabs join its list. */}
+        <div ref={notesBlock} className="performance-notes">
+          {wide ? null : modeTabs}
+          {wide ? null : (
+            <div
+              ref={setChartsSlot}
+              className="performance-folded-charts performance-notes__charts"
+            />
+          )}
+          <Tabs
+            selectedKey={state.filters.lens}
+            className="performance-lens-tabs"
+            onSelectionChange={(key) => {
+              if (
+                key !== state.filters.lens &&
+                PERFORMANCE_LENSES_V3.includes(key as PerformanceLensV3)
+              )
+                void state.select({ lens: key as PerformanceLensV3 });
+            }}
+          >
+            {placedV2(
+              <div ref={setNotesBar} className="performance-notes-bar">
+                <Tabs.ListContainer className="h-10 max-w-full self-start">
+                  <Tabs.List aria-label="Lentes de Desempenho">
+                    {PERFORMANCE_LENSES_V3.map((lens) => (
+                      <Tabs.Tab
+                        key={lens}
+                        id={lens}
+                        className={lens === 'result' ? 'min-w-28 performance-main-tab' : 'min-w-28'}
+                      >
+                        {LENS_LABELS_V2[lens]}
+                        <Tabs.Indicator />
+                      </Tabs.Tab>
+                    ))}
+                  </Tabs.List>
+                </Tabs.ListContainer>
+              </div>,
+              wide,
+              lensSlot,
+            )}
+            <div className="performance-lens-status" aria-live="polite">
+              {state.failure ? (
+                <Alert status="warning">
+                  <Alert.Content>
+                    <Alert.Title>Consulta não concluída</Alert.Title>
+                    <Alert.Description>{failures[state.failure]}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              ) : null}
+            </div>
+            {PERFORMANCE_LENSES_V3.map((lens) => (
+              <Tabs.Panel
+                key={lens}
+                id={lens}
+                className="performance-lens-panel grid min-w-0 gap-3"
+                data-reading={state.held || undefined}
+              >
+                {state.filters.lens === lens ? (
+                  <>
+                    {lens === 'assessments' ? (
+                      <div className="max-w-xl">
+                        <PerformanceSelect
+                          label="Componente das avaliações"
+                          value={
+                            state.filters.offerId === null ? 'none' : String(state.filters.offerId)
+                          }
+                          items={[
+                            { id: 'none', label: 'Selecione o componente' },
+                            ...state.offers.map((offer) => ({
+                              id: String(offer.id),
+                              label: `${offer.subject.label} · ${offer.teacher.label}`,
+                            })),
+                          ]}
+                          onChange={(value) =>
+                            void state.select({
+                              offerId: value === 'none' ? null : Number(value),
+                            })
+                          }
+                        />
+                      </div>
+                    ) : null}
+                    {state.analysis && state.dashboard ? (
+                      <PerformanceAnalysisPanelV3
+                        value={state.analysis}
+                        dashboard={state.dashboard}
+                        previous={state.previousDashboard}
+                        open={open}
+                        statuses={state.filters.statuses}
+                        focusOffer={focusOffer}
+                        foldedSlot={chartsSlot}
+                        renderResult={(ids) => (
+                          <PerformanceResultMatrixV2
+                            value={state.analysis!.matrix}
+                            open={open}
+                            allowedIds={ids}
+                            focusOffer={focusOffer}
+                            statusOptions={state.classes?.statusOptions ?? NO_STATUS_OPTIONS}
+                            statuses={state.filters.statuses}
+                            onStatusesChange={changeStatuses}
+                          />
+                        )}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </Tabs.Panel>
+            ))}
+          </Tabs>
+        </div>
+      </PerformanceGridBarV2.Provider>
+    </PerformanceGridYearV2.Provider>
+  );
+}
+
+/** The student side panel: back a step, and from a component to the student's whole year, at its
+ * top; the detail, or why it could not be read; back again and close at its foot. */
+function PerformanceDetailDialogV2({
+  state,
+  steps,
+  year,
+  openingName,
+}: Readonly<{
+  state: RelationalReadV2;
+  steps: DetailStepsV2;
+  year: number;
+  openingName: string | undefined;
+}>) {
+  const { openingId, focusTerm, open, close, goBack, openYear, backLabel, depth } = steps;
+  const detail = state.detail;
+  return (
+    <Drawer.Backdrop
+      isOpen={state.detailOpen}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) close();
+      }}
+    >
+      <Drawer.Content placement="right">
+        <Drawer.Dialog
+          className="performance-detail-drawer w-full max-w-full sm:w-[min(52rem,90vw)]"
+          // Another step on its way: the one on screen stays as it is (it is not stale, it is
+          // about to give way), only locked, until the next one replaces it.
+          data-held={state.detailHeld || undefined}
+        >
+          <Drawer.CloseTrigger aria-label="Fechar detalhe" className="performance-detail-close" />
+          {/* Back to the screen behind (or to the indicator list it came from), and from a
+              component to the student's whole year, at the top so they are always in reach
+              without scrolling the detail. */}
+          {backLabel || detail?.operation === 'cell-detail' ? (
+            <div className="-ml-2 mb-1 flex flex-wrap items-center gap-1 self-start">
+              {backLabel ? (
+                <Button variant="ghost" size="sm" onPress={goBack} data-back-step={String(depth)}>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  {backLabel}
+                </Button>
+              ) : null}
+              {detail?.operation === 'cell-detail' ? (
+                <Button variant="ghost" size="sm" onPress={() => openYear(detail.student.id)}>
+                  <CalendarRange size={16} aria-hidden="true" />
+                  Ver ano completo
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {detail ? (
+            <PerformanceStudentDetailV2
+              detail={detail}
+              focusPeriod={focusTerm ?? state.filters.period}
+              openComponent={open}
+              yearRow={yearRowOfV2(state.matrix, detail)}
+            />
+          ) : (
+            <DetailPlaceholderV2
+              openingId={openingId}
+              openingName={openingName}
+              year={year}
+              busy={state.busy.detail}
+              failure={state.detailFailure}
+            />
+          )}
+          {detail && state.detailFailure ? (
+            <p>
+              <output className="contents">{failures[state.detailFailure]}</output>
+            </p>
+          ) : null}
+          <Drawer.Footer>
+            {/* The same step back, where the thumb is on a phone. */}
+            {backLabel ? (
+              <Button isIconOnly variant="secondary" aria-label={backLabel} onPress={goBack}>
+                <ArrowLeft size={18} aria-hidden="true" />
+              </Button>
+            ) : null}
+            <Button variant="secondary" onPress={close}>
+              Fechar
+            </Button>
+          </Drawer.Footer>
+        </Drawer.Dialog>
+      </Drawer.Content>
+    </Drawer.Backdrop>
+  );
+}
+
+export function RelationalPerformancePageV2({
+  isActive = true,
+}: { readonly isActive?: boolean } = {}) {
+  const {
+    state,
+    analytics,
+    perspective,
+    selection,
+    annual,
+    school,
+    setSchoolChosen,
+    schoolClassIds,
+    navigate,
+    openAssessmentNotes,
+    changeSelection,
+    changePeriod,
+    choosePeriod,
+  } = usePerformanceViewV2(isActive);
+  const { select, closeDetail } = state;
+  // On a wide page every choice stands in a panel at the right that stays in sight; the classes,
+  // the perspectives and the lenses keep their own tabs, drawn there.
+  const [section, setSection] = useState<HTMLElement | null>(null);
+  const wide = useControlPanelV2(section);
+  const [classSlot, setClassSlot] = useState<HTMLDivElement | null>(null);
+  const [perspectiveSlot, setPerspectiveSlot] = useState<HTMLDivElement | null>(null);
+  const [lensSlot, setLensSlot] = useState<HTMLDivElement | null>(null);
+  // The period again, stuck under the shell's bars, once the bar of the grades has scrolled away
+  // (not needed beside the panel).
+  const [notesBar, setNotesBar] = useState<HTMLDivElement | null>(null);
+  /** Where the charts go while folded: under the panel at the right, or beside the tabs of the
+   * grades without it. */
+  const [chartsSlot, setChartsSlot] = useState<HTMLDivElement | null>(null);
+  const periodTop = useScrolledAwayV2(
+    notesBar,
+    !wide && perspective === 'notes' && state.year !== null && state.filters.classId !== null,
+  );
+  const { periodTabs, alignPeriodBar, notesBlock, selectInPlace } = useGradesHoldV2(
+    select,
+    state.analysis !== null,
+    state.busy.matrix,
+  );
+  const focusOffer = useCallback(
+    (offerId: number) => void select({ lens: 'assessments', offerId }),
+    [select],
+  );
+  const changeStatuses = useCallback(
+    (statuses: PerformanceStatusV2[]) => void select({ statuses }),
+    [select],
+  );
+  const steps = useDetailStepsV2({
+    isOpen: state.detailOpen,
+    open: state.open,
+    close: closeDetail,
+  });
+  const chooseClass = useCallback(
+    (classId: number | null) => {
+      if (classId === null) {
+        setSchoolChosen(true);
+        return;
+      }
+      setSchoolChosen(false);
+      // Back from the whole school to the class that was open: nothing to read again.
+      if (classId === state.filters.classId) return;
+      if (wide) selectInPlace({ classId });
+      else void select({ classId });
+    },
+    [setSchoolChosen, state.filters.classId, wide, selectInPlace, select],
+  );
+  const sharedYear = useGradebookYear();
+  useEffect(() => {
+    const next = state.classes?.nextOffset;
+    if (next != null && !state.busy.classes && !state.failure) void state.loadClasses(next);
+  }, [state.classes, state.busy.classes, state.failure]);
+  if (state.year === null)
+    // The year is still being read right after the page opens or reloads: that is loading, not
+    // a lost session. When it cannot be read, the year selector says why and offers to retry.
+    return <YearPendingV2 loading={!!sharedYear?.loading} />;
+  const openingName = openingNameV2(steps.openingId, state.matrix, analytics.data);
+  const selectedClass = state.classes?.classes.find((item) => item.id === state.filters.classId);
+  const notesShown = perspective === 'notes' && state.filters.classId !== null;
+  const shown = school ? 'overview' : perspective;
+  const yearScope = yearScopeV2(annual ? state.year : null, school, schoolClassIds, selectedClass);
   const modeTabs = (
     <ModeTabsV2 mode={state.filters.mode} onChange={(mode) => void state.select({ mode })} />
   );
@@ -814,58 +1202,27 @@ export function RelationalPerformancePageV2({
       className="performance-workspace grid min-w-0 grid-cols-1 gap-4"
       data-control={wide || undefined}
     >
-      {wide ? (
-        <div className="performance-control-column">
-          <aside className="performance-control" aria-label="Controles de Desempenho">
-            <header className="performance-control__head">
-              {title}
-              <GradebookYearContextBanner />
-            </header>
-            <PeriodTabsV2
-              period={state.filters.period}
-              onChange={(period) => selectInPlace({ period })}
-            />
-            {/* Regular or recovery under the period, the two choices that change every grade. */}
-            {notesShown ? <div className="performance-control__mode">{modeTabs}</div> : null}
-            <div ref={setClassSlot} className="performance-control__classes" />
-            <div ref={setPerspectiveSlot} className="performance-control__perspectives" />
-            {notesShown ? (
-              <div className="performance-control__notes">
-                <div ref={setLensSlot} className="performance-control__lenses" />
-              </div>
-            ) : null}
-          </aside>
-          {/* Folded, the two charts stand under the panel; open, over the grades. */}
-          {notesShown ? (
-            <div
-              ref={setChartsSlot}
-              className="performance-folded-charts performance-control__charts"
-            />
-          ) : null}
-        </div>
-      ) : (
-        <header className="performance-head">
-          {title}
-          <PeriodTabsV2 ref={periodTabs} period={state.filters.period} onChange={choosePeriod} />
-          <GradebookYearContextBanner />
-        </header>
-      )}
+      <PerformanceControlBarV2
+        state={state}
+        wide={wide}
+        school={school}
+        selectedClass={selectedClass}
+        notesShown={notesShown}
+        modeTabs={modeTabs}
+        periodTabs={periodTabs}
+        choosePeriod={choosePeriod}
+        selectInPlace={selectInPlace}
+        setClassSlot={setClassSlot}
+        setPerspectiveSlot={setPerspectiveSlot}
+        setLensSlot={setLensSlot}
+        setChartsSlot={setChartsSlot}
+      />
       <ClassTabsV1
         items={state.classes?.classes ?? []}
         selectedId={school ? null : state.filters.classId}
         allLabel={annual ? 'Toda escola' : undefined}
         allLast
-        onChange={(classId) => {
-          if (classId === null) {
-            setSchoolChosen(true);
-            return;
-          }
-          setSchoolChosen(false);
-          // Back from the whole school to the class that was open: nothing to read again.
-          if (classId === state.filters.classId) return;
-          if (wide) selectInPlace({ classId });
-          else void state.select({ classId });
-        }}
+        onChange={chooseClass}
         label="Turmas de Desempenho"
         listTarget={wide ? classSlot : undefined}
       >
@@ -903,143 +1260,23 @@ export function RelationalPerformancePageV2({
           {/* A column, not a grid: the period bar sticks along all of it, not to a row of its own. */}
           <Tabs.Panel id="notes" className="flex min-w-0 flex-col gap-4">
             {state.filters.classId !== null ? (
-              <PerformanceGridYearV2.Provider value={state.year}>
-                <PerformanceGridBarV2.Provider value={periodTop}>
-                  {periodTop !== null ? (
-                    <div
-                      ref={alignPeriodBar}
-                      className="performance-period-bar"
-                      style={{ top: periodTop }}
-                    >
-                      <StickyClassTabsV2
-                        items={state.classes?.classes ?? []}
-                        selectedId={state.filters.classId}
-                        onChange={(classId) => selectInPlace({ classId })}
-                      />
-                      <PeriodTabsV2
-                        period={state.filters.period}
-                        onChange={(period) => selectInPlace({ period })}
-                      />
-                    </div>
-                  ) : null}
-                  {/* The mode's tabs stand beside the lenses' but outside their box: tabs inside
-                      another set of tabs join its list. */}
-                  <div ref={notesBlock} className="performance-notes">
-                    {wide ? null : modeTabs}
-                    {wide ? null : (
-                      <div
-                        ref={setChartsSlot}
-                        className="performance-folded-charts performance-notes__charts"
-                      />
-                    )}
-                    <Tabs
-                      selectedKey={state.filters.lens}
-                      className="performance-lens-tabs"
-                      onSelectionChange={(key) => {
-                        if (
-                          key !== state.filters.lens &&
-                          PERFORMANCE_LENSES_V3.includes(key as PerformanceLensV3)
-                        )
-                          void state.select({ lens: key as PerformanceLensV3 });
-                      }}
-                    >
-                      {placedV2(
-                        <div ref={setNotesBar} className="performance-notes-bar">
-                          <Tabs.ListContainer className="h-10 max-w-full self-start">
-                            <Tabs.List aria-label="Lentes de Desempenho">
-                              {PERFORMANCE_LENSES_V3.map((lens) => (
-                                <Tabs.Tab
-                                  key={lens}
-                                  id={lens}
-                                  className={
-                                    lens === 'result' ? 'min-w-28 performance-main-tab' : 'min-w-28'
-                                  }
-                                >
-                                  {lensLabel[lens]}
-                                  <Tabs.Indicator />
-                                </Tabs.Tab>
-                              ))}
-                            </Tabs.List>
-                          </Tabs.ListContainer>
-                        </div>,
-                        wide,
-                        lensSlot,
-                      )}
-                      <div className="performance-lens-status" aria-live="polite">
-                        {state.failure ? (
-                          <Alert status="warning">
-                            <Alert.Content>
-                              <Alert.Title>Consulta não concluída</Alert.Title>
-                              <Alert.Description>{failures[state.failure]}</Alert.Description>
-                            </Alert.Content>
-                          </Alert>
-                        ) : null}
-                      </div>
-                      {PERFORMANCE_LENSES_V3.map((lens) => (
-                        <Tabs.Panel
-                          key={lens}
-                          id={lens}
-                          className="performance-lens-panel grid min-w-0 gap-3"
-                          data-reading={state.held || undefined}
-                        >
-                          {state.filters.lens === lens ? (
-                            <>
-                              {lens === 'assessments' ? (
-                                <div className="max-w-xl">
-                                  <PerformanceSelect
-                                    label="Componente das avaliações"
-                                    value={
-                                      state.filters.offerId === null
-                                        ? 'none'
-                                        : String(state.filters.offerId)
-                                    }
-                                    items={[
-                                      { id: 'none', label: 'Selecione o componente' },
-                                      ...state.offers.map((offer) => ({
-                                        id: String(offer.id),
-                                        label: `${offer.subject.label} · ${offer.teacher.label}`,
-                                      })),
-                                    ]}
-                                    onChange={(value) =>
-                                      void state.select({
-                                        offerId: value === 'none' ? null : Number(value),
-                                      })
-                                    }
-                                  />
-                                </div>
-                              ) : null}
-                              {state.analysis && state.dashboard ? (
-                                <PerformanceAnalysisPanelV3
-                                  value={state.analysis}
-                                  dashboard={state.dashboard}
-                                  previous={state.previousDashboard}
-                                  open={open}
-                                  statuses={state.filters.statuses}
-                                  focusOffer={focusOffer}
-                                  foldedSlot={chartsSlot}
-                                  renderResult={(ids) => (
-                                    <PerformanceResultMatrixV2
-                                      value={state.analysis!.matrix}
-                                      open={open}
-                                      allowedIds={ids}
-                                      focusOffer={focusOffer}
-                                      statusOptions={
-                                        state.classes?.statusOptions ?? NO_STATUS_OPTIONS
-                                      }
-                                      statuses={state.filters.statuses}
-                                      onStatusesChange={changeStatuses}
-                                    />
-                                  )}
-                                />
-                              ) : null}
-                            </>
-                          ) : null}
-                        </Tabs.Panel>
-                      ))}
-                    </Tabs>
-                  </div>
-                </PerformanceGridBarV2.Provider>
-              </PerformanceGridYearV2.Provider>
+              <PerformanceLensesV2
+                state={state}
+                classId={state.filters.classId}
+                wide={wide}
+                periodTop={periodTop}
+                modeTabs={modeTabs}
+                lensSlot={lensSlot}
+                chartsSlot={chartsSlot}
+                setChartsSlot={setChartsSlot}
+                setNotesBar={setNotesBar}
+                alignPeriodBar={alignPeriodBar}
+                notesBlock={notesBlock}
+                selectInPlace={selectInPlace}
+                open={steps.open}
+                focusOffer={focusOffer}
+                changeStatuses={changeStatuses}
+              />
             ) : (
               <p className="py-16 text-center text-sm text-muted">Escolha uma turma.</p>
             )}
@@ -1069,7 +1306,7 @@ export function RelationalPerformancePageV2({
                     onSelection={changeSelection}
                     onNavigate={navigate}
                     onPeriod={changePeriod}
-                    onCell={openFromAnalytics}
+                    onCell={steps.openFromAnalytics}
                     onNotes={openAssessmentNotes}
                     classChosen={state.filters.classId !== null}
                   />
@@ -1088,74 +1325,12 @@ export function RelationalPerformancePageV2({
           Tentar carregar turmas
         </Button>
       ) : null}
-      <Drawer.Backdrop
-        isOpen={state.detailOpen}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) close();
-        }}
-      >
-        <Drawer.Content placement="right">
-          <Drawer.Dialog
-            className="performance-detail-drawer w-full max-w-full sm:w-[min(52rem,90vw)]"
-            // Another step on its way: the one on screen stays as it is (it is not stale, it is
-            // about to give way), only locked, until the next one replaces it.
-            data-held={state.detailHeld || undefined}
-          >
-            <Drawer.CloseTrigger aria-label="Fechar detalhe" className="performance-detail-close" />
-            {/* Back to the screen behind (or to the indicator list it came from), and from a
-                component to the student's whole year, at the top so they are always in reach
-                without scrolling the detail. */}
-            {backLabel || detail?.operation === 'cell-detail' ? (
-              <div className="-ml-2 mb-1 flex flex-wrap items-center gap-1 self-start">
-                {backLabel ? (
-                  <Button variant="ghost" size="sm" onPress={goBack} data-back-step={String(depth)}>
-                    <ArrowLeft size={16} aria-hidden="true" />
-                    {backLabel}
-                  </Button>
-                ) : null}
-                {detail?.operation === 'cell-detail' ? (
-                  <Button variant="ghost" size="sm" onPress={() => openYear(detail.student.id)}>
-                    <CalendarRange size={16} aria-hidden="true" />
-                    Ver ano completo
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-            {detail ? (
-              <PerformanceStudentDetailV2
-                detail={detail}
-                focusPeriod={focusTerm ?? state.filters.period}
-                openComponent={open}
-                yearRow={yearRowOfV2(state.matrix, detail)}
-              />
-            ) : (
-              <DetailPlaceholderV2
-                openingId={openingId}
-                openingName={openingName}
-                year={state.year}
-                busy={state.busy.detail}
-                failure={state.detailFailure}
-              />
-            )}
-            {detail && state.detailFailure ? (
-              <p>
-                <output className="contents">{failures[state.detailFailure]}</output>
-              </p>
-            ) : null}
-            <Drawer.Footer>
-              {/* The same step back, where the thumb is on a phone. */}
-              {backLabel ? (
-                <Button isIconOnly variant="secondary" aria-label={backLabel} onPress={goBack}>
-                  <ArrowLeft size={18} aria-hidden="true" />
-                </Button>
-              ) : null}
-              <Button variant="secondary" onPress={close}>
-                Fechar
-              </Button>
-            </Drawer.Footer>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
+      <PerformanceDetailDialogV2
+        state={state}
+        steps={steps}
+        year={state.year}
+        openingName={openingName}
+      />
     </section>
   );
 }
