@@ -1043,6 +1043,23 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'not-authorized',
     });
   });
+  it('the Coletor is told the last school day of the calendar marked in the ADM', async () => {
+    // No calendar marked: the year never ends by itself.
+    expect((await status(actor)).lastSchoolDay).toBeNull();
+    await pg.query('INSERT INTO student_portal.school_calendar_v1 VALUES(2026,$1::jsonb)', [
+      JSON.stringify([
+        { date: '2026-12-15', kind: 'letivo' },
+        { date: '2026-12-14', kind: 'letivo' },
+        // Days after the last lesson that are no school day: recovery studies, a "dia letivo"
+        // saved on a Sunday.
+        { date: '2026-12-16', kind: 'evento', note: 'Estudos de recuperação' },
+        { date: '2026-12-20', kind: 'letivo' },
+      ]),
+    ]);
+    expect((await status(actor)).lastSchoolDay).toBe('2026-12-15');
+    // The ADM's own page reads its status with a closed shape: the day goes to the Coletor alone.
+    expect(await status()).not.toHaveProperty('lastSchoolDay');
+  });
   it('the unchanged classes of a run move freshness in one message, without resolving a student', async () => {
     const input = collection();
     await service.execute(input, actor);
@@ -2172,8 +2189,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     // with the school's calendar, which the database port hands over as text. It reads as the
     // ADM's runtime role, inside a transaction, as its route does.
     await pg.exec(
-      `CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb);
-       ALTER TABLE student_portal.school_calendar_v1 ENABLE ROW LEVEL SECURITY;
+      `ALTER TABLE student_portal.school_calendar_v1 ENABLE ROW LEVEL SECURITY;
        REVOKE ALL ON student_portal.school_calendar_v1 FROM gradebook_app;`,
     );
     const second = '10000000-0000-4000-8000-000000000002';
@@ -2423,7 +2439,6 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect(other.years.get(uid)?.subjects.map((item) => [item.months[0], item.absences])).toEqual(
       Array.from({ length: 6 }, () => [null, null]),
     );
-    await pg.exec('DROP TABLE student_portal.school_calendar_v1');
     const empty = await pg.query(
       "SELECT 1 FROM attendance.coverage_v2 WHERE slots_json='[]'::jsonb",
     );

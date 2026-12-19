@@ -33,7 +33,11 @@ import {
 } from '../../shared/attendance-contracts/frequency-v2';
 import { studentUidV1 } from '../../shared/student-identity/student-identity-v1';
 import { frequencyCommentV2 } from '../../shared/attendance-contracts/frequency-comment-v2';
-import { SCHOOL_DAYS_REQUIRED_V1 } from '../../shared/student-portal-contracts/school-calendar-v1';
+import {
+  SCHOOL_DAYS_REQUIRED_V1,
+  schoolCalendarDaysV1,
+  schoolDaysOfV1,
+} from '../../shared/student-portal-contracts/school-calendar-v1';
 import { normalizeStudentNameV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
 import { resolveReconciledSourcesV2 } from '../student-identity/reconciliation/resolve-source-batch-v2';
 import { lockYearResetSharedV1 } from '../student-portal/integration/year-reset/proof-v1';
@@ -600,6 +604,19 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     row.report_schedule_json === null || row.report_schedule_json === undefined
       ? null
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
+  // The school year ends on the last school day of the calendar marked in the ADM (owner decision
+  // 19/12/2026): after it the Coletor starts nothing by the agenda (its buttons still collect), so
+  // no agenda time is near any more. No calendar marked: the year never ends by itself.
+  const [calendar] = await tx.query<Row>(
+    `SELECT c.days_json,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
+    FROM (SELECT 1) one LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=$1`,
+    [year],
+  );
+  const lastSchoolDay =
+    calendar!.days_json == null
+      ? null
+      : (schoolDaysOfV1(schoolCalendarDaysV1.parse(json(calendar!.days_json))).at(-1) ?? null);
+  const yearOver = lastSchoolDay !== null && text(calendar!.today) > lastSchoolDay;
   // Away from the agenda the Coletor asks less often (agenda-quiet-v2): it is still online. A
   // revoked computer stays listed only while its failures are kept (they show its name), then
   // leaves the list.
@@ -612,7 +629,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     [
       year,
       actor.tenantId,
-      onlineSecondsV2(schedule, reportSchedule, Date.now()),
+      onlineSecondsV2(yearOver ? null : schedule, yearOver ? null : reportSchedule, Date.now()),
       FREQUENCY_FAILURE_RETENTION_DAYS_V2,
     ],
   );
@@ -651,7 +668,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       preferredDeviceId: textOrNull(row.preferred_device ?? null),
     },
     ...(actor.mode === 'device'
-      ? { studentReport: report ? studentReportView(report) : null }
+      ? { studentReport: report ? studentReportView(report) : null, lastSchoolDay }
       : {}),
     lease: live
       ? {

@@ -585,6 +585,10 @@ export type FrequencyStatusV2 = {
     /** The computer chosen in the ADM to send the frequency; null = whichever asks first. */
     preferredDeviceId?: string | null;
   };
+  /** The last school day of the calendar marked in the ADM (null: none marked), sent only to the
+   * Coletor. After it the Coletor starts nothing by the agenda; its buttons still collect (owner
+   * decision 19/12/2026). */
+  lastSchoolDay?: string | null;
   /** The last automatic student report (attendance 0015), or null before the first one; sent only
    * to the Coletor (the ADM reads the left-out rows in the Conciliação). */
   studentReport?: FrequencyStudentReportStateV2 | null;
