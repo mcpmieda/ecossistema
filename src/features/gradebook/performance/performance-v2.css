@@ -649,8 +649,8 @@
    left goes to the student's name. On a wide table the marks (and their chips) grow a little, up
    to 4rem, and come closer to the names: what is left after about 20rem for the number and
    the name, shared among the columns (`--performance-mark`, set by the table when its width
-   changes). A container query did it, and made every layout of the page style the whole table
-   again: 29 ms against 4 ms on a computer, measured 19/12/2026. */
+   changes). A container query did it, and a change of the page's width styled the whole table
+   again: 28 ms against 4 ms on a phone, measured 19/12/2026. */
 .performance-grid .performance-grid__mark {
   width: var(--performance-mark, 2.75rem);
 }
@@ -771,18 +771,16 @@
   }
 }
 
-/* The chip of a mark as wide as its column leaves: its cell (the column less 0.125rem each side)
-   less 0.15rem. From the cell: hundreds of chips sized from the table's width made every layout of
-   the page lay them out again. */
+/* The chip of a mark as wide as its column leaves. */
 .performance-grid .performance-grade {
-  min-width: calc(100% - 0.15rem);
+  min-width: calc(var(--performance-mark, 2.75rem) - 0.4rem);
 }
 
 /* A component's name stands in a box of a grade's size, over the grades of its column (the copy
    pinned under the top bar too, whose columns take the table's widths), so it can take the chip
    below without moving anything. */
 .performance-grid__head.performance-grid__mark > * {
-  width: calc(100% - 0.15rem);
+  width: calc(var(--performance-mark, 2.75rem) - 0.4rem);
 }
 
 .performance-grid-pin__track > .performance-grid-pin__value > span {
