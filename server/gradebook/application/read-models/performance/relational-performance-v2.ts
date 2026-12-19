@@ -183,6 +183,7 @@ function makeRow(
     cells: projections.map((value) =>
       performanceCellV2(value, request.period, request.mode, {
         provisional: request.operation !== 'cell-detail' && request.provisional === true,
+        noShowPending: request.noShowPending === true,
       }),
     ),
   };
@@ -460,7 +461,10 @@ async function cellDetailYearV2(
   const graded = await readClassGradedTermsV2(db, request.offerId);
   return {
     terms: terms.map((term) => ({ ...term, classGraded: graded.has(term.term) })) as typeof terms,
-    recoveryTotal: performanceCellV2(projection, 'annual', 'recovery', { provisional: true }),
+    recoveryTotal: performanceCellV2(projection, 'annual', 'recovery', {
+      provisional: true,
+      noShowPending: request.noShowPending === true,
+    }),
   };
 }
 
@@ -722,6 +726,7 @@ async function performanceOfClassV2(
                 ],
                 total: performanceCellV2(value, 'annual', 'recovery', {
                   provisional: request.provisional,
+                  noShowPending: request.noShowPending,
                 }),
               },
             }

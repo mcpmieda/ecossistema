@@ -32,6 +32,10 @@
   /* The height the window has: the modal's margins (2 × 2.5rem) and this padding (5rem). */
   min-height: 0;
   max-height: min(100dvh - 10rem, 44rem);
+  /* The 3×4 portrait's shape from the start: the square avatar shown while it comes stands at its
+     top, where the portrait's face is, and the window does not grow when the portrait arrives. */
+  aspect-ratio: 3 / 4;
   border-radius: var(--radius-2xl);
   object-fit: contain;
+  object-position: top;
 }

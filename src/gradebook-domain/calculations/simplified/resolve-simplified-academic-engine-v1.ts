@@ -94,6 +94,11 @@ export interface SimplifiedRecoveryTermOutcomeV1 {
   readonly replacementMilli: number | null;
 }
 
+/** Whether a trimester's recovery is still to come: it applies and the sheet has none yet ("R/R"
+ * typed in it only reads so). */
+export const recoveryToComeV1 = (term: SimplifiedRecoveryTermOutcomeV1): boolean =>
+  term.applicable && (term.source === null || term.source === 'RR');
+
 export interface SimplifiedComponentRecoveryOutcomeV1 {
   readonly originalTotalMilli: number;
   readonly recoveryRequired: boolean;
@@ -326,9 +331,7 @@ export function resolveSimplifiedComponentRecoveryV1(
 
   const applied = Object.values(recoveryTerms).filter((term) => term.applicable === true);
   const hasNc = applied.some((term) => term.source === 'NC');
-  const missingApplicableRecovery = applied.some(
-    (term) => term.source === null || term.source === 'RR',
-  );
+  const missingApplicableRecovery = applied.some(recoveryToComeV1);
   const replacements = [
     recoveryTerms[1].replacementMilli,
     recoveryTerms[2].replacementMilli,

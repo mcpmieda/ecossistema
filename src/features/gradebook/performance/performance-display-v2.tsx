@@ -39,7 +39,7 @@ function spokenV2(cell: PerformanceCellV2): string | null {
   if (cell.state === 'complete')
     return cell.level === 'below' ? 'Abaixo do limite' : 'No limite ou acima';
   if (cell.state === 'partial') return 'Resultado parcial';
-  if (cell.state === 'recovery-pending') return 'Recuperação pendente';
+  if (cell.state === 'recovery-pending' || cell.noShowPending) return 'Recuperação pendente';
   if (cell.state === 'no-show' || cell.state === 'repeat-failure') return null;
   return stateText[cell.state];
 }
@@ -52,8 +52,8 @@ const figuresV2 = (cell: PerformanceCellV2): string =>
  * A mark of a table, on one line and in as few elements as it takes (a class has hundreds of them):
  * a partial result is its grade with a dot, a recovery still to come the Conselho's clock in a
  * yellow chip, and a recovery that does not apply leaves the cell blank. A year's total whose
- * recoveries have started to come is the total as it stands, with the clock. It is filled in its
- * level's colour.
+ * recoveries have started to come is the total as it stands, with the clock; an N/C total with a
+ * recovery still to come, its N/C with the clock. It is filled in its level's colour.
  */
 export function GradeMark({ cell }: { readonly cell: PerformanceCellV2 }) {
   const spoken = spokenV2(cell);
@@ -65,10 +65,10 @@ export function GradeMark({ cell }: { readonly cell: PerformanceCellV2 }) {
   if (pending) figures = clock;
   // Blank, the cell keeps a grade's height.
   else if (cell.state === 'not-applicable') figures = '\u00a0';
-  else if (provisional)
+  else if (provisional || cell.noShowPending)
     figures = (
       <>
-        {reportNumberV3(provisional.valueMilli)}
+        {provisional ? reportNumberV3(provisional.valueMilli) : figuresV2(cell)}
         {clock}
       </>
     );
@@ -77,7 +77,7 @@ export function GradeMark({ cell }: { readonly cell: PerformanceCellV2 }) {
       data-level={provisional?.level ?? cell.level}
       data-pending={pending || undefined}
       data-partial={partial || undefined}
-      data-provisional={provisional ? true : undefined}
+      data-provisional={provisional || cell.noShowPending ? true : undefined}
       title={partial ? 'Resultado parcial' : undefined}
       className="performance-grade"
     >

@@ -45,6 +45,9 @@ const scope = { transportVersion: z.literal(2), year, classId: id, period, mode 
 /** The year's total after the recoveries entered so far, on a total still waiting for some
  * (`provisional` of a cell); a page opened before it existed does not ask and reads as before. */
 const provisional = z.literal(true).optional();
+/** On a component's N/C total, whether a recovery of it is still to come (`noShowPending` of a
+ * cell), shown as a total still waiting is; a page opened before it existed does not ask. */
+const noShowPending = z.literal(true).optional();
 /** The mark of a student the previous year's Conselho approved (`previousCouncil` of a student),
  * all year; a page opened before it existed does not ask. */
 const previousCouncil = z.literal(true).optional();
@@ -53,6 +56,7 @@ const matrixRequest = z
     ...scope,
     operation: z.literal('matrix'),
     provisional,
+    noShowPending,
     previousCouncil,
     statuses: z
       .array(status)
@@ -84,6 +88,7 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
        * student panel). */
       recovery: z.literal(true).optional(),
       provisional,
+      noShowPending,
       previousCouncil,
     })
     .strict(),
@@ -97,6 +102,7 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
        * (`classGraded`) and the total after the recovery (`recoveryTotal`), as it stands while
        * some are still to come. A page opened before it existed does not ask. */
       wholeYear: z.literal(true).optional(),
+      noShowPending,
     })
     .strict(),
 ]);
@@ -148,6 +154,9 @@ const cell = z
       .object({ valueMilli: milli, level: z.enum(['at-or-above', 'below']) })
       .strict()
       .optional(),
+    /** A year's N/C total with a recovery of the component still to come. Only for who asks
+     * (`noShowPending`). */
+    noShowPending: z.literal(true).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -157,6 +166,8 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'cell value/state mismatch' });
     if (value.provisional && value.state !== 'recovery-pending')
       ctx.addIssue({ code: 'custom', message: 'provisional total only while pending' });
+    if (value.noShowPending && value.state !== 'no-show')
+      ctx.addIssue({ code: 'custom', message: 'pending recoveries only on N/C' });
     if (classified === (value.level === 'not-classified'))
       ctx.addIssue({ code: 'custom', message: 'cell classification mismatch' });
     if (value.state === 'repeat-failure' && value.level !== 'below')
@@ -375,6 +386,7 @@ function cellDetailMatchesV2(
     response.student.id === request.studentId &&
     response.offer.id === request.offerId &&
     (response.recoveryTotal?.offerId ?? null) === (wholeYear ? request.offerId : null) &&
+    (request.noShowPending === true || response.recoveryTotal?.noShowPending === undefined) &&
     response.terms.every(
       (term, index) =>
         term.term === index + 1 &&
@@ -398,7 +410,8 @@ function rowsMatchV2(rows: readonly PerformanceRowV2[], offerIds: readonly numbe
   );
 }
 
-/** What was not asked for does not come: a provisional total, the previous Conselho's mark. */
+/** What was not asked for does not come: a provisional total, an N/C still waiting, the previous
+ * Conselho's mark. */
 function onlyAskedV2(
   request: RequestOfV2<'matrix' | 'student-detail'>,
   response: ResponseOfV2<'matrix' | 'student-detail'>,
@@ -412,6 +425,7 @@ function onlyAskedV2(
   ];
   return (
     (request.provisional === true || totals.every((item) => item.provisional === undefined)) &&
+    (request.noShowPending === true || totals.every((item) => item.noShowPending === undefined)) &&
     (request.previousCouncil === true || rows.every((value) => !value.student.previousCouncil))
   );
 }
