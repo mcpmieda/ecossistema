@@ -24,6 +24,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    CREATE VIEW gradebook.student_presentation_v1 WITH(security_invoker=true) AS SELECT id AS student_id,ano AS academic_year,nome AS name FROM gradebook.aluno;
    CREATE SCHEMA student_portal;
    CREATE TABLE student_portal.frequency_test_coordination(year smallint PRIMARY KEY,counter bigint DEFAULT 0);
+   CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb);
    CREATE FUNCTION student_portal.ensure_year_coordination_v1(smallint) RETURNS void LANGUAGE sql AS $$ INSERT INTO student_portal.frequency_test_coordination(year) VALUES($1) ON CONFLICT DO NOTHING $$;
    CREATE TABLE gradebook.student_reconciliation_scope_v1(academic_year smallint PRIMARY KEY,revision bigint);
    CREATE TABLE gradebook.student_report_class_v1(id uuid PRIMARY KEY,academic_year smallint,label text,class_key text,shift_key text,gradebook_class_id integer,review_required boolean DEFAULT false,version bigint DEFAULT 1);
@@ -87,7 +88,7 @@ export const FREQUENCY_SYNTHETIC_SEED_SQL_V2 = `
 TRUNCATE attendance.school_state_v2,attendance.device_status_v2,attendance.class_state_v2,attendance.batch_v2,attendance.source_row_v2,attendance.coverage_v2,attendance.source_mark_v2,attendance.occurrence_v2,attendance.origin_v2,attendance.conflict_v2,attendance.correction_v2,attendance.receipt_v2,attendance.retired_request_v2,attendance.failure_v2,attendance.pruned_origin_v2,attendance.prune_run_v2,attendance.schedule_state_v2,attendance.schedule_version_v2,attendance.incident_ack_v2,attendance.incident_state_v2,attendance.incident_v2,attendance.incident_version_v2,attendance.student_report_state_v2,attendance.student_report_profile_v2;
 TRUNCATE gradebook.student_source_link_v1,gradebook.student_source_observation_v1,gradebook.student_source_record_v1,gradebook.student_report_class_v1,gradebook.student_reconciliation_scope_v1;
 DELETE FROM gradebook.vinculo;DELETE FROM gradebook.aluno;DELETE FROM gradebook.turma;DELETE FROM gradebook.ano_letivo;DELETE FROM gradebook.student_identity;
-TRUNCATE collector_auth.frequency_test_device,student_portal.frequency_test_coordination;
+TRUNCATE collector_auth.frequency_test_device,student_portal.frequency_test_coordination,student_portal.school_calendar_v1;
 INSERT INTO gradebook.ano_letivo VALUES(2026,60000,3);
 INSERT INTO gradebook.student_identity VALUES('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
 INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES(1,2026,'ALUNA SINTETICA UM','10000000-0000-4000-8000-000000000001'),(2,2026,'ALUNO SINTETICO DOIS','10000000-0000-4000-8000-000000000002');
