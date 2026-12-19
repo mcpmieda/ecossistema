@@ -2508,3 +2508,33 @@ ao abrir o detalhe de uma nota.
 **Contratos alterados (BN-DEC-051):** `relational-performance-v2` — `noShowPending` (opcional) nos
 pedidos `matrix`, `student-detail` e `cell-detail` e na célula; só vem para quem pede (uma página
 aberta antes da publicação não pede e continua funcionando). Sem migration.
+
+## BN-DEC-115 - Desempenho: o painel do aluno abre sem redesenhar a página
+
+**Data:** 19/12/2026. **Origem:** travadas relatadas pelo responsável ao tocar numa nota e abrir o
+detalhe, e "procure no centro inteiro gargalos relacionados ao problema do travamento".
+
+**Medido (preview com registrador de renders do React, temporário; produção com tarefas longas).**
+Abrir o detalhe de uma nota mudava o estado do painel de 3 a 4 vezes (abrir, ler, terminar) e cada
+mudança redesenhava a página inteira: as 33 abas, a barra de controle e as partes que dependem do
+estado. A janela do React Aria, usada pelo painel do HeroUI, mede a altura da página a cada render
+dela (`getBoundingClientRect` e `scrollHeight` em `ModalOverlay`), forçando o layout no meio do
+desenho; ela era redesenhada a cada passo da leitura.
+
+**Decisão.**
+- O conteúdo do Desempenho (`PerformanceWorkspaceV2`) é memorizado sobre a leitura da página sem o
+  detalhe (`PerformancePageReadV2`, só os campos que ele usa): abrir, ler e fechar o detalhe não o
+  redesenham.
+- A janela do painel é desenhada ao abrir e ao fechar; o que está dentro dela acompanha a leitura
+  por contexto (`DetailViewContextV2`). Medido no preview: de 3 para 1 render da janela por
+  abertura.
+- A largura das pílulas de nota volta à regra original (`--performance-mark`), agora um número
+  calculado pela tabela (BN-DEC-114): tão barata quanto a porcentagem e com o visual de antes.
+
+**Varredura do Centro (layout ao mudar a largura, celular):** Desempenho 65 → 4–6 ms (BN-DEC-114);
+Boletim e ficha 17 ms, por consultas de contêiner da página, que só pesam quando a largura muda
+(no celular, quase nunca); as demais áreas de 2,5 a 5 ms. O preview relê tudo a cada ação (o banco
+local não tem carimbo de mudanças): redesenhos da lista do Boletim e da matriz que aparecem só lá
+não acontecem na produção.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
