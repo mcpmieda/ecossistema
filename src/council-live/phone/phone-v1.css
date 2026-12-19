@@ -1064,8 +1064,8 @@ b[data-partial]::after {
 }
 
 /* Another class, as on the Centro (shared/card-pile-v1.css): the cards on screen fall to the left one
-   after the other, the one on top first (`--i`), and go; the new class's come in from the right the
-   same way, the one on top last (`--n`: how many are behind it). */
+   after the other, the one on top first (`--i`), and go; the new class's are tossed in from the
+   right the same way, the one on top last (`--n`: how many are behind it). */
 .ph-deck[data-leaving] {
   position: absolute;
   inset: 0 0 auto;
@@ -1074,17 +1074,31 @@ b[data-partial]::after {
 
 .ph-deck[data-leaving] > * {
   view-transition-name: none;
-  animation: ph-pile-falls 560ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i) * 110ms) both;
+  animation: ph-pile-falls 520ms linear calc(var(--i) * 70ms) both;
 }
 
 .ph-stage[data-switch] > .ph-deck:not([data-leaving]) > * {
-  animation: ph-pile-arrives 620ms cubic-bezier(0.15, 0.85, 0.3, 1)
-    calc(220ms + (var(--n, 0) - var(--i)) * 110ms) both;
+  animation: ph-pile-arrives 560ms cubic-bezier(0.2, 0.7, 0.3, 1)
+    calc(180ms + (var(--n, 0) - var(--i)) * 70ms) both;
 }
 
 @keyframes ph-pile-falls {
-  60% {
+  /* Across at a steady speed while it drops faster and faster and turns more (gravity): a
+     curve, drawn by its points. */
+  25% {
+    translate: -11% 1.4%;
+    rotate: -1.1deg;
+  }
+
+  50% {
+    translate: -22.5% 5.5%;
+    rotate: -4.5deg;
+  }
+
+  75% {
     opacity: 1;
+    translate: -34% 12.4%;
+    rotate: -10deg;
   }
 
   to {
@@ -1095,14 +1109,30 @@ b[data-partial]::after {
 }
 
 @keyframes ph-pile-arrives {
+  /* Tossed in, it slows as it lands, goes a little past its place and settles back. */
   from {
     opacity: 0;
     translate: 45% -16%;
-    rotate: 18deg;
+    rotate: 14deg;
   }
 
-  40% {
+  35% {
     opacity: 1;
+  }
+
+  72% {
+    translate: -1.5% 0.6%;
+    rotate: -1.2deg;
+  }
+
+  88% {
+    translate: 0.4% -0.15%;
+    rotate: 0.35deg;
+  }
+
+  to {
+    translate: 0 0;
+    rotate: 0deg;
   }
 }
 
