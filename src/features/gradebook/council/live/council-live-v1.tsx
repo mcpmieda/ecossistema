@@ -1070,7 +1070,7 @@ export function CouncilLiveBallotV1({
           </StepV1>
         ) : null}
         {notice ? (
-          <p className="council-live-ballot__notice">
+          <p className="council-live-ballot__notice" data-detail={notice.detail ? '' : undefined}>
             <strong>{notice.title}</strong>
             {notice.detail}
           </p>

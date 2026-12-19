@@ -759,6 +759,16 @@
   font-size: 1.05rem;
 }
 
+/* Why a student is only for information ("Para conhecimento"): read from across the room. */
+.council-live-ballot__notice[data-detail] {
+  max-width: 36rem;
+  font-size: 1.1rem;
+}
+
+.council-live-ballot__notice[data-detail] > strong {
+  font-size: 1.3rem;
+}
+
 /* As the student's card on a phone (.council-deck). */
 @media (max-width: 640px) {
   .council-live-ballot {
