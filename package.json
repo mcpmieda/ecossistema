@@ -66,7 +66,7 @@
     "eslint": "^10.16.0",
     "globals": "^17.11.0",
     "jsdom": "^30.0.1",
-    "miniflare": "5.20261102.0-beta",
+    "miniflare": "5.20261216.0",
     "prettier": "^3.9.6",
     "sharp": "0.35.5",
     "tailwindcss": "^4.3.3",
@@ -74,7 +74,7 @@
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
     "vitest": "^4.1.12",
-    "wrangler": "4.156.2"
+    "wrangler": "4.176.0"
   },
   "overrides": {
     "miniflare": {
