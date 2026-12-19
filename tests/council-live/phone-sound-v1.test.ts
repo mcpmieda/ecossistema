@@ -101,6 +101,11 @@ describe('O som do voto no celular', () => {
 
     expect(sound.resultArrivedV1(alice(null), alice('approved'))).toBe('approved');
     expect(sound.resultArrivedV1(bruno(null), bruno('rejected'))).toBe('rejected');
+    // Never touched, the audio is asleep: the result is not kept to sound at the next touch.
+    sound.playResultSoundV1('approved');
+    expect(started).toEqual([]);
+    globalThis.dispatchEvent(new Event('pointerup'));
+    started = [];
     sound.playResultSoundV1('approved');
     sound.playResultSoundV1('rejected');
     expect(started).toEqual([
