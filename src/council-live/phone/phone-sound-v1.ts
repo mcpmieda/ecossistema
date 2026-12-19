@@ -105,11 +105,16 @@ export function playVoteSoundV1() {
 /** The card on screen and its outcome, as last drawn. */
 export type DrawnResultV1 = { readonly key: string; readonly outcome: OutcomeV1 | null } | null;
 
-/** The card turning green or red on screen (the coordinator showed the result): its result's
- * sound, once. The same student drawn undecided before and decided now; a phone that opens on a
- * card already decided, or a student decided coming back, stays silent. The audio was woken by this
+/** The result that has just come on the card on screen (the coordinator showed it): the same
+ * student drawn undecided before and decided now. A phone that opens on a card already decided, or
+ * a student decided coming back, has none. */
+export function resultArrivedV1(before: DrawnResultV1, now: DrawnResultV1): OutcomeV1 | null {
+  if (!now?.outcome || before?.key !== now.key || before.outcome !== null) return null;
+  return now.outcome;
+}
+
+/** The card turning green or red on screen: its result's sound. The audio was woken by this
  * phone's touches before (entering the room, voting); untouched, the browser keeps it silent. */
-export function playResultSoundV1(before: DrawnResultV1, now: DrawnResultV1) {
-  if (!now?.outcome || before?.key !== now.key || before.outcome !== null) return;
-  playV1(RESULT_URLS_V1[now.outcome]);
+export function playResultSoundV1(outcome: OutcomeV1) {
+  playV1(RESULT_URLS_V1[outcome]);
 }

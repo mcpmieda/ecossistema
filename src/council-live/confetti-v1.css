@@ -1,0 +1,48 @@
+/* Confetti from the card the Conselho has just approved (ConfettiV1): each bit thrown up and out,
+   slowing as it rises, then falling faster and faster as it turns, and gone at the end. Only
+   transform and opacity move; nothing for whoever asks for less motion. */
+.confetti {
+  position: absolute;
+  z-index: 6;
+  overflow: visible;
+  pointer-events: none;
+  inset: 0;
+}
+
+.confetti > span {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  opacity: 0;
+  animation: confetti-flies 1600ms var(--delay) both;
+}
+
+@keyframes confetti-flies {
+  0% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    rotate: 0deg;
+    translate: 0 0;
+  }
+
+  35% {
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    translate: calc(var(--x) * 0.55) var(--up);
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    rotate: var(--turn);
+    translate: var(--x) var(--fall);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}

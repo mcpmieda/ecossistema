@@ -25,7 +25,13 @@ import {
 } from './phone-api-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { SCHOOL_CREST_V1, SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
-import { playResultSoundV1, playVoteSoundV1, type DrawnResultV1 } from './phone-sound-v1';
+import {
+  playResultSoundV1,
+  playVoteSoundV1,
+  resultArrivedV1,
+  type DrawnResultV1,
+} from './phone-sound-v1';
+import { ConfettiV1 } from '../confetti-v1';
 import {
   ChoicesV1,
   EndedV1,
@@ -282,14 +288,19 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
 
-  // The card on screen turning green or red (the coordinator showed the result): its sound.
+  // The card on screen turning green or red (the coordinator showed the result): its sound, and
+  // confetti when it is green.
   const drawnResult = useRef<DrawnResultV1>(null);
+  const [confetti, setConfetti] = useState(0);
   const cardKey = view.kind === 'seat' && view.seat.card ? keyOfV1(view.seat.card) : null;
   const outcomeNow = view.kind === 'seat' ? outcomeOf(view.seat.result, view.seat.tiebreak) : null;
   useEffect(() => {
     const now = cardKey === null ? null : { key: cardKey, outcome: outcomeNow };
-    playResultSoundV1(drawnResult.current, now);
+    const arrived = resultArrivedV1(drawnResult.current, now);
     drawnResult.current = now;
+    if (!arrived) return;
+    playResultSoundV1(arrived);
+    if (arrived === 'approved') setConfetti((n) => n + 1);
   }, [cardKey, outcomeNow]);
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
@@ -436,6 +447,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
               />
             ) : null}
             <StudentV1 key={keyOfV1(card)} deck={deckOfV1(view.seat)} />
+            {confetti ? <ConfettiV1 key={confetti} /> : null}
           </div>
           <BallotV1
             key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}`}

@@ -16,6 +16,7 @@ import {
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
+import { ConfettiV1 } from '../../../council-live/confetti-v1';
 import { CARD_PILE_SETTLE_MS_V1, cardPileStillV1, pileBehindV1 } from '../shared/card-pile-v1';
 import { readStudentDetailV1 } from './live/council-live-client-v1';
 import {
@@ -610,10 +611,10 @@ function StudentCardV3({
  * decided. */
 function useOutcomeChangeV3(outcome: string | undefined) {
   const [shown, setShown] = useState(outcome);
-  const [change, setChange] = useState<{ to: string; from: string | undefined }>();
+  const [change, setChange] = useState<{ to: string; from: string | undefined; n: number }>();
   if (shown !== outcome) {
     setShown(outcome);
-    setChange({ to: outcome ?? 'none', from: shown });
+    setChange({ to: outcome ?? 'none', from: shown, n: (change?.n ?? 0) + 1 });
   }
   return change;
 }
@@ -672,6 +673,8 @@ function TopCardV3({
       >
         <StudentCardV3 student={shown} year={year} classId={classId} className={className} />
       </article>
+      {/* Approved before everyone's eyes: confetti from the card. */}
+      {change?.to === 'approved' && !leave ? <ConfettiV1 key={change.n} /> : null}
     </div>
   );
 }
