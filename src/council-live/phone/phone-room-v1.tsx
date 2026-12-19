@@ -712,7 +712,7 @@ function BallsV1({ x, y, s }: Readonly<{ x: number; y: number; s: number }>) {
  * through big windows the yard outside. */
 function RoomSidesV1({ uid }: { readonly uid: string }) {
   return (
-    <>
+    <g className="ph-sides">
       <defs>
         <linearGradient id={`ph-sky-${uid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#9fd4fb" />
@@ -795,7 +795,7 @@ function RoomSidesV1({ uid }: { readonly uid: string }) {
       <FloorPlantV1 x={-1150} y={430} s={1.8} />
       <ReadingV1 x={1100} y={320} s={1.25} />
       <ReadingV1 x={-940} y={300} s={1.2} />
-    </>
+    </g>
   );
 }
 

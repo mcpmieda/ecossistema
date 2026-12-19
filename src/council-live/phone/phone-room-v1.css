@@ -606,6 +606,13 @@
 }
 
 /* The room going on at its sides (RoomSidesV1), only in sight on a screen wider than the picture. */
+/* A phone upright shows only the picture: the sides are not drawn at all there, nor do they move. */
+@media (max-width: 40rem) {
+  .ph-sides {
+    display: none;
+  }
+}
+
 .ph-side__pennant-string {
   fill: none;
   stroke: rgb(20 23 53 / 0.3);
