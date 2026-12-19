@@ -8,7 +8,6 @@ import {
   type RefObject,
 } from 'react';
 import { Button, Drawer } from '@heroui/react';
-import { RotateCcw } from 'lucide-react';
 import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
 import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
@@ -305,9 +304,7 @@ function ComponentYearV2({
                 />
               ) : null}
               <div className="performance-timeline__head mb-4 gap-4">
-                <span className="performance-timeline__node" aria-hidden="true">
-                  {term.term}º
-                </span>
+                <span className="performance-timeline__node" aria-hidden="true" />
                 <h3 className="text-lg font-semibold">{term.term}º trimestre</h3>
                 {waiting ? null : (
                   <div className="flex items-center gap-3">
@@ -335,9 +332,7 @@ function ComponentYearV2({
             }}
           >
             <div className="performance-timeline__head mb-4">
-              <span className="performance-timeline__node" aria-hidden="true">
-                <RotateCcw size={14} strokeWidth={2.4} />
-              </span>
+              <span className="performance-timeline__node" aria-hidden="true" />
               <h3 className="text-lg font-semibold">Recuperação</h3>
             </div>
             <YearTableV2
