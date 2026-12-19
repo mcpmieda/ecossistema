@@ -1264,8 +1264,8 @@ export function RelationalCouncilPageV3() {
               focusEye={focusEye}
             />
           ) : null}
-          <div className="council-main" data-failed={state.failure ? '' : undefined}>
-            {room ? <RoomStateV1 room={room} live={live} /> : null}
+          <div className="council-main">
+            <RoomStateV1 room={room} live={live} />
             {state.failure ? (
               <Button
                 variant="secondary"

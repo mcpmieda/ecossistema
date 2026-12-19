@@ -53,7 +53,7 @@
 
 /* With a failure, "Tentar novamente" stands where the state goes: the state takes a line of its
    own over it, never over the way back. */
-.council-main[data-failed] > .council-meeting__state {
+.council-main:has(> .button) > .council-meeting__state {
   position: static;
   justify-self: start;
 }

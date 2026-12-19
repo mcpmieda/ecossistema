@@ -444,7 +444,8 @@ function ConfirmV1({
 export function RoomStateV1({
   room,
   live,
-}: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
+}: Readonly<{ room: CouncilLiveRoomV1 | null; live: CouncilLiveV1 }>) {
+  if (!room) return null;
   if (!live.connected)
     return (
       <Chip color="warning" variant="soft" className="council-meeting__state">
