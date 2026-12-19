@@ -1043,6 +1043,64 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'not-authorized',
     });
   });
+  it('the unchanged classes of a run move freshness in one message, without resolving a student', async () => {
+    const input = collection();
+    await service.execute(input, actor);
+    const contentHash = await frequencyContentHashV2(input);
+    const same = (fields: Record<string, unknown> = {}) => ({
+      operation: 'classes-unchanged',
+      academicYear: 2026,
+      requestId: id(),
+      fencingToken: token,
+      observedAt: '2026-01-11T12:00:00Z',
+      classes: [{ classId: 101, contentHash }],
+      ...fields,
+    });
+    const confirmed = async (fields: Record<string, unknown> = {}) =>
+      ((await service.execute(same(fields), actor)) as { classes: { classId: number }[] }).classes;
+    const counts = async () => database.transaction((tx) => frequencyYearCountsV2(tx, 2026));
+    const before = await counts();
+    expect(await service.execute(same(), actor)).toMatchObject({
+      operation: 'classes-unchanged',
+      classes: [{ classId: 101, resolvedRecords: 1, conflicts: 0 }],
+    });
+    const after = await counts();
+    for (const name of ['batch_v2', 'source_row_v2', 'coverage_v2', 'source_mark_v2', 'origin_v2'])
+      expect(after[name]).toBe(before[name]);
+    // What the reserve computer and the ADM read: the class was seen again; its revision stays.
+    const seen = await status();
+    expect(seen.collections[0]?.observedAt).toBe('2026-01-11T12:00:00.000Z');
+    expect(seen.classes.find((c) => c.classId === 101)?.revision).toBe(1);
+    expect(
+      (
+        await pg.query(
+          'SELECT last_collection_at IS NOT NULL AS collected FROM attendance.device_status_v2',
+        )
+      ).rows,
+    ).toEqual([{ collected: true }]);
+    // Left out, for the Coletor to send the usual way: another content, a class it does not hold,
+    // a reading older than the last one, a student still not recognized, a class no longer linked.
+    const later = { observedAt: '2026-01-12T12:00:00Z' };
+    expect(
+      await confirmed({ ...later, classes: [{ classId: 101, contentHash: 'A'.repeat(43) }] }),
+    ).toEqual([]);
+    expect(await confirmed({ ...later, classes: [{ classId: 999, contentHash }] })).toEqual([]);
+    expect(await confirmed({ observedAt: '2026-01-11T11:00:00Z' })).toEqual([]);
+    await pg.exec('UPDATE attendance.batch_v2 SET unresolved_records=1');
+    expect(await confirmed(later)).toEqual([]);
+    await pg.exec('UPDATE attendance.batch_v2 SET unresolved_records=0');
+    await pg.exec('UPDATE gradebook.student_report_class_v1 SET review_required=true');
+    expect(await confirmed(later)).toEqual([]);
+    await pg.exec('UPDATE gradebook.student_report_class_v1 SET review_required=false');
+    expect(await confirmed(later)).toHaveLength(1);
+    // The guards of a collection stay: the live concession of this computer, never an administrator.
+    await expect(
+      service.execute(same({ ...later, fencingToken: token + 1 }), actor),
+    ).rejects.toMatchObject({ code: 'lease-fenced' });
+    await expect(service.execute(same(later), admin)).rejects.toMatchObject({
+      code: 'not-authorized',
+    });
+  });
   it('the weekly grid keeps one version per change and only freshness otherwise', async () => {
     const grid = (
       lessons: { weekday: number; slot: number; subject: string }[],

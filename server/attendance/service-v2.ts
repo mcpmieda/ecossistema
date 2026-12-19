@@ -15,6 +15,7 @@ import {
   type FrequencyCollectionV2,
   type FrequencyDayV2,
   type FrequencyScheduleCollectionV2,
+  type FrequencyClassesUnchangedV2,
   type FrequencyIncidentCollectionV2,
   type FrequencyReportScheduleV2,
   type FrequencyStudentReportV2,
@@ -96,6 +97,7 @@ export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
   'lease',
   'collect',
   'collect-unchanged',
+  'classes-unchanged',
   'schedule-collect',
   'incident-collect',
   'student-report-collect',
@@ -107,6 +109,7 @@ export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
 const COLLECTING = new Set([
   'collect',
   'collect-unchanged',
+  'classes-unchanged',
   'schedule-collect',
   'incident-collect',
   'student-report-collect',
@@ -1570,6 +1573,49 @@ async function collectUnchanged(
   return repeatCollection(tx, collection, actor, classState, evidenceHash);
 }
 /**
+ * The classes whose diary is the same as their latest batch, in one message per run (owner
+ * decision 19/12/2026): only freshness moves, as in repeatCollection, and no student is resolved
+ * again. A class is left out of the answer, for the Coletor to send by `collect-unchanged` or
+ * `collect`, when its content differs, when it is no longer linked in the Centro, when a student of
+ * its latest batch is still not recognized (a link made in the Centro has to reach it) or when it
+ * was observed after this reading.
+ */
+async function classesUnchanged(
+  tx: Tx,
+  input: FrequencyClassesUnchangedV2,
+  actor: FrequencyActorV2,
+): Promise<Row> {
+  await liveLease(tx, input, actor);
+  await rejectFutureObservation(tx, input.observedAt);
+  const confirmed = (
+    await tx.executeNative<Row>(
+      `UPDATE attendance.class_state_v2 s SET last_observed_at=$3::timestamptz,last_received_at=clock_timestamp()
+      FROM jsonb_to_recordset($2::text::jsonb) AS x("classId" integer,"contentHash" text),attendance.batch_v2 b
+      WHERE s.academic_year=$1 AND s.class_id=x."classId" AND b.id=s.last_batch_id AND b.academic_year=s.academic_year
+        AND b.content_hash=x."contentHash" AND b.unresolved_records=0 AND s.last_observed_at<=$3::timestamptz
+        AND EXISTS(SELECT 1 FROM gradebook.student_report_class_v1 c WHERE c.academic_year=s.academic_year
+          AND c.gradebook_class_id=s.class_id AND NOT c.review_required)
+      RETURNING s.class_id,s.last_received_at::text,b.resolved_records,b.conflicts`,
+      [input.academicYear, JSON.stringify(input.classes), input.observedAt],
+    )
+  ).rows;
+  if (confirmed.length)
+    await tx.executeNative(
+      `UPDATE attendance.device_status_v2 SET last_collection_at=clock_timestamp(),last_seen_at=clock_timestamp() WHERE academic_year=$1 AND device_id=$2::uuid`,
+      [input.academicYear, device(actor)],
+    );
+  return {
+    classes: confirmed
+      .map((row) => ({
+        classId: Number(row.class_id),
+        receivedAt: iso(row.last_received_at),
+        resolvedRecords: Number(row.resolved_records),
+        conflicts: Number(row.conflicts),
+      }))
+      .sort((a, b) => a.classId - b.classId),
+  };
+}
+/**
  * The school's weekly grid: one capture of the Smecel "Grade de horários" with every linked class.
  * A class whose grid changed gets a new version (the history stays); an unchanged one only moves
  * its freshness. A class not linked in the Centro, or a
@@ -2059,6 +2105,8 @@ function mutate(context: Context, input: Mutation): Promise<Row> {
       return collect(context.tx, input, context.actor);
     case 'collect-unchanged':
       return collectUnchanged(context.tx, input, context.actor);
+    case 'classes-unchanged':
+      return classesUnchanged(context.tx, input, context.actor);
     case 'schedule-collect':
       return collectSchedule(context.tx, input, context.actor);
     case 'incident-collect':

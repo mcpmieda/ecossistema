@@ -378,6 +378,24 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
       contentHash: payloadHash,
     })
     .strict(),
+  /**
+   * Every class whose diary is the same as the content the collector last sent whole, in one
+   * message per run (owner decision 19/12/2026): each class with its frequencyContentHashV2 and no
+   * student. The server answers with the classes it confirmed; any other goes by
+   * `collect-unchanged` or `collect`.
+   */
+  z
+    .object({
+      operation: z.literal('classes-unchanged'),
+      ...fenced,
+      observedAt,
+      classes: z
+        .array(z.object({ classId, contentHash: payloadHash }).strict())
+        .min(1)
+        .max(64)
+        .refine((v) => new Set(v.map((c) => c.classId)).size === v.length),
+    })
+    .strict(),
   /** The school's weekly grid (Smecel "Grade de horários"), every linked class in one capture. */
   z
     .object({
@@ -487,6 +505,10 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
 export type FrequencyRequestV2 = z.infer<typeof frequencyRequestV2>;
 export type FrequencyCollectionV2 = Extract<FrequencyRequestV2, { operation: 'collect' }>;
 export type FrequencyUnchangedV2 = Extract<FrequencyRequestV2, { operation: 'collect-unchanged' }>;
+export type FrequencyClassesUnchangedV2 = Extract<
+  FrequencyRequestV2,
+  { operation: 'classes-unchanged' }
+>;
 export type FrequencyScheduleCollectionV2 = Extract<
   FrequencyRequestV2,
   { operation: 'schedule-collect' }
