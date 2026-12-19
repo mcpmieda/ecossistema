@@ -605,6 +605,132 @@
   }
 }
 
+/* The room going on at its sides (RoomSidesV1), only in sight on a screen wider than the picture. */
+.ph-side__pennant-string {
+  fill: none;
+  stroke: rgb(20 23 53 / 0.3);
+  stroke-width: 1;
+}
+.ph-side__window-bar {
+  stroke-width: 3;
+}
+.ph-side__sill {
+  fill: #e2e8f0;
+}
+.ph-side__sun-glow {
+  fill: #fef08a;
+  opacity: 0.5;
+}
+.ph-side__cloud {
+  animation: ph-side-drift 40s steps(80) infinite alternate;
+}
+.ph-side__cloud--late {
+  animation-delay: -20s;
+}
+.ph-side__hill {
+  fill: #b9e0a5;
+}
+.ph-side__trunk {
+  fill: #8b5a2b;
+  stroke: #8b5a2b;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ph-side__crown {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ph-side-sway 4.5s steps(9) infinite alternate;
+}
+.ph-side__shelf-back {
+  fill: #7a4f29;
+}
+.ph-side__cork {
+  fill: #d6a76c;
+}
+.ph-side__lines {
+  stroke: rgb(71 85 105 / 0.45);
+  stroke-width: 0.8;
+}
+.ph-side__seam {
+  fill: none;
+  stroke: rgb(30 41 59 / 0.25);
+  stroke-width: 1;
+}
+.ph-side__stand {
+  fill: none;
+  stroke: #64748b;
+  stroke-width: 1.6;
+}
+.ph-side__glass {
+  fill: #dbeafe;
+  stroke: rgb(30 41 59 / 0.25);
+}
+.ph-side__plate {
+  fill: #fff;
+  stroke: #cbd5e1;
+  stroke-width: 0.6;
+}
+.ph-side__plate-text {
+  stroke: #1b1f5e;
+  stroke-width: 1.4;
+}
+.ph-side__strap {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 1.4;
+}
+.ph-side__locker {
+  fill: #7ea6d8;
+}
+.ph-side__locker--alt {
+  fill: #6b93c9;
+}
+.ph-side__vent {
+  stroke: rgb(30 41 59 / 0.35);
+  stroke-width: 1.2;
+}
+.ph-side__handle {
+  fill: #e2e8f0;
+}
+.ph-side__shade {
+  fill: rgb(60 40 20 / 0.14);
+}
+.ph-side__rug {
+  fill: rgb(59 130 246 / 0.16);
+}
+.ph-side__rug-line {
+  fill: none;
+  stroke: #60a5fa;
+  stroke-dasharray: 5 5;
+  stroke-opacity: 0.5;
+  stroke-width: 1.4;
+}
+.ph-side__easel {
+  fill: none;
+  stroke: #8f5f33;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ph-side__basket {
+  fill: #b07a45;
+}
+@keyframes ph-side-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 30px 0;
+  }
+}
+@keyframes ph-side-sway {
+  from {
+    rotate: -1.5deg;
+  }
+  to {
+    rotate: 1.5deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ph-room * {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */

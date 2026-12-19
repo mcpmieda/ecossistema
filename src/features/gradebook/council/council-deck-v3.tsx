@@ -16,7 +16,7 @@ import {
   type RelationalCouncilStudentV3,
 } from '../../../../shared/gradebook-contracts/council/relational-council-v3';
 import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
-import { CARD_PILE_SETTLE_MS_V1, cardPileStillV1 } from '../shared/card-pile-v1';
+import { CARD_PILE_SETTLE_MS_V1, cardPileStillV1, pileBehindV1 } from '../shared/card-pile-v1';
 import { readStudentDetailV1 } from './live/council-live-client-v1';
 import {
   FAILED_RESULTS_V3,
@@ -620,7 +620,7 @@ function useOutcomeChangeV3(outcome: string | undefined) {
 
 /** How a card comes to the top or leaves it: the way the queue goes. */
 type StepV3 = 'next' | 'previous';
-type CardStyleV3 = CSSProperties & { '--i'?: number; '--n'?: number };
+type CardStyleV3 = CSSProperties & { '--i'?: number; '--n'?: number; '--d'?: number };
 
 /** The card of the student under discussion, in the colour of what the Conselho decided (or of
  * what the room has just shown). The card leaving the top keeps its place among the pile's
@@ -708,8 +708,10 @@ type LeavingCardV3 = {
 };
 type MotionV3 = 'enter' | 'leave' | undefined;
 
-/** A class's pile: the card on top and, behind it, fanned out, the student before it at the left
- * and the one after it at the right, white or in the colour of what was decided. */
+/** A class's pile: the card on top and, behind it, fanned out, up to four of the class's students
+ * (`pileBehindV1`): the ones before it at the left and the ones after it at the right, the nearest
+ * closest, pale yellow or in the colour of what was decided. A step moves the cards that stay to
+ * their new place; only the ones that come in show in. */
 function PileV3({
   data,
   motion,
@@ -726,14 +728,20 @@ function PileV3({
   cards?: readonly LeavingCardV3[];
   onLanded?: (studentId: number) => void;
 }>) {
+  const pile = pileBehindV1(data.queue, data.position);
+  const behind = [
+    ...pile.before.map((student, at) => ({ side: 'before' as const, depth: at + 1, student })),
+    ...pile.after.map((student, at) => ({ side: 'after' as const, depth: at + 1, student })),
+  ]
+    .sort((one, other) => one.depth - other.depth)
+    .map((card) => ({ ...card, key: `${card.side}${card.student.id}` }));
+  // The cards behind of the drawing before this one: a step shows in only the ones not among them.
+  const keys = behind.map((card) => card.key).join();
+  const [drawn, setDrawn] = useState({ keys, before: '' });
+  if (drawn.keys !== keys) setDrawn({ keys, before: drawn.keys });
+  const seen = new Set((drawn.keys === keys ? drawn.before : drawn.keys).split(','));
   const top = data.queue[data.position];
   if (!top) return null;
-  const behind = (
-    [
-      ['before', data.queue[data.position - 1]],
-      ['after', data.queue[data.position + 1]],
-    ] as const
-  ).flatMap(([side, student]) => (student ? [{ side, student }] : []));
   const leaving = motion === 'leave';
   return (
     <div
@@ -743,15 +751,15 @@ function PileV3({
       inert={leaving || held || undefined}
       style={{ '--n': behind.length } as CardStyleV3}
     >
-      {behind.map(({ side, student }, index) => (
-        // A new student behind is a new card: it comes in with the step.
+      {behind.map(({ side, depth, student, key }, index) => (
         <div
-          key={`${side}${student.id}`}
+          key={key}
           className="council-deck__behind"
           data-side={side}
           data-step={step ?? undefined}
+          data-new={(step && !seen.has(key)) || undefined}
           data-outcome={pileOutcomeV3(data, student)}
-          style={{ '--i': index + 1 } as CardStyleV3}
+          style={{ '--i': index + 1, '--d': depth } as CardStyleV3}
           aria-hidden="true"
         />
       ))}

@@ -352,10 +352,13 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   await waitFor(() => expect(outcome()).toBe('approved'));
 
   // Student 2: even votes. The teacher waits for the director's tie-break, without buttons.
-  const dois = cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS');
+  const dois = {
+    ...cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
+    pile: { before: ['approved' as const], after: [] },
+  };
   await command({ operation: 'show', card: dois, votable: true, counted: NONE });
   expect(await screen.findByText('ALUNA SINTETICA DOIS')).toBeTruthy();
-  // The one decided before stands behind at the left in its colour, as on the Centro.
+  // The one decided before stands behind at the left in its colour, as the Centro's pile sends it.
   expect(
     document
       .querySelector(

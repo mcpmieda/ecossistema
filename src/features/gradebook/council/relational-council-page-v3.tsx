@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type SVGProps } from 'reac
 import { UNSAFE_PortalProvider as PortalProviderV3 } from 'react-aria/PortalProvider';
 import { Alert, Button, Modal, Skeleton } from '@heroui/react';
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
   Circle,
@@ -14,6 +15,7 @@ import {
   RefreshCw,
   Scale,
   Users,
+  Vote,
   X,
 } from 'lucide-react';
 import type {
@@ -210,8 +212,8 @@ function QueueStudentV3({
 /** The reasons the Conselho records in place of votes: absence for a student it deliberates on,
  * and, for a recovery the sheet left blank, missed (N/C). */
 const REASONS_V3 = [
-  ['absence', 'Reprovado por falta', 3],
-  ['no-show', 'Reprovado por não comparecimento', 4],
+  ['absence', 'Reprovar por falta', 3],
+  ['no-show', 'Reprovar por não comparecimento', 4],
 ] as const;
 /** The decisions a reason makes, not votes. */
 const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
@@ -737,9 +739,9 @@ const EMPTY_ROOM_PEOPLE_V3: CouncilLiveSeatV1['people'] = [
   0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 18, 19, 21,
 ].map((chair, look) => ({ name: '', role: 'teacher', look, chair, me: false }));
 
-/** Starting the vote and, at its end, the eye that shows the classes: a banner of the room drawn,
- * hung by two strings from the lamps' cords high on the wall, over the clock. `focusEye`: the eye
- * just moved here, and the focus with it. */
+/** Starting the vote and, beside it, the eye that shows the classes: two signs of the room drawn,
+ * hung from the ceiling over the clock. `focusEye`: the eye just moved here, and the focus with
+ * it. */
 function RoomStartV3({
   live,
   year,
@@ -753,39 +755,46 @@ function RoomStartV3({
 }>) {
   return (
     <div className="council-room-start">
-      {/* In the drawing's units, from the left cord (x 64) to the right one (x 296), from 80 over
-          the drawing's top. */}
-      <svg viewBox="0 0 232 48" className="council-room-start__banner" aria-hidden="true">
-        <path d="M0 6 L34 12 M232 6 L198 12" className="council-room-start__string" />
-        <path d="M36 15 H20 L27 29 L20 43 H36 Z M196 15 H212 L205 29 L212 43 H196 Z" />
-        <rect x="32" y="10" width="168" height="28" rx="2" className="council-room-start__cloth" />
-        <path d="M170 14 V34" className="council-room-start__stitch" />
-      </svg>
       <button
         type="button"
-        className="council-room-start__vote"
+        className="council-sign council-sign--marquee council-room-start__vote"
         disabled={live.busy}
         onClick={() => beginVoteV1(live, year, onShow)}
       >
-        Iniciar votação
+        <span className="council-sign__lights" aria-hidden="true" />
+        <Vote aria-hidden="true" />
+        Abrir votação
       </button>
       <button
         type="button"
-        className="council-room-start__eye"
+        className="council-sign council-sign--cream council-room-start__eye"
         // The column of the classes, with the focus in it, has just gone: the focus comes here.
         autoFocus={focusEye} // NOSONAR
-        aria-label="Consultar os alunos do Conselho"
         onClick={() => onShow(true, true)}
       >
         <Eye aria-hidden="true" />
+        Ver alunos
       </button>
+    </div>
+  );
+}
+
+/** The classes beside the room and none chosen: what to do next, on a board hung where the signs
+ * were (a board, not a button), its arrow pointing to the classes. */
+function ChooseClassV3() {
+  return (
+    <div className="council-room-start">
+      <p className="council-chalkboard">
+        Escolha uma turma para abrir a pauta
+        <ArrowRight aria-hidden="true" />
+      </p>
     </div>
   );
 }
 
 /** No class on screen: the room drawn down to the foot of the page, with who is in the vote's room
  * (`room`; the teachers with no names while there is none), and in it the way to start the vote
- * (`start`, while the classes are hidden) or, under it, what to do next. `year`: the Conselho's,
+ * (`start`, while the classes are hidden) or what to do next. `year`: the Conselho's,
  * shown while no room says its own. */
 function CouncilEmptyV3({
   hasClasses,
@@ -798,11 +807,6 @@ function CouncilEmptyV3({
   year: number | null;
   start: ReactNode;
 }>) {
-  let foot: ReactNode = start ? null : (
-    <strong className="text-lg">Escolha uma turma para abrir a pauta</strong>
-  );
-  if (!hasClasses)
-    foot = <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>;
   return (
     <div className="council-empty">
       <RoomSceneV1
@@ -810,9 +814,11 @@ function CouncilEmptyV3({
         year={room?.year ?? year}
         className="council-empty__room"
       >
-        {hasClasses ? start : null}
+        {hasClasses ? (start ?? <ChooseClassV3 />) : null}
       </RoomSceneV1>
-      {foot}
+      {hasClasses ? null : (
+        <strong className="text-lg">Nenhuma turma com alunos para o Conselho</strong>
+      )}
     </div>
   );
 }

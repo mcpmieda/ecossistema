@@ -538,9 +538,11 @@ async function press(target: HTMLElement | null | undefined) {
   await act(async () => target!.click());
   await settle();
 }
-/** The eye beside "Iniciar votação": it shows the classes (and hides them from the column). */
+/** "Ver alunos" beside "Abrir votação": it shows the classes (and hides them from the column). */
 const eye = () =>
-  host.querySelector<HTMLButtonElement>('button[aria-label="Consultar os alunos do Conselho"]');
+  [...host.querySelectorAll<HTMLButtonElement>('.council-room-start button')].find((item) =>
+    item.textContent?.includes('Ver alunos'),
+  ) ?? null;
 /** The classes are hidden until the eye shows them (or the vote starts). */
 async function showClasses() {
   await waitFor(() => classButtons().length > 0 || eye() !== null);
@@ -781,7 +783,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
 
   it('offers to start the vote on the phones, and no button to open or close a meeting', async () => {
     await openJourney();
-    expect(meeting()?.textContent).toContain('Iniciar votação');
+    expect(meeting()?.textContent).toContain('Abrir votação');
     for (const gone of ['Abrir reunião', 'Fechar reunião', 'Reabrir reunião'])
       expect(button(gone)).toBeUndefined();
     // Nothing recorded: the clearings are there, turned off.
@@ -1075,7 +1077,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     // class, stays.
     expect(classButtons().map(labelOf)).toEqual(['6A']);
     expect(tally('6A')).toBeNull();
-    expect(button('Iniciar votação')).toBeDefined();
+    expect(button('Abrir votação')).toBeDefined();
     expect(button('Zerar turma')?.disabled).toBe(true);
     expect(kpis()).toEqual(['1aluno', '0elegíveis', '0a deliberar', '0decididos']);
     expect(board()).toEqual([
@@ -1310,7 +1312,7 @@ describe('relational Council V3 client and HeroUI journey', () => {
     await act(async () => reading.resolve());
     // Read, the vote is offered in the room, with the eye beside it; the column stays hidden.
     await waitFor(() => start() !== null);
-    expect(start()?.textContent).toContain('Iniciar votação');
+    expect(start()?.textContent).toContain('Abrir votação');
     expect(eye()).not.toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
   }, 15_000);
@@ -1430,7 +1432,7 @@ describe('relational Council V3 votes', () => {
     await openJourney();
     await waitFor(() => more()?.disabled === false);
     // The student on top is deliberated on: the two counts, and absence among the reasons.
-    expect(reasons()).toEqual(['Reprovado por falta']);
+    expect(reasons()).toEqual(['Reprovar por falta']);
     expect(button('Limpar votação')).toBeUndefined();
     // Two taps in a row are two votes of the Centro, sent to the room; nothing is written to the
     // Conselho.
@@ -1491,6 +1493,6 @@ describe('relational Council V3 votes', () => {
     // calculated, never recorded.
     await press(queueCard(recoveryPending.name));
     await waitFor(() => reasons().length === 2);
-    expect(reasons()).toEqual(['Reprovado por falta', 'Reprovado por não comparecimento']);
+    expect(reasons()).toEqual(['Reprovar por falta', 'Reprovar por não comparecimento']);
   }, 15_000);
 });

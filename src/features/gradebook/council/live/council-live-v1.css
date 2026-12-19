@@ -71,7 +71,7 @@
   }
 }
 
-/* "Iniciar votação" and the eye at its right, square, on the edges of the buttons under them. */
+/* "Abrir votação" and the eye at its right, square, on the edges of the buttons under them. */
 .council-start {
   display: flex;
   gap: 0.25rem;
@@ -841,14 +841,34 @@
   box-shadow: 0 24px 50px -24px color-mix(in oklab, var(--foreground) 45%, transparent);
 }
 
-/* Hung high on the wall; the QR brings its own white margin. */
+/* In the middle of the screen's height, whatever the screen; the QR brings its own white margin. */
 .council-live-full__join.card {
   display: grid;
   grid-column: 1;
-  align-self: start;
   justify-items: center;
   gap: 0;
   padding: 0.9rem 0.4rem;
+}
+
+/* The QR's running line: a fifth of the border going round, in the blue of the tables' reading;
+   for whoever asks for less motion, the whole border lit and still. */
+.council-live-full__trace rect {
+  stroke-dasharray: 20 80;
+  stroke-width: 2.5px;
+  animation: council-live-trace 3.2s linear infinite;
+}
+
+@keyframes council-live-trace {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .council-live-full__trace rect {
+    animation: none;
+    stroke-dasharray: none;
+  }
 }
 
 .council-live-full__title {
@@ -979,14 +999,49 @@
   backdrop-filter: blur(14px);
 }
 
-.council-live-full__actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+/* The buttons, as the Conselho's signs (.council-sign) hung at the top of the room and over its
+   middle: the first on its own line, the others under it on its edges. In the drawing's unit (its
+   width over 360, or the screen's height over 530), so they grow with it and fit in the wall over
+   the whiteboard; the wall clock goes over the door. */
+.council-live-full > .council-live-full__signs {
+  grid-column: 2;
+  align-self: start;
+  container-type: inline-size;
+  pointer-events: none;
 }
 
-.council-live-full__actions > .button {
-  width: 100%;
+.council-live-signs {
+  --unit: min(100cqw / 360, 100dvh / 530);
+
+  display: grid;
+  width: calc(340 * var(--unit));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(6 * var(--unit));
+  margin-inline: auto;
+  pointer-events: auto;
+  transform-origin: 50% 0;
+}
+
+.council-live-signs > .council-sign {
+  height: calc(36 * var(--unit));
+  font-size: calc(13.5 * var(--unit));
+}
+
+/* The first over the others' strings; one alone on the second line as wide as the first. */
+.council-live-signs > .council-sign:first-child {
+  z-index: 1;
+  height: calc(46 * var(--unit));
+  grid-column: 1 / -1;
+  font-size: calc(18 * var(--unit));
+}
+
+.council-live-signs > .council-sign:nth-child(2):last-child {
+  grid-column: 1 / -1;
+}
+
+/* Under the signs, the clock goes from over the whiteboard (180, -62) to over the door (36, 40). */
+.council-live-full__room .ph-room__wall-clock {
+  translate: -144px 102px;
 }
 
 /* A narrow screen keeps the QR, the people and the buttons, without the drawing. */
@@ -1004,6 +1059,30 @@
   .council-live-full > .council-live-full__aside {
     margin-left: 0;
   }
+
+  /* Without the room, the signs stand under the people, not hung. */
+  .council-live-full {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .council-live-full > .council-live-full__join {
+    grid-row: 1 / -1;
+  }
+
+  .council-live-full > .council-live-full__signs {
+    grid-column: 3;
+    grid-row: 2;
+    margin: 0 var(--council-live-edge) var(--council-live-edge) 0;
+  }
+
+  .council-live-full .council-live-signs {
+    animation: none;
+  }
+
+  .council-live-signs > .council-sign::before,
+  .council-live-signs > .council-sign::after {
+    display: none;
+  }
 }
 
 /* A phone: the QR, then the people and the buttons, one under the other; the cover scrolls. */
@@ -1014,7 +1093,16 @@
 
     overflow: hidden auto;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
+  }
+
+  .council-live-full > .council-live-full__join {
+    grid-row: 1;
+  }
+
+  .council-live-full > .council-live-full__signs {
+    grid-row: 3;
+    margin-left: var(--council-live-edge);
   }
 
   .council-live-full > :not(.council-live-full__room) {

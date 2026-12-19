@@ -521,7 +521,12 @@ it('keeps the trimesters an older seat brings, after a later answer without them
 });
 
 it('ends with what this phone saw decided by class, without a decision undone', async () => {
-  const other = { ...OPEN.card!, studentId: 8, name: 'ALUNO SINTETICO DOIS' };
+  const other = {
+    ...OPEN.card!,
+    studentId: 8,
+    name: 'ALUNO SINTETICO DOIS',
+    pile: { before: ['approved' as const], after: [] },
+  };
   const later = {
     ...OPEN.card!,
     classId: 4,
@@ -535,7 +540,8 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   render(<PhoneAppV1 />);
   expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
   const wake = wakerOf((next) => (seat = next));
-  // Another student decided: the first one stands behind it at the left, in its colour.
+  // Another student decided: the first one stands behind it at the left, in its colour (as the
+  // Centro's pile sends it).
   await wake({ ...OPEN, revision: 2, card: other, voted: 4, result: { approve: 1, reject: 3 } });
   expect(await screen.findByText('ALUNO SINTETICO DOIS')).toBeTruthy();
   await waitFor(() =>
@@ -562,7 +568,7 @@ it('ends with what this phone saw decided by class, without a decision undone', 
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
 });
 
-it('goes up and down the queue as the Centro does, the student before at the left in its colour', async () => {
+it('goes up and down the queue as the Centro does, the cards behind as the Centro sends them', async () => {
   const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
   let seat: CouncilLiveSeatV1 = {
     ...OPEN,
@@ -589,18 +595,21 @@ it('goes up and down the queue as the Centro does, the student before at the lef
   await wake({ ...seat, revision: 3, card: student(1), result: { approve: 3, reject: 1 } });
   expect(await screen.findByText('ALUNO 1')).toBeTruthy();
   expect(document.querySelector(BEFORE)).toBeNull();
-  await wake({ ...OPEN, revision: 4, card: student(5) });
+  await wake({
+    ...OPEN,
+    revision: 4,
+    card: { ...student(5), pile: { before: ['rejected', 'approved'], after: [null] } },
+  });
   expect(await screen.findByText('ALUNO 5')).toBeTruthy();
   expect(steps).toEqual(['next', 'previous', 'next']);
-  // Behind 5 at the left, the one seen before it (2), red; at the right, the next one, white.
-  expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('rejected');
-  expect(
-    document
-      .querySelector(
-        '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="after"]',
-      )
-      ?.hasAttribute('data-outcome'),
-  ).toBe(false);
+  // Behind 5, nearest first: at the left a red one and a green one further; at the right, one
+  // undecided.
+  const fan = [
+    ...document.querySelectorAll<HTMLElement>(
+      '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind',
+    ),
+  ].map((card) => `${card.dataset.side}${card.dataset.depth}:${card.dataset.outcome ?? '-'}`);
+  expect(fan).toEqual(['before1:rejected', 'after1:-', 'before2:approved']);
   Reflect.deleteProperty(document, 'startViewTransition');
 });
 
@@ -617,15 +626,19 @@ it('drops from the pile and the end the decisions the coordinator cleared', asyn
   expect(await screen.findByText('ALUNO 1')).toBeTruthy();
   const wake = wakerOf((next) => (seat = next));
   await wake({ ...seat, revision: 2, card: student(2), result: { approve: 1, reject: 3 } });
-  await wake({ ...OPEN, revision: 3, card: student(5) });
+  await wake({
+    ...OPEN,
+    revision: 3,
+    card: { ...student(5), pile: { before: ['rejected'], after: [] } },
+  });
   await waitFor(() =>
     expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('rejected'),
   );
-  // Zerar turma with another student on screen.
+  // Zerar turma with another student on screen: the Centro sends its pile again, undecided.
   await wake({
     ...OPEN,
     revision: 4,
-    card: student(5),
+    card: { ...student(5), pile: { before: [null], after: [] } },
     cleared: [{ n: 1, classId: 3, studentId: null }],
   });
   await waitFor(() =>

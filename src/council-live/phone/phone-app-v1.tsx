@@ -25,7 +25,7 @@ import {
 } from './phone-api-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { SCHOOL_CREST_V1, SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
-import { playVoteSoundV1 } from './phone-sound-v1';
+import { playResultSoundV1, playVoteSoundV1, type DrawnResultV1 } from './phone-sound-v1';
 import {
   ChoicesV1,
   EndedV1,
@@ -218,21 +218,12 @@ function goesBackV1(
   return at >= 0 && at < keys.indexOf(keyOfV1(from));
 }
 
-/** The seat's card on its pile, as on the Centro: behind it, the student before it at the left
- * (in its colour once decided) and the next one at the right. */
-function deckOfV1(
-  seat: CouncilLiveSeatV1,
-  decided: ReadonlyMap<string, DecidedV1[number]>,
-  seen: SeenV1,
-): DeckV1 {
-  const card = seat.card!;
-  const keys = seen.get(card.classId) ?? [];
-  const previous = keys[keys.indexOf(keyOfV1(card)) - 1];
+/** The seat's card on its pile, as on the Centro. */
+function deckOfV1(seat: CouncilLiveSeatV1): DeckV1 {
   return {
-    card,
+    card: seat.card!,
     outcome: outcomeOf(seat.result, seat.tiebreak),
     result: seat.result,
-    before: previous === undefined ? undefined : (decided.get(previous)?.outcome ?? null),
   };
 }
 
@@ -277,7 +268,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     // Another class: the whole pile leaves to the left while the new one comes from the right.
     const drawn = seatRef.current;
     if (drawn?.card && movesV1()) {
-      setLeaving(deckOfV1(drawn, decided.current, seen.current));
+      setLeaving(deckOfV1(drawn));
       switching.current = setTimeout(() => setLeaving(null), SWITCH_MS_V1);
     }
     update();
@@ -290,6 +281,16 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
     if (view.seat.card) seeV1(seen.current, view.seat.card);
   }
+
+  // The card on screen turning green or red (the coordinator showed the result): its sound.
+  const drawnResult = useRef<DrawnResultV1>(null);
+  const cardKey = view.kind === 'seat' && view.seat.card ? keyOfV1(view.seat.card) : null;
+  const outcomeNow = view.kind === 'seat' ? outcomeOf(view.seat.result, view.seat.tiebreak) : null;
+  useEffect(() => {
+    const now = cardKey === null ? null : { key: cardKey, outcome: outcomeNow };
+    playResultSoundV1(drawnResult.current, now);
+    drawnResult.current = now;
+  }, [cardKey, outcomeNow]);
 
   // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
   // page asks again instead of showing the entry, which would make a second seat. Another room's
@@ -434,10 +435,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
                 onIncidents={noopV1}
               />
             ) : null}
-            <StudentV1
-              key={keyOfV1(card)}
-              deck={deckOfV1(view.seat, decided.current, seen.current)}
-            />
+            <StudentV1 key={keyOfV1(card)} deck={deckOfV1(view.seat)} />
           </div>
           <BallotV1
             key={`${keyOfV1(card)}:${view.seat.ballot}:${view.seat.result !== null}:${view.seat.tiebreak === 'ask'}`}

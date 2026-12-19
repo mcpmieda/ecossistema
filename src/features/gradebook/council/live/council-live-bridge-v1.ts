@@ -12,6 +12,8 @@ import {
   type LiveRecordV1,
 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
+import { pileBehindV1 } from '../../shared/card-pile-v1';
+import { outcomeV3 } from '../council-deck-v3';
 import { readTogetherV1 } from '../../../../shared/live-data/kept-reads-v1';
 
 type VotesV1 = { readonly approve: number; readonly reject: number };
@@ -509,10 +511,18 @@ export function useLiveCouncilBridgeV1({
 
   const classId = workspace?.classGroup.id;
   const year = workspace?.context.year;
+  // The cards behind it on the Centro's pile, for the phones' (sent again when one is decided).
+  const position = student ? queue.findIndex((item) => item.id === student.id) : -1;
+  const behind = position >= 0 ? pileBehindV1(queue, position) : null;
+  const pile = behind && {
+    before: behind.before.map((item) => outcomeV3(item) ?? null),
+    after: behind.after.map((item) => outcomeV3(item) ?? null),
+  };
+  const pileKey = pile ? JSON.stringify(pile) : '';
   // Only a screen that leads sends its student (see `leads` in use-council-live-v1.ts).
   const key =
     running && live.leads && student && classId && year
-      ? `${year}:${classId}:${student.id}:${situation}:${notice}:${votable}:${studentDataV1(student)}`
+      ? `${year}:${classId}:${student.id}:${situation}:${notice}:${votable}:${studentDataV1(student)}:${pileKey}`
       : null;
   useEffect(() => {
     if (!key || !student || !workspace) return;
@@ -554,6 +564,7 @@ export function useLiveCouncilBridgeV1({
           record,
           photo,
           detail,
+          pile: pile ?? undefined,
         }),
         votable,
         counted: { approve: atMostV1(counted.approve), reject: atMostV1(counted.reject) },

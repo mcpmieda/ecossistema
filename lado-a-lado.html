@@ -78,7 +78,7 @@
 
       // The Centro as wide as a notebook's screen and the phone at its own size, each drawn smaller
       // to fit what there is.
-      const NOTEBOOK = 1280;
+      const NOTEBOOK = 1100;
       const PHONE = 780;
       const centro = document.getElementById('centro');
       new ResizeObserver(() => {
@@ -135,7 +135,7 @@
       show(hidden);
       toggle.addEventListener('click', () => show(document.body.dataset.phone !== 'hidden'));
 
-      // The phone follows the room the Centro has open (Iniciar votação): a new room, a new link.
+      // The phone follows the room the Centro has open (Abrir votação): a new room, a new link.
       const waiting = `<p style="font:15px system-ui;color:#555;text-align:center;margin-top:45%">
         Inicie a votação no Centro<br />e o celular entra na sala.</p>`;
       let code = null;

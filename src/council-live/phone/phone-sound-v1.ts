@@ -1,14 +1,25 @@
 /*
- * The sound of a vote on the phone. Fetched and decoded with the page, never at the press: the
- * press only starts what is already in memory, so it sounds at once. A phone that cannot play it
- * (no Web Audio, the file not arrived, the browser refusing) votes in silence.
+ * The phone's sounds: the vote's, at the press of Aprovar or Reprovar, and the result's, as the
+ * card turns green or red when the coordinator shows it. Fetched and decoded with the page, never
+ * when they play: they only start what is already in memory, so they sound at once. A phone that
+ * cannot play them (no Web Audio, a file not arrived, the browser refusing) goes on in silence.
  */
+
+import type { OutcomeV1 } from './phone-views-v1';
 
 /** Played as it is: the file has the loudness (-9.3 LUFS, 18/12/2026), its peaks held by a limiter
  * at -1 dBFS, so nothing distorts. */
-const SOUND_URL_V1 = new URL('./vote-sound.mp3', import.meta.url).href;
+const VOTE_URL_V1 = new URL('./vote-sound.mp3', import.meta.url).href;
+/** The electric piano the responsável chose in "Sons do Conselho" (18/12/2026): an open chord going
+ * up for a student approved, two notes coming down for one rejected. Played as they are: about
+ * -15 LUFS, longer than the vote's sound and so as loud to the ear (the responsável's ear,
+ * 18/12/2026), their peaks held by the same -1 dBFS limit. */
+const RESULT_URLS_V1: Record<OutcomeV1, string> = {
+  approved: new URL('./result-approve.mp3', import.meta.url).href,
+  rejected: new URL('./result-reject.mp3', import.meta.url).href,
+};
 
-let decoded: AudioBuffer | null = null;
+const decoded = new Map<string, AudioBuffer>();
 let output: AudioContext | null = null;
 let preloaded = false;
 
@@ -52,9 +63,9 @@ function soundEvenOnSilentV1() {
   if (session) session.type = 'playback';
 }
 
-/** With the page: the file fetched and decoded (outside any gesture, so in an offline context,
+/** With the page: the files fetched and decoded (outside any gesture, so in an offline context,
  * which the browser never holds back), and the audio waiting for the first touch. */
-export function preloadVoteSoundV1() {
+export function preloadSoundsV1() {
   if (
     preloaded ||
     typeof AudioContext === 'undefined' ||
@@ -64,21 +75,41 @@ export function preloadVoteSoundV1() {
   preloaded = true;
   soundEvenOnSilentV1();
   wakeOnFirstGestureV1();
-  void fetch(SOUND_URL_V1)
-    .then((response) => (response.ok ? response.arrayBuffer() : null))
-    .then((bytes) => (bytes ? new OfflineAudioContext(1, 1, 44_100).decodeAudioData(bytes) : null))
-    .then((buffer) => {
-      decoded = buffer;
-    })
-    .catch(() => undefined);
+  for (const url of [VOTE_URL_V1, ...Object.values(RESULT_URLS_V1)])
+    void fetch(url)
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((bytes) =>
+        bytes ? new OfflineAudioContext(1, 1, 44_100).decodeAudioData(bytes) : null,
+      )
+      .then((buffer) => {
+        if (buffer) decoded.set(url, buffer);
+      })
+      .catch(() => undefined);
 }
 
-/** At the press of Aprovar or Reprovar: the sound already in memory, now. */
-export function playVoteSoundV1() {
-  if (!decoded) return;
+function playV1(url: string) {
+  const buffer = decoded.get(url);
+  if (!buffer) return;
   try {
-    startV1(decoded);
+    startV1(buffer);
   } catch {
-    // No sound for the vote, nothing else.
+    // No sound, nothing else.
   }
+}
+
+/** At the press of Aprovar or Reprovar: the vote's sound, already in memory, now. */
+export function playVoteSoundV1() {
+  playV1(VOTE_URL_V1);
+}
+
+/** The card on screen and its outcome, as last drawn. */
+export type DrawnResultV1 = { readonly key: string; readonly outcome: OutcomeV1 | null } | null;
+
+/** The card turning green or red on screen (the coordinator showed the result): its result's
+ * sound, once. The same student drawn undecided before and decided now; a phone that opens on a
+ * card already decided, or a student decided coming back, stays silent. The audio was woken by this
+ * phone's touches before (entering the room, voting); untouched, the browser keeps it silent. */
+export function playResultSoundV1(before: DrawnResultV1, now: DrawnResultV1) {
+  if (!now?.outcome || before?.key !== now.key || before.outcome !== null) return;
+  playV1(RESULT_URLS_V1[now.outcome]);
 }

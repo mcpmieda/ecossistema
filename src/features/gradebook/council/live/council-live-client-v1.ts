@@ -268,6 +268,8 @@ export function liveCardV1(input: {
   readonly record: LiveRecordV1 | undefined;
   readonly photo: string | null;
   readonly detail?: ReadonlyMap<number, TermDetailsV1>;
+  /** The cards behind it on the pile, as the Centro draws them. */
+  readonly pile?: CouncilLiveCardV1['pile'];
 }): CouncilLiveCardV1 {
   const { student } = input;
   const card: CouncilLiveCardV1 = {
@@ -290,6 +292,7 @@ export function liveCardV1(input: {
     presence: input.record?.presence ?? null,
     attendance: input.record?.attendance ?? null,
     incidents: input.record?.incidents ?? null,
+    pile: input.pile,
   };
   // A card too heavy for the room goes without the assessments (the trimesters stay); still too
   // heavy, without the accounts of the disciplinary records (what and when each was stays).

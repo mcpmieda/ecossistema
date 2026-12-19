@@ -206,7 +206,10 @@ describe('Phone pile', () => {
   it('changes class at once for whoever asks for less motion', async () => {
     reduced = true;
     const { show, fan } = await phone();
-    await show({ card: card(4, 9), result: null, voted: 0 }, 'ALUNO SINTETICO 9');
+    await show(
+      { card: { ...card(4, 9), pile: { before: [], after: [null] } }, result: null, voted: 0 },
+      'ALUNO SINTETICO 9',
+    );
     expect(document.querySelector(leaving)).toBeNull();
     expect(fan(onTop)).toEqual(['after:w']);
   }, 15_000);

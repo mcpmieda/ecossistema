@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Cenário: a vida da tela da coordenação. "Iniciar votação" entra na tela cheia no próprio clique,
+// Cenário: a vida da tela da coordenação. "Abrir votação" entra na tela cheia no próprio clique,
 // a sala de espera, "Iniciar com os presentes", sair da tela cheia sem encerrar, recarregar a página
 // e voltar à mesma sala, o QR, "Encerrar votação" (que sai da tela cheia) — e o botão de sair da
 // tela cheia sempre presente enquanto ela durar.
@@ -265,19 +265,21 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-/** The class chosen and "Iniciar votação" pressed: full screen asked inside the press. */
+/** The class chosen and "Abrir votação" pressed: full screen asked inside the press. */
 async function startVote() {
   await openPage();
   // The classes are hidden under the room until the eye shows them.
   const eye = () =>
-    host.querySelector<HTMLButtonElement>('button[aria-label="Consultar os alunos do Conselho"]');
+    [...host.querySelectorAll<HTMLButtonElement>('.council-room-start button')].find((item) =>
+      item.textContent?.includes('Ver alunos'),
+    ) ?? null;
   await until(() => eye() !== null);
   await press(eye());
   await until(() => host.querySelector('button.class-button') !== null);
   await press(host.querySelector<HTMLButtonElement>('button.class-button'));
-  await until(() => buttonOf('Iniciar votação') !== undefined);
+  await until(() => buttonOf('Abrir votação') !== undefined);
   let askedInPress = 0;
-  await press(buttonOf('Iniciar votação'), () => (askedInPress = fullscreenAsks.length));
+  await press(buttonOf('Abrir votação'), () => (askedInPress = fullscreenAsks.length));
   expect(askedInPress).toBe(1);
   expect(fullscreenAsks[0]?.classList.contains('council-page')).toBe(true);
 }
@@ -338,7 +340,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(() => buttonOf('Encerrar') !== undefined);
     await press(buttonOf('Encerrar'));
     await until(async () => (await serverRoom()) === null);
-    await until(() => buttonOf('Iniciar votação') !== undefined);
+    await until(() => buttonOf('Abrir votação') !== undefined);
     await until(() => fullElement === null);
     expect(exitControl()).toBeUndefined();
     // The vote went on: its summary opens, of the class it went through.
@@ -379,7 +381,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await press(buttonOf('Cancelar'));
     await until(async () => (await serverRoom()) === null);
-    await until(() => buttonOf('Iniciar votação') !== undefined);
+    await until(() => buttonOf('Abrir votação') !== undefined);
     await settle();
     expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
   }, 30_000);
@@ -387,7 +389,7 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
   it('goes back to the start, the classes hidden, when the meeting is cancelled before it starts', async () => {
     await openPage();
     await until(() => host.querySelector('.council-room-start') !== null);
-    await press(buttonOf('Iniciar votação'));
+    await press(buttonOf('Abrir votação'));
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await until(() => buttonOf('Iniciar com os presentes')?.disabled === false);
     await press(buttonOf('Cancelar'));
@@ -397,13 +399,13 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     expect(document.querySelector('[role="dialog"][aria-label="Conselho encerrado"]')).toBeNull();
     expect(host.querySelector('.council-side')).toBeNull();
     expect(host.querySelector('.council-room-start')).not.toBeNull();
-    expect(labelled('Consultar os alunos do Conselho')).toBeDefined();
+    expect(buttonOf('Ver alunos')).toBeDefined();
   }, 30_000);
 
   it('shows the room as it is, with who came in, until a class is chosen', async () => {
     await openPage();
     await until(() => host.querySelector('.council-room-start') !== null);
-    await press(buttonOf('Iniciar votação'));
+    await press(buttonOf('Abrir votação'));
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await liveCall(
       '/api/council-live/join',

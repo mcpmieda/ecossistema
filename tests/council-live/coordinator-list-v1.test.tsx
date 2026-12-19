@@ -113,7 +113,7 @@ it('starts the vote from the panel and shows nothing of a room before', async ()
     <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
   );
   expect(screen.queryByRole('button', { name: 'Zerar turma' })).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Iniciar votação' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir votação' }));
   expect(open).toHaveBeenCalledWith(2026);
 });
 
