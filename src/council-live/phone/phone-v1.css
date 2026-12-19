@@ -714,9 +714,10 @@ b[data-partial]::after {
     box-shadow 150ms;
 }
 
+/* The word and the thumb in white on the green, as on the red. */
 .ph-vote__option[data-choice='approve'] {
   background: var(--success);
-  color: var(--success-foreground);
+  color: #fff;
 }
 
 .ph-vote__option[data-choice='reject'] {
