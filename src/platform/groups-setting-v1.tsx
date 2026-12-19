@@ -76,10 +76,11 @@ function takeDeleteResultV1(): Notice {
   if (!result || !(GROUP_DELETE_RESULTS_V1 as readonly string[]).includes(result)) return null;
   query.delete('grupos');
   const rest = query.toString();
+  const search = rest ? `?${rest}` : '';
   window.history.replaceState(
     window.history.state,
     '',
-    `${window.location.pathname}${window.location.search}#/configuracoes${rest ? `?${rest}` : ''}`,
+    `${window.location.pathname}${window.location.search}#/configuracoes${search}`,
   );
   // replaceState does not tell the app the address changed, and it would remember the old one.
   setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 0);
@@ -99,10 +100,11 @@ export function NoticeV1({ notice }: Readonly<{ notice: Notice }>) {
   );
 }
 
-const countText = (group: GroupViewV1) =>
-  group.memberCount === null
-    ? null
-    : `${group.memberCount.toLocaleString('pt-BR')} ${group.memberCount === 1 ? 'membro' : 'membros'}`;
+function countText(group: GroupViewV1) {
+  if (group.memberCount === null) return null;
+  const noun = group.memberCount === 1 ? 'membro' : 'membros';
+  return `${group.memberCount.toLocaleString('pt-BR')} ${noun}`;
+}
 
 /** Configurações › Grupos (#1513): the Microsoft 365 groups the Secretaria manages from the Centro. */
 export function GroupsSettingV1() {
