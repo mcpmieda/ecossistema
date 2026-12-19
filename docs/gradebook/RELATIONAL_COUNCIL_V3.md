@@ -303,7 +303,8 @@ mesmo dia:
 
 Leitura: o pedido `classes` traz sempre as contagens (o campo `tally` do pedido
 saiu) e é feito ao entrar na aba e ao voltar a ela, sem leitura separada das
-contagens. A turma que não pôde ser lida não derruba a lista: vem sem contagem. A
+contagens. O servidor lê o ano inteiro de uma vez, em 9 consultas (BN-DEC-113). A
+turma que não pôde ser lida não derruba a lista: vem sem contagem. A
 lista fica guardada enquanto o Centro está aberto. Em segundo plano só a turma
 aberta é relida; se essa releitura vier sem ninguém para o Conselho (nota
 corrigida), a turma sai da lista e é fechada. Falha de leitura mostra "Tentar

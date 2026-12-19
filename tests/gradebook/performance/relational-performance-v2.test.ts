@@ -225,7 +225,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
   });
   it('reads one repeatable read snapshot without N+1, old relations or writes', async () => {
     const result = await matrix();
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries.join('\n')).not.toMatch(
       /\b(INSERT|UPDATE|DELETE)\b|academic_record|academic_entity/u,
     );
@@ -496,7 +496,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       offer: { id: 10 },
     });
     expect(performanceResponseMatchesV2(request, result)).toBe(true);
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries[5]).toContain('AND v.aluno_id=');
     // Only the component asked for names its assessments.
     expect(queries[5]).toContain('CASE WHEN o.id=');
@@ -607,7 +607,7 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
       row: { student: { id: 1 } },
       trajectory: [{ offerId: 10 }, { offerId: 11 }],
     });
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
   });
   it.each([
     { year: 2025, classId: 10 },
@@ -691,7 +691,7 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
     'reads %s without extra SQL or a second academic engine',
     async (lens) => {
       const result = await analysis({ lens });
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(queries.join('\n')).not.toMatch(
         /\b(INSERT|UPDATE|DELETE)\b|academic_record|academic_entity/u,
       );
@@ -772,7 +772,7 @@ describe('analytical lenses V3 preserve V2 facts and one read snapshot', () => {
   });
   it('loads descriptions only for the explicitly selected component and preserves order', async () => {
     const result = await analysis({ lens: 'assessments', offerId: 10, period: 'annual' });
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries[5]).toContain('CASE WHEN o.id=');
     expect(result.columns.map((col) => col.key)).toEqual([
       '10:1:1',
@@ -881,7 +881,7 @@ describe('performance dashboard V5', () => {
     const result = await createPerformanceDashboardV5(database).execute(request);
     expect(result.state).toBe('ready');
     if (result.state !== 'ready') throw new Error('unexpected-dashboard-failure');
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
     expect(result.overview.students).toEqual({
       eligible: 6,
@@ -924,7 +924,7 @@ describe('performance dashboard V5', () => {
       );
       const result = await createPerformanceDashboardV5(database).execute(request);
       if (result.state !== 'ready') throw new Error('unexpected-dashboard-failure');
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(performanceDashboardMatchesV5(request, result)).toBe(true);
       queries.length = 0;
       // The same panel a separate request returns, apart from the instant of the read.
@@ -1024,7 +1024,7 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
           expect(summary.meanPercent).toBe(counts(cell.result.state) ? cell.percent : null);
         }
       }
-      expect(queries).toHaveLength(6);
+      expect(queries).toHaveLength(7);
       expect(performanceAnalyticsResponseSchemaV6.safeParse(result).success).toBe(true);
     } finally {
       await pg.exec('UPDATE gradebook.oferta SET professor_id=1 WHERE id=11');
@@ -1062,9 +1062,9 @@ describe('analytics V6: descriptive statistics over the shared academic snapshot
     expect(result.components).toEqual([]);
     expect(result.teachers).toEqual([]);
   });
-  it('uses one six-query read-only snapshot for every perspective', async () => {
+  it('uses one seven-query read-only snapshot for every perspective', async () => {
     const result = await analytics();
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(queries.join(' ')).not.toMatch(
       /\b(INSERT|UPDATE|DELETE)\b|academic_record|academic_entity/u,
     );

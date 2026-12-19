@@ -107,7 +107,7 @@ it('uses one bounded snapshot for complete, partial, zero and empty results', as
     ['partial', 0],
     ['complete', 15000],
   ]);
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(queries[0]).toContain('READ ONLY');
   expect(queries.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/u);
 });
@@ -131,7 +131,7 @@ it.each([1, 2, 3, 4, 6])(
     expect(parallel.valueMilli).toBe(n === 2 ? 0 : n === 4 || n === 6 ? 5000 : null);
     expect(parallel.notDone).toBe(n === 1 || n === 3 ? true : undefined);
     if (n === 4 || n === 6) expect(term.quantitativeConsideredMilli).toBe(5000);
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
   },
 );
 
@@ -162,7 +162,7 @@ it('keeps unrecorded dispensed cells neutral and exposes a numeric exception wit
     state: 'complete',
   });
   expect(response.rows[3]!.values[index]).not.toHaveProperty('notDone');
-  expect(queries).toHaveLength(6);
+  expect(queries).toHaveLength(7);
   expect(
     (
       await pg.query(

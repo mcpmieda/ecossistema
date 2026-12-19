@@ -154,7 +154,8 @@ async function resetCounter(year = 2026) {
   ).rows[0]!.reset;
 }
 /** The same database, with every reading of one class failing before it reaches PostgreSQL. */
-function failingClassDatabase(classId: number) {
+/** The same database, with the statements `fails` picks breaking. */
+function failingDatabase(fails: (sql: string, values: readonly unknown[]) => boolean) {
   return {
     ...database,
     transaction<T>(operation: Parameters<GradebookPostgresDatabaseV1['transaction']>[0]) {
@@ -164,8 +165,7 @@ function failingClassDatabase(classId: number) {
             get(target, key) {
               if (key === 'query')
                 return async (sql: string, values: readonly unknown[] = []) => {
-                  if (sql.includes('max_componentes_conselho') && values[1] === classId)
-                    throw new Error('synthetic-class-reading-failure');
+                  if (fails(sql, values)) throw new Error('synthetic-class-reading-failure');
                   return target.query(sql, values as never);
                 };
               const value: unknown = Reflect.get(target, key, target);
@@ -177,6 +177,11 @@ function failingClassDatabase(classId: number) {
     },
   };
 }
+/** The reading of one class breaking. */
+const failingClassDatabase = (classId: number) =>
+  failingDatabase(
+    (sql, values) => sql.includes('max_componentes_conselho') && values[1] === classId,
+  );
 /** The statements of each transaction opened through `recordingDatabase`, in order. */
 const transactions: string[][] = [];
 /** The same database, recording its statements. */
@@ -827,20 +832,36 @@ describe('relational Council V3 lifecycle', () => {
     expect(await events()).toEqual(eventsBefore);
   });
 
-  it('lists a class whose reading breaks without a tally, and still answers the other classes', async () => {
-    expect(
-      await createRelationalCouncilV3(failingClassDatabase(11), ACTOR).execute(CLASSES),
-    ).toEqual({
+  it('lists every class without a tally when the reading of the year breaks, and keeps the list', async () => {
+    // The marks of the whole year, read at once, break.
+    const failing = failingDatabase(
+      (sql) => sql.includes('AS observed') && !sql.includes('v.turma_id='),
+    );
+    expect(await createRelationalCouncilV3(failing, ACTOR).execute(CLASSES)).toEqual({
       contractVersion: 3,
       state: 'ready',
       operation: 'classes',
       year: 2026,
       classes: [
-        { id: 10, label: '6A', tally: { approved: 0, rejected: 0, pending: 1, forInformation: 0 } },
+        { id: 10, label: '6A' },
         { id: 11, label: '6B' },
-        { id: 12, label: '6C', tally: { approved: 0, rejected: 0, pending: 0, forInformation: 1 } },
+        { id: 12, label: '6C' },
       ],
     });
+  });
+
+  it('reads the whole year in the same statements whatever its number of classes', async () => {
+    const service = createRelationalCouncilV3(recordingDatabase(), ACTOR);
+    transactions.length = 0;
+    await service.execute({ ...CLASSES, whole: true });
+    await service.execute({ ...CLASSES, year: 2025, whole: true });
+    const [threeClasses, oneClass] = transactions;
+    // The list, the year, its classes, students, offers, marks, closings and what the Conselho
+    // recorded, after the snapshot: read class by class it took 2 + 7 statements a class.
+    expect(threeClasses).toHaveLength(9);
+    expect(oneClass).toHaveLength(9);
+    // None of them twice.
+    expect(new Set(threeClasses).size).toBe(9);
   });
 
   it('reads a decision already in the table, in the workspace and in the tally', async () => {
