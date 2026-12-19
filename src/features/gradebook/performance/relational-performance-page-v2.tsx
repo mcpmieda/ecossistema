@@ -36,7 +36,7 @@ import type {
   PerformanceStatusV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { useRelationalPerformanceV2 } from './use-relational-performance-v2';
-import { ArrowLeft, ChartColumn } from 'lucide-react';
+import { ArrowLeft, CalendarRange, ChartColumn } from 'lucide-react';
 import { GradebookYearContextBanner } from '../../../platform/gradebook-year-provider';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
@@ -1102,19 +1102,24 @@ export function RelationalPerformancePageV2({
             data-held={state.detailHeld || undefined}
           >
             <Drawer.CloseTrigger aria-label="Fechar detalhe" className="performance-detail-close" />
-            {/* Back to the screen behind (or to the indicator list it came from), at the top so it is
-                always in reach without scrolling the detail. */}
-            {backLabel ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-ml-2 mb-1 self-start"
-                onPress={goBack}
-                data-back-step={String(depth)}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                {backLabel}
-              </Button>
+            {/* Back to the screen behind (or to the indicator list it came from), and from a
+                component to the student's whole year, at the top so they are always in reach
+                without scrolling the detail. */}
+            {backLabel || detail?.operation === 'cell-detail' ? (
+              <div className="-ml-2 mb-1 flex flex-wrap items-center gap-1 self-start">
+                {backLabel ? (
+                  <Button variant="ghost" size="sm" onPress={goBack} data-back-step={String(depth)}>
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    {backLabel}
+                  </Button>
+                ) : null}
+                {detail?.operation === 'cell-detail' ? (
+                  <Button variant="ghost" size="sm" onPress={() => openYear(detail.student.id)}>
+                    <CalendarRange size={16} aria-hidden="true" />
+                    Ver ano completo
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
             {detail ? (
               <PerformanceStudentDetailV2
@@ -1122,9 +1127,6 @@ export function RelationalPerformancePageV2({
                 focusPeriod={focusTerm ?? state.filters.period}
                 openComponent={open}
                 yearRow={yearRowOfV2(state.matrix, detail)}
-                onYear={
-                  detail.operation === 'cell-detail' ? () => openYear(detail.student.id) : undefined
-                }
               />
             ) : (
               <DetailPlaceholderV2

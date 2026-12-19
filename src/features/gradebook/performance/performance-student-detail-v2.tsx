@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Button, Drawer } from '@heroui/react';
+import { Drawer } from '@heroui/react';
 import { CellButtonV1 } from '../../../shared/ui/cell-button-v1';
 import { useGridNavigationV1 } from '../../../shared/ui/grid-navigation-v1';
 import { ZoomableStudentPhotoV1 } from '../../student-photos/student-photo-zoom-v1';
@@ -480,14 +480,11 @@ export function PerformanceStudentDetailV2({
   focusPeriod,
   openComponent,
   yearRow = null,
-  onYear,
 }: {
   readonly detail: Detail;
   /** The student's line in the class' grades, for the result of the year in the breakdown of one
    * component (the whole student's detail has its own). */
   readonly yearRow?: PerformanceRowV2 | null;
-  /** The whole year of the student, from the breakdown of one component. */
-  readonly onYear?: () => void;
   readonly focusPeriod: FocusV2;
   /** `term` asks the breakdown to open on that trimester instead of the period in view. */
   readonly openComponent: OpenComponentV2;
@@ -548,11 +545,6 @@ export function PerformanceStudentDetailV2({
               <Drawer.Heading className="break-words text-2xl font-bold tracking-tight">
                 {student.name}
               </Drawer.Heading>
-              {cell && onYear ? (
-                <Button size="sm" variant="secondary" className="shrink-0" onPress={onYear}>
-                  Ver ano completo
-                </Button>
-              ) : null}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
               {detail.classGroup.name ?? detail.classGroup.label}
