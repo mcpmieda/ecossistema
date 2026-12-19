@@ -714,9 +714,10 @@ b[data-partial]::after {
     box-shadow 150ms;
 }
 
-/* The word and the thumb in white on the green, as on the red. */
+/* The word and the thumb in white on the green, as on the red; the green a little deeper, so the
+   white reads. */
 .ph-vote__option[data-choice='approve'] {
-  background: var(--success);
+  background: color-mix(in oklab, var(--success) 85%, black);
   color: #fff;
 }
 
