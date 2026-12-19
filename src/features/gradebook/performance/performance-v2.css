@@ -1275,12 +1275,15 @@
   padding-inline: 0.85rem;
   white-space: nowrap;
 }
+/* Under the classes, the whole school is a button of its own: always the border of HeroUI's
+   outline button round it. */
 .performance-workspace.performance-workspace
   .performance-control__classes
   .tabs__list
   > .tabs__tab.school-class-tabs__all {
   grid-column: 1 / -1;
   margin-left: 0;
+  border: 1px solid var(--border);
 }
 
 .performance-perspectives .tabs__tab[data-selected='true'] {
