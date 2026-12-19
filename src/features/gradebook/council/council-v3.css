@@ -820,8 +820,8 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
-/* One line over each trimester and over the totals: from edge to edge, fading at both ends, faint
-   enough for any colour of the card. */
+/* One hairline over each trimester and over the totals: from edge to edge, fading at both ends,
+   faint enough for any colour of the card. */
 .council-report :is(tbody, tfoot) {
   position: relative;
 }
@@ -829,11 +829,11 @@ fieldset:where(.council-kpi-group, .council-board, .council-reasons, .council-li
 .council-report :is(tbody, tfoot)::before {
   position: absolute;
   z-index: 2;
-  height: 1px;
+  height: 0.5px;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in oklab, var(--foreground) 20%, transparent) 12% 88%,
+    color-mix(in oklab, var(--foreground) 11%, transparent) 15% 85%,
     transparent
   );
   content: '';
