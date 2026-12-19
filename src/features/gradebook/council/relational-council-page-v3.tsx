@@ -213,7 +213,7 @@ function QueueStudentV3({
  * and, for a recovery the sheet left blank, missed (N/C). */
 const REASONS_V3 = [
   ['absence', 'Reprovar por falta', 3],
-  ['no-show', 'Reprovar por não comparecimento', 4],
+  ['no-show', 'Reprovar por não comparecimento à prova', 4],
 ] as const;
 /** The decisions a reason makes, not votes. */
 const REASON_CODES_V3: ReadonlySet<number> = new Set(REASONS_V3.map(([, , code]) => code));
