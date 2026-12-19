@@ -895,11 +895,22 @@
 }
 
 /* The grades of another class, trimester, mode or lens on their way: the table's body, the
-   counts and the open charts fade and pulse until their own arrive; the titles, the labels and
-   the table's header stay as they are. Whole blocks, never each mark: restyling a class's hundreds
-   of marks, twice at each switch, took the page about a tenth of a second each time (measured
-   18/12/2026). Its own attribute: a `data-held` restyles the whole panel, because other areas
-   style everything under theirs. */
+   counts and the open charts stay in sight, only dimmed a little, and come back as their own
+   arrive; the titles, the labels and the table's header stay as they are. Whole blocks, never
+   each mark: restyling a class's hundreds of marks, twice at each switch, took the page about a
+   tenth of a second each time (measured 18/12/2026). Its own attribute: a `data-held` restyles
+   the whole panel, because other areas style everything under theirs. */
+.performance-lens-panel
+  :is(
+    .table__body,
+    .performance-matrix-header .chip,
+    .performance-bars,
+    .performance-bars__detail,
+    .performance-panorama
+  ) {
+  transition: opacity 180ms ease;
+}
+
 .performance-lens-panel[data-reading]
   :is(
     .table__body,
@@ -908,27 +919,11 @@
     .performance-bars__detail,
     .performance-panorama
   ) {
-  animation: performance-reading 1.6s ease-in-out infinite;
-}
-
-/* Under the fading body the table's own grey would show: white instead, one element restyled. The
-   header keeps its grey, its own background. */
-.performance-lens-panel[data-reading] .table-root--primary {
-  background: var(--surface);
-}
-
-@keyframes performance-reading {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 0.08;
-  }
+  opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .performance-lens-panel[data-reading]
+  .performance-lens-panel
     :is(
       .table__body,
       .performance-matrix-header .chip,
@@ -936,8 +931,7 @@
       .performance-bars__detail,
       .performance-panorama
     ) {
-    animation: none;
-    opacity: 0.2;
+    transition: none;
   }
 }
 
