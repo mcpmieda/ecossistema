@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { ACCESS_AREA_IDS } from '../../shared/platform-contract';
+import {
+  ACCESS_AREA_IDS,
+  type AccessArea,
+  type PlatformCapability,
+} from '../../shared/platform-contract';
 import {
   ACCESS_PATH_V1,
   ACCOUNT_EMAIL_PATTERN_V1,
@@ -10,10 +14,11 @@ import {
   accessGrantsPortV1,
   forgetAccessGrantV1,
   normalizeAccessEmailV1,
+  type AccessGrantsPortV1,
 } from '../auth/access-grants-v1';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
 import { AuthorizationError } from '../auth/roles';
-import { AuthenticationError, requireAuth } from '../auth/session';
+import { AuthenticationError, requireAuth, type Session } from '../auth/session';
 import type { RuntimeEnv } from '../env';
 import { graphFailureLogV1 } from '../graph/client';
 import { findUserByEmailV1 } from './groups/groups-graph-v1';
@@ -97,33 +102,8 @@ export async function handleAccessRequestV1(
     const port = accessGrantsPortV1(env);
     if (!port) throw new HttpError(503, 'Unavailable');
 
-    if (request.method === 'PUT') {
-      enforceWriteOrigin(request, env);
-      requireCapability(capabilities, 'platform.settings.write');
-      const parsed = changeSchemaV1.safeParse(await readBoundedJson(request, 2048));
-      if (!parsed.success) throw new HttpError(400, 'Invalid request');
-      const email = normalizeAccessEmailV1(parsed.data.email);
-      if (!ACCOUNT_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
-      const areas = ACCESS_AREA_IDS.filter((area) => parsed.data.areas.includes(area));
-      const actor = { oid: session.oid, name: session.name };
-      let oid: string;
-      if (parsed.data.id) {
-        // An edit or a removal follows the grant's person, never the name shown (#1530 A3): no
-        // Entra lookup, and nothing is written over a version changed meanwhile.
-        oid = parsed.data.id;
-        const changed = await port.change({ oid }, areas, actor, parsed.data.expectedUpdatedAt);
-        if (changed === 'changed') throw new AccessRefusalV1('changed', 409);
-      } else {
-        if (areas.length === 0) throw new HttpError(400, 'Invalid request');
-        const person = await (findPersonOverrideV1 ?? findPersonV1)(env, email);
-        if (!person) throw new AccessRefusalV1('account-not-found', 404);
-        oid = person.oid;
-        if ((await port.change(person, areas, actor)) === 'changed')
-          throw new AccessRefusalV1('changed', 409);
-      }
-      forgetAccessGrantV1(oid);
-      console.log(JSON.stringify({ event: 'access_grant_changed', areas: areas.length }));
-    }
+    if (request.method === 'PUT')
+      await applyAccessChangeV1(request, env, session, capabilities, port);
     const [grants, history] = await Promise.all([port.list(), port.history(HISTORY_LIMIT_V1)]);
     return reply({
       contractVersion: 1,
@@ -132,14 +112,75 @@ export async function handleAccessRequestV1(
     });
   } catch (error) {
     const { state, status } = failureV1(error);
-    if (status >= 500)
-      console.error(
-        JSON.stringify({
-          event: 'access_grants_failed',
-          message: error instanceof Error ? error.name : 'unknown',
-          ...graphFailureLogV1(error),
-        }),
-      );
+    if (status >= 500) logAccessFailureV1(error);
     return reply({ state }, status);
   }
+}
+
+/** Only the administrator changes a grant; the person's cached areas are dropped right after. */
+async function applyAccessChangeV1(
+  request: Request,
+  env: RuntimeEnv,
+  session: Session,
+  capabilities: readonly PlatformCapability[],
+  port: AccessGrantsPortV1,
+): Promise<void> {
+  enforceWriteOrigin(request, env);
+  requireCapability(capabilities, 'platform.settings.write');
+  const parsed = changeSchemaV1.safeParse(await readBoundedJson(request, 2048));
+  if (!parsed.success) throw new HttpError(400, 'Invalid request');
+  const email = normalizeAccessEmailV1(parsed.data.email);
+  if (!ACCOUNT_EMAIL_PATTERN_V1.test(email)) throw new HttpError(400, 'Invalid request');
+  const areas = ACCESS_AREA_IDS.filter((area) => parsed.data.areas.includes(area));
+  const actor = { oid: session.oid, name: session.name };
+  const oid = parsed.data.id
+    ? await changeExistingGrantV1(port, parsed.data.id, areas, actor, parsed.data.expectedUpdatedAt)
+    : await grantNewPersonV1(env, port, email, areas, actor);
+  forgetAccessGrantV1(oid);
+  console.log(JSON.stringify({ event: 'access_grant_changed', areas: areas.length }));
+}
+
+type ActorV1 = { oid: string; name: string };
+
+/**
+ * An edit or a removal follows the grant's person, never the name shown (#1530 A3): no Entra
+ * lookup, and nothing is written over a version changed meanwhile.
+ */
+async function changeExistingGrantV1(
+  port: AccessGrantsPortV1,
+  oid: string,
+  areas: readonly AccessArea[],
+  actor: ActorV1,
+  expectedUpdatedAt: string | undefined,
+): Promise<string> {
+  const changed = await port.change({ oid }, areas, actor, expectedUpdatedAt);
+  if (changed === 'changed') throw new AccessRefusalV1('changed', 409);
+  return oid;
+}
+
+/** A new grant opens at least one area to the Entra account with this e-mail. */
+async function grantNewPersonV1(
+  env: RuntimeEnv,
+  port: AccessGrantsPortV1,
+  email: string,
+  areas: readonly AccessArea[],
+  actor: ActorV1,
+): Promise<string> {
+  if (areas.length === 0) throw new HttpError(400, 'Invalid request');
+  const person = await (findPersonOverrideV1 ?? findPersonV1)(env, email);
+  if (!person) throw new AccessRefusalV1('account-not-found', 404);
+  if ((await port.change(person, areas, actor)) === 'changed')
+    throw new AccessRefusalV1('changed', 409);
+  return person.oid;
+}
+
+/** Only the error's type and where a Graph call stopped are logged, never a person. */
+function logAccessFailureV1(error: unknown): void {
+  console.error(
+    JSON.stringify({
+      event: 'access_grants_failed',
+      message: error instanceof Error ? error.name : 'unknown',
+      ...graphFailureLogV1(error),
+    }),
+  );
 }

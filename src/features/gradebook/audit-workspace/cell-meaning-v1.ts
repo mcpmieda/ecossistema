@@ -6,6 +6,16 @@ import { SOURCE_QUALITATIVE_ACTIVITY_SLOTS_V2 } from '../../../../shared/gradebo
  * this instead of the bare address, so the teacher knows which cell to fix.
  */
 const TERM_RECOVERY_V1: Readonly<Record<string, string>> = { R: '1º', S: '2º', T: '3º' };
+/** The header cells with a fixed meaning, by address. */
+const HEADER_CELLS_V1: Readonly<Record<string, string>> = {
+  K3: 'Turma no cabeçalho',
+  K4: 'Trimestre no cabeçalho',
+  AK3: 'Total do qualitativo',
+  R3: 'Máximo da AV1',
+  S3: 'Máximo da AV2',
+  T3: 'Total do quantitativo',
+  Y3: 'Total dos trabalhos',
+};
 
 function activityV1(column: string): number | null {
   return (
@@ -15,13 +25,8 @@ function activityV1(column: string): number | null {
 }
 
 function headerCellV1(column: string, row: number): string | null {
-  if (column === 'K' && row === 3) return 'Turma no cabeçalho';
-  if (column === 'K' && row === 4) return 'Trimestre no cabeçalho';
-  if (column === 'AK' && row === 3) return 'Total do qualitativo';
-  if (column === 'R' && row === 3) return 'Máximo da AV1';
-  if (column === 'S' && row === 3) return 'Máximo da AV2';
-  if (column === 'T' && row === 3) return 'Total do quantitativo';
-  if (column === 'Y' && row === 3) return 'Total dos trabalhos';
+  const fixed = HEADER_CELLS_V1[`${column}${row}`];
+  if (fixed) return fixed;
   const activity = activityV1(column);
   if (activity === null) return null;
   if (row === 3) return `Qualitativo · máximo da atividade ${activity}`;

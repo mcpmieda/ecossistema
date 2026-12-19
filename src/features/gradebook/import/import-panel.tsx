@@ -188,13 +188,13 @@ export function NotesImportPanel({
   // The Coletor's frequency stays with the Secretaria; the Importação area alone does not open it.
   const capabilities = usePlatformCapabilitiesV1();
   const frequency = capabilities === null || capabilities.includes('gradebook.persistence.admin');
-  const [chosen, setArea] = useState('workbooks');
+  const [chosen, setChosen] = useState('workbooks');
   const area = frequency ? chosen : 'workbooks';
   // The phone's back button returns to the import area seen before.
   useHistoryStepV1(
     'import-area',
     { area },
-    (restored) => setArea(restored.area),
+    (restored) => setChosen(restored.area),
     (value) => {
       const restored = (value as { area?: unknown } | null)?.area;
       return restored === 'workbooks' || restored === 'frequency' ? { area: restored } : null;
@@ -202,7 +202,7 @@ export function NotesImportPanel({
   );
   return (
     <div>
-      <Tabs selectedKey={area} onSelectionChange={(key) => setArea(String(key))}>
+      <Tabs selectedKey={area} onSelectionChange={(key) => setChosen(String(key))}>
         <Tabs.ListContainer>
           <Tabs.List aria-label="Áreas da importação">
             <Tabs.Tab id="workbooks">
@@ -228,7 +228,7 @@ export function NotesImportPanel({
               <FrequencyPanelV2
                 active={area === 'frequency'}
                 client={frequencyClient}
-                onOpenReport={() => setArea('workbooks')}
+                onOpenReport={() => setChosen('workbooks')}
               />
             </div>
           </Tabs.Panel>

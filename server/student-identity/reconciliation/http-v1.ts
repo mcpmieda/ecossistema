@@ -206,24 +206,13 @@ export async function handleStudentReconciliationRequestV1(
       crypto.randomUUID(),
       RECONCILIATION_AREAS_V1,
     );
-    if (typeof readContext === 'string')
-      return responseV1(
-        { contractVersion: 1, state: 'not-authorized' },
-        readContext === 'unauthenticated' ? 401 : 403,
-      );
+    if (typeof readContext === 'string') return notAuthorizedV1(readContext);
     const parsed = reconciliationRequestV1.safeParse(
       await readBoundedJson(request, REPORT_BODY_BYTES_V1),
     );
     if (!parsed.success) return responseV1({ contractVersion: 1, state: 'invalid-request' });
     const input = parsed.data;
-    const write = !RECONCILIATION_READ_OPERATIONS_V1.includes(input.operation);
-    const areas = IMPORT_OPERATIONS_V1.has(input.operation)
-      ? RECONCILIATION_AREAS_V1
-      : PANEL_AREAS_V1;
-    const context =
-      write || areas !== RECONCILIATION_AREAS_V1
-        ? await verifiedPagesContextV1(request, env, write, readContext.requestId, areas)
-        : readContext;
+    const context = await operationContextV1(request, env, input, readContext);
     if (typeof context === 'string')
       return responseV1({ contractVersion: 1, state: 'not-authorized' });
     if (!env.GRADEBOOK_DATABASE) return responseV1({ contractVersion: 1, state: 'unavailable' });
@@ -238,21 +227,51 @@ export async function handleStudentReconciliationRequestV1(
     if (input.operation !== 'stage' || result.state !== 'ready') return responseV1(result);
     return await stageCredentialsV1(env, context, input);
   } catch (error) {
-    // Database diagnostics can contain supplied cells: only the error type and SQLSTATE are logged,
-    // never its message or the payload.
-    if (!(error instanceof HttpError)) {
-      const code = (error as { code?: unknown } | null)?.code;
-      console.error(
-        JSON.stringify({
-          event: 'student_reconciliation_failed',
-          errorType: error instanceof Error ? error.name : 'unknown',
-          sqlState: typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code) ? code : undefined,
-        }),
-      );
-    }
-    return responseV1(
-      { contractVersion: 1, state: error instanceof HttpError ? 'invalid-request' : 'unavailable' },
-      error instanceof HttpError ? error.status : 503,
-    );
+    if (error instanceof HttpError)
+      return responseV1({ contractVersion: 1, state: 'invalid-request' }, error.status);
+    logReconciliationFailureV1(error);
+    return responseV1({ contractVersion: 1, state: 'unavailable' }, 503);
   }
+}
+
+/** A refused session: 401 without a valid sign-in, 403 without access. */
+function notAuthorizedV1(reason: 'unauthenticated' | 'forbidden'): Response {
+  return responseV1(
+    { contractVersion: 1, state: 'not-authorized' },
+    reason === 'unauthenticated' ? 401 : 403,
+  );
+}
+
+/**
+ * The import's read (the catalog) keeps the first check; a write, or an operation only the Painel
+ * do Aluno opens, is checked again for its own areas.
+ */
+async function operationContextV1(
+  request: Request,
+  env: RuntimeEnv,
+  input: ReconciliationRequestV1,
+  readContext: TrustedAdminContextV1,
+): Promise<TrustedAdminContextV1 | 'unauthenticated' | 'forbidden'> {
+  const write = !RECONCILIATION_READ_OPERATIONS_V1.includes(input.operation);
+  const areas = IMPORT_OPERATIONS_V1.has(input.operation)
+    ? RECONCILIATION_AREAS_V1
+    : PANEL_AREAS_V1;
+  return write || areas !== RECONCILIATION_AREAS_V1
+    ? await verifiedPagesContextV1(request, env, write, readContext.requestId, areas)
+    : readContext;
+}
+
+/**
+ * Database diagnostics can contain supplied cells: only the error type and SQLSTATE are logged,
+ * never its message or the payload.
+ */
+function logReconciliationFailureV1(error: unknown): void {
+  const code = (error as { code?: unknown } | null)?.code;
+  console.error(
+    JSON.stringify({
+      event: 'student_reconciliation_failed',
+      errorType: error instanceof Error ? error.name : 'unknown',
+      sqlState: typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code) ? code : undefined,
+    }),
+  );
 }
