@@ -115,12 +115,12 @@ async function portalReportCardRequestV1<T>(
     return answer('invalid-request', 400);
   }
   const binding = env.PORTAL_SERVICE as Partial<PortalReportCardBindingV1> | undefined;
-  const read = binding?.[capability];
-  if (typeof read !== 'function') return answer('unavailable', 503);
+  if (typeof binding?.[capability] !== 'function') return answer('unavailable', 503);
   try {
+    // Called on the binding itself: the Portal's binding is a Worker stub, where a method taken
+    // apart and called with `.call` is read as another remote method and fails.
     const result = schemas.result.safeParse(
-      await read.call(
-        binding,
+      await binding[capability](
         {
           actorId,
           tenantId: env.TENANT_ID,
