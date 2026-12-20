@@ -2654,3 +2654,27 @@ ganhou o estado `superseded`; `join` aceita `key`; o ponteiro da escola informa 
 (`recent`); a sala ganhou `/recorded` e `/forget` (só a coordenação). Tudo opcional: tela e celular
 antigos continuam aceitos. O Worker do Portal (onde fica a sala) não pode voltar sozinho para uma
 versão anterior a esta com o Centro novo publicado. Sem migration.
+
+## BN-DEC-119 - Conselho ao vivo: celular sem aviso de voto; gravação que termina mesmo sem o navegador
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável na véspera do Conselho: "retire o aviso do
+celular do professor de que o voto não foi, não quero correr o risco do aviso aparecer por pouca
+coisa. Saberemos se o voto não foi pelo painel do coordenador."
+
+**Decisão.**
+- O celular não mostra mais "Seu voto em ‹nome› não chegou a tempo" (substitui essa parte da
+  BN-DEC-116 e o item correspondente da BN-DEC-117). Um voto que não chegou antes do resultado ou de
+  outro aluno continua sem contar, sem ir para outro aluno e sem contar duas vezes; quem não votou
+  aparece no PC, na lista de quem votou. O aviso "Reconectando" e a percepção de ligação morta
+  ficam como estão.
+- Toda requisição do Banco de Notas no Centro (`/api/gradebook/*`) termina o que começou mesmo se o
+  navegador desistir da resposta (PC sem rede, página fechada, tentativa que desiste em 20 s). Sem
+  isso a transação largada no meio segurava a vez do ano até o banco derrubá-la (30 s), com as
+  outras gravações do Conselho esperando. Visto nos registros do banco de 19/12/2026: duas
+  transações derrubadas por ociosidade e três consultas canceladas ainda na preparação, todas
+  vindas do Centro e do Portal.
+
+**Não conferido em produção:** a proteção depende de a Cloudflare manter a função viva depois de o
+navegador desconectar (`waitUntil`); não há como simular a queda sem gravar em dados reais.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
