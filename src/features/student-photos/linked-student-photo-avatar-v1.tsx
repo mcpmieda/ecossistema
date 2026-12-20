@@ -33,6 +33,15 @@ export function LinkedStudentPhotoAvatarV1(props: Readonly<LinkedStudentPhotoAva
     <LinkedAvatarSessionV1 key={photoSubjectKeyV1(parsed.data)} {...props} subject={parsed.data} />
   );
 }
+/** The box an element scrolls in (one that does scroll, not one only allowed to), read as the
+ * element is watched, when the page around it is laid out: `ahead` is counted from its edges, which
+ * the screen's own do not reach when the page scrolls inside a part of it. */
+function scrollBoxV1(node: Element): Element | null {
+  for (let box = node.parentElement; box; box = box.parentElement)
+    if (box.scrollHeight > box.clientHeight && /auto|scroll/u.test(getComputedStyle(box).overflowY))
+      return box;
+  return null;
+}
 /** Whether the row is on, or about to enter, the screen: its photo downloads before the others
  * (and the Boletim's list draws a report card only then). What comes near is drawn without holding
  * the screen: a click or a key goes first. `ahead`: how far from the screen counts as near. */
@@ -45,7 +54,7 @@ export function useNearScreenV1(eager: boolean, ahead = '600px') {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) startTransition(() => setNear(true));
       },
-      { rootMargin: ahead },
+      { root: scrollBoxV1(node), rootMargin: ahead },
     );
     observer.observe(node);
     return () => observer.disconnect();

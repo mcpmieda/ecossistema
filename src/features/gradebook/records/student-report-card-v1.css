@@ -158,6 +158,18 @@
   height: 1.15em;
   fill: #ba7517;
 }
+/* With no seal, as the Portal's: dimmed, no gold fill, the star hollow. */
+.report-card__seals[data-empty] {
+  border-color: rgb(250 199 117 / 0.35);
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(253 233 181 / 0.72);
+}
+.report-card__seals[data-empty] > svg {
+  fill: none;
+  stroke: rgb(253 233 181 / 0.6);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
 /* In black and white, the same pill in white with a grey edge. */
 .report-page[data-mono] .report-card__seals {
   border-color: #b9bfcc;
@@ -166,6 +178,10 @@
 }
 .report-page[data-mono] .report-card__seals > svg {
   fill: #3f3f46;
+}
+.report-page[data-mono] .report-card__seals[data-empty] > svg {
+  fill: none;
+  stroke: #3f3f46;
 }
 .report-card__seals[data-none] {
   visibility: hidden;
