@@ -681,6 +681,11 @@
   color: color-mix(in oklab, var(--danger) 82%, var(--foreground));
 }
 
+/* The year's total after the recovery: a red line round it, drawn inside so the chip keeps its size. */
+.performance-grade[data-recovered] {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+
 /* Some assessment not done: a dot on the very tip of the chip's top right corner, clear of the
    figures and never moving them, as in the Boletim and the Conselho: a circle cut out of a box a
    little larger than the chip. */
