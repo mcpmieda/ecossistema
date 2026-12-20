@@ -7,11 +7,12 @@ type OfficialOriginEnv = {
 
 type BoundedBodyRequest = Pick<Request, 'body' | 'headers'>;
 
-// style-src allows exactly one inline <style>: React Aria's pressable touch-action rule, by its
-// sha256 (tests/frontend-security/react-aria-style-csp.test.ts keeps it in sync); no unsafe-inline.
+// style-src allows exactly two inline <style>, React Aria's: its pressable touch-action rule and,
+// on iOS while an overlay is open, the one that keeps the page behind from scrolling, each by its
+// sha256 (tests/frontend-security/react-aria-style-csp.test.ts keeps them in sync); no unsafe-inline.
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Content-Security-Policy':
-    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; script-src 'self'; connect-src 'self'",
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o=' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='; script-src 'self'; connect-src 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',

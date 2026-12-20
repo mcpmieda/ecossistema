@@ -122,6 +122,7 @@ export function createPerformanceDashboardV5(database: GradebookPostgresWritePor
             ...(request.noShowPending ? { noShowPending: request.noShowPending } : {}),
             ...(request.previousCouncil ? { previousCouncil: request.previousCouncil } : {}),
             ...(request.councilTotal ? { councilTotal: request.councilTotal } : {}),
+            ...(request.recovered ? { recovered: request.recovered } : {}),
           },
           {
             ...(request.offerId === null ? {} : { descriptionOfferId: request.offerId }),

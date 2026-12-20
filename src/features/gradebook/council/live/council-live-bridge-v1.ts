@@ -188,6 +188,8 @@ export function useLiveCouncilBridgeV1({
   /** The student the room last showed from this screen (year:class:student): what changes of them
    * later (a mark, the situation) goes to the phones only while they are still on that student. */
   const sentStudent = useRef<string | null>(null);
+  /** The student this screen last asked the room to show, answered or not. */
+  const askedStudent = useRef<string | null>(null);
   const room = live.room;
 
   /** The class's Ficha, read once for the meeting; a reading that failed is tried again later. */
@@ -584,8 +586,11 @@ export function useLiveCouncilBridgeV1({
     // The same student, read again, while the phones moved to another screen's: the last one shown
     // stays theirs (choosing the student again, `take`, sends it).
     const shownNow = latest.current.live.room?.card;
+    // Not while this screen's own request for another student is still on its way (next and back at
+    // once): the room showing that one is this screen's doing, and the student goes again.
     const movedOn =
       sentStudent.current === studentKey &&
+      askedStudent.current === studentKey &&
       shownNow != null &&
       (shownNow.studentId !== student.id || shownNow.classId !== workspace.classGroup.id);
     /** True once the room shows it. */
@@ -597,6 +602,7 @@ export function useLiveCouncilBridgeV1({
       // Another student starts from the Conselho's counts: they are what is recorded.
       if (shown?.studentId !== student.id || shown.classId !== workspace.classGroup.id)
         written.current.set(studentKey, `${counted.approve}:${counted.reject}`);
+      askedStudent.current = studentKey;
       const answer = await current.send({
         operation: 'show',
         card: liveCardV1({

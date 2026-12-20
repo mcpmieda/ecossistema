@@ -13,7 +13,9 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
-    target: 'es2022',
+    // safari15: React Aria's classes come with `static {}` blocks, which an iPhone before iOS 16.4
+    // cannot read (the Conselho's phone page stayed on the crest); nothing else changes.
+    target: ['es2022', 'safari15'],
     // React and zod in pieces of their own (issue #1450, 15): their names change only with the package
     // lock, so a deploy of the Centro does not make them download again. The UI libraries keep the
     // default split: grouped, they would load whole on the first page (measured +80 KB gzip).

@@ -206,6 +206,98 @@ it("colours a trimester's line by its grades and the year's by its result", () =
   expect(new Set(colours())).toEqual(new Set(['approved-recovery+']));
 });
 
+it("shows a year's total after its recovery, outlined, where the year was decided after it", () => {
+  const { matrix } = parallelFixture848();
+  const offers = [1, 2].map((id) => ({ ...matrix.offers[0]!, id }));
+  const below: PerformanceCellV2 = {
+    ...mark('complete', 'below'),
+    valueMilli: 57_500,
+    recoveryApplicable: true,
+    recovered: { valueMilli: 62_000, level: 'at-or-above' },
+  };
+  const lost: PerformanceCellV2 = { ...below, recovered: { valueMilli: 58_000, level: 'below' } };
+  const direct: PerformanceCellV2 = { ...good, valueMilli: 80_000 };
+  const final = (label: string) => ({
+    state: 'final',
+    label,
+    councilEligibility: 'not-applicable',
+    councilBlock: null,
+  });
+  const row = (
+    id: number,
+    calculatedAnnual: object,
+    first = below,
+    council: string | null = null,
+  ) => ({
+    ...matrix.rows[0]!,
+    student: { ...matrix.rows[0]!.student, id, name: `ALUNO SINTETICO ${id}` },
+    formalCouncilDecision: council === null ? null : ({ code: 1, label: council } as never),
+    calculatedAnnual: calculatedAnnual as never,
+    cells: [first, direct].map((cell, index) => ({ ...cell, offerId: index + 1 })),
+  });
+  const opened: unknown[][] = [];
+  render(
+    <PerformanceResultMatrixV2
+      value={{
+        ...matrix,
+        offers,
+        period: 'annual',
+        rows: [
+          row(1, final('APROVADO PELA RECUPERAÇÃO')),
+          row(2, final('REPROVADO APÓS RECUPERAÇÃO'), lost),
+          row(3, { state: 'council-eligible', label: null }, lost),
+          row(4, final('EM RECUPERAÇÃO')),
+          row(5, final('REPROVADO APÓS RECUPERAÇÃO'), lost, 'APROVADO PELO CONSELHO'),
+          row(6, { state: 'council-eligible', label: null }, lost, 'REPROVADO PELO CONSELHO'),
+          row(7, { state: 'council-eligible', label: null }, lost, 'REPROVADO POR FALTA'),
+        ],
+      }}
+      open={(...step) => opened.push(step)}
+      allowedIds={null}
+      focusOffer={() => undefined}
+      statusOptions={[]}
+      statuses={[null]}
+      onStatusesChange={() => undefined}
+    />,
+  );
+  const marks = (id: number) => [
+    ...screen
+      .getByRole('button', { name: `ALUNO SINTETICO ${id}` })
+      .closest('tr')!
+      .querySelectorAll<HTMLElement>('.performance-grade'),
+  ];
+  // Passed by the recovery: the component it was taken for shows the total after it, in its level's
+  // colour and outlined; the other component stays as it is.
+  const [recovered, other] = marks(1);
+  expect(recovered!.textContent).toBe('62,0Total após a recuperação');
+  expect(recovered!.dataset).toMatchObject({ level: 'at-or-above', recovered: '' });
+  expect(other!.textContent).toContain('80,0');
+  expect('recovered' in other!.dataset).toBe(false);
+  // Failed after the recovery, left to the Conselho, and decided by it: the total after it too,
+  // still below (the vote does not change what the matrix shows).
+  for (const id of [2, 3, 5, 6, 7]) {
+    const [after] = marks(id);
+    expect(after!.textContent).toBe('58,0Total após a recuperação');
+    expect(after!.dataset).toMatchObject({ level: 'below', recovered: '' });
+  }
+  // Still in recovery: the total before it, as it was.
+  const [before] = marks(4);
+  expect(before!.textContent).toContain('57,5');
+  expect('recovered' in before!.dataset).toBe(false);
+  // The outlined total opens the component on its recovery; the others, as before.
+  const press = (id: number, column: number) => marks(id)[column]!.closest('button')!.click();
+  press(1, 0);
+  press(1, 1);
+  press(3, 0);
+  press(4, 0);
+  expect(opened).toEqual([
+    [1, 1, 'recovery'],
+    [1, 2, undefined],
+    [3, 1, 'recovery'],
+    [4, 1, undefined],
+  ]);
+});
+
 it("colours the other perspectives' lines by their marks in a trimester only", () => {
   const { matrix } = parallelFixture848();
   const student = matrix.rows[0]!.student;

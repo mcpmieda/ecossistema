@@ -15,14 +15,18 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    grande no meio da altura, com a linha azul correndo em volta, o endereço `…/conselho` e o código
    (o lugar do QR fica reservado até a sala responder), e quem entrou escrito na parede. As placas
    **Iniciar com os presentes**, **Sair da tela cheia** e **Cancelar** ficam penduradas no alto.
-   **Cancelar** volta à primeira tela, com as turmas escondidas. Sair da tela cheia
+   **Cancelar** volta à primeira tela, com as turmas escondidas, e pergunta antes se alguém já
+   entrou. Sem votação aberta, sair do Conselho com as turmas à mostra (outra guia do Banco, ou a
+   página fechada) também volta à primeira tela. Sair da tela cheia
    não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
-   letras), escolhe o perfil (professor, diretor, vice-diretor, coordenador ou "Vou acompanhar") e
+   letras), escolhe o perfil ("Sou professor", que vota; "Sou diretor", que só desempata; "Sou visita", que
+   só assiste; vice-diretor e coordenador que votam entram como professor) e
    toca **Entrar**. Cada pessoa ganha um bonequinho, o mesmo na sala de espera, no topo do próprio
    celular e na lista de quem votou no PC. Entra na sala andando até a cadeira e, enquanto espera, pode
-   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). Só um diretor por vez: o
+   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). **Sair** pergunta antes.
+   Só um diretor por vez: o
    segundo vê o nome de quem já entrou e espera ele sair.
 3. **Coordenadora:** confere quem entrou (no painel, o botão "N na sala" abre a lista com a chave
    **Vota** e o **×**) e toca **Iniciar com os presentes**.
@@ -69,9 +73,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   `/api/gradebook/council-live` (login, Desempenho, origem oficial); qualquer coordenadora com
   esse acesso comanda a sala da escola. O celular vota pelo próprio WebSocket (resposta pelo mesmo canal) e, sem ele, por
   `/api/council-live/vote`; usa `/api/council-live/{join,seat,vote,chair,leave,socket}` com o cookie
-  `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 8 h), um socket por lugar. Entradas
-  limitadas a 60 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
-  dos professores atrás do mesmo IP da escola e impede adivinhar o código.
+  `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 16 h), um socket por lugar. Entradas
+  limitadas a 300 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
+  dos professores atrás do mesmo IP da escola lendo o QR ao mesmo tempo e impede adivinhar o código.
 - **Voto:** fica só na sala, que é a dona da contagem do aluno em tela: celulares, contados à mão
   (os + e − chegam como mudança, em fila) e desempate. Ao deixar um aluno, a sala guarda como ele
   ficou e, ao voltar, restaura tudo: a sala é a dona da contagem, e o que o Conselho deixou de
@@ -111,9 +115,12 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
-  lugar sai antes do React.
-- **Limites:** 60 pessoas, nomes de 13 caracteres, 8 h de vida (depois disso a sala se encerra
-  sozinha); a sala some 1 h depois de encerrada.
+  lugar sai antes do React. Abre em iPhone a partir do iOS 15.4 (o pacote do Centro sai sem
+  `static {}`; sem `color-mix`, antes do iOS 16.2, os tons suaves têm cores fixas). Se algo quebrar
+  ao desenhar, a página se recarrega sozinha em 3 s e o lugar traz o celular de volta à sala.
+- **Limites:** 60 pessoas, nomes de 13 caracteres, 16 h de vida, contadas de novo ao
+  iniciar a reunião e a cada aluno mostrado (16 h sem uso, a sala se encerra sozinha); a sala some
+  1 h depois de encerrada.
 
 ## Situações
 
@@ -123,7 +130,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Outra pessoa entra como diretor | Vê quem já entrou como diretor e só entra quando essa pessoa sai ou é tirada; vale também para quem digita o mesmo nome |
 | Duas pessoas tocam na mesma cadeira | A primeira senta; a outra continua onde está |
 | Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho (cada pedido desiste em 6 s e tenta de novo). O celular pergunta à sala a cada 10 s se ela ainda o ouve: um Wi-Fi sem internet, que deixa a ligação aberta e muda, aparece como queda em até 20 s; uma resposta lenta (até 10 s) não é queda |
-| Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes); o celular mostra "Seu voto em ‹nome› não chegou a tempo" por alguns segundos, só quando a sala confirma que o voto não está lá (ou o celular estava sem nenhuma rede); voto que contou com resposta atrasada não avisa nada |
+| Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes) e o celular não avisa nada: quem não votou aparece no PC, na lista de quem votou |
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
 | Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
 | Alguém não vota | **Mostrar resultado** antes de todos votarem |
@@ -133,7 +140,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Resposta de entrada perdida | Tocar em **Entrar** de novo devolve o mesmo lugar |
 | Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela, se o resultado ainda não apareceu |
 | Voto errado depois do resultado | **Limpar votação** do aluno e votar de novo |
-| PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 8 h depois de aberta |
+| PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 16 h depois do último aluno mostrado |
 | Zerar turma ou a escola durante a votação | A votação continua; a turma na tela abre de novo e os celulares voltam a votar |
 | Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo. O diretor também: a coordenadora tira o lugar antigo e ele entra de novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |

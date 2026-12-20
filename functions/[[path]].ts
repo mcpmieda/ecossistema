@@ -526,13 +526,17 @@ async function routeGradebookV1(
   }
 
   if (url.pathname.startsWith('/api/gradebook/')) {
-    const gradebookResponse = await withOfficialGradebookDatabaseV1(env, (executionEnv) =>
+    const answered = withOfficialGradebookDatabaseV1(env, (executionEnv) =>
       routeOfficialGradebookRequestV1(
         request,
         executionEnv,
         gradebookAfterCommitV1(env, (work) => context.waitUntil(work)),
       ),
     );
+    // Finished even when the browser gives up on the answer: a transaction dropped halfway keeps
+    // its locks until the database times it out (30 s), and every other write of the year waits.
+    context.waitUntil(answered.catch(() => undefined));
+    const gradebookResponse = await answered;
     if (gradebookResponse) return gradebookResponse;
   }
   return null;

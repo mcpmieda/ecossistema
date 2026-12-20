@@ -2654,3 +2654,175 @@ ganhou o estado `superseded`; `join` aceita `key`; o ponteiro da escola informa 
 (`recent`); a sala ganhou `/recorded` e `/forget` (só a coordenação). Tudo opcional: tela e celular
 antigos continuam aceitos. O Worker do Portal (onde fica a sala) não pode voltar sozinho para uma
 versão anterior a esta com o Centro novo publicado. Sem migration.
+
+## BN-DEC-119 - Conselho ao vivo: celular sem aviso de voto; gravação que termina mesmo sem o navegador
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável na véspera do Conselho: "retire o aviso do
+celular do professor de que o voto não foi, não quero correr o risco do aviso aparecer por pouca
+coisa. Saberemos se o voto não foi pelo painel do coordenador."
+
+**Decisão.**
+- O celular não mostra mais "Seu voto em ‹nome› não chegou a tempo" (substitui essa parte da
+  BN-DEC-116 e o item correspondente da BN-DEC-117). Um voto que não chegou antes do resultado ou de
+  outro aluno continua sem contar, sem ir para outro aluno e sem contar duas vezes; quem não votou
+  aparece no PC, na lista de quem votou. O aviso "Reconectando" e a percepção de ligação morta
+  ficam como estão.
+- Toda requisição do Banco de Notas no Centro (`/api/gradebook/*`) termina o que começou mesmo se o
+  navegador desistir da resposta (PC sem rede, página fechada, tentativa que desiste em 20 s). Sem
+  isso a transação largada no meio segurava a vez do ano até o banco derrubá-la (30 s), com as
+  outras gravações do Conselho esperando. Visto nos registros do banco de 19/12/2026: duas
+  transações derrubadas por ociosidade e três consultas canceladas ainda na preparação, todas
+  vindas do Centro e do Portal.
+
+**Não conferido em produção:** a proteção depende de a Cloudflare manter a função viva depois de o
+navegador desconectar (`waitUntil`); não há como simular a queda sem gravar em dados reais.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-120 - Conselho ao vivo: revisão da véspera (sala que não se encerra no meio, entrada, gravação)
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável na véspera do Conselho ("revisão geral e
+cirúrgica; tudo precisa correr perfeitamente; corrija quantas vezes precisar"). Três revisões
+independentes (sala, Centro e celular), cada achado conferido no código e corrigido com teste que
+falha antes.
+
+**Corrigido.**
+- **Sala que se encerrava sozinha no meio da reunião.** A sala vivia 8 h contadas de "Abrir
+  votação": um Conselho de dia inteiro, ou uma sala aberta na véspera e reencontrada de manhã, era
+  encerrado no meio de um aluno. Agora vive 16 h, contadas de novo ao iniciar a reunião e a cada
+  aluno mostrado (no máximo uma vez por hora). O lugar do celular dura o mesmo. Substitui o limite de
+  8 h da BN-DEC-062.
+- **Entrada.** O limite de entradas por endereço passou de 60 para 300 por minuto: a sala dos
+  professores inteira lê o QR ao mesmo tempo atrás do mesmo IP, e cada toque em "Entrar" conta.
+- **Resultado descartado em silêncio.** Um "não compareceu" gravado antes de a nota da recuperação
+  chegar (e por isso já sem efeito) fazia o Conselho descartar, sem aviso, o resultado da votação
+  desse aluno. O Conselho agora confere o motivo em vigor, e o resultado substitui o registro
+  antigo. "Reprovar por falta" em vigor continua sem ser trocado pelos votos (BN-DEC-118).
+- **"Tentar novamente" sem rede.** Reler a turma que já está na tela não a tira mais dela quando a
+  leitura falha de novo.
+- **Zerar escola** desiste em 20 s como as outras gravações, em vez de segurar a fila.
+- **Próximo e Anterior em seguida.** Voltar ao aluno antes de a sala responder pelo seguinte deixava
+  o PC num aluno e os celulares no outro; o aluno da tela é mostrado de novo.
+
+**Orientações para a reunião (sem mudança de código).**
+- Lugar duplicado da mesma pessoa: tirar só com o **×**; desligar "Vota" no lugar antigo e depois
+  tirá-lo cala também o celular novo (religar "Vota" resolve).
+- **Cancelar**, no saguão, encerra a sala sem perguntar: todos teriam de entrar de novo.
+- Tocar na turma já aberta fecha a turma; tocar de novo volta ao aluno dos celulares.
+
+**Contratos alterados (BN-DEC-051):** nenhum. `wrangler.student-portal.jsonc`: limite do
+`COUNCIL_JOIN` de 60 para 300 por minuto. Sem migration.
+
+## BN-DEC-121 - Conselho ao vivo: celular que abre em iPhone antigo e se recupera sozinho
+
+**Data:** 20/12/2026. **Origem:** a mesma revisão da véspera (BN-DEC-120), parte do celular.
+
+**Medido antes.** O pacote publicado trazia 7 blocos `static {}` (classes do React Aria) nos
+arquivos que a página do celular carrega. Um iPhone abaixo do iOS 16.4 (6s, 7, SE de 1ª geração,
+ou um mais novo nunca atualizado) não lê essa sintaxe: a página ficava no brasão para sempre, sem
+mensagem.
+
+**Decisão.**
+- O alvo do build do Centro passa de `es2022` para `es2022` + `safari15`: os blocos somem (14 no
+  build todo, 0 depois), o CSS sai igual e o total cresce cerca de 2 KB.
+- Sem `color-mix` (iOS antes do 16.2) o HeroUI entrega os tons suaves iguais aos fortes, texto e
+  fundo: nota abaixo do mínimo ficava vermelho sobre vermelho. A página do celular define cores
+  fixas para esses tons só nesses navegadores (`@supports not`).
+- Um navegador que recusa o WebSocket com erro, em vez de falhar a ligação, cai na consulta por
+  requisição como qualquer queda.
+- Se algo quebrar ao desenhar, a página do celular se recarrega sozinha em 3 s (o lugar a traz de
+  volta à sala), em vez de ficar em branco até alguém recarregar.
+- A tela não fica mais acesa depois de "Reunião encerrada" (um pedido de tela acesa por vez), e
+  dois toques seguidos num voto não dão mais zoom na página.
+
+**Não conferido:** nenhum aparelho com iOS 15 ou 16 foi testado; a prova é o pacote gerado e o
+teste local em navegador atual. Abaixo do iOS 15.4 a página continua sem abrir (votação manual).
+
+**Fica para depois da reunião:** o estilo que o React Aria injeta no iPhone ao abrir uma folha
+(foto, trimestre, frequência) é barrado pela política de segurança e a página de trás pode rolar
+junto; "Sair" no celular sem confirmação; cada voto reenvia o lugar inteiro a todos os celulares
+(cerca de 5 KB por celular por voto), que caberia numa mensagem só com a contagem.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-122 - Conselho ao vivo: Sair e Cancelar perguntam antes; folha do iPhone; volta à primeira tela
+
+**Data:** 20/12/2026. **Origem:** decisões do responsável sobre a lista da revisão da véspera
+("Aplique a decisão 1, 2, 3") e pedido do mesmo dia sobre o olho do Conselho.
+
+**Decisão.**
+- **Sair, no celular,** pergunta "Sair da sala?" (Ficar / Sair): um toque por engano tirava a
+  pessoa, o voto dela no aluno em tela e o nome digitado.
+- **Cancelar, no saguão do PC,** pergunta "Cancelar a reunião?" (Manter / Cancelar reunião) quando
+  alguém já entrou; com a sala vazia, cancela na hora como antes. A pergunta aparece por cima da
+  tela cheia (a regra que esconde o que está sob a capa não a esconde mais).
+- **Folha aberta no iPhone.** O React Aria injeta um segundo `<style>` no iOS enquanto uma janela
+  está aberta, para a página de trás não rolar; a política de segurança o barrava. Os cinco lugares
+  da CSP passam a aceitar esse estilo pela hash sha256, como já aceitavam o dos elementos
+  pressionáveis; o teste confere as duas. Continua sem `unsafe-inline`. Conferido no pacote gerado:
+  o texto embutido tem exatamente a hash liberada.
+- **Volta à primeira tela.** Com as turmas à mostra pelo olho e sem votação aberta, sair do
+  Conselho (outra guia do Banco, ou a página fechada ou recarregada) volta à primeira tela, com as
+  turmas escondidas e nenhuma turma escolhida. Com uma sala aberta nada muda: recarregar continua
+  voltando à mesma sala e ao mesmo aluno.
+
+**Regra alterada:** o `AGENTS.md` dizia "a hash do único `<style>` que o React Aria injeta"; passa a
+dizer que são dois.
+
+**Não conferido:** nenhum iPhone real; a hash foi conferida contra o pacote, não num Safari.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-123 - Desempenho: na matriz do ano, quem passou pela recuperação mostra o total depois dela
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável: "quando o aluno for aprovado pela
+Recuperação, esse total muda: fica o total final após recuperação, e a disciplina cujo o aluno fez
+recuperação, o contorno da nota, fica em vermelho [...] vai clicar em cima e ver no painel lateral
+com o foco do contorno em movimento."
+
+**Decisão.**
+- Na Matriz de resultados do **Ano** (notas regulares), o aluno com resultado "Aprovado pela
+  recuperação" mostra, em cada componente em que fez recuperação, o **total depois dela** no lugar
+  do total anterior, na cor do nível desse total e com **contorno vermelho**. Os demais componentes
+  e os demais alunos (em recuperação, reprovados, aguardando o Conselho) continuam com o total de
+  antes.
+- Tocar na nota contornada abre o painel do aluno no componente, já na recuperação, com o destaque
+  em movimento que a matriz de Recuperação já usava.
+- O total depois da recuperação é o mesmo que a matriz de Recuperação do ano mostra (uma regra, um
+  núcleo): o servidor o entrega junto com o total do ano só quando ele está completo.
+- Os filtros rápidos ("Abaixo do limite" etc.) continuam olhando o total antes da recuperação.
+
+**Contratos alterados (BN-DEC-051):** `relational-performance-v2` — `recovered` (opcional) no pedido
+`matrix` e na célula (`{ valueMilli, level }`), só para quem pede e só no total regular do ano; o
+painel de Desempenho (v5) repassa. Página antiga não pede e lê como antes. Sem migration.
+
+**Não conferido:** os dados sintéticos do preview não têm aluno aprovado pela recuperação; a tela
+foi conferida pelos testes e, no preview, só o desenho do contorno.
+
+## BN-DEC-124 - Desempenho: o total depois da recuperação também para quem aguarda o Conselho ou reprovou depois dela
+
+**Data:** 20/12/2026. **Origem:** resposta do responsável à pergunta deixada na BN-DEC-123:
+"Estenda o contorno para aguardando conselho e reprovado após recuperação."
+
+**Decisão.** Na Matriz de resultados do Ano, o total depois da recuperação, com contorno vermelho e
+o clique que abre o painel na recuperação, vale para três resultados: "Aprovado pela recuperação",
+"Reprovado após recuperação" e "Aguardando conselho". Nos dois últimos esse total costuma continuar
+abaixo do mínimo, e aparece em vermelho com o contorno. Amplia a BN-DEC-123; o resto dela fica.
+
+**Fica como está:** quem ainda está "Em recuperação" e quem o Conselho já decidiu ("Aprovado pelo
+conselho", "Reprovado pelo conselho", "Reprovado por falta") mostram o total de antes. Depois da
+votação, o aluno que estava "Aguardando conselho" passa a um desses e perde o contorno.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-125 - Desempenho: o contorno fica depois da decisão do Conselho
+
+**Data:** 20/12/2026. **Origem:** resposta do responsável ao ponto deixado na BN-DEC-124: "Mantenha
+o contorno depois da decisão do Conselho."
+
+**Decisão.** Na Matriz de resultados do Ano, o total depois da recuperação com contorno vermelho
+vale também para quem o Conselho decidiu: "Aprovado pelo conselho", "Reprovado pelo conselho" e
+"Reprovado por falta". A votação não muda o que a matriz mostra das notas do aluno. Substitui o
+"Fica como está" da BN-DEC-124 quanto ao Conselho; "Em recuperação" continua com o total de antes.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

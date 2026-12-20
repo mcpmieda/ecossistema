@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, Card, Chip, Input, Label, Spinner, TextField } from '@heroui/react';
 import { ArrowRight, Check } from 'lucide-react';
@@ -36,7 +36,7 @@ import {
   ChoicesV1,
   EndedV1,
   IdleV1,
-  NoticeV1,
+  OfflineV1,
   outcomeOf,
   PhotoV1,
   ProgressV1,
@@ -142,6 +142,8 @@ function linkedCodeV1() {
 /** The screen stays on during the meeting; a browser that refuses just lets it sleep. */
 let awakeV1: WakeLockSentinel | null = null;
 async function keepAwake() {
+  // One lock at a time: a second one would stay on after the meeting, with only the last let go.
+  if (awakeV1 && !awakeV1.released) return;
   try {
     awakeV1 = (await navigator.wakeLock?.request('screen')) ?? null;
   } catch {
@@ -198,8 +200,6 @@ function slideV1(apply: () => void, back: boolean) {
 }
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 1200;
-/** How long the notice of a vote that came too late stays. */
-const MISSED_MS_V1 = 6_000;
 
 /** What the room says reaches the screen only while in the room: an answer still on its way after
  * leaving (or after the end) never brings the room back. A seat older than the one on screen
@@ -339,15 +339,6 @@ function StageV1({
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
-  /** The first name of the student this phone's vote reached too late, for a while. */
-  const [missed, setMissed] = useState<string | null>(null);
-  const missedFor = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const miss = useCallback((student: string) => {
-    clearTimeout(missedFor.current);
-    setMissed(student);
-    missedFor.current = setTimeout(() => setMissed(null), MISSED_MS_V1);
-  }, []);
-  useEffect(() => () => clearTimeout(missedFor.current), []);
   const seatRef = useRef<CouncilLiveSeatV1 | null>(null);
   const seatNow = view.kind === 'seat' ? view.seat : null;
   seatRef.current = seatNow;
@@ -527,7 +518,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const card = view.seat.card;
   return (
     <>
-      <NoticeV1 offline={!connected} missed={missed} />
+      <OfflineV1 offline={!connected} />
       {view.seat.phase === 'running' && card ? (
         <SeatV1
           seat={view.seat}
@@ -542,7 +533,6 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
             queue={queue.current}
             apply={apply}
             askSeat={askSeat}
-            onMissed={miss}
           />
         </SeatV1>
       ) : (
@@ -611,6 +601,28 @@ function SplashV1() {
       <p className="ph-splash__title">Conselho de Classe</p>
     </main>
   );
+}
+
+/** Something thrown while drawing leaves React with nothing on the page, until the person thinks
+ * of loading it again: it loads again by itself a moment later, and the seat's cookie brings the
+ * phone back to the room. */
+export class ReloadOnCrashV1 extends Component<
+  { readonly children: ReactNode; readonly reload?: () => void },
+  { readonly crashed: boolean }
+> {
+  override state = { crashed: false };
+
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+
+  override componentDidCatch() {
+    setTimeout(this.props.reload ?? (() => location.reload()), 3_000);
+  }
+
+  override render() {
+    return this.state.crashed ? <SplashV1 /> : this.props.children;
+  }
 }
 
 function EntryV1({
@@ -816,14 +828,11 @@ function BallotV1({
   queue,
   apply,
   askSeat,
-  onMissed,
 }: {
   readonly seat: CouncilLiveSeatV1;
   readonly queue: VoteQueueV1;
   readonly apply: (result: PhoneResultV1) => void;
   readonly askSeat: () => Promise<PhoneResultV1>;
-  /** This phone's vote did not count: the result came first, or another student. */
-  readonly onMissed: (student: string) => void;
 }) {
   const studentId = seat.card?.studentId ?? 0;
   const classId = seat.card?.classId ?? 0;
@@ -858,21 +867,13 @@ function BallotV1({
     setPending(choice);
     if (queue.sending) return;
     queue.sending = true;
-    const name = firstNameOfV1(seat.card?.name ?? '');
-    const { answer, mayCount } = await sendVoteV1(queue, student, classId, studentId);
-    // Another student meanwhile (the new screen has it): told only of a vote that surely stayed out.
-    if (!answer) {
-      if (!mayCount && !asked) onMissed(name);
-      return;
-    }
+    const answer = await sendVoteV1(queue, student, classId, studentId);
+    // Another student meanwhile: the new screen has its own queue.
+    if (!answer) return;
     queue.sending = false;
     queue.show?.(null);
-    if (answer.state !== 'invalid-request') return apply(answer);
     // Refused (the result shown, or another student meanwhile): the seat as the server has it.
-    const last = queue.wanted?.choice ?? null;
-    const now = await askSeat();
-    if (!asked && missedV1(now, student, last, mayCount)) onMissed(name);
-    apply(now);
+    apply(answer.state === 'invalid-request' ? await askSeat() : answer);
   };
 
   if (seat.ballot === 'idle')
@@ -925,47 +926,26 @@ function noteOfV1(seat: CouncilLiveSeatV1, pending: CouncilLiveChoiceV1 | null) 
   return seat.voters > 0 && seat.voted >= seat.voters - 1 ? 'falta o seu voto' : null;
 }
 
-/** Sends the choice the queue holds until the room answers with the last one: that answer while
- * the student is on screen, none once it changed (the new screen has its own queue); and whether the
- * vote may have counted without the phone knowing (an answer lost on the way). */
+/** Sends the choice the queue holds until the room answers with the last one; null once the
+ * student changed (the new screen has its own queue). */
 async function sendVoteV1(
   queue: VoteQueueV1,
   student: string,
   classId: number,
   studentId: number,
-): Promise<{ readonly answer: PhoneResultV1 | null; readonly mayCount: boolean }> {
-  let mayCount = false;
+): Promise<PhoneResultV1 | null> {
   // The student checked again after each wait: the queue may hold the next student's choice by then.
   for (let sent = queue.wanted; sent && queue.student === student; sent = queue.wanted) {
-    const online = navigator.onLine;
     const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
-    const lost = result.state === 'offline' || result.state === 'unavailable';
-    // Without any network, nothing left the phone; with one, a request without answer may have.
-    mayCount ||=
-      result.state === 'ready' || result.unsure === true || (lost && (online || navigator.onLine));
     if (queue.student !== student) break;
-    if (lost) await new Promise((resolve) => setTimeout(resolve, 1_000));
-    else if (queue.wanted === sent) return { answer: result, mayCount };
+    if (result.state === 'offline' || result.state === 'unavailable')
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    else if (queue.wanted === sent) return result;
   }
-  return { answer: null, mayCount };
+  return null;
 }
 
-/** Whether the room surely lacks this phone's last choice on the student it refused one for: it
- * says so while that student is on screen (no vote, or the one before a change that came too late);
- * once it left, only for a vote that could not have reached it. */
-function missedV1(
-  now: PhoneResultV1,
-  student: string,
-  choice: CouncilLiveChoiceV1 | null,
-  mayCount: boolean,
-) {
-  if (now.state !== 'ready') return false;
-  const { card, me, mine } = now.seat;
-  if (card && `${card.classId}:${card.studentId}` === student) return me.votes && mine !== choice;
-  return !mayCount;
-}
-
-/** How the notice calls a student: the first name ("ANA LUIZA" → "Ana"). */
+/** A person's first name ("ANA LUIZA" → "Ana"). */
 function firstNameOfV1(name: string) {
   const first = (name.trim().split(/\s+/u)[0] ?? '').toLocaleLowerCase('pt-BR');
   return first.charAt(0).toLocaleUpperCase('pt-BR') + first.slice(1);

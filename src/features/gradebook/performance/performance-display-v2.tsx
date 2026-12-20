@@ -54,11 +54,27 @@ const figuresV2 = (cell: PerformanceCellV2): string =>
  * yellow chip, and a recovery that does not apply leaves the cell blank. A year's total whose
  * recoveries have started to come is the total as it stands, with the clock; an N/C total with a
  * recovery still to come, its N/C with the clock. A total the Conselho raised by approving the
- * student is that total, with the Conselho's gavel. It is filled in its level's colour.
+ * student is that total, with the Conselho's gavel. It is filled in its level's colour. `recovered`:
+ * the year's total after the recovery in the place of the one before it, outlined in red so the
+ * component the recovery was taken for is seen at a glance.
  */
-export function GradeMark({ cell }: { readonly cell: PerformanceCellV2 }) {
+export function GradeMark({
+  cell,
+  recovered = false,
+}: {
+  readonly cell: PerformanceCellV2;
+  readonly recovered?: boolean;
+}) {
   if (cell.councilTotalMilli !== undefined)
     return <CouncilTotalMarkV2 valueMilli={cell.councilTotalMilli} />;
+  const after = recovered ? cell.recovered : undefined;
+  if (after)
+    return (
+      <span data-level={after.level} data-recovered="" className="performance-grade">
+        {reportNumberV3(after.valueMilli)}
+        <span className="sr-only">Total após a recuperação</span>
+      </span>
+    );
   const spoken = spokenV2(cell);
   const provisional = cell.provisional;
   const pending = cell.state === 'recovery-pending' && !provisional;

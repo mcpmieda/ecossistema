@@ -1,7 +1,7 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
+import { PhoneAppV1, ReloadOnCrashV1 } from '../../src/council-live/phone/phone-app-v1';
 import { PersonFaceV1 } from '../../src/council-live/phone/phone-room-v1';
 import type { CouncilLiveSeatV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 
@@ -731,4 +731,46 @@ it('tries an entry whose answer was lost again as the same entry, never as a sec
     .map((request) => (request.body as { key: string }).key);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
+});
+
+it('loads the page again by itself when something thrown leaves it blank', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const reload = vi.fn();
+  const Broken = (): never => {
+    throw new Error('synthetic');
+  };
+  render(
+    <ReloadOnCrashV1 reload={reload}>
+      <Broken />
+    </ReloadOnCrashV1>,
+  );
+  // The crest meanwhile, as when the page opens.
+  expect(screen.getByText('Conselho de Classe')).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 5_000 });
+  quiet.mockRestore();
+});
+
+it('asks before leaving the room, and stays in it when the person says so', async () => {
+  answers = {
+    seat: () => ({ status: 200, body: { state: 'ready', seat: LOBBY } }),
+    leave: () => ({ status: 200, body: {} }),
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await screen.findByText('Aguardando o início da reunião');
+  const left = () => requests.some((request) => request.path === 'leave');
+  // A tap by mistake: the person stays, nothing is asked of the room.
+  await user.click(screen.getByRole('button', { name: 'Sair da sala' }));
+  let asked = await screen.findByRole('dialog', { name: 'Sair da sala?' });
+  await user.click(within(asked).getByRole('button', { name: 'Ficar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(left()).toBe(false);
+  expect(screen.getByText('Aguardando o início da reunião')).toBeTruthy();
+  // Meant: out of the room, back at the entry.
+  await user.click(screen.getByRole('button', { name: 'Sair da sala' }));
+  asked = await screen.findByRole('dialog', { name: 'Sair da sala?' });
+  await user.click(within(asked).getByRole('button', { name: 'Sair' }));
+  expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
+  expect(left()).toBe(true);
 });

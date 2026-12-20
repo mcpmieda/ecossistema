@@ -206,11 +206,13 @@ export function performanceCellV2(
   period: PerformancePeriodV2,
   mode: PerformanceModeV2,
   /** `provisional`: a year's total after the recoveries still waiting for some carries the total
-   * as it stands; `noShowPending`: an N/C total says whether a recovery is still to come (only for
-   * the pages that ask for them). */
+   * as it stands; `noShowPending`: an N/C total says whether a recovery is still to come;
+   * `recovered`: a year's total the recovery was taken for carries the total after it (only for the
+   * pages that ask for them). */
   options: {
     readonly provisional?: boolean;
     readonly noShowPending?: boolean;
+    readonly recovered?: boolean;
     /** The student's Council decision in force, for who asks for the year's total it raised. */
     readonly councilDecision?: number | null;
   } = {},
@@ -269,5 +271,21 @@ export function performanceCellV2(
     ...(provisional ? { provisional } : {}),
     ...(noShowPending ? { noShowPending: true as const } : {}),
     ...(councilTotalMilli ? { councilTotalMilli } : {}),
+    ...(options.recovered === true && period === 'annual' && mode === 'regular'
+      ? recoveredTotalV2(projection, applicable)
+      : {}),
   };
+}
+
+/** The year's total after the recovery of a component it was taken for, once that total is whole:
+ * the recovery's own cell of the year, so the two never disagree. */
+function recoveredTotalV2(
+  projection: PerformanceProjectionV2,
+  applicable: boolean | null,
+): Pick<PerformanceCellV2, 'recovered'> {
+  if (applicable !== true) return {};
+  const after = performanceCellV2(projection, 'annual', 'recovery');
+  return after.state === 'complete' && after.valueMilli !== null && after.level !== 'not-classified'
+    ? { recovered: { valueMilli: after.valueMilli, level: after.level } }
+    : {};
 }

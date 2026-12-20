@@ -104,10 +104,10 @@ async function servePageV1(
     if (upstream.status !== 200)
       return [portalJsonV1(portalFailureV1('unavailable'), 404), 'document-miss'];
     const response = new Response(upstream.body, upstream);
-    // style-src allows only React Aria's pressable rule by hash (see react-aria-style-csp test).
+    // style-src allows only React Aria's two rules by hash (see react-aria-style-csp test).
     response.headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; font-src 'self'; worker-src 'self' blob:",
+      "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o=' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; font-src 'self'; worker-src 'self' blob:",
     );
     response.headers.set(
       'Permissions-Policy',

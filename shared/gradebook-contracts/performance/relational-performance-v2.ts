@@ -54,6 +54,9 @@ const previousCouncil = z.literal(true).optional();
 /** A component's total of the year after the Council approved the student, where it raised it
  * (`councilTotalMilli` of a cell); a page opened before it existed does not ask. */
 const councilTotal = z.literal(true).optional();
+/** The year's total after the recovery, on a total the recovery was taken for (`recovered` of a
+ * cell); a page opened before it existed does not ask. */
+const recovered = z.literal(true).optional();
 const matrixRequest = z
   .object({
     ...scope,
@@ -62,6 +65,7 @@ const matrixRequest = z
     noShowPending,
     previousCouncil,
     councilTotal,
+    recovered,
     statuses: z
       .array(status)
       .min(1)
@@ -168,6 +172,12 @@ const cell = z
     /** A year's total the Council raised to the minimum by approving the student. Only for who
      * asks (`councilTotal`). */
     councilTotalMilli: milli.positive().optional(),
+    /** A year's total the recovery was taken for: the total after it, once it is whole. Only for
+     * who asks (`recovered`). */
+    recovered: z
+      .object({ valueMilli: milli, level: z.enum(['at-or-above', 'below']) })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -179,6 +189,8 @@ const cell = z
       ctx.addIssue({ code: 'custom', message: 'provisional total only while pending' });
     if (value.noShowPending && value.state !== 'no-show')
       ctx.addIssue({ code: 'custom', message: 'pending recoveries only on N/C' });
+    if (value.recovered && value.recoveryApplicable !== true)
+      ctx.addIssue({ code: 'custom', message: 'total after a recovery not taken' });
     if (classified === (value.level === 'not-classified'))
       ctx.addIssue({ code: 'custom', message: 'cell classification mismatch' });
     if (value.state === 'repeat-failure' && value.level !== 'below')
@@ -443,6 +455,8 @@ function onlyAskedV2(
   return (
     (request.provisional === true || totals.every((item) => item.provisional === undefined)) &&
     (request.noShowPending === true || totals.every((item) => item.noShowPending === undefined)) &&
+    ((request.operation === 'matrix' && request.recovered === true) ||
+      totals.every((item) => item.recovered === undefined)) &&
     (request.previousCouncil === true || rows.every((value) => !value.student.previousCouncil)) &&
     (request.councilTotal === true || totals.every((item) => item.councilTotalMilli === undefined))
   );

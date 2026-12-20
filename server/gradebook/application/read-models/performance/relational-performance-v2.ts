@@ -186,6 +186,7 @@ function makeRow(
         noShowPending: request.noShowPending === true,
         councilDecision:
           request.operation !== 'cell-detail' && request.councilTotal === true ? decision : null,
+        recovered: request.operation === 'matrix' && request.recovered === true,
       }),
     ),
   };

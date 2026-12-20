@@ -1068,6 +1068,13 @@ describe('relational Council V3 lifecycle', () => {
             'SELECT decisao::integer AS decisao FROM gradebook.conselho_decisao WHERE aluno_id=1',
           )
         ).rows;
+      // A missed recovery recorded before the student's grade came is no longer in force: the
+      // room's result replaces it instead of being dropped.
+      await pg.query(
+        `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por,registrado_em)
+        VALUES (1,4,$1,now())`,
+        [ACTOR],
+      );
       // Held by the room: recorded. Not held (cleared since): refused, nothing written.
       held.add('1:2:1');
       expect(await live(1, 2, 1)).toMatchObject({ state: 'ready' });

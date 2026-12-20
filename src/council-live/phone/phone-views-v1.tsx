@@ -1,9 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar, Button, Card, Chip, Modal, ProgressCircle, Spinner } from '@heroui/react';
 import {
   Check,
   ChevronRight,
-  CircleAlert,
   Clock3,
   Eye,
   Gavel,
@@ -106,40 +105,67 @@ function TopV1({
           <Chip.Label>Ao vivo</Chip.Label>
         </Chip>
       )}
-      {onLeave ? (
-        <Button isIconOnly size="sm" variant="ghost" aria-label="Sair da sala" onPress={onLeave}>
-          <LogOut size={16} aria-hidden="true" />
-        </Button>
-      ) : null}
+      {onLeave ? <LeaveV1 onLeave={onLeave} /> : null}
     </header>
   );
 }
 
-/** The line down, or this phone's vote that reached the room too late (the first name of its
- * student); always on the page, so a screen reader hears the notice when it appears. */
-export function NoticeV1({
-  offline,
-  missed,
-}: {
-  readonly offline: boolean;
-  readonly missed: string | null;
-}) {
-  let notice: ReactNode = null;
-  if (offline)
-    notice = (
-      <>
-        <WifiOff size={15} aria-hidden="true" />
-        Reconectando
-      </>
-    );
-  else if (missed !== null)
-    notice = (
-      <>
-        <CircleAlert size={15} aria-hidden="true" />
-        Seu voto em {missed} não chegou a tempo
-      </>
-    );
-  return <output>{notice ? <span className="ph-notice">{notice}</span> : null}</output>;
+/** Leaving the room, asked first: a tap by mistake would take the person out, with the vote on the
+ * student shown, and the name would have to be typed again. */
+function LeaveV1({ onLeave }: { readonly onLeave: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        aria-label="Sair da sala"
+        onPress={() => setAsking(true)}
+      >
+        <LogOut size={16} aria-hidden="true" />
+      </Button>
+      <Modal.Backdrop isOpen={asking} onOpenChange={setAsking}>
+        <Modal.Container size="sm" placement="center">
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading className="text-base leading-6 font-semibold">
+                Sair da sala?
+              </Modal.Heading>
+            </Modal.Header>
+            <Modal.Footer>
+              <Button variant="secondary" onPress={() => setAsking(false)}>
+                Ficar
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setAsking(false);
+                  onLeave();
+                }}
+              >
+                Sair
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
+  );
+}
+
+/** Always on the page, so a screen reader hears the notice when it appears. */
+export function OfflineV1({ offline }: { readonly offline: boolean }) {
+  return (
+    <output>
+      {offline ? (
+        <span className="ph-offline">
+          <WifiOff size={15} aria-hidden="true" />
+          Reconectando
+        </span>
+      ) : null}
+    </output>
+  );
 }
 
 /** In the room before the first student: the room drawn, who arrives, who this phone is. */
