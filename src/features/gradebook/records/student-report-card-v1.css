@@ -136,21 +136,36 @@
   text-transform: uppercase;
 }
 
-/* The selos brilhantes under the class, in the seal's gold. */
+/* The selos brilhantes under the class: the Portal's own pill (`.pa-seal-count`), its gold, border
+   and star, in the card's measures and still, as paper is. */
 .report-card__seals {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 0.3em;
-  color: #fbd27f;
-  font-size: 0.66em;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  padding: 0.18em 0.7em;
+  border: 0.1cqw solid rgb(250 199 117 / 0.9);
+  border-radius: 999px;
+  background: linear-gradient(120deg, #fde9b5, #fac775, #fde9b5);
+  color: #633806;
+  font-size: 0.64em;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .report-card__seals > svg {
   flex: none;
   width: 1.15em;
   height: 1.15em;
-  fill: currentColor;
+  fill: #ba7517;
+}
+/* In black and white, the same pill in white with a grey edge. */
+.report-page[data-mono] .report-card__seals {
+  border-color: #b9bfcc;
+  background: #fff;
+  color: #3f3f46;
+}
+.report-page[data-mono] .report-card__seals > svg {
+  fill: #3f3f46;
 }
 .report-card__seals[data-none] {
   visibility: hidden;
