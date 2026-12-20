@@ -386,9 +386,11 @@ export function useRelationalCouncilV3() {
   );
 
   /** A class's own reading. `background` leaves the screen as it is while it is read; `opening`
-   * says the class just went on screen from what was kept, and this is its reading of now. */
+   * says the class just went on screen from what was kept, and this is its reading of now; `kept`,
+   * that the class on screen stays there if the reading fails (asked again by the person, the PC's
+   * network down a while). */
   const loadWorkspace = useCallback(
-    async (target: number, background = false, opening = false) => {
+    async (target: number, background = false, opening = false, kept = false) => {
       if (year === null) return;
       OWN_ASKED_V3.set(workspaceKeyV3(year, target), ++askedV3);
       workspaceController.current?.abort();
@@ -407,7 +409,7 @@ export function useRelationalCouncilV3() {
           setWorkspaceStale(true);
           return false;
         }
-        if (refused) {
+        if (refused && !kept) {
           loadedClass.current = null;
           setWorkspace(null);
         }
@@ -611,12 +613,16 @@ export function useRelationalCouncilV3() {
    * no answer it may have been done or not: what is kept goes all the same. */
   async function sendSchool(target: number): Promise<CouncilOutcomeV3> {
     setFailure(null);
-    const response = await requestRelationalCouncilV3({
-      contractVersion: 3,
-      operation: 'reset-school',
-      year: target,
-      confirmation: COUNCIL_RESET_SCHOOL_PHRASE_V3,
-    }).catch(() => ({ state: 'unavailable' }) as const);
+    // Gives up like any other write, so the ones after it do not wait behind it.
+    const response = await requestRelationalCouncilV3(
+      {
+        contractVersion: 3,
+        operation: 'reset-school',
+        year: target,
+        confirmation: COUNCIL_RESET_SCHOOL_PHRASE_V3,
+      },
+      AbortSignal.timeout(WRITE_MS_V3),
+    ).catch(() => ({ state: 'unavailable' }) as const);
     if (response.state === 'not-authorized') {
       loseAccess();
       return 'refused';
@@ -727,8 +733,12 @@ export function useRelationalCouncilV3() {
     failure,
     stale: classesStale || workspaceStale,
     busy,
-    /** Reads again what failed: the open class, or the classes when none is open. */
-    retry: () => (classId === null ? loadClasses() : loadWorkspace(classId)),
+    /** Reads again what failed: the open class (one already on screen stays there if it fails
+     * again), or the classes when none is open. */
+    retry: () =>
+      classId === null
+        ? loadClasses()
+        : loadWorkspace(classId, false, false, loadedClass.current === classId),
     selectClass,
     openSession: (at?: CouncilAtV3) => shown({ operation: 'open' }, at),
     /** The class's Conselho from nothing, its meeting not started. */

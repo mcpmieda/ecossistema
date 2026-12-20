@@ -11,6 +11,7 @@ import { requestErrorStatusV1 } from '../../http/request-error-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import {
   COUNCIL_LIVE_ALPHABET_V1,
+  COUNCIL_LIVE_LIMITS_V1,
   councilLiveChairSchemaV1,
   councilLiveCodeV1,
   councilLiveCommandSchemaV1,
@@ -306,14 +307,15 @@ function seatCookieV1(request: Request): { code: string; token: string } | null 
   const parsed = councilLiveCodeV1.safeParse(code);
   return parsed.success && id && secret ? { code: parsed.data, token: `${id}.${secret}` } : null;
 }
+/** The seat lasts as long as a room may. */
 const setSeatV1 = (value: string) =>
-  `${SEAT_COOKIE_V1}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800`;
+  `${SEAT_COOKIE_V1}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${COUNCIL_LIVE_LIMITS_V1.hours * 3600}`;
 const clearSeatV1 = `${SEAT_COOKIE_V1}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`;
 
 type JoinLimitV1 = { limitCouncilJoin(peer: string): Promise<boolean> };
 /** Joins from one address within a minute (the Portal's Worker counts them): enough for a whole
- * staff room behind the school's one address, far too few to guess a room's code. Without the
- * Worker (the local preview, the tests) there is no limit. */
+ * staff room behind the school's one address reading the QR at once and trying again, far too few
+ * to guess a room's code. Without the Worker (the local preview, the tests) there is no limit. */
 async function joinAllowedV1(request: Request, env: RuntimeEnv): Promise<boolean> {
   const service = env.PORTAL_SERVICE as Partial<JoinLimitV1> | undefined;
   if (typeof service?.limitCouncilJoin !== 'function') return true;

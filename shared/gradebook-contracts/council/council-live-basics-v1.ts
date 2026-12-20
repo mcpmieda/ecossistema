@@ -13,8 +13,9 @@ export const COUNCIL_LIVE_LIMITS_V1 = Object.freeze({
   /** The student's photo, a small JPEG as a data URL. */
   photo: 60_000,
   components: 40,
-  /** Hours a room lives after it is opened. */
-  hours: 8,
+  /** Hours a room lives after it is opened: a whole day's meeting, opened early and with its
+   * breaks, never ends by itself in the middle. */
+  hours: 16,
 });
 
 /** Who is in a room: the teacher votes, the director breaks a tie and who only follows does neither;

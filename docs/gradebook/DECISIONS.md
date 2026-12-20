@@ -2678,3 +2678,37 @@ coisa. Saberemos se o voto não foi pelo painel do coordenador."
 navegador desconectar (`waitUntil`); não há como simular a queda sem gravar em dados reais.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-120 - Conselho ao vivo: revisão da véspera (sala que não se encerra no meio, entrada, gravação)
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável na véspera do Conselho ("revisão geral e
+cirúrgica; tudo precisa correr perfeitamente; corrija quantas vezes precisar"). Três revisões
+independentes (sala, Centro e celular), cada achado conferido no código e corrigido com teste que
+falha antes.
+
+**Corrigido.**
+- **Sala que se encerrava sozinha no meio da reunião.** A sala vivia 8 h contadas de "Abrir
+  votação": um Conselho de dia inteiro, ou uma sala aberta na véspera e reencontrada de manhã, era
+  encerrado no meio de um aluno. Agora vive 16 h, contadas de novo ao iniciar a reunião e a cada
+  aluno mostrado (no máximo uma vez por hora). O lugar do celular dura o mesmo. Substitui o limite de
+  8 h da BN-DEC-062.
+- **Entrada.** O limite de entradas por endereço passou de 60 para 300 por minuto: a sala dos
+  professores inteira lê o QR ao mesmo tempo atrás do mesmo IP, e cada toque em "Entrar" conta.
+- **Resultado descartado em silêncio.** Um "não compareceu" gravado antes de a nota da recuperação
+  chegar (e por isso já sem efeito) fazia o Conselho descartar, sem aviso, o resultado da votação
+  desse aluno. O Conselho agora confere o motivo em vigor, e o resultado substitui o registro
+  antigo. "Reprovar por falta" em vigor continua sem ser trocado pelos votos (BN-DEC-118).
+- **"Tentar novamente" sem rede.** Reler a turma que já está na tela não a tira mais dela quando a
+  leitura falha de novo.
+- **Zerar escola** desiste em 20 s como as outras gravações, em vez de segurar a fila.
+- **Próximo e Anterior em seguida.** Voltar ao aluno antes de a sala responder pelo seguinte deixava
+  o PC num aluno e os celulares no outro; o aluno da tela é mostrado de novo.
+
+**Orientações para a reunião (sem mudança de código).**
+- Lugar duplicado da mesma pessoa: tirar só com o **×**; desligar "Vota" no lugar antigo e depois
+  tirá-lo cala também o celular novo (religar "Vota" resolve).
+- **Cancelar**, no saguão, encerra a sala sem perguntar: todos teriam de entrar de novo.
+- Tocar na turma já aberta fecha a turma; tocar de novo volta ao aluno dos celulares.
+
+**Contratos alterados (BN-DEC-051):** nenhum. `wrangler.student-portal.jsonc`: limite do
+`COUNCIL_JOIN` de 60 para 300 por minuto. Sem migration.
