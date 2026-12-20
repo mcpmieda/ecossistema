@@ -2814,3 +2814,15 @@ conselho", "Reprovado pelo conselho", "Reprovado por falta") mostram o total de 
 votação, o aluno que estava "Aguardando conselho" passa a um desses e perde o contorno.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-125 - Desempenho: o contorno fica depois da decisão do Conselho
+
+**Data:** 20/12/2026. **Origem:** resposta do responsável ao ponto deixado na BN-DEC-124: "Mantenha
+o contorno depois da decisão do Conselho."
+
+**Decisão.** Na Matriz de resultados do Ano, o total depois da recuperação com contorno vermelho
+vale também para quem o Conselho decidiu: "Aprovado pelo conselho", "Reprovado pelo conselho" e
+"Reprovado por falta". A votação não muda o que a matriz mostra das notas do aluno. Substitui o
+"Fica como está" da BN-DEC-124 quanto ao Conselho; "Em recuperação" continua com o total de antes.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
