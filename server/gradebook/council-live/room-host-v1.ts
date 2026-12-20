@@ -29,6 +29,10 @@ import {
   withoutExtrasV1,
   type RoomFailureV1,
   type RoomV1,
+  forgetV1,
+  holdsResultV1,
+  seatOfEntryV1,
+  sameSecretV1,
 } from './room-state-v1';
 
 /*
@@ -79,6 +83,21 @@ const socketVoteV1 = z
     vote: councilLiveVoteSchemaV1,
   })
   .strict();
+/** A result the Conselho is asked to record, and students it clears (BN-DEC-118). */
+const recordedV1 = z
+  .object({
+    classId: z.number().int().min(1),
+    studentId: z.number().int().min(1),
+    approve: z.number().int().min(0).max(99),
+    reject: z.number().int().min(0).max(99),
+  })
+  .strict();
+const forgetV1Schema = z
+  .object({
+    classIds: z.array(z.number().int().min(1)).max(200),
+    studentId: z.number().int().min(1).optional(),
+  })
+  .strict();
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
 /** A socket whose phone stopped asking whether the room still hears it (every 10 s; 25 s before
@@ -108,15 +127,6 @@ function randomTokenV1(bytes: number): string {
     .replaceAll('/', '_')
     .replaceAll('=', '');
 }
-/** Equal strings, compared in a time that does not tell where they differ. */
-function sameV1(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index++)
-    difference |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
-  return difference === 0;
-}
-
 export class CouncilRoomHostV1 {
   private room: RoomV1 | null = null;
   private loading: Promise<void> | null = null;
@@ -158,6 +168,11 @@ export class CouncilRoomHostV1 {
     // an older room of one account, is not theirs to drive.
     const owner = request.headers.get('x-council-owner');
     if (owner !== null && owner !== room.owner) return json({ state: 'not-authorized' }, 403);
+    // The Conselho, before recording a result of this room or clearing students (BN-DEC-118).
+    if (path === '/recorded' || path === '/forget') {
+      if (owner === null) return json({ state: 'not-authorized' }, 403);
+      return path === '/recorded' ? this.recorded(room, body) : this.forget(room, body);
+    }
     if (path === '/command') {
       if (owner === null) return json({ state: 'not-authorized' }, 403);
       return this.command(room, body);
@@ -263,16 +278,17 @@ export class CouncilRoomHostV1 {
         code: councilLiveCodeV1,
         owner: z.string().min(1).max(200),
         year: z.number().int().min(2000).max(2100).nullable(),
+        previous: councilLiveCodeV1.optional(),
       })
       .safeParse(input);
     if (!parsed.success) return failed('invalid-request');
-    const { code, owner, year } = parsed.data;
+    const { code, owner, year, previous } = parsed.data;
     const kept = this.room;
     if (kept && kept.owner !== owner) return json({ state: 'not-authorized' }, 403);
     if (kept?.phase === 'ended') return failed('ended');
     if (kept) return json({ state: 'ready', room: this.roomView(kept) });
     if (await this.ctx.spent()) return failed('ended');
-    const room = await this.save(createRoomV1(code, owner, Date.now(), year));
+    const room = await this.save(createRoomV1(code, owner, Date.now(), year, previous));
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
@@ -323,8 +339,19 @@ export class CouncilRoomHostV1 {
   private async join(room: RoomV1, input: unknown): Promise<Response> {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
+    // The same entry again (its answer lost on the way): the seat it made, not a second one.
+    const now = Date.now();
+    const again = room.phase === 'ended' ? undefined : seatOfEntryV1(room, parsed.data, now);
+    if (again) {
+      this.heard.set(again.id, Date.now());
+      return json({
+        state: 'ready',
+        token: `${again.id}.${again.secret}`,
+        seat: seatViewV1(room, again),
+      });
+    }
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
-    const change = joinRoomV1(room, parsed.data, ids, this.online(room));
+    const change = joinRoomV1(room, parsed.data, ids, now);
     // Told to whoever has the code, before entering: the first name, as the phones show people.
     if (change === 'director-taken') {
       const director = directorV1(room)?.name;
@@ -368,6 +395,24 @@ export class CouncilRoomHostV1 {
     // Who is present changed: the coordinator sees it.
     if (seat) this.broadcast(room, 'coordinator');
     return opened.response;
+  }
+
+  /** Whether the room holds a result as the Conselho is asked to record it. */
+  private recorded(room: RoomV1, input: unknown): Response {
+    const parsed = recordedV1.safeParse(input);
+    if (!parsed.success) return failed('invalid-request');
+    return json({ state: 'ready', holds: holdsResultV1(room, parsed.data) });
+  }
+
+  /** Students the Conselho clears: forgotten here first. */
+  private forget(room: RoomV1, input: unknown): Promise<Response> {
+    const parsed = forgetV1Schema.safeParse(input);
+    if (!parsed.success) return Promise.resolve(failed('invalid-request'));
+    const { classIds, studentId } = parsed.data;
+    // The room before it is told too: a result of it may still be on its way.
+    return this.apply(forgetV1(room, classIds, studentId), (next) =>
+      json({ state: 'ready', previous: next.previous ?? null }),
+    );
   }
 
   /** A message on a phone's socket: its vote, answered on the same socket. */
@@ -430,7 +475,7 @@ export class CouncilRoomHostV1 {
   private seatOf(room: RoomV1, token: string) {
     const [id = '', secret = ''] = token.split('.');
     const seat = room.seats.find((item) => item.id === id);
-    return seat && sameV1(seat.secret, secret) ? seat : null;
+    return seat && sameSecretV1(seat.secret, secret) ? seat : null;
   }
 
   /** A change kept and sent to everyone in the room, or the reason it was refused. */

@@ -53,6 +53,63 @@ const post = (body: unknown, headers: Record<string, string> = {}): RequestInit 
   headers: { 'Content-Type': 'application/json', ...headers },
   body: JSON.stringify(body),
 });
+/**
+ * The live room's word on what the Conselho records and clears (BN-DEC-118): whether a room still
+ * holds a result sent to be recorded (null when it could not say), and the school's room told first
+ * of students the Conselho clears (false when it could not be told). None without live rooms.
+ */
+const LEDGER_MS_V1 = 3_000;
+/** Rooms told of a clearing: the school's and the ones before it, kept an hour after each end. */
+const LEDGER_ROOMS_V1 = 6;
+export function councilLiveLedgerV1(env: RuntimeEnv) {
+  const rooms = env.COUNCIL_ROOM as RoomNamespaceV1 | undefined;
+  if (typeof rooms?.idFromName !== 'function') return undefined;
+  const owner = { 'x-council-owner': SCHOOL_OWNER_V1 };
+  return {
+    async holds(
+      code: string,
+      at: { classId: number; studentId: number; approve: number; reject: number },
+    ): Promise<boolean | null> {
+      try {
+        const answer = await roomOfV1(env, code).fetch('https://room/recorded', {
+          ...post(at, owner),
+          signal: AbortSignal.timeout(LEDGER_MS_V1),
+        });
+        // A room erased (an hour after its end) or never made holds nothing.
+        if (answer.status === 404) return false;
+        if (!answer.ok) return null;
+        return ((await answer.json()) as { holds?: unknown }).holds === true;
+      } catch {
+        return null;
+      }
+    },
+    async forget(classIds: readonly number[], studentId?: number): Promise<boolean> {
+      try {
+        const signal = AbortSignal.timeout(LEDGER_MS_V1);
+        const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer', {
+          signal,
+        });
+        if (!pointer.ok) return false;
+        let code = ((await pointer.json()) as { code?: unknown }).code;
+        const scope = studentId === undefined ? { classIds } : { classIds, studentId };
+        // The school's room and the ones before it still kept (an hour after each one's end).
+        for (let rooms = 0; typeof code === 'string' && rooms < LEDGER_ROOMS_V1; rooms++) {
+          const answer = await roomOfV1(env, code).fetch('https://room/forget', {
+            ...post(scope, owner),
+            signal,
+          });
+          if (answer.status === 404) return true;
+          if (!answer.ok) return false;
+          code = ((await answer.json()) as { previous?: unknown }).previous;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 /** The room's answer as the client's, without anything the room did not mean to send. */
 async function relayV1(response: Response, extraHeaders: Record<string, string> = {}) {
   if (response.status === 101) return response;
@@ -200,10 +257,19 @@ async function keptRoomV1(env: RuntimeEnv, later: LaterV1): Promise<Response> {
 /** The room under a code claimed for the school, in one request to its object: the live one or a
  * new one made, or null when the code must give way (ended, already used, not the school's: an
  * older one of an account). Any other answer is a room not answering: never a second room. */
-async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
+async function roomUnderV1(
+  env: RuntimeEnv,
+  code: string,
+  year: number | null,
+  previous: string | undefined,
+) {
   const answer = await roomOfV1(env, code).fetch(
     'https://room/create',
-    post({ code, owner: SCHOOL_OWNER_V1, year }),
+    post(
+      previous
+        ? { code, owner: SCHOOL_OWNER_V1, year, previous }
+        : { code, owner: SCHOOL_OWNER_V1, year },
+    ),
   );
   if (answer.status === 200 || answer.status === 201) return relayV1(answer);
   if (answer.status === 403 || answer.status === 410) return null;
@@ -227,7 +293,7 @@ async function schoolRoomV1(
   let replace: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = await claimV1(env, replace);
-    const room = await roomUnderV1(env, code, year);
+    const room = await roomUnderV1(env, code, year, replace);
     if (room) {
       later(reachNextRoomV1(env));
       return room;

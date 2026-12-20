@@ -370,7 +370,17 @@ export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;
 
 /** A phone's requests, without an account. */
 export const councilLiveJoinSchemaV1 = z
-  .object({ code: councilLiveCodeV1, name: councilLiveNameV1, role: councilLiveRoleV1 })
+  .object({
+    code: councilLiveCodeV1,
+    name: councilLiveNameV1,
+    role: councilLiveRoleV1,
+    /** The phone's own mark of this entry: tried again (its answer lost), the room gives back the
+     * seat it made instead of a second one (BN-DEC-118). */
+    key: z
+      .string()
+      .regex(/^[\w-]{22,43}$/u)
+      .optional(),
+  })
   .strict();
 /** Another chair of the waiting room, taken from the phone. */
 export const councilLiveChairSchemaV1 = z.object({ chair: chair.unwrap() }).strict();

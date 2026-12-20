@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCouncilLiveCodeV1 } from './council-live-basics-v1';
 import {
   GRADEBOOK_ACADEMIC_YEAR_MAX_V2,
   GRADEBOOK_ACADEMIC_YEAR_MIN_V2,
@@ -82,6 +83,12 @@ export const relationalCouncilRequestSchemaV3 = z.discriminatedUnion('operation'
       studentId: id,
       approve: voteCount,
       reject: voteCount,
+      /** A result shown in the live room (its code): recorded only while the room still holds it
+       * and never over a reason (BN-DEC-118). */
+      live: z
+        .object({ code: z.string().refine(isCouncilLiveCodeV1) })
+        .strict()
+        .optional(),
     })
     .strict(),
   // With the meeting open: rejected for absence, or a blank recovery missed (N/C), in place of the
@@ -250,6 +257,9 @@ const failureState = z.enum([
   'not-found',
   'unavailable',
   'scope-too-large',
+  // A result of the live room it no longer holds (cleared, changed since) or of a student with a
+  // reason: nothing to record, and nothing wrong (BN-DEC-118).
+  'superseded',
 ]);
 export type RelationalCouncilFailureV3 = z.infer<typeof failureState>;
 /** Where a class stands: the students it deliberates on, approved, rejected (by the Conselho or

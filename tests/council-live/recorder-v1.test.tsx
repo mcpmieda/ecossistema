@@ -133,12 +133,12 @@ it('records nothing before the result is shown, then the result once, and tries 
   hook.rerender({ live: liveOf(shown(3, 2, 1)), workspace });
   await wait(300);
   expect(onVote).toHaveBeenCalledTimes(1);
-  expect(onVote).toHaveBeenLastCalledWith(7, 2, 1, { year: 2025, classId: 3 });
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 1, { year: 2025, classId: 3 }, 'ABC234');
   // It failed on its way (the PC's network): tried again by itself, until it is recorded.
   onVote.mockResolvedValue('done');
   await wait(3_000);
   expect(onVote).toHaveBeenCalledTimes(2);
-  expect(onVote).toHaveBeenLastCalledWith(7, 2, 1, { year: 2025, classId: 3 });
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 1, { year: 2025, classId: 3 }, 'ABC234');
   await wait(60_000);
   expect(onVote).toHaveBeenCalledTimes(2);
 });
@@ -193,8 +193,8 @@ it('keeps every result shown while the class on screen opens, and records them a
   hook.rerender({ live: liveOf(onCard(shown(2, 3, 1), 8)), workspace: workspaceOf('open') });
   await wait(300);
   expect(onVote).toHaveBeenCalledTimes(2);
-  expect(onVote).toHaveBeenCalledWith(7, 0, 2, AT);
-  expect(onVote).toHaveBeenCalledWith(8, 3, 1, AT);
+  expect(onVote).toHaveBeenCalledWith(7, 0, 2, AT, 'ABC234');
+  expect(onVote).toHaveBeenCalledWith(8, 3, 1, AT, 'ABC234');
 });
 
 it('keeps trying a failed write after another class is chosen and after the meeting ends', async () => {
@@ -212,7 +212,7 @@ it('keeps trying a failed write after another class is chosen and after the meet
   hook.rerender({ live: liveOf({ ...shown(2, 2, 0), phase: 'ended' }), workspace: other });
   await wait(10);
   expect(onVote).toHaveBeenCalledTimes(3);
-  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT);
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT, 'ABC234');
   await wait(120_000);
   expect(onVote).toHaveBeenCalledTimes(3);
 });
@@ -227,7 +227,7 @@ it('records the result again once a reason that did not land lets the student go
   act(() => hook.result.current.release(AT, 7));
   await wait(300);
   expect(onVote).toHaveBeenCalledTimes(1);
-  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT);
+  expect(onVote).toHaveBeenLastCalledWith(7, 2, 0, AT, 'ABC234');
 });
 
 it('keeps the colour of each result shown in the room until its class is cleared', async () => {
@@ -412,7 +412,7 @@ it('records a result shown also after React mounts the page twice (its developme
   const hook = mount({ live: liveOf(roomOf(1, { approve: 1, voted: 1 })), workspace }, true);
   hook.rerender({ live: liveOf(shown(2, 2, 1)), workspace });
   await wait(1_000);
-  expect(onVote).toHaveBeenCalledWith(7, 2, 1, AT);
+  expect(onVote).toHaveBeenCalledWith(7, 2, 1, AT, 'ABC234');
 });
 
 it('never brings back the colour or records the result of a student held for a reason', async () => {
@@ -437,7 +437,7 @@ it('opens the class itself for a result waiting on it, and sends it once the mee
   await wait(10);
   // Refused (still not open), opened, and recorded.
   expect(onVote).toHaveBeenCalledTimes(2);
-  expect(onVote).toHaveBeenLastCalledWith(7, 1, 2, AT);
+  expect(onVote).toHaveBeenLastCalledWith(7, 1, 2, AT, 'ABC234');
 });
 
 it('counts the votes the room has for a student, until its class is cleared', async () => {

@@ -64,11 +64,54 @@ const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
   full: 'A sala está cheia',
   ended: 'Esta reunião já terminou',
 };
+/** This phone's mark of its entry into a room, kept on the phone (no name, nothing typed) until
+ * it is in: trying again after an answer lost, also from the QR read again in another tab, gets
+ * back the seat the room made instead of a second one. */
+function entryKeyV1(code: string) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(ENTRY_KEY_V1) ?? 'null') as {
+      code?: unknown;
+      key?: unknown;
+    } | null;
+    if (kept?.code === code && typeof kept.key === 'string') return kept.key;
+  } catch {
+    // Nothing kept, or not readable.
+  }
+  if (entryV1?.code === code) return entryV1.key;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const key = btoa(String.fromCodePoint(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+  entryV1 = { code, key };
+  try {
+    localStorage.setItem(ENTRY_KEY_V1, JSON.stringify(entryV1));
+  } catch {
+    // Without the phone's storage, this page still tries the same entry again.
+  }
+  return key;
+}
+/** In the room: the mark has done its part. */
+function enteredV1() {
+  entryV1 = null;
+  try {
+    localStorage.removeItem(ENTRY_KEY_V1);
+  } catch {
+    // Not kept.
+  }
+}
+const ENTRY_KEY_V1 = 'council-live-entry';
+let entryV1: { readonly code: string; readonly key: string } | null = null;
+
 /** Why the room did not take this phone in. */
-function joinErrorV1(result: Exclude<PhoneResultV1, { state: 'ready' }>) {
-  if (result.state === 'director-taken')
-    return `${result.director ?? 'Alguém'} já entrou como diretor na reunião.`;
-  return JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.';
+function joinErrorV1(result: Exclude<PhoneResultV1, { state: 'ready' }>, typed: string) {
+  if (result.state !== 'director-taken')
+    return JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.';
+  const director = result.director ?? 'Alguém';
+  // The same first name: the director back on another phone, whose seat the coordinator takes out.
+  return firstNameOfV1(typed) === firstNameOfV1(director)
+    ? `${director} já entrou como diretor. Peça à coordenação para tirar o lugar antigo.`
+    : `${director} já entrou como diretor na reunião.`;
 }
 
 /** The role chosen last time on this phone, kept as its index in `ROLES_V1` (nothing typed is
@@ -605,7 +648,7 @@ function EntryV1({
       }
       stale.current = false;
     }
-    let result = await joinV1(code, name.trim(), role);
+    let result = await joinV1(code, name.trim(), role, entryKeyV1(code));
     // The room may have taken the seat while its answer was lost: the seat's cookie says so, and
     // trying again would make a second seat.
     if (result.state === 'offline' || result.state === 'unavailable') {
@@ -616,11 +659,12 @@ function EntryV1({
     setBusy(false);
     if (result.state !== 'ready') letSleepV1();
     if (result.state === 'ready') {
+      enteredV1();
       rememberRoleV1(role);
       return onSeat(result.seat);
     }
     if (result.state === 'not-found' || result.state === 'ended') setAskCode(true);
-    setError(joinErrorV1(result));
+    setError(joinErrorV1(result, name.trim()));
   };
 
   return (

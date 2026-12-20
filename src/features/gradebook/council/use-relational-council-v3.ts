@@ -51,7 +51,7 @@ type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
 /** What became of a write: recorded and on screen, recorded for a class not on screen, refused
  * (the class's meeting not open, a student no longer there) or failed on its way (the network, the
  * Centro's limit), which may be tried again. */
-type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed';
+type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed' | 'superseded';
 /** A write waiting its turn, with the class it was made on. */
 type CouncilWriteV3 = {
   readonly year: number;
@@ -539,6 +539,8 @@ export function useRelationalCouncilV3() {
         loseAccess();
         return 'refused';
       }
+      // A result of the live room that no longer stands: nothing to record, nothing to say.
+      if (response.state === 'superseded') return 'superseded';
       if (response.state !== 'ready' || !('workspace' in response)) {
         if (chosen()) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
         readAgain();
@@ -616,7 +618,7 @@ export function useRelationalCouncilV3() {
       for (let next = writes.current.shift(); next; next = writes.current.shift()) {
         const outcome = next.classId === null ? await sendSchool(next.year) : await send(next);
         next.done(outcome);
-        if (outcome === 'shown' || outcome === 'recorded') continue;
+        if (outcome === 'shown' || outcome === 'recorded' || outcome === 'superseded') continue;
         const failedClass = next.classId;
         for (const dropped of writes.current.filter((item) => item.classId === failedClass))
           dropped.done('failed');
@@ -664,9 +666,14 @@ export function useRelationalCouncilV3() {
     approve: number,
     reject: number,
     at?: CouncilAtV3,
+    /** A result of the live room (its code): recorded only while the room holds it. */
+    live?: string,
   ): Promise<'done' | 'retry' | 'refused'> {
-    const outcome = await write({ operation: 'vote', studentId, approve, reject }, at);
-    if (outcome === 'shown' || outcome === 'recorded') return 'done';
+    const outcome = await write(
+      { operation: 'vote', studentId, approve, reject, ...(live ? { live: { code: live } } : {}) },
+      at,
+    );
+    if (outcome === 'shown' || outcome === 'recorded' || outcome === 'superseded') return 'done';
     return outcome === 'refused' ? 'refused' : 'retry';
   }
   /** True once the class on screen shows the write. */

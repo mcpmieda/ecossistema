@@ -20,6 +20,7 @@ import {
   type GradebookPostgresDatabaseV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import {
+  COUNCIL_RESET_SCHOOL_PHRASE_V3,
   RELATIONAL_COUNCIL_LIMITS_V3,
   relationalCouncilBlankRecoveryV3,
   relationalCouncilVotableV3,
@@ -216,6 +217,7 @@ function recordingDatabase() {
 const SEEDED_DECISION =
   'INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES ($1,$2,$3)';
 const INVALID = { contractVersion: 3, state: 'invalid-request' };
+const SUPERSEDED = { contractVersion: 3, state: 'superseded' };
 /** The workspace of a class, or the failure of the test when it could not be read. */
 async function readWorkspace(classId: number) {
   const response = await createRelationalCouncilV3(database, ACTOR).execute(
@@ -1037,6 +1039,81 @@ describe('relational Council V3 lifecycle', () => {
       });
     } finally {
       await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id IN (4,5,6)');
+    }
+  });
+
+  it('records a result of the live room only while the room holds it, never over a reason, and tells the room of clearings first', async () => {
+    const held = new Set<string>();
+    const asked: string[] = [];
+    const ledger = {
+      holds: vi.fn(
+        async (code: string, at: { studentId: number; approve: number; reject: number }) => {
+          asked.push(`holds ${code} ${at.studentId}`);
+          return code === 'GHJK22' ? null : held.has(`${at.studentId}:${at.approve}:${at.reject}`);
+        },
+      ),
+      forget: vi.fn(async (classIds: readonly number[], studentId?: number) => {
+        asked.push(`forget ${classIds.join(',')} ${studentId ?? ''}`);
+        return true;
+      }),
+    };
+    const service = createRelationalCouncilV3(database, ACTOR, undefined, ledger);
+    await service.execute(request('open'));
+    try {
+      const live = (studentId: number, approve: number, reject: number, code = 'ABC234') =>
+        service.execute(request('vote', { studentId, approve, reject, live: { code } }));
+      const decision = async () =>
+        (
+          await pg.query(
+            'SELECT decisao::integer AS decisao FROM gradebook.conselho_decisao WHERE aluno_id=1',
+          )
+        ).rows;
+      // Held by the room: recorded. Not held (cleared since): refused, nothing written.
+      held.add('1:2:1');
+      expect(await live(1, 2, 1)).toMatchObject({ state: 'ready' });
+      expect(await decision()).toEqual([{ decisao: 1 }]);
+      held.clear();
+      expect(await live(1, 0, 3)).toEqual(SUPERSEDED);
+      expect(await decision()).toEqual([{ decisao: 1 }]);
+      // The room could not say: tried again later, nothing written.
+      expect(await live(1, 0, 3, 'GHJK22')).toEqual({ contractVersion: 3, state: 'unavailable' });
+      // A reason chosen after the result: the result on its way never replaces it.
+      expect(
+        await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
+      ).toMatchObject({ state: 'ready' });
+      held.add('1:3:0');
+      expect(await live(1, 3, 0)).toEqual(SUPERSEDED);
+      expect(await decision()).toEqual([{ decisao: 3 }]);
+      // A vote of the Centro's own page (not of the room) is not asked of it.
+      asked.length = 0;
+      expect(
+        await service.execute(request('vote', { studentId: 1, approve: 1, reject: 0 })),
+      ).toMatchObject({ state: 'ready' });
+      expect(asked).toEqual([]);
+      // Clearing tells the room first: a student, a class, the school.
+      await service.execute(request('reason', { studentId: 1, reason: null }));
+      await service.execute(request('reset'));
+      await service.execute({
+        contractVersion: 3,
+        operation: 'reset-school',
+        year: 2026,
+        confirmation: COUNCIL_RESET_SCHOOL_PHRASE_V3,
+      });
+      expect(asked[0]).toBe('forget 10 1');
+      expect(asked[1]).toBe('forget 10 ');
+      expect(asked[2]).toMatch(/^forget (\d+,)*10(,\d+)* $/u);
+      // A room that could not be told: nothing cleared.
+      await service.execute(request('open'));
+      await service.execute(request('vote', { studentId: 1, approve: 2, reject: 0 }));
+      ledger.forget.mockResolvedValueOnce(false);
+      expect(await service.execute(request('reason', { studentId: 1, reason: null }))).toEqual({
+        contractVersion: 3,
+        state: 'unavailable',
+      });
+      expect(await decision()).toEqual([{ decisao: 1 }]);
+    } finally {
+      await pg.exec(`DELETE FROM gradebook.conselho_votacao; DELETE FROM gradebook.conselho_decisao;
+        DELETE FROM gradebook.conselho_sessao WHERE turma_id=10`);
     }
   });
 
