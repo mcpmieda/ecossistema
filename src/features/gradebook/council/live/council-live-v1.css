@@ -820,7 +820,8 @@
   overflow: hidden;
 }
 
-.council-page:has(> .council-live-full) > :not(.council-live-full) {
+/* Under it nothing shows, but the question a button of its own asks (cancelling the room). */
+.council-page:has(> .council-live-full) > :not(.council-live-full, .alert-dialog__backdrop) {
   visibility: hidden;
 }
 

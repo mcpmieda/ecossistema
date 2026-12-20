@@ -290,6 +290,7 @@ function startV1(live: CouncilLiveV1) {
 function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
   const lobby = room?.phase !== 'running';
   const busy = live.busy || !room;
+  const { cancel, asked } = useCancelRoomV1(room, live);
   return (
     <div className="council-live-full__signs">
       <div className="council-live-signs">
@@ -313,12 +314,13 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
             type="button"
             className="council-sign council-sign--cream"
             disabled={busy}
-            onClick={() => void live.send({ operation: 'end' })}
+            onClick={cancel}
           >
             Cancelar
           </button>
         ) : null}
       </div>
+      {asked}
     </div>
   );
 }
@@ -422,6 +424,27 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
   );
 }
 
+/** Cancelling the room before the meeting starts: asked first once someone is in it (everyone
+ * would have to come in again); with nobody in, it just goes. */
+function useCancelRoomV1(room: CouncilLiveRoomV1 | null, live: CouncilLiveV1) {
+  const [asking, setAsking] = useState(false);
+  const end = () => void live.send({ operation: 'end' });
+  return {
+    cancel: () => (room?.participants.length ? setAsking(true) : end()),
+    asked: (
+      <ConfirmV1
+        open={asking}
+        onOpenChange={setAsking}
+        heading="Cancelar a reunião?"
+        body="Quem já entrou pelo celular terá de entrar de novo."
+        action="Cancelar reunião"
+        dismiss="Manter"
+        onConfirm={end}
+      />
+    ),
+  };
+}
+
 /** A question before something that cannot be undone; with a `phrase`, only once it is typed. */
 function ConfirmV1({
   open,
@@ -429,6 +452,7 @@ function ConfirmV1({
   heading,
   body,
   action,
+  dismiss = 'Cancelar',
   phrase,
   onConfirm,
 }: Readonly<{
@@ -437,6 +461,8 @@ function ConfirmV1({
   heading: string;
   body: string;
   action: string;
+  /** What the button that gives up says. */
+  dismiss?: string;
   phrase?: string;
   onConfirm: () => void;
 }>) {
@@ -465,7 +491,7 @@ function ConfirmV1({
           </AlertDialog.Body>
           <AlertDialog.Footer>
             <Button variant="secondary" onPress={close}>
-              Cancelar
+              {dismiss}
             </Button>
             <Button
               variant="danger"
@@ -532,6 +558,7 @@ function RoomControlsV1({
 }>) {
   const [ending, setEnding] = useState(false);
   const lobby = room.phase === 'lobby';
+  const { cancel, asked } = useCancelRoomV1(room, live);
   return (
     <>
       <div className="council-meeting__bar">
@@ -589,15 +616,10 @@ function RoomControlsV1({
           <Button variant="primary" fullWidth isDisabled={live.busy} onPress={() => startV1(live)}>
             Iniciar com os presentes
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            fullWidth
-            isDisabled={live.busy}
-            onPress={() => void live.send({ operation: 'end' })}
-          >
+          <Button variant="ghost" size="sm" fullWidth isDisabled={live.busy} onPress={cancel}>
             Cancelar
           </Button>
+          {asked}
         </>
       ) : (
         <Button

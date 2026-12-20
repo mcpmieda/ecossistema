@@ -12,6 +12,7 @@ import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory
 import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
 import { RelationalCouncilPageV3 } from '../../src/features/gradebook/council/relational-council-page-v3';
 import { GradebookYearProvider } from '../../src/platform/gradebook-year-provider';
+import { LiveRefreshScopeV1 } from '../../src/shared/live-data/live-refresh-scope-v1';
 import type { CouncilLiveRoomV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 import {
   relationalCouncilRecordedV3,
@@ -374,6 +375,46 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     await until(() => qr() !== null);
     expect(document.querySelector('.council-live-full__qr[data-waiting]')).toBeNull();
     expect(buttonOf('Iniciar com os presentes')?.disabled).toBe(false);
+  }, 30_000);
+
+  it('goes back to the first screen when the Conselho is left with the classes shown and no vote', async () => {
+    const page = (active: boolean) =>
+      createElement(
+        GradebookYearProvider,
+        null,
+        createElement(LiveRefreshScopeV1, {
+          active,
+          children: createElement(RelationalCouncilPageV3),
+        }),
+      );
+    const leaveAndReturn = async () => {
+      await act(async () => root!.render(page(false)));
+      await act(async () => root!.render(page(true)));
+    };
+    root = createRoot(host);
+    await act(async () => root!.render(page(true)));
+    await until(() => host.querySelector('.council-room-start') !== null);
+    // The eye, then another tab of the Banco and back.
+    await press(buttonOf('Ver alunos'));
+    await until(() => host.querySelector('.council-side') !== null);
+    await leaveAndReturn();
+    await until(() => host.querySelector('.council-side') === null);
+    expect(host.querySelector('.council-room-start')).not.toBeNull();
+    // The eye, then the page closed.
+    await press(buttonOf('Ver alunos'));
+    await until(() => host.querySelector('.council-side') !== null);
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await until(() => host.querySelector('.council-side') === null);
+    // With a room open, leaving the tab changes nothing.
+    await press(buttonOf('Abrir votação'));
+    await until(async () => (await serverRoom())?.phase === 'lobby');
+    await until(() => host.querySelector('.council-side') !== null);
+    await leaveAndReturn();
+    await settle();
+    expect(host.querySelector('.council-side')).not.toBeNull();
+    expect((await serverRoom())?.phase).toBe('lobby');
   }, 30_000);
 
   it('opens no summary when the meeting is cancelled before it starts', async () => {

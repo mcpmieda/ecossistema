@@ -435,6 +435,46 @@ it('in the lobby out of the full screen, the QR asks for nothing the start would
   }
 });
 
+it('asks before cancelling a room people are in already, and cancels an empty one at once', async () => {
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+  try {
+    const send = vi.fn(async () => null);
+    const liveOf = (participants: CouncilLiveRoomV1['participants']) =>
+      ({
+        room: { ...room, phase: 'lobby' as const, participants },
+        busy: false,
+        connected: true,
+        failure: null,
+        showingCode: false,
+        setShowingCode: vi.fn(),
+        send,
+      }) as unknown as CouncilLiveV1;
+    const meeting = (live: CouncilLiveV1) => (
+      <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />
+    );
+    const { rerender } = render(meeting(liveOf(room.participants)));
+    // A tap by mistake with the teachers in: the room stays.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    let asked = await screen.findByRole('alertdialog', { name: 'Cancelar a reunião?' });
+    await userEvent.click(within(asked).getByRole('button', { name: 'Manter' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(send).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    asked = await screen.findByRole('alertdialog', { name: 'Cancelar a reunião?' });
+    await userEvent.click(within(asked).getByRole('button', { name: 'Cancelar reunião' }));
+    expect(send).toHaveBeenCalledWith({ operation: 'end' });
+    // Nobody in yet: nothing to ask.
+    send.mockClear();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    rerender(meeting(liveOf([])));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(send).toHaveBeenCalledWith({ operation: 'end' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  } finally {
+    Reflect.deleteProperty(document, 'fullscreenEnabled');
+  }
+});
+
 it('marks the people whose name someone else in the room has too, accents, case and spaces aside', () => {
   const people = [
     person('p1', 'Ana Lima', 'teacher'),

@@ -2744,3 +2744,31 @@ junto; "Sair" no celular sem confirmação; cada voto reenvia o lugar inteiro a 
 (cerca de 5 KB por celular por voto), que caberia numa mensagem só com a contagem.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-122 - Conselho ao vivo: Sair e Cancelar perguntam antes; folha do iPhone; volta à primeira tela
+
+**Data:** 20/12/2026. **Origem:** decisões do responsável sobre a lista da revisão da véspera
+("Aplique a decisão 1, 2, 3") e pedido do mesmo dia sobre o olho do Conselho.
+
+**Decisão.**
+- **Sair, no celular,** pergunta "Sair da sala?" (Ficar / Sair): um toque por engano tirava a
+  pessoa, o voto dela no aluno em tela e o nome digitado.
+- **Cancelar, no saguão do PC,** pergunta "Cancelar a reunião?" (Manter / Cancelar reunião) quando
+  alguém já entrou; com a sala vazia, cancela na hora como antes. A pergunta aparece por cima da
+  tela cheia (a regra que esconde o que está sob a capa não a esconde mais).
+- **Folha aberta no iPhone.** O React Aria injeta um segundo `<style>` no iOS enquanto uma janela
+  está aberta, para a página de trás não rolar; a política de segurança o barrava. Os cinco lugares
+  da CSP passam a aceitar esse estilo pela hash sha256, como já aceitavam o dos elementos
+  pressionáveis; o teste confere as duas. Continua sem `unsafe-inline`. Conferido no pacote gerado:
+  o texto embutido tem exatamente a hash liberada.
+- **Volta à primeira tela.** Com as turmas à mostra pelo olho e sem votação aberta, sair do
+  Conselho (outra guia do Banco, ou a página fechada ou recarregada) volta à primeira tela, com as
+  turmas escondidas e nenhuma turma escolhida. Com uma sala aberta nada muda: recarregar continua
+  voltando à mesma sala e ao mesmo aluno.
+
+**Regra alterada:** o `AGENTS.md` dizia "a hash do único `<style>` que o React Aria injeta"; passa a
+dizer que são dois.
+
+**Não conferido:** nenhum iPhone real; a hash foi conferida contra o pacote, não num Safari.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
