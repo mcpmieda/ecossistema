@@ -17,6 +17,7 @@ import {
   type RelationalCouncilResponseV3,
 } from '../../../shared/gradebook-contracts/council/relational-council-v3';
 import { createRelationalCouncilV3 } from '../application/council/relational-council-v3';
+import { councilLiveLedgerV1 } from './council-live-routes-v1';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
 
 const GRADEBOOK_COUNCIL_WORKSPACE_ROUTE_V1 = '/api/gradebook/council-workspace';
@@ -48,9 +49,12 @@ async function councilSessionV1(
 }
 
 /** The HTTP status of a V3 answer: ready, not found, invalid, unprocessable or unavailable. */
-function councilStatusV3(state: RelationalCouncilResponseV3['state']): 200 | 404 | 400 | 422 | 503 {
+function councilStatusV3(
+  state: RelationalCouncilResponseV3['state'],
+): 200 | 404 | 400 | 409 | 422 | 503 {
   if (state === 'ready') return 200;
   if (state === 'not-found') return 404;
+  if (state === 'superseded') return 409;
   if (state === 'invalid-request') return 400;
   return state === 'scope-too-large' ? 422 : 503;
 }
@@ -70,6 +74,8 @@ async function serveRelationalCouncilV3(
     const response = await createRelationalCouncilV3(
       env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
       session.oid,
+      undefined,
+      councilLiveLedgerV1(env),
     ).execute(parsed.data);
     // Votes and reasons change what the Portal and the other screens show; opening does not.
     if (

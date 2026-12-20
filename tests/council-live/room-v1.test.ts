@@ -5,11 +5,14 @@ import { CouncilRoomHostV1 } from '../../server/gradebook/council-live/room-host
 import {
   createRoomV1,
   joinRoomV1,
+  removeSeatV1,
   type RoomV1,
 } from '../../server/gradebook/council-live/room-state-v1';
-import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
 import {
-  COUNCIL_LIVE_LIMITS_V1,
+  councilLiveLedgerV1,
+  handleCouncilLiveRequestV1,
+} from '../../server/gradebook/http/council-live-routes-v1';
+import {
   type CouncilLiveCardV1,
   type CouncilLiveRoomV1,
   type CouncilLiveSeatV1,
@@ -602,30 +605,36 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).year).toBeNull();
   });
 
-  it('gives the director’s seat to the same person once the first phone is gone, and to nobody else', () => {
-    const enter = (room: RoomV1, name: string, id: string, online: readonly string[] = []) =>
-      joinRoomV1(
-        room,
-        { name, role: 'director' },
-        { id, secret: `segredo-${id}` },
-        new Set(online),
-      );
+  it('gives the director’s seat to nobody while it is in the room, the same name included', () => {
+    const enter = (room: RoomV1, name: string, id: string) =>
+      joinRoomV1(room, { name, role: 'director' }, { id, secret: `segredo-${id}` });
     const room = enter(createRoomV1('ABC234', 'school', 0), 'Davi Diretor', 'a') as RoomV1;
-    // On the phone still, or another person: the first stays.
-    expect(enter(room, 'Davi Diretor', 'b', ['a'])).toBe('director-taken');
+    // Another person, or someone typing the same name (his phone gone or not): refused.
     expect(enter(room, 'Eva Diretora', 'b')).toBe('director-taken');
-    // His phone died: the new one takes the place, and the old one's cookie opens nothing.
-    const back = enter(room, 'davi  diretor', 'b') as RoomV1;
-    expect(back.seats).toMatchObject([{ role: 'director', secret: 'segredo-b' }]);
-    // A full room is not full for who was in it.
-    const teachers = Array.from({ length: COUNCIL_LIVE_LIMITS_V1.participants - 1 }, (_, n) => ({
-      ...room.seats[0]!,
-      id: `p${n}`,
-      name: `Pessoa ${n}`,
-      role: 'teacher' as const,
-    }));
-    const full = { ...room, seats: [...room.seats, ...teachers] };
-    expect((enter(full, 'Davi Diretor', 'b') as RoomV1).seats).toHaveLength(full.seats.length);
+    expect(enter(room, 'davi  diretor', 'b')).toBe('director-taken');
+    // The coordinator takes the seat left behind out: the same person gets it back.
+    const back = enter(removeSeatV1(room, 'a'), 'Davi Diretor', 'b') as RoomV1;
+    expect(back.seats).toMatchObject([{ id: 'a', role: 'director', secret: 'segredo-b' }]);
+  });
+
+  it('gives the same entry tried again the seat it made, never a second one', async () => {
+    const live = await sitting();
+    const join = (name: string, key: string, role = 'teacher') =>
+      live.call('/api/council-live/join', { code: live.code, name, role, key });
+    const first = await join('Ana Lima', 'chave-de-teste-0000000001');
+    const again = await join('Ana Lima', 'chave-de-teste-0000000001');
+    expect(again.status).toBe(200);
+    expect(again.headers.get('Set-Cookie')).toBe(first.headers.get('Set-Cookie'));
+    // The director's own entry again is not someone else taking the place.
+    await join('Davi Diretor', 'chave-de-teste-0000000002', 'director');
+    expect((await join('Davi Diretor', 'chave-de-teste-0000000002', 'director')).status).toBe(200);
+    // Another name with the same mark is another person.
+    expect((await join('Bia Rocha', 'chave-de-teste-0000000001')).status).toBe(200);
+    expect((await live.room()).participants.map((person) => person.name)).toEqual([
+      'Ana Lima',
+      'Davi Diretor',
+      'Bia Rocha',
+    ]);
   });
 
   it('keeps who votes with the person: the director, a phone that leaves, a second phone', async () => {
@@ -1057,6 +1066,119 @@ describe('Conselho ao vivo', () => {
     expect((await join('An\u200Ba')).status).toBe(400);
     expect((await join('\u202EanA')).status).toBe(400);
     expect((await join('Ana Lima')).status).toBe(200);
+  });
+
+  it('tells the Conselho whether it holds a result, and forgets what the Conselho clears, also once ended', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const live = await sitting({ COUNCIL_ROOM: rooms });
+    const ledger = councilLiveLedgerV1({ ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv)!;
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await ana.vote(1, 'approve');
+    const one = { classId: 10, studentId: 1, approve: 1, reject: 0 };
+    // Not shown yet: no result to record.
+    expect(await ledger.holds(live.code, one)).toBe(false);
+    await live.reveal();
+    expect(await ledger.holds(live.code, one)).toBe(true);
+    expect(await ledger.holds(live.code, { ...one, approve: 2 })).toBe(false);
+    // Another student on screen: the one before is still held.
+    await live.show(2);
+    expect(await ledger.holds(live.code, one)).toBe(true);
+    // The Conselho told of a clearing while the room goes on: the screen cleared the room first, so
+    // the room keeps what it has (a vote given after that included).
+    expect(await ledger.forget([10], 1)).toBe(true);
+    expect(await ledger.holds(live.code, one)).toBe(true);
+    await live.clear(10, 1);
+    expect(await ledger.holds(live.code, one)).toBe(false);
+    // Ended: its results are held for the writes on their way, until the Conselho clears them.
+    await ana.vote(2, 'reject');
+    await live.reveal();
+    const two = { classId: 10, studentId: 2, approve: 0, reject: 1 };
+    await live.command({ operation: 'end', code: live.code });
+    expect(await ledger.holds(live.code, two)).toBe(true);
+    expect(await ledger.forget([10])).toBe(true);
+    expect(await ledger.holds(live.code, two)).toBe(false);
+    // A room never made holds nothing.
+    expect(await ledger.holds('GHJK22', two)).toBe(false);
+  });
+
+  it('holds no counts that came from the Conselho, but a tie-break given over them', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const live = await sitting({ COUNCIL_ROOM: rooms });
+    const ledger = councilLiveLedgerV1({ ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv)!;
+    const davi = await live.phone('Davi Diretor', 'director');
+    await live.command({ operation: 'start', code: live.code });
+    // Shown again with the counts the Conselho has: nothing new to record.
+    await live.show(1, { approve: 2, reject: 2 });
+    expect((await live.room()).tally.revealed).toBe(true);
+    expect(
+      await ledger.holds(live.code, { classId: 10, studentId: 1, approve: 2, reject: 2 }),
+    ).toBe(false);
+    // The director breaks that tie: a new result.
+    expect((await davi.vote(1, 'approve', true)).status).toBe(200);
+    expect(
+      await ledger.holds(live.code, { classId: 10, studentId: 1, approve: 3, reject: 2 }),
+    ).toBe(true);
+  });
+
+  it('tells every room still kept of a clearing, past one never made', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const first = await sitting({ COUNCIL_ROOM: rooms }, 2026);
+    const env = { ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv;
+    const ledger = councilLiveLedgerV1(env)!;
+    const ana = await first.phone('Ana Lima');
+    await first.command({ operation: 'start', code: first.code });
+    await first.show(1);
+    await ana.vote(1, 'approve');
+    await first.reveal();
+    await first.command({ operation: 'end', code: first.code });
+    // The school's room moved to a code whose room was never made (its opening failed).
+    const school = rooms.get(rooms.idFromName('council-room:school'));
+    await school.fetch('https://room/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidate: 'GHJK22', replace: first.code }),
+    });
+    const one = { classId: 10, studentId: 1, approve: 1, reject: 0 };
+    expect(await ledger.holds(first.code, one)).toBe(true);
+    expect(await ledger.forget([10], 1)).toBe(true);
+    expect(await ledger.holds(first.code, one)).toBe(false);
+  });
+
+  it('keeps a vote given after the screen cleared the room, when the Conselho clears after it', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const live = await sitting({ COUNCIL_ROOM: rooms });
+    const ledger = councilLiveLedgerV1({ ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv)!;
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    await ana.vote(1, 'approve');
+    await live.reveal();
+    // Limpar votação: the room first, a new vote at once, then the Conselho clears.
+    await live.clear(10, 1);
+    await ana.vote(1, 'reject');
+    expect(await ledger.forget([10], 1)).toBe(true);
+    expect((await live.room()).tally).toMatchObject({ reject: 1, voted: 1, revealed: false });
+  });
+
+  it("tells the rooms before the school's one of what the Conselho clears", async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const first = await sitting({ COUNCIL_ROOM: rooms }, 2026);
+    const ledger = councilLiveLedgerV1({ ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv)!;
+    const ana = await first.phone('Ana Lima');
+    await first.command({ operation: 'start', code: first.code });
+    await first.show(1);
+    await ana.vote(1, 'approve');
+    await first.reveal();
+    await first.command({ operation: 'end', code: first.code });
+    // A new meeting: the school's room is another one now.
+    const next = await first.command({ operation: 'open', year: 2026 });
+    expect(next.body.room.code).not.toBe(first.code);
+    const one = { classId: 10, studentId: 1, approve: 1, reject: 0 };
+    expect(await ledger.holds(first.code, one)).toBe(true);
+    expect(await ledger.forget([10], 1)).toBe(true);
+    expect(await ledger.holds(first.code, one)).toBe(false);
   });
 
   it('gives each change a new revision', async () => {

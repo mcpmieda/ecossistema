@@ -201,7 +201,7 @@ it('clears a student after and before the result, votes again and records the ne
   await reveal();
   expect(room.tally).toMatchObject({ approve: 2, reject: 1, revealed: true });
   expect(onVote).toHaveBeenCalledTimes(1);
-  expect(onVote).toHaveBeenLastCalledWith(1, 2, 1, AT);
+  expect(onVote).toHaveBeenLastCalledWith(1, 2, 1, AT, expect.any(String));
   expect(await ana.vote('reject')).toBe(409);
 
   // 2. Limpar votação after the result: the phones vote again, nothing recorded meanwhile.
@@ -226,7 +226,7 @@ it('clears a student after and before the result, votes again and records the ne
   await reveal();
   expect(room.tally).toMatchObject({ approve: 2, reject: 1, revealed: true });
   expect(onVote).toHaveBeenCalledTimes(2);
-  expect(onVote).toHaveBeenLastCalledWith(1, 2, 1, AT);
+  expect(onVote).toHaveBeenLastCalledWith(1, 2, 1, AT, expect.any(String));
   expect(recorded).toEqual({ approve: 2, reject: 1 });
   expect(await ana.seat()).toMatchObject({ result: { approve: 2, reject: 1 } });
   await sync(1_000);

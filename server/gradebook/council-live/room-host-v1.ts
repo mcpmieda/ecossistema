@@ -29,6 +29,10 @@ import {
   withoutExtrasV1,
   type RoomFailureV1,
   type RoomV1,
+  forgetV1,
+  holdsResultV1,
+  seatOfEntryV1,
+  sameSecretV1,
 } from './room-state-v1';
 
 /*
@@ -63,6 +67,10 @@ export type RoomContextV1 = {
   loadNext(): Promise<string | null>;
   storeNext(code: string | null): Promise<void>;
   wakeAt(time: number): Promise<void>;
+  /** In the school's own object: the codes of its rooms before the current one, newest first, told
+   * of what the Conselho clears while they are kept (BN-DEC-118). */
+  loadRecent?(): Promise<readonly RecentRoomV1[]>;
+  storeRecent?(rooms: readonly RecentRoomV1[]): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
   /** When a socket's last 'ping' was answered without waking the room; null before the first. */
@@ -79,6 +87,26 @@ const socketVoteV1 = z
     vote: councilLiveVoteSchemaV1,
   })
   .strict();
+/** A result the Conselho is asked to record, and students it clears (BN-DEC-118). */
+const recordedV1 = z
+  .object({
+    classId: z.number().int().min(1),
+    studentId: z.number().int().min(1),
+    approve: z.number().int().min(0).max(99),
+    reject: z.number().int().min(0).max(99),
+  })
+  .strict();
+const forgetV1Schema = z
+  .object({
+    classIds: z.array(z.number().int().min(1)).max(200),
+    studentId: z.number().int().min(1).optional(),
+  })
+  .strict();
+/** A room the school's replaced, and when: kept while the room may be (its storage goes an hour
+ * after its end, which came before it was replaced). */
+export type RecentRoomV1 = { readonly code: string; readonly at: number };
+const keptRecentV1 = (recent: readonly RecentRoomV1[], now: number) =>
+  recent.filter((item) => typeof item.at === 'number' && now - item.at < CLEAR_AFTER_V1 + 600_000);
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
 /** A socket whose phone stopped asking whether the room still hears it (every 10 s; 25 s before
@@ -108,15 +136,6 @@ function randomTokenV1(bytes: number): string {
     .replaceAll('/', '_')
     .replaceAll('=', '');
 }
-/** Equal strings, compared in a time that does not tell where they differ. */
-function sameV1(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index++)
-    difference |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
-  return difference === 0;
-}
-
 export class CouncilRoomHostV1 {
   private room: RoomV1 | null = null;
   private loading: Promise<void> | null = null;
@@ -145,7 +164,13 @@ export class CouncilRoomHostV1 {
     // to the room as it was before that would undo the other's (two votes at once).
     const body: unknown = request.method === 'POST' ? await request.json().catch(() => null) : null;
     const path = new URL(request.url).pathname;
-    if (path === '/pointer') return json({ code: await this.ctx.loadPointer() });
+    if (path === '/pointer')
+      return json({
+        code: await this.ctx.loadPointer(),
+        recent: keptRecentV1((await this.ctx.loadRecent?.()) ?? [], Date.now()).map(
+          (item) => item.code,
+        ),
+      });
     if (path === '/claim') return this.claim(body);
     if (path === '/next') return this.next(body);
     // Reached once ahead of its meeting: the object is there, nothing read or kept.
@@ -158,10 +183,8 @@ export class CouncilRoomHostV1 {
     // an older room of one account, is not theirs to drive.
     const owner = request.headers.get('x-council-owner');
     if (owner !== null && owner !== room.owner) return json({ state: 'not-authorized' }, 403);
-    if (path === '/command') {
-      if (owner === null) return json({ state: 'not-authorized' }, 403);
-      return this.command(room, body);
-    }
+    if (path === '/command' || path === '/recorded' || path === '/forget')
+      return owner === null ? json({ state: 'not-authorized' }, 403) : this.owned(path, room, body);
     if (path === '/socket') return this.socket(room, request, owner !== null);
     if (path === '/join') return this.join(room, body);
     return this.phone(room, path, request, body);
@@ -225,6 +248,15 @@ export class CouncilRoomHostV1 {
     return this.inTurn(async () => {
       const current = await this.ctx.loadPointer();
       if (current !== null && current !== replace) return current;
+      // The room replaced is still told of clearings while it is kept (an hour after its end).
+      if (current !== null && this.ctx.storeRecent) {
+        const now = Date.now();
+        const recent = keptRecentV1((await this.ctx.loadRecent?.()) ?? [], now);
+        await this.ctx.storeRecent([
+          { code: current, at: now },
+          ...recent.filter((item) => item.code !== current),
+        ]);
+      }
       const next = await this.ctx.loadNext();
       const code = next ?? candidate;
       await this.ctx.storePointer(code);
@@ -323,8 +355,19 @@ export class CouncilRoomHostV1 {
   private async join(room: RoomV1, input: unknown): Promise<Response> {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
+    // The same entry again (its answer lost on the way): the seat it made, not a second one.
+    const now = Date.now();
+    const again = room.phase === 'ended' ? undefined : seatOfEntryV1(room, parsed.data, now);
+    if (again) {
+      this.heard.set(again.id, Date.now());
+      return json({
+        state: 'ready',
+        token: `${again.id}.${again.secret}`,
+        seat: seatViewV1(room, again),
+      });
+    }
     const ids = { id: randomTokenV1(12), secret: randomTokenV1(16) };
-    const change = joinRoomV1(room, parsed.data, ids, this.online(room));
+    const change = joinRoomV1(room, parsed.data, ids, now);
     // Told to whoever has the code, before entering: the first name, as the phones show people.
     if (change === 'director-taken') {
       const director = directorV1(room)?.name;
@@ -368,6 +411,29 @@ export class CouncilRoomHostV1 {
     // Who is present changed: the coordinator sees it.
     if (seat) this.broadcast(room, 'coordinator');
     return opened.response;
+  }
+
+  /** The coordinator's commands, and the Conselho's questions before recording a result of this
+   * room or clearing students (BN-DEC-118). */
+  private owned(path: string, room: RoomV1, body: unknown): Response | Promise<Response> {
+    if (path === '/recorded') return this.recorded(room, body);
+    if (path === '/forget') return this.forget(room, body);
+    return this.command(room, body);
+  }
+
+  /** Whether the room holds a result as the Conselho is asked to record it. */
+  private recorded(room: RoomV1, input: unknown): Response {
+    const parsed = recordedV1.safeParse(input);
+    if (!parsed.success) return failed('invalid-request');
+    return json({ state: 'ready', holds: holdsResultV1(room, parsed.data) });
+  }
+
+  /** Students the Conselho clears: forgotten here first. */
+  private forget(room: RoomV1, input: unknown): Promise<Response> {
+    const parsed = forgetV1Schema.safeParse(input);
+    if (!parsed.success) return Promise.resolve(failed('invalid-request'));
+    const { classIds, studentId } = parsed.data;
+    return this.apply(forgetV1(room, classIds, studentId), () => json({ state: 'ready' }));
   }
 
   /** A message on a phone's socket: its vote, answered on the same socket. */
@@ -430,7 +496,7 @@ export class CouncilRoomHostV1 {
   private seatOf(room: RoomV1, token: string) {
     const [id = '', secret = ''] = token.split('.');
     const seat = room.seats.find((item) => item.id === id);
-    return seat && sameV1(seat.secret, secret) ? seat : null;
+    return seat && sameSecretV1(seat.secret, secret) ? seat : null;
   }
 
   /** A change kept and sent to everyone in the room, or the reason it was refused. */

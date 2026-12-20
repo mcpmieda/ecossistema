@@ -24,12 +24,7 @@ const roomOf = (count: number) => {
   let room = createRoomV1('ABC234', 'school', 0, 2026);
   for (let n = 0; n < count; n++)
     room = changed(
-      joinRoomV1(
-        room,
-        { name: `Pessoa ${n}`, role: 'teacher' },
-        { id: `s${n}`, secret: 'x' },
-        new Set(),
-      ),
+      joinRoomV1(room, { name: `Pessoa ${n}`, role: 'teacher' }, { id: `s${n}`, secret: 'x' }),
     );
   return room;
 };

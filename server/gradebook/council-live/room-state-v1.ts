@@ -19,6 +19,10 @@ export type SeatV1 = {
   readonly id: string;
   /** What the phone's cookie proves; never sent to anyone. */
   readonly secret: string;
+  /** The phone's mark of the entry that made it, and when: the same entry tried again soon after
+   * gets it back (never sent). */
+  readonly key?: string;
+  readonly keyAt?: number;
   readonly name: string;
   readonly role: CouncilLiveRoleV1;
   /** The coordinator's choice of whether it votes; without it, only a teacher does. */
@@ -69,6 +73,9 @@ export type RoomV1 = {
   readonly chosen?: Readonly<Record<string, boolean>>;
   /** The latest clearings (`n` grows with each), so a phone drops the results it saw of them. */
   readonly cleared?: readonly ClearedV1[];
+  /** Once ended: the results it showed (class:student → "approve:reject"), numbers only, for the
+   * Conselho's writes still on their way until the room is erased (BN-DEC-118). */
+  readonly results?: Readonly<Record<string, string>>;
   readonly revision: number;
 };
 type ClearedV1 = {
@@ -180,26 +187,53 @@ function countsV1(room: RoomV1) {
   };
 }
 
+/** Equal strings, compared in a time that does not tell where they differ (the seats' secrets). */
+export function sameSecretV1(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++)
+    difference |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
+  return difference === 0;
+}
+
+/** How long an entry's mark gives back the seat it made: enough to try a lost answer again. */
+const ENTRY_KEY_MS_V1 = 10 * 60_000;
+
+/** The seat an entry made, for the same entry tried again soon after (its answer lost): none for
+ * another person, nor once the mark is old. */
+export function seatOfEntryV1(
+  room: RoomV1,
+  person: { readonly name: string; readonly role: CouncilLiveRoleV1; readonly key?: string },
+  now: number,
+): SeatV1 | undefined {
+  const mark = person.key;
+  if (!mark) return undefined;
+  const key = personV1({ name: person.name.replace(/\s+/gu, ' '), role: person.role });
+  return room.seats.find(
+    (seat) =>
+      seat.key !== undefined &&
+      (seat.keyAt ?? 0) + ENTRY_KEY_MS_V1 > now &&
+      sameSecretV1(seat.key, mark) &&
+      personV1(seat) === key,
+  );
+}
+
 /** A new seat; the same person who left (same name and role) gets their seat id back, and with it
  * their votes. The coordinator's choice of whether that person votes goes with them: the one kept
  * when they left, or the one of their phone still in the room. A second director waits for the
  * first to leave (or to be taken out), whatever the name. */
 export function joinRoomV1(
   room: RoomV1,
-  person: { readonly name: string; readonly role: CouncilLiveRoleV1 },
+  person: { readonly name: string; readonly role: CouncilLiveRoleV1; readonly key?: string },
   ids: { readonly id: string; readonly secret: string },
-  online: ReadonlySet<string>,
+  now = 0,
 ): ChangeV1 {
   if (room.phase === 'ended') return 'ended';
   const name = person.name.replace(/\s+/gu, ' ');
   const key = personV1({ name, role: person.role });
-  const director = person.role === 'director' ? directorV1(room) : undefined;
-  if (director) {
-    if (online.has(director.id) || personV1(director) !== key) return 'director-taken';
-    // The same director again, the first phone gone (no battery, an answer lost): the seat left
-    // behind gives way, and its votes come back as with anyone who leaves and enters again.
-    return joinRoomV1(removeSeatV1(room, director.id), person, ids, online);
-  }
+  // One director at a time, whoever types the name: the coordinator takes the seat left behind
+  // (a phone gone) out, and the same person entering again gets it and its votes back.
+  if (person.role === 'director' && directorV1(room)) return 'director-taken';
   if (room.seats.length >= COUNCIL_LIVE_LIMITS_V1.participants) return 'full';
   const { [key]: back, ...departed } = room.departed;
   const { [key]: left, ...chosen } = room.chosen ?? {};
@@ -209,6 +243,7 @@ export function joinRoomV1(
   const seat: SeatV1 = {
     id,
     secret: ids.secret,
+    ...(person.key ? { key: person.key, keyAt: now } : {}),
     name,
     role: person.role,
     look: freeLookV1(room),
@@ -437,13 +472,14 @@ export function revealV1(
 
 /** The Conselho clears a student's votes, a whole class's or, with no class, every one's: the room
  * forgets them first. */
+const clearsV1 = (classId?: number, studentId?: number) => (key: string) => {
+  if (classId === undefined) return true;
+  return studentId === undefined
+    ? key.startsWith(`${classId}:`)
+    : key === keyV1(classId, studentId);
+};
 export function clearV1(room: RoomV1, classId?: number, studentId?: number): RoomV1 {
-  const clears = (key: string) => {
-    if (classId === undefined) return true;
-    return studentId === undefined
-      ? key.startsWith(`${classId}:`)
-      : key === keyV1(classId, studentId);
-  };
+  const clears = clearsV1(classId, studentId);
   const kept = Object.fromEntries(Object.entries(room.kept).filter(([key]) => !clears(key)));
   const onCard = room.card !== null && clears(keyV1(room.card.classId, room.card.studentId));
   const before = room.cleared ?? [];
@@ -489,13 +525,58 @@ export function voteV1(
   const counts = countsV1(room);
   if (!breaksTieV1(seat) || !counts.even || !counts.revealed || room.votes.tiebreak)
     return 'invalid-request';
-  return { ...room, votes: { ...room.votes, tiebreak: { choice: vote.choice, by: id } } };
+  // A tie-break over the Conselho's own counts is a new result to record.
+  const { recorded: _recorded, ...votes } = room.votes;
+  return { ...room, votes: { ...votes, tiebreak: { choice: vote.choice, by: id } } };
 }
 
-/** The end: nothing of the students, the votes or the people stays. */
+/** The counts of a result shown, as the Centro records them. */
+const resultOfV1 = (votes: BallotV1) => {
+  const { approve, reject } = totalV1(votes);
+  return `${approve}:${reject}`;
+};
+
+/** Whether the room holds this result of a student, shown and not cleared since: what the Conselho
+ * asks before recording it (BN-DEC-118). */
+export function holdsResultV1(
+  room: RoomV1,
+  at: {
+    readonly classId: number;
+    readonly studentId: number;
+    readonly approve: number;
+    readonly reject: number;
+  },
+): boolean {
+  const key = keyV1(at.classId, at.studentId);
+  const result = `${at.approve}:${at.reject}`;
+  if (room.phase === 'ended') return room.results?.[key] === result;
+  const votes = onCardV1(room, at.classId, at.studentId) ? room.votes : room.kept[key];
+  // The counts the Conselho itself had (a student shown again) are nothing new to record.
+  return votes?.revealed === true && votes.recorded !== true && resultOfV1(votes) === result;
+}
+
+/** The Conselho cleared these students (`classIds`, or one of them): an ended room forgets the
+ * results it kept of them, so a write of one still on its way is refused (BN-DEC-118). A room
+ * still going was cleared by the Centro's screen before the Conselho was asked (a vote or a result
+ * given after that stays), so nothing changes in it. */
+export function forgetV1(room: RoomV1, classIds: readonly number[], studentId?: number): RoomV1 {
+  if (room.phase !== 'ended') return room;
+  const results = Object.entries(room.results ?? {});
+  const left = results.filter(([key]) => !classIds.some((id) => clearsV1(id, studentId)(key)));
+  return left.length === results.length ? room : { ...room, results: Object.fromEntries(left) };
+}
+
+/** The end: nothing of the students, the votes or the people stays, but the results shown, as
+ * numbers, for the Conselho's writes still on their way. */
 export function endV1(room: RoomV1): RoomV1 {
+  const results: Record<string, string> = {};
+  for (const [key, votes] of Object.entries(room.kept))
+    if (votes.revealed && !votes.recorded) results[key] = resultOfV1(votes);
+  if (room.card && room.votes.revealed && !room.votes.recorded)
+    results[keyV1(room.card.classId, room.card.studentId)] = resultOfV1(room.votes);
   return {
     ...room,
+    results,
     phase: 'ended',
     card: null,
     ballot: 'idle',

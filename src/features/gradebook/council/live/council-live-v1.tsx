@@ -26,6 +26,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  TriangleAlert,
   Users,
   X,
 } from 'lucide-react';
@@ -112,20 +113,53 @@ function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
   );
 }
 
+/** The people whose name someone else in the room has too (one person on two phones counts twice:
+ * the coordinator takes one out), accents, case and spaces aside (BN-DEC-118). */
+export function repeatedPeopleV1(
+  participants: readonly CouncilLiveParticipantV1[],
+): ReadonlySet<string> {
+  const named = participants.map((person) => ({
+    id: person.id,
+    name: person.name
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '')
+      .replace(/\s+/gu, ' ')
+      .trim()
+      .toLocaleLowerCase('pt-BR'),
+  }));
+  const count = new Map<string, number>();
+  for (const { name } of named) count.set(name, (count.get(name) ?? 0) + 1);
+  return new Set(named.filter(({ name }) => (count.get(name) ?? 0) > 1).map(({ id }) => id));
+}
+
 /** One person of the room: present or not, who they are, whether they vote (the coordinator's
  * choice, over the profile chosen on the phone), and the way out. `says`: the vote in words, where
- * no heading names the switches. */
+ * no heading names the switches; `repeated`: someone else has the same name. */
 function PersonV1({
   person,
   live,
   says = false,
-}: Readonly<{ person: CouncilLiveParticipantV1; live: CouncilLiveV1; says?: boolean }>) {
+  repeated = false,
+}: Readonly<{
+  person: CouncilLiveParticipantV1;
+  live: CouncilLiveV1;
+  says?: boolean;
+  repeated?: boolean;
+}>) {
   return (
-    <li className="council-live-person" data-online={person.online || undefined}>
+    <li
+      className="council-live-person"
+      data-online={person.online || undefined}
+      data-repeated={repeated || undefined}
+    >
       <span className="council-live-person__dot" aria-hidden="true" />
       <span className="council-live-person__name">
         {person.name}
-        <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
+        {repeated ? <TriangleAlert size={13} aria-hidden="true" /> : null}
+        <span className="sr-only">
+          {person.online ? ', conectado' : ', sem conexão'}
+          {repeated ? ', nome repetido' : ''}
+        </span>
       </span>
       <span className="council-live-person__role">
         {says ? voteSaidV1(person) : ROLE_LABELS_V1[person.role]}
@@ -162,6 +196,7 @@ function PersonV1({
 /** Who is in the room. */
 function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
   const people = room.participants;
+  const repeated = repeatedPeopleV1(people);
   if (!people.length) return <p className="council-live-people__empty">Ninguém entrou ainda</p>;
   return (
     <div className="council-live-people">
@@ -171,7 +206,12 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
       </p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
-          <PersonV1 key={person.id} person={person} live={live} />
+          <PersonV1
+            key={person.id}
+            person={person}
+            live={live}
+            repeated={repeated.has(person.id)}
+          />
         ))}
       </ul>
     </div>
@@ -183,12 +223,19 @@ function WallV1({
   people,
   live,
 }: Readonly<{ people: CouncilLiveRoomV1['participants']; live: CouncilLiveV1 }>) {
+  const repeated = repeatedPeopleV1(people);
   return (
     <div className="council-live-wall">
       <p>{people.length ? `${people.length} na sala` : 'Ninguém entrou ainda'}</p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
-          <PersonV1 key={person.id} person={person} live={live} says />
+          <PersonV1
+            key={person.id}
+            person={person}
+            live={live}
+            says
+            repeated={repeated.has(person.id)}
+          />
         ))}
       </ul>
     </div>
@@ -491,7 +538,15 @@ function RoomControlsV1({
         <div className="council-meeting__votes">
           <Popover>
             <Button size="sm" variant="secondary">
-              <Users size={15} aria-hidden="true" />
+              {repeatedPeopleV1(room.participants).size ? (
+                <TriangleAlert
+                  size={15}
+                  className="council-meeting__repeated"
+                  aria-label="Nomes repetidos"
+                />
+              ) : (
+                <Users size={15} aria-hidden="true" />
+              )}
               {room.participants.length} na sala
             </Button>
             <Popover.Content className="council-meeting__popover">

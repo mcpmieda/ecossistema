@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { sendableCloseCodeV1 } from '../../student-portal/live/live-close-v1';
-import { CouncilRoomHostV1, type AttachmentV1 } from './room-host-v1';
+import { CouncilRoomHostV1, type AttachmentV1, type RecentRoomV1 } from './room-host-v1';
 import type { RoomV1 } from './room-state-v1';
 
 /** The Conselho ao vivo's room as a Durable Object of the Portal's Worker (BN-DEC-062): its own
@@ -29,6 +29,8 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
         else await ctx.storage.put('next', code);
       },
       wakeAt: (time) => ctx.storage.setAlarm(time),
+      loadRecent: async () => (await ctx.storage.get<RecentRoomV1[]>('recent')) ?? [],
+      storeRecent: (rooms) => ctx.storage.put('recent', [...rooms]),
       sockets: () => ctx.getWebSockets(),
       pingedAt: (socket) => ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null,
       accept: (attachment: AttachmentV1) => {

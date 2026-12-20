@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   CouncilLiveBallotV1,
   CouncilMeetingV1,
+  repeatedPeopleV1,
   type CouncilResetsV1,
 } from '../../src/features/gradebook/council/live/council-live-v1';
 import type { CouncilLiveV1 } from '../../src/features/gradebook/council/live/use-council-live-v1';
@@ -432,4 +433,15 @@ it('in the lobby out of the full screen, the QR asks for nothing the start would
   } finally {
     Reflect.deleteProperty(document, 'fullscreenEnabled');
   }
+});
+
+it('marks the people whose name someone else in the room has too, accents, case and spaces aside', () => {
+  const people = [
+    person('p1', 'Ana Lima', 'teacher'),
+    person('p2', 'ána  lima', 'teacher'),
+    person('p3', 'Ana Lima Souza', 'teacher'),
+    person('p4', 'Bia Rocha', 'director'),
+  ];
+  expect([...repeatedPeopleV1(people)]).toEqual(['p1', 'p2']);
+  expect(repeatedPeopleV1(people.slice(2)).size).toBe(0);
 });

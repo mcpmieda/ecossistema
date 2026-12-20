@@ -259,6 +259,17 @@
   white-space: nowrap;
 }
 
+/* Someone else in the room has the same name: one person on two phones counts twice. */
+.council-live-person[data-repeated] .council-live-person__name,
+.council-meeting__repeated {
+  color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+}
+
+.council-live-person[data-repeated] .council-live-person__name > svg {
+  margin-left: 0.25rem;
+  vertical-align: -0.1rem;
+}
+
 .council-live-person__role {
   grid-column: 2;
   grid-row: 2;

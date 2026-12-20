@@ -134,6 +134,7 @@ it('joins with the code of the link once the role is chosen, and remembers the r
     code: 'ABC234',
     name: 'Mariana Souza',
     role: 'director',
+    key: expect.stringMatching(/^[\w-]{22}$/u),
   });
   // The next meeting has the role ready.
   cleanup();
@@ -705,4 +706,29 @@ it('takes the seat the room made when the answer to joining was lost, without a 
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
   expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
   expect(requests.filter((request) => request.path === 'join')).toHaveLength(1);
+});
+
+it('tries an entry whose answer was lost again as the same entry, never as a second seat', async () => {
+  location.hash = '#ABC234';
+  let tries = 0;
+  answers = {
+    seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
+    // The room seats the phone, but neither its answer nor its cookie arrives.
+    join: () =>
+      ++tries === 1
+        ? { status: 502, body: null }
+        : { status: 200, body: { state: 'ready', seat: LOBBY } },
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await user.click(await screen.findByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
+  const keys = requests
+    .filter((request) => request.path === 'join')
+    .map((request) => (request.body as { key: string }).key);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
 });

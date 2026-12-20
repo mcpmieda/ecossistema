@@ -2599,3 +2599,58 @@ opcionais (a tela antiga continua aceita). Sem migration.
 **Fica para decisão do responsável:** a mesma pessoa em dois lugares conta dois votos; a tomada do
 lugar do diretor por quem digita o mesmo nome; entrada sem aprovação da coordenação; resposta de
 entrada perdida que deixa um lugar a mais; duas telas do Centro gravando ao mesmo tempo.
+
+## BN-DEC-118 - Conselho ao vivo: resultado conferido com a sala, entrada sem lugar a mais, diretor pela coordenação
+
+**Data:** 20/12/2026. **Origem:** decisões do responsável sobre a lista da BN-DEC-117 ("Corrija 1
+2 4 5 com suas sugestões. Com foco na 5. Não aceito erros.").
+
+**Decisão.**
+- **Duas telas do Centro (5).** Toda tela aberta continua gravando o resultado que a sala mostra
+  (deixar uma tela só gravar foi testado e descartado na revisão: se ela caísse na hora errada, um
+  resultado mostrado ficaria sem gravar). O que mudou é que o Conselho só aceita o que a sala
+  confirma. A gravação de um resultado da sala leva o código da reunião (`vote.live`), e o
+  servidor, segurando a vez do ano, pergunta à sala se ela ainda tem exatamente aquele resultado.
+  Também recusa se o aluno já tiver um motivo (falta, N/C). Contagens que vieram do próprio
+  Conselho (aluno mostrado de novo) não contam como confirmação; um desempate dado sobre elas, sim. A
+  recusa é silenciosa (`superseded`): nada a gravar, nenhum aviso. A sala em andamento já é limpa
+  pela tela antes do Conselho, como antes. Apagar no Conselho (motivo retirado, Zerar turma, Zerar
+  escola) também avisa, antes de apagar, as reuniões encerradas ainda guardadas (a da escola e as
+  anteriores, numa lista mantida pelo ponteiro da escola), que esquecem os números dos resultados.
+  Uma reunião encerrada guarda só esses números até ser apagada (1 h), para as gravações ainda a
+  caminho. Assim um resultado atrasado, de qualquer tela, nunca volta por cima de uma limpeza nem de
+  uma falta, e um resultado novo dado depois de "Limpar votação" fica. Uma cópia igual vinda da
+  outra tela apenas regrava o mesmo resultado. Uma gravação que não consegue perguntar à sala é
+  tentada de novo sem segurar as outras; na terceira falha seguida a tela diz que o Conselho está
+  indisponível, e o aviso some quando uma passa.
+- **Lugar a mais (4).** A entrada leva uma marca do celular (`join.key`, guardada no aparelho por
+  reunião, sem o nome, até entrar): tentada de novo em até 10 minutos depois de a resposta se perder,
+  inclusive lendo o QR de novo, a sala devolve o lugar que fez.
+- **Diretor (2).** Enquanto houver um lugar de diretor na sala, ninguém mais entra como diretor,
+  nem com o mesmo nome. A coordenação tira o lugar antigo e o diretor entra de novo, com o lugar e os
+  votos de volta. Só quem digita o mesmo primeiro nome do diretor lê que deve pedir isso à
+  coordenação.
+- **Nomes repetidos (1).** Na lista de quem está na sala, quem tem o mesmo nome de outra pessoa
+  (sem contar acento, maiúscula e espaços) aparece com um aviso, e o botão "na sala" também. A
+  coordenação confere e tira o lugar a mais.
+
+**Dependência nova:** retirar motivo e Zerar turma/escola perguntam à sala (prazo de 3 s); sem
+resposta, a operação não é feita e pode ser repetida.
+
+**Limites conhecidos:** uma tela do Centro aberta antes desta versão grava sem perguntar à sala
+(recarregar as telas antes da próxima reunião); um computador suspenso por mais de uma hora no meio
+da reunião perde o que não chegou a gravar (o Centro pergunta antes de fechar com gravação
+pendente); um computador que ficou sem rede com um resultado por gravar, enquanto a reunião foi
+encerrada, outra foi aberta e o mesmo aluno decidido de novo sem "Limpar votação", ainda pode
+regravar o resultado velho se voltar em menos de meia hora (fazer o aluno passar outra vez pela
+sala na nova reunião, depois de limpar, resolve; avisar todas as reuniões a cada gravação foi
+testado e descartado: tornava toda gravação dependente delas); "Zerar escola" numa sala que mostrou
+alunos de dois anos apaga dela os resultados do outro ano ainda por gravar (só aconteceu com dados
+de teste); quem perde a resposta da entrada e muda o nome antes de tentar de novo deixa um lugar a
+mais, que a coordenação tira.
+
+**Contratos alterados (BN-DEC-051):** `vote` do Conselho aceita `live`; a resposta do Conselho
+ganhou o estado `superseded`; `join` aceita `key`; o ponteiro da escola informa as reuniões recentes
+(`recent`); a sala ganhou `/recorded` e `/forget` (só a coordenação). Tudo opcional: tela e celular
+antigos continuam aceitos. O Worker do Portal (onde fica a sala) não pode voltar sozinho para uma
+versão anterior a esta com o Centro novo publicado. Sem migration.

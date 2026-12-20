@@ -24,6 +24,9 @@ import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 /** How long a write to the Conselho may take before it is given up and tried again. */
 const WRITE_MS_V3 = 20_000;
+/** Results of the live room that failed on their way one after the other before the screen says
+ * the Conselho is unavailable (each is tried again by itself). */
+const BACKGROUND_FAILS_V3 = 3;
 
 /** The class in session, kept for the tab across a reload. */
 const VIEW_KEY_V3 = 'gradebook-council-view';
@@ -51,7 +54,7 @@ type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
 /** What became of a write: recorded and on screen, recorded for a class not on screen, refused
  * (the class's meeting not open, a student no longer there) or failed on its way (the network, the
  * Centro's limit), which may be tried again. */
-type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed';
+type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed' | 'superseded' | 'later';
 /** A write waiting its turn, with the class it was made on. */
 type CouncilWriteV3 = {
   readonly year: number;
@@ -507,6 +510,10 @@ export function useRelationalCouncilV3() {
     await loadWorkspace(next, known, known);
   }
 
+  /** Results of the live room that failed on their way in a row (`BACKGROUND_FAILS_V3`), and
+   * whether they told the screen. */
+  const backgroundFails = useRef(0);
+  const backgroundTold = useRef(false);
   /** Sends one write and says what became of it. */
   async function send(write: CouncilWriteV3): Promise<CouncilOutcomeV3> {
     const { year: target, classId: targetClass } = write;
@@ -524,9 +531,41 @@ export function useRelationalCouncilV3() {
       if (replacesReading && chosen() && loadedClass.current !== targetClass)
         void loadWorkspace(targetClass);
     };
-    // Only a write on the class on screen speaks for its failure: a result recorded in the
-    // background for another class leaves the screen's alert as it is.
-    if (chosen()) setFailure(null);
+    /** A result of the live room, recorded in the background: tried again by the room's bridge, so
+     * its failure on the way says nothing and holds up no other write. */
+    const background = write.command.operation === 'vote' && write.command.live !== undefined;
+    /** What a write the Conselho did not take came to. A result of the live room that no longer
+     * stands: nothing to record, nothing to say. */
+    const notTaken = (state: RelationalCouncilResponseV3['state']): CouncilOutcomeV3 => {
+      readAgain();
+      if (state === 'superseded') {
+        answered();
+        return 'superseded';
+      }
+      if (background && state === 'unavailable') return waitLater();
+      if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
+      return state === 'invalid-request' || state === 'not-found' ? 'refused' : 'failed';
+    };
+    /** A result of the room that could not be recorded now: tried again; failing again and again,
+     * the screen says the Conselho is unavailable, until one gets through. */
+    const waitLater = (): CouncilOutcomeV3 => {
+      backgroundFails.current += 1;
+      if (backgroundFails.current >= BACKGROUND_FAILS_V3) {
+        backgroundTold.current = true;
+        setFailure('unavailable');
+      }
+      return 'later';
+    };
+    /** A result of the room answered: the failures in a row are over, and so is what they told. */
+    const answered = () => {
+      if (!background) return;
+      backgroundFails.current = 0;
+      if (backgroundTold.current) setFailure(null);
+      backgroundTold.current = false;
+    };
+    // Only a write of the person on the class on screen speaks for its failure: a result recorded
+    // in the background leaves the screen's alert as it is.
+    if (chosen() && !background) setFailure(null);
     OWN_ASKED_V3.set(workspaceKeyV3(target, targetClass), ++askedV3);
     try {
       // A write that hangs (a Wi-Fi without internet) gives up and is tried again, so the ones after
@@ -539,19 +578,15 @@ export function useRelationalCouncilV3() {
         loseAccess();
         return 'refused';
       }
-      if (response.state !== 'ready' || !('workspace' in response)) {
-        if (chosen()) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
-        readAgain();
-        return response.state === 'invalid-request' || response.state === 'not-found'
-          ? 'refused'
-          : 'failed';
-      }
+      if (response.state !== 'ready' || !('workspace' in response)) return notTaken(response.state);
+      answered();
       const onScreen = chosen();
       showWorkspace(target, response.workspace, onScreen);
       return onScreen ? 'shown' : 'recorded';
     } catch {
-      if (chosen()) setFailure('unavailable');
       readAgain();
+      if (background) return waitLater();
+      if (chosen()) setFailure('unavailable');
       return 'failed';
     }
   }
@@ -616,7 +651,7 @@ export function useRelationalCouncilV3() {
       for (let next = writes.current.shift(); next; next = writes.current.shift()) {
         const outcome = next.classId === null ? await sendSchool(next.year) : await send(next);
         next.done(outcome);
-        if (outcome === 'shown' || outcome === 'recorded') continue;
+        if (['shown', 'recorded', 'superseded', 'later'].includes(outcome)) continue;
         const failedClass = next.classId;
         for (const dropped of writes.current.filter((item) => item.classId === failedClass))
           dropped.done('failed');
@@ -664,9 +699,14 @@ export function useRelationalCouncilV3() {
     approve: number,
     reject: number,
     at?: CouncilAtV3,
+    /** A result of the live room (its code): recorded only while the room holds it. */
+    live?: string,
   ): Promise<'done' | 'retry' | 'refused'> {
-    const outcome = await write({ operation: 'vote', studentId, approve, reject }, at);
-    if (outcome === 'shown' || outcome === 'recorded') return 'done';
+    const outcome = await write(
+      { operation: 'vote', studentId, approve, reject, ...(live ? { live: { code: live } } : {}) },
+      at,
+    );
+    if (outcome === 'shown' || outcome === 'recorded' || outcome === 'superseded') return 'done';
     return outcome === 'refused' ? 'refused' : 'retry';
   }
   /** True once the class on screen shows the write. */

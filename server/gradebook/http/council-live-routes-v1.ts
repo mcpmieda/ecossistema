@@ -53,6 +53,63 @@ const post = (body: unknown, headers: Record<string, string> = {}): RequestInit 
   headers: { 'Content-Type': 'application/json', ...headers },
   body: JSON.stringify(body),
 });
+/**
+ * The live room's word on what the Conselho records and clears (BN-DEC-118): whether a room still
+ * holds a result sent to be recorded (null when it could not say), and the school's room told first
+ * of students the Conselho clears (false when it could not be told). None without live rooms.
+ */
+const LEDGER_MS_V1 = 3_000;
+export function councilLiveLedgerV1(env: RuntimeEnv) {
+  const rooms = env.COUNCIL_ROOM as RoomNamespaceV1 | undefined;
+  if (typeof rooms?.idFromName !== 'function') return undefined;
+  const owner = { 'x-council-owner': SCHOOL_OWNER_V1 };
+  return {
+    async holds(
+      code: string,
+      at: { classId: number; studentId: number; approve: number; reject: number },
+    ): Promise<boolean | null> {
+      try {
+        const answer = await roomOfV1(env, code).fetch('https://room/recorded', {
+          ...post(at, owner),
+          signal: AbortSignal.timeout(LEDGER_MS_V1),
+        });
+        // A room erased (an hour after its end) or never made holds nothing.
+        if (answer.status === 404) return false;
+        if (!answer.ok) return null;
+        return ((await answer.json()) as { holds?: unknown }).holds === true;
+      } catch {
+        return null;
+      }
+    },
+    async forget(classIds: readonly number[], studentId?: number): Promise<boolean> {
+      try {
+        const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer', {
+          signal: AbortSignal.timeout(LEDGER_MS_V1),
+        });
+        if (!pointer.ok) return false;
+        const { code, recent } = (await pointer.json()) as { code?: unknown; recent?: unknown };
+        const codes = [code, ...(Array.isArray(recent) ? recent : [])].filter(
+          (item): item is string => typeof item === 'string',
+        );
+        const scope = studentId === undefined ? { classIds } : { classIds, studentId };
+        // The school's room and the ones before it still kept, all at once: a room erased (or never
+        // made, its opening failed) has nothing to forget.
+        const answers = await Promise.all(
+          codes.map((room) =>
+            roomOfV1(env, room).fetch('https://room/forget', {
+              ...post(scope, owner),
+              signal: AbortSignal.timeout(LEDGER_MS_V1),
+            }),
+          ),
+        );
+        return answers.every((answer) => answer.ok || answer.status === 404);
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 /** The room's answer as the client's, without anything the room did not mean to send. */
 async function relayV1(response: Response, extraHeaders: Record<string, string> = {}) {
   if (response.status === 101) return response;

@@ -58,6 +58,8 @@ type PendingV1 = {
   readonly at: AtV1;
   readonly votes: VotesV1;
   readonly revision: number;
+  /** The room that showed it: the Conselho asks it before recording (BN-DEC-118). */
+  readonly code: string;
   /** Its place among the clearings: one after it takes it away (`clearedSinceV1`). */
   readonly queued: number;
   readonly opened?: boolean;
@@ -131,7 +133,14 @@ export function useLiveCouncilBridgeV1({
   votable: boolean;
   /** The counts the Conselho has recorded for the student. */
   votes: VotesV1;
-  onVote: (studentId: number, approve: number, reject: number, at?: AtV1) => Promise<RecordedV1>;
+  onVote: (
+    studentId: number,
+    approve: number,
+    reject: number,
+    at: AtV1,
+    /** The live room the result was shown in. */
+    code: string,
+  ) => Promise<RecordedV1>;
   /** Opens a class's meeting: a result refused because it was not open is tried once more after. */
   onOpen: (at: AtV1) => Promise<unknown>;
   /** Another screen cleared a class (`whole`), a student of it or (null) all of them: what is kept of
@@ -259,7 +268,7 @@ export function useLiveCouncilBridgeV1({
         !pending.current.has(key) && !held.current.has(key) && written.current.get(key) === count;
       sending.current += 1;
       void latest.current
-        .onVote(entry.studentId, entry.votes.approve, entry.votes.reject, entry.at)
+        .onVote(entry.studentId, entry.votes.approve, entry.votes.reject, entry.at, entry.code)
         .finally(() => {
           sending.current -= 1;
         })
@@ -331,6 +340,7 @@ export function useLiveCouncilBridgeV1({
       at: { year: card.year, classId: card.classId },
       votes: { approve, reject },
       revision: room.revision,
+      code: room.code,
       queued: ++stepV1,
     });
     flush();

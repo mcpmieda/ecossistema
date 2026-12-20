@@ -109,8 +109,10 @@ async function request(
 /** The seat; `known` is the key of the extras this phone has (its photo, trimesters and year),
  * which the room does not send again. */
 export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
-export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1) =>
-  request('join', { code, name, role });
+/** Entering; `key` marks this entry, so trying it again (an answer lost) gets back the seat it
+ * made. */
+export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1, key: string) =>
+  request('join', { code, name, role, key });
 /** Another chair of the waiting room; refused when someone took it first. */
 export const chairV1 = (chair: number) => request('chair', { chair });
 /** The seat's open line, to vote on; votes wait for their answer by id. */

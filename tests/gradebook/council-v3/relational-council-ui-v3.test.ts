@@ -191,6 +191,10 @@ let workspaceGate: Promise<void> | null;
 let classesFail: false | 'unavailable' | 'scope-too-large';
 let workspaceFails: boolean;
 let openFails: boolean;
+/** The Conselho no longer takes the live room's result (cleared or changed there since). */
+let liveSuperseded: boolean;
+/** The Conselho cannot ask the live room now. */
+let liveUnavailable: boolean;
 /** What was asked of the Conselho, in order. */
 let requests: Record<string, unknown>[];
 /** The room of the phones this account left open, if any, and what was asked of it. */
@@ -253,6 +257,9 @@ async function council(body: Record<string, unknown>) {
     await workspaceGate;
     if (workspaceFails) return unavailable();
   }
+  if (body.operation === 'vote' && body.live && liveSuperseded)
+    return reply({ contractVersion: 3, state: 'superseded' }, 409);
+  if (body.operation === 'vote' && body.live && liveUnavailable) return unavailable();
   if (body.operation === 'open') {
     if (openFails) return unavailable();
     current = workspace(current.students, 'open', current.summary.total - current.students.length);
@@ -387,6 +394,8 @@ beforeEach(() => {
   classesFail = false;
   workspaceFails = false;
   openFails = false;
+  liveSuperseded = false;
+  liveUnavailable = false;
   requests = [];
   liveRoom = null;
   liveRequests = [];
@@ -1426,6 +1435,60 @@ describe('relational Council V3 votes', () => {
       .filter((text) => text !== 'Limpar votação');
   const counted = () => all('.council-live-score__total > output').map((item) => item.textContent);
 
+  it('lets a result the room no longer holds go without a word', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible')]);
+    liveRoom = runningRoom();
+    liveSuperseded = true;
+    await openJourney();
+    await waitFor(() => more()?.disabled === false);
+    await press(more());
+    await waitFor(() => counted()[0] === '1');
+    await click('Mostrar resultado');
+    await waitFor(() => sent('vote').length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+  });
+
+  it('says nothing while a result of the room waits to be recorded again', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible')]);
+    liveRoom = runningRoom();
+    liveUnavailable = true;
+    await openJourney();
+    await waitFor(() => more()?.disabled === false);
+    await press(more());
+    await waitFor(() => counted()[0] === '1');
+    await click('Mostrar resultado');
+    await waitFor(() => sent('vote').length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+    // Once the room can be asked again, the result is recorded.
+    liveUnavailable = false;
+    // The bridge tries again 3 s later.
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    await waitFor(() => sent('vote').length === 2);
+  });
+
+  it('says the Conselho is unavailable once a result of the room fails again and again', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible')]);
+    liveRoom = runningRoom();
+    liveUnavailable = true;
+    await openJourney();
+    await waitFor(() => more()?.disabled === false);
+    await press(more());
+    await waitFor(() => counted()[0] === '1');
+    await click('Mostrar resultado');
+    await waitFor(() => sent('vote').length === 1);
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+    // Tried again 3 s and 6 s later: the third failure is told.
+    await new Promise((resolve) => setTimeout(resolve, 9_800));
+    await waitFor(() => sent('vote').length >= 3);
+    expect(host.textContent).toMatch(/temporariamente indisponível/u);
+    // The next one gets through: the screen says nothing any more.
+    liveUnavailable = false;
+    await new Promise((resolve) => setTimeout(resolve, 9_500));
+    await waitFor(() => !/temporariamente indisponível/u.test(host.textContent ?? ''));
+  }, 30_000);
+
   it('votes only while the room goes on, and records the result only once it is shown', async () => {
     current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible'), recoveryPending]);
     liveRoom = runningRoom();
@@ -1454,6 +1517,7 @@ describe('relational Council V3 votes', () => {
       studentId: 1,
       approve: 2,
       reject: 0,
+      live: { code: expect.any(String) },
     });
     await waitFor(() => card()?.getAttribute('data-outcome') === 'approved');
     // Shown, the Centro still votes (someone without a phone, a tie without a director), and the

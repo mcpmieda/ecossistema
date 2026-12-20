@@ -68,6 +68,8 @@ const FAILURE: Record<RelationalCouncilFailureV3, string> = {
   'not-found': 'A turma não foi encontrada neste ano letivo.',
   unavailable: 'O Conselho está temporariamente indisponível. Tente de novo em instantes.',
   'scope-too-large': 'Há turmas ou alunos demais para ler de uma vez.',
+  // Never shown: a result of the live room that no longer stands is let go in silence.
+  superseded: 'A operação não pôde ser concluída. Atualize a tela e tente de novo.',
 };
 /** One or many, in words: the counts of a class are read aloud. */
 const countedV3 = (count: number, one: string, many: string) =>

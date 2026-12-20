@@ -39,6 +39,19 @@ type Row = Record<string, unknown>;
 type SessionRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'open' }>;
 type StudentRequestV3 = Extract<RelationalCouncilRequestV3, { operation: 'vote' | 'reason' }>;
 const REASON_CODE_V3 = { absence: 3, 'no-show': 4 } as const;
+const REASON_CODES_V3: ReadonlySet<number> = new Set(Object.values(REASON_CODE_V3));
+
+/** The live room's word on what the Conselho records and clears (BN-DEC-118); none where there is
+ * no live room. */
+export type CouncilLiveLedgerV3 = {
+  /** Whether the room still holds this result; null when it could not say. */
+  holds(
+    code: string,
+    at: { classId: number; studentId: number; approve: number; reject: number },
+  ): Promise<boolean | null>;
+  /** The school's rooms forget these students first; false when they could not be told. */
+  forget(classIds: readonly number[], studentId?: number): Promise<boolean>;
+};
 const SESSION_OPEN_V3 = 1;
 /** Written only by the meeting's former closing; a class left so opens again. */
 const SESSION_CLOSED_V3 = 2;
@@ -441,6 +454,7 @@ async function setSessionV3(
 async function resetClassV3(
   db: GradebookPostgresTransactionV1,
   request: Extract<RelationalCouncilRequestV3, { operation: 'reset' }>,
+  live?: CouncilLiveLedgerV3,
 ): Promise<RelationalCouncilResponseV3> {
   const classRow = await first(
     db,
@@ -448,6 +462,8 @@ async function resetClassV3(
     [request.year, request.classId],
   );
   if (!classRow) return fail('not-found');
+  // The live room forgets the class first: a result of it on its way is refused from now on.
+  if (live && !(await live.forget([request.classId]))) return fail('unavailable');
   await db.executeNative('DELETE FROM gradebook.conselho_votacao WHERE ano=$1 AND turma_id=$2', [
     request.year,
     request.classId,
@@ -476,9 +492,16 @@ async function resetClassV3(
 async function resetSchoolV3(
   db: GradebookPostgresTransactionV1,
   year: number,
+  live?: CouncilLiveLedgerV3,
 ): Promise<RelationalCouncilResponseV3> {
   if (!(await first(db, 'SELECT ano FROM gradebook.ano_letivo WHERE ano=$1', [year])))
     return fail('not-found');
+  if (live) {
+    const classes = await db.executeNative('SELECT id FROM gradebook.turma WHERE ano=$1', [year]);
+    const classIds = classes.rows.map((row) => integer(row.id));
+    for (let from = 0; from < classIds.length; from += 200)
+      if (!(await live.forget(classIds.slice(from, from + 200)))) return fail('unavailable');
+  }
   await db.executeNative('DELETE FROM gradebook.conselho_votacao WHERE ano=$1', [year]);
   const decisions = await db.executeNative(
     `DELETE FROM gradebook.conselho_decisao d USING gradebook.aluno a
@@ -525,6 +548,37 @@ function acceptsV3(
   return relationalCouncilBlankRecoveryV3(student);
 }
 
+/**
+ * Why a write cannot go now because of the live room (BN-DEC-118); null when it can. A result of
+ * the room: never over a reason chosen since, and only while the room still holds it. Asked holding
+ * the year's turn, which a clearing takes too after telling the room: a result cleared meanwhile is
+ * refused, whatever screen sent it and however late. A reason taken away clears the student: the
+ * room forgets it first.
+ */
+async function liveRefusalV3(
+  request: StudentRequestV3,
+  decision: number | null,
+  live: CouncilLiveLedgerV3 | undefined,
+): Promise<RelationalCouncilFailureV3 | null> {
+  if (request.operation === 'reason')
+    return request.reason === null &&
+      live &&
+      !(await live.forget([request.classId], request.studentId))
+      ? 'unavailable'
+      : null;
+  if (!request.live) return null;
+  if (decision !== null && REASON_CODES_V3.has(decision)) return 'superseded';
+  if (!live) return null;
+  const holds = await live.holds(request.live.code, {
+    classId: request.classId,
+    studentId: request.studentId,
+    approve: request.approve,
+    reject: request.reject,
+  });
+  if (holds === null) return 'unavailable';
+  return holds ? null : 'superseded';
+}
+
 /** The year's turn for a write of the Conselho. */
 async function lockYearWriterV3(db: GradebookPostgresTransactionV1, year: number): Promise<void> {
   // Every writer of the year waits for its lock, so writes already run one at a time. A
@@ -546,6 +600,7 @@ async function recordStudentV3(
   db: GradebookPostgresTransactionV1,
   request: StudentRequestV3,
   actorId: string,
+  live?: CouncilLiveLedgerV3,
 ): Promise<RelationalCouncilResponseV3> {
   const classRow = await first(
     db,
@@ -567,6 +622,12 @@ async function recordStudentV3(
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
     [request.studentId],
   );
+  const refused = await liveRefusalV3(
+    request,
+    before === null ? null : integer(before.decisao),
+    live,
+  );
+  if (refused) return fail(refused);
   const code = requestedCodeV3(request);
   if (request.operation === 'vote' && request.approve + request.reject > 0)
     await db.executeNative(
@@ -694,6 +755,7 @@ export function createRelationalCouncilV3(
   actorId: string,
   /** The characters the classes of a year may bring whole in one answer. */
   listedChars: number = RELATIONAL_COUNCIL_LIMITS_V3.listedChars,
+  live?: CouncilLiveLedgerV3,
 ) {
   return {
     async execute(input: unknown): Promise<RelationalCouncilResponseV3> {
@@ -706,11 +768,11 @@ export function createRelationalCouncilV3(
         transactional.transaction(async (db) => {
           if (request.operation !== 'classes' && request.operation !== 'workspace') {
             await lockYearWriterV3(db, request.year);
-            if (request.operation === 'reset') return resetClassV3(db, request);
-            if (request.operation === 'reset-school') return resetSchoolV3(db, request.year);
+            if (request.operation === 'reset') return resetClassV3(db, request, live);
+            if (request.operation === 'reset-school') return resetSchoolV3(db, request.year, live);
             return request.operation === 'open'
               ? setSessionV3(db, request, actorId)
-              : recordStudentV3(db, request, actorId);
+              : recordStudentV3(db, request, actorId, live);
           }
           await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
           if (request.operation === 'workspace') return ready(db, request);
