@@ -1,7 +1,7 @@
 /** How often the line asks the room whether it still hears, and how long it waits for the answer:
- * a dead line is noticed within 15 s. */
+ * a dead line is noticed within 20 s, and a slow one (seconds to answer) is not taken for dead. */
 const PING_MS_V1 = 10_000;
-const PONG_MS_V1 = 5_000;
+const PONG_MS_V1 = 10_000;
 
 /**
  * A room's live line: reconnects at 1 s, 2 s, 4 s… up to 15 s, and while it stays down for 10 s

@@ -2553,12 +2553,18 @@ voto tocado ali era recusado em silêncio. O celular mandava 'ping' a cada 25 s,
 
 **Decisão.**
 - A linha ao vivo (`connectLiveV1`, celulares e tela do Centro) manda 'ping' a cada 10 s e dá a
-  ligação por caída quando a sala não responde em 5 s: mostra "Reconectando", pergunta por
-  requisição e reabre a ligação. Uma ligação muda é percebida em até 15 s.
-- O voto recusado (resultado mostrado, outro aluno) ou que não chegou antes de outro aluno mostra no
-  celular "Seu voto em ‹primeiro nome› não chegou a tempo" por 6 s, no lugar do aviso de
-  reconexão. A regra da sala não muda: só conta o voto no aluno em tela antes do resultado.
-- Limite conhecido: um voto que a sala aceitou e cuja resposta se perdeu bem quando o aluno mudou
-  aparece como não chegado (a sala não é perguntada sobre um aluno que já saiu).
+  ligação por caída quando a sala não responde em 10 s: mostra "Reconectando", pergunta por
+  requisição e reabre a ligação. Uma ligação muda é percebida em até 20 s; uma lenta (resposta em
+  alguns segundos) não pisca "Reconectando".
+- O celular mostra "Seu voto em ‹primeiro nome› não chegou a tempo" por 6 s, no lugar do aviso de
+  reconexão, só quando é certo que o voto ficou de fora (pedido do responsável: nada de aviso à
+  toa): com o aluno ainda na tela, a sala confirma que não tem voto deste celular nele; com outro
+  aluno na tela, só se o celular estava sem nenhuma rede em todas as tentativas. Um voto que a sala
+  já tinha contado pela linha, com a resposta atrasada e o resultado mostrado em seguida, não avisa
+  nada. O desempate do diretor não avisa. A regra da sala não muda: só conta o voto no aluno em
+  tela antes do resultado.
+- Limite conhecido: com outro aluno na tela e rede presente, um voto que talvez não tenha chegado
+  não é avisado (a sala não é perguntada sobre um aluno que já saiu); preferiu-se não avisar a
+  avisar errado.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

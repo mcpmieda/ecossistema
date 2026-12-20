@@ -815,15 +815,19 @@ function BallotV1({
     if (queue.sending) return;
     queue.sending = true;
     const name = firstNameOfV1(seat.card?.name ?? '');
-    const result = await sendVoteV1(queue, student, classId, studentId);
-    if (result === 'missed') return onMissed(name);
-    if (!result) return;
+    const { answer, mayCount } = await sendVoteV1(queue, student, classId, studentId);
+    // Another student meanwhile (the new screen has it): told only of a vote that surely stayed out.
+    if (!answer) {
+      if (!mayCount && !asked) onMissed(name);
+      return;
+    }
     queue.sending = false;
     queue.show?.(null);
-    if (result.state !== 'invalid-request') return apply(result);
+    if (answer.state !== 'invalid-request') return apply(answer);
     // Refused (the result shown, or another student meanwhile): the seat as the server has it.
-    onMissed(name);
-    apply(await askSeat());
+    const now = await askSeat();
+    if (!asked && missedV1(now, student, mayCount)) onMissed(name);
+    apply(now);
   };
 
   if (seat.ballot === 'idle')
@@ -876,26 +880,37 @@ function noteOfV1(seat: CouncilLiveSeatV1, pending: CouncilLiveChoiceV1 | null) 
   return seat.voters > 0 && seat.voted >= seat.voters - 1 ? 'falta o seu voto' : null;
 }
 
-/** Sends the choice the queue holds until the room answers with the last one. Once the student
- * changed (the new screen has its own queue): null when the room had taken the vote, `missed` when
- * it never got there. */
+/** Sends the choice the queue holds until the room answers with the last one: that answer while
+ * the student is on screen, none once it changed (the new screen has its own queue); and whether the
+ * vote may have counted without the phone knowing (an answer lost on the way). */
 async function sendVoteV1(
   queue: VoteQueueV1,
   student: string,
   classId: number,
   studentId: number,
-): Promise<PhoneResultV1 | 'missed' | null> {
-  let last: PhoneResultV1 | null = null;
+): Promise<{ readonly answer: PhoneResultV1 | null; readonly mayCount: boolean }> {
+  let mayCount = false;
   for (let sent = queue.wanted; sent; sent = queue.wanted) {
-    last = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
+    const online = navigator.onLine;
+    const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
+    const lost = result.state === 'offline' || result.state === 'unavailable';
+    // Without any network, nothing left the phone; with one, a request without answer may have.
+    mayCount ||=
+      result.state === 'ready' || result.unsure === true || (lost && (online || navigator.onLine));
     if (queue.student !== student) break;
-    const lost = last.state === 'offline' || last.state === 'unavailable';
     if (lost) await new Promise((resolve) => setTimeout(resolve, 1_000));
-    else if (queue.wanted === sent) return last;
+    else if (queue.wanted === sent) return { answer: result, mayCount };
   }
-  // shortcut: a vote the room took whose answer was lost on the way counts as missed; the room can
-  // no longer be asked about a student it left. Ask it by student if that ever matters.
-  return last?.state === 'ready' ? null : 'missed';
+  return { answer: null, mayCount };
+}
+
+/** Whether the room surely has no vote of this phone on the student it refused one for: it says so
+ * while that student is on screen; once it left, only for a vote that could not have reached it. */
+function missedV1(now: PhoneResultV1, student: string, mayCount: boolean) {
+  if (now.state !== 'ready') return false;
+  const { card, me, mine } = now.seat;
+  if (card && `${card.classId}:${card.studentId}` === student) return me.votes && mine === null;
+  return !mayCount;
 }
 
 /** How the notice calls a student: the first name ("ANA LUIZA" → "Ana"). */

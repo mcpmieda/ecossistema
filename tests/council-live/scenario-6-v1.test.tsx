@@ -225,6 +225,7 @@ beforeEach(async () => {
   code = opened.room.code;
   location.hash = `#${code}`;
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  Object.defineProperty(navigator, 'onLine', { get: () => !offline, configurable: true });
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('WebSocket', PhoneSocketV1);
   // jsdom loads no image: every photo counts as loaded, so the avatars draw it.
@@ -262,6 +263,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(document, 'visibilityState');
+  Reflect.deleteProperty(navigator, 'onLine');
   vi.unstubAllGlobals();
   location.hash = '';
   localStorage.clear();
@@ -499,3 +501,56 @@ it('tells the teacher a vote sent without network reached the room too late', as
   await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
   expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
 }, 40_000);
+
+it('says nothing of a vote the room took from the line, whatever its answer', async () => {
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await screen.findByText('Aguardando o início da reunião');
+  await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
+  const bia = await other('Bia Rocha', 'teacher');
+  await command({ operation: 'start' });
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 1, 'ALUNO SINTETICO UM'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNO SINTETICO UM');
+
+  // A slow line: the room counts the vote, its answer is late, and the result is shown at once (it
+  // was the last vote). The phone sends it again by request, refused, but the vote is in.
+  expect(await bia.vote(1, 'approve')).toBe(200);
+  line.mute = true;
+  await user.click(screen.getByRole('button', { name: 'Reprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(2));
+  await command({ operation: 'reveal' });
+  await waitFor(() => expect(votesPosted()).toHaveLength(1), { timeout: 5_000 });
+  expect(await screen.findByText('Empate')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+
+  // The same, but the Conselho goes on to the next student instead of showing the result.
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNA SINTETICA DOIS');
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 3, 'ALUNO SINTETICO TRES'),
+    votable: true,
+    counted: NONE,
+  });
+  await waitFor(() => expect(votesPosted()).toHaveLength(2), { timeout: 5_000 });
+  await screen.findByText('ALUNO SINTETICO TRES');
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+  line.mute = false;
+}, 30_000);

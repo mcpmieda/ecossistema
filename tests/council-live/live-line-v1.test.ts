@@ -7,6 +7,7 @@ class FakeSocketV1 {
   static readonly OPEN = 1;
   static made: FakeSocketV1[] = [];
   static answers = true;
+  static slow = false;
   readyState = 0;
   sent: string[] = [];
   closed = false;
@@ -23,7 +24,7 @@ class FakeSocketV1 {
   send(text: string) {
     this.sent.push(text);
     if (text === 'ping' && FakeSocketV1.answers)
-      setTimeout(() => this.onmessage?.({ data: 'pong' }), 100);
+      setTimeout(() => this.onmessage?.({ data: 'pong' }), FakeSocketV1.slow ? 8_000 : 100);
   }
   close() {
     this.closed = true;
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   FakeSocketV1.made = [];
   FakeSocketV1.answers = true;
+  FakeSocketV1.slow = false;
   vi.stubGlobal('WebSocket', FakeSocketV1);
 });
 afterEach(() => {
@@ -42,7 +44,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('keeps a line the room answers, and takes one it no longer answers for down within 15 s', async () => {
+it('keeps a line the room answers slowly', async () => {
+  FakeSocketV1.slow = true;
+  const connected: boolean[] = [];
+  const line = connectLiveV1('/socket', {
+    message: () => undefined,
+    connected: (value) => connected.push(value),
+    poll: async () => false,
+  });
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(FakeSocketV1.made).toHaveLength(1);
+  expect(connected).toEqual([true]);
+  line.close();
+});
+
+it('keeps a line the room answers, and takes one it no longer answers for down within 20 s', async () => {
   const connected: boolean[] = [];
   const line = connectLiveV1('/socket', {
     message: () => undefined,
@@ -56,7 +72,9 @@ it('keeps a line the room answers, and takes one it no longer answers for down w
 
   // A Wi-Fi without internet: the socket stays open, nothing comes back.
   FakeSocketV1.answers = false;
-  await vi.advanceTimersByTimeAsync(15_000);
+  await vi.advanceTimersByTimeAsync(19_000);
+  expect(connected).toEqual([true]);
+  await vi.advanceTimersByTimeAsync(1_000);
   expect(connected).toEqual([true, false]);
   expect(FakeSocketV1.made[0]!.closed).toBe(true);
   // The internet back: the line opens again on its own.
