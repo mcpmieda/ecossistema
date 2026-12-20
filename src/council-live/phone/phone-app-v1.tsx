@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, Card, Chip, Input, Label, Spinner, TextField } from '@heroui/react';
 import { ArrowRight, Check } from 'lucide-react';
@@ -142,6 +142,8 @@ function linkedCodeV1() {
 /** The screen stays on during the meeting; a browser that refuses just lets it sleep. */
 let awakeV1: WakeLockSentinel | null = null;
 async function keepAwake() {
+  // One lock at a time: a second one would stay on after the meeting, with only the last let go.
+  if (awakeV1 && !awakeV1.released) return;
   try {
     awakeV1 = (await navigator.wakeLock?.request('screen')) ?? null;
   } catch {
@@ -599,6 +601,28 @@ function SplashV1() {
       <p className="ph-splash__title">Conselho de Classe</p>
     </main>
   );
+}
+
+/** Something thrown while drawing leaves React with nothing on the page, until the person thinks
+ * of loading it again: it loads again by itself a moment later, and the seat's cookie brings the
+ * phone back to the room. */
+export class ReloadOnCrashV1 extends Component<
+  { readonly children: ReactNode; readonly reload?: () => void },
+  { readonly crashed: boolean }
+> {
+  override state = { crashed: false };
+
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+
+  override componentDidCatch() {
+    setTimeout(this.props.reload ?? (() => location.reload()), 3_000);
+  }
+
+  override render() {
+    return this.state.crashed ? <SplashV1 /> : this.props.children;
+  }
 }
 
 function EntryV1({

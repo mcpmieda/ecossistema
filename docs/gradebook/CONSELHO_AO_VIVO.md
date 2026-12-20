@@ -112,7 +112,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
-  lugar sai antes do React.
+  lugar sai antes do React. Abre em iPhone a partir do iOS 15.4 (o pacote do Centro sai sem
+  `static {}`; sem `color-mix`, antes do iOS 16.2, os tons suaves têm cores fixas). Se algo quebrar
+  ao desenhar, a página se recarrega sozinha em 3 s e o lugar traz o celular de volta à sala.
 - **Limites:** 60 pessoas, nomes de 13 caracteres, 16 h de vida, contadas de novo ao
   iniciar a reunião e a cada aluno mostrado (16 h sem uso, a sala se encerra sozinha); a sala some
   1 h depois de encerrada.

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
+import { PhoneAppV1, ReloadOnCrashV1 } from '../../src/council-live/phone/phone-app-v1';
 import { PersonFaceV1 } from '../../src/council-live/phone/phone-room-v1';
 import type { CouncilLiveSeatV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
 
@@ -731,4 +731,22 @@ it('tries an entry whose answer was lost again as the same entry, never as a sec
     .map((request) => (request.body as { key: string }).key);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
+});
+
+it('loads the page again by itself when something thrown leaves it blank', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const reload = vi.fn();
+  const Broken = (): never => {
+    throw new Error('synthetic');
+  };
+  render(
+    <ReloadOnCrashV1 reload={reload}>
+      <Broken />
+    </ReloadOnCrashV1>,
+  );
+  // The crest meanwhile, as when the page opens.
+  expect(screen.getByText('Conselho de Classe')).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 5_000 });
+  quiet.mockRestore();
 });

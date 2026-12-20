@@ -72,7 +72,13 @@ export function connectLiveV1(
     stop();
     armFallback();
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    const current = new WebSocket(`${scheme}://${location.host}${path}`);
+    let current: WebSocket;
+    try {
+      current = new WebSocket(`${scheme}://${location.host}${path}`);
+    } catch {
+      // A browser that refuses the socket outright (some throw instead of failing it): down.
+      return down();
+    }
     socket = current;
     current.onopen = () => {
       disarmFallback();
