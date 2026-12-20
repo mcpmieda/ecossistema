@@ -263,7 +263,8 @@ function YearTableV2({
 const hadRecoveryV2 = (terms: readonly PerformanceCellV2[]) =>
   terms.some((cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure');
 /** The student's whole year: the grades by trimester, with how each component closes the year,
- * and, under them, the recoveries by trimester. A component with no recovery in any trimester is not listed in the second. */
+ * and, under them, the recoveries by trimester. A component with no recovery in any trimester is
+ * not listed in the second. */
 function StudentYearV2({
   detail,
   openComponent,
@@ -511,8 +512,8 @@ const ASSESSMENT_COLUMNS_V2 = [
   { id: 'maximum', label: 'Máximo' },
 ];
 /** A trimester's assessments, each line in the colour of its mark (blue at the minimum or above,
- * as the mark itself), and beside them, in a frame
- * of its own as tall as theirs, the trimester's grade once the class has started it. */
+ * as the mark itself), and beside them, in a frame of its own as tall as theirs, the trimester's
+ * grade once the class has started it. */
 function AssessmentsV2({
   term,
   detail,
