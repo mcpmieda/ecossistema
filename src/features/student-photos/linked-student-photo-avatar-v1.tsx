@@ -35,8 +35,8 @@ export function LinkedStudentPhotoAvatarV1(props: Readonly<LinkedStudentPhotoAva
 }
 /** Whether the row is on, or about to enter, the screen: its photo downloads before the others
  * (and the Boletim's list draws a report card only then). What comes near is drawn without holding
- * the screen: a click or a key goes first. */
-export function useNearScreenV1(eager: boolean) {
+ * the screen: a click or a key goes first. `ahead`: how far from the screen counts as near. */
+export function useNearScreenV1(eager: boolean, ahead = '600px') {
   const [near, setNear] = useState(eager || typeof IntersectionObserver === 'undefined');
   const [node, setNode] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -45,11 +45,11 @@ export function useNearScreenV1(eager: boolean) {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) startTransition(() => setNear(true));
       },
-      { rootMargin: '600px' },
+      { rootMargin: ahead },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [near, node]);
+  }, [near, node, ahead]);
   return [near, setNode] as const;
 }
 function LinkedAvatarSessionV1({

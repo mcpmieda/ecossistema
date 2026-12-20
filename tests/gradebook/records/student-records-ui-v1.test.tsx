@@ -725,9 +725,9 @@ it('starts reading the other classes for a search at its first click, before any
   expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
 }, 30_000);
 
-it('reads, with every report card on screen, only the classes whose cards come near it', async () => {
-  // Seven students in 6A, then 6B: the first six cards are drawn at once, the others as they come
-  // near the screen.
+it('reads, with every report card on screen, the classes whose cards come near it and those right after, never the whole list', async () => {
+  // Seven students in 6A, forty-five in 6B, then 6C: the first cards are drawn at once, the others
+  // as they come near the screen; a class is read forty cards before it is reached.
   const many: ReadyV1 = {
     ...RECORDS,
     students: [1, 2, 3, 4, 5, 6, 7].map((id) =>
@@ -755,26 +755,41 @@ it('reads, with every report card on screen, only the classes whose cards come n
     JSON.stringify({ mono: false, upTo: 3, printedOn: '', all: true }),
   );
   window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', JSON.stringify('all'));
-  const fetcher = serverV1({ sheets: [many, OTHER] });
+  const second: ReadyV1 = {
+    ...RECORDS,
+    classGroup: { id: 11, label: '6B', name: '6º ANO B' },
+    students: Array.from({ length: 45 }, (_, index) =>
+      student(101 + index, `ALUNO SINTETICO B${index + 1}`, 'APROVADO DIRETO', 70000),
+    ),
+  };
+  const third: ReadyV1 = { ...OTHER, classGroup: { id: 12, label: '6C', name: '6º ANO C' } };
+  const fetcher = serverV1({ sheets: [many, second, third] });
   vi.stubGlobal('fetch', fetcher);
   page();
   await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO 1' });
-  await waitFor(() => expect(document.querySelectorAll('.records-reports__item')).toHaveLength(8));
+  await waitFor(() => expect(document.querySelectorAll('.records-reports__item')).toHaveLength(53));
+  // 6B comes right after the cards on screen: it is read ahead. 6C is more than forty cards below.
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 11)).toBe(1));
   await new Promise((resolve) => setTimeout(resolve, 300));
-  // The card of 6B is far below: its class is not read for it.
   expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
-  expect(askedV1(fetcher, 'sheets', 11)).toBe(0);
-  const far = observed.find((item) => item.element.id === 'report-11:4')!;
-  act(() =>
-    far.callback(
-      [{ isIntersecting: true, target: far.element } as unknown as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    ),
-  );
+  expect(askedV1(fetcher, 'sheets', 12)).toBe(0);
+  const near = (id: string) => {
+    const card = observed.find((item) => item.element.id === id)!;
+    act(() =>
+      card.callback(
+        [{ isIntersecting: true, target: card.element } as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      ),
+    );
+  };
+  // A card of 6B comes near: 6C, right after it, is read before its own card is reached.
+  near('report-11:101');
+  await waitFor(() => expect(askedV1(fetcher, 'sheets', 12)).toBe(1));
+  near('report-12:4');
   expect(
     await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO QUATRO' }),
   ).toBeTruthy();
-  expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
+  expect(askedV1(fetcher, 'sheets', 12)).toBe(1);
 }, 30_000);
 
 it('tells the family in the Boletim what the Portal does while the Conselho has not voted', async () => {

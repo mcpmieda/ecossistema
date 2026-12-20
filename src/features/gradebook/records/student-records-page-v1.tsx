@@ -507,6 +507,24 @@ type DrawnV1 = {
   readonly render: (sheet: StudentSheetV1) => ReactNode;
 };
 
+/** A sheet's parts in place while they are read: the letterhead, the student, the grades, the chart
+ * and the attendance. */
+function SheetSkeletonV1({ kind }: Readonly<{ kind: KindV1 }>) {
+  return (
+    <div
+      className={`${kind === 'report' ? 'report-page' : 'record-page'} records-sheet-skeleton`}
+      aria-hidden="true"
+    >
+      <Skeleton className="records-sheet-skeleton__band" />
+      <Skeleton className="records-sheet-skeleton__title" />
+      <Skeleton className="records-sheet-skeleton__student" />
+      <Skeleton className="records-sheet-skeleton__grades" />
+      <Skeleton className="records-sheet-skeleton__chart" />
+      <Skeleton className="records-sheet-skeleton__attendance" />
+    </div>
+  );
+}
+
 /** The sheet on top; behind it, fanned out, the students before it at the left and after it at
  * the right. While its class is read, a blank sheet holds its place: nothing moves when it comes. */
 function SheetPileV1({
@@ -525,19 +543,7 @@ function SheetPileV1({
       <output className="records-preview" data-kind={kind}>
         <span className="sr-only">Lendo as fichas</span>
         <div className="records-preview__paper">
-          {/* The sheet's parts in place while they are read: the letterhead, the student, the
-              grades, the chart and the attendance. */}
-          <div
-            className={`${kind === 'report' ? 'report-page' : 'record-page'} records-sheet-skeleton`}
-            aria-hidden="true"
-          >
-            <Skeleton className="records-sheet-skeleton__band" />
-            <Skeleton className="records-sheet-skeleton__title" />
-            <Skeleton className="records-sheet-skeleton__student" />
-            <Skeleton className="records-sheet-skeleton__grades" />
-            <Skeleton className="records-sheet-skeleton__chart" />
-            <Skeleton className="records-sheet-skeleton__attendance" />
-          </div>
+          <SheetSkeletonV1 kind={kind} />
         </div>
       </output>
     );
@@ -563,10 +569,14 @@ function SheetPileV1({
   );
 }
 
+/** How far ahead of the screen a listed report card is drawn: six screens (about 36 cards on a
+ * phone), so a quick scroll there meets cards, not blank sheets. */
+const REPORT_AHEAD_V1 = `${Math.round((globalThis.innerHeight || 800) * 6)}px`;
 /** One report card of the list: the first ones at once (they unfold from the pile), the others once
  * they come near the screen, and kept drawn after that; near, it asks for its class's sheets
- * (`onNear`). Until then, and while its class is read, a blank sheet of its size. Drawn again only
- * when its own data changes, not at each click or key on the page. */
+ * (`onNear`). Far from the screen, a blank sheet of its size; near and with its class still being
+ * read, the sheet's parts in place. Drawn again only when its own data changes, not at each click
+ * or key on the page. */
 const ListedReportV1 = memo(function ListedReportV1({
   entry,
   sheet,
@@ -580,14 +590,15 @@ const ListedReportV1 = memo(function ListedReportV1({
   render: (sheet: StudentSheetV1) => ReactNode;
   onNear: (classId: number) => void;
 }>) {
-  const [near, nearRef] = useNearScreenV1(eager);
+  const [near, nearRef] = useNearScreenV1(eager, REPORT_AHEAD_V1);
   const classId = entry.classGroup.id;
   useEffect(() => {
     if (near) onNear(classId);
   }, [near, classId, onNear]);
+  const blank = near ? <SheetSkeletonV1 kind="report" /> : <div className="report-page" />;
   return (
     <div ref={nearRef} id={`report-${sheetKeyV1(entry)}`} className="records-reports__item">
-      {near && sheet ? render(sheet) : <div className="report-page" />}
+      {near && sheet ? render(sheet) : blank}
     </div>
   );
 });
@@ -1020,12 +1031,23 @@ type DrawV1 = (sheet: StudentSheetV1, qr?: string | null, seals?: number) => Rea
 
 /** The list grows as its sheets are read: the students that come within a moment go together. */
 const SEALS_GATHER_MS_V1 = 300;
+/** The report cards of a list whose counts are asked before the others': about a screen of them. */
+const SEALS_FIRST_V1 = 12;
 const idsOfV1 = (entries: readonly StudentEntryV1[]) =>
   [...new Set(entries.map((entry) => entry.student.id))].sort((a, b) => a - b);
-/** The counts of the students listed. */
-function useReportSealsV1(entries: readonly StudentEntryV1[], wanted: boolean) {
+/** The counts of the students listed: those on screen (`first`) asked at once, a short reading of
+ * their own, and the rest of the list after them. */
+function useReportSealsV1(
+  entries: readonly StudentEntryV1[],
+  first: readonly StudentEntryV1[],
+  wanted: boolean,
+) {
   const seals = useSyncExternalStore(subscribeSealsV1, knownSealsV1, knownSealsV1);
   const ids = useMemo(() => (wanted ? idsOfV1(entries).join(',') : ''), [entries, wanted]);
+  const firstIds = useMemo(() => (wanted ? idsOfV1(first).join(',') : ''), [first, wanted]);
+  useEffect(() => {
+    if (firstIds) void askSealsV1(firstIds.split(',').map(Number));
+  }, [firstIds]);
   useEffect(() => {
     if (!ids) return;
     const timer = window.setTimeout(
@@ -1233,9 +1255,12 @@ function useDocumentV1() {
   };
 }
 
+/** The report cards after the last one near the screen whose classes are read ahead of it. */
+const REPORTS_AHEAD_V1 = 40;
 /** The classes whose sheets the page draws: the one of the student on top first and, with every
- * report card on screen (`all`), the classes listed whose cards came near the screen (`near`): a
- * long list (a search, every class) reads only what is seen, as it is seen. */
+ * report card on screen (`all`), the classes listed whose cards came near the screen (`near`) and
+ * those of the cards right after them, read before they are reached: a long list (a search, every
+ * class) reads what is seen and a little ahead of it, never all of it at once. */
 function drawnClassesV1(
   top: StudentEntryV1 | undefined,
   all: boolean,
@@ -1243,7 +1268,8 @@ function drawnClassesV1(
   near: ReadonlySet<number>,
 ): readonly number[] {
   if (!top) return [];
-  const seen = all ? listed.filter((item) => near.has(item.classGroup.id)) : [];
+  const last = all ? listed.findLastIndex((item) => near.has(item.classGroup.id)) : -1;
+  const seen = listed.slice(0, last < 0 ? 0 : last + 1 + REPORTS_AHEAD_V1);
   return [...new Set([top, ...seen].map((item) => item.classGroup.id))];
 }
 
@@ -1329,15 +1355,20 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     return [sheets.filter(matches), wanted ? state.others.filter(matches) : []] as const;
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
+  const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const seals = useReportSealsV1(
     useMemo(() => [...shown, ...(printing ?? [])], [shown, printing]),
+    // On screen: the first cards of the list, or the one on top of the pile.
+    useMemo(
+      () => (reportsAll ? shown.slice(0, SEALS_FIRST_V1) : current ? [current] : []),
+      [reportsAll, shown, current],
+    ),
     kind === 'report',
   );
   const render = useCallback<RenderV1>(
     (sheet, qr) => draw(sheet, qr, seals.get(sheet.student.id)),
     [draw, seals],
   );
-  const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
   const { reading, asked, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
   // The sheets the page draws are read; with every report card on screen, as they come near it.
