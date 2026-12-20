@@ -15,6 +15,7 @@ import {
   type SealCacheWriteV1,
 } from '../../../server/student-portal/admin/seal-cache-v1';
 import { warmSchoolSealsV1 } from '../../../server/student-portal/admin/seal-warm-v1';
+import { readReportCardSealsV1 } from '../../../server/student-portal/composition/report-card-seals-v1';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
@@ -508,6 +509,16 @@ it("reuses stored totals without edition payload SQL and recounts only a student
     app_insert: true,
     gradebook_read: false,
   });
+});
+it("reads the report cards' selos brilhantes as the Portal role, by the Banco's student ids", async () => {
+  const students = (
+    await owner.unsafe(
+      'SELECT gradebook_student_id::int AS id FROM student_portal.account WHERE academic_year=2026 AND gradebook_student_id IS NOT NULL ORDER BY 1',
+    )
+  ).map((row) => Number(row.id));
+  const read = await readReportCardSealsV1(portal, students);
+  expect(read.seals.length).toBeGreaterThan(0);
+  expect(read.seals.every((item) => students.includes(item.studentId))).toBe(true);
 });
 it('adds the Fechamento do trimestre from the newest edition only when the policy asks (#1132)', async () => {
   await release();

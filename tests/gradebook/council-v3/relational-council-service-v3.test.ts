@@ -12,7 +12,10 @@ import {
   readKeptFrequencyV1,
   takeAttendanceTurnV1,
 } from '../../../server/gradebook/application/records/student-records-v1';
-import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
+import {
+  handleReportCardSealsRequestV1,
+  handleStudentRecordsRequestV1,
+} from '../../../server/gradebook/http/student-records-routes-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
 import {
@@ -1805,6 +1808,53 @@ describe('student records (Ficha)', () => {
       contractVersion: 1,
       state: 'invalid-request',
     });
+  });
+
+  it("reads the report cards' selos through the Portal's Worker binding, as production has it", async () => {
+    // A Worker binding is a stub: any property of a method is another remote call, so `.call`
+    // on it never reaches the method (the fault that hid the selos in production, 18-20/12/2026).
+    const seen: unknown[] = [];
+    const stub = new Proxy(
+      {},
+      {
+        get: (_target, name) =>
+          new Proxy(
+            (context: unknown, input: unknown) => {
+              seen.push(name, input);
+              return Promise.resolve({
+                contractVersion: 1,
+                state: 'ready',
+                seals: [{ studentId: 7, seals: 3 }],
+              });
+            },
+            { get: () => () => Promise.reject(new Error('no-such-remote-method')) },
+          ),
+      },
+    );
+    const response = await handleReportCardSealsRequestV1(
+      new Request(`${testEnv.OFFICIAL_ORIGIN}/api/gradebook/report-card-seals`, {
+        method: 'POST',
+        headers: {
+          Origin: testEnv.OFFICIAL_ORIGIN,
+          'Content-Type': 'application/json',
+          Cookie: await adminSessionCookieV1({
+            oid: ACTOR,
+            name: 'Synthetic',
+            username: 'synthetic@example.test',
+            roles: ['ADMINISTRADOR'],
+          }),
+        },
+        body: JSON.stringify({ contractVersion: 1, studentIds: [7] }),
+      }),
+      { ...testEnv, PORTAL_SERVICE: stub } as RuntimeEnv,
+    );
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({
+      contractVersion: 1,
+      state: 'ready',
+      seals: [{ studentId: 7, seals: 3 }],
+    });
+    expect(seen).toEqual(['reportCardSeals', { contractVersion: 1, studentIds: [7] }]);
   });
 
   it('serves the sheets only to who may read Desempenho, with no-store', async () => {
