@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar, Button, Card, Chip, Modal, ProgressCircle, Spinner } from '@heroui/react';
 import {
   Check,
@@ -105,12 +105,52 @@ function TopV1({
           <Chip.Label>Ao vivo</Chip.Label>
         </Chip>
       )}
-      {onLeave ? (
-        <Button isIconOnly size="sm" variant="ghost" aria-label="Sair da sala" onPress={onLeave}>
-          <LogOut size={16} aria-hidden="true" />
-        </Button>
-      ) : null}
+      {onLeave ? <LeaveV1 onLeave={onLeave} /> : null}
     </header>
+  );
+}
+
+/** Leaving the room, asked first: a tap by mistake would take the person out, with the vote on the
+ * student shown, and the name would have to be typed again. */
+function LeaveV1({ onLeave }: { readonly onLeave: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        aria-label="Sair da sala"
+        onPress={() => setAsking(true)}
+      >
+        <LogOut size={16} aria-hidden="true" />
+      </Button>
+      <Modal.Backdrop isOpen={asking} onOpenChange={setAsking}>
+        <Modal.Container size="sm" placement="center">
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading className="text-base leading-6 font-semibold">
+                Sair da sala?
+              </Modal.Heading>
+            </Modal.Header>
+            <Modal.Footer>
+              <Button variant="secondary" onPress={() => setAsking(false)}>
+                Ficar
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setAsking(false);
+                  onLeave();
+                }}
+              >
+                Sair
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </>
   );
 }
 

@@ -15,7 +15,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    grande no meio da altura, com a linha azul correndo em volta, o endereço `…/conselho` e o código
    (o lugar do QR fica reservado até a sala responder), e quem entrou escrito na parede. As placas
    **Iniciar com os presentes**, **Sair da tela cheia** e **Cancelar** ficam penduradas no alto.
-   **Cancelar** volta à primeira tela, com as turmas escondidas. Sair da tela cheia
+   **Cancelar** volta à primeira tela, com as turmas escondidas, e pergunta antes se alguém já
+   entrou. Sem votação aberta, sair do Conselho com as turmas à mostra (outra guia do Banco, ou a
+   página fechada) também volta à primeira tela. Sair da tela cheia
    não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
@@ -23,7 +25,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    só assiste; vice-diretor e coordenador que votam entram como professor) e
    toca **Entrar**. Cada pessoa ganha um bonequinho, o mesmo na sala de espera, no topo do próprio
    celular e na lista de quem votou no PC. Entra na sala andando até a cadeira e, enquanto espera, pode
-   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). Só um diretor por vez: o
+   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). **Sair** pergunta antes.
+   Só um diretor por vez: o
    segundo vê o nome de quem já entrou e espera ele sair.
 3. **Coordenadora:** confere quem entrou (no painel, o botão "N na sala" abre a lista com a chave
    **Vota** e o **×**) e toca **Iniciar com os presentes**.

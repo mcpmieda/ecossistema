@@ -35,6 +35,7 @@ import {
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { SchoolCoinV1 } from '../../../shared/brand/school-coin-v1';
+import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import { RoomSceneV1 } from '../../../council-live/phone/phone-room-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
@@ -1230,6 +1231,21 @@ export function RelationalCouncilPageV3() {
     if (!next && state.classId !== null) void state.selectClass(null);
   };
   const sideShown = shown || roomOpen || state.classId !== null;
+  // Looked at without a vote (the eye) and left, for another tab of the Banco or by closing the
+  // page: coming back starts at the first screen. With a room open everything stays as it is.
+  const active = useLiveRefreshScopeV1();
+  const leaves = useRef<() => void>(() => undefined);
+  leaves.current = () => {
+    if (!roomOpen && sideShown) show(false, false);
+  };
+  useEffect(() => {
+    if (!active) leaves.current();
+  }, [active]);
+  useEffect(() => {
+    const gone = () => leaves.current();
+    window.addEventListener('pagehide', gone);
+    return () => window.removeEventListener('pagehide', gone);
+  }, []);
   useEffect(() => {
     if (!workspace) {
       setSelectedStudentId(null);

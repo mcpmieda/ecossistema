@@ -8,23 +8,35 @@ import { SECURITY_HEADERS } from '../../server/http/security';
 import { PUBLIC_DEMO_SECURITY_HEADERS_V1 } from '../../shared/public-demo-control-v1';
 
 /*
- * React Aria (under HeroUI) injects one <style> for pressable elements (it skips it under tests,
- * so the text is read from the installed source). Both apps keep style-src 'self' and allow
- * exactly that element by its sha256. If a library update changes the text, this fails:
- * update the hash in every policy below.
+ * React Aria (under HeroUI) injects two <style>: one for pressable elements (it skips it under
+ * tests, so the text is read from the installed source) and, on iOS while an overlay is open, one
+ * that keeps the page behind it from scrolling. The apps keep style-src 'self' and allow exactly
+ * those two elements by their sha256. If a library update changes a text, this fails: update the
+ * hash in every policy below.
  */
+const reactAriaSourceV1 = (file: string) =>
+  readFileSync(
+    join(dirname(createRequire(import.meta.url).resolve('react-aria/package.json')), file),
+    'utf8',
+  );
 function pressableStyleTextV1() {
-  const root = dirname(createRequire(import.meta.url).resolve('react-aria/package.json'));
-  const source = readFileSync(join(root, 'dist/private/interactions/usePress.mjs'), 'utf8');
+  const source = reactAriaSourceV1('dist/private/interactions/usePress.mjs');
   const attribute = source.match(/PRESSABLE_ATTRIBUTE = ['"]([^'"]+)['"]/u)?.[1];
   const template = source.match(/style\.textContent = `([\s\S]*?)`\.trim\(\)/u)?.[1];
   expect(attribute, 'React Aria pressable attribute').toBe('data-react-aria-pressable');
   expect(template, 'React Aria pressable style').toBeTruthy();
   return template!.replace(/\$\{[^}]+\}/u, attribute!).trim();
 }
+function preventScrollStyleTextV1() {
+  const source = reactAriaSourceV1('dist/private/overlays/usePreventScroll.mjs');
+  const template = source.match(/style\.textContent = `([\s\S]*?)`\.trim\(\)/u)?.[1];
+  expect(template, 'React Aria prevent-scroll style').toContain('overscroll-behavior: contain');
+  return template!.trim();
+}
+const hashOfV1 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
-it("allows React Aria's injected pressable style by its exact hash, and nothing inline beyond it", () => {
-  const hash = `'sha256-${createHash('sha256').update(pressableStyleTextV1()).digest('base64')}'`;
+it("allows React Aria's two injected styles by their exact hashes, and nothing inline beyond them", () => {
+  const hashes = `${hashOfV1(pressableStyleTextV1())} ${hashOfV1(preventScrollStyleTextV1())}`;
   const portal = readFileSync('workers/student-portal/edge/[[path]].ts', 'utf8');
   const policies = {
     'public/_headers': readFileSync('public/_headers', 'utf8'),
@@ -39,7 +51,7 @@ it("allows React Aria's injected pressable style by its exact hash, and nothing 
       PUBLIC_DEMO_SECURITY_HEADERS_V1['Content-Security-Policy'],
   };
   for (const [where, policy] of Object.entries(policies)) {
-    expect(policy.match(/style-src ([^;]+)/u)?.[1], where).toBe(`'self' ${hash}`);
+    expect(policy.match(/style-src ([^;]+)/u)?.[1], where).toBe(`'self' ${hashes}`);
     expect(policy, where).not.toContain('unsafe-inline');
   }
 });
