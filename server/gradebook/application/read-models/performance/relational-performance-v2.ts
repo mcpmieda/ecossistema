@@ -184,6 +184,7 @@ function makeRow(
       performanceCellV2(value, request.period, request.mode, {
         provisional: request.operation !== 'cell-detail' && request.provisional === true,
         noShowPending: request.noShowPending === true,
+        recovered: request.operation === 'matrix' && request.recovered === true,
       }),
     ),
   };

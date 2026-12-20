@@ -417,6 +417,44 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     expect(performanceResponseMatchesV2({ ...request, recovery: undefined }, result)).toBe(false);
     expect(performanceResponseMatchesV2(request, plain)).toBe(false);
   });
+  it("gives a year's total the total after its recovery, once it is whole, when asked", async () => {
+    // Every trimester of student 3 went to recovery; in component 10 all three have come.
+    await pg.exec(
+      `INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask)
+      VALUES (10,3,15000,15000,15000,0)`,
+    );
+    try {
+      const cells = async (extra: object) =>
+        (await matrix({ period: 'annual', ...extra })).rows.find((row) => row.student.id === 3)!
+          .cells;
+      const asked = await cells({ recovered: true });
+      const after = await cells({ mode: 'recovery' });
+      // The total after the recovery is the recovery's own cell of the year, where it is whole.
+      expect(after[0]).toMatchObject({ state: 'complete' });
+      expect(asked[0]!.recovered).toEqual({
+        valueMilli: after[0]!.valueMilli,
+        level: after[0]!.level,
+      });
+      // The total before it stays as it was, and a recovery still to come gives none.
+      expect(asked[0]).toMatchObject((await cells({}))[0]!);
+      expect(after[1]).toMatchObject({ state: 'recovery-pending' });
+      expect(asked[1]!.recovered).toBeUndefined();
+      // Not asked, it does not come; a trimester has none; one that brings it unasked is refused.
+      expect((await cells({})).every((cell) => cell.recovered === undefined)).toBe(true);
+      expect((await cells({ period: 1, recovered: true })).every((cell) => !cell.recovered)).toBe(
+        true,
+      );
+      const request = matrixRequest({ period: 'annual', recovered: true });
+      const response = await service().execute(request);
+      expect(performanceResponseMatchesV2(request, response)).toBe(true);
+      expect(performanceResponseMatchesV2(matrixRequest({ period: 'annual' }), response)).toBe(
+        false,
+      );
+    } finally {
+      await pg.exec('DELETE FROM gradebook.fechamento WHERE oferta_id=10 AND aluno_id=3');
+    }
+  });
+
   it('gives a total still waiting for recoveries as it stands, once one has come, when asked', async () => {
     // Every trimester of student 3 went to recovery; only the 1º's has come, in component 10.
     await pg.exec(

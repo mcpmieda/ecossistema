@@ -2772,3 +2772,29 @@ dizer que são dois.
 **Não conferido:** nenhum iPhone real; a hash foi conferida contra o pacote, não num Safari.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-123 - Desempenho: na matriz do ano, quem passou pela recuperação mostra o total depois dela
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável: "quando o aluno for aprovado pela
+Recuperação, esse total muda: fica o total final após recuperação, e a disciplina cujo o aluno fez
+recuperação, o contorno da nota, fica em vermelho [...] vai clicar em cima e ver no painel lateral
+com o foco do contorno em movimento."
+
+**Decisão.**
+- Na Matriz de resultados do **Ano** (notas regulares), o aluno com resultado "Aprovado pela
+  recuperação" mostra, em cada componente em que fez recuperação, o **total depois dela** no lugar
+  do total anterior, na cor do nível desse total e com **contorno vermelho**. Os demais componentes
+  e os demais alunos (em recuperação, reprovados, aguardando o Conselho) continuam com o total de
+  antes.
+- Tocar na nota contornada abre o painel do aluno no componente, já na recuperação, com o destaque
+  em movimento que a matriz de Recuperação já usava.
+- O total depois da recuperação é o mesmo que a matriz de Recuperação do ano mostra (uma regra, um
+  núcleo): o servidor o entrega junto com o total do ano só quando ele está completo.
+- Os filtros rápidos ("Abaixo do limite" etc.) continuam olhando o total antes da recuperação.
+
+**Contratos alterados (BN-DEC-051):** `relational-performance-v2` — `recovered` (opcional) no pedido
+`matrix` e na célula (`{ valueMilli, level }`), só para quem pede e só no total regular do ano; o
+painel de Desempenho (v5) repassa. Página antiga não pede e lê como antes. Sem migration.
+
+**Não conferido:** os dados sintéticos do preview não têm aluno aprovado pela recuperação; a tela
+foi conferida pelos testes e, no preview, só o desenho do contorno.

@@ -206,6 +206,74 @@ it("colours a trimester's line by its grades and the year's by its result", () =
   expect(new Set(colours())).toEqual(new Set(['approved-recovery+']));
 });
 
+it("shows a year's total after its recovery, outlined, for who passed by the recovery", () => {
+  const { matrix } = parallelFixture848();
+  const offers = [1, 2].map((id) => ({ ...matrix.offers[0]!, id }));
+  const below: PerformanceCellV2 = {
+    ...mark('complete', 'below'),
+    valueMilli: 57_500,
+    recoveryApplicable: true,
+    recovered: { valueMilli: 62_000, level: 'at-or-above' },
+  };
+  const direct: PerformanceCellV2 = { ...good, valueMilli: 80_000 };
+  const row = (id: number, label: 'APROVADO PELA RECUPERAÇÃO' | 'REPROVADO APÓS RECUPERAÇÃO') => ({
+    ...matrix.rows[0]!,
+    student: { ...matrix.rows[0]!.student, id, name: `ALUNO SINTETICO ${id}` },
+    formalCouncilDecision: null,
+    calculatedAnnual: {
+      state: 'final' as const,
+      label,
+      councilEligibility: 'not-applicable' as const,
+      councilBlock: null,
+    },
+    cells: [below, direct].map((cell, index) => ({ ...cell, offerId: index + 1 })),
+  });
+  const opened: unknown[][] = [];
+  render(
+    <PerformanceResultMatrixV2
+      value={{
+        ...matrix,
+        offers,
+        period: 'annual',
+        rows: [row(1, 'APROVADO PELA RECUPERAÇÃO'), row(2, 'REPROVADO APÓS RECUPERAÇÃO')],
+      }}
+      open={(...step) => opened.push(step)}
+      allowedIds={null}
+      focusOffer={() => undefined}
+      statusOptions={[]}
+      statuses={[null]}
+      onStatusesChange={() => undefined}
+    />,
+  );
+  const marks = (name: string) => [
+    ...screen
+      .getByRole('button', { name })
+      .closest('tr')!
+      .querySelectorAll<HTMLElement>('.performance-grade'),
+  ];
+  // Passed by the recovery: the component it was taken for shows the total after it, in its level's
+  // colour and outlined; the other component stays as it is.
+  const [recovered, other] = marks('ALUNO SINTETICO 1');
+  expect(recovered!.textContent).toBe('62,0Total após a recuperação');
+  expect(recovered!.dataset).toMatchObject({ level: 'at-or-above', recovered: '' });
+  expect(other!.textContent).toContain('80,0');
+  expect('recovered' in other!.dataset).toBe(false);
+  // Anyone else keeps the total before the recovery.
+  const [failed] = marks('ALUNO SINTETICO 2');
+  expect(failed!.textContent).toContain('57,5');
+  expect('recovered' in failed!.dataset).toBe(false);
+  // The outlined total opens the component on its recovery; the others, as before.
+  const press = (line: string, column: number) => marks(line)[column]!.closest('button')!.click();
+  press('ALUNO SINTETICO 1', 0);
+  press('ALUNO SINTETICO 1', 1);
+  press('ALUNO SINTETICO 2', 0);
+  expect(opened).toEqual([
+    [1, 1, 'recovery'],
+    [1, 2, undefined],
+    [2, 1, undefined],
+  ]);
+});
+
 it("colours the other perspectives' lines by their marks in a trimester only", () => {
   const { matrix } = parallelFixture848();
   const student = matrix.rows[0]!.student;

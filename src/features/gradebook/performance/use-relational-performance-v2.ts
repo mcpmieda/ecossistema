@@ -96,6 +96,7 @@ function dashboardRequestV5(year: number | null, selected: Filters) {
     provisional: true,
     noShowPending: true,
     previousCouncil: true,
+    recovered: true,
   } as const;
   // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
   // same read.

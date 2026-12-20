@@ -17,6 +17,8 @@ import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
 import { GradeMark, subjectText } from './performance-display-v2';
 import { PerformanceGridV2, cellMarkV2, trimesterToneV2 } from './performance-grid-v2';
 
+/** The year's result of a student who passed by the recovery, as the calculation words it. */
+const APPROVED_BY_RECOVERY_V2 = 'APROVADO PELA RECUPERAÇÃO';
 const statusKey = (status: PerformanceStatusV2) =>
   status === null ? 'status-current' : `status-${status}`;
 type InvestigationV2 = 'all' | 'below' | 'partial' | 'total';
@@ -70,12 +72,6 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   // whole; the one chosen comes back with the regular marks.
   const recovery = value.mode === 'recovery';
   const investigation = recovery ? 'all' : chosenInvestigation;
-  // A recovery mark opens the component on its recovery, pointed out; the student's name, the year.
-  const openMark = useCallback(
-    (studentId: number, offerId?: number) =>
-      open(studentId, offerId, recovery && offerId !== undefined ? 'recovery' : undefined),
-    [open, recovery],
-  );
   const rows = useMemo(
     () =>
       value.rows
@@ -110,14 +106,40 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
   );
   const gridRows = useMemo(
     () =>
-      rows.map((row) => ({
-        student: row.student,
-        values: row.cells.map((cell) => <GradeMark key={cell.offerId} cell={cell} />),
-        below: row.cells.map((cell) => cell.level === 'below'),
-        annual: yearResultV2(value.period, row),
-        tone: trimesterToneV2(value.period, row.student, row.cells.map(cellMarkV2)),
-      })),
+      rows.map((row) => {
+        const annual = yearResultV2(value.period, row);
+        // Passed by the recovery: each component it was taken for shows its total after it.
+        const recovered = annual === APPROVED_BY_RECOVERY_V2;
+        return {
+          student: row.student,
+          values: row.cells.map((cell) => (
+            <GradeMark key={cell.offerId} cell={cell} recovered={recovered} />
+          )),
+          below: row.cells.map((cell) =>
+            recovered && cell.recovered ? cell.recovered.level === 'below' : cell.level === 'below',
+          ),
+          annual,
+          tone: trimesterToneV2(value.period, row.student, row.cells.map(cellMarkV2)),
+          recoveredOffers: recovered
+            ? row.cells.filter((cell) => cell.recovered).map((cell) => cell.offerId)
+            : [],
+        };
+      }),
     [rows, value.period],
+  );
+  // A recovery mark opens the component on its recovery, pointed out, and so does a year's total
+  // shown after its recovery; the student's name, the year.
+  const openMark = useCallback(
+    (studentId: number, offerId?: number) => {
+      const onRecovery =
+        offerId !== undefined &&
+        (recovery ||
+          gridRows.some(
+            (row) => row.student.id === studentId && row.recoveredOffers.includes(offerId),
+          ));
+      open(studentId, offerId, onRecovery ? 'recovery' : undefined);
+    },
+    [open, recovery, gridRows],
   );
   const selectedStatuses = useMemo(() => new Set(statuses.map(statusKey)), [statuses]);
   const selectedInvestigation = useMemo(() => new Set<string>([investigation]), [investigation]);
