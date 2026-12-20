@@ -19,11 +19,15 @@ import { GradeMark, subjectText } from './performance-display-v2';
 import { PerformanceGridV2, cellMarkV2, trimesterToneV2 } from './performance-grid-v2';
 
 /** The year's results whose components show the total after the recovery taken for them: passed by
- * it, failed after it, or left to the Conselho. */
+ * it, failed after it, left to the Conselho, and what the Conselho then decided (the vote does not
+ * change what the matrix shows of the student). */
 const AFTER_RECOVERY_V2: ReadonlySet<string | null> = new Set([
   'APROVADO PELA RECUPERAÇÃO',
   'REPROVADO APÓS RECUPERAÇÃO',
   AWAITING_COUNCIL_V2,
+  'APROVADO PELO CONSELHO',
+  'REPROVADO PELO CONSELHO',
+  'REPROVADO POR FALTA',
 ]);
 const statusKey = (status: PerformanceStatusV2) =>
   status === null ? 'status-current' : `status-${status}`;
