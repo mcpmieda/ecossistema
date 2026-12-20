@@ -1,5 +1,6 @@
 import './student-report-card-v1.css';
 import { memo, useMemo } from 'react';
+import { Gavel } from 'lucide-react';
 import QRCode from 'qrcode';
 import { SCHOOL_NAME_V1 } from '../../../shared/brand/school-name-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
@@ -66,8 +67,12 @@ function neededV1(component: CouncilComponentV3, minimumMilli: number, upTo: num
 }
 
 /** A mark in its chip, blue at or above the minimum and red below it; a dot on its corner, as in the
- * Desempenho, when some assessment was not done. */
-function Mark({ grade, shown }: Readonly<{ grade: CouncilGradeV3; shown: boolean }>) {
+ * Desempenho, when some assessment was not done, and the Conselho's gavel after a total it raised. */
+function Mark({
+  grade,
+  shown,
+  council,
+}: Readonly<{ grade: CouncilGradeV3; shown: boolean; council?: boolean }>) {
   const text = shown ? reportMarkV3(grade) : '';
   const partial = grade.state === 'partial';
   return (
@@ -75,6 +80,8 @@ function Mark({ grade, shown }: Readonly<{ grade: CouncilGradeV3; shown: boolean
       {text ? (
         <span data-level={grade.level} data-partial={partial || undefined}>
           {text}
+          {council ? <Gavel aria-hidden="true" /> : null}
+          {council ? <span className="sr-only"> (após o Conselho)</span> : null}
           {partial ? <span className="sr-only"> (parcial)</span> : null}
         </span>
       ) : null}
@@ -146,6 +153,15 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
   // Once the last term has marks the row gives the year's result; until then, what is missing.
   const final =
     upTo === 3 && components.some((component) => component.terms[2]!.valueMilli !== null);
+  // The totals the Conselho raised by approving the student: the final grade of their components,
+  // under the total the marks left.
+  const raised = new Map(student.councilTotals?.map((item) => [item.offerId, item.valueMilli]));
+  const finalGrade = (component: CouncilComponentV3): CouncilGradeV3 => {
+    const valueMilli = raised.get(component.offerId);
+    return valueMilli === undefined
+      ? finalGradeV3(component)
+      : { valueMilli, state: 'complete', level: 'at-or-above' };
+  };
   return (
     <div className="report-page" data-mono={options.mono || undefined}>
       <article className="report-card" aria-label={`Boletim de ${student.name}`}>
@@ -223,11 +239,26 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
                 </tbody>
               ))}
               <tfoot>
+                {final && raised.size ? (
+                  <tr>
+                    <th scope="row">Total</th>
+                    {components.map((component) => (
+                      <Mark key={component.offerId} grade={finalGradeV3(component)} shown />
+                    ))}
+                  </tr>
+                ) : null}
                 <tr>
                   <th scope="row">{final ? 'Nota final' : 'Nota necessária'}</th>
                   {components.map((component) => {
                     if (final)
-                      return <Mark key={component.offerId} grade={finalGradeV3(component)} shown />;
+                      return (
+                        <Mark
+                          key={component.offerId}
+                          grade={finalGrade(component)}
+                          council={raised.has(component.offerId)}
+                          shown
+                        />
+                      );
                     const needed = neededV1(component, minimumMilli, upTo);
                     return (
                       <td key={component.offerId}>

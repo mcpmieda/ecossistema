@@ -2826,3 +2826,66 @@ vale também para quem o Conselho decidiu: "Aprovado pelo conselho", "Reprovado 
 "Fica como está" da BN-DEC-124 quanto ao Conselho; "Em recuperação" continua com o total de antes.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-126 - Aprovado pelo Conselho: o total da disciplina vai a 60 e aparece com a marca do Conselho
+
+**Data:** 20/12/2026. **Origem:** responsável, por voz, na sessão de 20/12: "se o Conselho aprova,
+ele recebe o 60"; "não quero colocar esse 60 em todas as áreas, para a gente não achar que o aluno
+tirou 60"; "no Portal do Aluno não aparece 60, aparece a nota normal dele".
+
+**Decisão.** Quando a decisão do Conselho em vigor para o aluno é a aprovação, o total do ano de
+cada componente em que ele ficou abaixo do mínimo (depois da recuperação, ou sem ela) passa a valer
+o mínimo de aprovação do ano letivo. A regra existe uma vez, no núcleo
+(`councilTotalMilliV1`), e só vale enquanto a decisão vale (`effectiveCouncilDecisionV1`): quem
+faltou à recuperação (N/C) reprova antes e não é elevado; se as notas mudam e a decisão deixa de
+valer, o 60 some. Nada é gravado: a nota que o aluno tirou continua sendo a que o Banco guarda.
+
+**Onde aparece.**
+
+- Desempenho, Matriz de resultados do Ano: 60,0 com o martelo do Conselho no lugar do total.
+  Substitui, só para esses componentes de quem foi aprovado pelo Conselho, o total depois da
+  recuperação com contorno da BN-DEC-125; o resto da BN-DEC-125 fica (componentes que o Conselho
+  não elevou, "Reprovado pelo conselho" e "Reprovado por falta").
+- Painel do componente: sob a turma, "Total do ano" (antes das recuperações), "Total com a
+  recuperação" (só quando a recuperação fecha o ano, como o bloco Recuperação do painel) e "Total
+  após conselho".
+- Ano completo do aluno: colunas Total, REC e Nota final; a Nota final é o que o Conselho elevou,
+  senão o total depois de uma recuperação completa, senão o total.
+- Ficha e Boletim, só de quem teve total elevado: uma linha "Total" com o que as notas deixaram e a
+  "Nota final" com o 60 (no Boletim, com o martelo).
+- Médias, gráficos, ordenação, tela do Conselho, celulares e Portal do Aluno continuam com a nota
+  que o aluno tirou.
+
+**Contratos alterados (BN-DEC-051).** `relational-performance-v2`: pedidos `councilTotal` (matriz e
+ano do aluno) e `yearTotals` (componente); `councilTotalMilli` na célula do ano; `yearTotal` e
+`councilTotalMilli` no componente. `student-records-v1`: pedido `councilTotals` e, no aluno,
+`councilTotals`. Tudo só para quem pede: uma página aberta antes continua lendo como antes. Sem
+migration.
+
+**Não conferido:** o regimento não foi lido pelo agente; a regra segue o que o responsável ditou.
+O preview não tem aluno aprovado pelo Conselho com recuperação lançada; esse caso foi conferido
+pelos testes.
+
+## BN-DEC-127 - Desempenho, Ficha e Boletim: ajustes de tela de 20/12
+
+**Data:** 20/12/2026. **Origem:** responsável, por voz, olhando o preview.
+
+**Decisão.**
+
+- Painel do componente: disciplina e professor na linha da turma (no celular, na linha de baixo);
+  as avaliações e o trimestre no mínimo ou acima em azul, como a própria nota (muda a cor verde da
+  BN-DEC-106 só nesse painel); nas tabelas do painel, a primeira coluna à esquerda e as demais
+  centralizadas; no celular, o ano completo usa a sigla do componente.
+- Listas do Desempenho: "Aprovado pelo conselho" em verde próprio (limão), no lugar do azul.
+- Boletim e ficha: os filtros de situação em duas colunas (ano em curso, aprovações e matrículas
+  que o encerram; depois o que falta decidir e as reprovações); "Limpar" com uma vassoura; na
+  Ficha, a data de referência ao lado da folha quando a tela tem espaço, e a folha com a altura
+  toda.
+- Conselho ao vivo: os três sons sem os estalos de fim de nota e sem o ruído de fundo (os arquivos
+  foram limpos; nada no código que os toca mudou).
+
+**Cancelado no mesmo dia:** um botão para baixar o PDF do lote. O navegador não entrega a
+impressão como arquivo; as saídas (imagem da folha, redesenho em PDF ou navegador da Cloudflare)
+ficaram para decisão futura.
+
+**Contratos alterados (BN-DEC-051):** nenhum além dos da BN-DEC-126. Sem migration.

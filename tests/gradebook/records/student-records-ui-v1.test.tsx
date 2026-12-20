@@ -235,24 +235,25 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
     'III trimestre2440Total60100',
   );
 
-  // Every situation is there, each in its place; only those some student has are open. The ways of
-  // failing count together.
+  // Every situation is there, each in its place (the year under way, the ways of passing and the
+  // enrolments that end it; then what is still to decide and the ways of failing); only those some
+  // student has are open. The ways of failing count together.
   const situations = screen.getByRole('group', { name: 'Situação' });
   const chips = within(situations).getAllByRole('button');
   expect(chips.map((item) => item.textContent)).toEqual([
     'Em curso0',
-    'Em recuperação0',
-    'Aguardando conselho0',
     'Aprovado direto1',
     'Aprovado pela recuperação0',
     'Aprovado pelo conselho0',
+    'Assistido0',
+    'Transferido0',
+    'Desistente0',
+    'Em recuperação0',
+    'Aguardando conselho0',
     'Reprovado2',
     'Reprovado pelo regimento0',
     'Reprovado por N/C0',
     'Reprovado por falta0',
-    'Assistido0',
-    'Transferido0',
-    'Desistente0',
     'Limpar',
   ]);
   expect(chips.filter((item) => !item.hasAttribute('disabled')).map((item) => item.title)).toEqual([

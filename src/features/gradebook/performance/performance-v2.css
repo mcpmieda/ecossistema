@@ -603,17 +603,22 @@
     0 0 0 3.5px var(--performance-situation);
 }
 
-.performance-line[data-situation='regular'],
-.performance-timeline__stop[data-situation='regular'] {
+.performance-line[data-situation='regular'] {
   --performance-situation: var(--success);
+}
+
+/* Passed by the Conselho: a green of its own (lime), apart from passing outright. */
+.performance-line[data-situation='approved-council'] {
+  --performance-situation: #65a30d;
 }
 
 .performance-line:is(
   [data-situation='special'],
   [data-situation='origin'],
   [data-situation='transferred'],
-  [data-situation='approved-council']
-) {
+  [data-situation='met']
+),
+.performance-timeline__stop[data-situation='met'] {
   --performance-situation: var(--accent);
 }
 
@@ -746,8 +751,8 @@
 }
 
 /* A year's total whose recoveries have started to come, or its N/C with one still to come: the
-   total as it stands, then the clock. */
-.performance-grade[data-provisional] svg {
+   total as it stands, then the clock. The total the Conselho raised: then the Conselho's gavel. */
+.performance-grade:is([data-provisional], [data-council]) svg {
   margin-left: 0.2em;
 }
 
@@ -989,8 +994,8 @@
 }
 
 .performance-status-chip--approved-council {
-  background: color-mix(in oklab, var(--accent) 14%, transparent);
-  color: var(--accent);
+  background: color-mix(in oklab, #65a30d 14%, transparent);
+  color: color-mix(in oklab, #65a30d 78%, var(--foreground));
 }
 
 /* Yellow is of recovery pending and, beside a result, of the previous year's Conselho. */
@@ -1141,7 +1146,16 @@
 }
 .performance-detail-table th:first-child,
 .performance-detail-table td:first-child {
-  width: 37%;
+  width: 26%;
+}
+/* A column's title on one line: the component's column gives the room. */
+.performance-detail-table th {
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+/* In the tables of the student's panel, each mark in the middle of its column, under its title. */
+:is(.performance-detail-table, .performance-detail-marks) :is(th, td):not(:first-child) {
+  text-align: center;
 }
 
 @media (max-width: 640px) {
@@ -1149,9 +1163,14 @@
   .performance-detail-table td {
     padding-inline: 0.3rem;
   }
-  .performance-detail-table th:not(:first-child),
-  .performance-detail-table td:not(:first-child) {
-    text-align: center;
+  /* Seven columns on a phone: a title of two words takes two lines, and the component, by its
+     short name, leaves the room to the marks. */
+  .performance-detail-table th {
+    white-space: normal;
+  }
+  .performance-detail-table th:first-child,
+  .performance-detail-table td:first-child {
+    width: 16%;
   }
   /* The student's panel with narrower sides on a phone, so the table has the room. */
   .performance-detail-drawer.drawer__dialog {
@@ -1816,17 +1835,6 @@
 .performance-detail-table .performance-detail-table__grade {
   min-width: 0;
   padding: 0.1rem 0.25rem;
-}
-
-/* The photo in a component's breakdown: from the top of the name's letters to the foot of the
-   component and its teacher (one line of name; measured in the browser). */
-.pa-student-avatar.performance-detail-photo {
-  width: 4.85rem;
-  height: 4.85rem;
-}
-
-.performance-detail-photo-frame {
-  margin-top: 0.4rem;
 }
 
 /* The year's result beside the class: as tall as the class' line, never taller. */

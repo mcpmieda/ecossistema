@@ -109,7 +109,13 @@ export async function requestStudentRecordsV1(
   classId: number,
   signal?: AbortSignal,
 ): Promise<StudentRecordsResponseV1> {
-  const request = { contractVersion: 1 as const, year, classId, grades: true as const };
+  const request = {
+    contractVersion: 1 as const,
+    year,
+    classId,
+    grades: true as const,
+    councilTotals: true as const,
+  };
   const response = await postV1(request, signal);
   if (refusedV1(response)) return REFUSED_V1;
   const parsed = studentRecordsResponseSchemaV1.safeParse(await response.json().catch(() => null));

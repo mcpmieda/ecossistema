@@ -51,6 +51,9 @@ const noShowPending = z.literal(true).optional();
 /** The mark of a student the previous year's Conselho approved (`previousCouncil` of a student),
  * all year; a page opened before it existed does not ask. */
 const previousCouncil = z.literal(true).optional();
+/** A component's total of the year after the Council approved the student, where it raised it
+ * (`councilTotalMilli` of a cell); a page opened before it existed does not ask. */
+const councilTotal = z.literal(true).optional();
 /** The year's total after the recovery, on a total the recovery was taken for (`recovered` of a
  * cell); a page opened before it existed does not ask. */
 const recovered = z.literal(true).optional();
@@ -61,6 +64,7 @@ const matrixRequest = z
     provisional,
     noShowPending,
     previousCouncil,
+    councilTotal,
     recovered,
     statuses: z
       .array(status)
@@ -94,6 +98,7 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
       provisional,
       noShowPending,
       previousCouncil,
+      councilTotal,
     })
     .strict(),
   z
@@ -106,6 +111,9 @@ export const performanceRequestSchemaV2 = z.discriminatedUnion('operation', [
        * (`classGraded`) and the total after the recovery (`recoveryTotal`), as it stands while
        * some are still to come. A page opened before it existed does not ask. */
       wholeYear: z.literal(true).optional(),
+      /** With `wholeYear`, the year's total before the recoveries (`yearTotal`) and after the
+       * Council (`councilTotalMilli`). A page opened before they existed does not ask. */
+      yearTotals: z.literal(true).optional(),
       noShowPending,
     })
     .strict(),
@@ -161,6 +169,9 @@ const cell = z
     /** A year's N/C total with a recovery of the component still to come. Only for who asks
      * (`noShowPending`). */
     noShowPending: z.literal(true).optional(),
+    /** A year's total the Council raised to the minimum by approving the student. Only for who
+     * asks (`councilTotal`). */
+    councilTotalMilli: milli.positive().optional(),
     /** A year's total the recovery was taken for: the total after it, once it is whole. Only for
      * who asks (`recovered`). */
     recovered: z
@@ -352,7 +363,10 @@ export const performanceResponseSchemaV2 = z.union([
       student,
       offer,
       terms: z.tuple([termDetail, termDetail, termDetail]),
+      yearTotal: cell.optional(),
       recoveryTotal: cell.optional(),
+      /** The component's total after the Council approved the student, where it raised it. */
+      councilTotalMilli: milli.positive().optional(),
     })
     .strict(),
 ]);
@@ -397,7 +411,10 @@ function cellDetailMatchesV2(
   return (
     response.student.id === request.studentId &&
     response.offer.id === request.offerId &&
+    (response.yearTotal?.offerId ?? null) ===
+      (wholeYear && request.yearTotals === true ? request.offerId : null) &&
     (response.recoveryTotal?.offerId ?? null) === (wholeYear ? request.offerId : null) &&
+    (response.yearTotal !== undefined || response.councilTotalMilli === undefined) &&
     (request.noShowPending === true || response.recoveryTotal?.noShowPending === undefined) &&
     response.terms.every(
       (term, index) =>
@@ -440,7 +457,8 @@ function onlyAskedV2(
     (request.noShowPending === true || totals.every((item) => item.noShowPending === undefined)) &&
     ((request.operation === 'matrix' && request.recovered === true) ||
       totals.every((item) => item.recovered === undefined)) &&
-    (request.previousCouncil === true || rows.every((value) => !value.student.previousCouncil))
+    (request.previousCouncil === true || rows.every((value) => !value.student.previousCouncil)) &&
+    (request.councilTotal === true || totals.every((item) => item.councilTotalMilli === undefined))
   );
 }
 

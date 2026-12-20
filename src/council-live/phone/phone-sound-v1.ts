@@ -7,8 +7,8 @@
 
 import type { OutcomeV1 } from './phone-views-v1';
 
-/** Played as it is: the file has the loudness (-9.3 LUFS, 18/12/2026), its peaks held by a limiter
- * at -1 dBFS, so nothing distorts. */
+/** Played as it is: the file has the loudness (-12.3 LUFS in one channel, 20/12/2026), its peaks
+ * held by a limiter at -1 dBFS, so nothing distorts. */
 const VOTE_URL_V1 = new URL('./vote-sound.mp3', import.meta.url).href;
 /** The electric piano the responsável chose in "Sons do Conselho" (18/12/2026): an open chord going
  * up for a student approved, two notes coming down for one rejected. Played as they are: about

@@ -148,10 +148,12 @@ function Count({
  * table above, so it is hidden from screen readers. */
 function FinalChart({
   components,
+  finalGrade,
   minimumMilli,
   maximumMilli,
 }: Readonly<{
   components: readonly CouncilComponentV3[];
+  finalGrade: (component: CouncilComponentV3) => CouncilGradeV3;
   minimumMilli: number;
   maximumMilli: number;
 }>) {
@@ -172,7 +174,7 @@ function FinalChart({
         style={{ '--columns': components.length + 1 } as CSSProperties}
       >
         {components.map((component) => {
-          const grade = finalGradeV3(component);
+          const grade = finalGrade(component);
           return (
             <span key={component.offerId}>
               {grade.valueMilli === null ? null : (
@@ -260,6 +262,14 @@ export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
 }: Readonly<{ sheet: StudentSheetV1; referenceDate?: string }>) {
   const { student, classGroup, year, regime, schoolDays } = sheet;
   const { profile, frequency, components } = student;
+  // The totals the Conselho raised by approving the student: the final grade of their components.
+  const raised = new Map(student.councilTotals?.map((item) => [item.offerId, item.valueMilli]));
+  const finalGrade = (component: CouncilComponentV3): CouncilGradeV3 => {
+    const valueMilli = raised.get(component.offerId);
+    return valueMilli === undefined
+      ? finalGradeV3(component)
+      : { valueMilli, state: 'complete', level: 'at-or-above' };
+  };
   // The attendance names a subject by its official name; a component may be written another way.
   const bySubject = new Map(frequency?.subjects.map((item) => [item.subject, item]));
   const absencesOf = (component: CouncilComponentV3) =>
@@ -362,9 +372,18 @@ export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
                   grade={(component) => component.termRecoveries[term]!}
                 />
               ))}
+              {/* What the Conselho raised stands apart from the total the recoveries left. */}
+              {raised.size ? (
+                <Marks
+                  label="Total"
+                  components={components}
+                  grade={(component) => component.recovery}
+                  kind="sum"
+                />
+              ) : null}
             </tbody>
             <tbody>
-              <Marks label="Nota final" components={components} grade={finalGradeV3} kind="final" />
+              <Marks label="Nota final" components={components} grade={finalGrade} kind="final" />
             </tbody>
           </table>
           <div className="record-sheet__side">
@@ -403,6 +422,7 @@ export const StudentRecordSheetV1 = memo(function StudentRecordSheetV1({
           {maximumMilli > 0 ? (
             <FinalChart
               components={components}
+              finalGrade={finalGrade}
               minimumMilli={minimumMilli}
               maximumMilli={maximumMilli}
             />

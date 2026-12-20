@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Chip } from '@heroui/react';
-import { Clock3 } from 'lucide-react';
+import { Clock3, Gavel } from 'lucide-react';
 import type {
   PerformanceCellV2,
   PerformanceOfferV2,
@@ -53,7 +53,8 @@ const figuresV2 = (cell: PerformanceCellV2): string =>
  * a partial result is its grade with a dot, a recovery still to come the Conselho's clock in a
  * yellow chip, and a recovery that does not apply leaves the cell blank. A year's total whose
  * recoveries have started to come is the total as it stands, with the clock; an N/C total with a
- * recovery still to come, its N/C with the clock. It is filled in its level's colour. `recovered`:
+ * recovery still to come, its N/C with the clock. A total the Conselho raised by approving the
+ * student is that total, with the Conselho's gavel. It is filled in its level's colour. `recovered`:
  * the year's total after the recovery in the place of the one before it, outlined in red so the
  * component the recovery was taken for is seen at a glance.
  */
@@ -64,6 +65,8 @@ export function GradeMark({
   readonly cell: PerformanceCellV2;
   readonly recovered?: boolean;
 }) {
+  if (cell.councilTotalMilli !== undefined)
+    return <CouncilTotalMarkV2 valueMilli={cell.councilTotalMilli} />;
   const after = recovered ? cell.recovered : undefined;
   if (after)
     return (
@@ -99,6 +102,17 @@ export function GradeMark({
     >
       {figures}
       {spoken === null ? null : <span className="sr-only">{spoken}</span>}
+    </span>
+  );
+}
+
+/** A year's total the Conselho raised to the minimum by approving the student. */
+export function CouncilTotalMarkV2({ valueMilli }: { readonly valueMilli: number }) {
+  return (
+    <span data-level="at-or-above" data-council className="performance-grade">
+      {reportNumberV3(valueMilli)}
+      <Gavel size={11} strokeWidth={2.6} aria-hidden="true" />
+      <span className="sr-only">Total após conselho</span>
     </span>
   );
 }

@@ -479,6 +479,7 @@ async function readGradesV1(
       classId,
       period: 'annual',
       mode: 'regular',
+      councilTotal: true,
       statuses: [...ALL_STATUSES],
     },
     collect ? { collect } : undefined,
@@ -560,6 +561,11 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           const known = profiles.get(row.student.id);
           const form = known ? forms.get(known.enrollment) : undefined;
           const second = words(form?.filiation2);
+          const councilTotals = parsed.data.councilTotals
+            ? row.cells.flatMap(({ offerId, councilTotalMilli }) =>
+                councilTotalMilli === undefined ? [] : [{ offerId, valueMilli: councilTotalMilli }],
+              )
+            : [];
           return {
             id: row.student.id,
             name: row.student.name,
@@ -570,6 +576,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
               read.performance.offers,
               read.projections.get(row.student.id) ?? [],
             ),
+            ...(councilTotals.length ? { councilTotals } : {}),
             profile: known
               ? {
                   birthDate: known.birthDate,

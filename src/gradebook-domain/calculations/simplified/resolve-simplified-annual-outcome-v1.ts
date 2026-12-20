@@ -103,6 +103,24 @@ export function effectiveCouncilDecisionV1<T extends number>(
     : null;
 }
 
+/**
+ * A component's total of the year after the Council approved the student (decision 1): raised to
+ * the minimum where the student stayed below it, as the regimento rounds it (owner, 20/12/2026).
+ * Null where the Council changes nothing: no approval in force, or a component already at the
+ * minimum. `decision`: the one in force (`effectiveCouncilDecisionV1`).
+ */
+export function councilTotalMilliV1(
+  decision: number | null,
+  component: {
+    readonly originalTotalMilli: number;
+    readonly postRecoveryTotalMilli: number | null;
+  },
+  minimumApprovalMilli: number,
+): number | null {
+  const total = component.postRecoveryTotalMilli ?? component.originalTotalMilli;
+  return decision === 1 && total < minimumApprovalMilli ? minimumApprovalMilli : null;
+}
+
 /** What the Council recorded for a student, in two parts: a decision (1 approved, 2 rejected,
  * 3 rejected for absence) or what the sheet left blank in the recoveries, which the calculation
  * takes in (4 missed them: N/C). */
