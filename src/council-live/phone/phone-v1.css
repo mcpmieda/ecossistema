@@ -45,6 +45,23 @@
   font-family: 'Geist Variable', system-ui, sans-serif;
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
+  /* Two quick taps on a vote never zoom the page. */
+  touch-action: manipulation;
+}
+
+/* A phone without color-mix (iOS before 16.2) gets HeroUI's soft colours as the solid ones, text
+   and background alike: a mark below the minimum would be red on red. Fixed ones in their place. */
+@supports not (color: color-mix(in lab, red, red)) {
+  :root {
+    --accent-soft: #e0e0ee;
+    --accent-soft-foreground: #272a6d;
+    --danger-soft: #ffe1e2;
+    --danger-soft-foreground: #a3262a;
+    --success-soft: #dcf7e8;
+    --success-soft-foreground: #0f6b38;
+    --warning-soft: #fef2de;
+    --warning-soft-foreground: #8a5a10;
+  }
 }
 
 *,

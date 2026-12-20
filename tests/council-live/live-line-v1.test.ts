@@ -48,6 +48,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('asks by request when the browser refuses the socket outright, and goes on trying it', async () => {
+  let refused = 0;
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      constructor() {
+        refused += 1;
+        throw new DOMException('refused', 'SecurityError');
+      }
+    },
+  );
+  const connected: boolean[] = [];
+  const poll = vi.fn(async () => true);
+  const line = connectLiveV1('/socket', {
+    message: () => undefined,
+    connected: (value) => connected.push(value),
+    poll,
+  });
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(refused).toBeGreaterThan(1);
+  expect(poll).toHaveBeenCalled();
+  expect(connected.at(-1)).toBe(true);
+  line.close();
+});
+
 it('keeps a line the room answers slowly', async () => {
   FakeSocketV1.slow = true;
   const connected: boolean[] = [];

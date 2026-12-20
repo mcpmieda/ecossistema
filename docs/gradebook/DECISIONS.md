@@ -2712,3 +2712,35 @@ falha antes.
 
 **Contratos alterados (BN-DEC-051):** nenhum. `wrangler.student-portal.jsonc`: limite do
 `COUNCIL_JOIN` de 60 para 300 por minuto. Sem migration.
+
+## BN-DEC-121 - Conselho ao vivo: celular que abre em iPhone antigo e se recupera sozinho
+
+**Data:** 20/12/2026. **Origem:** a mesma revisão da véspera (BN-DEC-120), parte do celular.
+
+**Medido antes.** O pacote publicado trazia 7 blocos `static {}` (classes do React Aria) nos
+arquivos que a página do celular carrega. Um iPhone abaixo do iOS 16.4 (6s, 7, SE de 1ª geração,
+ou um mais novo nunca atualizado) não lê essa sintaxe: a página ficava no brasão para sempre, sem
+mensagem.
+
+**Decisão.**
+- O alvo do build do Centro passa de `es2022` para `es2022` + `safari15`: os blocos somem (14 no
+  build todo, 0 depois), o CSS sai igual e o total cresce cerca de 2 KB.
+- Sem `color-mix` (iOS antes do 16.2) o HeroUI entrega os tons suaves iguais aos fortes, texto e
+  fundo: nota abaixo do mínimo ficava vermelho sobre vermelho. A página do celular define cores
+  fixas para esses tons só nesses navegadores (`@supports not`).
+- Um navegador que recusa o WebSocket com erro, em vez de falhar a ligação, cai na consulta por
+  requisição como qualquer queda.
+- Se algo quebrar ao desenhar, a página do celular se recarrega sozinha em 3 s (o lugar a traz de
+  volta à sala), em vez de ficar em branco até alguém recarregar.
+- A tela não fica mais acesa depois de "Reunião encerrada" (um pedido de tela acesa por vez), e
+  dois toques seguidos num voto não dão mais zoom na página.
+
+**Não conferido:** nenhum aparelho com iOS 15 ou 16 foi testado; a prova é o pacote gerado e o
+teste local em navegador atual. Abaixo do iOS 15.4 a página continua sem abrir (votação manual).
+
+**Fica para depois da reunião:** o estilo que o React Aria injeta no iPhone ao abrir uma folha
+(foto, trimestre, frequência) é barrado pela política de segurança e a página de trás pode rolar
+junto; "Sair" no celular sem confirmação; cada voto reenvia o lugar inteiro a todos os celulares
+(cerca de 5 KB por celular por voto), que caberia numa mensagem só com a contagem.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
