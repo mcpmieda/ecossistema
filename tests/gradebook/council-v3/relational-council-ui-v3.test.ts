@@ -1468,6 +1468,23 @@ describe('relational Council V3 votes', () => {
     await waitFor(() => sent('vote').length === 2);
   });
 
+  it('says the Conselho is unavailable once a result of the room fails again and again', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible')]);
+    liveRoom = runningRoom();
+    liveUnavailable = true;
+    await openJourney();
+    await waitFor(() => more()?.disabled === false);
+    await press(more());
+    await waitFor(() => counted()[0] === '1');
+    await click('Mostrar resultado');
+    await waitFor(() => sent('vote').length === 1);
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+    // Tried again 3 s and 6 s later: the third failure is told.
+    await new Promise((resolve) => setTimeout(resolve, 9_800));
+    await waitFor(() => sent('vote').length >= 3);
+    expect(host.textContent).toMatch(/temporariamente indisponível/u);
+  }, 20_000);
+
   it('votes only while the room goes on, and records the result only once it is shown', async () => {
     current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible'), recoveryPending]);
     liveRoom = runningRoom();

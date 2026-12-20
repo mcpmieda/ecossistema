@@ -2620,8 +2620,11 @@ entrada perdida que deixa um lugar a mais; duas telas do Centro gravando ao mesm
   Uma reunião encerrada guarda só esses números até ser apagada (1 h), para as gravações ainda a
   caminho. Assim um resultado atrasado, de qualquer tela, nunca volta por cima de uma limpeza nem de
   uma falta, e um resultado novo dado depois de "Limpar votação" fica. Uma cópia igual vinda da
-  outra tela apenas regrava o mesmo resultado. Uma gravação que não consegue perguntar à sala espera
-  e é tentada de novo em silêncio, sem segurar as outras.
+  outra tela apenas regrava o mesmo resultado. Gravado um resultado, as reuniões encerradas ainda
+  guardadas esquecem aquele aluno, para um resultado mais velho de uma delas nunca voltar por cima.
+  Uma gravação que não consegue perguntar à sala é tentada de novo sem segurar as outras; na
+  terceira falha seguida a tela diz que o Conselho está indisponível. "Zerar escola" limpa a sala
+  turma por turma, sem tocar resultados de outro ano que ela tenha mostrado.
 - **Lugar a mais (4).** A entrada leva uma marca do celular (`join.key`, guardada no aparelho por
   reunião, sem o nome, até entrar): tentada de novo em até 10 minutos depois de a resposta se perder,
   inclusive lendo o QR de novo, a sala devolve o lugar que fez.

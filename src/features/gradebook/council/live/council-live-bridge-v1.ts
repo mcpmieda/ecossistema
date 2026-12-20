@@ -425,11 +425,14 @@ export function useLiveCouncilBridgeV1({
     // A year: all of it in a room of that year; in a room that shows another, class by class (a
     // class is of one year), so the votes of the year shown stay and the cleared year's go.
     const sameYear = (on.card?.year ?? on.year ?? at.year) === at.year;
+    // The school's classes one by one when they are known: a room that showed another year's
+    // students keeps their results (still on their way to the Conselho).
     let commands: Parameters<CouncilLiveV1['send']>[0][];
     if (at.classId !== undefined)
       commands = [{ operation: 'clear', classId: at.classId, studentId }];
-    else if (sameYear) commands = [{ operation: 'clear-all' }];
-    else commands = (at.classIds ?? []).map((classId) => ({ operation: 'clear', classId }));
+    else if (at.classIds?.length || !sameYear)
+      commands = (at.classIds ?? []).map((classId) => ({ operation: 'clear', classId }));
+    else commands = [{ operation: 'clear-all' }];
     let answer: Awaited<ReturnType<typeof current.send>> = null;
     for (const command of commands) {
       answer = await current.send(command);

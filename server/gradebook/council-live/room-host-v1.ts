@@ -69,8 +69,8 @@ export type RoomContextV1 = {
   wakeAt(time: number): Promise<void>;
   /** In the school's own object: the codes of its rooms before the current one, newest first, told
    * of what the Conselho clears while they are kept (BN-DEC-118). */
-  loadRecent?(): Promise<readonly string[]>;
-  storeRecent?(codes: readonly string[]): Promise<void>;
+  loadRecent?(): Promise<readonly RecentRoomV1[]>;
+  storeRecent?(rooms: readonly RecentRoomV1[]): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
   /** When a socket's last 'ping' was answered without waking the room; null before the first. */
@@ -102,8 +102,11 @@ const forgetV1Schema = z
     studentId: z.number().int().min(1).optional(),
   })
   .strict();
-/** The school's rooms before the current one told of clearings: more than open in an hour. */
-const RECENT_ROOMS_V1 = 10;
+/** A room the school's replaced, and when: kept while the room may be (its storage goes an hour
+ * after its end, which came before it was replaced). */
+export type RecentRoomV1 = { readonly code: string; readonly at: number };
+const keptRecentV1 = (recent: readonly RecentRoomV1[], now: number) =>
+  recent.filter((item) => typeof item.at === 'number' && now - item.at < CLEAR_AFTER_V1 + 600_000);
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
 /** A socket whose phone stopped asking whether the room still hears it (every 10 s; 25 s before
@@ -164,7 +167,9 @@ export class CouncilRoomHostV1 {
     if (path === '/pointer')
       return json({
         code: await this.ctx.loadPointer(),
-        recent: (await this.ctx.loadRecent?.()) ?? [],
+        recent: keptRecentV1((await this.ctx.loadRecent?.()) ?? [], Date.now()).map(
+          (item) => item.code,
+        ),
       });
     if (path === '/claim') return this.claim(body);
     if (path === '/next') return this.next(body);
@@ -245,10 +250,12 @@ export class CouncilRoomHostV1 {
       if (current !== null && current !== replace) return current;
       // The room replaced is still told of clearings while it is kept (an hour after its end).
       if (current !== null && this.ctx.storeRecent) {
-        const recent = (await this.ctx.loadRecent?.()) ?? [];
-        await this.ctx.storeRecent(
-          [current, ...recent.filter((code) => code !== current)].slice(0, RECENT_ROOMS_V1),
-        );
+        const now = Date.now();
+        const recent = keptRecentV1((await this.ctx.loadRecent?.()) ?? [], now);
+        await this.ctx.storeRecent([
+          { code: current, at: now },
+          ...recent.filter((item) => item.code !== current),
+        ]);
       }
       const next = await this.ctx.loadNext();
       const code = next ?? candidate;

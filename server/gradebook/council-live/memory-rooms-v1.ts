@@ -1,4 +1,4 @@
-import { CouncilRoomHostV1 } from './room-host-v1';
+import { CouncilRoomHostV1, type RecentRoomV1 } from './room-host-v1';
 import type { RoomV1 } from './room-state-v1';
 
 /** The rooms kept in memory, for the local preview and the tests: the same host as the Durable
@@ -12,7 +12,7 @@ export function memoryCouncilRoomsV1() {
       let pointer: string | null = null;
       let next: string | null = null;
       let spent = false;
-      let recent: readonly string[] = [];
+      let recent: readonly RecentRoomV1[] = [];
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
@@ -33,8 +33,8 @@ export function memoryCouncilRoomsV1() {
         },
         wakeAt: async () => undefined,
         loadRecent: async () => recent,
-        storeRecent: async (codes) => {
-          recent = codes;
+        storeRecent: async (rooms) => {
+          recent = rooms;
         },
         sockets: () => [],
         accept: () => null,

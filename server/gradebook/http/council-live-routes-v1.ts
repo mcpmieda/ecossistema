@@ -81,28 +81,32 @@ export function councilLiveLedgerV1(env: RuntimeEnv) {
         return null;
       }
     },
-    async forget(classIds: readonly number[], studentId?: number): Promise<boolean> {
+    async forget(
+      classIds: readonly number[],
+      studentId?: number,
+      except?: string,
+    ): Promise<boolean> {
       try {
-        const signal = AbortSignal.timeout(LEDGER_MS_V1);
         const pointer = await roomOfV1(env, SCHOOL_POINTER_V1).fetch('https://room/pointer', {
-          signal,
+          signal: AbortSignal.timeout(LEDGER_MS_V1),
         });
         if (!pointer.ok) return false;
         const { code, recent } = (await pointer.json()) as { code?: unknown; recent?: unknown };
         const codes = [code, ...(Array.isArray(recent) ? recent : [])].filter(
-          (item): item is string => typeof item === 'string',
+          (item): item is string => typeof item === 'string' && item !== except,
         );
         const scope = studentId === undefined ? { classIds } : { classIds, studentId };
-        // The school's room and the ones before it still kept: a room erased (or never made, its
-        // opening failed) has nothing to forget, and the ones after it are told all the same.
-        for (const room of codes) {
-          const answer = await roomOfV1(env, room).fetch('https://room/forget', {
-            ...post(scope, owner),
-            signal,
-          });
-          if (!answer.ok && answer.status !== 404) return false;
-        }
-        return true;
+        // The school's room and the ones before it still kept, all at once: a room erased (or never
+        // made, its opening failed) has nothing to forget.
+        const answers = await Promise.all(
+          codes.map((room) =>
+            roomOfV1(env, room).fetch('https://room/forget', {
+              ...post(scope, owner),
+              signal: AbortSignal.timeout(LEDGER_MS_V1),
+            }),
+          ),
+        );
+        return answers.every((answer) => answer.ok || answer.status === 404);
       } catch {
         return false;
       }

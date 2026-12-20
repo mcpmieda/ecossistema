@@ -24,6 +24,9 @@ import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
 /** How long a write to the Conselho may take before it is given up and tried again. */
 const WRITE_MS_V3 = 20_000;
+/** Results of the live room that failed on their way one after the other before the screen says
+ * the Conselho is unavailable (each is tried again by itself). */
+const BACKGROUND_FAILS_V3 = 3;
 
 /** The class in session, kept for the tab across a reload. */
 const VIEW_KEY_V3 = 'gradebook-council-view';
@@ -508,6 +511,8 @@ export function useRelationalCouncilV3() {
   }
 
   /** Sends one write and says what became of it. */
+  /** Results of the live room that failed on their way in a row (`BACKGROUND_FAILS_V3`). */
+  const backgroundFails = useRef(0);
   async function send(write: CouncilWriteV3): Promise<CouncilOutcomeV3> {
     const { year: target, classId: targetClass } = write;
     // Another class chosen meanwhile: its screen is not this answer's.
@@ -532,13 +537,20 @@ export function useRelationalCouncilV3() {
     const notTaken = (state: RelationalCouncilResponseV3['state']): CouncilOutcomeV3 => {
       readAgain();
       if (state === 'superseded') return 'superseded';
-      if (background && state === 'unavailable') return 'later';
+      if (background && state === 'unavailable') return waitLater();
       if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
       return state === 'invalid-request' || state === 'not-found' ? 'refused' : 'failed';
     };
-    // Only a write on the class on screen speaks for its failure: a result recorded in the
-    // background for another class leaves the screen's alert as it is.
-    if (chosen()) setFailure(null);
+    /** A result of the room that could not be recorded now: tried again; failing again and again,
+     * the screen says the Conselho is unavailable. */
+    const waitLater = (): CouncilOutcomeV3 => {
+      backgroundFails.current += 1;
+      if (backgroundFails.current >= BACKGROUND_FAILS_V3) setFailure('unavailable');
+      return 'later';
+    };
+    // Only a write of the person on the class on screen speaks for its failure: a result recorded
+    // in the background leaves the screen's alert as it is.
+    if (chosen() && !background) setFailure(null);
     OWN_ASKED_V3.set(workspaceKeyV3(target, targetClass), ++askedV3);
     try {
       // A write that hangs (a Wi-Fi without internet) gives up and is tried again, so the ones after
@@ -552,12 +564,13 @@ export function useRelationalCouncilV3() {
         return 'refused';
       }
       if (response.state !== 'ready' || !('workspace' in response)) return notTaken(response.state);
+      if (background) backgroundFails.current = 0;
       const onScreen = chosen();
       showWorkspace(target, response.workspace, onScreen);
       return onScreen ? 'shown' : 'recorded';
     } catch {
       readAgain();
-      if (background) return 'later';
+      if (background) return waitLater();
       if (chosen()) setFailure('unavailable');
       return 'failed';
     }
