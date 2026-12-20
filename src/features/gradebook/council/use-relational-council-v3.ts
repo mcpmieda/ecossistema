@@ -510,9 +510,11 @@ export function useRelationalCouncilV3() {
     await loadWorkspace(next, known, known);
   }
 
-  /** Sends one write and says what became of it. */
-  /** Results of the live room that failed on their way in a row (`BACKGROUND_FAILS_V3`). */
+  /** Results of the live room that failed on their way in a row (`BACKGROUND_FAILS_V3`), and
+   * whether they told the screen. */
   const backgroundFails = useRef(0);
+  const backgroundTold = useRef(false);
+  /** Sends one write and says what became of it. */
   async function send(write: CouncilWriteV3): Promise<CouncilOutcomeV3> {
     const { year: target, classId: targetClass } = write;
     // Another class chosen meanwhile: its screen is not this answer's.
@@ -536,17 +538,30 @@ export function useRelationalCouncilV3() {
      * stands: nothing to record, nothing to say. */
     const notTaken = (state: RelationalCouncilResponseV3['state']): CouncilOutcomeV3 => {
       readAgain();
-      if (state === 'superseded') return 'superseded';
+      if (state === 'superseded') {
+        answered();
+        return 'superseded';
+      }
       if (background && state === 'unavailable') return waitLater();
       if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
       return state === 'invalid-request' || state === 'not-found' ? 'refused' : 'failed';
     };
     /** A result of the room that could not be recorded now: tried again; failing again and again,
-     * the screen says the Conselho is unavailable. */
+     * the screen says the Conselho is unavailable, until one gets through. */
     const waitLater = (): CouncilOutcomeV3 => {
       backgroundFails.current += 1;
-      if (backgroundFails.current >= BACKGROUND_FAILS_V3) setFailure('unavailable');
+      if (backgroundFails.current >= BACKGROUND_FAILS_V3) {
+        backgroundTold.current = true;
+        setFailure('unavailable');
+      }
       return 'later';
+    };
+    /** A result of the room answered: the failures in a row are over, and so is what they told. */
+    const answered = () => {
+      if (!background) return;
+      backgroundFails.current = 0;
+      if (backgroundTold.current) setFailure(null);
+      backgroundTold.current = false;
     };
     // Only a write of the person on the class on screen speaks for its failure: a result recorded
     // in the background leaves the screen's alert as it is.
@@ -564,7 +579,7 @@ export function useRelationalCouncilV3() {
         return 'refused';
       }
       if (response.state !== 'ready' || !('workspace' in response)) return notTaken(response.state);
-      if (background) backgroundFails.current = 0;
+      answered();
       const onScreen = chosen();
       showWorkspace(target, response.workspace, onScreen);
       return onScreen ? 'shown' : 'recorded';

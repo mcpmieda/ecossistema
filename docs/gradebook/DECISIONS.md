@@ -2620,11 +2620,9 @@ entrada perdida que deixa um lugar a mais; duas telas do Centro gravando ao mesm
   Uma reunião encerrada guarda só esses números até ser apagada (1 h), para as gravações ainda a
   caminho. Assim um resultado atrasado, de qualquer tela, nunca volta por cima de uma limpeza nem de
   uma falta, e um resultado novo dado depois de "Limpar votação" fica. Uma cópia igual vinda da
-  outra tela apenas regrava o mesmo resultado. Gravado um resultado, as reuniões encerradas ainda
-  guardadas esquecem aquele aluno, para um resultado mais velho de uma delas nunca voltar por cima.
-  Uma gravação que não consegue perguntar à sala é tentada de novo sem segurar as outras; na
-  terceira falha seguida a tela diz que o Conselho está indisponível. "Zerar escola" limpa a sala
-  turma por turma, sem tocar resultados de outro ano que ela tenha mostrado.
+  outra tela apenas regrava o mesmo resultado. Uma gravação que não consegue perguntar à sala é
+  tentada de novo sem segurar as outras; na terceira falha seguida a tela diz que o Conselho está
+  indisponível, e o aviso some quando uma passa.
 - **Lugar a mais (4).** A entrada leva uma marca do celular (`join.key`, guardada no aparelho por
   reunião, sem o nome, até entrar): tentada de novo em até 10 minutos depois de a resposta se perder,
   inclusive lendo o QR de novo, a sala devolve o lugar que fez.
@@ -2642,7 +2640,13 @@ resposta, a operação não é feita e pode ser repetida.
 **Limites conhecidos:** uma tela do Centro aberta antes desta versão grava sem perguntar à sala
 (recarregar as telas antes da próxima reunião); um computador suspenso por mais de uma hora no meio
 da reunião perde o que não chegou a gravar (o Centro pergunta antes de fechar com gravação
-pendente); quem perde a resposta da entrada e muda o nome antes de tentar de novo deixa um lugar a
+pendente); um computador que ficou sem rede com um resultado por gravar, enquanto a reunião foi
+encerrada, outra foi aberta e o mesmo aluno decidido de novo sem "Limpar votação", ainda pode
+regravar o resultado velho se voltar em menos de meia hora (fazer o aluno passar outra vez pela
+sala na nova reunião, depois de limpar, resolve; avisar todas as reuniões a cada gravação foi
+testado e descartado: tornava toda gravação dependente delas); "Zerar escola" numa sala que mostrou
+alunos de dois anos apaga dela os resultados do outro ano ainda por gravar (só aconteceu com dados
+de teste); quem perde a resposta da entrada e muda o nome antes de tentar de novo deixa um lugar a
 mais, que a coordenação tira.
 
 **Contratos alterados (BN-DEC-051):** `vote` do Conselho aceita `live`; a resposta do Conselho

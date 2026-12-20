@@ -1072,13 +1072,6 @@ describe('relational Council V3 lifecycle', () => {
       held.add('1:2:1');
       expect(await live(1, 2, 1)).toMatchObject({ state: 'ready' });
       expect(await decision()).toEqual([{ decisao: 1 }]);
-      // Recorded: the other rooms still kept forget the student, so an older result of an ended
-      // one is never recorded over it; not told, nothing is recorded.
-      expect(ledger.forget).toHaveBeenLastCalledWith([10], 1, 'ABC234');
-      ledger.forget.mockResolvedValueOnce(false);
-      held.add('1:4:0');
-      expect(await live(1, 4, 0)).toEqual({ contractVersion: 3, state: 'unavailable' });
-      expect(await decision()).toEqual([{ decisao: 1 }]);
       held.clear();
       expect(await live(1, 0, 3)).toEqual(SUPERSEDED);
       expect(await decision()).toEqual([{ decisao: 1 }]);

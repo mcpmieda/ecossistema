@@ -1483,7 +1483,11 @@ describe('relational Council V3 votes', () => {
     await new Promise((resolve) => setTimeout(resolve, 9_800));
     await waitFor(() => sent('vote').length >= 3);
     expect(host.textContent).toMatch(/temporariamente indisponível/u);
-  }, 20_000);
+    // The next one gets through: the screen says nothing any more.
+    liveUnavailable = false;
+    await new Promise((resolve) => setTimeout(resolve, 9_500));
+    await waitFor(() => !/temporariamente indisponível/u.test(host.textContent ?? ''));
+  }, 30_000);
 
   it('votes only while the room goes on, and records the result only once it is shown', async () => {
     current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible'), recoveryPending]);

@@ -49,9 +49,8 @@ export type CouncilLiveLedgerV3 = {
     code: string,
     at: { classId: number; studentId: number; approve: number; reject: number },
   ): Promise<boolean | null>;
-  /** The school's rooms forget these students first (`except` one of them); false when they could
-   * not be told. */
-  forget(classIds: readonly number[], studentId?: number, except?: string): Promise<boolean>;
+  /** The school's rooms forget these students first; false when they could not be told. */
+  forget(classIds: readonly number[], studentId?: number): Promise<boolean>;
 };
 const SESSION_OPEN_V3 = 1;
 /** Written only by the meeting's former closing; a class left so opens again. */
@@ -577,11 +576,7 @@ async function liveRefusalV3(
     reject: request.reject,
   });
   if (holds === null) return 'unavailable';
-  if (!holds) return 'superseded';
-  // Recorded now: an ended room's older result of the student is never recorded over it.
-  return (await live.forget([request.classId], request.studentId, request.live.code))
-    ? null
-    : 'unavailable';
+  return holds ? null : 'superseded';
 }
 
 /** The year's turn for a write of the Conselho. */

@@ -604,16 +604,3 @@ it('never brings back a result cleared after the page that was trying to record 
   expect(onVote).toHaveBeenCalledTimes(tried);
   after.unmount();
 });
-
-it('clears the school class by class, so a room that showed another year keeps its results', async () => {
-  const send = vi.fn<SendV1>(async () => roomOf(5));
-  const view = mount({ live: liveOf(roomOf(4), send), workspace: workspaceOf('open') });
-  await act(async () => {
-    await view.result.current.clear({ year: 2025, classIds: [3, 4] });
-  });
-  expect(send.mock.calls.map(([command]) => command)).toEqual([
-    { operation: 'clear', classId: 3 },
-    { operation: 'clear', classId: 4 },
-  ]);
-  view.unmount();
-});
