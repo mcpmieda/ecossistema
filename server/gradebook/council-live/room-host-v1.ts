@@ -168,15 +168,8 @@ export class CouncilRoomHostV1 {
     // an older room of one account, is not theirs to drive.
     const owner = request.headers.get('x-council-owner');
     if (owner !== null && owner !== room.owner) return json({ state: 'not-authorized' }, 403);
-    // The Conselho, before recording a result of this room or clearing students (BN-DEC-118).
-    if (path === '/recorded' || path === '/forget') {
-      if (owner === null) return json({ state: 'not-authorized' }, 403);
-      return path === '/recorded' ? this.recorded(room, body) : this.forget(room, body);
-    }
-    if (path === '/command') {
-      if (owner === null) return json({ state: 'not-authorized' }, 403);
-      return this.command(room, body);
-    }
+    if (path === '/command' || path === '/recorded' || path === '/forget')
+      return owner === null ? json({ state: 'not-authorized' }, 403) : this.owned(path, room, body);
     if (path === '/socket') return this.socket(room, request, owner !== null);
     if (path === '/join') return this.join(room, body);
     return this.phone(room, path, request, body);
@@ -395,6 +388,14 @@ export class CouncilRoomHostV1 {
     // Who is present changed: the coordinator sees it.
     if (seat) this.broadcast(room, 'coordinator');
     return opened.response;
+  }
+
+  /** The coordinator's commands, and the Conselho's questions before recording a result of this
+   * room or clearing students (BN-DEC-118). */
+  private owned(path: string, room: RoomV1, body: unknown): Response | Promise<Response> {
+    if (path === '/recorded') return this.recorded(room, body);
+    if (path === '/forget') return this.forget(room, body);
+    return this.command(room, body);
   }
 
   /** Whether the room holds a result as the Conselho is asked to record it. */

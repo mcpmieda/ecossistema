@@ -548,6 +548,37 @@ function acceptsV3(
   return relationalCouncilBlankRecoveryV3(student);
 }
 
+/**
+ * Why a write cannot go now because of the live room (BN-DEC-118); null when it can. A result of
+ * the room: never over a reason chosen since, and only while the room still holds it. Asked holding
+ * the year's turn, which a clearing takes too after telling the room: a result cleared meanwhile is
+ * refused, whatever screen sent it and however late. A reason taken away clears the student: the
+ * room forgets it first.
+ */
+async function liveRefusalV3(
+  request: StudentRequestV3,
+  decision: number | null,
+  live: CouncilLiveLedgerV3 | undefined,
+): Promise<RelationalCouncilFailureV3 | null> {
+  if (request.operation === 'reason')
+    return request.reason === null &&
+      live &&
+      !(await live.forget([request.classId], request.studentId))
+      ? 'unavailable'
+      : null;
+  if (!request.live) return null;
+  if (decision !== null && REASON_CODES_V3.has(decision)) return 'superseded';
+  if (!live) return null;
+  const holds = await live.holds(request.live.code, {
+    classId: request.classId,
+    studentId: request.studentId,
+    approve: request.approve,
+    reject: request.reject,
+  });
+  if (holds === null) return 'unavailable';
+  return holds ? null : 'superseded';
+}
+
 /** The year's turn for a write of the Conselho. */
 async function lockYearWriterV3(db: GradebookPostgresTransactionV1, year: number): Promise<void> {
   // Every writer of the year waits for its lock, so writes already run one at a time. A
@@ -591,30 +622,12 @@ async function recordStudentV3(
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
     [request.studentId],
   );
-  if (request.operation === 'vote' && request.live) {
-    // A result of the live room: never over a reason chosen since, and only while the room still
-    // holds it. Asked holding the year's turn, which a clearing takes too after telling the room:
-    // a result cleared meanwhile is refused, whatever screen sent it and however late.
-    if (before !== null && REASON_CODES_V3.has(integer(before.decisao))) return fail('superseded');
-    const holds = live
-      ? await live.holds(request.live.code, {
-          classId: request.classId,
-          studentId: request.studentId,
-          approve: request.approve,
-          reject: request.reject,
-        })
-      : true;
-    if (holds === null) return fail('unavailable');
-    if (!holds) return fail('superseded');
-  }
-  // A reason taken away clears the student: the live room forgets it first.
-  if (
-    request.operation === 'reason' &&
-    request.reason === null &&
-    live &&
-    !(await live.forget([request.classId], request.studentId))
-  )
-    return fail('unavailable');
+  const refused = await liveRefusalV3(
+    request,
+    before === null ? null : integer(before.decisao),
+    live,
+  );
+  if (refused) return fail(refused);
   const code = requestedCodeV3(request);
   if (request.operation === 'vote' && request.approve + request.reject > 0)
     await db.executeNative(

@@ -524,6 +524,14 @@ export function useRelationalCouncilV3() {
       if (replacesReading && chosen() && loadedClass.current !== targetClass)
         void loadWorkspace(targetClass);
     };
+    /** What a write the Conselho did not take came to. A result of the live room that no longer
+     * stands: nothing to record, nothing to say. */
+    const notTaken = (state: RelationalCouncilResponseV3['state']): CouncilOutcomeV3 => {
+      if (state === 'superseded') return 'superseded';
+      if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
+      readAgain();
+      return state === 'invalid-request' || state === 'not-found' ? 'refused' : 'failed';
+    };
     // Only a write on the class on screen speaks for its failure: a result recorded in the
     // background for another class leaves the screen's alert as it is.
     if (chosen()) setFailure(null);
@@ -539,15 +547,7 @@ export function useRelationalCouncilV3() {
         loseAccess();
         return 'refused';
       }
-      // A result of the live room that no longer stands: nothing to record, nothing to say.
-      if (response.state === 'superseded') return 'superseded';
-      if (response.state !== 'ready' || !('workspace' in response)) {
-        if (chosen()) setFailure(response.state === 'ready' ? 'unavailable' : response.state);
-        readAgain();
-        return response.state === 'invalid-request' || response.state === 'not-found'
-          ? 'refused'
-          : 'failed';
-      }
+      if (response.state !== 'ready' || !('workspace' in response)) return notTaken(response.state);
       const onScreen = chosen();
       showWorkspace(target, response.workspace, onScreen);
       return onScreen ? 'shown' : 'recorded';
