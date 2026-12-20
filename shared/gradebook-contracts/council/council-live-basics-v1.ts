@@ -32,7 +32,10 @@ const CODE_V1 = new RegExp(`^[${COUNCIL_LIVE_ALPHABET_V1}]{6}$`, 'u');
 export const isCouncilLiveCodeV1 = (value: string) => CODE_V1.test(value);
 /** Whether a trimmed text is a teacher's name. */
 export const isCouncilLiveNameV1 = (value: string) =>
-  value.length >= 2 && value.length <= COUNCIL_LIVE_LIMITS_V1.name && !/[\0<>]/u.test(value);
+  value.length >= 2 &&
+  value.length <= COUNCIL_LIVE_LIMITS_V1.name &&
+  // No markup, nor invisible or reversing characters (an "Ana" that looks like another).
+  !/[<>\p{C}]/u.test(value);
 
 /** Which extras a card carries (its photo, each trimester, the year day by day, the disciplinary
  * records) for the student

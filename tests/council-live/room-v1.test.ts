@@ -1021,6 +1021,44 @@ describe('Conselho ao vivo', () => {
     expect(kept.status).toBe(403);
   });
 
+  it('reveals only the student the screen asking shows, and keeps the room for a vote sent again', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    await live.show(1);
+    expect((await ana.vote(1, 'approve')).status).toBe(200);
+    const once = (await live.room()).revision;
+    // The same vote again (its answer lost on the way): no new revision, nothing sent.
+    expect((await ana.vote(1, 'approve')).status).toBe(200);
+    expect((await live.room()).revision).toBe(once);
+    // A screen still on student 2 asks for its result while the room shows student 1: refused.
+    const other = await live.command({
+      operation: 'reveal',
+      code: live.code,
+      classId: 10,
+      studentId: 2,
+    });
+    expect(other.status).toBe(409);
+    expect((await live.room()).tally.revealed).toBe(false);
+    const mine = await live.command({
+      operation: 'reveal',
+      code: live.code,
+      classId: 10,
+      studentId: 1,
+    });
+    expect(mine.status).toBe(200);
+    expect(mine.body.room.tally).toMatchObject({ approve: 1, revealed: true });
+  });
+
+  it('refuses names with invisible or reversing characters', async () => {
+    const live = await sitting();
+    const join = (name: string) =>
+      live.call('/api/council-live/join', { code: live.code, name, role: 'teacher' });
+    expect((await join('An\u200Ba')).status).toBe(400);
+    expect((await join('\u202EanA')).status).toBe(400);
+    expect((await join('Ana Lima')).status).toBe(200);
+  });
+
   it('gives each change a new revision', async () => {
     const live = await sitting();
     const first = (await live.room()).revision;

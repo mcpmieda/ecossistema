@@ -422,11 +422,16 @@ export function dropUnknownVoteV1(room: RoomV1, at: AtV1, choice: CouncilLiveCho
 }
 
 /** The result of the student shown, on every screen at once, with the votes that count then; there
- * must be a vote to show. */
-export function revealV1(room: RoomV1): ChangeV1 {
+ * must be a vote to show, on the student the screen asking shows when it says which. */
+export function revealV1(
+  room: RoomV1,
+  at?: { readonly classId?: number; readonly studentId?: number },
+): ChangeV1 {
   const votes = countedV1(room, room.votes);
   const { approve, reject } = totalV1(votes);
   if (room.ballot !== 'open' || approve + reject === 0) return 'invalid-request';
+  if (at?.classId !== undefined && !onCardV1(room, at.classId, at.studentId ?? -1))
+    return 'invalid-request';
   return { ...room, votes: { ...votes, revealed: true } };
 }
 
@@ -471,6 +476,8 @@ export function voteV1(
   if (room.ballot !== 'open' || !onCardV1(room, vote.classId, vote.studentId))
     return 'invalid-request';
   if (!vote.tiebreak && (room.votes.revealed || !votesV1(seat))) return 'invalid-request';
+  // The same choice again (sent again after an answer lost) keeps the room as it is.
+  if (!vote.tiebreak && room.votes.choices[id] === vote.choice) return room;
   if (!vote.tiebreak)
     return {
       ...room,

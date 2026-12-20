@@ -65,6 +65,8 @@ export type RoomContextV1 = {
   wakeAt(time: number): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
+  /** When a socket's last 'ping' was answered without waking the room; null before the first. */
+  pingedAt?(socket: WebSocket): number | null;
   /** A new socket opened as `attachment`; null where sockets are not served (the preview). */
   accept(attachment: AttachmentV1): { response: Response; socket: WebSocket } | null;
 };
@@ -79,6 +81,9 @@ const socketVoteV1 = z
   .strict();
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
+/** A socket whose phone stopped asking whether the room still hears it (every 10 s; 25 s before
+ * BN-DEC-116) is a phone gone, though the network has not closed it yet. */
+const SILENT_V1 = 40_000;
 /** After the end, the room's storage is cleared this long later. */
 const CLEAR_AFTER_V1 = 3_600_000;
 
@@ -298,7 +303,7 @@ export class CouncilRoomHostV1 {
       case 'unknown-drop':
         return this.apply(dropUnknownVoteV1(room, command, command.choice), ready);
       case 'reveal':
-        return this.apply(revealV1(room), ready);
+        return this.apply(revealV1(room, command), ready);
       case 'clear':
         return this.apply(clearV1(room, command.classId, command.studentId), ready);
       case 'clear-all':
@@ -396,7 +401,7 @@ export class CouncilRoomHostV1 {
     if (room.phase === 'ended') return answer('ended');
     const change = voteV1(room, seat.id, vote);
     if (typeof change === 'string') return answer(change);
-    const next = await this.save(change);
+    const next = change === room ? room : await this.save(change);
     // The phone that votes has the student's extras already.
     answer('ready', withoutExtrasV1(seatViewV1(next, seat)));
   }
@@ -434,7 +439,8 @@ export class CouncilRoomHostV1 {
     answer: (room: RoomV1) => Response,
   ): Promise<Response> {
     if (typeof change === 'string') return failed(change);
-    return answer(await this.save(change));
+    // Nothing changed (a vote sent again): no new revision, nothing stored nor sent.
+    return answer(change === this.room ? change : await this.save(change));
   }
 
   /** Each change kept is a new revision: a screen drops a view older than the one it shows (an
@@ -451,6 +457,10 @@ export class CouncilRoomHostV1 {
     const now = Date.now();
     const present = new Set<string>();
     for (const socket of this.ctx.sockets()) {
+      // A socket closing (its close being answered) is a phone that left.
+      if (socket.readyState >= 2) continue;
+      const pinged = this.ctx.pingedAt?.(socket) ?? null;
+      if (pinged !== null && now - pinged > SILENT_V1) continue;
       const attached = attachmentV1.safeParse(socket.deserializeAttachment());
       if (attached.success && attached.data.role === 'seat') present.add(attached.data.seat);
     }

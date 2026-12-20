@@ -825,8 +825,9 @@ function BallotV1({
     queue.show?.(null);
     if (answer.state !== 'invalid-request') return apply(answer);
     // Refused (the result shown, or another student meanwhile): the seat as the server has it.
+    const last = queue.wanted?.choice ?? null;
     const now = await askSeat();
-    if (!asked && missedV1(now, student, mayCount)) onMissed(name);
+    if (!asked && missedV1(now, student, last, mayCount)) onMissed(name);
     apply(now);
   };
 
@@ -890,7 +891,8 @@ async function sendVoteV1(
   studentId: number,
 ): Promise<{ readonly answer: PhoneResultV1 | null; readonly mayCount: boolean }> {
   let mayCount = false;
-  for (let sent = queue.wanted; sent; sent = queue.wanted) {
+  // The student checked again after each wait: the queue may hold the next student's choice by then.
+  for (let sent = queue.wanted; sent && queue.student === student; sent = queue.wanted) {
     const online = navigator.onLine;
     const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
     const lost = result.state === 'offline' || result.state === 'unavailable';
@@ -904,12 +906,18 @@ async function sendVoteV1(
   return { answer: null, mayCount };
 }
 
-/** Whether the room surely has no vote of this phone on the student it refused one for: it says so
- * while that student is on screen; once it left, only for a vote that could not have reached it. */
-function missedV1(now: PhoneResultV1, student: string, mayCount: boolean) {
+/** Whether the room surely lacks this phone's last choice on the student it refused one for: it
+ * says so while that student is on screen (no vote, or the one before a change that came too late);
+ * once it left, only for a vote that could not have reached it. */
+function missedV1(
+  now: PhoneResultV1,
+  student: string,
+  choice: CouncilLiveChoiceV1 | null,
+  mayCount: boolean,
+) {
   if (now.state !== 'ready') return false;
   const { card, me, mine } = now.seat;
-  if (card && `${card.classId}:${card.studentId}` === student) return me.votes && mine === null;
+  if (card && `${card.classId}:${card.studentId}` === student) return me.votes && mine !== choice;
   return !mayCount;
 }
 
