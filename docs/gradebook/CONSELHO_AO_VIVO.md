@@ -123,7 +123,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Outra pessoa entra como diretor | Vê quem já entrou como diretor e só entra quando essa pessoa sai ou é tirada; vale também para quem digita o mesmo nome |
 | Duas pessoas tocam na mesma cadeira | A primeira senta; a outra continua onde está |
 | Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho (cada pedido desiste em 6 s e tenta de novo). O celular pergunta à sala a cada 10 s se ela ainda o ouve: um Wi-Fi sem internet, que deixa a ligação aberta e muda, aparece como queda em até 20 s; uma resposta lenta (até 10 s) não é queda |
-| Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes); o celular mostra "Seu voto em ‹nome› não chegou a tempo" por alguns segundos, só quando a sala confirma que o voto não está lá (ou o celular estava sem nenhuma rede); voto que contou com resposta atrasada não avisa nada |
+| Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes) e o celular não avisa nada: quem não votou aparece no PC, na lista de quem votou |
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
 | Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
 | Alguém não vota | **Mostrar resultado** antes de todos votarem |

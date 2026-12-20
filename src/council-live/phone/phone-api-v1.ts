@@ -123,13 +123,13 @@ let voteIdV1 = 0;
 const LINE_ANSWER_MS_V1 = 2_500;
 
 /** A vote: on the seat's line when it is open (sooner), by request otherwise or when the line does
- * not answer; `unsure` then, as the room may have taken it from the line before that answer. */
+ * not answer. */
 export async function voteV1(
   classId: number,
   studentId: number,
   choice: CouncilLiveChoiceV1,
   tiebreak: boolean,
-): Promise<PhoneResultV1 & { readonly unsure?: true }> {
+): Promise<PhoneResultV1> {
   const vote = tiebreak ? { classId, studentId, choice, tiebreak } : { classId, studentId, choice };
   const id = ++voteIdV1;
   const answered = new Promise<PhoneResultV1 | null>((resolve) => {
@@ -139,9 +139,7 @@ export async function voteV1(
   const sent = lineSendV1?.(JSON.stringify({ type: 'vote', id, vote })) ?? false;
   const result = sent ? await answered : null;
   answersV1.delete(id);
-  if (result) return result;
-  const asked = await request('vote', vote);
-  return sent ? { ...asked, unsure: true } : asked;
+  return result ?? request('vote', vote);
 }
 /** True once the room no longer holds this phone's seat (it left, or the seat or room is gone);
  * false when it may still hold it (no network, no service): the seat is left again before the next

@@ -3,7 +3,6 @@ import { Avatar, Button, Card, Chip, Modal, ProgressCircle, Spinner } from '@her
 import {
   Check,
   ChevronRight,
-  CircleAlert,
   Clock3,
   Eye,
   Gavel,
@@ -115,31 +114,18 @@ function TopV1({
   );
 }
 
-/** The line down, or this phone's vote that reached the room too late (the first name of its
- * student); always on the page, so a screen reader hears the notice when it appears. */
-export function NoticeV1({
-  offline,
-  missed,
-}: {
-  readonly offline: boolean;
-  readonly missed: string | null;
-}) {
-  let notice: ReactNode = null;
-  if (offline)
-    notice = (
-      <>
-        <WifiOff size={15} aria-hidden="true" />
-        Reconectando
-      </>
-    );
-  else if (missed !== null)
-    notice = (
-      <>
-        <CircleAlert size={15} aria-hidden="true" />
-        Seu voto em {missed} não chegou a tempo
-      </>
-    );
-  return <output>{notice ? <span className="ph-notice">{notice}</span> : null}</output>;
+/** Always on the page, so a screen reader hears the notice when it appears. */
+export function OfflineV1({ offline }: { readonly offline: boolean }) {
+  return (
+    <output>
+      {offline ? (
+        <span className="ph-offline">
+          <WifiOff size={15} aria-hidden="true" />
+          Reconectando
+        </span>
+      ) : null}
+    </output>
+  );
 }
 
 /** In the room before the first student: the room drawn, who arrives, who this phone is. */

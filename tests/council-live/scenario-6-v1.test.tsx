@@ -434,7 +434,7 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   expect(screen.queryByText(/outra reunião/u)).toBeNull();
 }, 30_000);
 
-it('tells the teacher a vote sent without network reached the room too late', async () => {
+it('keeps a vote sent without network out of a result shown or a student left', async () => {
   const user = userEvent.setup();
   render(<PhoneAppV1 />);
   await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
@@ -451,7 +451,6 @@ it('tells the teacher a vote sent without network reached the room too late', as
     counted: NONE,
   });
   await screen.findByText('ALUNO SINTETICO UM');
-  const late = 'Seu voto em Aluno não chegou a tempo';
   const cut = () => {
     offline = true;
     lines.at(-1)!.drop();
@@ -461,19 +460,17 @@ it('tells the teacher a vote sent without network reached the room too late', as
     window.dispatchEvent(new Event('online'));
   };
 
-  // The result is shown before the network comes back: the vote stays out, and the phone says so.
+  // The result is shown before the network comes back: the vote stays out.
   cut();
   await screen.findByText('Reconectando');
   await user.click(screen.getByRole('button', { name: 'Reprovar' }));
   expect(await bia.vote(1, 'approve')).toBe(200);
   await command({ operation: 'reveal' });
   back();
-  expect(await screen.findByText(late, undefined, { timeout: 5_000 })).toBeTruthy();
-  expect(screen.getByText('Aprovado')).toBeTruthy();
+  expect(await screen.findByText('Aprovado', undefined, { timeout: 5_000 })).toBeTruthy();
   expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 0, voted: 1 });
 
-  // Another student before the network comes back: the vote stays out of the one before, as said.
-  await waitFor(() => expect(screen.queryByText(late)).toBeNull(), { timeout: 8_000 });
+  // Another student before the network comes back: the vote stays out of the one before.
   await command({
     operation: 'show',
     card: cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
@@ -492,21 +489,14 @@ it('tells the teacher a vote sent without network reached the room too late', as
   });
   back();
   await screen.findByText('ALUNO SINTETICO TRES', undefined, { timeout: 5_000 });
-  expect(
-    await screen.findByText('Seu voto em Aluna não chegou a tempo', undefined, { timeout: 5_000 }),
-  ).toBeTruthy();
   expect((await roomNow()).tally.voted).toBe(0);
 
-  // Voting on time says nothing.
-  await waitFor(() => expect(screen.queryByText(/não chegou a tempo/u)).toBeNull(), {
-    timeout: 8_000,
-  });
+  // The phone votes on the student it now shows.
   await user.click(screen.getByRole('button', { name: 'Aprovar' }));
   await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
-  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
-}, 40_000);
+}, 30_000);
 
-it('says nothing of a vote the room took from the line, whatever its answer', async () => {
+it('counts once a vote the room took from the line whose answer came late', async () => {
   const user = userEvent.setup();
   render(<PhoneAppV1 />);
   await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
@@ -533,8 +523,7 @@ it('says nothing of a vote the room took from the line, whatever its answer', as
   await command({ operation: 'reveal' });
   await waitFor(() => expect(votesPosted()).toHaveLength(1), { timeout: 5_000 });
   expect(await screen.findByText('Empate')).toBeTruthy();
-  await new Promise((resolve) => setTimeout(resolve, 1_500));
-  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+  expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 1, revealed: true });
 
   // The same, but the Conselho goes on to the next student instead of showing the result.
   await command({
@@ -554,12 +543,11 @@ it('says nothing of a vote the room took from the line, whatever its answer', as
   });
   await waitFor(() => expect(votesPosted()).toHaveLength(2), { timeout: 5_000 });
   await screen.findByText('ALUNO SINTETICO TRES');
-  await new Promise((resolve) => setTimeout(resolve, 1_500));
-  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+  expect((await roomNow()).tally.voted).toBe(0);
   line.mute = false;
 }, 30_000);
 
-it('never sends the next student’s choice for the one before, nor hides a change that came too late', async () => {
+it('never sends the next student’s choice for the one before, nor counts a change that came too late', async () => {
   const user = userEvent.setup();
   render(<PhoneAppV1 />);
   await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
@@ -596,8 +584,8 @@ it('never sends the next student’s choice for the one before, nor hides a chan
   await new Promise((resolve) => setTimeout(resolve, 1_500));
   expect((await roomNow()).tally).toMatchObject({ approve: 0, reject: 0, voted: 0 });
 
-  // The phone votes on student 3, changes its mind as the result is shown: the change is refused,
-  // and the phone says so.
+  // The phone votes on student 3, changes its mind as the result is shown: the change is refused
+  // and the phone shows the result as the room has it.
   deaf = false;
   await show(3, 'ALUNO SINTETICO TRES');
   await screen.findByText('ALUNO SINTETICO TRES');
@@ -606,9 +594,7 @@ it('never sends the next student’s choice for the one before, nor hides a chan
   deaf = true;
   await command({ operation: 'reveal' });
   await user.click(screen.getByRole('button', { name: /^Reprovar/u }));
-  expect(
-    await screen.findByText('Seu voto em Aluno não chegou a tempo', undefined, { timeout: 5_000 }),
-  ).toBeTruthy();
-  expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 0, revealed: true });
   deaf = false;
+  expect(await screen.findByText('Aprovado', undefined, { timeout: 5_000 })).toBeTruthy();
+  expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 0, revealed: true });
 }, 30_000);
