@@ -50,8 +50,13 @@
   min-height: 0;
   font-size: 0.8rem;
 }
-/* The sheet's column: the report card's bar over the pile or the list. */
+/* The sheet's column: the report card's bar over the pile or the list. The Ficha in it is the whole
+   page in one screen, as wide as its height (A4, and its 2px of border) lets it be. */
 .records-main {
+  --records-sheet-width: min(
+    45.5rem,
+    max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem))
+  );
   display: grid;
   gap: 0.75rem;
   align-content: start;
@@ -136,13 +141,11 @@
   grid-auto-flow: dense;
   gap: 0.2rem;
 }
-.records-situations > .records-chip {
-  grid-column: var(--records-situation-right);
-}
 .records-situations > .records-chip[data-side='left'] {
   grid-column: var(--records-situation-left);
 }
 .records-situations > .records-chip {
+  grid-column: var(--records-situation-right);
   justify-content: space-between;
   min-width: 0;
   min-height: 1.25rem;
@@ -293,14 +296,8 @@
 .records-body[data-kind='report'] > .records-side {
   min-height: var(--records-room);
 }
-/* The Ficha: the whole page in one screen, as wide as its height (A4, and its 2px of border) lets
-   it be; on top and behind, plain white pages with a grey edge. */
-.records-main {
-  --records-sheet-width: min(
-    45.5rem,
-    max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem))
-  );
-}
+/* The Ficha: as wide as its column lets it be; on top and behind, plain white pages with a grey
+   edge. */
 .records-preview[data-kind='sheet'],
 .records-sheet-tools {
   max-width: var(--records-sheet-width);
