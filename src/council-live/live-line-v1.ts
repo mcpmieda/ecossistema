@@ -1,10 +1,16 @@
+/** How often the line asks the room whether it still hears, and how long it waits for the answer:
+ * a dead line is noticed within 20 s, and a slow one (seconds to answer) is not taken for dead. */
+const PING_MS_V1 = 10_000;
+const PONG_MS_V1 = 10_000;
+
 /**
  * A room's live line: reconnects at 1 s, 2 s, 4 s… up to 15 s, and while it stays down for 10 s
  * (a Wi-Fi that blocks WebSockets, or the local preview, which has none) asks `poll` every 3 s
- * instead; then it is connected while the polls are answered. A line the room replaced with a
- * newer one (the same phone in another tab) waits, quiet, for `reopen` (the tab shown again):
- * two tabs taking the line from each other would both keep "reconnecting". Used by the phones and
- * by the coordinator's screen.
+ * instead; then it is connected while the polls are answered. A 'ping' the room does not answer is
+ * a line down as well: a Wi-Fi without internet keeps a dead socket open for minutes. A line the
+ * room replaced with a newer one (the same phone in another tab) waits, quiet, for `reopen` (the
+ * tab shown again): two tabs taking the line from each other would both keep "reconnecting". Used
+ * by the phones and by the coordinator's screen.
  */
 export function connectLiveV1(
   path: string,
@@ -22,6 +28,7 @@ export function connectLiveV1(
   let retry: ReturnType<typeof setTimeout> | undefined;
   let fallback: ReturnType<typeof setTimeout> | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
+  let pong: ReturnType<typeof setTimeout> | undefined;
   let poll: ReturnType<typeof setInterval> | undefined;
 
   const armFallback = () => {
@@ -41,9 +48,21 @@ export function connectLiveV1(
   const stop = () => {
     clearTimeout(retry);
     clearInterval(ping);
+    clearTimeout(pong);
+    pong = undefined;
     if (socket) socket.onclose = socket.onmessage = null;
     socket?.close();
     socket = null;
+  };
+  /** The line is down: say so, ask by request meanwhile, and open it again a while later. */
+  const down = () => {
+    // While the polls answer, a socket that fails again changes nothing on screen.
+    if (!poll) on.connected(false);
+    armFallback();
+    retry = setTimeout(() => {
+      if (!on.hiddenWaits || document.visibilityState !== 'hidden') open();
+    }, delay);
+    delay = Math.min(delay * 2, 15_000);
   };
   const open = () => {
     stop();
@@ -55,9 +74,18 @@ export function connectLiveV1(
       delay = 1_000;
       disarmFallback();
       on.connected(true);
-      ping = setInterval(() => current.send('ping'), 25_000);
+      ping = setInterval(() => {
+        current.send('ping');
+        pong ??= setTimeout(() => {
+          stop();
+          down();
+        }, PONG_MS_V1);
+      }, PING_MS_V1);
     };
     current.onmessage = (event) => {
+      // Whatever the room says shows the line alive.
+      clearTimeout(pong);
+      pong = undefined;
       if (event.data === 'pong') return;
       try {
         on.message(JSON.parse(String(event.data)));
@@ -67,18 +95,14 @@ export function connectLiveV1(
     };
     current.onclose = (event) => {
       clearInterval(ping);
+      clearTimeout(pong);
+      pong = undefined;
       if (event.reason === 'replaced') {
         socket = null;
         disarmFallback();
         return;
       }
-      // While the polls answer, a socket that fails again changes nothing on screen.
-      if (!poll) on.connected(false);
-      armFallback();
-      retry = setTimeout(() => {
-        if (!on.hiddenWaits || document.visibilityState !== 'hidden') open();
-      }, delay);
-      delay = Math.min(delay * 2, 15_000);
+      down();
     };
   };
   const close = () => {

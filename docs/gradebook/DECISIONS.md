@@ -2538,3 +2538,33 @@ local não tem carimbo de mudanças): redesenhos da lista do Boletim e da matriz
 não acontecem na produção.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-116 - Conselho ao vivo: ligação morta percebida e aviso de voto que não chegou a tempo
+
+**Data:** 20/12/2026. **Origem:** pergunta do responsável sobre o professor que fica sem rede e a
+rede volta durante a votação; ele aprovou as duas correções propostas ("Sim os 2").
+
+**Medido antes (teste com a sala de verdade e um celular simulado).** Voto sem rede nunca vai para
+outro aluno nem conta duas vezes, mas: com o resultado mostrado ou outro aluno na tela antes de a
+rede voltar, o voto ficava de fora sem aviso; e com Wi-Fi conectado sem internet o celular não
+percebia a queda (sem "Reconectando"), ficava no aluno anterior depois de a internet voltar e o
+voto tocado ali era recusado em silêncio. O celular mandava 'ping' a cada 25 s, a sala respondia
+'pong' sem acordar, mas a resposta não era conferida.
+
+**Decisão.**
+- A linha ao vivo (`connectLiveV1`, celulares e tela do Centro) manda 'ping' a cada 10 s e dá a
+  ligação por caída quando a sala não responde em 10 s: mostra "Reconectando", pergunta por
+  requisição e reabre a ligação. Uma ligação muda é percebida em até 20 s; uma lenta (resposta em
+  alguns segundos) não pisca "Reconectando".
+- O celular mostra "Seu voto em ‹primeiro nome› não chegou a tempo" por 6 s, no lugar do aviso de
+  reconexão, só quando é certo que o voto ficou de fora (pedido do responsável: nada de aviso à
+  toa): com o aluno ainda na tela, a sala confirma que não tem voto deste celular nele; com outro
+  aluno na tela, só se o celular estava sem nenhuma rede em todas as tentativas. Um voto que a sala
+  já tinha contado pela linha, com a resposta atrasada e o resultado mostrado em seguida, não avisa
+  nada. O desempate do diretor não avisa. A regra da sala não muda: só conta o voto no aluno em
+  tela antes do resultado.
+- Limite conhecido: com outro aluno na tela e rede presente, um voto que talvez não tenha chegado
+  não é avisado (a sala não é perguntada sobre um aluno que já saiu); preferiu-se não avisar a
+  avisar errado.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

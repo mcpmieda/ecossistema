@@ -139,6 +139,8 @@ let jar: string;
 let posts: { path: string; body: unknown }[];
 let lines: PhoneSocketV1[];
 let line: { mute: boolean; votes: unknown[]; muted: number };
+/** The phone's network: off, nothing it sends or asks reaches the room. */
+let offline: boolean;
 class PhoneSocketV1 {
   static readonly OPEN = 1;
   readyState = 0;
@@ -165,6 +167,11 @@ class PhoneSocketV1 {
       close: (_code, reason = '') => this.drop(reason),
     };
     lines.push(this);
+    if (offline) {
+      this.readyState = 3;
+      setTimeout(() => this.onclose?.({ reason: '' }));
+      return;
+    }
     setTimeout(() => {
       open.push(this.server);
       this.readyState = 1;
@@ -178,7 +185,11 @@ class PhoneSocketV1 {
     });
   }
   send(text: string) {
-    if (text === 'ping') return;
+    // The room answers it without waking (its auto-response).
+    if (text === 'ping') {
+      setTimeout(() => this.onmessage?.({ data: 'pong' }));
+      return;
+    }
     line.votes.push(JSON.parse(text));
     void hosts.get(`council-room:${code}`)!.message(this.server as unknown as WebSocket, text);
   }
@@ -200,6 +211,7 @@ beforeEach(async () => {
   posts = [];
   jar = '';
   line = { mute: false, votes: [], muted: 0 };
+  offline = false;
   env = { ...testEnv, COUNCIL_ROOM: roomsWithSocketsV1() } as RuntimeEnv;
   admin = await adminSessionCookieV1({
     oid: '00000000-0000-4000-8000-000000000001',
@@ -213,6 +225,7 @@ beforeEach(async () => {
   code = opened.room.code;
   location.hash = `#${code}`;
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  Object.defineProperty(navigator, 'onLine', { get: () => !offline, configurable: true });
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('WebSocket', PhoneSocketV1);
   // jsdom loads no image: every photo counts as loaded, so the avatars draw it.
@@ -229,6 +242,7 @@ beforeEach(async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (offline) throw new TypeError('Failed to fetch');
       const target = new URL(String(url), location.origin);
       if (init?.method === 'POST')
         posts.push({ path: target.pathname, body: JSON.parse(String(init.body)) });
@@ -249,6 +263,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(document, 'visibilityState');
+  Reflect.deleteProperty(navigator, 'onLine');
   vi.unstubAllGlobals();
   location.hash = '';
   localStorage.clear();
@@ -413,4 +428,129 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   expect(screen.queryByText('ALUNO SINTETICO TRES')).toBeNull();
   expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
   expect(screen.queryByText(/outra reunião/u)).toBeNull();
+}, 30_000);
+
+it('tells the teacher a vote sent without network reached the room too late', async () => {
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await screen.findByText('Aguardando o início da reunião');
+  await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
+  const bia = await other('Bia Rocha', 'teacher');
+  await command({ operation: 'start' });
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 1, 'ALUNO SINTETICO UM'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNO SINTETICO UM');
+  const late = 'Seu voto em Aluno não chegou a tempo';
+  const cut = () => {
+    offline = true;
+    lines.at(-1)!.drop();
+  };
+  const back = () => {
+    offline = false;
+    window.dispatchEvent(new Event('online'));
+  };
+
+  // The result is shown before the network comes back: the vote stays out, and the phone says so.
+  cut();
+  await screen.findByText('Reconectando');
+  await user.click(screen.getByRole('button', { name: 'Reprovar' }));
+  expect(await bia.vote(1, 'approve')).toBe(200);
+  await command({ operation: 'reveal' });
+  back();
+  expect(await screen.findByText(late, undefined, { timeout: 5_000 })).toBeTruthy();
+  expect(screen.getByText('Aprovado')).toBeTruthy();
+  expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 0, voted: 1 });
+
+  // Another student before the network comes back: the vote stays out of the one before, as said.
+  await waitFor(() => expect(screen.queryByText(late)).toBeNull(), { timeout: 8_000 });
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNA SINTETICA DOIS');
+  cut();
+  await screen.findByText('Reconectando');
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 3, 'ALUNO SINTETICO TRES'),
+    votable: true,
+    counted: NONE,
+  });
+  back();
+  await screen.findByText('ALUNO SINTETICO TRES', undefined, { timeout: 5_000 });
+  expect(
+    await screen.findByText('Seu voto em Aluna não chegou a tempo', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  expect((await roomNow()).tally.voted).toBe(0);
+
+  // Voting on time says nothing.
+  await waitFor(() => expect(screen.queryByText(/não chegou a tempo/u)).toBeNull(), {
+    timeout: 8_000,
+  });
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
+  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+}, 40_000);
+
+it('says nothing of a vote the room took from the line, whatever its answer', async () => {
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await screen.findByText('Aguardando o início da reunião');
+  await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
+  const bia = await other('Bia Rocha', 'teacher');
+  await command({ operation: 'start' });
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 1, 'ALUNO SINTETICO UM'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNO SINTETICO UM');
+
+  // A slow line: the room counts the vote, its answer is late, and the result is shown at once (it
+  // was the last vote). The phone sends it again by request, refused, but the vote is in.
+  expect(await bia.vote(1, 'approve')).toBe(200);
+  line.mute = true;
+  await user.click(screen.getByRole('button', { name: 'Reprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(2));
+  await command({ operation: 'reveal' });
+  await waitFor(() => expect(votesPosted()).toHaveLength(1), { timeout: 5_000 });
+  expect(await screen.findByText('Empate')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+
+  // The same, but the Conselho goes on to the next student instead of showing the result.
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 2, 'ALUNA SINTETICA DOIS'),
+    votable: true,
+    counted: NONE,
+  });
+  await screen.findByText('ALUNA SINTETICA DOIS');
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
+  await command({
+    operation: 'show',
+    card: cardOf(10, '6A', 3, 'ALUNO SINTETICO TRES'),
+    votable: true,
+    counted: NONE,
+  });
+  await waitFor(() => expect(votesPosted()).toHaveLength(2), { timeout: 5_000 });
+  await screen.findByText('ALUNO SINTETICO TRES');
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
+  line.mute = false;
 }, 30_000);
