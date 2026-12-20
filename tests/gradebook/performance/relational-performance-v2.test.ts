@@ -455,6 +455,66 @@ describe('relational performance V2 on the complete PostgreSQL baseline', () => 
     }
   });
 
+  it("raises a year's total to the minimum where the Conselho approved the student, when asked", async () => {
+    // Student 3 is in recovery, so a decision of the Conselho is in force for them.
+    await pg.exec(
+      `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,justificativa,registrado_por)
+      VALUES (3,1,'DECISAO SINTETICA','11111111-1111-4111-8111-111111111111')`,
+    );
+    try {
+      const rows = async (extra: object) => (await matrix({ period: 'annual', ...extra })).rows;
+      const asked = await rows({ councilTotal: true });
+      const approved = asked.find((row) => row.student.id === 3)!;
+      expect(approved.formalCouncilDecision?.code).toBe(1);
+      // The total the marks made stays; beside it, the minimum the Conselho raised it to.
+      expect(approved.cells.map((cell) => [cell.valueMilli, cell.councilTotalMilli])).toEqual([
+        [6000, 60000],
+        [6000, 60000],
+      ]);
+      // An approval recorded for who missed the recovery (N/C) is not in force: nothing is raised;
+      // nor is a total already at the minimum, a trimester, or anything not asked for.
+      const others = asked.filter((row) => row.student.id !== 3).flatMap((row) => row.cells);
+      expect(others.every((cell) => cell.councilTotalMilli === undefined)).toBe(true);
+      expect(asked.find((row) => row.student.id === 4)!.formalCouncilDecision).toBeNull();
+      const none = [...(await rows({})), ...(await rows({ period: 1, councilTotal: true }))];
+      expect(
+        none.flatMap((row) => row.cells).every((cell) => cell.councilTotalMilli === undefined),
+      ).toBe(true);
+      const request = matrixRequest({ period: 'annual', councilTotal: true });
+      const response = await service().execute(request);
+      expect(performanceResponseMatchesV2(request, response)).toBe(true);
+      expect(performanceResponseMatchesV2(matrixRequest({ period: 'annual' }), response)).toBe(
+        false,
+      );
+      // A component's breakdown: its total before the recoveries and what the Conselho made of it,
+      // only for the window that asks for them.
+      const detail = {
+        transportVersion: 2,
+        operation: 'cell-detail',
+        year: 2026,
+        classId: 10,
+        period: 'annual',
+        mode: 'regular',
+        studentId: 3,
+        offerId: 10,
+        wholeYear: true,
+      } as const;
+      const whole = await service().execute({ ...detail, yearTotals: true });
+      if (whole.state !== 'ready' || whole.operation !== 'cell-detail') throw new Error('ready');
+      expect(whole.yearTotal).toMatchObject({ valueMilli: 6000, level: 'below' });
+      expect(whole.yearTotal?.councilTotalMilli).toBeUndefined();
+      expect(whole.councilTotalMilli).toBe(60000);
+      expect(performanceResponseMatchesV2({ ...detail, yearTotals: true }, whole)).toBe(true);
+      expect(performanceResponseMatchesV2(detail, whole)).toBe(false);
+      const plain = await service().execute(detail);
+      if (plain.state !== 'ready' || plain.operation !== 'cell-detail') throw new Error('ready');
+      expect(plain.yearTotal).toBeUndefined();
+      expect(plain.councilTotalMilli).toBeUndefined();
+    } finally {
+      await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=3');
+    }
+  });
+
   it('gives a total still waiting for recoveries as it stands, once one has come, when asked', async () => {
     // Every trimester of student 3 went to recovery; only the 1º's has come, in component 10.
     await pg.exec(

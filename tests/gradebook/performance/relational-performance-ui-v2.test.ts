@@ -230,6 +230,8 @@ beforeEach(() => {
         // The component's year, asked by its window: the recoveries' total and, per trimester,
         // whether the class has its grades.
         ...(body.wholeYear === true ? { recoveryTotal: detailRecovery.total } : {}),
+        // The year's total before the recoveries, asked apart (`yearTotals`).
+        ...(body.yearTotals === true ? { yearTotal: cell } : {}),
         terms: ([1, 2, 3] as const).map((term) => ({
           term,
           ...(body.wholeYear === true ? { classGraded: true } : {}),
@@ -531,7 +533,7 @@ describe('real shell, shared year and rendered performance journey', () => {
     // Blank: no chip and no word on screen, the state for screen readers only.
     expect(marks[0]?.querySelector('.sr-only')?.textContent).toBe('Não se aplica');
     expect(marks[0]?.textContent).toBe('\u00a0Não se aplica');
-    expect(table.textContent).not.toContain('REC');
+    expect(table.querySelector('tbody')!.textContent).not.toContain('REC');
     expect(table.querySelector('[aria-label$="total do ano"] [data-pending]')).not.toBeNull();
     await closeDetail();
   });

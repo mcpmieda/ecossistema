@@ -306,9 +306,10 @@
   max-width: var(--records-sheet-width);
 }
 /* A wide screen has room beside the sheet: the reference date goes there, at the top, right after
-   the sheets fanned out behind it, and the sheet takes the whole height. The room: the sheet at that height (70.7 % of it, 45.5rem at
-   most), the card at the right and 11rem at each side of the sheet. */
-@container records (min-width: min(70.7dvh + 41.5rem, 86.5rem)) {
+   the sheets fanned out behind it, and the sheet takes the whole height. The room: the sheet at
+   that height (70.7 % of it and 0.4rem, 45.5rem at most), the card at the right with its gap
+   (18rem) and, at each side of the sheet, the date's 10rem with 0.5rem of air. */
+@container records (min-width: min(70.7dvh + 39.4rem, 84.5rem)) {
   .records-main {
     position: relative;
     --records-room: calc(100dvh - 4.5rem);

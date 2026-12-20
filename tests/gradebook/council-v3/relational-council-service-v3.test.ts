@@ -12,6 +12,7 @@ import {
   readKeptFrequencyV1,
   takeAttendanceTurnV1,
 } from '../../../server/gradebook/application/records/student-records-v1';
+import { studentRecordsResponseMatchesV1 } from '../../../shared/gradebook-contracts/records/student-records-v1';
 import { handleStudentRecordsRequestV1 } from '../../../server/gradebook/http/student-records-routes-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import type { RuntimeEnv } from '../../../server/env';
@@ -1714,6 +1715,39 @@ describe('student records (Ficha)', () => {
       contractVersion: 1,
       state: 'invalid-request',
     });
+  });
+
+  it('gives the sheets the totals the Conselho raised by approving the student, when asked', async () => {
+    // Student 1 waits for the Conselho with a recovery that did not reach the minimum.
+    await pg.exec(
+      `INSERT INTO gradebook.conselho_decisao (aluno_id,decisao,registrado_por) VALUES (1,1,'${ACTOR}')`,
+    );
+    try {
+      const service = createStudentRecordsV1(database);
+      const request = { contractVersion: 1, year: 2026, classId: 10, councilTotals: true } as const;
+      const asked = await service.execute(request);
+      if (asked.state !== 'ready') throw new Error('ready');
+      const approved = asked.students.find((item) => item.id === 1)!;
+      expect(approved.situation).toBe('APROVADO PELO CONSELHO');
+      // The component's own marks stay as they are; the raised total goes beside them.
+      expect(approved.components[0]!.recovery.valueMilli).toBe(30000);
+      expect(approved.councilTotals).toEqual([
+        { offerId: approved.components[0]!.offerId, valueMilli: 60000 },
+      ]);
+      // Nobody else has one, and a reading that does not ask never brings it.
+      expect(
+        asked.students.filter((item) => item.id !== 1).every((item) => !item.councilTotals),
+      ).toBe(true);
+      const plain = await records(10);
+      if (plain.state !== 'ready') throw new Error('ready');
+      expect(plain.students.every((item) => item.councilTotals === undefined)).toBe(true);
+      expect(studentRecordsResponseMatchesV1(request, asked)).toBe(true);
+      expect(
+        studentRecordsResponseMatchesV1({ contractVersion: 1, year: 2026, classId: 10 }, asked),
+      ).toBe(false);
+    } finally {
+      await pg.exec('DELETE FROM gradebook.conselho_decisao WHERE aluno_id=1');
+    }
   });
 
   it('reads a class attendance in one of two turns, waiting for one and never past its wait', async () => {

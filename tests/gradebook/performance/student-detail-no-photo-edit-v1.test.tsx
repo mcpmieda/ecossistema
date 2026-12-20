@@ -114,6 +114,48 @@ it('runs the line round the trimester asked for, and round none in the whole yea
   vi.unstubAllGlobals();
 });
 
+it("shows a component's totals of the year under the class: the marks', after a recovery that closes the year and what the Conselho raised", () => {
+  quietPhotos();
+  const detail = breakdown({});
+  const head = () => document.querySelector('[data-slot="drawer-header"]')?.textContent ?? '';
+  // A window that did not ask for the year has none.
+  const { rerender } = render(panel({ detail, focusPeriod: 'annual' }));
+  expect(head()).not.toContain('Total do ano');
+  const total = detail.terms[0]!.regular;
+  const recovered = { ...total, recoveryApplicable: true };
+  const closed = {
+    ...detail,
+    yearTotal: total,
+    recoveryTotal: recovered,
+    terms: detail.terms.map((term) => ({
+      ...term,
+      classGraded: true,
+      recovery: recovered,
+    })) as unknown as typeof detail.terms,
+  };
+  rerender(panel({ detail: closed, focusPeriod: 'annual' }));
+  expect(head()).toContain('Total do ano');
+  expect(head()).toContain('Total com a recuperação');
+  expect(head()).not.toContain('Total após conselho');
+  // What the Conselho raised, with its gavel, only where it did.
+  rerender(panel({ detail: { ...closed, councilTotalMilli: 60000 }, focusPeriod: 'annual' }));
+  expect(document.querySelector('[data-slot="drawer-header"] [data-council]')?.textContent).toBe(
+    '60,0Total após conselho',
+  );
+  // While the class has a trimester still to start, the recovery does not close the year yet.
+  const open = {
+    ...closed,
+    terms: closed.terms.map((term, index) => ({
+      ...term,
+      classGraded: index < 2,
+    })) as unknown as typeof detail.terms,
+  };
+  rerender(panel({ detail: open, focusPeriod: 'annual' }));
+  expect(head()).toContain('Total do ano');
+  expect(head()).not.toContain('Total com a recuperação');
+  vi.unstubAllGlobals();
+});
+
 it("shows each assessment's mark in its colour, against the minimum in proportion to its own maximum", () => {
   quietPhotos();
   // Out of 6,75 (60% is 4,05), 6,75 and 16,5 (60% is 9,9).
@@ -134,12 +176,13 @@ it("shows each assessment's mark in its colour, against the minimum in proportio
         .getByRole('grid', { name: 'Avaliações do 2º trimestre' })
         .querySelectorAll<HTMLElement>('tbody tr'),
     ].map((line) => line.dataset.situation);
-  expect(lines()).toEqual(['regular', 'withdrawn', 'recovery', 'withdrawn']);
+  // At the minimum or above is blue, as the mark itself (owner, 20/12/2026).
+  expect(lines()).toEqual(['met', 'withdrawn', 'recovery', 'withdrawn']);
   // A special student's marks all read at the minimum (BN-DEC-095).
   const special = { ...detail, student: { ...detail.student, status: 1 as const } };
   rerender(panel({ detail: special, focusPeriod: 2 }));
   expect(marks()).toEqual(['at-or-above:4,05', 'at-or-above:4,049']);
-  expect(lines()).toEqual(['regular', 'regular', 'recovery', 'regular']);
+  expect(lines()).toEqual(['met', 'met', 'recovery', 'met']);
   // With no mark yet the line has no colour.
   const blank = detail.terms.map((term) => ({
     ...term,
