@@ -127,6 +127,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
 | Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
 | Alguém não vota | **Mostrar resultado** antes de todos votarem |
+| Duas telas do Centro em alunos diferentes | **Mostrar resultado** vale só para o aluno que os celulares estão vendo; na outra tela é recusado |
 | Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela, se o resultado ainda não apareceu |
 | Voto errado depois do resultado | **Limpar votação** do aluno e votar de novo |
 | PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 8 h depois de aberta |

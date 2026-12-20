@@ -333,8 +333,16 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
       choice: councilLiveChoiceV1,
     })
     .strict(),
-  /** The result of the student shown, on every screen: the vote closes until it is cleared. */
-  z.object({ operation: z.literal('reveal'), code: councilLiveCodeV1 }).strict(),
+  /** The result of the student shown, on every screen: the vote closes until it is cleared. The
+   * student the screen shows, when it says it: refused once another screen showed another. */
+  z
+    .object({
+      operation: z.literal('reveal'),
+      code: councilLiveCodeV1,
+      classId: id.optional(),
+      studentId: id.optional(),
+    })
+    .strict(),
   /** The Conselho cleared these votes (a student's, or the whole class's): the room forgets them. */
   z
     .object({

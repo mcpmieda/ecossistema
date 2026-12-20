@@ -37,6 +37,17 @@ const inScopeV1 = (scope: string) => (key: string) =>
  * this much later. shortcut: a Conselho slower than this is read as it was; ask it for a mark of the
  * clearing if that is ever seen. */
 const CLEARED_READ_MS_V1 = 4_000;
+/** The clearings this tab made or heard of, in order with the results queued (`stepV1`): a result
+ * queued before one of them is never sent after it, also by a page of the Conselho left and still
+ * trying (its own records do not hear of clearings made after it went). */
+const CLEARINGS_V1: { readonly scope: string; readonly step: number }[] = [];
+let stepV1 = 0;
+const clearedV1 = (scope: string) => {
+  CLEARINGS_V1.push({ scope, step: ++stepV1 });
+  if (CLEARINGS_V1.length > 100) CLEARINGS_V1.shift();
+};
+const clearedSinceV1 = (key: string, queued: number) =>
+  CLEARINGS_V1.some((clearing) => clearing.step > queued && inScopeV1(clearing.scope)(key));
 /** What recording a count came to: recorded, to try again (it failed on its way) or refused (the
  * class's meeting not open, a student no longer there: trying again changes nothing). */
 export type RecordedV1 = 'done' | 'retry' | 'refused';
@@ -47,6 +58,8 @@ type PendingV1 = {
   readonly at: AtV1;
   readonly votes: VotesV1;
   readonly revision: number;
+  /** Its place among the clearings: one after it takes it away (`clearedSinceV1`). */
+  readonly queued: number;
   readonly opened?: boolean;
   /** Times it waited for its class's meeting to open. */
   readonly waits?: number;
@@ -133,8 +146,8 @@ export function useLiveCouncilBridgeV1({
   const written = useRef(new Map<string, string>());
   /** Students whose counts the room no longer records (a reason chosen), until votable again. */
   const held = useRef(new Set<string>());
-  /** The student last sent and whether it was votable, for `held`. */
-  const heldShown = useRef('');
+  /** Whether each student was votable when last sent, for `held`. */
+  const heldShown = useRef(new Map<string, boolean>());
   const pending = useRef(new Map<string, PendingV1>());
   const tries = useRef(new Map<string, number>());
   /** Writes sent and not answered yet. */
@@ -227,6 +240,10 @@ export function useLiveCouncilBridgeV1({
     const due = [...pending.current];
     pending.current.clear();
     for (const [key, entry] of due) {
+      if (clearedSinceV1(key, entry.queued)) {
+        tries.current.delete(key);
+        continue;
+      }
       // Waiting for its class's meeting: opened from here too (the screen's own opening may have
       // failed), and looked at again in a while; once the meeting ends, the class leaves the
       // screen or the page goes, it is sent.
@@ -314,6 +331,7 @@ export function useLiveCouncilBridgeV1({
       at: { year: card.year, classId: card.classId },
       votes: { approve, reject },
       revision: room.revision,
+      queued: ++stepV1,
     });
     flush();
   }, [room, released]);
@@ -387,6 +405,7 @@ export function useLiveCouncilBridgeV1({
     const scope = scopeV1(at, studentId);
     const inScope = inScopeV1(scope);
     settling.current.add(scope);
+    clearedV1(scope);
     forget(inScope, Number.POSITIVE_INFINITY);
     // A meeting this screen does not know of (opened after it, on another) forgets them too, or it
     // would give them back; with no answer about it, nothing is cleared.
@@ -418,7 +437,15 @@ export function useLiveCouncilBridgeV1({
   const settle = (at: ClearedAtV1, studentId?: number) => {
     settling.current.delete(scopeV1(at, studentId));
   };
-  const reveal = () => void latest.current.live.send({ operation: 'reveal' });
+  /** The result of the student on this screen: refused if another screen showed another meanwhile. */
+  const reveal = () => {
+    const { live: current, workspace: on, student: shown } = latest.current;
+    void current.send(
+      on && shown
+        ? { operation: 'reveal', classId: on.classGroup.id, studentId: shown.id }
+        : { operation: 'reveal' },
+    );
+  };
 
   // Votes another screen cleared: what this one keeps of them is of before, and would bring them back
   // (a remembered class shown again). It goes at once, the students count as erased meanwhile, and
@@ -438,6 +465,7 @@ export function useLiveCouncilBridgeV1({
     );
     if (settling.current.has(scope)) return;
     settling.current.add(scope);
+    clearedV1(scope);
     forget(inScopeV1(scope), room.revision);
     setTimeout(() => {
       if (left.current) return;
@@ -533,11 +561,10 @@ export function useLiveCouncilBridgeV1({
     let cancelled = false;
     const at = workspace.context.year;
     const studentKey = `${at}:${workspace.classGroup.id}:${student.id}`;
-    // Votable again (shown anew, or its reason taken away): its counts are recorded again. The same
-    // student sent again only for its pile does not lift a reason still on its way.
-    const shownAs = `${studentKey}:${votable}`;
-    if (votable && heldShown.current !== shownAs) held.current.delete(studentKey);
-    heldShown.current = shownAs;
+    // Votable again (its reason taken away): its counts are recorded again. Shown again while the
+    // reason is on its way (another student and back) it is still held: its votes would replace it.
+    if (votable && heldShown.current.get(studentKey) === false) held.current.delete(studentKey);
+    heldShown.current.set(studentKey, votable);
     const classRecords = recordsOf(at, workspace.classGroup.id);
     const studentDetail = detailOf(at, workspace.classGroup.id, student);
     // The card goes at once with what is ready; the rest follows as it arrives.

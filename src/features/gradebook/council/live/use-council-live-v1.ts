@@ -83,7 +83,10 @@ export function useCouncilLiveV1() {
     if (!code) return;
     const line = followRoomV1(code, {
       room: (next) => {
-        if (next.code === codeRef.current) show(next);
+        if (next.code !== codeRef.current) return;
+        show(next);
+        // The room heard again: its silence is over.
+        setFailure((current) => (current === 'unavailable' ? null : current));
       },
       ended: forget,
       connected: setConnected,

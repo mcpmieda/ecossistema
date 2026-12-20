@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CouncilRoomHostV1,
   type AttachmentV1,
@@ -102,6 +102,24 @@ const vote = (id: number, choice: 'approve' | 'reject', tiebreak?: true) => ({
 });
 
 describe('Conselho ao vivo: a phone votes over its socket', () => {
+  it('counts as present only a phone whose socket is still open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const room = await roomHost();
+    const ana = await room.phone('Ana Lima');
+    const bia = await room.phone('Bia Rocha');
+    // Past the time a request alone keeps a phone present: only the sockets say it.
+    vi.setSystemTime(Date.now() + 30_000);
+    (bia.socket as { readyState?: number }).readyState = 2;
+    const { participants } = (await room.state()) as unknown as {
+      participants: { id: string; online: boolean }[];
+    };
+    expect(participants.map((person) => [person.id === ana.id, person.online])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    vi.useRealTimers();
+  });
+
   it('takes the vote and answers on the same socket, by its id, with the seat', async () => {
     const room = await roomHost();
     const ana = await room.phone('Ana Lima');

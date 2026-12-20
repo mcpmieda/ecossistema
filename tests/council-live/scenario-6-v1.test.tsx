@@ -141,6 +141,8 @@ let lines: PhoneSocketV1[];
 let line: { mute: boolean; votes: unknown[]; muted: number };
 /** The phone's network: off, nothing it sends or asks reaches the room. */
 let offline: boolean;
+/** The room's views stop reaching the phone's line (they are on their way). */
+let deaf: boolean;
 class PhoneSocketV1 {
   static readonly OPEN = 1;
   readyState = 0;
@@ -158,6 +160,7 @@ class PhoneSocketV1 {
         attachment = value;
       },
       send: (data) => {
+        if (deaf && (JSON.parse(data) as { type: string }).type === 'seat') return;
         if ((JSON.parse(data) as { type: string }).type === 'voted' && line.mute) {
           line.muted++;
           return;
@@ -212,6 +215,7 @@ beforeEach(async () => {
   jar = '';
   line = { mute: false, votes: [], muted: 0 };
   offline = false;
+  deaf = false;
   env = { ...testEnv, COUNCIL_ROOM: roomsWithSocketsV1() } as RuntimeEnv;
   admin = await adminSessionCookieV1({
     oid: '00000000-0000-4000-8000-000000000001',
@@ -553,4 +557,58 @@ it('says nothing of a vote the room took from the line, whatever its answer', as
   await new Promise((resolve) => setTimeout(resolve, 1_500));
   expect(screen.queryByText(/não chegou a tempo/u)).toBeNull();
   line.mute = false;
+}, 30_000);
+
+it('never sends the next student’s choice for the one before, nor hides a change that came too late', async () => {
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await screen.findByText('Aguardando o início da reunião');
+  await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
+  await command({ operation: 'start' });
+  const show = (studentId: number, name: string) =>
+    command({
+      operation: 'show',
+      card: cardOf(10, '6A', studentId, name),
+      votable: true,
+      counted: NONE,
+    });
+  await show(1, 'ALUNO SINTETICO UM');
+  await screen.findByText('ALUNO SINTETICO UM');
+
+  // A vote without network on student 1 waits to be sent again; meanwhile the phone moves on to
+  // student 2 and votes there, and the Conselho goes back to student 1 before the phone hears it.
+  offline = true;
+  lines.at(-1)!.drop();
+  await screen.findByText('Reconectando');
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await show(2, 'ALUNA SINTETICA DOIS');
+  offline = false;
+  window.dispatchEvent(new Event('online'));
+  await screen.findByText('ALUNA SINTETICA DOIS');
+  await waitFor(() => expect(lines.at(-1)?.readyState).toBe(1));
+  await user.click(screen.getByRole('button', { name: 'Reprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.voted).toBe(1));
+  deaf = true;
+  await show(1, 'ALUNO SINTETICO UM');
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect((await roomNow()).tally).toMatchObject({ approve: 0, reject: 0, voted: 0 });
+
+  // The phone votes on student 3, changes its mind as the result is shown: the change is refused,
+  // and the phone says so.
+  deaf = false;
+  await show(3, 'ALUNO SINTETICO TRES');
+  await screen.findByText('ALUNO SINTETICO TRES');
+  await user.click(screen.getByRole('button', { name: 'Aprovar' }));
+  await waitFor(async () => expect((await roomNow()).tally.approve).toBe(1));
+  deaf = true;
+  await command({ operation: 'reveal' });
+  await user.click(screen.getByRole('button', { name: /^Reprovar/u }));
+  expect(
+    await screen.findByText('Seu voto em Aluno não chegou a tempo', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  expect((await roomNow()).tally).toMatchObject({ approve: 1, reject: 0, revealed: true });
+  deaf = false;
 }, 30_000);

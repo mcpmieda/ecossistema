@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { sendableCloseCodeV1 } from '../../student-portal/live/live-close-v1';
 import { CouncilRoomHostV1, type AttachmentV1 } from './room-host-v1';
 import type { RoomV1 } from './room-state-v1';
 
@@ -29,6 +30,7 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
       },
       wakeAt: (time) => ctx.storage.setAlarm(time),
       sockets: () => ctx.getWebSockets(),
+      pingedAt: (socket) => ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null,
       accept: (attachment: AttachmentV1) => {
         const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
         ctx.acceptWebSocket(server);
@@ -46,7 +48,14 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
     return this.host.message(socket, message);
   }
 
-  override webSocketClose(): Promise<void> {
+  override webSocketClose(socket: WebSocket, code: number, reason: string): Promise<void> {
+    // The phone's close answered, so its socket leaves the room's list now (who is present).
+    try {
+      if (sendableCloseCodeV1(code)) socket.close(code, reason);
+      else socket.close(1000);
+    } catch {
+      // Closed already.
+    }
     return this.host.closed();
   }
 

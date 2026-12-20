@@ -22,6 +22,9 @@ import {
 } from '../../../shared/ui/session-view-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 
+/** How long a write to the Conselho may take before it is given up and tried again. */
+const WRITE_MS_V3 = 20_000;
+
 /** The class in session, kept for the tab across a reload. */
 const VIEW_KEY_V3 = 'gradebook-council-view';
 /** Coming back to the tab reads the classes again, when the data changed, but not more often than
@@ -526,12 +529,12 @@ export function useRelationalCouncilV3() {
     if (chosen()) setFailure(null);
     OWN_ASKED_V3.set(workspaceKeyV3(target, targetClass), ++askedV3);
     try {
-      const response = await requestRelationalCouncilV3({
-        contractVersion: 3,
-        year: target,
-        classId: targetClass,
-        ...write.command,
-      });
+      // A write that hangs (a Wi-Fi without internet) gives up and is tried again, so the ones after
+      // it do not wait behind it.
+      const response = await requestRelationalCouncilV3(
+        { contractVersion: 3, year: target, classId: targetClass, ...write.command },
+        AbortSignal.timeout(WRITE_MS_V3),
+      );
       if (response.state === 'not-authorized') {
         loseAccess();
         return 'refused';

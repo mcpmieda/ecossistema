@@ -8,6 +8,8 @@ class FakeSocketV1 {
   static made: FakeSocketV1[] = [];
   static answers = true;
   static slow = false;
+  /** Whether a new socket opens. */
+  static opens = true;
   readyState = 0;
   sent: string[] = [];
   closed = false;
@@ -16,6 +18,7 @@ class FakeSocketV1 {
   onclose: ((event: { reason: string }) => void) | null = null;
   constructor() {
     FakeSocketV1.made.push(this);
+    if (!FakeSocketV1.opens) return;
     setTimeout(() => {
       this.readyState = 1;
       this.onopen?.();
@@ -37,6 +40,7 @@ beforeEach(() => {
   FakeSocketV1.made = [];
   FakeSocketV1.answers = true;
   FakeSocketV1.slow = false;
+  FakeSocketV1.opens = true;
   vi.stubGlobal('WebSocket', FakeSocketV1);
 });
 afterEach(() => {
@@ -81,6 +85,28 @@ it('keeps a line the room answers, and takes one it no longer answers for down w
   FakeSocketV1.answers = true;
   await vi.advanceTimersByTimeAsync(1_100);
   expect(FakeSocketV1.made).toHaveLength(2);
+  expect(connected.at(-1)).toBe(true);
+  line.close();
+});
+
+it('takes no late answer of a request for the line once the socket opened again', async () => {
+  FakeSocketV1.opens = false;
+  const connected: boolean[] = [];
+  let answer: (value: boolean) => void = () => undefined;
+  const line = connectLiveV1('/socket', {
+    message: () => undefined,
+    connected: (value) => connected.push(value),
+    // A request that hangs on a Wi-Fi without internet.
+    poll: () => new Promise<boolean>((resolve) => (answer = resolve)),
+  });
+  await vi.advanceTimersByTimeAsync(10_000);
+  // The internet back: the socket opens; the request that hung fails afterwards.
+  FakeSocketV1.opens = true;
+  line.reopen();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(connected.at(-1)).toBe(true);
+  answer(false);
+  await vi.advanceTimersByTimeAsync(100);
   expect(connected.at(-1)).toBe(true);
   line.close();
 });

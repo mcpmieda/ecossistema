@@ -586,3 +586,21 @@ describe('the student on screen', () => {
     expect(show(send)).toHaveLength(sent);
   });
 });
+
+it('never brings back a result cleared after the page that was trying to record it was left', async () => {
+  onVote.mockResolvedValue('retry');
+  const before = mount({ live: liveOf(shown(2, 2, 1)), workspace: workspaceOf('open') });
+  await wait(0);
+  expect(onVote).toHaveBeenCalledTimes(1);
+  // The Conselho's page left while the write fails; back on it, the student is cleared.
+  before.unmount();
+  const after = mount({ live: liveOf(roomOf(3)), workspace: workspaceOf('open') });
+  await act(async () => {
+    await after.result.current.clear({ year: 2025, classId: 3 }, 7);
+  });
+  onVote.mockResolvedValue('done');
+  const tried = onVote.mock.calls.length;
+  await wait(120_000);
+  expect(onVote).toHaveBeenCalledTimes(tried);
+  after.unmount();
+});

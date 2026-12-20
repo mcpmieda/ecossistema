@@ -2568,3 +2568,34 @@ voto tocado ali era recusado em silêncio. O celular mandava 'ping' a cada 25 s,
   avisar errado.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-117 - Conselho ao vivo: correções da rodada de auditorias de 20/12/2026
+
+**Data:** 20/12/2026. **Origem:** pedido do responsável depois da BN-DEC-116 ("faz uma nova rodada
+de auditorias pra saber se não tem mais erro"). Quatro auditorias independentes (celular, sala,
+Centro e segurança); cada achado conferido no código e corrigido só com teste que falha antes.
+
+**Corrigido.**
+- Celular: um voto sem rede, à espera de nova tentativa, podia sair com a escolha do aluno seguinte
+  para o aluno anterior, se a coordenação voltasse a ele; agora a tentativa para quando o aluno muda.
+- Celular: a troca de voto recusada porque o resultado saiu antes avisa "não chegou a tempo" (a sala
+  ficou com o voto de antes).
+- Linha ao vivo: a resposta atrasada de uma pergunta feita sem internet não deixa mais
+  "Reconectando" preso depois de a ligação voltar; a linha substituída por outra aba continua
+  perguntando por requisição; uma rede que aceita e derruba a ligação não reconecta mais a cada
+  segundo.
+- Sala: "Mostrar resultado" diz de qual aluno é (turma e aluno, opcionais para telas antigas) e é
+  recusado se outra tela já mostrou outro; o mesmo voto repetido não grava nem envia nada de novo;
+  quem fechou a ligação, ou parou de perguntar há 40 s, não conta como presente; nomes com
+  caracteres invisíveis ou que invertem o texto são recusados.
+- Centro: um resultado apagado (Limpar votação, Zerar) não volta ao Conselho por uma tentativa de
+  gravação de uma página deixada; "Reprovar por falta" não é trocado pelos votos ao sair do aluno e
+  voltar antes de a gravação terminar; a gravação no Conselho desiste em 20 s e tenta de novo, sem
+  travar as seguintes; "A sala não respondeu" some quando a sala volta a falar.
+
+**Contratos alterados (BN-DEC-051):** o comando `reveal` aceita `classId` e `studentId`
+opcionais (a tela antiga continua aceita). Sem migration.
+
+**Fica para decisão do responsável:** a mesma pessoa em dois lugares conta dois votos; a tomada do
+lugar do diretor por quem digita o mesmo nome; entrada sem aprovação da coordenação; resposta de
+entrada perdida que deixa um lugar a mais; duas telas do Centro gravando ao mesmo tempo.
