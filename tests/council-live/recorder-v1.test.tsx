@@ -516,6 +516,42 @@ describe('the student on screen', () => {
     expect(show(send)).toHaveLength(sent + 1);
   });
 
+  it('shows its student again when the person goes to the next one and straight back', async () => {
+    const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
+    const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };
+    const next = { ...student, id: 7 };
+    const hook = renderHook(
+      ({ live, shown }: { live: CouncilLiveV1; shown: typeof student }) =>
+        useLiveCouncilBridgeV1({
+          live,
+          schoolYear: null,
+          classIds: [],
+          student: shown,
+          queue: [student, next],
+          situation: 'Aprovado pelo Conselho',
+          votable: true,
+          onVote,
+          onOpen,
+          onCleared,
+          ...props,
+        }),
+      { initialProps: { live: liveOf(onCard(roomOf(1), 9), send), shown: student } },
+    );
+    await wait(10);
+    // The next student: its request is still on its way when the room tells of it, and the person
+    // is back on the first one already.
+    let answer: (room: CouncilLiveRoomV1) => void = () => undefined;
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    hook.rerender({ live: liveOf(onCard(roomOf(2), 9), send), shown: next });
+    await wait(10);
+    hook.rerender({ live: liveOf(onCard(roomOf(3), 7), send), shown: student });
+    await wait(10);
+    answer(onCard(roomOf(3), 7));
+    await wait(10);
+    const last = show(send).at(-1) as { card?: { studentId: number } } | undefined;
+    expect(last?.card?.studentId).toBe(9);
+  });
+
   it('does not take the phones back for a change of its student while another screen shows its own', async () => {
     const send = vi.fn<SendV1>(async () => onCard(roomOf(2), 9));
     const props = { workspace: workspaceOf('open'), votes: { approve: 0, reject: 0 } };

@@ -16,6 +16,7 @@ import {
   directorV1,
   endV1,
   dropUnknownVoteV1,
+  inUseV1,
   joinRoomV1,
   unknownVoteV1,
   removeSeatV1,
@@ -305,7 +306,6 @@ export class CouncilRoomHostV1 {
     if (kept) return json({ state: 'ready', room: this.roomView(kept) });
     if (await this.ctx.spent()) return failed('ended');
     const room = await this.save(createRoomV1(code, owner, Date.now(), year));
-    await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
 
@@ -317,16 +317,21 @@ export class CouncilRoomHostV1 {
     if (command.operation === 'state') return json({ state: 'ready', room: this.roomView(room) });
     if (room.phase === 'ended') return failed('ended');
     const ready = (next: RoomV1) => json({ state: 'ready', room: this.roomView(next) });
+    /** The meeting started, or a student shown: the room is in use (see `inUseV1`). */
+    const inUse = (change: RoomV1 | RoomFailureV1) =>
+      typeof change === 'string' ? change : inUseV1(change, Date.now());
     switch (command.operation) {
       case 'start':
-        return this.apply(startV1(room), ready);
+        return this.apply(inUse(startV1(room)), ready);
       case 'show':
         return this.apply(
-          showV1(
-            room,
-            councilLiveCardSchemaV1.parse(command.card),
-            command.votable,
-            command.counted,
+          inUse(
+            showV1(
+              room,
+              councilLiveCardSchemaV1.parse(command.card),
+              command.votable,
+              command.counted,
+            ),
           ),
           ready,
         );
@@ -510,12 +515,15 @@ export class CouncilRoomHostV1 {
   }
 
   /** Each change kept is a new revision: a screen drops a view older than the one it shows (an
-   * answer overtaken by a later broadcast). */
+   * answer overtaken by a later broadcast). A room that lives longer (a new one, or one in use) is
+   * woken at its new end. */
   private async save(change: RoomV1): Promise<RoomV1> {
+    const livesOn = change.phase !== 'ended' && change.endsAt !== this.room?.endsAt;
     const room = { ...change, revision: change.revision + 1 };
     this.room = room;
     await this.ctx.store(room);
     this.broadcast(room);
+    if (livesOn) await this.ctx.wakeAt(room.endsAt);
     return room;
   }
 

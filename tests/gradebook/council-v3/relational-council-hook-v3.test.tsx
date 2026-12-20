@@ -335,6 +335,26 @@ describe('relational Council V3 hook: coming back to the tab', () => {
     expect(hook.result.current.classes.map((item) => item.id)).toEqual([10, 11]);
   });
 
+  it('keeps the class on screen when reading it again on request fails', async () => {
+    answering({ classes: () => catalog(10), workspace: () => read(10) });
+    const hook = await enter();
+    await choose(hook, 10);
+    // The PC's network is down: "Tentar novamente" says so and the class stays where it was.
+    answering({ classes: () => catalog(10), workspace: () => UNAVAILABLE });
+    await act(async () => {
+      await hook.result.current.retry();
+    });
+    expect(hook.result.current.failure).toBe('unavailable');
+    expect(hook.result.current.workspace).toEqual(workspaceOf(10));
+    // Back, the same request reads it and the alert goes.
+    answering({ classes: () => catalog(10), workspace: () => read(10) });
+    await act(async () => {
+      await hook.result.current.retry();
+    });
+    expect(hook.result.current.failure).toBeNull();
+    expect(hook.result.current.workspace).toEqual(workspaceOf(10));
+  });
+
   it('closes a class that left the list, and a late answer of its reading shows nothing', async () => {
     answering({ classes: () => catalog(10, 11), workspace: () => read(10) });
     const hook = await enter();

@@ -550,7 +550,8 @@ function acceptsV3(
 
 /**
  * Why a write cannot go now because of the live room (BN-DEC-118); null when it can. A result of
- * the room: never over a reason chosen since, and only while the room still holds it. Asked holding
+ * the room: never over a reason in force (one recorded before a grade changed the student's case
+ * no longer counts, and the result replaces it), and only while the room still holds it. Asked holding
  * the year's turn, which a clearing takes too after telling the room: a result cleared meanwhile is
  * refused, whatever screen sent it and however late. A reason taken away clears the student: the
  * room forgets it first.
@@ -622,11 +623,7 @@ async function recordStudentV3(
     'SELECT decisao FROM gradebook.conselho_decisao WHERE aluno_id=$1',
     [request.studentId],
   );
-  const refused = await liveRefusalV3(
-    request,
-    before === null ? null : integer(before.decisao),
-    live,
-  );
+  const refused = await liveRefusalV3(request, student.decision?.code ?? null, live);
   if (refused) return fail(refused);
   const code = requestedCodeV3(request);
   if (request.operation === 'vote' && request.approve + request.reject > 0)

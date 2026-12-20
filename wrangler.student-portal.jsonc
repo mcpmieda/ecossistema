@@ -76,7 +76,7 @@
         { "name": "PORTAL_ADMIN_LIVE", "namespace_id": "3101258", "simple": { "limit": 60, "period": 60 } },
         { "name": "PORTAL_ADMIN_REVOKE", "namespace_id": "3101259", "simple": { "limit": 120, "period": 60 } },
         { "name": "PORTAL_UNKNOWN_PEER", "namespace_id": "3101260", "simple": { "limit": 20000, "period": 60 } },
-        { "name": "COUNCIL_JOIN", "namespace_id": "3101261", "simple": { "limit": 60, "period": 60 } }
+        { "name": "COUNCIL_JOIN", "namespace_id": "3101261", "simple": { "limit": 300, "period": 60 } }
       ],
       "send_email": [
         {

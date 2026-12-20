@@ -91,6 +91,15 @@ const atMostV1 = (value: number) => Math.min(99, Math.max(0, value));
 export type RoomFailureV1 = 'invalid-request' | 'not-found' | 'full' | 'director-taken' | 'ended';
 type ChangeV1 = RoomV1 | RoomFailureV1;
 
+const LIFE_MS_V1 = COUNCIL_LIVE_LIMITS_V1.hours * 3_600_000;
+/** A room in use lives on: its hours count again from the meeting's start and from each student
+ * shown, so one opened the evening before never ends by itself in the middle of the meeting. An
+ * hour apart at least: its waking is not set again with every student. */
+export function inUseV1(room: RoomV1, now: number): RoomV1 {
+  const endsAt = now + LIFE_MS_V1;
+  return endsAt - room.endsAt < 3_600_000 ? room : { ...room, endsAt };
+}
+
 export function createRoomV1(
   code: string,
   owner: string,
@@ -100,7 +109,7 @@ export function createRoomV1(
   return {
     code,
     owner,
-    endsAt: now + COUNCIL_LIVE_LIMITS_V1.hours * 3_600_000,
+    endsAt: now + LIFE_MS_V1,
     year,
     phase: 'lobby',
     seats: [],

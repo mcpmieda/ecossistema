@@ -19,7 +19,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
-   letras), escolhe o perfil (professor, diretor, vice-diretor, coordenador ou "Vou acompanhar") e
+   letras), escolhe o perfil ("Sou professor", que vota; "Sou diretor", que só desempata; "Sou visita", que
+   só assiste; vice-diretor e coordenador que votam entram como professor) e
    toca **Entrar**. Cada pessoa ganha um bonequinho, o mesmo na sala de espera, no topo do próprio
    celular e na lista de quem votou no PC. Entra na sala andando até a cadeira e, enquanto espera, pode
    tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). Só um diretor por vez: o
@@ -69,9 +70,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   `/api/gradebook/council-live` (login, Desempenho, origem oficial); qualquer coordenadora com
   esse acesso comanda a sala da escola. O celular vota pelo próprio WebSocket (resposta pelo mesmo canal) e, sem ele, por
   `/api/council-live/vote`; usa `/api/council-live/{join,seat,vote,chair,leave,socket}` com o cookie
-  `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 8 h), um socket por lugar. Entradas
-  limitadas a 60 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
-  dos professores atrás do mesmo IP da escola e impede adivinhar o código.
+  `__Host-council_seat` (HttpOnly, Secure, SameSite=Strict, 16 h), um socket por lugar. Entradas
+  limitadas a 300 por minuto por endereço (`COUNCIL_JOIN` no Worker do Portal): sobra para a sala
+  dos professores atrás do mesmo IP da escola lendo o QR ao mesmo tempo e impede adivinhar o código.
 - **Voto:** fica só na sala, que é a dona da contagem do aluno em tela: celulares, contados à mão
   (os + e − chegam como mudança, em fila) e desempate. Ao deixar um aluno, a sala guarda como ele
   ficou e, ao voltar, restaura tudo: a sala é a dona da contagem, e o que o Conselho deixou de
@@ -112,8 +113,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
   lugar sai antes do React.
-- **Limites:** 60 pessoas, nomes de 13 caracteres, 8 h de vida (depois disso a sala se encerra
-  sozinha); a sala some 1 h depois de encerrada.
+- **Limites:** 60 pessoas, nomes de 13 caracteres, 16 h de vida, contadas de novo ao
+  iniciar a reunião e a cada aluno mostrado (16 h sem uso, a sala se encerra sozinha); a sala some
+  1 h depois de encerrada.
 
 ## Situações
 
@@ -133,7 +135,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Resposta de entrada perdida | Tocar em **Entrar** de novo devolve o mesmo lugar |
 | Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela, se o resultado ainda não apareceu |
 | Voto errado depois do resultado | **Limpar votação** do aluno e votar de novo |
-| PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 8 h depois de aberta |
+| PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 16 h depois do último aluno mostrado |
 | Zerar turma ou a escola durante a votação | A votação continua; a turma na tela abre de novo e os celulares voltam a votar |
 | Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo. O diretor também: a coordenadora tira o lugar antigo e ele entra de novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |

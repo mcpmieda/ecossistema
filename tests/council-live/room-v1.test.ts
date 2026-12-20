@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
 import { CouncilRoomHostV1 } from '../../server/gradebook/council-live/room-host-v1';
@@ -13,6 +13,7 @@ import {
   handleCouncilLiveRequestV1,
 } from '../../server/gradebook/http/council-live-routes-v1';
 import {
+  COUNCIL_LIVE_LIMITS_V1,
   type CouncilLiveCardV1,
   type CouncilLiveRoomV1,
   type CouncilLiveSeatV1,
@@ -735,6 +736,77 @@ describe('Conselho ao vivo', () => {
     // The phone made to follow leaves: the other one takes the choice of not voting with it.
     await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
     expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voted: 1, voters: 1 });
+  });
+
+  it('keeps a room, and each seat in it, for a whole day of meeting', async () => {
+    const lifetime = createRoomV1('ABC234', 'school', 0).endsAt;
+    // Opened early in the morning, with its breaks, a Conselho of the whole school passes 8 h.
+    expect(lifetime).toBeGreaterThanOrEqual(12 * 3_600_000);
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    const age = /Max-Age=(\d+)/u.exec(ana.joined.headers.get('Set-Cookie') ?? '')?.[1];
+    expect(Number(age) * 1000).toBe(lifetime);
+  });
+
+  it('keeps a room in use alive: its hours count again from the students shown', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let kept: RoomV1 | null = null;
+      const wakes: number[] = [];
+      const host = new CouncilRoomHostV1({
+        load: async () => kept,
+        store: async (room) => {
+          kept = room;
+        },
+        clear: async () => undefined,
+        spent: async () => false,
+        loadPointer: async () => null,
+        storePointer: async () => undefined,
+        loadNext: async () => null,
+        storeNext: async () => undefined,
+        wakeAt: async (time) => {
+          wakes.push(time);
+        },
+        sockets: () => [],
+        accept: () => null,
+      });
+      const ask = (path: string, body: Record<string, unknown>) =>
+        host.fetch(
+          new Request(`https://room${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-council-owner': 'school' },
+            body: JSON.stringify(body),
+          }),
+        );
+      const life = COUNCIL_LIVE_LIMITS_V1.hours * 3_600_000;
+      const show = (studentId: number) =>
+        ask('/command', {
+          operation: 'show',
+          code: 'ABC234',
+          card: card(studentId),
+          votable: true,
+          counted: NONE,
+        });
+      await ask('/create', { code: 'ABC234', owner: 'school', year: 2026 });
+      expect(wakes).toEqual([Date.now() + life]);
+      // Opened the evening before and left there: the meeting starts in it the next morning.
+      vi.setSystemTime(Date.now() + 10 * 3_600_000);
+      await ask('/command', { operation: 'start', code: 'ABC234' });
+      expect(wakes.at(-1)).toBe(Date.now() + life);
+      // Its waking is not set again with each student, only an hour later.
+      const set = wakes.length;
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      expect((await show(1)).status).toBe(200);
+      expect(wakes).toHaveLength(set);
+      vi.setSystemTime(Date.now() + 3_600_000);
+      await show(2);
+      expect(wakes.at(-1)).toBe(Date.now() + life);
+      // Ended, it is erased an hour later and lives no longer.
+      await ask('/command', { operation: 'end', code: 'ABC234' });
+      expect(wakes.at(-1)).toBe(Date.now() + 3_600_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a Centro's vote added to a student brought back with the Conselho's counts", async () => {
