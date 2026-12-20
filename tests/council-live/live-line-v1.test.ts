@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { connectLiveV1 } from '../../src/council-live/live-line-v1';
+
+/** A socket that opens at once; `answers` says whether the room still answers its 'ping'. */
+class FakeSocketV1 {
+  static readonly OPEN = 1;
+  static made: FakeSocketV1[] = [];
+  static answers = true;
+  readyState = 0;
+  sent: string[] = [];
+  closed = false;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { reason: string }) => void) | null = null;
+  constructor() {
+    FakeSocketV1.made.push(this);
+    setTimeout(() => {
+      this.readyState = 1;
+      this.onopen?.();
+    });
+  }
+  send(text: string) {
+    this.sent.push(text);
+    if (text === 'ping' && FakeSocketV1.answers)
+      setTimeout(() => this.onmessage?.({ data: 'pong' }), 100);
+  }
+  close() {
+    this.closed = true;
+    this.readyState = 3;
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakeSocketV1.made = [];
+  FakeSocketV1.answers = true;
+  vi.stubGlobal('WebSocket', FakeSocketV1);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('keeps a line the room answers, and takes one it no longer answers for down within 15 s', async () => {
+  const connected: boolean[] = [];
+  const line = connectLiveV1('/socket', {
+    message: () => undefined,
+    connected: (value) => connected.push(value),
+    poll: async () => false,
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(FakeSocketV1.made).toHaveLength(1);
+  expect(FakeSocketV1.made[0]!.sent.filter((text) => text === 'ping')).toHaveLength(6);
+  expect(connected).toEqual([true]);
+
+  // A Wi-Fi without internet: the socket stays open, nothing comes back.
+  FakeSocketV1.answers = false;
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(connected).toEqual([true, false]);
+  expect(FakeSocketV1.made[0]!.closed).toBe(true);
+  // The internet back: the line opens again on its own.
+  FakeSocketV1.answers = true;
+  await vi.advanceTimersByTimeAsync(1_100);
+  expect(FakeSocketV1.made).toHaveLength(2);
+  expect(connected.at(-1)).toBe(true);
+  line.close();
+});

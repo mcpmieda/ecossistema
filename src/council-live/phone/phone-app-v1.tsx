@@ -36,7 +36,7 @@ import {
   ChoicesV1,
   EndedV1,
   IdleV1,
-  OfflineV1,
+  NoticeV1,
   outcomeOf,
   PhotoV1,
   ProgressV1,
@@ -155,6 +155,8 @@ function slideV1(apply: () => void, back: boolean) {
 }
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 1200;
+/** How long the notice of a vote that came too late stays. */
+const MISSED_MS_V1 = 6_000;
 
 /** What the room says reaches the screen only while in the room: an answer still on its way after
  * leaving (or after the end) never brings the room back. A seat older than the one on screen
@@ -294,6 +296,15 @@ function StageV1({
 export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResultV1> }) {
   const [view, setView] = useState<ViewV1>({ kind: 'loading' });
   const [connected, setConnected] = useState(true);
+  /** The first name of the student this phone's vote reached too late, for a while. */
+  const [missed, setMissed] = useState<string | null>(null);
+  const missedFor = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const miss = useCallback((student: string) => {
+    clearTimeout(missedFor.current);
+    setMissed(student);
+    missedFor.current = setTimeout(() => setMissed(null), MISSED_MS_V1);
+  }, []);
+  useEffect(() => () => clearTimeout(missedFor.current), []);
   const seatRef = useRef<CouncilLiveSeatV1 | null>(null);
   const seatNow = view.kind === 'seat' ? view.seat : null;
   seatRef.current = seatNow;
@@ -473,7 +484,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const card = view.seat.card;
   return (
     <>
-      <OfflineV1 offline={!connected} />
+      <NoticeV1 offline={!connected} missed={missed} />
       {view.seat.phase === 'running' && card ? (
         <SeatV1
           seat={view.seat}
@@ -488,6 +499,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
             queue={queue.current}
             apply={apply}
             askSeat={askSeat}
+            onMissed={miss}
           />
         </SeatV1>
       ) : (
@@ -760,11 +772,14 @@ function BallotV1({
   queue,
   apply,
   askSeat,
+  onMissed,
 }: {
   readonly seat: CouncilLiveSeatV1;
   readonly queue: VoteQueueV1;
   readonly apply: (result: PhoneResultV1) => void;
   readonly askSeat: () => Promise<PhoneResultV1>;
+  /** This phone's vote did not count: the result came first, or another student. */
+  readonly onMissed: (student: string) => void;
 }) {
   const studentId = seat.card?.studentId ?? 0;
   const classId = seat.card?.classId ?? 0;
@@ -799,12 +814,16 @@ function BallotV1({
     setPending(choice);
     if (queue.sending) return;
     queue.sending = true;
+    const name = firstNameOfV1(seat.card?.name ?? '');
     const result = await sendVoteV1(queue, student, classId, studentId);
+    if (result === 'missed') return onMissed(name);
     if (!result) return;
     queue.sending = false;
     queue.show?.(null);
-    // Refused (another student meanwhile): the seat as the server has it.
-    apply(result.state === 'invalid-request' ? await askSeat() : result);
+    if (result.state !== 'invalid-request') return apply(result);
+    // Refused (the result shown, or another student meanwhile): the seat as the server has it.
+    onMissed(name);
+    apply(await askSeat());
   };
 
   if (seat.ballot === 'idle')
@@ -857,20 +876,30 @@ function noteOfV1(seat: CouncilLiveSeatV1, pending: CouncilLiveChoiceV1 | null) 
   return seat.voters > 0 && seat.voted >= seat.voters - 1 ? 'falta o seu voto' : null;
 }
 
-/** Sends the choice the queue holds until the room answers with the last one; null when the
- * student changed meanwhile (the new screen has it). */
+/** Sends the choice the queue holds until the room answers with the last one. Once the student
+ * changed (the new screen has its own queue): null when the room had taken the vote, `missed` when
+ * it never got there. */
 async function sendVoteV1(
   queue: VoteQueueV1,
   student: string,
   classId: number,
   studentId: number,
-): Promise<PhoneResultV1 | null> {
+): Promise<PhoneResultV1 | 'missed' | null> {
+  let last: PhoneResultV1 | null = null;
   for (let sent = queue.wanted; sent; sent = queue.wanted) {
-    const result = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
-    if (queue.student !== student) return null;
-    const lost = result.state === 'offline' || result.state === 'unavailable';
+    last = await voteV1(classId, studentId, sent.choice, sent.tiebreak);
+    if (queue.student !== student) break;
+    const lost = last.state === 'offline' || last.state === 'unavailable';
     if (lost) await new Promise((resolve) => setTimeout(resolve, 1_000));
-    else if (queue.wanted === sent) return result;
+    else if (queue.wanted === sent) return last;
   }
-  return null;
+  // shortcut: a vote the room took whose answer was lost on the way counts as missed; the room can
+  // no longer be asked about a student it left. Ask it by student if that ever matters.
+  return last?.state === 'ready' ? null : 'missed';
+}
+
+/** How the notice calls a student: the first name ("ANA LUIZA" → "Ana"). */
+function firstNameOfV1(name: string) {
+  const first = (name.trim().split(/\s+/u)[0] ?? '').toLocaleLowerCase('pt-BR');
+  return first.charAt(0).toLocaleUpperCase('pt-BR') + first.slice(1);
 }
