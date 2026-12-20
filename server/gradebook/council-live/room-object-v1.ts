@@ -29,6 +29,8 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
         else await ctx.storage.put('next', code);
       },
       wakeAt: (time) => ctx.storage.setAlarm(time),
+      loadRecent: async () => (await ctx.storage.get<string[]>('recent')) ?? [],
+      storeRecent: (codes) => ctx.storage.put('recent', [...codes]),
       sockets: () => ctx.getWebSockets(),
       pingedAt: (socket) => ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null,
       accept: (attachment: AttachmentV1) => {

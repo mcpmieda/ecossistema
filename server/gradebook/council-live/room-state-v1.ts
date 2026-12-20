@@ -76,8 +76,6 @@ export type RoomV1 = {
   /** Once ended: the results it showed (class:student → "approve:reject"), numbers only, for the
    * Conselho's writes still on their way until the room is erased (BN-DEC-118). */
   readonly results?: Readonly<Record<string, string>>;
-  /** The school's room before it, still told of what the Conselho clears (BN-DEC-118). */
-  readonly previous?: string;
   readonly revision: number;
 };
 type ClearedV1 = {
@@ -98,12 +96,10 @@ export function createRoomV1(
   owner: string,
   now: number,
   year: number | null = null,
-  previous?: string,
 ): RoomV1 {
   return {
     code,
     owner,
-    ...(previous ? { previous } : {}),
     endsAt: now + COUNCIL_LIVE_LIMITS_V1.hours * 3_600_000,
     year,
     phase: 'lobby',
@@ -529,7 +525,9 @@ export function voteV1(
   const counts = countsV1(room);
   if (!breaksTieV1(seat) || !counts.even || !counts.revealed || room.votes.tiebreak)
     return 'invalid-request';
-  return { ...room, votes: { ...room.votes, tiebreak: { choice: vote.choice, by: id } } };
+  // A tie-break over the Conselho's own counts is a new result to record.
+  const { recorded: _recorded, ...votes } = room.votes;
+  return { ...room, votes: { ...votes, tiebreak: { choice: vote.choice, by: id } } };
 }
 
 /** The counts of a result shown, as the Centro records them. */
@@ -553,27 +551,19 @@ export function holdsResultV1(
   const result = `${at.approve}:${at.reject}`;
   if (room.phase === 'ended') return room.results?.[key] === result;
   const votes = onCardV1(room, at.classId, at.studentId) ? room.votes : room.kept[key];
-  return votes?.revealed === true && resultOfV1(votes) === result;
+  // The counts the Conselho itself had (a student shown again) are nothing new to record.
+  return votes?.revealed === true && votes.recorded !== true && resultOfV1(votes) === result;
 }
 
-/** The Conselho cleared these students (`classIds`, or one of them): the room forgets the results
- * it showed of them before the Conselho does, whatever screen cleared, also once ended
- * (BN-DEC-118). A vote still open (given after the screen cleared the room) stays; nothing shown
- * to forget changes nothing. */
+/** The Conselho cleared these students (`classIds`, or one of them): an ended room forgets the
+ * results it kept of them, so a write of one still on its way is refused (BN-DEC-118). A room
+ * still going was cleared by the Centro's screen before the Conselho was asked (a vote or a result
+ * given after that stays), so nothing changes in it. */
 export function forgetV1(room: RoomV1, classIds: readonly number[], studentId?: number): RoomV1 {
-  if (room.phase === 'ended') {
-    const results = Object.entries(room.results ?? {});
-    const left = results.filter(([key]) => !classIds.some((id) => clearsV1(id, studentId)(key)));
-    return left.length === results.length ? room : { ...room, results: Object.fromEntries(left) };
-  }
-  let next = room;
-  for (const classId of classIds) {
-    const clears = clearsV1(classId, studentId);
-    const shown = next.card !== null && clears(keyV1(next.card.classId, next.card.studentId));
-    const kept = Object.entries(next.kept).some(([key, votes]) => votes.revealed && clears(key));
-    if ((shown && next.votes.revealed === true) || kept) next = clearV1(next, classId, studentId);
-  }
-  return next;
+  if (room.phase !== 'ended') return room;
+  const results = Object.entries(room.results ?? {});
+  const left = results.filter(([key]) => !classIds.some((id) => clearsV1(id, studentId)(key)));
+  return left.length === results.length ? room : { ...room, results: Object.fromEntries(left) };
 }
 
 /** The end: nothing of the students, the votes or the people stays, but the results shown, as
@@ -581,8 +571,8 @@ export function forgetV1(room: RoomV1, classIds: readonly number[], studentId?: 
 export function endV1(room: RoomV1): RoomV1 {
   const results: Record<string, string> = {};
   for (const [key, votes] of Object.entries(room.kept))
-    if (votes.revealed) results[key] = resultOfV1(votes);
-  if (room.card && room.votes.revealed)
+    if (votes.revealed && !votes.recorded) results[key] = resultOfV1(votes);
+  if (room.card && room.votes.revealed && !room.votes.recorded)
     results[keyV1(room.card.classId, room.card.studentId)] = resultOfV1(room.votes);
   return {
     ...room,

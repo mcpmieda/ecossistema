@@ -51,7 +51,7 @@ type CouncilCommandV3 = RelationalCouncilRequestV3 extends infer R
 /** What became of a write: recorded and on screen, recorded for a class not on screen, refused
  * (the class's meeting not open, a student no longer there) or failed on its way (the network, the
  * Centro's limit), which may be tried again. */
-type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed' | 'superseded';
+type CouncilOutcomeV3 = 'shown' | 'recorded' | 'refused' | 'failed' | 'superseded' | 'later';
 /** A write waiting its turn, with the class it was made on. */
 type CouncilWriteV3 = {
   readonly year: number;
@@ -524,12 +524,16 @@ export function useRelationalCouncilV3() {
       if (replacesReading && chosen() && loadedClass.current !== targetClass)
         void loadWorkspace(targetClass);
     };
+    /** A result of the live room, recorded in the background: tried again by the room's bridge, so
+     * its failure on the way says nothing and holds up no other write. */
+    const background = write.command.operation === 'vote' && write.command.live !== undefined;
     /** What a write the Conselho did not take came to. A result of the live room that no longer
      * stands: nothing to record, nothing to say. */
     const notTaken = (state: RelationalCouncilResponseV3['state']): CouncilOutcomeV3 => {
-      if (state === 'superseded') return 'superseded';
-      if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
       readAgain();
+      if (state === 'superseded') return 'superseded';
+      if (background && state === 'unavailable') return 'later';
+      if (chosen()) setFailure(state === 'ready' ? 'unavailable' : state);
       return state === 'invalid-request' || state === 'not-found' ? 'refused' : 'failed';
     };
     // Only a write on the class on screen speaks for its failure: a result recorded in the
@@ -552,8 +556,9 @@ export function useRelationalCouncilV3() {
       showWorkspace(target, response.workspace, onScreen);
       return onScreen ? 'shown' : 'recorded';
     } catch {
-      if (chosen()) setFailure('unavailable');
       readAgain();
+      if (background) return 'later';
+      if (chosen()) setFailure('unavailable');
       return 'failed';
     }
   }
@@ -618,7 +623,7 @@ export function useRelationalCouncilV3() {
       for (let next = writes.current.shift(); next; next = writes.current.shift()) {
         const outcome = next.classId === null ? await sendSchool(next.year) : await send(next);
         next.done(outcome);
-        if (outcome === 'shown' || outcome === 'recorded' || outcome === 'superseded') continue;
+        if (['shown', 'recorded', 'superseded', 'later'].includes(outcome)) continue;
         const failedClass = next.classId;
         for (const dropped of writes.current.filter((item) => item.classId === failedClass))
           dropped.done('failed');

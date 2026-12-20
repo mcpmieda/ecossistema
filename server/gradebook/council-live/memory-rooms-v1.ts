@@ -12,6 +12,7 @@ export function memoryCouncilRoomsV1() {
       let pointer: string | null = null;
       let next: string | null = null;
       let spent = false;
+      let recent: readonly string[] = [];
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
@@ -31,6 +32,10 @@ export function memoryCouncilRoomsV1() {
           next = code;
         },
         wakeAt: async () => undefined,
+        loadRecent: async () => recent,
+        storeRecent: async (codes) => {
+          recent = codes;
+        },
         sockets: () => [],
         accept: () => null,
       });

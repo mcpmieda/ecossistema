@@ -59,8 +59,6 @@ const post = (body: unknown, headers: Record<string, string> = {}): RequestInit 
  * of students the Conselho clears (false when it could not be told). None without live rooms.
  */
 const LEDGER_MS_V1 = 3_000;
-/** Rooms told of a clearing: the school's and the ones before it, kept an hour after each end. */
-const LEDGER_ROOMS_V1 = 6;
 export function councilLiveLedgerV1(env: RuntimeEnv) {
   const rooms = env.COUNCIL_ROOM as RoomNamespaceV1 | undefined;
   if (typeof rooms?.idFromName !== 'function') return undefined;
@@ -90,17 +88,19 @@ export function councilLiveLedgerV1(env: RuntimeEnv) {
           signal,
         });
         if (!pointer.ok) return false;
-        let code = ((await pointer.json()) as { code?: unknown }).code;
+        const { code, recent } = (await pointer.json()) as { code?: unknown; recent?: unknown };
+        const codes = [code, ...(Array.isArray(recent) ? recent : [])].filter(
+          (item): item is string => typeof item === 'string',
+        );
         const scope = studentId === undefined ? { classIds } : { classIds, studentId };
-        // The school's room and the ones before it still kept (an hour after each one's end).
-        for (let rooms = 0; typeof code === 'string' && rooms < LEDGER_ROOMS_V1; rooms++) {
-          const answer = await roomOfV1(env, code).fetch('https://room/forget', {
+        // The school's room and the ones before it still kept: a room erased (or never made, its
+        // opening failed) has nothing to forget, and the ones after it are told all the same.
+        for (const room of codes) {
+          const answer = await roomOfV1(env, room).fetch('https://room/forget', {
             ...post(scope, owner),
             signal,
           });
-          if (answer.status === 404) return true;
-          if (!answer.ok) return false;
-          code = ((await answer.json()) as { previous?: unknown }).previous;
+          if (!answer.ok && answer.status !== 404) return false;
         }
         return true;
       } catch {
@@ -257,19 +257,10 @@ async function keptRoomV1(env: RuntimeEnv, later: LaterV1): Promise<Response> {
 /** The room under a code claimed for the school, in one request to its object: the live one or a
  * new one made, or null when the code must give way (ended, already used, not the school's: an
  * older one of an account). Any other answer is a room not answering: never a second room. */
-async function roomUnderV1(
-  env: RuntimeEnv,
-  code: string,
-  year: number | null,
-  previous: string | undefined,
-) {
+async function roomUnderV1(env: RuntimeEnv, code: string, year: number | null) {
   const answer = await roomOfV1(env, code).fetch(
     'https://room/create',
-    post(
-      previous
-        ? { code, owner: SCHOOL_OWNER_V1, year, previous }
-        : { code, owner: SCHOOL_OWNER_V1, year },
-    ),
+    post({ code, owner: SCHOOL_OWNER_V1, year }),
   );
   if (answer.status === 200 || answer.status === 201) return relayV1(answer);
   if (answer.status === 403 || answer.status === 410) return null;
@@ -293,7 +284,7 @@ async function schoolRoomV1(
   let replace: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = await claimV1(env, replace);
-    const room = await roomUnderV1(env, code, year, replace);
+    const room = await roomUnderV1(env, code, year);
     if (room) {
       later(reachNextRoomV1(env));
       return room;

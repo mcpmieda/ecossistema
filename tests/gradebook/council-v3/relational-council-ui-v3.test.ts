@@ -193,6 +193,8 @@ let workspaceFails: boolean;
 let openFails: boolean;
 /** The Conselho no longer takes the live room's result (cleared or changed there since). */
 let liveSuperseded: boolean;
+/** The Conselho cannot ask the live room now. */
+let liveUnavailable: boolean;
 /** What was asked of the Conselho, in order. */
 let requests: Record<string, unknown>[];
 /** The room of the phones this account left open, if any, and what was asked of it. */
@@ -257,6 +259,7 @@ async function council(body: Record<string, unknown>) {
   }
   if (body.operation === 'vote' && body.live && liveSuperseded)
     return reply({ contractVersion: 3, state: 'superseded' }, 409);
+  if (body.operation === 'vote' && body.live && liveUnavailable) return unavailable();
   if (body.operation === 'open') {
     if (openFails) return unavailable();
     current = workspace(current.students, 'open', current.summary.total - current.students.length);
@@ -392,6 +395,7 @@ beforeEach(() => {
   workspaceFails = false;
   openFails = false;
   liveSuperseded = false;
+  liveUnavailable = false;
   requests = [];
   liveRoom = null;
   liveRequests = [];
@@ -1442,8 +1446,26 @@ describe('relational Council V3 votes', () => {
     await click('Mostrar resultado');
     await waitFor(() => sent('vote').length === 1);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(host.querySelector('[role="alert"]')).toBeNull();
-    expect(host.textContent).not.toMatch(/não pôde ser concluída|indisponível/u);
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+  });
+
+  it('says nothing while a result of the room waits to be recorded again', async () => {
+    current = workspace([student, cased(2, 'ALUNA SEGUNDA', 'eligible')]);
+    liveRoom = runningRoom();
+    liveUnavailable = true;
+    await openJourney();
+    await waitFor(() => more()?.disabled === false);
+    await press(more());
+    await waitFor(() => counted()[0] === '1');
+    await click('Mostrar resultado');
+    await waitFor(() => sent('vote').length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(host.textContent).not.toMatch(/Operação não concluída/u);
+    // Once the room can be asked again, the result is recorded.
+    liveUnavailable = false;
+    // The bridge tries again 3 s later.
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    await waitFor(() => sent('vote').length === 2);
   });
 
   it('votes only while the room goes on, and records the result only once it is shown', async () => {

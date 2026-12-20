@@ -1085,8 +1085,11 @@ describe('Conselho ao vivo', () => {
     // Another student on screen: the one before is still held.
     await live.show(2);
     expect(await ledger.holds(live.code, one)).toBe(true);
-    // The Conselho clears it: forgotten here first.
+    // The Conselho told of a clearing while the room goes on: the screen cleared the room first, so
+    // the room keeps what it has (a vote given after that included).
     expect(await ledger.forget([10], 1)).toBe(true);
+    expect(await ledger.holds(live.code, one)).toBe(true);
+    await live.clear(10, 1);
     expect(await ledger.holds(live.code, one)).toBe(false);
     // Ended: its results are held for the writes on their way, until the Conselho clears them.
     await ana.vote(2, 'reject');
@@ -1098,6 +1101,49 @@ describe('Conselho ao vivo', () => {
     expect(await ledger.holds(live.code, two)).toBe(false);
     // A room never made holds nothing.
     expect(await ledger.holds('GHJK22', two)).toBe(false);
+  });
+
+  it('holds no counts that came from the Conselho, but a tie-break given over them', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const live = await sitting({ COUNCIL_ROOM: rooms });
+    const ledger = councilLiveLedgerV1({ ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv)!;
+    const davi = await live.phone('Davi Diretor', 'director');
+    await live.command({ operation: 'start', code: live.code });
+    // Shown again with the counts the Conselho has: nothing new to record.
+    await live.show(1, { approve: 2, reject: 2 });
+    expect((await live.room()).tally.revealed).toBe(true);
+    expect(
+      await ledger.holds(live.code, { classId: 10, studentId: 1, approve: 2, reject: 2 }),
+    ).toBe(false);
+    // The director breaks that tie: a new result.
+    expect((await davi.vote(1, 'approve', true)).status).toBe(200);
+    expect(
+      await ledger.holds(live.code, { classId: 10, studentId: 1, approve: 3, reject: 2 }),
+    ).toBe(true);
+  });
+
+  it('tells every room still kept of a clearing, past one never made', async () => {
+    const rooms = memoryCouncilRoomsV1();
+    const first = await sitting({ COUNCIL_ROOM: rooms }, 2026);
+    const env = { ...testEnv, COUNCIL_ROOM: rooms } as RuntimeEnv;
+    const ledger = councilLiveLedgerV1(env)!;
+    const ana = await first.phone('Ana Lima');
+    await first.command({ operation: 'start', code: first.code });
+    await first.show(1);
+    await ana.vote(1, 'approve');
+    await first.reveal();
+    await first.command({ operation: 'end', code: first.code });
+    // The school's room moved to a code whose room was never made (its opening failed).
+    const school = rooms.get(rooms.idFromName('council-room:school'));
+    await school.fetch('https://room/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidate: 'GHJK22', replace: first.code }),
+    });
+    const one = { classId: 10, studentId: 1, approve: 1, reject: 0 };
+    expect(await ledger.holds(first.code, one)).toBe(true);
+    expect(await ledger.forget([10], 1)).toBe(true);
+    expect(await ledger.holds(first.code, one)).toBe(false);
   });
 
   it('keeps a vote given after the screen cleared the room, when the Conselho clears after it', async () => {

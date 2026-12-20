@@ -67,6 +67,10 @@ export type RoomContextV1 = {
   loadNext(): Promise<string | null>;
   storeNext(code: string | null): Promise<void>;
   wakeAt(time: number): Promise<void>;
+  /** In the school's own object: the codes of its rooms before the current one, newest first, told
+   * of what the Conselho clears while they are kept (BN-DEC-118). */
+  loadRecent?(): Promise<readonly string[]>;
+  storeRecent?(codes: readonly string[]): Promise<void>;
   /** The open sockets, each with what it was opened as. */
   sockets(): readonly WebSocket[];
   /** When a socket's last 'ping' was answered without waking the room; null before the first. */
@@ -98,6 +102,8 @@ const forgetV1Schema = z
     studentId: z.number().int().min(1).optional(),
   })
   .strict();
+/** The school's rooms before the current one told of clearings: more than open in an hour. */
+const RECENT_ROOMS_V1 = 10;
 /** A phone without a socket counts as present this long after its last request. */
 const HEARD_V1 = 20_000;
 /** A socket whose phone stopped asking whether the room still hears it (every 10 s; 25 s before
@@ -155,7 +161,11 @@ export class CouncilRoomHostV1 {
     // to the room as it was before that would undo the other's (two votes at once).
     const body: unknown = request.method === 'POST' ? await request.json().catch(() => null) : null;
     const path = new URL(request.url).pathname;
-    if (path === '/pointer') return json({ code: await this.ctx.loadPointer() });
+    if (path === '/pointer')
+      return json({
+        code: await this.ctx.loadPointer(),
+        recent: (await this.ctx.loadRecent?.()) ?? [],
+      });
     if (path === '/claim') return this.claim(body);
     if (path === '/next') return this.next(body);
     // Reached once ahead of its meeting: the object is there, nothing read or kept.
@@ -233,6 +243,13 @@ export class CouncilRoomHostV1 {
     return this.inTurn(async () => {
       const current = await this.ctx.loadPointer();
       if (current !== null && current !== replace) return current;
+      // The room replaced is still told of clearings while it is kept (an hour after its end).
+      if (current !== null && this.ctx.storeRecent) {
+        const recent = (await this.ctx.loadRecent?.()) ?? [];
+        await this.ctx.storeRecent(
+          [current, ...recent.filter((code) => code !== current)].slice(0, RECENT_ROOMS_V1),
+        );
+      }
       const next = await this.ctx.loadNext();
       const code = next ?? candidate;
       await this.ctx.storePointer(code);
@@ -271,17 +288,16 @@ export class CouncilRoomHostV1 {
         code: councilLiveCodeV1,
         owner: z.string().min(1).max(200),
         year: z.number().int().min(2000).max(2100).nullable(),
-        previous: councilLiveCodeV1.optional(),
       })
       .safeParse(input);
     if (!parsed.success) return failed('invalid-request');
-    const { code, owner, year, previous } = parsed.data;
+    const { code, owner, year } = parsed.data;
     const kept = this.room;
     if (kept && kept.owner !== owner) return json({ state: 'not-authorized' }, 403);
     if (kept?.phase === 'ended') return failed('ended');
     if (kept) return json({ state: 'ready', room: this.roomView(kept) });
     if (await this.ctx.spent()) return failed('ended');
-    const room = await this.save(createRoomV1(code, owner, Date.now(), year, previous));
+    const room = await this.save(createRoomV1(code, owner, Date.now(), year));
     await this.ctx.wakeAt(room.endsAt);
     return json({ state: 'ready', room: this.roomView(room) }, 201);
   }
@@ -410,10 +426,7 @@ export class CouncilRoomHostV1 {
     const parsed = forgetV1Schema.safeParse(input);
     if (!parsed.success) return Promise.resolve(failed('invalid-request'));
     const { classIds, studentId } = parsed.data;
-    // The room before it is told too: a result of it may still be on its way.
-    return this.apply(forgetV1(room, classIds, studentId), (next) =>
-      json({ state: 'ready', previous: next.previous ?? null }),
-    );
+    return this.apply(forgetV1(room, classIds, studentId), () => json({ state: 'ready' }));
   }
 
   /** A message on a phone's socket: its vote, answered on the same socket. */
