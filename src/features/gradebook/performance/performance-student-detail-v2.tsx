@@ -22,7 +22,13 @@ import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import { specialStudentV1 } from '../../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 import { ReadingTraceV1 } from '../shared/reading-trace-v1';
-import { GradeMark, GradeValue, gradeText } from './performance-display-v2';
+import {
+  CouncilTotalMarkV2,
+  GradeMark,
+  GradeValue,
+  gradeText,
+  subjectText,
+} from './performance-display-v2';
 import {
   PreviousCouncilChipV2,
   YearResultChipV2,
@@ -128,11 +134,27 @@ function DetailTableV2({
 type YearLineV2 = {
   readonly offerId: number;
   readonly label: string;
+  /** The component's name on a phone, where the full one does not fit beside the marks. */
+  readonly short: string;
   readonly tone: string | null;
   readonly terms: readonly PerformanceCellV2[];
   readonly total: PerformanceCellV2 | undefined;
+  /** The total after the recovery, of a component that had one (the table that closes the year). */
+  readonly recoveryTotal?: PerformanceCellV2;
 };
-/** A table of the year: each component's trimesters and its total; `trace`, the line round it. */
+/** A year's total as the marks made it, without what the Conselho raised it to. */
+const ownTotalV2 = (total: PerformanceCellV2 | undefined): PerformanceCellV2 | undefined =>
+  total && { ...total, councilTotalMilli: undefined };
+/** The grade a component ends the year with: what the Conselho raised it to, else its total after
+ * a recovery that is complete, else its total. */
+const finalGradeV2 = ({ total, recoveryTotal }: YearLineV2): PerformanceCellV2 | undefined =>
+  total?.councilTotalMilli === undefined && recoveryTotal?.state === 'complete'
+    ? recoveryTotal
+    : total;
+/** The first column's title on a phone, where the full one does not fit. */
+const HEADING_SHORT_V2 = { Componente: 'Comp.', Recuperação: 'REC' } as const;
+/** A table of the year: each component's trimesters and its total and, where it closes the year
+ * (`closing`), its total after the recovery and its final grade; `trace`, the line round it. */
 function YearTableV2({
   label,
   heading,
@@ -140,20 +162,27 @@ function YearTableV2({
   visibleTerms,
   studentId,
   openComponent,
+  closing = false,
   trace,
 }: Readonly<{
   label: string;
-  heading: string;
+  heading: keyof typeof HEADING_SHORT_V2;
   lines: readonly YearLineV2[];
+  closing?: boolean;
   visibleTerms: readonly (0 | 1 | 2)[];
   studentId: number;
   openComponent: OpenComponentV2;
   trace?: ReactNode;
 }>) {
-  const grade = (line: YearLineV2, name: string, term: TermV2 | 'annual') => {
-    const cell = term === 'annual' ? line.total : line.terms[term - 1];
+  const grade = (
+    line: YearLineV2,
+    name: string,
+    term: TermV2 | 'annual',
+    cell: PerformanceCellV2 | undefined,
+  ) => {
     return (
       <CellButtonV1
+        key={name}
         tabIndex={-1}
         className="performance-mark-button performance-detail-table__grade"
         aria-label={`${line.label}, ${name}`}
@@ -168,7 +197,15 @@ function YearTableV2({
       label={label}
       className="performance-detail-table"
       columns={[
-        { id: 'component', label: heading },
+        {
+          id: 'component',
+          label: (
+            <>
+              <span className="performance-detail-table__long">{heading}</span>
+              <span className="performance-detail-table__short">{HEADING_SHORT_V2[heading]}</span>
+            </>
+          ),
+        },
         ...visibleTerms.map((index) => ({
           id: `term-${index}`,
           label: (
@@ -181,6 +218,12 @@ function YearTableV2({
           ),
         })),
         { id: 'total', label: 'Total' },
+        ...(closing
+          ? [
+              { id: 'recovery', label: 'REC' },
+              { id: 'final', label: 'Nota final' },
+            ]
+          : []),
       ]}
       lines={lines.map((line) => ({
         id: line.offerId,
@@ -192,12 +235,23 @@ function YearTableV2({
             className="h-auto whitespace-normal text-left"
             onClick={() => openComponent(studentId, line.offerId, 'annual')}
           >
-            {line.label}
+            <span className="performance-detail-table__long">{line.label}</span>
+            <span className="performance-detail-table__short" aria-hidden="true">
+              {line.short}
+            </span>
           </CellButtonV1>,
           ...visibleTerms.map((index) =>
-            grade(line, `${index + 1}º trimestre`, (index + 1) as TermV2),
+            grade(line, `${index + 1}º trimestre`, (index + 1) as TermV2, line.terms[index]),
           ),
-          grade(line, 'total do ano', 'annual'),
+          ...(closing
+            ? [
+                grade(line, 'total do ano', 'annual', ownTotalV2(line.total)),
+                line.recoveryTotal
+                  ? grade(line, 'total com a recuperação', 'annual', line.recoveryTotal)
+                  : null,
+                grade(line, 'nota final', 'annual', finalGradeV2(line)),
+              ]
+            : [grade(line, 'total do ano', 'annual', line.total)]),
         ],
       }))}
     >
@@ -208,8 +262,8 @@ function YearTableV2({
 /** Whether a component had a recovery in some trimester (one that applies, or R/R). */
 const hadRecoveryV2 = (terms: readonly PerformanceCellV2[]) =>
   terms.some((cell) => cell.recoveryApplicable === true || cell.state === 'repeat-failure');
-/** The student's whole year: the grades by trimester and, under them, the recoveries, in the same
- * columns. A component with no recovery in any trimester is not listed in the second. */
+/** The student's whole year: the grades by trimester, with how each component closes the year,
+ * and, under them, the recoveries by trimester. A component with no recovery in any trimester is not listed in the second. */
 function StudentYearV2({
   detail,
   openComponent,
@@ -221,21 +275,24 @@ function StudentYearV2({
     detail.trajectory.some((offering) => offering.terms[index].valueMilli !== null),
   );
   if (!visibleTerms.length) return <p className="text-sm text-muted">Nenhuma nota lançada.</p>;
-  const label = (index: number) => detail.offers[index]!.subject.label;
   const grades = detail.trajectory.map((offering, index) => {
     // The component's total of the year, as the matrix of the year shows it.
     const total = detail.row.cells.find((item) => item.offerId === offering.offerId);
     return {
       offerId: offering.offerId,
-      label: label(index),
+      label: detail.offers[index]!.subject.label,
+      short: subjectText(detail.offers[index]!),
       tone: componentToneV2(total, offering.recovery?.total),
       terms: offering.terms,
       total,
+      ...(offering.recovery && hadRecoveryV2(offering.recovery.terms)
+        ? { recoveryTotal: offering.recovery.total }
+        : {}),
     };
   });
   const recoveries = detail.trajectory.flatMap((offering, index) =>
     offering.recovery && hadRecoveryV2(offering.recovery.terms)
-      ? [{ ...grades[index]!, ...offering.recovery }]
+      ? [{ ...grades[index]!, recoveryTotal: undefined, ...offering.recovery }]
       : [],
   );
   const table = { visibleTerms, studentId: detail.row.student.id, openComponent };
@@ -246,6 +303,7 @@ function StudentYearV2({
         label="Notas do aluno por trimestre"
         heading="Componente"
         lines={grades}
+        closing
       />
       {recoveries.length ? (
         <YearTableV2
@@ -258,6 +316,19 @@ function StudentYearV2({
     </>
   );
 }
+
+/** The colour of a trimester and of its assessments in a component's breakdown: that of their
+ * marks, blue (as the mark itself) at the minimum or above. */
+function breakdownToneV2(mark: string | null): string | null {
+  const tone = mark === null ? null : marksToneV2([mark]);
+  return tone === 'regular' ? 'met' : tone;
+}
+
+/** Whether a component's recovery shows: it had one, and it closes a year whose trimesters the
+ * class has all started. */
+const recoveryShownV2 = (detail: CellDetailV2) =>
+  hadRecoveryV2(detail.terms.map((term) => term.recovery)) &&
+  detail.terms.every((term) => term.classGraded !== false);
 
 /**
  * A component's year as a timeline: a stop for each trimester and, when it had one, the recovery
@@ -286,7 +357,7 @@ function ComponentYearV2({
             key={term.term}
             className="performance-timeline__stop"
             data-situation={
-              waiting ? undefined : (marksToneV2([cellMarkV2(term.regular)]) ?? undefined)
+              waiting ? undefined : (breakdownToneV2(cellMarkV2(term.regular)) ?? undefined)
             }
             data-waiting={waiting || undefined}
           >
@@ -312,8 +383,7 @@ function ComponentYearV2({
           </li>
         );
       })}
-      {/* The recovery closes a year whose trimesters the class has all started. */}
-      {hadRecoveryV2(recoveries) && detail.terms.every((term) => term.classGraded !== false) ? (
+      {recoveryShownV2(detail) ? (
         <li
           className="performance-timeline__stop"
           // Its total went below the minimum: as the student's year colours it.
@@ -339,6 +409,7 @@ function ComponentYearV2({
                 {
                   offerId: detail.offer.id,
                   label: detail.offer.subject.label,
+                  short: subjectText(detail.offer),
                   tone: recoveryToneV2(detail.recoveryTotal) ?? 'withdrawn',
                   terms: recoveries,
                   total: detail.recoveryTotal,
@@ -439,7 +510,8 @@ const ASSESSMENT_COLUMNS_V2 = [
   { id: 'grade', label: 'Nota' },
   { id: 'maximum', label: 'Máximo' },
 ];
-/** A trimester's assessments, each line in the colour of its mark, and beside them, in a frame
+/** A trimester's assessments, each line in the colour of its mark (blue at the minimum or above,
+ * as the mark itself), and beside them, in a frame
  * of its own as tall as theirs, the trimester's grade once the class has started it. */
 function AssessmentsV2({
   term,
@@ -458,7 +530,7 @@ function AssessmentsV2({
             const mark = assessmentMarkV2(instrument, detail);
             return {
               id: instrument.slot,
-              tone: mark === null ? null : marksToneV2([mark]),
+              tone: breakdownToneV2(mark),
               cells: [
                 instrument.label,
                 <AssessmentGradeV2 key="grade" instrument={instrument} mark={mark} />,
@@ -502,7 +574,6 @@ export function PerformanceStudentDetailV2({
   const focusSpacer = useRef<HTMLDivElement | null>(null);
   const student = detail.operation === 'student-detail' ? detail.row.student : detail.student;
   const operation = detail.operation;
-  const cell = operation === 'cell-detail';
   const offerId = detail.operation === 'cell-detail' ? detail.offer.id : null;
   useLayoutEffect(() => {
     const body = drawerBody.current;
@@ -532,15 +603,12 @@ export function PerformanceStudentDetailV2({
   return (
     <>
       <Drawer.Header className="border-b border-separator pb-5 pr-10">
-        {/* In a component's breakdown the photo is as tall as the lines beside it, from the name
-            to the component and its teacher. */}
-        <div className={`flex min-w-0 gap-4 ${cell ? 'items-start' : 'items-center'}`}>
+        <div className="flex min-w-0 items-center gap-4">
           <ZoomableStudentPhotoV1
             name={student.name}
             decorative
             size="lg"
-            className={`pa-student-avatar shrink-0 ${cell ? 'performance-detail-photo' : 'size-16'}`}
-            frameClassName={cell ? 'performance-detail-photo-frame' : undefined}
+            className="pa-student-avatar size-16 shrink-0"
             fallbackTone={student.id % 6}
             subject={{
               source: 'gradebook',
@@ -556,14 +624,34 @@ export function PerformanceStudentDetailV2({
               <YearOutcomeV2 row={detail.operation === 'student-detail' ? detail.row : yearRow} />
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
-              {detail.classGroup.name ?? detail.classGroup.label}
+              <span>
+                {detail.classGroup.name ?? detail.classGroup.label}
+                {detail.operation === 'cell-detail' ? (
+                  <span className="text-sm font-normal max-sm:mt-1 max-sm:block">
+                    <span className="max-sm:hidden"> · </span>
+                    {detail.offer.subject.label} · {detail.offer.teacher.label}
+                  </span>
+                ) : null}
+              </span>
               {student.status === null ? null : (
                 <span className="text-sm font-normal text-muted">{student.statusLabel}</span>
               )}
             </p>
-            {detail.operation === 'cell-detail' ? (
-              <p className="mt-1 text-sm">
-                {detail.offer.subject.label} · {detail.offer.teacher.label}
+            {detail.operation === 'cell-detail' && detail.yearTotal ? (
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="inline-flex items-center gap-2">
+                  Total do ano <GradeMark cell={detail.yearTotal} />
+                </span>
+                {detail.recoveryTotal && recoveryShownV2(detail) ? (
+                  <span className="inline-flex items-center gap-2">
+                    Total com a recuperação <GradeMark cell={detail.recoveryTotal} />
+                  </span>
+                ) : null}
+                {detail.councilTotalMilli === undefined ? null : (
+                  <span className="inline-flex items-center gap-2">
+                    Total após conselho <CouncilTotalMarkV2 valueMilli={detail.councilTotalMilli} />
+                  </span>
+                )}
               </p>
             ) : null}
           </div>

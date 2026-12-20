@@ -283,9 +283,16 @@
   background: #fff;
   border-bottom: 0.08cqw solid #ececef;
 }
+/* The final grade under a thicker line; a total over it keeps the thin one of the rows above. */
 .report-table tfoot > tr > * {
-  border-top: 0.12cqw solid #dcdce1;
   border-bottom: 0;
+}
+.report-table tfoot > tr:last-child > * {
+  border-top: 0.12cqw solid #dcdce1;
+}
+/* A total's chips clear of the ones above and of the final grade's under it. */
+.report-table tfoot > tr:not(:last-child) > td {
+  padding-block: 0.14em;
 }
 .report-table tbody:first-of-type > tr:first-child > :first-child {
   border-top-left-radius: 0.8em;
@@ -293,10 +300,10 @@
 .report-table tbody:first-of-type > tr:first-child > :last-child {
   border-top-right-radius: 0.8em;
 }
-.report-table tfoot > tr > :first-child {
+.report-table tfoot > tr:last-child > :first-child {
   border-bottom-left-radius: 0.8em;
 }
-.report-table tfoot > tr > :last-child {
+.report-table tfoot > tr:last-child > :last-child {
   border-bottom-right-radius: 0.8em;
 }
 /* The terms' rows high, their recovery's lower: the room goes to the marks. */
@@ -335,13 +342,24 @@
   font-size: 0.92em;
   font-weight: 600;
 }
-.report-table__recovery td > span {
+/* The recovery's marks and a total over the final grade: smaller, their chips low. */
+.report-table__recovery td > span,
+.report-table tfoot > tr:not(:last-child) td > span {
   padding: 0.08em 0;
   font-size: 0.86em;
 }
-.report-table tfoot td > span {
+.report-table tfoot > tr:last-child td > span {
   font-size: 0.95em;
   font-weight: 700;
+}
+/* The Conselho's gavel after a total it raised: small, in the line of the figures. */
+.report-table td > span > svg {
+  display: inline;
+  width: 0.62em;
+  height: 0.62em;
+  margin-left: 0.08em;
+  stroke-width: 2.6;
+  vertical-align: 0;
 }
 .report-table td > [data-level='at-or-above'] {
   background: color-mix(in oklab, oklch(0.6204 0.195 253.83) 14%, transparent);

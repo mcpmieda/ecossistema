@@ -130,7 +130,17 @@
    inside its button rather than being cut (two situations would read alike). Every situation is
    always there, so the buttons are low: the students below keep the room. */
 .records-situations {
+  /* Two columns, each filled on its own: the first with its situations, the second with the rest. */
+  --records-situation-left: 1;
+  --records-situation-right: 2;
+  grid-auto-flow: dense;
   gap: 0.2rem;
+}
+.records-situations > .records-chip {
+  grid-column: var(--records-situation-right);
+}
+.records-situations > .records-chip[data-side='left'] {
+  grid-column: var(--records-situation-left);
 }
 .records-situations > .records-chip {
   justify-content: space-between;
@@ -151,15 +161,12 @@
   font-size: 0.62rem;
   line-height: 0.95rem;
 }
-/* Clearing the chosen situations: after them, beside the last one or, alone on its line, across it. */
+/* Clearing the chosen situations: after them. */
 .records-situations > .records-situations__clear {
   justify-content: center;
   gap: 0.25rem;
   padding-inline: 0.5rem;
   color: var(--muted);
-}
-.records-situations > .records-situations__clear:nth-child(odd) {
-  grid-column: 1 / -1;
 }
 /* A situation no student of the classes on screen has: in its place, faded, until one comes. */
 .records-situations > .records-chip:disabled {
@@ -288,9 +295,34 @@
 }
 /* The Ficha: the whole page in one screen, as wide as its height (A4, and its 2px of border) lets
    it be; on top and behind, plain white pages with a grey edge. */
+.records-main {
+  --records-sheet-width: min(
+    45.5rem,
+    max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem))
+  );
+}
 .records-preview[data-kind='sheet'],
 .records-sheet-tools {
-  max-width: min(45.5rem, max(20rem, calc((var(--records-room) - 2px) * 210 / 297 + 3.5rem)));
+  max-width: var(--records-sheet-width);
+}
+/* A wide screen has room beside the sheet: the reference date goes there, at the top, right after
+   the sheets fanned out behind it, and the sheet takes the whole height. The room: the sheet at that height (70.7 % of it, 45.5rem at
+   most), the card at the right and 11rem at each side of the sheet. */
+@container records (min-width: min(70.7dvh + 41.5rem, 86.5rem)) {
+  .records-main {
+    position: relative;
+    --records-room: calc(100dvh - 4.5rem);
+  }
+  .records-sheet-tools {
+    position: absolute;
+    top: 0;
+    left: calc(50% + var(--records-sheet-width) / 2 + 0.25rem);
+    width: 10rem;
+    padding-inline: 0;
+  }
+  .records-reference-date {
+    width: 100%;
+  }
 }
 .records-preview[data-kind='sheet'] > .records-preview__paper,
 .records-preview[data-kind='sheet'] > .records-deck__behind {
@@ -683,7 +715,10 @@
   .records-classes {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
+  /* Four to a line: the situations one after the other, in their order. */
   .records-situations {
+    --records-situation-left: auto;
+    --records-situation-right: auto;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -699,6 +734,8 @@
     padding-inline: 0.9rem;
   }
   .records-situations {
+    --records-situation-left: 1;
+    --records-situation-right: 2;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

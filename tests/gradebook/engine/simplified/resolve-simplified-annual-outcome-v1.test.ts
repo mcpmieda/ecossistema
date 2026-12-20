@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   councilRecordV1,
+  councilTotalMilliV1,
   effectiveCouncilDecisionV1,
   resolveSimplifiedAnnualOutcomeV1,
   type SimplifiedEnrollmentStatusV1,
@@ -413,5 +414,27 @@ describe('simplified annual outcome v1', () => {
       expect(effectiveCouncilDecisionV1(null, row([dir(), pend()], true), 1)).toBe(1);
       expect(effectiveCouncilDecisionV1(null, row([nap(), nap()], false), 1)).toBe(1);
     });
+  });
+
+  it('raises to the minimum the total of a component the Council approved below it', () => {
+    const below = { originalTotalMilli: 41_000, postRecoveryTotalMilli: 52_000 };
+    expect(councilTotalMilliV1(1, below, 60_000)).toBe(60_000);
+    // No recovery taken: the total of the marks as they are.
+    expect(
+      councilTotalMilliV1(1, { originalTotalMilli: 41_000, postRecoveryTotalMilli: null }, 60_000),
+    ).toBe(60_000);
+    // The Council changes nothing: no approval, or the component already at the minimum.
+    expect([null, 2, 3].map((decision) => councilTotalMilliV1(decision, below, 60_000))).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(
+      councilTotalMilliV1(
+        1,
+        { originalTotalMilli: 41_000, postRecoveryTotalMilli: 60_000 },
+        60_000,
+      ),
+    ).toBeNull();
   });
 });

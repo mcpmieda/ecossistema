@@ -28,7 +28,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { Printer, X } from 'lucide-react';
+import { Broom, Printer } from 'lucide-react';
 import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { reportCardQrResultV1 } from '../../../../shared/student-portal-contracts/report-card-qr-v1';
@@ -66,25 +66,28 @@ const FAILURE_V1: Record<StudentRecordsFailureV1, string> = {
   unavailable: 'As fichas estão temporariamente indisponíveis. Tente de novo em instantes.',
   'scope-too-large': 'Há alunos demais na turma para ler de uma vez.',
 };
-/** The situations, always all of them and each in its place (two to a line), whatever the
- * classes on screen have: the ones no student has are there, faded, until one comes. Any other
- * situation (a rare one) comes after them, only while some student has it. */
+/** The situations, always all of them and each in its place, whatever the classes on screen have:
+ * the ones no student has are there, faded, until one comes. In two columns, the first has the
+ * year under way, the ways of passing and the enrolments that end it (`LEFT_SITUATIONS_V1`); the
+ * second, what is still to be decided and the ways of failing. Any other situation (a rare one)
+ * comes after them, only while some student has it. */
 const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   ['Em curso', ['EM CURSO']],
-  ['Em recuperação', ['EM RECUPERAÇÃO']],
-  ['Aguardando conselho', [AWAITING_COUNCIL_V2]],
   ['Aprovado direto', ['APROVADO DIRETO']],
   ['Aprovado pela recuperação', ['APROVADO PELA RECUPERAÇÃO']],
   ['Aprovado pelo conselho', ['APROVADO PELO CONSELHO']],
+  ['Assistido', ['ASSISTIDO']],
+  ['Transferido', ['TRANSFERIDO']],
+  ['Desistente', ['DESISTENTE']],
+  ['Em recuperação', ['EM RECUPERAÇÃO']],
+  ['Aguardando conselho', [AWAITING_COUNCIL_V2]],
   ['Reprovado', ['REPROVADO APÓS RECUPERAÇÃO', 'REPROVADO PELO CONSELHO']],
   ['Reprovado pelo regimento', ['REPROVADO PELO REGIMENTO']],
   // Missed the recovery (N/C); failed for absence is the Conselho's, for who did not attend classes.
   ['Reprovado por N/C', ['REPROVADO POR NÃO COMPARECIMENTO']],
   ['Reprovado por falta', ['REPROVADO POR FALTA']],
-  ['Assistido', ['ASSISTIDO']],
-  ['Transferido', ['TRANSFERIDO']],
-  ['Desistente', ['DESISTENTE']],
 ];
+const LEFT_SITUATIONS_V1 = new Set(SITUATIONS_V1.slice(0, 7).map(([group]) => group));
 const FIXED_SITUATIONS_V1 = new Set(SITUATIONS_V1.map(([group]) => group));
 const GROUP_OF_V1 = new Map([
   ...SITUATIONS_V1.flatMap(([group, situations]) =>
@@ -350,6 +353,7 @@ function SituationsV1({
           key={group}
           type="button"
           className="records-chip"
+          data-side={LEFT_SITUATIONS_V1.has(group) ? 'left' : undefined}
           data-tone={situationToneV1(group.toLocaleUpperCase('pt-BR'))}
           data-empty={count === 0 || undefined}
           aria-pressed={groups.has(group)}
@@ -368,7 +372,7 @@ function SituationsV1({
         disabled={groups.size === 0}
         onClick={onClear}
       >
-        <X size={11} aria-hidden="true" />
+        <Broom size={11} aria-hidden="true" />
         <span>Limpar</span>
       </button>
     </fieldset>

@@ -30,6 +30,9 @@ export const studentRecordsRequestSchemaV1 = z
     classId: id,
     /** Asks for the gradebook's stamp with the sheets: a page from before it never takes it. */
     grades: z.literal(true).optional(),
+    /** Asks for the totals the Conselho raised (`councilTotals` of a student): a page from before
+     * them never takes them. */
+    councilTotals: z.literal(true).optional(),
   })
   .strict();
 export type StudentRecordsRequestV1 = z.infer<typeof studentRecordsRequestSchemaV1>;
@@ -104,6 +107,13 @@ const student = z
     components: z
       .array(relationalCouncilComponentSchemaV3)
       .max(RELATIONAL_COUNCIL_LIMITS_V3.offers),
+    /** The components whose total of the year the Conselho raised to the minimum by approving the
+     * student, each with that total. Only for who asks (`councilTotals`), and only with some. */
+    councilTotals: z
+      .array(z.object({ offerId: id, valueMilli: milli.positive() }).strict())
+      .min(1)
+      .max(RELATIONAL_COUNCIL_LIMITS_V3.offers)
+      .optional(),
     /** Null: the Smecel report brought nothing for the student. */
     profile: profile.nullable(),
     /** Null: no attendance known in full for the year. */
@@ -238,6 +248,8 @@ export function studentRecordsResponseMatchesV1(
     response.state !== 'ready' ||
     (response.year === request.year &&
       response.classGroup.id === request.classId &&
-      new Set(response.students.map((item) => item.id)).size === response.students.length)
+      new Set(response.students.map((item) => item.id)).size === response.students.length &&
+      (request.councilTotals === true ||
+        response.students.every((item) => item.councilTotals === undefined)))
   );
 }

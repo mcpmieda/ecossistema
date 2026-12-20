@@ -95,12 +95,13 @@ export const trimesterToneV2 = (
   marks: readonly string[],
 ): string | null | undefined =>
   period === 'annual' || !student.indicatorEligible ? undefined : marksToneV2(marks);
-/** A component's year in the colours of the year's results: passed outright, passed by the
- * recovery, recovery still to come or lost; none while it has no total. */
+/** A component's year in the colours of the year's results: passed outright, by the recovery or
+ * by the Conselho (its total raised), recovery still to come or lost; none while it has no total. */
 export function componentToneV2(
   total: PerformanceCellV2 | undefined,
   recovery: PerformanceCellV2 | undefined,
 ): string | null {
+  if (total?.councilTotalMilli !== undefined) return 'approved-council';
   const tone = total ? marksToneV2([cellMarkV2(total)]) : null;
   return tone === 'withdrawn' ? (recoveryToneV2(recovery) ?? tone) : tone;
 }

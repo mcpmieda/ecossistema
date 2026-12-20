@@ -96,6 +96,7 @@ function dashboardRequestV5(year: number | null, selected: Filters) {
     provisional: true,
     noShowPending: true,
     previousCouncil: true,
+    councilTotal: true,
   } as const;
   // The arrows need the previous trimester (of the 2nd or the 3rd); the server sends it in the
   // same read.
@@ -331,12 +332,14 @@ export function useRelationalPerformanceV2(dashboardEnabled = true, isActive = t
             provisional: true,
             noShowPending: true,
             previousCouncil: true,
+            councilTotal: true,
           }
         : {
             ...scope,
             operation: 'cell-detail',
             offerId: target.offerId,
             wholeYear: true,
+            yearTotals: true,
             noShowPending: true,
           };
     const key = JSON.stringify(request);

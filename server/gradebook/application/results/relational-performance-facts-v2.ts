@@ -16,6 +16,7 @@ import type {
   PerformanceModeV2,
   PerformancePeriodV2,
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
+import { councilTotalMilliV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../../src/gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
 
 export interface PerformanceFactV2 extends SimplifiedInstrumentFactV1 {
@@ -207,7 +208,12 @@ export function performanceCellV2(
   /** `provisional`: a year's total after the recoveries still waiting for some carries the total
    * as it stands; `noShowPending`: an N/C total says whether a recovery is still to come (only for
    * the pages that ask for them). */
-  options: { readonly provisional?: boolean; readonly noShowPending?: boolean } = {},
+  options: {
+    readonly provisional?: boolean;
+    readonly noShowPending?: boolean;
+    /** The student's Council decision in force, for who asks for the year's total it raised. */
+    readonly councilDecision?: number | null;
+  } = {},
 ): PerformanceCellV2 {
   const term = period === 'annual' ? null : (projection.terms[period - 1] ?? null);
   const recovery = projection.recovery;
@@ -248,6 +254,10 @@ export function performanceCellV2(
     state === 'no-show' &&
     recovery !== null &&
     Object.values(recovery.recoveryTerms).some(recoveryToComeV1);
+  const councilTotalMilli =
+    period === 'annual' && recovery !== null && options.councilDecision != null
+      ? councilTotalMilliV1(options.councilDecision, recovery, projection.minimumApprovalMilli)
+      : null;
   return {
     ...base,
     state,
@@ -258,5 +268,6 @@ export function performanceCellV2(
     sourceComparison: sourceComparisonV2(state, base.sourceReferenceMilli, valueMilli),
     ...(provisional ? { provisional } : {}),
     ...(noShowPending ? { noShowPending: true as const } : {}),
+    ...(councilTotalMilli ? { councilTotalMilli } : {}),
   };
 }

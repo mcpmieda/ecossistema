@@ -184,6 +184,8 @@ function makeRow(
       performanceCellV2(value, request.period, request.mode, {
         provisional: request.operation !== 'cell-detail' && request.provisional === true,
         noShowPending: request.noShowPending === true,
+        councilDecision:
+          request.operation !== 'cell-detail' && request.councilTotal === true ? decision : null,
       }),
     ),
   };
@@ -450,11 +452,13 @@ async function readClassGradedTermsV2(db: GradebookPostgresReadPortV1, offerId: 
 }
 
 /** A component's trimesters and, asked by its window (`wholeYear`), its year: the recoveries' total
- * as it stands and, per trimester, whether the class has grades in it. */
+ * as it stands and, per trimester, whether the class has grades in it; with `yearTotals`, its total
+ * before the recoveries and after the Council (`councilDecision`: the student's, in force). */
 async function cellDetailYearV2(
   db: GradebookPostgresReadPortV1,
   request: Extract<PerformanceRequestV2, { operation: 'cell-detail' }>,
   projection: PerformanceProjectionV2,
+  councilDecision: number | null,
 ) {
   const terms = cellDetailTermsV2(projection);
   if (request.wholeYear !== true) return { terms };
@@ -465,6 +469,13 @@ async function cellDetailYearV2(
       provisional: true,
       noShowPending: request.noShowPending === true,
     }),
+    ...(request.yearTotals === true
+      ? {
+          yearTotal: performanceCellV2(projection, 'annual', 'regular'),
+          councilTotalMilli: performanceCellV2(projection, 'annual', 'regular', { councilDecision })
+            .councilTotalMilli,
+        }
+      : {}),
   };
 }
 
@@ -684,15 +695,29 @@ async function performanceOfClassV2(
       ? projectAll(true)
       : projections;
   };
-  if (request.operation === 'cell-detail')
+  if (request.operation === 'cell-detail') {
+    const projections = project(students[0]!);
+    const { formalCouncilDecision } = makeRow(
+      students[0]!,
+      projections,
+      request,
+      common.context.maxCouncilComponents,
+      previousCouncilRule,
+    );
     return {
       ...common,
       ...selected,
       operation: 'cell-detail',
       student: student(students[0]!),
       offer: offers[asked]!,
-      ...(await cellDetailYearV2(db, request, project(students[0]!)[asked]!)),
+      ...(await cellDetailYearV2(
+        db,
+        request,
+        projections[asked]!,
+        formalCouncilDecision?.code ?? null,
+      )),
     };
+  }
   if (request.operation === 'student-detail') {
     const projections = project(students[0]!);
     options.collect?.(new Map([[integer(students[0]!.id), projections]]));
