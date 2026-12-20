@@ -2798,3 +2798,19 @@ painel de Desempenho (v5) repassa. Página antiga não pede e lê como antes. Se
 
 **Não conferido:** os dados sintéticos do preview não têm aluno aprovado pela recuperação; a tela
 foi conferida pelos testes e, no preview, só o desenho do contorno.
+
+## BN-DEC-124 - Desempenho: o total depois da recuperação também para quem aguarda o Conselho ou reprovou depois dela
+
+**Data:** 20/12/2026. **Origem:** resposta do responsável à pergunta deixada na BN-DEC-123:
+"Estenda o contorno para aguardando conselho e reprovado após recuperação."
+
+**Decisão.** Na Matriz de resultados do Ano, o total depois da recuperação, com contorno vermelho e
+o clique que abre o painel na recuperação, vale para três resultados: "Aprovado pela recuperação",
+"Reprovado após recuperação" e "Aguardando conselho". Nos dois últimos esse total costuma continuar
+abaixo do mínimo, e aparece em vermelho com o contorno. Amplia a BN-DEC-123; o resto dela fica.
+
+**Fica como está:** quem ainda está "Em recuperação" e quem o Conselho já decidiu ("Aprovado pelo
+conselho", "Reprovado pelo conselho", "Reprovado por falta") mostram o total de antes. Depois da
+votação, o aluno que estava "Aguardando conselho" passa a um desses e perde o contorno.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

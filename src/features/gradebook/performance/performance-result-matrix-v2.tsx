@@ -9,6 +9,7 @@ import {
   Table2,
 } from 'lucide-react';
 import {
+  AWAITING_COUNCIL_V2,
   calculatedAnnualLabelV2,
   type PerformanceMatrixV2,
   type PerformanceStatusV2,
@@ -17,8 +18,13 @@ import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
 import { GradeMark, subjectText } from './performance-display-v2';
 import { PerformanceGridV2, cellMarkV2, trimesterToneV2 } from './performance-grid-v2';
 
-/** The year's result of a student who passed by the recovery, as the calculation words it. */
-const APPROVED_BY_RECOVERY_V2 = 'APROVADO PELA RECUPERAÇÃO';
+/** The year's results whose components show the total after the recovery taken for them: passed by
+ * it, failed after it, or left to the Conselho. */
+const AFTER_RECOVERY_V2: ReadonlySet<string | null> = new Set([
+  'APROVADO PELA RECUPERAÇÃO',
+  'REPROVADO APÓS RECUPERAÇÃO',
+  AWAITING_COUNCIL_V2,
+]);
 const statusKey = (status: PerformanceStatusV2) =>
   status === null ? 'status-current' : `status-${status}`;
 type InvestigationV2 = 'all' | 'below' | 'partial' | 'total';
@@ -108,8 +114,9 @@ export const PerformanceResultMatrixV2 = memo(function PerformanceResultMatrixV2
     () =>
       rows.map((row) => {
         const annual = yearResultV2(value.period, row);
-        // Passed by the recovery: each component it was taken for shows its total after it.
-        const recovered = annual === APPROVED_BY_RECOVERY_V2;
+        // The year decided after the recovery: each component it was taken for shows its total
+        // after it.
+        const recovered = AFTER_RECOVERY_V2.has(annual);
         return {
           student: row.student,
           values: row.cells.map((cell) => (
