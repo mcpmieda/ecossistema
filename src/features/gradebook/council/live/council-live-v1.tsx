@@ -298,7 +298,7 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
           onClick={() => startV1(live)}
         >
           <span className="council-sign__lights" aria-hidden="true" />
-          Iniciar com os presentes
+          {'Iniciar com os presentes'}
         </button>
         {full ? (
           <button type="button" className="council-sign council-sign--cream" onClick={onToggle}>
