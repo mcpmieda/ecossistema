@@ -2939,7 +2939,7 @@ código, não de um registro da reunião.
 - **Um nome, um lugar.** Quem entra com um nome que já está na sala (sem contar acento, maiúscula e
   espaço) responde "É você?". Sim devolve o mesmo lugar e os votos, e o aparelho anterior sai; Não
   pede o sobrenome. Antes a sala criava um segundo lugar, que contava como mais um votante. O diretor
-  segue como na BN-DEC-118: só a coordenação libera o lugar dele.
+  seguia como na BN-DEC-118 até a BN-DEC-130.
 - **A lista do fim é da sala.** Antes cada celular (e o Centro) mostrava só o que tinha visto com a
   página aberta: recarregar ou entrar depois perdia os alunos anteriores.
 - **O resultado mostrado vale na hora** na fila, nas contagens e nos botões das turmas, sem esperar
@@ -2956,3 +2956,26 @@ confirma que é ela toma o lugar dela.
 **Contratos alterados (BN-DEC-051):** `council-live-v1`: entrada aceita `mine`; falha `name-taken`;
 comando `summary`; `seat` de uma reunião encerrada responde a reunião, a pessoa e os decididos;
 `cleared` sai da resposta do celular (segue na do Centro). Sem migration.
+
+## BN-DEC-130 - Conselho ao vivo: QR por cima da votação e "É você?" para o diretor
+
+**Data:** 21/12/2026. **Origem:** responsável, respondendo às duas sugestões da BN-DEC-129: "Coloca o
+qr grande na tela toda em um modal na mesma reunião [...] Com x pra fechar ou clique fora para
+fechar"; "Sim, usar a mesma composição. Melhor. Entendo o risco".
+
+**Decisão.**
+
+- **QR durante a votação:** abre grande, numa janela por cima da votação, que continua embaixo. Fecha
+  no X ou com um clique fora. A tela da sala desenhada, com as placas, fica só para antes do início;
+  a placa "Voltar à votação" sai.
+- **Diretor:** quem entra com o nome do diretor que está na sala responde "É você?", como os
+  professores, e Sim devolve o mesmo lugar, com o desempate. Substitui, na BN-DEC-118, a parte em que
+  só a coordenação liberava o lugar dele. Continua um diretor por vez: outro nome espera.
+- **Nomes repetidos:** ninguém mais entra com um nome que já está na sala, e o aviso de nome repetido
+  da BN-DEC-118 sai da lista e do botão "na sala".
+
+**Risco aceito pelo responsável.** Quem digita o nome do diretor e confirma que é ele toma o lugar e o
+voto de desempate. O diretor de verdade sai da sala na hora, e a coordenação pode tirar a pessoa.
+
+**Contratos alterados (BN-DEC-051):** nenhum campo; `name-taken` passa a valer para o nome do diretor
+e `director-taken`, só para outro nome. Sem migration.

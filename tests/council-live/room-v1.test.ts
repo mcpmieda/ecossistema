@@ -591,14 +591,22 @@ describe('Conselho ao vivo', () => {
     expect((await live.room()).year).toBeNull();
   });
 
-  it('gives the director’s seat to nobody while it is in the room, the same name included', () => {
-    const enter = (room: RoomV1, name: string, id: string) =>
-      joinRoomV1(room, { name, role: 'director' }, { id, secret: `segredo-${id}` });
+  it('gives the director’s seat to the same person asked, and to nobody else', () => {
+    const enter = (room: RoomV1, name: string, id: string, mine?: true, role = 'director') =>
+      joinRoomV1(room, { name, role: role as 'director', mine }, { id, secret: `segredo-${id}` });
     const room = enter(createRoomV1('ABC234', 'school', 0), 'Davi Diretor', 'a') as RoomV1;
-    // Another person, or someone typing the same name (his phone gone or not): refused.
+    // Another person waits, whatever they answer.
     expect(enter(room, 'Eva Diretora', 'b')).toBe('director-taken');
-    expect(enter(room, 'davi  diretor', 'b')).toBe('director-taken');
-    // The coordinator takes the seat left behind out: the same person gets it back.
+    expect(enter(room, 'Eva Diretora', 'b', true)).toBe('director-taken');
+    // The same name is asked first, and gets that very seat; whatever it comes in as.
+    expect(enter(room, 'davi  diretor', 'b')).toBe('name-taken');
+    expect(enter(room, 'Davi Diretor', 'b', undefined, 'teacher')).toBe('name-taken');
+    const same = enter(room, 'Davi Diretor', 'b', true) as RoomV1;
+    expect(same.seats).toMatchObject([{ id: 'a', role: 'director', secret: 'segredo-b' }]);
+    // Someone else in the room under that name does not open the place of its director.
+    const two = enter(room, 'Eva Diretora', 'c', undefined, 'teacher') as RoomV1;
+    expect(enter(two, 'Eva Diretora', 'd', true)).toBe('director-taken');
+    // Taken out by the coordinator, the same person gets it back unasked.
     const back = enter(removeSeatV1(room, 'a'), 'Davi Diretor', 'b') as RoomV1;
     expect(back.seats).toMatchObject([{ id: 'a', role: 'director', secret: 'segredo-b' }]);
   });

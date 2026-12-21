@@ -18,7 +18,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    **Cancelar** volta à primeira tela, com as turmas escondidas, e pergunta antes se alguém já
    entrou. Sem votação aberta, sair do Conselho com as turmas à mostra (outra guia do Banco, ou a
    página fechada) também volta à primeira tela. Sair da tela cheia
-   não encerra nada: o botão de QR no painel volta a ela. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
+   não encerra nada: o botão de QR no painel volta a ela e, com a votação em andamento, abre o QR
+   grande numa janela por cima dela, que fecha no X ou com um clique fora. Recarregar a página, voltar pelo menu ou abrir em outro computador, com qualquer
    conta, reencontra a mesma sala: a escola tem uma sala por vez (BN-DEC-073).
 2. **Professor, no celular:** lê o QR (ou abre `/conselho` e digita o código), escreve o nome (até 13
    letras), escolhe o perfil ("Sou professor", que vota; "Sou diretor", que só desempata; "Sou visita", que
@@ -30,8 +31,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). **Sair** pergunta antes, e é
    a única saída: o botão voltar fecha a janela aberta (frequência, notas, ocorrências, foto) e, sem
    janela aberta, não faz nada.
-   Só um diretor por vez: o
-   segundo vê o nome de quem já entrou e espera ele sair.
+   Só um diretor por vez:
+   outra pessoa vê o nome de quem já entrou e espera ele sair.
 3. **Coordenadora:** confere quem entrou (no painel, o botão "N na sala" abre a lista com a chave
    **Vota** e o **×**) e toca **Iniciar com os presentes**.
 4. Antes de escolher a turma, o PC mostra a sala com quem entrou, cada um com o nome. O aluno do
@@ -140,7 +141,7 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Situação | O que acontece |
 |---|---|
 | Professor sem celular | A coordenadora abre **Votação manual** e soma o voto dele com o +; o gravado é celular + mão |
-| Outra pessoa entra como diretor | Vê quem já entrou como diretor e só entra quando essa pessoa sai ou é tirada; vale também para quem digita o mesmo nome |
+| Outra pessoa entra como diretor | Vê quem já entrou como diretor e só entra quando essa pessoa sai ou é tirada. Com o mesmo nome, o celular pergunta "É você?", como aos professores |
 | Duas pessoas tocam na mesma cadeira | A primeira senta; a outra continua onde está |
 | Internet do celular cai | "Reconectando…"; o voto pendente é reenviado sozinho (cada pedido desiste em 6 s e tenta de novo). O celular pergunta à sala a cada 10 s se ela ainda o ouve: um Wi-Fi sem internet, que deixa a ligação aberta e muda, aparece como queda em até 20 s; uma resposta lenta (até 10 s) não é queda |
 | Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes) e o celular não avisa nada: quem não votou aparece no PC, na lista de quem votou |
@@ -149,14 +150,14 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Alguém não vota | **Mostrar resultado** antes de todos votarem, confirmando |
 | Duas telas do Centro em alunos diferentes | **Mostrar resultado** vale só para o aluno que os celulares estão vendo; na outra tela é recusado |
 | Duas telas do Centro abertas | As duas gravam, mas o Conselho confere com a sala antes de gravar: resultado apagado, mudado ou de aluno com motivo é deixado de lado sem aviso |
-| Alguém entra com um nome que já está na sala | O celular pergunta "É você?". Sim: o mesmo lugar, e o aparelho anterior sai. Não: pede o sobrenome. O nome só se repete entre o diretor e outra pessoa, e aí aparece em destaque na lista |
+| Alguém entra com um nome que já está na sala | O celular pergunta "É você?". Sim: o mesmo lugar, e o aparelho anterior sai. Não: pede o sobrenome |
 | Janelinha do leitor de QR fechada, ou página perdida | Ler o QR de novo (ou abrir o endereço no histórico): no mesmo navegador volta direto à sala; em outro, "É você?" devolve o lugar e os votos |
 | Resposta de entrada perdida | Tocar em **Entrar** de novo devolve o mesmo lugar |
 | Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela, se o resultado ainda não apareceu |
 | Voto errado depois do resultado | **Limpar votação** do aluno e votar de novo |
 | PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 16 h depois do último aluno mostrado |
 | Zerar turma ou a escola durante a votação | A votação continua; a turma na tela abre de novo e os celulares voltam a votar |
-| Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome, e toca em **Sim, sou eu**. O diretor: a coordenadora tira o lugar antigo e ele entra de novo |
+| Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome, e toca em **Sim, sou eu**, professor ou diretor |
 | Chegou atrasado | Entra direto e cai no aluno da tela |
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |
 | Empate | Diretor na sala: desempate pelo celular dele. Sem diretor: não decide |

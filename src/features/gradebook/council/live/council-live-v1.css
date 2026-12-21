@@ -263,17 +263,6 @@
   white-space: nowrap;
 }
 
-/* Someone else in the room has the same name: one person on two phones counts twice. */
-.council-live-person[data-repeated] .council-live-person__name,
-.council-meeting__repeated {
-  color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
-}
-
-.council-live-person[data-repeated] .council-live-person__name > svg {
-  margin-left: 0.25rem;
-  vertical-align: -0.1rem;
-}
-
 .council-live-person__role {
   grid-column: 2;
   grid-row: 2;
@@ -950,30 +939,39 @@
   }
 }
 
-.council-live-full__title {
+/* The same over the vote, as big as the screen lets it. */
+.modal__dialog.council-live-join {
+  --council-live-qr: min(100dvh - 17rem, 100vw - 8rem);
+
+  width: auto;
+  max-width: none;
+  align-items: center;
+}
+
+.council-live-join__title {
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-.council-live-full__qr {
+.council-live-join__qr {
   width: var(--council-live-qr);
   border-radius: var(--radius-xl);
 }
 
 /* The room asked for and not answered yet: the QR's place, kept. */
-.council-live-full__qr[data-waiting] {
+.council-live-join__qr[data-waiting] {
   display: block;
   aspect-ratio: 1;
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .council-live-full__qr[data-waiting] {
+  .council-live-join__qr[data-waiting] {
     animation: council-live-beat 1.6s ease-in-out infinite;
   }
 
-  svg.council-live-full__qr {
+  svg.council-live-join__qr {
     animation: council-live-qr-in 0.25s ease-out;
   }
 }
@@ -984,7 +982,7 @@
   }
 }
 
-.council-live-full__link {
+.council-live-join__link {
   display: grid;
   justify-items: center;
   color: var(--muted);
@@ -992,7 +990,7 @@
   text-align: center;
 }
 
-.council-live-full__code {
+.council-live-join__code {
   color: var(--foreground);
   font-size: clamp(2rem, var(--council-live-qr) / 7, 4rem);
   font-variant-numeric: tabular-nums;
@@ -1196,7 +1194,11 @@
     width: 100%;
   }
 
-  .council-live-full__link {
+  .council-live-join__title {
+    font-size: 1.15rem;
+  }
+
+  .council-live-join__link {
     overflow-wrap: anywhere;
   }
 }

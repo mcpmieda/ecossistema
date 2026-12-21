@@ -336,17 +336,13 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     expect((await serverRoom())?.code).toBe(code);
     expect(host.textContent).toContain('1 na sala');
 
-    // The QR: into the full screen in the press, the cover over it, back to the vote.
-    let askedInPress = 0;
-    const before = fullscreenAsks.length;
-    await press(labelled('Mostrar o QR'), () => (askedInPress = fullscreenAsks.length - before));
-    expect(askedInPress).toBe(1);
-    await until(
-      () => fullElement !== null && document.querySelector('.council-live-full') !== null,
-    );
-    expect(exitControl()).toBeTruthy();
-    await press(buttonOf('Voltar à votação'));
-    await until(() => document.querySelector('.council-live-full') === null);
+    // In the full screen, the QR opens in it, over the vote.
+    await press(labelled('Tela cheia'));
+    await until(() => fullElement !== null);
+    await press(labelled('Mostrar o QR'));
+    await until(() => fullElement!.querySelector('.council-live-join') !== null);
+    await press(labelled('Fechar'));
+    await until(() => document.querySelector('.council-live-join') === null);
     expect(fullElement).not.toBeNull();
 
     // Ending, in full screen: asked first, then ended; the full screen closes with the vote.
@@ -381,12 +377,12 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
       () => fullElement !== null && document.querySelector('.council-live-full') !== null,
     );
     const qr = () => document.querySelector('[aria-label="QR para entrar na votação"]');
-    expect(document.querySelector('.council-live-full__qr[data-waiting]')).not.toBeNull();
+    expect(document.querySelector('.council-live-join__qr[data-waiting]')).not.toBeNull();
     expect(qr()).toBeNull();
     expect(buttonOf('Iniciar com os presentes')?.disabled).toBe(true);
     answer();
     await until(() => qr() !== null);
-    expect(document.querySelector('.council-live-full__qr[data-waiting]')).toBeNull();
+    expect(document.querySelector('.council-live-join__qr[data-waiting]')).toBeNull();
     expect(buttonOf('Iniciar com os presentes')?.disabled).toBe(false);
   }, 30_000);
 
@@ -502,11 +498,8 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
       before.revision,
     ]);
 
-    await press(labelled('Mostrar o QR'));
-    await until(() => document.querySelector('.council-live-full') !== null);
-    await press(buttonOf('Voltar à votação'));
-    await until(() => document.querySelector('.council-live-full') === null);
-    expect(fullElement).not.toBeNull();
+    await press(labelled('Tela cheia'));
+    await until(() => fullElement !== null);
     // A browser that does not leave the full screen when asked.
     let exitAsks = 0;
     Object.defineProperty(document, 'exitFullscreen', {

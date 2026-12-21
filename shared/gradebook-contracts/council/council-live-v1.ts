@@ -421,7 +421,7 @@ export const councilLiveVoteSchemaV1 = z
   })
   .strict();
 
-/** `director-taken`: a director is in the room already; the answer brings that person's name.
+/** `director-taken`: another director is in the room; the answer brings that person's first name.
  * `name-taken`: someone of this name is in the room already; the phone asks whether it is the same
  * person (`mine`). */
 export type CouncilLiveFailureV1 =
