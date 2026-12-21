@@ -66,6 +66,8 @@ async function sittingV1() {
     clear: async () => {
       kept = null;
     },
+    loadStudents: async () => new Map(),
+    storeStudent: async () => undefined,
     spent: async () => false,
     loadPointer: async () => null,
     storePointer: async () => undefined,
@@ -154,6 +156,7 @@ const panel = (room: CouncilLiveRoomV1) =>
       onReveal={() => undefined}
       onVote={() => undefined}
       onDrop={() => undefined}
+      onRemove={() => undefined}
     >
       {null}
     </CouncilLiveBallotV1>,

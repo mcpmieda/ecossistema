@@ -1,7 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { sendableCloseCodeV1 } from '../../student-portal/live/live-close-v1';
 import { CouncilRoomHostV1, type AttachmentV1, type RecentRoomV1 } from './room-host-v1';
-import type { RoomV1 } from './room-state-v1';
+import type { RoomV1, StudentV1 } from './room-state-v1';
+
+/** The students decided, each in a value of its own beside the room's. */
+const STUDENT_V1 = 'student:';
 
 /** The Conselho ao vivo's room as a Durable Object of the Portal's Worker (BN-DEC-062): its own
  * storage keeps the room, so a restart loses nothing; sockets hibernate between messages, so a
@@ -16,6 +19,11 @@ export class CouncilRoomV1 extends DurableObject<unknown> {
     this.host = new CouncilRoomHostV1({
       load: async () => (await ctx.storage.get<RoomV1>('room')) ?? null,
       store: (room) => ctx.storage.put('room', room),
+      loadStudents: async () => {
+        const kept = await ctx.storage.list<StudentV1>({ prefix: STUDENT_V1 });
+        return new Map([...kept].map(([key, student]) => [key.slice(STUDENT_V1.length), student]));
+      },
+      storeStudent: (key, student) => ctx.storage.put(`${STUDENT_V1}${key}`, student),
       clear: async () => {
         await ctx.storage.deleteAll();
         await ctx.storage.put('spent', true);

@@ -156,7 +156,6 @@ describe('Phone pile', () => {
     result: { approve: 3, reject: 0 },
     tiebreak: null,
     tiebreakMine: false,
-    cleared: [],
   };
 
   async function phone() {

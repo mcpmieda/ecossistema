@@ -61,6 +61,8 @@ async function roomHost() {
     clear: async () => {
       kept = null;
     },
+    loadStudents: async () => new Map(),
+    storeStudent: async () => undefined,
     spent: async () => false,
     loadPointer: async () => null,
     storePointer: async () => undefined,
@@ -160,6 +162,8 @@ describe('Conselho ao vivo: a phone votes over its socket', () => {
       load: async () => null,
       store: async () => undefined,
       clear: async () => undefined,
+      loadStudents: async () => new Map(),
+      storeStudent: async () => undefined,
       spent: async () => false,
       loadPointer: async () => null,
       storePointer: async () => undefined,

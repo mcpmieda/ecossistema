@@ -1,7 +1,7 @@
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Button, Card, Chip, Input, Label, Spinner, TextField } from '@heroui/react';
-import { ArrowRight, Check } from 'lucide-react';
+import { Button, Card, Chip, Input, Label, Modal, Spinner, TextField } from '@heroui/react';
+import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import {
   COUNCIL_LIVE_ALPHABET_V1,
   COUNCIL_LIVE_LIMITS_V1,
@@ -11,6 +11,7 @@ import {
 } from '../../../shared/gradebook-contracts/council/council-live-basics-v1';
 import type {
   CouncilLiveChoiceV1,
+  CouncilLiveEndV1,
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
@@ -23,6 +24,7 @@ import {
   voteV1,
   type PhoneResultV1,
 } from './phone-api-v1';
+import { holdBackV1, useBackStaysV1 } from './phone-back-v1';
 import { IncidentsSheetV1, SubjectSheetV1, YearSheetV1 } from './phone-detail-v1';
 import { SCHOOL_CREST_V1, SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
 import {
@@ -47,17 +49,21 @@ import {
   TiebreakV1,
   WaitV1,
   WatchingV1,
-  type DecidedV1,
   type DeckV1,
 } from './phone-views-v1';
 
 type ViewV1 =
   | { readonly kind: 'loading' }
-  /** `code` the room just left; `leaveFirst`, a seat in another room still to leave. */
-  | { readonly kind: 'entry'; readonly code?: string; readonly leaveFirst?: boolean }
+  /** `leaveFirst`: a seat in another room still to leave. */
+  | { readonly kind: 'entry'; readonly leaveFirst?: boolean }
   /** `entering`: right after Entrar, until the room's next view. */
   | { readonly kind: 'seat'; readonly seat: CouncilLiveSeatV1; readonly entering?: true }
-  | { readonly kind: 'ended' };
+  /** `decided`: null until the room says whom the meeting decided. */
+  | {
+      readonly kind: 'ended';
+      readonly me: CouncilLiveEndV1['me'];
+      readonly decided: CouncilLiveEndV1['decided'] | null;
+    };
 
 const JOIN_ERRORS: Partial<Record<PhoneResultV1['state'], string>> = {
   'not-found': 'Código não encontrado',
@@ -201,13 +207,33 @@ function slideV1(apply: () => void, back: boolean) {
 /** How long the pile of the class before takes to leave. */
 const SWITCH_MS_V1 = 1200;
 
+/** The seat's first answer: asked again every 2 s while there is no network or service. Gives what
+ * stops it. */
+function whenAnsweredV1(first: Promise<PhoneResultV1>, then: (result: PhoneResultV1) => void) {
+  let stopped = false;
+  void (async () => {
+    let result = await first;
+    while (!stopped && (result.state === 'offline' || result.state === 'unavailable')) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      result = await fetchSeatV1();
+    }
+    if (!stopped) then(result);
+  })();
+  return () => {
+    stopped = true;
+  };
+}
+
 /** What the room says reaches the screen only while in the room: an answer still on its way after
  * leaving (or after the end) never brings the room back. A seat older than the one on screen
  * (overtaken by a later answer, a vote's, which goes without the extras) only gives the photo or
  * the trimesters the screen lacks. Offline or no service keeps what is on screen. */
 function nextViewV1(current: ViewV1, result: PhoneResultV1): ViewV1 {
+  const end = result.state === 'ended' ? result.end : undefined;
+  if (current.kind === 'ended' && end) return { ...current, decided: end.decided };
   if (current.kind !== 'seat') return current;
-  if (result.state === 'ended' || result.state === 'not-found') return { kind: 'ended' };
+  if (result.state === 'ended' || result.state === 'not-found')
+    return { kind: 'ended', me: current.seat.me, decided: end?.decided ?? null };
   if (result.state === 'not-authorized') return { kind: 'entry' };
   if (result.state !== 'ready') return current;
   const older =
@@ -219,38 +245,6 @@ function nextViewV1(current: ViewV1, result: PhoneResultV1): ViewV1 {
 
 const keyOfV1 = (card: { readonly classId: number; readonly studentId: number }) =>
   `${card.classId}:${card.studentId}`;
-/** What this phone saw decided, in the order decided, for the pile and the end of the meeting
- * (nothing kept once the page closes). The room's clearings newer than `applied` take their
- * student, or their whole class, off the list; the student on screen stays on it only while
- * decided (one still decided always comes back revealed). Gives the newest clearing applied. */
-function trackDecidedV1(
-  decided: Map<string, DecidedV1[number]>,
-  applied: number,
-  seat: CouncilLiveSeatV1,
-): number {
-  for (const clear of seat.cleared.filter((item) => item.n > applied))
-    for (const item of decided.values())
-      if (
-        clear.classId === null ||
-        (item.classId === clear.classId &&
-          (clear.studentId === null ||
-            item.key === keyOfV1({ classId: clear.classId, studentId: clear.studentId })))
-      )
-        decided.delete(item.key);
-  const card = seat.card;
-  if (card) {
-    const key = keyOfV1(card);
-    const outcome = outcomeOf(seat.result, seat.tiebreak);
-    const photo = card.photo ?? decided.get(key)?.photo ?? null;
-    if (outcome) {
-      // A decided student shown again keeps its place in the pile (`set` keeps a key's place).
-      const { classId, classLabel, name } = card;
-      decided.set(key, { key, classId, classLabel, name, photo, outcome });
-    } else decided.delete(key);
-  }
-  return Math.max(applied, ...seat.cleared.map((item) => item.n));
-}
-
 /** The class's students in the order this phone saw them, by class: the queue as far as the phone
  * knows it (the room sends only the student on screen). */
 type SeenV1 = Map<number, string[]>;
@@ -343,14 +337,8 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const seatNow = view.kind === 'seat' ? view.seat : null;
   seatRef.current = seatNow;
 
-  /** The students this phone saw decided (`trackDecidedV1`). */
-  const decided = useRef(new Map<string, DecidedV1[number]>());
   /** The students this phone saw, by class (`seeV1`). */
   const seen = useRef<SeenV1>(new Map());
-  /** The room the list above is of, and the newest of its clearings the list took in. */
-  const decidedRoom = useRef<string | null>(null);
-  const clearedSeen = useRef(0);
-  const named = useRef<CouncilLiveSeatV1['me'] | null>(null);
   /** The pile of the class before, while it leaves for the next class's. */
   const [leaving, setLeaving] = useState<DeckV1 | null>(null);
   const switching = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -386,55 +374,41 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const askSeat = useCallback(() => fetchSeatV1(extrasKeyOf(seatRef.current)), []);
   /** A change of chair is on its way: one at a time. */
   const sitting = useRef(false);
-  if (view.kind === 'seat') {
-    named.current = view.seat.me;
-    clearedSeen.current = trackDecidedV1(decided.current, clearedSeen.current, view.seat);
-    if (view.seat.card) seeV1(seen.current, view.seat.card);
-  }
+  if (seatNow?.card) seeV1(seen.current, seatNow.card);
 
   const confetti = useResultCueV1(seatNow);
 
-  // A reload while in the room goes straight back to it; without network yet (a weak Wi-Fi) the
-  // page asks again instead of showing the entry, which would make a second seat. Another room's
+  // A reload while in the room goes straight back to it, and after its end to how it ended; without
+  // network yet (a weak Wi-Fi) the page asks again instead of showing the entry. Another room's
   // seat (a meeting before) leads to the entry of the QR's room, and is left once the person
   // enters this one: a link alone never takes anyone out. The request leaves with the page
   // (`initial`).
   useEffect(() => {
-    let stopped = false;
-    void (async () => {
-      let result = await (initial ?? fetchSeatV1());
-      while (!stopped && (result.state === 'offline' || result.state === 'unavailable')) {
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
-        result = await fetchSeatV1();
-      }
-      if (stopped) return;
+    return whenAnsweredV1(initial ?? fetchSeatV1(), (result) => {
       const linked = linkedCodeV1();
-      if (result.state !== 'ready') setView({ kind: 'entry' });
-      else if (!linked || linked === result.seat.code) {
-        decidedRoom.current = result.seat.code;
+      if (result.state === 'ready' && (!linked || linked === result.seat.code)) {
         target.current = result.seat;
         setView({ kind: 'seat', seat: result.seat });
-      } else setView({ kind: 'entry', leaveFirst: true });
-    })();
-    return () => {
-      stopped = true;
-    };
+      } else if (result.state === 'ended' && result.end?.code === linked)
+        setView({ kind: 'ended', me: result.end.me, decided: result.end.decided });
+      else setView({ kind: 'entry', leaveFirst: result.state === 'ready' });
+    });
   }, [initial]);
 
   // A QR read while the page is open may land in this same tab with only the code changed: the
   // page starts over, so the code is checked as on any opening.
   useEffect(() => {
-    const reload = () => location.reload();
+    const reload = () => {
+      if (linkedCodeV1() !== (seatRef.current?.code ?? null)) location.reload();
+    };
     window.addEventListener('hashchange', reload);
     return () => window.removeEventListener('hashchange', reload);
   }, []);
 
+  useBackStaysV1(seatNow?.code ?? null);
   const seated = view.kind === 'seat';
   useEffect(() => {
     if (!seated) return;
-    // The code of the QR's link served its purpose: the seat's cookie brings this phone back while
-    // the room lasts, and a page opened again from the history, once out, asks for the code.
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     // A page reopened straight into the room (reloaded, or brought back by the system).
     void keepAwake();
     const poll = () =>
@@ -471,27 +445,22 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     };
   }, [seated, apply, askSeat]);
 
-  const over = view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended');
+  const over = view.kind === 'ended';
+  const untold = view.kind === 'ended' && !view.decided;
   useEffect(() => {
     if (over) letSleepV1();
   }, [over]);
+  // Whom the meeting decided, the ones this phone never saw included (it came late, or loaded
+  // again).
+  useEffect(() => (untold ? whenAnsweredV1(fetchSeatV1(), apply) : undefined), [untold, apply]);
 
   if (view.kind === 'loading') return <SplashV1 />;
-  if (view.kind === 'ended' || (view.kind === 'seat' && view.seat.phase === 'ended'))
-    return <EndedV1 me={named.current} decided={[...decided.current.values()]} />;
+  if (view.kind === 'ended') return <EndedV1 me={view.me} decided={view.decided ?? []} />;
   if (view.kind === 'entry')
     return (
       <EntryV1
-        code={view.code}
         leaveFirst={view.leaveFirst ?? false}
         onSeat={(seat) => {
-          // Back in the same room (after Sair), the list goes on.
-          if (decidedRoom.current !== seat.code) {
-            decided.current.clear();
-            seen.current.clear();
-            clearedSeen.current = 0;
-          }
-          decidedRoom.current = seat.code;
           target.current = seat;
           setView({ kind: 'seat', seat, entering: true });
         }}
@@ -499,13 +468,12 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     );
   // The entry shows once out: the seat's cookie, cleared on the way back, never wipes a new one.
   // A leave that never reached the room is tried again before the next entry.
-  const code = view.seat.code;
   const leave = async () => {
     setView({ kind: 'loading' });
     const left = await leaveV1();
     target.current = null;
     letSleepV1();
-    setView({ kind: 'entry', code, leaveFirst: !left });
+    setView({ kind: 'entry', leaveFirst: !left });
   };
   const sit = async (chair: number) => {
     if (sitting.current) return;
@@ -625,28 +593,40 @@ export class ReloadOnCrashV1 extends Component<
   }
 }
 
+/** This page in the phone's own browser, from the one inside another app (a QR reader's), which goes
+ * with the app and keeps nothing; null in a browser. A Chrome or Safari window opened over another
+ * app does not tell itself apart, nor lets a page out of it. */
+export function ownBrowserLinkV1(agent: string, { host, pathname, hash }: Location) {
+  const page = `${host}${pathname}${hash}`;
+  if (agent.includes('; wv)')) return `intent://${page}#Intent;scheme=https;end`;
+  if (/iPhone|iPad|iPod/u.test(agent) && !agent.includes('Safari/'))
+    return `x-safari-https://${page}`;
+  return null;
+}
+
 function EntryV1({
-  code: left,
   leaveFirst,
   onSeat,
 }: {
-  readonly code: string | undefined;
   readonly leaveFirst: boolean;
   readonly onSeat: (seat: CouncilLiveSeatV1) => void;
 }) {
-  const [code, setCode] = useState(() => linkedCodeV1() ?? left ?? '');
-  // Only a code from this page's link is shown fixed; the room just left comes filled in.
+  const [code, setCode] = useState(() => linkedCodeV1() ?? '');
   const [askCode, setAskCode] = useState(() => linkedCodeV1() === null);
   const stale = useRef(leaveFirst);
   const [name, setName] = useState('');
   const [role, setRole] = useState(rememberedRoleV1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Someone of this name is in the room already: is it this person? */
+  const [namesake, setNamesake] = useState(false);
+  const [ownBrowser] = useState(() => ownBrowserLinkV1(navigator.userAgent, location));
   const ready = isCouncilLiveCodeV1(code) && isCouncilLiveNameV1(name.trim()) && role !== null;
 
-  const enter = async () => {
+  const enter = async (mine = false) => {
     if (!ready || busy) return;
-    // Asked inside the tap: browsers grant the wake lock only to a user gesture.
+    // Both inside the tap: browsers grant them only to a user gesture.
+    holdBackV1();
     void keepAwake();
     setBusy(true);
     setError(null);
@@ -660,7 +640,7 @@ function EntryV1({
       }
       stale.current = false;
     }
-    let result = await joinV1(code, name.trim(), role, entryKeyV1(code));
+    let result = await joinV1(code, name.trim(), role, entryKeyV1(code), mine);
     // The room may have taken the seat while its answer was lost: the seat's cookie says so, and
     // trying again would make a second seat.
     if (result.state === 'offline' || result.state === 'unavailable') {
@@ -675,6 +655,7 @@ function EntryV1({
       rememberRoleV1(role);
       return onSeat(result.seat);
     }
+    if (result.state === 'name-taken') return setNamesake(true);
     if (result.state === 'not-found' || result.state === 'ended') setAskCode(true);
     setError(joinErrorV1(result, name.trim()));
   };
@@ -692,6 +673,12 @@ function EntryV1({
         <h1 className="m-0 text-2xl font-semibold tracking-tight">Conselho de Classe</h1>
         <p className="m-0 text-sm text-muted">Votação pelo celular</p>
       </div>
+      {ownBrowser ? (
+        <Button variant="outline" fullWidth onPress={() => location.assign(ownBrowser)}>
+          <ExternalLink size={16} aria-hidden="true" />
+          Abrir no navegador
+        </Button>
+      ) : null}
       <Card className="gap-5 p-5">
         {askCode ? (
           <TextField
@@ -791,6 +778,37 @@ function EntryV1({
           )}
         </Button>
       </Card>
+      <Modal.Backdrop isOpen={namesake} onOpenChange={setNamesake}>
+        <Modal.Container size="sm" placement="center">
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading className="text-base leading-6 font-semibold">
+                {name.trim()} já está na reunião. É você?
+              </Modal.Heading>
+            </Modal.Header>
+            <Modal.Footer>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  setNamesake(false);
+                  setError('Escreva também o sobrenome.');
+                }}
+              >
+                Não
+              </Button>
+              <Button
+                variant="primary"
+                onPress={() => {
+                  setNamesake(false);
+                  void enter(true);
+                }}
+              >
+                Sim, sou eu
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </form>
   );
 }

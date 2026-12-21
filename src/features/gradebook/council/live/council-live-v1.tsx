@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import {
   councilLiveFirstNameV1,
+  councilLiveSameNameV1,
   type CouncilLiveParticipantV1,
   type CouncilLiveRoleV1,
   type CouncilLiveRoomV1,
@@ -113,19 +114,14 @@ function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
   );
 }
 
-/** The people whose name someone else in the room has too (one person on two phones counts twice:
- * the coordinator takes one out), accents, case and spaces aside (BN-DEC-118). */
+/** The people whose name someone else in the room has too (the director and someone else: nobody
+ * else enters twice, see `joinRoomV1`), accents, case and spaces aside (BN-DEC-118). */
 export function repeatedPeopleV1(
   participants: readonly CouncilLiveParticipantV1[],
 ): ReadonlySet<string> {
   const named = participants.map((person) => ({
     id: person.id,
-    name: person.name
-      .normalize('NFD')
-      .replace(/\p{Mn}/gu, '')
-      .replace(/\s+/gu, ' ')
-      .trim()
-      .toLocaleLowerCase('pt-BR'),
+    name: councilLiveSameNameV1(person.name),
   }));
   const count = new Map<string, number>();
   for (const { name } of named) count.set(name, (count.get(name) ?? 0) + 1);
@@ -445,7 +441,8 @@ function useCancelRoomV1(room: CouncilLiveRoomV1 | null, live: CouncilLiveV1) {
   };
 }
 
-/** A question before something that cannot be undone; with a `phrase`, only once it is typed. */
+/** A question before something that cannot be undone (or, not `danger`, that comes too early); with
+ * a `phrase`, only once it is typed. */
 function ConfirmV1({
   open,
   onOpenChange,
@@ -454,22 +451,29 @@ function ConfirmV1({
   action,
   dismiss = 'Cancelar',
   phrase,
+  danger = true,
   onConfirm,
 }: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   heading: string;
-  body: string;
+  body?: string;
   action: string;
   /** What the button that gives up says. */
   dismiss?: string;
   phrase?: string;
+  danger?: boolean;
   onConfirm: () => void;
 }>) {
   const [typed, setTyped] = useState('');
   const close = () => {
     setTyped('');
     onOpenChange(false);
+  };
+  const unsaid = phrase !== undefined && typed.trim().toLocaleUpperCase('pt-BR') !== phrase;
+  const confirm = () => {
+    close();
+    onConfirm();
   };
   return (
     <AlertDialog.Backdrop isOpen={open} onOpenChange={(next) => (next ? undefined : close())}>
@@ -478,31 +482,31 @@ function ConfirmV1({
           <AlertDialog.Header>
             <AlertDialog.Heading>{heading}</AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body className="grid gap-4">
-            {body}
-            {phrase ? (
-              <TextField fullWidth value={typed} onChange={setTyped}>
-                <Label>
-                  Digite <strong>{phrase}</strong> para confirmar
-                </Label>
-                <Input autoComplete="off" spellCheck={false} placeholder={phrase} />
-              </TextField>
-            ) : null}
-          </AlertDialog.Body>
+          {body || phrase ? (
+            <AlertDialog.Body className="grid gap-4">
+              {body}
+              {phrase ? (
+                <TextField fullWidth autoFocus value={typed} onChange={setTyped}>
+                  <Label>
+                    Digite <strong>{phrase}</strong> para confirmar
+                  </Label>
+                  <Input
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={phrase}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !unsaid) confirm();
+                    }}
+                  />
+                </TextField>
+              ) : null}
+            </AlertDialog.Body>
+          ) : null}
           <AlertDialog.Footer>
             <Button variant="secondary" onPress={close}>
               {dismiss}
             </Button>
-            <Button
-              variant="danger"
-              isDisabled={
-                phrase !== undefined && typed.trim().toLocaleUpperCase('pt-BR') !== phrase
-              }
-              onPress={() => {
-                close();
-                onConfirm();
-              }}
-            >
+            <Button variant={danger ? 'danger' : 'primary'} isDisabled={unsaid} onPress={confirm}>
               {action}
             </Button>
           </AlertDialog.Footer>
@@ -746,8 +750,8 @@ function StartVoteV1({
 
 /** The meeting in the side panel, under the school's counts: starting it (the room for the phones,
  * in full screen), the room while it goes on, and clearing the class or the school. The screen people join from
- * covers the full screen. With every student of the class on screen voted (`concluded`), the way
- * out calls for itself. */
+ * covers the full screen. With every student of the school decided (`concluded`), the way out calls
+ * for itself. */
 export function CouncilMeetingV1({
   live,
   year,
@@ -998,22 +1002,49 @@ function BarV1({
   );
 }
 
-/** Who votes, in colour once voted, so who is missing shows at a glance, and each of the Centro's
- * votes. */
-function VotersV1({ room }: Readonly<{ room: CouncilLiveRoomV1 }>) {
+/** Someone who votes, in colour once voted, and, under the pointer, the way to take them out of the
+ * room: asked first, with its word typed. */
+function VoterV1({
+  person,
+  onRemove,
+}: Readonly<{ person: CouncilLiveParticipantV1; onRemove: () => void }>) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <li data-voted={person.voted || undefined}>
+      <span className="council-live-ballot__face">
+        <PersonFaceV1 look={person.look} />
+        {person.voted ? <Check size={9} strokeWidth={4.5} aria-hidden="true" /> : null}
+        <button
+          type="button"
+          className="council-live-ballot__remove"
+          aria-label={`Tirar ${person.name} da reunião`}
+          onClick={() => setAsking(true)}
+        >
+          <X strokeWidth={3} aria-hidden="true" />
+        </button>
+      </span>
+      {person.name}
+      <span className="sr-only">{person.voted ? ', já votou' : ', ainda não votou'}</span>
+      <ConfirmV1
+        open={asking}
+        onOpenChange={setAsking}
+        heading={`Tirar ${person.name} da reunião?`}
+        phrase="SIM"
+        action="Tirar"
+        onConfirm={onRemove}
+      />
+    </li>
+  );
+}
+
+/** Who votes, so who is missing shows at a glance, and each of the Centro's votes. */
+function VotersV1({ room, onRemove }: Readonly<{ room: CouncilLiveRoomV1; onRemove: RemoveV1 }>) {
   const people = room.participants.filter((person) => person.votes);
   const { unknown } = room.tally;
   return (
     <ul className="council-live-ballot__people" aria-label="Quem vota">
       {people.map((person) => (
-        <li key={person.id} data-voted={person.voted || undefined}>
-          <span className="council-live-ballot__face">
-            <PersonFaceV1 look={person.look} />
-            {person.voted ? <Check size={9} strokeWidth={4.5} aria-hidden="true" /> : null}
-          </span>
-          {person.name}
-          <span className="sr-only">{person.voted ? ', já votou' : ', ainda não votou'}</span>
-        </li>
+        <VoterV1 key={person.id} person={person} onRemove={() => onRemove(person.id)} />
       ))}
       {unknown.map((vote) => (
         <li key={`u${vote.n}`} data-voted>
@@ -1055,6 +1086,7 @@ function StepV1({
   );
 }
 
+type RemoveV1 = (participantId: string) => void;
 type VoteV1 = Readonly<{
   room: CouncilLiveRoomV1;
   /** Someone in the room votes by phone. */
@@ -1076,7 +1108,7 @@ function ScoreV1({ room, phones, manual, waiting, busy, onReveal, onVote, onDrop
   const director = room.participants.some((person) => person.role === 'director');
   const outcome = revealed ? outcomeOf({ approve, reject }, tiebreak) : null;
   const sides = manual || revealed;
-  const all = phones && voted >= voters;
+  const missing = phones && voted < voters;
   let counted = voted === 1 ? '1 voto' : `${voted} votos`;
   if (phones) counted = `${voted} de ${voters} ${voted === 1 ? 'votou' : 'votaram'}`;
   const side = (kind: 'approve' | 'reject', label: string) => {
@@ -1107,7 +1139,8 @@ function ScoreV1({ room, phones, manual, waiting, busy, onReveal, onVote, onDrop
         room={room}
         director={director}
         counted={counted}
-        ready={all}
+        missing={missing}
+        ready={phones && !missing}
         isDisabled={busy || waiting || approve + reject === 0}
         onReveal={onReveal}
       />
@@ -1124,6 +1157,7 @@ function ScoreV1({ room, phones, manual, waiting, busy, onReveal, onVote, onDrop
 export function CouncilLiveBallotV1({
   notice,
   steps,
+  onRemove,
   children,
   ...vote
 }: VoteV1 &
@@ -1131,6 +1165,8 @@ export function CouncilLiveBallotV1({
     notice: BallotNoticeV1 | null;
     /** The students before and after (none at an end), in a class of more than one. */
     steps: Readonly<{ previous: (() => void) | null; next: (() => void) | null }> | null;
+    /** Takes someone out of the room. */
+    onRemove: RemoveV1;
     /** What is said of the student, over the vote. */
     children: ReactNode;
   }>) {
@@ -1164,7 +1200,7 @@ export function CouncilLiveBallotV1({
           </StepV1>
         ) : null}
       </div>
-      {notice ? null : <VotersV1 room={vote.room} />}
+      {notice ? null : <VotersV1 room={vote.room} onRemove={onRemove} />}
     </div>
   );
 }
@@ -1179,12 +1215,13 @@ function UnknownFaceV1() {
   );
 }
 
-/** The button, and the result in its place once shown: the box stays, so the focus left on the
- * button comes to it and the result is announced. */
+/** The button (asked first while someone has not voted), and the result in its place once shown: the
+ * box stays, so the focus left on the button comes to it and the result is announced. */
 function OutcomeV1({
   room,
   director,
   counted,
+  missing,
   ready,
   isDisabled,
   onReveal,
@@ -1193,11 +1230,14 @@ function OutcomeV1({
   director: boolean;
   /** How many voted, in words. */
   counted: string;
+  /** Someone in the room has not voted yet. */
+  missing: boolean;
   ready: boolean;
   isDisabled: boolean;
   onReveal: () => void;
 }>) {
   const revealed = room.tally.revealed;
+  const [asking, setAsking] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const wasRevealed = useRef(revealed);
   useEffect(() => {
@@ -1218,12 +1258,20 @@ function OutcomeV1({
             className="council-live-score__reveal"
             data-ready={ready || undefined}
             isDisabled={isDisabled}
-            onPress={onReveal}
+            onPress={() => (missing ? setAsking(true) : onReveal())}
           >
             <Eye size={18} aria-hidden="true" />
             Mostrar resultado
           </Button>
           <span className="council-live-score__note">{counted}</span>
+          <ConfirmV1
+            open={asking}
+            onOpenChange={setAsking}
+            heading="Mostrar o resultado sem todos terem votado?"
+            action="Mostrar"
+            danger={false}
+            onConfirm={onReveal}
+          />
         </>
       )}
     </div>

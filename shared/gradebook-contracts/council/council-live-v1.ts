@@ -11,6 +11,7 @@ export {
   COUNCIL_LIVE_ALPHABET_V1,
   COUNCIL_LIVE_CHAIRS_V1,
   COUNCIL_LIVE_LIMITS_V1,
+  councilLiveSameNameV1,
 } from './council-live-basics-v1';
 
 /*
@@ -286,11 +287,32 @@ export const councilLiveSeatSchemaV1 = z
     tiebreak: z.union([z.literal('ask'), z.literal('wait'), councilLiveChoiceV1]).nullable(),
     /** The tie-break counting is this phone's. */
     tiebreakMine: z.boolean(),
-    /** The latest clearings: the phone drops the results it saw of them. */
-    cleared: z.array(clearing).max(20),
   })
   .strict();
 export type CouncilLiveSeatV1 = z.infer<typeof councilLiveSeatSchemaV1>;
+
+/** A student the meeting decided, for the screens of its end: the phones' (with the photo) and the
+ * Centro's (which has its own). */
+const decided = z
+  .object({
+    year: meetingYear,
+    classId: id,
+    studentId: id,
+    classLabel: label(40),
+    name: label(200),
+    photo: councilLiveCardSchemaV1.shape.photo,
+    outcome: z.enum(['approved', 'rejected']),
+  })
+  .strict();
+export type CouncilLiveDecidedV1 = z.infer<typeof decided>;
+/** What an ended meeting came to: whom it decided and how many people came into the room. */
+export const councilLiveSummarySchemaV1 = z
+  .object({ people: z.number().int().min(0), decided: z.array(decided) })
+  .strict();
+export type CouncilLiveSummaryV1 = z.infer<typeof councilLiveSummarySchemaV1>;
+/** What a phone still in the room at the end is told: the meeting, itself and whom it decided. */
+export type CouncilLiveEndV1 = Pick<CouncilLiveSeatV1, 'code' | 'me'> &
+  Pick<CouncilLiveSummaryV1, 'decided'>;
 
 const counts = z.object({ approve: voteCount, reject: voteCount }).strict();
 /** The coordinator's commands (signed in, with Desempenho). */
@@ -365,6 +387,8 @@ export const councilLiveCommandSchemaV1 = z.discriminatedUnion('operation', [
     })
     .strict(),
   z.object({ operation: z.literal('end'), code: councilLiveCodeV1 }).strict(),
+  /** What the meeting came to, once ended (`councilLiveSummarySchemaV1`). */
+  z.object({ operation: z.literal('summary'), code: councilLiveCodeV1 }).strict(),
 ]);
 export type CouncilLiveCommandV1 = z.infer<typeof councilLiveCommandSchemaV1>;
 
@@ -380,6 +404,9 @@ export const councilLiveJoinSchemaV1 = z
       .string()
       .regex(/^[\w-]{22,43}$/u)
       .optional(),
+    /** The person of this name already in the room is this one (another browser, another phone):
+     * its seat comes here (BN-DEC-129). */
+    mine: z.literal(true).optional(),
   })
   .strict();
 /** Another chair of the waiting room, taken from the phone. */
@@ -394,12 +421,15 @@ export const councilLiveVoteSchemaV1 = z
   })
   .strict();
 
-/** `director-taken`: a director is in the room already; the answer brings that person's name. */
+/** `director-taken`: a director is in the room already; the answer brings that person's name.
+ * `name-taken`: someone of this name is in the room already; the phone asks whether it is the same
+ * person (`mine`). */
 export type CouncilLiveFailureV1 =
   | 'invalid-request'
   | 'not-found'
   | 'not-authorized'
   | 'full'
   | 'director-taken'
+  | 'name-taken'
   | 'ended'
   | 'unavailable';

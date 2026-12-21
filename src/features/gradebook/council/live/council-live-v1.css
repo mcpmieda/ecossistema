@@ -114,8 +114,8 @@
   color: var(--muted);
 }
 
-/* Every student of the class voted: the way out calls for itself, a ring going out of it (as
-   "Mostrar resultado" does once everyone voted). */
+/* Every student of the school decided: the way out calls for itself, growing with a wide ring going
+   out of it. */
 @media (prefers-reduced-motion: no-preference) {
   .council-meeting__end[data-ready]:not([data-disabled]) {
     animation: council-meeting-end 1.4s ease-out infinite;
@@ -124,17 +124,21 @@
 
 @media (prefers-reduced-motion: reduce) {
   .council-meeting__end[data-ready]:not([data-disabled]) {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 45%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--danger) 45%, transparent);
   }
 }
 
 @keyframes council-meeting-end {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger) 60%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger) 75%, transparent);
+  }
+
+  35% {
+    transform: scale(1.04);
   }
 
   100% {
-    box-shadow: 0 0 0 0.7rem transparent;
+    box-shadow: 0 0 0 1.5rem transparent;
   }
 }
 
@@ -764,6 +768,34 @@
   border-radius: 999px;
   background: var(--success);
   color: #fff;
+}
+
+/* Taking the person out: over the figure's other corner, only under the pointer or the focus. */
+.council-live-ballot__remove {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.35rem;
+  display: grid;
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border: 1.5px solid var(--surface);
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  place-items: center;
+}
+
+.council-live-ballot__people > li:hover .council-live-ballot__remove,
+.council-live-ballot__remove:focus-visible {
+  opacity: 1;
+}
+
+.council-live-ballot__remove > svg {
+  width: 0.65rem;
+  height: 0.65rem;
 }
 
 /* A vote of the Centro: a figure in grey. */

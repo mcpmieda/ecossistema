@@ -21,6 +21,7 @@ import {
 import type {
   CouncilLiveRoomV1,
   CouncilLiveSeatV1,
+  CouncilLiveSummaryV1,
 } from '../../../../shared/gradebook-contracts/council/council-live-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import {
@@ -43,6 +44,7 @@ import {
   outcomeV3,
   queueKindV3,
   queueNamesV3,
+  revealedStudentV3,
   situationV3,
   StudentDeckV3,
 } from './council-deck-v3';
@@ -56,6 +58,7 @@ import {
   type CouncilResetsV1,
 } from './live/council-live-v1';
 import { liveOutcomeV1, useLiveCouncilBridgeV1 } from './live/council-live-bridge-v1';
+import { readSummaryV1 } from './live/council-live-client-v1';
 import { CouncilRecordV1 } from './live/council-record-v1';
 import { FAILED_RESULTS_V3 } from './council-marks-v3';
 import { useCouncilLiveV1 } from './live/use-council-live-v1';
@@ -117,6 +120,21 @@ function ClassTallyV3({ tally }: Readonly<{ tally: RelationalCouncilTallyV3 | nu
       )}
     </span>
   );
+}
+
+/** The counts of a class from its students. */
+function tallyOfV3(students: readonly RelationalCouncilStudentV3[]): RelationalCouncilTallyV3 {
+  const count = (kind: ReturnType<typeof queueKindV3> | ReturnType<typeof outcomeV3>) =>
+    students.filter((student) => {
+      const own = queueKindV3(student);
+      return (own === 'decided' ? outcomeV3(student) : own) === kind;
+    }).length;
+  return {
+    approved: count('approved'),
+    rejected: count('rejected'),
+    pending: count('pending'),
+    forInformation: count('informed'),
+  };
 }
 
 /** A class whose Conselho was begun and left with students still to decide. */
@@ -560,6 +578,18 @@ type CouncilStateV3 = ReturnType<typeof useRelationalCouncilV3>;
 type CouncilLiveStateV1 = ReturnType<typeof useCouncilLiveV1>;
 type CouncilBridgeV3 = ReturnType<typeof useLiveCouncilBridgeV1>;
 
+/** The results the room showed of the students of the class on screen, by student: the queue, the
+ * counts and the pile have them before the Conselho has them recorded. */
+function liveOutcomesV3(ballot: CouncilBridgeV3, workspace: RelationalCouncilWorkspaceV3 | null) {
+  const prefix = `${workspace?.context.year}:${workspace?.classGroup.id}:`;
+  return new Map(
+    [...ballot.outcomes]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, outcome]) => [Number(key.slice(prefix.length)), outcome]),
+  );
+}
+type LiveOutcomesV3 = ReturnType<typeof liveOutcomesV3>;
+
 /** Clearing the class on screen and the whole school, each only when it has something to clear: a
  * decision, votes or a reason recorded for a student, or votes the room has for one of its students
  * (cast, by the Centro or shown). A class's meeting opens by itself, so an open meeting alone is
@@ -609,6 +639,7 @@ function CouncilSideV3({
   selectedId,
   onChoose,
   ballot,
+  liveOutcomes,
   onEnded,
   onCancelled,
   onShow,
@@ -620,6 +651,7 @@ function CouncilSideV3({
   selectedId: number | undefined;
   onChoose: (studentId: number) => void;
   ballot: CouncilBridgeV3;
+  liveOutcomes: LiveOutcomesV3;
   onEnded: () => void;
   onCancelled: () => void;
   onShow: (shown: boolean, byEye: boolean) => void;
@@ -628,20 +660,26 @@ function CouncilSideV3({
   const workspace = state.workspace;
   const resets = resetsOfV3(state, ballot, live.room);
   useQueueFollowsV3(selectedId, state.loading);
-  // Every student of the class on screen voted: someone decided and no one left to decide.
-  const kinds = state.loading
-    ? []
-    : (workspace?.students ?? []).map((student) => queueKindV3(student));
-  const concluded = kinds.includes('decided') && !kinds.includes('pending');
+  const revealed = (student: RelationalCouncilStudentV3) =>
+    revealedStudentV3(student, liveOutcomes.get(student.id));
+  // The class on screen as the room showed it, without waiting for the Conselho to record it.
+  const onScreen = workspace && tallyOfV3(workspace.students.map(revealed));
+  const classes = state.classes.map((item) =>
+    onScreen && item.id === workspace?.classGroup.id ? { ...item, tally: onScreen } : item,
+  );
+  // Every student of the school decided: someone was and, in every class, no one is left.
+  const concluded =
+    classes.every(({ tally }) => tally?.pending === 0) &&
+    classes.some(({ tally }) => tally && tally.approved + tally.rejected > 0);
   // Nothing before the page has read the classes (or failed to): a vote is never offered while it
   // is still loading. A room already open stays, with the way out of the full screen.
   if (!state.classes.length && !state.failure && !live.room) return null;
   return (
     <aside className="council-side min-w-0">
-      {state.classes.length ? (
+      {classes.length ? (
         <ClassButtonsV1
           label="Turmas do Conselho"
-          classes={state.classes.map((item) => ({
+          classes={classes.map((item) => ({
             id: item.id,
             label: item.label,
             state: item.id !== state.classId && unfinishedV3(item.tally) ? 'unfinished' : undefined,
@@ -655,9 +693,7 @@ function CouncilSideV3({
           }}
         />
       ) : null}
-      {state.classes.length ? (
-        <CouncilSummaryV3 tallies={state.classes.map((item) => item.tally)} />
-      ) : null}
+      {classes.length ? <CouncilSummaryV3 tallies={classes.map((item) => item.tally)} /> : null}
       {/* The meeting covers every class, and the way out of the full screen is in it: always
           there, whatever the class. */}
       <CouncilMeetingV1
@@ -673,8 +709,8 @@ function CouncilSideV3({
       {workspace ? (
         <div className="council-queue" ref={trackScrollbarV3}>
           <CouncilBoardV3
-            pending={board.pending}
-            decided={board.decided}
+            pending={board.pending.map(revealed)}
+            decided={board.decided.map(revealed)}
             informed={board.informed}
             year={workspace.context.year}
             selectedId={selectedId}
@@ -687,23 +723,12 @@ function CouncilSideV3({
   );
 }
 
-/** A student decided before everyone in the meeting, as the closing screen lists it. */
-type MeetingDecidedV3 = {
-  readonly key: string;
-  readonly year: number;
-  readonly studentId: number;
-  readonly classId: number;
-  readonly classLabel: string;
-  readonly name: string;
-  readonly outcome: 'approved' | 'rejected';
-};
 type CouncilEndedV3 = {
   readonly year: number;
   /** Every class of the year: the whole school's result. */
   readonly classIds: readonly number[];
-  readonly decided: readonly MeetingDecidedV3[];
-  /** Everyone who came into the room during the meeting. */
-  readonly people: number;
+  /** What the meeting decided and everyone who came into it; null when the room did not say. */
+  readonly meeting: CouncilLiveSummaryV1 | null;
   readonly at: Date;
 };
 const END_AT_V3 = new Intl.DateTimeFormat('pt-BR', {
@@ -721,6 +746,8 @@ function CouncilEndV3({
   ended,
   onClose,
 }: Readonly<{ ended: CouncilEndedV3; onClose: () => void }>) {
+  const people = ended.meeting?.people;
+  const decided = ended.meeting?.decided ?? [];
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal.Container size="lg" placement="center" scroll="inside">
@@ -733,8 +760,8 @@ function CouncilEndV3({
               <div className="min-w-0">
                 <h2 id="council-end-title">Conselho encerrado</h2>
                 <p>
-                  {END_AT_V3.format(ended.at)} · {ended.people}{' '}
-                  {ended.people === 1 ? 'participante' : 'participantes'}
+                  {END_AT_V3.format(ended.at)}
+                  {people ? ` · ${countedV3(people, 'participante', 'participantes')}` : null}
                 </p>
               </div>
               <Button variant="primary" className="ml-auto self-start" onPress={onClose}>
@@ -742,19 +769,16 @@ function CouncilEndV3({
               </Button>
             </header>
             <div className="council-end__grid">
-              {ended.decided.length ? (
+              {decided.length ? (
                 <section className="council-end__meeting" aria-labelledby="council-end-meeting">
                   <h3 id="council-end-meeting">
-                    Nesta reunião{' '}
-                    <span>
-                      {ended.decided.length} {ended.decided.length === 1 ? 'aluno' : 'alunos'}
-                    </span>
+                    Nesta reunião <span>{countedV3(decided.length, 'aluno', 'alunos')}</span>
                   </h3>
                   <div className="council-end__groups">
                     {(['approved', 'rejected'] as const).map((outcome) => {
-                      const rows = ended.decided.filter((item) => item.outcome === outcome);
+                      const rows = decided.filter((item) => item.outcome === outcome);
                       const Mark = QUEUE_MARKS_V3[outcome];
-                      const title = outcome === 'approved' ? 'Aprovados' : 'Reprovados';
+                      const title = `${outcome === 'approved' ? 'Aprovados' : 'Reprovados'} por esse Conselho`;
                       return (
                         <section
                           key={outcome}
@@ -769,7 +793,7 @@ function CouncilEndV3({
                           </h4>
                           <ul>
                             {rows.map((item) => (
-                              <li key={item.key}>
+                              <li key={`${item.classId}:${item.studentId}`}>
                                 <span className="council-end__photo">
                                   <LinkedStudentPhotoAvatarV1
                                     decorative
@@ -812,56 +836,6 @@ function CouncilEndV3({
       </Modal.Container>
     </Modal.Backdrop>
   );
-}
-
-/** What the closing screen tells of this meeting, kept from the room's start to its end: the
- * students decided before everyone, in the order decided, as the phones list them (a result shown
- * counts, shown again it keeps its place, one taken back or cleared goes), and everyone who came
- * into the room. */
-function useMeetingRecordV3(room: CouncilLiveRoomV1 | null) {
-  const record = useRef({
-    decided: new Map<string, MeetingDecidedV3>(),
-    people: new Set<string>(),
-  });
-  const cleared = useRef(0);
-  const code = room?.code ?? null;
-  useEffect(() => {
-    if (code === null) return;
-    record.current = { decided: new Map(), people: new Set() };
-    cleared.current = 0;
-  }, [code]);
-  const participants = room?.participants;
-  useEffect(() => {
-    for (const person of participants ?? []) record.current.people.add(person.id);
-  }, [participants]);
-  // The clearings first, as the phones take them: a clearing seen with the student shown after it
-  // does not take that student away.
-  const clearing = room?.cleared ?? null;
-  useEffect(() => {
-    if (!clearing || clearing.n <= cleared.current) return;
-    cleared.current = clearing.n;
-    // A Map may lose the entry it is on while going through it.
-    for (const item of record.current.decided.values())
-      if (
-        clearing.classId === null ||
-        (item.classId === clearing.classId &&
-          (clearing.studentId === null || item.studentId === clearing.studentId))
-      )
-        record.current.decided.delete(item.key);
-  }, [clearing]);
-  const card = room?.card ?? null;
-  const outcome = room?.tally.revealed ? liveOutcomeV1(room.tally) : 'none';
-  useEffect(() => {
-    if (!card) return;
-    const key = `${card.year}:${card.classId}:${card.studentId}`;
-    if (outcome === 'none') {
-      record.current.decided.delete(key);
-      return;
-    }
-    const { year, studentId, classId, classLabel, name } = card;
-    record.current.decided.set(key, { key, year, studentId, classId, classLabel, name, outcome });
-  }, [card, outcome]);
-  return record;
 }
 
 /** The room of the vote while no class is open: the teachers seated, with no names, on fixed chairs
@@ -964,6 +938,7 @@ function CouncilStudentV3({
   queue,
   position,
   ballot,
+  liveOutcomes,
   onChoose,
 }: Readonly<{
   state: CouncilStateV3;
@@ -973,6 +948,7 @@ function CouncilStudentV3({
   queue: readonly RelationalCouncilStudentV3[];
   position: number;
   ballot: CouncilBridgeV3;
+  liveOutcomes: LiveOutcomesV3;
   onChoose: (studentId: number) => void;
 }>) {
   const room = live.room;
@@ -987,14 +963,6 @@ function CouncilStudentV3({
     room.card.studentId === selected.id
       ? room.tally
       : null;
-  // The results the room showed of this class's students: the pile keeps their colours before
-  // the Conselho has them.
-  const prefix = `${at.year}:${at.classId}:`;
-  const liveOutcomes = new Map(
-    [...ballot.outcomes]
-      .filter(([key]) => key.startsWith(prefix))
-      .map(([key, outcome]) => [Number(key.slice(prefix.length)), outcome]),
-  );
   /** Goes to the student at this place of the queue; none past its ends, nor while another class
    * is read. */
   const goTo = (place: number) => {
@@ -1031,6 +999,7 @@ function CouncilStudentV3({
             onReveal={ballot.reveal}
             onVote={(choice) => ballot.unknown(selected.id, choice)}
             onDrop={(choice) => ballot.dropUnknown(selected.id, choice)}
+            onRemove={(participantId) => void live.send({ operation: 'remove', participantId })}
           >
             <CouncilRecordV1
               key={selected.id}
@@ -1110,51 +1079,37 @@ function useFollowRoomClassV3(state: CouncilStateV3, live: CouncilLiveStateV1) {
   }, [to, state.classId]);
 }
 
-/** The vote ended after going on: its summary (what the meeting decided and the whole school's
- * year), opened once the full screen has gone; the way to end it and to close the summary. */
+/** Once out of the full screen; if the browser stays in it, after a second. */
+const outOfFullscreenV3 = () =>
+  new Promise<void>((resolve) => {
+    if (!document.fullscreenElement) return resolve();
+    document.addEventListener('fullscreenchange', () => resolve(), { once: true });
+    window.setTimeout(resolve, 1000);
+  });
+
+/** The vote ended after going on: its summary (what the meeting decided, as the room tells, and the
+ * whole school's year); the way to end it and to close the summary. */
 function useCouncilEndV3(
   state: ReturnType<typeof useRelationalCouncilV3>,
   room: CouncilLiveRoomV1 | null,
 ) {
-  const meeting = useMeetingRecordV3(room);
   const [ended, setEnded] = useState<CouncilEndedV3 | null>(null);
-  // The wait for the full screen to go, dropped if the page goes first.
-  const waiting = useRef<(() => void) | null>(null);
-  useEffect(() => () => waiting.current?.(), []);
-  const endMeeting = () => {
-    if (state.year === null) return;
+  // The room is gone from the screen by the time it ends.
+  const code = useRef<string | null>(null);
+  if (room) code.current = room.code;
+  const endMeeting = async () => {
+    const { year } = state;
     const classIds = state.schoolClassIds.length
       ? state.schoolClassIds
       : state.classes.map((item) => item.id);
-    if (!classIds.length) return;
-    const summary = {
-      year: state.year,
-      classIds,
-      decided: [...meeting.current.decided.values()],
-      people: meeting.current.people.size,
-      at: new Date(),
-    };
+    if (year === null || !classIds.length || code.current === null) return;
+    const at = new Date();
     // Opened once the full screen has gone (the page holds its windows while it is the screen, and
     // they would stay inside it); if the browser keeps it, inside it, where it is seen.
-    if (!document.fullscreenElement) {
-      setEnded(summary);
-      return;
-    }
-    const stop = () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('fullscreenchange', open);
-      waiting.current = null;
-    };
-    const open = () => {
-      stop();
-      setEnded(summary);
-    };
-    const timer = window.setTimeout(open, 1000);
-    document.addEventListener('fullscreenchange', open);
-    waiting.current?.();
-    waiting.current = stop;
+    const [meeting] = await Promise.all([readSummaryV1(code.current), outOfFullscreenV3()]);
+    setEnded({ year, classIds, meeting, at });
   };
-  return [ended, endMeeting, () => setEnded(null)] as const;
+  return [ended, () => void endMeeting(), () => setEnded(null)] as const;
 }
 
 export function RelationalCouncilPageV3() {
@@ -1194,6 +1149,7 @@ export function RelationalCouncilPageV3() {
     onOpen: (at) => state.openSession(at),
     onCleared: state.readCleared,
   });
+  const liveOutcomes = liveOutcomesV3(ballot, workspace);
   useMeetingOpensClassV3(state, live);
   useFollowRoomClassV3(state, live);
   // The vote ended after going on: what it decided and the whole school's year.
@@ -1276,6 +1232,7 @@ export function RelationalCouncilPageV3() {
               selectedId={selected?.id}
               onChoose={choose}
               ballot={ballot}
+              liveOutcomes={liveOutcomes}
               onEnded={endMeeting}
               onCancelled={() => show(false, true)}
               onShow={show}
@@ -1320,6 +1277,7 @@ export function RelationalCouncilPageV3() {
                 queue={queue}
                 position={position}
                 ballot={ballot}
+                liveOutcomes={liveOutcomes}
                 onChoose={choose}
               />
             ) : null}

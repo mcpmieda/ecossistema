@@ -3,11 +3,13 @@ import QRCode from 'qrcode';
 import {
   COUNCIL_LIVE_LIMITS_V1,
   councilLiveRoomSchemaV1,
+  councilLiveSummarySchemaV1,
   type CouncilLiveCardV1,
   type CouncilLiveCommandV1,
   type CouncilLiveFailureV1,
   type CouncilLiveIncidentV1,
   type CouncilLiveRoomV1,
+  type CouncilLiveSummaryV1,
 } from '../../../../../shared/gradebook-contracts/council/council-live-v1';
 import type { StudentIncidentV1 } from '../../../../../shared/gradebook-contracts/records/student-records-v1';
 import type { RelationalCouncilStudentV3 } from '../../../../../shared/gradebook-contracts/council/relational-council-v3';
@@ -46,7 +48,7 @@ const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ended') }),
 ]);
 
-export async function commandLiveV1(command: CouncilLiveCommandV1): Promise<LiveResultV1> {
+async function askRoomV1<T>(command: CouncilLiveCommandV1, schema: z.ZodType<T>) {
   try {
     const response = await fetch('/api/gradebook/council-live', {
       method: 'POST',
@@ -57,11 +59,26 @@ export async function commandLiveV1(command: CouncilLiveCommandV1): Promise<Live
       // A request that hangs gives up: the screen says the room did not answer.
       signal: AbortSignal.timeout(10_000),
     });
-    const parsed = responseSchema.safeParse(await response.json().catch(() => null));
-    return parsed.success ? parsed.data : { state: 'unavailable' };
+    const parsed = schema.safeParse(await response.json().catch(() => null));
+    return parsed.success ? parsed.data : null;
   } catch {
-    return { state: 'unavailable' };
+    return null;
   }
+}
+
+export const commandLiveV1 = async (command: CouncilLiveCommandV1): Promise<LiveResultV1> =>
+  (await askRoomV1(command, responseSchema)) ?? { state: 'unavailable' };
+
+const summarySchema = z.object({
+  state: z.literal('ready'),
+  summary: councilLiveSummarySchemaV1,
+});
+/** What the meeting just ended came to; asked once more when there is no answer, null after it. */
+export async function readSummaryV1(code: string): Promise<CouncilLiveSummaryV1 | null> {
+  const command = { operation: 'summary', code } as const;
+  const answer =
+    (await askRoomV1(command, summarySchema)) ?? (await askRoomV1(command, summarySchema));
+  return answer?.summary ?? null;
 }
 
 /** The coordinator's live line on the room (see `connectLiveV1`). */

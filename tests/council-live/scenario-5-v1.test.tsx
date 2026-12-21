@@ -51,6 +51,8 @@ const student: RelationalCouncilStudentV3 = {
 let session: RelationalCouncilWorkspaceV3['session']['state'];
 /** Whether the Conselho already has the student's decision (approved, 2 to 0). */
 let decided: boolean;
+/** Another class, with this many students still to decide; null: the school has one class. */
+let elsewhere: number | null;
 const workspaceNow = (): RelationalCouncilWorkspaceV3 => ({
   context: { year: YEAR },
   classGroup: { id: 10, label: '6A', name: '6º ANO A' },
@@ -89,6 +91,16 @@ function council(body: Record<string, unknown>) {
             ? { recorded: relationalCouncilRecordedV3(workspaceNow()) }
             : {}),
         },
+        ...(elsewhere === null
+          ? []
+          : [
+              {
+                id: 11,
+                label: '7B',
+                tally: { approved: 1, rejected: 0, pending: elsewhere, forInformation: 0 },
+                ...(body.recorded === true ? { recorded: true } : {}),
+              },
+            ]),
       ],
     });
   if (body.operation === 'open') session = 'open';
@@ -227,6 +239,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   session = 'not-opened';
   decided = false;
+  elsewhere = null;
   env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
   cookie = await adminSessionCookieV1({
     oid: '00000000-0000-4000-8000-000000000001',
@@ -518,15 +531,23 @@ describe('A tela da coordenação do começo ao fim da votação', () => {
     );
   }, 30_000);
 
-  it('calls for ending the vote once every student of the class on screen has a decision', async () => {
+  it('calls for ending the vote once every student of the school has a decision', async () => {
+    elsewhere = 1;
     await startVote();
     await until(async () => (await serverRoom())?.phase === 'lobby');
     await press(buttonOf('Iniciar com os presentes'));
     await until(() => buttonOf('Encerrar votação') !== undefined);
     // A student still to decide: the button waits quietly.
     expect(buttonOf('Encerrar votação')!.hasAttribute('data-ready')).toBe(false);
-    // The Conselho has the class's last decision: read again, the button calls.
+    // The class on screen is done, another is not: still quiet.
     decided = true;
+    await reload();
+    // The classes known before (another test's) are read again.
+    await until(() => host.querySelectorAll('.council-tally').length === 2);
+    await until(() => host.querySelectorAll('.council-tally[data-done]').length === 1);
+    expect(buttonOf('Encerrar votação')!.hasAttribute('data-ready')).toBe(false);
+    // The school's last decision: the button calls.
+    elsewhere = 0;
     await reload();
     await until(() => buttonOf('Encerrar votação')?.hasAttribute('data-ready') === true);
   }, 30_000);

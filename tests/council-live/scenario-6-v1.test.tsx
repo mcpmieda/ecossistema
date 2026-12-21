@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import { CouncilRoomHostV1 } from '../../server/gradebook/council-live/room-host-v1';
-import type { RoomV1 } from '../../server/gradebook/council-live/room-state-v1';
+import type { RoomV1, StudentV1 } from '../../server/gradebook/council-live/room-state-v1';
 import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
 import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
 import type {
@@ -58,6 +58,7 @@ function roomsWithSocketsV1() {
       let kept: RoomV1 | null = null;
       let pointer: string | null = null;
       let next: string | null = null;
+      const students = new Map<string, StudentV1>();
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
@@ -65,6 +66,10 @@ function roomsWithSocketsV1() {
         },
         clear: async () => {
           kept = null;
+        },
+        loadStudents: async () => students,
+        storeStudent: async (key, student) => {
+          students.set(key, student);
         },
         spent: async () => false,
         loadPointer: async () => pointer,
@@ -417,9 +422,11 @@ it('lives a whole meeting on a phone: join, vote, reconnect, result, clear, tie-
   const group = (outcome: string) => [
     ...document.querySelectorAll(`.ph-ended__group[data-outcome="${outcome}"] li`),
   ];
-  expect(group('approved').map((item) => item.textContent)).toEqual([
-    expect.stringMatching(/ALUNO SINTETICO UM/u),
-  ]);
+  await waitFor(() =>
+    expect(group('approved').map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/ALUNO SINTETICO UM/u),
+    ]),
+  );
   expect(group('rejected').map((item) => item.textContent)).toEqual([
     expect.stringMatching(/ALUNA SINTETICA DOIS/u),
   ]);
