@@ -20,8 +20,6 @@ export function useCouncilLiveV1() {
   /** The room asked for and not answered yet: its screen shows at once, the QR when it comes. */
   const [opening, setOpening] = useState(false);
   const [connected, setConnected] = useState(true);
-  // The room's QR on the screen again, for someone arriving late.
-  const [showingCode, setShowingCode] = useState(false);
   /** This screen chose what the phones see (it opened or started the vote, or a class or a student
    * was chosen on it); until then it follows the room and sends it nothing, so another screen
    * opening the Conselho during the meeting never takes the phones. */
@@ -44,7 +42,6 @@ export function useCouncilLiveV1() {
   // A room gone takes this screen's lead with it: the next meeting, opened on another, is followed.
   const forget = useCallback(() => {
     setRoom(null);
-    setShowingCode(false);
     setLeads(false);
   }, []);
   // A view older than the one on screen (an answer a later broadcast overtook) is dropped.
@@ -143,8 +140,6 @@ export function useCouncilLiveV1() {
     busy,
     opening,
     connected,
-    showingCode,
-    setShowingCode,
     phones,
     manual: !phones || manual.open,
     toggleManual: () => setManual((current) => ({ ...current, open: !current.open })),

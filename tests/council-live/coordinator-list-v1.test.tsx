@@ -6,7 +6,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   CouncilLiveBallotV1,
   CouncilMeetingV1,
-  repeatedPeopleV1,
   type CouncilResetsV1,
 } from '../../src/features/gradebook/council/live/council-live-v1';
 import type { CouncilLiveV1 } from '../../src/features/gradebook/council/live/use-council-live-v1';
@@ -79,8 +78,6 @@ it('lists who is in the room in a popover, with a switch for who votes sent to t
     busy: true,
     connected: true,
     failure: null,
-    showingCode: false,
-    setShowingCode: vi.fn(),
     send,
   } as unknown as CouncilLiveV1;
   render(
@@ -108,8 +105,6 @@ it('starts the vote from the panel and shows nothing of a room before', async ()
     busy: false,
     connected: true,
     failure: null,
-    showingCode: false,
-    setShowingCode: vi.fn(),
     open,
   } as unknown as CouncilLiveV1;
   render(
@@ -265,8 +260,6 @@ it('without a full screen, covers the page with the QR and keeps what is under i
     busy: false,
     connected: true,
     failure: null,
-    showingCode: false,
-    setShowingCode: vi.fn(),
     send: vi.fn(async () => null),
   } as unknown as CouncilLiveV1;
   const { container, rerender } = render(
@@ -312,8 +305,6 @@ const running = {
   busy: false,
   connected: true,
   failure: null,
-  showingCode: false,
-  setShowingCode: vi.fn(),
   send: vi.fn(async () => null),
   open: vi.fn(async () => null),
 } as unknown as CouncilLiveV1;
@@ -437,33 +428,26 @@ it('offers the manual votes beside the phones’, and only then', async () => {
   );
 });
 
-it('in the lobby out of the full screen, the QR asks for nothing the start would keep up', async () => {
-  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
-  try {
-    const setShowingCode = vi.fn();
-    const send = vi.fn(async () => null);
-    const live = {
-      room: { ...room, phase: 'lobby' as const },
-      busy: false,
-      connected: true,
-      failure: null,
-      showingCode: false,
-      setShowingCode,
-      send,
-    } as unknown as CouncilLiveV1;
-    render(
-      <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={live} year={2026} resets={null} />,
-    );
-    // Out of the full screen there is no cover: the lobby's buttons are in the panel.
-    expect(screen.queryByRole('region', { name: 'Entre pelo celular' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Mostrar o QR' }));
-    expect(setShowingCode).not.toHaveBeenCalledWith(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Iniciar com os presentes' }));
-    expect(setShowingCode).toHaveBeenLastCalledWith(false);
-    expect(send).toHaveBeenCalledWith({ operation: 'start' });
-  } finally {
-    Reflect.deleteProperty(document, 'fullscreenEnabled');
-  }
+it('shows the QR over the vote, which goes on under it, and closes it with the X or a click outside', async () => {
+  render(
+    <CouncilMeetingV1 onShow={vi.fn()} focusEye={false} live={running} year={2026} resets={null} />,
+  );
+  const user = userEvent.setup();
+  const shown = () => screen.findByRole('dialog', { name: 'Entre pelo celular' });
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Mostrar o QR' }));
+  const qr = within(await shown());
+  expect(qr.getByRole('img', { name: 'QR para entrar na votação' })).toBeTruthy();
+  expect(qr.getByLabelText(`Código ${[...room.code].join(' ')}`)).toBeTruthy();
+  // The screen people join from before the start does not come back over the vote.
+  expect(document.querySelector('.council-live-full')).toBeNull();
+  await user.click(qr.getByRole('button', { name: 'Fechar' }));
+  await gone();
+  await user.click(screen.getByRole('button', { name: 'Mostrar o QR' }));
+  await shown();
+  await user.click(document.querySelector('.modal__backdrop')!);
+  await gone();
+  expect(screen.getByRole('button', { name: 'Encerrar votação' })).toBeTruthy();
 });
 
 it('asks before cancelling a room people are in already, and cancels an empty one at once', async () => {
@@ -476,8 +460,6 @@ it('asks before cancelling a room people are in already, and cancels an empty on
         busy: false,
         connected: true,
         failure: null,
-        showingCode: false,
-        setShowingCode: vi.fn(),
         send,
       }) as unknown as CouncilLiveV1;
     const meeting = (live: CouncilLiveV1) => (
@@ -504,15 +486,4 @@ it('asks before cancelling a room people are in already, and cancels an empty on
   } finally {
     Reflect.deleteProperty(document, 'fullscreenEnabled');
   }
-});
-
-it('marks the people whose name someone else in the room has too, accents, case and spaces aside', () => {
-  const people = [
-    person('p1', 'Ana Lima', 'teacher'),
-    person('p2', 'ána  lima', 'teacher'),
-    person('p3', 'Ana Lima Souza', 'teacher'),
-    person('p4', 'Bia Rocha', 'director'),
-  ];
-  expect([...repeatedPeopleV1(people)]).toEqual(['p1', 'p2']);
-  expect(repeatedPeopleV1(people.slice(2)).size).toBe(0);
 });

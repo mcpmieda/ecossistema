@@ -231,20 +231,15 @@ export function seatOfEntryV1(
   );
 }
 
-/** Someone in the room under this name, whatever they came in as; not the director, whose seat only
- * the coordinator gives back. */
+/** Someone in the room under this name, whatever they came in as. */
 const namesakeV1 = (room: RoomV1, name: string) =>
-  room.seats.find(
-    (seat) =>
-      !breaksTieV1(seat) && councilLiveSameNameV1(seat.name) === councilLiveSameNameV1(name),
-  );
+  room.seats.find((seat) => councilLiveSameNameV1(seat.name) === councilLiveSameNameV1(name));
 
 /** A new seat; the same person who left (same name and role) gets their seat id back, and with it
  * their votes and the coordinator's choice of whether that person votes. Someone of the same name
  * still in the room (a browser closed without leaving, another phone) is never a second person
  * unasked: the phone asks and, when it is the same one (`mine`), that very seat comes to it, the
- * page before left out. A second director waits for the first to leave (or to be taken out),
- * whatever the name. */
+ * page before left out. A second director waits for the first to leave (or to be taken out). */
 export function joinRoomV1(
   room: RoomV1,
   person: {
@@ -264,10 +259,9 @@ export function joinRoomV1(
     name: person.name.replace(/\s+/gu, ' '),
     role: person.role,
   };
-  // One director at a time, whoever types the name: the coordinator takes the seat left behind
-  // (a phone gone) out, and the same person entering again gets it and its votes back.
-  if (person.role === 'director' && directorV1(room)) return 'director-taken';
   const namesake = namesakeV1(room, own.name);
+  const director = person.role === 'director' ? directorV1(room) : undefined;
+  if (director && director !== namesake) return 'director-taken';
   if (namesake && !person.mine) return 'name-taken';
   if (namesake)
     return {

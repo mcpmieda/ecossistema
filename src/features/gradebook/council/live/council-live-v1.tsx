@@ -8,6 +8,7 @@ import {
   Chip,
   Input,
   Label,
+  Modal,
   Popover,
   ProgressCircle,
   Switch,
@@ -26,13 +27,11 @@ import {
   Plus,
   QrCode,
   RotateCcw,
-  TriangleAlert,
   Users,
   X,
 } from 'lucide-react';
 import {
   councilLiveFirstNameV1,
-  councilLiveSameNameV1,
   type CouncilLiveParticipantV1,
   type CouncilLiveRoleV1,
   type CouncilLiveRoomV1,
@@ -114,48 +113,20 @@ function RoomFailureV1({ live }: Readonly<{ live: CouncilLiveV1 }>) {
   );
 }
 
-/** The people whose name someone else in the room has too (the director and someone else: nobody
- * else enters twice, see `joinRoomV1`), accents, case and spaces aside (BN-DEC-118). */
-export function repeatedPeopleV1(
-  participants: readonly CouncilLiveParticipantV1[],
-): ReadonlySet<string> {
-  const named = participants.map((person) => ({
-    id: person.id,
-    name: councilLiveSameNameV1(person.name),
-  }));
-  const count = new Map<string, number>();
-  for (const { name } of named) count.set(name, (count.get(name) ?? 0) + 1);
-  return new Set(named.filter(({ name }) => (count.get(name) ?? 0) > 1).map(({ id }) => id));
-}
-
 /** One person of the room: present or not, who they are, whether they vote (the coordinator's
  * choice, over the profile chosen on the phone), and the way out. `says`: the vote in words, where
- * no heading names the switches; `repeated`: someone else has the same name. */
+ * no heading names the switches. */
 function PersonV1({
   person,
   live,
   says = false,
-  repeated = false,
-}: Readonly<{
-  person: CouncilLiveParticipantV1;
-  live: CouncilLiveV1;
-  says?: boolean;
-  repeated?: boolean;
-}>) {
+}: Readonly<{ person: CouncilLiveParticipantV1; live: CouncilLiveV1; says?: boolean }>) {
   return (
-    <li
-      className="council-live-person"
-      data-online={person.online || undefined}
-      data-repeated={repeated || undefined}
-    >
+    <li className="council-live-person" data-online={person.online || undefined}>
       <span className="council-live-person__dot" aria-hidden="true" />
       <span className="council-live-person__name">
         {person.name}
-        {repeated ? <TriangleAlert size={13} aria-hidden="true" /> : null}
-        <span className="sr-only">
-          {person.online ? ', conectado' : ', sem conexão'}
-          {repeated ? ', nome repetido' : ''}
-        </span>
+        <span className="sr-only">{person.online ? ', conectado' : ', sem conexão'}</span>
       </span>
       <span className="council-live-person__role">
         {says ? voteSaidV1(person) : ROLE_LABELS_V1[person.role]}
@@ -192,7 +163,6 @@ function PersonV1({
 /** Who is in the room. */
 function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: CouncilLiveV1 }>) {
   const people = room.participants;
-  const repeated = repeatedPeopleV1(people);
   if (!people.length) return <p className="council-live-people__empty">Ninguém entrou ainda</p>;
   return (
     <div className="council-live-people">
@@ -202,12 +172,7 @@ function PeopleV1({ room, live }: Readonly<{ room: CouncilLiveRoomV1; live: Coun
       </p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
-          <PersonV1
-            key={person.id}
-            person={person}
-            live={live}
-            repeated={repeated.has(person.id)}
-          />
+          <PersonV1 key={person.id} person={person} live={live} />
         ))}
       </ul>
     </div>
@@ -219,19 +184,12 @@ function WallV1({
   people,
   live,
 }: Readonly<{ people: CouncilLiveRoomV1['participants']; live: CouncilLiveV1 }>) {
-  const repeated = repeatedPeopleV1(people);
   return (
     <div className="council-live-wall">
       <p>{people.length ? `${people.length} na sala` : 'Ninguém entrou ainda'}</p>
       <ul aria-label="Pessoas na sala">
         {people.map((person) => (
-          <PersonV1
-            key={person.id}
-            person={person}
-            live={live}
-            says
-            repeated={repeated.has(person.id)}
-          />
+          <PersonV1 key={person.id} person={person} live={live} says />
         ))}
       </ul>
     </div>
@@ -243,7 +201,7 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
   const { size, path } = useMemo(() => qrPathV1(roomLinkV1(code)), [code]);
   return (
     <svg
-      className="council-live-full__qr"
+      className="council-live-join__qr"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
       role="img"
@@ -252,6 +210,54 @@ function RoomQrV1({ code }: Readonly<{ code: string }>) {
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
+  );
+}
+
+/** What people join with: the QR, and the address with the code for who types it; their places are
+ * kept until the room answers. */
+function JoinV1({ room }: Readonly<{ room: CouncilLiveRoomV1 | null }>) {
+  return (
+    <>
+      {room ? (
+        <RoomQrV1 code={room.code} />
+      ) : (
+        <span className="council-live-join__qr" data-waiting aria-hidden="true" />
+      )}
+      <p className="council-live-join__link">
+        {location.host}/conselho
+        {room ? (
+          <span
+            className="council-live-join__code"
+            aria-label={`Código ${[...room.code].join(' ')}`}
+          >
+            {room.code.slice(0, 3)} {room.code.slice(3)}
+          </span>
+        ) : (
+          <span className="council-live-join__code" aria-hidden="true">
+            {'\u00a0'}
+          </span>
+        )}
+      </p>
+    </>
+  );
+}
+
+/** The same over the vote, which goes on under it, for someone arriving late. */
+function JoinModalV1({
+  room,
+  open,
+  onClose,
+}: Readonly<{ room: CouncilLiveRoomV1; open: boolean; onClose: () => void }>) {
+  return (
+    <Modal.Backdrop isOpen={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <Modal.Container placement="center">
+        <Modal.Dialog className="council-live-join">
+          <Modal.CloseTrigger aria-label="Fechar" className="modal-close-large" />
+          <Modal.Heading className="council-live-join__title">Entre pelo celular</Modal.Heading>
+          <JoinV1 room={room} />
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }
 
@@ -274,17 +280,12 @@ type CoverPropsV1 = Readonly<{
   full: boolean;
 }>;
 
-/** Starts with who came in: the vote shows, not the QR asked for before. */
-function startV1(live: CouncilLiveV1) {
-  live.setShowingCode(false);
-  void live.send({ operation: 'start' });
-}
+/** Starts with who came in. */
+const startV1 = (live: CouncilLiveV1) => void live.send({ operation: 'start' });
 
 /** The full screen's buttons, as the Conselho's signs hung at the top of the room: starting with
- * who came in (or back to the vote) on its own line, leaving the full screen and cancelling under
- * it. */
+ * who came in on its own line, leaving the full screen and cancelling under it. */
 function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggle: () => void }) {
-  const lobby = room?.phase !== 'running';
   const busy = live.busy || !room;
   const { cancel, asked } = useCancelRoomV1(room, live);
   return (
@@ -293,11 +294,11 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
         <button
           type="button"
           className="council-sign council-sign--marquee"
-          disabled={lobby && busy}
-          onClick={() => (lobby ? startV1(live) : live.setShowingCode(false))}
+          disabled={busy}
+          onClick={() => startV1(live)}
         >
           <span className="council-sign__lights" aria-hidden="true" />
-          {lobby ? 'Iniciar com os presentes' : 'Voltar à votação'}
+          Iniciar com os presentes
         </button>
         {full ? (
           <button type="button" className="council-sign council-sign--cream" onClick={onToggle}>
@@ -305,16 +306,14 @@ function CoverActionsV1({ room, live, full, onToggle }: CoverPropsV1 & { onToggl
             Sair da tela cheia
           </button>
         ) : null}
-        {lobby ? (
-          <button
-            type="button"
-            className="council-sign council-sign--cream"
-            disabled={busy}
-            onClick={cancel}
-          >
-            Cancelar
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="council-sign council-sign--cream"
+          disabled={busy}
+          onClick={cancel}
+        >
+          Cancelar
+        </button>
       </div>
       {asked}
     </div>
@@ -377,29 +376,10 @@ function CoverV1(props: CoverPropsV1 & { host: Element; onToggle: () => void }) 
       <RoomSceneV1 people={people} year={room?.year ?? year} className="council-live-full__room" />
       <Card className="council-live-full__join">
         <QrTraceV1 />
-        <h3 id="council-live-full-title" className="council-live-full__title">
+        <h3 id="council-live-full-title" className="council-live-join__title">
           Entre pelo celular
         </h3>
-        {room ? (
-          <RoomQrV1 code={room.code} />
-        ) : (
-          <span className="council-live-full__qr" data-waiting aria-hidden="true" />
-        )}
-        <p className="council-live-full__link">
-          {location.host}/conselho
-          {room ? (
-            <span
-              className="council-live-full__code"
-              aria-label={`Código ${[...room.code].join(' ')}`}
-            >
-              {room.code.slice(0, 3)} {room.code.slice(3)}
-            </span>
-          ) : (
-            <span className="council-live-full__code" aria-hidden="true">
-              {'\u00a0'}
-            </span>
-          )}
-        </p>
+        <JoinV1 room={room} />
       </Card>
       <CoverActionsV1 {...props} />
       <div className="council-live-full__aside">
@@ -561,6 +541,7 @@ function RoomControlsV1({
   children: ReactNode;
 }>) {
   const [ending, setEnding] = useState(false);
+  const [joining, setJoining] = useState(false);
   const lobby = room.phase === 'lobby';
   const { cancel, asked } = useCancelRoomV1(room, live);
   return (
@@ -569,15 +550,7 @@ function RoomControlsV1({
         <div className="council-meeting__votes">
           <Popover>
             <Button size="sm" variant="secondary">
-              {repeatedPeopleV1(room.participants).size ? (
-                <TriangleAlert
-                  size={15}
-                  className="council-meeting__repeated"
-                  aria-label="Nomes repetidos"
-                />
-              ) : (
-                <Users size={15} aria-hidden="true" />
-              )}
+              <Users size={15} aria-hidden="true" />
               {room.participants.length} na sala
             </Button>
             <Popover.Content className="council-meeting__popover">
@@ -604,11 +577,8 @@ function RoomControlsV1({
           variant="ghost"
           aria-label="Mostrar o QR"
           className="council-meeting__qr"
-          onPress={() => {
-            enterFullscreenV1();
-            // In the lobby the full screen already shows it; during the vote it is asked for.
-            if (!lobby) live.setShowingCode(true);
-          }}
+          // In the lobby the full screen already shows it; during the vote it opens over it.
+          onPress={() => (lobby ? enterFullscreenV1() : setJoining(true))}
         >
           <QrCode size={16} aria-hidden="true" />
         </Button>
@@ -637,6 +607,7 @@ function RoomControlsV1({
           Encerrar votação
         </Button>
       )}
+      <JoinModalV1 room={room} open={joining} onClose={() => setJoining(false)} />
       <ConfirmV1
         open={ending}
         onOpenChange={setEnding}
@@ -777,15 +748,9 @@ export function CouncilMeetingV1({
   const [full, toggle] = useFullscreenV1();
   const room = live.room;
   const self = useRef<HTMLElement>(null);
-  const covering = room ? room.phase === 'lobby' || live.showingCode : live.opening;
+  const covering = room ? room.phase === 'lobby' : live.opening;
   const host = covering ? coverHostV1(full) : null;
   const covered = host !== null;
-  // Out of the full screen, the QR asked for during the vote is not waiting to come back.
-  const wasFull = useRef(full);
-  useEffect(() => {
-    if (wasFull.current && !full) live.setShowingCode(false);
-    wasFull.current = full;
-  }, [full, live.setShowingCode]);
   // The vote over (ended or cancelled here, on another screen, or past the room's hours): the
   // full screen opened for it closes with it; a vote that went on gives its summary, one that
   // never started goes back to the start.

@@ -114,7 +114,7 @@ function joinErrorV1(result: Exclude<PhoneResultV1, { state: 'ready' }>, typed: 
   if (result.state !== 'director-taken')
     return JOIN_ERRORS[result.state] ?? 'Sem conexão. Tente de novo.';
   const director = result.director ?? 'Alguém';
-  // The same first name: the director back on another phone, whose seat the coordinator takes out.
+  // The same first name: maybe the director back, the name written another way than before.
   return firstNameOfV1(typed) === firstNameOfV1(director)
     ? `${director} já entrou como diretor. Peça à coordenação para tirar o lugar antigo.`
     : `${director} já entrou como diretor na reunião.`;
