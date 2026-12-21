@@ -64,6 +64,7 @@ const ballot = (
     onReveal={() => {}}
     onVote={() => {}}
     onDrop={() => {}}
+    onRemove={() => {}}
     {...changes}
   >
     {null}
@@ -133,6 +134,36 @@ it('keeps the reveal off until there is a vote, and calls for it once everyone v
   expect(reveal().hasAttribute('data-ready')).toBe(true);
   await userEvent.click(reveal());
   expect(onReveal).toHaveBeenCalledOnce();
+});
+
+it('asks before showing the result while someone has not voted', async () => {
+  const onReveal = vi.fn();
+  render(ballot(tally({ approve: 1, voted: 1, voters: 2 }), { onReveal }));
+  const press = () => userEvent.click(screen.getByRole('button', { name: 'Mostrar resultado' }));
+  const asked = () =>
+    screen.findByRole('alertdialog', { name: 'Mostrar o resultado sem todos terem votado?' });
+  await press();
+  await userEvent.click(within(await asked()).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(onReveal).not.toHaveBeenCalled();
+  await press();
+  await userEvent.click(within(await asked()).getByRole('button', { name: 'Mostrar' }));
+  expect(onReveal).toHaveBeenCalledOnce();
+});
+
+it('takes someone who votes out of the room from their figure, once "sim" is typed', async () => {
+  const onRemove = vi.fn();
+  render(ballot(tally({ voted: 1 }), { onRemove }));
+  await userEvent.click(screen.getByRole('button', { name: 'Tirar Mariana Souza da reunião' }));
+  const asked = await screen.findByRole('alertdialog', {
+    name: 'Tirar Mariana Souza da reunião?',
+  });
+  const remove = within(asked).getByRole('button', { name: 'Tirar' });
+  expect(remove.hasAttribute('disabled')).toBe(true);
+  await userEvent.type(within(asked).getByRole('textbox'), 'si{Enter}');
+  expect(onRemove).not.toHaveBeenCalled();
+  await userEvent.type(within(asked).getByRole('textbox'), 'm{Enter}');
+  expect(onRemove).toHaveBeenCalledExactlyOnceWith('p1');
 });
 
 it('says how many are missing and who, and keeps the manual votes out of sight until asked for', () => {

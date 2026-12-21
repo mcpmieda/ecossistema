@@ -16,10 +16,12 @@ import {
 import type {
   CouncilLiveCardV1,
   CouncilLiveChoiceV1,
+  CouncilLiveDecidedV1,
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import { SchoolCoinV1 } from '../../shared/brand/school-coin-v1';
+import { useBackClosesV1 } from './phone-back-v1';
 import { PersonFaceV1, RoomSceneV1 } from './phone-room-v1';
 
 /*
@@ -77,18 +79,16 @@ function TopV1({
   ended,
   onLeave,
 }: {
-  readonly look: number | null;
+  readonly look: number;
   readonly subtitle: ReactNode;
   readonly ended?: boolean;
   readonly onLeave?: () => void;
 }) {
   return (
     <header className="flex items-center gap-3">
-      {look === null ? null : (
-        <span className="ph-me">
-          <PersonFaceV1 look={look} />
-        </span>
-      )}
+      <span className="ph-me">
+        <PersonFaceV1 look={look} />
+      </span>
       <div className="min-w-0 flex-1">
         <h1 className="m-0 text-sm leading-5 font-semibold">Conselho de Classe</h1>
         <p className="m-0 flex min-w-0 overflow-hidden text-xs leading-4 whitespace-pre text-muted">
@@ -114,6 +114,7 @@ function TopV1({
  * student shown, and the name would have to be typed again. */
 function LeaveV1({ onLeave }: { readonly onLeave: () => void }) {
   const [asking, setAsking] = useState(false);
+  useBackClosesV1(asking, () => setAsking(false));
   return (
     <>
       <Button
@@ -215,16 +216,6 @@ export function WaitV1({
   );
 }
 
-/** Each student this phone saw decided in the meeting, kept only while the page is open. */
-export type DecidedV1 = readonly {
-  readonly key: string;
-  readonly classId: number;
-  readonly classLabel: string;
-  readonly name: string;
-  readonly photo: string | null;
-  readonly outcome: OutcomeV1;
-}[];
-
 const byTextV1 = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
 /** The approved and the failed, as the Centro's end shows them: each a small photo with the mark of
  * the decision at its corner, and the first name under it (a phone has no hover). */
@@ -237,18 +228,15 @@ export function EndedV1({
   me,
   decided,
 }: {
-  readonly me: CouncilLiveSeatV1['me'] | null;
-  readonly decided: DecidedV1;
+  readonly me: CouncilLiveSeatV1['me'];
+  /** Whom the meeting decided, as the room tells at its end. */
+  readonly decided: readonly CouncilLiveDecidedV1[];
 }) {
   const approved = decided.filter((item) => item.outcome === 'approved').length;
   const rejected = decided.length - approved;
   return (
     <main className="ph-page flex flex-col gap-5">
-      <TopV1
-        look={me?.look ?? null}
-        subtitle={<span className="min-w-0 truncate">{me?.name}</span>}
-        ended
-      />
+      <TopV1 look={me.look} subtitle={<span className="min-w-0 truncate">{me.name}</span>} ended />
       <Card className="items-center gap-2 px-5 pt-7 pb-6 text-center">
         <span className="ph-ended__seal" aria-hidden="true">
           <Check size={34} strokeWidth={2.6} />
@@ -288,7 +276,7 @@ export function EndedV1({
                     </h3>
                     <ul>
                       {rows.map((item) => (
-                        <li key={item.key}>
+                        <li key={`${item.classId}:${item.studentId}`}>
                           <span className="ph-ended__photo">
                             <Avatar size="sm">
                               {item.photo ? <Avatar.Image src={item.photo} alt="" /> : null}
@@ -750,6 +738,7 @@ export function PhotoV1({
   readonly open: boolean;
   readonly onClose: () => void;
 }) {
+  useBackClosesV1(open, onClose);
   return (
     <Modal.Backdrop
       isOpen={open && card.photo !== null}

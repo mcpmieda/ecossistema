@@ -380,11 +380,8 @@ describe('Conselho ao vivo', () => {
     await live.clear(10);
     await live.show(1);
     expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0, revealed: false });
-    // Each clearing goes to the phones in order, so they drop the results they saw of it.
-    const { cleared } = (await ana.seat()).seat;
-    expect(cleared.at(-1)).toEqual({ n: cleared.length, classId: 10, studentId: null });
-    expect(cleared.at(-2)).toMatchObject({ classId: 10, studentId: null });
-    expect(cleared[0]).toEqual({ n: 1, classId: 10, studentId: 1 });
+    // The other screens of the Centro hear of the last clearing, each with a new number.
+    expect((await live.room()).cleared).toEqual({ n: 5, classId: 10, studentId: null });
   });
 
   it('forgets the votes of every class at once, the student shown included', async () => {
@@ -402,8 +399,8 @@ describe('Conselho ao vivo', () => {
       mine: null,
       result: null,
       ballot: 'open',
-      cleared: [{ n: 1, classId: null, studentId: null }],
     });
+    expect((await live.room()).cleared).toEqual({ n: 1, classId: null, studentId: null });
     await live.show(1);
     expect((await live.room()).tally).toMatchObject({ voted: 0, revealed: false });
   });
@@ -490,18 +487,6 @@ describe('Conselho ao vivo', () => {
     expect((await again.seat()).seat.mine).toBe('approve');
     await again.vote(1, 'approve');
     expect((await live.room()).tally).toMatchObject({ approve: 1, voted: 1 });
-
-    // Back on a new phone before the old seat is taken out: the old one's votes pass to it.
-    const bia = await live.phone('Bia Rocha');
-    await bia.vote(1, 'reject');
-    await live.show(3);
-    const bia2 = await live.phone('Bia Rocha');
-    const old = (await live.room()).participants.find((p) => p.name === 'Bia Rocha')!;
-    await live.command({ operation: 'remove', code: live.code, participantId: old.id });
-    await live.show(1, NONE);
-    expect((await bia2.seat()).seat.mine).toBe('reject');
-    await bia2.vote(1, 'reject');
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 1 });
   });
 
   it('counts before the result only who votes in the room now: back under another name, once', async () => {
@@ -674,21 +659,6 @@ describe('Conselho ao vivo', () => {
     await live.call('/api/council-live/leave', {}, bia.cookie);
     const back = await live.phone('Bia Rocha');
     expect((await back.seat()).seat.me.votes).toBe(false);
-    // Ana on a second phone made to follow: the first leaving does not hand its vote to it.
-    await live.phone('Ana Lima');
-    const [first, second] = (await live.room()).participants.filter(
-      (person) => person.name === 'Ana Lima',
-    );
-    await live.command({
-      operation: 'voter',
-      code: live.code,
-      participantId: second!.id,
-      votes: false,
-    });
-    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
-    const left = (await live.room()).participants.filter((p) => p.name === 'Ana Lima');
-    expect(left).toMatchObject([{ id: second!.id, votes: false }]);
-    expect((await live.room()).tally).toMatchObject({ approve: 0, reject: 0 });
     // The student shown before comes back as it was shown.
     await live.show(1, NONE);
     expect((await live.room()).tally).toMatchObject({
@@ -699,43 +669,41 @@ describe('Conselho ao vivo', () => {
     });
   });
 
-  it('keeps a person made to follow following on a second phone, and counts no vote of it', async () => {
+  it('asks whether the person of that name in the room is the one entering, and gives them that very seat', async () => {
     const live = await sitting();
-    await live.phone('Ana Lima');
+    const ana = await live.phone('Ana Lima');
     const bia = await live.phone('Bia Rocha');
     await live.command({ operation: 'start', code: live.code });
     await live.show(1);
-    await live.voter('Ana Lima', false);
-    // Her phone dies: she enters again on another, with the same name and profile.
-    const again = await live.phone('Ana Lima');
-    expect((await again.seat()).seat.me.votes).toBe(false);
-    expect((await again.vote(1, 'reject')).status).toBe(409);
-    await bia.vote(1, 'approve');
-    const [first] = (await live.room()).participants.filter((person) => person.name === 'Ana Lima');
-    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
-    await live.reveal();
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0 });
-  });
-
-  it('drops the vote of the phone left of someone made to follow, before the result', async () => {
-    const live = await sitting();
-    await live.phone('Ana Lima');
-    const second = await live.phone('Ana Lima');
-    const bia = await live.phone('Bia Rocha');
-    await live.command({ operation: 'start', code: live.code });
-    await live.show(1);
-    await second.vote(1, 'reject');
-    await bia.vote(1, 'approve');
-    const [first] = (await live.room()).participants.filter((person) => person.name === 'Ana Lima');
-    await live.command({
-      operation: 'voter',
-      code: live.code,
-      participantId: first!.id,
+    await ana.vote(1, 'approve');
+    await live.voter('Bia Rocha', false);
+    const enter = (name: string, mine?: true, role = 'teacher') =>
+      live.call('/api/council-live/join', { code: live.code, name, role, mine });
+    // The browser that had the seat is gone, and nobody left the room: never a second Ana.
+    const asked = await enter('aná  lima');
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toEqual({ state: 'name-taken' });
+    const before = await live.room();
+    expect(before.participants).toHaveLength(2);
+    // It is her: the same seat, vote and chair, on this phone only.
+    const mine = await enter('Ana Lima', true);
+    expect(mine.status).toBe(200);
+    expect(((await mine.json()) as { seat: CouncilLiveSeatV1 }).seat.mine).toBe('approve');
+    const [seat] = (await live.room()).participants;
+    expect(seat).toEqual(before.participants[0]);
+    expect((await live.room()).tally).toMatchObject({ approve: 1, voted: 1, voters: 1 });
+    expect((await live.call('/api/council-live/seat', undefined, ana.cookie)).status).toBe(401);
+    // Someone made to follow still follows, and the seat takes the profile chosen now.
+    await enter('Bia Rocha', true, 'observer');
+    expect((await live.room()).participants[1]).toMatchObject({
+      id: before.participants[1]!.id,
+      role: 'observer',
       votes: false,
     });
-    // The phone made to follow leaves: the other one takes the choice of not voting with it.
-    await live.command({ operation: 'remove', code: live.code, participantId: first!.id });
-    expect((await live.room()).tally).toMatchObject({ approve: 1, reject: 0, voted: 1, voters: 1 });
+    expect((await live.call('/api/council-live/seat', undefined, bia.cookie)).status).toBe(401);
+    // Nobody of that name in the room: a new person, `mine` or not.
+    expect((await enter('Caio Reis', true)).status).toBe(200);
+    expect((await live.room()).participants).toHaveLength(3);
   });
 
   it('keeps a room, and each seat in it, for a whole day of meeting', async () => {
@@ -759,6 +727,8 @@ describe('Conselho ao vivo', () => {
           kept = room;
         },
         clear: async () => undefined,
+        loadStudents: async () => new Map(),
+        storeStudent: async () => undefined,
         spent: async () => false,
         loadPointer: async () => null,
         storePointer: async () => undefined,
@@ -936,6 +906,8 @@ describe('Conselho ao vivo', () => {
             kept = null;
             spent = true;
           },
+          loadStudents: async () => new Map(),
+          storeStudent: async () => undefined,
           spent: async () => spent,
           loadPointer: async () => pointer,
           storePointer: async (code) => {
@@ -1271,7 +1243,6 @@ describe('Conselho ao vivo', () => {
       card: null,
       tally: { approve: 0, reject: 0, revealed: false },
     });
-    expect((await live.call('/api/council-live/seat', undefined, ana.cookie)).status).toBe(410);
     expect((await live.reveal()).status).toBe(410);
     const again = await live.call('/api/council-live/join', {
       code: live.code,
@@ -1279,6 +1250,45 @@ describe('Conselho ao vivo', () => {
       role: 'teacher',
     });
     expect(again.status).toBe(410);
+  });
+
+  it('tells every phone and the Centro whom the meeting decided, whoever saw it', async () => {
+    const live = await sitting();
+    const ana = await live.phone('Ana Lima');
+    await live.command({ operation: 'start', code: live.code });
+    const decide = async (studentId: number, choice: string) => {
+      await live.show(studentId);
+      await ana.vote(studentId, choice);
+      await live.reveal();
+    };
+    await decide(1, 'approve');
+    await decide(2, 'reject');
+    // Cleared, a result is no longer the meeting's; a student not shown to everyone never was.
+    await decide(3, 'reject');
+    await live.clear(10, 3);
+    await live.show(4);
+    await ana.vote(4, 'approve');
+    // One shown before is on the way out of its class; Bia comes in only after all of them.
+    const bia = await live.phone('Bia Rocha');
+    await live.call('/api/council-live/leave', {}, ana.cookie);
+    const back = await live.phone('Ana Lima');
+    expect((await live.command({ operation: 'summary', code: live.code })).status).toBe(409);
+    await live.command({ operation: 'end', code: live.code });
+    const decided = [
+      { studentId: 1, name: 'ALUNO SINTETICO 1', outcome: 'approved' },
+      { studentId: 2, name: 'ALUNO SINTETICO 2', outcome: 'rejected' },
+    ];
+    for (const { cookie } of [bia, back]) {
+      const seat = await live.call('/api/council-live/seat', undefined, cookie);
+      expect(seat.status).toBe(410);
+      const end = (await seat.json()) as { decided: unknown[] };
+      expect(end).toMatchObject({ state: 'ended', code: live.code, decided });
+      expect(end.decided).toHaveLength(2);
+    }
+    // Ana came in twice and is one person.
+    expect((await live.command({ operation: 'summary', code: live.code })).body).toMatchObject({
+      summary: { people: 2, decided },
+    });
   });
 
   it('takes names typed of up to 13 characters', async () => {

@@ -5,6 +5,7 @@ import {
 import { connectLiveV1 } from '../live-line-v1';
 import type {
   CouncilLiveChoiceV1,
+  CouncilLiveEndV1,
   CouncilLiveFailureV1,
   CouncilLiveRoleV1,
   CouncilLiveSeatV1,
@@ -17,6 +18,8 @@ export type PhoneResultV1 =
       readonly state: CouncilLiveFailureV1 | 'offline';
       /** With `director-taken`: who is in the room as the director. */
       readonly director?: string;
+      /** With `ended`: the meeting this phone was in, as it ended. */
+      readonly end?: CouncilLiveEndV1;
     };
 
 const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
@@ -25,6 +28,7 @@ const FAILURES_V1: ReadonlySet<string> = new Set<CouncilLiveFailureV1>([
   'not-authorized',
   'full',
   'director-taken',
+  'name-taken',
   'ended',
   'unavailable',
 ]);
@@ -53,6 +57,14 @@ function isSeatV1(value: unknown): value is CouncilLiveSeatV1 {
   );
 }
 
+/** What the room says of its end to a phone that was in it (a room gone says nothing). */
+function readEndV1(answer: NonNullable<LooseV1>): CouncilLiveEndV1 | undefined {
+  const { code, me, decided } = answer;
+  return typeof code === 'string' && typeof me === 'object' && me && Array.isArray(decided)
+    ? { code, me: me as CouncilLiveEndV1['me'], decided: decided as CouncilLiveEndV1['decided'] }
+    : undefined;
+}
+
 /** An answer that is not the room's (a proxy page, a cut body) counts as no service. */
 function readAnswerV1(data: unknown): PhoneResultV1 {
   const answer = data as LooseV1;
@@ -61,6 +73,7 @@ function readAnswerV1(data: unknown): PhoneResultV1 {
   if (typeof answer?.state !== 'string' || !FAILURES_V1.has(answer.state))
     return { state: 'unavailable' };
   const state = answer.state as CouncilLiveFailureV1;
+  if (state === 'ended') return { state, end: readEndV1(answer) };
   return typeof answer.director === 'string' ? { state, director: answer.director } : { state };
 }
 
@@ -110,9 +123,14 @@ async function request(
  * which the room does not send again. */
 export const fetchSeatV1 = (known = '') => request('seat', undefined, known);
 /** Entering; `key` marks this entry, so trying it again (an answer lost) gets back the seat it
- * made. */
-export const joinV1 = (code: string, name: string, role: CouncilLiveRoleV1, key: string) =>
-  request('join', { code, name, role, key });
+ * made; `mine`, that the person of this name already in the room is this one. */
+export const joinV1 = (
+  code: string,
+  name: string,
+  role: CouncilLiveRoleV1,
+  key: string,
+  mine: boolean,
+) => request('join', mine ? { code, name, role, key, mine } : { code, name, role, key });
 /** Another chair of the waiting room; refused when someone took it first. */
 export const chairV1 = (chair: number) => request('chair', { chair });
 /** The seat's open line, to vote on; votes wait for their answer by id. */

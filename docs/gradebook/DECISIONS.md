@@ -2916,3 +2916,43 @@ o mesmo do Portal".
 boletins em branco entre 7 para nenhum; no computador, de 3 para 21 boletins prontos ao abrir.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-129 - Conselho ao vivo: correções da primeira reunião real
+
+**Data:** 21/12/2026. **Origem:** responsável, depois da reunião do dia, a primeira com a votação
+pelo celular: quem saía para outro aplicativo ou tocava em voltar perdia a reunião e tinha de ler o
+QR de novo; um nome aparecia duas vezes; um celular terminou sem a lista dos reprovados; o aluno
+ficava cinza no painel por segundos depois do resultado.
+
+**Conferido no banco (só leitura).** 35 alunos decididos em 1 h 19 min, todos com 17 votos, 30
+aprovados e 5 reprovados: nenhum voto perdido ou duplicado, e o mesmo resultado do telão. A sala é
+apagada 1 h depois do fim e não guarda quem entrou nem de qual navegador: as causas abaixo vêm do
+código, não de um registro da reunião.
+
+**Decisão.**
+
+- **O celular não perde a reunião.** O endereço mantém o código enquanto a pessoa está na sala (antes
+  era apagado, e a página achada no histórico pedia tudo de novo). O botão voltar fecha a janela
+  aberta e, sem janela, não faz nada; a saída é **Sair**. Fechar a página pergunta antes, onde o
+  navegador permite. Dentro do navegador de outro aplicativo, a entrada oferece **Abrir no
+  navegador**.
+- **Um nome, um lugar.** Quem entra com um nome que já está na sala (sem contar acento, maiúscula e
+  espaço) responde "É você?". Sim devolve o mesmo lugar e os votos, e o aparelho anterior sai; Não
+  pede o sobrenome. Antes a sala criava um segundo lugar, que contava como mais um votante. O diretor
+  segue como na BN-DEC-118: só a coordenação libera o lugar dele.
+- **A lista do fim é da sala.** Antes cada celular (e o Centro) mostrava só o que tinha visto com a
+  página aberta: recarregar ou entrar depois perdia os alunos anteriores.
+- **O resultado mostrado vale na hora** na fila, nas contagens e nos botões das turmas, sem esperar
+  a gravação no banco.
+- **Centro:** × no bonequinho de quem vota tira a pessoa, digitando SIM; **Mostrar resultado** com
+  voto faltando pergunta antes; **Encerrar votação** só pulsa, e mais forte, quando não falta decidir
+  ninguém na escola; no fim, "Aprovados por esse Conselho" e "Reprovados por esse Conselho".
+
+**Limites.** Uma página não consegue sair sozinha da janelinha que o leitor de QR abre com o Chrome
+ou o Safari, nem saber que está nela: o que a protege ali é voltar direto à sala ao ler o QR de novo.
+"Abrir no navegador" ainda não foi testado em aparelho real. Quem digita o nome de outra pessoa e
+confirma que é ela toma o lugar dela.
+
+**Contratos alterados (BN-DEC-051):** `council-live-v1`: entrada aceita `mine`; falha `name-taken`;
+comando `summary`; `seat` de uma reunião encerrada responde a reunião, a pessoa e os decididos;
+`cleared` sai da resposta do celular (segue na do Centro). Sem migration.

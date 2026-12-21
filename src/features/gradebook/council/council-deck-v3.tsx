@@ -703,12 +703,17 @@ function liveOfV3(data: PileDataV3, student: RelationalCouncilStudentV3) {
   const own = student.id === data.queue[data.position]?.id ? data.liveOutcome : undefined;
   return own ?? shownLiveV3(student, data.liveOutcomes?.get(student.id));
 }
+/** A student with the result the room showed, before the Conselho has it recorded. */
+export const revealedStudentV3 = (
+  student: RelationalCouncilStudentV3,
+  revealed: LiveOutcomeV3 | undefined,
+) => shownStudentV3(student, shownLiveV3(student, revealed));
 /** The colour of a student's card behind the one on top, the same on the Centro and on the phones
  * (the bridge sends it with the card): what the room showed, or what the Conselho recorded. */
 export const behindOutcomeV3 = (
   student: RelationalCouncilStudentV3,
   revealed: LiveOutcomeV3 | undefined,
-) => outcomeV3(shownStudentV3(student, shownLiveV3(student, revealed)));
+) => outcomeV3(revealedStudentV3(student, revealed));
 const pileOutcomeV3 = (data: PileDataV3, student: RelationalCouncilStudentV3) =>
   behindOutcomeV3(student, data.liveOutcomes?.get(student.id));
 type LeavingCardV3 = {

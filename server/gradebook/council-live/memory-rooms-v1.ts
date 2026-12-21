@@ -1,5 +1,5 @@
 import { CouncilRoomHostV1, type RecentRoomV1 } from './room-host-v1';
-import type { RoomV1 } from './room-state-v1';
+import type { RoomV1, StudentV1 } from './room-state-v1';
 
 /** The rooms kept in memory, for the local preview and the tests: the same host as the Durable
  * Object, without sockets (the screens ask for the room instead) and without its alarm. */
@@ -13,12 +13,18 @@ export function memoryCouncilRoomsV1() {
       let next: string | null = null;
       let spent = false;
       let recent: readonly RecentRoomV1[] = [];
+      const students = new Map<string, StudentV1>();
       host = new CouncilRoomHostV1({
         load: async () => kept,
         store: async (room) => {
           kept = room;
         },
+        loadStudents: async () => students,
+        storeStudent: async (key, student) => {
+          students.set(key, student);
+        },
         clear: async () => {
+          students.clear();
           kept = null;
           spent = true;
         },

@@ -2,14 +2,13 @@
 // Cenário: "Zerar turma" no meio de uma votação (antes e depois de "Mostrar resultado"). A sala
 // esquece primeiro, o banco zera, a turma reabre sozinha, os celulares voltam a votar, e nada é
 // recusado, tentado de novo ou anunciado como "Operação não concluída".
-import { render, screen, waitFor as waitForPhone, cleanup } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../../server/env';
 import { memoryCouncilRoomsV1 } from '../../server/gradebook/council-live/memory-rooms-v1';
 import { handleCouncilLiveRequestV1 } from '../../server/gradebook/http/council-live-routes-v1';
-import { PhoneAppV1 } from '../../src/council-live/phone/phone-app-v1';
 import { RelationalCouncilPageV3 } from '../../src/features/gradebook/council/relational-council-page-v3';
 import { GradebookYearProvider } from '../../src/platform/gradebook-year-provider';
 import type {
@@ -57,6 +56,8 @@ let db: {
   session: RelationalCouncilWorkspaceV3['session']['state'];
   students: RelationalCouncilStudentV3[];
 };
+/** What the Conselho's database waits for before it takes a vote. */
+let recording: Promise<void>;
 /** Every write to the Conselho and what it answered. */
 let writes: { body: Record<string, unknown>; state: string }[];
 function workspaceNow(): RelationalCouncilWorkspaceV3 {
@@ -230,6 +231,7 @@ beforeEach(async () => {
     students: [studentOf(1, 'ALUNO SINTETICO UM'), studentOf(2, 'ALUNA SINTETICA DOIS')],
   };
   writes = [];
+  recording = Promise.resolve();
   env = { ...testEnv, COUNCIL_ROOM: memoryCouncilRoomsV1() } as RuntimeEnv;
   cookie = await adminSessionCookieV1({
     oid: '00000000-0000-4000-8000-000000000001',
@@ -255,7 +257,10 @@ beforeEach(async () => {
           years: [{ year: YEAR, minimumApprovalMilli: 60_000, maxCouncilComponents: 2 }],
         });
       if (url === LIVE_ROUTE) return liveCall(LIVE_ROUTE, body);
-      if (url === COUNCIL_ROUTE) return council(body);
+      if (url === COUNCIL_ROUTE) {
+        if (body.operation === 'vote') await recording;
+        return council(body);
+      }
       // The Ficha, the trimesters and the photos: nothing there.
       return new Response(null, { status: 404 });
     }),
@@ -359,96 +364,36 @@ describe('Zerar turma no meio da votação', () => {
     expect(db.students.every((item) => item.votes === null && item.decision === null)).toBe(true);
     expect(host.textContent).not.toContain('Operação não concluída');
   }, 30_000);
+});
 
-  it('drops from the phone the decisions of the class it saw before the class was cleared', async () => {
-    // A phone saw student 8 rejected and student 7 approved in class 3; the coordinator then
-    // pressed "Zerar turma" with student 7 on screen, and later ended the meeting.
-    const card = (studentId: number, name: string): NonNullable<CouncilLiveSeatV1['card']> => ({
-      studentId,
-      classId: 3,
-      year: YEAR,
-      classLabel: '6A',
-      name,
-      number: studentId,
-      situation: 'EM CONSELHO',
-      photo: null,
-      components: [{ subject: 'MATEMATICA', mark: '4,5', below: true }],
-      presence: '92,0%',
-    });
-    const base: CouncilLiveSeatV1 = {
-      code: 'ABC234',
-      revision: 1,
-      phase: 'running',
-      me: { name: 'Mariana Souza', role: 'teacher', look: 5, votes: true },
-      card: card(8, 'ALUNO SINTETICO OITO'),
-      ballot: 'open',
-      mine: null,
-      voted: 4,
-      voters: 4,
-      year: YEAR,
-      people: [{ name: 'Mariana', role: 'teacher', look: 5, chair: 3, me: true }],
-      result: { approve: 1, reject: 3 },
-      tiebreak: null,
-      tiebreakMine: false,
-      cleared: [],
-    };
-    let seat = base;
-    let asked = 0;
-    vi.stubGlobal('scrollTo', () => undefined);
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        asked++;
-        return Response.json({ state: 'ready', seat });
-      }),
-    );
-    render(<PhoneAppV1 />);
-    expect(await screen.findByText('ALUNO SINTETICO OITO')).toBeTruthy();
-    // Said again on each try: right after drawing the seat the page may not be listening yet.
-    const wake = async (next: CouncilLiveSeatV1) => {
-      seat = next;
-      const before = asked;
-      await waitForPhone(() => {
-        document.dispatchEvent(new Event('visibilitychange'));
-        expect(asked).toBeGreaterThan(before);
-      });
-    };
-    await wake({
-      ...base,
-      revision: 2,
-      card: card(7, 'ALUNO SINTETICO SETE'),
-      result: { approve: 4, reject: 0 },
-    });
-    expect(await screen.findByText('ALUNO SINTETICO SETE')).toBeTruthy();
-    // Zerar turma: the room clears the whole class; the phone sees student 7 open and empty.
-    await wake({
-      ...base,
-      revision: 3,
-      card: { ...card(7, 'ALUNO SINTETICO SETE'), pile: { before: [null], after: [] } },
-      voted: 0,
-      result: null,
-      cleared: [{ n: 1, classId: 3, studentId: null }],
-    });
-    expect(await screen.findByRole('button', { name: 'Aprovar' })).toBeTruthy();
-    // The class has no decision any more: the Centro's pile sends the student before (8) undecided,
-    // behind at the left.
-    const before = document.querySelector(
-      '.ph-stage > .ph-deck:not([data-leaving]) > .ph-deck__behind[data-side="before"]',
-    );
-    expect(before).not.toBeNull();
-    expect(before?.hasAttribute('data-outcome')).toBe(false);
-    await wake({
-      ...base,
-      revision: 4,
-      phase: 'ended',
-      card: null,
-      ballot: 'idle',
-      voted: 0,
-      result: null,
-    });
-    expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-    // The report lists nothing of the class cleared.
-    expect.soft(screen.queryByText('ALUNO SINTETICO OITO')).toBeNull();
-  }, 15_000);
+it('colours the student in the queue, and counts it, as soon as the room shows the result', async () => {
+  let record = () => undefined as void;
+  recording = new Promise((resolve) => (record = resolve));
+  const ana = await phone('Ana Lima');
+  await liveCall(LIVE_ROUTE, { operation: 'start', code });
+  root = createRoot(host);
+  await act(async () =>
+    root!.render(
+      createElement(GradebookYearProvider, null, createElement(RelationalCouncilPageV3)),
+    ),
+  );
+  await until(() => host.querySelector('button.class-button') !== null);
+  await press(host.querySelector<HTMLButtonElement>('button.class-button'));
+  await until(async () => (await roomNow()).card?.studentId === 1);
+  expect(await ana.vote(1, 'reject')).toBe(200);
+  await broadcast();
+  await until(() => buttonOf('Mostrar resultado')?.disabled === false);
+  await press(buttonOf('Mostrar resultado'));
+  const inQueue = () =>
+    host.querySelector('.council-queue__student[data-student-id="1"]')?.getAttribute('data-mark');
+  await until(() => inQueue() === 'rejected');
+  // The Conselho has not answered yet: only what the room showed says so.
+  expect(sent('vote')).toHaveLength(0);
+  expect(host.querySelector('.council-tally')?.getAttribute('aria-label')).toBe(
+    '1 reprovado, 1 pendente',
+  );
+  record();
+  await until(() => sent('vote').length === 1);
+  await settle();
+  expect(inQueue()).toBe('rejected');
 });

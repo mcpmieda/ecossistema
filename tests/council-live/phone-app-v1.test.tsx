@@ -1,9 +1,16 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PhoneAppV1, ReloadOnCrashV1 } from '../../src/council-live/phone/phone-app-v1';
+import {
+  ownBrowserLinkV1,
+  PhoneAppV1,
+  ReloadOnCrashV1,
+} from '../../src/council-live/phone/phone-app-v1';
 import { PersonFaceV1 } from '../../src/council-live/phone/phone-room-v1';
-import type { CouncilLiveSeatV1 } from '../../shared/gradebook-contracts/council/council-live-v1';
+import type {
+  CouncilLiveDecidedV1,
+  CouncilLiveSeatV1,
+} from '../../shared/gradebook-contracts/council/council-live-v1';
 
 const LOBBY: CouncilLiveSeatV1 = {
   code: 'ABC234',
@@ -20,7 +27,6 @@ const LOBBY: CouncilLiveSeatV1 = {
   result: null,
   tiebreak: null,
   tiebreakMine: false,
-  cleared: [],
 };
 const OPEN: CouncilLiveSeatV1 = {
   ...LOBBY,
@@ -521,51 +527,124 @@ it('keeps the trimesters an older seat brings, after a later answer without them
   expect(await screen.findByText('1º trimestre')).toBeTruthy();
 });
 
-it('ends with what this phone saw decided by class, without a decision undone', async () => {
-  const other = {
-    ...OPEN.card!,
-    studentId: 8,
-    name: 'ALUNO SINTETICO DOIS',
-    pile: { before: ['approved' as const], after: [] },
-  };
-  const later = {
-    ...OPEN.card!,
-    classId: 4,
-    classLabel: '7B',
-    studentId: 9,
-    name: 'ALUNA SINTETICA TRES',
-    photo: 'data:image/jpeg;base64,AAAA',
-  };
-  let seat: CouncilLiveSeatV1 = { ...OPEN, voted: 4, result: { approve: 3, reject: 1 } };
-  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat } }) };
-  render(<PhoneAppV1 />);
-  expect(await screen.findByText('Decisão do Conselho · 4 votos')).toBeTruthy();
-  const wake = wakerOf((next) => (seat = next));
-  // Another student decided: the first one stands behind it at the left, in its colour (as the
-  // Centro's pile sends it).
-  await wake({ ...OPEN, revision: 2, card: other, voted: 4, result: { approve: 1, reject: 3 } });
-  expect(await screen.findByText('ALUNO SINTETICO DOIS')).toBeTruthy();
-  await waitFor(() =>
-    expect(document.querySelector(BEFORE)?.getAttribute('data-outcome')).toBe('approved'),
+const DECIDED = {
+  year: 2026,
+  classId: 3,
+  classLabel: '6A',
+  photo: null,
+} satisfies Partial<CouncilLiveDecidedV1>;
+const ENDED = {
+  status: 410,
+  body: {
+    state: 'ended',
+    code: 'ABC234',
+    me: OPEN.me,
+    decided: [
+      { ...DECIDED, studentId: 8, name: 'ALUNO SINTETICO DOIS', outcome: 'rejected' },
+      { ...DECIDED, studentId: 9, name: 'ALUNA SINTETICA TRES', outcome: 'approved' },
+    ],
+  },
+};
+/** The students of a group of the end, as a screen reader hears them. */
+const endedGroup = (outcome: string) =>
+  [...document.querySelectorAll(`.ph-ended__group[data-outcome="${outcome}"] .sr-only`)].map(
+    (item) => item.textContent,
   );
-  // Then the first one shown again with its votes cleared.
-  await wake({ ...OPEN, revision: 3, voted: 4, result: { approve: 4, reject: 0 } });
-  await wake({ ...OPEN, revision: 4, voted: 0 });
-  // Another class: nobody of it seen before, nobody behind at the left.
-  await wake({ ...OPEN, revision: 5, card: later, voted: 4, result: { approve: 3, reject: 0 } });
-  expect(await screen.findByText('ALUNA SINTETICA TRES')).toBeTruthy();
-  expect(document.querySelector(BEFORE)).toBeNull();
-  await wake({ ...OPEN, revision: 6, phase: 'ended', card: null, ballot: 'idle', voted: 0 });
+
+it('ends with whom the meeting decided, the ones this phone never saw included', async () => {
+  let over = false;
+  answers = {
+    seat: () => (over ? ENDED : { status: 200, body: { state: 'ready', seat: OPEN } }),
+  };
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('ALUNO SINTETICO UM')).toBeTruthy();
+  over = true;
+  await wakerOf(() => undefined)(OPEN);
   expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-  // The approved and the failed apart, each with the name and the class said to a screen reader.
-  const group = (outcome: string) =>
-    [...document.querySelectorAll(`.ph-ended__group[data-outcome="${outcome}"] .sr-only`)].map(
-      (item) => item.textContent,
-    );
-  expect(group('rejected')).toEqual([expect.stringMatching(/^ALUNO SINTETICO DOIS, /u)]);
-  expect(group('approved')).toEqual([expect.stringMatching(/^ALUNA SINTETICA TRES, .*7B/u)]);
-  expect(screen.queryByText(/ALUNO SINTETICO UM/u)).toBeNull();
-  expect(screen.queryByRole('button', { name: /outra reunião/u })).toBeNull();
+  expect(endedGroup('rejected')).toEqual(['ALUNO SINTETICO DOIS, 6A']);
+  expect(endedGroup('approved')).toEqual(['ALUNA SINTETICA TRES, 6A']);
+  // Loaded again after the end, the same; its address still is the meeting's.
+  cleanup();
+  render(<PhoneAppV1 />);
+  expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
+  expect(endedGroup('rejected')).toHaveLength(1);
+  // The QR of the next meeting leads to its entry.
+  cleanup();
+  location.hash = '#XYZ789';
+  render(<PhoneAppV1 />);
+  expect(await screen.findByLabelText('Seu nome')).toBeTruthy();
+});
+
+it('asks whether the person of that name already in the room is this one', async () => {
+  location.hash = '#ABC234';
+  answers = {
+    seat: () => ({ status: 401, body: { state: 'not-authorized' } }),
+    join: (body) =>
+      (body as { mine?: true }).mine
+        ? { status: 200, body: { state: 'ready', seat: LOBBY } }
+        : { status: 409, body: { state: 'name-taken' } },
+  };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.type(await screen.findByLabelText('Seu nome'), 'Mariana Souza');
+  await user.click(screen.getByRole('radio', { name: /^Sou professor/u }));
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  const asked = () =>
+    screen.findByRole('dialog', { name: 'Mariana Souza já está na reunião. É você?' });
+  await user.click(within(await asked()).getByRole('button', { name: 'Não' }));
+  expect(await screen.findByText('Escreva também o sobrenome.')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  await user.click(within(await asked()).getByRole('button', { name: 'Sim, sou eu' }));
+  expect(await screen.findByText('Aguardando o início da reunião')).toBeTruthy();
+});
+
+it('keeps the back button inside the meeting: it closes what is open, and never leaves', async () => {
+  history.replaceState(null, '', '/conselho');
+  answers = { seat: () => ({ status: 200, body: { state: 'ready', seat: OPEN } }) };
+  const user = userEvent.setup();
+  render(<PhoneAppV1 />);
+  await user.click(await screen.findByRole('button', { name: /MATEMATICA/u }));
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  // The address leads back to the room from the history, or from another browser.
+  expect(location.hash).toBe('#ABC234');
+  const back = async () => {
+    const forward = vi.spyOn(history, 'forward');
+    history.back();
+    await waitFor(() => expect(forward).toHaveBeenCalledOnce());
+    forward.mockRestore();
+    await waitFor(() => expect(history.state).toMatchObject({ councilLiveInside: true }));
+  };
+  await back();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Nothing open: the page stays as it is, however many times.
+  await back();
+  await back();
+  expect(screen.getByText('ALUNO SINTETICO UM')).toBeTruthy();
+  expect(location.hash).toBe('#ABC234');
+  // Closing the page is asked first.
+  const closing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
+});
+
+it('offers the phone’s own browser only inside another app’s', () => {
+  const link = (agent: string) =>
+    ownBrowserLinkV1(agent, {
+      host: 'example.test',
+      pathname: '/conselho',
+      hash: '#ABC234',
+    } as Location);
+  expect(
+    link('Mozilla/5.0 (Linux; Android 14; X Build/U; wv) Chrome/140.0 Mobile Safari/537.36'),
+  ).toBe('intent://example.test/conselho#ABC234#Intent;scheme=https;end');
+  expect(link('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148')).toBe(
+    'x-safari-https://example.test/conselho#ABC234',
+  );
+  expect(link('Mozilla/5.0 (Linux; Android 14; X) Chrome/140.0 Mobile Safari/537.36')).toBeNull();
+  expect(
+    link('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1'),
+  ).toBeNull();
 });
 
 it('goes up and down the queue as the Centro does, the cards behind as the Centro sends them', async () => {
@@ -613,7 +692,7 @@ it('goes up and down the queue as the Centro does, the cards behind as the Centr
   Reflect.deleteProperty(document, 'startViewTransition');
 });
 
-it('drops from the pile and the end the decisions the coordinator cleared', async () => {
+it('drops from the pile the decisions the coordinator cleared', async () => {
   const student = (studentId: number) => ({ ...OPEN.card!, studentId, name: `ALUNO ${studentId}` });
   let seat: CouncilLiveSeatV1 = {
     ...OPEN,
@@ -639,33 +718,10 @@ it('drops from the pile and the end the decisions the coordinator cleared', asyn
     ...OPEN,
     revision: 4,
     card: { ...student(5), pile: { before: [null], after: [] } },
-    cleared: [{ n: 1, classId: 3, studentId: null }],
   });
   await waitFor(() =>
     expect(document.querySelector(BEFORE)?.hasAttribute('data-outcome')).toBe(false),
   );
-  // A student decided again after the clearing stays, while the clearing is still listed.
-  await wake({
-    ...OPEN,
-    revision: 5,
-    card: student(5),
-    voted: 4,
-    result: { approve: 3, reject: 1 },
-    cleared: [{ n: 1, classId: 3, studentId: null }],
-  });
-  await wake({
-    ...OPEN,
-    revision: 6,
-    phase: 'ended',
-    card: null,
-    ballot: 'idle',
-    voted: 0,
-    cleared: [{ n: 1, classId: 3, studentId: null }],
-  });
-  expect(await screen.findByText('Reunião encerrada')).toBeTruthy();
-  expect(screen.getByText(/^ALUNO 5, /u)).toBeTruthy();
-  expect(screen.queryByText(/^ALUNO 1, /u)).toBeNull();
-  expect(screen.queryByText(/^ALUNO 2, /u)).toBeNull();
 });
 
 it('opens the student’s photo big, and closes it', async () => {

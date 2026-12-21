@@ -5,6 +5,7 @@ import type {
   CouncilLiveCardV1,
   CouncilLiveTermV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
+import { useBackClosesV1 } from './phone-back-v1';
 import { IncidentKindsV1, IncidentListV1, PresenceV1, YearMapV1 } from './phone-records-v1';
 import { numberOf, PhoneMarkV1 } from './phone-views-v1';
 
@@ -33,6 +34,7 @@ function SheetV1({
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
+  useBackClosesV1(open, onClose);
   return (
     <Drawer.Backdrop isOpen={open} onOpenChange={(next) => !next && onClose()}>
       <Drawer.Content placement="bottom">
@@ -84,6 +86,8 @@ export function SubjectSheetV1({
   useEffect(() => {
     if (!component) setAt(null);
   }, [component]);
+  // Over the sheet's own: back shows the three trimesters first.
+  useBackClosesV1(component !== null && at !== null, () => setAt(null));
   const terms = shown?.terms ?? [];
   const term = at === null ? null : (terms[at] ?? null);
   const low = term ? term.low : shown?.below;

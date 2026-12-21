@@ -38,6 +38,15 @@ export const isCouncilLiveNameV1 = (value: string) =>
   // No markup, nor invisible or reversing characters (an "Ana" that looks like another).
   !/[<>\p{C}]/u.test(value);
 
+/** A person's name as two are told apart: accents, case and spaces aside. */
+export const councilLiveSameNameV1 = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLocaleLowerCase('pt-BR');
+
 /** Which extras a card carries (its photo, each trimester, the year day by day, the disciplinary
  * records) for the student
  * shown, so the room sends them once to each phone: the phone says which it has. */

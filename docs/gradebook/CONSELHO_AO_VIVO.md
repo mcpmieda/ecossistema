@@ -24,8 +24,12 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    letras), escolhe o perfil ("Sou professor", que vota; "Sou diretor", que só desempata; "Sou visita", que
    só assiste; vice-diretor e coordenador que votam entram como professor) e
    toca **Entrar**. Cada pessoa ganha um bonequinho, o mesmo na sala de espera, no topo do próprio
-   celular e na lista de quem votou no PC. Entra na sala andando até a cadeira e, enquanto espera, pode
-   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). **Sair** pergunta antes.
+   celular e na lista de quem votou no PC. Se alguém com o mesmo nome já está na sala, o celular
+   pergunta "É você?": **Sim, sou eu** devolve o mesmo lugar, com os votos (o aparelho anterior sai);
+   **Não** pede o sobrenome. Entra na sala andando até a cadeira e, enquanto espera, pode
+   tocar numa cadeira livre para trocar de lugar; todos veem (BN-DEC-105). **Sair** pergunta antes, e é
+   a única saída: o botão voltar fecha a janela aberta (frequência, notas, ocorrências, foto) e, sem
+   janela aberta, não faz nada.
    Só um diretor por vez: o
    segundo vê o nome de quem já entrou e espera ele sair.
 3. **Coordenadora:** confere quem entrou (no painel, o botão "N na sala" abre a lista com a chave
@@ -39,10 +43,11 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 5. **Votação:** quem vota toca **Aprovar** ou **Reprovar** e pode mudar até o resultado aparecer.
    Ninguém vê a contagem antes: o PC mostra quantos faltam e quem já votou. Para quem está sem celular,
    **Votação manual** mostra os + e − (só os votos dados no PC aparecem neles); sem ninguém votando por
-   celular, eles já ficam à mostra. Quem é só "para conhecimento" não vai a voto: o PC e os celulares
+   celular, eles já ficam à mostra. O **×** que aparece ao passar o mouse no bonequinho de quem vota
+   tira a pessoa da reunião, digitando SIM. Quem é só "para conhecimento" não vai a voto: o PC e os celulares
    dizem o motivo.
 6. **Mostrar resultado** (no painel abaixo do cartão) pisca quando todos votaram e pode
-   ser tocado antes. Ao tocar, o cartão (amarelo-claro até ali) fica verde ou vermelho ao mesmo tempo
+   ser tocado antes, com uma pergunta. Ao tocar, o cartão (amarelo-claro até ali) fica verde ou vermelho ao mesmo tempo
    no PC e nos celulares, o celular toca o som do resultado (piano elétrico, um para cada lado) e o
    aprovado solta confete; só então o resultado é gravado no Conselho. Depois disso a votação do aluno fica fechada: os
    celulares mostram só o resultado. Só **Limpar votação** (o aluno) ou **Zerar turma** reabrem.
@@ -55,8 +60,9 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    movimento (no PC e nos celulares).
    Uma turma deixada com alunos por decidir pisca.
 9. **Encerrar votação** (vermelho, no painel) fecha a sala: o PC mostra "Conselho encerrado" com os
-   alunos decididos na reunião (Aprovados e Reprovados, em fotos com V ou X) e o resultado do ano de
-   toda a escola; os celulares mostram os alunos que cada um viu decididos, nos mesmos dois grupos. **Zerar turma** e **Zerar escola** ficam
+   alunos decididos na reunião (Aprovados e Reprovados por esse Conselho, em fotos com V ou X) e o
+   resultado do ano de toda a escola; todos os celulares mostram a mesma lista, que vem da sala. O
+   botão pulsa quando não falta decidir ninguém em nenhuma turma. **Zerar turma** e **Zerar escola** ficam
    apagados quando não há o que zerar e não encerram a votação. Zerar escola pede a frase ZERAR ESCOLA,
    apaga o Conselho de todas as turmas do ano e não tem volta.
 
@@ -110,8 +116,15 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   reunião chega pela atualização da turma e o cartão é reenviado. Nada de outro aluno vai à sala. Foto, trimestres e o ano vão a cada
   celular uma vez por aluno; um cartão grande demais vai sem as avaliações. O celular nunca consulta
   o banco.
+- **Fim da reunião (BN-DEC-129):** cada aluno decidido é guardado na sala num valor próprio (nome,
+  turma e foto), fora do estado, que é gravado inteiro a cada voto. Encerrada, a sala responde a
+  lista ao Centro (`summary`) e a quem ainda tem lugar (`seat`, com 410 e a lista), até ser apagada.
 - **Página do celular:** `conselho.html` (`src/council-live/phone/`), separada do Centro. No
-  navegador fica só o perfil da última entrada. Um lugar de outra sala (cookie antigo) é
+  navegador fica só o perfil da última entrada. Na sala, o endereço mantém o código, para a página
+  achada no histórico ou aberta em outro navegador voltar à reunião, e uma entrada própria no
+  histórico segura o botão voltar (`phone-back-v1.ts`; criada dentro de um toque, senão o navegador a
+  pula). Dentro do navegador de outro aplicativo (leitor de QR), a entrada oferece **Abrir no
+  navegador**. Um lugar de outra sala (cookie antigo) é
   deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
@@ -133,16 +146,17 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
 | Voto sem rede que chega depois do resultado ou de outro aluno | Não conta (nunca vai para outro aluno nem conta duas vezes) e o celular não avisa nada: quem não votou aparece no PC, na lista de quem votou |
 | Mesmo celular com duas abas | A aba que ficou para trás para de disputar a ligação; ao voltar a ela, retoma |
 | Celular que estava em outra reunião | O QR novo pede o nome e o toque em **Entrar**, que deixa o lugar antigo |
-| Alguém não vota | **Mostrar resultado** antes de todos votarem |
+| Alguém não vota | **Mostrar resultado** antes de todos votarem, confirmando |
 | Duas telas do Centro em alunos diferentes | **Mostrar resultado** vale só para o aluno que os celulares estão vendo; na outra tela é recusado |
 | Duas telas do Centro abertas | As duas gravam, mas o Conselho confere com a sala antes de gravar: resultado apagado, mudado ou de aluno com motivo é deixado de lado sem aviso |
-| Mesmo nome duas vezes na sala | O nome aparece em destaque na lista e no botão "na sala": a coordenadora tira o lugar a mais |
+| Alguém entra com um nome que já está na sala | O celular pergunta "É você?". Sim: o mesmo lugar, e o aparelho anterior sai. Não: pede o sobrenome. O nome só se repete entre o diretor e outra pessoa, e aí aparece em destaque na lista |
+| Janelinha do leitor de QR fechada, ou página perdida | Ler o QR de novo (ou abrir o endereço no histórico): no mesmo navegador volta direto à sala; em outro, "É você?" devolve o lugar e os votos |
 | Resposta de entrada perdida | Tocar em **Entrar** de novo devolve o mesmo lugar |
 | Perfil errado (vota e não devia, ou o contrário) | A coordenadora muda a chave **Vota** da pessoa; quem é desmarcado perde o voto do aluno em tela, se o resultado ainda não apareceu |
 | Voto errado depois do resultado | **Limpar votação** do aluno e votar de novo |
 | PC fechado sem Encerrar | A sala continua; ao abrir o Conselho de novo, volta a ela. Sem Encerrar, ela se encerra sozinha 16 h depois do último aluno mostrado |
 | Zerar turma ou a escola durante a votação | A votação continua; a turma na tela abre de novo e os celulares voltam a votar |
-| Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome; a coordenadora tira o lugar antigo e os votos passam ao novo. O diretor também: a coordenadora tira o lugar antigo e ele entra de novo |
+| Bateria acaba | Entra de novo em outro aparelho, com o mesmo nome, e toca em **Sim, sou eu**. O diretor: a coordenadora tira o lugar antigo e ele entra de novo |
 | Chegou atrasado | Entra direto e cai no aluno da tela |
 | Alguém de fora | Precisa do código e aparece na lista; a coordenadora tira; encerrar invalida tudo |
 | Empate | Diretor na sala: desempate pelo celular dele. Sem diretor: não decide |
@@ -166,8 +180,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    segundos, a gravação é refeita sozinha; se a rede do PC caiu, ao voltar, passe de novo pelos
    alunos votados nesse intervalo (a sala grava o que faltou).
 4. Se um professor ficar de fora: ele abre `…/conselho`, digita o código e entra de novo com o
-   **mesmo nome e perfil**; os votos dele voltam. O lugar antigo pode ser tirado pelo **×**.
-5. Alguém não vota: **Mostrar resultado** mesmo assim. Ninguém de diretor na sala: o empate não
+   **mesmo nome**, tocando em **Sim, sou eu**; os votos dele voltam.
+5. Alguém não vota: **Mostrar resultado** mesmo assim, e confirmar. Ninguém de diretor na sala: o empate não
    decide; **Limpar votação** e votar de novo, ou um motivo.
 
 ## Publicação
@@ -176,4 +190,5 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
    limite `COUNCIL_JOIN`).
 2. Publicar o ADM (binding `COUNCIL_ROOM` → `student-portal-production`).
 
-Sem mudança no banco. Validação real pendente com o responsável.
+Sem mudança no banco. Primeira reunião real em 21/12/2026: 35 alunos decididos com 17 votos cada,
+sem voto perdido nem duplicado. As correções que saíram dela (BN-DEC-129) aguardam validação real.

@@ -8,11 +8,14 @@ import {
   councilLiveFirstNameV1,
   councilLiveJoinSchemaV1,
   councilLiveVoteSchemaV1,
+  type CouncilLiveEndV1,
+  type CouncilLiveSummaryV1,
 } from '../../../shared/gradebook-contracts/council/council-live-v1';
 import {
   chairV1,
   clearV1,
   createRoomV1,
+  decidedV1,
   directorV1,
   endV1,
   dropUnknownVoteV1,
@@ -26,6 +29,8 @@ import {
   seatViewV1,
   showV1,
   startV1,
+  studentDecidedV1,
+  type StudentV1,
   voteV1,
   withoutExtrasV1,
   type RoomFailureV1,
@@ -56,6 +61,10 @@ export type AttachmentV1 = z.infer<typeof attachmentV1>;
 export type RoomContextV1 = {
   load(): Promise<RoomV1 | null>;
   store(room: RoomV1): Promise<void>;
+  /** The students the meeting decided (class:student), apart from the room, which is stored whole
+   * with every vote: their photos weigh. For the screens of the end, erased with the room. */
+  loadStudents(): Promise<ReadonlyMap<string, StudentV1>>;
+  storeStudent(key: string, student: StudentV1): Promise<void>;
   /** Erases the room, keeping only that its code was used: a code serves one meeting. */
   clear(): Promise<void>;
   /** Whether a room under this code was erased already. */
@@ -126,6 +135,7 @@ const FAILURE_STATUS_V1: Record<RoomFailureV1, number> = {
   'not-found': 404,
   full: 409,
   'director-taken': 409,
+  'name-taken': 409,
   ended: 410,
 };
 const failed = (failure: RoomFailureV1) => json({ state: failure }, FAILURE_STATUS_V1[failure]);
@@ -145,6 +155,8 @@ export class CouncilRoomHostV1 {
   /** What each phone's socket was last sent, but its revision; memory only (after a
    * hibernation, each phone gets its seat once more, without the extras it has). */
   private readonly lastSeen = new WeakMap<WebSocket, string>();
+  /** The student decided last stored, with or without its photo; memory only. */
+  private storedStudent: string | null = null;
   /** The claims on the school's room, one after the other: two screens opening at once get the
    * same code. */
   private claims: Promise<unknown> = Promise.resolve();
@@ -201,7 +213,7 @@ export class CouncilRoomHostV1 {
     const seat = this.seatOf(room, request.headers.get('x-council-seat') ?? '');
     if (!seat) return json({ state: 'not-authorized' }, 401);
     this.heard.set(seat.id, Date.now());
-    if (room.phase === 'ended') return failed('ended');
+    if (room.phase === 'ended') return this.over(room, path === '/seat' ? seat : null);
     if (path === '/seat') {
       // The phone says which extras it has (`known`): photo, trimesters and year are not sent again.
       const view = seatViewV1(room, seat);
@@ -224,6 +236,18 @@ export class CouncilRoomHostV1 {
       return this.apply(chairV1(room, seat.id, body.data.chair), ready);
     }
     return failed('not-found');
+  }
+
+  /** The meeting over: whom it decided goes to whoever was still in the room, until it is erased. */
+  private async over(room: RoomV1, seat: RoomV1['seats'][number] | null): Promise<Response> {
+    if (!seat) return failed('ended');
+    const { code, me } = seatViewV1(room, seat);
+    const end: CouncilLiveEndV1 = {
+      code,
+      me,
+      decided: decidedV1(room, await this.ctx.loadStudents()),
+    };
+    return json({ state: 'ended', ...end }, FAILURE_STATUS_V1.ended);
   }
 
   /** In the school's object, one after the other: two screens at once get one code. */
@@ -315,6 +339,7 @@ export class CouncilRoomHostV1 {
       return failed('invalid-request');
     const command = parsed.data;
     if (command.operation === 'state') return json({ state: 'ready', room: this.roomView(room) });
+    if (command.operation === 'summary') return this.summary(room);
     if (room.phase === 'ended') return failed('ended');
     const ready = (next: RoomV1) => json({ state: 'ready', room: this.roomView(next) });
     /** The meeting started, or a student shown: the room is in use (see `inUseV1`). */
@@ -357,6 +382,17 @@ export class CouncilRoomHostV1 {
     }
   }
 
+  /** What the meeting came to, for the Centro's screen of the end (it has the photos already). */
+  private async summary(room: RoomV1): Promise<Response> {
+    if (room.phase !== 'ended') return failed('invalid-request');
+    const decided = decidedV1(room, await this.ctx.loadStudents());
+    const summary: CouncilLiveSummaryV1 = {
+      people: room.came?.length ?? 0,
+      decided: decided.map((student) => ({ ...student, photo: null })),
+    };
+    return json({ state: 'ready', summary });
+  }
+
   private async join(room: RoomV1, input: unknown): Promise<Response> {
     const parsed = councilLiveJoinSchemaV1.omit({ code: true }).safeParse(input);
     if (!parsed.success) return failed('invalid-request');
@@ -381,16 +417,35 @@ export class CouncilRoomHostV1 {
         FAILURE_STATUS_V1[change],
       );
     }
+    if (typeof change === 'string') return failed(change);
+    const seat = change.seats.find((item) => item.secret === ids.secret)!;
+    // The same person's page before (a browser closed, another phone) lets go of the seat.
+    this.dropSockets(seat.id, 'removed');
     // Present before the room is sent to the coordinator.
-    if (typeof change !== 'string') this.heard.set(change.seats.at(-1)!.id, Date.now());
-    return this.apply(change, (next) => {
-      const seat = next.seats.at(-1)!;
-      return json({
+    this.heard.set(seat.id, now);
+    return this.apply(change, (next) =>
+      json({
         state: 'ready',
         token: `${seat.id}.${seat.secret}`,
         seat: seatViewV1(next, seat),
-      });
-    });
+      }),
+    );
+  }
+
+  /** Closes the sockets a seat has: `replaced` by a newer one of the same page, or `removed` with
+   * the seat, which the page is told. */
+  private dropSockets(seatId: string, reason: 'replaced' | 'removed'): void {
+    for (const socket of this.ctx.sockets()) {
+      const attached = attachmentV1.safeParse(socket.deserializeAttachment());
+      if (!attached.success || attached.data.role !== 'seat' || attached.data.seat !== seatId)
+        continue;
+      try {
+        if (reason === 'removed') socket.send(JSON.stringify({ type: 'removed' }));
+        socket.close(1000, reason);
+      } catch {
+        // Closed already.
+      }
+    }
   }
 
   /** The coordinator's socket, or a phone's (proven by its seat token). */
@@ -401,12 +456,7 @@ export class CouncilRoomHostV1 {
       role === 'seat' ? this.seatOf(room, request.headers.get('x-council-seat') ?? '') : null;
     if (!(role === 'coordinator' && owner) && !seat) return json({ state: 'not-authorized' }, 401);
     // One socket for each seat: a new one (a reload, another tab) closes the ones before it.
-    if (seat)
-      for (const socket of this.ctx.sockets()) {
-        const attached = attachmentV1.safeParse(socket.deserializeAttachment());
-        if (attached.success && attached.data.role === 'seat' && attached.data.seat === seat.id)
-          socket.close(1000, 'replaced');
-      }
+    if (seat) this.dropSockets(seat.id, 'replaced');
     const opened = this.ctx.accept(
       seat ? { role: 'seat', seat: seat.id } : { role: 'coordinator' },
     );
@@ -523,8 +573,20 @@ export class CouncilRoomHostV1 {
     this.room = room;
     await this.ctx.store(room);
     this.broadcast(room);
+    await this.storeDecided(room);
     if (livesOn) await this.ctx.wakeAt(room.endsAt);
     return room;
+  }
+
+  /** Who the student just decided is, kept once (again when its photo arrives after the result). */
+  private async storeDecided(room: RoomV1): Promise<void> {
+    const decided = studentDecidedV1(room);
+    if (!decided) return;
+    const [key, student] = decided;
+    const stored = `${key}:${student.photo !== null}`;
+    if (this.storedStudent === stored) return;
+    await this.ctx.storeStudent(key, student);
+    this.storedStudent = stored;
   }
 
   private online(room: RoomV1): Set<string> {
