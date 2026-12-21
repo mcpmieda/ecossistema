@@ -389,7 +389,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
       if (result.state === 'ready' && (!linked || linked === result.seat.code)) {
         target.current = result.seat;
         setView({ kind: 'seat', seat: result.seat });
-      } else if (result.state === 'ended' && result.end && linked === result.end.code)
+      } else if (result.state === 'ended' && result.end?.code === linked)
         setView({ kind: 'ended', me: result.end.me, decided: result.end.decided });
       else setView({ kind: 'entry', leaveFirst: result.state === 'ready' });
     });
