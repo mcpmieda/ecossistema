@@ -2889,3 +2889,30 @@ impressão como arquivo; as saídas (imagem da folha, redesenho em PDF ou navega
 ficaram para decisão futura.
 
 **Contratos alterados (BN-DEC-051):** nenhum além dos da BN-DEC-126. Sem migration.
+
+## BN-DEC-128 - Boletim: lista de todos sem folhas em branco e selos na pílula do Portal
+
+**Data:** 20/12/2026. **Origem:** responsável, olhando o site real no celular: "os selos demoram um
+pouco para aparecer"; "quando selecionamos a opção de todos, os de baixo saem brancos"; "pegar o
+chip igual aparece no Portal do Aluno e colocar no boletim"; "nos alunos que não têm selos, colocar
+o mesmo do Portal".
+
+**Decisão.**
+
+- Com todos os boletins na tela, cada um é desenhado seis telas antes de aparecer, contadas da
+  área que rola (a página no celular, o miolo do Centro no computador), e as turmas dos quarenta
+  boletins seguintes são lidas antes de serem alcançadas. A lista inteira continua sendo lida aos
+  poucos, nunca de uma vez (as leituras de fichas seguem duas por vez). Perto da tela e com a turma
+  ainda em leitura, o boletim mostra o esqueleto, não uma folha branca.
+- Os selos dos boletins que estão na tela (o do topo da pilha, ou os doze primeiros da lista) são
+  pedidos na hora, num pedido próprio; os demais vêm em seguida.
+- Os selos aparecem na pílula dourada do Portal, com o texto do Portal ("N selos Brilhante"), sem a
+  animação: o boletim vai para o papel. Sem selos, "0 selos Brilhante" apagado e com a estrela
+  vazada, como lá. A pílula só fica escondida enquanto o total é lido e para quem o Portal não tem
+  total.
+
+**Medido (20/12/2026).** Site real: o pedido dos selos leva cerca de 0,2 s para 1 aluno, 0,2 a
+0,6 s para 25 e 0,8 a 0,9 s para 200. Preview: pulando três telas por vez no celular, de 3 ou 4
+boletins em branco entre 7 para nenhum; no computador, de 3 para 21 boletins prontos ao abrir.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
