@@ -1268,7 +1268,11 @@ function drawnClassesV1(
   near: ReadonlySet<number>,
 ): readonly number[] {
   if (!top) return [];
-  const last = all ? listed.findLastIndex((item) => near.has(item.classGroup.id)) : -1;
+  let last = -1;
+  if (all)
+    listed.forEach((item, index) => {
+      if (near.has(item.classGroup.id)) last = index;
+    });
   const seen = listed.slice(0, last < 0 ? 0 : last + 1 + REPORTS_AHEAD_V1);
   return [...new Set([top, ...seen].map((item) => item.classGroup.id))];
 }
@@ -1360,7 +1364,8 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     useMemo(() => [...shown, ...(printing ?? [])], [shown, printing]),
     // On screen: the first cards of the list, or the one on top of the pile.
     useMemo(
-      () => (reportsAll ? shown.slice(0, SEALS_FIRST_V1) : current ? [current] : []),
+      () =>
+        (reportsAll ? shown : shown.filter((item) => item === current)).slice(0, SEALS_FIRST_V1),
       [reportsAll, shown, current],
     ),
     kind === 'report',

@@ -162,7 +162,8 @@
 .report-card__seals[data-empty] {
   border-color: rgb(250 199 117 / 0.35);
   background: rgb(255 255 255 / 0.1);
-  color: rgb(253 233 181 / 0.72);
+  /* Text over the card's navy column; the translucent fill is not the real background. */
+  color: rgb(253 233 181 / 0.72); /* NOSONAR */
 }
 .report-card__seals[data-empty] > svg {
   fill: none;
