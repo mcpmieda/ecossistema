@@ -243,8 +243,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     };
   }
 
-  async lockAcademicYear(year: 2026, mode: 'exclusive' | 'shared' = 'exclusive'): Promise<void> {
-    if (year !== 2026) throw new Error('student-portal-year-not-supported');
+  async lockAcademicYear(year: number, mode: 'exclusive' | 'shared' = 'exclusive'): Promise<void> {
     if (mode === 'exclusive') this.requireYearWriter();
     // Only who reads waits longer; a writer keeps the connection's limits.
     const connectionLimits = mode === 'shared' ? await this.setLimits(SHARED_YEAR_WAIT_V1) : null;

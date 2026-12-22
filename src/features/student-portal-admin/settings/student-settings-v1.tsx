@@ -13,7 +13,7 @@ import { GRADE_LABELS_V1 } from './grades-agenda-v1';
 import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
 import { SchoolCalendarEditorV1 } from './school-calendar-editor-v1';
 import { SchoolBellsEditorV1 } from './school-bells-editor-v1';
-import { FIRST_CALENDAR_YEAR_V1 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
+import { FIRST_PORTAL_YEAR_V1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -616,7 +616,7 @@ function SettingsReadyV1({
   onReviewClose: () => void;
   onReviewConfirm: () => void;
 }>) {
-  const [calendarYear, setCalendarYear] = useState(FIRST_CALENDAR_YEAR_V1);
+  const [calendarYear, setCalendarYear] = useState(FIRST_PORTAL_YEAR_V1);
   const fieldDisabled = busy || mutation.state === 'error' || review !== null;
   const controlledByShift = (field: SettingsFieldV1) =>
     fixedScope.kind === 'class' && data.sources[field].kind === 'shift';

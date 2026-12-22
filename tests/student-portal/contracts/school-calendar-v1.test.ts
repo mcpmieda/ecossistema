@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
 import {
+  calendarStartV1,
   schoolCalendarDaysV1,
   schoolCalendarV1,
   schoolDaysOfV1,
@@ -67,10 +68,32 @@ describe('school calendar (owner decision 22/10/2026)', () => {
     expect(schoolCalendarDaysV1.safeParse(one).success).toBe(false);
   });
 
+  it('opens the year on the first day of a complete calendar only', () => {
+    const complete = officialCalendar2026V1();
+    const first = '2026-02-23';
+    const without = (date: string) => complete.filter((day) => day.date !== date);
+    const moved = [...without('2026-12-15'), { date: '2026-02-20', kind: 'letivo' as const }];
+    // Before the classes: a draft opens nothing, and a complete one can go back to a draft.
+    expect(calendarStartV1([], null, '2026-01-10')).toBeNull();
+    expect(calendarStartV1(without('2026-12-15'), null, '2026-01-10')).toBeNull();
+    expect(calendarStartV1(complete, null, '2026-01-10')).toBe(first);
+    expect(calendarStartV1(moved, first, '2026-01-10')).toBe('2026-02-20');
+    expect(calendarStartV1(without('2026-12-15'), first, '2026-01-10')).toBeNull();
+    // From the first day on the others change freely; the first one, with a complete calendar only.
+    expect(calendarStartV1(without('2026-12-15'), first, first)).toBe(first);
+    expect(calendarStartV1(moved, first, first)).toBe('2026-02-20');
+    expect(calendarStartV1(without(first), first, first)).toBeUndefined();
+    expect(calendarStartV1([], first, '2026-05-01')).toBeUndefined();
+  });
+
   it('refuses a day outside its year or marked twice', () => {
     const calendar = (academicYear: number, date: string) =>
-      schoolCalendarV1.safeParse({ academicYear, version: 1, days: [{ date, kind: 'letivo' }] })
-        .success;
+      schoolCalendarV1.safeParse({
+        academicYear,
+        version: 1,
+        days: [{ date, kind: 'letivo' }],
+        startsOn: null,
+      }).success;
     expect(calendar(2026, '2026-03-02')).toBe(true);
     expect(calendar(2027, '2027-02-22')).toBe(true);
     expect(calendar(2026, '2027-01-04')).toBe(false);

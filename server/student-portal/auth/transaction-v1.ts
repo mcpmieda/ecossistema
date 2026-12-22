@@ -18,16 +18,25 @@ import { sessionExpiryV1 } from '../policies/calendar-v1';
 
 export const accountScopeV1 = (accountId: string) =>
   ({ kind: 'account', academicYear: 2026, accountId }) as const;
+/** A change to one school year's own records (settings, publication, calendar) holds that year. */
+export function yearTransactionV1<T>(
+  sql: StudentPortalPostgresSqlV1,
+  year: number,
+  operation: (tx: StudentPortalPostgresQueryV1, store: PortalTransactionV1) => Promise<T>,
+  mode: 'exclusive' | 'shared' = 'exclusive',
+): Promise<T> {
+  return sql.begin(async (tx) => {
+    const store = portalStoreV1(tx);
+    await store.lockAcademicYear(year, mode);
+    return operation(tx, store);
+  });
+}
 export function authTransactionV1<T>(
   sql: StudentPortalPostgresSqlV1,
   operation: (tx: StudentPortalPostgresQueryV1, store: PortalTransactionV1) => Promise<T>,
   yearMode: 'exclusive' | 'shared' = 'exclusive',
 ): Promise<T> {
-  return sql.begin(async (tx) => {
-    const store = portalStoreV1(tx);
-    await store.lockAcademicYear(2026, yearMode);
-    return operation(tx, store);
-  });
+  return yearTransactionV1(sql, 2026, operation, yearMode);
 }
 /** Account-local work shares the academic snapshot barrier; account/credential/job locks still serialize mutations. */
 export function accountTransactionV1<T>(

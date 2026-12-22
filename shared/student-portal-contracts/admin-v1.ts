@@ -12,6 +12,7 @@ import {
   pageRequestV1,
   periodV1,
   portalIdV1,
+  portalYearV1,
   publicationStateV1,
   revisionV1,
   scopeV1,
@@ -28,7 +29,6 @@ import {
 } from './policy-v1';
 import {
   calendarFitsYearV1,
-  calendarYearV1,
   schoolCalendarDaysInputV1,
   schoolCalendarV1,
 } from './school-calendar-v1';
@@ -165,8 +165,11 @@ export const adminCommandV1 = z
       .object({
         ...commandMetaV1,
         operation: z.literal('school-calendar-set'),
-        academicYear: calendarYearV1,
+        academicYear: portalYearV1,
         days: schoolCalendarDaysInputV1,
+        /** The first school day these days put in force (calendarStartV1), once the person agreed to
+         * what it does; needed only when saving changes it. */
+        confirmStartsOn: z.iso.date().nullable().optional(),
       })
       .strict()
       .refine(calendarFitsYearV1, 'Day outside the school year'),
@@ -175,7 +178,7 @@ export const adminCommandV1 = z
       .object({
         ...commandMetaV1,
         operation: z.literal('school-bells-set'),
-        academicYear: z.literal(2026),
+        academicYear: portalYearV1,
         bells: schoolBellsDaysV1,
       })
       .strict(),
@@ -262,14 +265,8 @@ export const adminQueryV1 = z
     accountState: accountStateV1.optional(),
     blocked: z.boolean().optional(),
     nameSearch: nameSearchV1.optional(),
-    /** The year of the school calendar read; the scope's when absent. */
-    calendarYear: calendarYearV1.optional(),
   })
   .strict()
-  .refine(
-    (v) => v.calendarYear === undefined || v.operation === 'school-calendar',
-    'Calendar year is only for the school calendar',
-  )
   .refine(
     (v) => !v.from || !v.until || Date.parse(v.from) <= Date.parse(v.until),
     'Invalid interval',

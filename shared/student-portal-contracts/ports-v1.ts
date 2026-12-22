@@ -91,7 +91,7 @@ export interface IdempotencyRecordV1 {
 }
 export interface PortalTransactionV1 {
   /** Shared consumers never change academic/link revisions; writers retain the exclusive default. */
-  lockAcademicYear(year: 2026, mode?: 'exclusive' | 'shared'): Promise<void>;
+  lockAcademicYear(year: number, mode?: 'exclusive' | 'shared'): Promise<void>;
   lockAccounts(accountIdsSorted: readonly string[]): Promise<void>;
   findAccount(id: string): Promise<AccountRecordV1 | null>;
   compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean>;

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-const PORTAL_YEAR_V1 = 2026 as const;
+/** The Portal began in 2026; each school year has its own classes, settings and grades. */
+export const FIRST_PORTAL_YEAR_V1 = 2026;
+export const portalYearV1 = z.number().int().min(FIRST_PORTAL_YEAR_V1).max(9999);
 export const PORTAL_ORIGIN_V1 = 'https://aluno.escolaieda.com';
 export const portalIdV1 = z.uuid();
 export const versionV1 = z.number().int().safe().nonnegative();
@@ -26,23 +28,23 @@ export const nameSearchV1 = z
 export const periodV1 = z.enum(['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3']);
 export const academicLinkV1 = z
   .object({
-    academicYear: z.literal(PORTAL_YEAR_V1),
+    academicYear: portalYearV1,
     studentId: z.number().int().positive().safe(),
   })
   .strict();
 export const scopeV1 = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('school'), academicYear: z.literal(PORTAL_YEAR_V1) }).strict(),
+  z.object({ kind: z.literal('school'), academicYear: portalYearV1 }).strict(),
   z
     .object({
       kind: z.literal('class'),
-      academicYear: z.literal(PORTAL_YEAR_V1),
+      academicYear: portalYearV1,
       classId: z.number().int().positive().safe(),
     })
     .strict(),
   z
     .object({
       kind: z.literal('account'),
-      academicYear: z.literal(PORTAL_YEAR_V1),
+      academicYear: portalYearV1,
       accountId: portalIdV1,
     })
     .strict(),
@@ -56,7 +58,7 @@ export const SHIFTS_V1 = ['MATUTINO', 'VESPERTINO', 'NOTURNO'] as const;
 export const shiftV1 = z.enum(SHIFTS_V1);
 export type ShiftV1 = z.infer<typeof shiftV1>;
 const shiftScopeV1 = z
-  .object({ kind: z.literal('shift'), academicYear: z.literal(PORTAL_YEAR_V1), shift: shiftV1 })
+  .object({ kind: z.literal('shift'), academicYear: portalYearV1, shift: shiftV1 })
   .strict();
 /** Scopes that own policy settings: every scope plus the shift level. */
 export const policyScopeV1 = z.discriminatedUnion('kind', [...scopeV1.options, shiftScopeV1]);

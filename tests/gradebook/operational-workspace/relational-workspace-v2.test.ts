@@ -43,8 +43,11 @@ async function execute(client: Pick<PGlite, 'query'>, sql: string, values: reado
 beforeAll(async () => {
   pg = new PGlite();
   await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await pg.exec('CREATE SCHEMA student_portal; CREATE ROLE student_portal_app;');
+  await pg.exec(
+    'CREATE SCHEMA student_portal; CREATE ROLE student_portal_app; CREATE ROLE gradebook_app;',
+  );
   await pg.exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
+  await pg.exec(readFileSync('migrations/student-portal/0054_school_year_v1.sql', 'utf8'));
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2),(2025,65000,3);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
@@ -174,30 +177,34 @@ describe('relational operational workspace with the complete schema and PostgreS
       const response = await service().execute({ contractVersion: 2, operation: 'bootstrap' });
       return 'currentYear' in response ? response.currentYear : response;
     };
-    const firstSchoolDay = (day: string) =>
-      pg.query(
-        `INSERT INTO student_portal.school_calendar_v1 VALUES($1,$2::jsonb,1,now(),gen_random_uuid())
-        ON CONFLICT(academic_year) DO UPDATE SET days_json=EXCLUDED.days_json`,
-        [
-          next,
-          JSON.stringify([
-            { date: '2000-01-01', kind: 'recesso' },
-            { date: day, kind: 'letivo' },
-          ]),
-        ],
-      );
+    const firstSchoolDay = (day: string | null) =>
+      pg.query('UPDATE student_portal.school_calendar_v1 SET starts_on=$2 WHERE academic_year=$1', [
+        next,
+        day,
+      ]);
     await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (${next},60000,2);
       ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check;`);
     try {
-      // Opened by the first enrolments: without a calendar it begins on 1 January.
+      expect(await currentYear()).toBe(2026);
+      // A calendar still in draft has days, not a first school day.
+      await pg.query(
+        'INSERT INTO student_portal.school_calendar_v1 VALUES($1,$2::jsonb,1,now(),gen_random_uuid())',
+        [next, JSON.stringify([{ date: '2000-02-01', kind: 'letivo' }])],
+      );
       expect(await currentYear()).toBe(2026);
       await firstSchoolDay('9999-02-01');
       expect(await currentYear()).toBe(2026);
       await firstSchoolDay('2000-02-01');
+      // Its day came, but it has no class yet.
+      expect(await currentYear()).toBe(2026);
+      await pg.exec(`INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno)
+        VALUES (9999,${next},'A1','TURMA SINTETICA A',6,'M')`);
       expect(await currentYear()).toBe(next);
+      await firstSchoolDay(null);
+      expect(await currentYear()).toBe(2026);
     } finally {
       await pg.exec(`DELETE FROM student_portal.school_calendar_v1 WHERE academic_year=${next};
-        DELETE FROM gradebook.ano_letivo WHERE ano=${next};`);
+        DELETE FROM gradebook.turma WHERE ano=${next}; DELETE FROM gradebook.ano_letivo WHERE ano=${next};`);
     }
   });
   it('searches the classes of the selected year only', async () => {

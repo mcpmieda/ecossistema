@@ -171,9 +171,8 @@ const linkedSourceOf = async (letter: string) => {
 };
 const firstSchoolDay = (date: string) =>
   query(
-    `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by)
-    VALUES($1,jsonb_build_array(jsonb_build_object('date','2000-01-01','kind','feriado'),jsonb_build_object('date',$2::text,'kind','letivo')),1,$3::uuid)
-    ON CONFLICT(academic_year) DO UPDATE SET days_json=EXCLUDED.days_json`,
+    `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
+    VALUES($1,'[]',1,$3::uuid,$2) ON CONFLICT(academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on`,
     [YEAR, date, actor],
   );
 /** What 2026 has in the Banco: nothing of it may change when 2027 arrives. */
@@ -206,6 +205,7 @@ beforeAll(async () => {
     'student-portal/0029_school_calendar_v1.sql',
     'attendance/0035_school_calendar_read_for_records_v2.sql',
     'student-portal/0053_report_roster_v1.sql',
+    'student-portal/0054_school_year_v1.sql',
   ])
     await exec(readFileSync('migrations/' + file, 'utf8'));
   await exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
@@ -408,6 +408,7 @@ describe('o relatório do Smecel abre o ano', () => {
       academicYear: YEAR,
       version: 1,
       days,
+      startsOn: null,
     });
     expect(await readSchoolCalendarV1(sql, 2026)).toEqual(official);
   });

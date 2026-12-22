@@ -133,6 +133,7 @@ beforeAll(async () => {
   await pg.exec(readFileSync('migrations/student-portal/0030_school_bells_v1.sql', 'utf8'));
   await pg.exec(readFileSync('migrations/student-portal/0031_school_bells_parada_v1.sql', 'utf8'));
   await pg.exec(readFileSync('migrations/student-portal/0032_incident_policy_v1.sql', 'utf8'));
+  await pg.exec(readFileSync('migrations/student-portal/0054_school_year_v1.sql', 'utf8'));
   accounts = (
     await pg.query<{ id: string; student: number }>(
       'SELECT id,gradebook_student_id AS student FROM student_portal.account ORDER BY gradebook_student_id',
@@ -225,35 +226,49 @@ describe('private administrative API with real persistence', () => {
         (item) => item.kind !== 'feriado' && item.kind !== 'recesso' && item.kind !== 'evento',
       ),
     ).toHaveLength(200);
+    expect(official.calendar?.startsOn).toBe('2026-02-23');
     // Each year has its own (the migration 0053 drops the check of the first one).
-    const next = async () =>
-      (await query('school-calendar', { scope: SCHOOL, calendarYear: 2027 })).calendar;
+    const future = { kind: 'school', academicYear: 9000 } as const;
+    const next = async () => (await query('school-calendar', { scope: future })).calendar;
+    const saveNext = async (expectedVersion: number, extra: Record<string, unknown>) =>
+      (
+        await api.command(
+          context(),
+          command('school-calendar-set', expectedVersion, { academicYear: 9000, ...extra }),
+        )
+      ).state;
     expect(await next()).toBeNull();
     await pg.exec(
       'ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check',
     );
-    const nextDays = [day('2027-02-08')];
-    state(
-      await api.command(
-        context(),
-        command('school-calendar-set', 0, { academicYear: 2027, days: nextDays }),
-      ),
-      'committed',
+    // A draft opens nothing. The 200th school day opens the year on the first one, once agreed to.
+    const weekdays = Array.from(
+      { length: 300 },
+      (_, index) => new Date(Date.UTC(9000, 0, 1 + index)),
+    )
+      .filter((date) => date.getUTCDay() >= 1 && date.getUTCDay() <= 5)
+      .slice(0, 200)
+      .map((date) => day(date.toISOString().slice(0, 10)));
+    const startsOn = weekdays[0]!.date;
+    expect(await saveNext(0, { days: weekdays.slice(1) })).toBe('committed');
+    expect(await next()).toEqual({
+      academicYear: 9000,
+      version: 1,
+      days: weekdays.slice(1),
+      startsOn: null,
+    });
+    expect(await saveNext(1, { days: weekdays })).toBe('conflict');
+    expect(await saveNext(1, { days: weekdays, confirmStartsOn: weekdays[1]!.date })).toBe(
+      'conflict',
     );
-    expect(await next()).toEqual({ academicYear: 2027, version: 1, days: nextDays });
+    expect(await next()).toMatchObject({ version: 1, startsOn: null });
+    expect(await saveNext(1, { days: weekdays, confirmStartsOn: startsOn })).toBe('committed');
+    expect(await next()).toMatchObject({ version: 2, startsOn });
+    // Back to a draft, it opens nothing again: that too is agreed to.
+    expect(await saveNext(2, { days: weekdays.slice(1) })).toBe('conflict');
+    expect(await saveNext(2, { days: weekdays.slice(1), confirmStartsOn: null })).toBe('committed');
+    expect(await next()).toMatchObject({ version: 3, startsOn: null });
     expect((await query('school-calendar', { scope: SCHOOL })).calendar).toEqual(official.calendar);
-    // Only the calendar is read by year.
-    expect(
-      (
-        await api.query(context(), {
-          contractVersion: 1,
-          operation: 'school-bells',
-          scope: SCHOOL,
-          calendarYear: 2027,
-          page: {},
-        })
-      ).state,
-    ).toBe('invalid-request');
     // Only the school scope: a class never has a calendar of its own.
     expect(
       (
@@ -265,8 +280,9 @@ describe('private administrative API with real persistence', () => {
         })
       ).state,
     ).toBe('forbidden');
+    // With the classes begun the other days change freely; the first one stays.
     const days = [
-      day('2026-03-02'),
+      day('2026-02-23'),
       day('2026-03-03'),
       day('2026-04-03', 'feriado', 'Paixão de Cristo'),
     ];
@@ -276,8 +292,16 @@ describe('private administrative API with real persistence', () => {
       operationId: saved.operationId,
     });
     expect(await query('school-calendar', { scope: SCHOOL })).toMatchObject({
-      calendar: { academicYear: 2026, version: 2, days },
+      calendar: { academicYear: 2026, version: 2, days, startsOn: '2026-02-23' },
     });
+    expect(
+      (
+        await api.command(
+          context(),
+          command('school-calendar-set', 2, { academicYear: 2026, days: days.slice(1) }),
+        )
+      ).state,
+    ).toBe('invalid-request');
     // A write from an older reading is refused (two admins never overwrite each other).
     expect(
       (
@@ -309,12 +333,16 @@ describe('private administrative API with real persistence', () => {
     state(
       await api.command(
         context(),
-        command('school-calendar-set', 2, { academicYear: 2026, days: many.slice(0, 200) }),
+        command('school-calendar-set', 2, {
+          academicYear: 2026,
+          days: many.slice(0, 200),
+          confirmStartsOn: '2026-01-01',
+        }),
       ),
       'committed',
     );
     expect(await query('school-calendar', { scope: SCHOOL })).toMatchObject({
-      calendar: { version: 3 },
+      calendar: { version: 3, startsOn: '2026-01-01' },
     });
   });
   // Horário das aulas (owner decision 23/10/2026).

@@ -741,7 +741,7 @@ async function previewSchoolQueryV1(
   scope: PreviewScopeV1,
 ): Promise<Response | undefined> {
   if (query.operation === 'school-calendar') {
-    const academicYear = query.calendarYear ?? 2026;
+    const { academicYear } = query.scope;
     const calendar = previewCalendars.get(academicYear);
     return opJsonV1({
       ...meta,

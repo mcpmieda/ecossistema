@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { portalYearV1 } from './core-v1';
 
 /*
  * The school's calendar of the year: marked in the ADM (Portal do Aluno
@@ -7,10 +8,6 @@ import { z } from 'zod';
  * absence limit from it. A date not marked has no school.
  */
 export const SCHOOL_DAYS_REQUIRED_V1 = 200;
-
-/** The first year with a calendar in the ADM; every later one can be marked. */
-export const FIRST_CALENDAR_YEAR_V1 = 2026;
-export const calendarYearV1 = z.number().int().min(FIRST_CALENDAR_YEAR_V1).max(9999);
 
 const SCHOOL_DAY_KINDS_V1 = [
   'letivo',
@@ -96,9 +93,11 @@ export const schoolCalendarDaysInputV1 = schoolCalendarDaysV1.superRefine((days,
 
 export const schoolCalendarV1 = z
   .object({
-    academicYear: calendarYearV1,
+    academicYear: portalYearV1,
     version: z.number().int().nonnegative().safe(),
     days: schoolCalendarDaysV1,
+    // The first school day in force (calendarStartV1): null while the calendar is a draft.
+    startsOn: z.iso.date().nullable(),
   })
   .strict()
   .refine(calendarFitsYearV1, 'Day outside the school year');
@@ -111,6 +110,25 @@ export const schoolDaysOfV1 = (days: readonly SchoolCalendarDayV1[]) =>
     .map((day) => day.date)
     // ISO dates: code-unit order is the calendar order.
     .sort((a, b) => Number(a > b) - Number(a < b));
+
+/**
+ * The first school day in force once these days are saved. Only a complete calendar (the 200 school
+ * days) opens its year, on that day, for the Centro and the Portal; an incomplete one is a draft.
+ * With the classes already begun (`startsOn` came) the other days change freely, such as a holiday
+ * whose make-up day is not set yet, but moving the first one takes a complete calendar: undefined
+ * means these days cannot be saved.
+ */
+export function calendarStartV1(
+  days: readonly SchoolCalendarDayV1[],
+  current: string | null,
+  today: string,
+): string | null | undefined {
+  const school = schoolDaysOfV1(days);
+  const begun = current !== null && current <= today;
+  if (begun && school[0] === current) return current;
+  if (school.length === SCHOOL_DAYS_REQUIRED_V1) return school[0]!;
+  return begun ? undefined : null;
+}
 
 /**
  * The school year's first and last school day as the calendar marks them (the Horário ends the

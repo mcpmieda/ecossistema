@@ -219,10 +219,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               return adminResponseV1.parse({
                 ...base,
                 state: 'school-calendar',
-                calendar: await readSchoolCalendarV1(
-                  tx,
-                  query.calendarYear ?? query.scope.academicYear,
-                ),
+                calendar: await readSchoolCalendarV1(tx, query.scope.academicYear),
               });
             case 'school-bells':
               if (query.scope.kind !== 'school')
@@ -230,7 +227,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               return adminResponseV1.parse({
                 ...base,
                 state: 'school-bells',
-                bells: await readSchoolBellsV1(tx),
+                bells: await readSchoolBellsV1(tx, query.scope.academicYear),
               });
             case 'population':
               if (query.scope.kind !== 'school')

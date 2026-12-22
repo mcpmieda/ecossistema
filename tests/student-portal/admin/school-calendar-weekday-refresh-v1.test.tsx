@@ -36,7 +36,10 @@ const calendarClientOf = (days: SchoolCalendarDayV1[] = officialCalendar2026V1()
   const query = vi.fn(async (input: { operation: string }) =>
     input.operation === 'settings'
       ? { state: 'settings', settings: { version: 7, value: { calendar } } }
-      : { state: 'school-calendar', calendar: { academicYear: 2026, version: 1, days } },
+      : {
+          state: 'school-calendar',
+          calendar: { academicYear: 2026, version: 1, days, startsOn: null },
+        },
   );
   return { client: { query, command } as unknown as PortalAdminClientV1, query, command };
 };

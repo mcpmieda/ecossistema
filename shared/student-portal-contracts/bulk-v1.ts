@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../student-identity/student-identity-v1';
-import { instantV1, portalIdV1, versionV1 } from './core-v1';
+import { instantV1, portalIdV1, portalYearV1, versionV1 } from './core-v1';
 
 export const BULK_REQUEST_MAX_BYTES_V1 = 65_536;
 export const bulkActionV1 = z.enum(['qr-regenerate', 'password-reset', 'account-reset', 'block']);
 export const bulkScopeV1 = z
   .object({
     kind: z.literal('class'),
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     classId: z.number().int().positive().safe(),
   })
   .strict();

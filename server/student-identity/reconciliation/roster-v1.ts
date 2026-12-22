@@ -1,8 +1,5 @@
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
-import {
-  firstSchoolDaySqlV1,
-  SCHOOL_TODAY_SQL_V1,
-} from '../../gradebook/application/school-year-v1';
+import { schoolYearStartedSqlV1 } from '../../gradebook/application/school-year-v1';
 import { rollCallV1, WENT_TO_V1, type RollLineV1, type StudentPlaceV1 } from './roll-call-v1';
 import { boolV1, ReconciliationConflictV1, type TxV1 } from './storage-v1';
 
@@ -139,7 +136,7 @@ async function reportPlacesV1(
 /** The numbers stop moving on the first school day of the calendar, or with the first grade. */
 async function classesStartedV1(tx: TxV1, year: number): Promise<boolean> {
   const [row] = await tx.query(
-    `SELECT COALESCE(${firstSchoolDaySqlV1('$1')}<=${SCHOOL_TODAY_SQL_V1},false) OR EXISTS(
+    `SELECT ${schoolYearStartedSqlV1('$1')} OR EXISTS(
       SELECT 1 FROM gradebook.oferta o JOIN gradebook.instrumento i ON i.oferta_id=o.id
       JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.valor IS NOT NULL WHERE o.ano=$1) AS started`,
     [year],

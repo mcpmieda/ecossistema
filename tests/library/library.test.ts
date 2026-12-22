@@ -56,6 +56,7 @@ beforeAll(async () => {
   );
   await pg.exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
   await pg.exec(GRADEBOOK);
+  await pg.exec(readFileSync('migrations/student-portal/0054_school_year_v1.sql', 'utf8'));
   for (const file of [
     '0001_library_v1.sql',
     '0002_code_all_digits_v1.sql',
@@ -703,7 +704,7 @@ describe('Biblioteca', () => {
       expect(await kits()).not.toContain('8º ANO A');
       await pg.exec(`ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check;
         INSERT INTO student_portal.school_calendar_v1
-          VALUES (9999, '[{"date":"2000-02-01","kind":"letivo"}]', 1, now(), gen_random_uuid());`);
+          VALUES (9999, '[]', 1, now(), gen_random_uuid(), '2000-02-01');`);
       expect(await classes()).toEqual(['8º ANO A']);
       expect(await json(student(1))).toMatchObject({ photo: { year: 9999, studentId: 5 } });
       expect(await json(student(3))).toMatchObject({ left: true });
