@@ -716,12 +716,12 @@ export function SchoolCalendarEditorV1({
         <Alert.Indicator />
         <Alert.Content>
           <Alert.Title>Não foi possível carregar o calendário.</Alert.Title>
-          <Alert.Description>
+          <div className="pa-settings-actions mt-2">
             {yearChoice}
             <Button size="sm" variant="secondary" onPress={() => void load()}>
               Tentar de novo
             </Button>
-          </Alert.Description>
+          </div>
         </Alert.Content>
       </Alert>
     );
