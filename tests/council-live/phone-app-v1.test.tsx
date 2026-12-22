@@ -628,6 +628,30 @@ it('keeps the back button inside the meeting: it closes what is open, and never 
   expect(closing.defaultPrevented).toBe(true);
 });
 
+it('asks to keep the screen on again at a tap when the page loaded again was refused', async () => {
+  const lock = { released: false, release: async () => undefined };
+  const request = vi
+    .fn(async () => lock)
+    .mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
+  Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+  try {
+    answers = { seat: () => ({ status: 200, body: { state: 'ready', seat: OPEN } }) };
+    render(<PhoneAppV1 />);
+    const photo = await screen.findByText('ALUNO SINTETICO UM');
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    await userEvent.click(photo);
+    expect(request).toHaveBeenCalledTimes(2);
+    // On now: the next taps ask nothing, until the phone lets it go.
+    await userEvent.click(photo);
+    expect(request).toHaveBeenCalledTimes(2);
+    lock.released = true;
+    await userEvent.click(photo);
+    expect(request).toHaveBeenCalledTimes(3);
+  } finally {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+  }
+});
+
 it('offers the phone’s own browser only inside another app’s', () => {
   const link = (agent: string) =>
     ownBrowserLinkV1(agent, {
