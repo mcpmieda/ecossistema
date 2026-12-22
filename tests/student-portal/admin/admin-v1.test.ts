@@ -228,7 +228,7 @@ describe('private administrative API with real persistence', () => {
     // Each year has its own (the migration 0053 drops the check of the first one).
     const next = async () =>
       (await query('school-calendar', { scope: SCHOOL, calendarYear: 2027 })).calendar;
-    expect(await next()).toBe(null);
+    expect(await next()).toBeNull();
     await pg.exec(
       'ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check',
     );
