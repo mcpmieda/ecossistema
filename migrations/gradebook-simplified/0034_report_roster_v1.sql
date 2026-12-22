@@ -6,6 +6,8 @@
 -- - The input guard (Portal 0018) lets an earlier student be enrolled again with the same UID while a
 --   row of a prepared batch of that year, still in its term, points at that person. Any other reuse
 --   is still refused.
+-- - Applying a report samples the roster's tables again (ANALYZE needs MAINTAIN): the planner expects
+--   one student in a year it has never seen, and the first lists of it would take a minute.
 -- No data is changed. Apply before the code that writes these rows is published.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -38,4 +40,6 @@ BEGIN
   RAISE EXCEPTION 'student-identity-reuse-requires-owner-restore' USING ERRCODE='42501';
 END
 $$;
+GRANT MAINTAIN ON gradebook.turma,gradebook.aluno,gradebook.vinculo,gradebook.student_report_class_v1,gradebook.student_report_profile_v1,
+  gradebook.student_source_record_v1,gradebook.student_source_observation_v1,gradebook.student_source_link_v1 TO gradebook_app;
 COMMIT;

@@ -196,3 +196,16 @@ export async function placeStudentsV1(tx: TxV1, year: number): Promise<void> {
     [year, JSON.stringify(after.filter((line) => !written.has(key(line))))],
   );
 }
+
+/**
+ * PostgreSQL only learns of a new year when it samples the tables again, a minute or two after the
+ * commit. Until then it expects one student in it, and each list compares everybody with everybody
+ * (17 s instead of 50 ms). So the report that fills the year has them sampled (MAINTAIN, 0034).
+ */
+export async function sampleRosterV1(tx: TxV1): Promise<void> {
+  await tx.executeNative(
+    `ANALYZE gradebook.turma,gradebook.aluno,gradebook.vinculo,gradebook.student_report_class_v1,gradebook.student_report_profile_v1,
+      gradebook.student_source_record_v1,gradebook.student_source_observation_v1,gradebook.student_source_link_v1`,
+    [],
+  );
+}

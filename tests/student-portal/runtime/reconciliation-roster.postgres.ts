@@ -322,6 +322,24 @@ describe('o relatório do Smecel abre o ano', () => {
     // Until it is applied nobody is in the year.
     expect(await query('SELECT 1 FROM gradebook.aluno WHERE ano=2027')).toHaveLength(0);
     expect(await apply(batch)).toMatchObject({ state: 'committed' });
+    // The planner already knows the year: its first lists do not wait for the next autovacuum.
+    expect(
+      await query(
+        `SELECT tablename FROM pg_stats WHERE schemaname='gradebook' AND attname IN('ano','academic_year')
+        AND most_common_vals::text LIKE '%2027%' ORDER BY tablename`,
+      ),
+    ).toEqual(
+      [
+        'aluno',
+        'student_report_class_v1',
+        'student_report_profile_v1',
+        'student_source_link_v1',
+        'student_source_observation_v1',
+        'student_source_record_v1',
+        'turma',
+        'vinculo',
+      ].map((tablename) => ({ tablename })),
+    );
 
     expect(await uidOf('A')).toEqual([aUid]);
     expect(await uidOf('B')).toEqual([bUid]);

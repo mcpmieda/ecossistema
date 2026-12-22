@@ -249,9 +249,9 @@ function sourcesOfV1(observations: readonly DbRowV1[]): ReconciliationSourceV1[]
 async function earlierSourcesV1(tx: TxV1, year: number): Promise<ReconciliationSourceV1[]> {
   return sourcesOfV1(
     await tx.query(
-      `${OBSERVATIONS_SQL_V1} WHERE o.id=r.current_observation_id AND l.academic_year<$1
-        AND l.academic_year=(SELECT max(last.academic_year) FROM gradebook.student_source_link_v1 last
-          WHERE last.student_uid=l.student_uid AND last.academic_year<=$1) ORDER BY o.source_id`,
+      `${OBSERVATIONS_SQL_V1} JOIN (SELECT student_uid,max(academic_year) AS academic_year FROM gradebook.student_source_link_v1
+        WHERE academic_year<=$1 GROUP BY student_uid) last ON last.student_uid=l.student_uid AND last.academic_year=l.academic_year
+      WHERE o.id=r.current_observation_id AND l.academic_year<$1 ORDER BY o.source_id`,
       [year],
     ),
   );

@@ -16,7 +16,7 @@ import {
   type TxV1,
 } from './storage-v1';
 import { applyDecisionV1 } from './decisions-v1';
-import { enrolStudentsV1, openClassesV1, placeStudentsV1 } from './roster-v1';
+import { enrolStudentsV1, openClassesV1, placeStudentsV1, sampleRosterV1 } from './roster-v1';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
 import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
 
@@ -219,7 +219,10 @@ export async function applyReportV1(
       `UPDATE gradebook.student_reconciliation_scope_v1 SET current_batch_id=$2::uuid WHERE academic_year=$1`,
       [request.academicYear, request.batchId],
     );
-  if (reportIsRoster) await placeStudentsV1(tx, request.academicYear);
+  if (reportIsRoster) {
+    await placeStudentsV1(tx, request.academicYear);
+    if (batch.purpose === 'report') await sampleRosterV1(tx);
+  }
   await tx.executeNative(
     `DELETE FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid`,
     [request.batchId],
