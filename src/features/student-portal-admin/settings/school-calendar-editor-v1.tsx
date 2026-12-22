@@ -683,6 +683,25 @@ export function SchoolCalendarEditorV1({
     }
   };
 
+  const yearChoice = (
+    <ToggleButtonGroup
+      className="pa-school-calendar__years"
+      aria-label="Ano do calendário"
+      size="sm"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[String(year)]}
+      isDisabled={state === 'loading' || state === 'saving' || daysEdited || markersChanged}
+      onSelectionChange={(keys) => openYear(Number([...keys][0]))}
+    >
+      {calendarYears().map((option) => (
+        <ToggleButton key={option} id={String(option)}>
+          {option}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+
   if (state === 'loading' && !draft)
     return (
       <Card className="pa-school-calendar" aria-busy="true">
@@ -698,6 +717,7 @@ export function SchoolCalendarEditorV1({
         <Alert.Content>
           <Alert.Title>Não foi possível carregar o calendário.</Alert.Title>
           <Alert.Description>
+            {yearChoice}
             <Button size="sm" variant="secondary" onPress={() => void load()}>
               Tentar de novo
             </Button>
@@ -824,22 +844,7 @@ export function SchoolCalendarEditorV1({
             Vale para a escola inteira. Escolha um pincel e clique nos dias, ou arraste para marcar
             vários.
           </Card.Description>
-          <ToggleButtonGroup
-            className="pa-school-calendar__years"
-            aria-label="Ano do calendário"
-            size="sm"
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[String(year)]}
-            isDisabled={state !== 'ready' || daysEdited || markersChanged}
-            onSelectionChange={(keys) => openYear(Number([...keys][0]))}
-          >
-            {calendarYears().map((option) => (
-              <ToggleButton key={option} id={String(option)}>
-                {option}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+          {yearChoice}
         </div>
         <ProgressBar
           className="pa-school-calendar__count"

@@ -57,11 +57,13 @@ describe('número da chamada', () => {
         line(1, 3),
       ]);
     });
-    it('o número de quem saiu não passa para outro', () => {
-      expect(byNumber(rollCallV1(roll, [place(1), place(2)], true))).toEqual([
-        line(2, 1),
-        line(1, 3),
-      ]);
+    it('o número de quem saiu da lista só vale de novo quando era o último', () => {
+      const without = (studentId: number) => {
+        const left = rollCallV1(roll, [place(studentId === 2 ? 4 : 2)], true);
+        return byNumber(rollCallV1(left, [place(1), place(studentId === 2 ? 4 : 2)], true));
+      };
+      expect(without(2)).toEqual([line(4, 2), line(1, 3)]);
+      expect(without(4)).toEqual([line(2, 1), line(1, 2)]);
     });
     it('quem troca de turma fica marcado na antiga e volta com o mesmo número', () => {
       const other = [line(3, 5, { classId: 8 })];

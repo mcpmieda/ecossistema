@@ -281,8 +281,10 @@ function GradebookWorkspaceShellContent() {
       </h2>
       {/* The areas are chosen in the top bar; this row keeps the year warning. */}
       <div className="gradebook-area-nav">
-        {/* Desempenho carries the year in its own header. */}
-        {activeSurface === 'performance' ? null : <GradebookYearContextBanner failureOnly />}
+        {/* Desempenho carries the year in its own header; the Conciliação, which has none, here. */}
+        {activeSurface === 'performance' ? null : (
+          <GradebookYearContextBanner failureOnly={activeSurface !== 'reconciliation'} />
+        )}
       </div>
 
       <p className="sr-only" aria-live="polite">

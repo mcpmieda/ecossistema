@@ -63,6 +63,7 @@ beforeAll(async () => {
   await exec(
     readFileSync('migrations/gradebook-simplified/0018_smecel_only_source_v1.sql', 'utf8'),
   );
+  await exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
   await exec(
     readFileSync('migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql', 'utf8'),
   );
@@ -72,6 +73,7 @@ beforeAll(async () => {
       'utf8',
     ),
   );
+  await exec(readFileSync('migrations/student-portal/0053_report_roster_v1.sql', 'utf8'));
   await exec(`INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(700000,2026,'SYN','SYNTHETIC CLASS',7,'MATUTINO');`);
   await owner.unsafe(

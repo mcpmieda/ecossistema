@@ -627,6 +627,8 @@ Sem alteração acadêmica, DDL/DML produtivo, exclusão de migrations aplicadas
 
 **Identidade.** O identificador do aluno continua sendo o `studentUid` existente. Nome, nascimento, Filiação 1, INEP e hash da matrícula são evidências e podem mudar; nenhum deles é chave e nenhum hash de atributos vira identidade. A conciliação é central (`server/student-identity/reconciliation/`) e serve a todo o Ecossistema; nenhum consumidor mantém pareamento próprio. Conciliar não cria conta, não une contas, fotos, senhas, QR, sessões ou permissões e não funde dois `studentUid`.
 
+As regras de associação são as da BN-DEC-131 desde 22/12/2026.
+
 **Regras.** Com a turma ligada explicitamente pelo operador, associam sozinhas: nome igual na turma, um de cada lado; INEP e nascimento iguais; nome, nascimento e Filiação 1 iguais com INEP diferente. Nascimento divergente, homônimos, candidatos de identidades distintas e associação rejeitada ou desfeita pedem decisão humana e têm prioridade sobre as regras automáticas. Uma origem já ligada e sem revisão aberta conserva seu vínculo nas reimportações; parente com mesmo nascimento e filiação, ou rejeição registrada para outro par, não o reabre. Várias matrículas do relatório podem apontar para o mesmo aluno. Toda associação pode ser separada, e a separação não é refeita sem nova autorização.
 
 **Relatório.** Somente a allowlist é lida e guardada: nome, nascimento, Filiação 1, INEP, hash da matrícula, turma, turno, etapa, situação, data da matrícula e data da transferência. Multifuncional, AEE e Atividade Complementar são descartados. Nascimento ausente, inválido ou futuro em linha elegível rejeita o relatório inteiro antes de qualquer gravação. Relatório recebido antes da Relação fica em pendência por 30 dias, sem criar aluno, UID, conta ou acesso.
@@ -3010,22 +3012,31 @@ opção que não precise clicar em nada para definir".
   dele no ano, até ser desfeito. Quem já tem nota no ano não sai.
 - **Chamada.** O número é do aluno e só da turma. A lista fica alfabética até o primeiro dia de aula do
   calendário do ADM ou a primeira nota lançada no ano; daí em diante o número não muda, quem chega vai
-  para o fim, o de quem sai não é reaproveitado e quem troca de turma conserva a linha na antiga.
+  para o fim, quem sai da escola conserva o seu e quem troca de turma conserva a linha na antiga. Quem
+  nunca estudou aqui sai da lista; se era o último, o próximo a chegar recebe o número. Se o calendário
+  adiar o primeiro dia de aula antes da primeira nota, a lista volta a ser alfabética até ele.
 - **Ano em curso.** O Centro e a Biblioteca abrem no ano mais novo cujas aulas já começaram pelo
   calendário (sem calendário, em 1º de janeiro). Abrir 2027 em dezembro não tira 2026 da tela: só quem
   aplica o relatório passa para o ano dele, naquela aba, para conferir as pendências. As contagens da
   coluna lateral seguem o ano do Banco. A Biblioteca já encontra o aluno novo antes das aulas; as turmas
   e os kits é que mudam de ano com elas. O calendário do ADM passa a aceitar os anos seguintes, sem as
   datas principais, que são da política do Portal de 2026.
+- **Textos.** O relatório preparado diz de que ano é e a Conciliação mostra o ano aberto. Onde a tela
+  falava em Relação e vale para os dois casos (Auditoria, reset do ano e histórico do OneDrive), fala em
+  lista ou em alunos, também em 2026.
 
-**Substitui.** De 2027 em diante, a Relação como cadastro mestre do ano (BN-DEC-022 e BN-DEC-028); e
-"o ano mais recente abre por padrão" (BN-DEC-028 e BN-DEC-063), que passa a ser o ano em curso.
+**Substitui.** De 2027 em diante, a Relação como cadastro mestre do ano (BN-DEC-022 e BN-DEC-028); as
+regras de associação da BN-DEC-044 (INEP e nascimento já não bastam e, de 2027 em diante, quem tem nota
+não é separado da única matrícula); e "o ano mais recente abre por padrão" (BN-DEC-028 e BN-DEC-063), que
+passa a ser o ano em curso.
 
 **Conferido com dados reais, só leitura.** Relatório de 2025 contra 2026: os 276 alunos que continuaram
 foram reconhecidos, os 112 novos não se pareciam com ninguém e não houve troca. O Smecel guarda um
 cadastro só por aluno, o mesmo em todos os anos; só o hash da matrícula muda.
 
-**Limites.** Portal, Frequência e Coletor seguem só em 2026 até a etapa de cada um. O relatório não diz
+**Limites.** Só é reconhecido quem está ligado a um relatório: antes do primeiro de 2027, resolver as
+pendências da Conciliação de 2026, senão esses alunos entram como novos. Portal, Frequência e Coletor
+seguem só em 2026 até a etapa de cada um. O relatório não diz
 quem é Especial ou Assistido. Uma situação de matrícula, uma turma ou um turno desconhecido, ou a mesma
 turma em dois turnos, recusa o relatório inteiro, sem gravar nada.
 

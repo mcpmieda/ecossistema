@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { PreviousCouncilClassV1 } from '../../shared/gradebook-contracts/registrations/previous-council-v1';
 import { requestRegistrationsV1 } from '../features/gradebook/registrations/registrations-client-v1';
-import { useBancoYearV1 } from './audit-pending-v1';
+import { useBancoYearV1 } from './banco-year-v1';
 import { useSideColumnReaderV1 } from './sidebar-health-v1';
 
 const READ_AFTER_VISIT_MS_V1 = 30_000;

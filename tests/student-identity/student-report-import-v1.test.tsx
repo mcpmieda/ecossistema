@@ -556,7 +556,8 @@ describe('relatório de 2027: é a lista de alunos', () => {
         <StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />
       </GradebookYearContext.Provider>,
     );
-    expect(await screen.findByText('Reconhecidos: 1 · Novos: 1 · Para conferir: 0')).toBeTruthy();
+    expect(await screen.findByText('Relatório de 2027 preparado — 2 registros.')).toBeTruthy();
+    expect(screen.getByText('Reconhecidos: 1 · Novos: 1 · Para conferir: 0')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Preparar relatório' })).toBeNull();
     expect(sent(client, 'prepare')).toEqual([
@@ -602,6 +603,6 @@ describe('relatório de 2027: é a lista de alunos', () => {
     render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
     expect(await screen.findByText('Relatório não importado.')).toBeTruthy();
     expect(screen.getByText('Linha 2')).toBeTruthy();
-    expect(screen.queryByText('Relatório preparado')).toBeNull();
+    expect(screen.queryByLabelText('Conferência do relatório')).toBeNull();
   });
 });

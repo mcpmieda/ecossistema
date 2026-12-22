@@ -20,7 +20,7 @@ import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 const ONEDRIVE_SYNC_ROUTE_V1 = '/api/gradebook/onedrive-sync';
 
 /** The Pages → notas-onedrive-sync Worker binding (entrypoint `NotasSyncAdminV1`). */
-export type OneDriveSyncServiceBindingV1 = {
+type OneDriveSyncServiceBindingV1 = {
   handle(actor: OneDriveSyncActorV1, request: unknown): Promise<unknown>;
 };
 

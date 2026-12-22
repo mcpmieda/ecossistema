@@ -218,10 +218,9 @@ depende delas e nenhum outro módulo as lê. As linhas são descartadas junto, c
 autorização do responsável; em 23/11/2026 uma contagem somente leitura mostrou
 zero linhas em todas as tabelas do Conselho na produção.
 
-A migration está na árvore e no plano de recuperação
-(`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`), mas **ainda não foi aplicada em produção**.
-Ordem: publicar o código primeiro e aplicar a migration depois, porque o código
-publicado antes desta mudança ainda lê essas tabelas.
+A migration está na árvore, no plano de recuperação
+(`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`) e em produção
+([estado das migrations](../../migrations/gradebook-simplified/README.md)).
 
 Catálogo depois dela, das `0024` e `0026` da main e das `0027` e `0028`, medido
 em banco descartável (04/12/2026): 20 tabelas, 129 colunas, 123 constraints, 42 índices, 35 FKs, 8 sequências, 4 funções e 3 triggers. Ficam `conselho_sessao` e

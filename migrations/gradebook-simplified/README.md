@@ -34,11 +34,10 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
 As extensões `0003`–`0033` estão aplicadas em produção; a `0034`, da transição para 2027, ainda não.
-O replay do Banco (`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1`, em
-`server/gradebook/recovery/current-gradebook-schema-v1.ts`) aplica `0003`–`0014`,
-`0017`, `0019`, `0021`, `0022`, `0024`, `0026` e `current_cross_schema_indexes_v1.sql`, em
-ordem, sobre a baseline. A conciliação (`0015`, `0016`, `0018`, `0020`) e a `0025`
-dependem do Portal e seguem `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1`. Cabeçalhos
+O replay do Banco aplica sobre a baseline, em ordem, os arquivos de
+`GRADEBOOK_CURRENT_SCHEMA_PLAN_V1` e, depois do Portal, os que dependem dele, de
+`GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1` (as duas em
+`server/gradebook/recovery/current-gradebook-schema-v1.ts`). Cabeçalhos
 "Candidate" ou "CANDIDATO NAO APLICADO" registram o momento da autoria; o estado
 aplicado é o deste README. Não editar uma migration aplicada: o ledger e os testes
 de integridade conferem o conteúdo. A aplicação autorizada de `0014` está

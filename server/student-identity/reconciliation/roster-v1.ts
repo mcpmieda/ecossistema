@@ -11,9 +11,10 @@ import { boolV1, ReconciliationConflictV1, type TxV1 } from './storage-v1';
  * in a class, with a number (docs/student-identity/RECONCILIATION_V1.md).
  */
 
+const ENROLLED_V1 = 'MATRICULADO';
 /** The situations of the Smecel, by how the student left the school (null while studying). */
 const SITUATIONS_V1: ReadonlyMap<string, number | null> = new Map([
-  ['MATRICULADO', null],
+  [ENROLLED_V1, null],
   ['DESISTENTE', 3],
   ['TRANSFERIDO', 4],
   ['FALECIDO', 5],
@@ -91,40 +92,43 @@ async function rollLinesV1(tx: TxV1, year: number): Promise<RollLineV1[]> {
 export const notStudyingSqlV1 = (year: string, studentUid: string) =>
   `EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 said JOIN gradebook.student_source_record_v1 kept ON kept.id=said.source_id
     WHERE said.academic_year=${year} AND said.student_uid=${studentUid} AND kept.smecel_only)`;
+/** SQL: the same, of a registration (`r`) and the student it is linked to, if any (`l`). */
+export const NOT_STUDYING_REGISTRATION_SQL_V1 = `(r.smecel_only OR ${notStudyingSqlV1('l.academic_year', 'l.student_uid')})`;
 
 /**
- * Where the report has each student: a row not under review first, then the one of the current
- * report, then the one still enrolled, then the last enrolment. Who has none (separated), or does
- * not study here, has no place.
+ * Where the report has each student: the registration of the current report first, then the one
+ * still enrolled, then the last enrolment. Who has none (separated), or does not study here, has no
+ * place.
  */
 async function reportPlacesV1(
   tx: TxV1,
   year: number,
   lines: readonly RollLineV1[],
 ): Promise<StudentPlaceV1[]> {
-  const students = await tx.query(
-    `SELECT a.id,a.nome,origin.class_id,origin.status,origin.in_review FROM gradebook.aluno a CROSS JOIN LATERAL(
-      SELECT c.gradebook_class_id AS class_id,o.status,(r.review_required OR l.review_required) AS in_review
-      FROM gradebook.student_source_link_v1 l JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id
-      JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
-      JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id
-      JOIN gradebook.student_reconciliation_scope_v1 s ON s.academic_year=l.academic_year
-      WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid
-      ORDER BY in_review,r.last_batch_id IS DISTINCT FROM s.current_batch_id,o.status_key<>'MATRICULADO',o.enrolled_at DESC NULLS LAST,r.id LIMIT 1
-    ) origin WHERE a.ano=$1 AND NOT ${notStudyingSqlV1('a.ano', 'a.student_uid')}`,
+  const registrations = await tx.query(
+    `SELECT DISTINCT ON(a.id) a.id,a.nome,c.gradebook_class_id AS class_id,o.status,(r.review_required OR l.review_required) AS in_review,
+      bool_or(r.smecel_only) OVER (PARTITION BY a.id) AS not_studying
+    FROM gradebook.student_source_link_v1 l JOIN gradebook.aluno a ON a.ano=l.academic_year AND a.student_uid=l.student_uid
+    JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id
+    JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
+    JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id
+    JOIN gradebook.student_reconciliation_scope_v1 s ON s.academic_year=l.academic_year
+    WHERE l.academic_year=$1
+    ORDER BY a.id,r.last_batch_id IS DISTINCT FROM s.current_batch_id,o.status_key<>'${ENROLLED_V1}',o.enrolled_at DESC NULLS LAST,r.id`,
     [year],
   );
   const current = new Map(
     lines.filter((line) => line.situation !== WENT_TO_V1).map((line) => [line.studentId, line]),
   );
-  return students.flatMap((student) => {
-    const studentId = Number(student.id);
-    const name = String(student.nome);
-    if (!boolV1(student.in_review)) {
-      const left = reportSituationV1(String(student.status)) ?? null;
-      return [{ studentId, name, classId: Number(student.class_id), left }];
+  return registrations.flatMap((registration) => {
+    if (boolV1(registration.not_studying)) return [];
+    const studentId = Number(registration.id);
+    const name = String(registration.nome);
+    if (!boolV1(registration.in_review)) {
+      const left = reportSituationV1(String(registration.status)) ?? null;
+      return [{ studentId, name, classId: Number(registration.class_id), left }];
     }
-    // A row under review says nothing yet: the student keeps the place of before.
+    // A registration under review says nothing yet: the student keeps the place of before.
     const line = current.get(studentId);
     if (!line) return [];
     const left = [...SITUATIONS_V1.values()].includes(line.situation) ? line.situation : null;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
 import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
-import { hasHashV1, linkedPeopleV1, planStudentReconciliationV1 } from './domain-v1';
+import { hasHashV1, linkedPeopleV1, resemblesV1 } from './domain-v1';
 import { removableStudentV1 } from './remove-v1';
-import { notStudyingSqlV1 } from './roster-v1';
+import { NOT_STUDYING_REGISTRATION_SQL_V1, notStudyingSqlV1 } from './roster-v1';
 import { seal, unseal } from '../../auth/sealed';
 import {
   RECONCILIATION_PENDING_CAP_V1,
@@ -113,8 +113,9 @@ const rowsSqlV1 = (academicYear: number) => `WITH people AS (
       WHERE b.academic_year=$1 AND b.state='awaiting_relation' AND b.expires_at>clock_timestamp()
   ) `;
 
-/** A row the Conciliação still has to settle: the one rule of the list and of its counter. A row
- * kept "Somente no Smecel" is expected, not pending. */
+/** A row the Conciliação still has to settle: the one rule of its counter and of the list, which a
+ * search widens from 2027 on (listedRowSqlV1). A row kept "Somente no Smecel" is expected, not
+ * pending. */
 const PENDING_ROW_SQL_V1 = `((all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation' NOT IN ('reconciled','smecel-only'))`;
 
 /** How many rows the pending view lists (the rule of the screen), counted up to one past the cap. */
@@ -142,7 +143,7 @@ type ListRequestV1 = Extract<ReconciliationRequestV1, { operation: 'list' }>;
 const listedRowSqlV1 = ({ academicYear, search }: ListRequestV1) =>
   isReportYearV1(academicYear) && search !== '' ? 'true' : PENDING_ROW_SQL_V1;
 
-/** The pending rows of the Conciliação (PENDING_ROW_SQL_V1), one page at a time. */
+/** The rows of the Conciliação (listedRowSqlV1), one page at a time. */
 export async function listV1(
   tx: TxV1,
   actor: string,
@@ -261,34 +262,30 @@ async function reportCandidatesV1(
   origin: DbRowV1 | undefined,
 ): Promise<DetailResponseV1['candidates']> {
   if (!origin) return [];
-  const domain = await loadDomainV1(tx, academicYear);
-  const { current } = domain.sources.find((source) => source.sourceId === origin.id)!;
-  const plan = planStudentReconciliationV1({ ...domain, rows: [{ ...current, classId: null }] });
-  const alike = new Set([
-    ...plan.rows.flatMap((row) => row.candidateUids),
-    ...domain.sources
+  const { sources, earlierSources, rejectedPairs } = await loadDomainV1(tx, academicYear);
+  const { current } = sources.find((source) => source.sourceId === origin.id)!;
+  const separated = rejectedPairs.filter((pair) => pair.sourceId === origin.id);
+  const known = new Set([
+    ...separated.map((pair) => pair.studentUid),
+    ...sources
       .filter((source) => hasHashV1(source, current.enrollmentHash))
       .map((source) => source.studentUid),
   ]);
   const people = new Map([
     // Who was separated from the origin may have no other: its own data say who it was.
-    ...domain.rejectedPairs
-      .filter((pair) => pair.sourceId === origin.id)
-      .map(({ studentUid }) => [studentUid, current] as const),
-    ...linkedPeopleV1([...domain.sources, ...domain.earlierSources]).map(
-      (source) => [source.studentUid!, source.current] as const,
-    ),
+    ...separated.map(({ studentUid }) => [studentUid, current] as const),
+    ...linkedPeopleV1([...sources, ...earlierSources])
+      .filter((source) => known.has(source.studentUid) || resemblesV1(current, source.current))
+      .map((source) => [source.studentUid!, source.current] as const),
   ]);
-  return [...people]
-    .filter(([studentUid]) => alike.has(studentUid))
-    .map(([studentUid, { name, classLabel, birthDate, filiation1, inep }]) => ({
-      studentUid,
-      name,
-      classLabel,
-      birthDate,
-      filiation1,
-      inep,
-    }));
+  return [...people].map(([studentUid, { name, classLabel, birthDate, filiation1, inep }]) => ({
+    studentUid,
+    name,
+    classLabel,
+    birthDate,
+    filiation1,
+    inep,
+  }));
 }
 
 export async function detailV1(
@@ -298,7 +295,7 @@ export async function detailV1(
 ): Promise<ReconciliationResponseV1> {
   const reportIsRoster = isReportYearV1(request.academicYear);
   const rows = await tx.query(
-    `SELECT r.id::text,r.review_required,(r.smecel_only OR ${notStudyingSqlV1('l.academic_year', 'l.student_uid')}) AS smecel_only,o.id::text AS observation_id,o.name,o.birth_date::text,o.filiation1,o.inep,c.label,
+    `SELECT r.id::text,r.review_required,${NOT_STUDYING_REGISTRATION_SQL_V1} AS smecel_only,o.id::text AS observation_id,o.name,o.birth_date::text,o.filiation1,o.inep,c.label,
     l.student_uid::text,COALESCE(l.version,0)::text AS version,l.decision_id::text,l.review_required AS link_review,c.gradebook_class_id
     FROM gradebook.student_source_record_v1 r JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
     JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=r.id AND l.academic_year=r.academic_year

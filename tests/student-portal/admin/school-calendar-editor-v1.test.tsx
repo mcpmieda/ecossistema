@@ -321,6 +321,21 @@ it('opens another year only after the edit on screen is saved or undone', async 
   await screen.findByText('Datas principais');
 });
 
+it('goes back to the year before when the calendar of another does not load', async () => {
+  const { client, query } = clientOf();
+  const answer = query.getMockImplementation()!;
+  query.mockImplementation(async (input) => {
+    if (input.calendarYear === 2027) throw new PortalClientErrorV1('network-error');
+    return answer(input);
+  });
+  render(<CalendarV1 client={client} canWrite />);
+  await screen.findByText('Datas principais');
+  openYear('2027');
+  await screen.findByText('Não foi possível carregar o calendário.');
+  openYear('2026');
+  expect(await screen.findByText('Datas principais')).toBeTruthy();
+});
+
 it('opens another year though another part of the page has an unsaved edit', async () => {
   const Elsewhere = () => {
     useDraftNavigationGuardV1(true);

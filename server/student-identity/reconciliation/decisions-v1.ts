@@ -5,7 +5,7 @@ import type {
 } from '../../../shared/student-identity/reconciliation-v1';
 import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
 import { preparedResponseV1 } from './prepare-v1';
-import { notStudyingSqlV1, placeStudentsV1 } from './roster-v1';
+import { NOT_STUDYING_REGISTRATION_SQL_V1, placeStudentsV1 } from './roster-v1';
 import {
   academicRevisionV1,
   advanceV1,
@@ -123,7 +123,7 @@ async function smecelOnlyDecisionV1(
 ): Promise<DecisionRecordV1> {
   const { tx, request } = scope;
   const [source] = await tx.query(
-    `SELECT r.current_observation_id::text,l.student_uid::text,(r.smecel_only OR ${notStudyingSqlV1('l.academic_year', 'l.student_uid')}) AS smecel_only
+    `SELECT r.current_observation_id::text,l.student_uid::text,${NOT_STUDYING_REGISTRATION_SQL_V1} AS smecel_only
     FROM gradebook.student_source_record_v1 r
     LEFT JOIN gradebook.student_source_link_v1 l ON l.academic_year=r.academic_year AND l.source_id=r.id
     WHERE r.academic_year=$1 AND r.id=$2::uuid FOR UPDATE OF r`,
@@ -333,6 +333,17 @@ async function separateDecisionV1(
     `UPDATE gradebook.student_source_record_v1 SET review_required=true,pending_reason='separated',version=version+1 WHERE id=$1::uuid`,
     [target.source],
   );
+  // From 2027 on the name comes from the report: the student gets back the one of the registration
+  // that remains.
+  if (isReportYearV1(request.academicYear))
+    await tx.executeNative(
+      `INSERT INTO gradebook.student_report_profile_v1(academic_year,student_uid,source_id,observation_id,version)
+      SELECT l.academic_year,l.student_uid,r.id,r.current_observation_id,1 FROM gradebook.student_source_link_v1 l
+      JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id JOIN gradebook.student_reconciliation_scope_v1 s ON s.academic_year=l.academic_year
+      WHERE l.academic_year=$1 AND l.student_uid=$2::uuid AND NOT(l.review_required OR r.review_required)
+      ORDER BY r.last_batch_id IS DISTINCT FROM s.current_batch_id,r.id LIMIT 1 ON CONFLICT DO NOTHING`,
+      [request.academicYear, uid],
+    );
   return {
     ...record,
     before: {

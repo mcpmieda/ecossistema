@@ -383,7 +383,7 @@ export function readAgainKeepingMemoryV1(file: SyncFileV1, now: number): SyncFil
 }
 
 /**
- * The Relação changed: a workbook read before it may have left students out, so it is read
+ * The students of the year changed: a workbook read before may have left some out, so it is read
  * again, whole (memory forgotten). A read in progress is repeated when it ends.
  */
 export function rereadFileV1(file: SyncFileV1, now: number): SyncFileV1 {

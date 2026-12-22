@@ -268,6 +268,17 @@ const g = row('G', '8A');
 const i = row('I', '8A', { name: 'SYNTHETIC AI' });
 const j = row('J', '6A', { ...inClass('6A', YEAR, 'VESPERTINO'), name: 'SYNTHETIC AJ' });
 const everybody = [...second, i, j];
+// K and L are sisters: same birth and guardian. K came to 6A from 8A, with another registration.
+const sisters = { birthDate: '2015-04-05', filiation1: 'SYNTHETIC GUARDIAN KL' };
+const k = row('K', '6A', { ...inClass('6A', YEAR, 'VESPERTINO'), ...sisters });
+const l = row('L', '6A', { ...inClass('6A', YEAR, 'VESPERTINO'), ...sisters });
+const kBefore = {
+  ...k,
+  ...inClass('8A'),
+  enrollmentHash: 'synthetic-k-before',
+  status: 'Transferido',
+  enrolledAt: '2026-11-01',
+};
 
 describe('o relatório do Smecel abre o ano', () => {
   it('recusa o que não sabe ler, sem gravar nada', async () => {
@@ -343,6 +354,23 @@ describe('o relatório do Smecel abre o ano', () => {
     const before = await state();
     expect(await report(first)).toEqual({ rows: 5, linked: 4, newStudents: 0, pending: 1 });
     expect(await state()).toEqual(before);
+  });
+
+  it('uma decisão de 2026 depois de preparar o relatório pede para preparar de novo', async () => {
+    const batch = prepared(await prepare([a]));
+    // The plan was made with who was linked in 2026 before this.
+    const [studentUid] = await uidOf('A', 2026);
+    const [source] = (await read({ operation: 'detail', studentUid }, 2026)).sources;
+    const confirm = {
+      operation: 'resolve',
+      action: 'confirm',
+      sourceId: source!.id,
+      studentUid,
+      expectedLinkVersion: source!.version,
+      revertsDecisionId: null,
+    };
+    expect(await mutate(confirm, 2026)).toMatchObject({ state: 'committed' });
+    expect(await apply(batch)).toMatchObject({ state: 'conflict' });
   });
 
   it('o calendário do ano é marcado no ADM, à parte do de 2026', async () => {
@@ -516,6 +544,57 @@ describe('o que ficou para conferir', () => {
     expect(await pendingNames('SYNTHETIC A')).toContain('A: reconciled');
   });
 
+  it('separar uma de duas matrículas não derruba a outra no relatório seguinte', async () => {
+    const [studentUid] = await uidOf('H');
+    const cards = async () => (await read({ operation: 'detail', studentUid })).sources;
+    const [, other] = await cards();
+    const resolve = {
+      operation: 'resolve',
+      sourceId: other!.id,
+      studentUid,
+      revertsDecisionId: null,
+    };
+    const separate = {
+      action: 'separate',
+      expectedLinkVersion: other!.version,
+      revertsDecisionId: other!.decisionId,
+    };
+    expect(await mutate({ ...resolve, ...separate })).toMatchObject({ state: 'committed' });
+    const before = await rolls();
+    await report(everybody);
+    expect(await cards()).toHaveLength(1);
+    expect((await pendingNames('SYNTHETIC H')).sort()).toEqual(['H: reconciled', 'H: rejected']);
+    expect(await rolls()).toEqual(before);
+    await decide({ ...resolve, action: 'associate', expectedLinkVersion: 0 });
+    expect(await cards()).toHaveLength(2);
+  });
+
+  it('desfazer um vínculo errado devolve o nome do aluno', async () => {
+    const p = row('P', '8B');
+    const q = row('Q', '8B', { birthDate: p.birthDate, filiation1: p.filiation1 });
+    await report([...everybody, p]);
+    await report([...everybody, p, q]);
+    const [studentUid] = await uidOf('P');
+    const sourceId = await sourceOf('Q');
+    const resolve = { operation: 'resolve', sourceId, studentUid, revertsDecisionId: null };
+    await decide({ ...resolve, action: 'associate', expectedLinkVersion: 0 });
+    expect(await uidOf('Q')).toEqual([studentUid]);
+    const link = (await read({ operation: 'detail', studentUid })).sources.find(
+      (card) => card.id === sourceId,
+    )!;
+    expect(
+      await mutate({
+        ...resolve,
+        action: 'separate',
+        expectedLinkVersion: link.version,
+        revertsDecisionId: link.decisionId,
+      }),
+    ).toMatchObject({ state: 'committed' });
+    expect(await uidOf('P')).toEqual([studentUid]);
+    await decide({ operation: 'new-student', sourceId });
+    expect((await rolls()).filter((line) => / [PQ]$/u.test(line))).toHaveLength(2);
+  });
+
   it('não estuda aqui: sai da turma e não volta com o relatório, até desfazer', async () => {
     const { id: sourceId } = await linkedSourceOf('AJ');
     const mark = (smecelOnly: boolean) =>
@@ -564,18 +643,24 @@ describe('o que ficou para conferir', () => {
     ]);
   });
 
-  it('a linha em conferência não tira o aluno de onde estava', async () => {
-    const sisters = { birthDate: '2015-04-05', filiation1: 'SYNTHETIC GUARDIAN KL' };
-    const inSixth = { ...inClass('6A', YEAR, 'VESPERTINO'), ...sisters };
-    const k = row('K', '6A', inSixth);
-    const l = row('L', '6A', inSixth);
-    await report([...everybody, k, l]);
+  it('a matrícula em conferência não tira o aluno de onde estava', async () => {
+    await report([...everybody, kBefore, k, l]);
     const before = await rolls();
     expect(before).toEqual(expect.arrayContaining([expect.stringMatching(/^6A \d K$/u)]));
     // K with the INEP of the sister agrees with both.
-    await report([...everybody, { ...k, inep: l.inep }, l]);
-    expect(await pendingNames('SYNTHETIC K')).toContain('K: review-required');
+    await report([...everybody, kBefore, { ...k, inep: l.inep }, l]);
+    expect(await pendingNames('SYNTHETIC K')).toContain('K: identity_conflict');
     expect(await rolls()).toEqual(before);
+  });
+
+  it('a ficha oferece também quem se parece menos, quando a regra aponta outra pessoa', async () => {
+    const renamed = { ...k, name: 'SYNTHETIC XK', inep: l.inep, enrollmentHash: 'synthetic-xk' };
+    await report([...everybody, k, l, renamed]);
+    const { candidates } = await read({ operation: 'detail', sourceId: await sourceOf('XK') });
+    expect(candidates.map((candidate) => candidate.name).sort()).toEqual([
+      'SYNTHETIC K',
+      'SYNTHETIC L',
+    ]);
   });
 
   it('quem já tem nota no ano não sai da turma', async () => {
@@ -592,17 +677,28 @@ describe('o que ficou para conferir', () => {
 });
 
 describe('no banco', () => {
-  it('só um relatório preparado, e no ano dele, deixa matricular de novo quem já estudou aqui', async () => {
-    const [studentUid] = await uidOf('B', 2026);
-    const enrol = (year: number) =>
-      database.query('INSERT INTO gradebook.aluno(ano,nome,student_uid) VALUES($1,$2,$3::uuid)', [
-        year,
-        'SYNTHETIC REUSED',
-        studentUid!,
-      ]);
-    await expect(enrol(2027)).rejects.toThrow('student-identity-reuse-requires-owner-restore');
-    prepared(await prepare(everybody));
-    await expect(enrol(2028)).rejects.toThrow('student-identity-reuse-requires-owner-restore');
+  const enrol = async (letter: string, year = YEAR) => {
+    const [studentUid] = await uidOf(letter, 2026);
+    return database.query(
+      'INSERT INTO gradebook.aluno(ano,nome,student_uid) VALUES($1,$2,$3::uuid)',
+      [year, 'SYNTHETIC REUSED', studentUid!],
+    );
+  };
+  const REFUSED = 'student-identity-reuse-requires-owner-restore';
+
+  it('só um relatório preparado, para quem está nele e no ano dele, deixa matricular de novo', async () => {
+    await expect(enrol('B')).rejects.toThrow(REFUSED);
+    const { batchId } = prepared(await prepare(everybody.filter((item) => item !== a)));
+    const batch = (change: string) =>
+      query(`UPDATE gradebook.student_report_batch_v1 SET ${change} WHERE id=$1::uuid`, [batchId]);
+    // As applying it does.
+    await batch(`state='preparing'`);
+    await expect(enrol('A')).rejects.toThrow(REFUSED);
+    await expect(enrol('B', 2028)).rejects.toThrow(REFUSED);
+    // Past the guard: B is already in 2027.
+    await expect(enrol('B')).rejects.toThrow('aluno_student_uid_year_uk_v1');
+    await batch(`expires_at=clock_timestamp()-interval '1 minute'`);
+    await expect(enrol('B')).rejects.toThrow(REFUSED);
   });
 
   it('um relatório de 2027 vencido e não aplicado perde os dados', async () => {

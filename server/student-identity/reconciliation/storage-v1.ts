@@ -122,9 +122,11 @@ export function assertContextV1(
   if (context.generation !== request.generation || context.revision !== request.expectedRevision)
     throw new ReconciliationConflictV1();
 }
+/** What a plan was made on. From 2027 on it also reads who was linked in the years before. */
 export async function academicRevisionV1(tx: TxV1, year: number): Promise<string> {
   const [r] = await tx.query(
-    `SELECT student_portal.reconciliation_revision_v1($1::smallint) AS revision`,
+    `SELECT concat_ws(':',student_portal.reconciliation_revision_v1($1::smallint),
+      (SELECT sum(revision) FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year<$1)) AS revision`,
     [year],
   );
   return r ? String(r.revision) : 'absent';

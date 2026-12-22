@@ -179,6 +179,9 @@ function rejectionContestsOriginV1(
   origin: ReconciliationSourceV1,
   conflicts: ReadonlyMap<string, readonly ReconciliationSourceV1[]>,
 ): boolean {
+  // The same registration with the same data is the origin's own: nobody else can claim it.
+  if (row.enrollmentHash === origin.current.enrollmentHash && samePersonalV1(row, origin.current))
+    return false;
   const agreement = personalAgreementV1(row, origin.current);
   // A rejection separates both origins. Do not consume either one's observation, even as pending,
   // when the other person's current/history explains the row at least as well or owns its INEP.
@@ -285,7 +288,7 @@ function legacyBirthConflictV1(
 interface ResemblanceV1 {
   /** Same birth and two more of INEP, name and Filiação 1: the same person. */
   readonly rule: ReconciliationRuleV1 | null;
-  /** Less than that, but enough for the operator to compare. */
+  /** Enough for the operator to compare, the same person included. */
   readonly partial: boolean;
   /** Only birth and Filiação 1: a twin, or a corrected name. */
   readonly sibling: boolean;
@@ -305,6 +308,12 @@ function resemblanceV1(row: NormalizedReportRowV1, other: NormalizedReportRowV1)
     sibling: sameBirth && sameFiliation && !samePerson,
     sameBirth,
   };
+}
+
+/** Whether two rows have enough in common for the operator to compare them. */
+export function resemblesV1(row: NormalizedReportRowV1, other: NormalizedReportRowV1): boolean {
+  const { partial, sibling } = resemblanceV1(row, other);
+  return partial || sibling;
 }
 
 interface RowContextV1 {

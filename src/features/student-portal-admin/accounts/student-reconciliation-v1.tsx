@@ -67,6 +67,11 @@ const confirmNounV1: Record<DecisionActionV1, string> = {
   confirm: 'vínculo',
   'smecel-only': 'que não estuda aqui',
 };
+/** What a decision does to the class, which from 2027 on comes from the report. */
+const classLossV1: Partial<Record<DecisionActionV1, string>> = {
+  separate: 'Pode sair da turma e perder o número da chamada.',
+  'smecel-only': 'Sai da turma e perde o número da chamada.',
+};
 /** The decision history in words; the stored codes stay only in the entry's tooltip. */
 const historyActionV1: Record<string, string> = {
   associate: 'Vínculo',
@@ -967,10 +972,7 @@ function ReconciliationDetailV1({
     reportIsRoster && confirm?.action === 'associate'
       ? detail.candidates.find((candidate) => candidate.studentUid === confirm.uid)
       : undefined;
-  // From 2027 on the class comes from the report: without a row the student has none.
-  const leavesClass =
-    confirm?.action === 'smecel-only' ||
-    (reportIsRoster && confirm?.action === 'separate' && detail.sources.length === 1);
+  const classLoss = reportIsRoster && confirm ? classLossV1[confirm.action] : undefined;
   return (
     <>
       {detail.sources.length === 0 ? <p>Sem registro Smecel.</p> : null}
@@ -1025,7 +1027,7 @@ function ReconciliationDetailV1({
               com {person.name} — {person.classLabel}
             </p>
           ) : null}
-          {leavesClass ? <p>Sai da turma e perde o número da chamada.</p> : null}
+          {classLoss ? <p>{classLoss}</p> : null}
           <div className="flex gap-2">
             <Button isDisabled={busy} onPress={() => decide(confirm)}>
               Confirmar

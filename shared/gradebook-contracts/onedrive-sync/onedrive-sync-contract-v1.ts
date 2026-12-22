@@ -30,7 +30,8 @@ export const oneDriveSyncRequestSchemaV1 = z.discriminatedUnion('action', [
     })
     .strict(),
   z.object({ action: z.literal('remove-source'), itemId: graphIdV1 }).strict(),
-  // A Relação was applied elsewhere (manual import): the year's teacher workbooks are read again.
+  // The students changed elsewhere (a Relação imported by hand; from 2027 on, the Conciliação): the
+  // year's teacher workbooks are read again.
   z.object({ action: z.literal('reread-year'), year: yearV1 }).strict(),
   // Links between workbooks (#1541): the refresh is switched on/off, checked whole, and works on
   // the folders or workbooks chosen here (destinations); their sources are found in the links.

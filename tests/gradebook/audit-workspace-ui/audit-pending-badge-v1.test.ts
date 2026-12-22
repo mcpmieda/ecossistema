@@ -10,10 +10,10 @@ vi.mock('../../../src/features/gradebook/import/import-diagnostics-client-v1', (
 import {
   auditPendingLabelV1,
   publishAuditPendingV1,
-  publishBancoYearV1,
   useAuditPendingCountV1,
   useAuditPendingReaderV1,
 } from '../../../src/platform/audit-pending-v1';
+import { publishBancoYearV1 } from '../../../src/platform/banco-year-v1';
 
 const flush = () =>
   act(async () => {
@@ -23,7 +23,7 @@ const flush = () =>
 beforeEach(() => {
   list.mockReset();
   list.mockResolvedValue({ state: 'ready', total: 3 });
-  // The count is module state: every case starts before the Banco's year is known.
+  // Module state: every case starts before the Banco's year is known.
   publishBancoYearV1(null);
 });
 afterEach(() => {

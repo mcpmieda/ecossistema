@@ -295,7 +295,7 @@ export type CopyDetail = CopyRow & {
 };
 export type Reader = { person: PersonRef; name: string; group: string | null; left: boolean };
 export type ReaderDetail = Reader & {
-  /** A student's photo, by the Relação row of the latest year. */
+  /** A student's photo, by the row the Biblioteca has the student in (server/library/db.ts). */
   photo?: { year: number; studentId: number };
   open: (HistoryRow & { copyId: number; loanId: number; status: Status })[];
   history: HistoryRow[];

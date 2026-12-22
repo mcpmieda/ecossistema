@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { publishBancoYearV1, useBancoYearV1 } from '../../src/platform/audit-pending-v1';
+import { useDraftNavigationGuardV1 } from '../../src/shared/forms/draft-navigation-v1';
+import { publishBancoYearV1, useBancoYearV1 } from '../../src/platform/banco-year-v1';
 import {
   forgetGradebookYearV1,
   GradebookYearProvider,
@@ -124,6 +125,19 @@ it('remembers the effective year selected by the real import follow-up method on
   first.unmount();
   mount();
   await expectYear(2026);
+});
+
+it('stays in the year of an edit still open when an import asks for another', async () => {
+  mount();
+  await expectYear(2026);
+  const edit = renderHook(({ open }) => useDraftNavigationGuardV1(open), {
+    initialProps: { open: true },
+  });
+  await act(() => scope.refreshYears(2025));
+  await expectYear(2026);
+  edit.rerender({ open: false });
+  await act(() => scope.refreshYears(2025));
+  await expectYear(2025);
 });
 
 it('remembers the catalogue fallback instead of resurrecting a removed year when it returns', async () => {

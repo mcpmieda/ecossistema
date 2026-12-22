@@ -24,7 +24,8 @@ export function ReconciliationSurfaceV1({
   onLogin,
 }: Readonly<{ fetcher?: PortalFetchV1; onLogin?: () => void }>) {
   const scope = useGradebookYear();
-  if (scope?.loading && scope.year === null) return null;
+  // Without the years nothing says which one to open; the workspace shows why.
+  if (scope && scope.year === null && (scope.loading || scope.failure)) return null;
   return (
     <PortalAdminGateV1 title="Conciliação" fetcher={fetcher} onLogin={onLogin}>
       {(identity, onLost) => (

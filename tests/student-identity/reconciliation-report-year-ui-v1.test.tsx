@@ -201,15 +201,12 @@ describe('Conciliação de 2027: o relatório é a lista de alunos', () => {
     );
   });
 
-  it('separar uma de duas matrículas não tira da turma', async () => {
+  it('separar avisa que o aluno pode sair da turma', async () => {
     const linked = { studentUid: uid, version: 1, decisionId: id(10) };
-    mount(
-      serverV1(() => [student], { sources: [source(linked), source({ ...linked, id: id(11) })] }),
-    );
+    mount(serverV1(() => [student], { sources: [source(linked)] }));
     await userEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC STUDENT' }));
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Separar' }))[0]!);
-    expect(screen.getByRole('alertdialog')).toBeTruthy();
-    expect(screen.queryByText('Sai da turma e perde o número da chamada.')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Separar' }));
+    expect(screen.getByText('Pode sair da turma e perder o número da chamada.')).toBeTruthy();
   });
 
   it('uma decisão recusada volta à lista dizendo o motivo', async () => {
@@ -227,7 +224,6 @@ describe('Conciliação de 2027: o relatório é a lista de alunos', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC STUDENT' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Separar' }));
-    expect(screen.getByText('Sai da turma e perde o número da chamada.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     expect((await screen.findByRole('alert')).textContent).toBe(reason);
     expect(await screen.findByRole('button', { name: 'SYNTHETIC STUDENT' })).toBeTruthy();
@@ -273,8 +269,15 @@ describe('Conciliação de 2027: o relatório é a lista de alunos', () => {
 });
 
 describe('o ano da aba Conciliação', () => {
-  const scope = (year: number | null, loading = false) =>
-    ({ year, loading, years: [], epoch: 0, failure: null }) as unknown as GradebookYearContextValue;
+  const scope = (year: number | null, state: Partial<GradebookYearContextValue> = {}) =>
+    ({
+      year,
+      loading: false,
+      years: [],
+      epoch: 0,
+      failure: null,
+      ...state,
+    }) as unknown as GradebookYearContextValue;
   const years = async (value: GradebookYearContextValue) => {
     const read = new Set<number>();
     const fetcher = vi.fn(async (path: string, init: RequestInit) => {
@@ -307,8 +310,11 @@ describe('o ano da aba Conciliação', () => {
     expect([...before.read]).toEqual([2026]);
   });
 
-  it('nada é lido enquanto o ano não chega', async () => {
-    const { fetcher } = await years(scope(null, true));
+  it.each([
+    ['enquanto o ano não chega', { loading: true }],
+    ['quando os anos não puderam ser lidos', { failure: 'SYNTHETIC FAILURE' }],
+  ])('nada é lido %s', async (_, state) => {
+    const { fetcher } = await years(scope(null, state));
     expect(document.body.textContent).toBe('');
     expect(fetcher).not.toHaveBeenCalled();
   });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { publishBancoYearV1 } from '../../src/platform/audit-pending-v1';
+import { publishBancoYearV1 } from '../../src/platform/banco-year-v1';
 import {
   useReconciliationPendingCountV1,
   useReconciliationPendingReaderV1,

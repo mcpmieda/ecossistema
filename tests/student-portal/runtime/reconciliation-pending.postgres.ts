@@ -74,9 +74,11 @@ async function fixture(): Promise<Fixture> {
   for (const path of [
     'migrations/gradebook-simplified/0015_student_reconciliation_v1.sql',
     'migrations/student-portal/0025_reconciliation_credentials_v1.sql',
+    'migrations/student-portal/0029_school_calendar_v1.sql',
     'migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql',
     'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
     'migrations/gradebook-simplified/0018_smecel_only_source_v1.sql',
+    'migrations/student-portal/0053_report_roster_v1.sql',
   ])
     await exec(readFileSync(path, 'utf8'));
   await app.unsafe('SET ROLE gradebook_app');

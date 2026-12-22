@@ -12,7 +12,7 @@ import {
   forgetRegistrationsV1,
 } from '../../../src/features/gradebook/registrations/registrations-page-v1';
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
-import { publishBancoYearV1 } from '../../../src/platform/audit-pending-v1';
+import { publishBancoYearV1 } from '../../../src/platform/banco-year-v1';
 import {
   useRegistrationsPendingCountV1,
   useRegistrationsPendingReaderV1,

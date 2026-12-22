@@ -11,7 +11,7 @@ import {
   useGradebookYear,
   type GradebookYearContextValue,
 } from './gradebook-year-context';
-import { publishBancoYearV1, useBancoYearV1 } from './audit-pending-v1';
+import { publishBancoYearV1, useBancoYearV1 } from './banco-year-v1';
 import { useSideColumnReaderV1 } from './sidebar-health-v1';
 import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
 
@@ -140,7 +140,9 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
       }
       setFailure(null);
       setYears(response.years);
-      applyYear(openingYearV1(response, preferredYear, yearRef.current ?? keptYearV1()));
+      // An edit still open in another area keeps the tab in its year.
+      const wanted = allowDraftNavigationV1() ? preferredYear : null;
+      applyYear(openingYearV1(response, wanted, yearRef.current ?? keptYearV1()));
       setLoading(false);
     },
     [applyYear, forgetAuthorization],

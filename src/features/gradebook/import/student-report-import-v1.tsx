@@ -75,9 +75,9 @@ export function ReportValidationErrorsV1({
   );
 }
 
-function preparedTitleV1(awaiting: boolean, decision: boolean): string {
+function preparedTitleV1(year: number, awaiting: boolean, decision: boolean): string {
   if (awaiting) return 'Aguardando Relação';
-  return decision ? 'Decisão preparada' : 'Relatório preparado';
+  return decision ? 'Decisão preparada' : `Relatório de ${year} preparado`;
 }
 
 /** From 2027 on the report also brings the new students. */
@@ -143,7 +143,7 @@ export function PreparedReportV1({
       aria-label={decision ? 'Conferência da decisão' : 'Conferência do relatório'}
     >
       <output className="block">
-        {preparedTitleV1(awaiting, decision)} — {prepared.counts.rows} registros.
+        {preparedTitleV1(year, awaiting, decision)} — {prepared.counts.rows} registros.
       </output>
       <p className="text-sm">{countsTextV1(prepared.counts)}</p>
       <p className="text-sm">Prazo: {schoolDateTimeTextV1(prepared.expiresAt)}</p>
