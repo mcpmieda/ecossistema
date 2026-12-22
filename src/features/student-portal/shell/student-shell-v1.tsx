@@ -265,7 +265,7 @@ export function StudentProfileV1({
           {/* The original 3×4 photo in an arch taken from the cover geometry. No photo, or one
               that fails to load, means no portrait and no placeholder: the copy keeps the space. */}
           {photo ? (
-            <div className="pa-hero-portrait pa-hero-portrait--arch">
+            <div className="pa-hero-portrait">
               <div className="pa-hero-frame">
                 <img
                   className="pa-hero-frame-photo"
