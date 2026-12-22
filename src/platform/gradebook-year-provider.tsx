@@ -1,21 +1,25 @@
 import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Label, ListBox, Select, Spinner } from '@heroui/react';
-import type { WorkspaceYearV2 } from '../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
+import type {
+  OperationalWorkspaceResponseV2,
+  WorkspaceYearV2,
+} from '../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
 import { requestOperationalWorkspaceV2 } from '../features/gradebook/operational-workspace/operational-workspace-client-v2';
 import {
   GradebookYearContext,
   useGradebookYear,
   type GradebookYearContextValue,
 } from './gradebook-year-context';
-import { publishAuditYearV1 } from './audit-pending-v1';
+import { publishBancoYearV1, useBancoYearV1 } from './audit-pending-v1';
+import { useSideColumnReaderV1 } from './sidebar-health-v1';
 import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
 
 /**
  * The effective year, so the settings and the Banco de notas reopen in the same year; each screen
  * still reads the catalogue by itself. Kept with this tab's views (session-view-v1): a reload
  * keeps the year chosen (asked by the responsável on 07/12/2026), while a new tab, or another
- * person in the same tab, starts on the newest year. Not saved to the account, so another day
+ * person in the same tab, starts on the year in course. Not saved to the account, so another day
  * never opens on an old year unnoticed.
  */
 const YEAR_VIEW_KEY_V1 = 'gradebook-year';
@@ -24,6 +28,34 @@ const keptYearV1 = () => chosenYearV1 ?? readSessionViewV1(YEAR_VIEW_KEY_V1, sto
 function keepYearV1(year: number | null) {
   chosenYearV1 = year;
   writeSessionViewV1(YEAR_VIEW_KEY_V1, year, false);
+}
+
+/** The first wanted year that exists; with none, the year in course. */
+const openingYearV1 = (
+  { years, currentYear }: Extract<OperationalWorkspaceResponseV2, { operation: 'bootstrap' }>,
+  ...wanted: (number | null | undefined)[]
+) =>
+  wanted.find((year) => years.some((item) => item.year === year)) ??
+  currentYear ??
+  years[0]?.year ??
+  null;
+
+const readOpeningYearV1 = async (signal: AbortSignal) => {
+  const response = await requestOperationalWorkspaceV2(
+    { contractVersion: 2, operation: 'bootstrap' },
+    signal,
+  );
+  return response.state === 'ready' && response.operation === 'bootstrap'
+    ? openingYearV1(response, keptYearV1())
+    : null;
+};
+const publishOpeningYearV1 = (year: number | null) => {
+  if (year !== null) publishBancoYearV1(year);
+};
+/** With another area opened first, the side column asks which year the Banco would open in. */
+export function useOpeningYearReaderV1(enabled: boolean): void {
+  const known = useBancoYearV1() !== null;
+  useSideColumnReaderV1(readOpeningYearV1, publishOpeningYearV1, { enabled: enabled && !known });
 }
 
 /** Forgets the year of this load; tests use it as a reload of the page. */
@@ -65,7 +97,7 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
     // update the kept year before another page can mount its provider.
     keepYearV1(nextYear);
     yearRef.current = nextYear;
-    publishAuditYearV1(nextYear);
+    publishBancoYearV1(nextYear);
     setYear(nextYear);
     if (nextYear !== previous) setEpoch((value) => value + 1);
   }, []);
@@ -108,19 +140,7 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
       }
       setFailure(null);
       setYears(response.years);
-      const current = yearRef.current ?? keptYearV1();
-      let next;
-      if (
-        preferredYear !== undefined &&
-        response.years.some((item) => item.year === preferredYear)
-      ) {
-        next = preferredYear;
-      } else if (current !== null && response.years.some((item) => item.year === current)) {
-        next = current;
-      } else {
-        next = response.years[0]?.year ?? null;
-      }
-      applyYear(next);
+      applyYear(openingYearV1(response, preferredYear, yearRef.current ?? keptYearV1()));
       setLoading(false);
     },
     [applyYear, forgetAuthorization],

@@ -115,10 +115,22 @@ describe('leitor do Relatório Smecel V1', () => {
     expect(parsed.sourceYear).toBeNull();
     expect(parsed.classes[0]?.classification.kind).toBe('unknown');
   });
-  it('rejeita outro ano e fórmulas nas colunas permitidas', () => {
-    expect(() =>
-      readStudentReportWorkbookV1(workbook({ classLabel: '7A 2025 - MATUTINO' }), reader),
-    ).toThrow('ano de 2026');
+  it('lê o ano das turmas e recusa mais de um, ou um antes do primeiro da Conciliação', () => {
+    const year = (classLabel: string) =>
+      readStudentReportWorkbookV1(workbook({ classLabel }), reader).sourceYear;
+    expect(year('7A 2027 - MATUTINO')).toBe(2027);
+    expect(() => year('7A 2025 - MATUTINO')).toThrow('O relatório é de 2025, antes de 2026.');
+    const source = workbook();
+    const sheet = source.Sheets.Relatório!;
+    sheet['!ref'] = 'A1:L3';
+    for (const column of 'ABCDEFGHIJK')
+      sheet[`${column}3`] = { ...(sheet[`${column}2`] as object) };
+    sheet.B3 = { v: '7A 2027 - MATUTINO' };
+    expect(() => readStudentReportWorkbookV1(source, reader)).toThrow(
+      'O relatório tem turmas de mais de um ano.',
+    );
+  });
+  it('rejeita fórmulas nas colunas permitidas', () => {
     const source = workbook();
     source.Sheets.Relatório!.A2 = { v: 'Pessoa Sintética', f: 'SYNTHETIC()' };
     expect(() => readStudentReportWorkbookV1(source, reader)).toThrow(

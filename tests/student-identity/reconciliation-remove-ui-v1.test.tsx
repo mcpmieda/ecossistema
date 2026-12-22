@@ -15,7 +15,6 @@ const context = {
   nameSource: 'relation' as const,
   relationAvailable: true,
 };
-const scope = { kind: 'school' as const, academicYear: 2026 as const };
 
 afterEach(() => {
   cleanup();
@@ -84,7 +83,9 @@ function serverV1(
 it('exclui um aluno lançado por engano, com confirmação, e volta à lista', async () => {
   const request = serverV1(true);
   const user = userEvent.setup();
-  render(<StudentReconciliationV1 client={{ request }} scope={scope} canWrite={true} />);
+  render(
+    <StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite={true} />,
+  );
   await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
   await user.click(await screen.findByRole('button', { name: 'Excluir aluno lançado por engano' }));
   const dialog = await screen.findByRole('alertdialog');
@@ -105,14 +106,24 @@ it('exclui um aluno lançado por engano, com confirmação, e volta à lista', a
 it('não oferece a exclusão a quem tem dados, nem sem permissão de escrita', async () => {
   const user = userEvent.setup();
   render(
-    <StudentReconciliationV1 client={{ request: serverV1(false) }} scope={scope} canWrite={true} />,
+    <StudentReconciliationV1
+      client={{ request: serverV1(false) }}
+      year={2026}
+      classId={null}
+      canWrite={true}
+    />,
   );
   await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
   await screen.findByRole('button', { name: 'Voltar aos alunos' });
   expect(screen.queryByRole('button', { name: 'Excluir aluno lançado por engano' })).toBeNull();
   cleanup();
   render(
-    <StudentReconciliationV1 client={{ request: serverV1(true) }} scope={scope} canWrite={false} />,
+    <StudentReconciliationV1
+      client={{ request: serverV1(true) }}
+      year={2026}
+      classId={null}
+      canWrite={false}
+    />,
   );
   await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
   await screen.findByRole('button', { name: 'Voltar aos alunos' });
@@ -122,7 +133,9 @@ it('não oferece a exclusão a quem tem dados, nem sem permissão de escrita', a
 it('retoma uma exclusão iniciada sem enviar a conta já encerrada', async () => {
   const request = serverV1(true, 'without-portal');
   const user = userEvent.setup();
-  render(<StudentReconciliationV1 client={{ request }} scope={scope} canWrite={true} />);
+  render(
+    <StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite={true} />,
+  );
   await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
   await user.click(await screen.findByRole('button', { name: 'Excluir aluno lançado por engano' }));
   await user.click(

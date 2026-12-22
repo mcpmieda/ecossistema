@@ -189,8 +189,8 @@ export function GradebookSettingsPageV1({ isActive = true }: { isActive?: boolea
 
           {year === null ? (
             <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted">
-              Nenhum ano está materializado. Importe primeiro uma planilha de Relação para iniciar
-              um novo ano letivo.
+              Nenhum ano está materializado. Importe primeiro os alunos para iniciar um novo ano
+              letivo.
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
@@ -264,7 +264,7 @@ export function GradebookSettingsPageV1({ isActive = true }: { isActive?: boolea
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-danger/20 pt-4">
                 <span className="text-xs text-muted">
-                  O ano sairá do seletor e só voltará com uma nova importação da Relação.
+                  O ano sairá do seletor e só voltará com uma nova importação dos alunos.
                 </span>
                 <Button
                   variant="danger"

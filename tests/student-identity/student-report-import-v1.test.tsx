@@ -5,6 +5,10 @@ import { StudentReportImportV1 } from '../../src/features/gradebook/import/stude
 import { loadSheetJs } from '../../src/features/gradebook/import/sheetjs-loader';
 import { STUDENT_REPORT_HEADERS_V1 } from '../../src/features/gradebook/import/student-report-reader-v1';
 import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
+import {
+  GradebookYearContext,
+  type GradebookYearContextValue,
+} from '../../src/platform/gradebook-year-context';
 import type {
   SheetJs,
   Workbook,
@@ -472,5 +476,132 @@ describe('ligações de turma ao importar Relatório', () => {
     render(<StudentReportImportV1 file={loadReport(false)} client={client} onClose={vi.fn()} />);
     expect((await screen.findByRole('alert')).textContent).toContain(message);
     expect(screen.getByRole('alert').textContent).not.toContain(failure.state);
+  });
+});
+
+describe('relatório de 2027: é a lista de alunos', () => {
+  const contextOf = (revision: number) => ({ ...preparedContext, revision });
+  function clientOf2027(answers: Partial<Record<'prepare' | 'apply', ReconciliationResponseV1[]>>) {
+    let catalogs = 0;
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'catalog',
+            context: contextOf(++catalogs),
+            classes: [],
+            reportClasses: [],
+          };
+        if (input.operation === 'prepare')
+          return (
+            answers.prepare?.shift() ?? {
+              contractVersion: 1,
+              state: 'ready',
+              operation: 'prepare',
+              context: contextOf(catalogs),
+              batchId: preparedBatchId,
+              batchState: 'preparing',
+              expiresAt: '2099-01-01T00:00:00Z',
+              differences: [],
+              counts: { rows: 2, linked: 1, newStudents: 1, pending: 0 },
+              credentialsReady: true,
+            }
+          );
+        if (input.operation === 'apply')
+          return (
+            answers.apply?.shift() ?? {
+              contractVersion: 1,
+              state: 'committed',
+              context: contextOf(catalogs + 1),
+              operationId: preparedBatchId,
+            }
+          );
+        throw new Error(`Unexpected ${input.operation}`);
+      },
+    );
+    return { request };
+  }
+  const file2027 = () => {
+    vi.mocked(loadSheetJs).mockResolvedValue(
+      readerForRows(
+        ['7A 2027 - MATUTINO', '7B 2027 - MATUTINO'].map((classLabel, index) => ({
+          name: `Pessoa Sintética ${index + 1}`,
+          classLabel,
+          shift: 'MATUTINO',
+          stageLabel: 'Ensino Fundamental de 9 anos - 7º Ano',
+          status: 'Matriculado',
+          enrolledAt: '2027-01-12',
+          transferredAt: null,
+          enrollmentHash: `synthetic-enrollment-2027-${index}`,
+          inep: null,
+          birthDate: '2014-03-22',
+          filiation1: null,
+        })),
+      ),
+    );
+    return syntheticFile();
+  };
+  const sent = (client: ReturnType<typeof clientOf2027>, operation: string) =>
+    client.request.mock.calls.map(([input]) => input).filter((it) => it.operation === operation);
+
+  it('prepara sozinho, sem ligar turmas, e ao aplicar passa o Centro para o ano dele', async () => {
+    const client = clientOf2027({});
+    const refreshYears = vi.fn(async () => undefined);
+    render(
+      <GradebookYearContext.Provider
+        value={{ year: 2026, refreshYears } as unknown as GradebookYearContextValue}
+      >
+        <StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />
+      </GradebookYearContext.Provider>,
+    );
+    expect(await screen.findByText('Reconhecidos: 1 · Novos: 1 · Para conferir: 0')).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Preparar relatório' })).toBeNull();
+    expect(sent(client, 'prepare')).toEqual([
+      expect.objectContaining({ academicYear: 2027, sourceYear: 2027, classLinks: [] }),
+    ]);
+    expect(refreshYears).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar relatório' }));
+    expect(await screen.findByText('Relatório aplicado.')).toBeTruthy();
+    expect(client.request.mock.calls.every(([input]) => input.academicYear === 2027)).toBe(true);
+    expect(refreshYears.mock.calls).toEqual([[2027]]);
+  });
+
+  it('quando a lista muda antes de aplicar, prepara de novo só a pedido', async () => {
+    const client = clientOf2027({ apply: [{ contractVersion: 1, state: 'conflict' }] });
+    render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar relatório' }));
+    const again = await screen.findByRole('button', { name: 'Preparar relatório' });
+    expect(screen.getByRole('alert').textContent).toBe('A lista mudou. Prepare novamente.');
+    expect(sent(client, 'prepare')).toHaveLength(1);
+    fireEvent.click(again);
+    await screen.findByLabelText('Conferência do relatório');
+    expect(sent(client, 'prepare')[1]).toMatchObject({ expectedRevision: 2, classLinks: [] });
+  });
+
+  it('mostra as linhas recusadas do relatório', async () => {
+    const client = clientOf2027({
+      prepare: [
+        {
+          contractVersion: 1,
+          state: 'validation-failed',
+          errors: [
+            {
+              sourceRow: 2,
+              field: 'status',
+              name: 'Pessoa Sintética 1',
+              classLabel: '7A 2027 - MATUTINO',
+              reason: 'Situação desconhecida',
+            },
+          ],
+        },
+      ],
+    });
+    render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
+    expect(await screen.findByText('Relatório não importado.')).toBeTruthy();
+    expect(screen.getByText('Linha 2')).toBeTruthy();
+    expect(screen.queryByText('Relatório preparado')).toBeNull();
   });
 });

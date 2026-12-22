@@ -1,4 +1,5 @@
 import {
+  FIRST_RECONCILIATION_YEAR_V1,
   RECONCILIATION_ROUTE_V1,
   REPORT_BODY_BYTES_V1,
   reconciliationRequestV1,
@@ -122,10 +123,13 @@ export type PreparedReconciliationV1 = Extract<
   ReconciliationResponseV1,
   { operation: 'prepare' | 'activate-pending' }
 >;
-export function reconciliationMutationV1(context: ReconciliationContextV1) {
+/** The year the Conciliação works on: the Banco's, never one before its first. */
+export const reconciliationYearV1 = (year: number | null) =>
+  Math.max(year ?? FIRST_RECONCILIATION_YEAR_V1, FIRST_RECONCILIATION_YEAR_V1);
+export function reconciliationMutationV1(academicYear: number, context: ReconciliationContextV1) {
   return {
     contractVersion: 1 as const,
-    academicYear: 2026 as const,
+    academicYear,
     generation: context.generation,
     expectedRevision: context.revision,
     idempotencyKey: crypto.randomUUID(),
@@ -141,7 +145,8 @@ export function reconciliationFailureMessageV1(cause: unknown, fallback: string)
   return 'Consulta indisponível. Tente novamente.';
 }
 export function reconciliationMessageV1(response: ReconciliationResponseV1): string {
-  if (response.state === 'conflict') return 'Dados alterados. Confira novamente.';
+  if (response.state === 'conflict')
+    return response.reason ?? 'Dados alterados. Confira novamente.';
   if (response.state === 'expired') return 'Prazo encerrado. Prepare novamente.';
   if (response.state === 'invalid-request') return 'Confira os dados e tente novamente.';
   return 'Não foi possível concluir. Tente novamente.';
@@ -149,12 +154,13 @@ export function reconciliationMessageV1(response: ReconciliationResponseV1): str
 
 /** The same final request survives an ambiguous response; staging never publishes a partial batch. */
 export function createReconciliationActivationV1(
+  academicYear: number,
   prepared: PreparedReconciliationV1,
   confirmDifferences: boolean,
 ) {
   let ready = prepared.credentialsReady;
   const apply: Extract<ReconciliationRequestV1, { operation: 'apply' }> = {
-    ...reconciliationMutationV1(prepared.context),
+    ...reconciliationMutationV1(academicYear, prepared.context),
     operation: 'apply',
     batchId: prepared.batchId,
     confirmDifferences,
@@ -169,7 +175,7 @@ export function createReconciliationActivationV1(
       signal?.throwIfAborted();
       const result = await client.request(
         {
-          ...reconciliationMutationV1(prepared.context),
+          ...reconciliationMutationV1(academicYear, prepared.context),
           operation: 'stage',
           batchId: prepared.batchId,
         },

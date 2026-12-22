@@ -119,13 +119,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     await screen.findByText('Pessoa Sem Conta');
     expect(screen.getByText('Pessoa Externa')).toBeTruthy();
     expect(screen.getByText('Sem Portal')).toBeTruthy();
@@ -165,13 +159,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     const search = await screen.findByRole('searchbox', { name: 'Buscar aluno ou pendência' });
     await user.type(search, 'teste');
     expect((await screen.findByRole('alert')).textContent).toBe('Busca sintética indisponível.');
@@ -277,13 +265,7 @@ describe('Relatório e aba Alunos', () => {
         return { contractVersion: 1, state: 'committed', context, operationId: batchId };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: 'Nome Sintético do Relatório' }));
     expect(await screen.findByText('Relação: Nome Sintético da Relação')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Usar estes dados' }));
@@ -352,13 +334,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Buscar aluno ou pendência' }), {
       target: { value: 'atual' },
     });
@@ -485,13 +461,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: 'Pessoa para Decisão' }));
     fireEvent.change(
       await screen.findByRole('combobox', { name: 'Aluno da Relação para Registro Externo' }),
@@ -608,13 +578,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     await user.click(await screen.findByRole('button', { name: 'Pessoa em Revisão' }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Pessoa em Revisão' }));
     await screen.findByRole('button', { name: 'Confirmar vínculo' });
@@ -759,13 +723,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: 'Pessoa com Retry' }));
     fireEvent.change(
       await screen.findByRole('combobox', { name: 'Aluno da Relação para Registro para Retry' }),
@@ -878,13 +836,7 @@ describe('Relatório e aba Alunos', () => {
         return { contractVersion: 1, state: 'committed', context, operationId: batchId };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: longName }));
     expect((await screen.findAllByText(longName)).length).toBeGreaterThan(0);
     expect(
@@ -927,7 +879,7 @@ describe('Relatório e aba Alunos', () => {
         };
       },
     );
-    const activate = createReconciliationActivationV1(prepare, false);
+    const activate = createReconciliationActivationV1(2026, prepare, false);
     await expect(activate({ request }, vi.fn())).rejects.toThrow('Resposta perdida');
     await expect(activate({ request }, vi.fn())).resolves.toMatchObject({ state: 'committed' });
     expect(request.mock.calls.map(([input]) => input.operation)).toEqual([
@@ -943,7 +895,7 @@ describe('Relatório e aba Alunos', () => {
       contractVersion: 1,
       state: 'expired',
     }));
-    const activate = createReconciliationActivationV1(prepare, true);
+    const activate = createReconciliationActivationV1(2026, prepare, true);
     expect(await activate({ request } satisfies ReconciliationClientV1, vi.fn())).toMatchObject({
       state: 'expired',
     });
@@ -1082,13 +1034,7 @@ describe('Somente no Smecel', () => {
         };
       },
     );
-    render(
-      <StudentReconciliationV1
-        client={{ request }}
-        scope={{ kind: 'school', academicYear: 2026 }}
-        canWrite
-      />,
-    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     expect(await screen.findByText(state)).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Aluno só do Smecel' }));
     fireEvent.click(await screen.findByRole('button', { name: button }));
@@ -1158,15 +1104,7 @@ describe('Conciliação: leituras e gravações', () => {
     // One client for the screen, as the page keeps it.
     const client = { request };
     const view = (classId: number | null) => (
-      <StudentReconciliationV1
-        client={client}
-        scope={
-          classId === null
-            ? { kind: 'school', academicYear: 2026 }
-            : { kind: 'class', academicYear: 2026, classId }
-        }
-        canWrite
-      />
+      <StudentReconciliationV1 client={client} year={2026} classId={classId} canWrite />
     );
     const { rerender } = render(view(null));
     fireEvent.change(await screen.findByLabelText('Fonte do nome exibido'), {
@@ -1201,15 +1139,7 @@ describe('Conciliação: leituras e gravações', () => {
     // One client for the screen, as the page keeps it.
     const client = { request };
     const view = (classId: number | null) => (
-      <StudentReconciliationV1
-        client={client}
-        scope={
-          classId === null
-            ? { kind: 'school', academicYear: 2026 }
-            : { kind: 'class', academicYear: 2026, classId }
-        }
-        canWrite
-      />
+      <StudentReconciliationV1 client={client} year={2026} classId={classId} canWrite />
     );
     const { rerender } = render(view(null));
     expect((await screen.findByRole('alert')).textContent).toBe(

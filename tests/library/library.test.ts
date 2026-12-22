@@ -28,6 +28,8 @@ const GRADEBOOK = `
   CREATE TABLE gradebook.turma (id int PRIMARY KEY, ano smallint, codigo text, nome text, etapa smallint, turno text);
   CREATE TABLE gradebook.aluno (id int PRIMARY KEY, ano smallint, nome text, student_uid uuid);
   CREATE TABLE gradebook.vinculo (ano smallint, turma_id int, numero smallint, aluno_id int, situacao smallint);
+  CREATE TABLE gradebook.ano_letivo (ano smallint PRIMARY KEY);
+  INSERT INTO gradebook.ano_letivo VALUES (2025), (2026);
   INSERT INTO gradebook.turma VALUES (1, 2026, '6A', '6º ANO A', 6, 'M'), (2, 2026, '7A', '7º ANO A', 7, 'M'),
     (3, 2025, '9A', '9º ANO A', 9, 'M');
   INSERT INTO gradebook.student_identity VALUES ('${UID(1)}'), ('${UID(2)}'), ('${UID(3)}'), ('${UID(4)}'), ('${UID(5)}');
@@ -49,7 +51,10 @@ let call: (
 
 beforeAll(async () => {
   pg = new PGlite();
-  await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
+  await pg.exec(
+    'CREATE ROLE gradebook_app; CREATE ROLE student_portal_app; CREATE SCHEMA student_portal;',
+  );
+  await pg.exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
   await pg.exec(GRADEBOOK);
   for (const file of [
     '0001_library_v1.sql',
@@ -662,6 +667,52 @@ describe('Biblioteca', () => {
       [2, 2],
       [3, 3],
     ]);
+  });
+
+  it('o ano seguinte, já aberto, só vale quando as aulas dele começam', async () => {
+    const student = (n: number) => call(`people/student/${UID(n)}`);
+    const classes = async () =>
+      (await json<{ name: string }[]>(call('classes'))).map((item) => item.name);
+    const kits = async () =>
+      (await json<{ Turma: string }[]>(call('reports/didaticos-turma'))).map((row) => row.Turma);
+    const { subjects } = await json<{ subjects: { id: number }[] }>(call('lists'));
+    const book = await json<{ id: number }>(
+      call('titles', {
+        body: {
+          kind: 'did',
+          name: 'Ciências 8º ano',
+          subjectId: subjects[0]!.id,
+          grade: 8,
+          cycleStart: 2026,
+          cycleEnd: 2029,
+          quantity: 1,
+        },
+      }),
+    );
+    // Ana was enrolled again, Eva is new and Caio did not come back.
+    await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (9999);
+      INSERT INTO gradebook.turma VALUES (4, 9999, '8A', '8º ANO A', 8, 'M');
+      INSERT INTO gradebook.aluno VALUES (5, 9999, 'ANA LIMA', '${UID(1)}'), (6, 9999, 'EVA NUNES', '${UID(5)}');
+      INSERT INTO gradebook.vinculo VALUES (9999, 4, 1, 5, NULL), (9999, 4, 2, 6, NULL);`);
+    try {
+      expect(await classes()).toEqual(['6º ANO A', '7º ANO A']);
+      expect(await json(student(1))).toMatchObject({ photo: { year: 2026, studentId: 1 } });
+      expect(await json(student(3))).toMatchObject({ left: false });
+      // Who is new already borrows, and is not counted among this year's classes.
+      expect(await json(student(5))).toMatchObject({ left: false, group: '8º ANO A' });
+      expect(await kits()).not.toContain('8º ANO A');
+      await pg.exec(`ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check;
+        INSERT INTO student_portal.school_calendar_v1
+          VALUES (9999, '[{"date":"2000-02-01","kind":"letivo"}]', 1, now(), gen_random_uuid());`);
+      expect(await classes()).toEqual(['8º ANO A']);
+      expect(await json(student(1))).toMatchObject({ photo: { year: 9999, studentId: 5 } });
+      expect(await json(student(3))).toMatchObject({ left: true });
+    } finally {
+      await json(call('titles/delete', { body: { titleIds: [book.id] } }));
+      await pg.exec(`DELETE FROM student_portal.school_calendar_v1 WHERE academic_year = 9999;
+        DELETE FROM gradebook.vinculo WHERE ano = 9999; DELETE FROM gradebook.aluno WHERE ano = 9999;
+        DELETE FROM gradebook.turma WHERE ano = 9999; DELETE FROM gradebook.ano_letivo WHERE ano = 9999;`);
+    }
   });
 
   it('a matéria cadastrada na hora volta com o número, para já ficar escolhida', async () => {

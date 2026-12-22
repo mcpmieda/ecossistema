@@ -28,8 +28,9 @@ const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
  */
 export function AutomaticReportPanelV1({
   client,
+  year,
   refresh,
-}: Readonly<{ client: ReconciliationClientV1; refresh: number }>) {
+}: Readonly<{ client: ReconciliationClientV1; year: number; refresh: number }>) {
   const [report, setReport] = useState<AutomaticReportV1 | null>(null);
   // A failed read is said, never shown as "nothing to confer"; the last report stays below it.
   const [failed, setFailed] = useState(false);
@@ -38,7 +39,7 @@ export function AutomaticReportPanelV1({
     const controller = new AbortController();
     void client
       .request(
-        { contractVersion: 1, academicYear: 2026, operation: 'automatic-report' },
+        { contractVersion: 1, academicYear: year, operation: 'automatic-report' },
         controller.signal,
       )
       .then((result) => {
@@ -52,7 +53,7 @@ export function AutomaticReportPanelV1({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [client, refresh, attempt]);
+  }, [client, year, refresh, attempt]);
   const failure = failed ? (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <p>

@@ -57,10 +57,11 @@ function source(overrides: Partial<ReconciliationSourceV1> = {}): Reconciliation
 function plan(
   rows: readonly ReconciliationReportRowV1[],
   sources: readonly ReconciliationSourceV1[] = [],
-  students: readonly ReconciliationStudentV1[] = [student],
+  students: readonly ReconciliationStudentV1[] | null = [student],
   rejectedPairs: readonly { sourceId: string; studentUid: string }[] = [],
+  earlierSources: readonly ReconciliationSourceV1[] = [],
 ) {
-  return planStudentReconciliationV1({ rows, sources, students, rejectedPairs });
+  return planStudentReconciliationV1({ rows, sources, students, rejectedPairs, earlierSources });
 }
 
 describe('normalização do relatório V1', () => {
@@ -305,6 +306,31 @@ describe('conciliação determinística por pessoa e origem', () => {
     );
     expect(twoNew.rows.every((item) => item.sourceId === null)).toBe(true);
   });
+  it('matrícula com duas origens continua na última em que cabe, e a decisão não se desfaz', () => {
+    const changed = { name: 'Outra Aluna', nameKey: 'OUTRA ALUNA', inep: '777', inepKey: '777' };
+    const first = source();
+    const decided = source({ sourceId: 'synthetic-origin-b', current: row(changed) });
+    expect(plan([row(changed)], [first]).rows[0]).toMatchObject({ reason: 'source_conflict' });
+    expect(plan([row(changed)], [first, decided]).rows[0]).toMatchObject({
+      sourceId: decided.sourceId,
+      rule: 'continuity',
+    });
+    // The data as they were before: the first origin again.
+    expect(plan([row()], [first, decided]).rows[0]).toMatchObject({
+      sourceId: first.sourceId,
+      rule: 'continuity',
+    });
+    // Left and came back, then with both registrations in the same report.
+    const again = { sourceRow: 3, enrollmentHash: 'synthetic-enrollment-b' };
+    const both = [row(), row(again)];
+    const once = source({ current: row(again), history: [row()] });
+    const apart = both.map((current, index) =>
+      source({ sourceId: `synthetic-origin-both-${index}`, current }),
+    );
+    expect(plan(both, [once, ...apart]).rows).toMatchObject(
+      apart.map(({ sourceId }) => ({ sourceId, rule: 'continuity' })),
+    );
+  });
   it('origem anterior ainda presente não é consumida como continuidade de uma matrícula nova', () => {
     const result = plan([row(), row({ sourceRow: 3, enrollmentHash: 'new' })], [source()]);
     expect(result.rows[0]?.sourceId).toBe('synthetic-origin-a');
@@ -471,6 +497,17 @@ describe('conciliação determinística por pessoa e origem', () => {
       expect(result.rows[0]).toMatchObject({ studentUid: student.studentUid, rule: 'continuity' });
       expect(result.rows[1]).toMatchObject({ studentUid: null, reason: 'identity_conflict' });
     });
+    it('com o mesmo INEP digitado, só voltam à conferência se os dados se misturarem', () => {
+      const sameInep = { inep: '001.234', inepKey: '001234' };
+      const origins = [source(), twinSource({ current: twinRow(sameInep) })];
+      const twins = [student, twinStudent];
+      expect(plan([row(), twinRow(sameInep)], origins, twins).rows).toMatchObject(settled);
+      const renamed = row({ name: 'Pessoa Distinta', nameKey: 'PESSOA DISTINTA' });
+      expect(plan([renamed], origins, twins).rows[0]).toMatchObject({
+        studentUid: null,
+        reason: 'identity_conflict',
+      });
+    });
     it('a rejeição do próprio vínculo e a origem em revisão continuam bloqueando', () => {
       const rejected = plan(
         [row()],
@@ -575,8 +612,267 @@ describe('conciliação determinística por pessoa e origem', () => {
     });
   });
   it('turma não ligada e pessoa externa sem par permanecem sem UID', () => {
-    expect(plan([row({ classId: null })]).rows[0]?.reason).toBe('class_unlinked');
+    expect(plan([row({ classId: null })]).rows[0]?.reason).toBe('no_match');
     expect(plan([row()], [], []).rows[0]?.reason).toBe('no_match');
+  });
+  describe('o conjunto dos dados reconhece a pessoa, nunca um dado sozinho', () => {
+    const other = {
+      name: 'Outra Pessoa',
+      nameKey: 'OUTRA PESSOA',
+      filiation1: 'Outra Filiação',
+      filiation1Key: 'OUTRA FILIACAO',
+    };
+    const noInep = { inep: null, inepKey: null };
+    const recognize = (overrides: Partial<ReconciliationReportRowV1>) =>
+      plan([row({ enrollmentHash: 'new', ...overrides })], [source()], []).rows[0];
+
+    it.each([
+      ['INEP vazio', noInep, 'name_birth_filiation'],
+      ['INEP trocado', { inep: '999', inepKey: '999' }, 'name_birth_filiation'],
+      ['nome corrigido', { name: other.name, nameKey: other.nameKey }, 'inep_birth'],
+      [
+        'filiação corrigida',
+        { filiation1: other.filiation1, filiation1Key: other.filiation1Key },
+        'inep_birth',
+      ],
+    ] as const)('nascimento e mais dois dados iguais são a mesma pessoa: %s', (_, change, rule) => {
+      expect(recognize(change)).toMatchObject({
+        studentUid: student.studentUid,
+        rule,
+        reason: null,
+      });
+    });
+    it.each([
+      ['só INEP e nascimento', other, 'identity_conflict'],
+      ['só INEP', { ...other, birthDate: '2014-01-01' }, 'birth_conflict'],
+      ['INEP, nome e filiação', { birthDate: '2014-01-01' }, 'birth_conflict'],
+      [
+        'só nome e nascimento',
+        { ...noInep, filiation1: other.filiation1, filiation1Key: other.filiation1Key },
+        'identity_conflict',
+      ],
+      ['só nome e filiação', { ...noInep, birthDate: '2014-01-01' }, 'birth_conflict'],
+      [
+        'só nascimento e filiação',
+        { ...noInep, name: other.name, nameKey: other.nameKey },
+        'sibling_candidate',
+      ],
+    ] as const)('parte dos dados pede conferência com a pessoa: %s', (_, change, reason) => {
+      expect(recognize(change)).toMatchObject({
+        studentUid: null,
+        reason,
+        candidateUids: [student.studentUid],
+      });
+    });
+    it.each([
+      [
+        'nome',
+        {
+          ...noInep,
+          birthDate: '2014-01-01',
+          filiation1: other.filiation1,
+          filiation1Key: other.filiation1Key,
+        },
+      ],
+      ['nascimento', { ...noInep, ...other }],
+      [
+        'filiação',
+        { ...noInep, birthDate: '2014-01-01', name: other.name, nameKey: other.nameKey },
+      ],
+    ])('só %s igual é outra pessoa', (_, change) => {
+      expect(recognize(change)).toMatchObject({ reason: 'no_match', candidateUids: [] });
+    });
+    it('INEP digitado igual ao de outra pessoa não põe em dúvida quem o resto dos dados reconhece', () => {
+      const stranger = source({
+        sourceId: 'synthetic-origin-b',
+        studentUid: 'synthetic-person-b',
+        current: row({
+          ...other,
+          birthDate: '2014-01-01',
+          inep: '999',
+          inepKey: '999',
+          enrollmentHash: 'synthetic-enrollment-b',
+        }),
+      });
+      const mistyped = row({ enrollmentHash: 'new', inep: '999', inepKey: '999' });
+      expect(plan([mistyped], [source(), stranger], []).rows[0]).toMatchObject({
+        studentUid: student.studentUid,
+        rule: 'name_birth_filiation',
+      });
+    });
+    it('dois nomes para o mesmo aluno num relatório são duas pessoas', () => {
+      const twin = row({
+        sourceRow: 3,
+        name: other.name,
+        nameKey: other.nameKey,
+        enrollmentHash: 'synthetic-enrollment-b',
+      });
+      const result = plan([row({ enrollmentHash: 'new' }), twin], [], [], [], [source()]);
+      expect(result.rows).toMatchObject([
+        { studentUid: null, reason: 'identity_conflict' },
+        { studentUid: null, reason: 'identity_conflict' },
+      ]);
+      // An origin already linked is not reopened by the other row.
+      expect(plan([row(), twin], [source()], []).rows).toMatchObject([
+        { studentUid: student.studentUid, rule: 'continuity' },
+        { studentUid: null, reason: 'identity_conflict' },
+      ]);
+    });
+  });
+  describe('a partir de 2027 o relatório é o cadastro', () => {
+    const nextYear = {
+      enrollmentHash: 'synthetic-next-year',
+      classId: null,
+      classLabel: '8A 2027 - MATUTINO',
+      classKey: '8A 2027 - MATUTINO',
+    };
+    const twin = {
+      name: 'Pessoa Distinta',
+      nameKey: 'PESSOA DISTINTA',
+      inep: '999',
+      inepKey: '999',
+    };
+    const twinSource = source({
+      sourceId: 'synthetic-origin-b',
+      studentUid: 'synthetic-person-b',
+      current: row({ ...twin, enrollmentHash: 'synthetic-enrollment-b' }),
+    });
+    const newYear = (
+      rows: readonly ReconciliationReportRowV1[],
+      sources: readonly ReconciliationSourceV1[] = [],
+    ) => plan(rows, sources, null, [], [source(), twinSource]);
+    const stranger = {
+      ...nextYear,
+      name: 'Aluno Novo',
+      nameKey: 'ALUNO NOVO',
+      birthDate: '2016-05-06',
+      inep: '555',
+      inepKey: '555',
+      filiation1: 'Outra Filiação',
+      filiation1Key: 'OUTRA FILIACAO',
+    };
+    const second = { sourceRow: 3, enrollmentHash: 'synthetic-next-year-b' };
+    const newStudent = { studentUid: null, rule: 'new_student', reason: null, candidateUids: [] };
+
+    it('reconhece quem já estudava sem herdar a origem do ano anterior', () => {
+      expect(newYear([row(nextYear)]).rows[0]).toMatchObject({
+        sourceId: null,
+        studentUid: student.studentUid,
+        rule: 'inep_birth',
+      });
+    });
+    it('gêmeos que já estudavam voltam cada um como si mesmo', () => {
+      const rows = [
+        row(nextYear),
+        row({ ...nextYear, ...twin, sourceRow: 3, enrollmentHash: 'synthetic-next-year-b' }),
+      ];
+      expect(newYear(rows).rows).toMatchObject([
+        { studentUid: student.studentUid, reason: null },
+        { studentUid: 'synthetic-person-b', reason: null },
+      ]);
+    });
+    it('quem não se parece com ninguém é aluno novo, mesmo com homônimo ou irmão também novo', () => {
+      const homonym = {
+        birthDate: '2015-01-02',
+        inep: null,
+        inepKey: null,
+        filiation1: 'Terceira Filiação',
+        filiation1Key: 'TERCEIRA FILIACAO',
+      };
+      const sibling = { name: 'Irmã Nova', nameKey: 'IRMA NOVA', inep: '556', inepKey: '556' };
+      for (const other of [homonym, sibling]) {
+        const result = newYear([row(stranger), row({ ...stranger, ...second, ...other })]);
+        expect(result.rows).toMatchObject([newStudent, newStudent]);
+        expect(result.profiles).toHaveLength(2);
+      }
+    });
+    it('duas matrículas com os mesmos dados são um só aluno novo', () => {
+      const result = newYear([row(stranger), row({ ...stranger, ...second })]);
+      expect(result.rows).toMatchObject([newStudent, newStudent]);
+      expect(result.profiles).toEqual([
+        { studentUid: null, sourceRows: [2, 3], selectedSourceRow: 2, reason: null },
+      ]);
+    });
+    it('linhas novas que concordam só em parte vão para conferência', () => {
+      const mistyped = { name: 'Aluno Nvo', nameKey: 'ALUNO NVO' };
+      expect(
+        newYear([row(stranger), row({ ...stranger, ...second, ...mistyped })]).rows,
+      ).toMatchObject([{ reason: 'identity_conflict' }, { reason: 'identity_conflict' }]);
+    });
+    it('quem se parece em parte com alguém daqui não entra como novo', () => {
+      expect(
+        newYear([row({ ...stranger, inep: '001234', inepKey: '001234' })]).rows[0],
+      ).toMatchObject({ rule: null, candidateUids: [student.studentUid] });
+    });
+    it('o dado corrigido no Smecel resolve sozinho a linha que esperava conferência', () => {
+      const waitingFor = (current: ReconciliationReportRowV1, sourceId = 'synthetic-origin-2027') =>
+        source({ sourceId, studentUid: null, reviewRequired: true, current });
+      const mistyped = row({ ...nextYear, birthDate: '2012-03-04' });
+      expect(newYear([mistyped]).rows[0]).toMatchObject({ reason: 'birth_conflict' });
+      expect(newYear([row(nextYear)], [waitingFor(mistyped)]).rows[0]).toMatchObject({
+        sourceId: 'synthetic-origin-2027',
+        studentUid: student.studentUid,
+        reason: null,
+      });
+      const other = {
+        ...second,
+        name: 'Outra Pessoa',
+        nameKey: 'OUTRA PESSOA',
+        filiation1Key: null,
+      };
+      const sameInep = [row(stranger), row({ ...stranger, ...other, birthDate: '2015-01-02' })];
+      expect(newYear(sameInep).rows).toMatchObject([
+        { reason: 'identity_conflict' },
+        { reason: 'identity_conflict' },
+      ]);
+      expect(
+        newYear(
+          [sameInep[0]!, { ...sameInep[1]!, inep: '556', inepKey: '556' }],
+          sameInep.map((current, index) => waitingFor(current, `synthetic-origin-${index}`)),
+        ).rows,
+      ).toMatchObject([newStudent, newStudent]);
+    });
+    it('sem dado novo, a conferência espera a decisão', () => {
+      const enrolled = source({ sourceId: 'synthetic-origin-2027', current: row(nextYear) });
+      // The registration of somebody already here, with the data of somebody else.
+      const stolen = row({ ...stranger, enrollmentHash: nextYear.enrollmentHash });
+      const waiting = source({
+        sourceId: 'synthetic-origin-waiting',
+        studentUid: null,
+        reviewRequired: true,
+        current: stolen,
+      });
+      expect(newYear([stolen], [enrolled]).rows[0]).toMatchObject({ reason: 'source_conflict' });
+      expect(newYear([stolen], [enrolled, waiting]).rows[0]).toMatchObject({
+        sourceId: waiting.sourceId,
+        reason: 'source_conflict',
+      });
+      const decided = { ...waiting, studentUid: 'synthetic-person-c', reviewRequired: false };
+      expect(newYear([stolen], [enrolled, decided]).rows[0]).toMatchObject({
+        sourceId: waiting.sourceId,
+        studentUid: 'synthetic-person-c',
+        reason: null,
+      });
+      // "Separar" also lasts, though the data still name the same student.
+      const separated = { ...enrolled, studentUid: null, reviewRequired: true };
+      const pairs = [{ sourceId: separated.sourceId, studentUid: student.studentUid }];
+      expect(
+        plan([row(nextYear)], [separated], null, pairs, [source(), twinSource]).rows[0],
+      ).toMatchObject({ sourceId: separated.sourceId, reason: 'rejected' });
+    });
+    it('"Não estuda aqui" não volta sozinho', () => {
+      const away = source({
+        studentUid: null,
+        current: row(stranger),
+        reviewRequired: true,
+        smecelOnly: true,
+      });
+      expect(newYear([row(stranger)], [away]).rows[0]).toMatchObject({
+        sourceId: away.sourceId,
+        rule: null,
+        reason: 'no_match',
+      });
+    });
   });
   it('ordem das linhas e das fontes não altera decisões ou digest e multiplicidade é preservada', () => {
     const rows = [row(), row({ sourceRow: 3, enrollmentHash: 'other' })];

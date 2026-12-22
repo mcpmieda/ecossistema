@@ -41,6 +41,8 @@ export type OperationalWorkspaceResponseV2 =
       readonly state: 'ready';
       readonly operation: 'bootstrap';
       readonly years: readonly WorkspaceYearV2[];
+      /** The one whose classes began last; null while none did. */
+      readonly currentYear: number | null;
     }
   | {
       readonly contractVersion: 2;
@@ -116,7 +118,10 @@ export function isOperationalWorkspaceResponseV2(
   if (value.operation === 'bootstrap') {
     return (
       list(value.years, year, WORKSPACE_MAX_YEARS_V2) &&
-      value.years.every((item, index, years) => index === 0 || years[index - 1]!.year > item.year)
+      value.years.every(
+        (item, index, years) => index === 0 || years[index - 1]!.year > item.year,
+      ) &&
+      (value.currentYear === null || value.years.some((item) => item.year === value.currentYear))
     );
   }
   return (

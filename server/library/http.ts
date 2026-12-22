@@ -56,16 +56,16 @@ const listName = (context: Context) => {
   return name;
 };
 
-/** Who borrows: a student in the Relação or a member of the PROFESSORES group. */
+/** Who borrows: a student with a class or a member of the PROFESSORES group. */
 async function borrower(context: Context, ref: z.output<typeof person>) {
   if (ref.type === 'student') {
-    // A lasting identity alone is not enough: the student must be in the Relação.
+    // A lasting identity alone is not enough: the student must have a class.
     const known = await one(
       context.db,
       `WITH ${STUDENTS} SELECT 1 FROM students WHERE uid = $1::uuid`,
       [ref.id],
     );
-    if (!known) throw new Refusal(404, 'Aluno não encontrado na Relação.');
+    if (!known) throw new Refusal(404, 'Aluno não encontrado.');
     return { studentUid: ref.id, teacherOid: null, teacherName: null };
   }
   const teacher = (await people.teachers(context.env))?.find((item) => item.id === ref.id);

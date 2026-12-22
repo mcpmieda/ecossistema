@@ -82,7 +82,7 @@ Regras obrigatórias:
 
 - HeroUI React v3 é o sistema visual transversal. Domínio e motor não importam React nem HeroUI.
 - O Banco usa o mesmo shell, identidade, autorização, pesquisa e publicação do Centro.
-- A Relação do ano é o cadastro mestre; planilhas dos professores são fonte de lançamentos. A reconstrução #613 e seus comentários finais governam o modelo relacional, não o antigo schema streams/versions.
+- O cadastro mestre é a Relação do ano até 2026 e, de 2027 em diante, o relatório de alunos do Smecel (BN-DEC-131); planilhas dos professores são fonte de lançamentos. A reconstrução #613 e seus comentários finais governam o modelo relacional, não o antigo schema streams/versions.
 - Não exigir planilha técnica padronizada. O importador reconhece os arquivos reais existentes.
 - O importador está homologado: transporte externo V9 e serviço interno único `server/gradebook/application/import/import-service.ts` (que uniu as antigas camadas V10/V11 sobre o escritor `relational-import-writer.ts`). Não o substituir pelos importadores retirados.
 - PostgreSQL/Supabase via Hyperdrive `PROD_DB` é a persistência oficial. Um nome `d1-*` não prova uso físico do D1: verificar rota, composição e SQL antes de retirar código.

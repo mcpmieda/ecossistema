@@ -29,6 +29,7 @@ export function adminClassCatalogRequestV2(
   offset = 0,
   limit = 100,
   query = '',
+  year = 2026,
 ): Extract<OperationalWorkspaceRequestV2, { operation: 'search' }> {
   z.number().int().min(0).max(100_000).parse(offset);
   z.number().int().min(1).max(100).parse(limit);
@@ -39,7 +40,7 @@ export function adminClassCatalogRequestV2(
   return {
     contractVersion: 2,
     operation: 'search',
-    year: 2026,
+    year,
     kind: 'class-group',
     query,
     offset,

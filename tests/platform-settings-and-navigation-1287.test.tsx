@@ -14,6 +14,7 @@ const years = {
     minimumApprovalMilli: 60000,
     maxCouncilComponents: 2,
   })),
+  currentYear: 2026,
 };
 const session = {
   version: 1,

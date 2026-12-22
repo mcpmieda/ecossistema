@@ -1,5 +1,6 @@
 import type { Overview, ReportRow } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
+import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
 import {
   one,
   PLACES,
@@ -220,8 +221,8 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
     `WITH ${STUDENTS}, kit AS (
        SELECT st.class_id, st.class_name, st.uid, t.id AS title_id
        FROM students st JOIN library.title t ON t.kind = 'did' AND t.grade = st.grade
-         AND (SELECT max(ano) FROM gradebook.turma) BETWEEN t.cycle_start AND t.cycle_end
-       WHERE NOT st.left_school
+         AND ${SCHOOL_YEAR_SQL_V1} BETWEEN t.cycle_start AND t.cycle_end
+       WHERE NOT st.left_school AND st.year = ${SCHOOL_YEAR_SQL_V1}
      )
      SELECT k.class_name AS "Turma", count(DISTINCT k.uid)::int AS "Alunos",
        count(*)::int AS "Livros previstos",

@@ -8,6 +8,10 @@ import { z } from 'zod';
  */
 export const SCHOOL_DAYS_REQUIRED_V1 = 200;
 
+/** The first year with a calendar in the ADM; every later one can be marked. */
+export const FIRST_CALENDAR_YEAR_V1 = 2026;
+export const calendarYearV1 = z.number().int().min(FIRST_CALENDAR_YEAR_V1).max(9999);
+
 const SCHOOL_DAY_KINDS_V1 = [
   'letivo',
   'sabado-letivo',
@@ -44,8 +48,6 @@ export const schoolCalendarDaysV1 = z
   .superRefine((days, ctx) => {
     const seen = new Set<string>();
     for (const day of days) {
-      if (!day.date.startsWith('2026-'))
-        ctx.addIssue({ code: 'custom', message: 'Day outside the school year' });
       if (seen.has(day.date)) ctx.addIssue({ code: 'custom', message: 'Duplicate day' });
       seen.add(day.date);
     }
@@ -53,6 +55,13 @@ export const schoolCalendarDaysV1 = z
     if (days.filter(isSchoolDayV1).length > SCHOOL_DAYS_REQUIRED_V1)
       ctx.addIssue({ code: 'custom', message: 'More school days than the rule' });
   });
+
+/** A calendar only marks days of its own year. */
+export const calendarFitsYearV1 = ({
+  academicYear,
+  days,
+}: Readonly<{ academicYear: number; days: readonly SchoolCalendarDayV1[] }>) =>
+  days.every((day) => day.date.startsWith(`${academicYear}-`));
 
 /**
  * A plain school day falls Monday to Friday, a "sábado letivo" on a Saturday and an "evento com
@@ -87,11 +96,12 @@ export const schoolCalendarDaysInputV1 = schoolCalendarDaysV1.superRefine((days,
 
 export const schoolCalendarV1 = z
   .object({
-    academicYear: z.literal(2026),
+    academicYear: calendarYearV1,
     version: z.number().int().nonnegative().safe(),
     days: schoolCalendarDaysV1,
   })
-  .strict();
+  .strict()
+  .refine(calendarFitsYearV1, 'Day outside the school year');
 export type SchoolCalendarV1 = z.infer<typeof schoolCalendarV1>;
 
 /** The school days marked (isSchoolDayV1), in date order. */

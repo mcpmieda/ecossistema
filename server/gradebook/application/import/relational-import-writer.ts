@@ -49,6 +49,7 @@ import {
   type GradebookPostgresScalarV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 
 type Row = Record<string, unknown>;
 
@@ -82,6 +83,18 @@ class RelationalImportErrorV9 extends Error {
       ...(this.waitsFor ? { waitsFor: this.waitsFor } : {}),
     };
   }
+}
+
+/** A refusal the list of students resolves: until 2026 the Relação, for which the screen holds the
+ * workbook, and from 2027 on the report of the Smecel. */
+function missingFromListV9(
+  year: number,
+  relation: string,
+  report: string,
+): RelationalImportErrorV9 {
+  return isReportYearV1(year)
+    ? new RelationalImportErrorV9('blocked', report)
+    : new RelationalImportErrorV9('blocked', relation, undefined, 'relation');
 }
 
 function dbNameKey(value: string): string {
@@ -615,6 +628,11 @@ async function persistRelation(
   state: ImportStateV9,
   actorId: string | undefined,
 ): Promise<void> {
+  if (isReportYearV1(request.ano))
+    throw new RelationalImportErrorV9(
+      'conflict',
+      `A lista de alunos de ${request.ano} vem do relatório do Smecel, sem Relação.`,
+    );
   const { existing, classRows } = await previewRelationV9(database, request, actorId);
   await lockAcademicYear(database, request.ano);
   const year = await first<Row>(database, 'SELECT ano FROM gradebook.ano_letivo WHERE ano = $1', [
@@ -786,7 +804,7 @@ async function reconcileInstrumentNotesV9(
   instrument: InstrumentStateV9,
   hasValue: boolean,
 ): Promise<void> {
-  const { database, state, offer, turmaId, bindings, observedInstruments, notes } = scope;
+  const { database, state, request, offer, turmaId, bindings, observedInstruments, notes } = scope;
   const slot = term.instrumentos[column]![0];
   const activeInstrument = isRelationalInstrumentActiveV9({
     slot,
@@ -799,12 +817,8 @@ async function reconcileInstrumentNotesV9(
   for (const [numero, values] of term.alunos) {
     const alunoId = bindings.get(`${turmaId}:${numero}`);
     if (alunoId === undefined) {
-      throw new RelationalImportErrorV9(
-        'blocked',
-        `Aluno número ${numero} não existe na turma ${offer.turmaCodigo}. Importe a Relação primeiro.`,
-        undefined,
-        'relation',
-      );
+      const missing = `Aluno número ${numero} não existe na turma ${offer.turmaCodigo}.`;
+      throw missingFromListV9(request.ano, `${missing} Importe a Relação primeiro.`, missing);
     }
     const noteKey = `${instrument.id}:${alunoId}`;
     const mutation = resolveRelationalNoteMutationV9({
@@ -1016,11 +1030,10 @@ function preparedOffersV9(
   for (const [sourceIndex, offer] of request.ofertas.entries()) {
     const turmaId = classes.get(classKey(offer.turmaCodigo));
     if (turmaId === undefined) {
-      throw new RelationalImportErrorV9(
-        'blocked',
+      throw missingFromListV9(
+        request.ano,
         `Turma ${offer.turmaCodigo} não existe na Relação ${request.ano}.`,
-        undefined,
-        'relation',
+        `Turma ${offer.turmaCodigo} não está na lista de alunos de ${request.ano}.`,
       );
     }
     const key = `${turmaId}:${dbNameKey(offer.disciplina)}`;
@@ -1044,11 +1057,10 @@ async function persistNotes(
     request.ano,
   ]);
   if (!year) {
-    throw new RelationalImportErrorV9(
-      'blocked',
+    throw missingFromListV9(
+      request.ano,
       `Relação ${request.ano} ainda não foi importada.`,
-      undefined,
-      'relation',
+      `A lista de alunos de ${request.ano} ainda não foi importada: envie o relatório de alunos do Smecel.`,
     );
   }
   const classRows = await all<Row>(

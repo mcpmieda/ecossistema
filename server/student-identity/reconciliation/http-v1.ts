@@ -8,6 +8,7 @@ import {
   type ReconciliationRequestV1,
   type ReconciliationResponseV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
 import {
   adminReadResponseV2,
   type AdminReadResponseV2,
@@ -23,6 +24,7 @@ import {
   HttpError,
   readBoundedJson,
 } from '../../http/security';
+import { rereadWorkbooksV1 } from '../../gradebook/http/onedrive-sync-routes-v1';
 import { verifiedPagesContextV1 } from '../../student-portal/admin-client/pages-context-v1';
 import type { AccessArea } from '../../../shared/platform-contract';
 
@@ -191,6 +193,7 @@ async function removeStudentWithPortalV1(
 export async function handleStudentReconciliationRequestV1(
   request: Request,
   env: RuntimeEnv,
+  waitUntil: (work: Promise<unknown>) => void = () => undefined,
 ): Promise<Response | null> {
   if (new URL(request.url).pathname !== RECONCILIATION_ROUTE_V1) return null;
   enforceOfficialOrigin(request, env);
@@ -224,6 +227,15 @@ export async function handleStudentReconciliationRequestV1(
     if (input.operation === 'remove-student')
       return responseV1(await removeStudentWithPortalV1(env, context, input, service));
     const result = await service.execute(input);
+    // From 2027 on the Conciliação is what puts the students in the classes.
+    if (result.state === 'committed' && isReportYearV1(input.academicYear))
+      waitUntil(
+        rereadWorkbooksV1(
+          env,
+          { id: context.actorId, name: context.actorName ?? context.actorId },
+          input.academicYear,
+        ),
+      );
     if (input.operation !== 'stage' || result.state !== 'ready') return responseV1(result);
     return await stageCredentialsV1(env, context, input);
   } catch (error) {

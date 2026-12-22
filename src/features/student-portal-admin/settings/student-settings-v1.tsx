@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { Button, Card, Chip, Label, ListBox, Modal, Select, Spinner } from '@heroui/react';
@@ -12,6 +13,7 @@ import { GRADE_LABELS_V1 } from './grades-agenda-v1';
 import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
 import { SchoolCalendarEditorV1 } from './school-calendar-editor-v1';
 import { SchoolBellsEditorV1 } from './school-bells-editor-v1';
+import { FIRST_CALENDAR_YEAR_V1 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -507,10 +509,14 @@ function SettingsMutationFeedbackV1({
 }
 
 /** The school's own calendar and bell editors on the policies page, open for editing or not. */
-function schoolEditorsV1(client: PortalAdminClientV1, canWrite: boolean, onSaved: () => void) {
+function schoolEditorsV1(
+  client: PortalAdminClientV1,
+  canWrite: boolean,
+  calendar: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'client' | 'canWrite'>,
+) {
   return {
     calendar: (editing: boolean) => (
-      <SchoolCalendarEditorV1 client={client} canWrite={canWrite && editing} onSaved={onSaved} />
+      <SchoolCalendarEditorV1 client={client} canWrite={canWrite && editing} {...calendar} />
     ),
     bells: (editing: boolean) => (
       <SchoolBellsEditorV1 client={client} canWrite={canWrite && editing} />
@@ -610,6 +616,7 @@ function SettingsReadyV1({
   onReviewClose: () => void;
   onReviewConfirm: () => void;
 }>) {
+  const [calendarYear, setCalendarYear] = useState(FIRST_CALENDAR_YEAR_V1);
   const fieldDisabled = busy || mutation.state === 'error' || review !== null;
   const controlledByShift = (field: SettingsFieldV1) =>
     fixedScope.kind === 'class' && data.sources[field].kind === 'shift';
@@ -695,7 +702,13 @@ function SettingsReadyV1({
       />
     ) : null;
   const schoolEditors =
-    fixedScope.kind === 'school' ? schoolEditorsV1(client, canWrite, onRefresh) : undefined;
+    fixedScope.kind === 'school'
+      ? schoolEditorsV1(client, canWrite, {
+          year: calendarYear,
+          onYearChange: setCalendarYear,
+          onSaved: onRefresh,
+        })
+      : undefined;
   return (
     <>
       <SettingsMutationFeedbackV1

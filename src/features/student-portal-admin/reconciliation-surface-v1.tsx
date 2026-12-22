@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
+import { useGradebookYear } from '../../platform/gradebook-year-context';
 import { allowDraftNavigationV1 } from '../../shared/forms/draft-navigation-v1';
 import { ClassTabsV1 } from '../../shared/ui/class-tabs-v1';
 import type { PortalClientErrorV1, PortalFetchV1 } from '../student-portal/shared/transport-v1';
@@ -12,20 +12,25 @@ import {
   panelCanWriteV1,
   usePanelClientsV1,
 } from './shared/portal-admin-gate-v1';
+import { reconciliationYearV1 } from './shared/reconciliation-client-v1';
 import './shared/admin-page-v1.css';
 
-const SCHOOL: ScopeV1 = { kind: 'school', academicYear: 2026 };
-
-/** The Conciliação, a tab of the Importação: the Portal's session, the classes and the pending rows. */
+/**
+ * The Conciliação, a tab of the Importação: the Portal's session, the classes and the pending rows
+ * of the Banco's year.
+ */
 export function ReconciliationSurfaceV1({
   fetcher,
   onLogin,
 }: Readonly<{ fetcher?: PortalFetchV1; onLogin?: () => void }>) {
+  const scope = useGradebookYear();
+  if (scope?.loading && scope.year === null) return null;
   return (
     <PortalAdminGateV1 title="Conciliação" fetcher={fetcher} onLogin={onLogin}>
       {(identity, onLost) => (
         <ReconciliationWorkspaceV1
           key={identity.identityKey + ':' + identity.capabilities.join(',')}
+          year={reconciliationYearV1(scope?.year ?? null)}
           identity={identity}
           onLost={onLost}
           fetcher={fetcher}
@@ -36,19 +41,20 @@ export function ReconciliationSurfaceV1({
 }
 
 function ReconciliationWorkspaceV1({
+  year,
   identity,
   onLost,
   fetcher,
 }: Readonly<{
+  year: number;
   identity: PortalAdminIdentityV1;
   onLost: (error: PortalClientErrorV1) => void;
   fetcher?: PortalFetchV1;
 }>) {
-  const clients = usePanelClientsV1(onLost, fetcher);
+  const clients = usePanelClientsV1(onLost, fetcher, year);
   const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   const [classId, setClassId] = useState<number | null>(null);
   const canWrite = panelCanWriteV1(identity);
-  const scope: ScopeV1 = classId === null ? SCHOOL : { kind: 'class', academicYear: 2026, classId };
   return (
     <section className="pa-admin-page">
       <ClassTabsV1
@@ -73,7 +79,8 @@ function ReconciliationWorkspaceV1({
         )}
         <StudentReconciliationV1
           client={clients.reconciliation}
-          scope={scope}
+          year={year}
+          classId={classId}
           canWrite={canWrite}
           accountClose={{ client: clients.client, reader: clients.reader }}
         />

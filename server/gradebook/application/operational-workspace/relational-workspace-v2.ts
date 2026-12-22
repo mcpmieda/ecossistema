@@ -13,6 +13,7 @@ import {
   type GradebookPostgresReadPortV1,
   transactionalDatabaseV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { SCHOOL_YEAR_SQL_V1 } from '../school-year-v1';
 
 type Row = Record<string, unknown>;
 function integer(value: unknown): number {
@@ -57,12 +58,19 @@ async function execute(
   if (request.operation === 'bootstrap') {
     const rows = await all(
       db,
-      `SELECT ano,minimo_aprovacao,max_componentes_conselho
+      `SELECT ano,minimo_aprovacao,max_componentes_conselho,${SCHOOL_YEAR_SQL_V1} AS current_year
       FROM gradebook.ano_letivo ORDER BY ano DESC LIMIT $1`,
       [WORKSPACE_MAX_YEARS_V2 + 1],
     );
     if (rows.length > WORKSPACE_MAX_YEARS_V2) throw new Error('workspace-year-catalog-limit');
-    return { contractVersion: 2, state: 'ready', operation: 'bootstrap', years: rows.map(context) };
+    const currentYear = rows[0]?.current_year ?? null;
+    return {
+      contractVersion: 2,
+      state: 'ready',
+      operation: 'bootstrap',
+      years: rows.map(context),
+      currentYear: currentYear === null ? null : integer(currentYear),
+    };
   }
   const year = await first(
     db,

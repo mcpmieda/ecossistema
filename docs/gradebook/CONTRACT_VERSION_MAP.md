@@ -33,7 +33,7 @@ Este documento classifica **vigência de código**, não idade de arquivo. O mai
 
 Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a variante `manual-official-zero-marker` saiu de `GradebookImportResultCellObservationV4` (`import-persistence-transport-v9.ts`). O leitor nunca a produzia (0 é `manual-legacy-zero` e 0,1 é `manual-positive-number`) e o tipo não trafega no pacote V9; com ela saíram o ramo do construtor canônico e a entrada na regra 12 da Auditoria. O vocabulário histórico de `source-contract-v1.ts`, que também a listava, saiu na mesma auditoria com a classificação de células sem consumidor (seção 2).
 
-Marcador de espera pela Relação (auditoria 2026-11-25, MAN-049, 13/12/2026): a variante `blocked` da resposta de `import-persistence-transport-v9.ts` ganhou o campo opcional `waitsFor?: 'relation'`. O servidor o envia nas três recusas que a importação da Relação resolve (ano, turma ou aluno ausentes da Relação) e a tela de importação passa a decidir a fila "aguardando a Relação" por ele, não mais pela palavra no texto da recusa. Só acrescenta: toda resposta válida antes continua válida; o validador recusa o campo fora de `blocked` ou com outro valor.
+Marcador de espera pela Relação (auditoria 2026-11-25, MAN-049, 13/12/2026): a variante `blocked` da resposta de `import-persistence-transport-v9.ts` ganhou o campo opcional `waitsFor?: 'relation'`. O servidor o envia nas três recusas que a importação da Relação resolve (ano, turma ou aluno ausentes da Relação) e a tela de importação passa a decidir a fila "aguardando a Relação" por ele, não mais pela palavra no texto da recusa. Só acrescenta: toda resposta válida antes continua válida; o validador recusa o campo fora de `blocked` ou com outro valor. De 2027 em diante não há Relação para esperar (BN-DEC-131): as mesmas recusas citam a lista de alunos do Smecel, sem o campo.
 
 ## 2. Source contracts
 
@@ -66,7 +66,7 @@ Até 16/11/2026 eram três camadas (V11 → V10 → V9), unidas sem mudança de 
 | Contrato | Estado | Consumidores |
 | --- | --- | --- |
 | `operational-workspace-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
-| `operational-workspace-transport-v2.ts` | **CURRENT** | year context/provider, Centro BN V2, contas Portal admin e rota V2 |
+| `operational-workspace-transport-v2.ts` | **CURRENT** (`currentYear` no `bootstrap` desde a BN-DEC-131) | year context/provider, Centro BN V2, contas Portal admin e rota V2 |
 
 A #1079 autoriza explicitamente a retirada operacional V1 em todos os ambientes.
 

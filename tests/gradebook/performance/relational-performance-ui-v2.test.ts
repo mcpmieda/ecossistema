@@ -187,6 +187,7 @@ beforeEach(() => {
         state: 'ready',
         operation: 'bootstrap',
         years: [context],
+        currentYear: context.year,
       });
     if (body.operation === 'classes')
       return reply({ ...catalog, context: { ...context, year: body.year } });

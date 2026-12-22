@@ -2,7 +2,7 @@
 
 ## Resultado funcional
 
-A área Configurações usa o mesmo shell e o mesmo ano global do Banco de Notas. `Resetar o sistema` limpa um único ano materializado e deixa o produto pronto para que a Relação desse ano seja importada novamente. O reset não cria ano, não compara anos, não reinicia IDs e não modifica a planilha original.
+A área Configurações usa o mesmo shell e o mesmo ano global do Banco de Notas. `Resetar o sistema` limpa um único ano materializado e deixa o produto pronto para que a Relação desse ano (de 2027 em diante, o relatório de alunos do Smecel) seja importada novamente. O reset não cria ano, não compara anos, não reinicia IDs e não modifica a planilha original.
 
 `vinculo.situacao = NULL` continua sendo o estado relacional regular. Na matriz de Desempenho ele aparece como `Em curso`; nenhum valor novo é escrito no banco.
 
@@ -26,7 +26,7 @@ Diagnósticos com `ano IS NULL` ficam preservados, pois não existe evidência s
 - todos os históricos alcançáveis por ano/aluno/turma/oferta/instrumento/importação;
 - eventos de revisão técnica, provas de reset e coordenação `academic_revision` atribuíveis ao ano apagado.
 
-O próprio `ano_letivo` é removido no fim. Por isso o bootstrap deixa de oferecê-lo imediatamente e a Relação é o único caminho para materializá-lo outra vez.
+O próprio `ano_letivo` é removido no fim. Por isso o bootstrap deixa de oferecê-lo imediatamente e a Relação (de 2027 em diante, o relatório de alunos do Smecel) é o único caminho para materializá-lo outra vez.
 
 ## HTTP, permissões e limites
 

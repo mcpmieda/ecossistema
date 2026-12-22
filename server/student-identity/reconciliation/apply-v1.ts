@@ -12,10 +12,15 @@ import {
   digestV1,
   ReconciliationConflictV1,
   studentIdsV1,
+  type DbRowV1,
   type TxV1,
 } from './storage-v1';
 import { applyDecisionV1 } from './decisions-v1';
+import { enrolStudentsV1, openClassesV1, placeStudentsV1 } from './roster-v1';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
+
+type ApplyRequestV1 = Extract<ReconciliationRequestV1, { operation: 'apply' }>;
 
 /**
  * A row kept "Somente no Smecel" whose name is now in the Relação but in another class (a change of
@@ -79,8 +84,10 @@ async function activateReportRowsV1(
     ON CONFLICT(id) DO UPDATE SET current_observation_id=EXCLUDED.current_observation_id,
       last_batch_id=EXCLUDED.last_batch_id,review_required=EXCLUDED.review_required,
       pending_reason=EXCLUDED.pending_reason,version=student_source_record_v1.version+1,
-      -- "Somente no Smecel" (gradebook-simplified 0018) lasts until the Relação has the student.
-      smecel_only=student_source_record_v1.smecel_only AND EXCLUDED.review_required`,
+      -- "Somente no Smecel" (gradebook-simplified 0018) lasts until the Relação has the student; on a
+      -- student already linked, "Não estuda aqui", until the operator takes it back.
+      smecel_only=student_source_record_v1.smecel_only AND (EXCLUDED.review_required OR EXISTS(
+        SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.source_id=EXCLUDED.id))`,
     [batchId],
   );
   await tx.executeNative(
@@ -119,23 +126,24 @@ async function activateReportRowsV1(
   if (wrong.length) throw new ReconciliationConflictV1();
 }
 
-export async function applyReportV1(
+/** The prepared batch this request may apply now; null when it already applied it. */
+async function batchToApplyV1(
   tx: TxV1,
   actorId: string,
-  request: Extract<ReconciliationRequestV1, { operation: 'apply' }>,
+  request: ApplyRequestV1,
+  digest: string,
   context: ReconciliationContextV1,
-): Promise<ReconciliationResponseV1> {
+): Promise<DbRowV1 | null> {
   const [batch] = await tx.query(
     `SELECT *,expires_at>clock_timestamp() AS usable FROM gradebook.student_report_batch_v1
     WHERE id=$1::uuid AND academic_year=$2 AND actor_id=$3::uuid FOR UPDATE`,
     [request.batchId, request.academicYear, actorId],
   );
   if (!batch || batch.generation !== request.generation) throw new ReconciliationConflictV1();
-  const digest = await digestV1(request);
   if (batch.apply_key === request.idempotencyKey) {
     if (batch.apply_digest !== digest || !['applied', 'superseded'].includes(String(batch.state)))
       throw new ReconciliationConflictV1();
-    return { contractVersion: 1, state: 'committed', context, operationId: request.batchId };
+    return null;
   }
   assertContextV1(context, request);
   if (!boolV1(batch.usable)) throw new ReconciliationConflictV1('expired');
@@ -147,16 +155,34 @@ export async function applyReportV1(
     throw new ReconciliationConflictV1();
   if (batch.state === 'review_required' && !request.confirmDifferences)
     throw new ReconciliationConflictV1();
+  return batch;
+}
+
+export async function applyReportV1(
+  tx: TxV1,
+  actorId: string,
+  request: ApplyRequestV1,
+  context: ReconciliationContextV1,
+): Promise<ReconciliationResponseV1> {
+  const digest = await digestV1(request);
+  const batch = await batchToApplyV1(tx, actorId, request, digest, context);
+  if (!batch)
+    return { contractVersion: 1, state: 'committed', context, operationId: request.batchId };
   await tx.executeNative(
     `UPDATE gradebook.student_report_batch_v1 SET state='preparing' WHERE id=$1::uuid`,
     [request.batchId],
   );
+  const reportIsRoster = isReportYearV1(request.academicYear);
+  if (reportIsRoster) {
+    if (batch.purpose === 'report') await openClassesV1(tx, request.batchId, request.academicYear);
+    await enrolStudentsV1(tx, request.batchId);
+  }
   // A decision is about one student; a report may change any student of the year.
   const decided =
     batch.purpose === 'decision' ? await applyDecisionV1(tx, actorId, batch, context) : null;
   if (decided === null) {
     await activateReportRowsV1(tx, actorId, request.batchId, context);
-    await reviveSmecelOnlyV1(tx, request.academicYear);
+    if (!reportIsRoster) await reviveSmecelOnlyV1(tx, request.academicYear);
   }
   await tx.executeNative(
     `UPDATE gradebook.student_report_profile_v1 p SET review_required=true,version=p.version+1
@@ -172,11 +198,13 @@ export async function applyReportV1(
     WHERE student_report_profile_v1.observation_id IS DISTINCT FROM EXCLUDED.observation_id OR student_report_profile_v1.review_required`,
     [request.batchId],
   );
-  // Sole credential activation. This function runs on this exact physical transaction.
-  await tx.query(`SELECT student_portal.apply_reconciliation_credentials_v1($1::uuid,$2::uuid)`, [
-    request.batchId,
-    actorId,
-  ]);
+  // Sole credential activation. This function runs on this exact physical transaction. The Portal
+  // has no accounts yet in the years whose roster is the report.
+  if (!reportIsRoster)
+    await tx.query(`SELECT student_portal.apply_reconciliation_credentials_v1($1::uuid,$2::uuid)`, [
+      request.batchId,
+      actorId,
+    ]);
   if (batch.purpose === 'report')
     await tx.executeNative(
       `UPDATE gradebook.student_report_batch_v1 SET state='superseded' WHERE academic_year=$1 AND state='applied' AND purpose='report'`,
@@ -191,6 +219,7 @@ export async function applyReportV1(
       `UPDATE gradebook.student_reconciliation_scope_v1 SET current_batch_id=$2::uuid WHERE academic_year=$1`,
       [request.academicYear, request.batchId],
     );
+  if (reportIsRoster) await placeStudentsV1(tx, request.academicYear);
   await tx.executeNative(
     `DELETE FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid`,
     [request.batchId],

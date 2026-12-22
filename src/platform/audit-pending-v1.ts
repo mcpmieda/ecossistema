@@ -11,8 +11,6 @@ type AuditPendingStateV1 = { readonly year: number | null; readonly count: numbe
 
 const READ_EVERY_MS_V1 = 5 * 60_000;
 const READ_AFTER_VISIT_MS_V1 = 30_000;
-/** The year the Conciliação and the Portal work on. */
-const CURRENT_SCHOOL_YEAR_V1 = 2026;
 let state: AuditPendingStateV1 = { year: null, count: null };
 const listeners = new Set<() => void>();
 
@@ -22,14 +20,15 @@ function setState(next: AuditPendingStateV1): void {
   for (const listener of listeners) listener();
 }
 
-/** The Banco's year was chosen: the count of another year is no longer shown. */
-export function publishAuditYearV1(year: number | null): void {
+/** The Banco's year, which every count of the side column follows: the count of another year is no
+ * longer shown. */
+export function publishBancoYearV1(year: number | null): void {
   if (year !== state.year) setState({ year, count: null });
 }
 
 /** The Auditoria (or an import that recorded problems) knows the exact count for the year. */
 export function publishAuditPendingV1(year: number, count: number): void {
-  if (year === state.year || state.year === null) setState({ year, count });
+  if (year === state.year) setState({ year, count });
 }
 
 export function auditPendingLabelV1(count: number | null): string | null {
@@ -50,22 +49,22 @@ export function useAuditPendingCountV1(): number | null {
   );
 }
 
-/** Before the Banco has chosen its year (another area opened first), the current school year. */
-const readYear = () => state.year ?? CURRENT_SCHOOL_YEAR_V1;
+const readYear = () => state.year;
+/** Null until it is known. */
+export const useBancoYearV1 = () => useSyncExternalStore(subscribe, readYear, readYear);
 
-/**
- * The one reader, kept by the side column. Only the year read is followed: the first count of the
- * current year does not read it again (DES-042).
- */
+/** The one reader, kept by the side column. Only the year is followed: its first count does not read
+ * it again (DES-042). */
 export function useAuditPendingReaderV1(enabled: boolean, visit: string): void {
-  const year = useSyncExternalStore(subscribe, readYear, readYear);
+  const year = useBancoYearV1();
   const active = useRef<AbortController | null>(null);
   const last = useRef<{ at: number; year: number } | null>(null);
   /** `gap`: no new read of the same year within it; the clock asks none. */
   const read = useCallback(
     async (gap = 0) => {
       const year = readYear();
-      if (!enabled || document.visibilityState === 'hidden' || active.current) return;
+      if (!enabled || year === null || document.visibilityState === 'hidden' || active.current)
+        return;
       if (last.current?.year === year && Date.now() - last.current.at < gap) return;
       const controller = new AbortController();
       active.current = controller;

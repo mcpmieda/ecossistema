@@ -2,8 +2,9 @@
 
 ## Conciliação — #1269 / #1276
 
-- Domínio/normalização: três regras, vetos, continuidade/hash alterado, N→1, perfis inteiros, homônimos, rejeição, normalização, datas civis/1900/1904/INEP; somente fixtures sintéticas.
+- Domínio/normalização: o conjunto dos dados reconhece a pessoa e nunca um dado sozinho, nome e turma da Relação, vetos, continuidade/hash alterado, N→1, perfis inteiros, homônimos, rejeição, normalização, datas civis/1900/1904/INEP; somente fixtures sintéticas.
 - Serviço PostgreSQL: validação C3 antes de persistência, lote atômico e rollback, receipts, CAS obsoleto, pendências sem UID, pessoas sem conta, separação/liberação, histórico de origem, cursor, allowlist e revisão de turma (`reconciliation-core.postgres.ts`).
+- De 2027 em diante (BN-DEC-131): abrir o ano pelo relatório, mesma pessoa com o mesmo UID, aluno novo, conferência, "Não estuda aqui", chamada antes e depois do primeiro dia de aula, guard de reutilização do UID e calendário do ano (`reconciliation-roster.postgres.ts`, `roll-call-v1.test.ts`, `reconciliation-report-year-ui-v1.test.tsx`).
 - Ponte PostgreSQL: KDF retomável de quatro, falha no último PIN sem publicação parcial, mesmo ano sem regeneração, CAS/expiração/ACL, transição e reversão do legado (`reconciliation-credentials.postgres.ts`).
 - Reset: prévia/contagens, pendência antes da Relação, geração/replay, invalidação por escrita/limpeza, guarda de contas e limpeza de staging. Relação testa explicitamente outra pessoa na mesma posição, correção de grafia e proibição de mover notas entre UIDs.
 - UI/parser: cabeçalhos e células sintéticos, modalidades, erros por linha, prepare→stage→apply, paginação, decisões, ficha somente leitura e emissão QR independente. APIs manuais permanecem rejeitadas.
@@ -301,7 +302,7 @@ A comparação entre trimestres (casos `F12-649-004` a `-009`, `F2-646-009`) foi
 ## F13-676 — Anos materializados e R/R
 
 - `F13-676-001`: Relação 2025 materializa o ano; notas 2025 sem Relação são bloqueadas e reimportação idêntica não duplica contexto.
-- `F13-676-002`: bootstrap retorna todos os anos materializados, mais recente primeiro; troca global invalida as leituras e não persiste preferência no browser.
+- `F13-676-002`: bootstrap retorna todos os anos materializados, mais recente primeiro, e o ano em curso, em que a tela abre; troca global invalida as leituras.
 - `F13-676-003`: aluno nominalmente igual em 2025/2026 possui IDs, vínculos, notas e resultados distintos; consultas cruzadas falham fechadas.
 - `F13-676-004`: `R/R` é reconhecido somente em REC, persiste em máscara própria disjunta de `N/C` e produz histórico com estado 3.
 - `F13-676-005`: qualquer `R/R` em qualquer componente produz `REPROVADO` e `not-eligible`; não é deliberado, não entra nas contagens da turma nem aceita decisão/voto de Conselho. Desde 23/11/2026 (BN-DEC-049) aparece nos cartões do Conselho só para conhecimento.

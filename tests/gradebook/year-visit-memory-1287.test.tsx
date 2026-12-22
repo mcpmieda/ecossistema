@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { publishBancoYearV1, useBancoYearV1 } from '../../src/platform/audit-pending-v1';
 import {
   forgetGradebookYearV1,
   GradebookYearProvider,
+  useOpeningYearReaderV1,
 } from '../../src/platform/gradebook-year-provider';
 import {
   useGradebookYear,
@@ -15,11 +17,12 @@ const year = (value: number) => ({
   minimumApprovalMilli: 60000,
   maxCouncilComponents: 2,
 });
-const catalogue = (values = [2026, 2025]) => ({
+const catalogue = (values = [2026, 2025], currentYear = values[0] ?? null) => ({
   contractVersion: 2,
   state: 'ready',
   operation: 'bootstrap',
   years: values.map(year),
+  currentYear,
 });
 let scope: GradebookYearContextValue;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -67,12 +70,47 @@ it('keeps a manual choice in the tab across a reload, and not in the account', a
   expect(fetcher.mock.calls.some(([path]) => String(path).includes('view-preferences'))).toBe(
     false,
   );
-  // A new tab (nothing kept) starts on the newest year.
+  // A new tab (nothing kept) starts on the year in course.
   cleanup();
   forgetGradebookYearV1();
   window.sessionStorage.clear();
   mount();
   await expectYear(2026);
+});
+
+it('starts on the year in course while the next one, already open, waits for its classes', async () => {
+  fetcher.mockImplementation(async () => Response.json(catalogue([2027, 2026, 2025], 2026)));
+  mount();
+  await expectYear(2026);
+  act(() => scope.selectYear(2027));
+  await expectYear(2027);
+});
+
+it('with another area opened first, asks once which year the Banco would open in', async () => {
+  const sideColumn = async () => {
+    publishBancoYearV1(null);
+    fetcher.mockClear();
+    const { result } = renderHook(() => {
+      useOpeningYearReaderV1(true);
+      return useBancoYearV1();
+    });
+    expect(result.current).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    return result.current;
+  };
+  fetcher.mockImplementation(async () => Response.json(catalogue([2027, 2026, 2025], 2026)));
+  mount();
+  await expectYear(2026);
+  vi.useFakeTimers();
+  try {
+    expect(await sideColumn()).toBe(2026);
+    // The year chosen in this tab.
+    act(() => scope.selectYear(2025));
+    expect(await sideColumn()).toBe(2025);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('remembers the effective year selected by the real import follow-up method on remount', async () => {

@@ -4,6 +4,8 @@
 
 [Conciliação V1](../student-identity/RECONCILIATION_V1.md) especifica o DTO discriminado, validação integral C3, continuidade de origem distinta de identidade, decisões duráveis, CAS/idempotência, ativação do lote e PIN numa transação, transição de nascimento/QR, retenção e reset. Contrato compartilhado registrado na #1276. UIDs, notas, contas, fotos e autorização conservam seus contratos.
 
+De 2027 em diante (BN-DEC-131) o mesmo contrato abre o ano: `academicYear` de 2026 a 9999 em todas as operações; `new-student`, para a linha que é de um aluno novo; o erro `status`, da situação de matrícula desconhecida; situação `smecel-only` da pessoa; e, só nesses anos, `counts.newStudents`, `smecelOnly` nas origens do detalhe e nascimento, Filiação 1 e INEP nos candidatos. Em 2026 as respostas têm exatamente os campos de antes, porque uma aba aberta antes da publicação recusa campo novo.
+
 A aba Relatórios e o módulo institucional V1/V2 saíram pela BN-DEC-043; `POST /api/gradebook/reports` não tem rota e responde 404. A aba Boletins saiu em 20/11/2026.
 
 A classificação canônica de versões `CURRENT / COMPATIBILITY / REMOVIDO` está em [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md). **Não inferir vigência pelo maior sufixo `vN`.**
@@ -120,7 +122,7 @@ Diagnósticos V1 admitem observação vazia. A #636 envia esse vazio e substitui
 
 ## Workspace operacional V2 — contratos #639/#676
 
-O endpoint operacional distingue `contractVersion: 2` e só oferece consultas: `bootstrap` retorna os anos que a Relação materializou, mais recente primeiro; `search` lista turmas do ano global para o Painel do Aluno. Identidade inteira e ano explícito; nenhuma versão, data ou resultado acadêmico é fabricado. Contrato com validação de entrada/saída, limites de página, busca literal e snapshot somente leitura/repeatable-read por requisição. O browser cancela/descarta respostas obsoletas, confere o contexto retornado e limpa informações quando perde autorização. A seleção global de ano fica em memória; trocar contexto não cria ano e nenhum consumidor compara anos. O transporte V1 recebe HTTP 410 (#1079).
+O endpoint operacional distingue `contractVersion: 2` e só oferece consultas: `bootstrap` retorna os anos materializados, mais recente primeiro, e `currentYear`, o ano em curso, em que a tela abre (BN-DEC-131; `null` enquanto nenhum começou); `search` lista turmas do ano global para o Painel do Aluno. Identidade inteira e ano explícito; nenhuma versão, data ou resultado acadêmico é fabricado. Contrato com validação de entrada/saída, limites de página, busca literal e snapshot somente leitura/repeatable-read por requisição. O browser cancela/descarta respostas obsoletas, confere o contexto retornado e limpa informações quando perde autorização. A escolha do ano fica na própria aba (BN-DEC-063); trocar contexto não cria ano e nenhum consumidor compara anos. O transporte V1 recebe HTTP 410 (#1079).
 
 ## Retiradas da auditoria de 25/11/2026 — decisão D19
 
@@ -170,7 +172,7 @@ A baseline `migrations/gradebook-simplified/` foi reconstruída do catálogo e r
 
 ## Anos materializados e R/R — contrato #676
 
-`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto. Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria (`rec_rr_mask`, devolvida pela `0033`) e projeções como `RR`, mas desde a BN-DEC-081 (14/12/2026) é só o texto da recuperação: conta como recuperação ainda não feita e não reprova ninguém. A reprovação pelo regimento (`failed-repeat`) é calculada pelo núcleo (BN-DEC-068), só para o aluno cujo ano as notas decidem (BN-DEC-080).
+`academic-year-v2` admite anos de 2000 a 9999, mas somente uma Relação importada pode materializar o contexto (de 2027 em diante, somente o relatório de alunos do Smecel: BN-DEC-131). Todos os transportes ativos carregam ano explícito e nunca comparam anos. `R/R` atravessa importação V9 como `['r']`, persistência como máscara própria (`rec_rr_mask`, devolvida pela `0033`) e projeções como `RR`, mas desde a BN-DEC-081 (14/12/2026) é só o texto da recuperação: conta como recuperação ainda não feita e não reprova ninguém. A reprovação pelo regimento (`failed-repeat`) é calculada pelo núcleo (BN-DEC-068), só para o aluno cujo ano as notas decidem (BN-DEC-080).
 
 ## Configurações e reset anual — contrato #688
 

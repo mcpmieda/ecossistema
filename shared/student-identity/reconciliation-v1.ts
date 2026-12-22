@@ -45,7 +45,10 @@ export const reportClassLinkV1 = z
   .strict();
 export type ReportClassLinkV1 = z.infer<typeof reportClassLinkV1>;
 const revision = z.number().int().nonnegative().safe();
-const base = { contractVersion: z.literal(1), academicYear: z.literal(2026) };
+/** The Conciliação began in 2026; the years before it have no Smecel report. */
+export const FIRST_RECONCILIATION_YEAR_V1 = 2026;
+const academicYear = z.number().int().min(FIRST_RECONCILIATION_YEAR_V1).max(9999);
+const base = { contractVersion: z.literal(1), academicYear };
 const mutation = {
   ...base,
   generation: z.uuid(),
@@ -121,6 +124,8 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       revertsDecisionId: z.uuid().nullable().default(null),
     })
     .strict(),
+  /** From 2027 on: a report row under review is somebody who never studied here. */
+  z.object({ ...mutation, operation: z.literal('new-student'), sourceId: z.uuid() }).strict(),
   z
     .object({
       ...mutation,
@@ -144,7 +149,8 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       nameSource: z.enum(['relation', 'report']),
     })
     .strict(),
-  /** A report row with no student in the Relação kept only in the Smecel: no notice until it is. */
+  /** A report row with no student in the Relação kept only in the Smecel: no notice until it is.
+   * From 2027 on, whoever is in the report and does not study here, who leaves the class. */
   z
     .object({
       ...mutation,
@@ -177,7 +183,7 @@ const reconciliationPersonV1 = z
     kind: z.literal('person'),
     studentUid: studentUidV1,
     academicStudentId: z.number().int().positive(),
-    academicYear: z.literal(2026),
+    academicYear,
     name: z.string(),
     relationName: z.string(),
     classId: z.number().int().positive().nullable(),
@@ -189,6 +195,8 @@ const reconciliationPersonV1 = z
       'reconciled',
       'review-required',
       'missing-current-report',
+      /** "Não estuda aqui" (from 2027 on). */
+      'smecel-only',
     ]),
     portal: z.enum(['with-portal', 'without-portal']),
     accountId: studentUidV1.nullable(),
@@ -255,7 +263,7 @@ const reconciliationValidationErrorV1 = z
     sourceRow: z.number().int(),
     name: z.string(),
     classLabel: z.string(),
-    field: z.enum(['birthDate', 'inep', 'enrolledAt', 'transferredAt', 'class']),
+    field: z.enum(['birthDate', 'inep', 'enrolledAt', 'transferredAt', 'class', 'status']),
     reason: z.string(),
   })
   .strict();
@@ -332,7 +340,15 @@ export const reconciliationResponseV1 = z.union([
       batchState: z.enum(['awaiting_relation', 'review_required', 'preparing']),
       expiresAt: z.string(),
       differences: z.array(z.string()),
-      counts: z.object({ rows: revision, linked: revision, pending: revision }).strict(),
+      /** `newStudents` only from 2027 on, when the report itself brings new students. */
+      counts: z
+        .object({
+          rows: revision,
+          linked: revision,
+          newStudents: revision.optional(),
+          pending: revision,
+        })
+        .strict(),
       credentialsReady: z.boolean(),
     })
     .strict(),
@@ -366,11 +382,23 @@ export const reconciliationResponseV1 = z.union([
             observationId: z.uuid(),
             decisionId: z.uuid().nullable(),
             reviewRequired: z.boolean(),
+            /** "Não estuda aqui" (from 2027 on). */
+            smecelOnly: z.boolean().optional(),
           })
           .strict(),
       ),
       candidates: z.array(
-        z.object({ studentUid: studentUidV1, name: z.string(), classLabel: z.string() }).strict(),
+        z
+          .object({
+            studentUid: studentUidV1,
+            name: z.string(),
+            classLabel: z.string(),
+            /** From 2027 on, what the row is compared with: the last report of the candidate. */
+            birthDate: z.string().optional(),
+            filiation1: z.string().nullable().optional(),
+            inep: z.string().nullable().optional(),
+          })
+          .strict(),
       ),
       history: z.array(
         z

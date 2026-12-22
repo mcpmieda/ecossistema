@@ -2,9 +2,9 @@
 
 ## Fonte atual
 
-Ano é explícito; não é inferido pelo relógio. `gradebook.ano_letivo` usa o próprio ano como chave, com `minimo_aprovacao`, `max_componentes_conselho` (0 desliga o limite), `max_recuperacoes_regimento` e `bloquear_conselho_anterior` (BN-DEC-070), editados em Banco de notas → Configurações. Cadastro mestre, turmas, professores, disciplinas, pessoas e vínculos pertencem ao ano e são relacionados por chaves/FKs.
+Ano é explícito em toda leitura e escrita do Banco. O relógio, com o calendário do ADM (`server/gradebook/application/school-year-v1.ts`, BN-DEC-131), diz três coisas: em que ano o Centro abre, de que ano são as turmas da Biblioteca e, de 2027 em diante, o dia em que os números da chamada param de mudar. `gradebook.ano_letivo` usa o próprio ano como chave, com `minimo_aprovacao`, `max_componentes_conselho` (0 desliga o limite), `max_recuperacoes_regimento` e `bloquear_conselho_anterior` (BN-DEC-070), editados em Banco de notas → Configurações. Cadastro mestre, turmas, professores, disciplinas, pessoas e vínculos pertencem ao ano e são relacionados por chaves/FKs.
 
-`aluno_id` não é matrícula interanual universal. Uma pessoa pode ter vários vínculos no mesmo ano; `FOI_PARA` não é vínculo corrente. Não unificar anos por nome nem reutilizar número para outra pessoa no mesmo vínculo.
+`aluno_id` não é matrícula interanual universal: a pessoa é `student_uid`, a mesma em todos os anos. Uma pessoa pode ter vários vínculos no mesmo ano; `FOI_PARA` não é vínculo corrente. Não unificar anos por nome (quem reconhece a pessoa é a Conciliação) nem reutilizar número para outra pessoa no mesmo vínculo.
 
 ## Leitura e resultado
 

@@ -329,8 +329,8 @@ function RegistrationsV1({
   const [classes, setClasses] = useState<readonly PreviousCouncilClassV1[] | null>(null);
   // The count on the tab follows what is on screen: the reading and each mark.
   useEffect(() => {
-    if (classes) publishRegistrationsPendingV1(year, classes);
-  }, [year, classes]);
+    if (classes) publishRegistrationsPendingV1(classes);
+  }, [classes]);
   const [classId, setClassId] = useState<number | null>(null);
   // The class read last: while another is read it stays on screen, as in the Conselho.
   const [roster, setRoster] = useState<RosterV1 | null>(null);

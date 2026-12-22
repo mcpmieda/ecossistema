@@ -18,7 +18,7 @@ O que não estiver aqui não será construído.
 
 ## 2. Pessoas
 
-- **Alunos:** vêm da **Relação do ano**, com nome, turma e situação. A Biblioteca não cadastra alunos.
+- **Alunos:** vêm da **Relação do ano** (de 2027 em diante, do relatório de alunos do Smecel), com nome, turma e situação. A Biblioteca não cadastra alunos.
   - A turma mostrada é sempre a que está na Relação.
   - Cada aluno tem uma identificação que não muda de um ano para o outro, então o histórico acompanha o aluno.
 - **Professores:** vêm do grupo **PROFESSORES** do Microsoft 365.
@@ -149,7 +149,7 @@ O que não estiver aqui não será construído.
 - A entrega é **por turma**: os alunos aparecem na ordem da chamada, e você escaneia os livros de cada um.
   - Uma lista mostra o que já foi entregue e o que falta do kit.
   - Também dá para entregar a um aluno sozinho, a qualquer momento.
-  - A entrega usa as turmas da Relação do ano. Então só funciona depois que a Relação daquele ano estiver importada.
+  - A entrega usa as turmas do ano em curso, que começa no primeiro dia de aula do calendário. Então só funciona depois que os alunos daquele ano estiverem importados. O aluno novo do ano seguinte já é encontrado e pode pegar livro antes das aulas.
 - **Livro que ainda está com outro aluno:** o sistema pergunta, com o nome do aluno anterior em destaque, se deve marcá-lo como devolvido e entregar ao novo.
 - **Avisos grandes e curtos**, que deixam continuar:
   - livro de outra série;

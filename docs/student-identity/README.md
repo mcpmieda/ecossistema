@@ -56,8 +56,10 @@ Migration: `migrations/student-portal/0018_shared_student_identity_v1.sql`.
 Um papel normal de runtime **não pode fornecer um UUID existente para criar
 outra matrícula**, nem atribuí-lo a uma nova conta encerrada. A existência do
 UUID no registro, o conhecimento de seu valor ou um nome coincidente não são
-uma aprovação. Esta entrega não oferece rematrícula/fusão de pessoas; esse
-fluxo futuro exigirá decisão explícita, auditoria, conflitos e contrato próprios.
+uma aprovação. A #1114 não ofereceu rematrícula; ela chegou com a BN-DEC-131, pela
+[Conciliação](RECONCILIATION_V1.md): o runtime só reutiliza o UUID de quem uma linha de
+um relatório preparado daquele ano, ainda no prazo, aponta (gradebook-simplified `0034`).
+Fusão de pessoas continua sem existir.
 
 Dois guards `SECURITY INVOKER` verificam o `current_user` efetivo antes dos
 alocadores privilegiados. Eles aceitam replay da mesma referência existente,

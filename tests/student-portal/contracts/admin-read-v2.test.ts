@@ -117,7 +117,7 @@ describe('opt-in administrative read contract', () => {
       adminReadResponseV2.safeParse({ ...response, privateSource: 'not-allowed' }).success,
     ).toBe(false);
   });
-  it('fixes the complete class catalog to 2026 and explicitly bounds continuation', () => {
+  it('reads the complete class catalog of 2026, or of the year given, and explicitly bounds continuation', () => {
     expect(adminClassCatalogRequestV2()).toEqual({
       contractVersion: 2,
       operation: 'search',
@@ -128,6 +128,7 @@ describe('opt-in administrative read contract', () => {
       query: '',
     });
     expect(adminClassCatalogRequestV2(100).offset).toBe(100);
+    expect(adminClassCatalogRequestV2(0, 100, '', 2027).year).toBe(2027);
     for (const offset of [-1, 1.5, 100001])
       expect(() => adminClassCatalogRequestV2(offset)).toThrow();
     expect(() => adminClassCatalogRequestV2(0, 101)).toThrow();

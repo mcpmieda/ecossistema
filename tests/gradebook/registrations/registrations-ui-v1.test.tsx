@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type {
@@ -12,6 +12,11 @@ import {
   forgetRegistrationsV1,
 } from '../../../src/features/gradebook/registrations/registrations-page-v1';
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
+import { publishBancoYearV1 } from '../../../src/platform/audit-pending-v1';
+import {
+  useRegistrationsPendingCountV1,
+  useRegistrationsPendingReaderV1,
+} from '../../../src/platform/registrations-pending-v1';
 
 vi.mock('../../../src/features/gradebook/registrations/registrations-client-v1', () => ({
   requestRegistrationsV1: vi.fn(),
@@ -20,8 +25,9 @@ vi.mock('../../../src/features/student-photos/linked-student-photo-avatar-v1', (
   LinkedStudentPhotoAvatarV1: () => null,
 }));
 vi.mock('../../../src/platform/gradebook-year-context', () => ({
-  useGradebookYear: () => ({ year: 2026, epoch: 1, clearAuthorization: vi.fn() }),
+  useGradebookYear: () => ({ year: bancoYear, epoch: 1, clearAuthorization: vi.fn() }),
 }));
+let bancoYear = 2026;
 
 // Invented classes: 6A with nobody registered, 6B with everyone, 6C in part, 6D with nobody active
 // and 6E with three students, nobody registered.
@@ -106,6 +112,7 @@ afterEach(() => {
   // Each test opens with nothing in the page's memory.
   forgetRegistrationsV1();
   forgetStudentRecordsV1();
+  bancoYear = 2026;
 });
 const classButton = (label: string) =>
   screen
@@ -161,6 +168,25 @@ it('reads again on coming back only what changed, and what it wrote', async () =
   await comeBack();
   await waitFor(() => expect(reads()).toEqual([withOther[0]! + 1, withOther[1]! + 1]));
 }, 15_000);
+
+it("counts for its tab who has no mark yet, in the Banco's year", async () => {
+  bancoYear = 2027;
+  const count = renderHook(() => useRegistrationsPendingCountV1());
+  vi.useFakeTimers();
+  try {
+    renderHook(() => useRegistrationsPendingReaderV1(true, ''));
+    act(() => publishBancoYearV1(bancoYear));
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(sent('classes')).toEqual([{ contractVersion: 1, operation: 'classes', year: 2027 }]);
+  expect(count.result.current).toBe(5);
+  // The page itself says it again as it reads and marks.
+  marks[1] = true;
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(count.result.current).toBe(3));
+});
 
 it('shows on each class how much of it is registered, and says it aloud', async () => {
   render(<RegistrationsPageV1 />);

@@ -92,14 +92,14 @@ export const GRADEBOOK_IMPORT_DIAGNOSTIC_TEXTS_V1: Readonly<
       'Corrija o ano em CONFIGURAÇÃO!C2 para o ano da pasta. Nada desta planilha foi lançado.',
   },
   'student-name-mismatch': {
-    message: 'Nome do aluno diferente da Relação para este número.',
+    message: 'Nome do aluno diferente da lista de alunos para este número.',
     action:
       'Confira o número e o nome do aluno na planilha. As notas dele nesta disciplina não foram lançadas.',
   },
   'student-not-in-relation': {
-    message: 'Aluno da planilha não está na Relação do sistema.',
+    message: 'Aluno da planilha não está na lista de alunos do sistema.',
     action:
-      'Envie a Relação atualizada ao sistema ou confira o número na planilha. As notas deste aluno não foram lançadas.',
+      'Envie a lista de alunos atualizada ao sistema ou confira o número na planilha. As notas deste aluno não foram lançadas.',
   },
   'class-move-review': {
     message: 'Troca de turma que o sistema não conseguiu ligar sozinho.',

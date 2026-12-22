@@ -24,6 +24,9 @@
   justify-content: space-between;
   gap: 1rem;
 }
+.pa-school-calendar__years {
+  margin-top: 0.6rem;
+}
 .pa-school-calendar__count {
   display: grid;
   gap: 0.35rem;

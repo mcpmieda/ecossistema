@@ -97,7 +97,7 @@ A Relação do ano (por exemplo `ADMINISTRATIVO/LINHA DO TEMPO/2026/RELAÇÃO 20
 
 - **Troca de turma clara:** passa direto, mesmo várias no mesmo dia.
 - **Troca com dúvida** (o banco não consegue ligar saída e entrada sozinho, ou há sinal de outro aluno na posição): aquela Relação não é lançada e vira um achado `class-move-review` ("Troca de turma a conferir") na **Auditoria**, um por troca. A confirmação é a da importação manual da Relação. A aba OneDrive só recebe dados; nada é confirmado nela.
-- **Relação mudou:** as planilhas dos professores do mesmo ano são lidas de novo, inteiras, para entrar a nota de aluno novo que antes ficou de fora.
+- **Relação mudou:** as planilhas dos professores do mesmo ano são lidas de novo, inteiras, para entrar a nota de aluno novo que antes ficou de fora. De 2027 em diante não há Relação (BN-DEC-131): o mesmo acontece quando o relatório de alunos é aplicado ou uma decisão é gravada na Conciliação.
 - Relação igual à última gravada não toca o banco (memória por arquivo).
 
 ## Coordenador sempre no código novo (14/11/2026)

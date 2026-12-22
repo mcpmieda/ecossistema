@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { PolicyLayoutV1 } from '../../../../src/features/student-portal-admin/settings/policy-layout-v1';
+import { StudentSettingsV1 } from '../../../../src/features/student-portal-admin/settings/student-settings-v1';
+import type { PortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
+import { settingsFixtureV1 } from './fixtures-v1';
 
 /*
  * Owner request 23/10/2026: the Calendário policy opens read-only, so nothing changes by an
@@ -51,6 +54,23 @@ it('"Sair da edição" locks again and remounts the editors (unsaved drafts are 
   expect(after).toMatch(/^calendario:lê/u);
   expect(mount(after)).not.toBe(before);
   expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
+});
+
+it('"Sair da edição" stays on the year the calendar was on', async () => {
+  const settings = settingsFixtureV1();
+  const query = vi.fn(async ({ operation }: { operation: string }) => {
+    if (operation === 'settings') return { state: 'settings', settings };
+    if (operation === 'school-calendar') return { state: 'school-calendar', calendar: null };
+    throw new Error('not read here');
+  });
+  const client = { query, command: vi.fn() } as unknown as PortalAdminClientV1;
+  render(<StudentSettingsV1 client={client} scope={settings.scope} canWrite />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Calendário' }));
+  fireEvent.click(await screen.findByRole('radio', { name: '2027' }));
+  await screen.findByText('Calendário escolar 2027');
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sair da edição' }));
+  expect(await screen.findByText('Calendário escolar 2027')).toBeTruthy();
 });
 
 it('a person who cannot change the policies sees no "Editar"', () => {

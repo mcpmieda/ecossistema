@@ -37,9 +37,14 @@ type DocumentCommandV1 = Extract<
   { operation: 'school-calendar-set' | 'school-bells-set' }
 >;
 
-async function readDocumentV1(tx: StudentPortalPostgresQueryV1, document: DocumentV1) {
+async function readDocumentV1(
+  tx: StudentPortalPostgresQueryV1,
+  document: DocumentV1,
+  academicYear: number,
+) {
   const rows = await tx.unsafe(
-    `SELECT ${document.column} AS value,version FROM student_portal.${document.table} WHERE academic_year=2026`,
+    `SELECT ${document.column} AS value,version FROM student_portal.${document.table} WHERE academic_year=$1`,
+    [academicYear],
   );
   if (!rows.length) return null;
   const row = rows[0]!;
@@ -51,11 +56,12 @@ async function readDocumentV1(tx: StudentPortalPostgresQueryV1, document: Docume
 
 export async function readSchoolCalendarV1(
   tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
 ): Promise<SchoolCalendarV1 | null> {
-  const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar);
+  const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar, academicYear);
   return (
     stored && {
-      academicYear: 2026,
+      academicYear,
       version: stored.version,
       days: schoolCalendarDaysV1.parse(stored.value),
     }
@@ -65,7 +71,7 @@ export async function readSchoolCalendarV1(
 export async function readSchoolBellsV1(
   tx: StudentPortalPostgresQueryV1,
 ): Promise<SchoolBellsV1 | null> {
-  const stored = await readDocumentV1(tx, DOCUMENTS_V1.bells);
+  const stored = await readDocumentV1(tx, DOCUMENTS_V1.bells, 2026);
   return (
     stored && {
       academicYear: 2026,
@@ -97,7 +103,8 @@ function setDocumentV1(
     );
     if (replay) return replay;
     const current = await tx.unsafe(
-      `SELECT version FROM student_portal.${document.table} WHERE academic_year=2026 FOR UPDATE`,
+      `SELECT version FROM student_portal.${document.table} WHERE academic_year=$1 FOR UPDATE`,
+      [command.academicYear],
     );
     const version = current.length ? Number(current[0]!.version) : 0;
     if (version !== command.expectedVersion)
@@ -105,10 +112,10 @@ function setDocumentV1(
     const next = version + 1;
     await tx.unsafe(
       `INSERT INTO student_portal.${document.table}(academic_year,${document.column},version,updated_at,updated_by)
-       VALUES(2026,$1::text::jsonb,$2,statement_timestamp(),$3::uuid)
+       VALUES($4,$1::text::jsonb,$2,statement_timestamp(),$3::uuid)
        ON CONFLICT(academic_year) DO UPDATE SET ${document.column}=EXCLUDED.${document.column},
          version=EXCLUDED.version,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by`,
-      [JSON.stringify(value), next, actor],
+      [JSON.stringify(value), next, actor, command.academicYear],
     );
     const operationId = crypto.randomUUID();
     await store.appendAudit({

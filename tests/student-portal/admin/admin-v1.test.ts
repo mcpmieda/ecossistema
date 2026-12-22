@@ -225,6 +225,35 @@ describe('private administrative API with real persistence', () => {
         (item) => item.kind !== 'feriado' && item.kind !== 'recesso' && item.kind !== 'evento',
       ),
     ).toHaveLength(200);
+    // Each year has its own (the migration 0053 drops the check of the first one).
+    const next = async () =>
+      (await query('school-calendar', { scope: SCHOOL, calendarYear: 2027 })).calendar;
+    expect(await next()).toBe(null);
+    await pg.exec(
+      'ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check',
+    );
+    const nextDays = [day('2027-02-08')];
+    state(
+      await api.command(
+        context(),
+        command('school-calendar-set', 0, { academicYear: 2027, days: nextDays }),
+      ),
+      'committed',
+    );
+    expect(await next()).toEqual({ academicYear: 2027, version: 1, days: nextDays });
+    expect((await query('school-calendar', { scope: SCHOOL })).calendar).toEqual(official.calendar);
+    // Only the calendar is read by year.
+    expect(
+      (
+        await api.query(context(), {
+          contractVersion: 1,
+          operation: 'school-bells',
+          scope: SCHOOL,
+          calendarYear: 2027,
+          page: {},
+        })
+      ).state,
+    ).toBe('invalid-request');
     // Only the school scope: a class never has a calendar of its own.
     expect(
       (

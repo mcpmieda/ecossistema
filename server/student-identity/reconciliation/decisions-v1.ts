@@ -3,7 +3,9 @@ import type {
   ReconciliationMutationV1,
   ReconciliationResponseV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
 import { preparedResponseV1 } from './prepare-v1';
+import { notStudyingSqlV1, placeStudentsV1 } from './roster-v1';
 import {
   academicRevisionV1,
   advanceV1,
@@ -11,6 +13,7 @@ import {
   boolV1,
   contextV1,
   digestV1,
+  nullableTextV1,
   ReconciliationConflictV1,
   scalarTextV1,
   studentIdsV1,
@@ -20,10 +23,21 @@ import {
 
 type DecisionRequest = Extract<
   ReconciliationMutationV1,
-  { operation: 'resolve' | 'class-link' | 'name-source' | 'select-observation' | 'smecel-only' }
+  {
+    operation:
+      | 'resolve'
+      | 'new-student'
+      | 'class-link'
+      | 'name-source'
+      | 'select-observation'
+      | 'smecel-only';
+  }
 >;
 type ResolveRequestV1 = Extract<DecisionRequest, { operation: 'resolve' }>;
-type PersonRequestV1 = Extract<DecisionRequest, { operation: 'resolve' | 'select-observation' }>;
+type PersonRequestV1 = Extract<
+  DecisionRequest,
+  { operation: 'resolve' | 'new-student' | 'select-observation' }
+>;
 interface DecisionScopeV1<R extends DecisionRequest = DecisionRequest> {
   readonly tx: TxV1;
   readonly actor: string;
@@ -99,31 +113,43 @@ async function nameSourceDecisionV1(
   };
 }
 
-/** Marks (or unmarks) a report row without a link as kept only in the Smecel; never a link. */
+/**
+ * Marks (or unmarks) a report row without a link as kept only in the Smecel; never a link. From
+ * 2027 on, a linked one too: "Não estuda aqui" is about the student, who leaves the class, and is
+ * said, or taken back, on every registration of the student in the year.
+ */
 async function smecelOnlyDecisionV1(
   scope: DecisionScopeV1<Extract<DecisionRequest, { operation: 'smecel-only' }>>,
 ): Promise<DecisionRecordV1> {
   const { tx, request } = scope;
   const [source] = await tx.query(
-    `SELECT r.smecel_only,r.current_observation_id::text,l.source_id IS NOT NULL AS linked
+    `SELECT r.current_observation_id::text,l.student_uid::text,(r.smecel_only OR ${notStudyingSqlV1('l.academic_year', 'l.student_uid')}) AS smecel_only
     FROM gradebook.student_source_record_v1 r
     LEFT JOIN gradebook.student_source_link_v1 l ON l.academic_year=r.academic_year AND l.source_id=r.id
     WHERE r.academic_year=$1 AND r.id=$2::uuid FOR UPDATE OF r`,
     [request.academicYear, request.sourceId],
   );
-  if (!source || boolV1(source.linked) || boolV1(source.smecel_only) === request.smecelOnly)
+  const uid = nullableTextV1(source?.student_uid);
+  if (
+    !source ||
+    (uid !== null && !isReportYearV1(request.academicYear)) ||
+    boolV1(source.smecel_only) === request.smecelOnly
+  )
     throw new ReconciliationConflictV1();
   await tx.executeNative(
-    `UPDATE gradebook.student_source_record_v1 SET smecel_only=$2::integer::boolean,version=version+1 WHERE id=$1::uuid`,
-    [request.sourceId, request.smecelOnly ? 1 : 0],
+    `UPDATE gradebook.student_source_record_v1 r SET smecel_only=$3::integer::boolean,version=r.version+1
+    WHERE r.academic_year=$1 AND r.smecel_only<>$3::integer::boolean AND (r.id=$2::uuid OR EXISTS(
+      SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=$1 AND l.source_id=r.id AND l.student_uid=$4::uuid))`,
+    [request.academicYear, request.sourceId, request.smecelOnly ? 1 : 0, uid],
   );
   // The automatic report's stored count (attendance 0015) is what the Coletor and the ADM show while
-  // the Smecel report does not change: it follows the mark at once, for the row of that report.
+  // the Smecel report does not change: it follows the mark at once, for the row of that report. A
+  // linked row was not pending.
   const [attendance] = await tx.query(
     `SELECT to_regclass('attendance.student_report_state_v2') IS NOT NULL AS present`,
     [],
   );
-  if (boolV1(attendance?.present))
+  if (boolV1(attendance?.present) && uid === null)
     await tx.executeNative(
       `UPDATE attendance.student_report_state_v2 s
       SET notes_json=jsonb_set(s.notes_json,'{counts,pending}',to_jsonb(GREATEST(0,(s.notes_json->'counts'->>'pending')::integer+$3)))
@@ -133,8 +159,9 @@ async function smecelOnlyDecisionV1(
     );
   return {
     action: request.operation,
-    reason: 'operator',
+    reason: request.smecelOnly ? 'operator' : 'undone',
     source: request.sourceId,
+    uid: uid ?? undefined,
     observation:
       source.current_observation_id === null
         ? undefined
@@ -149,6 +176,8 @@ async function classLinkDecisionV1(
   scope: DecisionScopeV1<Extract<DecisionRequest, { operation: 'class-link' }>>,
 ): Promise<DecisionRecordV1> {
   const { tx, request } = scope;
+  // The report that is the roster names its own classes.
+  if (isReportYearV1(request.academicYear)) throw new ReconciliationConflictV1('invalid-request');
   const [c] = await tx.query(
     `SELECT gradebook_class_id,version::text,stage FROM gradebook.student_report_class_v1 WHERE academic_year=$1 AND id=$2::uuid FOR UPDATE`,
     [request.academicYear, request.reportClassId],
@@ -192,9 +221,15 @@ async function classLinkDecisionV1(
   };
 }
 
-async function assertAcademicStudentV1(tx: TxV1, year: number, uid: string): Promise<void> {
+/** The student is of the year; `earlier`: or of one before it, whom the decision enrols again. */
+async function assertAcademicStudentV1(
+  tx: TxV1,
+  year: number,
+  uid: string,
+  earlier = false,
+): Promise<void> {
   const students = await tx.query(
-    `SELECT 1 FROM gradebook.aluno WHERE ano=$1 AND student_uid=$2::uuid`,
+    `SELECT 1 FROM gradebook.aluno WHERE ano${earlier ? '<=' : '='}$1 AND student_uid=$2::uuid LIMIT 1`,
     [year, uid],
   );
   if (!students.length) throw new ReconciliationConflictV1('invalid-request');
@@ -218,6 +253,26 @@ async function selectObservationDecisionV1(
   });
 }
 
+/** A row nobody recognized is somebody who never studied here: applying it creates the student. */
+async function newStudentDecisionV1(
+  scope: DecisionScopeV1<Extract<DecisionRequest, { operation: 'new-student' }>>,
+): Promise<ReconciliationResponseV1> {
+  const { tx, request } = scope;
+  if (!isReportYearV1(request.academicYear)) throw new ReconciliationConflictV1('invalid-request');
+  const [source] = await tx.query(
+    `SELECT r.current_observation_id::text FROM gradebook.student_source_record_v1 r
+    WHERE r.academic_year=$1 AND r.id=$2::uuid AND NOT EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l
+      WHERE l.academic_year=r.academic_year AND l.source_id=r.id) FOR UPDATE OF r`,
+    [request.academicYear, request.sourceId],
+  );
+  if (!source) throw new ReconciliationConflictV1();
+  return prepareDecisionV1(scope, {
+    source: request.sourceId,
+    observation: scalarTextV1(source.current_observation_id),
+    action: 'associate',
+  });
+}
+
 async function associateDecisionV1(
   scope: DecisionScopeV1<ResolveRequestV1>,
   link: DbRowV1,
@@ -226,12 +281,15 @@ async function associateDecisionV1(
   const { tx, request } = scope;
   const uid = request.studentUid;
   if (link.student_uid !== null && link.student_uid !== uid) throw new ReconciliationConflictV1();
-  const [last] = await tx.query(
-    `SELECT action FROM gradebook.student_reconciliation_decision_v1 WHERE academic_year=$1 AND source_id=$2::uuid AND student_uid=$3::uuid
+  // From 2027 on nothing has to be released first: linking again undoes the separation.
+  if (!isReportYearV1(request.academicYear)) {
+    const [last] = await tx.query(
+      `SELECT action FROM gradebook.student_reconciliation_decision_v1 WHERE academic_year=$1 AND source_id=$2::uuid AND student_uid=$3::uuid
         AND action IN('reject','separate','release') ORDER BY sequence DESC,recorded_at DESC,id DESC LIMIT 1`,
-    [request.academicYear, target.source, uid],
-  );
-  if (last && last.action !== 'release') throw new ReconciliationConflictV1();
+      [request.academicYear, target.source, uid],
+    );
+    if (last && last.action !== 'release') throw new ReconciliationConflictV1();
+  }
   return prepareDecisionV1(scope, { ...target, action: 'associate' });
 }
 
@@ -256,8 +314,10 @@ async function separateDecisionV1(
     [request.academicYear, uid],
   );
   if (profile?.source_id === target.source) {
-    // A later correction or credential dependency cannot be undone as an incidental side effect.
-    if (Number(profile.version) > 1) throw new ReconciliationConflictV1();
+    // A later correction or credential dependency cannot be undone as an incidental side effect. From
+    // 2027 on each report corrects the data, and there are no credentials yet.
+    if (Number(profile.version) > 1 && !isReportYearV1(request.academicYear))
+      throw new ReconciliationConflictV1();
     if (profile.account_id !== null)
       return prepareDecisionV1(scope, { ...target, action: 'separate' });
     await tx.executeNative(
@@ -321,7 +381,12 @@ async function resolveDecisionV1(
   const { tx, request } = scope;
   const uid = request.studentUid;
   const source = request.sourceId;
-  await assertAcademicStudentV1(tx, request.academicYear, uid);
+  await assertAcademicStudentV1(
+    tx,
+    request.academicYear,
+    uid,
+    request.action === 'associate' && isReportYearV1(request.academicYear),
+  );
   const [link] = await tx.query(
     `SELECT r.current_observation_id::text,l.student_uid::text,COALESCE(l.version,0)::text AS link_version,l.decision_id::text
       FROM gradebook.student_source_record_v1 r LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=r.id AND l.academic_year=r.academic_year
@@ -358,6 +423,8 @@ function decisionStepV1(scope: DecisionScopeV1): Promise<DecisionStepV1> {
       return selectObservationDecisionV1({ ...scope, request });
     case 'smecel-only':
       return smecelOnlyDecisionV1({ ...scope, request });
+    case 'new-student':
+      return newStudentDecisionV1({ ...scope, request });
     default:
       return resolveDecisionV1({ ...scope, request });
   }
@@ -400,6 +467,7 @@ export async function decideV1(
       digest,
     ],
   );
+  if (isReportYearV1(request.academicYear)) await placeStudentsV1(tx, request.academicYear);
   await advanceV1(
     tx,
     request.academicYear,
@@ -421,6 +489,7 @@ async function prepareDecisionV1(
 ): Promise<ReconciliationResponseV1> {
   const { tx, actor, request, context, digest } = scope;
   const { source, observation, action } = target;
+  const studentUid = request.operation === 'new-student' ? null : request.studentUid;
   const id = crypto.randomUUID();
   await advanceV1(tx, request.academicYear);
   await tx.executeNative(
@@ -439,7 +508,7 @@ async function prepareDecisionV1(
       JSON.stringify({
         action,
         sourceId: source,
-        studentUid: request.studentUid,
+        studentUid,
         observationId: observation,
         revertsDecisionId: request.operation === 'resolve' ? request.revertsDecisionId : null,
       }),
@@ -449,9 +518,15 @@ async function prepareDecisionV1(
     `INSERT INTO gradebook.student_report_pending_row_v1(batch_id,academic_year,source_row,name,name_key,birth_date,filiation1,filiation1_key,inep,inep_key,enrollment_hash,
     class_label,class_key,stage_label,stage,shift,shift_key,status,status_key,enrolled_at,transferred_at,gradebook_class_id,target_uid,target_source_id,target_observation_id,target_rule,selected_profile)
     SELECT $1::uuid,o.academic_year,2,o.name,o.name_key,o.birth_date,o.filiation1,o.filiation1_key,o.inep,o.inep_key,o.enrollment_hash,
-      c.label,c.class_key,c.stage_label,c.stage,o.shift,o.shift_key,o.status,o.status_key,o.enrolled_at,o.transferred_at,c.gradebook_class_id,$2::uuid,o.source_id,o.id,'operator',$4::integer::boolean
+      c.label,c.class_key,c.stage_label,c.stage,o.shift,o.shift_key,o.status,o.status_key,o.enrolled_at,o.transferred_at,c.gradebook_class_id,$2::uuid,o.source_id,o.id,$5,$4::integer::boolean
     FROM gradebook.student_source_observation_v1 o JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id WHERE o.id=$3::uuid`,
-    [id, request.studentUid, observation, action !== 'separate' ? 1 : 0],
+    [
+      id,
+      studentUid,
+      observation,
+      action !== 'separate' ? 1 : 0,
+      studentUid ? 'operator' : 'new_student',
+    ],
   );
   return preparedResponseV1(tx, id, await contextV1(tx, request.academicYear));
 }
@@ -467,23 +542,28 @@ export async function applyDecisionV1(
   ) as {
     action: string;
     sourceId: string;
-    studentUid: string;
     observationId: string;
     revertsDecisionId: string | null;
   };
+  // Not from the resolution: a new student's UID exists only since the decision was applied.
+  const [prepared] = await tx.query(
+    `SELECT target_uid::text,selected_profile FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid`,
+    [scalarTextV1(batch.id)],
+  );
+  if (!prepared) throw new ReconciliationConflictV1();
+  const studentUid = scalarTextV1(prepared.target_uid);
   const [existing] = await tx.query(
     `SELECT student_uid::text,version::text,decision_id::text FROM gradebook.student_source_link_v1 WHERE academic_year=$1 AND source_id=$2::uuid`,
     [Number(batch.academic_year), resolution.sourceId],
   );
-  if (existing && existing.student_uid !== resolution.studentUid)
-    throw new ReconciliationConflictV1();
+  if (existing && existing.student_uid !== studentUid) throw new ReconciliationConflictV1();
   if (resolution.action === 'separate') {
     const linkedBy = existing?.decision_id ?? null;
     if (linkedBy === null || linkedBy !== resolution.revertsDecisionId)
       throw new ReconciliationConflictV1();
     const [profile] = await tx.query(
       `SELECT source_id::text,observation_id::text,version::text FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
-      [Number(batch.academic_year), resolution.studentUid],
+      [Number(batch.academic_year), studentUid],
     );
     if (
       profile?.source_id !== resolution.sourceId ||
@@ -504,7 +584,7 @@ export async function applyDecisionV1(
       actor,
       resolution.action,
       resolution.sourceId,
-      resolution.studentUid,
+      studentUid,
       resolution.observationId,
       JSON.stringify(existing ?? {}),
       JSON.stringify({
@@ -517,7 +597,7 @@ export async function applyDecisionV1(
   if (resolution.action === 'separate') {
     await tx.executeNative(
       `DELETE FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
-      [Number(batch.academic_year), resolution.studentUid],
+      [Number(batch.academic_year), studentUid],
     );
     await tx.executeNative(
       `DELETE FROM gradebook.student_source_link_v1 WHERE academic_year=$1 AND source_id=$2::uuid`,
@@ -527,12 +607,12 @@ export async function applyDecisionV1(
       `UPDATE gradebook.student_source_record_v1 SET review_required=true,pending_reason='separated',version=version+1 WHERE id=$1::uuid`,
       [resolution.sourceId],
     );
-    return resolution.studentUid;
+    return studentUid;
   }
   await tx.executeNative(
     `INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
     VALUES($1,$2::uuid,$3::uuid,1,$4::uuid) ON CONFLICT(academic_year,source_id) DO UPDATE SET version=student_source_link_v1.version+1,decision_id=EXCLUDED.decision_id,review_required=false`,
-    [Number(batch.academic_year), resolution.sourceId, resolution.studentUid, id],
+    [Number(batch.academic_year), resolution.sourceId, studentUid, id],
   );
   await tx.executeNative(
     `UPDATE gradebook.student_source_record_v1 SET review_required=false,pending_reason=NULL,smecel_only=false,version=version+1 WHERE id=$1::uuid`,
@@ -543,18 +623,8 @@ export async function applyDecisionV1(
     `UPDATE gradebook.student_source_record_v1 r SET pending_reason=NULL,version=r.version+1
     FROM gradebook.student_source_link_v1 l WHERE l.source_id=r.id AND l.academic_year=$1 AND l.student_uid=$2::uuid
       AND r.pending_reason='profile_conflict' AND NOT r.review_required AND NOT l.review_required`,
-    [Number(batch.academic_year), resolution.studentUid],
+    [Number(batch.academic_year), studentUid],
   );
-  if (
-    !boolV1(
-      (
-        await tx.query(
-          `SELECT EXISTS(SELECT 1 FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1::uuid AND selected_profile) AS valid`,
-          [scalarTextV1(batch.id)],
-        )
-      )[0]?.valid,
-    )
-  )
-    throw new ReconciliationConflictV1();
-  return resolution.studentUid;
+  if (!boolV1(prepared.selected_profile)) throw new ReconciliationConflictV1();
+  return studentUid;
 }

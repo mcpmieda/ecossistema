@@ -20,6 +20,7 @@ const bootstrap = () => ({
   state: 'ready',
   operation: 'bootstrap',
   years: [year, { year: 2025, minimumApprovalMilli: 60000, maxCouncilComponents: 2 }],
+  currentYear: 2026,
 });
 const entity: WorkspaceLinkV2 = { kind: 'class-group', id: 1, label: 'A1' };
 const search = (label = 'A1', nextOffset: number | null = null) => ({

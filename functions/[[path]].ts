@@ -520,7 +520,9 @@ async function routeGradebookV1(
 ): Promise<Response | null> {
   if (url.pathname === '/api/student-reconciliation/v1') {
     const response = await withOfficialGradebookDatabaseV1(env, (executionEnv) =>
-      handleStudentReconciliationRequestV1(request, executionEnv),
+      handleStudentReconciliationRequestV1(request, executionEnv, (work) =>
+        context.waitUntil(work),
+      ),
     );
     if (response) return response;
   }

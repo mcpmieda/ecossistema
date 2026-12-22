@@ -71,6 +71,22 @@ it('a move between areas reads again after the visit gap, and a read cut short c
   expect(publish).toHaveBeenLastCalledWith(5);
 });
 
+it('another read (the Conciliação of another year) drops the count shown and reads it again', async () => {
+  const first = vi.fn(async () => 4);
+  const second = vi.fn(async () => 9);
+  const publish = vi.fn();
+  const view = renderHook(({ read }) => useSideColumnReaderV1(read, publish, { enabled: true }), {
+    initialProps: { read: first },
+  });
+  await advance(3_000);
+  expect(publish.mock.calls).toEqual([[4]]);
+  view.rerender({ read: second });
+  expect(publish).toHaveBeenLastCalledWith(null);
+  await advance(3_000);
+  expect(publish).toHaveBeenLastCalledWith(9);
+  expect(first).toHaveBeenCalledTimes(1);
+});
+
 it('publishes nothing while disabled and keeps no reading', async () => {
   const read = vi.fn(async () => 1);
   const publish = vi.fn();

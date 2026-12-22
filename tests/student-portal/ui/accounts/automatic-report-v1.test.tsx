@@ -33,7 +33,7 @@ it('never says a report that applied nothing was applied, in the school time zon
   const request = vi.fn<ReconciliationClientV1['request']>(async () =>
     answer(report('review', ['O relatório não é de 2026. Nada foi aplicado.'])),
   );
-  render(<AutomaticReportPanelV1 client={{ request }} refresh={0} />);
+  render(<AutomaticReportPanelV1 client={{ request }} year={2026} refresh={0} />);
   expect(await screen.findByText('Nada aplicado')).toBeTruthy();
   expect(screen.getByText(/Nada foi aplicado; confira abaixo o motivo\./)).toBeTruthy();
   expect(document.body.textContent).not.toContain('O que estava certo foi aplicado');
@@ -45,7 +45,7 @@ it('says a failed read and reads again on request', async () => {
   const request = vi.fn<ReconciliationClientV1['request']>();
   request.mockRejectedValueOnce(new Error('SYNTHETIC READ FAILED'));
   request.mockResolvedValueOnce(answer(report('applied', ['Turma sem vínculo.'])));
-  render(<AutomaticReportPanelV1 client={{ request }} refresh={0} />);
+  render(<AutomaticReportPanelV1 client={{ request }} year={2026} refresh={0} />);
   expect(await screen.findByText('Não foi possível ler o relatório automático.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByText('Turma sem vínculo.')).toBeTruthy();

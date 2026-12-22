@@ -70,7 +70,7 @@ it('checks the write capability again for every mutation and rejects unrecognize
   expect(mocks.execute).not.toHaveBeenCalled();
   mocks.authenticate.mockResolvedValue(context);
   expect(
-    (await handleStudentReconciliationRequestV1(request({ ...mutation, academicYear: 2027 }), env))
+    (await handleStudentReconciliationRequestV1(request({ ...mutation, academicYear: 2025 }), env))
       ?.status,
   ).toBe(400);
   expect(
@@ -115,6 +115,49 @@ it('returns short CAS failures and logs only the type of an unexpected error', a
   });
   expect(logged).not.toContain('synthetic-private-cell');
   log.mockRestore();
+});
+it('from 2027 on, what changes the students reads the teacher workbooks again', async () => {
+  const handle = vi.fn(async () => ({ state: 'ok' }));
+  const waiting: Promise<unknown>[] = [];
+  const mark = async (academicYear: number) => {
+    await handleStudentReconciliationRequestV1(
+      request({
+        ...base,
+        academicYear,
+        operation: 'smecel-only',
+        generation: crypto.randomUUID(),
+        expectedRevision: 0,
+        idempotencyKey: crypto.randomUUID(),
+        sourceId: crypto.randomUUID(),
+        smecelOnly: true,
+      }),
+      { ...env, NOTAS_SYNC_SERVICE: { handle } } as unknown as RuntimeEnv,
+      (work) => void waiting.push(work),
+    );
+    await Promise.all(waiting);
+  };
+  await mark(2027);
+  expect(handle).not.toHaveBeenCalled();
+  mocks.execute.mockResolvedValue({
+    contractVersion: 1,
+    state: 'committed',
+    context: {
+      academicYear: 2027,
+      generation: crypto.randomUUID(),
+      revision: 1,
+      relationAvailable: true,
+      nameSource: 'report',
+    },
+    operationId: crypto.randomUUID(),
+  });
+  // Until 2026 the students come from the Relação, whose import does it.
+  await mark(2026);
+  expect(handle).not.toHaveBeenCalled();
+  await mark(2027);
+  expect(handle).toHaveBeenCalledWith(
+    { id: context.actorId, name: context.actorId },
+    { action: 'reread-year', year: 2027 },
+  );
 });
 it('runs private credential preparation only after the core has accepted CAS and returns no verifiers', async () => {
   const command = {

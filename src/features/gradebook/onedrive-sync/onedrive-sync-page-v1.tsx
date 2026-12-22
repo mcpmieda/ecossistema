@@ -71,7 +71,7 @@ const ACTION_LABELS: Record<string, string> = {
   'set-folder': 'escolheu a pasta',
   'add-source': 'adicionou uma fonte',
   'remove-source': 'removeu uma fonte',
-  'reread-year': 'aplicou a Relação; planilhas do ano lidas de novo',
+  'reread-year': 'atualizou os alunos; planilhas do ano lidas de novo',
   'links-on': 'ligou a atualização de vínculos',
   'links-off': 'desligou a atualização de vínculos',
   'links-add-target': 'adicionou uma pasta aos vínculos',

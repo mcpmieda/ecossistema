@@ -10,7 +10,7 @@ import { failureStateOfV1, requestErrorStatusV1 } from '../../../server/http/req
 import { authorizeGradebookRuntimeV1 } from '../../../server/gradebook/authorization-v1';
 import type { GradebookPostgresWritePortV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { withOfficialGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/official-gradebook-database-v1';
-import type { OneDriveSyncServiceBindingV1 } from '../../../server/gradebook/http/onedrive-sync-routes-v1';
+import { rereadWorkbooksV1 } from '../../../server/gradebook/http/onedrive-sync-routes-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import {
   holdManualRelationChecksV1,
@@ -166,27 +166,14 @@ export async function handleGradebookImportPersistenceV9(
     );
     observation.outcome = result.state;
     if (result.state === 'applied') afterCommit(session);
-    // A Relação applied here: the OneDrive sync reads that year's teacher workbooks again, so a
-    // student added now gets the grades the workbooks already had.
-    if (result.state === 'applied' && sent.operation === 'persist-relacao') {
-      const sync = env.NOTAS_SYNC_SERVICE as OneDriveSyncServiceBindingV1 | undefined;
-      const actor = { id: session.oid, name: session.name || session.username || session.oid };
-      if (sync)
-        waitUntil(
-          Promise.resolve()
-            .then(() => sync.handle(actor, { action: 'reread-year', year: sent.ano }))
-            // The nightly check rereads every workbook anyway; the delay is logged, not hidden.
-            .catch((cause: unknown) =>
-              console.warn(
-                JSON.stringify({
-                  message: 'gradebook_relation_reread_failed',
-                  year: sent.ano,
-                  error: cause instanceof Error ? cause.name : 'unknown',
-                }),
-              ),
-            ),
-        );
-    }
+    if (result.state === 'applied' && sent.operation === 'persist-relacao')
+      waitUntil(
+        rereadWorkbooksV1(
+          env,
+          { id: session.oid, name: session.name || session.username || session.oid },
+          sent.ano,
+        ),
+      );
     return response(result, performance.now() - started);
   } finally {
     observation.handlerMs = performance.now() - started;

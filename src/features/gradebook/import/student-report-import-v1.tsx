@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Surface } from '@heroui/react';
 import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
-import type {
-  ReconciliationResponseV1,
-  ReconciliationRequestV1,
-  ReconciliationValidationErrorV1,
-  ReportClassLinkV1,
+import {
+  FIRST_RECONCILIATION_YEAR_V1,
+  type ReconciliationResponseV1,
+  type ReconciliationRequestV1,
+  type ReconciliationValidationErrorV1,
+  type ReportClassLinkV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
 import {
   normalizeStudentNameV1,
   reportClassReferenceV1,
 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
+import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import {
   createReconciliationActivationV1,
   createReconciliationClientV1,
@@ -24,7 +27,27 @@ import { loadSheetJs } from './sheetjs-loader';
 import { readStudentReportV1, type ReadStudentReportV1 } from './student-report-reader-v1';
 
 type CatalogV1 = Extract<ReconciliationResponseV1, { operation: 'catalog' }>;
+/** The report of the file and what the Conciliação has of the same year. */
+interface ReportDataV1 {
+  readonly report: ReadStudentReportV1;
+  readonly year: number;
+  readonly catalog: CatalogV1;
+}
 const defaultClient = createReconciliationClientV1();
+
+async function readCatalogV1(
+  client: ReconciliationClientV1,
+  academicYear: number,
+  signal: AbortSignal | undefined,
+): Promise<CatalogV1> {
+  const result = await client.request(
+    { contractVersion: 1, academicYear, operation: 'catalog' },
+    signal,
+  );
+  if (result.state !== 'ready' || result.operation !== 'catalog')
+    throw new Error(reconciliationMessageV1(result));
+  return result;
+}
 
 export function ReportValidationErrorsV1({
   errors,
@@ -57,6 +80,13 @@ function preparedTitleV1(awaiting: boolean, decision: boolean): string {
   return decision ? 'Decisão preparada' : 'Relatório preparado';
 }
 
+/** From 2027 on the report also brings the new students. */
+function countsTextV1({ linked, newStudents, pending }: PreparedReconciliationV1['counts']) {
+  return newStudents === undefined
+    ? `${linked} conciliados · ${pending} pendentes`
+    : `Reconhecidos: ${linked} · Novos: ${newStudents} · Para conferir: ${pending}`;
+}
+
 function applyLabelV1(busy: boolean, remaining: number | null, decision: boolean): string {
   if (!busy) return decision ? 'Confirmar decisão' : 'Aplicar relatório';
   return remaining === null ? 'Preparando…' : `Preparando atualização: ${remaining} restantes`;
@@ -64,15 +94,18 @@ function applyLabelV1(busy: boolean, remaining: number | null, decision: boolean
 
 export function PreparedReportV1({
   prepared,
+  year,
   client,
   onCommitted,
   onStale,
   decision = false,
 }: Readonly<{
   prepared: PreparedReconciliationV1;
+  year: number;
   client: ReconciliationClientV1;
   onCommitted: () => void;
-  onStale?: () => void;
+  /** It can no longer be applied, and why. */
+  onStale: (reason: string) => void;
   decision?: boolean;
 }>) {
   const [confirmed, setConfirmed] = useState(false);
@@ -90,14 +123,13 @@ export function PreparedReportV1({
     active.current = controller;
     setBusy(true);
     setError('');
-    activation.current ??= createReconciliationActivationV1(prepared, confirmed);
+    activation.current ??= createReconciliationActivationV1(year, prepared, confirmed);
     try {
       const result = await activation.current(client, setRemaining, controller.signal);
       if (result.state === 'committed') onCommitted();
-      else {
-        setError(reconciliationMessageV1(result));
-        if (result.state === 'conflict' || result.state === 'expired') onStale?.();
-      }
+      else if (result.state === 'conflict' || result.state === 'expired')
+        onStale(reconciliationMessageV1(result));
+      else setError(reconciliationMessageV1(result));
     } catch {
       if (!controller.signal.aborted) setError('Resposta não confirmada. Tente novamente.');
     } finally {
@@ -113,9 +145,7 @@ export function PreparedReportV1({
       <output className="block">
         {preparedTitleV1(awaiting, decision)} — {prepared.counts.rows} registros.
       </output>
-      <p className="text-sm">
-        {prepared.counts.linked} conciliados · {prepared.counts.pending} pendentes
-      </p>
+      <p className="text-sm">{countsTextV1(prepared.counts)}</p>
       <p className="text-sm">Prazo: {schoolDateTimeTextV1(prepared.expiresAt)}</p>
       {prepared.differences.length > 0 ? (
         <ul className="list-inside list-disc space-y-1 text-sm">
@@ -166,9 +196,7 @@ export function StudentReportImportV1({
   onClose: () => void;
   client?: ReconciliationClientV1;
 }>) {
-  const [data, setData] = useState<{ report: ReadStudentReportV1; catalog: CatalogV1 } | null>(
-    null,
-  );
+  const [data, setData] = useState<ReportDataV1 | null>(null);
   const [links, setLinks] = useState<ReportClassLinkV1[]>([]);
   const [confirmYear, setConfirmYear] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -180,6 +208,7 @@ export function StudentReportImportV1({
   const preparedRequest = useRef<{ signature: string; request: ReconciliationRequestV1 } | null>(
     null,
   );
+  const schoolYear = useGradebookYear();
   useEffect(() => {
     const current = new AbortController();
     controller.current = current;
@@ -193,18 +222,17 @@ export function StudentReportImportV1({
     preparedRequest.current = null;
     async function load() {
       try {
-        const [xlsx, catalog] = await Promise.all([
-          loadSheetJs(),
-          client.request(
-            { contractVersion: 1, academicYear: 2026, operation: 'catalog' },
-            current.signal,
-          ),
-        ]);
-        if (catalog.state !== 'ready' || catalog.operation !== 'catalog')
-          throw new Error(reconciliationMessageV1(catalog));
-        const report = await readStudentReportV1(file, xlsx);
+        const report = await readStudentReportV1(file, await loadSheetJs());
+        const year = report.sourceYear ?? FIRST_RECONCILIATION_YEAR_V1;
+        const catalog = await readCatalogV1(client, year, current.signal);
         current.signal.throwIfAborted();
-        setData({ report, catalog });
+        setData({ report, year, catalog });
+        // The report that is the roster names its own classes: nothing to link before preparing it.
+        if (isReportYearV1(year)) {
+          setLinks([]);
+          await prepare({ report, year, catalog }, []);
+          return;
+        }
         setLinks(
           report.classes.map((entry) => {
             const known = catalog.reportClasses.find(
@@ -244,59 +272,55 @@ export function StudentReportImportV1({
       }) ?? [],
     [data],
   );
-  async function prepare() {
-    if (!data || busy) return;
+  async function prepare({ report, year, catalog }: ReportDataV1, classLinks: ReportClassLinkV1[]) {
+    const signal = controller.current?.signal;
     setBusy(true);
     setError('');
     setErrors([]);
     try {
-      const signature = JSON.stringify([data.catalog.context, links, confirmYear]);
+      const signature = JSON.stringify([catalog.context, classLinks, confirmYear]);
       if (preparedRequest.current?.signature !== signature)
         preparedRequest.current = {
           signature,
           request: {
-            ...reconciliationMutationV1(data.catalog.context),
+            ...reconciliationMutationV1(year, catalog.context),
             operation: 'prepare',
             normalizationVersion: 1,
             sourceFormat: 'smecel-report-v1',
-            date1904: data.report.date1904,
-            sourceYear: data.report.sourceYear,
+            date1904: report.date1904,
+            sourceYear: report.sourceYear,
             confirmYear,
             sourceGeneratedAt: null,
-            rows: data.report.rows,
-            classLinks: links,
+            rows: report.rows,
+            classLinks,
           },
         };
-      const result = await client.request(
-        preparedRequest.current.request,
-        controller.current?.signal,
-      );
+      const result = await client.request(preparedRequest.current.request, signal);
       if (result.state === 'validation-failed') setErrors(result.errors);
       else if (
         result.state === 'ready' &&
         (result.operation === 'prepare' || result.operation === 'activate-pending')
       )
         setPrepared(result);
-      else if (result.state === 'conflict' || result.state === 'expired') await refreshCatalog();
+      else if (result.state === 'conflict' || result.state === 'expired')
+        await refreshCatalog(year);
       else setError(reconciliationMessageV1(result));
     } catch {
-      if (!controller.current?.signal.aborted)
-        setError('Resposta não confirmada. Tente novamente.');
+      if (!signal?.aborted) setError('Resposta não confirmada. Tente novamente.');
     } finally {
-      if (!controller.current?.signal.aborted) setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
   }
-  async function refreshCatalog() {
+  async function refreshCatalog(year: number) {
     setPrepared(null);
-    setError('A lista mudou. Confira as turmas e prepare novamente.');
+    setError(
+      isReportYearV1(year)
+        ? 'A lista mudou. Prepare novamente.'
+        : 'A lista mudou. Confira as turmas e prepare novamente.',
+    );
     setBusy(true);
     try {
-      const catalog = await client.request(
-        { contractVersion: 1, academicYear: 2026, operation: 'catalog' },
-        controller.current?.signal,
-      );
-      if (catalog.state !== 'ready' || catalog.operation !== 'catalog')
-        throw new Error(reconciliationMessageV1(catalog));
+      const catalog = await readCatalogV1(client, year, controller.current?.signal);
       if (!controller.current?.signal.aborted)
         setData((previous) => (previous ? { ...previous, catalog } : null));
     } catch {
@@ -312,7 +336,7 @@ export function StudentReportImportV1({
     setLinks((previous) =>
       previous.map((item, at) => (at === index ? { ...item, ...change } : item)),
     );
-  function classLinks(current: { report: ReadStudentReportV1; catalog: CatalogV1 }) {
+  function classLinks(current: ReportDataV1) {
     return (
       <>
         <fieldset className="min-w-0 space-y-3" aria-label="Ligação de turmas">
@@ -385,32 +409,43 @@ export function StudentReportImportV1({
             </Checkbox.Content>
           </Checkbox>
         ) : null}
-        <Button
-          isPending={busy}
-          isDisabled={current.report.sourceYear === null && !confirmYear}
-          onPress={() => void prepare()}
-        >
-          Preparar relatório
-        </Button>
       </>
     );
   }
   function content() {
     if (done) return <output className="block">Relatório aplicado.</output>;
+    if (!data) return null;
+    const { report, year } = data;
+    const reportIsRoster = isReportYearV1(year);
     if (prepared)
       return (
         <PreparedReportV1
           key={prepared.batchId}
           prepared={prepared}
+          year={year}
           client={client}
           onCommitted={() => {
             setPrepared(null);
             setDone(true);
+            // Applying it may have opened the year: the Centro goes to it, as after a new Relação.
+            if (reportIsRoster) void schoolYear?.refreshYears(year);
           }}
-          onStale={() => void refreshCatalog()}
+          onStale={() => void refreshCatalog(year)}
         />
       );
-    return data ? classLinks(data) : null;
+    if (reportIsRoster && busy) return null;
+    return (
+      <>
+        {reportIsRoster ? null : classLinks(data)}
+        <Button
+          isPending={busy}
+          isDisabled={report.sourceYear === null && !confirmYear}
+          onPress={() => void prepare(data, links)}
+        >
+          Preparar relatório
+        </Button>
+      </>
+    );
   }
   return (
     <section

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
 import {
   schoolCalendarDaysV1,
+  schoolCalendarV1,
   schoolDaysOfV1,
   schoolYearProgressOfV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
@@ -66,10 +67,15 @@ describe('school calendar (owner decision 22/10/2026)', () => {
     expect(schoolCalendarDaysV1.safeParse(one).success).toBe(false);
   });
 
-  it('refuses a day outside the year or marked twice', () => {
-    expect(schoolCalendarDaysV1.safeParse([{ date: '2027-01-04', kind: 'letivo' }]).success).toBe(
-      false,
-    );
+  it('refuses a day outside its year or marked twice', () => {
+    const calendar = (academicYear: number, date: string) =>
+      schoolCalendarV1.safeParse({ academicYear, version: 1, days: [{ date, kind: 'letivo' }] })
+        .success;
+    expect(calendar(2026, '2026-03-02')).toBe(true);
+    expect(calendar(2027, '2027-02-22')).toBe(true);
+    expect(calendar(2026, '2027-01-04')).toBe(false);
+    expect(calendar(2027, '2026-12-15')).toBe(false);
+    expect(calendar(2025, '2025-03-03')).toBe(false);
     expect(
       schoolCalendarDaysV1.safeParse([
         { date: '2026-03-02', kind: 'letivo' },

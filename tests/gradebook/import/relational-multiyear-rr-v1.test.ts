@@ -106,6 +106,17 @@ function notes2025(): GradebookNotesImportRequestV9 {
 }
 
 describe('materialização multi-ano e R/R terminal', () => {
+  it('a partir de 2027 recusa a Relação: a lista vem do relatório do Smecel', async () => {
+    const service = createGradebookImportService(database);
+    expect(await service.execute(relation(2027, 'T27', 'd'))).toMatchObject({
+      state: 'conflict',
+      reason: 'A lista de alunos de 2027 vem do relatório do Smecel, sem Relação.',
+    });
+    expect((await pg.query('SELECT ano FROM gradebook.ano_letivo WHERE ano=2027')).rows).toEqual(
+      [],
+    );
+  });
+
   it('materializa anos pela Relação e mantém homônimos com IDs anuais distintos', async () => {
     const rows = (
       await pg.query<{ id: number; ano: number }>(
@@ -229,5 +240,12 @@ describe('materialização multi-ano e R/R terminal', () => {
     const other = await importService.execute({ ...base, ofertas: [offer, offer] });
     expect(other).toMatchObject({ state: 'blocked' });
     expect(other).not.toHaveProperty('waitsFor');
+    // From 2027 on there is no Relação to wait for: the students come from the Smecel report.
+    expect(await importService.execute({ ...base, ano: 2027 })).toEqual({
+      transportVersion: 9,
+      state: 'blocked',
+      reason:
+        'A lista de alunos de 2027 ainda não foi importada: envie o relatório de alunos do Smecel.',
+    });
   });
 });

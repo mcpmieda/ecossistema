@@ -10,7 +10,8 @@ import type {
 } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
 import { graphGroupsPortV1 } from '../platform/groups/groups-graph-v1';
-import { fold, foldText, one, Refusal, rows, STUDENTS, YEAR, text, type Db, type Row } from './db';
+import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
+import { fold, foldText, one, Refusal, rows, STUDENTS, text, type Db, type Row } from './db';
 
 export type Teacher = { id: string; name: string };
 
@@ -99,8 +100,8 @@ export async function readerDetail(
          aluno_id, year FROM students WHERE uid = $1::uuid`,
       [person.id],
     );
-    if (!row) throw new Refusal(404, 'Aluno não encontrado na Relação.');
-    // The photo is the one the Painel do Aluno shows, read by the student's row in the Relação.
+    if (!row) throw new Refusal(404, 'Aluno não encontrado.');
+    // The photo is the one the Painel do Aluno shows, read by the student's row of that year.
     reader = {
       ...student(row),
       photo: { year: Number(row.year), studentId: Number(row.aluno_id) },
@@ -149,7 +150,7 @@ export async function readerDetail(
 export async function classes(db: Db): Promise<ClassRow[]> {
   const found = await rows(
     db,
-    `SELECT id, nome AS name, etapa AS grade FROM gradebook.turma WHERE ano = ${YEAR} ORDER BY etapa, nome`,
+    `SELECT id, nome AS name, etapa AS grade FROM gradebook.turma WHERE ano = ${SCHOOL_YEAR_SQL_V1} ORDER BY etapa, nome`,
   );
   return found.map((row) => ({
     id: Number(row.id),
@@ -165,10 +166,10 @@ export async function classes(db: Db): Promise<ClassRow[]> {
 export async function classDetail(db: Db, classId: number): Promise<ClassDetail> {
   const info = await one<{ name: string; grade: number; year: number }>(
     db,
-    `SELECT nome AS name, etapa AS grade, ano AS year FROM gradebook.turma WHERE id = $1 AND ano = ${YEAR}`,
+    `SELECT nome AS name, etapa AS grade, ano AS year FROM gradebook.turma WHERE id = $1 AND ano = ${SCHOOL_YEAR_SQL_V1}`,
     [classId],
   );
-  if (!info) throw new Refusal(404, 'Turma não encontrada na Relação deste ano.');
+  if (!info) throw new Refusal(404, 'Turma não encontrada neste ano.');
   const [kit, students, books] = await Promise.all([
     rows(
       db,

@@ -9,6 +9,7 @@ import {
   postgresJsonTextV1,
   type GradebookPostgresValueV1,
 } from '../gradebook/persistence/postgres/postgres-values-v1';
+import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
 import { HttpError } from '../http/security';
 import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
 /** A database value as text (Sonar S6551: never "[object Object]"). */
@@ -85,22 +86,20 @@ export const foldText = (value: string) =>
     .toUpperCase()
     .trim();
 
-/** The Relação's current year: the latest one with classes. */
-export const YEAR = '(SELECT max(ano) FROM gradebook.turma)';
-
 /**
- * Each student's latest Relação row and class (never the "foi para" row of a moved student) and
- * whether the student left: absent from the current year, desistente, transferido or falecido.
+ * Each student's row and class in the year in course (never the "foi para" row of a moved student).
+ * Who is not in it: in the last year before or, someone new, in the next one, already open.
+ * `left_school`: absent since the year in course, desistente, transferido or falecido.
  */
 export const STUDENTS = `students AS (
   SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, t.nome AS class_name,
     a.id AS aluno_id, a.ano AS year,
     t.id AS class_id, t.etapa AS grade, v.numero AS number,
-    (a.ano < ${YEAR} OR coalesce(v.situacao, 0) IN (3, 4, 5)) AS left_school
+    (a.ano < ${SCHOOL_YEAR_SQL_V1} OR coalesce(v.situacao, 0) IN (3, 4, 5)) AS left_school
   FROM gradebook.aluno a
   JOIN gradebook.vinculo v ON v.aluno_id = a.id AND v.ano = a.ano AND coalesce(v.situacao, 0) <> 6
   JOIN gradebook.turma t ON t.id = v.turma_id
-  ORDER BY a.student_uid, a.ano DESC
+  ORDER BY a.student_uid, a.ano > ${SCHOOL_YEAR_SQL_V1}, a.ano DESC
 )`;
 
 /** Every place with its full path: BIBLIOTECA > ESTANTE 3. */

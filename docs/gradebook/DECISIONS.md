@@ -406,6 +406,8 @@ Antes do DDL foi capturado um dump lógico privado e seu restore foi comprovado 
 
 A importação da Relação materializa idempotentemente o ano letivo declarado. Planilhas de notas somente ingressam depois da Relação do mesmo ano e nunca são reinterpretadas em outro ano. Aluno, vínculo, turma, oferta, fatos, diagnósticos, Conselho, fechamento, boletim e relatório permanecem isolados por `ano`; a mesma pessoa nominal em anos diferentes recebe IDs distintos e não é unida pelo nome.
 
+De 2027 em diante quem materializa o ano é o relatório de alunos do Smecel, e a tela abre no ano em curso (BN-DEC-131).
+
 O shell oferece um único seletor global, alimentado pelos anos já materializados e mantido somente em memória. O ano mais recente abre por padrão. Trocar o ano invalida leituras anteriores e todas as áreas passam a operar no novo contexto sem seletores locais. Comparações continuam restritas a trimestres do mesmo ano, conforme a regra proporcional da BN-DEC-024.
 
 `R/R` é um marcador de fonte exclusivo da Recuperação e distinto de nota, vazio e `N/C`. Se aparecer em qualquer trimestre de recuperação de qualquer componente, o resultado anual do aluno é exatamente `REPROVADO`, sem recuperação pendente e sem elegibilidade ao Conselho. A ocorrência é preservada em máscara própria e histórico de fechamento; não é convertida em voto nem decisão humana. AM/U importadas continuam autoridade oficial e o Conselho continua humano somente para elegíveis.
@@ -957,6 +959,8 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Substitui** a escolha do redesenho de 13/10/2026 (PR #1287): "o ano escolhido vale para a visita, sem armazenamento no navegador".
 
 **Consequências.** Sem contrato nem migration. O preview deixa de guardar o ano por conta própria, porque usa a mesma regra do Centro.
+
+Onde se lê "ano mais recente", vale o ano em curso desde a BN-DEC-131.
 
 ## BN-DEC-064 - Conselho ao vivo: telas do celular, trimestres e o ano de frequência
 
@@ -2979,3 +2983,54 @@ voto de desempate. O diretor de verdade sai da sala na hora, e a coordenação p
 
 **Contratos alterados (BN-DEC-051):** nenhum campo; `name-taken` passa a valer para o nome do diretor
 e `director-taken`, só para outro nome. Sem migration.
+
+## BN-DEC-131 - De 2027 em diante os alunos vêm do relatório do Smecel
+
+**Data:** 22/12/2026. **Origem:** responsável, ao planejar a virada para 2027 em etapas, "primeiro com
+o cadastro dos alunos": "não haveria mais relação importada, a fonte viria de um lugar só"; sobre INEP
+e CPF, "são dados que podem estar errados então eu não confio. o que eu confio são a impressão digital
+de cada cadastro"; "se caso o relatório não tiver aluno cadastrado no nosso banco, ele seria um novo
+aluno"; sobre a chamada, "eu sempre gosto de o aluno ter seu próprio número", "só da turma" e "uma
+opção que não precise clicar em nada para definir".
+
+**Decisão.**
+
+- **Uma fonte só.** De 2027 em diante o relatório de alunos do Smecel é o cadastro do ano. Aplicá-lo
+  abre o ano, com as regras do ano anterior, e cria as turmas, os alunos e a chamada. A Relação desses
+  anos é recusada. 2026 continua com a Relação e as planilhas.
+- **Reconhecimento pelo conjunto dos dados.** É a mesma pessoa com nascimento igual e mais dois entre
+  nome, INEP e Filiação 1. Nenhum campo decide sozinho e um INEP vazio não impede. Vale também para
+  2026, onde INEP e nascimento bastavam, mesmo com nome e mãe diferentes. Quem já estudou aqui conserva
+  a identidade e, com ela, a foto e o histórico.
+- **Aluno novo entra sozinho**, sem confirmação, quando ninguém se parece com a linha. Só vai para
+  conferência quando parte dos dados bate com alguém: o mesmo INEP; o mesmo nome com o mesmo nascimento
+  ou a mesma Filiação 1; o mesmo nascimento e a mesma Filiação 1 (pode ser gêmeo). Ali a escola vincula
+  ao aluno certo ou diz que é aluno novo.
+- **"Não estuda aqui"** tira da turma quem está no Smecel e não estuda na escola, em todas as matrículas
+  dele no ano, até ser desfeito. Quem já tem nota no ano não sai.
+- **Chamada.** O número é do aluno e só da turma. A lista fica alfabética até o primeiro dia de aula do
+  calendário do ADM ou a primeira nota lançada no ano; daí em diante o número não muda, quem chega vai
+  para o fim, o de quem sai não é reaproveitado e quem troca de turma conserva a linha na antiga.
+- **Ano em curso.** O Centro e a Biblioteca abrem no ano mais novo cujas aulas já começaram pelo
+  calendário (sem calendário, em 1º de janeiro). Abrir 2027 em dezembro não tira 2026 da tela: só quem
+  aplica o relatório passa para o ano dele, naquela aba, para conferir as pendências. As contagens da
+  coluna lateral seguem o ano do Banco. A Biblioteca já encontra o aluno novo antes das aulas; as turmas
+  e os kits é que mudam de ano com elas. O calendário do ADM passa a aceitar os anos seguintes, sem as
+  datas principais, que são da política do Portal de 2026.
+
+**Substitui.** De 2027 em diante, a Relação como cadastro mestre do ano (BN-DEC-022 e BN-DEC-028); e
+"o ano mais recente abre por padrão" (BN-DEC-028 e BN-DEC-063), que passa a ser o ano em curso.
+
+**Conferido com dados reais, só leitura.** Relatório de 2025 contra 2026: os 276 alunos que continuaram
+foram reconhecidos, os 112 novos não se pareciam com ninguém e não houve troca. O Smecel guarda um
+cadastro só por aluno, o mesmo em todos os anos; só o hash da matrícula muda.
+
+**Limites.** Portal, Frequência e Coletor seguem só em 2026 até a etapa de cada um. O relatório não diz
+quem é Especial ou Assistido. Uma situação de matrícula, uma turma ou um turno desconhecido, ou a mesma
+turma em dois turnos, recusa o relatório inteiro, sem gravar nada.
+
+**Contratos alterados (BN-DEC-051):** `reconciliation-v1` aceita anos de 2026 em diante, a operação
+`new-student`, o erro `status`, a situação `smecel-only` da pessoa, `counts.newStudents`, `smecelOnly` nas
+origens e os dados de comparação nos candidatos, estes só de 2027 em diante; `operational-workspace-transport-v2`,
+`currentYear` no `bootstrap`; `import-persistence-transport-v9`, `waitsFor` só nos anos com Relação;
+`admin-v1`, `calendarYear` na leitura do calendário e qualquer ano a partir de 2026 na gravação. Migrations `gradebook-simplified/0034` e `student-portal/0053`, ainda não aplicadas.

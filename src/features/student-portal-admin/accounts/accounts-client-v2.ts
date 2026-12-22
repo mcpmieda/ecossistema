@@ -43,13 +43,13 @@ export function createPortalAdminReadClientV2(options: PortalTransportOptionsV1 
 export type PortalAdminReadClientV2 = ReturnType<typeof createPortalAdminReadClientV2>;
 
 /** The existing authorized BN search is the catalog, including classes with zero accounts. */
-export function createPortalClassCatalogV2(request = requestOperationalWorkspaceV2) {
+export function createPortalClassCatalogV2(request = requestOperationalWorkspaceV2, year?: number) {
   return async (
     offset: number,
     query: string,
     signal?: AbortSignal,
   ): Promise<ClassCatalogPageV2> => {
-    const input = adminClassCatalogRequestV2(offset, 100, query);
+    const input = adminClassCatalogRequestV2(offset, 100, query, year);
     const result = await request(input, signal);
     signal?.throwIfAborted();
     if (result.state === 'not-authorized') throw new PortalClientErrorV1('forbidden');

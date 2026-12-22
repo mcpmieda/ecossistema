@@ -170,6 +170,10 @@ async function buildDatabase(
       (lineage[name] as (database: PreviewDatabase) => Promise<void>)(pg);
     await install('installResetSchemaFixtureV1');
     await install('installReconciliationSchemaFixtureV1');
+    // The school calendar, which tells the year in course.
+    await pg.exec(
+      readFileSync(path.join(PORTAL_MIGRATIONS, '0029_school_calendar_v1.sql'), 'utf8'),
+    );
   } catch (error) {
     await pg.exec('ROLLBACK').catch(() => undefined);
     skipped.push(`linhagem do Portal: ${error instanceof Error ? error.message : 'erro'}`);

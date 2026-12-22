@@ -1,6 +1,10 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { RECONCILIATION_PENDING_CAP_V1 } from '../../shared/student-identity/reconciliation-v1';
-import { createReconciliationClientV1 } from '../features/student-portal-admin/shared/reconciliation-client-v1';
+import {
+  createReconciliationClientV1,
+  reconciliationYearV1,
+} from '../features/student-portal-admin/shared/reconciliation-client-v1';
+import { useBancoYearV1 } from './audit-pending-v1';
 import { useSideColumnReaderV1 } from './sidebar-health-v1';
 
 const READ_AFTER_VISIT_MS_V1 = 30_000;
@@ -43,17 +47,23 @@ export function useReconciliationPendingCountV1(): number | null {
  * (at most every 30 s). */
 export function useReconciliationPendingReaderV1(enabled: boolean, visit: string): void {
   const [client] = useState(() => createReconciliationClientV1({ respectRetryAfter: true }));
+  const year = useBancoYearV1();
   const read = useCallback(
     async (signal: AbortSignal) => {
+      if (year === null) return null;
       const result = await client.request(
-        { contractVersion: 1, academicYear: 2026, operation: 'pending-count' },
+        {
+          contractVersion: 1,
+          academicYear: reconciliationYearV1(year),
+          operation: 'pending-count',
+        },
         signal,
       );
       return result.state === 'ready' && result.operation === 'pending-count'
         ? result.pending
         : null;
     },
-    [client],
+    [client, year],
   );
   useSideColumnReaderV1(read, publish, { enabled, visit, visitGapMs: READ_AFTER_VISIT_MS_V1 });
 }

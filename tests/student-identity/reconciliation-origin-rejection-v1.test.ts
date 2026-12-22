@@ -92,6 +92,7 @@ describe('rejected homonyms cannot consume another origin', () => {
         rows: reverseRows ? [...rows].reverse() : rows,
         sources: reverseSources ? [...sources].reverse() : sources,
         students: [student],
+        earlierSources: [],
         rejectedPairs: [{ sourceId: rejected.sourceId, studentUid: student.studentUid }],
       };
       const before = structuredClone(input);
@@ -130,6 +131,7 @@ describe('rejected homonyms cannot consume another origin', () => {
           },
         ],
         students: [student],
+        earlierSources: [],
         rejectedPairs: [{ sourceId: 'synthetic-source-b', studentUid: student.studentUid }],
       });
       expect(result.rows[0]).toMatchObject({
@@ -146,6 +148,7 @@ describe('rejected homonyms cannot consume another origin', () => {
       rows: [row({ inep: '002', inepKey: '002', filiation1: 'OTHER', filiation1Key: 'OTHER' })],
       sources: [source()],
       students: [student],
+      earlierSources: [],
       rejectedPairs: [],
     });
     expect(result.rows[0]).toMatchObject({
@@ -168,6 +171,7 @@ describe('rejected homonyms cannot consume another origin', () => {
       rows: [row(patch)],
       sources: [source()],
       students: [student],
+      earlierSources: [],
       rejectedPairs: [],
     });
     expect(result.rows[0]).toMatchObject({
@@ -199,6 +203,7 @@ describe('rejected homonyms cannot consume another origin', () => {
           { sourceId: 'synthetic-source-b', studentUid: twin.studentUid, current: b },
         ],
         students: [student, twin],
+        earlierSources: [],
         rejectedPairs: [
           { sourceId: 'synthetic-source-a', studentUid: twin.studentUid },
           { sourceId: 'synthetic-source-b', studentUid: student.studentUid },
@@ -231,6 +236,7 @@ describe('rejected homonyms cannot consume another origin', () => {
         },
       ],
       students: [student],
+      earlierSources: [],
       rejectedPairs: [{ sourceId: 'synthetic-source-b', studentUid: student.studentUid }],
     });
     expect(result.rows[0]).toMatchObject({ sourceId: null, studentUid: null, reason: 'rejected' });

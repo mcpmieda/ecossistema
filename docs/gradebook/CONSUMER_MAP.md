@@ -21,7 +21,7 @@ Prefixos: HTTP em `server/gradebook/http/`; aplicação em `server/gradebook/app
 
 V2 consulta `ano_letivo`, `turma`, `vinculo`, `aluno`, `oferta`, `disciplina`, `professor`, `instrumento`, `nota`, `fechamento` e `conselho_decisao`. Toda resposta usa transação read-only/repeatable-read. Matriz/detalhes fazem até seis instruções incluindo SET, sem N+1; catálogo três. Limite de 1.000 pares é explícito, não truncamento.
 
-`GradebookYearProvider` compartilha em memória o ano materializado selecionado entre Importação, Auditoria, Desempenho, Conselho e Configurações. Não persiste preferência no browser; uma troca invalida as leituras. A Relação cria o contexto e notas nunca criam outro ano. `readAt` identifica a hora da leitura, não uma versão permanente da fonte. AM/U, cobertura, cálculo, comparação descritiva, referência e decisão humana são separados.
+`GradebookYearProvider` compartilha em memória o ano materializado selecionado entre Importação, Auditoria, Desempenho, Conselho e Configurações. A escolha fica na própria aba (BN-DEC-063) e, sem ela, abre o ano em curso (`currentYear`, BN-DEC-131); uma troca invalida as leituras. A Relação cria o ano até 2026 e o relatório de alunos do Smecel, de 2027 em diante; notas nunca criam outro ano. `readAt` identifica a hora da leitura, não uma versão permanente da fonte. AM/U, cobertura, cálculo, comparação descritiva, referência e decisão humana são separados.
 
 O provider exige PostgreSQL e `PROD_DB` em todos os ambientes; os serviços usam portas PostgreSQL nativas em `GRADEBOOK_DATABASE`; `GRADEBOOK_D1` saiu do ambiente em 30/11/2026 (ENX-040). Remoção de código segue composição/SQL/testes, não busca por nome.
 

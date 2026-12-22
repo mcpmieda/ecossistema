@@ -219,7 +219,10 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               return adminResponseV1.parse({
                 ...base,
                 state: 'school-calendar',
-                calendar: await readSchoolCalendarV1(tx),
+                calendar: await readSchoolCalendarV1(
+                  tx,
+                  query.calendarYear ?? query.scope.academicYear,
+                ),
               });
             case 'school-bells':
               if (query.scope.kind !== 'school')

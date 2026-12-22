@@ -26,7 +26,12 @@ import {
   POLICY_FIELDS_V1,
   settingsOverrideV1,
 } from './policy-v1';
-import { schoolCalendarDaysInputV1, schoolCalendarV1 } from './school-calendar-v1';
+import {
+  calendarFitsYearV1,
+  calendarYearV1,
+  schoolCalendarDaysInputV1,
+  schoolCalendarV1,
+} from './school-calendar-v1';
 import { schoolBellsDaysV1, schoolBellsV1 } from './school-bells-v1';
 import { publicationInheritCommandV1 } from './customizations-v1';
 import {
@@ -160,10 +165,11 @@ export const adminCommandV1 = z
       .object({
         ...commandMetaV1,
         operation: z.literal('school-calendar-set'),
-        academicYear: z.literal(2026),
+        academicYear: calendarYearV1,
         days: schoolCalendarDaysInputV1,
       })
-      .strict(),
+      .strict()
+      .refine(calendarFitsYearV1, 'Day outside the school year'),
     // Horário das aulas: each lesson's and the break's time, school-wide.
     z
       .object({
@@ -256,8 +262,14 @@ export const adminQueryV1 = z
     accountState: accountStateV1.optional(),
     blocked: z.boolean().optional(),
     nameSearch: nameSearchV1.optional(),
+    /** The year of the school calendar read; the scope's when absent. */
+    calendarYear: calendarYearV1.optional(),
   })
   .strict()
+  .refine(
+    (v) => v.calendarYear === undefined || v.operation === 'school-calendar',
+    'Calendar year is only for the school calendar',
+  )
   .refine(
     (v) => !v.from || !v.until || Date.parse(v.from) <= Date.parse(v.until),
     'Invalid interval',

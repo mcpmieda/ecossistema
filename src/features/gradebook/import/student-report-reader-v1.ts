@@ -1,4 +1,5 @@
 import {
+  FIRST_RECONCILIATION_YEAR_V1,
   REPORT_MAX_ROWS_V1,
   type ReportRowV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
@@ -179,9 +180,11 @@ function reportLineV1(
 }
 
 function sourceYearV1(years: ReadonlySet<number>): number | null {
-  if (years.size > 1 || (years.size === 1 && !years.has(2026)))
-    throw new Error('O relatório não corresponde ao ano de 2026.');
-  return [...years][0] ?? null;
+  if (years.size > 1) throw new Error('O relatório tem turmas de mais de um ano.');
+  const [year = null] = years;
+  if (year !== null && year < FIRST_RECONCILIATION_YEAR_V1)
+    throw new Error(`O relatório é de ${year}, antes de ${FIRST_RECONCILIATION_YEAR_V1}.`);
+  return year;
 }
 
 /** Reads only the allowlist. */

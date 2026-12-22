@@ -15,6 +15,9 @@ import {
 } from '../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1, ScopeV1 } from '../../shared/student-portal-contracts/core-v1';
 
+const instantInHours = (hours: number) =>
+  new Date(Date.now() + hours * 3_600_000).toISOString().replace(/\.\d{3}Z$/u, 'Z');
+
 /*
  * Settings the preview can save: the school value plus class/student overrides, resolved field by
  * field like the server. The school starts with access switched on and the old Calendário access
@@ -29,7 +32,9 @@ const previewSchool = (() => {
       ...base.calendar,
       yearStartsAt: '2026-02-23T03:00:00Z',
       yearEndsAt: '2026-12-18T21:00:00Z',
-      accessStartsAt: new Date(Date.now() + 2 * 3_600_000).toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+      accessStartsAt: instantInHours(2),
+      // Without its own end the access ends with the year, which may already be over.
+      accessEndsAt: instantInHours(30 * 24),
     },
   } as EffectiveSettingsV1['value'];
 })();
@@ -101,11 +106,10 @@ type LocalStudent = {
   shift?: 'MATUTINO' | 'VESPERTINO' | 'NOTURNO';
 };
 const syntheticView = new URLSearchParams(window.location.search).has('synthetic');
-/** The preview's school calendar: the official one of 2026, as migration 0029 saves it. */
-let previewCalendar: { version: number; days: unknown[] } = {
-  version: 1,
-  days: officialCalendar2026V1(),
-};
+/** The preview's school calendars by year: the official one of 2026, as migration 0029 saves it. */
+const previewCalendars = new Map<number, { version: number; days: unknown[] }>([
+  [2026, { version: 1, days: officialCalendar2026V1() }],
+]);
 /** The preview's bells: the official sheets of 2026, as migration 0030 saves them. */
 let previewBells: { version: number; bells: unknown } = {
   version: 1,
@@ -320,17 +324,17 @@ async function previewQrBatchV1(command: PreviewCommandV1, init: RequestInit) {
 
 async function previewCalendarSetV1(command: PreviewCommandV1) {
   // Calendário escolar: saved as is (the contract already refused more than 200 school days).
-  const calendar = command as unknown as { expectedVersion: number; days: unknown[] };
+  const { academicYear, expectedVersion, days } = command as unknown as {
+    academicYear: number;
+    expectedVersion: number;
+    days: unknown[];
+  };
   await new Promise((resolve) => setTimeout(resolve, 250));
-  if (calendar.expectedVersion !== previewCalendar.version)
+  if (expectedVersion !== (previewCalendars.get(academicYear)?.version ?? 0))
     return opJsonV1({ ...meta, state: 'conflict' }, 409);
-  previewCalendar = { version: previewCalendar.version + 1, days: calendar.days };
-  return opJsonV1({
-    ...meta,
-    state: 'committed',
-    operationId: opIdV1(9970),
-    version: previewCalendar.version,
-  });
+  const version = expectedVersion + 1;
+  previewCalendars.set(academicYear, { version, days });
+  return opJsonV1({ ...meta, state: 'committed', operationId: opIdV1(9970), version });
 }
 
 async function previewBellsSetV1(command: PreviewCommandV1) {
@@ -736,16 +740,15 @@ async function previewSchoolQueryV1(
   query: PreviewQueryV1,
   scope: PreviewScopeV1,
 ): Promise<Response | undefined> {
-  if (query.operation === 'school-calendar')
+  if (query.operation === 'school-calendar') {
+    const academicYear = query.calendarYear ?? 2026;
+    const calendar = previewCalendars.get(academicYear);
     return opJsonV1({
       ...meta,
       state: 'school-calendar',
-      calendar: {
-        academicYear: 2026,
-        version: previewCalendar.version,
-        days: previewCalendar.days,
-      },
+      calendar: calendar ? { academicYear, ...calendar } : null,
     });
+  }
   if (query.operation === 'school-bells')
     return opJsonV1({
       ...meta,

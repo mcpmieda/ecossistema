@@ -114,7 +114,8 @@ it('encerra na Conciliação a conta de um cadastro sem turma, como na ficha (11
   render(
     <StudentReconciliationV1
       client={{ request }}
-      scope={{ kind: 'school', academicYear: 2026 }}
+      year={2026}
+      classId={null}
       canWrite
       accountClose={{ client: mock.props.client, reader: mock.props.reader }}
     />,
@@ -187,7 +188,8 @@ it('não oferece encerrar a conta de quem tem turma', async () => {
   render(
     <StudentReconciliationV1
       client={{ request }}
-      scope={{ kind: 'school', academicYear: 2026 }}
+      year={2026}
+      classId={null}
       canWrite
       accountClose={{ client: mock.props.client, reader: mock.props.reader }}
     />,
@@ -278,7 +280,8 @@ function closableRecordV1(options: {
   render(
     <StudentReconciliationV1
       client={{ request }}
-      scope={{ kind: 'school', academicYear: 2026 }}
+      year={2026}
+      classId={null}
       canWrite
       accountClose={{ client: mock.props.client, reader: mock.props.reader }}
     />,
