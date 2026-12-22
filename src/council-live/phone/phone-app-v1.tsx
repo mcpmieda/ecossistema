@@ -147,13 +147,17 @@ function linkedCodeV1() {
 
 /** The screen stays on during the meeting; a browser that refuses just lets it sleep. */
 let awakeV1: WakeLockSentinel | null = null;
+let askingAwakeV1 = false;
 async function keepAwake() {
   // One lock at a time: a second one would stay on after the meeting, with only the last let go.
-  if (awakeV1 && !awakeV1.released) return;
+  if (askingAwakeV1 || (awakeV1 && !awakeV1.released)) return;
+  askingAwakeV1 = true;
   try {
     awakeV1 = (await navigator.wakeLock?.request('screen')) ?? null;
   } catch {
-    // Refused (battery saver, no user gesture): nothing to show.
+    // Refused (battery saver, no user gesture): nothing to show, the next tap asks again.
+  } finally {
+    askingAwakeV1 = false;
   }
 }
 /** Out of the room, the screen sleeps as the phone says again. */
@@ -409,8 +413,10 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
   const seated = view.kind === 'seat';
   useEffect(() => {
     if (!seated) return;
-    // A page reopened straight into the room (reloaded, or brought back by the system).
+    // A page reopened straight into the room (reloaded, or brought back by the system); the iPhone
+    // refuses it without a tap, so each tap asks for what is not on.
     void keepAwake();
+    window.addEventListener('click', keepAwake, true);
     const poll = () =>
       askSeat().then((result) => {
         apply(result);
@@ -439,6 +445,7 @@ export function PhoneAppV1({ initial }: { readonly initial?: Promise<PhoneResult
     return () => {
       live.close();
       setConnected(true);
+      window.removeEventListener('click', keepAwake, true);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('online', wake);
       window.removeEventListener('pageshow', shown);

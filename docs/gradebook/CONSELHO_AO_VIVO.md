@@ -126,7 +126,8 @@ as turmas. Não há mais Abrir, Fechar nem Reabrir reunião.
   histórico segura o botão voltar (`phone-back-v1.ts`; criada dentro de um toque, senão o navegador a
   pula). Dentro do navegador de outro aplicativo (leitor de QR), a entrada oferece **Abrir no
   navegador**. Um lugar de outra sala (cookie antigo) é
-  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
+  deixado quando o QR aponta para uma sala nova. Tela acesa (Wake Lock), pedida
+  de novo a cada toque enquanto o celular recusar (o iPhone recusa sem toque, ao recarregar); sem marca d'água (pedido do responsável em 08/12/2026). HeroUI com o
   visual dele (escolha do responsável em 08/12/2026), só os componentes usados, sem zod; os arquivos
   de `/assets` ficam no celular por uma semana. O HTML já traz o brasão e o título, e a consulta do
   lugar sai antes do React. Abre em iPhone a partir do iOS 15.4 (o pacote do Centro sai sem
