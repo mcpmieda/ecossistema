@@ -5,9 +5,6 @@ import { SchoolCoinV1 } from '../../../shared/brand/school-coin-v1';
 import '../shell/student-shell-v1.css';
 import './student-entry-layout-v1.css';
 
-// The school year matches the calendar year in the Portal's region.
-const academicYearV1 = () => new Date().getFullYear();
-
 function CoverV1({ splash = false }: Readonly<{ splash?: boolean }>) {
   return (
     <>
@@ -18,7 +15,6 @@ function CoverV1({ splash = false }: Readonly<{ splash?: boolean }>) {
       )}
       <p className="pa-entry-eyebrow">Portal do Aluno</p>
       <p className="pa-entry-school">{SCHOOL_NAME_V1}</p>
-      {splash ? null : <span className="pa-entry-year">Ano letivo {academicYearV1()}</span>}
     </>
   );
 }
