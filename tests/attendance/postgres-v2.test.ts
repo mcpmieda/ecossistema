@@ -1328,6 +1328,9 @@ describe('frequency V2 private PostgreSQL service', () => {
         old,
         { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
       ]);
+      // A pause is of its year: the list of the other goes on.
+      await execute('set-paused', { expectedRevision: 0, paused: true });
+      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
       // The ADM's page reads its status with a closed shape.
       expect(await years(admin)).toBeUndefined();
     });

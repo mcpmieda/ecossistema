@@ -3242,7 +3242,8 @@ coleta os dois. No ano seguinte, só o do ano"; no fim de 2027, "parar"; nas dem
 - **Centro.** Na Conciliação, uma linha sempre diz o que a última lista do ano fez. Aberta num ano, ela
   mostra também quem falta conferir num ano seguinte, e o número do menu soma os dois.
 - **Ajustes do Coletor.** Agendas, computador preferido e nomes valem do ano em que são salvos em diante;
-  a pausa é só do ano. Computador revogado sai de todos os anos, e ligado em um está ligado em todos.
+  a pausa é só do ano: com 2026 pausado, a lista de 2027 continua. Computador revogado sai de todos os
+  anos, e ligado em um está ligado em todos.
 
 **Substitui.** Na BN-DEC-135, "a partir daí cada ano tem os seus" e, nos limites, que a lista automática
 só lê 2026 e que mudar a agenda de 2026 não muda a de 2027.

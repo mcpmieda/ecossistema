@@ -576,7 +576,8 @@ export type FrequencyConflictV2 = {
   shift: string;
   marks: ('X' | 'J' | null)[];
 };
-/** What the Coletor reads of a year today: the student list, and how the diary is read. */
+/** What the Coletor reads of a year now: the student list, unless the year is paused, and how the
+ * diary is read. */
 export type FrequencyYearV2 = {
   academicYear: number;
   report: boolean;

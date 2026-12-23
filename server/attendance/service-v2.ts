@@ -632,11 +632,12 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
   // student report keeps its own. The Coletor is told the same of the years it may still work in: the
   // one before today's, until the next begins, and every later one.
   const calendars = await tx.query<Row>(
-    `SELECT now.today::text AS today,y.academic_year,y.started,c.days_json
+    `SELECT now.today::text AS today,y.academic_year,y.started,c.days_json,COALESCE(s.paused,false) AS paused
     FROM (SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date AS today) now
     LEFT JOIN student_portal.school_year_v1 y ON y.academic_year=$1
       OR ($2::integer=1 AND y.academic_year>=greatest($3,extract(year FROM now.today)::integer-1))
     LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=y.academic_year
+    LEFT JOIN attendance.school_state_v2 s ON s.academic_year=y.academic_year
     ORDER BY y.academic_year`,
     [year, actor.mode === 'device' ? 1 : 0, FIRST_RECONCILIATION_YEAR_V1],
   );
@@ -645,7 +646,9 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     const today = text(calendar.today);
     const days = schoolCalendarDaysV1.parse(json(calendar.days_json ?? []));
     const reading = frequencyReadingV1(truth(calendar.started), days, today);
-    return { academicYear, report: studentListReadV1(academicYear, reading, today), reading, days };
+    // The pause is of its own year: the list of another one goes on.
+    const report = !truth(calendar.paused) && studentListReadV1(academicYear, reading, today);
+    return { academicYear, report, reading, days };
   });
   const { reading, days } = readings.find((item) => item.academicYear === year)!;
   // Away from the agenda the Coletor asks less often (agenda-quiet-v2): it is still online. A
