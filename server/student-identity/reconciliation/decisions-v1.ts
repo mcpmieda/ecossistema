@@ -168,7 +168,8 @@ async function smecelOnlyDecisionV1(
         : scalarTextV1(source.current_observation_id),
     before: { smecelOnly: !request.smecelOnly },
     after: { smecelOnly: request.smecelOnly },
-    publish: false,
+    // Only a linked student is in the Portal, and leaves or comes back to the class.
+    publish: uid === null ? false : [uid],
   };
 }
 
@@ -308,18 +309,15 @@ async function separateDecisionV1(
   )
     throw new ReconciliationConflictV1();
   const [profile] = await tx.query(
-    `SELECT p.source_id::text,p.observation_id::text,p.version::text,ac.account_id::text
-        FROM gradebook.student_report_profile_v1 p LEFT JOIN student_portal.reconciliation_accounts_v1($1::smallint) ac ON ac.student_uid=p.student_uid
-        WHERE p.academic_year=$1 AND p.student_uid=$2::uuid`,
+    `SELECT source_id::text,version::text FROM gradebook.student_report_profile_v1
+        WHERE academic_year=$1 AND student_uid=$2::uuid`,
     [request.academicYear, uid],
   );
   if (profile?.source_id === target.source) {
-    // A later correction or credential dependency cannot be undone as an incidental side effect. From
-    // 2027 on each report corrects the data, and there are no credentials yet.
+    // A later correction cannot be undone as an incidental side effect. From 2027 on each report
+    // corrects the data.
     if (Number(profile.version) > 1 && !isReportYearV1(request.academicYear))
       throw new ReconciliationConflictV1();
-    if (profile.account_id !== null)
-      return prepareDecisionV1(scope, { ...target, action: 'separate' });
     await tx.executeNative(
       `DELETE FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
       [request.academicYear, uid],
@@ -333,9 +331,8 @@ async function separateDecisionV1(
     `UPDATE gradebook.student_source_record_v1 SET review_required=true,pending_reason='separated',version=version+1 WHERE id=$1::uuid`,
     [target.source],
   );
-  // From 2027 on the name comes from the report: the student gets back the one of the registration
-  // that remains.
-  if (isReportYearV1(request.academicYear))
+  if (isReportYearV1(request.academicYear)) {
+    // The name comes from the report: the student gets back the one of the registration that remains.
     await tx.executeNative(
       `INSERT INTO gradebook.student_report_profile_v1(academic_year,student_uid,source_id,observation_id,version)
       SELECT l.academic_year,l.student_uid,r.id,r.current_observation_id,1 FROM gradebook.student_source_link_v1 l
@@ -344,6 +341,14 @@ async function separateDecisionV1(
       ORDER BY r.last_batch_id IS DISTINCT FROM s.current_batch_id,r.id LIMIT 1 ON CONFLICT DO NOTHING`,
       [request.academicYear, uid],
     );
+    // With none left, the card and the password of this year are with somebody else: the account goes,
+    // and the next card opens another.
+    await tx.query(
+      `SELECT student_portal.remove_accounts_v1(ARRAY[$2::uuid],$1::smallint) WHERE NOT EXISTS(
+        SELECT 1 FROM gradebook.student_source_link_v1 WHERE academic_year=$1 AND student_uid=$2::uuid)`,
+      [request.academicYear, uid],
+    );
+  }
   return {
     ...record,
     before: {
@@ -529,15 +534,9 @@ async function prepareDecisionV1(
     `INSERT INTO gradebook.student_report_pending_row_v1(batch_id,academic_year,source_row,name,name_key,birth_date,filiation1,filiation1_key,inep,inep_key,enrollment_hash,
     class_label,class_key,stage_label,stage,shift,shift_key,status,status_key,enrolled_at,transferred_at,gradebook_class_id,target_uid,target_source_id,target_observation_id,target_rule,selected_profile)
     SELECT $1::uuid,o.academic_year,2,o.name,o.name_key,o.birth_date,o.filiation1,o.filiation1_key,o.inep,o.inep_key,o.enrollment_hash,
-      c.label,c.class_key,c.stage_label,c.stage,o.shift,o.shift_key,o.status,o.status_key,o.enrolled_at,o.transferred_at,c.gradebook_class_id,$2::uuid,o.source_id,o.id,$5,$4::integer::boolean
+      c.label,c.class_key,c.stage_label,c.stage,o.shift,o.shift_key,o.status,o.status_key,o.enrolled_at,o.transferred_at,c.gradebook_class_id,$2::uuid,o.source_id,o.id,$4,true
     FROM gradebook.student_source_observation_v1 o JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id WHERE o.id=$3::uuid`,
-    [
-      id,
-      studentUid,
-      observation,
-      action !== 'separate' ? 1 : 0,
-      studentUid ? 'operator' : 'new_student',
-    ],
+    [id, studentUid, observation, studentUid ? 'operator' : 'new_student'],
   );
   return preparedResponseV1(tx, id, await contextV1(tx, request.academicYear));
 }
@@ -568,21 +567,6 @@ export async function applyDecisionV1(
     [Number(batch.academic_year), resolution.sourceId],
   );
   if (existing && existing.student_uid !== studentUid) throw new ReconciliationConflictV1();
-  if (resolution.action === 'separate') {
-    const linkedBy = existing?.decision_id ?? null;
-    if (linkedBy === null || linkedBy !== resolution.revertsDecisionId)
-      throw new ReconciliationConflictV1();
-    const [profile] = await tx.query(
-      `SELECT source_id::text,observation_id::text,version::text FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
-      [Number(batch.academic_year), studentUid],
-    );
-    if (
-      profile?.source_id !== resolution.sourceId ||
-      profile?.observation_id !== resolution.observationId ||
-      Number(profile?.version) !== 1
-    )
-      throw new ReconciliationConflictV1();
-  }
   const id = crypto.randomUUID();
   await tx.executeNative(
     `INSERT INTO gradebook.student_reconciliation_decision_v1(id,academic_year,generation,sequence,actor_id,action,source_id,student_uid,observation_id,reason,before_state,after_state,reverts_decision_id)
@@ -605,21 +589,6 @@ export async function applyDecisionV1(
       resolution.revertsDecisionId,
     ],
   );
-  if (resolution.action === 'separate') {
-    await tx.executeNative(
-      `DELETE FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
-      [Number(batch.academic_year), studentUid],
-    );
-    await tx.executeNative(
-      `DELETE FROM gradebook.student_source_link_v1 WHERE academic_year=$1 AND source_id=$2::uuid`,
-      [Number(batch.academic_year), resolution.sourceId],
-    );
-    await tx.executeNative(
-      `UPDATE gradebook.student_source_record_v1 SET review_required=true,pending_reason='separated',version=version+1 WHERE id=$1::uuid`,
-      [resolution.sourceId],
-    );
-    return studentUid;
-  }
   await tx.executeNative(
     `INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
     VALUES($1,$2::uuid,$3::uuid,1,$4::uuid) ON CONFLICT(academic_year,source_id) DO UPDATE SET version=student_source_link_v1.version+1,decision_id=EXCLUDED.decision_id,review_required=false`,
@@ -629,7 +598,7 @@ export async function applyDecisionV1(
     `UPDATE gradebook.student_source_record_v1 SET review_required=false,pending_reason=NULL,smecel_only=false,version=version+1 WHERE id=$1::uuid`,
     [resolution.sourceId],
   );
-  // The profile and credential are activated by the caller after this identity decision.
+  // The profile is activated by the caller after this identity decision.
   await tx.executeNative(
     `UPDATE gradebook.student_source_record_v1 r SET pending_reason=NULL,version=r.version+1
     FROM gradebook.student_source_link_v1 l WHERE l.source_id=r.id AND l.academic_year=$1 AND l.student_uid=$2::uuid

@@ -152,42 +152,15 @@ export function reconciliationMessageV1(response: ReconciliationResponseV1): str
   return 'Não foi possível concluir. Tente novamente.';
 }
 
-/** The same final request survives an ambiguous response; staging never publishes a partial batch. */
-export function createReconciliationActivationV1(
+/** What applies a prepared batch: kept as it is by who sends it, so an unconfirmed answer is asked for
+ * again without applying twice. */
+export const reconciliationApplyV1 = (
   academicYear: number,
   prepared: PreparedReconciliationV1,
   confirmDifferences: boolean,
-) {
-  let ready = prepared.credentialsReady;
-  const apply: Extract<ReconciliationRequestV1, { operation: 'apply' }> = {
-    ...reconciliationMutationV1(academicYear, prepared.context),
-    operation: 'apply',
-    batchId: prepared.batchId,
-    confirmDifferences,
-  };
-  return async (
-    client: ReconciliationClientV1,
-    progress: (remaining: number) => void,
-    signal?: AbortSignal,
-  ) => {
-    let previous = Number.POSITIVE_INFINITY;
-    while (!ready) {
-      signal?.throwIfAborted();
-      const result = await client.request(
-        {
-          ...reconciliationMutationV1(academicYear, prepared.context),
-          operation: 'stage',
-          batchId: prepared.batchId,
-        },
-        signal,
-      );
-      if (result.state !== 'ready' || result.operation !== 'stage') return result;
-      ready = result.ready;
-      progress(result.remaining);
-      if (!ready && result.remaining >= previous)
-        throw new Error('Preparação sem avanço. Tente novamente.');
-      previous = result.remaining;
-    }
-    return client.request(apply, signal);
-  };
-}
+): ReconciliationRequestV1 => ({
+  ...reconciliationMutationV1(academicYear, prepared.context),
+  operation: 'apply',
+  batchId: prepared.batchId,
+  confirmDifferences,
+});

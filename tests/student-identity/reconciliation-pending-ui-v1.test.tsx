@@ -36,8 +36,6 @@ const person = (
   classLabel: 'SYNTHETIC CLASS',
   version: 1,
   reconciliation,
-  portal: 'without-portal',
-  accountId: null,
   possibleSamePerson: false,
 });
 const page = (items: Person[], nextCursor: string | null): ReconciliationResponseV1 => ({

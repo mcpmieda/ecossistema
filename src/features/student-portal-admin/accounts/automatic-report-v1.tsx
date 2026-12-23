@@ -6,18 +6,16 @@ import type { ReconciliationClientV1 } from '../shared/reconciliation-client-v1'
 
 const OUTCOME_V1: Record<
   AutomaticReportV1['outcome'],
-  { label: string; color: 'success' | 'warning' | 'default' }
+  { label: string; color: 'success' | 'warning' }
 > = {
   applied: { label: 'Aplicado', color: 'success' },
-  preparing: { label: 'Aplicando', color: 'default' },
-  awaiting_relation: { label: 'Aguardando Relação', color: 'warning' },
+  awaiting_relation: { label: 'Aguardando', color: 'warning' },
   review: { label: 'Nada aplicado', color: 'warning' },
 };
 /** What the outcome means for the rows that were right: only `applied` has applied them. */
 const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
   applied: 'O que estava certo foi aplicado; confira abaixo o que ficou de fora.',
-  preparing: 'A aplicação ainda está em andamento; confira abaixo o que ficou de fora.',
-  awaiting_relation: 'Nada aplicado ainda: o relatório aguarda a Relação; confira abaixo.',
+  awaiting_relation: 'Nada aplicado ainda; confira abaixo o que falta.',
   review: 'Nada foi aplicado; confira abaixo o motivo.',
 };
 

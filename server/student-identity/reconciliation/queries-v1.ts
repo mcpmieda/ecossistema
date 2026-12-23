@@ -69,11 +69,14 @@ export async function catalogV1(
     })),
   };
 }
-/** When the report is the roster, who was separated from it is no longer a student of the year. */
+/** Who is in a class or, without one, still has something of the year: the Smecel's registration when
+ * the report is the roster; the Portal's account when it is the Relação. Anybody else is settled. */
 const studentOfYearSqlV1 = (academicYear: number) =>
-  isReportYearV1(academicYear)
-    ? '(v.turma_id IS NOT NULL OR EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid))'
-    : 'true';
+  `(v.turma_id IS NOT NULL OR EXISTS(${
+    isReportYearV1(academicYear)
+      ? 'SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid'
+      : 'SELECT 1 FROM student_portal.student_year_v1 y WHERE y.student_id=a.id AND y.has_account'
+  }))`;
 /** Every row of the Conciliação: the students of the year and the report rows not linked yet. */
 const rowsSqlV1 = (academicYear: number) => `WITH people AS (
     SELECT 'p:'||a.student_uid::text AS key,jsonb_build_object('kind','person','studentUid',a.student_uid,'academicStudentId',a.id,'academicYear',a.ano,
@@ -81,7 +84,6 @@ const rowsSqlV1 = (academicYear: number) => `WITH people AS (
       'classId',v.turma_id,'classLabel',t.codigo,'version',COALESCE(p.version,0),
       'reconciliation',CASE WHEN ${notStudyingSqlV1('a.ano', 'a.student_uid')} THEN 'smecel-only' WHEN p.review_required OR r.review_required OR EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 reviewed JOIN gradebook.student_source_record_v1 origin ON origin.id=reviewed.source_id WHERE reviewed.academic_year=a.ano AND reviewed.student_uid=a.student_uid AND (reviewed.review_required OR origin.pending_reason='profile_conflict')) THEN 'review-required' WHEN p.student_uid IS NULL AND EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid) THEN 'pending'
         WHEN p.student_uid IS NULL THEN 'without-report' WHEN r.last_batch_id IS DISTINCT FROM s.current_batch_id THEN 'missing-current-report' ELSE 'reconciled' END,
-      'portal',CASE WHEN ac.account_id IS NOT NULL AND ac.closed_at IS NULL THEN 'with-portal' ELSE 'without-portal' END,'accountId',ac.account_id,
       'possibleSamePerson',false) AS item,
       v.turma_id AS class_id,sp.name
     FROM gradebook.aluno a JOIN gradebook.student_reconciliation_scope_v1 s ON s.academic_year=a.ano
@@ -92,12 +94,7 @@ const rowsSqlV1 = (academicYear: number) => `WITH people AS (
     LEFT JOIN gradebook.student_source_record_v1 r ON r.id=o.source_id
     -- The adopted name (Relação or report) has one rule, shared with the Portal and the Desempenho.
     JOIN gradebook.student_presentation_v1 sp ON sp.student_id=a.id AND sp.academic_year=a.ano
-    LEFT JOIN student_portal.reconciliation_accounts_v1($1::smallint) ac ON ac.student_uid=a.student_uid WHERE a.ano=$1
-      -- A record without a class whose Portal account the school closed (Encerrar conta) is settled,
-      -- unless "Excluir aluno lançado por engano" started on it and did not finish.
-      AND NOT (v.turma_id IS NULL AND ac.closed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM gradebook.student_reconciliation_decision_v1 d
-        WHERE d.academic_year=a.ano AND d.action='remove-student' AND d.before_state->>'studentUid'=a.student_uid::text))
-      AND ${studentOfYearSqlV1(academicYear)}
+    WHERE a.ano=$1 AND ${studentOfYearSqlV1(academicYear)}
   ), external AS (
     SELECT 'e:'||r.id::text AS key,jsonb_build_object('kind','external','id',r.id,'sourceId',r.id,'batchId',r.last_batch_id,
       'name',o.name,'classLabel',c.label,'reason',CASE WHEN r.smecel_only THEN 'smecel_only' ELSE COALESCE(r.pending_reason,'pending') END,
@@ -119,21 +116,13 @@ const rowsSqlV1 = (academicYear: number) => `WITH people AS (
 const PENDING_ROW_SQL_V1 = `((all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation' NOT IN ('reconciled','smecel-only'))`;
 
 /** How many rows the pending view lists (the rule of the screen), counted up to one past the cap. */
-export async function pendingCountV1(
-  tx: TxV1,
-  academicYear: number,
-): Promise<ReconciliationResponseV1> {
+export async function pendingCountV1(tx: TxV1, academicYear: number): Promise<number> {
   const [row] = await tx.query(
     `${rowsSqlV1(academicYear)} SELECT count(*)::integer AS pending FROM (SELECT 1 FROM (SELECT item FROM people UNION ALL SELECT item FROM external) all_rows
     WHERE ${PENDING_ROW_SQL_V1} LIMIT $2) counted`,
     [academicYear, RECONCILIATION_PENDING_CAP_V1 + 1],
   );
-  return {
-    contractVersion: 1,
-    state: 'ready',
-    operation: 'pending-count',
-    pending: Number(row?.pending ?? 0),
-  };
+  return Number(row?.pending ?? 0);
 }
 
 type ListRequestV1 = Extract<ReconciliationRequestV1, { operation: 'list' }>;
@@ -388,8 +377,7 @@ export async function automaticReportV1(
         ? {
             observedAt: new Date(String(row.last_observed_at)).toISOString(),
             changedAt: new Date(String(row.last_changed_at)).toISOString(),
-            outcome: String(row.outcome) as
-              'applied' | 'preparing' | 'awaiting_relation' | 'review',
+            outcome: String(row.outcome) as 'applied' | 'awaiting_relation' | 'review',
             rows: Number(row.rows),
             counts: notes.counts,
             differences: notes.differences,

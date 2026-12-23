@@ -15,7 +15,6 @@ describe('complete report names reach student consumers without truncation', () 
     reportRowV1.shape.name,
     accountSummaryV1.shape.name,
     printCardV1.options[1].shape.name,
-    printCardV1.options[2].shape.name,
     bulkPreviewItemV1.shape.name,
     selfResponseV1.shape.profile.shape.name,
     academicStudentSchemaV1.shape.profile.shape.name,
@@ -37,16 +36,13 @@ describe('complete report names reach student consumers without truncation', () 
         version: 1,
       });
       expect(account.name).toHaveLength(length);
-      for (const mode of ['qr-name', 'qr-name-class'] as const) {
-        const card = printCardV1.parse({
-          accountId: account.accountId,
-          mode,
-          name,
-          qr: `https://aluno.escolaieda.com/access#v1.${'S'.repeat(40)}.1.${'B'.repeat(43)}`,
-          ...(mode === 'qr-name-class' ? { classLabel: account.classLabel } : {}),
-        });
-        expect('name' in card && card.name).toBe(name);
-      }
+      const card = printCardV1.parse({
+        accountId: account.accountId,
+        mode: 'qr-name',
+        name,
+        qr: `https://aluno.escolaieda.com/access#v1.${'S'.repeat(40)}.1.${'B'.repeat(43)}`,
+      });
+      expect('name' in card && card.name).toBe(name);
     },
   );
   it('rejects values beyond the report contract rather than truncating them', () => {

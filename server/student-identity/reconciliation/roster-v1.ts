@@ -1,11 +1,17 @@
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
 import { schoolYearStartedSqlV1 } from '../../gradebook/application/school-year-v1';
-import { rollCallV1, WENT_TO_V1, type RollLineV1, type StudentPlaceV1 } from './roll-call-v1';
+import {
+  rollCallV1,
+  WENT_TO_V1,
+  type NamedRollLineV1,
+  type RollLineV1,
+  type StudentPlaceV1,
+} from './roll-call-v1';
 import { boolV1, ReconciliationConflictV1, type TxV1 } from './storage-v1';
 
 /*
- * From 2027 on there is no Relação: applying the Smecel report opens the year and puts each student
- * in a class, with a number (docs/student-identity/RECONCILIATION_V1.md).
+ * From 2027 on there is no Relação: applying the Smecel report puts each student of the year in a
+ * class, with a number (docs/student-identity/RECONCILIATION_V1.md).
  */
 
 const ENROLLED_V1 = 'MATRICULADO';
@@ -20,15 +26,8 @@ const SITUATIONS_V1: ReadonlyMap<string, number | null> = new Map([
 export const reportSituationV1 = (status: string) =>
   SITUATIONS_V1.get(normalizeStudentNameV1(status));
 
-/** Opens the year and the classes a report brings. */
-export async function openClassesV1(tx: TxV1, batchId: string, year: number): Promise<void> {
-  // The rules of the year before stay until somebody changes them in the Configurações.
-  await tx.executeNative(
-    `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
-    SELECT $1::smallint,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior
-    FROM gradebook.ano_letivo WHERE ano<$1::smallint ORDER BY ano DESC LIMIT 1 ON CONFLICT(ano) DO NOTHING`,
-    [year],
-  );
+/** Opens the classes a report brings. */
+export async function openClassesV1(tx: TxV1, batchId: string): Promise<void> {
   // "7A 2027 - MATUTINO" is the class 7A, "7º ANO A".
   await tx.executeNative(
     `INSERT INTO gradebook.turma(ano,codigo,nome,etapa,turno)
@@ -71,9 +70,10 @@ export async function enrolStudentsV1(tx: TxV1, batchId: string): Promise<void> 
 }
 
 /** Every line of the class rolls of the year. */
-async function rollLinesV1(tx: TxV1, year: number): Promise<RollLineV1[]> {
+export async function rollLinesV1(tx: TxV1, year: number): Promise<NamedRollLineV1[]> {
   const rows = await tx.query(
-    `SELECT turma_id,numero,aluno_id,situacao,turma_relacionada_id FROM gradebook.vinculo WHERE ano=$1 ORDER BY turma_id,numero`,
+    `SELECT v.turma_id,v.numero,v.aluno_id,v.situacao,v.turma_relacionada_id,a.nome
+    FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id=v.aluno_id WHERE v.ano=$1 ORDER BY v.turma_id,v.numero`,
     [year],
   );
   return rows.map((r) => ({
@@ -82,7 +82,33 @@ async function rollLinesV1(tx: TxV1, year: number): Promise<RollLineV1[]> {
     studentId: Number(r.aluno_id),
     situation: r.situacao === null ? null : Number(r.situacao),
     relatedClassId: r.turma_relacionada_id === null ? null : Number(r.turma_relacionada_id),
+    name: String(r.nome),
   }));
+}
+
+/** Writes the rolls of the year as they are `after`; a line that did not change is left alone. */
+export async function writeRollV1(
+  tx: TxV1,
+  year: number,
+  before: readonly RollLineV1[],
+  after: readonly RollLineV1[],
+): Promise<void> {
+  const key = (line: RollLineV1) =>
+    [line.classId, line.number, line.studentId, line.situation, line.relatedClassId].join(':');
+  const written = new Set(before.map(key));
+  const kept = new Set(after.map(key));
+  // Deleted before the new ones: a number in a class, and a student's current line, are unique.
+  await tx.executeNative(
+    `DELETE FROM gradebook.vinculo v USING jsonb_to_recordset($1::text::jsonb) AS x("classId" integer,number smallint)
+    WHERE v.turma_id=x."classId" AND v.numero=x.number`,
+    [JSON.stringify(before.filter((line) => !kept.has(key(line))))],
+  );
+  await tx.executeNative(
+    `INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+    SELECT $1::smallint,x."classId",x.number,x."studentId",x.situation,x."relatedClassId" FROM jsonb_to_recordset($2::text::jsonb)
+      AS x("classId" integer,number smallint,"studentId" integer,situation smallint,"relatedClassId" integer)`,
+    [year, JSON.stringify(after.filter((line) => !written.has(key(line))))],
+  );
 }
 
 /** SQL: "Não estuda aqui" is about the student, whichever registration of the year it was said on. */
@@ -175,23 +201,7 @@ export async function placeStudentsV1(tx: TxV1, year: number): Promise<void> {
       'conflict',
       'O aluno já tem notas neste ano e não pode sair da turma.',
     );
-  const after = rollCallV1(before, places, await classesStartedV1(tx, year));
-  const key = (line: RollLineV1) =>
-    [line.classId, line.number, line.studentId, line.situation, line.relatedClassId].join(':');
-  const written = new Set(before.map(key));
-  const kept = new Set(after.map(key));
-  // Deleted before the new ones: a number in a class, and a student's current line, are unique.
-  await tx.executeNative(
-    `DELETE FROM gradebook.vinculo v USING jsonb_to_recordset($1::text::jsonb) AS x("classId" integer,number smallint)
-    WHERE v.turma_id=x."classId" AND v.numero=x.number`,
-    [JSON.stringify(before.filter((line) => !kept.has(key(line))))],
-  );
-  await tx.executeNative(
-    `INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
-    SELECT $1::smallint,x."classId",x.number,x."studentId",x.situation,x."relatedClassId" FROM jsonb_to_recordset($2::text::jsonb)
-      AS x("classId" integer,number smallint,"studentId" integer,situation smallint,"relatedClassId" integer)`,
-    [year, JSON.stringify(after.filter((line) => !written.has(key(line))))],
-  );
+  await writeRollV1(tx, year, before, rollCallV1(before, places, await classesStartedV1(tx, year)));
 }
 
 /**

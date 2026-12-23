@@ -1,43 +1,26 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applyCurrentGradebookSchemaV1,
-  applyReconciliationCandidateSchemaV1,
-} from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import { createGradebookPostgresDatabaseV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { StudentReconciliationServiceV1 } from '../../../server/student-identity/reconciliation/service-v1';
+import { createRegistrationsServiceV1 } from '../../../server/gradebook/application/registrations/registrations-v1';
 import {
   readSchoolCalendarV1,
   setSchoolCalendarV1,
 } from '../../../server/student-portal/admin/school-documents-v1';
-import { prepareReconciliationCredentialsV1 } from '../../../server/student-portal/birth-year/reconciliation-credentials-v1';
-import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type {
   ReconciliationResponseV1,
   ReportRowV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import {
+  applyRequestV1,
+  preparedV1,
+  RECONCILIATION_ACTOR_V1 as actor,
+  reconciliationSchoolV1,
+  type PreparedV1,
+  type ReconciliationSchoolV1,
+} from './reconciliation-support-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-)
-  throw new Error('Roster tests require disposable local PostgreSQL');
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const databaseName = 'portal1269_roster_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-let owner: ReturnType<typeof postgres>, portal: ReturnType<typeof postgres>;
-let database: Awaited<ReturnType<typeof createGradebookPostgresDatabaseV1>>;
-let service: StudentReconciliationServiceV1;
-const actor = '11111111-1111-4111-8111-111111111111';
+let school: ReconciliationSchoolV1;
+let owner: ReconciliationSchoolV1['owner'];
+let service: ReconciliationSchoolV1['service'];
 const YEAR = 2027;
-const cryptography = new PortalCryptoV1(
-  new Map([[1, new Uint8Array(32).fill(17)]]),
-  new Map([[1, new Uint8Array(32).fill(19)]]),
-);
-const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
 const query = async (sql: string, params: readonly unknown[] = []) =>
   Array.from(await owner.unsafe(sql, params as never[]));
 
@@ -73,7 +56,6 @@ const row = (letter: string, code: string, change: Partial<ReportRowV1> = {}): R
 });
 
 type Ready<O extends string> = Extract<ReconciliationResponseV1, { operation: O }>;
-type PreparedV1 = Ready<'prepare' | 'activate-pending'>;
 async function read<O extends 'catalog' | 'list' | 'detail' | 'pending-count'>(
   request: Record<string, unknown> & { operation: O },
   academicYear = YEAR,
@@ -110,30 +92,16 @@ const prepare = (rows: readonly ReportRowV1[], academicYear = YEAR, classLinks: 
     },
     academicYear,
   );
-function prepared(response: ReconciliationResponseV1): PreparedV1 {
-  if (response.state !== 'ready' || response.operation !== 'prepare')
-    throw new Error(JSON.stringify(response));
-  return response;
-}
-const apply = ({ batchId, context }: PreparedV1, academicYear = YEAR) =>
-  service.execute({
-    contractVersion: 1,
-    academicYear,
-    operation: 'apply',
-    generation: context.generation,
-    expectedRevision: context.revision,
-    idempotencyKey: crypto.randomUUID(),
-    batchId,
-    confirmDifferences: true,
-  });
+const apply = (batch: PreparedV1, academicYear = YEAR) =>
+  service.execute(applyRequestV1(batch, { academicYear }));
 async function report(rows: readonly ReportRowV1[]) {
-  const batch = prepared(await prepare(rows));
+  const batch = preparedV1(await prepare(rows));
   expect(await apply(batch)).toMatchObject({ state: 'committed' });
   return batch.counts;
 }
 /** A decision about one student is prepared and then applied, as the screen does. */
 async function decide(request: Record<string, unknown>) {
-  const batch = prepared(await mutate(request));
+  const batch = preparedV1(await mutate(request));
   expect(await apply(batch)).toMatchObject({ state: 'committed' });
 }
 
@@ -169,6 +137,15 @@ const linkedSourceOf = async (letter: string) => {
   const [studentUid] = await uidOf(letter);
   return (await read({ operation: 'detail', studentUid })).sources[0]!;
 };
+/** The account of the student's first card. */
+const giveAccount = (studentUid: string) =>
+  query(
+    "INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES($1::uuid,$1::uuid,'active')",
+    [studentUid],
+  );
+const hasAccount = async (studentUid: string) =>
+  (await query('SELECT 1 FROM student_portal.account WHERE student_uid=$1::uuid', [studentUid]))
+    .length === 1;
 const firstSchoolDay = (date: string) =>
   query(
     `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
@@ -184,72 +161,40 @@ const year2026 = () =>
     (SELECT revision FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year=2026) AS revision`);
 
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
-  const url = new URL(target);
-  url.pathname = '/' + databaseName;
-  owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  const schema = {
-    unsafe: (sql: string, params: readonly unknown[] = []) =>
-      owner.unsafe(sql, [...params] as never[], { prepare: false }),
-  };
-  await applyCurrentGradebookSchemaV1(schema, process.cwd());
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((f) => /^\d{4}_.*\.sql$/u.test(f) && Number(f.slice(0, 4)) <= 24)
-    .sort()) {
-    if (file.startsWith('0019_'))
-      await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
-  await applyReconciliationCandidateSchemaV1(schema, process.cwd());
-  for (const file of [
-    'student-portal/0029_school_calendar_v1.sql',
-    'attendance/0035_school_calendar_read_for_records_v2.sql',
-    'student-portal/0053_report_roster_v1.sql',
-    'student-portal/0054_school_year_v1.sql',
-  ])
-    await exec(readFileSync('migrations/' + file, 'utf8'));
-  await exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
+  school = await reconciliationSchoolV1();
+  ({ owner, service } = school);
+  await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
       VALUES(2025,50000,3,'{}',18,false),(2026,60000,2,'{"1:1":"SYNTHETIC EXAM"}',17,true);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
       VALUES(710001,2026,'7A','7º ANO A',7,'MATUTINO');
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES(710001,2026,'SYNTHETIC A'),(710002,2026,'SYNTHETIC B'),(710003,2026,'SYNTHETIC C');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao)
       VALUES(2026,710001,710001,1,NULL),(2026,710001,710002,2,NULL),(2026,710001,710003,3,NULL);`);
-  url.username = 'student_portal_app';
-  portal = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  url.username = target.username;
-  url.searchParams.set('options', '-c role=gradebook_app');
-  database = await createGradebookPostgresDatabaseV1(url.toString());
-  service = new StudentReconciliationServiceV1(database, actor, 'synthetic-cursor-key-'.repeat(3));
-  // 2026 as it is today: the Relação, completed by a report that recognized each student.
+  // 2026 as it is today: the Relação, completed by a report that recognized each student. S is only
+  // in the report.
   const last = inClass('7A', 2026);
-  const batch = prepared(
-    await prepare([row('A', '7A', last), row('B', '7A', last), row('C', '7A', last)], 2026, [
-      { ...last, gradebookClassId: 710001 },
-    ]),
-  );
-  await prepareReconciliationCredentialsV1(
-    portal as unknown as StudentPortalPostgresSqlV1,
-    cryptography,
-    1,
-    actor,
-    {
-      contractVersion: 1,
-      batchId: batch.batchId,
-      generation: batch.context.generation,
-      expectedScopeRevision: batch.context.revision,
-    },
+  const batch = preparedV1(
+    await prepare(
+      ['A', 'B', 'C', 'S'].map((letter) => row(letter, '7A', last)),
+      2026,
+      [{ ...last, gradebookClassId: 710001 }],
+    ),
   );
   expect(await apply(batch, 2026)).toMatchObject({ state: 'committed' });
+  const [kept] = (await read({ operation: 'list', search: 'SYNTHETIC S' }, 2026)).items;
+  expect(
+    await mutate(
+      {
+        operation: 'smecel-only',
+        sourceId: kept?.kind === 'external' ? kept.sourceId : null,
+        smecelOnly: true,
+      },
+      2026,
+    ),
+  ).toMatchObject({ state: 'committed' });
 }, 60_000);
 
-afterAll(async () => {
-  await database?.close();
-  await portal?.end({ timeout: 2 });
-  await owner?.end({ timeout: 2 });
-  await cluster.unsafe('DROP DATABASE ' + databaseName);
-  await cluster.end({ timeout: 2 });
-});
+afterAll(() => school?.drop());
 
 // A comes back, B without INEP; D and E are new; F has the INEP of C and no other datum of C.
 const a = row('A', '8A');
@@ -280,7 +225,48 @@ const kBefore = {
   enrolledAt: '2026-11-01',
 };
 
-describe('o relatório do Smecel abre o ano', () => {
+describe('o relatório do Smecel é a lista do ano', () => {
+  it('não cria o ano: enquanto ele não existe é recusado, sem gravar nada', async () => {
+    const refused = {
+      contractVersion: 1,
+      state: 'conflict',
+      reason: 'Crie 2027 em Configurações.',
+    };
+    const ask = (request: Record<string, unknown>) =>
+      service.execute({ contractVersion: 1, academicYear: YEAR, ...request });
+    const list = {
+      operation: 'prepare',
+      generation: crypto.randomUUID(),
+      expectedRevision: 0,
+      idempotencyKey: crypto.randomUUID(),
+      normalizationVersion: 1,
+      sourceFormat: 'smecel-report-v1',
+      date1904: false,
+      sourceYear: YEAR,
+      confirmYear: true,
+      sourceGeneratedAt: null,
+      rows: [{ ...a, sourceRow: 2 }],
+      classLinks: [],
+    };
+    expect(await ask({ operation: 'catalog' })).toEqual(refused);
+    expect(await ask(list)).toEqual(refused);
+    const traces = () =>
+      query(`SELECT 'year' AS trace FROM gradebook.ano_letivo WHERE ano=2027
+        UNION ALL SELECT 'scope' FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year=2027
+        UNION ALL SELECT 'revision' FROM student_portal.academic_revision WHERE academic_year=2027
+        UNION ALL SELECT 'batch' FROM gradebook.student_report_batch_v1 WHERE academic_year=2027`);
+    expect(await traces()).toEqual([]);
+    // A year taken away leaves the Conciliação's row behind: the same answer.
+    await query(
+      'INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year) VALUES(2027)',
+    );
+    expect(await ask({ operation: 'catalog' })).toEqual(refused);
+    expect(await ask(list)).toEqual(refused);
+    // As the Configurações opens it.
+    await school.inYear(YEAR, `SELECT student_portal.open_school_year_v1(${YEAR}::smallint);`);
+    expect(await ask({ operation: 'catalog' })).toMatchObject({ state: 'ready', classes: [] });
+  });
+
   it('recusa o que não sabe ler, sem gravar nada', async () => {
     expect(await prepare([a, row('D', '8A', { status: 'SYNTHETIC STATUS' })])).toMatchObject({
       state: 'validation-failed',
@@ -306,18 +292,19 @@ describe('o relatório do Smecel abre o ano', () => {
     expect(await mutate({ operation: 'new-student', sourceId: id }, 2026)).toMatchObject({
       state: 'invalid-request',
     });
-    expect(await query('SELECT 1 FROM gradebook.ano_letivo WHERE ano=2027')).toHaveLength(0);
+    expect(
+      await query('SELECT 1 FROM gradebook.student_report_batch_v1 WHERE academic_year=2027'),
+    ).toEqual([]);
   });
 
   it('cria as turmas e os alunos, reconhece quem já estudava e não toca em 2026', async () => {
     const before = await year2026();
     const [aUid] = await uidOf('A', 2026);
     const [bUid] = await uidOf('B', 2026);
-    const batch = prepared(await prepare(first));
+    const batch = preparedV1(await prepare(first));
     expect(batch).toMatchObject({
       batchState: 'preparing',
       counts: { rows: 5, linked: 2, newStudents: 2, pending: 1 },
-      credentialsReady: true,
     });
     // Until it is applied nobody is in the year.
     expect(await query('SELECT 1 FROM gradebook.aluno WHERE ano=2027')).toHaveLength(0);
@@ -352,14 +339,6 @@ describe('o relatório do Smecel abre o ano', () => {
       { codigo: '6A', nome: '6º ANO A', etapa: 6, turno: 'VESPERTINO' },
       { codigo: '8A', nome: '8º ANO A', etapa: 8, turno: 'MATUTINO' },
     ]);
-    // The rules of 2026 stay for 2027.
-    const rules = (year: number) =>
-      query(
-        `SELECT minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior
-        FROM gradebook.ano_letivo WHERE ano=$1`,
-        [year],
-      );
-    expect(await rules(YEAR)).toEqual(await rules(2026));
     expect(await year2026()).toEqual(before);
     expect(await pendingNames()).toEqual(['F: birth_conflict']);
     expect(await read({ operation: 'pending-count' })).toMatchObject({ pending: 1 });
@@ -375,7 +354,7 @@ describe('o relatório do Smecel abre o ano', () => {
   });
 
   it('uma decisão de 2026 depois de preparar o relatório pede para preparar de novo', async () => {
-    const batch = prepared(await prepare([a]));
+    const batch = preparedV1(await prepare([a]));
     // The plan was made with who was linked in 2026 before this.
     const [studentUid] = await uidOf('A', 2026);
     const [source] = (await read({ operation: 'detail', studentUid }, 2026)).sources;
@@ -392,7 +371,7 @@ describe('o relatório do Smecel abre o ano', () => {
   });
 
   it('o calendário do ano é marcado no ADM, à parte do de 2026', async () => {
-    const sql = portal as unknown as StudentPortalPostgresSqlV1;
+    const sql = school.portal;
     const official = await readSchoolCalendarV1(sql, 2026);
     expect(await readSchoolCalendarV1(sql, YEAR)).toBeNull();
     const days = [{ date: '2027-02-22', kind: 'letivo' as const }];
@@ -515,6 +494,7 @@ describe('o que ficou para conferir', () => {
   it('separar tira da turma; depois a matrícula pode ser de um aluno novo', async () => {
     const [studentUid] = await uidOf('D');
     const source = await linkedSourceOf('D');
+    await giveAccount(studentUid!);
     expect(
       await mutate({
         operation: 'resolve',
@@ -527,6 +507,16 @@ describe('o que ficou para conferir', () => {
     ).toMatchObject({ state: 'committed' });
     expect(await rolls()).not.toContain('6A 1 D');
     expect(await pendingNames('SYNTHETIC D')).toEqual(['D: separated']);
+    // The card of this year may be with somebody else: the account goes, and the audit says who did it.
+    expect(await hasAccount(studentUid!)).toBe(false);
+    expect(
+      await query(
+        `SELECT actor_id::text,actor_name,subject_name,scope_json->'academicYear' AS year
+        FROM student_portal.audit_event WHERE kind='account-removed'`,
+      ),
+    ).toEqual([
+      { actor_id: actor, actor_name: 'SYNTHETIC PERSON', subject_name: 'SYNTHETIC D', year: YEAR },
+    ]);
     // Who was separated can still be chosen, though no other row says who it was.
     expect((await read({ operation: 'detail', sourceId: source.id })).candidates).toMatchObject([
       { studentUid, name: 'SYNTHETIC D', birthDate: '2013-03-04' },
@@ -565,6 +555,7 @@ describe('o que ficou para conferir', () => {
 
   it('separar uma de duas matrículas não derruba a outra no relatório seguinte', async () => {
     const [studentUid] = await uidOf('H');
+    await giveAccount(studentUid!);
     const cards = async () => (await read({ operation: 'detail', studentUid })).sources;
     const [, other] = await cards();
     const resolve = {
@@ -579,6 +570,7 @@ describe('o que ficou para conferir', () => {
       revertsDecisionId: other!.decisionId,
     };
     expect(await mutate({ ...resolve, ...separate })).toMatchObject({ state: 'committed' });
+    expect(await hasAccount(studentUid!)).toBe(true);
     const before = await rolls();
     await report(everybody);
     expect(await cards()).toHaveLength(1);
@@ -627,6 +619,16 @@ describe('o que ficou para conferir', () => {
     expect(await rolls()).toEqual(without);
     expect(await mark(false)).toMatchObject({ state: 'committed' });
     expect(await rolls()).toContain('6A 4 AJ');
+    // Back in the class, the student is prepared again for the Portal.
+    const [student] = await query('SELECT id FROM gradebook.aluno WHERE ano=$1 AND nome=$2', [
+      YEAR,
+      'SYNTHETIC AJ',
+    ]);
+    expect(await school.lastPublication(YEAR)).toEqual({
+      cause: 'relation',
+      academic: true,
+      ids: [Number(student!.id)],
+    });
     expect(await pendingNames('SYNTHETIC AJ')).toEqual(['AJ: reconciled']);
   });
 
@@ -682,6 +684,26 @@ describe('o que ficou para conferir', () => {
     ]);
   });
 
+  it('quem ficou "Somente no Smecel" em 2026 não entra sozinho; a decisão vale daí em diante', async () => {
+    const s = row('S', '8A');
+    const linesOfS = async () => (await rolls()).filter((line) => / S( |$)/u.test(line));
+    // It waits in every list, until the school says who it is.
+    for (let list = 1; list <= 2; list += 1) {
+      await report([...everybody, s]);
+      expect(await pendingNames()).toContain('S: no_match');
+      expect(await linesOfS()).toEqual([]);
+    }
+    expect((await read({ operation: 'detail', sourceId: await sourceOf('S') })).candidates).toEqual(
+      [],
+    );
+    await decide({ operation: 'new-student', sourceId: await sourceOf('S') });
+    const enrolled = await linesOfS();
+    expect(enrolled).toHaveLength(1);
+    await report([...everybody, s]);
+    expect(await linesOfS()).toEqual(enrolled);
+    expect(await pendingNames('SYNTHETIC S')).toEqual(['S: reconciled']);
+  });
+
   it('quem já tem nota no ano não sai da turma', async () => {
     const before = await rolls();
     const { id: sourceId } = await linkedSourceOf('E');
@@ -695,10 +717,86 @@ describe('o que ficou para conferir', () => {
   });
 });
 
+describe('reorganizar a chamada, em Cadastros', () => {
+  const ask = (request: Record<string, unknown>) =>
+    createRegistrationsServiceV1(school.database, actor).execute({
+      contractVersion: 1,
+      year: YEAR,
+      ...request,
+    });
+  const preview = async () => {
+    const read = await ask({ operation: 'reorganize-preview', classId: null });
+    if (read.state !== 'ready' || read.operation !== 'reorganize-preview')
+      throw new Error(read.state);
+    return read;
+  };
+
+  it('só os números mudam: nota e troca de turma ficam, e o relatório seguinte não muda nada', async () => {
+    // B leaves the school and AI goes to 8B, with the classes already started.
+    const list = [
+      ...everybody.filter((item) => item !== b && item !== i),
+      { ...b, status: 'Transferido' },
+      { ...i, ...inClass('8B') },
+    ];
+    await report(list);
+    const before = await rolls();
+    expect(before).toEqual([
+      '6A 3 D',
+      '6A 4 AJ',
+      '6A 5 K',
+      '6A 6 L',
+      '8A 2 AI (6 8B)',
+      '8A 3 B (4)',
+      '8A 4 E',
+      '8A 5 G',
+      '8A 7 F',
+      '8A 8 BA',
+      '8A 9 A',
+      '8A 10 H',
+      '8A 11 S',
+      '8B 1 P',
+      '8B 2 Q',
+      '8B 3 AI (7 8A)',
+    ]);
+    const grades = () =>
+      query('SELECT instrumento_id,aluno_id,valor FROM gradebook.nota ORDER BY 1,2');
+    const written = await grades();
+    expect(await ask({ operation: 'classes' })).toMatchObject({ reorganizable: true });
+    const { digest } = await preview();
+    expect(await rolls()).toEqual(before);
+    expect(await ask({ operation: 'reorganize', classId: null, digest })).toMatchObject({
+      state: 'ready',
+    });
+    const after = await rolls();
+    expect(after).toEqual([
+      '6A 1 AJ',
+      '6A 2 D',
+      '6A 3 K',
+      '6A 4 L',
+      '8A 1 A',
+      '8A 2 BA',
+      '8A 3 E',
+      '8A 4 F',
+      '8A 5 G',
+      '8A 6 H',
+      '8A 7 S',
+      '8A 8 AI (6 8B)',
+      '8A 9 B (4)',
+      '8B 1 AI (7 8A)',
+      '8B 2 P',
+      '8B 3 Q',
+    ]);
+    expect(await grades()).toEqual(written);
+    expect((await preview()).classes).toEqual([]);
+    await report(list);
+    expect(await rolls()).toEqual(after);
+  });
+});
+
 describe('no banco', () => {
   const enrol = async (letter: string, year = YEAR) => {
     const [studentUid] = await uidOf(letter, 2026);
-    return database.query(
+    return school.database.query(
       'INSERT INTO gradebook.aluno(ano,nome,student_uid) VALUES($1,$2,$3::uuid)',
       [year, 'SYNTHETIC REUSED', studentUid!],
     );
@@ -707,7 +805,7 @@ describe('no banco', () => {
 
   it('só um relatório preparado, para quem está nele e no ano dele, deixa matricular de novo', async () => {
     await expect(enrol('B')).rejects.toThrow(REFUSED);
-    const { batchId } = prepared(await prepare(everybody.filter((item) => item !== a)));
+    const { batchId } = preparedV1(await prepare(everybody.filter((item) => item !== a)));
     const batch = (change: string) =>
       query(`UPDATE gradebook.student_report_batch_v1 SET ${change} WHERE id=$1::uuid`, [batchId]);
     // As applying it does.
@@ -721,7 +819,7 @@ describe('no banco', () => {
   });
 
   it('um relatório de 2027 vencido e não aplicado perde os dados', async () => {
-    const batch = prepared(await prepare(everybody));
+    const batch = preparedV1(await prepare(everybody));
     const left = () =>
       query(
         `SELECT state,(SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 WHERE batch_id=b.id) AS rows
@@ -733,7 +831,7 @@ describe('no banco', () => {
       `UPDATE gradebook.student_report_batch_v1 SET expires_at=clock_timestamp()-interval '1 minute' WHERE id=$1::uuid`,
       [batch.batchId],
     );
-    await portal.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1(100)');
+    await school.portal.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1(100)');
     expect(await left()).toEqual([{ state: 'expired', rows: 0 }]);
   });
 });

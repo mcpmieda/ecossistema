@@ -444,7 +444,5 @@ export async function preparedResponseV1(
       // Rows marked "Somente no Smecel" (gradebook-simplified 0018) are expected, not pending.
       pending: Number(r.rows) - Number(r.linked) - Number(r.new_students) - Number(r.smecel_only),
     },
-    // The Portal has no accounts yet in the years whose roster is the report.
-    credentialsReady: reportIsRoster,
   };
 }

@@ -18,9 +18,6 @@ import {
   type ReconciliationClientV1,
 } from '../shared/reconciliation-client-v1';
 import { AutomaticReportPanelV1 } from './automatic-report-v1';
-import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
-import type { PortalAdminReadClientV2 } from './accounts-client-v2';
-import { AccountCloseV1 } from './account-close-v1';
 import { RemoveStudentV1 } from './remove-student-v1';
 import { PersonDataV1, ReportCandidatesV1 } from './report-candidates-v1';
 import { PreparedReportV1 } from '../../gradebook/import/student-report-import-v1';
@@ -67,9 +64,9 @@ const confirmNounV1: Record<DecisionActionV1, string> = {
   confirm: 'vínculo',
   'smecel-only': 'que não estuda aqui',
 };
-/** What a decision does to the class, which from 2027 on comes from the report. */
+/** What a decision takes away from 2027 on, when the class comes from the report. */
 const classLossV1: Partial<Record<DecisionActionV1, string>> = {
-  separate: 'Pode sair da turma e perder o número da chamada.',
+  separate: 'Pode sair da turma e perder o número da chamada e a conta do Portal.',
   'smecel-only': 'Sai da turma e perde o número da chamada.',
 };
 /** The decision history in words; the stored codes stay only in the entry's tooltip. */
@@ -135,10 +132,9 @@ function ReconciliationFeedbackV1({
   );
 }
 
-function PortalCellV1({ item }: Readonly<{ item: ReconciliationListItemV1 }>) {
-  if (item.kind === 'person')
-    return <>{item.portal === 'with-portal' ? 'Com Portal' : 'Sem Portal'}</>;
-  if (!item.expiresAt) return <>—</>;
+/** Until when a row waits for the Relação. */
+function DeadlineCellV1({ item }: Readonly<{ item: ReconciliationListItemV1 }>) {
+  if (item.kind === 'person' || !item.expiresAt) return <>—</>;
   return (
     <span>
       {item.warning ? 'Prazo próximo: ' : 'Até '}
@@ -165,8 +161,8 @@ function ReconciliationListV1({
   emptyText: string | null;
 }>) {
   const [focusTarget, setFocusTarget] = useState<HTMLElement | null>(null);
-  // The Portal has no accounts yet in the years whose roster is the report.
-  const portal = !isReportYearV1(year);
+  // Only a report that waits for the Relação has a deadline.
+  const deadline = !isReportYearV1(year);
   useEffect(() => {
     if (focusTarget?.isConnected && returnFocus.current) {
       // Let the grid establish its focused cell before moving focus to its button.
@@ -184,7 +180,7 @@ function ReconciliationListV1({
             <Table.Column isRowHeader>Aluno</Table.Column>
             <Table.Column>Turma</Table.Column>
             <Table.Column>Conciliação</Table.Column>
-            {portal ? <Table.Column>Portal / prazo</Table.Column> : null}
+            {deadline ? <Table.Column>Prazo</Table.Column> : null}
           </Table.Header>
           <Table.Body>
             {items.map((item) => (
@@ -211,9 +207,9 @@ function ReconciliationListV1({
                 </Table.Cell>
                 <Table.Cell>{item.classLabel ?? '—'}</Table.Cell>
                 <Table.Cell>{itemStateV1(item, year)}</Table.Cell>
-                {portal ? (
+                {deadline ? (
                   <Table.Cell>
-                    <PortalCellV1 item={item} />
+                    <DeadlineCellV1 item={item} />
                   </Table.Cell>
                 ) : null}
               </Table.Row>
@@ -230,15 +226,12 @@ export function StudentReconciliationV1({
   year,
   classId,
   canWrite,
-  accountClose,
 }: Readonly<{
   client: ReconciliationClientV1;
   year: number;
   /** Null: every class. */
   classId: number | null;
   canWrite: boolean;
-  /** Offers "Encerrar conta" on a record without a class, as the Portal record does. */
-  accountClose?: { client: PortalAdminClientV1; reader: PortalAdminReadClientV2 };
 }>) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -409,15 +402,11 @@ export function StudentReconciliationV1({
   }
   function settle(result: ReconciliationResponseV1, request: ReconciliationRequestV1) {
     if (result.state === 'committed') {
-      // The removed student leaves the list: back to it, with what happened to the Portal account.
+      // The removed student leaves the list: back to it.
       if (request.operation === 'remove-student') {
         back();
         setFocusFeedback(true);
-        setNotice(
-          result.accountClosed === false
-            ? 'A posição na turma foi apagada, mas a conta do Portal não foi encerrada. Exclua de novo.'
-            : 'Aluno excluído.',
-        );
+        setNotice('Aluno excluído.');
       }
       reload();
       return;
@@ -456,12 +445,6 @@ export function StudentReconciliationV1({
       if (!signal?.aborted) setMutating(false);
     }
   }
-  // The closed record leaves the list: the Conciliação counts it as settled.
-  const accountClosed = useCallback(() => {
-    setFocusFeedback(true);
-    setNotice('Conta encerrada. O cadastro saiu da Conciliação; o registro fica na Auditoria.');
-    reload();
-  }, [reload]);
   const back = () => {
     returnFocus.current = selected ? itemKeyV1(selected) : null;
     detailRead.current?.abort();
@@ -532,14 +515,6 @@ export function StudentReconciliationV1({
     return null;
   }
   function selectedCard(current: ReconciliationListItemV1) {
-    const closable =
-      accountClose &&
-      current.kind === 'person' &&
-      current.accountId &&
-      current.classId === null &&
-      current.portal === 'with-portal'
-        ? current.accountId
-        : null;
     return (
       <Card>
         <Card.Content className="space-y-4">
@@ -552,15 +527,6 @@ export function StudentReconciliationV1({
           {current.kind === 'person' && !reportIsRoster && current.relationName !== current.name ? (
             <p className="break-words text-sm">Relação: {current.relationName}</p>
           ) : null}
-          {closable && accountClose ? (
-            <AccountCloseV1
-              client={accountClose.client}
-              reader={accountClose.reader}
-              accountId={closable}
-              canWrite={canWrite}
-              onClosed={accountClosed}
-            />
-          ) : null}
           {current.kind === 'person' && canWrite && detail?.removable ? (
             <RemoveStudentV1
               name={current.name}
@@ -570,8 +536,6 @@ export function StudentReconciliationV1({
                   ...reconciliationMutationV1(year, detail.context),
                   operation: 'remove-student',
                   studentUid: current.studentUid,
-                  // A closed account no longer holds the student (a removal left halfway).
-                  accountId: current.portal === 'with-portal' ? current.accountId : null,
                 })
               }
             />

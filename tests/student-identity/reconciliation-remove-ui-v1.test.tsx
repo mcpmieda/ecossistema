@@ -8,7 +8,6 @@ import type {
 } from '../../shared/student-identity/reconciliation-v1';
 
 const uid = '20261120-0000-4000-8000-000000000001';
-const accountId = '20261120-0000-4000-8000-000000000002';
 const context = {
   generation: '20261120-0000-4000-8000-000000000003',
   revision: 4,
@@ -23,10 +22,7 @@ afterEach(() => {
 });
 
 /** A Conciliação with one synthetic student; `removable` is what the server says of it. */
-function serverV1(
-  removable: boolean | undefined,
-  portal: 'with-portal' | 'without-portal' = 'with-portal',
-) {
+function serverV1(removable: boolean) {
   let removed = false;
   return vi.fn(async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
     const base = { contractVersion: 1 as const, state: 'ready' as const, context };
@@ -40,7 +36,7 @@ function serverV1(
         sources: [],
         candidates: [],
         history: [],
-        ...(removable === undefined ? {} : { removable }),
+        removable,
       };
     if (input.operation === 'remove-student') {
       removed = true;
@@ -49,7 +45,6 @@ function serverV1(
         state: 'committed',
         context: { ...context, revision: 5 },
         operationId: '20261120-0000-4000-8000-000000000004',
-        accountClosed: true,
       };
     }
     if (input.operation !== 'list') throw new Error(`unexpected ${input.operation}`);
@@ -71,8 +66,6 @@ function serverV1(
               classLabel: '6A',
               version: 1,
               reconciliation: 'without-report',
-              portal,
-              accountId,
               possibleSamePerson: false,
             },
           ],
@@ -93,12 +86,15 @@ it('exclui um aluno lançado por engano, com confirmação, e volta à lista', a
   await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
   expect(await screen.findByText('Aluno excluído.')).toBeTruthy();
   const removal = request.mock.calls.find(([input]) => input.operation === 'remove-student')![0];
-  expect(removal).toMatchObject({
+  // The server knows the account: the screen names only the student.
+  expect(removal).toEqual({
+    contractVersion: 1,
+    academicYear: 2026,
     operation: 'remove-student',
     studentUid: uid,
-    accountId,
     generation: context.generation,
     expectedRevision: context.revision,
+    idempotencyKey: expect.any(String),
   });
   expect(screen.queryByRole('button', { name: 'SYNTHETIC MISTAKE' })).toBeNull();
 });
@@ -128,20 +124,4 @@ it('não oferece a exclusão a quem tem dados, nem sem permissão de escrita', a
   await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
   await screen.findByRole('button', { name: 'Voltar aos alunos' });
   expect(screen.queryByRole('button', { name: 'Excluir aluno lançado por engano' })).toBeNull();
-});
-
-it('retoma uma exclusão iniciada sem enviar a conta já encerrada', async () => {
-  const request = serverV1(true, 'without-portal');
-  const user = userEvent.setup();
-  render(
-    <StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite={true} />,
-  );
-  await user.click(await screen.findByRole('button', { name: 'SYNTHETIC MISTAKE' }));
-  await user.click(await screen.findByRole('button', { name: 'Excluir aluno lançado por engano' }));
-  await user.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Excluir' }),
-  );
-  expect(await screen.findByText('Aluno excluído.')).toBeTruthy();
-  const removal = request.mock.calls.find(([input]) => input.operation === 'remove-student')![0];
-  expect(removal).toMatchObject({ studentUid: uid, accountId: null });
 });

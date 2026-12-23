@@ -3,7 +3,7 @@ import { SCHOOL_TODAY_SQL_V1 } from '../../gradebook/application/school-year-v1'
 import type { GradebookPostgresTransactionV1 } from '../../gradebook/persistence/postgres/postgres-database-v1';
 import { lockResetWriterV1 } from '../../student-portal/integration/year-reset/writer-v1';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
-import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
+import { isReportYearV1, yearToOpenV1 } from '../../../shared/student-identity/report-year-v1';
 import type {
   ReconciliationContextV1,
   ReconciliationMutationV1,
@@ -58,12 +58,16 @@ export async function clockV1(tx: TxV1) {
   return { now: new Date(String(r.now)), today: String(r.today) };
 }
 function contextOfV1(year: number, row: DbRowV1): ReconciliationContextV1 {
+  const relationAvailable = boolV1(row.relation_available);
+  // Up to 2026 a report waits for the Relação, which opens the year. The report that is itself the
+  // roster opens none: it is refused, and with it whatever this transaction wrote.
+  if (isReportYearV1(year) && !relationAvailable)
+    throw new ReconciliationConflictV1('conflict', yearToOpenV1(year));
   return {
     generation: String(row.generation),
     revision: Number(row.revision),
     nameSource: row.name_source as 'relation' | 'report',
-    // The report that is itself the roster never waits for a Relação.
-    relationAvailable: isReportYearV1(year) || boolV1(row.relation_available),
+    relationAvailable,
   };
 }
 export async function contextV1(
@@ -145,8 +149,8 @@ export async function advanceV1(
     `UPDATE gradebook.student_reconciliation_scope_v1 SET revision=revision+1 WHERE academic_year=$1`,
     [year],
   );
-  // The existing deferred trigger captures the account projection and queues invalidation at commit.
-  // Preparing a batch only invalidates reset previews; it cannot publish proposed personal data.
+  // The deferred trigger prepares the publication again at commit. Preparing a batch only invalidates
+  // reset previews; it cannot publish proposed personal data.
   await tx.query(
     `SELECT student_portal.record_gradebook_change_v1($1::uuid,$2::smallint,$3,$4::integer::boolean,
       CASE WHEN $4::integer=0 THEN ARRAY[]::integer[] WHEN $5::text IS NULL THEN ARRAY(SELECT id FROM gradebook.aluno WHERE ano=$2)
@@ -201,10 +205,8 @@ function normalizedDbRowV1(r: DbRowV1): NormalizedReportRowV1 {
 }
 async function relationStudentsV1(tx: TxV1, year: number): Promise<ReconciliationStudentV1[]> {
   const rows = await tx.query(
-    `SELECT a.student_uid::text,a.nome,v.turma_id,account.legacy_birth_year
+    `SELECT a.student_uid::text,a.nome,v.turma_id
     FROM gradebook.aluno a JOIN gradebook.vinculo v ON v.aluno_id=a.id AND v.ano=a.ano AND v.situacao IS DISTINCT FROM 6
-    LEFT JOIN student_portal.reconciliation_accounts_v1($1::smallint) account
-      ON account.student_uid=a.student_uid
     WHERE a.ano=$1 ORDER BY a.id,v.turma_id`,
     [year],
   );
@@ -212,10 +214,6 @@ async function relationStudentsV1(tx: TxV1, year: number): Promise<Reconciliatio
     studentUid: String(r.student_uid),
     classId: Number(r.turma_id),
     nameKey: normalizeStudentNameV1(String(r.nome)),
-    legacyBirthYear:
-      r.legacy_birth_year === null || r.legacy_birth_year === undefined
-        ? null
-        : Number(r.legacy_birth_year),
   }));
 }
 const OBSERVATIONS_SQL_V1 = `SELECT o.*,o.birth_date::text,o.enrolled_at::text,o.transferred_at::text,
@@ -245,16 +243,21 @@ function sourcesOfV1(observations: readonly DbRowV1[]): ReconciliationSourceV1[]
     };
   });
 }
-/** Who already studied here and has no report of the year yet, by the last year they had one. */
+/** Who already studied here and has no report of the year yet, by the last year they had one; and
+ * the registrations of the year before that the school kept out, with no student of ours. */
 async function earlierSourcesV1(tx: TxV1, year: number): Promise<ReconciliationSourceV1[]> {
-  return sourcesOfV1(
-    await tx.query(
-      `${OBSERVATIONS_SQL_V1} JOIN (SELECT student_uid,max(academic_year) AS academic_year FROM gradebook.student_source_link_v1
+  const people = await tx.query(
+    `${OBSERVATIONS_SQL_V1} JOIN (SELECT student_uid,max(academic_year) AS academic_year FROM gradebook.student_source_link_v1
         WHERE academic_year<=$1 GROUP BY student_uid) last ON last.student_uid=l.student_uid AND last.academic_year=l.academic_year
       WHERE o.id=r.current_observation_id AND l.academic_year<$1 ORDER BY o.source_id`,
-      [year],
-    ),
+    [year],
   );
+  const keptOut = await tx.query(
+    `${OBSERVATIONS_SQL_V1}
+      WHERE o.id=r.current_observation_id AND o.academic_year=$1 AND r.smecel_only AND l.source_id IS NULL ORDER BY o.source_id`,
+    [year - 1],
+  );
+  return sourcesOfV1([...people, ...keptOut]);
 }
 export async function loadDomainV1(tx: TxV1, year: number) {
   const reportIsRoster = isReportYearV1(year);

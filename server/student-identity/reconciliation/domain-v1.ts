@@ -27,7 +27,6 @@ export interface ReconciliationStudentV1 {
   readonly studentUid: string;
   readonly classId: number;
   readonly nameKey: string;
-  readonly legacyBirthYear?: number | null;
 }
 
 export interface ReconciliationSourceV1 {
@@ -267,23 +266,6 @@ function rejectionEvidenceV1(row: NormalizedReportRowV1, source: ReconciliationS
   );
 }
 
-function legacyBirthConflictV1(
-  row: ReconciliationReportRowV1,
-  origin: ReconciliationSourceV1 | undefined,
-  students: readonly ReconciliationStudentV1[],
-  nameMatches: ReadonlySet<string>,
-): boolean {
-  const year = Number(row.birthDate.slice(0, 4));
-  return students.some(
-    (student) =>
-      nameMatches.has(student.studentUid) &&
-      student.legacyBirthYear !== null &&
-      student.legacyBirthYear !== undefined &&
-      student.legacyBirthYear !== year &&
-      origin?.studentUid !== student.studentUid,
-  );
-}
-
 /** How two rows agree. The set of data decides, never one field. */
 interface ResemblanceV1 {
   /** Same birth and two more of INEP, name and Filiação 1: the same person. */
@@ -416,9 +398,9 @@ function candidatesForRowV1(
     candidates: new Set([...rules.keys(), ...relevant.map(({ uid }) => uid), ...rejectedUids]),
     recognized,
     // The only automatic birth correction is within the row's own origin.
-    priorBirthConflict:
-      legacyBirthConflictV1(row, origin, students, nameMatches) ||
-      relevant.some(({ sameBirth, source }) => !sameBirth && source.sourceId !== origin?.sourceId),
+    priorBirthConflict: relevant.some(
+      ({ sameBirth, source }) => !sameBirth && source.sourceId !== origin?.sourceId,
+    ),
     homonym: nameMatches.size > 1,
     rejected: rejectedUids.length > 0,
     sourceConflict:
@@ -477,10 +459,13 @@ function unknownReasonV1(
   entry: RowCandidatesV1,
   others: readonly RowCandidatesV1[],
   reportIsRoster: boolean,
+  keptOut: readonly ReconciliationSourceV1[],
 ): ReconciliationPendingReasonV1 | null {
   if (entry.sibling) return 'sibling_candidate';
   if (entry.candidates.size > 0) return 'identity_conflict';
-  if (!reportIsRoster) return 'no_match';
+  // The same person the school kept out the year before: it says again whether they study here.
+  if (!reportIsRoster || keptOut.some(({ current }) => resemblanceV1(entry.row, current).rule))
+    return 'no_match';
   // Nobody here resembles it: a new student, unless another row partly agrees with it.
   return others.some(
     (other) => resemblanceV1(entry.row, other.row).partial && !samePersonalV1(entry.row, other.row),
@@ -493,6 +478,7 @@ function reasonV1(
   entry: RowCandidatesV1,
   all: readonly RowCandidatesV1[],
   reportIsRoster: boolean,
+  keptOut: readonly ReconciliationSourceV1[],
 ): ReconciliationPendingReasonV1 | null {
   // "Não estuda aqui" lasts until the operator takes it back.
   if (reportIsRoster && entry.origin?.smecelOnly) return 'no_match';
@@ -503,7 +489,7 @@ function reasonV1(
   if (entry.peopleReview || originReviewV1(entry.origin, reportIsRoster)) return 'source_review';
   if (entry.sourceConflict) return 'source_conflict';
   if (entry.candidates.size > 1 || nameDisputedV1(entry, others)) return 'identity_conflict';
-  return entry.rules.size > 0 ? null : unknownReasonV1(entry, others, reportIsRoster);
+  return entry.rules.size > 0 ? null : unknownReasonV1(entry, others, reportIsRoster, keptOut);
 }
 
 /** A stable allowlisted representation; row position never establishes identity. */
@@ -548,12 +534,14 @@ export function planStudentReconciliationV1(input: {
   readonly students: readonly ReconciliationStudentV1[] | null;
   /** In the order the reports last brought them. */
   readonly sources: readonly ReconciliationSourceV1[];
-  /** Who has no origin in this year yet, by the last year they had one: evidence, never an origin. */
+  /** Who has no origin in this year yet, by the last year they had one, and who the school kept out
+   * the year before (`smecelOnly`): evidence, never an origin. */
   readonly earlierSources: readonly ReconciliationSourceV1[];
   readonly rejectedPairs: readonly ReconciliationRejectedPairV1[];
 }): StudentReconciliationPlanV1 {
   const origins = recognizeOriginsV1(input.rows, input.sources, input.rejectedPairs);
   const known = linkedPeopleV1([...input.sources, ...input.earlierSources]);
+  const keptOut = input.earlierSources.filter((source) => source.smecelOnly);
   const candidates = input.rows.map((row) =>
     candidatesForRowV1(
       row,
@@ -565,7 +553,7 @@ export function planStudentReconciliationV1(input: {
     ),
   );
   const rows = candidates.map((entry): ReconciliationRowPlanV1 => {
-    const reason = reasonV1(entry, candidates, input.students === null);
+    const reason = reasonV1(entry, candidates, input.students === null, keptOut);
     // Nothing pending and nobody recognized: a new student.
     const [studentUid, rule] = [...entry.rules][0] ?? [null, 'new_student' as const];
     return {

@@ -49,8 +49,6 @@ const student: ReconciliationListItemV1 = {
   classLabel: '8A',
   version: 1,
   reconciliation: 'reconciled',
-  portal: 'without-portal',
-  accountId: null,
   possibleSamePerson: false,
 };
 const source = (change: Partial<SourceV1> = {}): SourceV1 => ({
@@ -99,7 +97,6 @@ function serverV1(
           expiresAt: '2099-01-01T00:00:00Z',
           differences: [],
           counts: { rows: 1, linked: 0, newStudents: 1, pending: 0 },
-          credentialsReady: true,
         };
       case 'smecel-only':
       case 'apply':
@@ -117,14 +114,14 @@ const sent = (request: ReturnType<typeof serverV1>, operation: string) =>
 afterEach(cleanup);
 
 describe('Conciliação de 2027: o relatório é a lista de alunos', () => {
-  it('mostra o que ainda é preciso conferir, sem Relação nem Portal', async () => {
+  it('mostra o que ainda é preciso conferir, sem Relação nem prazo', async () => {
     const request = serverV1(() => [row]);
     mount(request);
     await userEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC ROW' }));
     await screen.findByRole('button', { name: 'É aluno novo' });
     await userEvent.click(screen.getByRole('button', { name: 'Voltar aos alunos' }));
     expect(await screen.findByText('Nascimento divergente')).toBeTruthy();
-    expect(screen.queryByText('Portal / prazo')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Prazo' })).toBeNull();
     expect(screen.queryByText('Nome exibido')).toBeNull();
     // Every read is of 2027 (the server above refuses the catalog: there are no classes to link).
     expect(request.mock.calls.every(([input]) => input.academicYear === YEAR)).toBe(true);
@@ -206,7 +203,9 @@ describe('Conciliação de 2027: o relatório é a lista de alunos', () => {
     mount(serverV1(() => [student], { sources: [source(linked)] }));
     await userEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC STUDENT' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Separar' }));
-    expect(screen.getByText('Pode sair da turma e perder o número da chamada.')).toBeTruthy();
+    expect(
+      screen.getByText('Pode sair da turma e perder o número da chamada e a conta do Portal.'),
+    ).toBeTruthy();
   });
 
   it('uma decisão recusada volta à lista dizendo o motivo', async () => {
@@ -300,14 +299,16 @@ describe('o ano da aba Conciliação', () => {
     return { fetcher, read };
   };
 
-  it('é o ano aberto no Banco, e 2026 num ano sem relatório', async () => {
+  it('é o ano aberto no Banco; antes de 2026 não há o que mostrar, e a aba diz isso', async () => {
     const report = await years(scope(YEAR));
     await waitFor(() => expect(report.fetcher.mock.calls.length).toBeGreaterThan(2));
     expect([...report.read]).toEqual([YEAR]);
     cleanup();
     const before = await years(scope(2025));
-    await waitFor(() => expect(before.fetcher.mock.calls.length).toBeGreaterThan(2));
-    expect([...before.read]).toEqual([2026]);
+    expect(
+      screen.getByText('A Conciliação começa em 2026. Escolha outro ano no topo.'),
+    ).toBeTruthy();
+    expect(before.fetcher).not.toHaveBeenCalled();
   });
 
   it.each([

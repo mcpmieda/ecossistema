@@ -1,97 +1,41 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import {
-  createGradebookPostgresDatabaseFromSqlV1,
-  type GradebookPostgresSqlV1,
-} from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { StudentReconciliationServiceV1 } from '../../../server/student-identity/reconciliation/service-v1';
 import { resolveReconciledSourcesV2 } from '../../../server/student-identity/reconciliation/resolve-source-batch-v2';
-import { prepareReconciliationCredentialsV1 } from '../../../server/student-portal/birth-year/reconciliation-credentials-v1';
-import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type {
   ReconciliationContextV1,
-  ReconciliationResponseV1,
   ReportRowV1,
   ReportClassLinkV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import {
+  applyRequestV1,
+  preparedV1,
+  RECONCILIATION_ACTOR_V1,
+  reconciliationSchoolV1,
+  type PreparedV1,
+  type ReconciliationSchoolV1,
+} from './reconciliation-support-v1';
 
 const resolveOneSource = async (
   tx: Parameters<typeof resolveReconciledSourcesV2>[0],
   evidence: Parameters<typeof resolveReconciledSourcesV2>[1][number],
 ) => (await resolveReconciledSourcesV2(tx, [evidence]))[0]!;
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-)
-  throw new Error('Core tests require disposable local PostgreSQL');
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const databaseName = 'portal1269_core_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-let owner: ReturnType<typeof postgres>,
-  app: ReturnType<typeof postgres>,
-  portal: ReturnType<typeof postgres>;
-let service: StudentReconciliationServiceV1;
-const actor = '11111111-1111-4111-8111-111111111111';
-const cryptography = new PortalCryptoV1(
-  new Map([[1, new Uint8Array(32).fill(17)]]),
-  new Map([[1, new Uint8Array(32).fill(19)]]),
-);
-const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
+let school: ReconciliationSchoolV1;
+let owner: ReconciliationSchoolV1['owner'];
+let service: ReconciliationSchoolV1['service'];
 let firstUid: string;
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
-  const url = new URL(target);
-  url.pathname = '/' + databaseName;
-  owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await applyCurrentGradebookSchemaV1(
-    { unsafe: (sql, params = []) => owner.unsafe(sql, [...params] as never[], { prepare: false }) },
-    process.cwd(),
-  );
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((f) => /^\d{4}_.*\.sql$/u.test(f) && Number(f.slice(0, 4)) <= 24)
-    .sort()) {
-    if (file.startsWith('0019_'))
-      await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
-  await exec(
-    readFileSync('migrations/gradebook-simplified/0015_student_reconciliation_v1.sql', 'utf8'),
-  );
-  await exec(
-    readFileSync('migrations/student-portal/0025_reconciliation_credentials_v1.sql', 'utf8'),
-  );
-  await exec(
-    readFileSync('migrations/gradebook-simplified/0018_smecel_only_source_v1.sql', 'utf8'),
-  );
-  await exec(`INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
+  school = await reconciliationSchoolV1();
+  ({ owner, service } = school);
+  await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(710001,2026,'7A','SYNTHETIC CLASS A',7,'MATUTINO'),(710002,2026,'7B','SYNTHETIC CLASS B',7,'MATUTINO');
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES(710001,2026,'SYNTHETIC PERSON ALPHA'),(710002,2026,'SYNTHETIC PERSON BETA');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,710001,1,NULL),(2026,710001,710002,2,NULL);`);
   firstUid = String(
     (await owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=710001'))[0]!.student_uid,
   );
-  app = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await app.unsafe('SET ROLE gradebook_app');
-  url.username = 'student_portal_app';
-  portal = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  service = new StudentReconciliationServiceV1(
-    createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1),
-    actor,
-    'synthetic-cursor-key-only-'.repeat(3),
-  );
-}, 60000);
-afterAll(async () => {
-  await app?.end({ timeout: 2 });
-  await portal?.end({ timeout: 2 });
-  await owner?.end({ timeout: 2 });
-  await cluster.unsafe('DROP DATABASE ' + databaseName);
-  await cluster.end({ timeout: 2 });
-});
+}, 60_000);
+afterAll(() => school?.drop());
 const base = { contractVersion: 1 as const, academicYear: 2026 as const };
 async function context(): Promise<ReconciliationContextV1> {
   const response = await service.execute({ ...base, operation: 'catalog' });
@@ -140,51 +84,6 @@ async function request(rows: ReportRowV1[]) {
     sourceGeneratedAt: null,
     rows,
     classLinks: mapping,
-  };
-}
-type Prepared = Extract<
-  ReconciliationResponseV1,
-  { state: 'ready'; operation: 'prepare' | 'activate-pending' }
->;
-function prepared(r: ReconciliationResponseV1): Prepared {
-  expect(r.state).toBe('ready');
-  if (r.state !== 'ready' || (r.operation !== 'prepare' && r.operation !== 'activate-pending'))
-    throw new Error('prepare missing');
-  return r;
-}
-async function stage(p: Prepared) {
-  return prepareReconciliationCredentialsV1(
-    portal as unknown as StudentPortalPostgresSqlV1,
-    cryptography,
-    1,
-    actor,
-    {
-      contractVersion: 1,
-      batchId: p.batchId,
-      generation: p.context.generation,
-      expectedScopeRevision: p.context.revision,
-    },
-  );
-}
-const applyRequest = (p: Prepared) => ({
-  ...base,
-  operation: 'apply',
-  generation: p.context.generation,
-  expectedRevision: p.context.revision,
-  idempotencyKey: crypto.randomUUID(),
-  batchId: p.batchId,
-  confirmDifferences: true,
-});
-/** What the last write published to the Portal: the cause and the academic ids (DES-022). */
-async function lastPublication() {
-  const [event] = await owner.unsafe(
-    `SELECT cause,affects_academic,ARRAY(SELECT unnest(student_ids) ORDER BY 1) AS ids FROM student_portal.revision_event
-     ORDER BY split_part(reset_version,':',2)::numeric DESC LIMIT 1`,
-  );
-  return {
-    cause: event!.cause,
-    academic: event!.affects_academic,
-    ids: (event!.ids as number[]).map(Number),
   };
 }
 async function yearIds() {
@@ -266,11 +165,10 @@ it('activates linked people and external pending without accounts in one commit 
       classLabel: '7A  2026 - MATUTINO',
     }),
   ]);
-  const p = prepared(await service.execute(input));
+  const p = preparedV1(await service.execute(input));
   expect(p.counts).toEqual({ rows: 2, linked: 1, pending: 1 });
   expect(await count('student_source_observation_v1')).toBe(0);
-  expect(await stage(p)).toMatchObject({ state: 'ready', remainingCount: 0 });
-  const apply = applyRequest(p);
+  const apply = applyRequestV1(p);
   const result = await service.execute(apply);
   expect(result.state).toBe('committed');
   expect((await service.execute(apply)).state).toBe('committed');
@@ -295,7 +193,7 @@ it('activates linked people and external pending without accounts in one commit 
 });
 it('reordered identical content creates no extra observation or UID and accepts metadata-free content idempotency', async () => {
   const before = await count('student_source_observation_v1');
-  const p = prepared(
+  const p = preparedV1(
     await service.execute(
       await request([
         row({ sourceRow: 3 }),
@@ -310,11 +208,10 @@ it('reordered identical content creates no extra observation or UID and accepts 
     ),
   );
   expect(p.differences).toEqual([]);
-  await stage(p);
   const classVersions = () =>
     owner.unsafe('SELECT id,xmin::text AS xmin FROM gradebook.student_report_class_v1 ORDER BY id');
   const classesBefore = await classVersions();
-  expect((await service.execute(applyRequest(p))).state).toBe('committed');
+  expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
   expect(await count('student_source_observation_v1')).toBe(before);
   expect(await count('aluno')).toBe(2);
   // An unchanged class mapping is not rewritten, and each origin keeps its current observation.
@@ -327,53 +224,9 @@ it('reordered identical content creates no extra observation or UID and accepts 
   );
   expect(origins.map((row) => row.current)).toEqual([true, true]);
 });
-it('loads confirmed legacy birth through the private reader and blocks only a conflicting first association', async () => {
-  const accountId = crypto.randomUUID();
-  await exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(740000,2026,'SYNTHETIC LEGACY PERSON');
-    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,740000,3,NULL);`);
-  await owner.unsafe(
-    `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-    VALUES($1,2026,740000,'pending-activation','eligible')`,
-    [accountId],
-  );
-  await owner.unsafe(
-    `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-    VALUES($1,2012,'confirmed')`,
-    [accountId],
-  );
-  const legacy = row({
-    name: 'SYNTHETIC LEGACY PERSON',
-    filiation1: 'SYNTHETIC LEGACY GUARDIAN',
-    enrollmentHash: 'synthetic-legacy-first',
-    inep: '00005555',
-    birthDate: '2013-02-03',
-  });
-  const conflict = prepared(await service.execute(await request([legacy])));
-  expect(conflict.counts).toEqual({ rows: 1, linked: 0, pending: 1 });
-  expect(
-    (
-      await owner.unsafe(
-        'SELECT pending_reason FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1',
-        [conflict.batchId],
-      )
-    )[0]!.pending_reason,
-  ).toBe('birth_conflict');
-  expect(
-    (
-      await owner.unsafe(
-        'SELECT birth_year FROM student_portal.account_access_data WHERE account_id=$1',
-        [accountId],
-      )
-    )[0]!.birth_year,
-  ).toBe(2012);
-  const sameYear = prepared(
-    await service.execute(await request([{ ...legacy, birthDate: '2012-02-03' }])),
-  );
-  expect(sameYear.counts).toEqual({ rows: 1, linked: 1, pending: 0 });
-});
 it('rejects stale preparation and payload reuse of an idempotency key without partial activation', async () => {
   const input = await request([row()]);
-  const p = prepared(await service.execute(input));
+  const p = preparedV1(await service.execute(input));
   expect(
     (await service.execute({ ...input, rows: [row({ name: 'SYNTHETIC CHANGED' })] })).state,
   ).toBe('conflict');
@@ -391,20 +244,19 @@ it('rejects stale preparation and payload reuse of an idempotency key without pa
     ).state,
   ).toBe('committed');
   // The adopted name of every student may change.
-  expect(await lastPublication()).toEqual({
+  expect(await school.lastPublication()).toEqual({
     cause: 'relation',
     academic: true,
     ids: await yearIds(),
   });
-  expect((await service.execute(applyRequest(p))).state).toBe('conflict');
+  expect((await service.execute(applyRequestV1(p))).state).toBe('conflict');
   expect(await count('student_report_profile_v1')).toBe(1);
 });
 it('rolls back source, history, profile and the final receipt when activation fails, then retries same command', async () => {
-  const p = prepared(await service.execute(await request([row({ birthDate: '2012-02-04' })])));
-  await stage(p);
+  const p = preparedV1(await service.execute(await request([row({ birthDate: '2012-02-04' })])));
   const before = await count('student_source_observation_v1'),
-    apply = applyRequest(p);
-  await exec(`CREATE FUNCTION public.synthetic_profile_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic-profile-failure'; END $$;
+    apply = applyRequestV1(p);
+  await school.exec(`CREATE FUNCTION public.synthetic_profile_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic-profile-failure'; END $$;
     CREATE TRIGGER synthetic_profile_failure BEFORE INSERT OR UPDATE ON gradebook.student_report_profile_v1 FOR EACH ROW EXECUTE FUNCTION public.synthetic_profile_failure();`);
   await expect(service.execute(apply)).rejects.toThrow('synthetic-profile-failure');
   expect(await count('student_source_observation_v1')).toBe(before);
@@ -415,10 +267,29 @@ it('rolls back source, history, profile and the final receipt when activation fa
       ])
     )[0]!.state,
   ).toBe(p.batchState);
-  await exec(
+  await school.exec(
     'DROP TRIGGER synthetic_profile_failure ON gradebook.student_report_profile_v1;DROP FUNCTION public.synthetic_profile_failure()',
   );
   expect((await service.execute(apply)).state).toBe('committed');
+});
+it('keeps a prepared report through a write that is not academic, and asks for another after one that is', async () => {
+  const prepared = async () =>
+    applyRequestV1(
+      preparedV1(await service.execute(await request([row({ birthDate: '2012-02-04' })]))),
+    );
+  /** What the import records for the Portal: its diagnostics alone, or new marks. */
+  const written = (cause: string, academic: boolean) =>
+    school.inYear(
+      2026,
+      `SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,
+        '${cause}',${academic},ARRAY[]::integer[],statement_timestamp());`,
+    );
+  const kept = await prepared();
+  await written('diagnostics', false);
+  expect(await service.execute(kept)).toMatchObject({ state: 'committed' });
+  const stale = await prepared();
+  await written('marks', true);
+  expect(await service.execute(stale)).toMatchObject({ state: 'conflict' });
 });
 it('binds pagination cursors to actor/query/revision and stores no forbidden report fields', async () => {
   const first = await service.execute({ ...base, operation: 'list', limit: 1 });
@@ -459,7 +330,7 @@ it('records manual separation durably, recognizes changed hashes, requires expli
   const beta = String(
     (await owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=710002'))[0]!.student_uid,
   );
-  const p = prepared(
+  const p = preparedV1(
     await mutate({
       operation: 'resolve',
       action: 'associate',
@@ -469,8 +340,7 @@ it('records manual separation durably, recognizes changed hashes, requires expli
       revertsDecisionId: null,
     }),
   );
-  await stage(p);
-  expect((await service.execute(applyRequest(p))).state).toBe('committed');
+  expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
   const [link] = await owner.unsafe(
     'SELECT version,decision_id FROM gradebook.student_source_link_v1 WHERE source_id=$1',
     [external!.id],
@@ -488,8 +358,12 @@ it('records manual separation durably, recognizes changed hashes, requires expli
     ).state,
   ).toBe('committed');
   // Only the separated student's publication changes.
-  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710002] });
-  const changed = prepared(
+  expect(await school.lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: [710002],
+  });
+  const changed = preparedV1(
     await service.execute(
       await request([
         row({ birthDate: '2012-02-04' }),
@@ -502,8 +376,7 @@ it('records manual separation durably, recognizes changed hashes, requires expli
       ]),
     ),
   );
-  await stage(changed);
-  expect((await service.execute(applyRequest(changed))).state).toBe('committed');
+  expect((await service.execute(applyRequestV1(changed))).state).toBe('committed');
   expect(
     await owner.unsafe('SELECT 1 FROM gradebook.student_source_link_v1 WHERE source_id=$1', [
       external!.id,
@@ -534,8 +407,12 @@ it('records manual separation durably, recognizes changed hashes, requires expli
     ).state,
   ).toBe('committed');
   // A release only records the decision: nothing is published.
-  expect(await lastPublication()).toEqual({ cause: 'audit-treatment', academic: false, ids: [] });
-  const relink = prepared(
+  expect(await school.lastPublication()).toEqual({
+    cause: 'audit-treatment',
+    academic: false,
+    ids: [],
+  });
+  const relink = preparedV1(
     await mutate({
       operation: 'resolve',
       action: 'associate',
@@ -545,10 +422,13 @@ it('records manual separation durably, recognizes changed hashes, requires expli
       revertsDecisionId: null,
     }),
   );
-  await stage(relink);
-  expect((await service.execute(applyRequest(relink))).state).toBe('committed');
+  expect((await service.execute(applyRequestV1(relink))).state).toBe('committed');
   // An applied decision publishes its student only.
-  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710002] });
+  expect(await school.lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: [710002],
+  });
   const [alpha] = await owner.unsafe(
     'SELECT source_id,version,decision_id FROM gradebook.student_source_link_v1 WHERE student_uid=$1',
     [firstUid],
@@ -571,8 +451,76 @@ it('records manual separation durably, recognizes changed hashes, requires expli
     ]),
   ).toHaveLength(1);
 });
+it('shows in the Banco and in the Portal the name of the chosen source', async () => {
+  const shown = async (nameSource: string) => {
+    expect(await mutate({ operation: 'name-source', nameSource })).toMatchObject({
+      state: 'committed',
+    });
+    const [banco] = await school.database.query(
+      'SELECT name FROM gradebook.student_presentation_v1 WHERE student_id=$1',
+      [710002],
+    );
+    const [portal] = await school.portal.unsafe(
+      'SELECT name FROM student_portal.academic_student_v1 WHERE student_id=$1',
+      [710002],
+    );
+    return [banco!.name, portal!.name];
+  };
+  const inReport = 'SYNTHETIC OUTSIDE PERSON';
+  expect(await shown('report')).toEqual([inReport, inReport]);
+  const inRelation = 'SYNTHETIC PERSON BETA';
+  expect(await shown('relation')).toEqual([inRelation, inRelation]);
+});
+it('separates at once also who has a Portal account, whose first access waits for the new link', async () => {
+  await school.exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(710004,2026,'SYNTHETIC WITH CARD');
+    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,710004,4,NULL);
+    INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT student_uid,student_uid,'pending-activation' FROM gradebook.aluno WHERE id=710004;`);
+  const p = preparedV1(
+    await service.execute(
+      await request([
+        row({
+          name: 'SYNTHETIC WITH CARD',
+          birthDate: '2011-06-07',
+          filiation1: 'SYNTHETIC CARD GUARDIAN',
+          inep: '7100041',
+          enrollmentHash: 'synthetic-with-card',
+        }),
+      ]),
+    ),
+  );
+  expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
+  /** The student's registration and the year of birth it gives, which is the first access's PIN. */
+  const registration = async () => {
+    const [found] = await owner.unsafe(
+      `SELECT a.student_uid::text AS uid,l.source_id::text AS source,l.version::integer,l.decision_id::text AS decision,
+        p.source_id::text AS profile,b.birth_year::integer AS birth
+      FROM gradebook.aluno a LEFT JOIN gradebook.student_source_link_v1 l ON l.academic_year=a.ano AND l.student_uid=a.student_uid
+      LEFT JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
+      LEFT JOIN student_portal.student_birth_v1 b ON b.student_uid=a.student_uid WHERE a.id=710004`,
+    );
+    return found!;
+  };
+  const { uid, source, version, decision, ...linked } = await registration();
+  expect(linked).toEqual({ profile: source, birth: 2011 });
+  const resolve = (action: string, expectedLinkVersion: number, revertsDecisionId = null) =>
+    mutate({
+      operation: 'resolve',
+      action,
+      sourceId: source,
+      studentUid: uid,
+      expectedLinkVersion,
+      revertsDecisionId,
+    });
+  expect((await resolve('separate', version, decision)).state).toBe('committed');
+  expect(await registration()).toMatchObject({ source: null, profile: null, birth: null });
+  expect((await resolve('release', 0)).state).toBe('committed');
+  const again = preparedV1(await resolve('associate', 0));
+  expect((await service.execute(applyRequestV1(again))).state).toBe('committed');
+  expect(await registration()).toMatchObject({ source, profile: source, birth: 2011 });
+});
 it('resolves historical source evidence only to one central UID and marks affected class links for explicit review', async () => {
-  const db = createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1);
+  const db = school.database;
   const evidence = {
     academicYear: 2026 as const,
     sourceSnapshotRef: 'synthetic-snapshot',
@@ -588,6 +536,10 @@ it('resolves historical source evidence only to one central UID and marks affect
     }),
   );
   expect(resolved).toMatchObject({ state: 'resolved', studentUid: firstUid });
+  // Somebody of the year no report has.
+  await school.exec(
+    `INSERT INTO gradebook.aluno(id,ano,nome) VALUES(710003,2026,'SYNTHETIC PERSON GAMMA')`,
+  );
   const [reportClass] = await owner.unsafe(
     'SELECT id FROM gradebook.student_report_class_v1 LIMIT 1',
   );
@@ -600,7 +552,13 @@ it('resolves historical source evidence only to one central UID and marks affect
       })
     ).state,
   ).toBe('committed');
-  // The students linked through that report class (their birth confirmation goes back to review).
+  // The students linked through that report class, whose first access waits for the review.
+  const birthYears = () =>
+    owner.unsafe(
+      'SELECT birth_year::integer FROM student_portal.student_birth_v1 WHERE student_uid=$1',
+      [firstUid],
+    );
+  expect([...(await birthYears())]).toEqual([]);
   const linked = await owner.unsafe(
     `SELECT DISTINCT a.id FROM gradebook.student_source_link_v1 l
      JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id
@@ -609,7 +567,7 @@ it('resolves historical source evidence only to one central UID and marks affect
      WHERE o.report_class_id=$1 ORDER BY a.id`,
     [reportClass!.id],
   );
-  expect(await lastPublication()).toEqual({
+  expect(await school.lastPublication()).toEqual({
     cause: 'relation',
     academic: true,
     ids: linked.map((r) => Number(r.id)),
@@ -638,15 +596,20 @@ it('resolves historical source evidence only to one central UID and marks affect
       })
     ).state,
   ).toBe('committed');
-  expect(await lastPublication()).toEqual({ cause: 'relation', academic: true, ids: [710001] });
+  expect(await school.lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: [710001],
+  });
+  expect([...(await birthYears())]).toEqual([{ birth_year: 2012 }]);
   expect((await db.transaction((tx) => resolveOneSource(tx, evidence))).state).toBe('resolved');
 });
 
 it('uses bounded SQL for a synthetic school-size batch and the normalized lookup index', async () => {
   const size = 512;
-  await exec(`INSERT INTO gradebook.aluno(id,ano,nome) SELECT 720000+n,2026,'SYNTHETIC LOAD PERSON '||n FROM generate_series(1,${size}) n;
+  await school.exec(`INSERT INTO gradebook.aluno(id,ano,nome) SELECT 720000+n,2026,'SYNTHETIC LOAD PERSON '||n FROM generate_series(1,${size}) n;
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) SELECT 2026,710001,720000+n,100+n,NULL FROM generate_series(1,${size}) n;`);
-  const db = createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1);
+  const db = school.database;
   let statements = 0;
   const measured = new StudentReconciliationServiceV1(
     {
@@ -668,7 +631,7 @@ it('uses bounded SQL for a synthetic school-size batch and the normalized lookup
           ),
         ),
     },
-    actor,
+    RECONCILIATION_ACTOR_V1,
     'synthetic-cursor-key-only-'.repeat(3),
   );
   const input = await request(
@@ -684,12 +647,12 @@ it('uses bounded SQL for a synthetic school-size batch and the normalized lookup
     ),
   );
   input.classLinks = [{ ...mapping[0]!, classLabel: '7C 2026 - MATUTINO' }];
-  const p = prepared(await measured.execute(input));
+  const p = preparedV1(await measured.execute(input));
   expect(p.counts.linked).toBe(size);
-  await stage(p);
-  expect((await measured.execute(applyRequest(p))).state).toBe('committed');
+  expect((await measured.execute(applyRequestV1(p))).state).toBe('committed');
   expect(statements).toBeLessThan(70);
-  await exec('ANALYZE gradebook.student_source_observation_v1');
+  // What the autovacuum does with so many new rows; without it the lists below take half a minute.
+  await school.exec('ANALYZE');
   const explain = await owner.unsafe(
     `EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT id FROM gradebook.student_source_observation_v1 WHERE academic_year=2026 AND name_key='SYNTHETIC LOAD PERSON 257'`,
   );
@@ -698,7 +661,7 @@ it('uses bounded SQL for a synthetic school-size batch and the normalized lookup
 });
 
 it('requires an explicit whole observation for conflicting N-to-one profiles and retains an unchanged choice', async () => {
-  await exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730001,2026,'SYNTHETIC MULTI ORIGIN PERSON');
+  await school.exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730001,2026,'SYNTHETIC MULTI ORIGIN PERSON');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,730001,900,NULL);`);
   const [student] = await owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=730001');
   const uid = String(student!.student_uid);
@@ -722,9 +685,8 @@ it('requires an explicit whole observation for conflicting N-to-one profiles and
   async function importRows(rows: ReportRowV1[]) {
     const input = await request(rows);
     input.classLinks = [{ ...mapping[0]!, classLabel: '7D 2026 - MATUTINO' }];
-    const p = prepared(await service.execute(input));
-    await stage(p);
-    expect((await service.execute(applyRequest(p))).state).toBe('committed');
+    const p = preparedV1(await service.execute(input));
+    expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
   }
   await importRows(original);
   const [before] = await owner.unsafe(
@@ -750,15 +712,14 @@ it('requires an explicit whole observation for conflicting N-to-one profiles and
   const detail = await service.execute({ ...base, operation: 'detail', studentUid: uid });
   if (detail.state !== 'ready' || detail.operation !== 'detail') throw new Error('detail missing');
   const target = detail.sources.find((source) => source.inep === '7000002')!;
-  const p = prepared(
+  const p = preparedV1(
     await mutate({
       operation: 'select-observation',
       studentUid: uid,
       observationId: target.observationId,
     }),
   );
-  await stage(p);
-  expect((await service.execute(applyRequest(p))).state).toBe('committed');
+  expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
   await importRows([...changed].reverse());
   const [selected] = await owner.unsafe(
     `SELECT p.observation_id,p.review_required,o.inep,o.filiation1 FROM gradebook.student_report_profile_v1 p
@@ -774,103 +735,6 @@ it('requires an explicit whole observation for conflicting N-to-one profiles and
 });
 
 it.each([
-  {
-    studentId: 740001,
-    number: 901,
-    name: 'SYNTHETIC CLOSED CONFLICT',
-    birthDate: '2013-02-03',
-    linked: 0,
-  },
-  {
-    studentId: 740002,
-    number: 902,
-    name: 'SYNTHETIC CLOSED SAME YEAR',
-    birthDate: '2012-02-03',
-    linked: 1,
-  },
-])(
-  'retains closed-account birth evidence for $birthDate without changing account or PIN',
-  async (scenario) => {
-    const accountId = crypto.randomUUID();
-    const verifier = await cryptography.deriveVerifier('2012', 1);
-    await owner.unsafe('INSERT INTO gradebook.aluno(id,ano,nome) VALUES($1,2026,$2)', [
-      scenario.studentId,
-      scenario.name,
-    ]);
-    await owner.unsafe(
-      'INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,$1,$2,NULL)',
-      [scenario.studentId, scenario.number],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-    VALUES($1,2026,$2,'pending-activation','eligible')`,
-      [accountId, scenario.studentId],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-    VALUES($1,2012,'confirmed')`,
-      [accountId],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.password_credential(account_id,pin_verifier)
-    VALUES($1,$2::text::jsonb)`,
-      [accountId, JSON.stringify(verifier)],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.link_closure(account_id,academic_year,gradebook_student_id,closed_at,version)
-    VALUES($1,2026,$2,clock_timestamp(),1)`,
-      [accountId, scenario.studentId],
-    );
-    await owner.unsafe(
-      `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',
-    closed_at=clock_timestamp(),version=version+1,security_version=security_version+1 WHERE id=$1`,
-      [accountId],
-    );
-    const snapshot = () =>
-      owner.unsafe(
-        `SELECT a.id,a.student_uid,a.gradebook_student_id,a.eligibility,a.auth_state,a.closed_at::text,
-      a.version,a.pin_version,a.security_version,c.pin_verifier,c.password_verifier,
-      d.birth_year,d.confirmation,d.version AS birth_version
-      FROM student_portal.account a JOIN student_portal.password_credential c ON c.account_id=a.id
-      JOIN student_portal.account_access_data d ON d.account_id=a.id WHERE a.id=$1`,
-        [accountId],
-      );
-    const before = await snapshot();
-    const legacy = row({
-      name: scenario.name,
-      filiation1: `${scenario.name} GUARDIAN`,
-      enrollmentHash: `synthetic-closed-legacy-${scenario.studentId}`,
-      inep: String(scenario.studentId),
-      birthDate: scenario.birthDate,
-      classLabel: '7E 2026 - MATUTINO',
-    });
-    const input = await request([legacy]);
-    input.classLinks = [{ ...mapping[0]!, classLabel: '7E 2026 - MATUTINO' }];
-    const p = prepared(await service.execute(input));
-    expect(p.counts).toEqual({ rows: 1, linked: scenario.linked, pending: 1 - scenario.linked });
-    if (scenario.linked === 0) {
-      expect(
-        (
-          await owner.unsafe(
-            'SELECT pending_reason FROM gradebook.student_report_pending_row_v1 WHERE batch_id=$1',
-            [p.batchId],
-          )
-        )[0]!.pending_reason,
-      ).toBe('birth_conflict');
-    }
-    expect(await stage(p)).toMatchObject({ state: 'ready', remainingCount: 0 });
-    expect((await service.execute(applyRequest(p))).state).toBe('committed');
-    const profiles = await owner.unsafe(
-      'SELECT student_uid FROM gradebook.student_report_profile_v1 WHERE student_uid=$1',
-      [before[0]!.student_uid],
-    );
-    expect(profiles).toHaveLength(scenario.linked);
-    if (scenario.linked === 1) expect(profiles[0]!.student_uid).toBe(before[0]!.student_uid);
-    expect(await snapshot()).toEqual(before);
-  },
-);
-
-it.each([
   { studentId: 760001, number: 951, kind: 'swapped', reverse: false },
   { studentId: 760002, number: 952, kind: 'swapped', reverse: true },
   { studentId: 760003, number: 953, kind: 'reused', reverse: false },
@@ -878,7 +742,6 @@ it.each([
 ])(
   'keeps a rejected person unlinked through prepare/apply with $kind hashes, reverse $reverse',
   async (scenario) => {
-    const accountId = crypto.randomUUID();
     const prefix = `SYNTHETIC HASH CASE ${scenario.studentId}`;
     await owner.unsafe('INSERT INTO gradebook.aluno(id,ano,nome) VALUES($1,2026,$2)', [
       scenario.studentId,
@@ -888,25 +751,10 @@ it.each([
       'INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710001,$1,$2,NULL)',
       [scenario.studentId, scenario.number],
     );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-    VALUES($1,2026,$2,'pending-activation','eligible')`,
-      [accountId, scenario.studentId],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-    VALUES($1,2011,'confirmed')`,
-      [accountId],
-    );
-    await owner.unsafe(
-      'INSERT INTO student_portal.password_credential(account_id,pin_verifier) VALUES($1,$2::text::jsonb)',
-      [accountId, JSON.stringify(await cryptography.deriveVerifier('2011', 1))],
-    );
-    const [account] = await owner.unsafe(
-      'SELECT student_uid FROM student_portal.account WHERE id=$1',
-      [accountId],
-    );
-    const uid = String(account!.student_uid);
+    const [student] = await owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=$1', [
+      scenario.studentId,
+    ]);
+    const uid = String(student!.student_uid);
     const original = [
       row({
         name: `${prefix} A`,
@@ -929,12 +777,11 @@ it.each([
     const prepareRows = async (rows: ReportRowV1[]) => {
       const input = await request(scenario.reverse ? [...rows].reverse() : rows);
       input.classLinks = [{ ...mapping[0]!, classLabel: original[0]!.classLabel }];
-      return prepared(await service.execute(input));
+      return preparedV1(await service.execute(input));
     };
     const first = await prepareRows(original);
     expect(first.counts).toEqual({ rows: 2, linked: 1, pending: 1 });
-    await stage(first);
-    expect((await service.execute(applyRequest(first))).state).toBe('committed');
+    expect((await service.execute(applyRequestV1(first))).state).toBe('committed');
     const [rejected] = await owner.unsafe(
       `SELECT r.id FROM gradebook.student_source_record_v1 r
     JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id WHERE o.name=$1`,
@@ -954,13 +801,11 @@ it.each([
     ).toBe('committed');
     const snapshot = () =>
       owner.unsafe(
-        `SELECT to_jsonb(p) AS profile,to_jsonb(a) AS account,to_jsonb(c) AS credential,
-    to_jsonb(l) AS link,to_jsonb(v) AS enrollment
-    FROM student_portal.account a JOIN student_portal.password_credential c ON c.account_id=a.id
-    JOIN gradebook.student_report_profile_v1 p ON p.student_uid=a.student_uid
+        `SELECT to_jsonb(p) AS profile,to_jsonb(l) AS link,to_jsonb(v) AS enrollment
+    FROM gradebook.student_report_profile_v1 p
     JOIN gradebook.student_source_link_v1 l ON l.source_id=p.source_id
-    JOIN gradebook.vinculo v ON v.aluno_id=a.gradebook_student_id WHERE a.id=$1`,
-        [accountId],
+    JOIN gradebook.vinculo v ON v.aluno_id=$2 WHERE p.student_uid=$1`,
+        [uid, scenario.studentId],
       );
     const rejectionSnapshot = () =>
       owner.unsafe(
@@ -989,8 +834,7 @@ it.each([
         [p.batchId, `${prefix} B`],
       );
       expect(pending).toMatchObject({ target_uid: null, pending_reason: 'rejected' });
-      expect(await stage(p)).toMatchObject({ state: 'ready', remainingCount: 0 });
-      expect((await service.execute(applyRequest(p))).state).toBe('committed');
+      expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
       expect(await snapshot()).toEqual(before);
       expect(await rejectionSnapshot()).toEqual(rejectionBefore);
       expect(await count('student_identity')).toBe(identities);
@@ -1056,12 +900,11 @@ it.each([false, true])(
     const prepareRows = async (rows: ReportRowV1[]) => {
       const input = await request(reverse ? [...rows].reverse() : rows);
       input.classLinks = [{ ...mapping[0]!, classLabel: original[0]!.classLabel }];
-      return prepared(await service.execute(input));
+      return preparedV1(await service.execute(input));
     };
     const first = await prepareRows(original);
     expect(first.counts).toEqual({ rows: 2, linked: 2, pending: 0 });
-    await stage(first);
-    expect((await service.execute(applyRequest(first))).state).toBe('committed');
+    expect((await service.execute(applyRequestV1(first))).state).toBe('committed');
     const links = await owner.unsafe(
       `SELECT l.source_id,l.student_uid,l.version FROM gradebook.student_source_link_v1 l
     JOIN gradebook.aluno a ON a.student_uid=l.student_uid WHERE a.id IN($1,$2) ORDER BY a.id`,
@@ -1099,8 +942,7 @@ it.each([false, true])(
           target_rule: 'continuity',
         })),
       );
-      await stage(p);
-      expect((await service.execute(applyRequest(p))).state).toBe('committed');
+      expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
       expect(
         await owner.unsafe(
           `SELECT l.source_id,l.student_uid,l.version FROM gradebook.student_source_link_v1 l
@@ -1119,7 +961,7 @@ it.each([false, true])(
 );
 
 it('compares a changed report with the current one only and never offers a student without a class', async () => {
-  await exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(750001,2026,'SYNTHETIC WITHOUT CLASS'),(750002,2026,'SYNTHETIC CLASS B PERSON');
+  await school.exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES(750001,2026,'SYNTHETIC WITHOUT CLASS'),(750002,2026,'SYNTHETIC CLASS B PERSON');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710002,750002,961,NULL);`);
   const classLabel = '7Z 2026 - MATUTINO';
   const people = [
@@ -1140,11 +982,10 @@ it('compares a changed report with the current one only and never offers a stude
   async function report(rows: ReportRowV1[], generatedAt: string) {
     const input = await request(rows);
     input.classLinks = [{ ...mapping[0]!, classLabel }];
-    return prepared(await service.execute({ ...input, sourceGeneratedAt: generatedAt }));
+    return preparedV1(await service.execute({ ...input, sourceGeneratedAt: generatedAt }));
   }
-  async function apply(p: Prepared) {
-    await stage(p);
-    expect((await service.execute(applyRequest(p))).state).toBe('committed');
+  async function apply(p: PreparedV1) {
+    expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
   }
   await apply(await report(people, '2026-02-01T10:00:00Z'));
   const withoutY = await report([people[0]!], '2026-02-02T10:00:00Z');
@@ -1174,7 +1015,11 @@ it('compares a changed report with the current one only and never offers a stude
     ).state,
   ).toBe('committed');
   // No student is linked through it: nothing is published.
-  expect(await lastPublication()).toEqual({ cause: 'audit-treatment', academic: false, ids: [] });
+  expect(await school.lastPublication()).toEqual({
+    cause: 'audit-treatment',
+    academic: false,
+    ids: [],
+  });
   const [source] = await owner.unsafe(
     `SELECT r.id FROM gradebook.student_source_record_v1 r JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
      WHERE o.name='SYNTHETIC REPORT ONLY X'`,

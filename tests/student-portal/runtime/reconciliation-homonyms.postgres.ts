@@ -1,85 +1,27 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import {
-  createGradebookPostgresDatabaseFromSqlV1,
-  type GradebookPostgresSqlV1,
-} from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { StudentReconciliationServiceV1 } from '../../../server/student-identity/reconciliation/service-v1';
-import { prepareReconciliationCredentialsV1 } from '../../../server/student-portal/birth-year/reconciliation-credentials-v1';
-import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type {
   ReconciliationContextV1,
-  ReconciliationResponseV1,
   ReportRowV1,
 } from '../../../shared/student-identity/reconciliation-v1';
+import {
+  applyRequestV1,
+  preparedV1,
+  reconciliationSchoolV1,
+  type PreparedV1,
+  type ReconciliationSchoolV1,
+} from './reconciliation-support-v1';
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-)
-  throw new Error('Homonym regression tests require disposable local PostgreSQL');
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const databaseName = 'portal1277_homonyms_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-let owner: ReturnType<typeof postgres>,
-  app: ReturnType<typeof postgres>,
-  portal: ReturnType<typeof postgres>;
-let service: StudentReconciliationServiceV1;
-const actor = '11111111-1111-4111-8111-111111111111';
-const cryptography = new PortalCryptoV1(
-  new Map([[1, new Uint8Array(32).fill(17)]]),
-  new Map([[1, new Uint8Array(32).fill(19)]]),
-);
-const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
+let school: ReconciliationSchoolV1;
+let owner: ReconciliationSchoolV1['owner'];
+let service: ReconciliationSchoolV1['service'];
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
-  const url = new URL(target);
-  url.pathname = '/' + databaseName;
-  owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await applyCurrentGradebookSchemaV1(
-    { unsafe: (sql, params = []) => owner.unsafe(sql, [...params] as never[], { prepare: false }) },
-    process.cwd(),
-  );
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((name) => /^\d{4}_.*\.sql$/u.test(name) && Number(name.slice(0, 4)) <= 24)
-    .sort()) {
-    if (file.startsWith('0019_'))
-      await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
-  await exec(
-    readFileSync('migrations/gradebook-simplified/0015_student_reconciliation_v1.sql', 'utf8'),
-  );
-  await exec(
-    readFileSync('migrations/student-portal/0025_reconciliation_credentials_v1.sql', 'utf8'),
-  );
-  await exec(
-    readFileSync('migrations/gradebook-simplified/0018_smecel_only_source_v1.sql', 'utf8'),
-  );
-  await exec(`INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
+  school = await reconciliationSchoolV1();
+  ({ owner, service } = school);
+  await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
     VALUES(710901,2026,'7H','SYNTHETIC HOMONYM CLASS',7,'MATUTINO');`);
-  app = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await app.unsafe('SET ROLE gradebook_app');
-  url.username = 'student_portal_app';
-  portal = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  service = new StudentReconciliationServiceV1(
-    createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1),
-    actor,
-    'synthetic-cursor-key-only-'.repeat(3),
-  );
-}, 60000);
-afterAll(async () => {
-  await app?.end({ timeout: 2 });
-  await portal?.end({ timeout: 2 });
-  await owner?.end({ timeout: 2 });
-  await cluster.unsafe('DROP DATABASE ' + databaseName);
-  await cluster.end({ timeout: 2 });
-});
+}, 60_000);
+afterAll(() => school?.drop());
 const base = { contractVersion: 1 as const, academicYear: 2026 as const };
 async function context(): Promise<ReconciliationContextV1> {
   const result = await service.execute({ ...base, operation: 'catalog' });
@@ -87,68 +29,36 @@ async function context(): Promise<ReconciliationContextV1> {
     throw new Error('catalog missing');
   return result.context;
 }
-type Prepared = Extract<
-  ReconciliationResponseV1,
-  { state: 'ready'; operation: 'prepare' | 'activate-pending' }
->;
-async function prepare(rows: ReportRowV1[], reverse: boolean): Promise<Prepared> {
+async function prepare(rows: ReportRowV1[], reverse: boolean): Promise<PreparedV1> {
   const c = await context();
-  const result = await service.execute({
-    ...base,
-    operation: 'prepare',
-    generation: c.generation,
-    expectedRevision: c.revision,
-    idempotencyKey: crypto.randomUUID(),
-    normalizationVersion: 1,
-    sourceFormat: 'smecel-report-v1',
-    date1904: false,
-    sourceYear: 2026,
-    confirmYear: true,
-    sourceGeneratedAt: new Date(Date.now() - 60000).toISOString(),
-    rows: reverse ? [...rows].reverse() : rows,
-    classLinks: [
-      {
-        classLabel: '7H 2026 - MATUTINO',
-        shift: 'MATUTINO',
-        stageLabel: 'Ensino Fundamental de 9 anos - 7º Ano',
-        gradebookClassId: 710901,
-        confirmRegular: false,
-      },
-    ],
-  });
-  expect(result.state).toBe('ready');
-  if (result.state !== 'ready' || result.operation !== 'prepare')
-    throw new Error('prepare missing');
-  return result;
+  return preparedV1(
+    await service.execute({
+      ...base,
+      operation: 'prepare',
+      generation: c.generation,
+      expectedRevision: c.revision,
+      idempotencyKey: crypto.randomUUID(),
+      normalizationVersion: 1,
+      sourceFormat: 'smecel-report-v1',
+      date1904: false,
+      sourceYear: 2026,
+      confirmYear: true,
+      sourceGeneratedAt: new Date(Date.now() - 60000).toISOString(),
+      rows: reverse ? [...rows].reverse() : rows,
+      classLinks: [
+        {
+          classLabel: '7H 2026 - MATUTINO',
+          shift: 'MATUTINO',
+          stageLabel: 'Ensino Fundamental de 9 anos - 7º Ano',
+          gradebookClassId: 710901,
+          confirmRegular: false,
+        },
+      ],
+    }),
+  );
 }
-async function apply(p: Prepared) {
-  expect(
-    await prepareReconciliationCredentialsV1(
-      portal as unknown as StudentPortalPostgresSqlV1,
-      cryptography,
-      1,
-      actor,
-      {
-        contractVersion: 1,
-        batchId: p.batchId,
-        generation: p.context.generation,
-        expectedScopeRevision: p.context.revision,
-      },
-    ),
-  ).toMatchObject({ state: 'ready', remainingCount: 0 });
-  expect(
-    (
-      await service.execute({
-        ...base,
-        operation: 'apply',
-        generation: p.context.generation,
-        expectedRevision: p.context.revision,
-        idempotencyKey: crypto.randomUUID(),
-        batchId: p.batchId,
-        confirmDifferences: true,
-      })
-    ).state,
-  ).toBe('committed');
+async function apply(p: PreparedV1) {
+  expect((await service.execute(applyRequestV1(p))).state).toBe('committed');
 }
 const cases = [
   { kind: 'swapped', reverse: false, difference: 'both' },
@@ -163,10 +73,9 @@ const cases = [
 ].map((scenario, index) => ({ ...scenario, studentId: 770100 + index, number: 100 + index }));
 
 it.each(cases)(
-  'preserves both origins, profile and access for $kind/$difference hashes, reverse $reverse',
+  'preserves both origins and the profile for $kind/$difference hashes, reverse $reverse',
   async (scenario) => {
     const prefix = `SYNTHETIC HOMONYM ${scenario.studentId}`;
-    const accountId = crypto.randomUUID();
     await owner.unsafe('INSERT INTO gradebook.aluno(id,ano,nome) VALUES($1,2026,$2)', [
       scenario.studentId,
       prefix,
@@ -175,25 +84,10 @@ it.each(cases)(
       'INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,710901,$1,$2,NULL)',
       [scenario.studentId, scenario.number],
     );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-    VALUES($1,2026,$2,'pending-activation','eligible')`,
-      [accountId, scenario.studentId],
-    );
-    await owner.unsafe(
-      `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-    VALUES($1,2011,'confirmed')`,
-      [accountId],
-    );
-    await owner.unsafe(
-      'INSERT INTO student_portal.password_credential(account_id,pin_verifier) VALUES($1,$2::text::jsonb)',
-      [accountId, JSON.stringify(await cryptography.deriveVerifier('2011', 1))],
-    );
-    const [account] = await owner.unsafe(
-      'SELECT student_uid FROM student_portal.account WHERE id=$1',
-      [accountId],
-    );
-    const uid = String(account!.student_uid);
+    const [student] = await owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=$1', [
+      scenario.studentId,
+    ]);
+    const uid = String(student!.student_uid);
     const a: ReportRowV1 = {
       sourceRow: 2,
       name: prefix,
@@ -259,18 +153,14 @@ it.each(cases)(
     }
     const snapshot = () =>
       owner.unsafe(
-        `SELECT to_jsonb(p) AS profile,to_jsonb(a) AS account,
-    to_jsonb(c) AS credential,to_jsonb(d) AS access_data,to_jsonb(l) AS link,
+        `SELECT to_jsonb(p) AS profile,to_jsonb(l) AS link,
     to_jsonb(r) AS source,to_jsonb(o) AS observation,to_jsonb(v) AS enrollment
-    FROM student_portal.account a
-    JOIN student_portal.password_credential c ON c.account_id=a.id
-    JOIN student_portal.account_access_data d ON d.account_id=a.id
-    JOIN gradebook.student_report_profile_v1 p ON p.student_uid=a.student_uid
+    FROM gradebook.student_report_profile_v1 p
     JOIN gradebook.student_source_link_v1 l ON l.source_id=p.source_id
     JOIN gradebook.student_source_record_v1 r ON r.id=p.source_id
     JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
-    JOIN gradebook.vinculo v ON v.aluno_id=a.gradebook_student_id WHERE a.id=$1`,
-        [accountId],
+    JOIN gradebook.vinculo v ON v.aluno_id=$2 WHERE p.student_uid=$1`,
+        [uid, scenario.studentId],
       );
     const rejectedSnapshot = () =>
       owner.unsafe(

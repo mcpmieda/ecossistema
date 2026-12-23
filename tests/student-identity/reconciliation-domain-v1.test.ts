@@ -163,40 +163,12 @@ describe('normalização do relatório V1', () => {
 });
 
 describe('conciliação determinística por pessoa e origem', () => {
-  it('veta primeira associação por nome/turma com ano legado confirmado divergente', () => {
-    expect(plan([row()], [], [{ ...student, legacyBirthYear: 2012 }]).rows[0]).toMatchObject({
-      studentUid: null,
-      reason: 'birth_conflict',
-      candidateUids: [student.studentUid],
-    });
-  });
-  it.each([2013, null, undefined])(
-    'permite ano legado igual ou ausente sem inventar data: %s',
-    (legacyBirthYear) => {
-      expect(plan([row()], [], [{ ...student, legacyBirthYear }]).rows[0]).toMatchObject({
-        studentUid: student.studentUid,
-        rule: 'name_class',
-        reason: null,
-      });
-    },
-  );
   it('conserva correção de nascimento de origem já confirmada para o mesmo UID', () => {
     const existing = source({ current: row({ birthDate: '2012-03-04' }) });
-    expect(
-      plan([row()], [existing], [{ ...student, legacyBirthYear: 2012 }]).rows[0],
-    ).toMatchObject({
+    expect(plan([row()], [existing]).rows[0]).toMatchObject({
       studentUid: student.studentUid,
       rule: 'continuity',
       reason: null,
-    });
-  });
-  it('origem reconhecida ainda sem UID não libera divergência do ano legado', () => {
-    const existing = source({ studentUid: null });
-    expect(
-      plan([row()], [existing], [{ ...student, legacyBirthYear: 2012 }]).rows[0],
-    ).toMatchObject({
-      studentUid: null,
-      reason: 'birth_conflict',
     });
   });
   it('origem ausente antiga não desfaz a correção confirmada no perfil selecionado', () => {
@@ -871,6 +843,41 @@ describe('conciliação determinística por pessoa e origem', () => {
         sourceId: away.sourceId,
         rule: null,
         reason: 'no_match',
+      });
+    });
+    it('quem ficou "Somente no Smecel" no ano anterior espera a escola dizer se estuda aqui', () => {
+      const keptOut = source({
+        sourceId: 'synthetic-kept-out',
+        studentUid: null,
+        reviewRequired: true,
+        smecelOnly: true,
+        current: row({ ...stranger, enrollmentHash: 'synthetic-enrollment-2026' }),
+      });
+      const list = (
+        change: Partial<ReconciliationReportRowV1> = {},
+        sources: readonly ReconciliationSourceV1[] = [],
+      ) => plan([row({ ...stranger, ...change })], sources, null, [], [source(), keptOut]).rows[0];
+      const waiting = { studentUid: null, rule: null, reason: 'no_match', candidateUids: [] };
+      expect(list()).toMatchObject({ ...waiting, sourceId: null });
+      // Recognized as anybody else is: by birth and two more data, never by one alone.
+      expect(list({ inep: null, inepKey: null })).toMatchObject(waiting);
+      expect(list({ birthDate: '2016-05-07' })).toMatchObject(newStudent);
+      expect(
+        list({ name: 'Outra Pessoa', nameKey: 'OUTRA PESSOA', filiation1Key: null }),
+      ).toMatchObject(newStudent);
+      // Until somebody decides it waits in every list; decided, it is as any other student.
+      const origin = source({
+        sourceId: 'synthetic-origin-2027',
+        studentUid: null,
+        reviewRequired: true,
+        current: row(stranger),
+      });
+      expect(list({}, [origin])).toMatchObject({ ...waiting, sourceId: origin.sourceId });
+      const decided = { ...origin, studentUid: 'synthetic-person-c', reviewRequired: false };
+      expect(list({}, [decided])).toMatchObject({
+        studentUid: 'synthetic-person-c',
+        rule: 'continuity',
+        reason: null,
       });
     });
   });

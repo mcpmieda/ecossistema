@@ -95,7 +95,6 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       confirmDifferences: z.boolean(),
     })
     .strict(),
-  z.object({ ...mutation, operation: z.literal('stage'), batchId: z.uuid() }).strict(),
   z
     .object({
       ...mutation,
@@ -159,17 +158,10 @@ export const reconciliationRequestV1 = z.discriminatedUnion('operation', [
       smecelOnly: z.boolean(),
     })
     .strict(),
-  /**
-   * "Excluir aluno lançado por engano": a student with no data anywhere and a Portal account never
-   * used (the account the screen showed, or none). The Portal closes that account afterwards.
-   */
+  /** "Excluir aluno lançado por engano": a student with no data anywhere and, with them, the Portal
+   * account nobody used. */
   z
-    .object({
-      ...mutation,
-      operation: z.literal('remove-student'),
-      studentUid: studentUidV1,
-      accountId: studentUidV1.nullable(),
-    })
+    .object({ ...mutation, operation: z.literal('remove-student'), studentUid: studentUidV1 })
     .strict(),
 ]);
 export type ReconciliationRequestV1 = z.infer<typeof reconciliationRequestV1>;
@@ -198,8 +190,6 @@ const reconciliationPersonV1 = z
       /** "Não estuda aqui" (from 2027 on). */
       'smecel-only',
     ]),
-    portal: z.enum(['with-portal', 'without-portal']),
-    accountId: studentUidV1.nullable(),
     possibleSamePerson: z.boolean(),
   })
   .strict();
@@ -226,7 +216,7 @@ const automaticReportV1 = z
   .object({
     observedAt: z.string(),
     changedAt: z.string(),
-    outcome: z.enum(['applied', 'preparing', 'awaiting_relation', 'review']),
+    outcome: z.enum(['applied', 'awaiting_relation', 'review']),
     rows: z.number().int().nonnegative(),
     counts: z
       .object({ rows: z.number().int(), linked: z.number().int(), pending: z.number().int() })
@@ -349,16 +339,6 @@ export const reconciliationResponseV1 = z.union([
           pending: revision,
         })
         .strict(),
-      credentialsReady: z.boolean(),
-    })
-    .strict(),
-  z
-    .object({
-      contractVersion: z.literal(1),
-      state: z.literal('ready'),
-      operation: z.literal('stage'),
-      ready: z.boolean(),
-      remaining: revision,
     })
     .strict(),
   z
@@ -421,8 +401,6 @@ export const reconciliationResponseV1 = z.union([
       state: z.literal('committed'),
       context: reconciliationContextV1,
       operationId: z.string(),
-      /** After "remove-student": whether the Portal closed the student's account. */
-      accountClosed: z.boolean().optional(),
     })
     .strict(),
   z

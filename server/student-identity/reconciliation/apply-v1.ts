@@ -174,7 +174,7 @@ export async function applyReportV1(
   );
   const reportIsRoster = isReportYearV1(request.academicYear);
   if (reportIsRoster) {
-    if (batch.purpose === 'report') await openClassesV1(tx, request.batchId, request.academicYear);
+    if (batch.purpose === 'report') await openClassesV1(tx, request.batchId);
     await enrolStudentsV1(tx, request.batchId);
   }
   // A decision is about one student; a report may change any student of the year.
@@ -198,13 +198,6 @@ export async function applyReportV1(
     WHERE student_report_profile_v1.observation_id IS DISTINCT FROM EXCLUDED.observation_id OR student_report_profile_v1.review_required`,
     [request.batchId],
   );
-  // Sole credential activation. This function runs on this exact physical transaction. The Portal
-  // has no accounts yet in the years whose roster is the report.
-  if (!reportIsRoster)
-    await tx.query(`SELECT student_portal.apply_reconciliation_credentials_v1($1::uuid,$2::uuid)`, [
-      request.batchId,
-      actorId,
-    ]);
   if (batch.purpose === 'report')
     await tx.executeNative(
       `UPDATE gradebook.student_report_batch_v1 SET state='superseded' WHERE academic_year=$1 AND state='applied' AND purpose='report'`,

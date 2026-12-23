@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  reorganizedRollV1,
   rollCallV1,
   type RollLineV1,
   type StudentPlaceV1,
@@ -102,5 +103,85 @@ describe('número da chamada', () => {
       const lines = [line(2, 1, { situation: 3 }), line(4, 2)];
       expect(byNumber(rollCallV1(lines, places, true))).toEqual(lines);
     });
+  });
+});
+
+describe('reorganizar a chamada', () => {
+  const named = (studentId: number, number: number, change: Partial<RollLineV1> = {}) => ({
+    ...line(studentId, number, change),
+    name: NAMES[studentId - 1]!,
+  });
+  const reorganized = (lines: Parameters<typeof reorganizedRollV1>[0]) =>
+    byNumber(
+      reorganizedRollV1(lines).map(({ classId, number, studentId, situation, relatedClassId }) => ({
+        classId,
+        number,
+        studentId,
+        situation,
+        relatedClassId,
+      })),
+    );
+
+  it('quem está na sala fica em ordem alfabética, sem buracos; também Especial, Assistido e quem veio de outra turma', () => {
+    const lines = [
+      named(4, 2),
+      named(3, 5, { situation: 1 }),
+      named(2, 7, { situation: 7, relatedClassId: 8 }),
+      named(1, 9, { situation: 2 }),
+    ];
+    expect(reorganized(lines)).toEqual([
+      line(1, 1, { situation: 2 }),
+      line(2, 2, { situation: 7, relatedClassId: 8 }),
+      line(3, 3, { situation: 1 }),
+      line(4, 4),
+    ]);
+  });
+
+  it('quem saiu ou foi para outra turma vai para o fim, na ordem em que estava, e não some', () => {
+    const lines = [
+      named(4, 1, { situation: 6, relatedClassId: 8 }),
+      named(3, 2, { situation: 4 }),
+      named(2, 3),
+      named(1, 4),
+    ];
+    expect(reorganized(lines)).toEqual([
+      line(1, 1),
+      line(2, 2),
+      line(4, 3, { situation: 6, relatedClassId: 8 }),
+      line(3, 4, { situation: 4 }),
+    ]);
+  });
+
+  it('cada turma tem a sua ordem, e cada linha diz o número que tinha', () => {
+    const lines = [named(2, 1), named(1, 2), named(4, 3, { classId: 8 })];
+    expect(
+      reorganizedRollV1(lines).map(({ classId, name, from, number }) => [
+        classId,
+        name,
+        from,
+        number,
+      ]),
+    ).toEqual([
+      [7, 'Ana', 2, 1],
+      [7, 'Bruno', 1, 2],
+      [8, 'Zeca', 3, 1],
+    ]);
+  });
+
+  it('é a mesma ordem da chamada antes das aulas', () => {
+    const homonyms = [named(4, 1), named(3, 2), { ...named(2, 3), name: 'Ana' }, named(1, 4)];
+    const places = homonyms.map(({ studentId, name }) => place(studentId, { name }));
+    expect(reorganized(homonyms)).toEqual(byNumber(rollCallV1([], places, false)));
+  });
+
+  it('depois de reorganizada, a lista seguinte não muda nada e quem chega vai para o fim', () => {
+    const lines = [named(4, 1), named(2, 2), named(1, 3)];
+    const after = reorganized(lines);
+    const places = [place(1), place(2), place(4)];
+    expect(byNumber(rollCallV1(after, places, true))).toEqual(after);
+    expect(byNumber(rollCallV1(after, [...places, place(3)], true))).toEqual([
+      ...after,
+      line(3, 4),
+    ]);
   });
 });

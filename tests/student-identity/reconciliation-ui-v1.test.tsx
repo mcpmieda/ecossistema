@@ -2,12 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentReconciliationV1 } from '../../src/features/student-portal-admin/accounts/student-reconciliation-v1';
-import { ReportValidationErrorsV1 } from '../../src/features/gradebook/import/student-report-import-v1';
 import {
-  createReconciliationActivationV1,
+  PreparedReportV1,
+  ReportValidationErrorsV1,
+} from '../../src/features/gradebook/import/student-report-import-v1';
+import {
   createReconciliationClientV1,
   type PreparedReconciliationV1,
-  type ReconciliationClientV1,
 } from '../../src/features/student-portal-admin/shared/reconciliation-client-v1';
 import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
 import type {
@@ -49,7 +50,6 @@ const prepare: PreparedReconciliationV1 = {
   expiresAt: '2099-01-01T00:00:00Z',
   differences: [],
   counts: { rows: 1, linked: 1, pending: 0 },
-  credentialsReady: false,
 };
 afterEach(() => {
   cleanup();
@@ -99,8 +99,6 @@ describe('Relatório e aba Alunos', () => {
               classLabel: '7A',
               version: 1,
               reconciliation: 'without-report',
-              portal: 'without-portal',
-              accountId: null,
               possibleSamePerson: false,
             },
             {
@@ -122,7 +120,12 @@ describe('Relatório e aba Alunos', () => {
     render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     await screen.findByText('Pessoa Sem Conta');
     expect(screen.getByText('Pessoa Externa')).toBeTruthy();
-    expect(screen.getByText('Sem Portal')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((column) => column.textContent)).toEqual([
+      'Aluno',
+      'Turma',
+      'Conciliação',
+      'Prazo',
+    ]);
     expect(request.mock.calls.some(([input]) => input.operation === 'detail')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Pessoa Sem Conta' }));
     await waitFor(() =>
@@ -222,8 +225,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '7A',
                 version: 2,
                 reconciliation: 'review-required',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: false,
               },
             ],
@@ -254,14 +255,6 @@ describe('Relatório e aba Alunos', () => {
             history: [],
           };
         if (input.operation === 'select-observation') return prepare;
-        if (input.operation === 'stage')
-          return {
-            contractVersion: 1,
-            state: 'ready',
-            operation: 'stage',
-            remaining: 0,
-            ready: true,
-          };
         return { contractVersion: 1, state: 'committed', context, operationId: batchId };
       },
     );
@@ -278,11 +271,7 @@ describe('Relatório e aba Alunos', () => {
       .filter(
         (input) => !['catalog', 'list', 'detail', 'automatic-report'].includes(input.operation),
       );
-    expect(mutations.map((input) => input.operation)).toEqual([
-      'select-observation',
-      'stage',
-      'apply',
-    ]);
+    expect(mutations.map((input) => input.operation)).toEqual(['select-observation', 'apply']);
     expect(mutations[0]).toMatchObject({ studentUid: uid, observationId: batchId });
   });
   it('descarta a resposta atrasada da lista anterior quando a busca muda', async () => {
@@ -318,8 +307,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '8B',
                 version: 1,
                 reconciliation: 'pending',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: false,
               },
             ],
@@ -365,8 +352,6 @@ describe('Relatório e aba Alunos', () => {
             classLabel: '7A',
             version: 1,
             reconciliation: 'pending',
-            portal: 'without-portal',
-            accountId: null,
             possibleSamePerson: false,
           },
         ],
@@ -413,8 +398,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '7A',
                 version: 2,
                 reconciliation: 'pending',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: false,
               },
             ],
@@ -532,8 +515,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '7A',
                 version: 3,
                 reconciliation: 'review-required',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: false,
               },
             ],
@@ -671,8 +652,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '7A',
                 version: 2,
                 reconciliation: 'pending',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: false,
               },
             ],
@@ -780,8 +759,6 @@ describe('Relatório e aba Alunos', () => {
                 classLabel: '7A',
                 version: 2,
                 reconciliation: 'review-required',
-                portal: 'without-portal',
-                accountId: null,
                 possibleSamePerson: true,
               },
             ],
@@ -825,14 +802,6 @@ describe('Relatório e aba Alunos', () => {
             history: [],
           };
         if (input.operation === 'select-observation') return prepare;
-        if (input.operation === 'stage')
-          return {
-            contractVersion: 1,
-            state: 'ready',
-            operation: 'stage',
-            remaining: 0,
-            ready: true,
-          };
         return { contractVersion: 1, state: 'committed', context, operationId: batchId };
       },
     );
@@ -857,48 +826,55 @@ describe('Relatório e aba Alunos', () => {
       ).toBe(true),
     );
   });
-  it('prepara todas as credenciais antes da única ativação e repete a mesma chave após resposta perdida', async () => {
-    let stages = 0;
-    let applies = 0;
-    const request = vi.fn(
-      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
-        if (input.operation === 'stage')
-          return {
-            contractVersion: 1,
-            state: 'ready',
-            operation: 'stage',
-            ready: ++stages === 2,
-            remaining: stages === 1 ? 1 : 0,
-          };
-        if (input.operation === 'apply' && ++applies === 1) throw new Error('Resposta perdida');
-        return {
-          contractVersion: 1,
-          state: 'committed',
-          context,
-          operationId: 'synthetic-operation',
-        };
-      },
+  it('aplica numa chamada só e repete o mesmo pedido depois de uma resposta perdida', async () => {
+    const request = vi
+      .fn(async (_input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => ({
+        contractVersion: 1,
+        state: 'committed',
+        context,
+        operationId: 'synthetic-operation',
+      }))
+      .mockRejectedValueOnce(new Error('Resposta perdida'));
+    const onCommitted = vi.fn();
+    render(
+      <PreparedReportV1
+        prepared={prepare}
+        year={2026}
+        client={{ request }}
+        onCommitted={onCommitted}
+        onStale={vi.fn()}
+      />,
     );
-    const activate = createReconciliationActivationV1(2026, prepare, false);
-    await expect(activate({ request }, vi.fn())).rejects.toThrow('Resposta perdida');
-    await expect(activate({ request }, vi.fn())).resolves.toMatchObject({ state: 'committed' });
-    expect(request.mock.calls.map(([input]) => input.operation)).toEqual([
-      'stage',
-      'stage',
-      'apply',
-      'apply',
-    ]);
-    expect(request.mock.calls[2]![0]).toEqual(request.mock.calls[3]![0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar relatório' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Resposta não confirmada. Tente novamente.',
+    );
+    expect(onCommitted).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar relatório' }));
+    await waitFor(() => expect(onCommitted).toHaveBeenCalledTimes(1));
+    expect(request.mock.calls.map(([input]) => input.operation)).toEqual(['apply', 'apply']);
+    expect(request.mock.calls[1]![0]).toEqual(request.mock.calls[0]![0]);
   });
-  it('preparação incompleta ou expirada nunca chama apply', async () => {
+  it('o que venceu ou mudou volta para ser preparado, sem insistir', async () => {
     const request = vi.fn(async (): Promise<ReconciliationResponseV1> => ({
       contractVersion: 1,
       state: 'expired',
     }));
-    const activate = createReconciliationActivationV1(2026, prepare, true);
-    expect(await activate({ request } satisfies ReconciliationClientV1, vi.fn())).toMatchObject({
-      state: 'expired',
-    });
+    const [onCommitted, onStale] = [vi.fn(), vi.fn()];
+    render(
+      <PreparedReportV1
+        prepared={prepare}
+        year={2026}
+        client={{ request }}
+        onCommitted={onCommitted}
+        onStale={onStale}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar relatório' }));
+    await waitFor(() =>
+      expect(onStale.mock.calls).toEqual([['Prazo encerrado. Prepare novamente.']]),
+    );
+    expect(onCommitted).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledTimes(1);
   });
   it('transporte mantém bytes e chave idempotente na repetição técnica e exige no-store', async () => {
@@ -1063,8 +1039,6 @@ describe('Conciliação: leituras e gravações', () => {
     classLabel: null,
     version: 1,
     reconciliation: 'pending' as const,
-    portal: 'without-portal' as const,
-    accountId: null,
     possibleSamePerson: false,
   };
   const ready = { contractVersion: 1 as const, state: 'ready' as const, context };
