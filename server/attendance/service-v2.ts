@@ -38,8 +38,10 @@ import {
   SCHOOL_DAYS_REQUIRED_V1,
   schoolCalendarDaysV1,
   schoolYearSpanOfV1,
+  studentListReadV1,
 } from '../../shared/student-portal-contracts/school-calendar-v1';
 import { normalizeStudentNameV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
+import { FIRST_RECONCILIATION_YEAR_V1 } from '../../shared/student-identity/reconciliation-v1';
 import { resolveReconciledSourcesV2 } from '../student-identity/reconciliation/resolve-source-batch-v2';
 import { lockYearResetSharedV1 } from '../student-portal/integration/year-reset/proof-v1';
 import { lockResetWriterV1 } from '../student-portal/integration/year-reset/writer-v1';
@@ -85,7 +87,8 @@ type IncomingOccurrence = {
   changed: boolean;
 };
 type Mutation = Exclude<FrequencyRequestV2, { operation: 'status' | 'receipt' }>;
-type Context = { tx: Tx; row: Row; actor: FrequencyActorV2 };
+/** `years`: the ones the operation writes in (yearsWrittenV2). */
+type Context = { tx: Tx; row: Row; actor: FrequencyActorV2; years: readonly number[] };
 
 const truth = (v: unknown) => v === true || v === 1;
 const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
@@ -122,6 +125,13 @@ const LESSONS = new Set([
 /** Operations that write evidence under the live lease, as `collect` does. */
 const COLLECTING = new Set([...LESSONS, 'student-report-collect', 'student-report-unchanged']);
 const ADMIN_ONLY = new Set(['revoke-device', 'resolve-conflict', 'set-preferred-device']);
+/** What holds from the year asked on: one already opened, still to begin, would start with the old. */
+const FROM_YEAR_ON = new Set([
+  'save-settings',
+  'save-report-settings',
+  'set-preferred-device',
+  'rename-device',
+]);
 /**
  * How long a reserve waits for the preferred computer (migrations/attendance/0019): past it, a
  * preferred computer that took no lease since the reserve began waiting no longer holds the slot.
@@ -551,6 +561,9 @@ function unresolvedView(u: Row): FrequencyUnresolvedV2 {
     observedAt: iso(u.observed_at),
   };
 }
+/** When a computer last spoke, whatever the year: it works in one and reads the list of two. */
+const lastSeenSqlV2 = (device: string) =>
+  `(SELECT max(seen.last_seen_at) FROM attendance.device_status_v2 seen WHERE seen.device_id=${device})`;
 async function adminDiagnostics(tx: Tx, year: number) {
   const conflicts = await tx.query<Row>(
     `SELECT c.id::text,c.revision,c.marks_json,o.student_uid::text,COALESCE(sp.name,a.nome,'Aluno') AS student_name,
@@ -616,21 +629,33 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
   // The calendar marked in the ADM says until when the Coletor starts the frequency by its agenda
   // (frequencyReadingV1): past that, and before the classes begin, none of its times is near; the
-  // student report keeps its own.
-  const [calendar] = await tx.query<Row>(
-    `SELECT c.days_json,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
-    FROM (SELECT 1) one LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=$1`,
-    [year],
+  // student report keeps its own. The Coletor is told the same of the years it may still work in: the
+  // one before today's, until the next begins, and every later one.
+  const calendars = await tx.query<Row>(
+    `SELECT now.today::text AS today,y.academic_year,y.started,c.days_json
+    FROM (SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date AS today) now
+    LEFT JOIN student_portal.school_year_v1 y ON y.academic_year=$1
+      OR ($2::integer=1 AND y.academic_year>=greatest($3,extract(year FROM now.today)::integer-1))
+    LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=y.academic_year
+    ORDER BY y.academic_year`,
+    [year, actor.mode === 'device' ? 1 : 0, FIRST_RECONCILIATION_YEAR_V1],
   );
-  const days = schoolCalendarDaysV1.parse(json(calendar!.days_json ?? []));
-  const reading = frequencyReadingV1(truth(row.started), days, text(calendar!.today));
+  const readings = calendars.map((calendar) => {
+    const academicYear = Number(calendar.academic_year);
+    const today = text(calendar.today);
+    const days = schoolCalendarDaysV1.parse(json(calendar.days_json ?? []));
+    const reading = frequencyReadingV1(truth(calendar.started), days, today);
+    return { academicYear, report: studentListReadV1(academicYear, reading, today), reading, days };
+  });
+  const { reading, days } = readings.find((item) => item.academicYear === year)!;
   // Away from the agenda the Coletor asks less often (agenda-quiet-v2): it is still online. A
   // revoked computer stays listed only while its failures are kept (they show its name), then
   // leaves the list.
   const devices = await tx.query<Row>(
-    `SELECT p.device_id::text,p.revoked_at::text,p.grant_state,d.label,d.state,d.last_seen_at::text,d.class_id,d.code,d.last_collection_at::text,
-    d.last_seen_at>clock_timestamp()-$3::integer*interval '1 second' AS online
+    `SELECT p.device_id::text,p.revoked_at::text,p.grant_state,d.label,d.state,seen.at::text AS last_seen_at,d.class_id,d.code,d.last_collection_at::text,
+    seen.at>clock_timestamp()-$3::integer*interval '1 second' AS online
     FROM collector_auth.device_public_v2 p LEFT JOIN attendance.device_status_v2 d ON d.device_id=p.device_id AND d.academic_year=$1
+    CROSS JOIN LATERAL ${lastSeenSqlV2('p.device_id')} seen(at)
     WHERE p.tenant_id=$2::uuid AND (p.revoked_at IS NULL OR p.revoked_at>clock_timestamp()-make_interval(days=>$4))
     ORDER BY d.label,p.device_id`,
     [
@@ -679,6 +704,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       ? {
           studentReport: report ? studentReportView(report) : null,
           lastSchoolDay: schoolYearSpanOfV1(days)?.lastDay ?? null,
+          years: readings.map(({ days: _days, ...item }) => item),
         }
       : {}),
     lease: live
@@ -1313,12 +1339,12 @@ async function saveSettings(
   if (Number(row.revision) !== input.expectedRevision) fail('revision-conflict');
   if (input.operation === 'save-settings')
     await tx.executeNative(
-      `UPDATE attendance.school_state_v2 SET schedule_json=$2::text::jsonb,revision=revision+1 WHERE academic_year=$1`,
+      `UPDATE attendance.school_state_v2 SET schedule_json=$2::text::jsonb,revision=revision+1 WHERE academic_year>=$1`,
       [input.academicYear, JSON.stringify(input.schedule)],
     );
   else if (input.operation === 'save-report-settings')
     await tx.executeNative(
-      `UPDATE attendance.school_state_v2 SET report_schedule_json=$2::text::jsonb,revision=revision+1 WHERE academic_year=$1`,
+      `UPDATE attendance.school_state_v2 SET report_schedule_json=$2::text::jsonb,revision=revision+1 WHERE academic_year>=$1`,
       [
         input.academicYear,
         input.reportSchedule === null ? null : JSON.stringify(input.reportSchedule),
@@ -1342,24 +1368,28 @@ async function changeDevice(
   if (!target) fail('not-authorized', 403);
   if (input.operation === 'rename-device') {
     await tx.executeNative(
-      `INSERT INTO attendance.device_status_v2(academic_year,device_id,label) VALUES($1,$2::uuid,$3) ON CONFLICT(academic_year,device_id) DO UPDATE SET label=EXCLUDED.label`,
+      `INSERT INTO attendance.device_status_v2(academic_year,device_id,label)
+      SELECT academic_year,$2::uuid,$3 FROM attendance.school_state_v2 WHERE academic_year>=$1
+      ON CONFLICT(academic_year,device_id) DO UPDATE SET label=EXCLUDED.label`,
       [input.academicYear, input.deviceId, input.label],
     );
     return { deviceId: input.deviceId };
   }
+  // Every year's row before the computer, as a lease takes them (lockUnleased).
+  await tx.query('SELECT 1 FROM attendance.school_state_v2 ORDER BY academic_year FOR UPDATE', []);
   const [revoked] = await tx.query<Row>(
     `SELECT collector_auth.revoke_device_admin_v2($1::uuid,$2::uuid,$3::uuid) AS revoked`,
     [input.deviceId, actor.tenantId, actor.actorId],
   );
   if (!truth(revoked?.revoked)) fail('not-authorized', 403);
   await tx.executeNative(
-    `UPDATE attendance.school_state_v2 SET lease_device=NULL,lease_actor=NULL,lease_until=NULL,fencing_token=fencing_token+1 WHERE academic_year=$1 AND lease_device=$2::uuid`,
-    [input.academicYear, input.deviceId],
+    `UPDATE attendance.school_state_v2 SET lease_device=NULL,lease_actor=NULL,lease_until=NULL,fencing_token=fencing_token+1 WHERE lease_device=$1::uuid`,
+    [input.deviceId],
   );
   // A revoked computer never holds the slot of the others.
   await tx.executeNative(
-    `UPDATE attendance.school_state_v2 SET preferred_device=NULL,revision=revision+1 WHERE academic_year=$1 AND preferred_device=$2::uuid`,
-    [input.academicYear, input.deviceId],
+    `UPDATE attendance.school_state_v2 SET preferred_device=NULL,revision=revision+1 WHERE preferred_device=$1::uuid`,
+    [input.deviceId],
   );
   return { deviceId: input.deviceId };
 }
@@ -1378,7 +1408,7 @@ async function waitsForPreferred(
   if (row.preferred_device === null || row.preferred_device === undefined) return false;
   if (text(row.preferred_device) === deviceId) return false;
   const [state] = await tx.query<Row>(
-    `SELECT p.last_seen_at>clock_timestamp()-$6::integer*interval '1 second' AND p.state NOT IN('error','login-required')
+    `SELECT ${lastSeenSqlV2('p.device_id')}>clock_timestamp()-$6::integer*interval '1 second' AND p.state NOT IN('error','login-required')
       AND d.revoked_at IS NULL AND d.grant_state='active' AS online,
      w.lease_waiting_since IS NOT NULL AND w.lease_waiting_since>clock_timestamp()-$4::integer*interval '1 second' AS waiting,
      w.lease_waiting_since<=clock_timestamp()-$3::integer*interval '1 second' AS lapsed
@@ -1432,7 +1462,7 @@ async function setPreferredDevice(
     if (target?.revoked_at !== null) fail('invalid-request', 400);
   }
   await tx.executeNative(
-    `UPDATE attendance.school_state_v2 SET preferred_device=$2::uuid,revision=revision+1 WHERE academic_year=$1`,
+    `UPDATE attendance.school_state_v2 SET preferred_device=$2::uuid,revision=revision+1 WHERE academic_year>=$1`,
     [input.academicYear, input.deviceId],
   );
   return { settingsRevision: Number(row.revision) + 1 };
@@ -2221,7 +2251,7 @@ async function priorReceipt(
   return receipt;
 }
 async function finishMutation(
-  { tx, row, actor }: Context,
+  { tx, row, actor, years }: Context,
   input: Mutation,
   hash: string,
   result: Row,
@@ -2238,7 +2268,8 @@ async function finishMutation(
       JSON.stringify(result),
     ],
   );
-  if (!UNLEASED.has(input.operation)) await recordFrequencyResetWriteV2(tx, input.academicYear);
+  if (!UNLEASED.has(input.operation))
+    for (const year of years) await recordFrequencyResetWriteV2(tx, year);
   await lockDevice(tx, actor);
   if (COLLECTING.has(input.operation) || input.operation === 'heartbeat')
     await liveLease(
@@ -2265,6 +2296,18 @@ async function lockUnleased(tx: Tx, year: number, actor: FrequencyActorV2): Prom
   await lockDevice(tx, actor);
   return row;
 }
+/** The years an operation writes in, in the order their locks are taken (docs/gradebook/SCHOOL_YEARS.md):
+ * its own; the later ones too for what holds from it on; every one to revoke a computer. */
+async function yearsWrittenV2(tx: Tx, input: FrequencyRequestV2): Promise<number[]> {
+  const revokes = input.operation === 'revoke-device';
+  if (!revokes && !FROM_YEAR_ON.has(input.operation)) return [input.academicYear];
+  await lockYearResetSharedV1(tx);
+  const others = await tx.query<Row>(
+    'SELECT ano FROM gradebook.ano_letivo WHERE ano>=$1 AND ano<>$2',
+    [revokes ? FIRST_RECONCILIATION_YEAR_V1 : input.academicYear, input.academicYear],
+  );
+  return [input.academicYear, ...others.map((other) => Number(other.ano))].sort((a, b) => a - b);
+}
 /** One physical transaction: reset lock, device lock, school row, then the operation and its receipt. */
 async function runOperation(
   tx: Tx,
@@ -2273,10 +2316,11 @@ async function runOperation(
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
 ): Promise<Row | FrequencyStatusV2> {
   if (input.operation === 'status') return statusRead(tx, input.academicYear, actor);
+  const years = await yearsWrittenV2(tx, input);
   let row: Row;
   if (UNLEASED.has(input.operation)) row = await lockUnleased(tx, input.academicYear, actor);
   else {
-    await lockResetWriterV1(tx, input.academicYear);
+    for (const year of years) await lockResetWriterV1(tx, year);
     await lockDevice(tx, actor);
     row = await school(tx, input.academicYear, actor.tenantId);
   }
@@ -2296,7 +2340,7 @@ async function runOperation(
   }
   if (LESSONS.has(input.operation) && !truth(row.started))
     fail('year-closed', 409, 'year-not-started');
-  const context = { tx, row, actor };
+  const context = { tx, row, actor, years };
   const fields = await operation(context, input);
   const result = {
     contractVersion: 2,

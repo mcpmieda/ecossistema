@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isReportYearV1 } from '../student-identity/report-year-v1';
 import { portalYearV1 } from './core-v1';
 
 /*
@@ -165,6 +166,19 @@ export function frequencyReadingV1(
   if (!started) return 'closed';
   const last = schoolYearSpanOfV1(days)?.lastDay;
   return last && today > nextWeekdayV1(last) ? 'button' : 'agenda';
+}
+/**
+ * Whether the Coletor reads the year's student list today: up to its 31 December, so the next year's
+ * begins beside it and then goes on alone (owner decision 23/12/2026). When the list is the school's
+ * roster it stops with the diary: a transfer asked for after the classes would take the result of who
+ * was approved.
+ */
+export function studentListReadV1(
+  year: number,
+  reading: FrequencyReadingV1,
+  today: string,
+): boolean {
+  return Number(today.slice(0, 4)) <= year && !(isReportYearV1(year) && reading === 'button');
 }
 export const dayAfterV1 = (date: string) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

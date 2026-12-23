@@ -2,6 +2,7 @@ import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Chip } from '@heroui/react';
 import type { AutomaticReportV1 } from '../../../../shared/student-identity/reconciliation-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import type { ReconciliationClientV1 } from '../shared/reconciliation-client-v1';
 
 const OUTCOME_V1: Record<
@@ -19,10 +20,17 @@ const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
   review: 'Nada foi aplicado; confira abaixo o motivo.',
 };
 
+/** The new students the last report that changed brought, and when. */
+const newStudentsV1 = ({ counts, changedAt }: AutomaticReportV1) =>
+  counts?.newStudents
+    ? ` · ${counts.newStudents} ${counts.newStudents === 1 ? 'aluno novo' : 'alunos novos'} em ${schoolShortDateTimeTextV1(changedAt)}`
+    : '';
+
 /**
  * The Coletor's automatic "Relatório de alunos": what it applied, and
  * every difference it did not hold back on (rows with an invalid cell, unlinked classes, origins
- * missing from the report). Shown only when there is something to confer.
+ * missing from the report). Up to 2026 it is shown only when there is something to confer; from 2027
+ * on, when the list is the school's roster, a line always says what it did.
  */
 export function AutomaticReportPanelV1({
   client,
@@ -62,10 +70,9 @@ export function AutomaticReportPanelV1({
       </Button>
     </div>
   ) : null;
-  if (
-    !report ||
-    (!report.differences.length && !report.invalid.length && report.outcome === 'applied')
-  )
+  const settled =
+    report?.outcome === 'applied' && !report.differences.length && !report.invalid.length;
+  if (!report || (settled && !isReportYearV1(year)))
     return failure ? (
       <Card aria-label="Relatório automático">
         <Card.Content>{failure}</Card.Content>
@@ -84,10 +91,10 @@ export function AutomaticReportPanelV1({
         </div>
         <p className="text-sm text-muted">
           Lido no Smecel em {schoolShortDateTimeTextV1(report.observedAt)} · {report.rows} linhas
-          {report.counts
+          {report.counts && !settled
             ? ` · ${report.counts.linked} conciliadas · ${report.counts.pending} pendentes`
             : ''}
-          . {SUMMARY_V1[report.outcome]}
+          {newStudentsV1(report)}.{settled ? '' : ` ${SUMMARY_V1[report.outcome]}`}
         </p>
         {report.differences.length ? (
           <ul className="list-inside list-disc space-y-1 text-sm">

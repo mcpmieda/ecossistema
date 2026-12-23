@@ -20,7 +20,14 @@ import {
 import { setPortalAuditActorV1 } from '../../student-portal/integration/year-reset/writer-v1';
 import { prepareReportV1, preparedResponseV1 } from './prepare-v1';
 import { applyReportV1 } from './apply-v1';
-import { automaticReportV1, catalogV1, detailV1, listV1, pendingCountV1 } from './queries-v1';
+import {
+  automaticReportV1,
+  catalogV1,
+  detailV1,
+  laterPendingV1,
+  listV1,
+  pendingCountV1,
+} from './queries-v1';
 import { decideV1 } from './decisions-v1';
 import { removeStudentV1 } from './remove-v1';
 
@@ -153,13 +160,17 @@ export class StudentReconciliationServiceV1 {
         switch (request.operation) {
           case 'catalog':
             return catalogV1(tx, request.academicYear, context);
-          case 'pending-count':
+          case 'pending-count': {
+            const pending = await pendingCountV1(tx, request.academicYear);
+            const later = await laterPendingV1(tx, request.academicYear);
             return {
               contractVersion: 1,
               state: 'ready',
               operation: 'pending-count',
-              pending: await pendingCountV1(tx, request.academicYear),
+              pending,
+              ...(later.length ? { later } : {}),
             };
+          }
           case 'automatic-report':
             return automaticReportV1(tx, request.academicYear);
           case 'list':

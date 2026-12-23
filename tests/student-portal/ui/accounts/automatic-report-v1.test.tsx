@@ -53,3 +53,32 @@ it('says a failed read and reads again on request', async () => {
   expect(screen.queryByText('Não foi possível ler o relatório automático.')).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });
+
+it('from 2027 on always says, in a line, what the list did; up to 2026 only what is to confer', async () => {
+  const applied: AutomaticReportV1 = {
+    ...report('applied', []),
+    observedAt: '2027-01-29T14:07:00Z',
+    changedAt: '2027-01-29T13:37:00Z',
+    rows: 391,
+    counts: { rows: 360, linked: 298, newStudents: 62, pending: 0 },
+  };
+  const request = vi.fn<ReconciliationClientV1['request']>(async () => answer(applied));
+  const { rerender, container } = render(
+    <AutomaticReportPanelV1 client={{ request }} year={2027} refresh={0} />,
+  );
+  expect(
+    await screen.findByText(
+      /Lido no Smecel em 29\/01\/2027,? 11:07 · 391 linhas · 62 alunos novos em 29\/01\/2027,? 10:37\.$/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Aplicado')).toBeTruthy();
+  // Nothing new in the last change: the line goes on, without them.
+  request.mockResolvedValue(
+    answer({ ...applied, counts: { ...applied.counts!, newStudents: 0, linked: 360 } }),
+  );
+  rerender(<AutomaticReportPanelV1 client={{ request }} year={2027} refresh={1} />);
+  expect(await screen.findByText(/11:07 · 391 linhas\.$/)).toBeTruthy();
+  rerender(<AutomaticReportPanelV1 client={{ request }} year={2026} refresh={1} />);
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(container.textContent).toBe(''));
+});
