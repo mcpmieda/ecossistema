@@ -8,6 +8,7 @@ import { seal, unseal } from '../../auth/sealed';
 import {
   RECONCILIATION_PENDING_CAP_V1,
   reconciliationListItemV1,
+  type AutomaticReportV1,
   type ReconciliationContextV1,
   type ReconciliationRequestV1,
   type ReconciliationResponseV1,
@@ -123,6 +124,19 @@ export async function pendingCountV1(tx: TxV1, academicYear: number): Promise<nu
     [academicYear, RECONCILIATION_PENDING_CAP_V1 + 1],
   );
   return Number(row?.pending ?? 0);
+}
+
+/** The same count of each later year of the Banco that has somebody to settle. */
+export async function laterPendingV1(tx: TxV1, academicYear: number) {
+  const years = await tx.query('SELECT ano FROM gradebook.ano_letivo WHERE ano>$1 ORDER BY ano', [
+    academicYear,
+  ]);
+  const later: { academicYear: number; pending: number }[] = [];
+  for (const { ano } of years) {
+    const pending = await pendingCountV1(tx, Number(ano));
+    if (pending) later.push({ academicYear: Number(ano), pending });
+  }
+  return later;
 }
 
 type ListRequestV1 = Extract<ReconciliationRequestV1, { operation: 'list' }>;
@@ -356,17 +370,7 @@ export async function automaticReportV1(
   // A jsonb column arrives parsed or as text, depending on the driver.
   const stored = typeof row?.notes_json === 'string' ? JSON.parse(row.notes_json) : row?.notes_json;
   const notes = row
-    ? (stored as {
-        counts: { rows: number; linked: number; pending: number } | null;
-        differences: string[];
-        invalid: {
-          sourceRow: number;
-          name: string;
-          classLabel: string;
-          field: string;
-          reason: string;
-        }[];
-      })
+    ? (stored as Pick<AutomaticReportV1, 'counts' | 'differences' | 'invalid'>)
     : null;
   return {
     contractVersion: 1,

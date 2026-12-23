@@ -14,7 +14,8 @@ import {
   classifyReportClassV1,
   reportClassReferenceV1,
 } from '../../shared/student-identity/reconciliation-normalization-v1';
-import { isReportYearV1, yearToOpenV1 } from '../../shared/student-identity/report-year-v1';
+import { RECONCILIATION_PENDING_CAP_V1 } from '../../shared/student-identity/reconciliation-v1';
+import { isReportYearV1 } from '../../shared/student-identity/report-year-v1';
 import type { RuntimeEnv } from '../env';
 import type { GradebookPostgresDatabaseV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
 import { StudentReconciliationServiceV1 } from '../student-identity/reconciliation/service-v1';
@@ -39,10 +40,10 @@ type Reconciliation = Pick<StudentReconciliationServiceV1, 'execute'>;
 
 class RetryV2 extends Error {}
 
-function mutationV2(context: ReconciliationContextV1): Mutation {
+function mutationV2(academicYear: number, context: ReconciliationContextV1): Mutation {
   return {
     contractVersion: 1,
-    academicYear: 2026,
+    academicYear,
     generation: context.generation,
     expectedRevision: context.revision,
     idempotencyKey: crypto.randomUUID(),
@@ -87,6 +88,24 @@ function classLinksV2(
   return [...links.values()];
 }
 
+/** Somebody of the year before still to settle would enter the new one as a new student, without the
+ * photo, the history and the account: the list waits, and says for what (owner decision 23/12/2026). */
+async function earlierYearV2(reconciliation: Reconciliation, year: number): Promise<string | null> {
+  const earlier = await reconciliation.execute({
+    contractVersion: 1,
+    academicYear: year - 1,
+    operation: 'pending-count',
+  });
+  if (earlier.state !== 'ready' || earlier.operation !== 'pending-count')
+    retryOrFail(earlier, 'pending-count');
+  if (!earlier.pending) return null;
+  const pending =
+    earlier.pending > RECONCILIATION_PENDING_CAP_V1
+      ? `mais de ${RECONCILIATION_PENDING_CAP_V1}`
+      : earlier.pending;
+  return `A lista de ${year} espera a Conciliação de ${year - 1}: ${pending} para conferir.`;
+}
+
 /** The year of the report's regular classes; another year is never applied. */
 function sourceYearV2(rows: readonly ReportRowV1[]): number | null {
   const years = new Set<number>();
@@ -107,14 +126,12 @@ async function prepareV2(
   catalog: Catalog,
   input: FrequencyStudentReportV2,
   rows: readonly ReportRowV1[],
-  sourceYear: number | null,
   notes: FrequencyStudentReportNotesV2,
 ): Promise<Prepared | null> {
-  if (sourceYear !== 2026) {
-    notes.differences.push('O relatório não é de 2026. Nada foi aplicado.');
-    return null;
-  }
-  const classLinks = classLinksV2(rows, catalog, notes);
+  const { academicYear } = input;
+  // The list that is the school's roster names its own classes: there is no Relação to link them to.
+  const roster = isReportYearV1(academicYear);
+  const classLinks = roster ? [] : classLinksV2(rows, catalog, notes);
   // The database's clock decides "not in the future": a Coletor a few seconds ahead never fails it.
   const generatedAt = new Date(
     Math.min(Date.parse(input.observedAt), Date.now() - 5000),
@@ -122,12 +139,12 @@ async function prepareV2(
   let remaining = [...rows];
   for (let attempt = 0; attempt < ATTEMPTS_V2 && remaining.length; attempt++) {
     const response = await reconciliation.execute({
-      ...mutationV2(catalog.context),
+      ...mutationV2(academicYear, catalog.context),
       operation: 'prepare',
       normalizationVersion: 1,
       sourceFormat: 'smecel-report-v1',
       date1904: false,
-      sourceYear,
+      sourceYear: academicYear,
       confirmYear: false,
       sourceGeneratedAt: generatedAt,
       rows: remaining,
@@ -144,6 +161,9 @@ async function prepareV2(
           reason: error.reason,
         })),
       );
+      // A class of the roster in doubt holds the whole list, as in the ADM's import: by the row, one
+      // in two shifts would enter by half.
+      if (roster && response.errors.some((error) => error.field === 'class')) return null;
       remaining = remaining.filter((row) => !invalid.has(row.sourceRow));
       continue;
     }
@@ -174,8 +194,7 @@ async function attemptV2(
       (row) => classifyReportClassV1(row.classLabel, row.stageLabel, row.shift).kind !== 'excluded',
     )
     .map(({ profile: _form, ...row }) => row);
-  const sourceYear = sourceYearV2(rows);
-  const academicYear = sourceYear !== null && isReportYearV1(sourceYear) ? sourceYear : 2026;
+  const { academicYear } = input;
   const catalog = await reconciliation.execute({
     contractVersion: 1,
     academicYear,
@@ -186,15 +205,6 @@ async function attemptV2(
   // goes on with the batch it kept; preparing it again would replace that batch for nothing.
   const same =
     previous?.evidenceHash === evidenceHash || (!!coreHash && previous?.coreHash === coreHash);
-  // Nobody opened the year of this report: it waits, and the same one is read again once it is open.
-  if (catalog.state === 'conflict' && catalog.reason === yearToOpenV1(academicYear))
-    return {
-      evidenceHash,
-      outcome: 'awaiting_relation',
-      batchId: null,
-      notes: { ...emptyNotesV2(), differences: [catalog.reason] },
-      changed: !(same && previous.outcome === 'awaiting_relation'),
-    };
   if (catalog.state !== 'ready' || catalog.operation !== 'catalog') retryOrFail(catalog, 'catalog');
   // Still before the Relação: the batch already kept waits; nothing new to prepare.
   if (same && previous.outcome === 'awaiting_relation' && !catalog.context.relationAvailable)
@@ -206,9 +216,28 @@ async function attemptV2(
       changed: false,
     };
   const notes = emptyNotesV2();
-  const prepared = await prepareV2(reconciliation, catalog, input, rows, sourceYear, notes);
+  const review = { evidenceHash, outcome: 'review', batchId: null, notes, changed: true } as const;
+  if (sourceYearV2(rows) !== academicYear) {
+    notes.differences.push(`O relatório não é de ${academicYear}. Nada foi aplicado.`);
+    return review;
+  }
+  const waiting = isReportYearV1(academicYear)
+    ? await earlierYearV2(reconciliation, academicYear)
+    : null;
+  if (waiting) {
+    notes.differences.push(waiting);
+    // Never `review`, which ends the list: the same one is read again until nobody waits.
+    return {
+      evidenceHash,
+      outcome: 'awaiting_relation',
+      batchId: null,
+      notes,
+      changed: previous?.outcome !== 'awaiting_relation',
+    };
+  }
+  const prepared = await prepareV2(reconciliation, catalog, input, rows, notes);
   // Nothing right in it: everything goes to the Conciliação all the same.
-  if (!prepared) return { evidenceHash, outcome: 'review', batchId: null, notes, changed: true };
+  if (!prepared) return review;
   notes.counts = prepared.counts;
   notes.differences.push(...prepared.differences);
   if (prepared.batchState === 'awaiting_relation')
@@ -220,7 +249,7 @@ async function attemptV2(
       changed: true,
     };
   const applied = await reconciliation.execute({
-    ...mutationV2(prepared.context),
+    ...mutationV2(academicYear, prepared.context),
     operation: 'apply',
     batchId: prepared.batchId,
     confirmDifferences: true,

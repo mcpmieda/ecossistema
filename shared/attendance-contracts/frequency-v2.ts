@@ -576,6 +576,13 @@ export type FrequencyConflictV2 = {
   shift: string;
   marks: ('X' | 'J' | null)[];
 };
+/** What the Coletor reads of a year now: the student list, unless the year is paused, and how the
+ * diary is read. */
+export type FrequencyYearV2 = {
+  academicYear: number;
+  report: boolean;
+  reading: FrequencyReadingV1;
+};
 export type FrequencyStatusV2 = {
   contractVersion: 2;
   state: 'ready';
@@ -595,6 +602,9 @@ export type FrequencyStatusV2 = {
    * Coletor. After it the Coletor no longer starts the frequency by its agenda (its button still
    * collects); the student report keeps its own (owner decision 19/12/2026). */
   lastSchoolDay?: string | null;
+  /** What it reads of each year, sent only to the Coletor, which works in the newest one not
+   * `closed`; one from before this field reads 2026 alone, by `lastSchoolDay`. */
+  years?: FrequencyYearV2[];
   /** The last automatic student report (attendance 0015), or null before the first one; sent only
    * to the Coletor (the ADM reads the left-out rows in the Conciliação). */
   studentReport?: FrequencyStudentReportStateV2 | null;
@@ -624,7 +634,8 @@ export type FrequencyStudentReportStateV2 = {
   notes: FrequencyStudentReportNotesV2;
 };
 export type FrequencyStudentReportNotesV2 = {
-  counts: { rows: number; linked: number; pending: number } | null;
+  /** `newStudents` only when the list is the school's roster (isReportYearV1). */
+  counts: { rows: number; linked: number; newStudents?: number; pending: number } | null;
   differences: string[];
   invalid: { sourceRow: number; name: string; classLabel: string; field: string; reason: string }[];
 };

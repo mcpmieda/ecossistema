@@ -1,5 +1,10 @@
 import { useState } from 'react';
+import { Button } from '@heroui/react';
 import { useGradebookYear } from '../../platform/gradebook-year-context';
+import {
+  reconciliationPendingLabelV1,
+  useLaterPendingV1,
+} from '../../platform/reconciliation-pending-v1';
 import { allowDraftNavigationV1 } from '../../shared/forms/draft-navigation-v1';
 import { ClassTabsV1 } from '../../shared/ui/class-tabs-v1';
 import type { PortalClientErrorV1, PortalFetchV1 } from '../student-portal/shared/transport-v1';
@@ -58,6 +63,8 @@ function ReconciliationWorkspaceV1({
   const clients = usePanelClientsV1(year, onLost, fetcher);
   const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   const [classId, setClassId] = useState<number | null>(null);
+  const scope = useGradebookYear();
+  const later = useLaterPendingV1();
   const canWrite = panelCanWriteV1(identity);
   return (
     <section className="pa-admin-page">
@@ -81,6 +88,16 @@ function ReconciliationWorkspaceV1({
             <output className="contents">Somente leitura</output>
           </p>
         )}
+        {later.map(({ academicYear, pending }) => (
+          <div key={academicYear} className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+            <p>
+              {reconciliationPendingLabelV1(pending)} para conferir em {academicYear}
+            </p>
+            <Button size="sm" variant="secondary" onPress={() => scope?.selectYear(academicYear)}>
+              Abrir {academicYear}
+            </Button>
+          </div>
+        ))}
         <StudentReconciliationV1
           client={clients.reconciliation}
           year={year}

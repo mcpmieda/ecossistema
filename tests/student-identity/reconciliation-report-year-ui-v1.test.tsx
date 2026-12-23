@@ -12,6 +12,8 @@ import {
   GradebookYearContext,
   type GradebookYearContextValue,
 } from '../../src/platform/gradebook-year-context';
+import { publishBancoYearV1 } from '../../src/platform/banco-year-v1';
+import { useReconciliationPendingReaderV1 } from '../../src/platform/reconciliation-pending-v1';
 import { opJsonV1 } from '../student-portal/ui/overview/fixtures-v1';
 
 type DetailV1 = Extract<ReconciliationResponseV1, { operation: 'detail' }>;
@@ -309,6 +311,36 @@ describe('o ano da aba Conciliação', () => {
       screen.getByText('A Conciliação começa em 2026. Escolha outro ano no topo.'),
     ).toBeTruthy();
     expect(before.fetcher).not.toHaveBeenCalled();
+  });
+
+  it('diz quem falta conferir num ano seguinte, e abre esse ano', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        opJsonV1({
+          contractVersion: 1,
+          state: 'ready',
+          operation: 'pending-count',
+          pending: 0,
+          later: [{ academicYear: YEAR, pending: 3 }],
+        }),
+      ),
+    );
+    // The side column, which reads the count.
+    const SideColumn = () => {
+      useReconciliationPendingReaderV1(true, 'banco-de-notas:reconciliation');
+      return null;
+    };
+    publishBancoYearV1(2026);
+    render(<SideColumn />);
+    const selectYear = vi.fn();
+    await years(scope(2026, { selectYear }));
+    expect(
+      await screen.findByText('3 para conferir em 2027', undefined, { timeout: 5_000 }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir 2027' }));
+    expect(selectYear).toHaveBeenCalledExactlyOnceWith(YEAR);
+    publishBancoYearV1(null);
   });
 
   it.each([

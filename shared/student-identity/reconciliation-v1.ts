@@ -212,16 +212,22 @@ export const reconciliationListItemV1 = z.discriminatedUnion('kind', [
   reconciliationPendingV1,
 ]);
 export type ReconciliationListItemV1 = z.infer<typeof reconciliationListItemV1>;
+/** What a report did with its rows; `newStudents` only from 2027 on, when it brings new ones. */
+const reportCountsV1 = z
+  .object({
+    rows: revision,
+    linked: revision,
+    newStudents: revision.optional(),
+    pending: revision,
+  })
+  .strict();
 const automaticReportV1 = z
   .object({
     observedAt: z.string(),
     changedAt: z.string(),
     outcome: z.enum(['applied', 'awaiting_relation', 'review']),
     rows: z.number().int().nonnegative(),
-    counts: z
-      .object({ rows: z.number().int(), linked: z.number().int(), pending: z.number().int() })
-      .strict()
-      .nullable(),
+    counts: reportCountsV1.nullable(),
     differences: z.array(z.string()).max(500),
     invalid: z
       .array(
@@ -239,6 +245,11 @@ const automaticReportV1 = z
   })
   .strict();
 export type AutomaticReportV1 = z.infer<typeof automaticReportV1>;
+const pendingCount = z
+  .number()
+  .int()
+  .min(0)
+  .max(RECONCILIATION_PENDING_CAP_V1 + 1);
 const reconciliationContextV1 = z
   .object({
     generation: z.uuid(),
@@ -294,11 +305,10 @@ export const reconciliationResponseV1 = z.union([
       state: z.literal('ready'),
       operation: z.literal('pending-count'),
       /** Rows of the pending view (an external row, or a student not reconciled), capped at 51. */
-      pending: z
-        .number()
-        .int()
-        .min(0)
-        .max(RECONCILIATION_PENDING_CAP_V1 + 1),
+      pending: pendingCount,
+      /** The years after it with rows to settle, absent when there is none: the Centro opens in the
+       * year in course, and who waits in the next one would not be seen. */
+      later: z.array(z.object({ academicYear, pending: pendingCount }).strict()).optional(),
     })
     .strict(),
   z
@@ -330,15 +340,7 @@ export const reconciliationResponseV1 = z.union([
       batchState: z.enum(['awaiting_relation', 'review_required', 'preparing']),
       expiresAt: z.string(),
       differences: z.array(z.string()),
-      /** `newStudents` only from 2027 on, when the report itself brings new students. */
-      counts: z
-        .object({
-          rows: revision,
-          linked: revision,
-          newStudents: revision.optional(),
-          pending: revision,
-        })
-        .strict(),
+      counts: reportCountsV1,
     })
     .strict(),
   z

@@ -4,6 +4,11 @@ import {
   readSchoolCalendarV1,
   setSchoolCalendarV1,
 } from '../../../server/student-portal/admin/school-documents-v1';
+import { applyStudentReportV2 } from '../../../server/attendance/student-report-v2';
+import {
+  StudentReportPendingV2,
+  type StudentReportPreviousV2,
+} from '../../../server/attendance/service-v2';
 import type {
   ReconciliationResponseV1,
   ReportRowV1,
@@ -160,7 +165,7 @@ const year2026 = () =>
     (SELECT jsonb_agg(l ORDER BY l.source_id) FROM gradebook.student_source_link_v1 l WHERE l.academic_year=2026) AS links,
     (SELECT revision FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year=2026) AS revision`);
 
-beforeAll(async () => {
+async function openSchoolV1() {
   school = await reconciliationSchoolV1();
   ({ owner, service } = school);
   await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho,nomes_avaliacoes,max_recuperacoes_regimento,bloquear_conselho_anterior)
@@ -192,8 +197,9 @@ beforeAll(async () => {
       2026,
     ),
   ).toMatchObject({ state: 'committed' });
-}, 60_000);
+}
 
+beforeAll(openSchoolV1, 60_000);
 afterAll(() => school?.drop());
 
 // A comes back, B without INEP; D and E are new; F has the INEP of C and no other datum of C.
@@ -855,5 +861,84 @@ describe('a lista do ano seguinte', () => {
     expect(await report(list, NEXT)).toMatchObject({ linked: 1, newStudents: 1, pending: 0 });
     expect(await rolls(NEXT)).toEqual(['7A 1 AJ', '9A 1 T']);
     expect(await uidOf('AJ', NEXT)).toEqual(studentUid);
+  });
+});
+
+describe('a lista do Coletor', () => {
+  beforeAll(async () => {
+    await school.drop();
+    await openSchoolV1();
+    await school.inYear(YEAR, `SELECT student_portal.open_school_year_v1(${YEAR}::smallint);`);
+  }, 60_000);
+  let previous: StudentReportPreviousV2 | null = null;
+  /** What the Coletor sends every half hour, applied over the Conciliação itself. */
+  const collected = async (rows: readonly ReportRowV1[]) => {
+    const outcome = await applyStudentReportV2(
+      service,
+      {
+        operation: 'student-report-collect',
+        academicYear: YEAR,
+        requestId: crypto.randomUUID(),
+        fencingToken: 1,
+        sourceVersion: `sha256:${'f'.repeat(64)}`,
+        observedAt: new Date().toISOString(),
+        rows: rows.map((item, index) => ({ ...item, sourceRow: index + 2 })),
+      },
+      new StudentReportPendingV2('h'.repeat(43), previous),
+    );
+    previous = { ...outcome, coreHash: null };
+    return outcome;
+  };
+
+  it('espera quem falta conferir em 2026 e depois entra sozinha; repetida, não muda nada', async () => {
+    // X came to the 2026 report after the Relação and nobody said who it is.
+    const last = inClass('7A', 2026);
+    const known = ['A', 'B', 'C', 'S'].map((letter) => row(letter, '7A', last));
+    const batch = preparedV1(
+      await prepare([...known, row('X', '7A', last)], 2026, [
+        { ...last, gradebookClassId: 710001 },
+      ]),
+    );
+    expect(await apply(batch, 2026)).toMatchObject({ state: 'committed' });
+    const list = ['A', 'B', 'X'].map((letter) => row(letter, '8A'));
+    const waiting = {
+      outcome: 'awaiting_relation',
+      notes: { differences: ['A lista de 2027 espera a Conciliação de 2026: 1 para conferir.'] },
+    };
+    expect(await collected(list)).toMatchObject({ ...waiting, changed: true });
+    expect(await collected(list)).toMatchObject({ ...waiting, changed: false });
+    expect(await rolls()).toEqual([]);
+    const [item] = (await read({ operation: 'list', search: 'SYNTHETIC X' }, 2026)).items;
+    const sourceId = item?.kind === 'external' ? item.sourceId : null;
+    expect(
+      await mutate({ operation: 'smecel-only', sourceId, smecelOnly: true }, 2026),
+    ).toMatchObject({ state: 'committed' });
+    expect(await collected(list)).toMatchObject({
+      outcome: 'applied',
+      notes: { counts: { rows: 3, linked: 2, newStudents: 0, pending: 1 } },
+    });
+    // A and B are who they were; X, who was only in the Smecel, waits for somebody to say.
+    expect(await rolls()).toEqual(['8A 1 A', '8A 2 B']);
+    for (const letter of ['A', 'B']) expect(await uidOf(letter)).toEqual(await uidOf(letter, 2026));
+    // The Centro, still open in 2026, says who waits in the next year.
+    expect(await read({ operation: 'pending-count' }, 2026)).toMatchObject({
+      pending: 0,
+      later: [{ academicYear: YEAR, pending: 1 }],
+    });
+    expect(await collected(list)).toMatchObject({ outcome: 'applied' });
+    expect(await rolls()).toEqual(['8A 1 A', '8A 2 B']);
+  });
+
+  it('com a turma em dois turnos nada entra', async () => {
+    const list = [
+      row('A', '8A'),
+      row('D', '9A'),
+      row('E', '9A', inClass('9A', YEAR, 'VESPERTINO')),
+    ];
+    expect(await collected(list)).toMatchObject({
+      outcome: 'review',
+      notes: { invalid: [{ field: 'class', reason: 'turma em dois turnos.' }] },
+    });
+    expect(await rolls()).toEqual(['8A 1 A', '8A 2 B']);
   });
 });

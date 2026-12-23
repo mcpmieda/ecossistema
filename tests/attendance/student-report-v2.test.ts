@@ -269,32 +269,119 @@ describe('automatic student report (Conciliação steps)', () => {
     expect(requests.map((r) => r.operation)).toEqual(['catalog']);
   });
 
-  it('the report of a year nobody opened waits, saying where to open it, and is read again once it is open', async () => {
-    const refused = 'Crie 2027 em Configurações.';
-    const closed = fake({ catalog: [{ contractVersion: 1, state: 'conflict', reason: refused }] });
-    const report = input([row(2, { classLabel: '6A 2027 - MATUTINO' })]);
-    const first = await applyStudentReportV2(closed.reconciliation, report, pending());
-    expect(first).toEqual({
-      evidenceHash: 'h'.repeat(43),
-      outcome: 'awaiting_relation',
-      batchId: null,
-      notes: { counts: null, differences: [refused], invalid: [] },
-      changed: true,
+  describe('from 2027 on, when the list is the roster of the school', () => {
+    const in2027 = (rows = [row(2, inClass()), row(3, inClass())]) => ({
+      ...input(rows),
+      academicYear: 2027,
     });
-    // Asked once, of its own year: a refusal is not a Conciliação that changed under it.
-    expect(closed.requests).toEqual([
-      { contractVersion: 1, academicYear: 2027, operation: 'catalog' },
-    ]);
-    const same = pending({ ...first, coreHash: null });
-    expect(await applyStudentReportV2(closed.reconciliation, report, same)).toMatchObject({
-      outcome: 'awaiting_relation',
-      changed: false,
+    const inClass = (shift = 'MATUTINO') => ({ classLabel: `6A 2027 - ${shift}`, shift });
+    const toSettle = (pending: number): ReconciliationResponseV1 => ({
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'pending-count',
+      pending,
     });
-    // Open, it no longer waits.
-    const open = fake({ catalog: [catalog] });
-    expect(await applyStudentReportV2(open.reconciliation, report, same)).toMatchObject({
-      outcome: 'review',
-      notes: { differences: ['O relatório não é de 2026. Nada foi aplicado.'] },
+
+    it('applies the list of its year, with no class to link', async () => {
+      const { reconciliation, requests } = fake({
+        catalog: [{ ...catalog, reportClasses: [] } as ReconciliationResponseV1],
+        'pending-count': [toSettle(0)],
+        prepare: [prepared({ counts: { rows: 2, linked: 0, newStudents: 2, pending: 0 } })],
+        apply: [committed],
+      });
+      const outcome = await applyStudentReportV2(reconciliation, in2027(), pending());
+      expect(outcome).toMatchObject({
+        outcome: 'applied',
+        notes: { counts: { linked: 0, newStudents: 2 }, differences: [], invalid: [] },
+      });
+      expect(requests.map((r) => [r.operation, r.academicYear])).toEqual([
+        ['catalog', 2027],
+        ['pending-count', 2026],
+        ['prepare', 2027],
+        ['apply', 2027],
+      ]);
+      expect(requests[2]).toMatchObject({ sourceYear: 2027, classLinks: [] });
+    });
+
+    it('waits while the year before has somebody to settle, and goes on by itself after', async () => {
+      const { reconciliation, requests } = fake({
+        catalog: [catalog],
+        'pending-count': [toSettle(3), toSettle(51), toSettle(0)],
+        prepare: [prepared()],
+        apply: [committed],
+      });
+      const first = await applyStudentReportV2(reconciliation, in2027(), pending());
+      expect(first).toEqual({
+        evidenceHash: 'h'.repeat(43),
+        outcome: 'awaiting_relation',
+        batchId: null,
+        notes: {
+          counts: null,
+          differences: ['A lista de 2027 espera a Conciliação de 2026: 3 para conferir.'],
+          invalid: [],
+        },
+        changed: true,
+      });
+      // The same list, read again: still waiting is no news, but how many are left is said.
+      const same = pending({ ...first, coreHash: null });
+      expect(await applyStudentReportV2(reconciliation, in2027(), same)).toMatchObject({
+        outcome: 'awaiting_relation',
+        changed: false,
+        notes: {
+          differences: ['A lista de 2027 espera a Conciliação de 2026: mais de 50 para conferir.'],
+        },
+      });
+      expect(requests.some((r) => r.operation === 'prepare')).toBe(false);
+      expect(await applyStudentReportV2(reconciliation, in2027(), same)).toMatchObject({
+        outcome: 'applied',
+        changed: true,
+      });
+    });
+
+    it('a class in doubt holds the whole list; another invalid cell, only its row', async () => {
+      const refused = (field: 'class' | 'birthDate'): ReconciliationResponseV1 => ({
+        contractVersion: 1,
+        state: 'validation-failed',
+        errors: [
+          { sourceRow: 3, name: 'ALUNA', classLabel: '6A 2027 - VESPERTINO', field, reason: 'x' },
+        ],
+      });
+      const rows = [row(2, inClass()), row(3, inClass('VESPERTINO'))];
+      const held = fake({
+        catalog: [catalog],
+        'pending-count': [toSettle(0)],
+        prepare: [refused('class')],
+      });
+      expect(
+        await applyStudentReportV2(held.reconciliation, in2027(rows), pending()),
+      ).toMatchObject({ outcome: 'review', notes: { invalid: [{ sourceRow: 3 }] } });
+      expect(held.requests.filter((r) => r.operation === 'prepare')).toHaveLength(1);
+      const aside = fake({
+        catalog: [catalog],
+        'pending-count': [toSettle(0)],
+        prepare: [refused('birthDate'), prepared()],
+        apply: [committed],
+      });
+      expect(
+        await applyStudentReportV2(aside.reconciliation, in2027(rows), pending()),
+      ).toMatchObject({ outcome: 'applied', notes: { invalid: [{ sourceRow: 3 }] } });
+    });
+
+    it('never applies the list of another year, whichever was asked for', async () => {
+      const { reconciliation, requests } = fake({ catalog: [catalog] });
+      expect(
+        await applyStudentReportV2(reconciliation, in2027([row(2), row(3)]), pending()),
+      ).toMatchObject({
+        outcome: 'review',
+        notes: { differences: ['O relatório não é de 2027. Nada foi aplicado.'] },
+      });
+      expect(
+        await applyStudentReportV2(reconciliation, input(in2027().rows as never), pending()),
+      ).toMatchObject({
+        outcome: 'review',
+        notes: { differences: ['O relatório não é de 2026. Nada foi aplicado.'] },
+      });
+      expect(requests.map((r) => r.operation)).toEqual(['catalog', 'catalog']);
     });
   });
 

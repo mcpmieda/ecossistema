@@ -3219,3 +3219,40 @@ operações, `reading` na situação e o estado `year-closed` (409); `school-cal
 `core-v1` perde `attendanceReadV1`; no Portal, Horário e Ocorrências dizem o ano a quem o pede com
 `?year=`. **Migrations**: `attendance/0038`, aplicada em produção em 23/12/2026, antes do deploy;
 `attendance/0039`, no mesmo dia, depois dele.
+
+## BN-DEC-136 - O Coletor lê o que o Centro diz de cada ano, e a lista do ano novo entra sozinha
+
+**Data:** 23/12/2026. **Origem:** responsável, nas seis perguntas da etapa 4 da virada para 2027: a lista
+de alunos de 2026 "até o fim de dezembro. Quando o seletor de 2027 (no caso o ano seguinte) aparecer, ele
+coleta os dois. No ano seguinte, só o do ano"; no fim de 2027, "parar"; nas demais, a sugestão.
+
+**Decisão.**
+
+- **Quem diz o que ler é o Centro**, ano por ano, na situação que o computador recebe: se lê a lista de
+  alunos e como lê a frequência. O programa não tem data nem ano novo escrito nele.
+- **Lista de alunos.** A de um ano é lida até 31 de dezembro dele; a do seguinte, desde que a escola o
+  cria. Enquanto os dois valem, lê as duas. De 2027 em diante ela para junto com a frequência: é a lista
+  que diz a situação do aluno, e uma transferência pedida depois das aulas tiraria o resultado de quem já
+  foi aprovado. Correção tardia vai pelo botão Relatório.
+- **Lista automática de 2027 em diante.** Aplica sozinha, sem ligar turma. Turma em dúvida segura a lista
+  inteira, como no envio à mão; outra célula inválida, só a linha dela.
+- **Espera a Conciliação.** Enquanto alguém do ano anterior falta conferir, a lista do ano novo não entra:
+  ele viraria aluno novo, sem foto, histórico nem conta. A Conciliação diz por quê, e a mesma lista entra
+  sozinha quando não falta ninguém.
+- **Centro.** Na Conciliação, uma linha sempre diz o que a última lista do ano fez. Aberta num ano, ela
+  mostra também quem falta conferir num ano seguinte, e o número do menu soma os dois.
+- **Ajustes do Coletor.** Agendas, computador preferido e nomes valem do ano em que são salvos em diante;
+  a pausa é só do ano: com 2026 pausado, a lista de 2027 continua. Computador revogado sai de todos os
+  anos, e ligado em um está ligado em todos.
+
+**Substitui.** Na BN-DEC-135, "a partir daí cada ano tem os seus" e, nos limites, que a lista automática
+só lê 2026 e que mudar a agenda de 2026 não muda a de 2027.
+
+**Limites.** O programa instalado ignora o campo novo e segue só em 2026 até ser atualizado. Se o ano
+seguinte só for criado em janeiro, de 1º de janeiro até lá nenhuma lista é lida sozinha. O número do menu
+continua parando em "50+". A aba do Centro aberta antes da publicação precisa ser recarregada.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2`: a situação ganha `years`, só para o computador, e as
+notas do relatório, `counts.newStudents`; `reconciliation-v1`: `automatic-report` ganha
+`counts.newStudents`, e `pending-count`, `later`, com os anos seguintes que têm alguém para conferir;
+`school-calendar-v1` ganha `studentListReadV1`. Sem migration.

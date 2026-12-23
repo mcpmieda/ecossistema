@@ -1065,6 +1065,17 @@ describe('frequency V2 private PostgreSQL service', () => {
       const lease = await in2027('lease', { durationSeconds: 300 });
       return Number((lease as Record<string, unknown>).fencingToken);
     };
+    /** Monday morning at one time. */
+    const agenda = (time: string) => ({
+      timezone: 'America/Bahia',
+      rules: Array.from({ length: 14 }, (_, i) => ({
+        weekday: Math.floor(i / 2),
+        shift: i % 2 === 0 ? 'matutino' : 'vespertino',
+        enabled: i === 2,
+        times: i === 2 ? [time] : [],
+        recheck: null,
+      })),
+    });
     const status2027 = (who = admin) =>
       service.execute(
         { operation: 'status', academicYear: 2027 },
@@ -1165,16 +1176,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       ).rejects.toMatchObject({ code: 'source-invalid', detail: 'coverage-other-year' });
     });
     it('begins with the agendas, the preferred computer and the names of the year before, never its pause', async () => {
-      const schedule = {
-        timezone: 'America/Bahia',
-        rules: Array.from({ length: 14 }, (_, i) => ({
-          weekday: Math.floor(i / 2),
-          shift: i % 2 === 0 ? 'matutino' : 'vespertino',
-          enabled: i === 2,
-          times: i === 2 ? ['07:30'] : [],
-          recheck: null,
-        })),
-      };
+      const schedule = agenda('07:30');
       const reportSchedule = {
         enabled: true,
         timezone: 'America/Bahia',
@@ -1209,17 +1211,128 @@ describe('frequency V2 private PostgreSQL service', () => {
         academicYear: 2027,
         settings: { revision: 0, paused: false, ...settings },
       });
-      // Known by its name, and offline until it speaks in this year.
+      // Known by its name, and on: it works in 2026 (the reading there is paused, here it is not).
       expect(opened.devices.find((item) => item.deviceId === actor.deviceId)).toMatchObject({
         label: 'SECRETARIA',
-        state: 'offline',
-        lastSeenAt: null,
+        state: 'reserve',
       });
-      // From then on each year has its own.
+      // The pause is of each year.
       await execute('set-paused', { expectedRevision: 4, paused: false });
       await in2027('set-paused', { expectedRevision: 0, paused: true }, admin);
       expect((await status2027()).settings.paused).toBe(true);
       expect((await status()).settings).toMatchObject({ paused: false, ...settings });
+    });
+    it('keeps, from a year on, the agendas, the preferred computer and the names set in it', async () => {
+      await open2027(false);
+      await status2027();
+      const labels = async (read: () => Promise<FrequencyStatusV2>) =>
+        (await read()).devices.find((item) => item.deviceId === actor.deviceId)?.label;
+      const writes = async () =>
+        Object.fromEntries(
+          (
+            await pg.query<{ year: number; counter: number }>(
+              'SELECT year,counter::integer FROM student_portal.frequency_test_coordination',
+            )
+          ).rows.map((item) => [item.year, item.counter]),
+        );
+      // In January the Coletor still works in 2026: what is set there holds in the year to begin.
+      const before = await writes();
+      const schedule = agenda('07:30');
+      await execute('save-settings', { expectedRevision: 0, schedule }, actor);
+      const reportSchedule = {
+        enabled: true,
+        timezone: 'America/Bahia',
+        weekdays: [1],
+        from: '08:00',
+        to: '16:00',
+        every: 60,
+      };
+      await execute('save-report-settings', { expectedRevision: 1, reportSchedule }, actor);
+      await execute('set-preferred-device', { expectedRevision: 2, deviceId: actor.deviceId });
+      await execute('rename-device', { deviceId: actor.deviceId, label: 'SECRETARIA' });
+      const settings = { schedule, reportSchedule, preferredDeviceId: actor.deviceId };
+      expect((await status()).settings).toMatchObject({ revision: 3, ...settings });
+      expect((await status2027()).settings).toMatchObject({ revision: 3, ...settings });
+      expect([await labels(status), await labels(status2027)]).toEqual([
+        'SECRETARIA',
+        'SECRETARIA',
+      ]);
+      // Written in both, as a removal of either year has to see.
+      const after = await writes();
+      const written = (year: number) => (after[year] ?? 0) - (before[year] ?? 0);
+      expect([written(2026), written(2027)]).toEqual([4, 4]);
+      // And never backwards.
+      await in2027('save-settings', { expectedRevision: 3, schedule: agenda('13:30') }, admin);
+      await in2027('rename-device', { deviceId: actor.deviceId, label: 'DIREÇÃO' }, admin);
+      expect((await status2027()).settings.schedule).toEqual(agenda('13:30'));
+      expect((await status()).settings).toMatchObject({ revision: 3, schedule });
+      expect([await labels(status), await labels(status2027)]).toEqual(['SECRETARIA', 'DIREÇÃO']);
+    });
+    it('a revoked computer leaves every year, asked from any of them', async () => {
+      await open2027(false);
+      await lease2027();
+      await in2027(
+        'set-preferred-device',
+        { expectedRevision: 0, deviceId: actor.deviceId },
+        admin,
+      );
+      await execute('lease', { durationSeconds: 300 }, actor);
+      await execute('set-preferred-device', { expectedRevision: 0, deviceId: actor.deviceId });
+      await in2027('revoke-device', { deviceId: actor.deviceId }, admin);
+      for (const read of [status, status2027])
+        expect(await read()).toMatchObject({ lease: null, settings: { preferredDeviceId: null } });
+      // At once, without waiting for the concession it held to lapse.
+      await expect(execute('lease', { durationSeconds: 300 }, next)).resolves.toMatchObject({
+        state: 'committed',
+      });
+    });
+    it('the preferred computer holds the turn of the year it does not work in yet', async () => {
+      await open2027(false);
+      await execute('set-preferred-device', { expectedRevision: 0, deviceId: actor.deviceId });
+      // It only spoke in 2026, and is on all the same.
+      await status(actor);
+      await status2027(next);
+      await expect(in2027('lease', { durationSeconds: 300 }, next)).rejects.toMatchObject({
+        code: 'lease-busy',
+        detail: 'preferred-device',
+      });
+      await expect(in2027('lease', { durationSeconds: 300 })).resolves.toMatchObject({
+        state: 'committed',
+      });
+    });
+    it('tells the Coletor, and it alone, what it reads of each year', async () => {
+      const [{ now }] = (
+        await pg.query<{ now: number }>(
+          "SELECT extract(year FROM now() AT TIME ZONE 'America/Bahia')::integer AS now",
+        )
+      ).rows as [{ now: number }];
+      const years = async (who = actor) => (await status(who)).years;
+      expect(await years()).toEqual([
+        { academicYear: 2026, report: now <= 2026, reading: 'agenda' },
+      ]);
+      await pg.query('INSERT INTO student_portal.school_calendar_v1 VALUES(2026,$1::jsonb)', [
+        JSON.stringify([{ date: '2026-12-15', kind: 'letivo' }]),
+      ]);
+      // 2025 is of tests: before the first year of the Conciliação there is no list to read.
+      await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES(2025,60000,3);
+        INSERT INTO student_portal.school_year_v1 VALUES(2025,true);`);
+      await open2027(false);
+      const old = { academicYear: 2026, report: now <= 2026, reading: 'button' };
+      expect(await years()).toEqual([
+        old,
+        { academicYear: 2027, report: now <= 2027, reading: 'closed' },
+      ]);
+      await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');
+      expect((await status2027(actor)).years).toEqual(await years());
+      expect(await years()).toEqual([
+        old,
+        { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
+      ]);
+      // A pause is of its year: the list of the other goes on.
+      await execute('set-paused', { expectedRevision: 0, paused: true });
+      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      // The ADM's page reads its status with a closed shape.
+      expect(await years(admin)).toBeUndefined();
     });
     it('gives the same student the absences of each year, in the Portal and in the Ficha', async () => {
       await service.execute(collection(), actor);
