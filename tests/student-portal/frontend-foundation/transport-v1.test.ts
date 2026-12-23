@@ -15,7 +15,7 @@ import {
 } from '../../../src/features/student-portal/shared/transport-v1';
 import { sessionResponseV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import { ACCESS_CLOSED_ACCEPT_HEADER_V1 } from '../../../shared/student-portal-contracts/auth-v1';
-import { SYNTHETIC_QR_V1 } from '../fixtures/contracts-fixtures-v1';
+import { SYNTHETIC_QR_V1, SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const session = {
@@ -77,6 +77,38 @@ it('uses fixed same-origin paths and rejects unexpected versions, fields and res
   ).rejects.toMatchObject({ state: 'invalid-request' });
 });
 
+it('asks for the page of a school year by a fixed address and reads the wait for the lessons', async () => {
+  const waiting = {
+    contractVersion: 1,
+    requestId: id,
+    state: 'not-started',
+    profile: { accountId: id, name: 'Estudante de exemplo' },
+    startsOn: '2027-02-15',
+  };
+  const fetch = vi.fn<PortalFetchV1>(async (path) =>
+    json(path.includes('?') ? SYNTHETIC_SELF_V1 : waiting),
+  );
+  const client = createPortalSelfClientV1({ fetch });
+  await expect(client.me()).resolves.toEqual(waiting);
+  await expect(client.me(undefined, 2026)).resolves.toEqual(SYNTHETIC_SELF_V1);
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+    '/api/student/me',
+    '/api/student/me?year=2026',
+  ]);
+  // Nothing of a class or of grades comes with the wait.
+  fetch.mockResolvedValueOnce(json({ ...waiting, classLabel: '6º ANO A' }));
+  await expect(client.me()).rejects.toMatchObject({ state: 'invalid-response' });
+  const send = createPortalTransportV1({ fetch });
+  for (const path of [
+    '/api/student/me?year=26',
+    '/api/student/me?year=2026&accountId=' + id,
+    '/api/student/me?accountId=' + id,
+    '/api/student/status?year=2026',
+  ])
+    await expect(send(path, sessionResponseV1)).rejects.toMatchObject({ state: 'invalid-request' });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
 it('honors 401/403/429 and Retry-After without logging payloads or automatically retrying', async () => {
   const unauthorized = vi.fn();
   const fetch = vi.fn<PortalFetchV1>(async () =>
@@ -120,6 +152,7 @@ it('preserves command bytes, CAS and idempotency when resuming prepared QR batch
   const input = {
     contractVersion: 1 as const,
     operation: 'qr-batch' as const,
+    academicYear: 2026,
     classId: 970744,
     expectedVersion: 3,
     idempotencyKey: id,
@@ -161,6 +194,7 @@ it('confirms an ambiguous admin command once with the exact same bytes', async (
   const input = {
     contractVersion: 1 as const,
     operation: 'qr-batch' as const,
+    academicYear: 2026,
     classId: 970744,
     expectedVersion: 3,
     idempotencyKey: id,
@@ -209,6 +243,7 @@ it('does not automatically repeat reads, refusals, rate limits or more than one 
   const input = {
     contractVersion: 1 as const,
     operation: 'qr-batch' as const,
+    academicYear: 2026,
     classId: 970744,
     expectedVersion: 3,
     idempotencyKey: id,
@@ -374,6 +409,72 @@ it('clears old data synchronously and never publishes stale completions after a 
   expect(states.at(-1)).toEqual({ state: 'idle' });
   expect(states.some((state) => state.state === 'ready' && state.data === 'stale')).toBe(false);
 });
+
+it('keeps what is on screen while other content comes, whatever its age, and only the last choice', async () => {
+  vi.useFakeTimers();
+  try {
+    const states: PortalLoadStateV1<string>[] = [];
+    const latest = createLatestPortalRequestV1<string>((state) => states.push(state));
+    await latest.run(async () => 'first');
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    let resolveSecond!: (value: string) => void;
+    const second = latest.run(() => new Promise((resolve) => (resolveSecond = resolve)), {
+      keep: true,
+    });
+    expect(states.at(-1)).toEqual({ state: 'ready', data: 'first', refreshing: true });
+    // Another choice replaces the one still on its way.
+    await latest.run(
+      async () => {
+        throw new PortalClientErrorV1('network-error');
+      },
+      { keep: true },
+    );
+    expect(states.at(-1)).toMatchObject({
+      state: 'ready',
+      data: 'first',
+      refreshing: false,
+      refreshError: { state: 'network-error' },
+    });
+    resolveSecond('second');
+    await second;
+    expect(states.at(-1)).toMatchObject({ data: 'first' });
+    await latest.run(async () => 'third', { keep: true });
+    expect(states.at(-1)).toEqual({ state: 'ready', data: 'third' });
+    expect(states.some((state) => state.state === 'ready' && state.data === 'second')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  ['an answer that is not the Portal’s', 'invalid-response', 502, true],
+  ['an answer of another format', 'invalid-response', 200, true],
+  ['too many reads', 'rate-limited', 429, true],
+  ['the end of the session', 'unauthenticated', 401, false],
+  ['the end of the session, whatever the answer', 'invalid-response', 401, false],
+  ['a closed Portal', 'access-closed', 403, false],
+  ['a year no longer the student’s', 'invalid-request', 400, false],
+] as const)(
+  'other content that fails with %s leaves the screen as it is, unless the server refused it',
+  async (_failure, state, status, stays) => {
+    const states: PortalLoadStateV1<string>[] = [];
+    const latest = createLatestPortalRequestV1<string>((next) => states.push(next));
+    const failed = async () => {
+      throw new PortalClientErrorV1(state, status);
+    };
+    await latest.run(async () => 'first');
+    await latest.run(failed, { keep: true });
+    expect(states.at(-1)).toMatchObject(
+      stays
+        ? { state: 'ready', data: 'first', refreshing: false, refreshError: { state } }
+        : { state: 'error', error: { state } },
+    );
+    // A refresh of the content itself is another matter: only a passing failure keeps it.
+    await latest.run(async () => 'first');
+    await latest.run(failed, { background: true });
+    expect(states.at(-1)?.state).toBe(state === 'rate-limited' ? 'ready' : 'error');
+  },
+);
 
 it('aborts before networking and rejects missing no-store on success', async () => {
   const fetch = vi.fn<PortalFetchV1>(async () => Response.json(session));

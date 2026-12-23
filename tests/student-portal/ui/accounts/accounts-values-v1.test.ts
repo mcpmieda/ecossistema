@@ -4,30 +4,41 @@ import { accountFixtureV1, accountPageV1, ACCOUNT_CLASS_V1 } from './fixtures-v1
 import {
   ACCOUNT_ACTIONS_V1,
   accountCommandV1,
-  accountLinkLabelV1,
+  accountCredentialPreparableV1,
+  accountEnrolmentLabelV1,
   accountManageableV1,
   accountPageMatchesV1,
+  accountStateLabelV1,
   lastAuthenticationLabelV1,
 } from '../../../../src/features/student-portal-admin/accounts/accounts-values-v1';
 describe('account presentation decisions', () => {
-  it('distinguishes Portal closure, missing, ambiguous and exit without rewriting academic identity', () => {
+  it('tells who studies this year, who left and who has no class; only the first may be managed', () => {
     const account = accountFixtureV1();
-    expect(accountLinkLabelV1({ ...account, linkClosed: true })).toBe('Encerrado no Portal');
-    expect(accountLinkLabelV1({ ...account, link: null })).toBe('Sem vínculo acadêmico');
-    expect(accountLinkLabelV1({ ...account, eligibility: 'unresolved' })).toBe('Não resolvido');
-    expect(accountLinkLabelV1({ ...account, eligibility: 'exit' })).toBe('Saída da escola');
-    for (const item of [
-      { ...account, linkClosed: true },
-      { ...account, link: null },
-      { ...account, classId: null },
-    ])
-      expect(accountManageableV1(item)).toBe(false);
-    expect(() => accountCommandV1({ ...account, linkClosed: true }, 'block')).toThrow();
+    const withoutClass = { ...account, classId: null };
+    const left = { ...account, eligibility: 'exit' as const };
+    expect(accountEnrolmentLabelV1(account)).toBe('Vigente');
+    expect(accountEnrolmentLabelV1(withoutClass)).toBe('Sem turma');
+    expect(accountEnrolmentLabelV1(left)).toBe('Saiu da escola');
+    expect([account, withoutClass, left].map(accountManageableV1)).toEqual([true, false, false]);
+    expect(() => accountCommandV1(left, 'block')).toThrow();
+  });
+  it('has no account to act on before the first card, which needs the year of birth', () => {
+    const student = {
+      ...accountFixtureV1(),
+      state: null,
+      firstAccess: { state: 'qr-missing' as const, qrIssued: false, recoveryReady: true },
+    };
+    expect(accountStateLabelV1(student)).toBe('Sem cartão');
+    expect(accountManageableV1(student)).toBe(false);
+    expect(accountCredentialPreparableV1(student)).toBe(true);
+    const birthMissing = { state: 'birth-missing' as const, qrIssued: false, recoveryReady: false };
+    expect(accountCredentialPreparableV1({ ...student, firstAccess: birthMissing })).toBe(false);
   });
   it('captures independent security intentions and account CAS without academic mutation', () => {
     const account = accountFixtureV1();
     const reset = accountCommandV1(account, 'account-reset');
     expect(reset).toMatchObject({
+      academicYear: 2026,
       accountId: account.accountId,
       expectedVersion: 9,
       operation: 'account-reset',

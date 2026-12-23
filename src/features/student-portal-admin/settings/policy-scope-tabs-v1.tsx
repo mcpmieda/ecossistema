@@ -24,20 +24,21 @@ import { ClassTabsV1 } from '../../../shared/ui/class-tabs-v1';
 
 type ShiftV1 = Extract<PolicyScopeV1, { kind: 'shift' }>['shift'];
 type Props = ComponentProps<typeof ClassTabsV1> & {
+  academicYear: number;
   reader: PortalAdminReadClientV2;
   selectedShift: ShiftV1 | null;
   onShiftChange: (shift: ShiftV1 | null) => void;
 };
 
 /** The school's shifts and their classes. */
-export function useShiftsReadV1(reader: PortalAdminReadClientV2) {
+export function useShiftsReadV1(reader: PortalAdminReadClientV2, academicYear: number) {
   const load = useCallback(
     async (signal: AbortSignal) => {
       const result = await reader.query(
         {
           contractVersion: 2,
           operation: 'shifts-read',
-          scope: { kind: 'school', academicYear: 2026 },
+          scope: { kind: 'school', academicYear },
           page: { limit: 100 },
         },
         signal,
@@ -45,7 +46,7 @@ export function useShiftsReadV1(reader: PortalAdminReadClientV2) {
       if (result.state !== 'shifts-read') throw new PortalClientErrorV1('invalid-response');
       return result.items;
     },
-    [reader],
+    [reader, academicYear],
   );
   return useAccountsReadV1(load);
 }
@@ -59,8 +60,14 @@ export const PolicyShiftsContextV1 = createContext<
 >(undefined);
 
 /** Turnos only select policy scope; account and publication operations keep their own scopes. */
-export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...props }: Props) {
-  const read = useShiftsReadV1(reader);
+export function PolicyScopeTabsV1({
+  academicYear,
+  reader,
+  selectedShift,
+  onShiftChange,
+  ...props
+}: Props) {
+  const read = useShiftsReadV1(reader, academicYear);
   const items = read.state.state === 'ready' ? read.state.data : null;
   const shifts = items ?? [];
   const reloadNow = useRef(read.reloadNow);
@@ -152,10 +159,11 @@ export function PolicyScopeTabsV1({ reader, selectedShift, onShiftChange, ...pro
 }
 
 export function PortalScopeTabsV1(props: Props & { policies: boolean; children?: ReactNode }) {
-  const { policies, reader, selectedShift, onShiftChange, ...classProps } = props;
+  const { policies, academicYear, reader, selectedShift, onShiftChange, ...classProps } = props;
   return policies ? (
     <PolicyScopeTabsV1
       {...classProps}
+      academicYear={academicYear}
       reader={reader}
       selectedShift={selectedShift}
       onShiftChange={onShiftChange}

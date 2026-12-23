@@ -16,6 +16,9 @@ import {
 import { Button, Tabs } from '@heroui/react';
 import { allowDraftNavigationV1 } from '../../shared/forms/draft-navigation-v1';
 import { useHistoryStepV1 } from '../../shared/ui/history-step-v1';
+import { FIRST_PORTAL_YEAR_V1 } from '../../../shared/student-portal-contracts/core-v1';
+import { useGradebookYear } from '../../platform/gradebook-year-context';
+import { GradebookYearFailureV1 } from '../../platform/gradebook-year-provider';
 import type { PolicyScopeV1, ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { CustomizationRowV1 } from '../../../shared/student-portal-contracts/customizations-v1';
 import { PUBLIC_DEMO_URL_V1 } from '../../../shared/public-demo-control-v1';
@@ -28,6 +31,7 @@ import {
   type StudentPortalSection,
 } from '../../platform/student-portal-module';
 import type { createPortalAdminClientV1 } from './shared/admin-client-v1';
+import type { ReconciliationClientV1 } from './shared/reconciliation-client-v1';
 import type { PortalAdminIdentityV1 } from './shared/admin-identity-v1';
 import {
   PortalAdminGateV1,
@@ -61,8 +65,8 @@ const StudentAccountsV1 = preloadedSectionV1(() =>
 const StudentCredentialsV1 = preloadedSectionV1(() =>
   import('./credentials/student-credentials-v1').then((module) => module.StudentCredentialsV1),
 );
-const LinkClosureV1 = preloadedSectionV1(() =>
-  import('./settings/link-closure-v1').then((module) => module.LinkClosureV1),
+const RemoveAccountsV1 = preloadedSectionV1(() =>
+  import('./settings/remove-accounts-v1').then((module) => module.RemoveAccountsV1),
 );
 const StudentSessionsV1 = preloadedSectionV1(() =>
   import('./sessions/student-sessions-v1').then((module) => module.StudentSessionsV1),
@@ -89,7 +93,7 @@ const PANEL_SECTIONS_V1 = [
   StudentSessionsV1,
   AuditWorkspaceV1,
   StudentAuditV1,
-  LinkClosureV1,
+  RemoveAccountsV1,
   StudentCredentialsV1,
   CustomizationTargetV1,
 ];
@@ -101,8 +105,7 @@ if (typeof window !== 'undefined') {
   else if (opened === 'sessions') StudentSessionsV1.preload();
   else if (opened === 'audit') AuditWorkspaceV1.preload();
   else if (opened === 'policies') StudentPoliciesV1.preload();
-  else if (opened === 'settings') LinkClosureV1.preload();
-  else StudentOverviewV1.preload();
+  else if (opened !== 'settings') StudentOverviewV1.preload();
 }
 const sectionFallback = (
   <output className="block py-6 text-sm text-muted">Carregando área do Painel…</output>
@@ -111,6 +114,7 @@ const sectionFallback = (
 type PanelCommonV1 = {
   client: ReturnType<typeof createPortalAdminClientV1>;
   reader: ReturnType<typeof createPortalAdminReadClientV2>;
+  reconciliation: ReconciliationClientV1;
   catalog: ReturnType<typeof createPortalClassCatalogV2>;
   scope: ScopeV1;
   scopeLabel: string;
@@ -170,9 +174,11 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
   };
 }
 
-const SCHOOL: ScopeV1 = { kind: 'school', academicYear: 2026 };
 const customizationChanged = () => notifyLiveChangeV1('portal');
-/** Administrative Portal entry; heavyweight sections load only when the selected route needs them. */
+/**
+ * Administrative Portal entry, on the school year chosen at the top: another year is another panel,
+ * with nothing of the one before. Heavyweight sections load only when the selected route needs them.
+ */
 export function StudentPortalAdminPage({
   fetcher,
   onLogin,
@@ -180,16 +186,32 @@ export function StudentPortalAdminPage({
   fetcher?: PortalFetchV1;
   onLogin?: () => void;
 }>) {
+  const scope = useGradebookYear();
+  const year = scope?.year ?? null;
+  if (year !== null && year < FIRST_PORTAL_YEAR_V1)
+    return <p>O Painel do Aluno começa em {FIRST_PORTAL_YEAR_V1}. Escolha outro ano no topo.</p>;
   return (
     <PortalAdminGateV1 title="Painel do Aluno" fetcher={fetcher} onLogin={onLogin}>
-      {(identity, onLost) => (
-        <PortalWorkspace
-          key={identity.identityKey + ':' + identity.capabilities.join(',')}
-          identity={identity}
-          onLost={onLost}
-          fetcher={fetcher}
-        />
-      )}
+      {(identity, onLost) =>
+        year === null ? (
+          <>
+            {scope?.loading ? (
+              <p>
+                <output className="contents">Carregando o ano letivo…</output>
+              </p>
+            ) : null}
+            <GradebookYearFailureV1 />
+          </>
+        ) : (
+          <PortalWorkspace
+            key={[identity.identityKey, ...identity.capabilities, year].join(':')}
+            year={year}
+            identity={identity}
+            onLost={onLost}
+            fetcher={fetcher}
+          />
+        )
+      }
     </PortalAdminGateV1>
   );
 }
@@ -208,31 +230,32 @@ function panelStateFromHashV1() {
 /** The open area's content. */
 function sectionContentV1({
   section,
+  year,
   common,
   slots,
   onQr,
   selectedShift,
   onOpenCustomization,
   classLabels,
-  onOpenWithoutClass,
 }: {
   /** The class catalog, or null while it loads or after it failed. */
   classLabels: readonly { id: number; label: string }[] | null;
   section: StudentPortalSection;
+  year: number;
   common: PanelCommonV1;
   slots: ReturnType<typeof accountSlotsV1>;
   onQr: ReturnType<typeof useAccountQrHandoffV1>['accept'];
   selectedShift: ShiftKeyV1 | null;
   onOpenCustomization: (row: CustomizationRowV1, area: CustomizationAreaV1) => void;
-  onOpenWithoutClass: () => void;
 }): ReactNode {
+  const school: ScopeV1 = { kind: 'school', academicYear: year };
   switch (section) {
     case 'accounts':
     case 'credentials':
       return <StudentAccountsV1 key={section} {...common} slots={slots} onQr={onQr} />;
     case 'sessions':
       // Sessions are read for the whole school only.
-      return <StudentSessionsV1 {...common} scope={SCHOOL} scopeLabel="Toda a escola" />;
+      return <StudentSessionsV1 {...common} scope={school} scopeLabel="Toda a escola" />;
     case 'audit':
       return <AuditWorkspaceV1 {...common} />;
     case 'policies':
@@ -242,47 +265,54 @@ function sectionContentV1({
           reader={common.reader}
           scope={
             selectedShift
-              ? { kind: 'shift', academicYear: 2026, shift: selectedShift }
+              ? { kind: 'shift', academicYear: year, shift: selectedShift }
               : common.scope
           }
           scopeLabel={selectedShift ? undefined : common.scopeLabel}
           onCommitted={customizationChanged}
           canWrite={common.canWrite}
           onOpenCustomization={onOpenCustomization}
+          removals={
+            common.scope.kind === 'school' && !selectedShift ? (
+              <Suspense fallback={sectionFallback}>
+                <RemoveAccountsV1
+                  client={common.client}
+                  reader={common.reader}
+                  reconciliation={common.reconciliation}
+                  academicYear={year}
+                  canWrite={common.canWrite}
+                  onCommitted={customizationChanged}
+                />
+              </Suspense>
+            ) : null
+          }
         />
       );
     case 'settings':
-      return (
-        <>
-          {common.platformSettings ? <PublicDemoControlV1 canWrite={common.canWrite} /> : null}
-          {common.canWrite ? <LinkClosureV1 client={common.client} /> : null}
-        </>
-      );
+      return common.platformSettings ? <PublicDemoControlV1 canWrite={common.canWrite} /> : null;
     default:
       // Every class at once from the school summary: no class tabs.
-      return (
-        <StudentOverviewV1
-          {...common}
-          classLabels={classLabels}
-          onOpenWithoutClass={onOpenWithoutClass}
-        />
-      );
+      return <StudentOverviewV1 {...common} academicYear={year} classLabels={classLabels} />;
   }
 }
 
 /** Keeps identity, scope and drafts mounted while section bundles are loaded on demand. */
 function PortalWorkspace({
+  year,
   identity,
   onLost,
   fetcher,
 }: Readonly<{
+  year: number;
   identity: PortalAdminIdentityV1;
   onLost: (error: PortalClientErrorV1) => void;
   fetcher?: PortalFetchV1;
 }>) {
   const [section, setSection] = useState(() => portalSectionFromHash(window.location.hash));
   usePreloadedSectionsV1(PANEL_SECTIONS_V1);
-  const panelAuthority = identity.identityKey + ':' + identity.capabilities.join(',');
+  // A class kept in the address belongs to a year, as it belongs to who left it there.
+  const panelAuthority = [identity.identityKey, identity.capabilities.join(','), year].join(':');
+  const school = useMemo<ScopeV1>(() => ({ kind: 'school', academicYear: year }), [year]);
   const initialPanel = useMemo(() => {
     claimPanelHashV1(panelAuthority);
     return panelStateFromHashV1();
@@ -304,8 +334,8 @@ function PortalWorkspace({
             id: initialPanel.accountId,
             parentScope:
               initialPanel.classId === null
-                ? SCHOOL
-                : { kind: 'class', academicYear: 2026, classId: initialPanel.classId },
+                ? school
+                : { kind: 'class', academicYear: year, classId: initialPanel.classId },
           },
   );
   useEffect(() => {
@@ -319,7 +349,7 @@ function PortalWorkspace({
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, [qr.clear]);
-  const clients = usePanelClientsV1(onLost, fetcher);
+  const clients = usePanelClientsV1(year, onLost, fetcher);
   const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   // A class restored from the address takes its label from the catalog, or is dropped if gone.
   useEffect(() => {
@@ -335,7 +365,7 @@ function PortalWorkspace({
   }, [section, selectedClass, selectedShift, openedAccount]);
   // The phone's back button returns to the class, shift and record shown before.
   useHistoryStepV1(
-    'panel-scope',
+    `panel-scope:${year}`,
     { turma: selectedClass?.id ?? null, turno: selectedShift, ficha: openedAccount?.id ?? null },
     (restored) => {
       if (!allowDraftNavigationV1()) return false;
@@ -356,8 +386,8 @@ function PortalWorkspace({
               id: restored.ficha,
               parentScope:
                 restored.turma === null
-                  ? SCHOOL
-                  : { kind: 'class', academicYear: 2026, classId: restored.turma },
+                  ? school
+                  : { kind: 'class', academicYear: year, classId: restored.turma },
             },
       );
       qr.clear();
@@ -375,11 +405,11 @@ function PortalWorkspace({
   const panelScope = useMemo(
     () => ({
       scope: selectedClass
-        ? { kind: 'class' as const, academicYear: 2026 as const, classId: selectedClass.id }
-        : SCHOOL,
+        ? { kind: 'class' as const, academicYear: year, classId: selectedClass.id }
+        : school,
       label: selectedClass ? selectedClass.label || 'Turma' : 'Escola',
     }),
-    [selectedClass],
+    [school, year, selectedClass],
   );
   const common = useMemo<PanelCommonV1>(
     () => ({
@@ -401,13 +431,6 @@ function PortalWorkspace({
     customizationChanged();
   };
   const slots = useMemo(() => accountSlotsV1(common), [common]);
-  // "Sem turma" in the Visão geral opens the Alunos list of the whole school, already narrowed.
-  const openWithoutClass = useCallback(() => {
-    if (!allowDraftNavigationV1()) return;
-    setSelectedShift(null);
-    setSelectedClass(null);
-    window.location.hash = studentPortalHref('accounts') + '&semturma=1';
-  }, []);
   const openAccount = useMemo<ContextType<typeof AccountOpenContextV1>>(
     () =>
       (id, parentScope = common.scope) => {
@@ -418,12 +441,12 @@ function PortalWorkspace({
   );
   const content = sectionContentV1({
     section,
+    year,
     common,
     slots,
     onQr: qr.accept,
     selectedShift,
     onOpenCustomization: openCustomization,
-    onOpenWithoutClass: openWithoutClass,
     classLabels: classRead.state.state === 'ready' ? classRead.state.data : null,
   });
   // Credentials open inside the Alunos area.
@@ -458,6 +481,7 @@ function PortalWorkspace({
   ) : (
     <PortalScopeTabsV1
       policies={section === 'policies'}
+      academicYear={year}
       reader={clients.reader}
       selectedShift={selectedShift}
       onShiftChange={(shift) => {

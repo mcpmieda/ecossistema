@@ -175,6 +175,7 @@ export function createStudentBulkControllerV1(
                 command: client.prepareCommand({
                   contractVersion: 1,
                   operation: 'bulk-execute',
+                  academicYear: query.scope.academicYear,
                   action: query.action,
                   proof,
                   accountId: item.accountId,

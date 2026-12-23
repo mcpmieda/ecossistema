@@ -98,8 +98,7 @@ export function AccountClosingPreviewV1({
       </div>
     );
   const preview = state.value;
-  if (!preview.available)
-    return <p>Prévia indisponível: o vínculo deste aluno não está ativo ou elegível.</p>;
+  if (!preview.available) return <p>Este aluno não abre {scope.academicYear} no Portal agora.</p>;
   if (preview.closedPeriods.length === 0)
     return (
       <p>

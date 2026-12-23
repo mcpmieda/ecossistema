@@ -5,10 +5,11 @@ import type { PortalClientErrorV1 } from '../../student-portal/shared/transport-
 import { StudentAvatarV1 } from '../shared/student-avatar-v1';
 import { accountStateLabelV1 } from './accounts-values-v1';
 
-function accountColorV1(account: { linkClosed?: boolean; state: string }) {
-  if (account.linkClosed) return 'default';
-  return account.state === 'active' ? 'success' : 'warning';
-}
+const STATE_COLORS_V1 = {
+  active: 'success',
+  'pending-activation': 'warning',
+  'reset-required': 'warning',
+} as const;
 
 export function AccountIdentityV1({
   account,
@@ -20,11 +21,15 @@ export function AccountIdentityV1({
     <div
       className={detail ? 'pa-account-identity pa-account-identity--detail' : 'pa-account-identity'}
     >
-      <StudentAvatarV1 id={account.accountId} detail={detail} />
+      <StudentAvatarV1
+        academicYear={account.link.academicYear}
+        id={account.accountId}
+        detail={detail}
+      />
       <div>
         <strong>{name}</strong>
         {birth}
-        <span>{account.classLabel || 'Turma não resolvida'}</span>
+        <span>{account.classLabel || `Sem turma em ${account.link.academicYear}`}</span>
       </div>
     </div>
   );
@@ -32,8 +37,12 @@ export function AccountIdentityV1({
 export function AccountStatusV1({ account }: Readonly<{ account: AdminAccountReadV2 }>) {
   return (
     <div className="pa-account-tags">
-      <Chip size="sm" color={accountColorV1(account)} variant="soft">
-        {account.linkClosed ? 'Encerrada' : accountStateLabelV1(account)}
+      <Chip
+        size="sm"
+        color={account.state === null ? 'default' : STATE_COLORS_V1[account.state]}
+        variant="soft"
+      >
+        {accountStateLabelV1(account)}
       </Chip>
       {account.blocked && (
         <Chip size="sm" color="danger" variant="soft">

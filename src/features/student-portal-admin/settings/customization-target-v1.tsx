@@ -19,7 +19,7 @@ export function CustomizationTargetV1(props: Props) {
       <AccountDetailV1
         {...props}
         accountId={row.scope.accountId}
-        parentScope={{ kind: 'school', academicYear: 2026 }}
+        parentScope={{ kind: 'school', academicYear: row.scope.academicYear }}
         initialSlot="settings"
       />
     );

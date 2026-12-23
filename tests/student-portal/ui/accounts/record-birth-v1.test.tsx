@@ -1,56 +1,32 @@
-import { StrictMode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { RecordBirthV1 } from '../../../../src/features/student-portal-admin/accounts/record-birth-v1';
-import { birthJsonV1, birthMockV1, BIRTH_META_V1 } from '../birth-year/fixtures-v1';
+import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
+import { ACCOUNT_META_V1, accountIdV1, accountJsonV1 } from './fixtures-v1';
 
 afterEach(cleanup);
+const scope = { kind: 'account', academicYear: 2027, accountId: accountIdV1(1) } as const;
+const read = (answer: () => Promise<Response>) => {
+  const fetcher = vi.fn(async (_path: unknown, _init: RequestInit) => answer());
+  render(<RecordBirthV1 client={createPortalAdminClientV1({ fetch: fetcher })} scope={scope} />);
+  return fetcher;
+};
 
-function view(mock: ReturnType<typeof birthMockV1>, version?: number) {
-  const account = { ...mock.accounts[0]!, ...(version ? { version } : {}) };
-  return (
-    <StrictMode>
-      <RecordBirthV1
-        client={mock.client}
-        reader={mock.reader}
-        account={account}
-        scopeVersion={mock.scopeVersion}
-      />
-    </StrictMode>
+it('mostra o ano de nascimento lido do cadastro do aluno, no ano escolhido', async () => {
+  const fetcher = read(async () =>
+    accountJsonV1({ ...ACCOUNT_META_V1, state: 'birth-year', year: '2015' }),
   );
-}
-
-it('mostra o ano lido e não repete a consulta com a mesma conta', async () => {
-  const mock = birthMockV1();
-  const ui = render(view(mock));
-  await screen.findByText('Nascimento: 2000 · Legado não confirmado');
-  const reads = mock.queries.length;
-  ui.rerender(view(mock));
-  ui.rerender(view(mock));
-  ui.rerender(view(mock));
-  expect(mock.queries).toHaveLength(reads);
-  expect(mock.writes).toHaveLength(0);
-});
-
-it('lê de novo quando a conta muda de versão, sem voltar para "…"', async () => {
-  const mock = birthMockV1();
-  const ui = render(view(mock));
-  await screen.findByText('Nascimento: 2000 · Legado não confirmado');
-  const reads = mock.queries.length;
-  ui.rerender(view(mock, mock.accounts[0]!.version + 1));
-  expect(screen.queryByText('Nascimento: …')).toBeNull();
-  await waitFor(() => expect(mock.queries.length).toBeGreaterThan(reads));
-});
-
-it('falha de rede mostra indisponível; conflito mostra só "—"', async () => {
-  const offline = birthMockV1({ query: () => Promise.reject(new TypeError('offline')) });
-  render(view(offline));
-  await screen.findByText('Nascimento indisponível');
-  cleanup();
-  const conflict = birthMockV1({
-    query: () => Promise.resolve(birthJsonV1({ ...BIRTH_META_V1, state: 'conflict' }, 409)),
+  await screen.findByText('Nascimento: 2015');
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1].body))).toMatchObject({
+    operation: 'birth-year',
+    scope,
   });
-  render(view(conflict));
-  await screen.findByText('Nascimento: —');
-  expect(screen.queryByText('Nascimento indisponível')).toBeNull();
+});
+
+it('sem o cadastro do Smecel espera o Relatório; com falha de rede diz indisponível', async () => {
+  read(async () => accountJsonV1({ ...ACCOUNT_META_V1, state: 'birth-year', year: null }));
+  await screen.findByText('Nascimento: aguardando Relatório');
+  cleanup();
+  read(() => Promise.reject(new TypeError('offline')));
+  await screen.findByText('Nascimento: indisponível');
 });

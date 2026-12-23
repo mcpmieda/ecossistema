@@ -15,7 +15,6 @@ import {
   ToggleButtonGroup,
 } from '@heroui/react';
 import { Flag } from 'lucide-react';
-import { FIRST_PORTAL_YEAR_V1 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   calendarStartV1,
   SCHOOL_DAY_COUNTS_V1,
@@ -24,10 +23,10 @@ import {
   type SchoolCalendarDayV1,
   type SchoolDayKindV1,
 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
-import { officialCalendar2026V1 } from '../../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
 import type { CalendarV1 } from './settings-values-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import './school-calendar-editor-v1.css';
 
@@ -77,22 +76,17 @@ const MONTHS = [
 ];
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const COUNT_COLOR = { done: 'success', over: 'danger', short: 'warning' } as const;
+const missingV1 = (count: number) => {
+  const missing = SCHOOL_DAYS_REQUIRED_V1 - count;
+  return missing === 1 ? 'Falta 1' : `Faltam ${missing}`;
+};
 /** Under the school-day count: ready, how many too many, or how many still missing. */
 function countNote(tone: keyof typeof COUNT_COLOR, count: number) {
   if (tone === 'done') return 'Pronto: 200 dias letivos.';
   if (tone === 'over') return `${count - SCHOOL_DAYS_REQUIRED_V1} a mais. Desmarque para salvar.`;
-  return `Faltam ${SCHOOL_DAYS_REQUIRED_V1 - count} para 200.`;
+  return `${missingV1(count)} para 200.`;
 }
 const pad = (value: number) => String(value).padStart(2, '0');
-/** The calendars one can open: from the first to the next year's. */
-const calendarYears = () => {
-  const next = Number(schoolIsoDateV1().slice(0, 4)) + 1;
-  return Array.from(
-    { length: next - FIRST_PORTAL_YEAR_V1 + 1 },
-    (_, index) => FIRST_PORTAL_YEAR_V1 + index,
-  );
-};
-
 const mapOf = (days: readonly SchoolCalendarDayV1[]) =>
   new Map<string, DayV1>(
     days.map((day) => [day.date, { kind: day.kind, ...(day.note ? { note: day.note } : {}) }]),
@@ -105,9 +99,6 @@ const listOf = (days: ReadonlyMap<string, DayV1>): SchoolCalendarDayV1[] =>
       kind: day.kind,
       ...(day.note && DESCRIBED.has(day.kind) ? { note: day.note } : {}),
     }));
-/** What is on screen while nothing was saved: the official calendar of 2026, or an unmarked year. */
-const startingDays = (year: number) =>
-  mapOf(year === FIRST_PORTAL_YEAR_V1 ? officialCalendar2026V1() : []);
 const schoolDaysIn = (days: ReadonlyMap<string, DayV1>) =>
   [...days.values()].filter((day) => SCHOOL_DAY_COUNTS_V1[day.kind]).length;
 
@@ -117,8 +108,7 @@ const schoolDaysIn = (days: ReadonlyMap<string, DayV1>) =>
  * policy: grades agenda, term closing, older access windows), as whole days in Brasília time: a
  * start at the day's first moment, an end ("Fim do 1º trimestre", its last day) at the next day's
  * first moment, as they were saved before. A date not marked is pending (a new year starts with
- * all of them pending). The enrollment usually starts in December of the year before. That policy is
- * the Portal's, which only has the first year yet: the other calendars have no main dates.
+ * all of them pending). The enrollment usually starts in December of the year before.
  */
 const MARKERS = [
   { key: 'enrollmentStartsAt', label: 'Início das matrículas', end: false },
@@ -324,13 +314,14 @@ function pastMarkersV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, mar
  */
 async function saveMarkersV1(
   client: PortalAdminClientV1,
+  academicYear: number,
   readMarkers: MarkersV1,
   markers: MarkersV1,
 ) {
   const current = await client.query({
     contractVersion: 1,
     operation: 'settings',
-    scope: { kind: 'school', academicYear: 2026 },
+    scope: { kind: 'school', academicYear },
     page: { limit: 1 },
   });
   if (current.state !== 'settings') throw new PortalClientErrorV1('invalid-response');
@@ -344,7 +335,7 @@ async function saveMarkersV1(
   await client.command({
     contractVersion: 1,
     operation: 'settings-set',
-    scope: { kind: 'school', academicYear: 2026 },
+    scope: { kind: 'school', academicYear },
     expectedVersion: current.settings.version,
     idempotencyKey: crypto.randomUUID(),
     value: { calendar },
@@ -361,18 +352,28 @@ function saveFailureV1(error: unknown, daysSaved: boolean): string {
 }
 
 const fullDate = (date: string) => date.split('-').reverse().join('/');
-/** What saving another first school day does, asked before it is saved. */
-function startChangeV1(year: number, startsOn: string | null, count: number) {
+/** What saving another first school day does, asked before it is saved; `before` is the one in force. */
+function startChangeV1(
+  year: number,
+  before: string | null,
+  startsOn: string | null,
+  count: number,
+) {
   if (startsOn === null)
     return {
       title: `${year} fica sem primeiro dia de aula.`,
-      text: `Faltam ${SCHOOL_DAYS_REQUIRED_V1 - count} dias letivos para 200. Até completar, ${year} não começa.`,
+      text: `${missingV1(count)} para 200 dias letivos. Até completar, ${year} não começa.`,
     };
-  const now = startsOn <= schoolIsoDateV1() ? 'assim que você salvar' : 'nesse dia';
-  return {
-    title: `As aulas de ${year} começam em ${fullDate(startsOn)}.`,
-    text: `O Centro e o Portal do Aluno passam para ${year} ${now}.`,
-  };
+  const title = `As aulas de ${year} começam em ${fullDate(startsOn)}.`;
+  const today = schoolIsoDateV1();
+  if (before !== null && before <= today)
+    return {
+      title,
+      text:
+        startsOn > today ? `Até lá, o Centro e o Portal do Aluno voltam para ${year - 1}.` : null,
+    };
+  const now = startsOn > today ? 'nesse dia' : 'assim que você salvar';
+  return { title, text: `O Centro e o Portal do Aluno passam para ${year} ${now}.` };
 }
 
 function CalendarMessageV1({ message }: Readonly<{ message: string }>) {
@@ -388,22 +389,6 @@ function CalendarMessageV1({ message }: Readonly<{ message: string }>) {
 
 function SaveLabelV1({ saving }: Readonly<{ saving: boolean }>) {
   return <>{saving ? 'Salvando…' : 'Salvar calendário'}</>;
-}
-
-/** Nothing saved yet: the official calendar on screen still has to be checked and saved. */
-function OfficialCalendarNoticeV1({ unsaved }: Readonly<{ unsaved: boolean }>) {
-  if (!unsaved) return null;
-  return (
-    <Alert status="accent">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>
-          Este é o calendário oficial de 2026 da Secretaria de Educação. Confira e clique em Salvar
-          calendário para ele valer no Portal.
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
 }
 
 function PendingMarkersAlertV1({
@@ -511,20 +496,16 @@ export function SchoolCalendarEditorV1({
   client,
   canWrite,
   year,
-  onYearChange,
   onSaved,
 }: Readonly<{
   client: PortalAdminClientV1;
   canWrite: boolean;
-  /** Kept by the page: leaving the edit mode mounts the editor again. */
   year: number;
-  onYearChange: (year: number) => void;
   /** The main dates were saved in the school's policy: the settings on screen read it again. */
   onSaved?: () => void;
 }>) {
-  // On screen until the chosen year arrives: the calendar read last, of its own year.
+  const schoolYear = useGradebookYear();
   const [saved, setSaved] = useState<{
-    year: number;
     version: number;
     days: Map<string, DayV1>;
     startsOn: string | null;
@@ -556,24 +537,23 @@ export function SchoolCalendarEditorV1({
         } as const;
         const [result, settings] = await Promise.all([
           client.query({ ...query, operation: 'school-calendar' }, signal),
-          year === FIRST_PORTAL_YEAR_V1
-            ? client.query({ ...query, operation: 'settings' }, signal)
-            : null,
+          client.query({ ...query, operation: 'settings' }, signal),
         ]);
-        if (result.state !== 'school-calendar' || (settings && settings.state !== 'settings'))
+        if (result.state !== 'school-calendar' || settings.state !== 'settings')
           throw new PortalClientErrorV1('invalid-response');
-        const calendar = settings?.settings.value.calendar;
-        setPolicy(calendar ? { calendar, markers: markersOf(calendar) } : null);
-        setMarkers(calendar ? markersOf(calendar) : null);
+        const { calendar } = settings.settings.value;
+        setPolicy({ calendar, markers: markersOf(calendar) });
+        setMarkers(markersOf(calendar));
         setArmed(null);
         const days = mapOf(result.calendar?.days ?? []);
+        // A year just created has only its school days to mark.
+        if (days.size === 0) setBrush('letivo');
         setSaved({
-          year,
           version: result.calendar?.version ?? 0,
           days,
           startsOn: result.calendar?.startsOn ?? null,
         });
-        setDraft(result.calendar ? new Map(days) : startingDays(year));
+        setDraft(new Map(days));
         setState('ready');
         return true;
       } catch {
@@ -618,34 +598,17 @@ export function SchoolCalendarEditorV1({
   );
   const startChange =
     daysChanged && saved && startsOn !== undefined && startsOn !== saved.startsOn
-      ? startChangeV1(saved.year, startsOn, count)
+      ? startChangeV1(year, saved.startsOn, startsOn, count)
       : null;
-  // With nothing saved yet, the official calendar on screen is not an edit to protect.
-  const daysEdited = useMemo(
-    () =>
-      daysChanged &&
-      !(
-        saved?.version === 0 &&
-        draft &&
-        JSON.stringify(listOf(draft)) === JSON.stringify(listOf(startingDays(saved.year)))
-      ),
-    [daysChanged, saved, draft],
-  );
-  useDraftNavigationGuardV1(canWrite && (daysEdited || markersChanged || state === 'saving'));
+  useDraftNavigationGuardV1(canWrite && (changed || state === 'saving'));
   // In the year's order, as the server requires (an end may share the day of the next start).
   const outOfOrder = useMemo(() => outOfOrderV1(markers), [markers]);
   const markersAt = (date: string) =>
     markers ? MARKERS.filter(({ key }) => markers[key] === date) : [];
-  const inYear = (date: string) => date.startsWith(`${saved?.year}-`);
+  const inYear = (date: string) => date.startsWith(`${year}-`);
   /** "15/05", with the year when it is not the calendar's. */
   const dayLabel = (date: string) =>
     `${date.slice(8)}/${date.slice(5, 7)}${inYear(date) ? '' : '/' + date.slice(0, 4)}`;
-  const openYear = (next: number) => {
-    if (next === year) return;
-    setMessage(null);
-    setRefreshFailed(false);
-    onYearChange(next);
-  };
   /** With a main date chosen, a click marks it on that day instead of painting. */
   const place = (date: string) => {
     if (!armed || !canWrite || state !== 'ready') return false;
@@ -687,7 +650,7 @@ export function SchoolCalendarEditorV1({
         const result = await client.command({
           contractVersion: 1,
           operation: 'school-calendar-set',
-          academicYear: saved.year,
+          academicYear: year,
           expectedVersion: saved.version,
           idempotencyKey: crypto.randomUUID(),
           days: listOf(draft),
@@ -697,10 +660,12 @@ export function SchoolCalendarEditorV1({
         if (result.state === 'committed') {
           setSaved({ ...saved, version: result.version, days: new Map(draft), startsOn });
           daysSaved = true;
+          // The top of the Centro says whether the year has a calendar.
+          if (startChange) void schoolYear?.refreshYears();
         }
       }
       if (markersChanged && policy && markers) {
-        await saveMarkersV1(client, policy.markers, markers);
+        await saveMarkersV1(client, year, policy.markers, markers);
         // Saved: the next save reads the policy again, so only the dates on screen move here.
         setPolicy({
           ...policy,
@@ -717,25 +682,6 @@ export function SchoolCalendarEditorV1({
     }
   };
 
-  const yearChoice = (
-    <ToggleButtonGroup
-      className="pa-school-calendar__years"
-      aria-label="Ano do calendário"
-      size="sm"
-      selectionMode="single"
-      disallowEmptySelection
-      selectedKeys={[String(year)]}
-      isDisabled={state === 'loading' || state === 'saving' || daysEdited || markersChanged}
-      onSelectionChange={(keys) => openYear(Number([...keys][0]))}
-    >
-      {calendarYears().map((option) => (
-        <ToggleButton key={option} id={String(option)}>
-          {option}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
-  );
-
   if (state === 'loading' && !draft)
     return (
       <Card className="pa-school-calendar" aria-busy="true">
@@ -750,12 +696,11 @@ export function SchoolCalendarEditorV1({
         <Alert.Indicator />
         <Alert.Content>
           <Alert.Title>Não foi possível carregar o calendário.</Alert.Title>
-          <div className="pa-settings-actions mt-2">
-            {yearChoice}
+          <Alert.Description>
             <Button size="sm" variant="secondary" onPress={() => void load()}>
               Tentar de novo
             </Button>
-          </div>
+          </Alert.Description>
         </Alert.Content>
       </Alert>
     );
@@ -774,7 +719,7 @@ export function SchoolCalendarEditorV1({
       ([date, day]) => date.startsWith(prefix) && SCHOOL_DAY_COUNTS_V1[day.kind],
     ).length;
     // Before the year, only the enrollment can be marked, and only while it is the one chosen.
-    const before = monthYear !== saved.year;
+    const before = monthYear !== year;
     let monthNote = 'só matrículas';
     if (!before) monthNote = schoolDays ? `${schoolDays} letivos` : 'sem aula';
     return (
@@ -873,12 +818,11 @@ export function SchoolCalendarEditorV1({
     <Card className="pa-school-calendar" aria-labelledby="pa-school-calendar-title">
       <Card.Header className="pa-school-calendar__head">
         <div>
-          <Card.Title id="pa-school-calendar-title">Calendário escolar {saved.year}</Card.Title>
+          <Card.Title id="pa-school-calendar-title">Calendário escolar {year}</Card.Title>
           <Card.Description>
             Vale para a escola inteira. Escolha um pincel e clique nos dias, ou arraste para marcar
             vários.
           </Card.Description>
-          {yearChoice}
         </div>
         <ProgressBar
           className="pa-school-calendar__count"
@@ -902,10 +846,6 @@ export function SchoolCalendarEditorV1({
       </Card.Header>
 
       <Card.Content className="pa-school-calendar__body">
-        <OfficialCalendarNoticeV1
-          unsaved={saved.version === 0 && saved.year === FIRST_PORTAL_YEAR_V1}
-        />
-
         {markers ? (
           <MainDatesV1
             markers={markers}
@@ -978,8 +918,8 @@ export function SchoolCalendarEditorV1({
 
         <div className="pa-school-calendar__months">
           {/* December of the year before: only the enrollment's start is marked there. */}
-          {markers ? monthOf(saved.year - 1, 12, `Dezembro de ${saved.year - 1}`) : null}
-          {MONTHS.map((name, index) => monthOf(saved.year, index + 1, name))}
+          {monthOf(year - 1, 12, `Dezembro de ${year - 1}`)}
+          {MONTHS.map((name, index) => monthOf(year, index + 1, name))}
         </div>
       </Card.Content>
 
@@ -990,7 +930,9 @@ export function SchoolCalendarEditorV1({
             {startChange ? (
               <>
                 <Alert.Title>{startChange.title}</Alert.Title>
-                <Alert.Description>{startChange.text}</Alert.Description>
+                {startChange.text ? (
+                  <Alert.Description>{startChange.text}</Alert.Description>
+                ) : null}
               </>
             ) : null}
             {pastMarkers.length ? (
@@ -1035,7 +977,7 @@ export function SchoolCalendarEditorV1({
             variant="secondary"
             isDisabled={!changed || state === 'saving'}
             onPress={() => {
-              setDraft(saved.version === 0 ? startingDays(saved.year) : new Map(saved.days));
+              setDraft(new Map(saved.days));
               setMarkers(policy ? { ...policy.markers } : null);
               setArmed(null);
               setConfirming(false);

@@ -52,13 +52,11 @@ import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-sc
 import {
   panelHashAccountIdV1,
   readPanelFirstRowsV1,
-  readPanelHashParamV1,
   writePanelFirstRowsV1,
   writePanelHashParamsV1,
 } from '../shared/panel-hash-v1';
 
 import {
-  ACCOUNT_CLASS_OPTIONS_V1,
   AccountFilterTagsV1,
   ACCOUNT_STATE_OPTIONS_V1,
   ACCOUNT_BLOCK_OPTIONS_V1,
@@ -75,9 +73,9 @@ interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots' | 'o
   identityKey: string;
   scopeLabel?: string;
 }
-const SCHOOL_V1: ScopeV1 = { kind: 'school', academicYear: 2026 };
 /** A class is a view of the school collection: changing class keeps what was already read. */
-const readScopeV1 = (scope: ScopeV1) => (scope.kind === 'account' ? scope : SCHOOL_V1);
+const readScopeV1 = (scope: ScopeV1): ScopeV1 =>
+  scope.kind === 'class' ? { kind: 'school', academicYear: scope.academicYear } : scope;
 /** The account's access right now, as the table says it. */
 function accessText(access: { state: string; accessPermitted?: boolean }) {
   if (access.state !== 'resolved') return 'Indisponível';
@@ -120,10 +118,6 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
   const orderKeys = useMemo(() => new Set<string>([order]), [order]);
   const [states, setStates] = useState<Set<string>>(() => new Set());
   const [blocks, setBlocks] = useState<Set<string>>(() => new Set());
-  // "Sem turma", opened from the Visão geral or kept in the address after a reload.
-  const [withoutClass, setWithoutClass] = useState(() => readPanelHashParamV1('semturma') === '1');
-  useEffect(() => writePanelHashParamsV1({ semturma: withoutClass ? '1' : null }), [withoutClass]);
-  useEffect(() => () => writePanelHashParamsV1({ semturma: null }), []);
   const [qrMount, setQrMount] = useState<HTMLDivElement | null>(null);
   const [bulkMount, setBulkMount] = useState<HTMLDivElement | null>(null);
   // The controls answer the click at once; the list follows without blocking them.
@@ -138,11 +132,10 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
     props.scope.kind === 'class' ? props.scopeLabel : undefined,
   );
   const classSelected = classId !== null;
-  // A chosen class already has its accounts; "Sem turma" only narrows the whole school.
-  const listWithoutClass = useDeferredValue(withoutClass && !classSelected);
   // One read brings the school; class, search, Situação and Bloqueio narrow what is already in
   // memory, so each of them answers without a request.
-  const readScope = readScopeV1(props.scope);
+  const readKey = settingsScopeKeyV1(readScopeV1(props.scope));
+  const readScope = useMemo(() => readScopeV1(props.scope), [readKey]);
   const query = useMemo<AdminReadQueryV2>(
     () => ({
       contractVersion: 2,
@@ -153,7 +146,7 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
     [readScope],
   );
   return (
-    <section className="pa-accounts" aria-label="Contas do Portal de 2026">
+    <section className="pa-accounts" aria-label={`Alunos de ${props.scope.academicYear}`}>
       <Card
         className={`pa-account-controls-card${classSelected ? ' pa-account-controls-card--class' : ''}`}
       >
@@ -203,16 +196,6 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
                 }}
                 options={ACCOUNT_BLOCK_OPTIONS_V1}
               />
-              {!classSelected && (
-                <AccountFilterTagsV1
-                  label="Turma"
-                  selected={withoutClass ? WITHOUT_CLASS_KEYS_V1 : NO_SELECTION_V1}
-                  onChange={(value) => {
-                    if (allowDraftNavigationV1()) setWithoutClass(value.has('sem-turma'));
-                  }}
-                  options={ACCOUNT_CLASS_OPTIONS_V1}
-                />
-              )}
             </fieldset>
           </div>
           {classSelected && <div ref={setQrMount} className="pa-account-qr-mount" />}
@@ -229,7 +212,6 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
         blocks={listBlocks}
         search={listSearch}
         classId={listClassId}
-        withoutClass={listWithoutClass}
         qrMount={qrMount}
         bulkMount={bulkMount}
         bulkScopeLabel={
@@ -298,7 +280,6 @@ function useStableRowsV1() {
   }, []);
 }
 const NO_SELECTION_V1: Set<string> = new Set();
-const WITHOUT_CLASS_KEYS_V1: Set<string> = new Set(['sem-turma']);
 /** Accents and case do not separate what the operator types from the official name. */
 const foldNameV1 = (value: string) =>
   value
@@ -317,14 +298,8 @@ function narrowAccountsV1<T extends AdminAccountReadV2>(
       (!search || foldNameV1(item.name).includes(search)),
   );
 }
-const inClassV1 = <T extends AdminAccountReadV2>(
-  items: readonly T[],
-  classId: number | null,
-  withoutClass = false,
-) => {
-  if (classId !== null) return items.filter((item) => item.classId === classId);
-  return withoutClass ? items.filter((item) => item.classId === null) : [...items];
-};
+const inClassV1 = <T extends AdminAccountReadV2>(items: readonly T[], classId: number | null) =>
+  classId === null ? [...items] : items.filter((item) => item.classId === classId);
 
 /** The view a reload brings back: plain alphabetical order, no filter, the address's scope. */
 function restorableViewV1(view: {
@@ -333,11 +308,9 @@ function restorableViewV1(view: {
   states: ReadonlySet<string>;
   blocks: ReadonlySet<string>;
   classId: number | null;
-  withoutClass: boolean;
   scope: ScopeV1;
 }) {
   return (
-    !view.withoutClass &&
     view.order === 'name' &&
     view.search === '' &&
     view.states.size === 0 &&
@@ -353,10 +326,8 @@ function narrowedViewV1(view: {
   states: ReadonlySet<string>;
   blocks: ReadonlySet<string>;
   classId: number | null;
-  withoutClass: boolean;
 }) {
   return (
-    view.withoutClass ||
     view.order !== 'name' ||
     view.classId !== null ||
     view.search !== '' ||
@@ -479,7 +450,6 @@ function AccountsQrSectionV1({
   qrClass,
   current,
   client,
-  reader,
   accounts,
   selected,
   selectionLapsed,
@@ -492,7 +462,6 @@ function AccountsQrSectionV1({
   qrClass: Extract<ScopeV1, { kind: 'class' }> | null;
   current: { scopeVersion: number; nextCursor: string | null } | null;
   client: PortalAdminClientV1;
-  reader: PortalAdminReadClientV2;
   accounts: Parameters<typeof QrBatchToolsV1>[0]['accounts'];
   selected: Set<string>;
   selectionLapsed: boolean;
@@ -502,28 +471,6 @@ function AccountsQrSectionV1({
   onCommitted: () => void;
   onAuthorizationLost: (error: PortalClientErrorV1) => void;
 }>) {
-  const academicYear = qrClass?.academicYear;
-  const classId = qrClass?.classId;
-  // The version counts every account of the school: a later chunk that meets a change elsewhere
-  // reads it again. Primitive dependencies: a new function would restart the batch in progress.
-  const readScopeVersion = useCallback(
-    async (signal: AbortSignal) => {
-      if (academicYear === undefined || classId === undefined)
-        throw new PortalClientErrorV1('invalid-request');
-      const result = await reader.query(
-        {
-          contractVersion: 2,
-          operation: 'accounts-read',
-          scope: { kind: 'class', academicYear, classId },
-          page: { limit: 1 },
-        },
-        signal,
-      );
-      if (result.state !== 'accounts-read') throw new PortalClientErrorV1('invalid-response');
-      return result.scopeVersion;
-    },
-    [reader, academicYear, classId],
-  );
   return (
     <section className="pa-account-qr-panel" aria-label="QR code">
       <h2>QR code</h2>
@@ -543,7 +490,6 @@ function AccountsQrSectionV1({
           hasMore={Boolean(current.nextCursor) || selectionLapsed}
           onCommitted={onCommitted}
           onAuthorizationLost={onAuthorizationLost}
-          readScopeVersion={readScopeVersion}
         />
       ) : (
         <p className="text-sm text-muted">
@@ -627,7 +573,7 @@ function BulkInterruptedNoticeV1({ interrupted }: Readonly<{ interrupted: BulkIn
 function NoAccountsNoticeV1() {
   return (
     <p>
-      <output className="contents">Nenhuma conta encontrada neste filtro.</output>
+      <output className="contents">Nenhum aluno encontrado.</output>
     </p>
   );
 }
@@ -640,13 +586,11 @@ function readyDataV1<T>(state: { state: string; data?: T }): T | null {
 /** What narrows the list (class, search, situations, blocks), as one key. */
 function narrowedKeyV1(view: {
   classId: number | null;
-  withoutClass: boolean;
   search: string;
   states: Set<string>;
   blocks: Set<string>;
 }): string {
-  const place = view.withoutClass ? 'sem-turma' : '';
-  return [view.classId ?? place, view.search, ...view.states, '', ...view.blocks].join('|');
+  return [view.classId ?? '', view.search, ...view.states, '', ...view.blocks].join('|');
 }
 
 /**
@@ -682,9 +626,11 @@ const ACCOUNT_TABLE_CLASS_V1 = {
 } as const;
 
 /** Asks for the avatars before the rows mount, so both appear together. */
-function primeAvatarPhotosV1(accountIds: readonly string[]) {
+function primeAvatarPhotosV1(academicYear: number, accountIds: readonly string[]) {
   try {
-    primePhotoMemoryV1(accountIds.map((accountId) => studentAvatarPhotoV1(accountId)));
+    primePhotoMemoryV1(
+      accountIds.map((accountId) => studentAvatarPhotoV1(academicYear, accountId)),
+    );
   } catch {
     /* Photos are optional; the rows ask when they mount. */
   }
@@ -729,7 +675,7 @@ async function readAccountsPageV1(
 /** The class chosen in the school list is a view of the same collection, with its own tools. */
 function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
   return scope.kind === 'school' && classId !== null
-    ? { kind: 'class', academicYear: 2026, classId }
+    ? { kind: 'class', academicYear: scope.academicYear, classId }
     : scope;
 }
 
@@ -742,13 +688,13 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     blocks: Set<string>;
     search: string;
     classId: number | null;
-    withoutClass: boolean;
     qrMount: HTMLDivElement | null;
     bulkMount: HTMLDivElement | null;
     bulkScopeLabel: string;
   },
 ) {
   const [rowWindow] = useState(rowWindowV1);
+  const { academicYear } = props.scope;
   const scope = useMemo(
     () => resultsScopeV1(props.query.scope, props.classId),
     [props.query.scope, props.classId],
@@ -787,7 +733,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const restorable = restorableViewV1(props);
   const rowsView = props.identityKey + '|' + settingsScopeKeyV1(props.scope);
   useEffect(() => {
-    if (restorable) primeAvatarPhotosV1(readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1));
+    if (restorable)
+      primeAvatarPhotosV1(academicYear, readPanelFirstRowsV1(rowsView, ROW_WINDOW_V1));
     // Only when the list mounts: any later view is shown from what was already read.
   }, []);
   // The photos of the first rows are asked for when the accounts arrive, before the rows mount,
@@ -796,11 +743,14 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   askPhotosAhead.current = (items) => {
     if (props.order === 'seals') return;
     const first = orderAccountsV1(
-      narrowAccountsV1(inClassV1(items, props.classId, props.withoutClass), props),
+      narrowAccountsV1(inClassV1(items, props.classId), props),
       props.order,
       null,
     ).slice(0, rowWindow);
-    primeAvatarPhotosV1(first.map((account) => account.accountId));
+    primeAvatarPhotosV1(
+      academicYear,
+      first.map((account) => account.accountId),
+    );
   };
   const load = useCallback(
     (cursor: string | undefined, signal: AbortSignal) =>
@@ -824,8 +774,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   // version counts every account of the school) keeps the ticks; a lost list drops them.
   const selectionOwner = (current ? 'list|' : 'none|') + narrowed;
   const classItems = useMemo(
-    () => inClassV1(current?.items ?? [], props.classId, props.withoutClass),
-    [current?.items, props.classId, props.withoutClass],
+    () => inClassV1(current?.items ?? [], props.classId),
+    [current?.items, props.classId],
   );
   const filteredItems = useMemo(
     () =>
@@ -847,6 +797,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const sealAccountIds = useMemo(() => classItems.map((item) => item.accountId), [classItems]);
   const seals = useSealCountsV1(
     props.reader,
+    academicYear,
     sealTargetV1(props.order, current !== null, sealAccountIds),
     { active: rankingActive, revision: current?.scopeVersion, cache: props.sealCache },
   );
@@ -986,7 +937,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             qrClass={qrClass}
             current={current}
             client={props.client}
-            reader={props.reader}
             accounts={orderedItems}
             selected={selectedQr}
             selectionLapsed={selectionLapsed}

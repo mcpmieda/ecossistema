@@ -197,7 +197,7 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
   }
   function revokeSession(row: SessionRowV2) {
     void prepare(
-      { kind: 'account', academicYear: 2026, accountId: row.accountId },
+      { kind: 'account', academicYear: props.scope.academicYear, accountId: row.accountId },
       'Sessão de ' + (row.name || 'aluno selecionado'),
       row.sessionId,
     );
@@ -298,7 +298,10 @@ function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
                 Encerrar todas do aluno
               </Button>
             )}
-            {!props.canWrite && <p className="text-xs text-muted">Somente leitura</p>}
+            {/* A student's record says by itself why it cannot be changed. */}
+            {!props.canWrite && props.scope.kind !== 'account' && (
+              <p className="text-xs text-muted">Somente leitura</p>
+            )}
             <SessionFeedV1
               title="Sessões ativas"
               data={data}
@@ -537,7 +540,7 @@ function SessionFeedV1({
                   <Table.Row key={row.sessionId} id={row.sessionId}>
                     <Table.Cell>
                       <div className="pa-account-identity">
-                        <StudentAvatarV1 id={row.accountId} />
+                        <StudentAvatarV1 academicYear={scope.academicYear} id={row.accountId} />
                         <div>
                           <StudentNameV1
                             accountId={row.accountId}

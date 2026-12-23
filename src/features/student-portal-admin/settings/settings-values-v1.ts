@@ -67,16 +67,11 @@ export function settingsScopeKeyV1(input: PolicyScopeV1): string {
   return policyScopeKeyV1(policyScopeV1.parse(input));
 }
 export function settingsScopeLabelV1(scope: PolicyScopeV1): string {
-  if (scope.kind === 'school') {
-    return 'Escola · 2026';
-  }
-  if (scope.kind === 'class') {
-    return `Turma ${scope.classId} · 2026`;
-  }
-  if (scope.kind === 'shift') {
-    return `Turno ${SHIFT_LABELS_V1[scope.shift]} · 2026`;
-  }
-  return 'Aluno · 2026';
+  let subject = 'Aluno';
+  if (scope.kind === 'school') subject = 'Escola';
+  else if (scope.kind === 'class') subject = `Turma ${scope.classId}`;
+  else if (scope.kind === 'shift') subject = `Turno ${SHIFT_LABELS_V1[scope.shift]}`;
+  return `${subject} · ${scope.academicYear}`;
 }
 export function ownsSettingV1(settings: EffectiveSettingsV1, field: SettingsFieldV1) {
   return settingsScopeKeyV1(settings.sources[field]) === settingsScopeKeyV1(settings.scope);

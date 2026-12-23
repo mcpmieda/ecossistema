@@ -234,7 +234,6 @@
   padding: 0;
 }
 .pa-overview-hero,
-.pa-overview-population,
 .pa-overview-classes {
   border-radius: var(--radius-3xl);
   background: var(--surface);
@@ -269,8 +268,7 @@
   align-items: center;
   gap: 0.6rem;
 }
-.pa-overview-health h3,
-.pa-overview-population h3 {
+.pa-overview-health h3 {
   font-size: 1.05rem;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -296,7 +294,6 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
-.pa-overview-population,
 .pa-overview-classes {
   display: grid;
   gap: 0.75rem;
@@ -314,34 +311,6 @@
 }
 .pa-overview-classes .table__content td:first-child {
   background: var(--surface);
-}
-.pa-overview-population-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.pa-overview-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-}
-.pa-overview-facts > div {
-  border-radius: var(--radius-2xl);
-  background: var(--surface-secondary);
-  padding: 0.55rem 0.75rem;
-}
-.pa-overview-facts dt {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.pa-overview-facts dd {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 .pa-overview-skeleton {
   display: grid;
@@ -387,9 +356,6 @@
 }
 .pa-dashboard-bottom > .pa-rise:nth-child(2) {
   animation-delay: 410ms;
-}
-.pa-overview-population.pa-rise {
-  animation-delay: 460ms;
 }
 .pa-overview .meter__fill {
   transform-origin: left center;
@@ -449,17 +415,6 @@
     justify-items: start;
   }
 }
-@container (min-width: 1100px) {
-  .pa-overview-facts {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-@container (max-width: 520px) {
-  .pa-overview-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* Sessões follows the Visão geral: each block is its own card on the page background and rises
    in turn. Auditoria stays one card (filters and their table belong together) and rises whole. */
 .pa-flat.card {

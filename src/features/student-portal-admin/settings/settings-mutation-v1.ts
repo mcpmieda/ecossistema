@@ -4,7 +4,7 @@ import { PortalClientErrorV1, portalFailureV1 } from '../../student-portal/share
 
 export type SettingsCommandV1 = Extract<
   AdminCommandV1,
-  { operation: 'settings-set' | 'settings-inherit' | 'links-close' }
+  { operation: 'settings-set' | 'settings-inherit' }
 >;
 export type CommandMutationStateV1 =
   | { state: 'idle' | 'pending' | 'expired' }
@@ -91,7 +91,7 @@ export function createSettingsMutationV1(
   return {
     async submit(command: SettingsCommandV1) {
       if (core.busy()) return;
-      if (!['settings-set', 'settings-inherit', 'links-close'].includes(command.operation))
+      if (!['settings-set', 'settings-inherit'].includes(command.operation))
         throw new PortalClientErrorV1('invalid-request');
       await core.submit(command);
     },

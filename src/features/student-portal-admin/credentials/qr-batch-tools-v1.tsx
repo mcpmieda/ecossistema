@@ -96,7 +96,7 @@ function QrBatchStatusV1({
           <output className="contents">
             {state.state === 'rendering'
               ? `Gerando PDF: ${state.completed} de ${state.total}`
-              : `Preparando QR: ${state.completed} de ${state.count}`}
+              : `Preparando ${state.count} QR`}
           </output>
         </p>
       ) : null}
@@ -139,7 +139,6 @@ export function QrBatchToolsV1({
   onCommitted,
   onAuthorizationLost,
   renderArtifact,
-  readScopeVersion,
 }: Readonly<{
   client: PortalAdminClientV1;
   accounts: AdminAccountReadV2[];
@@ -154,12 +153,10 @@ export function QrBatchToolsV1({
   onCommitted: () => void;
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
   renderArtifact?: QrRendererV1;
-  /** Reads the current scope version again, for a later chunk that meets a conflict. */
-  readScopeVersion?: (signal: AbortSignal) => Promise<number>;
 }>) {
   const [state, setState] = useState<QrOperationStateV1>({ state: 'idle' });
   const [layout, setLayout] = useState<QrBatchLayoutV1>('card');
-  const [mode, setMode] = useState<PrintModeV1>('qr-name-class');
+  const [mode, setMode] = useState<PrintModeV1>('qr-name');
   const [withInstruction, setWithInstruction] = useState(false),
     [instruction, setInstruction] = useState('');
   const capture = useRef({
@@ -169,8 +166,8 @@ export function QrBatchToolsV1({
     selectionKey: '',
     layout: 'card' as QrBatchLayoutV1,
   });
-  // Card art (portrait, name, class) is painted from the click onwards, while the server is
-  // still issuing the credentials; the QR itself is drawn as vector once the cards arrive.
+  // Card art (portrait and name) is painted from the click onwards, while the server is still
+  // issuing the credentials; the QR itself is drawn as vector once the cards arrive.
   const art = useRef<
     { controller: AbortController; source: Promise<QrCardArtSourceV1> } | undefined
   >(undefined);
@@ -222,10 +219,9 @@ export function QrBatchToolsV1({
         canWrite,
         publish: setState,
         render,
-        readVersion: readScopeVersion,
         onAuthorizationLost: (error) => callbacks.current.onAuthorizationLost?.(error),
       }),
-    [client, canWrite, render, readScopeVersion],
+    [client, canWrite, render],
   );
   const autoDownloaded = useRef('');
   useEffect(() => {
@@ -265,7 +261,7 @@ export function QrBatchToolsV1({
     (account) =>
       (wholeList || selected.has(account.accountId)) && accountCredentialPreparableV1(account),
   );
-  const requestMode = layout === 'card' ? 'qr-name-class' : mode;
+  const requestMode = layout === 'card' ? 'qr-name' : mode;
   const selectionKey = JSON.stringify([
     chosen.map((account) => account.accountId).sort((left, right) => left.localeCompare(right)),
     layout,
@@ -288,11 +284,7 @@ export function QrBatchToolsV1({
     stopArt();
     if (layout === 'card' && !renderArtifact) {
       const controller = new AbortController();
-      const identities = chosen.map(({ accountId, name, classLabel }) => ({
-        accountId,
-        name,
-        classLabel,
-      }));
+      const identities = chosen.map(({ accountId, name }) => ({ accountId, name }));
       art.current = {
         controller,
         source: import('./qr-access-card-pdf-v1').then(({ prepareQrCardArtV1 }) =>
@@ -304,6 +296,7 @@ export function QrBatchToolsV1({
       {
         contractVersion: 1,
         operation: 'qr-batch',
+        academicYear,
         classId,
         expectedVersion: scopeVersion,
         accountIds: chosen.map((account) => account.accountId),

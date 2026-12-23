@@ -83,7 +83,7 @@ export function customizationResetChoicesV1(row: CustomizationRowV1): Customizat
     });
   }
   if (row.blocked && row.scope.kind === 'account' && row.accountVersion !== null) {
-    const accountId = row.scope.accountId,
+    const { academicYear, accountId } = row.scope,
       expectedVersion = row.accountVersion;
     choices.push({
       id: 'block',
@@ -94,6 +94,7 @@ export function customizationResetChoicesV1(row: CustomizationRowV1): Customizat
         contractVersion: 1,
         operation: 'block',
         blocked: false,
+        academicYear,
         accountId,
         expectedVersion,
         confirmed: true,

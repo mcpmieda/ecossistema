@@ -13,7 +13,7 @@ import { GRADE_LABELS_V1 } from './grades-agenda-v1';
 import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
 import { SchoolCalendarEditorV1 } from './school-calendar-editor-v1';
 import { SchoolBellsEditorV1 } from './school-bells-editor-v1';
-import { FIRST_PORTAL_YEAR_V1 } from '../../../../shared/student-portal-contracts/core-v1';
+import { attendanceReadV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -80,6 +80,8 @@ export interface StudentSettingsPropsV1 {
   readonly scopeLabel?: string;
   readonly onCommitted?: () => void;
   readonly onOpenCustomization?: OpenCustomizationV1;
+  /** Excluir contas, for the whole school. */
+  readonly removals?: ReactNode;
   /** The tab shown first. */
   readonly initialCategory?: PolicyCategoryV1;
 }
@@ -519,7 +521,7 @@ function schoolEditorsV1(
       <SchoolCalendarEditorV1 client={client} canWrite={canWrite && editing} {...calendar} />
     ),
     bells: (editing: boolean) => (
-      <SchoolBellsEditorV1 client={client} canWrite={canWrite && editing} />
+      <SchoolBellsEditorV1 client={client} canWrite={canWrite && editing} year={calendar.year} />
     ),
   };
 }
@@ -588,6 +590,7 @@ function SettingsReadyV1({
   onReload,
   onRefresh,
   onOpenCustomization,
+  removals,
   initialCategory,
   onReviewClose,
   onReviewConfirm,
@@ -612,11 +615,11 @@ function SettingsReadyV1({
   /** Reads the settings again, keeping what is being edited (the school calendar saved its dates). */
   onRefresh: () => void;
   onOpenCustomization?: OpenCustomizationV1;
+  removals?: ReactNode;
   initialCategory?: PolicyCategoryV1;
   onReviewClose: () => void;
   onReviewConfirm: () => void;
 }>) {
-  const [calendarYear, setCalendarYear] = useState(FIRST_PORTAL_YEAR_V1);
   const fieldDisabled = busy || mutation.state === 'error' || review !== null;
   const controlledByShift = (field: SettingsFieldV1) =>
     fixedScope.kind === 'class' && data.sources[field].kind === 'shift';
@@ -704,8 +707,7 @@ function SettingsReadyV1({
   const schoolEditors =
     fixedScope.kind === 'school'
       ? schoolEditorsV1(client, canWrite, {
-          year: calendarYear,
-          onYearChange: setCalendarYear,
+          year: fixedScope.academicYear,
           onSaved: onRefresh,
         })
       : undefined;
@@ -726,7 +728,9 @@ function SettingsReadyV1({
       ) : null}
       <PolicyLayoutV1
         initialCategory={initialCategory}
+        attendance={attendanceReadV1(fixedScope.academicYear)}
         customizations={customizations}
+        removals={removals}
         calendarEditable={canWrite && fixedScope.kind === 'school'}
         schoolCalendar={schoolEditors?.calendar}
         schoolBells={schoolEditors?.bells}
@@ -813,6 +817,7 @@ function SettingsScopeV1({
   scopeLabel,
   onCommitted,
   onOpenCustomization,
+  removals,
   initialCategory,
   onSettled,
 }: StudentSettingsPropsV1 & { readonly onSettled?: () => void }) {
@@ -1025,6 +1030,7 @@ function SettingsScopeV1({
             onReload={discardAndReload}
             onRefresh={() => void reload(true)}
             onOpenCustomization={onOpenCustomization}
+            removals={removals}
             initialCategory={initialCategory}
             onReviewClose={() => setReview(null)}
             onReviewConfirm={() => void confirm()}

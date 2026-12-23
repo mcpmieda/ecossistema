@@ -22,7 +22,7 @@ describe('private QR print artifacts', () => {
     'renders a complete %i-character report name without truncation',
     async (length) => {
       const name = 'W'.repeat(length);
-      const [original] = qrPrintCardsV1(1, 'qr-name-class');
+      const [original] = qrPrintCardsV1(1, 'qr-name');
       const cards = validatePrintCardsV1([{ ...original, name }]);
       const card = cards[0];
       expect(card && card.mode !== 'qr-only' && card.name).toBe(name);
@@ -32,7 +32,7 @@ describe('private QR print artifacts', () => {
       expect((await PDFDocument.load(await artifact.blob.arrayBuffer())).getPageCount()).toBe(1);
     },
   );
-  it.each(['qr-only', 'qr-name', 'qr-name-class'] as const)(
+  it.each(['qr-only', 'qr-name'] as const)(
     'renders a real bounded PDF with %s and complete long labels',
     async (mode) => {
       const progress: number[] = [];
@@ -41,7 +41,7 @@ describe('private QR print artifacts', () => {
         new AbortController().signal,
         (count) => progress.push(count),
       );
-      const pages = mode === 'qr-only' ? 6 : mode === 'qr-name' ? 7 : 8;
+      const pages = mode === 'qr-only' ? 6 : 7;
       expect(artifact).toMatchObject({ count: 100, pages, format: 'pdf' });
       expect(artifact.blob.type).toBe('application/pdf');
       const bytes = new Uint8Array(await artifact.blob.arrayBuffer());

@@ -152,6 +152,24 @@ it('gives the slots a new revision after each saved action', async () => {
   expect(screen.getByText('Revisão 1')).toBeTruthy();
 });
 
+it('shows only what a student without a card has', async () => {
+  const mock = accountsMockV1({ count: 1 });
+  Object.assign(mock.accounts[0]!, { state: null, version: 0 });
+  openRecord(mock, {
+    slots: {
+      credentials: () => <span>QR</span>,
+      closing: () => <span>Relatório</span>,
+      audit: () => <span>Eventos</span>,
+      settings: () => <span>Opções</span>,
+    },
+  });
+  await advance(0);
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'QR code',
+    'Auditoria',
+  ]);
+});
+
 const preview = (visibleToStudent: boolean) => ({
   contractVersion: 2,
   requestId: ACCOUNT_META_V1.requestId,

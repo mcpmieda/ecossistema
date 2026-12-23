@@ -150,13 +150,15 @@ describe('account list and detail', () => {
   it('shows official names and distinct states with a complete empty-class catalog', async () => {
     const mock = accountsMockV1();
     mock.accounts[1]!.state = 'pending-activation';
-    mock.accounts[2]!.linkClosed = true;
+    mock.accounts[2]!.state = null;
     const view = render(createElement(StudentAccountsV1, mock.props));
     await ready();
     expect(
       within(screen.getByRole('region', { name: /Tabela de contas/ })).getByText('Primeiro acesso'),
     ).toBeTruthy();
-    expect(screen.getByText('Encerrada')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: /Tabela de contas/ })).getByText('Sem cartão'),
+    ).toBeTruthy();
     expect(screen.getAllByText('Nenhum em 12 meses')).toHaveLength(3);
     const inClass = (classId: number, scopeLabel: string) =>
       createElement(StudentAccountsV1, {
@@ -165,7 +167,7 @@ describe('account list and detail', () => {
         scopeLabel,
       });
     view.rerender(inClass(753002, 'SYNTHETIC EMPTY CLASS'));
-    expect(await screen.findByText('Nenhuma conta encontrada neste filtro.')).toBeTruthy();
+    expect(await screen.findByText('Nenhum aluno encontrado.')).toBeTruthy();
     // A class is a view of the school collection already read, with that class's own tools.
     expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toEqual([
       expect.objectContaining({ scope: { kind: 'school', academicYear: 2026 } }),
@@ -380,9 +382,7 @@ describe('account list and detail', () => {
     await detail();
     await user.click(screen.getByRole('button', { name: 'Resetar conta' }));
     expect(
-      within(screen.getByRole('alertdialog')).getByText(
-        /não encerra o vínculo nem libera o reset anual/,
-      ),
+      within(screen.getByRole('alertdialog')).getByText(/Não muda nada do Banco de Notas/),
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await user.click(await screen.findByRole('button', { name: 'Mudar QR' }));
@@ -392,13 +392,15 @@ describe('account list and detail', () => {
     expect(document.body.innerHTML).not.toContain(SYNTHETIC_QR_V1);
     expect(mock.writes[0]?.operation).toBe('qr-regenerate');
   });
-  it('disables actions for a closed Portal account despite an existing eligible academic link', async () => {
+  it('has nothing to block or reset before the first card opens the account', async () => {
     const mock = accountsMockV1();
-    mock.accounts[0]!.linkClosed = true;
+    mock.accounts[0]!.state = null;
     render(createElement(StudentAccountsV1, mock.props));
     await userEvent.setup().click(await ready());
     expect((await detail()).hasAttribute('disabled')).toBe(true);
-    expect(screen.getAllByText('Encerrada')).toHaveLength(2);
+    expect(
+      within(document.querySelector<HTMLElement>('.pa-student-drawer')!).getByText('Sem cartão'),
+    ).toBeTruthy();
     expect(mock.writes).toHaveLength(0);
   });
   it('blocks destructive recovery actions when the backend says recovery is not ready', async () => {
@@ -503,9 +505,7 @@ describe('account list and detail', () => {
         name: 'Bloqueadas',
       }),
     );
-    await waitFor(() =>
-      expect(screen.getByText('Nenhuma conta encontrada neste filtro.')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('Nenhum aluno encontrado.')).toBeTruthy());
     expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(1);
   });
   it('keeps the collection read when the panel changes class and shows each class from it', async () => {
@@ -570,7 +570,7 @@ describe('account list and detail', () => {
     render(createElement(StudentAccountsV1, mock.props));
     await ready();
     fireEvent.change(screen.getByLabelText('Buscar aluno'), { target: { value: 'old' } });
-    expect(await screen.findByText('Nenhuma conta encontrada neste filtro.')).toBeTruthy();
+    expect(await screen.findByText('Nenhum aluno encontrado.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Buscar aluno'), { target: { value: 'jose angelo' } });
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC JOSÉ ÂNGELO' });
     expect(
@@ -766,7 +766,7 @@ describe('PDF of QR from the class list', () => {
     const reread = async (index: number) => {
       const reads = mock.queries.length;
       Object.assign(mock.accounts[index]!, {
-        firstAccess: { state: 'birth-unconfirmed', qrIssued: true, recoveryReady: true },
+        firstAccess: { state: 'birth-missing', qrIssued: true, recoveryReady: false },
       });
       later += 10_000;
       act(() => void window.dispatchEvent(new Event('focus')));

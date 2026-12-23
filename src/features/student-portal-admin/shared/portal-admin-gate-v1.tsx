@@ -80,11 +80,11 @@ export function PortalAdminGateV1({
 }
 
 /** The administrative clients over one authorization-aware fetch; a lost session is reported. The
- * class catalog is of the Portal's year unless another is given. */
+ * class catalog is of one school year. */
 export function usePanelClientsV1(
+  year: number,
   onLost: (error: PortalClientErrorV1) => void,
   fetcher?: PortalFetchV1,
-  year?: number,
 ) {
   return useMemo(() => {
     const send = authorizationAwareFetchV1(onLost, fetcher);
@@ -92,9 +92,8 @@ export function usePanelClientsV1(
       client: createPortalAdminClientV1({ fetch: send, respectRetryAfter: true }),
       reconciliation: createReconciliationClientV1({ fetch: send, respectRetryAfter: true }),
       reader: createPortalAdminReadClientV2({ fetch: send, respectRetryAfter: true }),
-      catalog: createPortalClassCatalogV2(
-        (input, signal) => requestOperationalWorkspaceV2(input, signal, send),
-        year,
+      catalog: createPortalClassCatalogV2(year, (input, signal) =>
+        requestOperationalWorkspaceV2(input, signal, send),
       ),
     };
   }, [fetcher, onLost, year]);

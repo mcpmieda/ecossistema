@@ -6,7 +6,7 @@ import { paintQrShapeV1, qrLayerPathsV1, qrShapesV1 } from './qr-shapes-v1';
 import { qrUrlV1 } from '../../../../shared/student-portal-contracts/auth-v1';
 import {
   QrArtifactErrorV1,
-  validatePrintCardCollectionV1,
+  validatePrintCardsV1,
   type PrintCardV1,
   type QrArtifactV1,
 } from './qr-values-v1';
@@ -97,14 +97,7 @@ export function wrapQrLabelV1(value: string, width: number, measure: (s: string)
 }
 function labelPartsV1(card: PrintCardV1, instruction = '') {
   const parts =
-    card.mode === 'qr-only'
-      ? []
-      : [
-          { text: cleanLabelV1(card.name), size: 9, leading: 11 },
-          ...(card.mode === 'qr-name-class'
-            ? [{ text: cleanLabelV1(card.classLabel), size: 8.5, leading: 10.5 }]
-            : []),
-        ];
+    card.mode === 'qr-only' ? [] : [{ text: cleanLabelV1(card.name), size: 9, leading: 11 }];
   if (instruction.trim())
     parts.push({ text: cleanLabelV1(instruction).slice(0, 240), size: 8, leading: 10 });
   return parts;
@@ -244,7 +237,7 @@ export async function renderQrPdfV1(
   instruction = '',
 ): Promise<QrArtifactV1> {
   signal.throwIfAborted();
-  const cards = validatePrintCardCollectionV1(input),
+  const cards = validatePrintCardsV1(input),
     layout = QR_LAYOUT_V1;
   const pdf = await PDFDocument.create(),
     font = await pdf.embedFont(StandardFonts.Helvetica);

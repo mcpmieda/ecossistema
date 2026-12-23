@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { AlertDialog, Button } from '@heroui/react';
 
-/**
- * "Excluir aluno lançado por engano": shown only for a student with no data anywhere (the server
- * checks it again, and the Portal account, before removing).
- */
+/** "Excluir aluno lançado por engano": shown only for a student with no data anywhere (the server
+ * checks it again, and that nobody used the Portal account, before removing). */
 export function RemoveStudentV1({
   name,
   disabled,

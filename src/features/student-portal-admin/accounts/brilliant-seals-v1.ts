@@ -11,7 +11,8 @@ import {
 
 /** Seals each student sees on the Portal; null when no marks are shown to that student. */
 export type SealCountsV1 = ReadonlyMap<string, number | null>;
-type SealTargetV1 = Extract<ScopeV1, { kind: 'class' | 'account' }> | { accountIds: string[] };
+type SealTargetV1 =
+  Extract<ScopeV1, { kind: 'class' | 'account' }> | { academicYear: number; accountIds: string[] };
 const MAX_CACHED_BATCHES_V1 = 32;
 function pruneEntriesV1(cache: SealCountsCacheV1) {
   const now = Date.now();
@@ -20,8 +21,11 @@ function pruneEntriesV1(cache: SealCountsCacheV1) {
     cache.entries.delete(cache.entries.keys().next().value!);
 }
 function targetKeyV1(target: SealTargetV1) {
-  if ('accountIds' in target) return 'accounts:' + target.accountIds.join(',');
-  return target.kind === 'account' ? 'account:' + target.accountId : 'class:' + target.classId;
+  if ('accountIds' in target)
+    return `${target.academicYear}:accounts:${target.accountIds.join(',')}`;
+  return target.kind === 'account'
+    ? `${target.academicYear}:account:${target.accountId}`
+    : `${target.academicYear}:class:${target.classId}`;
 }
 export type SealReadStateV1 =
   | { state: 'idle' | 'loading' }
@@ -151,7 +155,7 @@ async function readSealsV1(
       page: { limit: 100 },
       ...('accountIds' in target
         ? {
-            scope: { kind: 'school' as const, academicYear: 2026 as const },
+            scope: { kind: 'school' as const, academicYear: target.academicYear },
             accountIds: target.accountIds,
           }
         : { scope: target }),
@@ -162,20 +166,14 @@ async function readSealsV1(
   return result.items;
 }
 
-/** The scopes a target key reads: one account, account batches, or each class. */
+/** The scopes a target key ("year:kind:ids") reads: one account, account batches, or each class. */
 function scopesOfKeyV1(key: string): SealTargetV1[] {
-  if (key.startsWith('account:'))
-    return [{ kind: 'account', academicYear: 2026, accountId: key.slice(8) }];
-  if (key.startsWith('accounts:')) return accountBatchesV1(key.slice(9));
-  return key
-    .slice(8)
-    .split(',')
-    .filter(Boolean)
-    .map((id) => ({
-      kind: 'class',
-      academicYear: 2026,
-      classId: Number(id),
-    }));
+  const [year, kind, ids] = key.split(':') as [string, string, string];
+  const academicYear = Number(year);
+  if (kind === 'account') return [{ kind: 'account', academicYear, accountId: ids }];
+  const values = ids.split(',').filter(Boolean);
+  if (kind === 'accounts') return accountBatchesV1(academicYear, values);
+  return values.map((id) => ({ kind: 'class', academicYear, classId: Number(id) }));
 }
 
 function addCountsV1(
@@ -191,6 +189,7 @@ function addCountsV1(
  */
 export function useSealCountsV1(
   reader: PortalAdminReadClientV2,
+  academicYear: number,
   target:
     | { accountId: string }
     | { classIds: readonly number[] }
@@ -202,11 +201,11 @@ export function useSealCountsV1(
   if (target === null) {
     key = null;
   } else if ('accountId' in target) {
-    key = 'account:' + target.accountId;
+    key = `${academicYear}:account:${target.accountId}`;
   } else if ('accountIds' in target) {
-    key = 'accounts:' + [...new Set(target.accountIds)].join(',');
+    key = `${academicYear}:accounts:${[...new Set(target.accountIds)].join(',')}`;
   } else {
-    key = 'classes:' + [...new Set(target.classIds)].sort((a, b) => a - b).join(',');
+    key = `${academicYear}:classes:${[...new Set(target.classIds)].sort((a, b) => a - b).join(',')}`;
   }
   // Owned by the mounted list/record, never persisted or shared between administrators.
   const cache = useSealCountsCacheV1(reader, options.cache);
@@ -272,10 +271,12 @@ export function sealLabelV1(count: number) {
   return `${count} ${count === 1 ? 'selo Brilhante' : 'selos Brilhante'}`;
 }
 
-function accountBatchesV1(ids: string): SealTargetV1[] {
-  const values = ids.split(',').filter(Boolean);
+function accountBatchesV1(academicYear: number, ids: string[]): SealTargetV1[] {
   const batches: SealTargetV1[] = [];
-  for (let offset = 0; offset < values.length; offset += ADMIN_ACCOUNTS_PAGE_SIZE_V2)
-    batches.push({ accountIds: values.slice(offset, offset + ADMIN_ACCOUNTS_PAGE_SIZE_V2) });
+  for (let offset = 0; offset < ids.length; offset += ADMIN_ACCOUNTS_PAGE_SIZE_V2)
+    batches.push({
+      academicYear,
+      accountIds: ids.slice(offset, offset + ADMIN_ACCOUNTS_PAGE_SIZE_V2),
+    });
   return batches;
 }

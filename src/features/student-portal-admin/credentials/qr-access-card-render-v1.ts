@@ -15,18 +15,14 @@ export const QR_ACCESS_CARD_ART_V1 = {
   width: WIDTH,
   height: HEIGHT,
   qr: { x: 542, y: 142, size: 304 },
-  /** Band that holds portrait, name and class; its edges sit on the card's own colour edges. */
+  /** Band that holds portrait and name; its edges sit on the card's own colour edges. */
   student: { x: 0, y: 132, width: 542, height: 324 },
 } as const;
 type ArtRegionV1 = { x: number; y: number; width: number; height: number };
 const FULL_CARD: ArtRegionV1 = { x: 0, y: 0, width: WIDTH, height: HEIGHT };
 
-export type QrAccessCardInputV1 = {
-  qr: Blob;
-  photo?: Blob;
-  name: string;
-  classLabel: string;
-};
+/** The card lasts for all the student's years in the school, so it never has a class. */
+export type QrAccessCardInputV1 = { qr: Blob; photo?: Blob; name: string };
 export type QrAccessCardPrintInputV1 = Omit<QrAccessCardInputV1, 'qr'>;
 
 let cardAssets: Promise<[HTMLImageElement, HTMLImageElement]> | undefined;
@@ -188,7 +184,7 @@ function wrappedName(context: CanvasRenderingContext2D, name: string, size: numb
   return lines;
 }
 
-function paintIdentity(context: CanvasRenderingContext2D, name: string, classLabel: string) {
+function paintName(context: CanvasRenderingContext2D, name: string) {
   let size: 24 | 29 | 32;
   if (name.length > 42) {
     size = 24;
@@ -205,9 +201,7 @@ function paintIdentity(context: CanvasRenderingContext2D, name: string, classLab
     lines[4] = last.slice(0, Math.max(0, last.length - 1)) + '…';
   }
   const lineHeight = Math.round(size * 1.1);
-  const nameHeight = lines.length * lineHeight;
-  const classHeight = 34;
-  const groupHeight = nameHeight + 21 + 3 + 16 + classHeight;
+  const groupHeight = lines.length * lineHeight + 21 + 3;
   let y = 132 + (324 - groupHeight) / 2;
   context.textBaseline = 'top';
   context.fillStyle = '#102a60';
@@ -216,33 +210,8 @@ function paintIdentity(context: CanvasRenderingContext2D, name: string, classLab
     context.fillText(line, 220, y);
     y += lineHeight;
   }
-  y += 21;
   context.fillStyle = '#bb293a';
-  fillRoundRect(context, 220, y, 42, 3, 2);
-  y += 19;
-  let classSize = 18;
-  context.font = `820 ${classSize}px Inter, Arial, sans-serif`;
-  while (context.measureText(classLabel).width > 270 && classSize > 12)
-    context.font = `820 ${--classSize}px Inter, Arial, sans-serif`;
-  // Glyph bounds are relative to the baseline in effect when measuring.
-  context.textBaseline = 'alphabetic';
-  const glyphs = context.measureText(classLabel);
-  const badgeWidth = Math.min(294, Math.ceil(glyphs.width + 24));
-  context.fillStyle = '#1b4480';
-  fillRoundRect(context, 220, y, badgeWidth, classHeight, 8);
-  // Centre the drawn glyphs (not the font box) so "6º ANO A" sits in the middle of the badge.
-  const ink = {
-    left: glyphs.actualBoundingBoxLeft,
-    right: glyphs.actualBoundingBoxRight,
-    ascent: glyphs.actualBoundingBoxAscent,
-    descent: glyphs.actualBoundingBoxDescent,
-  };
-  context.fillStyle = '#ffffff';
-  context.fillText(
-    classLabel,
-    220 + (badgeWidth - (ink.left + ink.right)) / 2 + ink.left,
-    y + (classHeight + ink.ascent - ink.descent) / 2,
-  );
+  fillRoundRect(context, 220, y + 21, 42, 3, 2);
 }
 
 /** Everything identical on every card: background, patterns, crest and titles. */
@@ -352,7 +321,7 @@ function paintStudent(
   photo?: ImageBitmap,
 ) {
   paintPhoto(context, photo);
-  paintIdentity(context, input.name, input.classLabel);
+  paintName(context, input.name);
   if (qr) {
     const box = QR_ACCESS_CARD_ART_V1.qr;
     context.imageSmoothingEnabled = false;
@@ -429,8 +398,8 @@ export function renderQrAccessCardBackgroundV1(signal: AbortSignal): Promise<Blo
   return renderCardBlobV1(undefined, signal, PRINT_SCALE, 'image/jpeg');
 }
 
-/** Only the student band (portrait, name, class) as JPEG; the PDF lays it over the shared
- * background and draws the QR as vector.
+/** Only the student band (portrait and name) as JPEG; the PDF lays it over the shared background and
+ * draws the QR as vector.
  */
 export function renderQrAccessCardPrintV1(
   input: QrAccessCardPrintInputV1,

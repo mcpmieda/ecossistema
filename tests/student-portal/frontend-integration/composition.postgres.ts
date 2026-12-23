@@ -1,17 +1,13 @@
-import { seedExistingBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
-import postgres from 'postgres';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { createIntegrationHarnessV1 } from './harness-v1';
 import { installIntegrationFixtureV1 } from './fixture-v1';
-import { localPortalDatabaseV1 } from '../frontend-foundation/harness-v1';
+import { schoolPostgresV1 } from '../support/postgres-target-v1';
 import { createPortalAdminClientV1 } from '../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { createPortalAdminReadClientV2 } from '../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import { createPortalSelfClientV1 } from '../../../src/features/student-portal/shared/self-client-v1';
 import { PortalClientErrorV1 } from '../../../src/features/student-portal/shared/transport-v1';
 
-const target = process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid';
-localPortalDatabaseV1(target);
-const sql = postgres(target, { max: 1, onnotice: () => undefined });
+let database: Awaited<ReturnType<typeof schoolPostgresV1>> | undefined;
 let harness: Awaited<ReturnType<typeof createIntegrationHarnessV1>>;
 let fixture: Awaited<ReturnType<typeof installIntegrationFixtureV1>>;
 let cookie: string | undefined;
@@ -32,12 +28,16 @@ const client = createPortalAdminClientV1({ fetch: fetcher('admin') });
 const reader = createPortalAdminReadClientV2({ fetch: fetcher('admin') });
 const student = createPortalSelfClientV1({ fetch: fetcher('student') });
 beforeAll(async () => {
-  fixture = await installIntegrationFixtureV1(sql);
-  harness = await createIntegrationHarnessV1(target);
+  database = await schoolPostgresV1(
+    'portal757',
+    'The integration tests require disposable local PostgreSQL.',
+  );
+  fixture = await installIntegrationFixtureV1(database);
+  harness = await createIntegrationHarnessV1(database.url);
 });
 afterAll(async () => {
   await harness?.dispose();
-  await sql.end({ timeout: 2 });
+  await database?.close();
 });
 it('uses the full Pages handler for inherited identity/capabilities and rejects foreign origin or role', async () => {
   const me = await harness.fetch({ surface: 'admin', path: '/api/me' });
@@ -97,14 +97,17 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
     academicYear: 2026 as const,
     accountId: account.accountId,
   };
-  const birth = await client.query({
+  // The account, with its own options, is born with the first card.
+  expect(account.state).toBeNull();
+  const qr = await client.command({
     contractVersion: 1,
-    operation: 'birth-years',
-    scope,
-    page: { limit: 100 },
+    operation: 'qr-issue',
+    academicYear: 2026,
+    accountId: account.accountId,
+    expectedVersion: account.version,
+    idempotencyKey: crypto.randomUUID(),
   });
-  if (birth.state !== 'birth-years') throw new Error('Synthetic birth read failed');
-  await seedExistingBirthFixtureV1(sql, account.accountId);
+  if (qr.state !== 'qr') throw new Error('Synthetic QR handoff failed');
   const settings = await client.query({
     contractVersion: 1,
     operation: 'settings',
@@ -136,21 +139,6 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
       },
     },
   });
-  const fresh = await reader.query({
-    contractVersion: 2,
-    operation: 'accounts-read',
-    scope,
-    page: {},
-  });
-  if (fresh.state !== 'accounts-read') throw new Error('Synthetic account freshness failed');
-  const qr = await client.command({
-    contractVersion: 1,
-    operation: 'qr-issue',
-    accountId: account.accountId,
-    expectedVersion: fresh.items[0]!.version,
-    idempotencyKey: crypto.randomUUID(),
-  });
-  if (qr.state !== 'qr') throw new Error('Synthetic QR handoff failed');
   const challenge = await student.challenge({
     contractVersion: 1,
     qr: qr.cards[0]!.qr,
@@ -229,12 +217,12 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
     idempotencyKey: crypto.randomUUID(),
   });
   const self = await student.me();
-  expect(self.state).toBe('ready');
+  if (self.state !== 'ready') throw new Error('Synthetic page read failed');
   expect(self.subjects.length).toBeGreaterThan(0);
   expect(
     self.subjects.flatMap((subject) => subject.periods).every((period) => period.period === 'T1'),
   ).toBe(true);
-  expect(JSON.stringify(self)).not.toContain(fixture.prefix + ' OTHER');
+  expect(JSON.stringify(self)).not.toContain(fixture.otherName);
   const sessions = await reader.query({
     contractVersion: 2,
     operation: 'sessions-read',
@@ -272,6 +260,7 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
     const resetCommand = {
       contractVersion: 1 as const,
       operation: 'account-reset' as const,
+      academicYear: 2026,
       accountId: account.accountId,
       expectedVersion: beforeReset.items[0]!.version,
       confirmed: true as const,
@@ -299,6 +288,7 @@ it('composes typed clients, actual SQL/RPC, activation, official publication, re
     const reprinted = await client.command({
       contractVersion: 1,
       operation: 'qr-reprint',
+      academicYear: 2026,
       accountId: account.accountId,
       expectedVersion: afterReset.items[0]!.version,
       idempotencyKey: crypto.randomUUID(),

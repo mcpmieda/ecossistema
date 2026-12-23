@@ -26,6 +26,9 @@ export function ReconciliationSurfaceV1({
   const scope = useGradebookYear();
   // Without the years nothing says which one to open; the workspace shows why.
   if (scope?.year === null && (scope.loading || scope.failure)) return null;
+  const first = reconciliationYearV1(null);
+  if (scope?.year != null && scope.year < first)
+    return <p>A Conciliação começa em {first}. Escolha outro ano no topo.</p>;
   return (
     <PortalAdminGateV1 title="Conciliação" fetcher={fetcher} onLogin={onLogin}>
       {(identity, onLost) => (
@@ -52,7 +55,7 @@ function ReconciliationWorkspaceV1({
   onLost: (error: PortalClientErrorV1) => void;
   fetcher?: PortalFetchV1;
 }>) {
-  const clients = usePanelClientsV1(onLost, fetcher, year);
+  const clients = usePanelClientsV1(year, onLost, fetcher);
   const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   const [classId, setClassId] = useState<number | null>(null);
   const canWrite = panelCanWriteV1(identity);
@@ -83,7 +86,6 @@ function ReconciliationWorkspaceV1({
           year={year}
           classId={classId}
           canWrite={canWrite}
-          accountClose={{ client: clients.client, reader: clients.reader }}
         />
       </ClassTabsV1>
     </section>

@@ -106,7 +106,8 @@ function withParadaV1(
 export function SchoolBellsEditorV1({
   client,
   canWrite,
-}: Readonly<{ client: PortalAdminClientV1; canWrite: boolean }>) {
+  year,
+}: Readonly<{ client: PortalAdminClientV1; canWrite: boolean; year: number }>) {
   const [saved, setSaved] = useState<{ version: number; bells: SchoolBellsDaysV1 } | null>(null);
   const [draft, setDraft] = useState<SchoolBellsDaysV1 | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
@@ -124,7 +125,7 @@ export function SchoolBellsEditorV1({
           {
             contractVersion: 1,
             operation: 'school-bells',
-            scope: { kind: 'school', academicYear: 2026 },
+            scope: { kind: 'school', academicYear: year },
             page: { limit: 1 },
           },
           signal,
@@ -141,7 +142,7 @@ export function SchoolBellsEditorV1({
         return false;
       }
     },
-    [client],
+    [client, year],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -193,7 +194,7 @@ export function SchoolBellsEditorV1({
       const result = await client.command({
         contractVersion: 1,
         operation: 'school-bells-set',
-        academicYear: 2026,
+        academicYear: year,
         expectedVersion: saved.version,
         idempotencyKey: crypto.randomUUID(),
         bells: draft,

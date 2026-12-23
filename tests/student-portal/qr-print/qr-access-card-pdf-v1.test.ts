@@ -17,7 +17,7 @@ import { qrPrintCardsV1 } from './fixtures-v1';
 const mm = (points: number) => (points * 25.4) / 72;
 const cardFixtures = (count: number) =>
   qrPrintCardsV1(count).map((card) => {
-    if (card.mode !== 'qr-name-class') throw new Error('complete cards need name and class');
+    if (card.mode !== 'qr-name') throw new Error('complete cards need a name');
     return card;
   });
 
@@ -154,11 +154,7 @@ describe('complete QR access card PDF', () => {
     const cards = cardFixtures(3);
     // The batch starts from the list rows, before the server returns the cards.
     const prepared = prepareQrCardArtV1(
-      cards.map(({ accountId, name, classLabel }) => ({
-        accountId: accountId.toUpperCase(),
-        name,
-        classLabel,
-      })),
+      cards.map(({ accountId, name }) => ({ accountId: accountId.toUpperCase(), name })),
       2026,
       new AbortController().signal,
       dependencies,
@@ -178,11 +174,11 @@ describe('complete QR access card PDF', () => {
       expect(input.photo).toBe(dependencies.photo);
   });
 
-  it('repaints a card when the server name or class differs from the list row', async () => {
+  it('repaints a card when the server name differs from the list row', async () => {
     const dependencies = await syntheticDependencies();
     const cards = cardFixtures(2);
     const prepared = prepareQrCardArtV1(
-      cards.map(({ accountId, name }) => ({ accountId, name, classLabel: 'OLD CLASS' })),
+      cards.map(({ accountId }) => ({ accountId, name: 'OLD NAME' })),
       2026,
       new AbortController().signal,
       dependencies,
@@ -195,11 +191,9 @@ describe('complete QR access card PDF', () => {
       dependencies,
       prepared,
     );
-    const classes = dependencies.renderCard.mock.calls.map(([input]) => input.classLabel);
-    expect(classes.filter((label) => label === 'OLD CLASS')).toHaveLength(2);
-    expect(classes.filter((label) => label !== 'OLD CLASS')).toEqual(
-      cards.map((card) => card.classLabel),
-    );
+    const names = dependencies.renderCard.mock.calls.map(([input]) => input.name);
+    expect(names.filter((name) => name === 'OLD NAME')).toHaveLength(2);
+    expect(names.filter((name) => name !== 'OLD NAME')).toEqual(cards.map((card) => card.name));
   });
 
   it('settles queued portraits after a stop so no card waits forever', async () => {
