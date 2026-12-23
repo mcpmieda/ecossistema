@@ -3195,8 +3195,9 @@ nada de 2026 é apagado.
   do calendário completo. Pela agenda, até o primeiro dia de semana depois da última aula, inclusive: se
   ela cai numa sexta, a segunda ainda lê. Dali em diante, só pelo botão do Coletor. A lista de alunos
   não espera nada disso.
-- **Ano novo.** Começa com a pausa, as agendas, o computador preferido e os nomes dos computadores do
-  ano anterior, como estavam no primeiro pedido dele. A partir daí cada ano tem os seus.
+- **Ano novo.** Começa com as agendas, o computador preferido e os nomes dos computadores do ano
+  anterior, como estavam no primeiro pedido dele. A pausa não passa: parada nas férias, a coleta deixaria
+  o ano novo sem leitura (responsável, 23/12/2026). A partir daí cada ano tem os seus.
 - **Portal.** Cada ano mostra só o que foi lido dele, pela opção daquele ano em Políticas, que nasce
   desligada. Quem liga é a escola. A ocorrência é confirmada no ano dela.
 - **Ficha.** Traz as faltas do ano da ficha. Um calendário em rascunho não conta dias letivos.

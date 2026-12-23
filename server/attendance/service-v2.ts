@@ -191,14 +191,14 @@ function schoolOf(row: Row | undefined, tenant: string): Row {
 }
 /**
  * The school's row, locked. A year asked for the first time gets its row here, with what the year
- * before had: the pause, the agendas, the preferred computer and the computers' names. A year nobody
- * created gets none.
+ * before had: the agendas, the preferred computer and the computers' names. Not its pause: a reading
+ * stopped in the holidays would leave the new year unread. A year nobody created gets none.
  */
 async function school(tx: Tx, year: number, tenant: string): Promise<Row> {
   await tx.executeNative(
     `WITH born AS (
-      INSERT INTO attendance.school_state_v2(academic_year,tenant_id,paused,schedule_json,report_schedule_json,preferred_device)
-      SELECT y.ano,$2::uuid,COALESCE(prior.paused,false),prior.schedule_json,prior.report_schedule_json,prior.preferred_device
+      INSERT INTO attendance.school_state_v2(academic_year,tenant_id,schedule_json,report_schedule_json,preferred_device)
+      SELECT y.ano,$2::uuid,prior.schedule_json,prior.report_schedule_json,prior.preferred_device
       FROM gradebook.ano_letivo y LEFT JOIN attendance.school_state_v2 prior ON prior.academic_year=y.ano-1
       WHERE y.ano=$1 ON CONFLICT DO NOTHING RETURNING academic_year)
     INSERT INTO attendance.device_status_v2(academic_year,device_id,label)

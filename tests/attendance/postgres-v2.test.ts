@@ -1164,7 +1164,7 @@ describe('frequency V2 private PostgreSQL service', () => {
         ),
       ).rejects.toMatchObject({ code: 'source-invalid', detail: 'coverage-other-year' });
     });
-    it('begins with the pause, the agendas, the preferred computer and the names of the year before', async () => {
+    it('begins with the agendas, the preferred computer and the names of the year before, never its pause', async () => {
       const schedule = {
         timezone: 'America/Bahia',
         rules: Array.from({ length: 14 }, (_, i) => ({
@@ -1203,14 +1203,12 @@ describe('frequency V2 private PostgreSQL service', () => {
           detail: 'year-missing',
         });
       await open2027(false);
-      const settings = {
-        paused: true,
-        schedule,
-        reportSchedule,
-        preferredDeviceId: actor.deviceId,
-      };
+      const settings = { schedule, reportSchedule, preferredDeviceId: actor.deviceId };
       const opened = await status2027();
-      expect(opened).toMatchObject({ academicYear: 2027, settings: { revision: 0, ...settings } });
+      expect(opened).toMatchObject({
+        academicYear: 2027,
+        settings: { revision: 0, paused: false, ...settings },
+      });
       // Known by its name, and offline until it speaks in this year.
       expect(opened.devices.find((item) => item.deviceId === actor.deviceId)).toMatchObject({
         label: 'SECRETARIA',
@@ -1218,9 +1216,10 @@ describe('frequency V2 private PostgreSQL service', () => {
         lastSeenAt: null,
       });
       // From then on each year has its own.
-      await in2027('set-paused', { expectedRevision: 0, paused: false }, admin);
-      expect((await status2027()).settings.paused).toBe(false);
-      expect((await status()).settings).toMatchObject(settings);
+      await execute('set-paused', { expectedRevision: 4, paused: false });
+      await in2027('set-paused', { expectedRevision: 0, paused: true }, admin);
+      expect((await status2027()).settings.paused).toBe(true);
+      expect((await status()).settings).toMatchObject({ paused: false, ...settings });
     });
     it('gives the same student the absences of each year, in the Portal and in the Ficha', async () => {
       await service.execute(collection(), actor);
