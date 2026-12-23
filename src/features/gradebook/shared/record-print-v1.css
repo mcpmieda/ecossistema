@@ -1,0 +1,13 @@
+/* What goes to paper (record-print-v1.tsx): out of the screen, and alone in the print. The page of
+   each kind is in the stylesheet of who prints it. */
+.record-print {
+  display: none;
+}
+@media print {
+  html.record-printing body > :not(.record-print) {
+    display: none !important;
+  }
+  html.record-printing .record-print {
+    display: block;
+  }
+}

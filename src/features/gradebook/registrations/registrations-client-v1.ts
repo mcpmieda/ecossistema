@@ -1,17 +1,17 @@
 import {
-  previousCouncilRequestSchemaV1,
-  previousCouncilResponseMatchesV1,
-  previousCouncilResponseSchemaV1,
-  type PreviousCouncilRequestV1,
-  type PreviousCouncilResponseV1,
-} from '../../../../shared/gradebook-contracts/registrations/previous-council-v1';
+  registrationsRequestSchemaV1,
+  registrationsResponseMatchesV1,
+  registrationsResponseSchemaV1,
+  type RegistrationsRequestV1,
+  type RegistrationsResponseV1,
+} from '../../../../shared/gradebook-contracts/registrations/registrations-v1';
 
-/** Cadastros (BN-DEC-070). Never throws: a network failure reads as unavailable. */
+/** Cadastros. Never throws: a network failure reads as unavailable. */
 export async function requestRegistrationsV1(
-  input: PreviousCouncilRequestV1,
+  input: RegistrationsRequestV1,
   signal?: AbortSignal,
-): Promise<PreviousCouncilResponseV1> {
-  const request = previousCouncilRequestSchemaV1.safeParse(input);
+): Promise<RegistrationsResponseV1> {
+  const request = registrationsRequestSchemaV1.safeParse(input);
   if (!request.success) return { contractVersion: 1, state: 'invalid-request' };
   try {
     const response = await fetch('/api/gradebook/registrations', {
@@ -26,12 +26,13 @@ export async function requestRegistrationsV1(
     if (response.status === 401 || response.status === 403)
       return { contractVersion: 1, state: 'not-authorized' };
     const text = await response.text();
-    if (text.length > 65_536) return { contractVersion: 1, state: 'unavailable' };
-    const parsed = previousCouncilResponseSchemaV1.safeParse(JSON.parse(text));
+    // The largest one names every student of the school ("Reorganizar chamada", in every class).
+    if (text.length > 262_144) return { contractVersion: 1, state: 'unavailable' };
+    const parsed = registrationsResponseSchemaV1.safeParse(JSON.parse(text));
     if (
       !parsed.success ||
       (parsed.data.state === 'ready' &&
-        (!response.ok || !previousCouncilResponseMatchesV1(request.data, parsed.data)))
+        (!response.ok || !registrationsResponseMatchesV1(request.data, parsed.data)))
     )
       return { contractVersion: 1, state: 'unavailable' };
     return parsed.data;

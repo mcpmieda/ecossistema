@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  PreviousCouncilRequestV1,
-  PreviousCouncilResponseV1,
-} from '../../../shared/gradebook-contracts/registrations/previous-council-v1';
+  RegistrationsRequestV1,
+  RegistrationsResponseV1,
+} from '../../../shared/gradebook-contracts/registrations/registrations-v1';
 import { requestRegistrationsV1 } from '../../../src/features/gradebook/registrations/registrations-client-v1';
 import {
   RegistrationsPageV1,
@@ -51,21 +60,53 @@ const CLASSES = [
   [14, '6E', '6º ANO E'],
 ] as const;
 let failSave = false;
+/** The numbers of each class, by student: in the order of the list, unless a test says otherwise. */
+let numbers: Record<number, Record<number, number>>;
+let reorganizable = false;
+/** What the year before says of who has no mark of their own (from 2027 on). */
+let inherited: Record<number, boolean>;
+const markOf = (id: number) => marks[id] ?? inherited[id] ?? null;
+const fromTheYearBefore = (id: number) => (marks[id] ?? null) === null && markOf(id) !== null;
+/** By hand only where it changes what is read, as the server writes it. */
+function write(id: number, value: boolean | null) {
+  if (value === null || markOf(id) !== value) marks[id] = value;
+}
+const numberOf = (classId: number, id: number) =>
+  numbers[classId]?.[id] ?? roster[classId]!.indexOf(id) + 1;
 const students = (classId: number) =>
-  roster[classId]!.map((id) => ({ id, name: NAMES[id]!, value: marks[id]! }));
-function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
+  roster[classId]!.map((id) => ({
+    id,
+    number: numberOf(classId, id),
+    name: NAMES[id]!,
+    value: markOf(id),
+    inherited: fromTheYearBefore(id),
+  })).sort((one, other) => one.number - other.number);
+/** Who changes number once each class is in alphabetical order. */
+const reorganized = (classId: number | null) =>
+  CLASSES.flatMap(([id, , name]) => {
+    if (classId !== null && id !== classId) return [];
+    const changes = students(id)
+      .sort((one, other) => one.name.localeCompare(other.name))
+      .map((item, index) => ({ name: item.name, from: item.number, to: index + 1 }))
+      .filter((item) => item.from !== item.to);
+    return changes.length ? [{ id, name, changes }] : [];
+  });
+const digestOf = (classId: number | null) =>
+  JSON.stringify(reorganized(classId)).length.toString(16).padStart(64, '0');
+function answer(request: RegistrationsRequestV1): RegistrationsResponseV1 {
   if (request.operation === 'classes')
     return {
       contractVersion: 1,
       state: 'ready',
       operation: 'classes',
       year: 2026,
+      reorganizable,
       classes: CLASSES.map(([id, label, name]) => ({
         id,
         label,
         name,
         total: roster[id]!.length,
-        registered: roster[id]!.filter((student) => marks[student] !== null).length,
+        registered: roster[id]!.filter((student) => markOf(student) !== null).length,
       })),
     };
   if (request.operation === 'students')
@@ -77,9 +118,44 @@ function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
       classId: request.classId,
       students: students(request.classId),
     };
+  if (request.operation === 'reorganize-preview')
+    return {
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'reorganize-preview',
+      year: 2026,
+      classId: request.classId,
+      digest: digestOf(request.classId),
+      classes: reorganized(request.classId),
+    };
   if (failSave) return { contractVersion: 1, state: 'unavailable' };
+  if (request.operation === 'roll')
+    return {
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'roll',
+      year: 2026,
+      classId: request.classId,
+      students: students(request.classId).map(({ number, name }) => ({ number, name })),
+    };
+  if (request.operation === 'reorganize') {
+    if (request.digest !== digestOf(request.classId))
+      return { contractVersion: 1, state: 'conflict' };
+    for (const { id, changes } of reorganized(request.classId))
+      for (const student of students(id)) {
+        const change = changes.find((item) => item.name === student.name);
+        numbers[id] = { ...numbers[id], [student.id]: change?.to ?? student.number };
+      }
+    return {
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'reorganize',
+      year: 2026,
+      classId: request.classId,
+    };
+  }
   if (request.operation === 'save-class') {
-    for (const id of roster[request.classId]!) marks[id] = request.value;
+    for (const id of roster[request.classId]!) write(id, request.value);
     return {
       contractVersion: 1,
       state: 'ready',
@@ -89,20 +165,24 @@ function answer(request: PreviousCouncilRequestV1): PreviousCouncilResponseV1 {
       students: students(request.classId),
     };
   }
-  marks[request.studentId] = request.value;
+  write(request.studentId, request.value);
   return {
     contractVersion: 1,
     state: 'ready',
     operation: 'save',
     year: 2026,
     studentId: request.studentId,
-    value: request.value,
+    value: markOf(request.studentId),
+    inherited: fromTheYearBefore(request.studentId),
   };
 }
 beforeEach(() => {
   marks = { 1: null, 2: true, 3: false, 4: true, 6: null, 7: null, 8: null };
   roster = { 10: [1], 11: [2], 12: [3, 1], 13: [], 14: [6, 7, 8] };
   failSave = false;
+  numbers = {};
+  reorganizable = false;
+  inherited = {};
   vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => answer(request));
 });
 afterEach(() => {
@@ -122,7 +202,7 @@ const classButton = (label: string) =>
 const coverageOf = (label: string) =>
   classButton(label).querySelector('[data-coverage]')?.getAttribute('data-coverage') ?? null;
 const coverage = () => CLASSES.map(([, label]) => [label, coverageOf(label)]);
-const sent = (operation: PreviousCouncilRequestV1['operation']) =>
+const sent = (operation: RegistrationsRequestV1['operation']) =>
   vi
     .mocked(requestRegistrationsV1)
     .mock.calls.map(([request]) => request)
@@ -377,4 +457,222 @@ it('keeps the class as it was and offers to try again when the whole class could
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect([marks[6], marks[7], marks[8]]).toEqual([false, false, false]));
   await waitFor(() => expect(coverageOf('6E')).toBe('complete'));
+});
+
+/** The class open as a card, by its name. */
+async function openClass(label: string, name: string) {
+  const user = userEvent.setup();
+  render(<RegistrationsPageV1 />);
+  await waitFor(() => expect(classButton(label)).toBeTruthy());
+  await user.click(classButton(label));
+  return { user, card: await screen.findByRole('article', { name }) };
+}
+/** Each line of the class: number and name. */
+const linesOf = (card: HTMLElement) =>
+  within(card)
+    .getAllByRole('listitem')
+    .map((line) => line.querySelector('.registrations-row__student')?.textContent);
+
+it('the mark of the year before is corrected on the other side, and comes back when that is taken back', async () => {
+  inherited = { 6: true };
+  const { user } = await openClass('6E', '6º ANO E');
+  const mark = (name: string) =>
+    within(screen.getByLabelText('Conselho anterior: ALUNO SINTETICO SEIS')).getByRole('radio', {
+      name: `${name} no conselho anterior`,
+    });
+  const chosen = () =>
+    (['Aprovado', 'Não aprovado'] as const).filter(
+      (name) => mark(name).getAttribute('aria-checked') === 'true',
+    );
+  expect(chosen()).toEqual(['Aprovado']);
+  expect(classButton('6E').textContent).toBe('6E2');
+  // Pressing it again is not a way to take it back: nobody made it here.
+  await user.click(mark('Aprovado'));
+  expect(chosen()).toEqual(['Aprovado']);
+  expect(sent('save')).toEqual([]);
+  await user.click(mark('Não aprovado'));
+  await waitFor(() => expect(marks[6]).toBe(false));
+  expect(chosen()).toEqual(['Não aprovado']);
+  expect(classButton('6E').textContent).toBe('6E2');
+  await user.click(mark('Não aprovado'));
+  await waitFor(() => expect(marks[6]).toBeNull());
+  await waitFor(() => expect(chosen()).toEqual(['Aprovado']));
+  expect(classButton('6E').textContent).toBe('6E2');
+});
+
+it('offers to unmark the whole class only while some mark was made by hand', async () => {
+  inherited = { 6: false, 7: false, 8: false };
+  const { user } = await openClass('6E', '6º ANO E');
+  // The whole class is "Não aprovado" by the year before: nothing to mark, nor to take back.
+  expect(all('Não aprovado').disabled).toBe(true);
+  expect(all('Aprovado').disabled).toBe(false);
+  const student = within(screen.getByLabelText('Conselho anterior: ALUNO SINTETICO SEIS'));
+  await user.click(student.getByRole('radio', { name: 'Aprovado no conselho anterior' }));
+  await waitFor(() => expect(marks[6]).toBe(true));
+  expect(all('Não aprovado').disabled).toBe(false);
+  await user.click(student.getByRole('radio', { name: 'Não aprovado no conselho anterior' }));
+  await waitFor(() => expect(marks[6]).toBe(false));
+  await user.click(unmarkAll('Não aprovado'));
+  await waitFor(() => expect(marks[6]).toBeNull());
+  await waitFor(() => expect(all('Não aprovado').disabled).toBe(true));
+  expect(classButton('6E').textContent).toBe('6E');
+});
+
+it('shows the number of each student, and prints the list of the class', async () => {
+  numbers = { 14: { 6: 7, 7: 2, 8: 3 } };
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  const { user, card } = await openClass('6E', '6º ANO E');
+  expect(linesOf(card)).toEqual([
+    '2ALUNO SINTETICO SETE',
+    '3ALUNO SINTETICO OITO',
+    '7ALUNO SINTETICO SEIS',
+  ]);
+  // The Relação gives the numbers of this year: nothing here changes them.
+  expect(within(card).queryByRole('button', { name: 'Reorganizar chamada' })).toBeNull();
+  await user.click(within(card).getByRole('button', { name: 'Imprimir lista' }));
+  await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  const paper = () => document.querySelector('body > .record-print--roll');
+  expect(paper()?.querySelector('header')?.textContent).toBe('6º ANO E2026');
+  expect([...paper()!.querySelectorAll('tbody tr')].map((line) => line.textContent)).toEqual([
+    '2ALUNO SINTETICO SETE',
+    '3ALUNO SINTETICO OITO',
+    '7ALUNO SINTETICO SEIS',
+  ]);
+  fireEvent(window, new Event('afterprint'));
+  await waitFor(() => expect(paper()).toBeNull());
+});
+
+it('says when the list could not be read, and prints it on asking again', async () => {
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  const { user } = await openClass('6E', '6º ANO E');
+  failSave = true;
+  await user.click(screen.getByRole('button', { name: 'Imprimir lista' }));
+  expect(await screen.findByText('Não foi possível imprimir.')).toBeTruthy();
+  failSave = false;
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText('Não foi possível imprimir.')).toBeNull();
+  fireEvent(window, new Event('afterprint'));
+});
+
+describe('reorganizing the roll call', () => {
+  const dialog = () => screen.getByRole('alertdialog', { name: 'Reorganizar chamada' });
+  const confirm = () =>
+    within(dialog()).getByRole('button', { name: 'Reorganizar' }) as HTMLButtonElement;
+  const changes = () =>
+    within(dialog())
+      .queryAllByRole('listitem')
+      .map((line) => [...line.children].map((part) => part.textContent).join(': '));
+  async function openWindow() {
+    const opened = await openClass('6E', '6º ANO E');
+    await opened.user.click(screen.getByRole('button', { name: 'Reorganizar chamada' }));
+    await screen.findByRole('alertdialog');
+    return opened;
+  }
+  beforeEach(() => {
+    reorganizable = true;
+    numbers = { 14: { 6: 1, 7: 2, 8: 3 }, 12: { 1: 1, 3: 2 } };
+  });
+
+  it('shows who changes number and only then does it', async () => {
+    const { user, card } = await openWindow();
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        'ALUNO SINTETICO OITO: de 3 para 1',
+        'ALUNO SINTETICO SEIS: de 1 para 2',
+        'ALUNO SINTETICO SETE: de 2 para 3',
+      ]),
+    );
+    expect(
+      within(dialog()).getByText('O que já foi impresso fica com o número antigo.'),
+    ).toBeTruthy();
+    expect(sent('reorganize')).toEqual([]);
+    await user.click(confirm());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(sent('reorganize')).toEqual([
+      expect.objectContaining({ operation: 'reorganize', year: 2026, classId: 14 }),
+    ]);
+    await waitFor(() =>
+      expect(linesOf(card)).toEqual([
+        '1ALUNO SINTETICO OITO',
+        '2ALUNO SINTETICO SEIS',
+        '3ALUNO SINTETICO SETE',
+      ]),
+    );
+  });
+
+  it('takes every class at once, showing each one that changes', async () => {
+    const { user } = await openWindow();
+    await user.click(within(dialog()).getByRole('radio', { name: 'Todas as turmas' }));
+    await waitFor(() => expect(changes()).toHaveLength(5));
+    expect(
+      within(dialog())
+        .getAllByRole('region')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual(['6º ANO C', '6º ANO E']);
+    await user.click(confirm());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(sent('reorganize')).toEqual([expect.objectContaining({ classId: null })]);
+  });
+
+  it('shows every class it changes, one the page has not read yet included', async () => {
+    const { user } = await openWindow();
+    vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => {
+      const read = answer(request);
+      return read.state === 'ready' && read.operation === 'reorganize-preview'
+        ? {
+            ...read,
+            classes: [
+              { id: 99, name: '9º ANO A', changes: [{ name: 'ALUNO NOVO', from: 2, to: 1 }] },
+            ],
+          }
+        : read;
+    });
+    await user.click(within(dialog()).getByRole('radio', { name: 'Todas as turmas' }));
+    await waitFor(() => expect(changes()).toEqual(['ALUNO NOVO: de 2 para 1']));
+    expect(within(dialog()).getByRole('region', { name: '9º ANO A' })).toBeTruthy();
+  });
+
+  it('has nothing to confirm when the roll call is already in order', async () => {
+    numbers = { 14: { 8: 1, 6: 2, 7: 3 } };
+    const { user } = await openWindow();
+    expect(await within(dialog()).findByText('A chamada já está em ordem.')).toBeTruthy();
+    expect(confirm().disabled).toBe(true);
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(sent('reorganize')).toEqual([]);
+  });
+
+  it('shows the new change when the roll call changed before the confirmation', async () => {
+    const { user } = await openWindow();
+    await waitFor(() => expect(changes()).toHaveLength(3));
+    // Somebody else reorganized it, and a student arrived.
+    roster = { ...roster, 14: [6, 7, 8, 5] };
+    marks[5] = null;
+    numbers = { 14: { 8: 1, 6: 2, 7: 3, 5: 4 } };
+    await user.click(confirm());
+    expect((await within(dialog()).findByRole('alert')).textContent).toBe(
+      'A chamada mudou. Confira de novo.',
+    );
+    await waitFor(() => expect(changes()).toContain('ALUNO NOVO: de 4 para 1'));
+    expect(numbers[14]).toEqual({ 8: 1, 6: 2, 7: 3, 5: 4 });
+    await user.click(confirm());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(numbers[14]).toEqual({ 5: 1, 8: 2, 6: 3, 7: 4 });
+  });
+
+  it('stays open when it could not be done, to be asked again', async () => {
+    const { user } = await openWindow();
+    await waitFor(() => expect(changes()).toHaveLength(3));
+    failSave = true;
+    await user.click(confirm());
+    expect((await within(dialog()).findByRole('alert')).textContent).toBe(
+      'Não foi possível reorganizar.',
+    );
+    failSave = false;
+    await user.click(confirm());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
 });
