@@ -89,7 +89,7 @@ function ReconciliationWorkspaceV1({
           </p>
         )}
         {later.map(({ academicYear, pending }) => (
-          <div key={academicYear} className="flex flex-wrap items-center gap-2 text-sm">
+          <div key={academicYear} className="mb-4 flex flex-wrap items-center gap-2 text-sm">
             <p>
               {reconciliationPendingLabelV1(pending)} para conferir em {academicYear}
             </p>
