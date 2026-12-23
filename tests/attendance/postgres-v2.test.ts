@@ -204,54 +204,53 @@ afterAll(async () => {
   await pg?.close();
 });
 describe('frequency V2 private PostgreSQL service', () => {
-  it("dates a collection and the Portal's today by the school's day, whatever zone the agenda keeps (BUG-054)", async () => {
-    const [clock] = (
-      await pg.query<{ base: string; next: string; ahead: string; behind: string }>(
-        `SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS base,
-        ((clock_timestamp() AT TIME ZONE 'America/Bahia')::date + 1)::text AS next,
-        (clock_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date::text AS ahead,
-        (clock_timestamp() AT TIME ZONE 'Pacific/Pago_Pago')::date::text AS behind`,
-      )
-    ).rows;
-    // An agenda zone whose day is not the school's now: one day ahead of it, or one behind.
-    const ahead = clock!.ahead > clock!.base;
-    const zone = ahead ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
-    expect(ahead || clock!.behind < clock!.base).toBe(true);
-    await execute(
-      'save-settings',
-      {
-        expectedRevision: 0,
-        schedule: {
-          timezone: zone,
-          rules: Array.from({ length: 14 }, (_, i) => ({
-            weekday: Math.floor(i / 2),
-            shift: i % 2 === 0 ? 'matutino' : 'vespertino',
-            enabled: false,
-            times: [],
-            recheck: null,
-          })),
+  it.each([
+    // Half past eleven at night of the 9th at the school, already the 10th for the agenda.
+    ['Pacific/Kiritimati', '2026-06-10T02:30:00Z'],
+    // Two in the morning of the 9th at the school, still the 8th for the agenda.
+    ['Pacific/Pago_Pago', '2026-06-09T05:00:00Z'],
+  ])(
+    "dates a collection and the Portal's today by the school's day, with the agenda in %s (BUG-054)",
+    async (timezone, observedAt) => {
+      await execute(
+        'save-settings',
+        {
+          expectedRevision: 0,
+          schedule: {
+            timezone,
+            rules: Array.from({ length: 14 }, (_, i) => ({
+              weekday: Math.floor(i / 2),
+              shift: i % 2 === 0 ? 'matutino' : 'vespertino',
+              enabled: false,
+              times: [],
+              recheck: null,
+            })),
+          },
         },
-      },
-      actor,
-    );
-    // The school's tomorrow is refused and the school's today accepted, whichever day the agenda's
-    // zone is on.
-    const input = (date: string) =>
-      collection({
-        observedAt: new Date(Date.now() - 5000).toISOString(),
-        rosterComplete: false,
-        coverage: [{ recordKey: 'r1', date, slots: [1], complete: false }],
-        marks: [],
+        actor,
+      );
+      const input = (date: string) =>
+        collection({
+          observedAt,
+          rosterComplete: false,
+          coverage: [{ recordKey: 'r1', date, slots: [1], complete: false }],
+          marks: [],
+        });
+      await expect(service.execute(input('2026-06-10'), actor)).rejects.toMatchObject({
+        code: 'source-invalid',
+        detail: 'coverage-after-capture',
       });
-    await expect(service.execute(input(clock!.next), actor)).rejects.toMatchObject({
-      code: 'source-invalid',
-      detail: 'coverage-after-capture',
-    });
-    await expect(service.execute(input(clock!.base), actor)).resolves.toMatchObject({
-      state: 'committed',
-    });
-    expect((await portalRead()).today).toBe(clock!.base);
-  });
+      await expect(service.execute(input('2026-06-09'), actor)).resolves.toMatchObject({
+        state: 'committed',
+      });
+      const [school] = (
+        await pg.query<{ today: string }>(
+          "SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS today",
+        )
+      ).rows;
+      expect((await portalRead()).today).toBe(school!.today);
+    },
+  );
   it('accepts small client clock skew, rejects larger future timestamps', async () => {
     const [clock] = (await pg.query<{ now: string }>('SELECT clock_timestamp()::text AS now')).rows;
     const near = new Date(new Date(clock!.now).getTime() + 2000).toISOString();
@@ -1547,10 +1546,10 @@ describe('frequency V2 private PostgreSQL service', () => {
       .catch((error: unknown) => error)) as StudentReportPendingV2;
     expect(next).toBeInstanceOf(StudentReportPendingV2);
     expect(next.previous).toMatchObject({ evidenceHash, outcome: 'applied' });
-    // Credentials still being prepared: the same report is not "unchanged" until it is applied.
+    // Waiting for the Relação: the same report is not "unchanged" until it is applied.
     await service.finishStudentReport(changed, actor, {
       evidenceHash: next.evidenceHash,
-      outcome: 'preparing',
+      outcome: 'awaiting_relation',
       batchId: id(),
       notes,
       changed: true,
