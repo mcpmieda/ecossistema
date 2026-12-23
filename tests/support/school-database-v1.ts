@@ -1,0 +1,297 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { PGlite, type Transaction } from '@electric-sql/pglite';
+import {
+  createGradebookPostgresDatabaseFromSqlV1,
+  type GradebookPostgresDatabaseV1,
+} from '../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
+import { DEFAULT_RISK_V1 } from '../../shared/student-portal-contracts/policy-v1';
+import type { StudentPortalPostgresSqlV1 } from '../../server/student-portal/persistence/postgres-persistence-v1';
+
+type DatabaseV1 = { exec(sql: string): Promise<unknown> };
+
+/** Every migration in the order production got them: folder, first and last number. */
+const ORDER = [
+  ['gradebook-simplified', '0001'],
+  ['gradebook-simplified', '0003', '0008'],
+  ['student-portal', '0001', '0008'],
+  ['gradebook-simplified', '0009', '0011'],
+  ['student-portal', '0009', '0024'],
+  ['gradebook-simplified', '0012', '0014'],
+  ['gradebook-simplified', '0017'],
+  ['gradebook-simplified', '0019'],
+  ['gradebook-simplified', '0015'],
+  ['student-portal', '0025'],
+  ['gradebook-simplified', '0016'],
+  ['gradebook-simplified', '0018'],
+  ['gradebook-simplified', '0020', '0021'],
+  ['student-portal', '0026', '0044'],
+  ['gradebook-simplified', '0022', '0029'],
+  ['student-portal', '0045'],
+  ['gradebook-simplified', '0030', '0031'],
+  ['student-portal', '0046', '0048'],
+  ['gradebook-simplified', '0032', '0033'],
+  ['student-portal', '0049', '0052'],
+  ['attendance', '0001', '0036'],
+  ['student-photos', '0001', '0007'],
+  ['library', '0001', '9999'],
+  ['admin-preferences', '0001', '9999'],
+  ['gradebook-simplified', '0034', '0035'],
+  ['student-portal', '0053', '0056'],
+  ['attendance', '0037'],
+  ['student-photos', '0008'],
+  ['student-portal', '0057'],
+] as const;
+
+/** The numbered migrations of a folder, as `folder/file`. */
+export const migrationsOfV1 = (folder: string): string[] =>
+  readdirSync(`migrations/${folder}`)
+    .filter((name) => /^\d{4}_.+\.sql$/u.test(name))
+    .sort()
+    .map((name) => `${folder}/${name}`);
+/** Every migration file, in the order above. */
+export const schoolMigrationsV1 = (): string[] =>
+  ORDER.flatMap(([folder, first, last = first]) =>
+    migrationsOfV1(folder).filter((path) => {
+      const number = path.slice(folder.length + 1, folder.length + 5);
+      return number >= first && number <= last;
+    }),
+  );
+
+const read = (path: string) => readFileSync(`migrations/${path}`, 'utf8');
+/** Applies one migration, given as `folder/file`. */
+export const applyMigrationV1 = (database: DatabaseV1, path: string) =>
+  database.exec(tolerantRolesV1(read(path)));
+/** What the hosting creates before the first migration. */
+const ROLES = `CREATE ROLE gradebook_app LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE collector_runtime NOLOGIN;
+CREATE ROLE frequency_bridge_v2 NOLOGIN NOINHERIT;`;
+/** Roles are of the server, not of the database: on a PostgreSQL server the second one has them. */
+const tolerantRolesV1 = (sql: string) =>
+  sql.replace(
+    /^CREATE ROLE [^;]+;/gmu,
+    (statement) =>
+      `DO $role$ BEGIN ${statement} EXCEPTION WHEN duplicate_object THEN NULL; END $role$;`,
+  );
+
+/** The school's schema on an empty disposable database, as production has it: the whole, or as it
+ * was before the later migrations. */
+export async function installSchoolSchemaV1(
+  database: DatabaseV1,
+  migrations: readonly string[] = schoolMigrationsV1(),
+): Promise<void> {
+  await database.exec(tolerantRolesV1(ROLES));
+  for (const path of migrations) {
+    // Production turned the scoped publication on before dropping the projection it replaced.
+    if (path === 'student-portal/0019_remove_legacy_projection_v1.sql')
+      await database.exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
+    await applyMigrationV1(database, path);
+    if (path === 'gradebook-simplified/0001_current_schema.sql')
+      await database.exec(read('gradebook-simplified/application_role_grants.sql'));
+  }
+}
+
+let schema: Promise<Blob> | undefined;
+/** An empty school in memory. The first of a test file applies the migrations; the next copy it. */
+export async function schoolDatabaseV1(): Promise<PGlite> {
+  if (schema) return new PGlite({ loadDataDir: await schema });
+  const database = new PGlite();
+  await installSchoolSchemaV1(database);
+  schema = database.dumpDataDir('none') as Promise<Blob>;
+  await schema;
+  return database;
+}
+
+/** The database as one of the applications has it: every statement under the application's own role. */
+export function roleSqlV1(
+  database: PGlite,
+  role: 'student_portal_app' | 'gradebook_app',
+): StudentPortalPostgresSqlV1 {
+  const port = (tx: Transaction): Pick<StudentPortalPostgresSqlV1, 'unsafe'> => ({
+    unsafe: async <R extends Record<string, unknown>>(
+      query: string,
+      parameters: readonly unknown[] = [],
+    ) => {
+      const { rows, affectedRows } = await tx.query<R>(query, [...parameters]);
+      return Object.assign(rows, { count: affectedRows ?? rows.length });
+    },
+  });
+  const begin: StudentPortalPostgresSqlV1['begin'] = (operation) =>
+    database.transaction(async (tx) => {
+      await tx.exec(`SET LOCAL ROLE ${role}`);
+      return operation(port(tx));
+    });
+  return {
+    begin,
+    unsafe: (query, parameters) => begin(async (tx) => tx.unsafe(query, parameters)),
+  };
+}
+
+/** The Banco de Notas and the Conciliação, as the Centro opens them. */
+export const gradebookDatabaseV1 = (database: PGlite): GradebookPostgresDatabaseV1 =>
+  createGradebookPostgresDatabaseFromSqlV1({
+    ...roleSqlV1(database, 'gradebook_app'),
+    end: async () => undefined,
+  });
+
+const DAY = 86_400_000;
+/** The school's day, so many days from today. */
+export const schoolDayV1 = (days: number) =>
+  new Date(Date.now() - 3 * 3_600_000 + days * DAY).toISOString().slice(0, 10);
+
+/** What the Banco writes in a year, under the year's lock. */
+export const inYearSqlV1 = (year: number, statements: string) =>
+  `BEGIN; SELECT pg_advisory_xact_lock_shared(613,0); SELECT pg_advisory_xact_lock(613,${year});
+    ${statements} COMMIT;`;
+
+/** A school year with one class (id = year); `startsOn` completes the calendar. The first year is of
+ * before the Centro opened years by itself. */
+export async function seedYearV1(
+  database: PGlite,
+  year: number,
+  startsOn: string | null,
+): Promise<void> {
+  const { rows } = await database.query('SELECT 1 FROM gradebook.ano_letivo');
+  await database.exec(
+    inYearSqlV1(
+      year,
+      `${
+        rows.length === 0
+          ? `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (${year},60000,2);`
+          : `SELECT student_portal.open_school_year_v1(${year}::smallint);`
+      }
+      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+        VALUES (${year},${year},'6A','6º ANO A',6,'MATUTINO');
+      INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
+        VALUES (${year},'[]',1,gen_random_uuid(),${startsOn === null ? 'NULL' : `'${startsOn}'`})
+        ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;`,
+    ),
+  );
+}
+
+/**
+ * An invented student enrolled in each year (its class has the year as id; `situation` is the class
+ * roll's), with the Smecel registration that tells the year of birth. The student's id in a year is
+ * the year followed by the number.
+ */
+export async function seedStudentV1(
+  database: DatabaseV1,
+  number: number,
+  years: Readonly<Record<number, number | null>>,
+  birthYear: number | null = 2001,
+): Promise<string> {
+  const uid = `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+  const name = `ESTUDANTE INVENTADO ${number}`;
+  await database.exec(`INSERT INTO gradebook.student_identity(id) VALUES ('${uid}');`);
+  for (const [year, situation] of Object.entries(years)) {
+    const student = `${year}${String(number).padStart(4, '0')}`;
+    await database.exec(`SET session_replication_role=replica;
+      INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES (${student},${year},'${name}','${uid}');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao)
+        VALUES (${year},${year},${number},${student},${situation ?? 'NULL'});
+      SET session_replication_role=origin;`);
+  }
+  await registerStudentsV1(database, birthYear);
+  return uid;
+}
+
+/** The Smecel registration of every student of the Banco that has none; without `birthYear`, one that
+ * does not tell when the student was born. */
+export async function registerStudentsV1(
+  database: DatabaseV1,
+  birthYear: number | null = 2001,
+): Promise<void> {
+  const students = `FROM gradebook.aluno a WHERE NOT EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l
+    WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid)`;
+  await database.exec(`SET session_replication_role=replica;
+    INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year,generation,revision,name_source)
+      SELECT a.ano,gen_random_uuid(),1,'report' ${students} GROUP BY a.ano ON CONFLICT DO NOTHING;
+    INSERT INTO gradebook.student_source_record_v1(id,academic_year,current_observation_id,last_batch_id,review_required)
+      SELECT md5('r'||a.id)::uuid,a.ano,md5('o'||a.id)::uuid,gen_random_uuid(),false ${students};
+    ${
+      birthYear === null
+        ? ''
+        : `INSERT INTO gradebook.student_source_observation_v1(id,academic_year,source_id,version,batch_id,
+        report_class_id,name,name_key,birth_date,enrollment_hash,shift,shift_key,status,status_key)
+      SELECT md5('o'||a.id)::uuid,a.ano,md5('r'||a.id)::uuid,1,gen_random_uuid(),gen_random_uuid(),
+        a.nome,a.nome,'${birthYear}-05-10',md5(a.id::text)||md5(a.id::text),'MATUTINO','MATUTINO',
+        'MATRICULADO','MATRICULADO' ${students};
+    INSERT INTO gradebook.student_report_profile_v1(academic_year,student_uid,source_id,observation_id,version)
+      SELECT a.ano,a.student_uid,md5('r'||a.id)::uuid,md5('o'||a.id)::uuid,1 ${students};`
+    }
+    INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
+      SELECT a.ano,md5('r'||a.id)::uuid,a.student_uid,1,gen_random_uuid() ${students};
+    SET session_replication_role=origin;`);
+}
+
+/** One subject in the year's class, with everybody's total (in points) in the 1st trimester. */
+export async function seedMarksV1(database: DatabaseV1, year: number, points: number) {
+  await database.exec(`INSERT INTO gradebook.professor(id,ano,nome) VALUES (${year},${year},'DOCENTE INVENTADO');
+    INSERT INTO gradebook.disciplina(id,ano,nome) VALUES (${year},${year},'MATEMÁTICA');
+    INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id)
+      VALUES (${year},${year},${year},${year},${year});
+    INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo)
+      SELECT ${year}*100+t*10+s,${year},t,s,CASE WHEN t=3 THEN 9000 ELSE 6750 END
+      FROM generate_series(1,3) t,generate_series(1,2) s;
+    INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
+      SELECT ${year}*100+11,aluno_id,${points * 500} FROM gradebook.vinculo WHERE ano=${year};
+    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte)
+      SELECT ${year},aluno_id,${points * 1000} FROM gradebook.vinculo WHERE ano=${year};`);
+  await recordMarksV1(database, year);
+}
+
+/** The year's marks changed, recorded as the Banco does: the Portal prepares the new editions. */
+export const recordMarksV1 = (database: DatabaseV1, year: number) =>
+  database.exec(
+    inYearSqlV1(
+      year,
+      `SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),${year}::smallint,'marks',true,
+        ARRAY[]::integer[],statement_timestamp());`,
+    ),
+  );
+
+/** The Portal open in a year, with the 1st trimester shown once it is released. */
+export async function openPortalV1(database: DatabaseV1, year: number): Promise<void> {
+  const agenda = { enabled: false, schedule: [] };
+  const periods = {
+    ...Object.fromEntries(['T2', 'T3', 'REC1', 'REC2', 'REC3'].map((period) => [period, agenda])),
+    T1: { enabled: true, schedule: [] },
+  };
+  const values = {
+    accessEnabled: true,
+    accessSchedule: [],
+    showPartials: true,
+    autoUpdate: true,
+    showFinalResult: false,
+    showTermClosing: false,
+    termClosingConclusive: true,
+    showFrequency: true,
+    showSchedule: true,
+    showIncidents: true,
+    allowedPeriods: [],
+    risk: DEFAULT_RISK_V1,
+    calendar: {
+      timezone: SCHOOL_TIME_ZONE_V1,
+      enrollmentStartsAt: null,
+      yearStartsAt: null,
+      t1EndsAt: null,
+      t2StartsAt: null,
+      t2EndsAt: null,
+      t3StartsAt: null,
+      t3EndsAt: null,
+      recoveriesStartAt: null,
+      yearEndsAt: null,
+      finalDisclosureAt: null,
+      finalAgenda: agenda,
+      finalWithT3: false,
+      disclosure: { mode: 'agenda', periods },
+    },
+  };
+  const scope = JSON.stringify({ kind: 'school', academicYear: year });
+  await database.exec(`DELETE FROM student_portal.setting WHERE academic_year=${year};
+    INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,academic_year,value_json,source_scope_json,version)
+      SELECT 'school:${year}',key,'school',${year},value,'${scope}',1 FROM jsonb_each('${JSON.stringify(values)}');
+    UPDATE student_portal.publication_control_v2 SET enabled=true WHERE academic_year=${year};`);
+}

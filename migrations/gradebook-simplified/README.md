@@ -33,7 +33,7 @@ Para um ambiente PostgreSQL 17 **vazio e autorizado**, executar a baseline trans
 
 A baseline não cria extensões, contas Supabase, bindings Hyperdrive, secrets, políticas de backup nem snapshots institucionais ainda não contratados. As migrations antigas de streams/versions são memória e **não** devem ser reaplicadas sobre o modelo simplificado.
 
-As extensões `0003`–`0033` estão aplicadas em produção; a `0034`, da transição para 2027, ainda não.
+As extensões `0003`–`0033` estão aplicadas em produção; a `0034` e a `0035`, da transição para 2027, ainda não.
 O replay do Banco aplica sobre a baseline, em ordem, os arquivos de
 `GRADEBOOK_CURRENT_SCHEMA_PLAN_V1` e, depois do Portal, os que dependem dele, de
 `GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1` (as duas em
@@ -58,7 +58,7 @@ Para `0006`, a autorização explícita foi registrada depois do head verde da P
 
 Para `0007`, o replay descartável deve partir da baseline `0001`, ignorar `0002` já refletida nela e aplicar `0003`–`0007` em ordem. O postflight deve comprovar a coluna `rec_rr_mask`, as máscaras disjuntas, os estados históricos `0..3`, a ausência dos dois checks de ano removidos e nenhuma alteração nas contagens acadêmicas. A Relação materializa o ano; planilhas de notas não o criam.
 
-Para `0008`, o preflight confirmou o catálogo pós-`0007` e a existência exata das dez relações alvo. Aplicada em produção como `year_reset_acl_v1` (`20260912004843`), a migration ampliou somente a ACL de `gradebook_app` com `DELETE`; `PUBLIC`, `anon` e `authenticated` continuaram sem acesso. O postflight comprovou zero DML, contagens anuais idênticas e Advisor de segurança limpo. O smoke do deploy pode gerar prévia, mas não deve executar reset produtivo. Ver [`YEAR_RESET_SETTINGS.md`](../../docs/gradebook/YEAR_RESET_SETTINGS.md).
+Para `0008`, o preflight confirmou o catálogo pós-`0007` e a existência exata das dez relações alvo. Aplicada em produção como `year_reset_acl_v1` (`20260912004843`), a migration ampliou somente a ACL de `gradebook_app` com `DELETE`; `PUBLIC`, `anon` e `authenticated` continuaram sem acesso. O postflight comprovou zero DML, contagens anuais idênticas e Advisor de segurança limpo. O smoke do deploy pode gerar prévia, mas não deve executar reset produtivo. Ver [`SCHOOL_YEARS.md`](../../docs/gradebook/SCHOOL_YEARS.md).
 
 ## Recuperação comprovada e limites institucionais
 
@@ -131,3 +131,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0034 — Alunos pelo relatório do Smecel (22/12/2026)
 
 `0034_report_roster_v1.sql` (BN-DEC-131) deixa o relatório trazer quem ainda não está no ano. Em `gradebook.student_report_pending_row_v1`, `target_uid` passa a apontar para a pessoa (`student_identity`), não mais para o aluno do ano, que só a aplicação do relatório cria; e a linha de um aluno novo pode levar o perfil escolhido antes de a pessoa existir. Em `guard_student_uid_input_v1` (Portal `0018`), o runtime pode matricular de novo uma pessoa com o mesmo `student_uid` enquanto uma linha de um lote preparado daquele ano, ainda no prazo, aponta para ela; qualquer outra reutilização continua recusada. O runtime ganha `MAINTAIN` nas oito tabelas da lista de alunos, para atualizar as estatísticas (`ANALYZE`) ao aplicar um relatório. Não muda nenhuma linha, e o código publicado antes continua funcionando: **aplicar antes do deploy**. Fica no plano da conciliação, depois da `0033`. **Ainda não aplicada em produção** (os nomes das constraints trocadas foram conferidos lá em 22/12/2026).
+
+## 0035 — Aprovado no Conselho anterior (22/12/2026)
+
+`0035_previous_council_v1.sql` cria a view `gradebook.previous_council_v1` (`student_id`, `approved`), onde o Centro e a publicação do Portal leem a marca "aprovado no conselho anterior": a feita à mão em Cadastros (`aluno.conselho_anterior`) ou, de 2027 em diante e sem ela, o que o ano anterior diz da mesma pessoa (`student_uid`). Verdadeira: o Conselho aprovou, num ano que as notas decidiam. Falsa: estudou aqui e o Conselho não aprovou. Nula, para a escola marcar em Cadastros: não estudou aqui naquele ano; foi transferido; ou o Conselho aprovou e uma nota mudou depois do voto. A nota que chega depois vale mais que o voto (BN-DEC-100), e só o cálculo daquele ano diz se a decisão continua valendo; votar de novo naquele ano também resolve. **Limite:** só as notas do próprio aluno são olhadas. Uma regra daquele ano mudada depois do voto (mínimo, limite de disciplinas, regimento, conselho anterior) também pode desfazer a decisão e não deixa sinal: o aluno continua marcado até alguém corrigir. Nada é gravado, e o 2025 do banco, massa de testes, não influencia 2026. Lê `gradebook_app`. Não muda nenhuma linha, e o código publicado antes continua funcionando: **aplicar antes do deploy**, porque Desempenho, Conselho, Ficha, Cadastros e Conciliação passam a ler a view. Fica no plano da conciliação, depois da `0034`, porque depende do `student_uid` (Portal `0018`). **Ainda não aplicada em produção.**

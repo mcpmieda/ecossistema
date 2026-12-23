@@ -3,20 +3,17 @@
 -- - `starts_on` is the first school day of a complete calendar (200 school days), as confirmed by
 --   whoever saved it. Null while the calendar is a draft: a draft opens nothing.
 -- - `school_year_v1.started`: that day came (the school's day) and the year has classes.
--- 2026 keeps its first day, from the calendar already marked. No other data changes. Additive: the
--- code before it never reads either one. Depends on 0029 and 0053.
+-- 2026, the only calendar there is, keeps its first day marked, complete or not: its classes began. No
+-- other data changes. Additive: the code before it never reads either one. Depends on 0029 and 0053.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
 ALTER TABLE student_portal.school_calendar_v1 ADD COLUMN starts_on date;
-UPDATE student_portal.school_calendar_v1 calendar SET starts_on = marked.first_day
-FROM (
-  SELECT academic_year, min((day->>'date')::date) AS first_day
-  FROM student_portal.school_calendar_v1 CROSS JOIN LATERAL jsonb_array_elements(days_json) day
+UPDATE student_portal.school_calendar_v1 SET starts_on = (
+  SELECT min((day->>'date')::date) FROM jsonb_array_elements(days_json) day
   WHERE day->>'kind' IN ('letivo', 'sabado-letivo', 'evento-letivo')
-  GROUP BY academic_year HAVING count(*) = 200
-) marked WHERE marked.academic_year = calendar.academic_year;
+    AND extract(isodow FROM (day->>'date')::date) < 7);
 
 CREATE VIEW student_portal.school_year_v1 AS
 SELECT y.ano AS academic_year, c.starts_on,
