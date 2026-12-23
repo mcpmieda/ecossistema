@@ -3041,7 +3041,7 @@ gravar nada.
 `new-student`, o erro `status`, a situação `smecel-only` da pessoa, `counts.newStudents`, `smecelOnly` nas
 origens e os dados de comparação nos candidatos, estes só de 2027 em diante;
 `import-persistence-transport-v9`, `waitsFor` só nos anos com Relação. Migrations
-`gradebook-simplified/0034` e `student-portal/0053`, ainda não aplicadas.
+`gradebook-simplified/0034` e `student-portal/0053`, aplicadas em produção em 23/12/2026.
 
 ## BN-DEC-132 - Ano letivo criado em Configurações; o Portal por ano e a conta da pessoa
 
@@ -3101,8 +3101,9 @@ não responder, a tela diz quantos arquivos ficaram. Protocolo em [SCHOOL_YEARS.
 `operational-workspace-transport-v2` (`currentYear` e, em cada ano, `missing` no `bootstrap`); no Portal,
 `academicYear` de 2026 em diante em todos os escopos e comandos, `accounts-remove`, `removable-accounts`,
 `birth-year`, `years` e a espera em `/me`; `reconciliation-v1` sem `stage`, `credentialsReady`, `portal`,
-`accountId` e `accountClosed`. **Migrations**, ainda não aplicadas: `student-portal/0054` a `0056`,
-`attendance/0037` e `student-photos/0008` antes do deploy; `student-portal/0057` depois dele.
+`accountId` e `accountClosed`. **Migrations**: `student-portal/0054` a `0056`,
+`attendance/0037` e `student-photos/0008`, aplicadas em produção em 23/12/2026, antes do
+deploy; `student-portal/0057`, ainda não aplicada, só depois dele.
 
 ## BN-DEC-133 - Cadastros: número da chamada, lista para imprimir, Reorganizar chamada e Conselho anterior herdado
 
@@ -3152,7 +3153,7 @@ etapa dele.
 `registrations/registrations-v1` e ganha `reorganizable` nas turmas, `number` e `inherited` nos alunos, as
 operações `roll`, `reorganize-preview` e `reorganize` e o estado `conflict`; `save` responde com a marca
 como ela ficou. `registrations/previous-council-v1` fica só com a turma e o aluno com a marca. Migration
-`gradebook-simplified/0035`, ainda não aplicada: aplicar antes do deploy e antes da `student-portal/0055`.
+`gradebook-simplified/0035`, aplicada em produção em 23/12/2026, antes da `student-portal/0055`.
 
 ## BN-DEC-134 - Biblioteca contínua
 
