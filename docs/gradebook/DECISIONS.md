@@ -3218,4 +3218,4 @@ operações, `reading` na situação e o estado `year-closed` (409); `school-cal
 `frequencyReadingV1`; `reconciliation-v1`: a evidência perde `academicYear`, que passa a ser parâmetro;
 `core-v1` perde `attendanceReadV1`; no Portal, Horário e Ocorrências dizem o ano a quem o pede com
 `?year=`. **Migrations**: `attendance/0038`, aplicada em produção em 23/12/2026, antes do deploy;
-`attendance/0039`, ainda não aplicada, só depois dele.
+`attendance/0039`, no mesmo dia, depois dele.
