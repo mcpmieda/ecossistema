@@ -463,7 +463,7 @@ function unknownReasonV1(
 ): ReconciliationPendingReasonV1 | null {
   if (entry.sibling) return 'sibling_candidate';
   if (entry.candidates.size > 0) return 'identity_conflict';
-  // The same person the school kept out the year before: it says again whether they study here.
+  // The same person the last Relação left out: the school says whether they study here.
   if (!reportIsRoster || keptOut.some(({ current }) => resemblanceV1(entry.row, current).rule))
     return 'no_match';
   // Nobody here resembles it: a new student, unless another row partly agrees with it.
@@ -534,8 +534,8 @@ export function planStudentReconciliationV1(input: {
   readonly students: readonly ReconciliationStudentV1[] | null;
   /** In the order the reports last brought them. */
   readonly sources: readonly ReconciliationSourceV1[];
-  /** Who has no origin in this year yet, by the last year they had one, and who the school kept out
-   * the year before (`smecelOnly`): evidence, never an origin. */
+  /** Who has no origin in this year yet, by the last year they had one, and who the last Relação
+   * left "Somente no Smecel" (`smecelOnly`): evidence, never an origin. */
   readonly earlierSources: readonly ReconciliationSourceV1[];
   readonly rejectedPairs: readonly ReconciliationRejectedPairV1[];
 }): StudentReconciliationPlanV1 {

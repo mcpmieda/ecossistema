@@ -244,7 +244,7 @@ function sourcesOfV1(observations: readonly DbRowV1[]): ReconciliationSourceV1[]
   });
 }
 /** Who already studied here and has no report of the year yet, by the last year they had one; and
- * the registrations of the year before that the school kept out, with no student of ours. */
+ * the registrations the last Relação left "Somente no Smecel", with no student of ours. */
 async function earlierSourcesV1(tx: TxV1, year: number): Promise<ReconciliationSourceV1[]> {
   const people = await tx.query(
     `${OBSERVATIONS_SQL_V1} JOIN (SELECT student_uid,max(academic_year) AS academic_year FROM gradebook.student_source_link_v1
@@ -252,6 +252,8 @@ async function earlierSourcesV1(tx: TxV1, year: number): Promise<ReconciliationS
       WHERE o.id=r.current_observation_id AND l.academic_year<$1 ORDER BY o.source_id`,
     [year],
   );
+  // "Não estuda aqui" ends with its year: whoever is in the next report came back.
+  if (isReportYearV1(year - 1)) return sourcesOfV1(people);
   const keptOut = await tx.query(
     `${OBSERVATIONS_SQL_V1}
       WHERE o.id=r.current_observation_id AND o.academic_year=$1 AND r.smecel_only AND l.source_id IS NULL ORDER BY o.source_id`,

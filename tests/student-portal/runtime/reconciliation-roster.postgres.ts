@@ -94,9 +94,9 @@ const prepare = (rows: readonly ReportRowV1[], academicYear = YEAR, classLinks: 
   );
 const apply = (batch: PreparedV1, academicYear = YEAR) =>
   service.execute(applyRequestV1(batch, { academicYear }));
-async function report(rows: readonly ReportRowV1[]) {
-  const batch = preparedV1(await prepare(rows));
-  expect(await apply(batch)).toMatchObject({ state: 'committed' });
+async function report(rows: readonly ReportRowV1[], academicYear = YEAR) {
+  const batch = preparedV1(await prepare(rows, academicYear));
+  expect(await apply(batch, academicYear)).toMatchObject({ state: 'committed' });
   return batch.counts;
 }
 /** A decision about one student is prepared and then applied, as the screen does. */
@@ -106,13 +106,13 @@ async function decide(request: Record<string, unknown>) {
 }
 
 /** The class rolls of the year: class, number, name and situation. */
-const rolls = async () =>
+const rolls = async (year = YEAR) =>
   (
     await query(
       `SELECT t.codigo||' '||v.numero||' '||replace(a.nome,'SYNTHETIC ','')||COALESCE(' ('||v.situacao||COALESCE(' '||r.codigo,'')||')','') AS line
       FROM gradebook.vinculo v JOIN gradebook.turma t ON t.id=v.turma_id JOIN gradebook.aluno a ON a.id=v.aluno_id
       LEFT JOIN gradebook.turma r ON r.id=v.turma_relacionada_id WHERE v.ano=$1 ORDER BY t.codigo,v.numero`,
-      [YEAR],
+      [year],
     )
   ).map((item) => String(item.line));
 const uidOf = async (letter: string, year = YEAR) =>
@@ -833,5 +833,27 @@ describe('no banco', () => {
     );
     await school.portal.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1(100)');
     expect(await left()).toEqual([{ state: 'expired', rows: 0 }]);
+  });
+});
+
+describe('a lista do ano seguinte', () => {
+  const NEXT = 2028;
+
+  it('quem terminou o ano em "Não estuda aqui" e volta entra direto na turma', async () => {
+    // AJ is a student; T, who came in 2027 with the INEP of somebody else, was never linked to one.
+    await report([...everybody, row('T', '8A', { inep: person('C').inep })]);
+    const studentUid = await uidOf('AJ');
+    for (const sourceId of [(await linkedSourceOf('AJ')).id, await sourceOf('T')])
+      expect(await mutate({ operation: 'smecel-only', sourceId, smecelOnly: true })).toMatchObject({
+        state: 'committed',
+      });
+    await school.inYear(NEXT, `SELECT student_portal.open_school_year_v1(${NEXT}::smallint);`);
+    const list = [
+      row('J', '7A', { ...inClass('7A', NEXT), name: 'SYNTHETIC AJ' }),
+      row('T', '9A', inClass('9A', NEXT)),
+    ];
+    expect(await report(list, NEXT)).toMatchObject({ linked: 1, newStudents: 1, pending: 0 });
+    expect(await rolls(NEXT)).toEqual(['7A 1 AJ', '9A 1 T']);
+    expect(await uidOf('AJ', NEXT)).toEqual(studentUid);
   });
 });

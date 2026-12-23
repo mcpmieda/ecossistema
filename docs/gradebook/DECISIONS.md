@@ -3010,7 +3010,8 @@ precise clicar em nada para definir".
   a mesma Filiação 1; o mesmo nascimento e a mesma Filiação 1 (pode ser gêmeo). Ali a escola vincula ao
   aluno certo ou diz que é aluno novo.
 - **"Não estuda aqui"** tira da turma quem está no Smecel e não estuda na escola, em todas as matrículas
-  dele no ano, até ser desfeito. Quem já tem nota no ano não sai.
+  dele no ano, até ser desfeito. Quem já tem nota no ano não sai. A marca acaba com o ano: quem volta na
+  lista do ano seguinte entra direto na turma, porque "significa que eles voltaram" (23/12/2026).
 - **Chamada.** O número é do aluno e só da turma. A lista fica alfabética até o primeiro dia de aula do
   calendário do ADM ou a primeira nota lançada no ano; daí em diante só o botão "Reorganizar chamada"
   (BN-DEC-133) muda os números, quem chega vai para o fim, quem sai da escola conserva o seu e quem troca
@@ -3060,7 +3061,9 @@ decisões na PR #1779.
   primeiro volta o livro.
 - **O calendário manda.** Só vale completo, com os 200 dias letivos. O primeiro deles começa o ano: até
   lá, e sem calendário, o Centro e o Portal continuam no anterior. Mudar ou tirar o primeiro dia pede
-  confirmação; depois de começadas as aulas, o calendário não pode ficar sem ele.
+  confirmação; depois de começadas as aulas, o calendário não pode ficar sem ele. Marcar o calendário não
+  é só do administrador: vale para quem tem acesso ao Centro (23/12/2026), pela área Painel do Aluno, onde
+  ele fica.
 - **Um ano só no topo do Centro.** O seletor vale para o Banco, a Importação e o Painel do Aluno, avisa
   "Sem calendário" ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
   curso, o mais novo cujas aulas já começaram; quem cria um ano passa para ele.
@@ -3132,8 +3135,8 @@ em 2027, e a marca pode ser corrigida em Cadastros.
   outro lado; desmarcar a feita à mão devolve a herdada. "Marcar todos" grava só em quem ainda não lê
   aquela marca, e os outros continuam acompanhando o ano anterior. Nunca antes de 2027, porque o 2025 do
   banco é massa de testes.
-- **Somente no Smecel.** Quem ficou assim no ano anterior, sem aluno, e volta na lista nova espera na
-  conferência em vez de entrar sozinho como aluno novo.
+- **Somente no Smecel.** Quem 2026 deixou assim, sem aluno, e vem na lista de 2027 espera na conferência
+  em vez de entrar sozinho como aluno novo.
 
 **Substitui.** Na BN-DEC-070, de 2027 em diante: a marca do Conselho anterior deixa de depender só de
 alguém marcar em Cadastros.
