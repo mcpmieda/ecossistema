@@ -33,7 +33,7 @@ const INCIDENT = {
   description: 'Ocorrência inventada de 2026.',
   acknowledgedAt: null,
 };
-/** The page of a year: its class, a discipline of its own and the attendance only where it is read. */
+/** The page of a year: its class, a discipline of its own and the attendance only where the school shows it. */
 const pageOf = (year: number, years?: number[], fields: Partial<SelfResponseV1> = {}) =>
   selfResponseV1.parse({
     ...SYNTHETIC_SELF_V1,
@@ -93,15 +93,17 @@ function serverV1(years: number[], pages: Record<number, unknown> = {}) {
         schoolYear: null,
         comment: { kind: 'near-limit', tone: 'alert', text: `Muitas faltas em ${year}.` },
       }),
-    '/api/student/schedule': () =>
+    '/api/student/schedule': (academicYear) =>
       json({
         ...attendance,
+        academicYear,
         classes: [],
         now: new Date().toISOString(),
         daysOff: [],
         schoolYear: null,
       }),
-    '/api/student/incidents': () => json({ ...attendance, incidents: [INCIDENT] }),
+    '/api/student/incidents': (academicYear) =>
+      json({ ...attendance, academicYear, incidents: [INCIDENT] }),
     '/api/student/incidents/acknowledge': () =>
       json({ ...attendance, acknowledgedAt: '2026-10-29T12:40:00.000Z' }),
     '/api/student/photo': () => new Response(null, { status: 204 }),
@@ -225,15 +227,16 @@ afterEach(() => {
 });
 
 describe('the student with one school year', () => {
-  it('sees no choice of year, and nothing asks for one', async () => {
+  it('sees no choice of year, and each page asks for the one on screen', async () => {
     const server = serverV1([2026]);
     open(server);
     await screen.findByText('Turma de 2026');
-    await waitFor(() => expect(reads(server, '/api/student/incidents')).toHaveLength(1));
-    await waitFor(() => expect(reads(server, '/api/student/frequency')).toHaveLength(1));
-    expect(reads(server, '/api/student/schedule')).toHaveLength(1);
+    for (const page of ['frequency', 'schedule', 'incidents'])
+      await waitFor(() =>
+        expect(reads(server, `/api/student/${page}`)).toEqual([`/api/student/${page}?year=2026`]),
+      );
     expect(screen.queryByRole('tablist', { name: 'Ano letivo' })).toBeNull();
-    expect(server.calls.filter((call) => call.includes('year='))).toEqual([]);
+    expect(reads(server, '/api/student/me')).toEqual(['/api/student/me']);
   });
 });
 

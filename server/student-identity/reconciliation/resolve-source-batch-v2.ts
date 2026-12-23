@@ -9,9 +9,10 @@ import type {
 } from '../../../shared/student-identity/reconciliation-v1';
 import { boolV1, type TxV1 } from './storage-v1';
 
-/** Batched form of the central V1 evidence rules; never creates or decides identity. */
+/** Batched form of the central V1 evidence rules of a school year; never creates or decides identity. */
 export async function resolveReconciledSourcesV2(
   tx: TxV1,
+  academicYear: number,
   inputs: ReconciliationSourceEvidenceV1[],
 ): Promise<ReconciliationSourceResolutionV1[]> {
   if (inputs.length > 1024) throw new Error('reconciliation-source-batch-too-large');
@@ -19,8 +20,7 @@ export async function resolveReconciledSourcesV2(
   const normalized = inputs.flatMap((input, ordinal) => {
     const inep = normalizeInepV1(input.inep ?? null),
       birth = parseCivilDateV1(input.birthDate ?? null, false, '9999-12-31', false);
-    return input.academicYear === 2026 &&
-      input.name.trim() &&
+    return input.name.trim() &&
       input.classLabel.trim() &&
       input.sourceSnapshotRef.trim() &&
       input.sourceRecordRef.trim() &&
@@ -44,20 +44,20 @@ export async function resolveReconciledSourcesV2(
   const validOrdinals = new Set(normalized.map((input) => input.ordinal));
   const [scope] = await tx.query(
     'SELECT revision::text FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year=$1',
-    [2026],
+    [academicYear],
   );
   const decisionVersion = Number(scope?.revision ?? 0);
   const rows = await tx.query(
     `WITH wanted AS (
     SELECT * FROM jsonb_to_recordset($1::text::jsonb) AS w(ordinal integer,name_key text,class_key text,inep_key text,birth_date date,filiation1_key text))
     SELECT w.ordinal,o.id::text,o.source_id::text,l.student_uid::text,r.review_required AS source_review,l.review_required AS link_review,r.smecel_only
-    FROM wanted w JOIN gradebook.student_source_observation_v1 o ON o.academic_year=2026 AND o.name_key=w.name_key
+    FROM wanted w JOIN gradebook.student_source_observation_v1 o ON o.academic_year=$2 AND o.name_key=w.name_key
     JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id AND c.academic_year=o.academic_year AND c.class_key=w.class_key
     JOIN gradebook.student_source_record_v1 r ON r.id=o.source_id AND r.academic_year=o.academic_year
     LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=o.source_id AND l.academic_year=o.academic_year
     WHERE (w.inep_key IS NULL OR o.inep_key=w.inep_key) AND (w.birth_date IS NULL OR o.birth_date=w.birth_date)
       AND (w.filiation1_key IS NULL OR o.filiation1_key=w.filiation1_key) ORDER BY w.ordinal,o.id`,
-    [JSON.stringify(normalized)],
+    [JSON.stringify(normalized), academicYear],
   );
   const groups = new Map<number, Record<string, unknown>[]>();
   for (const row of rows) {

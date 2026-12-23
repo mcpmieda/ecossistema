@@ -54,16 +54,17 @@ const readSchema = z
   .strict();
 const HIDDEN = Symbol('schedule-hidden');
 export const jsonOf = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : raw);
-/** The weekly grid of the student's own class(es), for the Horário and the Frequência; null when the
- * session no longer reads it. */
+/** The weekly grid of the student's own class(es) of the year, for the Horário and the Frequência; null
+ * when the session no longer reads it. */
 export async function readPortalScheduleClassesV1(
   tx: StudentPortalPostgresQueryV1,
   accountId: string,
   sessionId: string,
+  academicYear: number,
 ) {
   const rows = await tx.unsafe(
-    'SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule',
-    [accountId, sessionId],
+    'SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid,$3::smallint) AS schedule',
+    [accountId, sessionId, academicYear],
   );
   const raw = rows[0]?.schedule;
   return raw === null || raw === undefined ? null : readSchema.parse(jsonOf(raw)).classes;
@@ -137,7 +138,13 @@ export async function servePortalScheduleV1(
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Horário: off for this student's level hides the grid entirely.
         if (!attendanceShownV1(context, 'showSchedule')) return HIDDEN;
-        const classes = await readPortalScheduleClassesV1(tx, context.account.id, session.id);
+        const { academicYear } = context.student;
+        const classes = await readPortalScheduleClassesV1(
+          tx,
+          context.account.id,
+          session.id,
+          academicYear,
+        );
         if (!classes) return null;
         // The database's clock (the lesson going on now and its countdown run on the server's time,
         // never on a phone with a wrong clock).
@@ -146,11 +153,11 @@ export async function servePortalScheduleV1(
           [session.expiresAt],
         );
         if (clock[0]?.active !== true) return null;
-        const { bells, daysOff, schoolYear } = await schoolBellsAndCalendarV1(
-          tx,
-          context.student.academicYear,
-        );
+        const { bells, daysOff, schoolYear } = await schoolBellsAndCalendarV1(tx, academicYear);
         return {
+          // Only who asked for a year by name is told it: a page still open with the bundle from before
+          // (strict answer) never asks for it.
+          ...(year === undefined ? {} : { academicYear }),
           // Each class with its shift's bells (the shift named in its label), or null. The reading's
           // moment as ISO: Postgres text ("2026-10-30 07:34:38.049-03") is not a format every
           // browser parses (Safari).

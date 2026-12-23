@@ -357,24 +357,24 @@ function DaySliderV3({
 
 export function SchedulePageV3({
   client,
-  askedYear,
+  academicYear,
   onLogin,
   onAuthenticationLost,
 }: Readonly<{
   client: StudentScheduleClientV1;
-  /** The school year on the page, when the server must be asked for it by name (askedYearV1). */
-  askedYear?: number;
+  /** The school year on the page (profile.link.academicYear). */
+  academicYear: number;
   onLogin?: () => void;
   onAuthenticationLost?: () => void;
 }>) {
   const read = useCallback(
     async (signal: AbortSignal) => {
-      const value = await client.read(signal, askedYear);
+      const value = await client.read(signal, academicYear);
       // "Agora" and its clock run on the database's time, never on a phone set wrong.
       syncPortalClockV1(value.now);
       return value;
     },
-    [client, askedYear],
+    [client, academicYear],
   );
   // Read with the sign-in and kept (read again only when opened after ten minutes).
   const active = usePortalPageActiveV3();

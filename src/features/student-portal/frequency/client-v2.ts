@@ -230,14 +230,9 @@ const wholeYear = z
   })
   .strict();
 
-/** The server's answer, of the school year it says (its own type still names only 2026). */
-export type StudentFrequencyYearV2 = Omit<FrequencyYearSummaryV2, 'academicYear'> & {
-  academicYear: number;
-};
 export type StudentFrequencyClientV2 = {
-  /** The whole school year so far in one answer (read with the sign-in): the one the server opens by
-   * itself, or `year`. */
-  readYear(signal: AbortSignal, year?: number): Promise<StudentFrequencyYearV2>;
+  /** The whole school year so far in one answer (read with the sign-in). */
+  readYear(signal: AbortSignal, year: number): Promise<FrequencyYearSummaryV2>;
 };
 export function createStudentFrequencyClientV2(
   fetcher: typeof fetch = (...args) => globalThis.fetch(...args),

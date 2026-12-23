@@ -6,14 +6,14 @@ A rota exige origem oficial, administrador, corpo de até 2 KiB e `no-store`. S�
 
 ## Criar
 
-- Só o ano seguinte ao mais novo, a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo dele: é nesse dia de semana que a frequência será lida pela última vez (leitura ainda a construir, com o Coletor de 2027). Sem o calendário completo do ano mais novo, não há data.
+- Só o ano seguinte ao mais novo, a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo dele: é nesse dia de semana que a frequência é lida pela agenda pela última vez (BN-DEC-135). Sem o calendário completo do ano mais novo, não há data.
 - A tela avisa quantos alunos do ano mais novo ainda esperam conferência na Conciliação, porque quem não está ligado a um cadastro do Smecel entra como novo no ano seguinte.
 - `student_portal.open_school_year_v1` faz tudo numa transação: as regras do Banco e o horário das aulas vêm do ano anterior; o Portal nasce aberto e sem mostrar nada (sem trimestre, resultado, Frequência, Horário nem Ocorrências); o calendário nasce vazio.
 - Ano nenhum nasce por outro caminho, a não ser o de 2026 para trás, que a própria Relação ainda abre.
 
 ## Começar
 
-O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133). A Biblioteca não olha o calendário (BN-DEC-134).
+O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133) e abre a leitura da frequência, do horário e das ocorrências (BN-DEC-135). A Biblioteca não olha o calendário (BN-DEC-134).
 
 ## Excluir
 

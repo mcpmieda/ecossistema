@@ -509,22 +509,24 @@ describe('Frequência page: reading', () => {
     await waitFor(() => expect(failing.readYear).toHaveBeenCalledTimes(2));
   });
 
-  it('never draws another school year on a page left open while that one began', async () => {
+  it('asks for its own school year by name and never draws another', async () => {
     const client = clientOf();
-    const nextYear = {
-      readYear: vi.fn(async (_signal: AbortSignal, year?: number) => ({
+    const readerOf = (academicYear: number) => ({
+      readYear: vi.fn(async (_signal: AbortSignal, _year: number) => ({
         ...(await client.readYear()),
-        academicYear: year ?? 2027,
+        academicYear,
       })),
-    };
-    const view = render(<FrequencyPageV3 academicYear={2026} client={nextYear} />);
+    });
+    const other = readerOf(2027);
+    const view = render(<FrequencyPageV3 academicYear={2026} client={other} />);
     expect(await screen.findByText(/Não foi possível carregar a frequência agora/u)).toBeTruthy();
     expect(document.querySelector('.pa3-calendar')).toBeNull();
     view.unmount();
-    // Asked for by name, it is the year of the page.
-    render(<FrequencyPageV3 academicYear={2026} askedYear={2026} client={nextYear} />);
+    const own = readerOf(2026);
+    render(<FrequencyPageV3 academicYear={2026} client={own} />);
     await ready();
-    expect(nextYear.readYear.mock.calls.map(([, year]) => year)).toEqual([undefined, 2026]);
+    for (const { readYear } of [other, own])
+      expect(readYear.mock.calls.map(([, year]) => year)).toEqual([2026]);
   });
 
   it('reads again in the background only when the page comes back after ten minutes', async () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { officialCalendar2026V1 } from '../../../shared/student-portal-contracts/school-calendar-2026-start-v1';
 import {
   calendarStartV1,
+  frequencyReadingV1,
   schoolCalendarDaysV1,
   schoolCalendarV1,
   schoolDaysOfV1,
@@ -84,6 +85,21 @@ describe('school calendar (owner decision 22/10/2026)', () => {
     expect(calendarStartV1(moved, first, first)).toBe('2026-02-20');
     expect(calendarStartV1(without(first), first, first)).toBeUndefined();
     expect(calendarStartV1([], first, '2026-05-01')).toBeUndefined();
+  });
+
+  it('says how the frequência of the year is read on a day', () => {
+    const lastLessonOn = (date: string) => [{ date, kind: 'letivo' as const }];
+    // The last lesson on a Friday: the agenda goes on until the Monday, the button from the Tuesday.
+    const friday = lastLessonOn('2027-12-17');
+    expect(
+      ['2027-12-17', '2027-12-18', '2027-12-20', '2027-12-21'].map((today) =>
+        frequencyReadingV1(true, friday, today),
+      ),
+    ).toEqual(['agenda', 'agenda', 'agenda', 'button']);
+    expect(frequencyReadingV1(true, lastLessonOn('2027-12-15'), '2027-12-16')).toBe('agenda');
+    expect(frequencyReadingV1(true, lastLessonOn('2027-12-15'), '2027-12-17')).toBe('button');
+    expect(frequencyReadingV1(false, friday, '2027-02-14')).toBe('closed');
+    expect(frequencyReadingV1(true, [], '2027-12-21')).toBe('agenda');
   });
 
   it('refuses a day outside its year or marked twice', () => {

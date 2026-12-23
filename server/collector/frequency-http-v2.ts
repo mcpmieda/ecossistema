@@ -43,9 +43,10 @@ const proofSchema = z
 const collectorRequestSchema = z
   .object({ proof: proofSchema, payload: frequencyRequestV2 })
   .strict();
-/** Expected while a reserve computer waits or the school is paused: not failures. */
+/** Expected while a reserve computer waits, the school is paused or the year is not read yet: not
+ * failures. */
 // 'payload-required' is the expected answer to an unchanged diary the server cannot confirm.
-const ROUTINE = new Set(['lease-busy', 'paused', 'payload-required']);
+const ROUTINE = new Set(['lease-busy', 'paused', 'year-closed', 'payload-required']);
 
 function failed(error: unknown): Response {
   if (error instanceof FrequencyErrorV2)

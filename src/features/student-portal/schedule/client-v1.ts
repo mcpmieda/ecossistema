@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
 import { yearQueryV1 } from '../shared/school-year-v1';
+import { portalYearV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { bellDayV1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
 import {
   schoolDaysOffV1,
@@ -24,6 +25,7 @@ const answer = z
   .object({
     contractVersion: z.literal(1),
     state: z.literal('ready'),
+    academicYear: portalYearV1,
     classes: z
       .array(
         z
@@ -51,10 +53,9 @@ const failure = z.looseObject({
   contractVersion: z.literal(1),
   state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable']),
 });
-type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state'>;
+type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state' | 'academicYear'>;
 export type StudentScheduleClientV1 = {
-  /** Of the school year the server opens by itself, or of `year`. */
-  read(signal: AbortSignal, year?: number): Promise<StudentScheduleV1>;
+  read(signal: AbortSignal, year: number): Promise<StudentScheduleV1>;
 };
 
 export function createStudentScheduleClientV1(
@@ -72,7 +73,8 @@ export function createStudentScheduleClientV1(
       const failed = failure.safeParse(body);
       if (failed.success) throw new FrequencyClientErrorV2(failed.data.state);
       const parsed = answer.safeParse(body);
-      if (!response.ok || !parsed.success) throw new FrequencyClientErrorV2('unavailable');
+      if (!response.ok || !parsed.success || parsed.data.academicYear !== year)
+        throw new FrequencyClientErrorV2('unavailable');
       const { classes, now, daysOff, schoolYear } = parsed.data;
       return { classes, now, daysOff, schoolYear };
     },

@@ -32,7 +32,7 @@ export type StudentYearV2 = {
     readonly absences: number | null;
   }[];
 };
-/** The first and last school day of each term of 2026, first to third; null where the Portal's
+/** The first and last school day of each term of the year, first to third; null where the Portal's
  * calendar has a date of it not marked. */
 export type TermRangesV2 = readonly ({ readonly from: string; readonly to: string } | null)[];
 /** Each term's start, the date it starts at when that one is not marked (the previous term's end,
@@ -47,11 +47,14 @@ const TERM_DATES_V2 = [
  * its day's first moment, an end the first moment of the day after its last day. Read in a
  * transaction of its own: the ADM's role reads that one row only after attendance 0036.
  */
-export async function readTermRangesV2(db: GradebookPostgresReadPortV1): Promise<TermRangesV2> {
+export async function readTermRangesV2(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+): Promise<TermRangesV2> {
   const rows = await db.query<Row>(
     `SELECT value_json FROM student_portal.setting
-     WHERE scope_kind='school' AND field_key='calendar' AND academic_year=2026`,
-    [],
+     WHERE scope_kind='school' AND field_key='calendar' AND academic_year=$1`,
+    [year],
   );
   // The database port gives a JSON column as text.
   const stored: unknown = rows[0]?.value_json;
@@ -107,11 +110,15 @@ const lessonsV2 = z
  * before its reading too (owner decision of 06/12/2026, BN-DEC-058): the Ficha does not follow the
  * grids the class had before. The Portal's rule (attendance 0020) is its own and stays.
  */
-async function readGridV2(db: GradebookPostgresReadPortV1, classId: number): Promise<GridV2> {
+async function readGridV2(
+  db: GradebookPostgresReadPortV1,
+  year: number,
+  classId: number,
+): Promise<GridV2> {
   const rows = await db.query<Row>(
     `SELECT lessons_json FROM attendance.schedule_version_v2
-     WHERE academic_year=2026 AND class_id=$1 ORDER BY observed_at DESC,received_at DESC LIMIT 1`,
-    [classId],
+     WHERE academic_year=$1 AND class_id=$2 ORDER BY observed_at DESC,received_at DESC LIMIT 1`,
+    [year, classId],
   );
   // The database port gives a JSON column as text. A grid that does not read as one names no
   // lesson; the rest of the attendance still goes out.
@@ -196,7 +203,8 @@ function subjectsOfV2(
   });
 }
 
-/** The students asked for, as a set the statements below read from their first parameter. */
+/** The students asked for, as a set the statements below read from their first parameter; the second is
+ * the school year. */
 const STUDENTS_V2 = '(SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))';
 const EVIDENCE_V2 =
   'gradebook.reconciliation_evidence_valid_v2(k.academic_year,k.student_uid,k.class_id,k.source_ids_json,k.observation_ids_json)';
@@ -223,8 +231,7 @@ const ORIGINS_V2 = `WITH r AS MATERIALIZED (
   JOIN attendance.batch_v2 b ON b.id=p.batch_id
   LEFT JOIN attendance.class_state_v2 cs ON cs.academic_year=b.academic_year AND cs.class_id=b.class_id
   LEFT JOIN attendance.conflict_v2 c ON c.occurrence_id=o.id AND c.state='open'
-  WHERE o.academic_year=2026 AND o.student_uid IN ${STUDENTS_V2}
-    AND o.date>=DATE '2026-01-01' AND o.date<DATE '2027-01-01'),
+  WHERE o.academic_year=$2 AND o.student_uid IN ${STUDENTS_V2}),
  k AS MATERIALIZED (SELECT DISTINCT academic_year,student_uid,class_id,source_ids_json,observation_ids_json FROM r),
  v AS MATERIALIZED (SELECT k.*,${EVIDENCE_V2} AS ok FROM k)
  SELECT r.owner::text AS owner,r.id::text AS occurrence_id,r.date::text AS date,r.slot,r.shift,r.mark,
@@ -240,8 +247,7 @@ const DAYS_V2 = `WITH latest AS MATERIALIZED (
     b.academic_year,s.student_uid,b.class_id,s.source_ids_json,s.observation_ids_json
   FROM attendance.coverage_v2 c JOIN attendance.batch_v2 b ON b.id=c.batch_id
   JOIN attendance.source_row_v2 s ON s.batch_id=c.batch_id AND s.record_key=c.record_key
-  WHERE b.academic_year=2026 AND s.student_uid IN ${STUDENTS_V2}
-    AND c.date>=DATE '2026-01-01' AND c.date<DATE '2027-01-01'
+  WHERE b.academic_year=$2 AND s.student_uid IN ${STUDENTS_V2}
   ORDER BY s.student_uid,b.class_id,c.record_key,c.date,b.received_at DESC,b.id DESC),
  k AS MATERIALIZED (SELECT DISTINCT academic_year,student_uid,class_id,source_ids_json,observation_ids_json FROM latest),
  v AS MATERIALIZED (SELECT k.*,${EVIDENCE_V2} AS ok FROM k)
@@ -252,10 +258,11 @@ const DAYS_V2 = `WITH latest AS MATERIALIZED (
  * The school year so far of several students, counted as the Portal counts each one's
  * (portalFrequencyYearV2, with the school's calendar and today never counting): what the Ficha
  * prints, with the absences of each subject of the class's timetable. A student with no lesson, or
- * with a month not known in full, has no entry. Only 2026.
+ * with a month not known in full, has no entry.
  */
 export async function readStudentYearsV2(
   db: GradebookPostgresReadPortV1,
+  year: number,
   classId: number,
   studentUids: readonly string[],
   terms: TermRangesV2 = [],
@@ -264,17 +271,18 @@ export async function readStudentYearsV2(
   if (!studentUids.length) return { schoolDays: null, years };
   const students = JSON.stringify(studentUids);
   const [origins, days, clock, calendar, grid] = [
-    await db.query<Row>(ORIGINS_V2, [students]),
-    await db.query<Row>(DAYS_V2, [students]),
+    await db.query<Row>(ORIGINS_V2, [students, year]),
+    await db.query<Row>(DAYS_V2, [students, year]),
     // The school's today, in the school's own zone, as the Portal's reader takes it.
     await db.query<Row>('SELECT (clock_timestamp() AT TIME ZONE $1)::date::text AS today', [
       SCHOOL_TIME_ZONE_V1,
     ]),
+    // A draft of the calendar (no first day in force) counts nothing.
     await db.query<Row>(
-      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
-      [],
+      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1 AND starts_on IS NOT NULL',
+      [year],
     ),
-    await readGridV2(db, classId),
+    await readGridV2(db, year, classId),
   ];
   // The school's calendar marked in the ADM: only its school days count, as in the Portal. The
   // database port gives a JSON column as text.
@@ -291,7 +299,7 @@ export async function readStudentYearsV2(
       today: String(clock[0]!.today),
       lastReadAt: null,
     };
-    const summary = portalFrequencyYearV2(read, schoolDays);
+    const summary = portalFrequencyYearV2(year, read, schoolDays);
     if (!summary.year) continue;
     const months: (number | null)[] = Array.from({ length: 12 }, () => null);
     for (const month of summary.months)

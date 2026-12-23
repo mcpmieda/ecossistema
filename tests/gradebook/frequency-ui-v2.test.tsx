@@ -17,6 +17,7 @@ function fixture(): FrequencyStatusV2 {
     state: 'ready',
     academicYear: 2026,
     serverTime: '2026-10-14T13:00:00Z',
+    reading: 'agenda',
     settings: {
       revision: 3,
       paused: false,
@@ -78,7 +79,7 @@ it('shows exact collection times, recheck and timezone without an agenda editor'
     status: vi.fn(async () => structuredClone(value)),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   const agenda = await screen.findByRole('region', { name: 'Agenda de coleta' });
   expect(within(agenda).getByText(/Tarefas > Editar agenda/)).toBeTruthy();
   expect(within(agenda).getByText('Fuso horário: America/Sao_Paulo')).toBeTruthy();
@@ -149,7 +150,7 @@ it.each([
     Object.assign(value.settings.schedule!.rules[3]!, structuredClone(afternoon));
     frequencyScheduleV2.parse(value.settings.schedule);
     const mutate = vi.fn(async () => {});
-    render(<FrequencyPanelV2 client={{ status: async () => value, mutate }} />);
+    render(<FrequencyPanelV2 year={2026} client={{ status: async () => value, mutate }} />);
     const agenda = await screen.findByRole('region', { name: 'Agenda de coleta' });
     const day = within(agenda).getByRole('button', { name: /Segunda-feira/ });
     expect(day.textContent).toContain(`${count} horário(s) ativo(s)`);
@@ -186,7 +187,12 @@ it.each([
     value.settings.schedule = schedule;
     value.settings.paused = true;
     value.devices[0]!.state = 'revoked';
-    render(<FrequencyPanelV2 client={{ status: async () => value, mutate: async () => {} }} />);
+    render(
+      <FrequencyPanelV2
+        year={2026}
+        client={{ status: async () => value, mutate: async () => {} }}
+      />,
+    );
     const agenda = await screen.findByRole('region', { name: 'Agenda de coleta' });
     expect(within(agenda).getByText(message)).toBeTruthy();
     expect(within(agenda).getByText(/Nenhum computador autorizado/)).toBeTruthy();
@@ -204,7 +210,9 @@ it('renders all seven days and all 48 distinct moments without truncating', asyn
   );
   for (const rule of value.settings.schedule!.rules)
     Object.assign(rule, { enabled: true, times: [...times].reverse() });
-  render(<FrequencyPanelV2 client={{ status: async () => value, mutate: async () => {} }} />);
+  render(
+    <FrequencyPanelV2 year={2026} client={{ status: async () => value, mutate: async () => {} }} />,
+  );
   const agenda = await screen.findByRole('region', { name: 'Agenda de coleta' });
   const user = userEvent.setup();
   for (const name of [
@@ -247,7 +255,7 @@ it('confirms the new revision and middle time only when a delayed refresh finish
       ),
     mutate: vi.fn(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   const agenda = await screen.findByRole('region', { name: 'Agenda de coleta' });
   const user = userEvent.setup();
   await user.click(within(agenda).getByRole('button', { name: /Segunda-feira/ }));
@@ -281,7 +289,7 @@ it('removes the agenda and its confirmation timestamp after a failed refresh and
       .mockResolvedValueOnce(next),
     mutate: vi.fn(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   await screen.findByRole('region', { name: 'Agenda de coleta' });
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Atualizar agenda' }));
@@ -304,7 +312,7 @@ it('re-reads the agenda after a settings CAS conflict and after returning to the
       throw new FrequencyClientErrorV2('revision-conflict');
     }),
   };
-  const view = render(<FrequencyPanelV2 client={client} />);
+  const view = render(<FrequencyPanelV2 year={2026} client={client} />);
   await screen.findByText(/Revisão 3/);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Pausar coleta escolar' }));
@@ -314,9 +322,9 @@ it('re-reads the agenda after a settings CAS conflict and after returning to the
     expectedRevision: 3,
   });
   value.settings.revision = 4;
-  view.rerender(<FrequencyPanelV2 client={client} active={false} />);
+  view.rerender(<FrequencyPanelV2 year={2026} client={client} active={false} />);
   expect(screen.queryByText(/Revisão/)).toBeNull();
-  view.rerender(<FrequencyPanelV2 client={client} active />);
+  view.rerender(<FrequencyPanelV2 year={2026} client={client} active />);
   await screen.findByText(/Revisão 4/);
   expect(client.mutate).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Salvar agenda' })).toBeNull();
@@ -330,7 +338,7 @@ it('pauses the school collection only after an explicit action', async () => {
       if (input.operation === 'set-paused') value.settings.paused = input.paused;
     }),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   const user = userEvent.setup();
   await screen.findByText('COMPUTADOR INVENTADO');
   expect(client.mutate).not.toHaveBeenCalled();
@@ -366,7 +374,7 @@ it.each([
       status: vi.fn(async () => structuredClone(value)),
       mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
     };
-    render(<FrequencyPanelV2 client={client} />);
+    render(<FrequencyPanelV2 year={2026} client={client} />);
     await screen.findByText('ALUNO INVENTADO');
     expect(screen.getByText(/Posição 2 · Matutino/)).toBeTruthy();
     const user = userEvent.setup();
@@ -393,7 +401,7 @@ it('requires device confirmation and an explicit conflict decision/reason', asyn
     status: vi.fn(async () => structuredClone(value)),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   const user = userEvent.setup();
   await screen.findByText('Líder');
   await user.click(screen.getByRole('button', { name: 'Revogar computador' }));
@@ -431,7 +439,7 @@ it.each(['not-authorized', 'unavailable', 'revision-conflict'])(
         throw new FrequencyClientErrorV2(state);
       }),
     };
-    render(<FrequencyPanelV2 client={client} />);
+    render(<FrequencyPanelV2 year={2026} client={client} />);
     await screen.findByText('ALUNO INVENTADO');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Pausar coleta escolar' }));
     await waitFor(() => expect(screen.queryByText('ALUNO INVENTADO')).toBeNull());
@@ -450,9 +458,9 @@ it('drops an aborted late completion when the frequency tab becomes inactive', a
     ),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
-  const view = render(<FrequencyPanelV2 client={client} />);
+  const view = render(<FrequencyPanelV2 year={2026} client={client} />);
   await waitFor(() => expect(client.status).toHaveBeenCalledOnce());
-  view.rerender(<FrequencyPanelV2 client={client} active={false} />);
+  view.rerender(<FrequencyPanelV2 year={2026} client={client} active={false} />);
   await act(async () => {
     finish(fixture());
   });
@@ -476,7 +484,9 @@ it('renders every operational device state without simulating a connected comput
     label: 'PC INVENTADO ' + index,
     state,
   }));
-  render(<FrequencyPanelV2 client={{ status: async () => value, mutate: async () => {} }} />);
+  render(
+    <FrequencyPanelV2 year={2026} client={{ status: async () => value, mutate: async () => {} }} />,
+  );
   const computers = await screen.findByRole('region', { name: 'Computadores autorizados' });
   for (const label of [
     'Coletando',
@@ -537,6 +547,7 @@ it('lists unrecognized Smecel students and the failure trail with the actions th
   const openReport = vi.fn();
   render(
     <FrequencyPanelV2
+      year={2026}
       client={{ status: async () => structuredClone(value), mutate: async () => {} }}
       onOpenReport={openReport}
     />,
@@ -573,7 +584,7 @@ it('with two computers the ADM picks the one that sends the frequency, and can u
     status: vi.fn(async () => structuredClone(value)),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   const user = userEvent.setup();
   await screen.findByText(/coleta o primeiro que pedir/);
   const other = screen.getByText('OUTRO COMPUTADOR').closest('[data-slot="card"]') as HTMLElement;
@@ -591,7 +602,7 @@ it('with two computers the ADM picks the one that sends the frequency, and can u
   value.settings.preferredDeviceId = otherId;
   value.settings.revision = 4;
   cleanup();
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   expect(await screen.findByText('Envia a frequência')).toBeTruthy();
   expect(screen.getByText(/OUTRO COMPUTADOR envia a frequência/)).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'Usar para enviar a frequência' })).toHaveLength(1);
@@ -613,7 +624,7 @@ it('with a single computer there is nothing to choose', async () => {
     status: vi.fn(async () => fixture()),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
-  render(<FrequencyPanelV2 client={client} />);
+  render(<FrequencyPanelV2 year={2026} client={client} />);
   await screen.findByText('Líder');
   expect(screen.queryByRole('button', { name: 'Usar para enviar a frequência' })).toBeNull();
 });

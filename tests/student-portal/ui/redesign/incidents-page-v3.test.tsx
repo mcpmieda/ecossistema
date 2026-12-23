@@ -60,7 +60,7 @@ const confirmFirstOpen = async () => {
 afterEach(cleanup);
 
 it('lists the records newest first, each with its kind, date, leave and whole description (no class)', async () => {
-  render(<IncidentsPageV3 client={clientOf([warning, seen, suspension])} />);
+  render(<IncidentsPageV3 academicYear={2026} client={clientOf([warning, seen, suspension])} />);
   await waitFor(() => expect(cards()).toHaveLength(3));
   expect(cards().map((card) => card.querySelector('.pa3-incident-date')?.textContent)).toEqual([
     '22/10/2026',
@@ -90,13 +90,13 @@ it('lists the records newest first, each with its kind, date, leave and whole de
 });
 
 it('says so when the year has no record', async () => {
-  render(<IncidentsPageV3 client={clientOf([])} />);
+  render(<IncidentsPageV3 academicYear={2026} client={clientOf([])} />);
   expect(await screen.findByText('Nenhuma ocorrência registrada neste ano.')).toBeTruthy();
 });
 
 it('asks before confirming, and a cancel keeps the record open', async () => {
   const client = clientOf([warning]);
-  render(<IncidentsPageV3 client={client} />);
+  render(<IncidentsPageV3 academicYear={2026} client={client} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Toque aqui para confirmar que leu' }));
   expect(screen.getByText(/não dá para desfazer/u)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
@@ -106,12 +106,12 @@ it('asks before confirming, and a cancel keeps the record open', async () => {
 
 it('turns a confirmed record into a check at once, for that version, without reading again', async () => {
   const client = clientOf([warning]);
-  render(<IncidentsPageV3 client={client} />);
+  render(<IncidentsPageV3 academicYear={2026} client={client} />);
   await confirmFirstOpen();
   expect(
     await screen.findByText(/Você confirmou a leitura em 29\/10\/2026, às 09:40/u),
   ).toBeTruthy();
-  expect(client.acknowledge).toHaveBeenCalledExactlyOnceWith(warning.id, undefined);
+  expect(client.acknowledge).toHaveBeenCalledExactlyOnceWith(warning.id, 2026);
   expect(client.read).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Toque aqui para confirmar que leu' })).toBeNull();
 });
@@ -119,6 +119,7 @@ it('turns a confirmed record into a check at once, for that version, without rea
 it('keeps the record open with a message when the confirmation fails', async () => {
   render(
     <IncidentsPageV3
+      academicYear={2026}
       client={clientOf([warning], async () => {
         throw new FrequencyClientErrorV2('unavailable');
       })}
@@ -139,7 +140,7 @@ it('reads again and warns when the school edited the record meanwhile', async ()
   const client = clientOf([warning], async () => {
     throw new FrequencyClientErrorV2('changed');
   });
-  render(<IncidentsPageV3 client={client} />);
+  render(<IncidentsPageV3 academicYear={2026} client={client} />);
   await waitFor(() => expect(cards()).toHaveLength(1));
   client.read.mockResolvedValueOnce({ incidents: [edited] });
   await confirmFirstOpen();
@@ -158,7 +159,7 @@ it('drops the warning once the list read again has nothing left to confirm (reco
   const client = clientOf([warning], async () => {
     throw new FrequencyClientErrorV2('changed');
   });
-  render(<IncidentsPageV3 client={client} />);
+  render(<IncidentsPageV3 academicYear={2026} client={client} />);
   await waitFor(() => expect(cards()).toHaveLength(1));
   client.read.mockResolvedValueOnce({ incidents: [] });
   await confirmFirstOpen();
@@ -171,6 +172,7 @@ it('hands an expired session to the portal', async () => {
   const lost = vi.fn();
   render(
     <IncidentsPageV3
+      academicYear={2026}
       client={clientOf([warning], async () => {
         throw new FrequencyClientErrorV2('unauthenticated');
       })}
@@ -186,7 +188,9 @@ it('shows on the menu item how many records are still open, and nothing once all
     <PortalPagesV3
       hero={null}
       grades={<p>Notas</p>}
-      incidents={<IncidentsPageV3 client={clientOf([warning, suspension, seen])} />}
+      incidents={
+        <IncidentsPageV3 academicYear={2026} client={clientOf([warning, suspension, seen])} />
+      }
     />,
   );
   const item = () => screen.getByRole('button', { name: /Ocorrências/u });

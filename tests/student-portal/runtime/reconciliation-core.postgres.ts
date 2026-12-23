@@ -17,8 +17,9 @@ import {
 
 const resolveOneSource = async (
   tx: Parameters<typeof resolveReconciledSourcesV2>[0],
-  evidence: Parameters<typeof resolveReconciledSourcesV2>[1][number],
-) => (await resolveReconciledSourcesV2(tx, [evidence]))[0]!;
+  evidence: Parameters<typeof resolveReconciledSourcesV2>[2][number],
+  year = 2026,
+) => (await resolveReconciledSourcesV2(tx, year, [evidence]))[0]!;
 
 let school: ReconciliationSchoolV1;
 let owner: ReconciliationSchoolV1['owner'];
@@ -522,7 +523,6 @@ it('separates at once also who has a Portal account, whose first access waits fo
 it('resolves historical source evidence only to one central UID and marks affected class links for explicit review', async () => {
   const db = school.database;
   const evidence = {
-    academicYear: 2026 as const,
     sourceSnapshotRef: 'synthetic-snapshot',
     sourceRecordRef: 'synthetic-record',
     name: 'SYNTHETIC PERSON ALPHA',

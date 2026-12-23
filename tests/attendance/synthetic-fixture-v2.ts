@@ -2,16 +2,18 @@ import { readFileSync } from 'node:fs';
 
 /** Empty disposable databases only. All people and devices below are synthetic. */
 export function frequencySyntheticSetupSqlV2(): string[] {
-  const validity = readFileSync('migrations/attendance/0002_runtime_bridges_v2.sql', 'utf8').match(
-    /CREATE FUNCTION gradebook\.reconciliation_evidence_valid_v2[\s\S]*?\$\$;/u,
+  const byYear = readFileSync('migrations/attendance/0038_attendance_by_year_v2.sql', 'utf8');
+  const anyYear = byYear.match(
+    /ALTER TABLE attendance\.school_state_v2 DROP CONSTRAINT[\s\S]*?;/u,
+  )?.[0];
+  if (!anyYear) throw new Error('frequency-year-check-missing');
+  const validity = byYear.match(
+    /CREATE OR REPLACE FUNCTION gradebook\.reconciliation_evidence_valid_v2[\s\S]*?\$\$;/u,
   )?.[0];
   if (!validity) throw new Error('frequency-central-validity-function-missing');
   // The Portal's reader as it is (its current body), behind stand-ins for the Portal's session and
   // roster: the synthetic "account" is the student's uid, every class the student appears in counts.
-  const portalReader = readFileSync(
-    'migrations/attendance/0033_portal_frequency_school_day_v2.sql',
-    'utf8',
-  ).match(
+  const portalReader = byYear.match(
     /CREATE OR REPLACE FUNCTION attendance\.read_portal_frequency_v4[\s\S]*? END \$\$;/u,
   )?.[0];
   if (!portalReader) throw new Error('frequency-portal-reader-missing');
@@ -25,7 +27,8 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    CREATE VIEW gradebook.previous_council_v1 WITH(security_invoker=true) AS SELECT id AS student_id,conselho_anterior AS approved FROM gradebook.aluno;
    CREATE SCHEMA student_portal;
    CREATE TABLE student_portal.frequency_test_coordination(year smallint PRIMARY KEY,counter bigint DEFAULT 0);
-   CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb);
+   CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb,starts_on date DEFAULT '2026-01-05');
+   CREATE TABLE student_portal.school_year_v1(academic_year smallint PRIMARY KEY,started boolean);
    CREATE FUNCTION student_portal.ensure_year_coordination_v1(smallint) RETURNS void LANGUAGE sql AS $$ INSERT INTO student_portal.frequency_test_coordination(year) VALUES($1) ON CONFLICT DO NOTHING $$;
    CREATE TABLE gradebook.student_reconciliation_scope_v1(academic_year smallint PRIMARY KEY,revision bigint);
    CREATE TABLE gradebook.student_report_class_v1(id uuid PRIMARY KEY,academic_year smallint,label text,class_key text,shift_key text,gradebook_class_id integer,review_required boolean DEFAULT false,version bigint DEFAULT 1);
@@ -41,6 +44,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA gradebook,student_portal,collector_auth TO gradebook_app;
    GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA student_portal,collector_auth TO gradebook_app;`,
     readFileSync('migrations/attendance/0001_frequency_v2.sql', 'utf8'),
+    anyYear,
     readFileSync('migrations/attendance/0005_operations_trail_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0006_receipt_retention_v2.sql', 'utf8'),
     readFileSync('migrations/attendance/0007_superseded_evidence_pruning_v2.sql', 'utf8'),
@@ -62,8 +66,8 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    REVOKE ALL ON FUNCTION attendance.record_reset_write_v2(smallint) FROM PUBLIC;
    GRANT EXECUTE ON FUNCTION attendance.record_reset_write_v2(smallint) TO gradebook_app;`,
     `CREATE FUNCTION attendance.portal_session_student_v1(uuid,uuid) RETURNS uuid LANGUAGE sql AS $$ SELECT $1 $$;
-   CREATE FUNCTION attendance.portal_current_rows_v1(uuid) RETURNS TABLE(academic_year smallint,class_id integer,record_key text) LANGUAGE sql AS $$
-   SELECT DISTINCT b.academic_year,b.class_id,s.record_key FROM attendance.source_row_v2 s JOIN attendance.batch_v2 b ON b.id=s.batch_id WHERE s.student_uid=$1 $$;
+   CREATE FUNCTION attendance.portal_current_rows_v1(uuid,smallint) RETURNS TABLE(academic_year smallint,class_id integer,record_key text) LANGUAGE sql AS $$
+   SELECT DISTINCT b.academic_year,b.class_id,s.record_key FROM attendance.source_row_v2 s JOIN attendance.batch_v2 b ON b.id=s.batch_id WHERE s.student_uid=$1 AND b.academic_year=$2 $$;
    ${portalReader}`,
   ];
 }
@@ -89,8 +93,9 @@ export const FREQUENCY_SYNTHETIC_SEED_SQL_V2 = `
 TRUNCATE attendance.school_state_v2,attendance.device_status_v2,attendance.class_state_v2,attendance.batch_v2,attendance.source_row_v2,attendance.coverage_v2,attendance.source_mark_v2,attendance.occurrence_v2,attendance.origin_v2,attendance.conflict_v2,attendance.correction_v2,attendance.receipt_v2,attendance.retired_request_v2,attendance.failure_v2,attendance.pruned_origin_v2,attendance.prune_run_v2,attendance.schedule_state_v2,attendance.schedule_version_v2,attendance.incident_ack_v2,attendance.incident_state_v2,attendance.incident_v2,attendance.incident_version_v2,attendance.student_report_state_v2,attendance.student_report_profile_v2;
 TRUNCATE gradebook.student_source_link_v1,gradebook.student_source_observation_v1,gradebook.student_source_record_v1,gradebook.student_report_class_v1,gradebook.student_reconciliation_scope_v1;
 DELETE FROM gradebook.vinculo;DELETE FROM gradebook.aluno;DELETE FROM gradebook.turma;DELETE FROM gradebook.ano_letivo;DELETE FROM gradebook.student_identity;
-TRUNCATE collector_auth.frequency_test_device,student_portal.frequency_test_coordination,student_portal.school_calendar_v1;
+TRUNCATE collector_auth.frequency_test_device,student_portal.frequency_test_coordination,student_portal.school_calendar_v1,student_portal.school_year_v1;
 INSERT INTO gradebook.ano_letivo VALUES(2026,60000,3);
+INSERT INTO student_portal.school_year_v1 VALUES(2026,true);
 INSERT INTO gradebook.student_identity VALUES('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
 INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES(1,2026,'ALUNA SINTETICA UM','10000000-0000-4000-8000-000000000001'),(2,2026,'ALUNO SINTETICO DOIS','10000000-0000-4000-8000-000000000002');
 INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(101,2026,'6A','TURMA SINTETICA A',6,'M'),(102,2026,'6B','TURMA SINTETICA B',6,'M');

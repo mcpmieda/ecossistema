@@ -29,12 +29,9 @@ import {
 import {
   frequencyCountV2,
   type FrequencySummaryV2,
+  type FrequencyYearSummaryV2,
 } from '../../../../shared/attendance-contracts/frequency-v2';
-import {
-  FrequencyClientErrorV2,
-  type StudentFrequencyClientV2,
-  type StudentFrequencyYearV2,
-} from '../frequency/client-v2';
+import { FrequencyClientErrorV2, type StudentFrequencyClientV2 } from '../frequency/client-v2';
 import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
@@ -114,7 +111,7 @@ const WEEKDAYS_LONG = [
  * calendar, February to December of the student's academic year (profile.link.academicYear).
  * After the last month the page stays on it instead of asking for a month the API would refuse.
  */
-function monthsOfYearV3(schoolYear: StudentFrequencyYearV2['schoolYear'], academicYear: number) {
+function monthsOfYearV3(schoolYear: FrequencyYearSummaryV2['schoolYear'], academicYear: number) {
   return schoolYear?.firstDay && schoolYear.lastDay
     ? { firstMonth: schoolYear.firstDay.slice(0, 7), lastMonth: schoolYear.lastDay.slice(0, 7) }
     : { firstMonth: `${academicYear}-02`, lastMonth: `${academicYear}-12` };
@@ -594,8 +591,6 @@ type FrequencyPageV3Props = {
   client: StudentFrequencyClientV2;
   /** The school year on the page (profile.link.academicYear). */
   academicYear: number;
-  /** The same, when the server must be asked for it by name (askedYearV1). */
-  askedYear?: number;
   /** "Entrar" after the session expired. */
   onLogin?: () => void;
   /** The session expired while reading (401): the app goes back to the sign-in. */
@@ -659,7 +654,6 @@ function FrequencyStatusV3({
 export function FrequencyPageV3({
   client,
   academicYear,
-  askedYear,
   onLogin,
   onAuthenticationLost,
 }: Readonly<FrequencyPageV3Props>) {
@@ -667,14 +661,14 @@ export function FrequencyPageV3({
   // nor wait): every month, the school's today, the year's counts.
   const read = useCallback(
     async (signal: AbortSignal) => {
-      const value = await client.readYear(signal, askedYear);
-      // A page left open while another school year began: never that year's days under this one.
+      const value = await client.readYear(signal, academicYear);
+      // Never another year's days under this one.
       if (value.academicYear !== academicYear) throw new FrequencyClientErrorV2('unavailable');
       // The countdown runs on the database's clock, never on a phone set to the wrong time.
       if (value.serverNow) syncPortalClockV1(value.serverNow);
       return value;
     },
-    [client, academicYear, askedYear],
+    [client, academicYear],
   );
   const load = useCachedReadV3(read, usePortalPageActiveV3(), onAuthenticationLost);
   // The menu's icon: red with an X while the page shows a red warning, green otherwise.
@@ -758,7 +752,7 @@ export function FrequencyPageV3({
 /** The sentence for the family: a warning in amber, a good news in green. */
 function FrequencyCommentV3({
   comment,
-}: Readonly<{ comment: NonNullable<StudentFrequencyYearV2['comment']> }>) {
+}: Readonly<{ comment: NonNullable<FrequencyYearSummaryV2['comment']> }>) {
   const Icon = comment.tone === 'alert' ? TriangleAlert : PartyPopper;
   return (
     <Alert
@@ -787,7 +781,7 @@ function SchoolYearCountdownV3({
   schoolYear,
   today,
 }: Readonly<{
-  schoolYear: NonNullable<StudentFrequencyYearV2['schoolYear']> | null;
+  schoolYear: NonNullable<FrequencyYearSummaryV2['schoolYear']> | null;
   today: string;
 }>) {
   if (!schoolYear?.firstDay || !schoolYear.lastDay) return null;
@@ -838,7 +832,7 @@ const emptyMonthV3 = (month: string): FrequencySummaryV2 => ({
   days: [],
 });
 /** A month of the year's answer, with the class's last reading. */
-const monthDataV3 = (year: StudentFrequencyYearV2, month: string): FrequencySummaryV2 => ({
+const monthDataV3 = (year: FrequencyYearSummaryV2, month: string): FrequencySummaryV2 => ({
   ...(year.months.find((item) => item.month === month) ?? emptyMonthV3(month)),
   lastReadAt: year.lastReadAt,
 });
@@ -1108,9 +1102,9 @@ function MonthPeekV3({
  */
 function lessonInfoV3(
   school: {
-    bells: Exclude<StudentFrequencyYearV2['bells'], undefined> | null;
+    bells: Exclude<FrequencyYearSummaryV2['bells'], undefined> | null;
     bellsValidFrom: string | null;
-    grid: Exclude<StudentFrequencyYearV2['grid'], undefined>;
+    grid: Exclude<FrequencyYearSummaryV2['grid'], undefined>;
   },
   date: string,
   shift: string,
@@ -1185,10 +1179,10 @@ function FrequencyMonthV3({
   /** The days without school the ADM calendar names, to say why. */
   daysOff?: readonly SchoolDayOffV1[];
   /** Each lesson's time by shift and weekday (ADM) and the week's subjects, for an absence. */
-  bells?: Exclude<StudentFrequencyYearV2['bells'], undefined>;
+  bells?: Exclude<FrequencyYearSummaryV2['bells'], undefined>;
   /** From when those times hold (the ADM's bells); null without bells. */
   bellsValidFrom?: string | null;
-  grid?: Exclude<StudentFrequencyYearV2['grid'], undefined>;
+  grid?: Exclude<FrequencyYearSummaryV2['grid'], undefined>;
 }>) {
   const offByDate = useMemo(() => new Map(daysOff.map((day) => [day.date, day])), [daysOff]);
   const lessonInfo = (date: string, shift: string, slot: number) =>

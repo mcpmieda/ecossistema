@@ -14,6 +14,7 @@ import {
   schoolDatabaseV1,
   schoolDayV1,
   schoolMigrationsV1,
+  seedAttendanceV1,
   seedMarksV1,
   seedStudentV1,
   seedYearV1,
@@ -294,6 +295,8 @@ describe('removing a school year', () => {
       INSERT INTO student_portal.seal_count_cache_v1(account_id,academic_year,fingerprint,seals,computed_at)
         SELECT id,2027,repeat('a',64),1,now() FROM student_portal.account;`);
     const versionBefore = await versionOf2026();
+    // What the Coletor read of who is in both years.
+    for (const year of [2026, 2027]) await seedAttendanceV1(pg, continues, year);
     // The removal tells it in the audit of 2026, and so to who is connected.
     const { 'student_portal.live_event_outbox_v1': _told, ...before2026 } = await rowsOfYear(2026);
     const seen = await preview(2027);
@@ -314,8 +317,11 @@ describe('removing a school year', () => {
       `write/${arrives}/synthetic/avatar.webp`,
       `write/${arrives}/synthetic/committed.webp`,
     ]);
-    // Only the mark that turns away a list prepared before the removal.
-    expect(await rowsOfYear(2027)).toEqual({ 'gradebook.student_reconciliation_scope_v1': 1 });
+    // Only the marks that turn away a list prepared and a reading sent before the removal.
+    expect(await rowsOfYear(2027)).toEqual({
+      'gradebook.student_reconciliation_scope_v1': 1,
+      'attendance.retired_request_v2': 1,
+    });
     expect(await rowsOfYear(2026)).toMatchObject(before2026);
     expect(Number(await versionOf2026())).toBeGreaterThan(Number(versionBefore));
     // Each account that went with it, as "Excluir contas" tells it.

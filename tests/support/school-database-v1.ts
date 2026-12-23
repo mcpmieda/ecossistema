@@ -41,6 +41,7 @@ const ORDER = [
   ['attendance', '0037'],
   ['student-photos', '0008'],
   ['student-portal', '0057'],
+  ['attendance', '0038', '0039'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */
@@ -223,6 +224,54 @@ export async function registerStudentsV1(
     }
     INSERT INTO gradebook.student_source_link_v1(academic_year,source_id,student_uid,version,decision_id)
       SELECT a.ano,md5('r'||a.id)::uuid,a.student_uid,1,gen_random_uuid() ${students};
+    SET session_replication_role=origin;`);
+}
+
+/**
+ * What the Coletor read of a student in a year (seedStudentV1): two lessons on March 2nd with an
+ * absence in the first, the class's timetable and an occurrence, each one telling its year. The
+ * reading is paused in it.
+ */
+export async function seedAttendanceV1(database: DatabaseV1, uid: string, year: number) {
+  const id = (digit: string) => `'${digit.repeat(8)}-0000-4000-8000-${year}${uid.slice(-8)}'::uuid`;
+  const [batch, mark, grid, incident, version] = ['b', 'a', 'd', 'c', 'e'].map(id);
+  const evidence = `(SELECT jsonb_build_array(o.source_id) FROM seen o),(SELECT jsonb_build_array(o.id) FROM seen o)`;
+  await database.exec(`SET session_replication_role=replica;
+    CREATE TEMP TABLE seen AS SELECT o.* FROM gradebook.student_source_observation_v1 o
+      JOIN gradebook.student_source_link_v1 l ON l.source_id=o.source_id
+      WHERE o.academic_year=${year} AND l.student_uid='${uid}';
+    INSERT INTO gradebook.student_report_class_v1(id,academic_year,label,class_key,shift,shift_key,stage_label,stage,gradebook_class_id)
+      SELECT report_class_id,${year},'6A','6A','MATUTINO','MATUTINO','6º ANO',6,${year} FROM seen;
+    INSERT INTO attendance.school_state_v2(academic_year,tenant_id,paused) VALUES (${year},gen_random_uuid(),true);
+    INSERT INTO attendance.receipt_v2(academic_year,generation,request_id,actor_id,payload_hash,result_json)
+      VALUES (${year},gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'synthetic','{}');
+    INSERT INTO attendance.batch_v2(id,academic_year,generation,class_id,source_class_id,source_class_label,shift,
+        source_version,content_hash,evidence_hash,observed_at,roster_complete,actor_id,device_id)
+      VALUES (${batch},${year},gen_random_uuid(),${year},'1','6A de ${year} - MATUTINO','MATUTINO','synthetic','synthetic','synthetic',
+        '${year}-03-02 12:00-03',true,gen_random_uuid(),gen_random_uuid());
+    INSERT INTO attendance.class_state_v2(academic_year,class_id,last_batch_id,last_observed_at,last_received_at)
+      VALUES (${year},${year},${batch},'${year}-03-02 12:00-03','${year}-03-02 12:00-03');
+    INSERT INTO attendance.source_row_v2(batch_id,record_key,original_name,original_class,resolution,student_uid,
+        decision_version,eligibility_json,source_ids_json,observation_ids_json)
+      SELECT ${batch},'r1','ESTUDANTE','6A','resolved','${uid}',1,'[]',${evidence};
+    INSERT INTO attendance.coverage_v2(batch_id,record_key,date,slots_json,complete)
+      VALUES (${batch},'r1','${year}-03-02','[1,2]',true);
+    INSERT INTO attendance.occurrence_v2(id,academic_year,student_uid,date,shift,slot,mark)
+      VALUES (${mark},${year},'${uid}','${year}-03-02','MATUTINO',1,'X');
+    INSERT INTO attendance.origin_v2(occurrence_id,batch_id,record_key,mark) VALUES (${mark},${batch},'r1','X');
+    INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,source_class_label,
+        content_hash,lessons_json,observed_at,actor_id,device_id)
+      VALUES (${grid},${year},${year},'sha256:'||repeat('a',64),'1','6A de ${year} - MATUTINO',repeat('a',43),
+        '[{"weekday":1,"slot":1,"subject":"MATEMATICA"}]','${year}-03-02 12:00-03',gen_random_uuid(),gen_random_uuid());
+    INSERT INTO attendance.schedule_state_v2 VALUES (${year},${year},${grid},'${year}-03-02 12:00-03','${year}-03-02 12:00-03');
+    INSERT INTO attendance.incident_version_v2(id,academic_year,incident_id,content_hash,kind,occurred_on,source_class_label,
+        description,observed_at,actor_id,device_id)
+      VALUES (${version},${year},${incident},repeat('a',43),'ADVERTÊNCIA','${year}-03-02','6A',
+        'Ocorrência inventada de ${year}.','${year}-03-02 12:00-03',gen_random_uuid(),gen_random_uuid());
+    INSERT INTO attendance.incident_v2(id,academic_year,source_incident_id,source_student_id,student_uid,class_id,
+        current_version_id,source_ids_json,observation_ids_json)
+      SELECT ${incident},${year},'1','1','${uid}',${year},${version},${evidence};
+    DROP TABLE seen;
     SET session_replication_role=origin;`);
 }
 

@@ -20,15 +20,10 @@ it('reads a school year from a private endpoint and rejects unknown payloads', a
       }),
   );
   const client = createStudentFrequencyClientV2(fetcher);
-  // The year the server opens by itself is asked for without naming it.
-  for (const year of [undefined, 2027])
-    await expect(client.readYear(new AbortController().signal, year)).rejects.toMatchObject({
-      state: 'unavailable',
-    });
-  expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
-    '/api/student/frequency',
-    '/api/student/frequency?year=2027',
-  ]);
+  await expect(client.readYear(new AbortController().signal, 2027)).rejects.toMatchObject({
+    state: 'unavailable',
+  });
+  expect(fetcher.mock.calls.map(([path]) => path)).toEqual(['/api/student/frequency?year=2027']);
   for (const [, init] of fetcher.mock.calls)
     expect(init).toMatchObject({
       cache: 'no-store',
@@ -57,7 +52,7 @@ it('reads any school year of the Portal, never with a month or a mark of another
     createStudentFrequencyClientV2(
       async () =>
         new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
-    ).readYear(new AbortController().signal);
+    ).readYear(new AbortController().signal, 2027);
   await expect(read(answer(2027, [month('2027-01'), month('2027-02')]))).resolves.toMatchObject({
     academicYear: 2027,
     months: [{ month: '2027-01' }, { month: '2027-02' }],
@@ -106,7 +101,7 @@ it('reads the year with or without the totals the page never shows, so the serve
       async () =>
         new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
     );
-    await expect(client.readYear(new AbortController().signal)).resolves.toMatchObject({
+    await expect(client.readYear(new AbortController().signal, 2026)).resolves.toMatchObject({
       months: [{ month: '2026-01', marks: [{ slot: 1, mark: 'X' }], conflicts: 0 }],
     });
   }

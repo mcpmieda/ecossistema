@@ -28,7 +28,7 @@ const pages = (client: unknown) => (
   <PortalPagesV3
     hero={<div />}
     grades={<div>notas</div>}
-    incidents={<IncidentsPageV3 client={client as never} />}
+    incidents={<IncidentsPageV3 academicYear={2026} client={client as never} />}
   />
 );
 
@@ -50,9 +50,9 @@ describe('an older phone, without AbortSignal.any', () => {
       );
       const signal = new AbortController().signal;
       await Promise.allSettled([
-        createStudentFrequencyClientV2(fetcher as never).readYear(signal),
-        createStudentScheduleClientV1(fetcher as never).read(signal),
-        createStudentIncidentsClientV1(fetcher as never).read(signal),
+        createStudentFrequencyClientV2(fetcher as never).readYear(signal, 2026),
+        createStudentScheduleClientV1(fetcher as never).read(signal, 2026),
+        createStudentIncidentsClientV1(fetcher as never).read(signal, 2026),
       ]);
       expect(fetcher).toHaveBeenCalledTimes(3);
     } finally {
@@ -80,7 +80,7 @@ describe('an absence under an open conflict', () => {
   it('leaves its day as an incomplete reading, never "nenhuma falta"', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-10-21T12:00:00-03:00'));
-    const year = portalFrequencyYearV2({
+    const year = portalFrequencyYearV2(2026, {
       today: '2026-10-21',
       lastReadAt: '2026-10-21T10:00:00Z',
       days: [
@@ -198,7 +198,7 @@ describe('"Vamos tentar de novo em instantes"', () => {
   it('leaves the error by itself when the server is back, even after many failed tries', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let down = true;
-    const year = portalFrequencyYearV2({
+    const year = portalFrequencyYearV2(2026, {
       today: '2026-10-21',
       lastReadAt: '2026-10-21T10:00:00Z',
       days: [
@@ -251,7 +251,7 @@ describe('"A escola alterou uma ocorrência"', () => {
         return { acknowledgedAt: '2026-10-29T12:40:00Z' };
       }),
     };
-    render(<IncidentsPageV3 client={client} />);
+    render(<IncidentsPageV3 academicYear={2026} client={client} />);
     const confirmOne = async () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Toque aqui para confirmar que leu' }),
