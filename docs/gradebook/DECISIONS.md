@@ -3103,7 +3103,7 @@ não responder, a tela diz quantos arquivos ficaram. Protocolo em [SCHOOL_YEARS.
 `birth-year`, `years` e a espera em `/me`; `reconciliation-v1` sem `stage`, `credentialsReady`, `portal`,
 `accountId` e `accountClosed`. **Migrations**: `student-portal/0054` a `0056`,
 `attendance/0037` e `student-photos/0008`, aplicadas em produção em 23/12/2026, antes do
-deploy; `student-portal/0057`, ainda não aplicada, só depois dele.
+deploy; `student-portal/0057`, no mesmo dia, depois dele.
 
 ## BN-DEC-133 - Cadastros: número da chamada, lista para imprimir, Reorganizar chamada e Conselho anterior herdado
 
