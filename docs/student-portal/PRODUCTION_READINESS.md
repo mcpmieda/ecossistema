@@ -1,16 +1,16 @@
 # Prontidão e limites de evidência
 
-## Encerramento operacional #760 — estado vigente
+## Encerramento operacional #760 — 14/09/2026
 
 Runtime: main `436e9db8aebd67ea8e9765676aca47d385cd3119`, PR #787, deploy oficial `34871838273` SUCCESS. A entrega passou por 2072 testes gerais, 3 skips históricos, 21 provas workerd e 87 composições PostgreSQL. CI geral e PostgreSQL passaram. Em produção, 20 recargas do ADM não reproduziram indisponibilidade nem retorno indevido ao login; `/healthz` respondeu 20/20 com HTTP 200, `state=ok` e `no-store`.
 
 O responsável executou o fluxo real de redefinição → QR → PIN → senha → entrada → saída → QR → senha → reentrada e confirmou o resultado. Depois encerrou o acesso do piloto e autorizou revogar as duas sessões residuais. A observação final sanitizada registrou população global desabilitada, zero acesso explicitamente habilitado, zero sessão válida e zero período publicado ou pendente. Três projeções materializadas históricas permanecem preservadas e inacessíveis com essas guardas fechadas.
 
-**G-B ACEITO COM LIMITAÇÕES; G-P APROVADO PARA RELEASE TÉCNICA FECHADA POR POLÍTICA.** Não existe autorização de abertura geral, população, publicação escolar ou distribuição de QR. Câmera física, impressão física, Narrador, matriz ampla de dispositivos e o ensaio adversarial produtivo específico do widget foram adiados sem PASS. Backup gerenciado/RPO/RTO continua explicitamente fora da garantia.
+**G-B ACEITO COM LIMITAÇÕES; G-P APROVADO PARA RELEASE TÉCNICA FECHADA POR POLÍTICA.** Naquela data não havia autorização de abertura geral, população, publicação escolar ou distribuição de QR. Câmera física, impressão física, Narrador, matriz ampla de dispositivos e o ensaio adversarial produtivo específico do widget foram adiados sem PASS. Backup gerenciado/RPO/RTO continua explicitamente fora da garantia.
 
-A abertura futura exige autorização institucional nominal, calendário e períodos definitivos, escopo mínimo de contas/turmas, distribuição privada e capacidade imediata de fechar acesso e revogar sessões. Alterações de capacidade Hyperdrive só ocorrem com nova evidência e autorização própria. Defeitos posteriores são tratados em issues novas, preservando esta baseline.
+O roteiro para abrir um ano letivo fica em [OPERATIONS_V1](OPERATIONS_V1.md). Alterações de capacidade Hyperdrive só ocorrem com nova evidência e autorização própria. Defeitos posteriores são tratados em issues novas, preservando esta baseline.
 
-As seções abaixo são checkpoints históricos e não substituem este estado vigente.
+As seções abaixo são checkpoints anteriores a este.
 
 ## Retomada de acessibilidade #758
 

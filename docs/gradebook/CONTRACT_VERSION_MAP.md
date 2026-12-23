@@ -2,7 +2,7 @@
 
 ## Conciliação — #1269 / #1276
 
-`shared/student-identity/reconciliation-v1.ts` é o contrato da conciliação, consumido por Relatório, Alunos e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; reset V1 ganha contagem `reconciliation`. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato e condição de retirada do legado](../student-identity/RECONCILIATION_V1.md).
+`shared/student-identity/reconciliation-v1.ts` é o contrato da conciliação, consumido por Relatório, Conciliação e o orquestrador central. Normalização V1 é compartilhada com Relação V9. O transporte V9 ganha somente `warnings` aditivo para grafia em movimentação segura; a prévia da exclusão de um ano (`settings/school-year-contract-v1.ts`, BN-DEC-132) conta também a conciliação. Os comandos antigos `birth-write`/`birth-batch`, a resposta `batch` e o campo `savedBirth` saíram do contrato ADM (auditoria 2026-11-25, ENX-115, D19): o parse os recusa como `invalid-request` antes da cota de escrita. [Contrato](../student-identity/RECONCILIATION_V1.md).
 
 Data da varredura: 20/09/2026. Baseline: `main@6800d18ee3c7fdd6042076d7e4dc51962ba45a5a` (já inclui #964/#965). Revisão de 30/11/2026 (auditoria, ENX-107): as linhas de arquivos que já não existem na árvore passaram a REMOVIDO; quando a data da retirada não está no histórico local, a linha registra só que o arquivo estava ausente em 30/11/2026.
 
@@ -33,7 +33,7 @@ Este documento classifica **vigência de código**, não idade de arquivo. O mai
 
 Retirada na auditoria 2026-11-25 (ENX-126, decisão D19 de 29/11/2026): a variante `manual-official-zero-marker` saiu de `GradebookImportResultCellObservationV4` (`import-persistence-transport-v9.ts`). O leitor nunca a produzia (0 é `manual-legacy-zero` e 0,1 é `manual-positive-number`) e o tipo não trafega no pacote V9; com ela saíram o ramo do construtor canônico e a entrada na regra 12 da Auditoria. O vocabulário histórico de `source-contract-v1.ts`, que também a listava, saiu na mesma auditoria com a classificação de células sem consumidor (seção 2).
 
-Marcador de espera pela Relação (auditoria 2026-11-25, MAN-049, 13/12/2026): a variante `blocked` da resposta de `import-persistence-transport-v9.ts` ganhou o campo opcional `waitsFor?: 'relation'`. O servidor o envia nas três recusas que a importação da Relação resolve (ano, turma ou aluno ausentes da Relação) e a tela de importação passa a decidir a fila "aguardando a Relação" por ele, não mais pela palavra no texto da recusa. Só acrescenta: toda resposta válida antes continua válida; o validador recusa o campo fora de `blocked` ou com outro valor. De 2027 em diante não há Relação para esperar (BN-DEC-131): as mesmas recusas citam a lista de alunos do Smecel, sem o campo.
+Marcador de espera pela Relação (auditoria 2026-11-25, MAN-049, 13/12/2026): a variante `blocked` da resposta de `import-persistence-transport-v9.ts` ganhou o campo opcional `waitsFor?: 'relation'`. O servidor o envia nas três recusas que a importação da Relação resolve (ano, turma ou aluno ausentes da Relação) e a tela de importação passa a decidir a fila "aguardando a Relação" por ele, não mais pela palavra no texto da recusa. Só acrescenta: toda resposta válida antes continua válida; o validador recusa o campo fora de `blocked` ou com outro valor. De 2027 em diante não há Relação para esperar (BN-DEC-131): as mesmas recusas vêm sem o campo, e a do ano ausente diz "Crie 2027 em Configurações.".
 
 ## 2. Source contracts
 
@@ -66,7 +66,7 @@ Até 16/11/2026 eram três camadas (V11 → V10 → V9), unidas sem mudança de 
 | Contrato | Estado | Consumidores |
 | --- | --- | --- |
 | `operational-workspace-transport-v1.ts` | REMOVIDO (ausente em 30/11/2026) | #1079: pedido V1 recebe HTTP 410 por `server/gradebook/http/retired-request-v1.ts`, sem o DTO |
-| `operational-workspace-transport-v2.ts` | **CURRENT** (`currentYear` no `bootstrap` desde a BN-DEC-131) | year context/provider, Centro BN V2, contas Portal admin e rota V2 |
+| `operational-workspace-transport-v2.ts` | **CURRENT** (`bootstrap` com `currentYear` e, em cada ano, `missing`, BN-DEC-132) | year context/provider, Centro BN V2, contas Portal admin e rota V2 |
 
 A #1079 autoriza explicitamente a retirada operacional V1 em todos os ambientes.
 

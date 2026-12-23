@@ -1,6 +1,6 @@
 # Identidade compartilhada do aluno — #1114
 
-A entrega candidata de conciliação anual, Relatório e aba Alunos (#1269/#1276) está em [RECONCILIATION_V1.md](RECONCILIATION_V1.md). É uma extensão na branch, sem aplicação produtiva das novas migrations ou alteração do UID homologado abaixo.
+A Conciliação dos alunos com o relatório do Smecel (#1269/#1276) está em [RECONCILIATION_V1.md](RECONCILIATION_V1.md).
 
 ## Estado de produção
 
@@ -18,9 +18,8 @@ ID da planilha nem uma autorização de acesso.
 
 `gradebook.aluno.id` continua sendo a chave numérica acadêmica. `account.id`
 continua sendo a chave da conta/credenciais. Elas não são renumeradas. Os dois
-registros passam a apontar para o mesmo `student_uid`. Para as contas já
-existentes, esse valor é exatamente o UUID da conta, sem alterar fotos ou links.
-Uma conta criada depois pode ter uma chave interna diferente: consumidores
+registros apontam para o mesmo `student_uid`. A conta nasce com o primeiro cartão
+e tem esse UUID como chave; uma conta mais antiga pode ter outra: consumidores
 transversais usam `studentUid`, nunca uma suposição de igualdade entre PKs.
 
 UUIDs já persistidos são aceitos em formato canônico hexadecimal 8-4-4-4-12,
@@ -35,52 +34,50 @@ até #1118; a capa pronta não é refeita.
 
 ## Persistência
 
-Migration: `migrations/student-portal/0018_shared_student_identity_v1.sql`.
+Migration: `migrations/student-portal/0018_shared_student_identity_v1.sql`; a conta única
+por pessoa é da `0055_portal_by_year_v1.sql`.
 
 - `gradebook.student_identity(id, created_at)` é o registro durável sem dados
   pessoais duplicados e sem dependência de um ano letivo.
 - `gradebook.aluno.student_uid` e `student_portal.account.student_uid` são
-  obrigatórios e referenciam a identidade. Pessoa/ano são únicos em cada módulo.
-- A FK composta da conta exige correspondência de aluno, ano **e** identidade.
-- A criação normal de aluno aloca sua identidade mesmo sem conta. A criação da
-  conta vinculada reutiliza a identidade acadêmica, sem depender da PK da conta.
-- Backfill utiliza somente a FK já existente, não nomes. Contas encerradas
-  conservam sua própria identidade, sem inferir correspondência pelo histórico.
-- Encerrar o vínculo conserva `student_uid`; a guarda atual de reset continua
-  válida. Excluir a linha anual não exclui o registro de identidade nem a conta.
-- Reutilizar um número acadêmico depois do reset gera uma identidade nova.
+  obrigatórios e referenciam a identidade. No Banco, a pessoa tem no máximo um
+  aluno por ano; no Portal, uma conta só, que segue com ela de um ano para o outro.
+- A criação normal de aluno aloca sua identidade mesmo sem conta. A conta, quando
+  nasce, usa essa mesma identidade.
+- O backfill da `0018` usou somente a FK já existente, não nomes.
+- Excluir um ano ou um aluno não exclui o registro de identidade. A conta só sai
+  junto quando a pessoa não está em nenhum outro ano.
+- Reutilizar um número acadêmico depois da exclusão gera uma identidade nova.
   Reimportar a mesma linha ainda existente conserva sua identidade.
 
 ### Reutilização de identidade não é aprovação de rematrícula
 
 Um papel normal de runtime **não pode fornecer um UUID existente para criar
-outra matrícula**, nem atribuí-lo a uma nova conta encerrada. A existência do
-UUID no registro, o conhecimento de seu valor ou um nome coincidente não são
-uma aprovação. A #1114 não ofereceu rematrícula; ela chegou com a BN-DEC-131, pela
-[Conciliação](RECONCILIATION_V1.md): o runtime só reutiliza o UUID de quem uma linha de
+outra matrícula**. A existência do UUID no registro, o conhecimento de seu valor
+ou um nome coincidente não são uma aprovação. A rematrícula é da
+[Conciliação](RECONCILIATION_V1.md) (BN-DEC-131): o runtime só reutiliza o UUID de quem uma linha de
 um relatório preparado daquele ano, ainda no prazo, aponta (gradebook-simplified `0034`).
 Fusão de pessoas continua sem existir.
 
-Dois guards `SECURITY INVOKER` verificam o `current_user` efetivo antes dos
-alocadores privilegiados. Eles aceitam replay da mesma referência existente,
-mas rejeitam reutilização fornecida pelo runtime para uma referência nova.
-A exceção é o **proprietário real da tabela**, para restaurar um snapshot
-previamente autorizado. Não se usa `session_user`, parâmetro do cliente ou flag
-de sessão para conceder essa exceção. Uma conexão proprietária usando
-`SET ROLE gradebook_app` continua sendo tratada como runtime.
+Em `gradebook.aluno`, um guard `SECURITY INVOKER` verifica o `current_user` efetivo
+antes do alocador privilegiado. Ele aceita replay da mesma referência existente,
+mas rejeita a reutilização fornecida pelo runtime para uma referência nova.
+Fora a rematrícula acima, a exceção é o **proprietário real da tabela**, para
+restaurar um snapshot previamente autorizado. Não se usa `session_user`, parâmetro
+do cliente ou flag de sessão para conceder essa exceção. Uma conexão proprietária
+usando `SET ROLE gradebook_app` continua sendo tratada como runtime.
 
-As triggers de entrada têm prefixo `_00_` para executar antes das alocadoras.
-As alocadoras `SECURITY DEFINER` são estritamente delimitadas, sem SQL dinâmico,
-com `search_path=pg_catalog` e objetos qualificados. As quatro funções são
+A trigger de entrada tem prefixo `_00_` para executar antes da alocadora.
+A alocadora `SECURITY DEFINER` é estritamente delimitada, sem SQL dinâmico,
+com `search_path=pg_catalog` e objetos qualificados. As duas funções são
 somente triggers, sem EXECUTE público/de runtime. Não há RPC de escrita de UID.
-Uma nova conta sem vínculo e sem UID recebe UUID novo: escolher sua PK não
-permite capturar uma pessoa já registrada. Contas existentes não são afetadas.
 
 O registro possui RLS. `gradebook_app` pode lê-lo, mas nenhum papel de runtime
 pode inserir, alterar, excluir ou truncar suas linhas diretamente.
 `student_portal_app` não recebe acesso ao schema acadêmico. Alterar
 `student_uid` de um registro existente é rejeitado, inclusive em correções de
-nome e tentativas de reassociação. Não reparar duplicatas trocando UUIDs.
+nome e tentativas de reassociação: no aluno, pela alocadora; na conta, por falta
+de privilégio (`0057`). Não reparar duplicatas trocando UUIDs.
 
 ## Leitura compartilhada
 
@@ -90,7 +87,8 @@ nome e tentativas de reassociação. Não reparar duplicatas trocando UUIDs.
   `PhotoCatalogRepositoryV1.resolve` (`server/student-photos/catalog-repository-v1.ts`).
 - Até 500 referências por chamada, um ano explícito, um SELECT parametrizado.
 - Origem Banco: `{source:'gradebook', academicYear, studentIds:[inteiros]}`.
-- Origem Portal: `{source:'portal', academicYear, accountIds:[UUIDs de conta]}`.
+- Origem Portal: `{source:'portal', academicYear, accountIds:[UUIDs de conta]}`;
+  antes do primeiro cartão, vale o UUID da pessoa.
 - Ambas devolvem o mesmo `studentUid`.
 - O chamador autoriza previamente operação, ano e cada aluno, usando seu papel,
   conexão e transação existentes. A resolução **não concede autorização**.
@@ -121,9 +119,9 @@ sobre a produção já migrada.
    falha por timeout em vez de esperar indefinidamente.
 4. Comparar os campos preexistentes de alunos/contas, versões, credenciais,
    sessões e referências de fotos. Confirmar zero vínculos divergentes.
-5. Executar `assertStudentIdentitySchemaV1`: catálogo exato da extensão,
-   identidade completa, RLS/ACL, funções e triggers habilitadas com modos de
-   execução corretos. Cada FK exigida precisa **existir**, estar validada e
+5. Executar `assertStudentIdentitySchemaV1` antes das migrations seguintes: ela confere o
+   catálogo exato da `0018`, identidade completa, RLS/ACL, funções e triggers habilitadas
+   com modos de execução corretos. Cada FK exigida precisa **existir**, estar validada e
    referenciar as colunas/tabelas e ações RESTRICT esperadas.
 
 Falha dentro da transação reverte o conjunto. Depois do commit, não apagar o
@@ -140,24 +138,17 @@ reconciliação das credenciais após restore permanecem.
 
 ## Testes e evidência
 
-Os testes de contrato exercitam limites, consulta única, origens, faltantes,
-erros e ambiguidades; `persisted-uuid-v1.test.ts` cobre UUIDs canônicos sem bits
-RFC e rejeita representações não canônicas no transporte.
+A suíte PGlite (`tests/student-identity/student-identity-v1.test.ts`) usa o schema
+inteiro da escola e o importador real: homônimos, replay, imutabilidade, um aluno por
+ano, exclusão, papéis restritos e aluno importado sem conta. Inserções com UID
+explícito feitas pelo proprietário nessa fixture representam a capacidade de
+restauração, não permissão de rematrícula do runtime.
 
-A suíte PGlite usa schema real, importador V11 e população Portal, backfill sem
-alterar credenciais/fotos sintéticas, homônimos, replay, imutabilidade e reset.
-Inserções com UID explícito feitas pelo proprietário nessa fixture representam
-a capacidade de restauração, não permissão de rematrícula do runtime.
-
-O arquivo nativo PostgreSQL cobre upgrade/restore com UUID não-RFC, driver real,
+O arquivo nativo PostgreSQL (`tests/student-portal/admin/student-identity-1114.postgres.ts`)
+cobre a `0018` como foi aplicada: upgrade/restore com UUID não-RFC, driver real,
 papéis restritos, rollback, tentativa de reutilização em outro ano, captura de
 identidade por conta encerrada/PK, FKs ausentes/não validadas/incorretas e modo de
 segurança do guard. Todas as massas são sintéticas em bancos descartáveis.
-
-Os estados YAML são lidos estruturalmente pelo carregador YAML da API pública
-do Prettier já instalado, sem parser artesanal ou dependência de produção nova.
-Há regressões para YAML inválido, bloco em nível errado e preservação do
-checkpoint histórico #668.
 
 A existência dos testes não significa que passaram: execução, SHAs, resultados
 e limitações ficam na issue/PR. Restore sintético não é backup gerenciado nem

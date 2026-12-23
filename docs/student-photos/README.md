@@ -6,4 +6,4 @@ O editor administrativo existente prepara principal 3×4 com fundo e avatar 1×1
 
 As 361 fotos previamente vinculadas ao SharePoint foram importadas em uma operação interna, com tamanho, formato, dimensões e SHA-256 verificados após o upload. Os originais e as referências antigas foram preservados. Nenhuma sincronização SharePoint faz parte do fluxo futuro. Novas fotos e edições usam o próprio painel.
 
-As migrations `0001`–`0004` são a base histórica já aplicada. A `0005_supabase_storage_v1.sql` prepara a mudança de persistência; a publicação depende também da configuração privada dos dois backends, dos gates oficiais e da verificação do uso real. O estado exato de implantação e validação deve ser registrado na #1119, sem confundir código pronto, publicação e aceite do responsável.
+As migrations e o estado de cada uma ficam em [migrations/student-photos](../../migrations/student-photos/README.md); a `0008`, com que a foto deixa de esperar o cartão (BN-DEC-132), entra antes do deploy. O estado exato de implantação e validação deve ser registrado na #1119, sem confundir código pronto, publicação e aceite do responsável.

@@ -9,12 +9,12 @@ aplicação em produção.
 
 ## Fonte e precedência
 
-A Relação continua sendo a única fonte: `INICIO!I7:I28`, na linha da turma abreviada
-em E e do nome completo em F. O importador V9 já persiste o valor em
-`gradebook.turma.turno`; não há novo cadastro de turnos nem mudança de importador.
+O turno vem da lista de alunos do ano: em 2026, da Relação (`INICIO!I7:I28`, na linha da
+turma abreviada em E e do nome completo em F); de 2027 em diante, do relatório do Smecel
+(BN-DEC-131). O valor fica em `gradebook.turma.turno`; não há cadastro de turnos.
 A view privada `student_portal.academic_class_v1` normaliza espaços externos e
 caixa para `MATUTINO`, `VESPERTINO` e `NOTURNO`. Valor desconhecido não cria turno.
-O catálogo administrativo inclui somente turnos com turmas no ano do Portal.
+O catálogo administrativo inclui somente turnos com turmas no ano escolhido no Centro.
 
 Para cada campo de política, a prioridade é **Aluno > Turno > Turma > Escola**.
 Uma regra própria do turno suspende a regra da turma no mesmo campo, sem apagá-la.
@@ -28,14 +28,14 @@ trimestre, forma conclusiva, risco e calendário. A barreira escolar de acesso,
 elegibilidade, bloqueio individual e demais guardas de segurança continuam sendo
 avaliadas pelo núcleo existente. Prioridade de configuração não remove guardas.
 
-Uma reimportação da Relação muda o turno aplicável sem copiar configurações para
-cada turma ou aluno. A regra acompanha o turno corrente, não um agrupamento salvo
-no navegador. Regras de turno sem turma não são oferecidas para nova configuração;
-a remoção de uma regra armazenada continua possível.
+Uma lista nova muda o turno aplicável sem copiar configurações para cada turma ou
+aluno. A regra é de um ano letivo e acompanha o turno corrente, não um agrupamento
+salvo no navegador. Regras de turno sem turma não são oferecidas para nova
+configuração; a remoção de uma regra armazenada continua possível.
 
 ## Contratos e consumidores
 
-`PolicyScopeV1` acrescenta `{ kind: 'shift', academicYear: 2026, shift }` aos
+`PolicyScopeV1` acrescenta `{ kind: 'shift', academicYear, shift }` aos
 escopos de configuração, origem e auditoria. `ScopeV1` permanece restrito a escola,
 turma e conta para operações de contas, sessões e publicação. A consulta V2
 `shifts-read`, no escopo escola, retorna turnos, turmas e campos próprios necessários

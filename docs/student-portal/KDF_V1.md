@@ -1,4 +1,4 @@
-# Derivação das credenciais do Portal — KDF V1
+# Derivação da senha do Portal — KDF V1
 
 `scrypt-hmac-sha256-v1`: N=32768, r=8, p=3, saída de 32 bytes; salt aleatório independente de 16 bytes e pepper versionado de 32 bytes aplicado como HMAC-SHA256 à saída do KDF, com separação de domínio. Guarda nativa `maxmem=64 MiB` (espaço principal de 32 MiB = 128 × N × r, mais o overhead da implementação). Parâmetros exatos são validados antes da execução: verificador desconhecido, rebaixado ou abusivo falha fechado. O buffer derivado é limpo depois do HMAC. Versão de pepper ou chave ausente falha fechada; versões antigas mantidas continuam verificando credenciais existentes.
 

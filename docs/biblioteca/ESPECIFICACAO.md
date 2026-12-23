@@ -19,8 +19,12 @@ O que não estiver aqui não será construído.
 ## 2. Pessoas
 
 - **Alunos:** vêm da **Relação do ano** (de 2027 em diante, do relatório de alunos do Smecel), com nome, turma e situação. A Biblioteca não cadastra alunos.
-  - A turma mostrada é sempre a que está na Relação.
-  - Cada aluno tem uma identificação que não muda de um ano para o outro, então o histórico acompanha o aluno.
+  - Cada aluno tem uma identificação que não muda de um ano para o outro, então os livros e o histórico acompanham o aluno.
+  - **A Biblioteca é contínua** (decisão do responsável de 22/12/2026): o livro fica com o aluno até voltar, e ela não olha o calendário. O ano dela é o mais novo que já tem turma, desde o dia em que a lista de alunos é aplicada.
+  - A turma mostrada é a mais nova do aluno. A de um ano anterior ao da Biblioteca vem com o ano: "6º ANO A de 2026".
+  - **Saiu da escola:** só quando a última matrícula do aluno é de desistente, transferido ou falecido.
+  - **Sem turma em 2027** (o ano da Biblioteca): quem não saiu e não tem turma nesse ano, como quem terminou o 9º ano, quem ainda não foi matriculado e quem a escola marcou como "Não estuda aqui".
+  - Quem saiu ou está sem turma ainda pode pegar livro: o sistema avisa, mas não impede.
 - **Professores:** vêm do grupo **PROFESSORES** do Microsoft 365.
   - Podem pegar **só livros literários**. Didático é só para aluno.
 - Ninguém mais pega livro.
@@ -124,7 +128,8 @@ O que não estiver aqui não será construído.
 - **Renovar:** o botão só grava o novo prazo.
 - **Devolver:**
   - você escaneia o livro, o sistema mostra quem o pegou, e você confirma;
-  - também dá para devolver vários livros da mesma pessoa de uma vez.
+  - também dá para devolver vários livros da mesma pessoa de uma vez;
+  - vale só para o empréstimo que está na tela: se, nesse meio-tempo, o livro foi para outra pessoa, o empréstimo dela continua.
 - **Livro que voltou pior:**
   - o sistema pede uma frase curta, e o registro cita quem pegou e o estado em que o livro voltou;
   - se o estado for RUIM, sugere tirar uma foto, sem obrigar.
@@ -149,7 +154,7 @@ O que não estiver aqui não será construído.
 - A entrega é **por turma**: os alunos aparecem na ordem da chamada, e você escaneia os livros de cada um.
   - Uma lista mostra o que já foi entregue e o que falta do kit.
   - Também dá para entregar a um aluno sozinho, a qualquer momento.
-  - A entrega usa as turmas do ano em curso, que começa no primeiro dia de aula do calendário. Então só funciona depois que os alunos daquele ano estiverem importados. O aluno novo do ano seguinte já é encontrado e pode pegar livro antes das aulas.
+  - A entrega usa as turmas do ano da Biblioteca. Elas aparecem assim que a lista de alunos é aplicada, mesmo em janeiro, antes das aulas, para separar os livros de cada turma.
 - **Livro que ainda está com outro aluno:** o sistema pergunta, com o nome do aluno anterior em destaque, se deve marcá-lo como devolvido e entregar ao novo.
 - **Avisos grandes e curtos**, que deixam continuar:
   - livro de outra série;
@@ -161,6 +166,10 @@ O que não estiver aqui não será construído.
 - Vale para o fim do ano, para transferência e para desistência, sem precisar informar o motivo.
 - O sistema guarda o dono anterior, com nome e turma.
 - **Devolução por turma no fim do ano:** você escolhe a turma, vê quem ainda tem livro e marca os devolvidos.
+  - Quando a lista do ano novo entra, as turmas do ano anterior continuam no fim da lista, com o ano no nome, enquanto um aluno delas ainda tiver didático da série da turma. A turma some da lista quando o último volta.
+  - Elas só servem para devolver: já abrem com os livros para marcar, e a entrega é pela turma do ano novo.
+  - Nelas aparecem só os didáticos daquela série. Os do ano novo ficam na turma nova, e também os de quem repete a série, enquanto o ciclo do livro não termina.
+  - Didático PERDIDO não segura a turma na lista: a pendência fica na ficha do aluno.
 - A **foto do estado** na devolução do fim do ano é opcional, só se o operador quiser.
 - **Didático perdido:** fica PERDIDO, com pendência na ficha do aluno, até "Encontrado / reposto" ou a exclusão.
 
@@ -190,7 +199,7 @@ O que não estiver aqui não será construído.
   - livros sem foto;
   - livros sem local;
   - exemplares sem etiqueta.
-- **Saíram da escola com livro:** uma seção própria com transferidos, desistentes, concluintes que não voltaram e professores que saíram do grupo PROFESSORES. Se o aluno voltar à escola, a pendência continua.
+- **Saíram ou estão sem turma, com livro:** uma seção própria com os alunos que saíram da escola, os que estão sem turma no ano da Biblioteca e os professores que saíram do grupo PROFESSORES. Cada linha diz qual é o caso. Se o aluno voltar à escola, a pendência continua.
 
 ### 9.2 Relatórios
 
@@ -199,7 +208,7 @@ Os relatórios são **compactos, em linhas**:
 - acervo por local e situação;
 - empréstimos ativos, atrasados e por período;
 - livros mais emprestados e leitores que mais leem;
-- didáticos por turma e por título, com entregues e pendentes;
+- didáticos por turma (as do ano da Biblioteca) e por título, com entregues e pendentes;
 - livros perdidos.
 
 A exportação é em **Excel e PDF**.
@@ -224,7 +233,7 @@ A exportação é em **Excel e PDF**.
 | Matérias, séries, kits e locais | Inventários feitos |
 | O dia em que a etiqueta do exemplar foi impressa | Quantas vezes a etiqueta foi reimpressa |
 | | Data em que o livro virou SUMIU ou PERDIDO |
-| | Turma copiada no empréstimo, porque a Relação já tem |
+| | Turma copiada no empréstimo, porque a lista de alunos já tem |
 | | Sinopse |
 | | Empréstimo excluído por erro |
 

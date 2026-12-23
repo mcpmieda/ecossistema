@@ -10,8 +10,8 @@ retencão ou consultas de estatísticas na aplicação.
 - No ADM, o botão "Visão do aluno (demo)" do Painel do Aluno e o link "Abrir
   demonstração" abrem esse mesmo endereço (decisão do responsável, 28/10/2026). A
   antiga demo interna do ADM (/portal-demo.html, só para administradores) foi removida.
-- A demo abre com Notas, Frequência e Horário (decisão do responsável, 28/10/2026);
-  o painel "Simular admin" desliga cada página.
+- A demo abre com Notas, Frequência e Horário (decisão do responsável, 28/10/2026) e com
+  Ocorrências; o painel "Simular admin" desliga cada página.
 
 ## Pacote e isolamento
 

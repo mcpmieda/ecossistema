@@ -9,46 +9,47 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
 ## Semântica vigente
 
 - contexto único e explícito por pedido: um ano letivo, de 2000 a 9999
-  (`academic-year-v2`), já materializado pela Relação;
+  (`academic-year-v2`), que já exista no Banco;
 - o que o Conselho registra, um registro por aluno em `conselho_decisao`: as
   decisões 1 (aprovado pelo Conselho), 2 (reprovado pelo Conselho) e 3 (reprovado
-  por falta), e o registro da recuperação em branco, 4 (não compareceu, N/C) e 5
-  (reprovado pelo regimento, R/R) (BN-DEC-052). O Conselho mostra a decisão em
-  vigor, a mesma que o cálculo do Desempenho honra: a decisão registrada antes de
-  uma nota mudar o caso do aluno deixa de contar, e as duas abas nunca divergem. A
-  exceção é o reprovado por falta (3), que vale até o Conselho mudá-lo e mantém o
-  aluno entre os que o Conselho delibera, quaisquer que sejam as notas (BN-DEC-108). O
-  contrato traz só o código; a tela escreve o rótulo;
+  por falta), e o registro da recuperação em branco, 4 (não compareceu, N/C)
+  (BN-DEC-052). O Conselho mostra a decisão em vigor, a mesma que o cálculo do
+  Desempenho honra: a decisão registrada antes de uma nota mudar o caso do aluno
+  deixa de contar, e as duas abas nunca divergem. A exceção é o reprovado por falta
+  (3), que vale até o Conselho mudá-lo e mantém o aluno entre os que o Conselho
+  delibera, quaisquer que sejam as notas (BN-DEC-108). O contrato traz só o código; a
+  tela escreve o rótulo;
 - os votos (BN-DEC-052): quantos votaram a favor e contra, em `conselho_votacao`;
   a maioria decide (1 ou 2) e o empate, ou nenhum voto, não decide;
-- desempate e eventual voto de minerva do diretor são resolvidos fora do sistema,
-  durante a reunião. Não há identidade, campo, ação ou histórico de desempate;
+- o desempate do diretor é da votação ao vivo
+  ([CONSELHO_AO_VIVO.md](CONSELHO_AO_VIVO.md)); aqui chega só a contagem final, sem
+  identidade, campo ou histórico de desempate;
 - só o estado atual é guardado (BN-DEC-049, #1558): a sessão e a decisão de cada
   aluno. Uma informação nova substitui a atual; não há linha do tempo, histórico
   nem fotografia de fechamento;
 - quem o Conselho delibera (`relationalCouncilVotableV3`): o aluno elegível pelo
   cálculo e o aluno com recuperação ainda não lançada (`recovery-pending`);
 - quem o Conselho só vê, "para conhecimento" (`relationalCouncilInformedV3`): o
-  aluno que a planilha já reprova por não comparecer à recuperação (N/C,
-  `failed-no-show`) ou pelo regimento (R/R, `failed-repeat`). Não é deliberado e
-  não entra nas contagens da turma;
-- a reunião de uma turma abre sem justificativa e, desde a BN-DEC-053
-  (04/12/2026), fecha e reabre a qualquer momento (`close`; `open` reabre). A
-  turma aberta aparece como concluída quando todos os alunos a deliberar têm
-  decisão: é um estado derivado, não gravado, e a decisão pode mudar a qualquer
-  momento com a reunião aberta;
+  aluno já reprovado por não comparecer à recuperação (N/C, `failed-no-show`),
+  pelo regimento (`failed-repeat`), acima do limite de disciplinas
+  (`above-limit`) ou com uma perdida depois do Conselho anterior
+  (`previous-council`). Não é deliberado e não entra nas contagens da turma;
+- a reunião de uma turma abre sem justificativa (`open`) e nenhum comando a fecha
+  (BN-DEC-066); a que ficou fechada antes disso reabre com o mesmo `open`. A decisão
+  pode mudar a qualquer momento com a reunião aberta;
 - antes de a reunião estar aberta, e enquanto está fechada, nada pode ser
   inserido, só visualizado: `vote` e `reason` respondem `invalid-request`;
 - a turma pode ser zerada a qualquer momento (`reset`, BN-DEC-061, com
   confirmação na tela): saem os votos, as decisões e os motivos de todos os
-  alunos da turma e a linha da reunião, e a turma volta a "Ainda não iniciada",
-  como se o Conselho nunca tivesse começado. O aluno que foi para outra turma
+  alunos da turma e a linha da reunião, e a turma volta a `not-opened`, como se o
+  Conselho nunca tivesse começado. O aluno que foi para outra turma
   ("Foi para") mantém o que o Conselho da turma nova registrou. Não há
   histórico nem desfazer;
 - a escola inteira pode ser zerada (`reset-school`, BN-DEC-105), com `{ year,
   confirmation: 'ZERAR ESCOLA' }`: numa transação só, saem os votos, as decisões,
   os motivos e as reuniões de todas as turmas do ano. A frase é conferida no
-  servidor. Outros anos e o `conselho_anterior` dos Cadastros não mudam. A
+  servidor. Outros anos e a marca feita à mão nos Cadastros não mudam; a que o
+  ano seguinte tira destas decisões, de 2027 em diante, muda com elas. A
   resposta traz só o ano; a tela relê as turmas;
 - turma sem ninguém a deliberar não tem reunião a abrir. A aba lista só as turmas
   que têm alguém para o Conselho, a deliberar ou para conhecimento;
@@ -59,7 +60,9 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
   (pelo Conselho ou por falta) e pendentes entre os alunos a deliberar, e os
   alunos para conhecimento; só fica sem ela a turma que não pôde ser lida;
 - aprovado no conselho anterior (BN-DEC-070/099/100): com a chave do ano ligada, o
-  aluno marcado nos Cadastros com uma disciplina perdida é REPROVADO APÓS
+  aluno marcado nos Cadastros, à mão ou, de 2027 em diante, pelo que o Conselho do
+  ano anterior decidiu (`gradebook.previous_council_v1`; se uma nota mudou depois
+  daquele voto, só à mão), com uma disciplina perdida é REPROVADO APÓS
   RECUPERAÇÃO, mesmo com outra recuperação em branco, e fica para conhecimento
   (`previous-council`). Sem nenhuma perdida e com recuperação em branco continua
   EM RECUPERAÇÃO e vai a voto como os demais (`recovery-pending`, com
@@ -70,53 +73,55 @@ o campo `authority` saiu do contrato em 23/11/2026, por não ter leitor.
 
 ## Sessão e concorrência
 
-Uma turma começa em `not-opened`. Os comandos de escrita são `open`, `vote` e
-`reason`. `open`, com `{ year, classId }`, não leva versão esperada, chave de
-idempotência nem justificativa, e o contrato estrito recusa esses campos. Ele insere a linha de
-`conselho_sessao` (estado 1) com `ON CONFLICT DO NOTHING`; abrir de
-novo responde a reunião já aberta, portanto o comando é idempotente e duas
-aberturas simultâneas terminam as duas em `ready`. A turma é lida antes de a
-linha ser inserida: turma inexistente ou ilegível não ganha sessão. Uma linha com estado 2,
-fechada pela versão anterior, é lida como aberta. `open` roda em transação
-`READ COMMITTED`, sob o bloqueio de escritor do reset do ano, que já põe as
-escritas do ano em fila (BN-DEC-089), esperando por ele até 15 s e com uma nova
-tentativa em SQLSTATE 40001; leituras usam `REPEATABLE READ, READ ONLY`.
+Uma turma começa em `not-opened`. Os comandos de escrita são `open`, `vote`,
+`reason`, `reset` e `reset-school`. `open`, com `{ year, classId }`, não leva
+versão esperada, chave de idempotência nem justificativa, e o contrato estrito
+recusa esses campos. Ele grava a linha de `conselho_sessao` com estado 1; abrir de
+novo não grava nada e responde a reunião já aberta, portanto o comando é
+idempotente e duas aberturas simultâneas terminam as duas em `ready`. A turma é
+lida antes de a linha ser gravada: turma inexistente ou ilegível não ganha sessão.
+Uma linha com estado 2, fechada pela versão anterior, é lida como `closed`, e
+`open` a passa para 1. Ele roda em transação `READ COMMITTED`, sob o bloqueio de
+quem escreve no ano, que já põe as escritas dele em fila (BN-DEC-089), esperando por
+ele até 15 s e com uma nova tentativa em SQLSTATE 40001; leituras usam
+`REPEATABLE READ, READ ONLY`.
 
-Abrir registra a escrita para o reset do ano sem mudança acadêmica: a versão de
-dados do Portal não muda e a rota não dispara mais o aviso pós-commit ao Portal.
-Não há fechamento nem reabertura. "Concluída" não é estado da sessão: a tela a
-deriva de `session.state: 'open'` com `summary.pending` igual a zero. Uma decisão
-nova substitui a anterior: não há histórico de sessão, decisão ou votação.
+Abrir invalida a prévia da exclusão do ano, sem mudança acadêmica: a versão de
+dados do Portal não muda e a rota não dispara o aviso pós-commit ao Portal. Uma
+decisão nova substitui a anterior: não há histórico de sessão, decisão ou votação.
 
-`vote` e `reason` (BN-DEC-052) rodam como `open`: `READ COMMITTED`, na fila do
-bloqueio de escritor do reset do ano, esperando até 15 s e com uma nova tentativa
-em 40001. Eles exigem a reunião aberta e conferem o pedido antes de gravar, lendo
-só as notas do aluno, com o mesmo cálculo da leitura da turma (BN-DEC-091); a
-resposta lê a turma. `vote` só vale para quem é
-deliberado; `absence` também; `no-show` e `repeat` só para o aluno com
-recuperação em branco ou para trocar o que o próprio Conselho marcou; `reason:
-null` limpa votos e decisão de qualquer aluno da pauta. Votos e motivo nunca
-coexistem: um apaga o outro. Toda escrita é registrada para o reset do ano e,
-quando o código em vigor do aluno muda, como mudança acadêmica dele, para o Portal
-o publicar de novo. Depois de `vote` ou `reason` gravados, a rota dispara o aviso
+`vote` e `reason` (BN-DEC-052) rodam como `open`: `READ COMMITTED`, na mesma fila
+de quem escreve no ano, esperando até 15 s e com uma nova tentativa em 40001. Eles
+exigem a reunião aberta e conferem o pedido antes de gravar, lendo só as notas do
+aluno, com o mesmo cálculo da leitura da turma (BN-DEC-091); a resposta lê a turma.
+`vote` só vale para quem é deliberado; `absence` também; `no-show`, só para o aluno
+com recuperação em branco ou já marcado assim; `reason: null` limpa votos e decisão
+de qualquer aluno da pauta. Votos e motivo nunca coexistem: um apaga o outro. Toda
+escrita invalida a prévia da exclusão do ano e, quando o código em vigor do aluno
+muda, conta como mudança acadêmica dele, para o Portal o publicar de novo. Depois de
+`vote`, `reason`, `reset` ou `reset-school` gravados, a rota dispara o aviso
 pós-commit, como as demais gravações acadêmicas; `open` não.
 
-Requests, todos estritos: `classes` com `{ year }`; `workspace` e `open` com
-`{ year, classId }`; `vote` com `{ year, classId, studentId, approve, reject }`
-(0 a 99 cada); `reason` com `{ year, classId, studentId, reason }` (`absence`,
-`no-show`, `repeat` ou `null`). Qualquer outro campo (`offset`, `limit`, `tally`,
-justificativa, versão, chave de idempotência) é `invalid-request`. O contrato
-segue `contractVersion: 3`.
+Requests, todos estritos: `classes` com `{ year }` e, opcionais, `whole` e
+`recorded`; `workspace`, `open` e `reset` com `{ year, classId }`; `reset-school`
+com `{ year, confirmation }`; `vote` com
+`{ year, classId, studentId, approve, reject }` (0 a 99 cada) e, no resultado da
+votação ao vivo, `live` com o código da sala; `reason` com
+`{ year, classId, studentId, reason }` (`absence`, `no-show` ou `null`). Qualquer
+outro campo (`offset`, `limit`, `tally`, justificativa, versão, chave de
+idempotência) é `invalid-request`. O contrato segue `contractVersion: 3`.
 
-Resposta de `classes`: `{ year, classes: [{ id, label, tally? }] }`, sem
-paginação. `tally` é `{ approved, rejected, pending, forInformation }`, tirado da
+Resposta de `classes`: `{ year, classes: [{ id, label, tally?, workspace?, recorded? }] }`,
+sem paginação. `tally` é `{ approved, rejected, pending, forInformation }`, tirado da
 própria leitura da turma (`rejected` soma os reprovados pelo Conselho e os por
-falta), e falta só na turma que não pôde ser lida. Um ano com mais turmas que o
-limite (100) responde `scope-too-large` inteiro; a lista nunca é cortada.
+falta), e falta só na turma que não pôde ser lida. `workspace` é a turma inteira,
+pedida com `whole`, enquanto cabe na resposta; `recorded`, também só quando pedido,
+diz se o Conselho gravou algo nela. Um ano com mais turmas que o limite (100)
+responde `scope-too-large` inteiro; a lista nunca é cortada.
 
-Resposta de `workspace`, `open`, `vote` e `reason`:
+Resposta de `workspace`, `open`, `reset`, `vote` e `reason`:
 `{ context: { year }, classGroup: { id, label, name }, session: { state }, summary, students }`,
-com `session.state` `not-opened | open` e
+com `session.state` `not-opened | open | closed` e
 `summary: { total, decided, pending, approved, rejected, absence, forInformation }`.
 `total` conta a turma inteira; `students` traz só quem está diante do Conselho
 (a deliberar ou para conhecimento), não a turma toda; `forInformation` conta os
@@ -124,13 +129,14 @@ alunos para conhecimento; os demais números contam só os alunos a deliberar. O
 contrato recusa a resposta cujo resumo não bate com a lista de alunos, ou que
 traga um aluno fora desses dois grupos.
 
-Aluno: `{ id, name, eligibility: { eligible, code, failedComponentCount }, decision: { code } | null, votes: { approve, reject } | null, components }`.
+Aluno: `{ id, name, eligibility: { eligible, code, failedComponentCount, regiment?, aboveLimit?, previousCouncil? }, decision: { code } | null, votes: { approve, reject } | null, components }`.
 `decision` é a decisão em vigor (1 a 3) de quem é deliberado, ou o registro do
-Conselho (4 ou 5) de quem está para conhecimento por causa dele; `votes`, os
+Conselho (4) de quem está para conhecimento por causa dele; `votes`, os
 votos gravados enquanto são eles o registro do aluno.
-`eligibility.code` é um de `eligible`, `recovery-pending`, `failed-no-show` e
-`failed-repeat`, os quatro casos que chegam ao Conselho; com R/R e N/C no mesmo
-aluno vale `failed-repeat`, a ordem do próprio cálculo. Componente:
+`eligibility.code` é um de `eligible`, `recovery-pending`, `failed-no-show`,
+`failed-repeat`, `above-limit` e `previous-council`, os seis casos que chegam ao
+Conselho; com o regimento e N/C no mesmo aluno vale `failed-repeat`, a ordem do
+próprio cálculo. Componente:
 `{ offerId, subject, terms[3], termRecoveries[3], annual, recovery, result }`:
 as notas de cada trimestre, a REC de cada trimestre, o total do ano antes da
 recuperação e o total depois dela. Nota: `{ valueMilli, state, level }`, com
@@ -138,10 +144,11 @@ recuperação e o total depois dela. Nota: `{ valueMilli, state, level }`, com
 em proporção ao máximo da própria nota), do mesmo cálculo do Desempenho. Limites:
 150 alunos e 40 ofertas por turma.
 
-Falhas: `invalid-request`, `not-authorized`, `not-found`, `unavailable` e
-`scope-too-large`. HTTP: 200, 400, 404, 422 (`scope-too-large`) e 503; a rota
-responde 401 ou 403, sem corpo, a quem não está autenticado ou autorizado, e o
-cliente lê isso como `not-authorized`. Não há mais 409.
+Falhas: `invalid-request`, `not-authorized`, `not-found`, `unavailable`,
+`scope-too-large` e `superseded` (resultado que a sala ao vivo já não tem, ou de
+aluno com motivo registrado; BN-DEC-118). HTTP: 200, 400, 404, 409 (`superseded`),
+422 (`scope-too-large`) e 503; a rota responde 401 ou 403, sem corpo, a quem não
+está autenticado ou autorizado, e o cliente lê isso como `not-authorized`.
 
 Saíram do contrato em 23/11/2026:
 
@@ -165,11 +172,11 @@ Saíram do contrato em 23/11/2026:
 
 ## Persistência mínima
 
-O serviço grava em `conselho_sessao` ao abrir a reunião (estado 1; a linha não é
-mais atualizada), em `conselho_votacao` os votos do aluno e em `conselho_decisao` a
-decisão ou o motivo; um registro novo substitui o anterior e limpar apaga as duas
-linhas do aluno. Depois da `0032` o Conselho tem três tabelas:
-`conselho_sessao`, `conselho_votacao` e `conselho_decisao`.
+O serviço grava em `conselho_sessao` ao abrir a reunião (estado 1), em
+`conselho_votacao` os votos do aluno e em `conselho_decisao` a decisão ou o motivo; um
+registro novo substitui o anterior e limpar apaga as duas linhas do aluno. Depois da
+`0032` o Conselho tem três tabelas: `conselho_sessao`, `conselho_votacao` e
+`conselho_decisao`.
 
 `migrations/gradebook-simplified/0003_council_session_v3.sql` acrescentou oito
 tabelas e quatro sequências ao schema relacional da época; a `0023` remove cinco
@@ -227,7 +234,7 @@ em banco descartável (04/12/2026): 20 tabelas, 129 colunas, 123 constraints, 42
 `conselho_votacao` (da `0003`), além de `conselho_decisao` e
 `conselho_anterior_historico` (baseline); a `0028` apaga `conselho_idempotencia`.
 
-Reset anual, exclusão de aluno, verificação PostgreSQL do CI e catálogo de
+Exclusão do ano e de aluno, verificação PostgreSQL do CI e catálogo de
 recuperação já seguem a nova lista de tabelas.
 
 Depois da `0031` e da `0032` (BN-DEC-070), medido em banco descartável
@@ -440,11 +447,12 @@ deploy, com a `0023`) apaga `conselho_idempotencia` e as colunas `versao` e
 
 ## Preview local
 
-Só o preview do admin usa: `build/adm-preview-gradebook-v1.ts` guarda o banco
-PGlite em disco, em `node_modules/.cache/adm-preview-gradebook` (pasta ignorada
-pelo git; mudar uma migration ou o seed recomeça dos dados inventados), e
-`src/adm-preview/main.tsx` lembra no navegador o ano letivo em uso. Em produção
-o ano continua só em memória.
+Só o preview do admin usa: `build/adm-preview-gradebook-v1.ts` atende o Banco, o
+Painel do Aluno, a Conciliação e a Biblioteca pelas rotas de verdade, sobre um
+PGlite com o schema inteiro da escola e dados inventados. O banco fica em disco,
+em `node_modules/.cache/adm-preview-gradebook` (pasta ignorada pelo git; mudar
+uma migration ou o seed recomeça dos dados inventados). O resto do Centro
+responde com o que `src/adm-preview/` inventa. Nada sai da máquina.
 
 ## Publicação
 
@@ -461,7 +469,7 @@ fora do caso), o registro do Conselho no cálculo e no Portal, contagens por
 turma, autorização e estados da interface, inclusive a votação na tela. Eles não
 substituem restauração institucional, ensaio de contenção PostgreSQL
 multi-sessão, aceite acadêmico #347 nem a validação visual única com o
-responsável. Boletins seguem a adaptação própria #654; Relatórios continuam pendentes na FINAL-1.
+responsável.
 
 ## Telas — 16/12/2026
 

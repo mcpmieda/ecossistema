@@ -2,13 +2,13 @@
 
 ## Rotina diária
 
-1. Entre em **Painel do Aluno → Visão geral**, use **Atualizar visão geral** e confirme **Operando normalmente**.
-2. Entre em **Configurações** e confirme **População ativa** e **0 perfis ainda não criados**.
-3. Observe se apareceram contas bloqueadas, vínculos não resolvidos ou trabalho pendente. Esses números podem existir legitimamente; investigue qualquer aumento inesperado.
-4. Entre em **Publicação** somente quando decidir divulgar um período. A publicação é manual; a atualização automática atua apenas nos períodos que já foram publicados.
-5. Em **Auditoria**, confira as operações administrativas recentes quando houver dúvida sobre bloqueio, QR, senha, nascimento, configuração ou publicação.
+1. Entre em **Painel do Aluno → Visão geral**, no ano em curso, e confirme **Operando normalmente**.
+2. Veja **Sem cartão**: são os alunos que ainda não têm conta.
+3. Observe se apareceram contas bloqueadas ou trabalho pendente. Esses números podem existir legitimamente; investigue qualquer aumento inesperado.
+4. Entre em **Políticas → Notas** somente quando decidir divulgar um período. A publicação é manual; a atualização automática atua apenas nos períodos que já foram publicados.
+5. Em **Auditoria**, confira as operações administrativas recentes quando houver dúvida sobre bloqueio, QR, senha, conta excluída, configuração ou publicação.
 
-Faça essa consulta também depois de importar a Relação, mover alunos de turma, alterar notas já publicadas ou executar ações em lote.
+Faça essa consulta também depois de aplicar a lista de alunos, mover alunos de turma, alterar notas já publicadas ou executar ações em lote.
 
 ## Quando algo falhar
 
@@ -46,14 +46,12 @@ Peça à IA primeiro um diagnóstico sem alteração de dados. Se houver correç
 ## Sinais que pedem intervenção
 
 - **Intervenção necessária** na saúde operacional;
-- perfis faltantes após uma nova Relação;
-- aumento de vínculos não resolvidos;
 - trabalho pendente além da janela esperada, sinalizado na saúde operacional;
 - erro repetido de login após uma segunda tentativa limpa;
 - período confirmado como publicado que não aparece para uma conta elegível;
-- conta de saída que ainda mantém sessão ou conteúdo visível.
+- aluno que saiu da escola e ainda entra ou vê conteúdo.
 
-Nesses casos, preserve o horário e a mensagem, evite repetir ações destrutivas e abra uma issue específica. O acesso geral pode ser desligado em **Configurações** enquanto o diagnóstico ocorre; isso não apaga contas, notas ou histórico.
+Nesses casos, preserve o horário e a mensagem, evite repetir ações destrutivas e abra uma issue específica. O acesso geral pode ser desligado em **Políticas → Acesso** enquanto o diagnóstico ocorre, ano por ano: cada aluno entra pelo acesso do ano que o Portal abre para ele. Isso não apaga contas, notas ou histórico.
 
 ## Sinais técnicos nos logs (#1207)
 
@@ -63,7 +61,7 @@ Os logs do Worker e do edge trazem eventos de formato fixo, sem nome, ID, URL, c
 | --- | --- | --- | --- |
 | `student-portal-operation-v1` | Worker | operação, resultado, tempo e contagens de SQL | latência e indisponibilidade por operação (`auth`, `self`, `live`, …) |
 | `student-portal-db-lifecycle-v1` | Worker | (até 14/11/2026) operação, `openRoleMs`, `applicationMs`, `attempts` | desde a issue #1426 (22c), esses três campos vêm na própria linha `student-portal-operation-v1`; o evento não é mais emitido e seu esquema saiu do código em 25/11/2026 (auditoria ENX-093) |
-| `student-portal-auth-result-v1` | Worker | etapa (`challenge`/`activate`/`login`), resultado terminal, `next` só em `required` | denominador das chamadas ao serviço de login: `issued`, `required`, `denied`, `blocked` (retorno `rate-limited`, incluindo burst e bloqueio temporário por tentativas; não distingue a causa), `access-closed`, `invalid-request`, `unavailable`. Não traz motivo |
+| `student-portal-auth-result-v1` | Worker | etapa (`challenge`/`activate`/`login`), resultado terminal, `next` só em `required` | denominador das chamadas ao serviço de login: `issued`, `required`, `denied`, `blocked` (retorno `rate-limited`, incluindo burst e bloqueio temporário por tentativas; não distingue a causa), `access-closed` (também o aluno que só tem matrícula num ano ainda sem calendário; na auditoria, `calendar-pending`), `invalid-request`, `unavailable`. Não traz motivo |
 | `student-portal-live-close-v1` | Durable Object do canal ao vivo | callback (`close`/`error`), classe do código, `readyState` | ciclo de fechamento dos canais. A classe descreve o código, não a causa: `no-status` é fechamento sem código (a rotação do navegador é uma origem possível, não comprovada); `abnormal` é fim anormal (não determina rede ou aba suspensa). É emitido antes de responder ao fechamento e não prova que o navegador recebeu a resposta |
 | `student-portal-edge-result-v1` | edge | família da rota, ramo tomado, status | atribui 403/404/503 do edge a uma família (`document`, `icon-probe`, `health`, `diagnostic`, `api`, `other`) e ao ramo (`origin-rejected`, `document-miss`, `route-miss`, `forwarded`, …); os arquivos de `/assets` vêm direto do Pages e não passam pelo edge (por isso `asset` e `asset-miss`, nunca emitidos em produção, saíram em 30/11/2026, auditoria ENX-242) |
 
