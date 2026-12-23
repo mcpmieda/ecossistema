@@ -171,7 +171,7 @@ export const lendInput = z
 export const returnInput = z
   .object({
     // A whole class at the end of the year: 40 students with a dozen books each.
-    copyIds: z.array(id).min(1).max(1000),
+    loanIds: z.array(id).min(1).max(1000),
     condition: condition.nullable().optional(),
     note: z.string().trim().max(300).optional(),
   })
@@ -293,7 +293,21 @@ export type CopyDetail = CopyRow & {
   /** The copy's state photos and the ones taken at its returns, newest first. */
   photos: { id: number; fromReturn: boolean; takenOn: string }[];
 };
-export type Reader = { person: PersonRef; name: string; group: string | null; left: boolean };
+export type Reader = {
+  person: PersonRef;
+  name: string;
+  /** A student's newest class, with its year when it is an earlier one: "6º ANO A de 2026". */
+  group: string | null;
+  /** The newest enrolment ended (desistente, transferido, falecido); a teacher out of the group. */
+  left: boolean;
+  /** The Biblioteca's year, for a student who did not leave and has no class in it. */
+  withoutClassIn: number | null;
+};
+/** What is said of a reader who is away from the classes; null of the others. */
+export function awayLabel(reader: Pick<Reader, 'left' | 'withoutClassIn'>): string | null {
+  if (reader.left) return 'saiu da escola';
+  return reader.withoutClassIn === null ? null : `sem turma em ${reader.withoutClassIn}`;
+}
 export type ReaderDetail = Reader & {
   /** A student's photo, by the row the Biblioteca has the student in (server/library/db.ts). */
   photo?: { year: number; studentId: number };
@@ -320,23 +334,22 @@ export type Overview = {
     /** Lines not shown (a line can stand for several copies of one book). */
     more: number;
   }[];
-  left: (Reader & { books: string[] })[];
+  /** Who left or has no class, with books. */
+  away: (Reader & { books: string[] })[];
 };
 export type Named = { id: number; name: string; code?: string; parentId?: number | null };
 export type ClassRow = { id: number; name: string; grade: number };
 export type ClassDetail = {
-  name: string;
   grade: number;
-  /** The Relação year: with studentId it finds the student's photo. */
+  /** The class's year: with studentId it finds the student's photo. */
   year: number;
+  /** A class of a year before the Biblioteca's: it only gives its books back. */
+  returnOnly: boolean;
   kit: { id: number; name: string; subject: string }[];
-  students: {
-    uid: string;
+  students: (Reader & {
     studentId: number;
     number: number;
-    name: string;
-    left: boolean;
-    books: { titleId: number; copyId: number; code: string; status: Status }[];
-  }[];
+    books: { titleId: number; loanId: number; code: string; status: Status }[];
+  })[];
 };
 export type ReportRow = Record<string, string | number | null>;

@@ -25,7 +25,7 @@ import {
 } from '../http/security';
 import * as catalog from './catalog';
 import * as circulation from './circulation';
-import { one, Refusal, STUDENTS, withDb, type Db } from './db';
+import { one, Refusal, withDb, type Db } from './db';
 import * as people from './people';
 import * as photos from './photos';
 import { overview, report } from './reports';
@@ -56,13 +56,13 @@ const listName = (context: Context) => {
   return name;
 };
 
-/** Who borrows: a student with a class or a member of the PROFESSORES group. */
+/** Who borrows: a student of any year, with a class or not, or a member of the PROFESSORES group. */
 async function borrower(context: Context, ref: z.output<typeof person>) {
   if (ref.type === 'student') {
-    // A lasting identity alone is not enough: the student must have a class.
+    // A lasting identity alone is not enough: some year must have the student.
     const known = await one(
       context.db,
-      `WITH ${STUDENTS} SELECT 1 FROM students WHERE uid = $1::uuid`,
+      'SELECT 1 FROM gradebook.aluno WHERE student_uid = $1::uuid LIMIT 1',
       [ref.id],
     );
     if (!known) throw new Refusal(404, 'Aluno não encontrado.');

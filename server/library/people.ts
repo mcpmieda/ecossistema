@@ -10,8 +10,19 @@ import type {
 } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
 import { graphGroupsPortV1 } from '../platform/groups/groups-graph-v1';
-import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
-import { fold, foldText, one, Refusal, rows, STUDENTS, text, type Db, type Row } from './db';
+import {
+  CLASS_NAME,
+  fold,
+  foldText,
+  one,
+  Refusal,
+  rows,
+  STUDENTS,
+  text,
+  YEAR,
+  type Db,
+  type Row,
+} from './db';
 
 export type Teacher = { id: string; name: string };
 
@@ -35,11 +46,23 @@ export async function teachers(env: RuntimeEnv): Promise<Teacher[] | null> {
   }
 }
 
-const student = (row: Row): Reader => ({
+const READER_COLUMNS =
+  's.uid::text AS uid, s.name, s.class_name, s.left_school::int AS left_school, s.without_class_in';
+/** A student, from the columns above of `students s`. */
+export const student = (row: Row): Reader => ({
   person: { type: 'student', id: text(row.uid) },
   name: text(row.name),
-  group: text(row.class_name),
+  group: (row.class_name as string | null) ?? null,
   left: row.left_school === 1,
+  withoutClassIn: row.without_class_in === null ? null : Number(row.without_class_in),
+});
+/** A teacher; `left`: out of the PROFESSORES group. */
+export const teacher = ({ id, name }: Teacher, left: boolean): Reader => ({
+  person: { type: 'teacher', id },
+  name,
+  group: 'PROFESSOR',
+  left,
+  withoutClassIn: null,
 });
 
 export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Promise<Reader[]> {
@@ -48,8 +71,9 @@ export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Prom
   const [found, staff] = await Promise.all([
     rows(
       db,
-      `WITH ${STUDENTS} SELECT uid::text AS uid, name, class_name, left_school::int AS left_school
-       FROM students WHERE ${fold('name')} LIKE $1 ORDER BY left_school, name LIMIT 20`,
+      // Who has a class this year comes first: the list is cut.
+      `WITH ${STUDENTS} SELECT ${READER_COLUMNS} FROM students s WHERE ${fold('s.name')} LIKE $1
+       ORDER BY s.left_school, s.without_class_in IS NOT NULL, s.name LIMIT 20`,
       [`%${text}%`],
     ),
     teachers(env),
@@ -57,14 +81,9 @@ export async function searchPeople(db: Db, env: RuntimeEnv, query: string): Prom
   return [
     ...found.map(student),
     ...(staff ?? [])
-      .filter((teacher) => foldText(teacher.name).includes(text))
+      .filter((member) => foldText(member.name).includes(text))
       .slice(0, 10)
-      .map((teacher) => ({
-        person: { type: 'teacher' as const, id: teacher.id },
-        name: teacher.name,
-        group: 'PROFESSOR',
-        left: false,
-      })),
+      .map((member) => teacher(member, false)),
   ];
 }
 
@@ -96,8 +115,8 @@ export async function readerDetail(
   if (person.type === 'student') {
     const row = await one(
       db,
-      `WITH ${STUDENTS} SELECT uid::text AS uid, name, class_name, left_school::int AS left_school,
-         aluno_id, year FROM students WHERE uid = $1::uuid`,
+      `WITH ${STUDENTS} SELECT ${READER_COLUMNS}, s.aluno_id, s.year
+       FROM students s WHERE s.uid = $1::uuid`,
       [person.id],
     );
     if (!row) throw new Refusal(404, 'Aluno não encontrado.');
@@ -108,20 +127,15 @@ export async function readerDetail(
     };
   } else {
     const staff = await teachers(env);
-    const teacher = staff?.find((item) => item.id === person.id);
+    const member = staff?.find((item) => item.id === person.id);
     const last = await one<{ name: string }>(
       db,
       'SELECT teacher_name AS name FROM library.loan WHERE teacher_oid = $1::uuid ORDER BY id DESC LIMIT 1',
       [person.id],
     );
-    if (!teacher && !last) throw new Refusal(404, 'Professor não encontrado.');
+    if (!member && !last) throw new Refusal(404, 'Professor não encontrado.');
     // Gone only when the group was read and does not have the teacher.
-    reader = {
-      person,
-      name: teacher?.name ?? last!.name,
-      group: 'PROFESSOR',
-      left: staff !== null && !teacher,
-    };
+    reader = teacher(member ?? { id: person.id, name: last!.name }, staff !== null && !member);
   }
   const column = person.type === 'student' ? 'student_uid' : 'teacher_oid';
   const loans = await rows(
@@ -147,10 +161,35 @@ export async function readerDetail(
   };
 }
 
+/**
+ * The textbooks the students of each class still have. A class of the Biblioteca's year answers for
+ * all of them; one of an earlier year, only for the ones of its own grade, and not when the student
+ * is in that grade again with a book still in its cycle: there it serves the new class.
+ */
+const CLASS_BOOKS = `class_books AS (
+  SELECT t.id AS class_id, t.ano AS year, s.uid, c.title_id, l.id AS loan_id, c.code, c.status
+  FROM library.loan l JOIN library.copy c ON c.id = l.copy_id
+  JOIN library.title b ON b.id = c.title_id AND b.kind = 'did'
+  JOIN students s ON s.uid = l.student_uid
+  JOIN gradebook.aluno a ON a.student_uid = s.uid
+  JOIN gradebook.vinculo v ON v.aluno_id = a.id AND coalesce(v.situacao, 0) <> 6
+  JOIN gradebook.turma t ON t.id = v.turma_id
+  WHERE l.returned_on IS NULL AND (t.ano = ${YEAR}
+    OR (b.grade = t.etapa AND (s.class_id = t.id OR s.grade <> t.etapa OR b.cycle_end < ${YEAR})))
+)`;
+
+/**
+ * The classes of the Biblioteca's year and, after them, the ones of the year before that still have
+ * textbooks to give back (a lost one no longer comes back by the class).
+ */
 export async function classes(db: Db): Promise<ClassRow[]> {
   const found = await rows(
     db,
-    `SELECT id, nome AS name, etapa AS grade FROM gradebook.turma WHERE ano = ${SCHOOL_YEAR_SQL_V1} ORDER BY etapa, nome`,
+    `WITH ${STUDENTS}, ${CLASS_BOOKS}
+     SELECT t.id, ${CLASS_NAME} AS name, t.etapa AS grade FROM gradebook.turma t
+     WHERE t.ano = ${YEAR} OR t.id IN (
+       SELECT class_id FROM class_books WHERE year = ${YEAR} - 1 AND status = 'emprestado')
+     ORDER BY t.ano DESC, t.etapa, t.nome`,
   );
   return found.map((row) => ({
     id: Number(row.id),
@@ -160,16 +199,17 @@ export async function classes(db: Db): Promise<ClassRow[]> {
 }
 
 /**
- * A class in the order of the roll call, with the textbooks of its grade whose cycle covers the
- * current year (the grade's kit) and what each student has now.
+ * A class of any year in the order of the roll call, with the textbooks of its grade whose cycle
+ * covers its year (the grade's kit) and what each student has now.
  */
 export async function classDetail(db: Db, classId: number): Promise<ClassDetail> {
-  const info = await one<{ name: string; grade: number; year: number }>(
+  const info = await one<{ grade: number; year: number; return_only: number }>(
     db,
-    `SELECT nome AS name, etapa AS grade, ano AS year FROM gradebook.turma WHERE id = $1 AND ano = ${SCHOOL_YEAR_SQL_V1}`,
+    `SELECT etapa AS grade, ano AS year, (ano < ${YEAR})::int AS return_only
+     FROM gradebook.turma WHERE id = $1`,
     [classId],
   );
-  if (!info) throw new Refusal(404, 'Turma não encontrada neste ano.');
+  if (!info) throw new Refusal(404, 'Turma não encontrada.');
   const [kit, students, books] = await Promise.all([
     rows(
       db,
@@ -179,42 +219,37 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
     ),
     rows(
       db,
-      `SELECT a.student_uid::text AS uid, a.id AS aluno_id, v.numero AS number, a.nome AS name,
-         (coalesce(v.situacao, 0) IN (3, 4, 5))::int AS left_school
+      `WITH ${STUDENTS} SELECT ${READER_COLUMNS}, a.id AS aluno_id, v.numero AS number
        FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id = v.aluno_id
-       WHERE v.turma_id = $1 AND v.ano = $2 AND coalesce(v.situacao, 0) <> 6 ORDER BY v.numero`,
-      [classId, Number(info.year)],
+       JOIN students s ON s.uid = a.student_uid
+       WHERE v.turma_id = $1 AND coalesce(v.situacao, 0) <> 6 ORDER BY v.numero`,
+      [classId],
     ),
     rows(
       db,
-      `SELECT l.student_uid::text AS uid, c.title_id, c.id AS copy_id, c.code, c.status
-       FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
-       WHERE l.returned_on IS NULL AND t.kind = 'did' AND l.student_uid IN (
-         SELECT a.student_uid FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id = v.aluno_id
-         WHERE v.turma_id = $1 AND v.ano = $2)`,
-      [classId, Number(info.year)],
+      `WITH ${STUDENTS}, ${CLASS_BOOKS} SELECT uid::text AS uid, title_id, loan_id, code, status
+       FROM class_books WHERE class_id = $1 ORDER BY code`,
+      [classId],
     ),
   ]);
   return {
-    name: info.name,
     grade: Number(info.grade),
     year: Number(info.year),
+    returnOnly: info.return_only === 1,
     kit: kit.map((row) => ({
       id: Number(row.id),
       name: text(row.name),
       subject: text(row.subject),
     })),
     students: students.map((row) => ({
-      uid: text(row.uid),
+      ...student(row),
       studentId: Number(row.aluno_id),
       number: Number(row.number),
-      name: text(row.name),
-      left: row.left_school === 1,
       books: books
         .filter((book) => book.uid === row.uid)
         .map((book) => ({
           titleId: Number(book.title_id),
-          copyId: Number(book.copy_id),
+          loanId: Number(book.loan_id),
           code: text(book.code),
           status: book.status as Status,
         })),

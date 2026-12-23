@@ -9,7 +9,6 @@ import {
   postgresJsonTextV1,
   type GradebookPostgresValueV1,
 } from '../gradebook/persistence/postgres/postgres-values-v1';
-import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
 import { HttpError } from '../http/security';
 import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
 /** A database value as text (Sonar S6551: never "[object Object]"). */
@@ -86,20 +85,27 @@ export const foldText = (value: string) =>
     .toUpperCase()
     .trim();
 
+/** The Biblioteca's year: the newest one with classes, from the day its list of students is applied. */
+export const YEAR = '(SELECT max(ano) FROM gradebook.turma)';
+
+/** A class (`t`) by its name; one of an earlier year says which: 6º ANO A de 2026. */
+export const CLASS_NAME = `t.nome || CASE WHEN t.ano < ${YEAR} THEN ' de ' || t.ano ELSE '' END`;
+
 /**
- * Each student's row and class in the year in course (never the "foi para" row of a moved student).
- * Who is not in it: in the last year before or, someone new, in the next one, already open.
- * `left_school`: absent since the year in course, desistente, transferido or falecido.
+ * Each student with the newest class they have (never the "foi para" line of a moved student), or
+ * with none when no year has them in a class.
+ * `left_school`: desistente, transferido or falecido there. `without_class_in`: the Biblioteca's
+ * year, for who did not leave and has no class in it.
  */
 export const STUDENTS = `students AS (
-  SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, t.nome AS class_name,
-    a.id AS aluno_id, a.ano AS year,
-    t.id AS class_id, t.etapa AS grade, v.numero AS number,
-    (a.ano < ${SCHOOL_YEAR_SQL_V1} OR coalesce(v.situacao, 0) IN (3, 4, 5)) AS left_school
+  SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, a.id AS aluno_id,
+    a.ano AS year, t.id AS class_id, ${CLASS_NAME} AS class_name, t.etapa AS grade,
+    coalesce(v.situacao, 0) IN (3, 4, 5) AS left_school,
+    CASE WHEN v.situacao IN (3, 4, 5) OR t.ano = ${YEAR} THEN NULL ELSE ${YEAR} END AS without_class_in
   FROM gradebook.aluno a
-  JOIN gradebook.vinculo v ON v.aluno_id = a.id AND v.ano = a.ano AND coalesce(v.situacao, 0) <> 6
-  JOIN gradebook.turma t ON t.id = v.turma_id
-  ORDER BY a.student_uid, a.ano > ${SCHOOL_YEAR_SQL_V1}, a.ano DESC
+  LEFT JOIN gradebook.vinculo v ON v.aluno_id = a.id AND v.ano = a.ano AND coalesce(v.situacao, 0) <> 6
+  LEFT JOIN gradebook.turma t ON t.id = v.turma_id
+  ORDER BY a.student_uid, t.id IS NULL, a.ano DESC
 )`;
 
 /** Every place with its full path: BIBLIOTECA > ESTANTE 3. */

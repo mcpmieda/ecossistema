@@ -14,6 +14,7 @@ import { LendBox, PersonSearch, ReturnBox } from './circulation';
 import { Scanner } from './scanner';
 import { DataTable } from './table';
 import {
+  AwayChip,
   Done,
   Field,
   formatDate,
@@ -245,11 +246,7 @@ export function ReaderDrawer({
           )}
           {data.name}
           <span className="text-sm font-normal text-muted">{data.group}</span>
-          {data.left && (
-            <Chip size="sm" color="danger" variant="soft">
-              saiu da escola
-            </Chip>
-          )}
+          <AwayChip reader={data} />
         </span>
       }
       onClose={onClose}
@@ -303,13 +300,13 @@ export function ReaderDrawer({
       )}
       {mode === 'return' && copyIds.length > 0 && (
         <ReturnBox
-          copyIds={copyIds}
+          loanIds={open.map((row) => row.loanId)}
           before={null}
           titleId={null}
-          onDone={() => {
+          onDone={(returned) => {
             setSelected(new Set());
             setMode(null);
-            action.report(`Devolvido: ${count}.`);
+            action.report(`Devolvido: ${plural(returned, 'livro', 'livros')}.`);
           }}
           onCancel={() => setMode(null)}
         />

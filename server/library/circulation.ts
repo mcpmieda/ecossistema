@@ -18,20 +18,28 @@ type Locked = {
   holder: string | null;
 };
 
-/** Locks the copies and reads who has each one now. */
-const lockCopies = (db: Tx, ids: number[], borrower?: Borrower) =>
-  rows<Locked>(
+/**
+ * Locks the copies, always in the same order, and only then reads who has each one: read together
+ * with the lock, a loan that changed while it was awaited would show as it was before.
+ */
+async function lockCopies(db: Tx, ids: number[], borrower?: Borrower): Promise<Locked[]> {
+  await db.executeNative(
+    'SELECT 1 FROM library.copy WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
+    [intArray(ids)],
+  );
+  return rows<Locked>(
     db,
     `WITH ${STUDENTS}
      SELECT c.id, c.code, t.kind, c.status, c.condition, l.id AS loan_id,
        (l.student_uid IS NOT DISTINCT FROM $2::uuid AND l.teacher_oid IS NOT DISTINCT FROM $3::uuid)::int AS same,
-       coalesce(s.name || ' (' || s.class_name || ')', l.teacher_name || ' (PROFESSOR)') AS holder
+       coalesce(s.name || coalesce(' (' || s.class_name || ')', ''), l.teacher_name || ' (PROFESSOR)') AS holder
      FROM library.copy c JOIN library.title t ON t.id = c.title_id
      LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
      LEFT JOIN students s ON s.uid = l.student_uid
-     WHERE c.id = ANY($1::int[]) ORDER BY c.id FOR UPDATE OF c`,
+     WHERE c.id = ANY($1::int[]) ORDER BY c.id`,
     [intArray(ids), borrower?.studentUid ?? null, borrower?.teacherOid ?? null],
   );
+}
 
 const closeLoan = (db: Tx, loanId: number, actor: string) =>
   db.executeNative('UPDATE library.loan SET returned_on = $2, in_by = $3 WHERE id = $1', [
@@ -123,18 +131,26 @@ export async function lend(
 }
 
 /**
- * Returns copies. A worse state than the copy had asks for a short sentence, kept in the loan with
- * who returned it. A lost copy stays lost: it leaves only as found or replaced. Returns the closed
- * loans, for a return photo.
+ * Returns the copies of these loans. A loan that ended meanwhile is left alone: its copy may already
+ * be with someone else. A worse state than the copy had asks for a short sentence, kept in the loan
+ * with who returned it. A lost copy stays lost: it leaves only as found or replaced. Returns the
+ * loans closed now.
  */
 export async function giveBack(
   db: Db,
-  input: { copyIds: number[]; condition?: Condition | null; note?: string },
+  input: { loanIds: number[]; condition?: Condition | null; note?: string },
   actor: string,
 ): Promise<{ loanIds: number[] }> {
   return db.transaction(async (tx) => {
-    const copies = (await lockCopies(tx, input.copyIds)).filter(
-      (copy) => copy.loan_id !== null && copy.status !== 'perdido',
+    const lent = await rows<{ copy_id: number }>(
+      tx,
+      'SELECT copy_id FROM library.loan WHERE id = ANY($1::int[])',
+      [intArray(input.loanIds)],
+    );
+    const copyIds = lent.map((loan) => loan.copy_id);
+    const copies = (await lockCopies(tx, copyIds)).filter(
+      (copy) =>
+        copy.loan_id !== null && input.loanIds.includes(copy.loan_id) && copy.status !== 'perdido',
     );
     const condition = input.condition ?? null;
     if (!input.note && copies.some((copy) => isWorse(copy.condition, condition)))

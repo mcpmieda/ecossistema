@@ -1,6 +1,5 @@
-import type { Overview, ReportRow } from '../../shared/library/library';
+import { awayLabel, type Overview, type ReportRow } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
-import { SCHOOL_YEAR_SQL_V1 } from '../gradebook/application/school-year-v1';
 import {
   one,
   PLACES,
@@ -9,16 +8,17 @@ import {
   STUDENTS,
   today,
   text,
+  YEAR,
   type Db,
   type Param,
   type Row,
 } from './db';
 import { NEEDS_LABEL } from './catalog';
-import { teachers } from './people';
+import { student, teacher, teachers } from './people';
 
 const ITEMS = 8;
 
-/** The start page: totals, what needs attention and who left the school with a book. */
+/** The start page: totals, what needs attention and who left or has no class, with books. */
 export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
   const day = today();
   const [lit, did, overdue, missing, expired, noPhoto, noPlace, noLabel, open, staff] =
@@ -81,8 +81,9 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
         db,
         `WITH ${STUDENTS}
        SELECT l.student_uid::text AS uid, l.teacher_oid::text AS oid, coalesce(s.name, l.teacher_name, 'SEM CADASTRO NA RELAÇÃO') AS name,
-         CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS class_name,
-         coalesce(s.left_school, l.student_uid IS NOT NULL)::int AS left_school,
+         s.class_name, s.left_school::int AS left_school,
+         -- The student's year was deleted: no class either, and the books still show.
+         CASE WHEN s.uid IS NULL THEN ${YEAR} ELSE s.without_class_in END AS without_class_in,
          c.code || ' · ' || t.name AS book
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
@@ -90,24 +91,20 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
       ),
       teachers(env),
     ]);
-  const inGroup = new Set((staff ?? []).map((teacher) => teacher.id));
-  const left = new Map<string, Overview['left'][number]>();
+  const inGroup = new Set((staff ?? []).map((member) => member.id));
+  const away = new Map<string, Overview['away'][number]>();
   for (const row of open) {
     // A group that could not be read calls no teacher gone; an empty group that was read does.
-    const gone = row.oid ? staff !== null && !inGroup.has(text(row.oid)) : row.left_school === 1;
-    if (!gone) continue;
-    const key = text(row.uid ?? row.oid);
-    const entry = left.get(key) ?? {
-      person: row.oid
-        ? { type: 'teacher' as const, id: text(row.oid) }
-        : { type: 'student' as const, id: text(row.uid) },
-      name: text(row.name),
-      group: (row.class_name as string | null) ?? null,
-      left: true,
-      books: [],
-    };
+    const reader = row.oid
+      ? teacher(
+          { id: text(row.oid), name: text(row.name) },
+          staff !== null && !inGroup.has(text(row.oid)),
+        )
+      : student(row);
+    if (!awayLabel(reader)) continue;
+    const entry = away.get(reader.person.id) ?? { ...reader, books: [] };
     entry.books.push(text(row.book));
-    left.set(key, entry);
+    away.set(reader.person.id, entry);
   }
   const attention = (key: string, label: string, list: Row[], count = list.length) => ({
     key,
@@ -149,7 +146,7 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
         noLabel.reduce((sum, row) => sum + Number(row.copies), 0),
       ),
     ].filter((item) => item.count > 0),
-    left: [...left.values()],
+    away: [...away.values()],
   };
 }
 
@@ -221,8 +218,8 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
     `WITH ${STUDENTS}, kit AS (
        SELECT st.class_id, st.class_name, st.uid, t.id AS title_id
        FROM students st JOIN library.title t ON t.kind = 'did' AND t.grade = st.grade
-         AND ${SCHOOL_YEAR_SQL_V1} BETWEEN t.cycle_start AND t.cycle_end
-       WHERE NOT st.left_school AND st.year = ${SCHOOL_YEAR_SQL_V1}
+         AND ${YEAR} BETWEEN t.cycle_start AND t.cycle_end
+       WHERE NOT st.left_school AND st.year = ${YEAR}
      )
      SELECT k.class_name AS "Turma", count(DISTINCT k.uid)::int AS "Alunos",
        count(*)::int AS "Livros previstos",

@@ -10,26 +10,42 @@ import {
   coverCrop,
   LABEL_URL,
   labelNumbers,
+  type ClassDetail,
+  type ClassRow,
+  type CopyDetail,
+  type Overview,
+  type Reader,
 } from '../../shared/library/library';
 import type { Role } from '../../server/auth/roles';
 import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { onRequest as onLabelPage } from '../../functions/l/[[path]]';
 import { guardAdminOperationV1 } from '../../server/http/admin-rate-limit-v1';
+import * as circulation from '../../server/library/circulation';
+import type { Db, Tx } from '../../server/library/db';
 import { serveLibrary } from '../../server/library/http';
 import { REPORT_NAMES } from '../../server/library/reports';
 import type { RuntimeEnv } from '../../server/env';
 import { adminSessionCookieV1, testEnv } from '../fixtures';
 
+/** The PROFESSORES group as Entra gives it; null: it cannot be read. */
+let professors: { id: string; name: string }[] | null = [];
+vi.mock('../../server/platform/groups/groups-graph-v1', () => ({
+  graphGroupsPortV1: () => ({
+    members: async () => {
+      if (!professors) throw new Error('Entra away');
+      return professors;
+    },
+  }),
+}));
+
 // Invented school: two classes of 2026, four students. No real data.
-const UID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const UID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const GRADEBOOK = `
   CREATE SCHEMA gradebook;
   CREATE TABLE gradebook.student_identity (id uuid PRIMARY KEY);
   CREATE TABLE gradebook.turma (id int PRIMARY KEY, ano smallint, codigo text, nome text, etapa smallint, turno text);
   CREATE TABLE gradebook.aluno (id int PRIMARY KEY, ano smallint, nome text, student_uid uuid);
   CREATE TABLE gradebook.vinculo (ano smallint, turma_id int, numero smallint, aluno_id int, situacao smallint);
-  CREATE TABLE gradebook.ano_letivo (ano smallint PRIMARY KEY);
-  INSERT INTO gradebook.ano_letivo VALUES (2025), (2026);
   INSERT INTO gradebook.turma VALUES (1, 2026, '6A', '6º ANO A', 6, 'M'), (2, 2026, '7A', '7º ANO A', 7, 'M'),
     (3, 2025, '9A', '9º ANO A', 9, 'M');
   INSERT INTO gradebook.student_identity VALUES ('${UID(1)}'), ('${UID(2)}'), ('${UID(3)}'), ('${UID(4)}'), ('${UID(5)}');
@@ -51,12 +67,9 @@ let call: (
 
 beforeAll(async () => {
   pg = new PGlite();
-  await pg.exec(
-    'CREATE ROLE gradebook_app; CREATE ROLE student_portal_app; CREATE SCHEMA student_portal;',
-  );
-  await pg.exec(readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'));
+  // No school calendar here: the Biblioteca never reads one.
+  await pg.exec('CREATE ROLE gradebook_app; CREATE ROLE student_portal_app;');
   await pg.exec(GRADEBOOK);
-  await pg.exec(readFileSync('migrations/student-portal/0054_school_year_v1.sql', 'utf8'));
   for (const file of [
     '0001_library_v1.sql',
     '0002_code_all_digits_v1.sql',
@@ -81,10 +94,8 @@ beforeAll(async () => {
     `postgres://postgres@127.0.0.1:${port}/postgres`,
     { maximumConnections: 1 },
   );
-  // No Entra in tests: the PROFESSORES group is empty.
   const env = {
     ...testEnv,
-    GROUP_PROFESSOR_ID: '',
     GRADEBOOK_DATABASE: database,
     PHOTO_STORAGE_SERVICE_KEY: 'test-storage-key',
   } as unknown as RuntimeEnv;
@@ -126,6 +137,14 @@ const json = async <T = Record<string, unknown>>(
   return value;
 };
 const copyId = async (code: string) => (await json<{ id: number }>(call('copies/' + code))).id;
+/** The loan a copy has now, and its return. */
+const loanId = async (code: string) =>
+  (await json<CopyDetail>(call('copies/' + code))).holder!.loanId;
+const giveBack = async (code: string, more: object = {}, status = 200) =>
+  json<{ loanIds: number[] }>(
+    call('return', { body: { loanIds: [await loanId(code)], ...more } }),
+    status,
+  );
 const tomorrow = () => {
   const day = new Date(Date.now() + 2 * 86_400_000);
   return day.toISOString().slice(0, 10);
@@ -288,10 +307,8 @@ describe('Biblioteca', () => {
     );
 
     // Bruno (transferred) returns it worse: a sentence is required.
-    await json(call('return', { body: { copyIds: [book], condition: 'ruim' } }), 400);
-    await json(
-      call('return', { body: { copyIds: [book], condition: 'ruim', note: 'capa rasgada' } }),
-    );
+    await giveBack('LIT-00002', { condition: 'ruim' }, 400);
+    await giveBack('LIT-00002', { condition: 'ruim', note: 'capa rasgada' });
     const back = await json<{
       status: string;
       condition: string;
@@ -325,8 +342,8 @@ describe('Biblioteca', () => {
     );
     expect(after.students[1]!.books.map((item) => item.code)).toEqual(['MAT7-0001']);
 
-    const overview = await json<{ left: { name: string; books: string[] }[] }>(call('overview'));
-    expect(overview.left).toEqual([
+    const overview = await json<{ away: { name: string; books: string[] }[] }>(call('overview'));
+    expect(overview.away).toEqual([
       expect.objectContaining({ name: 'BRUNO COSTA', books: ['MAT7-0001 · MATEMÁTICA 7º ANO'] }),
     ]);
   });
@@ -340,7 +357,7 @@ describe('Biblioteca', () => {
     );
     expect(found.changed).toBe(0);
     expect((await json<{ status: string }>(call('copies/LIT-00001'))).status).toBe('emprestado');
-    await json(call('return', { body: { copyIds: [book] } }));
+    await giveBack('LIT-00001');
   });
 
   it('um local não fica dentro de outro que está dentro dele', async () => {
@@ -364,7 +381,7 @@ describe('Biblioteca', () => {
     const ana = { type: 'student', id: UID(1) };
     await json(call('lend', { body: { person: ana, copyIds: [textbook], condition: 'bom' } }));
     expect((await json<{ condition: string }>(call('copies/MAT7-0002'))).condition).toBe('bom');
-    await json(call('return', { body: { copyIds: [textbook] } }));
+    await giveBack('MAT7-0002');
 
     const book = await copyId('LIT-00001');
     const later = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
@@ -376,9 +393,75 @@ describe('Biblioteca', () => {
     await json(call('lend', { body: { person: ana, copyIds: [book], dueOn: later } }));
     const lent = await json<{ holder: { dueOn: string } }>(call('copies/LIT-00001'));
     expect(lent.holder.dueOn).toBe(later);
-    await json(call('return', { body: { copyIds: [book], condition: 'ruim', note: 'molhou' } }));
+    await giveBack('LIT-00001', { condition: 'ruim', note: 'molhou' });
     const back = await json<{ history: { note: string }[] }>(call('copies/LIT-00001'));
     expect(back.history[0]!.note).toBe('capa solta · molhou');
+  });
+
+  describe('o livro que foi para outro aluno enquanto a tela estava parada', () => {
+    const CODE = 'MAT7-0002';
+    const [caio, ana] = [UID(3), UID(1)];
+    const lendTo = async (id: string, replace = false) =>
+      json(
+        call('lend', {
+          body: { person: { type: 'student', id }, copyIds: [await copyId(CODE)], replace },
+        }),
+      );
+    /** The copy, who has it now, and who had it before with the state it came back in. */
+    const now = async () => {
+      const { status, condition, holder, history } = await json<CopyDetail>(call('copies/' + CODE));
+      return [status, condition, holder?.name, history[0]!.name, history[0]!.condition];
+    };
+    const withAna = ['emprestado', 'bom', 'ANA LIMA', 'CAIO DIAS', null];
+
+    it('devolver o empréstimo antigo não mexe no novo', async () => {
+      await lendTo(caio);
+      const old = await loanId(CODE);
+      await lendTo(ana, true);
+      const late = (body: object) => json<{ loanIds: number[] }>(call('return', { body }));
+      expect(await late({ loanIds: [old], condition: 'ruim' })).toEqual({ loanIds: [] });
+      expect(await now()).toEqual(withAna);
+      // Of several, only the ones still open end.
+      const open = await loanId(CODE);
+      expect(await late({ loanIds: [old, open] })).toEqual({ loanIds: [open] });
+      expect(await now()).toEqual(['disponivel', 'bom', undefined, 'ANA LIMA', 'bom']);
+    });
+
+    it('nem quando a devolução esperou a entrega nova terminar', async () => {
+      await lendTo(caio);
+      const [copy, old] = [await copyId(CODE), await loanId(CODE)];
+      // One connection only: what another person finished while the lock was awaited is done here,
+      // right after the statement that asks for it.
+      let waiting = true;
+      const awaited: Db = {
+        ...database,
+        transaction: (run) =>
+          database.transaction((tx) => {
+            const port: Tx = { query: tx.query.bind(tx), executeNative: tx.executeNative.bind(tx) };
+            return run({
+              ...port,
+              executeNative: async (sql, values) => {
+                const result = await tx.executeNative<never>(sql, values);
+                if (waiting && sql.includes('FOR UPDATE')) {
+                  waiting = false;
+                  await circulation.lend(
+                    { ...port, transaction: (other) => other(port) },
+                    { copyIds: [copy], replace: true },
+                    { studentUid: ana, teacherOid: null, teacherName: null },
+                    'OUTRA PESSOA',
+                  );
+                }
+                return result;
+              },
+            });
+          }),
+      };
+      expect(await circulation.giveBack(awaited, { loanIds: [old] }, 'TESTE')).toEqual({
+        loanIds: [],
+      });
+      expect(await now()).toEqual(withAna);
+      await giveBack(CODE);
+    });
   });
 
   it('não apaga o que está com alguém; perdido e encontrado', async () => {
@@ -389,7 +472,7 @@ describe('Biblioteca', () => {
     const reader = await json<{ open: { status: string }[] }>(call(`people/student/${UID(2)}`));
     expect(reader.open.map((row) => row.status)).toEqual(['perdido']);
     // The class return does not free a lost book: it leaves only as found or replaced.
-    await json(call('return', { body: { copyIds: [textbook] } }));
+    expect(await giveBack('MAT7-0001')).toEqual({ loanIds: [] });
     expect((await json<{ status: string }>(call('copies/MAT7-0001'))).status).toBe('perdido');
     await json(call('copies/status', { body: { copyIds: [textbook], status: 'found' } }));
     expect(
@@ -485,7 +568,7 @@ describe('Biblioteca', () => {
         body: { person: { type: 'student', id: UID(1) }, copyIds: [book], dueOn: tomorrow() },
       }),
     );
-    await json(call('return', { body: { copyIds: [book] } }));
+    await giveBack('LIT-00003');
     const copy = await json<{ history: { condition: string }[] }>(call('copies/LIT-00003'));
     expect(copy.history[0]!.condition).toBe('bom');
   });
@@ -670,52 +753,6 @@ describe('Biblioteca', () => {
     ]);
   });
 
-  it('o ano seguinte, já aberto, só vale quando as aulas dele começam', async () => {
-    const student = (n: number) => call(`people/student/${UID(n)}`);
-    const classes = async () =>
-      (await json<{ name: string }[]>(call('classes'))).map((item) => item.name);
-    const kits = async () =>
-      (await json<{ Turma: string }[]>(call('reports/didaticos-turma'))).map((row) => row.Turma);
-    const { subjects } = await json<{ subjects: { id: number }[] }>(call('lists'));
-    const book = await json<{ id: number }>(
-      call('titles', {
-        body: {
-          kind: 'did',
-          name: 'Ciências 8º ano',
-          subjectId: subjects[0]!.id,
-          grade: 8,
-          cycleStart: 2026,
-          cycleEnd: 2029,
-          quantity: 1,
-        },
-      }),
-    );
-    // Ana was enrolled again, Eva is new and Caio did not come back.
-    await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (9999);
-      INSERT INTO gradebook.turma VALUES (4, 9999, '8A', '8º ANO A', 8, 'M');
-      INSERT INTO gradebook.aluno VALUES (5, 9999, 'ANA LIMA', '${UID(1)}'), (6, 9999, 'EVA NUNES', '${UID(5)}');
-      INSERT INTO gradebook.vinculo VALUES (9999, 4, 1, 5, NULL), (9999, 4, 2, 6, NULL);`);
-    try {
-      expect(await classes()).toEqual(['6º ANO A', '7º ANO A']);
-      expect(await json(student(1))).toMatchObject({ photo: { year: 2026, studentId: 1 } });
-      expect(await json(student(3))).toMatchObject({ left: false });
-      // Who is new already borrows, and is not counted among this year's classes.
-      expect(await json(student(5))).toMatchObject({ left: false, group: '8º ANO A' });
-      expect(await kits()).not.toContain('8º ANO A');
-      await pg.exec(`ALTER TABLE student_portal.school_calendar_v1 DROP CONSTRAINT school_calendar_v1_academic_year_check;
-        INSERT INTO student_portal.school_calendar_v1
-          VALUES (9999, '[]', 1, now(), gen_random_uuid(), '2000-02-01');`);
-      expect(await classes()).toEqual(['8º ANO A']);
-      expect(await json(student(1))).toMatchObject({ photo: { year: 9999, studentId: 5 } });
-      expect(await json(student(3))).toMatchObject({ left: true });
-    } finally {
-      await json(call('titles/delete', { body: { titleIds: [book.id] } }));
-      await pg.exec(`DELETE FROM student_portal.school_calendar_v1 WHERE academic_year = 9999;
-        DELETE FROM gradebook.vinculo WHERE ano = 9999; DELETE FROM gradebook.aluno WHERE ano = 9999;
-        DELETE FROM gradebook.turma WHERE ano = 9999; DELETE FROM gradebook.ano_letivo WHERE ano = 9999;`);
-    }
-  });
-
   it('a matéria cadastrada na hora volta com o número, para já ficar escolhida', async () => {
     const { id } = await json<{ id: number }>(
       call('lists/subjects', { body: { name: 'ROBÓTICA', code: 'rob' } }),
@@ -789,5 +826,250 @@ describe('Biblioteca', () => {
     await json(call('copies/status', { body: { copyIds: [third!.id], status: 'found' } }));
     await json(call('titles/delete', { body: { titleIds: [book.id] } }));
     expect(await missing()).toBe(before);
+  });
+
+  describe('de um ano para o outro', () => {
+    const lendTo = async (n: number, code: string) =>
+      call('lend', {
+        body: {
+          person: { type: 'student', id: UID(n) },
+          copyIds: [await copyId(code)],
+          dueOn: tomorrow(),
+        },
+      });
+    const reader = async (n: number) => {
+      const { name, group, left, withoutClassIn } = await json<Reader>(
+        call(`people/student/${UID(n)}`),
+      );
+      return [name, group, left, withoutClassIn];
+    };
+    const classes = () => json<ClassRow[]>(call('classes'));
+    const classNames = async () => (await classes()).map((item) => item.name);
+    /** The class opened by its name, and the books each student shows in it. */
+    const openClass = async (name: string) => {
+      const { id } = (await classes()).find((item) => item.name === name)!;
+      const data = await json<ClassDetail>(call(`classes/${id}`));
+      const books = data.students.map((item) => [
+        item.name,
+        item.books.map((book) => book.code).sort(),
+      ]);
+      return { ...data, books: Object.fromEntries(books) as Record<string, string[]> };
+    };
+    const away = async () =>
+      (await json<Overview>(call('overview'))).away.map((item) => [
+        item.name,
+        item.left,
+        item.withoutClassIn,
+      ]);
+    let novels: string[];
+
+    beforeAll(async () => {
+      const { id: subjectId } = await json<{ id: number }>(
+        call('lists/subjects', { body: { name: 'História', code: 'his' } }),
+      );
+      const title = { kind: 'did', subjectId, cycleStart: 2024, quantity: 4 };
+      for (const [grade, cycleEnd] of [
+        [7, 2026],
+        [8, 2027],
+        [9, 2027],
+      ])
+        await json(
+          call('titles', { body: { ...title, name: `História ${grade}º ano`, grade, cycleEnd } }),
+        );
+      const { id } = await json<{ id: number }>(
+        call('titles', { body: { kind: 'lit', name: 'Romance inventado', quantity: 4 } }),
+      );
+      novels = (await json<{ copyList: { code: string }[] }>(call(`titles/${id}`))).copyList.map(
+        (copy) => copy.code,
+      );
+      // Hugo repeats the 7º ano in 2026 and again in 2027; Ana came from the 6º; Lia moved from
+      // 7B to 7A during 2026.
+      await pg.exec(`
+        INSERT INTO gradebook.student_identity VALUES ('${UID(6)}'), ('${UID(7)}'), ('${UID(10)}'), ('${UID(11)}'), ('${UID(12)}'), ('${UID(13)}');
+        INSERT INTO gradebook.turma VALUES (4, 2025, '7A', '7º ANO A', 7, 'M'), (5, 2025, '6A', '6º ANO A', 6, 'M'), (6, 2026, '7B', '7º ANO B', 7, 'M');
+        INSERT INTO gradebook.aluno VALUES (10, 2025, 'HUGO REIS', '${UID(10)}'), (11, 2025, 'ANA LIMA', '${UID(1)}'),
+          (12, 2026, 'HUGO REIS', '${UID(10)}'), (13, 2026, 'ÍRIS COSTA', '${UID(11)}'), (14, 2026, 'JÚLIO PAZ', '${UID(12)}'),
+          (15, 2026, 'FABI COSTA', '${UID(6)}'), (16, 2026, 'LIA MOTA', '${UID(13)}');
+        INSERT INTO gradebook.vinculo VALUES (2025, 4, 1, 10, NULL), (2025, 5, 1, 11, NULL),
+          (2026, 2, 4, 12, NULL), (2026, 1, 2, 13, NULL), (2026, 1, 3, 14, 4), (2026, 1, 4, 15, NULL),
+          (2026, 6, 1, 16, 6), (2026, 2, 5, 16, 7);`);
+      for (const [n, code] of [
+        [1, 'HIS7-0001'],
+        [10, 'HIS7-0002'],
+        [10, 'MAT7-0001'],
+        [3, 'HIS7-0003'],
+        [13, 'HIS7-0004'],
+      ] as const)
+        await json(lendTo(n, code));
+    });
+
+    it('sem a lista de 2027, nenhuma turma de 2025 aparece, nem a de quem repete a série', async () => {
+      expect(await classNames()).toEqual(['6º ANO A', '7º ANO A', '7º ANO B']);
+      expect((await openClass('7º ANO A')).returnOnly).toBe(false);
+      expect(await reader(4)).toEqual(['DORA REIS', '9º ANO A de 2025', false, 2026]);
+    });
+
+    describe('com a lista de 2027 aplicada em janeiro', () => {
+      beforeAll(async () => {
+        await pg.exec(`
+          INSERT INTO gradebook.turma VALUES (8, 2027, '8A', '8º ANO A', 8, 'M'), (7, 2027, '7A', '7º ANO A', 7, 'M');
+          INSERT INTO gradebook.aluno VALUES (20, 2027, 'ANA LIMA', '${UID(1)}'), (21, 2027, 'BRUNO COSTA', '${UID(2)}'),
+            (22, 2027, 'EVA NUNES', '${UID(5)}'), (23, 2027, 'FABI COSTA', '${UID(6)}'), (24, 2027, 'GIL PAZ', '${UID(7)}'),
+            (25, 2027, 'HUGO REIS', '${UID(10)}'), (26, 2027, 'ÍRIS COSTA', '${UID(11)}'), (27, 2027, 'LIA MOTA', '${UID(13)}');
+          -- Fabi was transferred in January; Gil and Íris were marked "Não estuda aqui": no line at all.
+          INSERT INTO gradebook.vinculo VALUES (2027, 8, 1, 20, NULL), (2027, 8, 2, 21, NULL), (2027, 8, 3, 27, NULL),
+            (2027, 7, 1, 22, NULL), (2027, 7, 2, 25, NULL), (2027, 7, 3, 23, 4);`);
+      });
+
+      it('cada leitor vem com a turma mais nova: saiu da escola, sem turma em 2027 ou nada', async () => {
+        const found = [];
+        for (const n of [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]) found.push(await reader(n));
+        expect(found).toEqual([
+          ['ANA LIMA', '8º ANO A', false, null],
+          // Transferred in 2026, and back.
+          ['BRUNO COSTA', '8º ANO A', false, null],
+          // Finished the school, or not enrolled yet.
+          ['CAIO DIAS', '7º ANO A de 2026', false, 2027],
+          ['DORA REIS', '9º ANO A de 2025', false, 2027],
+          ['EVA NUNES', '7º ANO A', false, null],
+          ['FABI COSTA', '7º ANO A', true, null],
+          ['GIL PAZ', null, false, 2027],
+          ['HUGO REIS', '7º ANO A', false, null],
+          ['ÍRIS COSTA', '6º ANO A de 2026', false, 2027],
+          // Transferred in 2026, and not back.
+          ['JÚLIO PAZ', '6º ANO A de 2026', true, null],
+        ]);
+        // The photo is read by the row of that class.
+        const ana = await json<{ photo: unknown }>(call(`people/student/${UID(1)}`));
+        expect(ana.photo).toEqual({ year: 2027, studentId: 20 });
+      });
+
+      it('a busca traz primeiro quem tem turma no ano', async () => {
+        const people = await json<Reader[]>(call('people?q=costa'));
+        expect(people.map((item) => item.name)).toEqual([
+          'BRUNO COSTA',
+          'ÍRIS COSTA',
+          'FABI COSTA',
+        ]);
+      });
+
+      it('a turma nova já recebe os livros; a de 2026 só devolve, até o último didático da série dela', async () => {
+        // Dora's class is older than the year before: her book does not bring it back.
+        await json(lendTo(4, 'HIS9-0001'));
+        expect(await classNames()).toEqual(['7º ANO A', '8º ANO A', '7º ANO A de 2026']);
+        await giveBack('HIS9-0001');
+
+        await json(lendTo(1, 'HIS8-0001'));
+        const eighth = await openClass('8º ANO A');
+        expect([eighth.year, eighth.returnOnly, eighth.kit.map((book) => book.name)]).toEqual([
+          2027,
+          false,
+          ['HISTÓRIA 8º ANO'],
+        ]);
+        expect(eighth.books).toEqual({
+          'ANA LIMA': ['HIS7-0001', 'HIS8-0001'],
+          'BRUNO COSTA': [],
+          'LIA MOTA': ['HIS7-0004'],
+        });
+
+        // The kit is the one of 2026, and so are the books: giving all of them back takes neither
+        // Ana's book of the 8º ano nor the one Hugo keeps for the 7º ano of 2027. The other one he
+        // has left the kit with its cycle, so it still comes back by the class of 2026.
+        const old = await openClass('7º ANO A de 2026');
+        expect([old.year, old.returnOnly, old.kit.map((book) => book.subject)]).toEqual([
+          2026,
+          true,
+          ['HIS', 'MAT'],
+        ]);
+        expect(old.books).toEqual({
+          'ANA LIMA': ['HIS7-0001'],
+          'BRUNO COSTA': [],
+          'CAIO DIAS': ['HIS7-0003'],
+          'HUGO REIS': ['HIS7-0002'],
+          'LIA MOTA': ['HIS7-0004'],
+        });
+        const seventh = await openClass('7º ANO A');
+        expect(seventh.kit.map((book) => book.subject)).toEqual(['MAT']);
+        expect(seventh.books['HUGO REIS']).toEqual(['HIS7-0002', 'MAT7-0001']);
+        // Each student is who they are now, not who they were in 2026.
+        expect(old.students.map((item) => [item.name, item.group, item.left])).toEqual([
+          ['ANA LIMA', '8º ANO A', false],
+          ['BRUNO COSTA', '8º ANO A', false],
+          ['CAIO DIAS', '7º ANO A de 2026', false],
+          ['HUGO REIS', '7º ANO A', false],
+          ['LIA MOTA', '8º ANO A', false],
+        ]);
+
+        for (const code of ['HIS7-0001', 'HIS7-0003', 'HIS7-0004']) await giveBack(code);
+        // The last one, by the loan the class shows.
+        const last = await openClass('7º ANO A de 2026');
+        const loanIds = last.students.flatMap((item) => item.books.map((book) => book.loanId));
+        expect(await json(call('return', { body: { loanIds } }))).toEqual({ loanIds });
+        expect(await classNames()).toEqual(['7º ANO A', '8º ANO A']);
+        expect((await openClass('7º ANO A')).books['HUGO REIS']).toEqual(['MAT7-0001']);
+        // Out of the list, any class still opens by its number.
+        expect((await json<ClassDetail>(call('classes/3'))).year).toBe(2025);
+        await json(call('classes/99'), 404);
+      });
+
+      it('um didático PERDIDO não segura a turma de 2026; a pendência fica com o aluno', async () => {
+        await json(lendTo(3, 'HIS7-0003'));
+        expect(await classNames()).toContain('7º ANO A de 2026');
+        const copyIds = [await copyId('HIS7-0003')];
+        await json(call('copies/status', { body: { copyIds, status: 'perdido' } }));
+        expect(await classNames()).not.toContain('7º ANO A de 2026');
+        expect(await away()).toEqual([['CAIO DIAS', false, 2027]]);
+        await json(call('copies/status', { body: { copyIds, status: 'found' } }));
+        expect(await away()).toEqual([]);
+      });
+
+      it('empresta a quem saiu ou está sem turma, e o Início traz os dois casos', async () => {
+        await json(lendTo(3, novels[0]!));
+        await json(lendTo(6, novels[1]!));
+        await json(lendTo(7, novels[2]!));
+        // Who has no class at all is still named.
+        const busy = await json<{ holders: { name: string }[] }>(lendTo(1, novels[2]!), 409);
+        expect(busy.holders.map((item) => item.name)).toEqual(['GIL PAZ']);
+        expect(await away()).toEqual([
+          ['CAIO DIAS', false, 2027],
+          ['FABI COSTA', true, null],
+          ['GIL PAZ', false, 2027],
+        ]);
+        // The year where he existed was deleted: the book still shows.
+        await pg.exec('DELETE FROM gradebook.aluno WHERE id = 24');
+        expect(await away()).toContainEqual(['SEM CADASTRO NA RELAÇÃO', false, 2027]);
+      });
+
+      it('o professor que saiu do grupo também aparece no Início; sem ler o grupo, ninguém saiu', async () => {
+        const nair = { id: UID(8), name: 'Nair Prado' };
+        const gone = async () => (await away()).filter(([name]) => name === 'NAIR PRADO');
+        professors = [nair];
+        await json(
+          call('lend', {
+            body: {
+              person: { type: 'teacher', id: nair.id },
+              copyIds: [await copyId(novels[3]!)],
+              dueOn: tomorrow(),
+            },
+          }),
+        );
+        expect(await gone()).toEqual([]);
+        professors = [];
+        expect(await gone()).toEqual([['NAIR PRADO', true, null]]);
+        professors = null;
+        expect(await gone()).toEqual([]);
+        professors = [];
+      });
+
+      it('o relatório de didáticos por turma é o das turmas de 2027', async () => {
+        const report = await json<{ Turma: string; Alunos: number }[]>(
+          call('reports/didaticos-turma'),
+        );
+        expect(report.map((row) => [row.Turma, row.Alunos])).toEqual([
+          ['7º ANO A', 2],
+          ['8º ANO A', 3],
+        ]);
+      });
+    });
   });
 });
