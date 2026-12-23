@@ -325,7 +325,6 @@ export async function readKeptFrequencyV1(
   terms: TermRangesV2,
   now: () => number = Date.now,
 ): Promise<FrequencyV1> {
-  if (year !== 2026) return readFrequencyV1(db, year, classId, terms);
   const row = (await db.query<Row>(FREQUENCY_STAMP_SQL_V1, [SCHOOL_TIME_ZONE_V1]))[0];
   const stamp = stampOfV1(row?.stamp);
   const today = typeof row?.today === 'string' ? row.today : '';
@@ -343,7 +342,7 @@ export async function readKeptFrequencyV1(
   return value;
 }
 
-/** The attendance of the year of the students of the class, as the Portal counts it (2026 only). */
+/** The attendance of the year of the students of the class, as the Portal counts it. */
 async function readFrequencyV1(
   db: GradebookPostgresReadPortV1,
   year: number,
@@ -351,7 +350,6 @@ async function readFrequencyV1(
   terms: TermRangesV2,
 ): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
-  if (year !== 2026) return { schoolDays: null, years };
   await takeAttendanceTurnV1(db);
   const students = await db.query<Row>(
     `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
@@ -361,6 +359,7 @@ async function readFrequencyV1(
   );
   const read = await readStudentYearsV2(
     db,
+    year,
     classId,
     students.map((row) => String(row.student_uid)),
     terms,
@@ -530,7 +529,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           // The terms' dates are the Portal's: read apart, so that without them (or without the
           // leave to read them) the attendance still goes out, with the terms' absences blank.
           const terms = await apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
-            year === 2026 ? readTermRangesV2(db) : Promise.resolve([]),
+            readTermRangesV2(db, year),
           );
           return apartV1<FrequencyV1>(
             transactional,

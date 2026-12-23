@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 it('says Ocorrências is not available, with no retry button, when the school turned it off', async () => {
-  render(<IncidentsPageV3 client={failing('forbidden')} />);
+  render(<IncidentsPageV3 academicYear={2026} client={failing('forbidden')} />);
   expect(await screen.findByText('As ocorrências não estão disponíveis no momento.')).toBeTruthy();
   expect(screen.queryByText('Não foi possível carregar as ocorrências agora.')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
@@ -28,7 +28,13 @@ it('says Ocorrências is not available, with no retry button, when the school tu
 
 it('says the session expired, with no retry button, on 401', async () => {
   const lost = vi.fn();
-  render(<IncidentsPageV3 client={failing('unauthenticated')} onAuthenticationLost={lost} />);
+  render(
+    <IncidentsPageV3
+      academicYear={2026}
+      client={failing('unauthenticated')}
+      onAuthenticationLost={lost}
+    />,
+  );
   expect(
     await screen.findByText('Sua sessão expirou. Entre novamente para ver as ocorrências.'),
   ).toBeTruthy();
@@ -37,7 +43,7 @@ it('says the session expired, with no retry button, on 401', async () => {
 });
 
 it('keeps the generic message and the retry button for other failures', async () => {
-  render(<IncidentsPageV3 client={failing('unavailable')} />);
+  render(<IncidentsPageV3 academicYear={2026} client={failing('unavailable')} />);
   expect(await screen.findByText('Não foi possível carregar as ocorrências agora.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
 });
@@ -50,7 +56,7 @@ it('takes Ocorrências off the menu when a read behind the menu answers 403', as
     <PortalPagesV3
       hero={null}
       grades={<p>Notas</p>}
-      incidents={<IncidentsPageV3 client={client} />}
+      incidents={<IncidentsPageV3 academicYear={2026} client={client} />}
     />,
   );
   await waitFor(() => expect(client.read).toHaveBeenCalled());
@@ -71,7 +77,7 @@ it('keeps the item while the reader is on Ocorrências, and drops it once they l
     <PortalPagesV3
       hero={null}
       grades={<p>Notas</p>}
-      incidents={<IncidentsPageV3 client={client} />}
+      incidents={<IncidentsPageV3 academicYear={2026} client={client} />}
     />,
   );
   fireEvent.click(await screen.findByRole('button', { name: /Ocorrências/u }));

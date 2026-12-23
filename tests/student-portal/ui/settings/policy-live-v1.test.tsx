@@ -136,7 +136,6 @@ it('does not load publication until visited and pauses retained hidden reads on 
   render(
     <PolicyLayoutV1
       disabled={false}
-      attendance
       field={(name) => <span key={name}>{name}</span>}
       grades={<PublicationProbe read={read} />}
     />,

@@ -10,6 +10,7 @@ import {
   handleCollectorFrequencyRequestV2,
   handleFrequencyAdminRequestV2,
 } from '../../server/collector/frequency-http-v2';
+import { FrequencyErrorV2 } from '../../server/attendance/service-v2';
 import {
   CollectorAccessErrorV1,
   type CollectorAccessServiceV1,
@@ -20,11 +21,16 @@ import { testEnv } from '../fixtures';
 
 const mocks = vi.hoisted(() => ({
   execute: vi.fn<(payload: unknown, actor: FrequencyActorV2) => Promise<unknown>>(),
+  record: vi.fn(async () => {}),
 }));
 vi.mock('../../server/attendance/service-v2', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../server/attendance/service-v2')>();
   return { ...actual, createFrequencyServiceV2: () => ({ execute: mocks.execute }) };
 });
+vi.mock('../../server/attendance/failure-log-v2', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../server/attendance/failure-log-v2')>()),
+  recordFrequencyFailureV2: mocks.record,
+}));
 vi.mock('../../server/gradebook/persistence/postgres/official-gradebook-database-v1', () => ({
   withOfficialGradebookDatabaseV1: async (
     env: RuntimeEnv,
@@ -72,6 +78,7 @@ const access = () => ({
 beforeEach(() => {
   mocks.execute.mockReset();
   mocks.execute.mockResolvedValue({ contractVersion: 2, state: 'ready' });
+  mocks.record.mockClear();
 });
 
 describe('frequency HTTP authority boundaries', () => {
@@ -95,6 +102,31 @@ describe('frequency HTTP authority boundaries', () => {
       await frequencyPayloadHashV2({ ...payload, durationSeconds: 61 }),
     );
     expect(reply.headers.get('Cache-Control')).toContain('no-store');
+  });
+
+  it('tells of a year not read yet without a failure in the trail', async () => {
+    const payload: FrequencyRequestV2 = {
+      operation: 'lease',
+      academicYear: 2027,
+      requestId: id,
+      durationSeconds: 60,
+    };
+    const answer = async (code: string) => {
+      mocks.execute.mockRejectedValueOnce(new FrequencyErrorV2(code, 409, 'synthetic'));
+      const reply = await handleCollectorFrequencyRequestV2(
+        desktop({ proof, payload }),
+        testEnv,
+        access(),
+      );
+      return [reply.status, await reply.json()];
+    };
+    expect(await answer('year-closed')).toEqual([
+      409,
+      { contractVersion: 2, state: 'year-closed' },
+    ]);
+    expect(mocks.record).not.toHaveBeenCalled();
+    await answer('source-invalid');
+    expect(mocks.record).toHaveBeenCalledOnce();
   });
 
   it('does not accept a site cookie or bearer instead of a device proof', async () => {

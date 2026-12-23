@@ -108,7 +108,7 @@ async function portalRead(student = uid) {
   return row!.read;
 }
 async function summary(student = uid): Promise<FrequencySummaryV2> {
-  return portalFrequencyYearV2(await portalRead(student)).months[0]!;
+  return portalFrequencyYearV2(2026, await portalRead(student)).months[0]!;
 }
 beforeAll(async () => {
   const connection = process.env.ATTENDANCE_TEST_POSTGRES_URL;
@@ -1042,9 +1042,309 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'not-authorized',
     });
   });
+  describe('the year after', () => {
+    /** 2027 created, with the student of 2026 in its class; `started` as its calendar would say. */
+    const open2027 = (started: boolean) =>
+      pg.exec(`INSERT INTO gradebook.ano_letivo VALUES(2027,60000,3);
+        INSERT INTO student_portal.school_year_v1 VALUES(2027,${started});
+        INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(201,2027,'7A','TURMA SINTETICA A',7,'M');
+        INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES(11,2027,'ALUNA SINTETICA UM','${uid}');
+        INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2027,201,1,11);
+        INSERT INTO gradebook.student_reconciliation_scope_v1 VALUES(2027,1);
+        INSERT INTO gradebook.student_report_class_v1(id,academic_year,label,class_key,shift_key,gradebook_class_id)
+          VALUES('40000000-0000-4000-8000-000000000027',2027,'7A','7A','MATUTINO',201);
+        INSERT INTO gradebook.student_source_record_v1(id,academic_year) VALUES('50000000-0000-4000-8000-000000000027',2027);
+        INSERT INTO gradebook.student_source_observation_v1(id,academic_year,source_id,report_class_id,name_key)
+          VALUES('60000000-0000-4000-8000-000000000027',2027,'50000000-0000-4000-8000-000000000027',
+            '40000000-0000-4000-8000-000000000027','ALUNA SINTETICA UM');
+        INSERT INTO gradebook.student_source_link_v1(source_id,academic_year,student_uid)
+          VALUES('50000000-0000-4000-8000-000000000027',2027,'${uid}');`);
+    const in2027 = (operation: string, fields: Record<string, unknown> = {}, who = actor) =>
+      execute(operation, { academicYear: 2027, ...fields }, who);
+    const lease2027 = async () => {
+      const lease = await in2027('lease', { durationSeconds: 300 });
+      return Number((lease as Record<string, unknown>).fencingToken);
+    };
+    const status2027 = (who = admin) =>
+      service.execute(
+        { operation: 'status', academicYear: 2027 },
+        who,
+      ) as Promise<FrequencyStatusV2>;
+    const observedAt = '2026-12-20T12:00:00Z';
+    const sourceVersion = `sha256:${'a'.repeat(64)}`;
+    /** An empty diary of the class of 2027: a day of that year is still in the future. */
+    const diary = (fields: Record<string, unknown> = {}) => {
+      const { operation: _collect, ...rest } = collection({
+        classId: 201,
+        sourceClassLabel: '7A',
+        observedAt,
+        records: [{ recordKey: 'r1', originalName: 'ALUNA SINTETICA UM', originalClass: '7A' }],
+        coverage: [],
+        marks: [],
+      });
+      return { ...rest, academicYear: 2027, requestId: id(), ...fields };
+    };
+
+    it('reads no diary, timetable nor occurrence before its classes begin, and every one from then on', async () => {
+      await open2027(false);
+      // The student report does not wait: the computer takes its turn all the same.
+      const fencingToken = await lease2027();
+      const contentHash = await frequencyContentHashV2(collection());
+      const { coverage: _days, marks: _marks, ...unchanged } = diary();
+      const reads: [string, Record<string, unknown>][] = [
+        ['collect', diary({ fencingToken })],
+        ['collect-unchanged', { ...unchanged, fencingToken, contentHash }],
+        [
+          'classes-unchanged',
+          { fencingToken, observedAt, classes: [{ classId: 201, contentHash }] },
+        ],
+        [
+          'schedule-collect',
+          {
+            fencingToken,
+            observedAt,
+            sourceVersion,
+            classes: [
+              {
+                classId: 201,
+                sourceClassId: '123',
+                sourceClassLabel: '7A',
+                lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
+              },
+            ],
+          },
+        ],
+        [
+          'incident-collect',
+          {
+            fencingToken,
+            observedAt,
+            sourceVersion,
+            complete: true,
+            students: [],
+          },
+        ],
+      ];
+      for (const [operation, fields] of reads)
+        await expect(in2027(operation, fields), operation).rejects.toMatchObject({
+          code: 'year-closed',
+          status: 409,
+          detail: 'year-not-started',
+        });
+      expect((await status2027()).reading).toBe('closed');
+      expect((await status()).reading).toBe('agenda');
+      await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');
+      expect((await status2027()).reading).toBe('agenda');
+      for (const [operation, fields] of reads.filter(([name]) => !name.endsWith('unchanged')))
+        await expect(in2027(operation, fields), operation).resolves.toMatchObject({
+          state: 'committed',
+        });
+      // The same student, by the registration of 2027.
+      expect(
+        (
+          await pg.query(
+            'SELECT b.academic_year,s.student_uid::text FROM attendance.source_row_v2 s JOIN attendance.batch_v2 b ON b.id=s.batch_id',
+          )
+        ).rows,
+      ).toEqual([{ academic_year: 2027, student_uid: uid }]);
+    });
+    it('refuses a day of another year in its diary', async () => {
+      await open2027(true);
+      const fencingToken = await lease2027();
+      await expect(
+        in2027('collect', diary({ fencingToken, coverage: collection().coverage })),
+      ).rejects.toMatchObject({ code: 'source-invalid', detail: 'coverage-other-year' });
+      await expect(
+        service.execute(
+          collection({
+            coverage: [{ recordKey: 'r1', date: '2027-01-05', slots: [1], complete: true }],
+            marks: [],
+          }),
+          actor,
+        ),
+      ).rejects.toMatchObject({ code: 'source-invalid', detail: 'coverage-other-year' });
+    });
+    it('begins with the pause, the agendas, the preferred computer and the names of the year before', async () => {
+      const schedule = {
+        timezone: 'America/Bahia',
+        rules: Array.from({ length: 14 }, (_, i) => ({
+          weekday: Math.floor(i / 2),
+          shift: i % 2 === 0 ? 'matutino' : 'vespertino',
+          enabled: i === 2,
+          times: i === 2 ? ['07:30'] : [],
+          recheck: null,
+        })),
+      };
+      const reportSchedule = {
+        enabled: true,
+        timezone: 'America/Bahia',
+        weekdays: [1, 2, 3, 4, 5],
+        from: '08:00',
+        to: '16:00',
+        every: 60,
+      };
+      await execute('save-settings', { expectedRevision: 0, schedule }, actor);
+      await execute('save-report-settings', { expectedRevision: 1, reportSchedule }, actor);
+      await execute('rename-device', { deviceId: actor.deviceId, label: 'SECRETARIA' });
+      await execute('set-preferred-device', {
+        expectedRevision: 2,
+        deviceId: actor.deviceId,
+      });
+      await execute('set-paused', { expectedRevision: 3, paused: true });
+      // Nobody created 2027 yet: no row of it is made, whoever asks.
+      for (const attempt of [
+        status2027(),
+        status2027(actor),
+        in2027('lease', { durationSeconds: 300 }),
+      ])
+        await expect(attempt).rejects.toMatchObject({
+          code: 'year-closed',
+          status: 409,
+          detail: 'year-missing',
+        });
+      await open2027(false);
+      const settings = {
+        paused: true,
+        schedule,
+        reportSchedule,
+        preferredDeviceId: actor.deviceId,
+      };
+      const opened = await status2027();
+      expect(opened).toMatchObject({ academicYear: 2027, settings: { revision: 0, ...settings } });
+      // Known by its name, and offline until it speaks in this year.
+      expect(opened.devices.find((item) => item.deviceId === actor.deviceId)).toMatchObject({
+        label: 'SECRETARIA',
+        state: 'offline',
+        lastSeenAt: null,
+      });
+      // From then on each year has its own.
+      await in2027('set-paused', { expectedRevision: 0, paused: false }, admin);
+      expect((await status2027()).settings.paused).toBe(false);
+      expect((await status()).settings).toMatchObject(settings);
+    });
+    it('gives the same student the absences of each year, in the Portal and in the Ficha', async () => {
+      await service.execute(collection(), actor);
+      await open2027(true);
+      await status2027();
+      // The absences of 2027, from its diary: days still to come, which no collection accepts yet.
+      await pg.exec(`WITH batch AS (INSERT INTO attendance.class_state_v2(academic_year,class_id) VALUES(2027,201) RETURNING 1)
+          INSERT INTO attendance.batch_v2(id,academic_year,generation,class_id,source_class_id,source_class_label,shift,
+              source_version,content_hash,evidence_hash,observed_at,roster_complete,actor_id,device_id)
+            SELECT '80000000-0000-4000-8000-000000000027',2027,gen_random_uuid(),201,'123','7A','MATUTINO','synthetic',
+              'synthetic','synthetic','2027-02-15T12:00:00Z',true,'${admin.actorId}','${actor.deviceId}' FROM batch;
+        INSERT INTO attendance.source_row_v2(batch_id,record_key,original_name,original_class,resolution,student_uid,
+            decision_version,source_ids_json,observation_ids_json,eligibility_json)
+          VALUES('80000000-0000-4000-8000-000000000027','r1','ALUNA SINTETICA UM','7A','resolved','${uid}',1,
+            '["50000000-0000-4000-8000-000000000027"]','["60000000-0000-4000-8000-000000000027"]','[]');
+        INSERT INTO attendance.coverage_v2(batch_id,record_key,date,slots_json,complete)
+          VALUES('80000000-0000-4000-8000-000000000027','r1','2027-02-15','[1,2,3]',true);
+        INSERT INTO attendance.occurrence_v2(id,academic_year,student_uid,date,shift,slot,mark)
+          SELECT ('90000000-0000-4000-8000-00000000000'||slot)::uuid,2027,'${uid}','2027-02-15','MATUTINO',slot,'X' FROM generate_series(2,3) slot;
+        INSERT INTO attendance.origin_v2(occurrence_id,batch_id,record_key,mark)
+          SELECT id,'80000000-0000-4000-8000-000000000027','r1','X' FROM attendance.occurrence_v2 WHERE academic_year=2027;
+        INSERT INTO attendance.schedule_version_v2(id,academic_year,class_id,source_version,source_class_id,source_class_label,
+            content_hash,lessons_json,observed_at,actor_id,device_id)
+          SELECT gen_random_uuid(),year,class_id,'${sourceVersion}','123','A',repeat('a',43),
+            jsonb_build_array(jsonb_build_object('weekday',1,'slot',1,'subject',subject),
+              jsonb_build_object('weekday',1,'slot',2,'subject','ARTE'),jsonb_build_object('weekday',1,'slot',3,'subject','ARTE')),
+            now(),'${admin.actorId}','${actor.deviceId}'
+          FROM (VALUES(2026,101,'HISTORIA'),(2027,201,'GEOGRAFIA')) grid(year,class_id,subject);
+        INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,starts_on) VALUES
+          (2027,'[{"date":"2027-02-15","kind":"letivo"},{"date":"2027-02-16","kind":"letivo"}]',NULL);`);
+      const today = '2027-03-01';
+      const portal = async (year: number) => {
+        const [row] = (
+          await pg.query<{ read: PortalFrequencyYearReadV2 }>(
+            'SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,$2,$3) AS read',
+            [uid, `${year}-01`, `${year}-12`],
+          )
+        ).rows;
+        const {
+          academicYear,
+          year: counts,
+          months,
+        } = portalFrequencyYearV2(year, {
+          ...row!.read,
+          today,
+        });
+        return { academicYear, counts, months: months.map((month) => month.month) };
+      };
+      expect(await portal(2026)).toMatchObject({
+        academicYear: 2026,
+        counts: { lessons: 6, absences: 1 },
+        months: { length: 12 },
+      });
+      expect(await portal(2027)).toEqual({
+        academicYear: 2027,
+        counts: { lessons: 3, absences: 2 },
+        months: ['2027-01', '2027-02', '2027-03'],
+      });
+      // A range over two years is of none.
+      expect(
+        (
+          await pg.query(
+            "SELECT attendance.read_portal_frequency_v4($1::uuid,$1::uuid,'2026-12','2027-01') AS read",
+            [uid],
+          )
+        ).rows,
+      ).toEqual([{ read: null }]);
+      const sheet = (year: number, classId: number) =>
+        database.transaction((db) =>
+          readStudentYearsV2(
+            {
+              // In March of 2027: the database's clock is still in the year before.
+              query: async <T extends Record<string, unknown>>(
+                sql: string,
+                parameters: Parameters<typeof db.query>[1],
+              ) =>
+                sql.startsWith('SELECT (clock_timestamp()')
+                  ? ([{ today }] as unknown as T[])
+                  : db.query<T>(sql, parameters),
+            },
+            year,
+            classId,
+            [uid],
+            [{ from: `${year}-01-01`, to: `${year}-02-28` }],
+          ),
+        );
+      const of2026 = await sheet(2026, 101);
+      expect(of2026.schoolDays).toBeNull();
+      expect(of2026.years.get(uid)).toMatchObject({
+        lessons: 6,
+        absences: 1,
+        terms: [1, null, null],
+        subjects: [
+          { subject: 'HISTÓRIA', absences: 1 },
+          { subject: 'ARTE', absences: 0 },
+        ],
+      });
+      const of2027 = await sheet(2027, 201);
+      // Its calendar is a draft still: it counts nothing and says no number of days.
+      expect(of2027.schoolDays).toBeNull();
+      expect(of2027.years.get(uid)).toMatchObject({
+        lessons: 3,
+        absences: 2,
+        months: [null, 2, ...Array.from({ length: 10 }, () => null)],
+        terms: [2, null, null],
+        subjects: [
+          { subject: 'GEOGRAFIA', absences: 0 },
+          { subject: 'ARTE', absences: 2 },
+        ],
+      });
+      await pg.exec("UPDATE student_portal.school_calendar_v1 SET starts_on='2027-02-15'");
+      expect((await sheet(2027, 201)).schoolDays).toBe(2);
+      // Removing 2027 takes it all, and 2026 stays as it was.
+      await database.transaction((tx) => resetFrequencyYearV2(tx, 2027));
+      expect((await pg.query('SELECT academic_year FROM attendance.school_state_v2')).rows).toEqual(
+        [{ academic_year: 2026 }],
+      );
+      expect((await sheet(2027, 201)).years.size).toBe(0);
+      expect(await sheet(2026, 101)).toEqual(of2026);
+    });
+  });
   it('the Coletor is told the last school day of the calendar marked in the ADM', async () => {
     // No calendar marked: the year never ends by itself.
-    expect((await status(actor)).lastSchoolDay).toBeNull();
+    expect(await status(actor)).toMatchObject({ lastSchoolDay: null, reading: 'agenda' });
     await pg.query('INSERT INTO student_portal.school_calendar_v1 VALUES(2026,$1::jsonb)', [
       JSON.stringify([
         { date: '2026-12-15', kind: 'letivo' },
@@ -1055,7 +1355,8 @@ describe('frequency V2 private PostgreSQL service', () => {
         { date: '2026-12-20', kind: 'letivo' },
       ]),
     ]);
-    expect((await status(actor)).lastSchoolDay).toBe('2026-12-15');
+    // Its last weekday by the agenda, the 16th, is past: only the Coletor's button reads from then on.
+    expect(await status(actor)).toMatchObject({ lastSchoolDay: '2026-12-15', reading: 'button' });
     // The ADM's own page reads its status with a closed shape: the day goes to the Coletor alone.
     expect(await status()).not.toHaveProperty('lastSchoolDay');
   });
@@ -1999,6 +2300,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     await service.execute(input, actor);
     const counts = await database.transaction((tx) => frequencyYearCountsV2(tx, 2026));
     expect(counts.batch_v2).toBe(1);
+    await execute('set-paused', { expectedRevision: 0, paused: true });
     await database.transaction((tx) => resetFrequencyYearV2(tx, 2026));
     expect((await summary()).marks).toEqual([]);
     await expect(service.execute(input, actor)).rejects.toMatchObject({
@@ -2009,7 +2311,8 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'revision-conflict',
       detail: 'request-retired',
     });
-    expect((await status()).settings.paused).toBe(true);
+    // Nothing of the year's own row stays either: created again, it is read again.
+    expect((await status()).settings).toMatchObject({ paused: false, revision: 0 });
     expect(
       (await pg.query('SELECT count(*)::integer AS n FROM gradebook.student_identity')).rows,
     ).toEqual([{ n: 2 }]);
@@ -2194,7 +2497,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     const second = '10000000-0000-4000-8000-000000000002';
     const unknown = '10000000-0000-4000-8000-0000000000ff';
     const whole = (students: readonly string[]) =>
-      database.transaction((db) => readStudentYearsV2(db, 101, students));
+      database.transaction((db) => readStudentYearsV2(db, 2026, 101, students));
     const years = async (students: readonly string[]) => (await whole(students)).years;
     const sheets = async () => {
       // Each step writes and reads at once, faster than the statistics the server's memory
@@ -2215,7 +2518,7 @@ describe('frequency V2 private PostgreSQL service', () => {
           [student],
         )
       ).rows;
-      const year = portalFrequencyYearV2(row!.read, schoolDays);
+      const year = portalFrequencyYearV2(2026, row!.read, schoolDays);
       return year.year
         ? {
             ...year.year,
@@ -2303,6 +2606,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     const termly = await database.transaction((db) =>
       readStudentYearsV2(
         db,
+        2026,
         101,
         [uid],
         [{ from: '2026-01-01', to: '2026-01-31' }, { from: '2026-02-01', to: '2026-02-28' }, null],
@@ -2332,7 +2636,7 @@ describe('frequency V2 private PostgreSQL service', () => {
         }),
       ],
     );
-    const ranges = () => database.transaction((db) => readTermRangesV2(db));
+    const ranges = () => database.transaction((db) => readTermRangesV2(db, 2026));
     await expect(ranges()).rejects.toThrow();
     expect((await sheets())[0]?.terms).toEqual([null, null, null]);
     await pg.exec(
@@ -2434,7 +2738,7 @@ describe('frequency V2 private PostgreSQL service', () => {
          content_hash,lessons_json,observed_at,received_at,actor_id,device_id
        FROM attendance.schedule_version_v2`,
     );
-    const other = await database.transaction((db) => readStudentYearsV2(db, 102, [uid]));
+    const other = await database.transaction((db) => readStudentYearsV2(db, 2026, 102, [uid]));
     expect(other.years.get(uid)?.subjects.map((item) => [item.months[0], item.absences])).toEqual(
       Array.from({ length: 6 }, () => [null, null]),
     );

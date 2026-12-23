@@ -15,8 +15,9 @@ const status = z
   .object({
     contractVersion: z.literal(2),
     state: z.literal('ready'),
-    academicYear: z.literal(2026),
+    academicYear: z.number().int(),
     serverTime: timestamp,
+    reading: z.enum(['closed', 'agenda', 'button']),
     settings: z
       .object({
         revision,
@@ -142,7 +143,7 @@ type Command<T> = T extends FrequencyAdminMutationV2
   : never;
 export type FrequencyAdminCommandV2 = Command<FrequencyAdminMutationV2>;
 export type FrequencyAdminClientV2 = {
-  status(signal: AbortSignal): Promise<FrequencyStatusV2>;
+  status(signal: AbortSignal, academicYear: number): Promise<FrequencyStatusV2>;
   mutate(input: FrequencyAdminMutationV2, signal: AbortSignal): Promise<void>;
 };
 export function createFrequencyAdminClientV2(
@@ -156,10 +157,8 @@ export function createFrequencyAdminClientV2(
       body: JSON.stringify(frequencyRequestV2.parse(input)),
     });
   return {
-    async status(signal) {
-      const parsed = status.safeParse(
-        await send({ operation: 'status', academicYear: 2026 }, signal),
-      );
+    async status(signal, academicYear) {
+      const parsed = status.safeParse(await send({ operation: 'status', academicYear }, signal));
       if (!parsed.success) throw new FrequencyClientErrorV2('unavailable');
       return parsed.data;
     },

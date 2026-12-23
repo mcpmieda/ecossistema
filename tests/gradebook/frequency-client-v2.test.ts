@@ -9,6 +9,7 @@ function serverStatus(extra: Record<string, unknown> = {}) {
     state: 'ready',
     academicYear: 2026,
     serverTime: '2026-11-10T21:14:00.000Z',
+    reading: 'agenda',
     settings: {
       revision: 7,
       paused: false,
@@ -36,7 +37,7 @@ const answer = (body: unknown) => async () => Response.json(body);
 
 it('accepts the status with the student report agenda', async () => {
   const client = createFrequencyAdminClientV2(answer(serverStatus()));
-  const status = await client.status(new AbortController().signal);
+  const status = await client.status(new AbortController().signal, 2026);
   expect(status.settings.reportSchedule?.every).toBe(60);
 });
 
@@ -44,14 +45,14 @@ it('accepts the status without a report agenda', async () => {
   const body = serverStatus();
   body.settings.reportSchedule = null as never;
   const client = createFrequencyAdminClientV2(answer(body));
-  await expect(client.status(new AbortController().signal)).resolves.toMatchObject({
+  await expect(client.status(new AbortController().signal, 2026)).resolves.toMatchObject({
     settings: { reportSchedule: null },
   });
 });
 
 it('still refuses an unknown field', async () => {
   const client = createFrequencyAdminClientV2(answer(serverStatus({ surprise: true })));
-  await expect(client.status(new AbortController().signal)).rejects.toMatchObject({
+  await expect(client.status(new AbortController().signal, 2026)).rejects.toMatchObject({
     state: 'unavailable',
   });
 });

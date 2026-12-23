@@ -117,8 +117,20 @@ it("returns the student's own records, read with its account and session only, i
     ],
   });
   expect(mocks.unsafe.mock.calls[0]?.[0]).toContain('attendance.read_portal_incidents_v1');
-  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId]);
+  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId, 2026]);
   expect(mocks.snapshots).toEqual([true]);
+});
+
+it('tells the school year only to who asked for one by name', async () => {
+  mocks.unsafe
+    .mockResolvedValueOnce([{ incidents: { incidents: [] } }])
+    .mockResolvedValueOnce([{ active: true }]);
+  expect(await (await servePortalIncidentsV1(read('?year=2026'), env)).json()).toEqual({
+    contractVersion: 1,
+    state: 'ready',
+    academicYear: 2026,
+    incidents: [],
+  });
 });
 
 it('keeps a leave part the Smecel left blank as null', async () => {
@@ -177,7 +189,7 @@ it('confirms the version read for the signed-in account, in a locked (writing) t
     acknowledgedAt: '2026-10-29T12:40:00.123Z',
   });
   expect(mocks.unsafe.mock.calls[0]?.[0]).toContain('attendance.acknowledge_portal_incident_v1');
-  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId, versionId]);
+  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId, versionId, 2026]);
   expect(mocks.snapshots).toEqual([false]);
 });
 

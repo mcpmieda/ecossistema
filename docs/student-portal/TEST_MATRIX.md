@@ -73,6 +73,7 @@ Autoria #743–#756 concluída, testada e publicada; os handoffs das filhas cont
 | Entra/API real/binding privado, IDOR/CSRF/Origin/Host/no-store | #757 | #758 sintético; Entra legítimo #759 |
 | Audit IP90d/metadados12m e saúde sem dado inventado | #756 | #758; detalhes reais delimitados #759 |
 | Conta da pessoa; ano que o Portal abre, `?year=`, espera pelo primeiro dia de aula; políticas e notas de cada ano | BN-DEC-132 | `auth/student-years-v1.test.ts`, `composition/school-years.test.ts`, `admin/accounts-by-year.test.ts`, `ui/shell/school-years-v1.test.tsx` |
+| Frequência, Horário e Ocorrências de cada ano; confirmação só no ano da ocorrência | BN-DEC-135 | `composition/school-years.test.ts`, `ui/shell/school-years-server.test.tsx`, `ui/incidents/incidents-client-v1.test.ts`, `../attendance/postgres-v2.test.ts`, `../attendance/native-stack-v2.integration.test.ts` |
 | Excluir contas e excluir um ano sem tocar nos outros | BN-DEC-132 | `admin/accounts-by-year.test.ts`, `ui/settings/remove-accounts-v1.test.tsx`, `runtime/migrations.postgres.ts` |
 | Regressão BN importação/boletins/Conselho/relatórios/autoridade | #747/#757 | #758/#759 sem reset real |
 | Carga/KDF/queries/bundle/recovery/rollback sem reativação | #758 | #759 quando pertinente, sem backup gerenciado alegado |

@@ -86,7 +86,7 @@ it("returns the student's own grid, read with its account and session only", asy
     daysOff: [],
     schoolYear: null,
   });
-  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId]);
+  expect(mocks.unsafe.mock.calls[0]?.[1]).toEqual([accountId, sessionId, 2026]);
 });
 
 it("is read by the page's client", async () => {
@@ -95,12 +95,17 @@ it("is read by the page's client", async () => {
     .mockResolvedValueOnce([clock])
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([]);
-  const answer: unknown = await (await servePortalScheduleV1(request(), env)).json();
-  const read = await createStudentScheduleClientV1(
+  // Told its year because it asked for one.
+  const answer: unknown = await (await servePortalScheduleV1(request('?year=2026'), env)).json();
+  expect(answer).toMatchObject({ academicYear: 2026 });
+  const client = createStudentScheduleClientV1(
     async () =>
       new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }),
-  ).read(new AbortController().signal);
-  expect(read.now).toBe('2026-10-22T12:30:00.000Z');
+  );
+  const { signal } = new AbortController();
+  expect((await client.read(signal, 2026)).now).toBe('2026-10-22T12:30:00.000Z');
+  // Never another school year's grid.
+  await expect(client.read(signal, 2027)).rejects.toMatchObject({ state: 'unavailable' });
 });
 
 it("adds the bells of each class's shift, the days without school and the school year (owner decisions 23 and 27/10/2026)", async () => {

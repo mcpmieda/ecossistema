@@ -47,7 +47,7 @@ export type ReportClassLinkV1 = z.infer<typeof reportClassLinkV1>;
 const revision = z.number().int().nonnegative().safe();
 /** The Conciliação began in 2026; the years before it have no Smecel report. */
 export const FIRST_RECONCILIATION_YEAR_V1 = 2026;
-const academicYear = z.number().int().min(FIRST_RECONCILIATION_YEAR_V1).max(9999);
+export const academicYear = z.number().int().min(FIRST_RECONCILIATION_YEAR_V1).max(9999);
 const base = { contractVersion: z.literal(1), academicYear };
 const mutation = {
   ...base,
@@ -422,7 +422,6 @@ export type ReconciliationResponseV1 = z.infer<typeof reconciliationResponseV1>;
 
 /** Internal consumer: a UID is returned only for an unambiguous central decision. */
 export type ReconciliationSourceEvidenceV1 = {
-  academicYear: 2026;
   sourceSnapshotRef: string;
   sourceRecordRef: string;
   name: string;

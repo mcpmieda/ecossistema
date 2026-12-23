@@ -13,7 +13,6 @@ import { GRADE_LABELS_V1 } from './grades-agenda-v1';
 import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
 import { SchoolCalendarEditorV1 } from './school-calendar-editor-v1';
 import { SchoolBellsEditorV1 } from './school-bells-editor-v1';
-import { attendanceReadV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import type { PolicyScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -728,7 +727,6 @@ function SettingsReadyV1({
       ) : null}
       <PolicyLayoutV1
         initialCategory={initialCategory}
-        attendance={attendanceReadV1(fixedScope.academicYear)}
         customizations={customizations}
         removals={removals}
         calendarEditable={canWrite && fixedScope.kind === 'school'}

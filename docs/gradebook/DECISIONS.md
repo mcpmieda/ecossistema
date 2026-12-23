@@ -3055,7 +3055,7 @@ decisões na PR #1779.
 
 - **Criar e excluir o ano.** Só o administrador, em Configurações › Ano letivo. O ano seguinte pode ser
   criado a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo do ano mais novo: é
-  nesse dia de semana que a frequência será lida pela última vez (leitura ainda a construir). Nasce de uma
+  nesse dia de semana que a frequência é lida pela agenda pela última vez (BN-DEC-135). Nasce de uma
   vez: regras do Banco e horário das aulas do ano anterior, Portal aberto sem mostrar nada e calendário
   vazio. Excluir tira tudo do ano e, de quem só existe nele, a conta, o cartão e a foto. Ano de 2026 em diante com nota não se exclui; com livro emprestado a quem só existe nele,
   primeiro volta o livro.
@@ -3084,8 +3084,8 @@ decisões na PR #1779.
 - **Excluir contas**, em Políticas: quem concluiu o 9º ano aprovado já vem marcado; também aparecem quem
   saiu e quem não tem turma no ano em curso. Só com zero alunos para conferir na Conciliação. Notas, foto
   e livros ficam, e a Auditoria guarda quem excluiu.
-- **Frequência, Horário e Ocorrências** só existem em 2026 até a leitura do Coletor chegar a 2027: nos
-  outros anos o Portal e as Políticas não os mostram. Depois do último dia de aula, a Frequência não
+- **Frequência, Horário e Ocorrências** existem em cada ano desde a BN-DEC-135; no ano novo nascem
+  desligadas nas Políticas. Depois do último dia de aula, a Frequência não
   mostra mais a frase sobre faltas: "mais faltas podem reprovar" não serve a um ano encerrado.
 
 **Substitui.** No Portal: a conta criada sozinha para cada aluno (#738), "Encerrar conta" (11/11/2026) e
@@ -3182,3 +3182,38 @@ aulas.
 `Overview.left` passa a `away`; em `ClassDetail`, cada aluno é um `Reader`, `name` sai, entra `returnOnly`
 e o livro traz `loanId` no lugar de `copyId`; `returnInput` recebe `loanIds` no lugar de `copyIds`. Sem
 migration.
+
+## BN-DEC-135 - Frequência, Horário e Ocorrências de cada ano letivo
+
+**Data:** 23/12/2026. **Origem:** responsável, na etapa 3 da virada para 2027: sem calendário, a
+frequência do ano novo não é lida, e a leitura para um dia depois do último dia de aula (22/12/2026);
+nada de 2026 é apagado.
+
+**Decisão.**
+
+- **Quando um ano é lido.** Frequência, Horário e Ocorrências só entram a partir do primeiro dia de aula
+  do calendário completo. Pela agenda, até o primeiro dia de semana depois da última aula, inclusive: se
+  ela cai numa sexta, a segunda ainda lê. Dali em diante, só pelo botão do Coletor. A lista de alunos
+  não espera nada disso.
+- **Ano novo.** Começa com a pausa, as agendas, o computador preferido e os nomes dos computadores do
+  ano anterior, como estavam no primeiro pedido dele. A partir daí cada ano tem os seus.
+- **Portal.** Cada ano mostra só o que foi lido dele, pela opção daquele ano em Políticas, que nasce
+  desligada. Quem liga é a escola. A ocorrência é confirmada no ano dela.
+- **Ficha.** Traz as faltas do ano da ficha. Um calendário em rascunho não conta dias letivos.
+- **Centro.** Importação › Frequência segue o ano do topo e diz se ele espera o primeiro dia de aula ou se
+  já terminou.
+- **Excluir um ano** leva também a pausa e as agendas dele: criado de novo, começa como ano novo.
+
+**Substitui.** Na BN-DEC-132, "só existem em 2026".
+
+**Limites.** O Coletor instalado continua lendo só 2026, e a lista automática também, até a etapa dele:
+em 2027 os computadores aparecem Offline e nada chega. Mudar a agenda de 2026 depois de alguém abrir
+2027 na Importação não muda a de 2027. O Horário do aluno vem com o primeiro diário lido da turma: não
+aparece antes da primeira leitura do primeiro dia de aula. O rastro de falhas dos últimos sete dias é um
+só para todos os anos. A aba do Centro aberta antes da publicação precisa ser recarregada.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2`: `academicYear` de 2026 em diante em todas as
+operações, `reading` na situação e o estado `year-closed` (409); `school-calendar-v1` ganha
+`frequencyReadingV1`; `reconciliation-v1`: a evidência perde `academicYear`, que passa a ser parâmetro;
+`core-v1` perde `attendanceReadV1`; no Portal, Horário e Ocorrências dizem o ano a quem o pede com
+`?year=`. **Migrations**: `attendance/0038`, antes do deploy, e `attendance/0039`, depois dele.

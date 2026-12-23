@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
 import { yearQueryV1 } from '../shared/school-year-v1';
+import { portalYearV1 } from '../../../../shared/student-portal-contracts/core-v1';
 
 /*
  * The student's Smecel records and the family's "Estou ciente", from
@@ -32,6 +33,7 @@ const answer = z
   .object({
     contractVersion: z.literal(1),
     state: z.literal('ready'),
+    academicYear: portalYearV1,
     incidents: z.array(incident).max(500),
   })
   .strict();
@@ -47,10 +49,9 @@ const failure = z.looseObject({
   state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable', 'changed']),
 });
 export type StudentIncidentV1 = z.infer<typeof incident>;
-/** Of the school year the server opens by itself, or of `year`. */
 export type StudentIncidentsClientV1 = {
-  read(signal: AbortSignal, year?: number): Promise<{ incidents: StudentIncidentV1[] }>;
-  acknowledge(id: string, year?: number): Promise<{ acknowledgedAt: string }>;
+  read(signal: AbortSignal, year: number): Promise<{ incidents: StudentIncidentV1[] }>;
+  acknowledge(id: string, year: number): Promise<{ acknowledgedAt: string }>;
 };
 
 /** One request: the answer's body checked against `schema`, or the failure's state as the error. */
@@ -74,12 +75,13 @@ export function createStudentIncidentsClientV1(
 ): StudentIncidentsClientV1 {
   return {
     async read(signal, year) {
-      const { incidents } = await requestV1(
+      const { academicYear, incidents } = await requestV1(
         fetcher,
         '/api/student/incidents' + yearQueryV1(year),
         { signal },
         answer,
       );
+      if (academicYear !== year) throw new FrequencyClientErrorV2('unavailable');
       return { incidents };
     },
     async acknowledge(id, year) {

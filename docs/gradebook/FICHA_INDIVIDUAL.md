@@ -30,10 +30,10 @@ A matéria de uma falta é a do horário atual da turma, o último lido pelo Col
 | Notas, REC, nota final, situação | `readRelationalPerformanceV2` e `councilComponentsV3`, o cálculo do Conselho e do Desempenho |
 | Nascimento e filiação 1 | linha do Relatório de alunos escolhida pela Conciliação (`gradebook.student_source_observation_v1`) |
 | Naturalidade, filiação 2, endereço | ficha de matrícula do Smecel (`attendance.student_report_profile_v2`) |
-| Frequência anual | `readStudentYearsV2`, a conta do Portal do Aluno (`portalFrequencyYearV2`), só 2026 |
+| Frequência anual | `readStudentYearsV2`, a conta do Portal do Aluno (`portalFrequencyYearV2`), do ano da ficha |
 | Faltas por matéria | as mesmas marcas e dias da conta acima, com a grade atual da turma (a última versão de `attendance.schedule_version_v2`, para o ano todo: BN-DEC-058; a regra da `attendance/0020` continua valendo só no Portal) e o nome oficial da matéria (`officialSubjectV1`) |
 | Faltas por trimestre | as mesmas marcas e dias da conta do Portal, entre o primeiro e o último dia de cada trimestre nas "Datas principais" do calendário do Portal (`student_portal.setting`, valor `calendar` da escola; `readTermRangesV2`). O 2º ou o 3º trimestre sem início marcado começa no fim do anterior, como no Portal. Em branco quando o trimestre não tem fim marcado, ainda não começou ou tem mês não conhecido por inteiro. A linha Total traz as faltas do ano: falta em dia fora dos três trimestres entra só nela |
-| Dias letivos | calendário escolar marcado no ADM (`student_portal.school_calendar_v1`) |
+| Dias letivos | calendário escolar marcado no ADM (`student_portal.school_calendar_v1`), em branco enquanto é rascunho |
 | Regime de avaliação | máximo de cada trimestre do núcleo simplificado e o mínimo do ano (`gradebook.ano_letivo.minimo_aprovacao`) na mesma proporção |
 | Foto | a foto aprovada, pelo `LinkedStudentPhotoAvatarV1` (BN-DEC-054) |
 

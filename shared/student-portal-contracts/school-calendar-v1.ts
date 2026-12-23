@@ -144,12 +144,27 @@ export function schoolYearSpanOfV1(days: readonly SchoolCalendarDayV1[]): School
 }
 
 /** The next Monday to Friday after a date: on the one after the last school day the frequência is read
- * for the last time. */
+ * by its agenda for the last time. */
 export function nextWeekdayV1(date: string): string {
   let next = date;
   do next = dayAfterV1(next);
   while (!isWeekdayV1(next));
   return next;
+}
+/**
+ * How a year's frequência, with the timetable and the occurrences, is read on a day (owner decisions
+ * of 22/12/2026): not before its classes began, by the agenda until the weekday after the last school
+ * day, that one included, and only by the Coletor's button from then on.
+ */
+export type FrequencyReadingV1 = 'closed' | 'agenda' | 'button';
+export function frequencyReadingV1(
+  started: boolean,
+  days: readonly SchoolCalendarDayV1[],
+  today: string,
+): FrequencyReadingV1 {
+  if (!started) return 'closed';
+  const last = schoolYearSpanOfV1(days)?.lastDay;
+  return last && today > nextWeekdayV1(last) ? 'button' : 'agenda';
 }
 export const dayAfterV1 = (date: string) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

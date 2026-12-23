@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { studentUidV1 } from '../student-identity/student-identity-v1';
-import { reportRowV1, REPORT_MAX_ROWS_V1 } from '../student-identity/reconciliation-v1';
+import {
+  academicYear as year,
+  reportRowV1,
+  REPORT_MAX_ROWS_V1,
+} from '../student-identity/reconciliation-v1';
+import type { FrequencyReadingV1 } from '../student-portal-contracts/school-calendar-v1';
 
 export const FREQUENCY_BODY_BYTES_V2 = 16 * 1024 * 1024;
 const revision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const uid = studentUidV1;
-const year = z.literal(2026);
 const civilDate = z.iso.date();
 const label = z.string().trim().min(1).max(300);
 const recordKey = z.string().min(1).max(200);
@@ -575,8 +579,10 @@ export type FrequencyConflictV2 = {
 export type FrequencyStatusV2 = {
   contractVersion: 2;
   state: 'ready';
-  academicYear: 2026;
+  academicYear: number;
   serverTime: string;
+  /** How the year's frequency is read today (frequencyReadingV1). */
+  reading: FrequencyReadingV1;
   settings: {
     revision: number;
     paused: boolean;
@@ -686,7 +692,7 @@ export type FrequencySummaryV2 = {
 export type FrequencyYearSummaryV2 = {
   contractVersion: 2;
   state: 'ready';
-  academicYear: 2026;
+  academicYear: number;
   today: string;
   /** No reader in the Portal: optional before the server stops sending it (ENX-185). */
   year?: { lessons: number; absences: number } | null;

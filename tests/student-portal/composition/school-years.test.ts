@@ -15,6 +15,7 @@ import {
   roleSqlV1,
   schoolDatabaseV1,
   schoolDayV1,
+  seedAttendanceV1,
   seedMarksV1,
   seedStudentV1,
   seedYearV1,
@@ -262,30 +263,104 @@ describe('the Portal by school year', () => {
     });
   });
 
-  it('the Frequência, the Horário and the Ocorrências of 2027 stay hidden until the Coletor reads it', async () => {
-    expect((await me(continuing)).json).toMatchObject({
-      showFrequency: false,
-      showSchedule: false,
-      showIncidents: false,
-    });
-    expect((await me(continuing, 2026)).json).toMatchObject({
-      showFrequency: true,
-      showSchedule: true,
-      showIncidents: true,
-    });
-    for (const route of ATTENDANCE) {
-      expect(await call(route, { cookie: continuing }), route).toMatchObject({ status: 403 });
-      expect(await call(`${route}?year=2026`, { cookie: continuing }), route).toMatchObject({
-        status: 200,
-        json: { state: 'ready' },
+  it('the Frequência, the Horário and the Ocorrências show in each year by its own option', async () => {
+    const shown = { showFrequency: true, showSchedule: true, showIncidents: true };
+    const hidden = { showFrequency: false, showSchedule: false, showIncidents: false };
+    const show = (value: boolean) =>
+      pg.query(
+        `UPDATE student_portal.setting SET value_json=to_jsonb($1::boolean)
+        WHERE scope_key='school:2027' AND field_key = ANY($2)`,
+        [value, Object.keys(shown)],
+      );
+    // Off, as a year is created.
+    await show(false);
+    expect((await me(continuing)).json).toMatchObject(hidden);
+    expect((await me(continuing, 2026)).json).toMatchObject(shown);
+    for (const route of ATTENDANCE)
+      expect(await call(`${route}?year=2027`, { cookie: continuing }), route).toMatchObject({
+        status: 403,
       });
-    }
     expect(
-      await call('/api/student/incidents/acknowledge', {
+      await call('/api/student/incidents/acknowledge?year=2027', {
         cookie: continuing,
         body: { id: crypto.randomUUID() },
       }),
     ).toMatchObject({ status: 403 });
+    // On with nothing read yet: the pages open empty, each one saying its year.
+    await show(true);
+    expect((await me(continuing)).json).toMatchObject(shown);
+    for (const route of ATTENDANCE)
+      for (const year of [2026, 2027])
+        expect(await call(`${route}?year=${year}`, { cookie: continuing }), route).toMatchObject({
+          status: 200,
+          json: { state: 'ready', academicYear: year },
+        });
+    // A page still open with the bundle from before asks for no year and is told none.
+    for (const route of ['/api/student/schedule', '/api/student/incidents'])
+      expect((await call(route, { cookie: continuing })).json).not.toHaveProperty('academicYear');
+  });
+
+  it('who is in both years sees in each one only what the Coletor read of it', async () => {
+    for (const year of [2026, 2027]) await seedAttendanceV1(pg, continues, year);
+    const read = async (route: string, year: number) =>
+      (await call(`/api/student/${route}?year=${year}`, { cookie: continuing })).json;
+    for (const [year, other] of [
+      [2026, 2027],
+      [2027, 2026],
+    ] as const) {
+      const schedule = await read('schedule', year);
+      expect(schedule).toMatchObject({ classes: [{ label: `6A de ${year} - MATUTINO` }] });
+      expect(schedule.classes).toHaveLength(1);
+      const { incidents } = (await read('incidents', year)) as {
+        incidents: { id: string; description: string; acknowledgedAt: string | null }[];
+      };
+      expect(incidents).toMatchObject([
+        { description: `Ocorrência inventada de ${year}.`, acknowledgedAt: null },
+      ]);
+      // It is confirmed in its own year only.
+      const acknowledge = (inYear: number) =>
+        call(`/api/student/incidents/acknowledge?year=${inYear}`, {
+          cookie: continuing,
+          body: { id: incidents[0]!.id },
+        });
+      expect(await acknowledge(other)).toMatchObject({ status: 409, json: { state: 'changed' } });
+      expect(await acknowledge(year)).toMatchObject({ status: 200, json: { state: 'ready' } });
+      expect(await read('incidents', year)).toMatchObject({
+        incidents: [{ acknowledgedAt: expect.any(String) }],
+      });
+    }
+    const acknowledged = await pg.query(
+      'SELECT academic_year FROM attendance.incident_ack_v2 ORDER BY 1',
+    );
+    expect(acknowledged.rows).toEqual([{ academic_year: 2026 }, { academic_year: 2027 }]);
+    // The Frequência answers up to the current month; its reader gives the whole of each year.
+    const [session] = (
+      await pg.query<{ id: string }>(
+        'SELECT id FROM student_portal.session WHERE account_id=$1 AND revoked_at IS NULL',
+        [continues],
+      )
+    ).rows;
+    for (const year of [2026, 2027]) {
+      const [row] = await portal.unsafe(
+        'SELECT attendance.read_portal_frequency_v4($1::uuid,$2::uuid,$3,$4) AS read',
+        [continues, session!.id, `${year}-01`, `${year}-12`],
+      );
+      expect(row!.read).toMatchObject({
+        origins: [{ date: `${year}-03-02`, slot: 1, mark: 'X', mapping_valid: true }],
+        days: [{ date: `${year}-03-02`, slots_json: [1, 2] }],
+        lastReadAt: expect.stringContaining(`${year}-03-02`),
+      });
+    }
+    expect(await read('frequency', 2026)).toMatchObject({
+      months: expect.arrayContaining([
+        expect.objectContaining({
+          month: '2026-03',
+          marks: [expect.objectContaining({ date: '2026-03-02', slot: 1, mark: 'X' })],
+        }),
+      ]),
+      grid: [{ lessons: [{ subject: 'MATEMATICA' }] }],
+    });
+    expect(JSON.stringify(await read('frequency', 2027))).not.toContain('2026-03-02');
   });
 
   it('with the access of 2026 off, who is in 2027 reads nothing of 2026', async () => {

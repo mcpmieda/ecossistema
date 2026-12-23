@@ -166,7 +166,8 @@ it('signs in on 2027, still without marks, and reads 2026 with everything it had
       .map((tab) => tab.textContent),
   ).toEqual(['2027', '2026']);
   expect(screen.getByText('Notas ainda não publicadas')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Frequência' })).toBeNull();
+  for (const page of ['frequency', 'schedule', 'incidents'])
+    await waitFor(() => expect(answers).toContain(`200 /api/student/${page}?year=2027`));
 
   await user.click(within(tabs).getByRole('tab', { name: '2026' }));
   expect((await screen.findByRole('option', { name: /MATEMÁTICA/u })).textContent).toContain(

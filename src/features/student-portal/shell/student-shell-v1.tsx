@@ -8,7 +8,6 @@ import type {
   SelfWaitingV1,
 } from '../../../../shared/student-portal-contracts/self-v1';
 import type { PortalLoadStateV1 } from '../shared/latest-request-v1';
-import { askedYearV1 } from '../shared/school-year-v1';
 import type { PortalSelfV1 } from '../shared/self-client-v1';
 import { StudentPortalWorkspaceV1 } from '../workspace/student-workspace-v1';
 import { brilliantSealCountV1 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
@@ -416,7 +415,6 @@ function StudentYearPagesV1({
 >) {
   const gradesHeading = useId();
   const { academicYear } = data.profile.link;
-  const askedYear = askedYearV1(data.years, academicYear);
   const pageKey = `${data.profile.accountId}:${academicYear}`;
   const preferences = usePortalPreferenceKeyV1(yearPreferenceV1(academicYear));
   return (
@@ -466,7 +464,6 @@ function StudentYearPagesV1({
                 <FrequencyPageV3
                   client={frequencyClient}
                   academicYear={academicYear}
-                  askedYear={askedYear}
                   onLogin={onLogin}
                   onAuthenticationLost={onAuthenticationLost}
                 />
@@ -480,7 +477,7 @@ function StudentYearPagesV1({
               <Suspense fallback={<PageLoadingV3 page="schedule" />}>
                 <SchedulePageV3
                   client={scheduleClient}
-                  askedYear={askedYear}
+                  academicYear={academicYear}
                   onLogin={onLogin}
                   onAuthenticationLost={onAuthenticationLost}
                 />
@@ -494,7 +491,7 @@ function StudentYearPagesV1({
               <Suspense fallback={<PageLoadingV3 page="incidents" />}>
                 <IncidentsPageV3
                   client={incidentsClient}
-                  askedYear={askedYear}
+                  academicYear={academicYear}
                   onAuthenticationLost={onAuthenticationLost}
                 />
               </Suspense>

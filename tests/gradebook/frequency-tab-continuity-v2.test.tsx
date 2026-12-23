@@ -51,8 +51,9 @@ it('keeps the report draft and workbook importer mounted without triggering uplo
     status: vi.fn(async () => ({
       contractVersion: 2 as const,
       state: 'ready' as const,
-      academicYear: 2026 as const,
+      academicYear: 2026,
       serverTime: '2026-10-14T13:00:00Z',
+      reading: 'agenda' as const,
       settings: { revision: 0, paused: false, schedule: null },
       lease: null,
       classes: [],
@@ -64,7 +65,11 @@ it('keeps the report draft and workbook importer mounted without triggering uplo
     })),
     mutate: vi.fn(async () => {}),
   };
-  render(<NotesImportPanel frequencyClient={client} />);
+  render(
+    <GradebookYearContext.Provider value={{ year: 2026 } as GradebookYearContextValue}>
+      <NotesImportPanel frequencyClient={client} />
+    </GradebookYearContext.Provider>,
+  );
   const user = userEvent.setup();
   expect(client.status).not.toHaveBeenCalled();
   await user.upload(
@@ -82,16 +87,45 @@ it('keeps the report draft and workbook importer mounted without triggering uplo
   await waitFor(() => expect(screen.queryByText('Nenhum computador registrado.')).toBeNull());
 });
 
-it('never shows the frequência of 2026 as if it were of the year at the top', async () => {
-  const client = { status: vi.fn(), mutate: vi.fn() };
-  render(
-    <GradebookYearContext.Provider value={{ year: 2027 } as GradebookYearContextValue}>
+it('reads and changes the frequência of the year at the top, never another', async () => {
+  const client = {
+    status: vi.fn(async (_signal: AbortSignal, academicYear: number) => ({
+      contractVersion: 2 as const,
+      state: 'ready' as const,
+      academicYear,
+      serverTime: '2026-12-23T13:00:00Z',
+      reading: academicYear === 2026 ? ('button' as const) : ('closed' as const),
+      settings: { revision: 0, paused: false, schedule: null },
+      lease: null,
+      classes: [],
+      devices: [],
+      collections: [],
+      conflicts: [],
+      unresolved: [],
+      failures: [],
+    })),
+    mutate: vi.fn(async (_input: { academicYear: number }) => {}),
+  };
+  const page = (year: number | null) => (
+    <GradebookYearContext.Provider value={{ year } as GradebookYearContextValue}>
       <NotesImportPanel frequencyClient={client} />
-    </GradebookYearContext.Provider>,
+    </GradebookYearContext.Provider>
   );
-  await userEvent.setup().click(screen.getByRole('tab', { name: 'Frequência' }));
-  expect(
-    await screen.findByText('Sem leitura da frequência em 2027. Escolha 2026 no topo.'),
-  ).toBeTruthy();
+  const view = render(page(null));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('tab', { name: 'Frequência' }));
+  // While the years are on their way there is none to read.
   expect(client.status).not.toHaveBeenCalled();
+  view.rerender(page(2026));
+  expect(await screen.findByText('Ano encerrado: só pelo botão do Coletor')).toBeTruthy();
+  view.rerender(page(2027));
+  expect(screen.queryByText('Ano encerrado: só pelo botão do Coletor')).toBeNull();
+  expect(await screen.findByText('Esperando o primeiro dia de aula de 2027')).toBeTruthy();
+  expect(client.status.mock.calls.map(([, year]) => year)).toEqual([2026, 2027]);
+  await user.click(screen.getByRole('button', { name: 'Pausar coleta escolar' }));
+  await waitFor(() => expect(client.mutate).toHaveBeenCalledOnce());
+  expect(client.mutate.mock.calls[0]![0]).toMatchObject({ academicYear: 2027 });
+  // The Smecel's diary began to be read in 2026.
+  view.rerender(page(2025));
+  expect(screen.getByText('Sem leitura da frequência em 2025. Escolha 2026 no topo.')).toBeTruthy();
 });

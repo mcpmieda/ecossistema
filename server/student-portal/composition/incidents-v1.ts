@@ -82,10 +82,11 @@ export async function servePortalIncidentsV1(
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Ocorrências: off for this student's level hides the records entirely.
         if (!attendanceShownV1(context, 'showIncidents')) return HIDDEN;
+        const { academicYear } = context.student;
         if (acknowledging) {
           const rows = await tx.unsafe(
-            'SELECT attendance.acknowledge_portal_incident_v1($1::uuid,$2::uuid,$3::uuid) AS ack',
-            [context.account.id, session.id, version],
+            'SELECT attendance.acknowledge_portal_incident_v1($1::uuid,$2::uuid,$3::uuid,$4::smallint) AS ack',
+            [context.account.id, session.id, version, academicYear],
           );
           const raw = rows[0]?.ack;
           if (raw === null || raw === undefined) return null;
@@ -95,8 +96,8 @@ export async function servePortalIncidentsV1(
             : { state: 'ready' as const, acknowledgedAt: instant(ack.acknowledgedAt) };
         }
         const rows = await tx.unsafe(
-          'SELECT attendance.read_portal_incidents_v1($1::uuid,$2::uuid) AS incidents',
-          [context.account.id, session.id],
+          'SELECT attendance.read_portal_incidents_v1($1::uuid,$2::uuid,$3::smallint) AS incidents',
+          [context.account.id, session.id, academicYear],
         );
         const raw = rows[0]?.incidents;
         if (raw === null || raw === undefined) return null;
@@ -108,6 +109,8 @@ export async function servePortalIncidentsV1(
         // The class is still read (attendance 0016) but not shown to the family, so it stays here.
         return {
           state: 'ready' as const,
+          // As the Horário (schedule-v1.ts): only to who asked for a year by name.
+          ...(year === undefined ? {} : { academicYear }),
           incidents: read.incidents.map(
             ({ leaveFrom, leaveTo, leaveDays, acknowledgedAt, classLabel: _class, ...item }) => ({
               ...item,

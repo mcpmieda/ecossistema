@@ -89,18 +89,11 @@ const categories = [
   },
 ] as const;
 export type PolicyCategoryV1 = (typeof categories)[number]['id'];
-/** What the Portal has only in the years whose attendance is read (attendanceReadV1). */
-const ATTENDANCE_CATEGORIES_V1: ReadonlySet<PolicyCategoryV1> = new Set([
-  'frequency',
-  'incidents',
-  'schedule',
-]);
 
 export function PolicyLayoutV1({
   field,
   grades,
   disabled,
-  attendance,
   shift = false,
   customizations,
   removals,
@@ -113,8 +106,6 @@ export function PolicyLayoutV1({
   /** The Notas tab: periods (publication and agenda), Resultado anual and options. */
   grades?: ReactNode;
   disabled: boolean;
-  /** The year has Frequência, Ocorrências and Horário in the Portal. */
-  attendance: boolean;
   shift?: boolean;
   /** Tabs of their own, mounted on first visit: the class and student overrides of this scope and,
    * for the school, the accounts to remove. */
@@ -131,12 +122,8 @@ export function PolicyLayoutV1({
 }>) {
   const [selected, setSelected] = useState<string>(initialCategory);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([initialCategory]));
-  const shown = categories.filter(
-    ({ id }) =>
-      // Calendário has content only at school level (its calendar and lesson times).
-      (id !== 'calendar' || schoolCalendar || schoolBells) &&
-      (attendance || !ATTENDANCE_CATEGORIES_V1.has(id)),
-  );
+  // Calendário has content only at school level (its calendar and lesson times).
+  const shown = categories.filter(({ id }) => id !== 'calendar' || schoolCalendar || schoolBells);
   const extras = [
     {
       id: 'customizations',

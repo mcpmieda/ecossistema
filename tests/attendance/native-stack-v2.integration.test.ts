@@ -3,8 +3,10 @@ import postgres from 'postgres';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import {
   applyMigrationV1,
+  inYearSqlV1,
   installSchoolSchemaV1,
   migrationsOfV1,
+  schoolDayV1,
 } from '../support/school-database-v1';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
@@ -27,8 +29,9 @@ import type {
 
 const resolveOneSource = async (
   tx: Parameters<typeof resolveReconciledSourcesV2>[0],
-  evidence: Parameters<typeof resolveReconciledSourcesV2>[1][number],
-) => (await resolveReconciledSourcesV2(tx, [evidence]))[0]!;
+  evidence: Parameters<typeof resolveReconciledSourcesV2>[2][number],
+  year = 2026,
+) => (await resolveReconciledSourcesV2(tx, year, [evidence]))[0]!;
 
 const connection = process.env.ATTENDANCE_TEST_POSTGRES_URL ?? '';
 const native = connection ? describe : describe.skip;
@@ -58,6 +61,27 @@ const request = (operation: string, fields: Record<string, unknown> = {}) => ({
   requestId: crypto.randomUUID(),
   ...fields,
 });
+const schoolYear = async (year: number, input: object) =>
+  (
+    await executeSchoolYearV1(
+      database,
+      { id: actorId, name: null },
+      { contractVersion: 1, year, ...input },
+    )
+  ).response;
+/** What confirms the removal of a year, from its preview. */
+async function removal(year: number) {
+  const preview = await schoolYear(year, { operation: 'preview-removal' });
+  if (preview.state !== 'ready' || preview.operation !== 'preview-removal')
+    throw new Error('frequency-native-removal-preview-unavailable');
+  expect(preview.counts.attendance).toBeGreaterThan(0);
+  return {
+    operation: 'remove',
+    previewRevision: preview.previewRevision,
+    confirmationPhrase: preview.confirmationPhrase,
+    understandsIrreversible: true,
+  };
+}
 function collection(token: number): FrequencyCollectionV2 {
   return {
     operation: 'collect',
@@ -179,6 +203,89 @@ native('frequency V2 complete native migration stack', () => {
   afterAll(async () => {
     await owner?.end({ timeout: 2 });
   });
+  it('reads the year after only from the first school day of its calendar, and leaves nothing of it once removed', async () => {
+    const of2026 = async () => [
+      ...(await exec('SELECT * FROM attendance.school_state_v2 WHERE academic_year=2026')),
+    ];
+    await service.execute(request('lease', { durationSeconds: 300 }), deviceActor);
+    await exec(
+      inYearSqlV1(
+        2027,
+        `SELECT student_portal.open_school_year_v1(2027::smallint);
+        INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(201,2027,'7A','SYNTHETIC CLASS',7,'MATUTINO');
+        INSERT INTO gradebook.student_reconciliation_scope_v1(academic_year,revision) VALUES(2027,1);
+        INSERT INTO gradebook.student_report_class_v1(id,academic_year,label,class_key,shift,shift_key,stage_label,stage,gradebook_class_id)
+          VALUES('40000000-0000-4000-8000-000000000027',2027,'7A','7A','MATUTINO','MATUTINO','7',7,201);`,
+      ),
+    );
+    const before = await of2026();
+    expect(before).toMatchObject([{ academic_year: 2026, lease_device: device }]);
+    const in2027 = (operation: string, fields: Record<string, unknown> = {}) =>
+      service.execute(request(operation, { academicYear: 2027, ...fields }), deviceActor);
+    const lease = (await in2027('lease', { durationSeconds: 300 })) as Record<string, unknown>;
+    const capture = {
+      fencingToken: Number(lease.fencingToken),
+      sourceVersion: `sha256:${'a'.repeat(64)}`,
+      observedAt: new Date().toISOString(),
+    };
+    const source = { classId: 201, sourceClassId: '123', sourceClassLabel: '7A' };
+    const { classId: _class, ...diary } = collection(capture.fencingToken);
+    const reads: [string, Record<string, unknown>][] = [
+      [
+        'collect',
+        {
+          ...diary,
+          ...capture,
+          ...source,
+          academicYear: 2027,
+          records: [{ recordKey: 'r1', originalName: 'SYNTHETIC PERSON', originalClass: '7A' }],
+          coverage: [],
+          marks: [],
+        },
+      ],
+      ['schedule-collect', { ...capture, classes: [{ ...source, lessons: [] }] }],
+      ['incident-collect', { ...capture, complete: true, students: [] }],
+    ];
+    const calendar = (startsOn: string | null) =>
+      owner.unsafe(
+        `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
+        VALUES(2027,'[]',1,$1,$2::date) ON CONFLICT(academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on`,
+        [actorId, startsOn],
+      );
+    const refused = async () => {
+      for (const [operation, fields] of reads)
+        await expect(
+          in2027(operation, { ...fields, requestId: crypto.randomUUID() }),
+          operation,
+        ).rejects.toMatchObject({ code: 'year-closed', detail: 'year-not-started' });
+    };
+    await refused();
+    await calendar(null);
+    await refused();
+    await calendar(schoolDayV1(1));
+    await refused();
+    await calendar(schoolDayV1(0));
+    for (const [operation, fields] of reads)
+      await expect(
+        in2027(operation, { ...fields, requestId: crypto.randomUUID() }),
+        operation,
+      ).resolves.toMatchObject({ state: 'committed' });
+    expect(await schoolYear(2027, await removal(2027))).toMatchObject({
+      state: 'ready',
+      operation: 'remove',
+    });
+    expect(
+      await exec('SELECT academic_year,count(*)::integer AS n FROM attendance.batch_v2 GROUP BY 1'),
+    ).toHaveLength(0);
+    expect([...(await exec('SELECT academic_year FROM attendance.school_state_v2'))]).toEqual([
+      { academic_year: 2026 },
+    ]);
+    expect(await of2026()).toEqual(before);
+    await expect(in2027('lease', { durationSeconds: 300 })).rejects.toMatchObject({
+      code: 'year-closed',
+      detail: 'year-missing',
+    });
+  }, 60000);
   it('executes the exact private bridges, Portal ownership and canonical reset without elevated runtime table grants', async () => {
     const lease = (await service.execute(
       request('lease', { durationSeconds: 300 }),
@@ -190,7 +297,6 @@ native('frequency V2 complete native migration stack', () => {
       resolvedRecords: 1,
     });
     const evidence = {
-      academicYear: 2026 as const,
       sourceSnapshotRef: 'synthetic',
       sourceRecordRef: 'synth-record',
       name: 'SYNTHETIC PERSON',
@@ -200,11 +306,9 @@ native('frequency V2 complete native migration stack', () => {
       state: 'resolved',
       studentUid: uid,
     });
-    expect(
-      await database.transaction((tx) =>
-        resolveOneSource(tx, { ...evidence, academicYear: 2025 as 2026 }),
-      ),
-    ).toEqual({ state: 'not_found', decisionVersion: 0 });
+    expect(await database.transaction((tx) => resolveOneSource(tx, evidence, 2027))).toMatchObject({
+      state: 'not_found',
+    });
     const [acl] =
       await exec(`SELECT has_table_privilege('gradebook_app','collector_auth.oauth_grants','SELECT') AS auth_table,
  has_table_privilege('student_portal_app','attendance.occurrence_v2','SELECT') AS portal_table,
@@ -276,11 +380,11 @@ native('frequency V2 complete native migration stack', () => {
     expect(year.today).toBe(schoolDay!.today);
     // The database's clock, for the school year's countdown (not the phone's).
     expect(Math.abs(Date.parse(year.now!) - Date.now())).toBeLessThan(60_000);
-    expect(portalFrequencyYearV2(year).serverNow).toBe(new Date(year.now!).toISOString());
+    expect(portalFrequencyYearV2(2026, year).serverNow).toBe(new Date(year.now!).toISOString());
     expect(year.origins).toEqual(frequency.origins);
     expect(year.days).toEqual(frequency.days);
     expect(new Date(year.lastReadAt!).toISOString()).toBe('2026-01-10T12:00:00.000Z');
-    const yearly = portalFrequencyYearV2(year);
+    const yearly = portalFrequencyYearV2(2026, year);
     expect(yearly.months[0]).toMatchObject({
       month: '2026-01',
       absences: 1,
@@ -318,13 +422,20 @@ native('frequency V2 complete native migration stack', () => {
         deviceActor,
       ),
     ).toMatchObject({ state: 'committed', classes: [{ classId: 101, changed: true }] });
-    const scheduleRead = (who = account) =>
+    const scheduleRead = (who = account, academicYear = 2026) =>
       asRole('student_portal_app', (tx) =>
-        tx.unsafe(`SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule`, [
-          who,
-          session,
-        ]),
+        tx.unsafe(
+          `SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid,$3::smallint) AS schedule`,
+          [who, session, academicYear],
+        ),
       );
+    // Another year has none of it, and is no lost session.
+    expect((await scheduleRead(account, 2027))[0]!.schedule).toEqual({ classes: [] });
+    expect((await yearRead(account, '2027-01', '2027-12'))[0]!.frequency).toMatchObject({
+      origins: [],
+      days: [],
+      lastReadAt: null,
+    });
     expect((await scheduleRead())[0]!.schedule).toEqual({
       classes: [
         {
@@ -378,17 +489,36 @@ native('frequency V2 complete native migration stack', () => {
  INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES('${other.account}','${other.uid}','active');
  INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent) VALUES('${other.session}','${other.account}','synthetic-hash-2',0,clock_timestamp()+interval '10 minutes',false); RESET ROLE;`);
     const [otherRead] = await asRole('student_portal_app', (tx) =>
-      tx.unsafe(`SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule`, [
-        other.account,
-        other.session,
-      ]),
+      tx.unsafe(
+        `SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid,2026::smallint) AS schedule`,
+        [other.account, other.session],
+      ),
     );
     expect(otherRead!.schedule).toEqual({ classes: [] });
-    const [scheduleAcl] = await exec(`SELECT
- has_function_privilege('anon','attendance.read_portal_schedule_v1(uuid,uuid)','EXECUTE') AS public_rpc,
- has_function_privilege('gradebook_app','attendance.read_portal_schedule_v1(uuid,uuid)','EXECUTE') AS gradebook_rpc,
- has_table_privilege('student_portal_app','attendance.schedule_version_v2','SELECT') AS portal_table`);
-    expect(scheduleAcl).toEqual({ public_rpc: false, gradebook_rpc: false, portal_table: false });
+    const [scheduleAcl] = await exec(
+      "SELECT has_table_privilege('student_portal_app','attendance.schedule_version_v2','SELECT') AS portal_table",
+    );
+    expect(scheduleAcl).toEqual({ portal_table: false });
+    // The Portal's readers of 0038: one signature each, their owner and who may run them.
+    const readers =
+      await exec(`SELECT p.oid::regprocedure::text AS name,p.proowner::regrole::text AS owner,
+      (SELECT string_agg(r.rolname,',' ORDER BY r.rolname) FROM pg_roles r
+        WHERE r.rolname IN('anon','authenticated','collector_runtime','gradebook_app','student_portal_app')
+        AND has_function_privilege(r.rolname,p.oid,'EXECUTE')) AS runs
+      FROM pg_proc p WHERE p.pronamespace='attendance'::regnamespace AND p.proname ~ '^(read_portal|acknowledge_portal|portal_current)' ORDER BY 1`);
+    const reader = 'frequency_portal_bridge_v2';
+    const runs = 'student_portal_app';
+    expect([...readers]).toEqual([
+      {
+        name: 'attendance.acknowledge_portal_incident_v1(uuid,uuid,uuid,smallint)',
+        owner: reader,
+        runs,
+      },
+      { name: 'attendance.portal_current_rows_v1(uuid,smallint)', owner: reader, runs: null },
+      { name: 'attendance.read_portal_frequency_v4(uuid,uuid,text,text)', owner: reader, runs },
+      { name: 'attendance.read_portal_incidents_v1(uuid,uuid,smallint)', owner: reader, runs },
+      { name: 'attendance.read_portal_schedule_v1(uuid,uuid,smallint)', owner: reader, runs },
+    ]);
     // Moved out of the class (the diary keeps the row with a transfer date): from the day after the
     // transfer, that class's grid is no longer the student's.
     const [open] = await exec(`SELECT
@@ -451,44 +581,24 @@ native('frequency V2 complete native migration stack', () => {
         )
       )[0],
     ).toEqual({ revoked_by: actorId });
-    const schoolYear = async (input: object) =>
-      (
-        await executeSchoolYearV1(
-          database,
-          { id: actorId, name: null },
-          { contractVersion: 1, year: 2026, ...input },
-        )
-      ).response;
-    const removal = async () => {
-      const preview = await schoolYear({ operation: 'preview-removal' });
-      if (preview.state !== 'ready' || preview.operation !== 'preview-removal')
-        throw new Error('frequency-native-removal-preview-unavailable');
-      expect(preview.counts.attendance).toBeGreaterThan(0);
-      return {
-        operation: 'remove',
-        previewRevision: preview.previewRevision,
-        confirmationPhrase: preview.confirmationPhrase,
-        understandsIrreversible: true,
-      };
-    };
-    const stale = await removal();
+    const stale = await removal(2026);
     await service.execute(request('set-paused', { expectedRevision: 0, paused: true }), admin);
-    expect(await schoolYear(stale)).toMatchObject({ state: 'preview-changed' });
-    expect(await schoolYear(await removal())).toMatchObject({
+    expect(await schoolYear(2026, stale)).toMatchObject({ state: 'preview-changed' });
+    expect(await schoolYear(2026, await removal(2026))).toMatchObject({
       state: 'ready',
       operation: 'remove',
     });
     const [remaining] = await exec(
-      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM student_portal.account) AS accounts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
+      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM student_portal.account) AS accounts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT count(*)::integer FROM attendance.school_state_v2) AS schools`,
     );
-    // Whoever only existed in the year loses the account; the pause of the reading stays.
+    // Whoever only existed in the year loses the account; the pause of the reading goes with it.
     expect(remaining).toEqual({
       batches: 0,
       marks: 0,
       receipts: 0,
       accounts: 0,
       identities: 1,
-      paused: true,
+      schools: 0,
     });
   }, 60000);
   it('a heartbeat and the revocation of the same computer at the same time both finish, without deadlock (DES-014)', async () => {
@@ -497,12 +607,14 @@ native('frequency V2 complete native migration stack', () => {
         ...deviceActor,
         deviceId: '30000000-0000-4000-8000-000000000002',
       };
+    // The year of the test before was removed: created again, it is read again.
     await exec(`SET ROLE frequency_migrator_v2;
+ INSERT INTO gradebook.ano_letivo VALUES(2026,60000,3);
  INSERT INTO collector_auth.oauth_grants(id,tenant_id,actor_id,client_id,generation,credential_version,origin_authenticated_at,state,directory_authorized,directory_checked_at,directory_valid_until)
  VALUES('${grant}','${tenant}','${actorId}','32000000-0000-4000-8000-000000000001',1,0,clock_timestamp(),'active',true,statement_timestamp(),statement_timestamp()+interval '5 minutes');
  INSERT INTO collector_auth.devices(id,grant_id,tenant_id,actor_id,public_key,key_thumbprint,generation,created_at)
  VALUES('${computer.deviceId}','${grant}','${tenant}','${actorId}','{"kty":"EC","crv":"P-256","x":"synthetic","y":"synthetic"}','${thumb}',1,clock_timestamp());
- RESET ROLE; UPDATE attendance.school_state_v2 SET paused=false WHERE academic_year=2026;`);
+ RESET ROLE;`);
     const lease = (await service.execute(
       request('lease', { durationSeconds: 300 }),
       computer,

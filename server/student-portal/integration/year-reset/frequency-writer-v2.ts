@@ -5,7 +5,6 @@ export async function recordFrequencyResetWriteV2(
   transaction: GradebookPostgresWritePortV1,
   year: number,
 ): Promise<void> {
-  if (year !== 2026) throw new Error('frequency-year-invalid');
   const [row] = await transaction.query<{ reset_version: unknown }>(
     'SELECT attendance.record_reset_write_v2($1::smallint) AS reset_version',
     [year],

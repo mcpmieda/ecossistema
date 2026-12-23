@@ -132,7 +132,7 @@ export async function servePortalFrequencyV2(
         }[] = [];
         if (attendanceShownV1(context, 'showSchedule'))
           grid = (
-            (await readPortalScheduleClassesV1(tx, context.account.id, session.id)) ?? []
+            (await readPortalScheduleClassesV1(tx, context.account.id, session.id, year)) ?? []
           ).flatMap((item) => {
             // The key only when known: a page still open with the bundle from before (strict grid)
             // would reject it; absent means unknown, as null does (no subject is named).
@@ -147,7 +147,7 @@ export async function servePortalFrequencyV2(
                 ]
               : [];
           });
-        const frequency = portalFrequencyYearV2(read, schoolDays, schoolYear?.remaining ?? 0);
+        const frequency = portalFrequencyYearV2(year, read, schoolDays, schoolYear?.remaining ?? 0);
         return {
           ...frequency,
           // "Mais faltas podem reprovar" says nothing of a year whose classes are over.

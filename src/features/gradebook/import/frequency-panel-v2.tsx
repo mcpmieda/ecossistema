@@ -75,7 +75,7 @@ const failureCodes: Record<string, string> = {
   // Health checks of the nightly evidence pruning (migrations/attendance/0009).
   EVIDENCE_WITHOUT_ORIGIN: 'Falta sem registro de origem',
   EVIDENCE_UNPROVEN: 'Falta só em ficha sem aula',
-  CENTER_CLASSES_REQUIRED: 'Relação e Relatório não importados',
+  CENTER_CLASSES_REQUIRED: 'Lista de alunos não importada',
   NO_SELECTED_CLASSES: 'Nenhuma turma selecionada no computador',
   PROTECTED_STORAGE_UNAVAILABLE: 'Proteção de dados do Windows indisponível',
   PROTECTED_STORAGE_LIMIT: 'Fila de envio cheia',
@@ -86,7 +86,7 @@ const failureCodes: Record<string, string> = {
   UNAVAILABLE: 'Sem conexão com o Centro',
 };
 const failureDetails: Record<string, string> = {
-  'class-not-linked': 'A turma do Smecel não está ligada a uma turma da Relação.',
+  'class-not-linked': 'A turma do Smecel não está ligada a uma turma do Centro.',
   'class-shift-ambiguous': 'A turma aparece em mais de um turno.',
   'record-class-mismatch': 'Há aluno de outra turma no diário.',
   'observed-in-future': 'O relógio do computador está adiantado.',
@@ -479,7 +479,7 @@ function ClassCollectionsV2({ data }: Readonly<{ data: FrequencyStatusV2 }>) {
     <section aria-label="Últimas coletas por turma">
       <h4>Últimas coletas por turma</h4>
       {data.classes.length === 0 ? (
-        <p>Nenhuma turma disponível. Importe a Relação e o Relatório e confira as turmas.</p>
+        <p>Nenhuma turma disponível. Importe a lista de alunos e confira as turmas.</p>
       ) : (
         <div className="frequency-cards">
           {data.classes.map((item) => {
@@ -686,16 +686,19 @@ function ConflictsSectionV2({ data, pending, mutate }: SectionProps) {
 }
 
 export function FrequencyPanelV2({
+  year,
   active = true,
   client = defaultClient,
   onOpenReport,
 }: Readonly<{
+  /** The school year on the page; another one is another panel (its `key`). */
+  year: number;
   active?: boolean;
   client?: FrequencyAdminClientV2;
   onOpenReport?: () => void;
 }>) {
   const heading = useId();
-  const read = useCallback((signal: AbortSignal) => client.status(signal), [client]);
+  const read = useCallback((signal: AbortSignal) => client.status(signal, year), [client, year]);
   const { data, readAt, pending, error, refresh, perform } = useFrequencyReadV2(read, active);
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -704,7 +707,7 @@ export function FrequencyPanelV2({
   const mutate: Mutate = async (input) => {
     setMessage('');
     const result = await perform((signal) =>
-      client.mutate({ ...input, academicYear: 2026, requestId: crypto.randomUUID() }, signal),
+      client.mutate({ ...input, academicYear: year, requestId: crypto.randomUUID() }, signal),
     );
     if (result) setMessage('Alteração confirmada.');
     return result;
@@ -777,5 +780,8 @@ export function FrequencyPanelV2({
 }
 function schoolState(data: FrequencyStatusV2 | null): string {
   if (!data) return 'Sem status disponível';
-  return data.settings.paused ? 'Coleta escolar pausada' : 'Coleta escolar liberada';
+  if (data.settings.paused) return 'Coleta escolar pausada';
+  if (data.reading === 'closed') return `Esperando o primeiro dia de aula de ${data.academicYear}`;
+  if (data.reading === 'button') return 'Ano encerrado: só pelo botão do Coletor';
+  return 'Coleta escolar liberada';
 }

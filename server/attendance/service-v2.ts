@@ -34,9 +34,10 @@ import {
 import { studentUidV1 } from '../../shared/student-identity/student-identity-v1';
 import { frequencyCommentV2 } from '../../shared/attendance-contracts/frequency-comment-v2';
 import {
+  frequencyReadingV1,
   SCHOOL_DAYS_REQUIRED_V1,
   schoolCalendarDaysV1,
-  schoolDaysOfV1,
+  schoolYearSpanOfV1,
 } from '../../shared/student-portal-contracts/school-calendar-v1';
 import { normalizeStudentNameV1 } from '../../shared/student-identity/reconciliation-normalization-v1';
 import { resolveReconciledSourcesV2 } from '../student-identity/reconciliation/resolve-source-batch-v2';
@@ -45,6 +46,7 @@ import { lockResetWriterV1 } from '../student-portal/integration/year-reset/writ
 import { recordFrequencyResetWriteV2 } from '../student-portal/integration/year-reset/frequency-writer-v2';
 import { onlineSecondsV2 } from './agenda-quiet-v2';
 import { FREQUENCY_FAILURE_RETENTION_DAYS_V2, insertFrequencyFailureV2 } from './failure-log-v2';
+import { schoolYearStartedSqlV1 } from '../gradebook/application/school-year-v1';
 import type {
   GradebookPostgresDatabaseV1,
   GradebookPostgresTransactionV1,
@@ -109,16 +111,16 @@ export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
   'heartbeat',
   'release',
 ]);
-/** Operations that write evidence under the live lease, as `collect` does. */
-const COLLECTING = new Set([
+/** The diary, the timetable and the occurrences: read only once the year's classes began. */
+const LESSONS = new Set([
   'collect',
   'collect-unchanged',
   'classes-unchanged',
   'schedule-collect',
   'incident-collect',
-  'student-report-collect',
-  'student-report-unchanged',
 ]);
+/** Operations that write evidence under the live lease, as `collect` does. */
+const COLLECTING = new Set([...LESSONS, 'student-report-collect', 'student-report-unchanged']);
 const ADMIN_ONLY = new Set(['revoke-device', 'resolve-conflict', 'set-preferred-device']);
 /**
  * How long a reserve waits for the preferred computer (migrations/attendance/0019): past it, a
@@ -178,17 +180,34 @@ async function lockDevice(tx: Tx, actor: FrequencyActorV2) {
   );
   if (!truth(row?.allowed)) fail('not-authorized', 403);
 }
+/** The school's row of a year, with whether its classes began. */
+const SCHOOL_SQL_V2 = `SELECT *,clock_timestamp()::text AS server_time,lease_until>clock_timestamp() AS live,
+  ${schoolYearStartedSqlV1('$1')} AS started FROM attendance.school_state_v2 WHERE academic_year=$1`;
+/** That row, when the year exists and is of this school. */
+function schoolOf(row: Row | undefined, tenant: string): Row {
+  if (!row) fail('year-closed', 409, 'year-missing');
+  if (row.tenant_id !== tenant) fail('not-authorized', 403);
+  return row;
+}
+/**
+ * The school's row, locked. A year asked for the first time gets its row here, with what the year
+ * before had: the pause, the agendas, the preferred computer and the computers' names. A year nobody
+ * created gets none.
+ */
 async function school(tx: Tx, year: number, tenant: string): Promise<Row> {
   await tx.executeNative(
-    `INSERT INTO attendance.school_state_v2(academic_year,tenant_id) VALUES($1,$2::uuid) ON CONFLICT DO NOTHING`,
+    `WITH born AS (
+      INSERT INTO attendance.school_state_v2(academic_year,tenant_id,paused,schedule_json,report_schedule_json,preferred_device)
+      SELECT y.ano,$2::uuid,COALESCE(prior.paused,false),prior.schedule_json,prior.report_schedule_json,prior.preferred_device
+      FROM gradebook.ano_letivo y LEFT JOIN attendance.school_state_v2 prior ON prior.academic_year=y.ano-1
+      WHERE y.ano=$1 ON CONFLICT DO NOTHING RETURNING academic_year)
+    INSERT INTO attendance.device_status_v2(academic_year,device_id,label)
+    SELECT born.academic_year,d.device_id,d.label
+    FROM born JOIN attendance.device_status_v2 d ON d.academic_year=born.academic_year-1`,
     [year, tenant],
   );
-  const [row] = await tx.query<Row>(
-    'SELECT *,clock_timestamp()::text AS server_time,lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1 FOR UPDATE',
-    [year],
-  );
-  if (row?.tenant_id !== tenant) fail('not-authorized', 403);
-  return row!;
+  const [row] = await tx.query<Row>(`${SCHOOL_SQL_V2} FOR UPDATE`, [year]);
+  return schoolOf(row, tenant);
 }
 async function liveLease(
   tx: Tx,
@@ -219,11 +238,10 @@ async function centralMany(
   classId: number,
   classLabel: string,
 ) {
-  if (year !== 2026) fail('source-invalid', 400, 'year');
   const results = await resolveReconciledSourcesV2(
     tx,
+    year,
     sources.map((source) => ({
-      academicYear: year,
       name: source.originalName,
       classLabel,
       sourceSnapshotRef: snapshotRef,
@@ -365,21 +383,12 @@ function monthOfReadV2(read: PortalFrequencyYearReadV2, key: string): FrequencyS
     read.today,
   );
 }
-/** January to the school's current month (December once the year is over; none before it). */
-function monthsSoFarV2(today: string): string[] {
-  let current;
-  if (today.startsWith('2026-')) {
-    current = today.slice(0, 7);
-  } else if (today < '2026') {
-    current = null;
-  } else {
-    current = '2026-12';
-  }
-  if (current === null) return [];
+/** The year's months up to the school's current one (all of them once it is over; none before it). */
+function monthsSoFarV2(year: number, today: string): string[] {
   return Array.from(
     { length: 12 },
-    (_, index) => `2026-${String(index + 1).padStart(2, '0')}`,
-  ).filter((key) => key <= current);
+    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`,
+  ).filter((key) => key <= today.slice(0, 7));
 }
 /**
  * The year so far: every month from January to the current one by the same rule
@@ -417,12 +426,13 @@ function onSchoolDaysV2(
  * sign-in, so changing months is instant and never asks the server again.
  */
 export function portalFrequencyYearV2(
+  academicYear: number,
   whole: PortalFrequencyYearReadV2,
   schoolDays?: ReadonlySet<string>,
   remainingSchoolDays = 0,
 ): FrequencyYearSummaryV2 {
   const read = onSchoolDaysV2(whole, schoolDays);
-  const months = monthsSoFarV2(read.today).map((key) => monthOfReadV2(read, key));
+  const months = monthsSoFarV2(academicYear, read.today).map((key) => monthOfReadV2(read, key));
   return {
     // The absence limit from the calendar's school days; the rule's 200 without a calendar.
     comment: frequencyCommentV2({
@@ -433,7 +443,7 @@ export function portalFrequencyYearV2(
     }),
     contractVersion: 2,
     state: 'ready',
-    academicYear: 2026,
+    academicYear,
     today: read.today,
     year: yearOfMonthsV2(months, read.today),
     lastReadAt: lastReadOfV2(read),
@@ -604,20 +614,16 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     row.report_schedule_json === null || row.report_schedule_json === undefined
       ? null
       : json<FrequencyReportScheduleV2>(row.report_schedule_json);
-  // The school year ends on the last school day of the calendar marked in the ADM (owner decision
-  // 19/12/2026): after it the Coletor no longer starts the frequency by its agenda (its button
-  // still collects), so none of its times is near any more; the student report keeps its own. No
-  // calendar marked: the year never ends by itself.
+  // The calendar marked in the ADM says until when the Coletor starts the frequency by its agenda
+  // (frequencyReadingV1): past that, and before the classes begin, none of its times is near; the
+  // student report keeps its own.
   const [calendar] = await tx.query<Row>(
     `SELECT c.days_json,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
     FROM (SELECT 1) one LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=$1`,
     [year],
   );
-  const lastSchoolDay =
-    calendar!.days_json == null
-      ? null
-      : (schoolDaysOfV1(schoolCalendarDaysV1.parse(json(calendar!.days_json))).at(-1) ?? null);
-  const yearOver = lastSchoolDay !== null && text(calendar!.today) > lastSchoolDay;
+  const days = schoolCalendarDaysV1.parse(json(calendar!.days_json ?? []));
+  const reading = frequencyReadingV1(truth(row.started), days, text(calendar!.today));
   // Away from the agenda the Coletor asks less often (agenda-quiet-v2): it is still online. A
   // revoked computer stays listed only while its failures are kept (they show its name), then
   // leaves the list.
@@ -630,7 +636,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
     [
       year,
       actor.tenantId,
-      onlineSecondsV2(yearOver ? null : schedule, reportSchedule, Date.now()),
+      onlineSecondsV2(reading === 'agenda' ? schedule : null, reportSchedule, Date.now()),
       FREQUENCY_FAILURE_RETENTION_DAYS_V2,
     ],
   );
@@ -659,8 +665,9 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
   return {
     contractVersion: 2,
     state: 'ready',
-    academicYear: 2026,
+    academicYear: year,
     serverTime: iso(row.server_time),
+    reading,
     settings: {
       revision: Number(row.revision),
       paused,
@@ -669,7 +676,10 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       preferredDeviceId: textOrNull(row.preferred_device ?? null),
     },
     ...(actor.mode === 'device'
-      ? { studentReport: report ? studentReportView(report) : null, lastSchoolDay }
+      ? {
+          studentReport: report ? studentReportView(report) : null,
+          lastSchoolDay: schoolYearSpanOfV1(days)?.lastDay ?? null,
+        }
       : {}),
     lease: live
       ? {
@@ -702,7 +712,7 @@ function validateCoverage(input: FrequencyCollectionV2, keys: Set<string>, cutof
   for (const c of input.coverage) {
     const key = `${c.recordKey}:${c.date}`;
     rejectSource(!keys.has(c.recordKey), 'coverage-unknown-record');
-    rejectSource(!c.date.startsWith('2026-'), 'coverage-other-year');
+    rejectSource(!c.date.startsWith(`${input.academicYear}-`), 'coverage-other-year');
     rejectSource(c.date > cutoff, 'coverage-after-capture');
     rejectSource(coverage.has(key), 'coverage-duplicate');
     rejectSource(
@@ -728,7 +738,7 @@ function validateMarks(
     rejectSource(!day?.slots.includes(m.slot), 'mark-without-coverage');
     // An FP position has no mark yet: an X or a J there is a bad reading.
     rejectSource(!!day?.pending?.includes(m.slot), 'mark-on-pending');
-    rejectSource(!m.date.startsWith('2026-'), 'mark-other-year');
+    rejectSource(!m.date.startsWith(`${input.academicYear}-`), 'mark-other-year');
     rejectSource(m.date > cutoff, 'mark-after-capture');
     marks.add(key);
   }
@@ -2173,12 +2183,8 @@ async function statusRead(tx: Tx, year: number, actor: FrequencyActorV2) {
   }
   await lockYearResetSharedV1(tx);
   await lockDevice(tx, actor);
-  const [row] = await tx.query<Row>(
-    'SELECT *,clock_timestamp()::text AS server_time,lease_until>clock_timestamp() AS live FROM attendance.school_state_v2 WHERE academic_year=$1',
-    [year],
-  );
-  if (row?.tenant_id !== actor.tenantId) fail('not-authorized', 403);
-  return statusOperation(tx, row!, actor, year);
+  const [row] = await tx.query<Row>(SCHOOL_SQL_V2, [year]);
+  return statusOperation(tx, schoolOf(row, actor.tenantId), actor, year);
 }
 async function statusOperation(tx: Tx, row: Row, actor: FrequencyActorV2, year: number) {
   if (actor.mode === 'device') {
@@ -2288,6 +2294,8 @@ async function runOperation(
     if (receipt.payload_hash !== hash) fail('revision-conflict', 409, 'request-reused');
     return json<Row>(receipt.result_json);
   }
+  if (LESSONS.has(input.operation) && !truth(row.started))
+    fail('year-closed', 409, 'year-not-started');
   const context = { tx, row, actor };
   const fields = await operation(context, input);
   const result = {
@@ -2380,7 +2388,8 @@ export async function frequencyYearCountsV2(tx: Tx, year: number): Promise<Recor
 }
 /**
  * Caller already owns the exclusive canonical annual reset lock. A single
- * statement deletes every yearly table; NO ACTION keys are checked at its end.
+ * statement deletes every yearly table; NO ACTION keys are checked at its end. The school's row of the
+ * year goes last: the year created again starts as a new one.
  */
 export async function resetFrequencyYearV2(tx: Tx, year: number): Promise<Record<string, number>> {
   const counts = await frequencyYearCountsV2(tx, year);
@@ -2393,9 +2402,6 @@ export async function resetFrequencyYearV2(tx: Tx, year: number): Promise<Record
       `d${index} AS (DELETE FROM attendance.${table} WHERE ${yearPredicate(table)} RETURNING 1)`,
   );
   await tx.executeNative('WITH ' + deletions.join(',') + ' SELECT 1', [year]);
-  await tx.executeNative(
-    `UPDATE attendance.school_state_v2 SET generation=gen_random_uuid(),revision=revision+1,paused=true,lease_device=NULL,lease_actor=NULL,lease_until=NULL,fencing_token=fencing_token+1 WHERE academic_year=$1`,
-    [year],
-  );
+  await tx.executeNative('DELETE FROM attendance.school_state_v2 WHERE academic_year=$1', [year]);
   return counts;
 }
