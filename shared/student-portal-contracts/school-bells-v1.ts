@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { portalYearV1 } from './core-v1';
 
 /*
  * Horário das aulas: the time of each lesson and of the break, per shift and weekday, marked in the
@@ -68,7 +69,7 @@ export const schoolBellsDaysV1 = z
 export type SchoolBellsDaysV1 = z.infer<typeof schoolBellsDaysV1>;
 export const schoolBellsV1 = z
   .object({
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     version: z.number().int().nonnegative().safe(),
     bells: schoolBellsDaysV1,
   })

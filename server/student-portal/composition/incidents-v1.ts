@@ -5,10 +5,15 @@ import { portalDatabaseV1 } from './database-v1';
 import { portalServingV1 } from '../maintenance/serving-gate-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
-import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
+import {
+  portalRequestOriginAllowedV1,
+  portalSessionJsonV1,
+  portalYearOfV1,
+} from '../runtime/http-v1';
 import { readBoundedJson } from '../../http/security';
 import { checkPortalOperationV1, portalRouteFailureV1 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1 } from '../observability/anonymous-peer-v1';
+import { attendanceShownV1 } from '../policies/attendance-v1';
 import { jsonOf } from './schedule-v1';
 
 // The student's own Smecel records and the family's "Estou ciente" (attendance 0016). The whole
@@ -64,13 +69,19 @@ export async function servePortalIncidentsV1(
   try {
     await checkPortalAnonymousV1(env, 'incidents-entry', request);
     const keys = portalKeysV1(env);
+    const year = portalYearOfV1(request);
     // A confirmation writes, so it runs in the account's locked transaction; the list is a snapshot.
     const result = await portalDatabaseV1(env, 'self', (sql) =>
-      new SessionServiceV1(sql, keys.cryptoPort, undefined, !acknowledging, (accountId) =>
-        checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+      new SessionServiceV1(
+        sql,
+        keys.cryptoPort,
+        undefined,
+        !acknowledging,
+        (accountId) => checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+        year,
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Ocorrências: off for this student's level hides the records entirely.
-        if (!context.policy.enforcedValue.showIncidents) return HIDDEN;
+        if (!attendanceShownV1(context, 'showIncidents')) return HIDDEN;
         if (acknowledging) {
           const rows = await tx.unsafe(
             'SELECT attendance.acknowledge_portal_incident_v1($1::uuid,$2::uuid,$3::uuid) AS ack',

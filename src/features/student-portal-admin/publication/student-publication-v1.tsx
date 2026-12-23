@@ -318,7 +318,7 @@ function PublicationAcceptedFeedbackV1({
         {!removed ? (
           <p>
             Publicação de {scope.kind === 'school' ? 'escola' : 'turma'} verificada. O acesso de
-            cada aluno continua sujeito ao vínculo, ao calendário e às permissões vigentes.
+            cada aluno continua sujeito à matrícula, ao calendário e às permissões vigentes.
           </p>
         ) : null}
       </>

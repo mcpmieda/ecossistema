@@ -1,6 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   cloudflareClientIpV1,
@@ -9,29 +8,15 @@ import {
 import { cleanupPortalV1 } from '../../../server/student-portal/maintenance/retention-v1';
 import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { roleSqlV1, schoolDatabaseV1 } from '../../support/school-database-v1';
 
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
 const actor = '11111111-1111-4111-8111-111111111111';
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await installResetSchemaFixtureV1(pg);
-  sql = {
-    unsafe: async <R extends Record<string, unknown>>(query: string, args?: readonly unknown[]) =>
-      (await pg.query<R>(query, [...(args ?? [])])).rows,
-    begin: (op) =>
-      pg.transaction((tx) =>
-        op({
-          unsafe: async <R extends Record<string, unknown>>(
-            query: string,
-            args?: readonly unknown[],
-          ) => (await tx.query<R>(query, [...(args ?? [])])).rows,
-        }),
-      ),
-  };
-}, 30_000);
+  pg = await schoolDatabaseV1();
+  sql = roleSqlV1(pg, 'student_portal_app');
+}, 60_000);
 afterAll(async () => {
   await pg?.close();
 });
@@ -125,7 +110,8 @@ it('bounds physical retention and repeats safely without deleting current audit 
 it('removes Portal entries 5 months after the login only once they are revoked or expired', async () => {
   const account = crypto.randomUUID();
   await pg.query(
-    "INSERT INTO student_portal.account(id,auth_state,eligibility,closed_at) VALUES ($1,'active','unlinked',now())",
+    `WITH person AS (INSERT INTO gradebook.student_identity(id) VALUES ($1) RETURNING id)
+    INSERT INTO student_portal.account(id,student_uid,auth_state) SELECT id,id,'active' FROM person`,
     [account],
   );
   const session = async (created: string, expires: string, revoked: boolean) => {

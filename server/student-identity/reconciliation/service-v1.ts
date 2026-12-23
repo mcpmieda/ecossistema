@@ -7,7 +7,6 @@ import {
 } from '../../../shared/student-identity/reconciliation-v1';
 import type { GradebookPostgresDatabaseV1 } from '../../gradebook/persistence/postgres/postgres-database-v1';
 import {
-  academicRevisionV1,
   assertContextV1,
   boolV1,
   contextV1,
@@ -18,38 +17,14 @@ import {
   scalarTextV1,
   type TxV1,
 } from './storage-v1';
+import { setPortalAuditActorV1 } from '../../student-portal/integration/year-reset/writer-v1';
 import { prepareReportV1, preparedResponseV1 } from './prepare-v1';
 import { applyReportV1 } from './apply-v1';
 import { automaticReportV1, catalogV1, detailV1, listV1, pendingCountV1 } from './queries-v1';
 import { decideV1 } from './decisions-v1';
-import { removeStudentV1, type RemovalStepV1 } from './remove-v1';
+import { removeStudentV1 } from './remove-v1';
 
 type PrepareRequestV1 = Extract<ReconciliationRequestV1, { operation: 'prepare' }>;
-
-/** Confirms that the batch can still receive prepared credentials; the KDF itself runs elsewhere. */
-async function stageBatchV1(
-  tx: TxV1,
-  actorId: string,
-  request: Extract<ReconciliationRequestV1, { operation: 'stage' }>,
-  context: ReconciliationContextV1,
-): Promise<ReconciliationResponseV1> {
-  assertContextV1(context, request);
-  const [batch] = await tx.query(
-    `SELECT *,expires_at>clock_timestamp() AS usable FROM gradebook.student_report_batch_v1
-            WHERE id=$1::uuid AND academic_year=$2 AND actor_id=$3::uuid`,
-    [request.batchId, request.academicYear, actorId],
-  );
-  if (
-    batch?.generation !== context.generation ||
-    Number(batch.base_revision) !== context.revision ||
-    batch.base_academic_revision !== (await academicRevisionV1(tx, request.academicYear))
-  )
-    throw new ReconciliationConflictV1();
-  if (!boolV1(batch.usable)) throw new ReconciliationConflictV1('expired');
-  if (!['preparing', 'review_required'].includes(scalarTextV1(batch.state)))
-    throw new ReconciliationConflictV1();
-  return { contractVersion: 1, state: 'ready', operation: 'stage', ready: false, remaining: 0 };
-}
 
 /** A report kept before the Relação becomes an ordinary prepared report once the Relação exists. */
 async function activatePendingV1(
@@ -145,6 +120,7 @@ export class StudentReconciliationServiceV1 {
     private readonly database: GradebookPostgresDatabaseV1,
     private readonly actorId: string,
     private readonly cursorSecret: string,
+    private readonly actorName: string | null = null,
   ) {}
   /**
    * Reads (the sidebar count every 5 min, the lists) run in a read-only snapshot without the year's
@@ -168,14 +144,7 @@ export class StudentReconciliationServiceV1 {
       work(tx, await contextV1(tx, request.academicYear, true)),
     );
   }
-  /**
-   * For "remove-student": `accountVersion`, the version of the student's Portal account that the
-   * caller found never used (null: no open account), and the `step` (see remove-v1.ts).
-   */
-  async execute(
-    input: unknown,
-    options: { readonly accountVersion?: number | null; readonly step?: RemovalStepV1 } = {},
-  ): Promise<ReconciliationResponseV1> {
+  async execute(input: unknown): Promise<ReconciliationResponseV1> {
     const parsed = reconciliationRequestV1.safeParse(input);
     if (!parsed.success) return { contractVersion: 1, state: 'invalid-request' };
     const request = parsed.data;
@@ -185,7 +154,12 @@ export class StudentReconciliationServiceV1 {
           case 'catalog':
             return catalogV1(tx, request.academicYear, context);
           case 'pending-count':
-            return pendingCountV1(tx, request.academicYear);
+            return {
+              contractVersion: 1,
+              state: 'ready',
+              operation: 'pending-count',
+              pending: await pendingCountV1(tx, request.academicYear),
+            };
           case 'automatic-report':
             return automaticReportV1(tx, request.academicYear);
           case 'list':
@@ -199,22 +173,15 @@ export class StudentReconciliationServiceV1 {
           case 'name-source':
           case 'class-link':
           case 'resolve':
+          case 'new-student':
           case 'select-observation':
           case 'smecel-only':
+            await setPortalAuditActorV1(tx, { id: this.actorId, name: this.actorName });
             return decideV1(tx, this.actorId, request, context);
-          case 'stage':
-            return stageBatchV1(tx, this.actorId, request, context);
           case 'activate-pending':
             return activatePendingV1(tx, this.actorId, request, context);
           case 'remove-student':
-            return removeStudentV1(
-              tx,
-              this.actorId,
-              request,
-              context,
-              options.accountVersion ?? null,
-              options.step ?? 'class',
-            );
+            return removeStudentV1(tx, this.actorId, request, context);
         }
       });
     } catch (error) {

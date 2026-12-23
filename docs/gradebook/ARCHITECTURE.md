@@ -14,7 +14,7 @@ Relação + planilhas dos professores, lidas no navegador
   → fatos relacionais de estado atual; nota/instrumento granular sem histórico de valor anterior
 ```
 
-A Relação é mestre para nome/situação/vínculo. Notas referenciam instrumento/aluno; oferta é ano/turma/disciplina/professor. Valores em milésimos e `N/C` não são confundidos com vazio. `AM/U` permanecem referência independente; totais derivados pertencem ao motor. Arquivo original não é alterado.
+A Relação é mestre para nome/situação/vínculo até 2026; de 2027 em diante, o relatório de alunos do Smecel ([Conciliação](../student-identity/RECONCILIATION_V1.md), BN-DEC-131). Notas referenciam instrumento/aluno; oferta é ano/turma/disciplina/professor. Valores em milésimos e `N/C` não são confundidos com vazio. `AM/U` permanecem referência independente; totais derivados pertencem ao motor. Arquivo original não é alterado.
 
 A unidade acadêmica de escrita e idempotência foi homologada na #613. Atualização de diagnóstico operacional pode ocorrer mesmo em `no-changes`; isso não é DML acadêmico.
 

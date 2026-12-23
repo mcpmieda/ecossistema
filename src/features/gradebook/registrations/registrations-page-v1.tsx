@@ -1,29 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertDialog, Button, Skeleton, ToggleButton, ToggleButtonGroup } from '@heroui/react';
-import { Check, Circle, CircleDashed, ClipboardCheck, Users, X } from 'lucide-react';
+import {
+  ArrowDownAZ,
+  Check,
+  Circle,
+  CircleDashed,
+  ClipboardCheck,
+  Printer,
+  Users,
+  X,
+} from 'lucide-react';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { publishRegistrationsPendingV1 } from '../../../platform/registrations-pending-v1';
 import { notifyLiveChangeV1 } from '../../../shared/live-data/live-refresh-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import type {
   PreviousCouncilClassV1,
-  PreviousCouncilResponseV1,
   PreviousCouncilStudentV1,
 } from '../../../../shared/gradebook-contracts/registrations/previous-council-v1';
+import type { RegistrationsResponseV1 } from '../../../../shared/gradebook-contracts/registrations/registrations-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { CardPileV1 } from '../shared/card-pile-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import { createStampedMemoryV1, readThroughV1 } from '../performance/performance-memory-v1';
 import { requestRegistrationsV1 } from './registrations-client-v1';
+import { RetryV1 } from './retry-v1';
+import { ReorganizeRollV1, RollPaperV1, type RollV1 } from './roll-call-v1';
 import './registrations-v1.css';
 
 type ValueV1 = PreviousCouncilStudentV1['value'];
+type MarkV1 = Pick<PreviousCouncilStudentV1, 'value' | 'inherited'>;
 type RosterV1 = {
   readonly classId: number;
   readonly students: readonly PreviousCouncilStudentV1[];
 };
-type ReadyV1 = Extract<PreviousCouncilResponseV1, { state: 'ready' }>;
+type ReadyV1 = Extract<RegistrationsResponseV1, { state: 'ready' }>;
 /** The classes of each year and the students of each class (year:class), kept in the page's memory
  * with the gradebook's stamp known before they were read: coming back to Cadastros reads again
  * only what changed. What this page writes takes what was kept of it away. */
@@ -34,6 +46,17 @@ const studentsKeyV1 = (year: number, classId: number) => `${year}:${classId}`;
 export function forgetRegistrationsV1(): void {
   KEPT_CLASSES_V1.forget();
   KEPT_STUDENTS_V1.forget();
+}
+/** The class on screen, as its button has it, with its students. */
+function openClassV1(
+  year: number,
+  classes: readonly PreviousCouncilClassV1[] | null,
+  roster: RosterV1 | null,
+) {
+  const item = classes?.find(({ id }) => id === roster?.classId);
+  return item && roster
+    ? { key: `${year}:${item.id}`, item, students: roster.students }
+    : undefined;
 }
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
@@ -114,7 +137,7 @@ function SummaryV1({ students }: Readonly<{ students: RosterV1['students'] }>) {
 
 /** The head of a column, with the button that gives its mark to the whole class: the few who
  * differ are then marked one by one on the other side. Once every student has it, the same button
- * takes it back from all of them. */
+ * takes back the marks made by hand; the ones of the year before stay. */
 function ColumnV1({
   mark,
   students,
@@ -126,8 +149,9 @@ function ColumnV1({
   disabled: boolean;
   onPress: () => void;
 }>) {
-  const all = students.length > 0 && students.every((item) => item.value === mark.value);
-  const action = all ? 'Desmarcar todos' : 'Marcar todos';
+  const all = students.every((item) => item.value === mark.value);
+  const byHand = students.some((item) => !item.inherited);
+  const action = all && byHand ? 'Desmarcar todos' : 'Marcar todos';
   return (
     <div className="registrations-column">
       <span>{mark.column}</span>
@@ -136,7 +160,7 @@ function ColumnV1({
         variant="secondary"
         className="registrations-all"
         aria-label={`${action}: ${mark.label}`}
-        isDisabled={disabled || students.length === 0}
+        isDisabled={disabled || (all && !byHand)}
         onPress={onPress}
       >
         {action}
@@ -153,8 +177,12 @@ function ClassCardV1({
   year,
   held,
   writing,
+  printing,
+  reorganizable,
   onMark,
   onMarkAll,
+  onPrint,
+  onReorganize,
 }: Readonly<{
   item: PreviousCouncilClassV1;
   students: RosterV1['students'];
@@ -163,8 +191,14 @@ function ClassCardV1({
   held: boolean;
   /** The whole class is being written. */
   writing: boolean;
+  /** Its list is on the way to paper. */
+  printing: boolean;
+  /** Not in a year whose numbers are not the school's to change. */
+  reorganizable: boolean;
   onMark: (studentId: number, value: ValueV1) => void;
   onMarkAll: (value: boolean) => void;
+  onPrint: () => void;
+  onReorganize: () => void;
 }>) {
   const registered = students.filter((student) => student.value !== null).length;
   const coverage = coverageV1({ total: students.length, registered });
@@ -192,6 +226,24 @@ function ClassCardV1({
             </strong>
           </span>
         ) : null}
+        <div className="registrations-card__actions">
+          <Button
+            size="sm"
+            variant="secondary"
+            isPending={printing}
+            isDisabled={students.length === 0}
+            onPress={onPrint}
+          >
+            <Printer size={16} aria-hidden="true" />
+            Imprimir lista
+          </Button>
+          {reorganizable ? (
+            <Button size="sm" variant="secondary" isDisabled={writing} onPress={onReorganize}>
+              <ArrowDownAZ size={16} aria-hidden="true" />
+              Reorganizar chamada
+            </Button>
+          ) : null}
+        </div>
       </header>
       <div className="registrations-sheet__head">
         <span>{countedV1(students.length, 'aluno', 'alunos')}</span>
@@ -213,6 +265,7 @@ function ClassCardV1({
             data-mark={MARKS_V1.find((mark) => mark.value === student.value)?.key}
           >
             <span className="registrations-row__student">
+              <span className="registrations-row__number">{student.number}</span>
               <LinkedStudentPhotoAvatarV1
                 decorative
                 size="sm"
@@ -228,6 +281,7 @@ function ClassCardV1({
               isDetached
               isDisabled={writing}
               selectionMode="single"
+              disallowEmptySelection={student.inherited}
               selectedKeys={student.value === null ? [] : [student.value ? 'yes' : 'no']}
               onSelectionChange={(keys) => {
                 const [key] = [...keys];
@@ -255,13 +309,14 @@ function ClassCardV1({
 }
 
 /** Nothing to show yet: no class chosen, or none in the year. */
-function EmptyV1({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
+function EmptyV1({ classes }: Readonly<{ classes: readonly PreviousCouncilClassV1[] | null }>) {
+  if (!classes) return null;
   return (
     <div className="grid min-h-64 place-items-center p-8 text-center">
       <div>
         <ClipboardCheck size={72} strokeWidth={1.3} className="mx-auto mb-4 text-muted" />
         <strong className="text-lg">
-          {hasClasses ? 'Escolha uma turma para abrir os cadastros' : 'Nenhuma turma neste ano'}
+          {classes.length ? 'Escolha uma turma para abrir os cadastros' : 'Nenhuma turma neste ano'}
         </strong>
       </div>
     </div>
@@ -327,10 +382,11 @@ function RegistrationsV1({
   onAuthorizationLost,
 }: Readonly<{ year: number; isActive: boolean; onAuthorizationLost: () => void }>) {
   const [classes, setClasses] = useState<readonly PreviousCouncilClassV1[] | null>(null);
+  const [reorganizable, setReorganizable] = useState(false);
   // The count on the tab follows what is on screen: the reading and each mark.
   useEffect(() => {
-    if (classes) publishRegistrationsPendingV1(year, classes);
-  }, [year, classes]);
+    if (classes) publishRegistrationsPendingV1(classes);
+  }, [classes]);
   const [classId, setClassId] = useState<number | null>(null);
   // The class read last: while another is read it stays on screen, as in the Conselho.
   const [roster, setRoster] = useState<RosterV1 | null>(null);
@@ -338,6 +394,8 @@ function RegistrationsV1({
   const [unsaved, setUnsaved] = useState<UnsavedV1 | null>(null);
   const [writing, setWriting] = useState(false);
   const [asking, setAsking] = useState<{ value: boolean; count: number } | null>(null);
+  const [reorganizing, setReorganizing] = useState(false);
+  const [paper, setPaper] = useState<RollV1 | 'reading' | 'failed' | null>(null);
   // The newest reading wins (a class chosen while the list still loads); a refresh waits for the
   // writes still on their way.
   const sequence = useRef(0);
@@ -345,28 +403,29 @@ function RegistrationsV1({
   // The class chosen now, for a write that ends after another class was chosen.
   const chosen = useRef(classId);
   chosen.current = classId;
-  // What is on screen now, for a reading to leave it as it is while the data has not changed.
-  const shown = useRef({ classes: false, rosterOf: null as number | null });
-  shown.current = { classes: classes !== null, rosterOf: roster?.classId ?? null };
+  // What is on screen now: a reading leaves it as it is while the data has not changed, and the
+  // answer of a write does not go over another press.
+  const shown = useRef({ classes, roster });
+  shown.current = { classes, roster };
 
   const load = useCallback(async () => {
     const ticket = ++sequence.current;
     const alive = () => ticket === sequence.current;
-    const list = await readThroughV1<ReadyV1, PreviousCouncilResponseV1>(
+    const list = await readThroughV1<ReadyV1, RegistrationsResponseV1>(
       KEPT_CLASSES_V1,
-      { year, key: String(year), remembered: shown.current.classes },
+      { year, key: String(year), remembered: shown.current.classes !== null },
       alive,
       () => requestRegistrationsV1({ contractVersion: 1, operation: 'classes', year }),
     );
     const read =
       classId === null || list === 'dropped'
         ? null
-        : await readThroughV1<ReadyV1, PreviousCouncilResponseV1>(
+        : await readThroughV1<ReadyV1, RegistrationsResponseV1>(
             KEPT_STUDENTS_V1,
             {
               year,
               key: studentsKeyV1(year, classId),
-              remembered: shown.current.rosterOf === classId,
+              remembered: shown.current.roster?.classId === classId,
             },
             alive,
             () =>
@@ -384,7 +443,10 @@ function RegistrationsV1({
       return;
     }
     setFailure(false);
-    if (list !== 'current') setClasses(list.classes);
+    if (list !== 'current') {
+      setClasses(list.classes);
+      setReorganizable(list.reorganizable);
+    }
     if (read === null || read === 'current') return;
     if (read.state === 'ready' && read.operation === 'students')
       setRoster({ classId: read.classId, students: read.students });
@@ -401,16 +463,19 @@ function RegistrationsV1({
   const select = (id: number | null) => {
     setClassId(id);
     setUnsaved(null);
+    if (paper === 'failed') setPaper(null);
     if (id === null) setRoster(null);
     // A class read before is on screen at once; the reading that follows checks it.
     const kept = id === null ? undefined : KEPT_STUDENTS_V1.get(studentsKeyV1(year, id));
     if (kept?.operation === 'students')
       setRoster({ classId: kept.classId, students: kept.students });
   };
-  /** What was kept of a class this page just wrote to is no longer what the database has. */
-  const wrote = (id: number) => {
+  /** What was kept of the class this page just wrote to, or of every one (null), is no longer what
+   * the database has. */
+  const wrote = (id: number | null) => {
     KEPT_CLASSES_V1.drop(String(year));
-    KEPT_STUDENTS_V1.drop(studentsKeyV1(year, id));
+    if (id === null) KEPT_STUDENTS_V1.forget();
+    else KEPT_STUDENTS_V1.drop(studentsKeyV1(year, id));
     notifyLiveChangeV1('gradebook');
     notifyLiveChangeV1('portal');
   };
@@ -425,24 +490,27 @@ function RegistrationsV1({
   const save = async (studentId: number, value: ValueV1) => {
     if (!roster || roster.classId !== classId) return;
     const id = roster.classId;
-    const before = roster.students.find((item) => item.id === studentId)?.value;
-    if (before === undefined || before === value) return;
-    const apply = (next: ValueV1, previous: ValueV1) => {
+    const before = roster.students.find((item) => item.id === studentId);
+    if (!before || before.value === value) return;
+    const asked: MarkV1 = { value, inherited: false };
+    const apply = (next: MarkV1, previous: MarkV1) => {
       setRoster((current) =>
         current?.classId === id
           ? {
               ...current,
               students: current.students.map((item) =>
-                item.id === studentId ? { ...item, value: next } : item,
+                item.id === studentId
+                  ? { ...item, value: next.value, inherited: next.inherited }
+                  : item,
               ),
             }
           : current,
       );
       // One more or one less registered.
-      const step = Number(next !== null) - Number(previous !== null);
+      const step = Number(next.value !== null) - Number(previous.value !== null);
       if (step !== 0) recount(id, (item) => ({ ...item, registered: item.registered + step }));
     };
-    apply(value, before);
+    apply(asked, before);
     setUnsaved(null);
     saving.current += 1;
     const response = await requestRegistrationsV1({
@@ -454,11 +522,14 @@ function RegistrationsV1({
     });
     saving.current -= 1;
     if (response.state === 'not-authorized') onAuthorizationLost();
-    if (response.state !== 'ready') {
-      apply(before, value);
+    if (response.state !== 'ready' || response.operation !== 'save') {
+      apply(before, asked);
       if (chosen.current === id) setUnsaved({ studentId, value });
       return;
     }
+    // A mark taken back leaves the one the year before gives, when it gives one.
+    const now = shown.current.roster?.students.find((item) => item.id === studentId)?.value;
+    if (response.inherited && (now === undefined || now === value)) apply(response, asked);
     wrote(id);
   };
 
@@ -494,8 +565,8 @@ function RegistrationsV1({
     wrote(id);
   };
 
-  /** Every student in one mark; pressed with the whole class already in it, no mark at all (one
-   * more press gives them back, so nothing is asked). Marks made in the other column are asked
+  /** Every student in one mark; pressed with the whole class already in it, the marks made by hand
+   * go (one more press gives them back, so nothing is asked). Marks in the other column are asked
    * about first: they would change. */
   const markAll = (value: boolean) => {
     if (!roster) return;
@@ -506,7 +577,22 @@ function RegistrationsV1({
     else void saveClass(value);
   };
 
-  const open = classes?.find((item) => item.id === roster?.classId);
+  /** The class as the database has it now goes to paper. */
+  const print = async (id: number) => {
+    setPaper('reading');
+    const response = await requestRegistrationsV1({
+      contractVersion: 1,
+      operation: 'roll',
+      year,
+      classId: id,
+    });
+    if (response.state === 'not-authorized') onAuthorizationLost();
+    setPaper(response.state === 'ready' && response.operation === 'roll' ? response : 'failed');
+  };
+  const printed = useCallback(() => setPaper(null), []);
+
+  const open = openClassV1(year, classes, roster);
+  const roll = typeof paper === 'object' ? paper : null;
   return (
     <section aria-labelledby="registrations-heading" className="registrations-page min-w-0">
       <h2 id="registrations-heading" className="sr-only">
@@ -530,49 +616,49 @@ function RegistrationsV1({
           ) : (
             <Skeleton className="registrations-side__skeleton" />
           )}
-          {roster && open ? <SummaryV1 students={roster.students} /> : null}
+          {open ? <SummaryV1 students={open.students} /> : null}
         </aside>
         <div className="registrations-main">
           {failure ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-danger">Não foi possível carregar.</span>
-              <Button size="sm" variant="secondary" onPress={() => void load()}>
-                Tentar novamente
-              </Button>
-            </div>
+            <RetryV1 message="Não foi possível carregar." onRetry={() => void load()} />
           ) : null}
           {unsaved ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-danger">Não foi possível salvar.</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() =>
-                  void (unsaved.studentId === null
-                    ? saveClass(unsaved.value)
-                    : save(unsaved.studentId, unsaved.value))
-                }
-              >
-                Tentar novamente
-              </Button>
-            </div>
+            <RetryV1
+              message="Não foi possível salvar."
+              onRetry={() =>
+                void (unsaved.studentId === null
+                  ? saveClass(unsaved.value)
+                  : save(unsaved.studentId, unsaved.value))
+              }
+            />
           ) : null}
-          {classId === null && classes ? <EmptyV1 hasClasses={classes.length > 0} /> : null}
-          {classId === null ? null : (
+          {paper === 'failed' && open ? (
+            <RetryV1
+              message="Não foi possível imprimir."
+              onRetry={() => void print(open.item.id)}
+            />
+          ) : null}
+          {classId === null ? (
+            <EmptyV1 classes={classes} />
+          ) : (
             <div className="registrations-stage">
               <div className="registrations-deck">
                 {/* Nothing in its place while the first class is read: it arrives as the
                     others do. */}
-                <CardPileV1 identity={roster && open ? `${year}:${roster.classId}` : 'loading'}>
-                  {roster && open ? (
+                <CardPileV1 identity={open?.key ?? 'loading'}>
+                  {open ? (
                     <ClassCardV1
-                      item={open}
-                      students={roster.students}
+                      item={open.item}
+                      students={open.students}
                       year={year}
-                      held={roster.classId !== classId}
+                      held={open.item.id !== classId}
                       writing={writing}
+                      printing={paper !== null && paper !== 'failed'}
+                      reorganizable={reorganizable}
                       onMark={(studentId, value) => void save(studentId, value)}
                       onMarkAll={markAll}
+                      onPrint={() => void print(open.item.id)}
+                      onReorganize={() => setReorganizing(true)}
                     />
                   ) : null}
                 </CardPileV1>
@@ -586,6 +672,26 @@ function RegistrationsV1({
         onClose={() => setAsking(null)}
         onConfirm={(value) => void saveClass(value)}
       />
+      {reorganizing && open ? (
+        <ReorganizeRollV1
+          year={year}
+          classId={open.item.id}
+          onClose={() => setReorganizing(false)}
+          onDone={(id) => {
+            setReorganizing(false);
+            wrote(id);
+            void load();
+          }}
+          onAuthorizationLost={onAuthorizationLost}
+        />
+      ) : null}
+      {roll ? (
+        <RollPaperV1
+          name={classes?.find((item) => item.id === roll.classId)?.name ?? ''}
+          roll={roll}
+          onDone={printed}
+        />
+      ) : null}
     </section>
   );
 }

@@ -10,6 +10,8 @@ G-P fica **APROVADO PARA RELEASE TÉCNICA FECHADA POR POLÍTICA**. O bundle publ
 
 Abertura escolar futura exige autorização institucional específica para população, contas/turmas, calendário, períodos e distribuição privada de QR. O roteiro começa com escopo mínimo, uma conta de verificação, monitoramento e capacidade de fechar acesso/revogar sessões. Alteração de Hyperdrive, plano, segredo, Entra ou backup gerenciado continua fora desta decisão. `ERR_BLOCKED_BY_CLIENT` ao abrir uma nova guia pela extensão é registrado como limitação da automação do navegador; não foi atribuído ao Portal, ao firewall ou ao Cloudflare sem prova.
 
+A guarda de população foi substituída em 22/12/2026 (BN-DEC-132): a conta de cada aluno nasce com o primeiro cartão, e acesso e períodos são de cada ano letivo.
+
 ## PA-DEC-008 — Concorrência de contas sem exclusividade acadêmica desnecessária
 
 Em 14/09/2026, a auditoria solicitada pelo responsável encontrou timeout de lock na autenticação produtiva. A #782 reproduziu a assinatura em PostgreSQL local com a função real: uma transação segurando o advisory anual exclusivo impediu o login; liberado o lock, a operação concluiu. Isso identifica a contenção, não o titular específico da trava no incidente produtivo.
@@ -19,6 +21,8 @@ A #782 substitui a exigência da #703 de ano exclusivo para **todo** consumidor 
 Escritores BN, reset, sincronização/encerramento de vínculos, políticas e comandos administrativos conservam o protocolo exclusivo existente. O modo padrão continua exclusivo. Self aninhado reutiliza a conexão e o modo compartilhado, sem upgrade. Publicação conserva CAS, lease/attempt, fonte oficial e filtragem; não autoriza publicação por efeito do login. Não há DDL, novo grant, relaxamento de KDF/timeout ou retry automático de autenticação.
 
 Testes de conexões PostgreSQL reais verificam progresso de outra conta durante login/publicação/reconciliação, segurança de reset/revogação, contadores e barreira de escritor. Espera por manutenção exclusiva legítima e falhas externas continuam possíveis; essa correção não promete disponibilidade absoluta. SHA, gates e publicação efetivos ficam na #782.
+
+A ordem desses consumidores foi substituída em 22/12/2026 (BN-DEC-132): a conta não é de um ano, então entrada e saída usam o global compartilhado e a trava da conta, sem a do ano, e a leitura do aluno não pega trava.
 
 ## PA-DEC-007 — Parte 2 autorizada, execução sequencial e identidades preservadas
 
@@ -52,6 +56,8 @@ Marcadores [AGORA]/[DEPOIS] complementam PA-DEC-004. #702–#714 concluídas; #7
 
 Decisões técnicas provadas: scryptN32768/r8/p3, salt16/pepper32; birth-batch até1KDF/2itens novos por invocação, retomável. Parâmetros em [KDF_V1.md](KDF_V1.md) e operação em [OPERATIONS_V1.md](OPERATIONS_V1.md). Handoff H em issue714 comentário5650858559. Integração candidata liga serviços reais, mantém limite1000msCPU e não contrata plano. G-B ainda parcial.
 
+A derivação do PIN foi substituída em 22/12/2026 (BN-DEC-132): ele é o ano de nascimento do cadastro do Smecel, lido na hora. O birth-batch já tinha saído na auditoria de 25/11/2026 (ENX-115).
+
 ## Decisões históricas da #702, observadas as substituições acima
 
 ## PA-DEC-001 — Precedência e escopo (12/09/2026)
@@ -65,6 +71,8 @@ Pages Portal mínimo entrega HTTPS mesma origem e encaminha self ao Worker; ADM 
 ## PA-DEC-003 — Defaults e limites técnicos
 
 Defaults de produto são30d/12h,3 falhas,5 falhas/15 min. Janela15 min, desafio5 min, recibo24h, preview encerramento5 min, lote100/query100/body8KiB auth/64KiB ADM, nascimento1900…2026 são escolhas técnicas revisáveis por contrato versionado, com testes de limite. KDF algoritmo/parâmetros não inventados: seleção e benchmark #711/#714 são bloqueio técnico de ativação, nunca motivo para enfraquecer senha. Date fields RFC3339/fuso SãoPaulo/início inclusivo/fim exclusivo. Calendário/risk são overrides atômicos por campo de topo.
+
+A prévia de encerramento e a faixa de nascimento foram substituídas em 22/12/2026 (BN-DEC-132): não há encerramento de vínculo nem nascimento digitado. O fuso é America/Bahia desde 14/11/2026 (#1426).
 
 ## PA-DEC-004 — Paralelismo visível no título
 
@@ -93,6 +101,8 @@ Pedido do responsável: título explicita SEQUENCIAL/PARALELO e CODEX/CHAT ONLIN
 | T-07 | HeroUI existente; Pro/leitor/câmera são P2 quando aplicável | fora execução #702 |
 | T-08 | Ports definidos; revisionamento/flushV11 não implementados | #703/#707/#712 |
 | T-09 | Legado D1 fora Portal | não remover em P1 |
+
+H-01 e H-09 foram substituídos em 22/12/2026 (BN-DEC-132): a conta é da pessoa e o Portal atende cada ano letivo, de 2026 em diante.
 
 Nenhum item técnico é pergunta institucional automaticamente reaberta. G-C não pode ser PASS sem #703; G-B não é alegado por schemas/fixtures. Todas decisões D-001…097 estão rastreadas no MASTER_SPEC, inclusive visuais mantidas para futuro.
 

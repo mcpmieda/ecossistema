@@ -63,7 +63,7 @@ export type CoreModuleContract = {
 export const STUDENT_PORTAL_MODULE: CoreModuleContract = {
   id: 'student-portal.admin',
   name: 'Painel do Aluno',
-  description: 'Acesso, contas, notas publicadas e operação do Portal de 2026.',
+  description: 'Acesso, contas, notas publicadas e operação do Portal do Aluno.',
   route: 'painel-do-aluno',
   state: 'ready',
   requiredRole: 'ADMINISTRADOR',

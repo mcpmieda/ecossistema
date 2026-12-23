@@ -55,7 +55,7 @@ it('Histórico: the Relação applied by a manual import and the Graph notices r
   render(<OneDriveSyncPageV1 />);
   const history = (await screen.findByText('Histórico')).closest('details') as HTMLElement;
   const text = history.textContent ?? '';
-  expect(text).toContain('aplicou a Relação; planilhas do ano lidas de novo (2026)');
+  expect(text).toContain('atualizou os alunos; planilhas do ano lidas de novo (2026)');
   expect(text).toContain('aviso da Graph renovado');
   expect(text).toContain('OneDrive pediu nova listagem das fontes');
   expect(text).toContain('fontes listadas (18 arquivos)');

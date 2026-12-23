@@ -226,10 +226,11 @@ export const POLICY_FIELDS_V1 = [
 export const policyFieldV1 = z.enum(POLICY_FIELDS_V1);
 /** The stored key of a policy scope (student_portal.setting.scope_key, customization ids). */
 export function policyScopeKeyV1(scope: PolicyScopeV1): string {
-  if (scope.kind === 'school') return 'school:2026';
-  if (scope.kind === 'class') return `class:2026:${scope.classId}`;
-  if (scope.kind === 'shift') return `shift:2026:${scope.shift}`;
-  return `account:2026:${scope.accountId.toLowerCase()}`;
+  const key = `${scope.kind}:${scope.academicYear}`;
+  if (scope.kind === 'school') return key;
+  if (scope.kind === 'class') return `${key}:${scope.classId}`;
+  if (scope.kind === 'shift') return `${key}:${scope.shift}`;
+  return `${key}:${scope.accountId.toLowerCase()}`;
 }
 // Complete value per scope: partial field inheritance is expressed by explicit keys.
 export const settingsOverrideV1 = settingsValueV1

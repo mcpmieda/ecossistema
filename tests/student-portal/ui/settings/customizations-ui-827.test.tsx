@@ -3,6 +3,7 @@ import { act, cleanup, configure, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
+import { SchoolYearV1 } from '../school-year-v1';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
 
 // The Painel loads every area, and the student drawer, as separate bundles, so the
@@ -18,7 +19,9 @@ afterEach(() => {
 });
 function mount(mock = customizationsUiFixture827(), area = 'policies') {
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=' + area);
-  const view = render(<StudentPortalAdminPage fetcher={mock.fetcher} />);
+  const view = render(<StudentPortalAdminPage fetcher={mock.fetcher} />, {
+    wrapper: SchoolYearV1,
+  });
   return { mock, view, user: userEvent.setup() };
 }
 async function grid() {

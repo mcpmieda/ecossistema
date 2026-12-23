@@ -47,7 +47,6 @@ export function operationsMockV1(
   const accounts: AdminAccountReadV2[] = Array.from({ length: 3 }, (_, i) => ({
     accountId: opIdV1(i + 1),
     link: { academicYear: 2026, studentId: 756001 + i },
-    linkClosed: false,
     name: 'SYNTHETIC OP STUDENT ' + (i + 1),
     classLabel: 'SYNTHETIC OP CLASS',
     classId: 756001,
@@ -88,10 +87,6 @@ export function operationsMockV1(
     bodies: string[] = [];
   const receipts = new Map<string, { operationId: string; version: number }>();
   let version = 756;
-  let populationEnabled = false,
-    populationAccounts = 3,
-    populationMissing = 381,
-    populationOverrides = 9;
   const fetcher = async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = String(init?.body),
       value = JSON.parse(body);
@@ -101,36 +96,26 @@ export function operationsMockV1(
       bodies.push(body);
       const custom = options.write?.(command, init?.signal);
       if (custom) return custom;
-      if (command.operation !== 'sessions-revoke' && command.operation !== 'population-start')
+      if (command.operation !== 'sessions-revoke')
         return opJsonV1({ ...OP_META_V1, state: 'invalid-request' }, 400);
       let receipt = receipts.get(command.idempotencyKey);
       if (!receipt) {
-        const scope =
-          command.operation === 'sessions-revoke'
-            ? command.scope
-            : { kind: 'school' as const, academicYear: 2026 as const };
+        const { scope } = command;
         const expected =
           scope.kind === 'account'
             ? accounts.find((a) => a.accountId === scope.accountId)?.version
             : version;
         if (expected !== command.expectedVersion)
           return opJsonV1({ ...OP_META_V1, state: 'conflict' }, 409);
-        if (command.operation === 'sessions-revoke') {
-          for (const session of sessions)
-            if (
-              (scope.kind !== 'account' || session.accountId === scope.accountId) &&
-              (!command.sessionId || command.sessionId === session.sessionId)
-            ) {
-              session.revokedAt = at();
-              session.validity = 'revoked';
-            }
-          accounts[0]!.version++;
-        } else {
-          populationEnabled = true;
-          populationAccounts += populationMissing;
-          populationMissing = 0;
-          populationOverrides = 0;
-        }
+        for (const session of sessions)
+          if (
+            (scope.kind !== 'account' || session.accountId === scope.accountId) &&
+            (!command.sessionId || command.sessionId === session.sessionId)
+          ) {
+            session.revokedAt = at();
+            session.validity = 'revoked';
+          }
+        accounts[0]!.version++;
         version++;
         receipt = {
           operationId: opIdV1(9800 + receipts.size),
@@ -156,7 +141,9 @@ export function operationsMockV1(
             : true,
       )
       .filter(
-        (a) => !query.nameSearch || a.name.toLowerCase().includes(query.nameSearch.toLowerCase()),
+        (a) =>
+          !('nameSearch' in query && query.nameSearch) ||
+          a.name.toLowerCase().includes(query.nameSearch.toLowerCase()),
       );
     if (query.operation === 'accounts-read')
       return opJsonV1({
@@ -198,12 +185,11 @@ export function operationsMockV1(
         scopeVersion: version,
         counts: {
           accounts: filtered.length,
+          withoutCard: 0,
           active: filtered.length,
           pendingActivation: 0,
           resetRequired: 0,
           blocked: 0,
-          unresolved: 0,
-          unlinked: 0,
           accessEnabled: filtered.length,
           accessPermitted: filtered.length,
           validSessions: sessions.filter(
@@ -215,22 +201,6 @@ export function operationsMockV1(
       });
     if (query.operation === 'health')
       return opJsonV1({ ...OP_META_V1, state: 'health', status: 'normal' });
-    if (query.operation === 'population')
-      return opJsonV1({
-        ...OP_META_V1,
-        state: 'population',
-        enabled: populationEnabled,
-        version,
-        sourceProfiles: 384,
-        eligibleSourceProfiles: 353,
-        exitSourceProfiles: 31,
-        classes: 15,
-        accounts: populationAccounts,
-        eligibleAccounts: populationEnabled ? 353 : 3,
-        deniedAccounts: populationEnabled ? 31 : 0,
-        missingProfiles: populationMissing,
-        overrideRows: populationOverrides,
-      });
     if (query.contractVersion !== 1)
       return opJsonV1({ ...OP_META_V1, state: 'invalid-request' }, 400);
     const events = Array.from({ length: options.count ?? 4 }, (_, i) => ({

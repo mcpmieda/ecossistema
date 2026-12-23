@@ -10,7 +10,7 @@ A auditoria confirmou reconexões de segurança a cada 45 segundos, uma consulta
 - Leituras em transação read-only/repeatable-read reaproveitam a primeira linha de sessão dentro da mesma transação: uma consulta de sessão a menos. Escritas mantêm a ordem de locks e a releitura posterior ao lock.
 - A manutenção existente remove até 100 eventos entregues há mais de sete dias por execução, mesmo sem eventos novos. Eventos pendentes não são removidos.
 - O dispatcher processa até quatro lotes (50 por padrão) com orçamento de 20 segundos para entrega. Ordena segurança primeiro, aplica timeout de RPC e libera itens não tentados. A confirmação continua protegida pelo token da reserva. O encerramento SQL pode ultrapassar o orçamento; RPC com timeout pode concluir remotamente, com a recuperação existente de entregas repetidas.
-- Importação, Conselho, reset anual, nomes de avaliações, boletins e tratamentos/diagnósticos notificam o binding privado após a conclusão da gravação. O contexto exige a capability real do Banco, tenant e validade temporal. Falha no aviso não converte gravação confirmada em erro. O cron permanece como recuperação, inclusive quando a gravação termina mas a reconstrução da resposta falha.
+- Importação, Conselho, criação e exclusão de ano letivo, nomes de avaliações, Cadastros e tratamentos/diagnósticos notificam o binding privado após a conclusão da gravação. O contexto exige a capability real do Banco, tenant e validade temporal. Falha no aviso não converte gravação confirmada em erro. O cron permanece como recuperação, inclusive quando a gravação termina mas a reconstrução da resposta falha.
 
 ## Limites e invariantes
 

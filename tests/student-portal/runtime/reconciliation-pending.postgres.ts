@@ -1,100 +1,28 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import {
-  createGradebookPostgresDatabaseFromSqlV1,
-  type GradebookPostgresSqlV1,
-} from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { StudentReconciliationServiceV1 } from '../../../server/student-identity/reconciliation/service-v1';
-import { prepareReconciliationCredentialsV1 } from '../../../server/student-portal/birth-year/reconciliation-credentials-v1';
-import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { executeSchoolYearV1 } from '../../../server/gradebook/application/settings/school-years-v1';
 import type {
   ReconciliationContextV1,
   ReconciliationPrepareV1,
-  ReconciliationResponseV1,
   ReportRowV1,
 } from '../../../shared/student-identity/reconciliation-v1';
-import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
+import {
+  applyRequestV1,
+  preparedV1,
+  RECONCILIATION_ACTOR_V1,
+  reconciliationSchoolV1,
+  type ReconciliationSchoolV1,
+} from './reconciliation-support-v1';
 
-const target = portalTestDatabaseUrlV1('Pending report tests require disposable local PostgreSQL');
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const actor = '11111111-1111-4111-8111-111111111111';
 const base = { contractVersion: 1 as const, academicYear: 2026 as const };
 const declaredDate = '2026-01-02T00:00:00.000Z';
-const cryptography = new PortalCryptoV1(
-  new Map([[1, new Uint8Array(32).fill(71)]]),
-  new Map([[1, new Uint8Array(32).fill(73)]]),
-);
-type Fixture = {
-  name: string;
-  owner: ReturnType<typeof postgres>;
-  app: ReturnType<typeof postgres>;
-  portal: ReturnType<typeof postgres>;
-  service: StudentReconciliationServiceV1;
-};
-const fixtures: Fixture[] = [];
-const created: string[] = [];
-let pendingFirst: Fixture, relationFirst: Fixture;
-
-async function fixture(): Promise<Fixture> {
-  const name = 'portal1269_pending_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-  await cluster.unsafe('CREATE DATABASE ' + name);
-  created.push(name);
-  const url = new URL(target);
-  url.pathname = '/' + name;
-  const owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  const app = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  const portal = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  const result = {
-    name,
-    owner,
-    app,
-    portal,
-    service: new StudentReconciliationServiceV1(
-      createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1),
-      actor,
-      'synthetic-pending-cursor-key-'.repeat(3),
-    ),
-  };
-  fixtures.push(result);
-  const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
-  await applyCurrentGradebookSchemaV1(
-    { unsafe: (sql, params = []) => owner.unsafe(sql, [...params] as never[], { prepare: false }) },
-    process.cwd(),
-  );
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((file) => /^\d{4}_.*\.sql$/u.test(file) && Number(file.slice(0, 4)) <= 24)
-    .sort()) {
-    if (file.startsWith('0019_'))
-      await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
-  for (const path of [
-    'migrations/gradebook-simplified/0015_student_reconciliation_v1.sql',
-    'migrations/student-portal/0025_reconciliation_credentials_v1.sql',
-    'migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql',
-    'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
-    'migrations/gradebook-simplified/0018_smecel_only_source_v1.sql',
-  ])
-    await exec(readFileSync(path, 'utf8'));
-  await app.unsafe('SET ROLE gradebook_app');
-  await portal.unsafe('SET ROLE student_portal_app');
-  return result;
-}
+let pendingFirst: ReconciliationSchoolV1, relationFirst: ReconciliationSchoolV1;
 beforeAll(async () => {
-  pendingFirst = await fixture();
-  relationFirst = await fixture();
+  pendingFirst = await reconciliationSchoolV1();
+  relationFirst = await reconciliationSchoolV1();
 }, 60_000);
 afterAll(async () => {
-  for (const f of fixtures) {
-    await f.app.end({ timeout: 2 });
-    await f.portal.end({ timeout: 2 });
-    await f.owner.end({ timeout: 2 });
-  }
-  for (const name of created) await cluster.unsafe('DROP DATABASE ' + name);
-  await cluster.end({ timeout: 2 });
+  await pendingFirst?.drop();
+  await relationFirst?.drop();
 });
 
 const reportRow = (patch: Partial<ReportRowV1> = {}): ReportRowV1 => ({
@@ -131,19 +59,19 @@ const mapping = [
     confirmRegular: false,
   },
 ];
-async function catalog(f: Fixture) {
+async function catalog(f: ReconciliationSchoolV1) {
   const r = await f.service.execute({ ...base, operation: 'catalog' });
   if (r.state !== 'ready' || r.operation !== 'catalog')
     throw new Error('synthetic-catalog-missing');
   return r;
 }
-async function list(f: Fixture) {
+async function list(f: ReconciliationSchoolV1) {
   const r = await f.service.execute({ ...base, operation: 'list' });
   if (r.state !== 'ready' || r.operation !== 'list') throw new Error('synthetic-list-missing');
   return r;
 }
 // The count of the side column and the list follow the same pending rule.
-async function expectPendingCount(f: Fixture) {
+async function expectPendingCount(f: ReconciliationSchoolV1) {
   const rows = (await list(f)).items.length;
   expect(await f.service.execute({ ...base, operation: 'pending-count' })).toEqual({
     contractVersion: 1,
@@ -154,7 +82,7 @@ async function expectPendingCount(f: Fixture) {
   return rows;
 }
 async function prepareInput(
-  f: Fixture,
+  f: ReconciliationSchoolV1,
   rows = reportRows(),
   sourceGeneratedAt: string | null = declaredDate,
 ): Promise<ReconciliationPrepareV1> {
@@ -175,67 +103,37 @@ async function prepareInput(
     classLinks: context.relationAvailable ? mapping : [],
   };
 }
-type Prepared = Extract<
-  ReconciliationResponseV1,
-  { state: 'ready'; operation: 'prepare' | 'activate-pending' }
->;
-function prepared(result: ReconciliationResponseV1): Prepared {
-  expect(result.state).toBe('ready');
-  if (
-    result.state !== 'ready' ||
-    (result.operation !== 'prepare' && result.operation !== 'activate-pending')
-  )
-    throw new Error('synthetic-prepare-missing');
-  return result;
-}
 const mutation = (context: ReconciliationContextV1) => ({
   ...base,
   generation: context.generation,
   expectedRevision: context.revision,
   idempotencyKey: crypto.randomUUID(),
 });
-async function stage(f: Fixture, p: Prepared) {
-  const request = { ...mutation(p.context), operation: 'stage', batchId: p.batchId };
-  expect(await f.service.execute(request)).toMatchObject({ state: 'ready', operation: 'stage' });
-  expect(
-    await prepareReconciliationCredentialsV1(
-      f.portal as unknown as StudentPortalPostgresSqlV1,
-      cryptography,
-      1,
-      actor,
-      {
-        contractVersion: 1,
-        batchId: p.batchId,
-        generation: p.context.generation,
-        expectedScopeRevision: p.context.revision,
-      },
-    ),
-  ).toMatchObject({ state: 'ready', remainingCount: 0 });
-}
-function apply(p: Prepared, confirmDifferences = true) {
-  return { ...mutation(p.context), operation: 'apply', batchId: p.batchId, confirmDifferences };
-}
-async function insertRelation(f: Fixture) {
-  await f.owner.begin(async (tx) => {
-    await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
-    await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
-    await tx.unsafe(
-      `INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
-      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(730001,2026,'7A','SYNTHETIC PENDING CLASS',7,'MATUTINO');
-      INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730001,2026,'SYNTHETIC PENDING ALPHA');
-      INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero) VALUES(2026,730001,730001,1);`,
-      [],
-      { prepare: false },
-    );
-    await tx.unsafe(`SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,
-      'relation',true,ARRAY[730001],statement_timestamp())`);
-  });
+async function insertRelation(f: ReconciliationSchoolV1) {
+  await f.inYear(
+    2026,
+    `INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2026,60000,2);
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(730001,2026,'7A','SYNTHETIC PENDING CLASS',7,'MATUTINO');
+    INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730001,2026,'SYNTHETIC PENDING ALPHA');
+    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero) VALUES(2026,730001,730001,1);
+    SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,
+      'relation',true,ARRAY[730001],statement_timestamp());`,
+  );
   return String(
     (await f.owner.unsafe('SELECT student_uid FROM gradebook.aluno WHERE id=730001'))[0]!
       .student_uid,
   );
 }
-async function currentFacts(f: Fixture) {
+/** The every-minute cleanup, as the Portal's Worker runs it. */
+const cleanUp = async (f: ReconciliationSchoolV1, limit = 100) =>
+  Number(
+    (
+      await f.portal.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1($1) AS n', [
+        limit,
+      ])
+    )[0]!.n,
+  );
+async function currentFacts(f: ReconciliationSchoolV1) {
   return Array.from(
     await f.owner.unsafe(`SELECT o.name,o.birth_date::text,o.enrollment_hash,c.class_key,
     l.student_uid IS NOT NULL AS linked,COALESCE(p.observation_id=o.id,false) AS selected
@@ -249,7 +147,7 @@ async function currentFacts(f: Fixture) {
 
 it('warns after 27 days, hides expired pre-Relação data and cleans it at 30 days without creating identities', async () => {
   const input = await prepareInput(pendingFirst);
-  const p = prepared(await pendingFirst.service.execute(input));
+  const p = preparedV1(await pendingFirst.service.execute(input));
   expect(p.batchState).toBe('awaiting_relation');
   expect(p.counts).toEqual({ rows: 2, linked: 0, pending: 2 });
   const [ttl] = await pendingFirst.owner.unsafe(
@@ -291,7 +189,7 @@ it('warns after 27 days, hides expired pre-Relação data and cleans it at 30 da
   expect((await catalog(pendingFirst)).reportClasses).toEqual([]);
   expect(await pendingFirst.service.execute(input)).toMatchObject({ state: 'expired' });
   const before = (await catalog(pendingFirst)).context;
-  await pendingFirst.portal.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1(100)');
+  expect(await cleanUp(pendingFirst)).toBe(1);
   expect((await catalog(pendingFirst)).context.revision).toBeGreaterThan(before.revision);
   expect(
     (
@@ -312,10 +210,45 @@ it('warns after 27 days, hides expired pre-Relação data and cleans it at 30 da
   expect(await pendingFirst.owner.unsafe('SELECT 1 FROM student_portal.account')).toHaveLength(0);
 });
 
+it('a report waiting for a year nobody opened leaves with "Excluir ano", and its generation with it', async () => {
+  const f = pendingFirst;
+  const { context } = preparedV1(await f.service.execute(await prepareInput(f)));
+  const run = async (input: object) =>
+    (
+      await executeSchoolYearV1(
+        f.database,
+        { id: RECONCILIATION_ACTOR_V1, name: null },
+        { contractVersion: 1, year: 2026, ...input },
+      )
+    ).response;
+  const removal = async () => {
+    const response = await run({ operation: 'preview-removal' });
+    if (response.state !== 'ready' || response.operation !== 'preview-removal')
+      throw new Error(response.state);
+    const { previewRevision, confirmationPhrase } = response;
+    expect(response.counts).toMatchObject({ academicYear: 0, students: 0 });
+    expect(response.counts.reconciliation).toBeGreaterThan(0);
+    return {
+      operation: 'remove',
+      previewRevision,
+      confirmationPhrase,
+      understandsIrreversible: true,
+    };
+  };
+  const old = await removal();
+  // Another report after the preview: what was shown is no longer what would go.
+  preparedV1(await f.service.execute(await prepareInput(f)));
+  expect(await run(old)).toMatchObject({ state: 'preview-changed' });
+  expect(await run(await removal())).toMatchObject({ state: 'ready', operation: 'remove' });
+  expect((await catalog(f)).context.generation).not.toBe(context.generation);
+  expect((await list(f)).items).toEqual([]);
+  expect(await run({ operation: 'preview-removal' })).toMatchObject({ state: 'not-found' });
+});
+
 let pendingOrderFacts: Awaited<ReturnType<typeof currentFacts>> = [];
 it('receives a report before the Relação, activates its mapped batch atomically and replays the activation receipt', async () => {
   const input = await prepareInput(pendingFirst);
-  const p = prepared(await pendingFirst.service.execute(input));
+  const p = preparedV1(await pendingFirst.service.execute(input));
   expect(p.context.relationAvailable).toBe(false);
   const available = await catalog(pendingFirst);
   expect(available.classes).toEqual([]);
@@ -340,15 +273,14 @@ it('receives a report before the Relação, activates its mapped batch atomicall
     batchId: p.batchId,
     classLinks: mapping,
   };
-  const activated = prepared(await pendingFirst.service.execute(activate));
+  const activated = preparedV1(await pendingFirst.service.execute(activate));
   expect(activated.batchId).not.toBe(p.batchId);
   expect(activated.counts).toEqual({ rows: 2, linked: 1, pending: 1 });
-  expect(prepared(await pendingFirst.service.execute(activate)).batchId).toBe(activated.batchId);
+  expect(preparedV1(await pendingFirst.service.execute(activate)).batchId).toBe(activated.batchId);
   expect(
     await pendingFirst.owner.unsafe('SELECT 1 FROM gradebook.student_source_observation_v1'),
   ).toHaveLength(0);
-  await stage(pendingFirst, activated);
-  const command = apply(activated, false);
+  const command = applyRequestV1(activated, { confirmDifferences: false });
   expect(await pendingFirst.service.execute(command)).toMatchObject({ state: 'committed' });
   expect(await pendingFirst.service.execute(command)).toMatchObject({ state: 'committed' });
   expect(await pendingFirst.service.execute(activate)).toMatchObject({
@@ -374,12 +306,11 @@ it('receives a report before the Relação, activates its mapped batch atomicall
 
 it('produces equivalent reconciled facts when the Relação arrives before the same report', async () => {
   await insertRelation(relationFirst);
-  const p = prepared(await relationFirst.service.execute(await prepareInput(relationFirst)));
+  const p = preparedV1(await relationFirst.service.execute(await prepareInput(relationFirst)));
   expect(p.counts).toEqual({ rows: 2, linked: 1, pending: 1 });
-  await stage(relationFirst, p);
-  expect(await relationFirst.service.execute(apply(p, false))).toMatchObject({
-    state: 'committed',
-  });
+  expect(
+    await relationFirst.service.execute(applyRequestV1(p, { confirmDifferences: false })),
+  ).toMatchObject({ state: 'committed' });
   expect(pendingOrderFacts).toHaveLength(2);
   expect(await currentFacts(relationFirst)).toEqual(pendingOrderFacts);
   expect(await relationFirst.owner.unsafe('SELECT 1 FROM student_portal.account')).toHaveLength(0);
@@ -391,7 +322,7 @@ it.each(['older', 'unknown'] as const)(
     const rows = reportRows();
     rows[0] = reportRow({ enrollmentHash: 'synthetic-pending-' + kind });
     const before = await currentFacts(pendingFirst);
-    const p = prepared(
+    const p = preparedV1(
       await pendingFirst.service.execute(
         await prepareInput(
           pendingFirst,
@@ -406,8 +337,7 @@ it.each(['older', 'unknown'] as const)(
         ? 'Relatório anterior ao vigente. Confira as alterações.'
         : 'Data do relatório não confirmada. Confira as alterações.',
     );
-    await stage(pendingFirst, p);
-    const command = apply(p, false);
+    const command = applyRequestV1(p, { confirmDifferences: false });
     expect(await pendingFirst.service.execute(command)).toMatchObject({ state: 'conflict' });
     expect(await currentFacts(pendingFirst)).toEqual(before);
     expect(
@@ -444,68 +374,82 @@ it('keeps a report row "Somente no Smecel" out of the pending view until the Rel
   expect(await expectPendingCount(f)).toBe(1);
   expect(await mark(true)).toMatchObject({ state: 'committed' });
   // The student enters the Relação: the next report links the row as usual and clears the mark.
-  await f.owner.begin(async (tx) => {
-    await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
-    await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
-    await tx.unsafe(
-      `INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730002,2026,'SYNTHETIC EXTERNAL BETA');
-      INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero) VALUES(2026,730001,730002,2);`,
-      [],
-      { prepare: false },
-    );
-    await tx.unsafe(`SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,
-      'relation',true,ARRAY[730001],statement_timestamp())`);
-  });
-  const p = prepared(await f.service.execute(await prepareInput(f)));
+  await f.inYear(
+    2026,
+    `INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730002,2026,'SYNTHETIC EXTERNAL BETA');
+    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero) VALUES(2026,730001,730002,2);
+    SELECT student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,
+      'relation',true,ARRAY[730001],statement_timestamp());`,
+  );
+  const p = preparedV1(await f.service.execute(await prepareInput(f)));
   expect(p.counts).toEqual({ rows: 2, linked: 2, pending: 0 });
-  await stage(f, p);
-  expect(await f.service.execute(apply(p))).toMatchObject({ state: 'committed' });
+  expect(await f.service.execute(applyRequestV1(p))).toMatchObject({ state: 'committed' });
   expect((await list(f)).items.filter((item) => item.kind === 'external')).toEqual([]);
   expect(
     await f.owner.unsafe('SELECT 1 FROM gradebook.student_source_record_v1 WHERE smecel_only'),
   ).toHaveLength(0);
 });
 
-it('settles a record without a class once its Portal account is closed (Encerrar conta, 11/11/2026)', async () => {
+it('settles a record without a class nor an account; with an account it stays', async () => {
   const f = relationFirst;
-  const accountId = crypto.randomUUID();
-  await f.owner.begin(async (tx) => {
-    await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
-    await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
-    await tx.unsafe(
-      `INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730009,2026,'SYNTHETIC REPEATED RECORD')`,
-      [],
-      { prepare: false },
-    );
-  });
-  await f.owner.unsafe(
-    `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-    VALUES($1,2026,730009,'pending-activation','eligible')`,
-    [accountId],
+  await f.exec(
+    `INSERT INTO gradebook.aluno(id,ano,nome) VALUES(730009,2026,'SYNTHETIC REPEATED RECORD')`,
   );
   const listed = async () =>
     (await list(f)).items.find(
       (item) => item.kind === 'person' && item.name === 'SYNTHETIC REPEATED RECORD',
     );
-  expect(await listed()).toMatchObject({
-    classId: null,
-    reconciliation: 'without-report',
-    portal: 'with-portal',
-  });
-  const before = await expectPendingCount(f);
-  // The same writes as the Portal's closure of one link.
-  await f.owner.begin(async (tx) => {
-    await tx.unsafe(
-      `INSERT INTO student_portal.link_closure(account_id,academic_year,gradebook_student_id,closed_at,version)
-      VALUES($1::uuid,2026,730009,statement_timestamp(),1)`,
-      [accountId],
-    );
-    await tx.unsafe(
-      `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',
-      closed_at=statement_timestamp(),version=1,security_version=security_version+1 WHERE id=$1::uuid`,
-      [accountId],
-    );
-  });
   expect(await listed()).toBeUndefined();
-  expect(await expectPendingCount(f)).toBe(before - 1);
+  const settled = await expectPendingCount(f);
+  await f.exec(`INSERT INTO student_portal.account(id,student_uid,auth_state)
+    SELECT student_uid,student_uid,'pending-activation' FROM gradebook.aluno WHERE id=730009`);
+  expect(await listed()).toMatchObject({ classId: null, reconciliation: 'without-report' });
+  expect(await expectPendingCount(f)).toBe(settled + 1);
+});
+
+/** A report prepared and never applied, whose time is over. */
+async function expiredBatch(f: ReconciliationSchoolV1) {
+  const { batchId } = preparedV1(await f.service.execute(await prepareInput(f)));
+  await f.owner.unsafe(
+    "UPDATE gradebook.student_report_batch_v1 SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+    [batchId],
+  );
+  return batchId;
+}
+const batchOf = async (f: ReconciliationSchoolV1, id: string) => ({
+  ...(
+    await f.owner.unsafe(
+      `SELECT state,(SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 WHERE batch_id=b.id) AS rows
+      FROM gradebook.student_report_batch_v1 b WHERE id=$1`,
+      [id],
+    )
+  )[0],
+});
+
+it('expires only what was not applied, so many at a time, and keeps what was', async () => {
+  const f = relationFirst;
+  const before = await currentFacts(f);
+  const expired = [await expiredBatch(f), await expiredBatch(f)];
+  expect(await cleanUp(f, 1)).toBe(1);
+  expect(await batchOf(f, expired[0]!)).toEqual({ state: 'expired', rows: 0 });
+  expect(await batchOf(f, expired[1]!)).toMatchObject({ rows: 2 });
+  expect(await cleanUp(f)).toBe(1);
+  expect(await batchOf(f, expired[1]!)).toEqual({ state: 'expired', rows: 0 });
+  expect(await currentFacts(f)).toEqual(before);
+});
+
+it('runs the cleanup without the year lock when nothing expired, and with it otherwise', async () => {
+  const f = relationFirst;
+  // An ADM writer holds the 2026 year lock (owner request of 09/11/2026).
+  const held = <T>(run: () => Promise<T>) =>
+    f.owner.begin(async (tx) => {
+      await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
+      return run();
+    });
+  await f.portal.unsafe("SET lock_timeout='300ms'");
+  expect(await held(() => cleanUp(f))).toBe(0);
+  const expired = await expiredBatch(f);
+  await expect(held(() => cleanUp(f))).rejects.toMatchObject({ code: '55P03' });
+  expect(await cleanUp(f)).toBe(1);
+  expect(await batchOf(f, expired)).toEqual({ state: 'expired', rows: 0 });
 });

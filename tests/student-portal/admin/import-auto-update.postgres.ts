@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
@@ -15,6 +14,7 @@ import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publi
 import { currentRevisionV1 } from '../academic/live-academic-source-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
+import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { GradebookNotesImportRequestV9 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import {
@@ -92,7 +92,10 @@ function notes(
   };
 }
 const importer = () => createGradebookImportService(gradebook);
-const self = (account = own) => readSelfV2(portal, account);
+const self = async (account = own) => {
+  const value = await readSelfV2(portal, account);
+  return value && selfResponseV1.parse(value);
+};
 const ownTerm = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1');
 const preparation = async () =>
@@ -114,6 +117,8 @@ async function policy(autoUpdate: boolean) {
     value: {
       autoUpdate,
       accessEnabled: true,
+      // Open without a closing date, as the school leaves it: no test waits for the end of 2026.
+      accessSchedule: [],
       showPartials: true,
       allowedPeriods: ['T1', 'T2'],
       calendar,
@@ -139,8 +144,7 @@ async function state() {
   const rows =
     await owner.unsafe(`SELECT academic_counter::integer AS academic,reset_counter::integer AS reset,
     (SELECT count(*)::integer FROM student_portal.publication_source_v2) AS sources,
-    (SELECT count(*)::integer FROM student_portal.revision_event) AS events,
-    (SELECT count(*)::integer FROM gradebook.nota_historico) AS history
+    (SELECT count(*)::integer FROM student_portal.revision_event) AS events
     FROM student_portal.academic_revision WHERE academic_year=2026`);
   return rows[0]!;
 }
@@ -169,16 +173,6 @@ beforeAll(async () => {
   ]);
   gradebook = createGradebookPostgresDatabaseFromSqlV1(owner as unknown as GradebookPostgresSqlV1);
   expect(await importer().execute(notes())).toMatchObject({ state: 'applied' });
-  await owner.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
-  for (const migration of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-    '0046_publication_format_full_capture_v1.sql',
-  ])
-    await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
-      prepare: false,
-    });
   url.username = 'student_portal_app';
   portalClient = postgres(url.toString(), {
     max: 1,
@@ -187,7 +181,6 @@ beforeAll(async () => {
     onnotice: () => undefined,
   });
   portal = portalClient as unknown as StudentPortalPostgresSqlV1;
-  await owner.unsafe('SELECT student_portal.activate_scoped_publication_v2()');
 }, 30_000);
 beforeEach(async () => {
   await policy(false);
@@ -219,7 +212,7 @@ it.each(['marks', 'council', 'relation'] as const)(
     expect((await state()).reset).toBe(Number(before.reset) + 2);
   },
 );
-it('serves imported zero and changed closing immediately with auto-update ON, without republishing or jobs', async () => {
+it('serves imported zero and changed closing immediately with auto-update ON, without republishing', async () => {
   await policy(true);
   await release();
   const before = await state();
@@ -239,9 +232,6 @@ it('serves imported zero and changed closing immediately with auto-update ON, wi
     value: 8.002,
   });
   expect((await self())?.subjects[0]?.periods.map((period) => period.period)).toEqual(['T1']);
-  expect(
-    Number((await owner.unsafe('SELECT count(*) AS n FROM student_portal.publication_job'))[0]!.n),
-  ).toBe(0);
   expect(
     Number(
       (await owner.unsafe('SELECT count(*) AS n FROM student_portal.publication_release_v2'))[0]!.n,
@@ -316,7 +306,7 @@ it('does not advance academic source versions for identical imports or professor
   expect(after.sources).toBe(before.sources);
   expect(after.reset).toBe(Number(before.reset) + 1);
 });
-it('rolls grades, history, revision and prepared source back when the finalizer fails, then retries once', async () => {
+it('rolls grades, revision and prepared source back when the finalizer fails, then retries once', async () => {
   await policy(true);
   await release();
   const before = await state();
@@ -364,7 +354,7 @@ it('captures every student once when the publication format changes, then goes b
   // A migration that changes what builds a source ends with the capture: with no new grade, the
   // new format alone prepares everyone.
   await owner.unsafe("UPDATE student_portal.publication_source_head_v2 SET format='older'");
-  await owner.unsafe('SELECT student_portal.capture_publication_source_v2()');
+  await owner.unsafe('SELECT student_portal.capture_publication_source_v2(2026::smallint)');
   expect(await preparation()).toMatchObject({ mode: 'full', scanned_students: 106 });
   expect(await format()).toBe(current);
   // Nothing changed since: the same call returns at once.
@@ -377,7 +367,7 @@ it('captures every student once when the publication format changes, then goes b
       )[0]!.at,
     );
   const before = await stamp();
-  await owner.unsafe('SELECT student_portal.capture_publication_source_v2()');
+  await owner.unsafe('SELECT student_portal.capture_publication_source_v2(2026::smallint)');
   expect(await stamp()).toBe(before);
   // Without the call, the next grade still prepares everyone; the one after, only its class.
   await owner.unsafe("UPDATE student_portal.publication_source_head_v2 SET format='older'");

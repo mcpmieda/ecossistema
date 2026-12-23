@@ -22,6 +22,7 @@ import {
   opJsonV1,
 } from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
+import { SchoolYearV1 } from '../ui/school-year-v1';
 
 const identity = (write = true, key = 'synthetic-757-session') => ({
   authenticated: true,
@@ -171,7 +172,9 @@ it.each([401, 403, 503, 'network', 'expired'] as const)(
         ? opJsonV1({ ...identity(), expiresAt: new Date(Date.now() - 1000).toISOString() })
         : opJsonV1({}, result);
     };
-    render(<StudentPortalAdminPage fetcher={fetcher} onLogin={onLogin} />);
+    render(<StudentPortalAdminPage fetcher={fetcher} onLogin={onLogin} />, {
+      wrapper: SchoolYearV1,
+    });
     if (result === 401 || result === 'expired') {
       await waitFor(() => expect(onLogin).toHaveBeenCalledTimes(1));
       expect(screen.getByRole('status').textContent).toContain('Abrindo entrada institucional');
@@ -190,7 +193,7 @@ it('opens the institutional login when the class catalog finds the session gone'
     if (path === CLASS_CATALOG_PATH_V1) return opJsonV1({}, 401);
     return opJsonV1({ contractVersion: 1, state: 'unavailable' }, 503);
   };
-  render(<StudentPortalAdminPage fetcher={fetcher} onLogin={onLogin} />);
+  render(<StudentPortalAdminPage fetcher={fetcher} onLogin={onLogin} />, { wrapper: SchoolYearV1 });
   await waitFor(() => expect(onLogin).toHaveBeenCalledTimes(1));
 });
 it('rejects missing capability, expired identity and cached identity without exposing a workspace', async () => {
@@ -245,7 +248,7 @@ it('ignores a late identity response from a prior generation and observes both a
   );
   expect(lost).toHaveBeenCalledTimes(2);
 });
-it('mounts actual operational modules, keeps 2026 independent of the BN hash and clears all names on 403', async () => {
+it('mounts actual operational modules on the year chosen at the top, whatever the address says, and clears all names on 403', async () => {
   const mock = operationsMockV1();
   let denied = false;
   const calls: string[] = [];
@@ -268,6 +271,7 @@ it('mounts actual operational modules, keeps 2026 independent of the BN hash and
     <StrictMode>
       <StudentPortalAdminPage fetcher={fetcher} />
     </StrictMode>,
+    { wrapper: SchoolYearV1 },
   );
   expect(await screen.findByText('Somente leitura')).toBeTruthy();
   expect(await screen.findByText('Operando normalmente')).toBeTruthy();
@@ -291,34 +295,44 @@ it('mounts actual operational modules, keeps 2026 independent of the BN hash and
     ),
   ).toBe(true);
 });
-it.each([false, true])(
-  'shows the closing of the year links in Configurações only to a writer (write: %s)',
-  async (write) => {
-    const operations: string[] = [];
-    // The public demo control reads its own endpoint.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => opJsonV1({}, 503)),
-    );
-    const fetcher: PortalFetchV1 = async (path, init) => {
-      if (path === '/api/me') return opJsonV1(identity(write));
-      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
-      operations.push(JSON.parse(String(init.body)).operation);
-      return opJsonV1({ contractVersion: 1, state: 'unavailable' }, 503);
-    };
-    window.history.replaceState(null, '', '/#/painel-do-aluno?area=settings');
-    render(<StudentPortalAdminPage fetcher={fetcher} />);
-    // Same suspense boundary as the closing: once the demo control shows, the area is drawn.
-    await screen.findByRole('heading', { name: 'Demonstração pública' });
-    expect(Boolean(screen.queryByRole('heading', { name: 'Encerrar vínculos de 2026' }))).toBe(
-      write,
-    );
-    expect(Boolean(screen.queryByRole('button', { name: 'Preparar prévia de encerramento' }))).toBe(
-      write,
-    );
-    expect(operations).not.toContain('links-preview');
-  },
-);
+it('opens another panel when the year at the top changes, with nothing of the year before', async () => {
+  const mock = operationsMockV1();
+  const fetcher: PortalFetchV1 = async (path, init) => {
+    if (path === '/api/me') return opJsonV1(identity(false));
+    const input = JSON.parse(String(init.body));
+    if (path === CLASS_CATALOG_PATH_V1) {
+      const catalog = classCatalogV1();
+      return opJsonV1({ ...catalog, context: { ...catalog.context, year: input.year } });
+    }
+    if (path === '/api/student-reconciliation/v1')
+      return opJsonV1(emptyReconciliationReadV1(input.operation));
+    return opJsonV1(await mock.reader.query(input));
+  };
+  const page = (year: number) => (
+    <SchoolYearV1 year={year}>
+      <StudentPortalAdminPage fetcher={fetcher} />
+    </SchoolYearV1>
+  );
+  window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
+  const view = render(page(2026));
+  await userEvent.setup().click(await screen.findByRole('tab', { name: 'SYNTHETIC OP CLASS' }));
+  await screen.findByText('SYNTHETIC OP STUDENT 1');
+  const before = mock.queries.length;
+  view.rerender(page(2027));
+  // The class chosen is one of 2026.
+  const school = await screen.findByRole('tab', { name: 'Todas as turmas' });
+  expect(school.getAttribute('aria-selected')).toBe('true');
+  await screen.findByText('SYNTHETIC OP STUDENT 1');
+  expect(mock.queries.length).toBeGreaterThan(before);
+  expect(
+    mock.queries.slice(before).every(({ scope }) => {
+      return scope.kind === 'school' && scope.academicYear === 2027;
+    }),
+  ).toBe(true);
+  view.rerender(page(2025));
+  expect(screen.getByText(/começa em 2026\. Escolha outro ano no topo/u)).toBeTruthy();
+  expect(screen.queryByText('SYNTHETIC OP STUDENT 1')).toBeNull();
+});
 it('registers one permission-filtered module without changing existing navigation', () => {
   const modules = modulesForCapabilitiesV1(['area.painel-do-aluno']);
   expect(modules.filter((module) => module.route === 'painel-do-aluno')).toHaveLength(1);
@@ -346,7 +360,7 @@ it('shares the last class tab across panel areas and resets it for another ident
     );
   };
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
-  render(<StudentPortalAdminPage fetcher={fetcher} />);
+  render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
   const user = userEvent.setup();
   await user.click(await screen.findByRole('tab', { name: 'SYNTHETIC OP CLASS' }));
   await screen.findByText('SYNTHETIC OP STUDENT 1');

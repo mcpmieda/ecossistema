@@ -140,7 +140,10 @@ function CustomizedSettingsScopeV1({ reader, client, canWrite, scope, onOpen }: 
                           onPress={() => open(row)}
                         >
                           {row.scope.kind === 'account' ? (
-                            <StudentAvatarV1 id={row.scope.accountId} />
+                            <StudentAvatarV1
+                              academicYear={row.scope.academicYear}
+                              id={row.scope.accountId}
+                            />
                           ) : null}
                           <span className="pa-custom-owner">
                             <strong>{row.label}</strong>

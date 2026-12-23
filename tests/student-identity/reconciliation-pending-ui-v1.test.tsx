@@ -20,7 +20,6 @@ const context = {
   relationAvailable: true,
 };
 const base = { contractVersion: 1 as const, state: 'ready' as const, context };
-const scope = { kind: 'school' as const, academicYear: 2026 as const };
 type Person = Extract<ReconciliationListItemV1, { kind: 'person' }>;
 const person = (
   index: number,
@@ -37,8 +36,6 @@ const person = (
   classLabel: 'SYNTHETIC CLASS',
   version: 1,
   reconciliation,
-  portal: 'without-portal',
-  accountId: null,
   possibleSamePerson: false,
 });
 const page = (items: Person[], nextCursor: string | null): ReconciliationResponseV1 => ({
@@ -54,7 +51,9 @@ const catalog = (): ReconciliationResponseV1 => ({
   reportClasses: [],
 });
 const mount = (request: ReconciliationClientV1['request']) =>
-  render(<StudentReconciliationV1 client={{ request }} scope={scope} canWrite={false} />);
+  render(
+    <StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite={false} />,
+  );
 
 const listCursors = (request: ReturnType<typeof vi.fn<ReconciliationClientV1['request']>>) =>
   request.mock.calls
@@ -131,7 +130,9 @@ it('resets pending rows and opaque cursor for search and class changes, keeping 
     return page([person(1, 'pending')], 'old-page');
   });
   const client = { request };
-  const view = render(<StudentReconciliationV1 client={client} scope={scope} canWrite={false} />);
+  const view = render(
+    <StudentReconciliationV1 client={client} year={2026} classId={null} canWrite={false} />,
+  );
   await screen.findByText('SYNTHETIC PERSON 1');
   const user = userEvent.setup();
   await user.type(screen.getByRole('searchbox', { name: 'Buscar aluno ou pendência' }), 'match');
@@ -148,11 +149,7 @@ it('resets pending rows and opaque cursor for search and class changes, keeping 
     'search-page',
   ]);
   view.rerender(
-    <StudentReconciliationV1
-      client={client}
-      scope={{ kind: 'class', academicYear: 2026, classId: 7 }}
-      canWrite={false}
-    />,
+    <StudentReconciliationV1 client={client} year={2026} classId={7} canWrite={false} />,
   );
   expect(await screen.findByText('SYNTHETIC CLASS PENDING')).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC MATCH')).toBeNull();

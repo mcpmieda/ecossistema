@@ -35,7 +35,7 @@ Status é GLOBAL. Não confirma impacto na região/projeto ou a causa de uma fal
 
 | Sinal observado | Conferência segura |
 | --- | --- |
-| Publicações/avisos acumulados | Conferir Filas e banco e os horários do Histórico; não forçar importação/publicação para testar. |
+| Avisos acumulados | Conferir Filas e banco e os horários do Histórico; não forçar importação/publicação para testar. |
 | Falha de entrada ou carregamento | Abrir Entrada e telas e separar falha, recusa e limite. Não tratar sessão anônima recusada como queda. |
 | Lentidão | Comparar etapa, maior duração e espera de bloqueio no mesmo período; não aumentar conexões sem diagnóstico. |
 | Relato de navegador | Conferir o carregamento real da tela, sem capturar dados pessoais; um relato não prova erro do servidor. |

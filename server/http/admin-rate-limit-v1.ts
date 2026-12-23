@@ -1,6 +1,7 @@
 import type { RuntimeEnv } from '../env';
 import { readSession } from '../auth/session';
 import { capabilitiesForSession } from '../auth/capabilities';
+import { SCHOOL_YEAR_ROUTE_V1 } from '../../shared/gradebook-contracts/settings/school-year-contract-v1';
 import { failureV1 } from '../../shared/student-portal-contracts/core-v1';
 import {
   RECONCILIATION_READ_OPERATIONS_V1,
@@ -8,6 +9,7 @@ import {
 } from '../../shared/student-identity/reconciliation-v1';
 import { PUBLIC_DEMO_ADMIN_PATH_V1 } from '../../shared/public-demo-control-v1';
 import { GROUPS_PATH_V1, GROUPS_READ_OPERATIONS_V1 } from '../../shared/platform-groups-v1';
+import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contracts/registrations/registrations-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type {
   AdminOperationV1,
@@ -66,7 +68,7 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   '/api/gradebook/council-live/socket': { methods: ['GET'], operation: 'read' },
   '/api/gradebook/assessment-names': { methods: ['POST'], operation: 'write', bodyBytes: 8192 },
   '/api/gradebook/registrations': { methods: ['POST'], operation: 'write', bodyBytes: 1024 },
-  '/api/gradebook/year-reset': { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
+  [SCHOOL_YEAR_ROUTE_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 2048 },
   '/api/gradebook/onedrive-sync': { methods: ['POST'], operation: 'write' },
   // Small bodies are read for the one read operation ('status'); collections stay unread writes.
   '/api/gradebook/frequency/v2': {
@@ -165,9 +167,9 @@ const READ_OPERATIONS_V1: Readonly<Record<string, readonly unknown[]>> = {
   '/api/gradebook/council-workspace': ['classes', 'workspace'],
   [RECONCILIATION_ROUTE_V1]: RECONCILIATION_READ_OPERATIONS_V1,
   '/api/gradebook/assessment-names': ['read'],
-  '/api/gradebook/registrations': ['classes', 'students'],
+  '/api/gradebook/registrations': REGISTRATIONS_READ_OPERATIONS_V1,
   [GROUPS_PATH_V1]: GROUPS_READ_OPERATIONS_V1,
-  '/api/gradebook/year-reset': ['preview'],
+  [SCHOOL_YEAR_ROUTE_V1]: ['list', 'preview-removal'],
   '/api/gradebook/frequency/v2': ['status'],
   '/api/gradebook/council-live': ['state', 'mine'],
 };

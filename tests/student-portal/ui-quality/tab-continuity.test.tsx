@@ -15,6 +15,7 @@ import {
   operationsMockV1,
 } from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
+import { SchoolYearV1 } from '../ui/school-year-v1';
 
 afterEach(() => {
   cleanup();
@@ -53,7 +54,7 @@ it.each(['accounts', 'credentials'])(
           : await mock.client.query(input),
       );
     });
-    render(<StudentPortalAdminPage fetcher={fetcher} />);
+    render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
     const user = userEvent.setup();
     const open = await screen.findByRole('button', {
       name: 'Abrir ficha de SYNTHETIC OP STUDENT 1',
@@ -135,8 +136,6 @@ it.each([false, true])(
               classLabel: null,
               version: 1,
               reconciliation: 'pending',
-              portal: 'with-portal',
-              accountId,
               possibleSamePerson: false,
             },
           ];
@@ -148,7 +147,7 @@ it.each([false, true])(
           : await mock.client.query(input),
       );
     });
-    render(<ReconciliationSurfaceV1 fetcher={fetcher} />);
+    render(<ReconciliationSurfaceV1 fetcher={fetcher} />, { wrapper: SchoolYearV1 });
     const source = await screen.findByLabelText('Fonte do nome exibido');
     expect(source.hasAttribute('disabled')).toBe(!canWrite);
     expect(screen.getByRole('region', { name: 'Conciliação' })).toBeTruthy();
@@ -195,7 +194,7 @@ it.each(['identity', 'capability'] as const)(
           : await mock.client.query(input),
       );
     });
-    render(<StudentPortalAdminPage fetcher={fetcher} />);
+    render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
     const user = userEvent.setup();
     const filter = await screen.findByLabelText('Buscar aluno');
     await user.type(filter, 'SYNTHETIC');

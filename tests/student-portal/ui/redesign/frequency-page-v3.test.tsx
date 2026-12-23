@@ -93,7 +93,7 @@ describe('Frequência page', () => {
         [1, 2].map((slot) => ({ date: '2026-10-21', slot, mark: 'X' as const })),
       ),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     expect(dayButton(21).className).toContain('pa3-day--missed');
     expect(document.querySelector('.pa3-guide-ring')?.getAttribute('aria-label')).toMatch(
@@ -113,7 +113,7 @@ describe('Frequência page', () => {
     const months = {
       '2026-10': summary('2026-10', [lessonDay('2026-10-20'), lessonDay('2026-10-21')]),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     expect(dayButton(21).className).toContain('pa3-day--pending');
     expect(dayButton(21).getAttribute('aria-label')).toContain('aulas a confirmar');
@@ -140,7 +140,7 @@ describe('Frequência page', () => {
         ],
       ),
     };
-    render(<FrequencyPageV3 client={clientOf(months, { year: null })} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months, { year: null })} />);
     await ready();
     const button = dayButton(20);
     expect(button.className).toContain('pa3-day--pending');
@@ -154,6 +154,7 @@ describe('Frequência page', () => {
   it('opens a day without absence too, every lesson "Sem falta" (owner request 22/10/2026)', async () => {
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf({
           '2026-10': summary(
             '2026-10',
@@ -177,6 +178,7 @@ describe('Frequência page', () => {
   it('never says "sem aula" for today before its first reading', async () => {
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf({ '2026-10': summary('2026-10', [lessonDay('2026-10-20')]) })}
       />,
     );
@@ -192,7 +194,7 @@ describe('Frequência page', () => {
       { '2026-10': summary('2026-10', [lessonDay('2026-10-16'), lessonDay('2026-10-19')]) },
       { extra: { lastReadAt: '2026-10-19T15:19:00Z' } },
     );
-    render(<FrequencyPageV3 client={client} />);
+    render(<FrequencyPageV3 academicYear={2026} client={client} />);
     await ready();
     expect(dayButton(15).getAttribute('aria-label')).toBe('Quinta-feira, 15 de outubro: sem aula');
     expect(dayButton(20).getAttribute('aria-label')).toBe('Terça-feira, 20 de outubro: sem dados');
@@ -207,7 +209,7 @@ describe('Frequência page', () => {
         [{ date: '2026-10-15', slot: 3, mark: 'X' }],
       ),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     const button = dayButton(15);
     expect(button.className).toContain('pa3-day--pending');
@@ -225,7 +227,7 @@ describe('Frequência page', () => {
         [{ date: '2026-10-20', slot: 6, mark: 'X' }],
       ),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     const button = dayButton(20);
     expect(button.getAttribute('aria-label')).toContain('leitura incompleta');
@@ -242,7 +244,7 @@ describe('Frequência page', () => {
 
   it("follows the school's today from the server, not the phone's clock", async () => {
     // The phone says 21/10; the school's clock says 20/10.
-    render(<FrequencyPageV3 client={clientOf({}, { today: '2026-10-20' })} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf({}, { today: '2026-10-20' })} />);
     await ready();
     expect(dayButton(20).className).toContain('is-today');
     expect(dayButton(21).className).not.toContain('is-today');
@@ -250,7 +252,7 @@ describe('Frequência page', () => {
 
   it('stays on December after the school year ends', async () => {
     const client = clientOf({}, { today: '2027-01-10' });
-    render(<FrequencyPageV3 client={client} />);
+    render(<FrequencyPageV3 academicYear={2026} client={client} />);
     expect(await screen.findByRole('heading', { level: 3, name: 'Dezembro de 2026' })).toBeTruthy();
     expect(
       (screen.getByRole('button', { name: 'Próximo mês' }) as HTMLButtonElement).disabled,
@@ -262,7 +264,7 @@ describe('Frequência page', () => {
       '2026-09': summary('2026-09', [lessonDay('2026-09-29')]),
       '2026-10': summary('2026-10', [lessonDay('2026-10-20')]),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     const swipe = (from: number, to: number) => {
       const day = dayButton(20);
@@ -312,7 +314,7 @@ describe('Frequência page', () => {
       ),
       '2026-10': summary('2026-10', [lessonDay('2026-10-20')]),
     };
-    render(<FrequencyPageV3 client={clientOf(months)} />);
+    render(<FrequencyPageV3 academicYear={2026} client={clientOf(months)} />);
     await ready();
     const ring = () => document.querySelector('.pa3-guide-ring')?.getAttribute('aria-label');
     expect(ring()).toMatch(
@@ -340,7 +342,9 @@ describe('Frequência page: calendar and bells (owner decision 23/10/2026)', () 
 
   it('marks a holiday on the calendar and says why when it is opened', async () => {
     const months = { '2026-10': summary('2026-10', [lessonDay('2026-10-13')]) };
-    render(<FrequencyPageV3 client={clientOf(months, { extra: { daysOff } })} />);
+    render(
+      <FrequencyPageV3 academicYear={2026} client={clientOf(months, { extra: { daysOff } })} />,
+    );
     await ready();
     const holiday = dayButton(12);
     expect(holiday.className).toContain('pa3-day--holiday');
@@ -375,6 +379,7 @@ describe('Frequência page: calendar and bells (owner decision 23/10/2026)', () 
     // The bells the system saved: the official sheets of 22/06.
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf(months, { extra: { bells, bellsValidFrom: '2026-06-22', grid } })}
       />,
     );
@@ -395,6 +400,7 @@ describe('Frequência page: calendar and bells (owner decision 23/10/2026)', () 
     // Bells changed in the ADM on 20/10: the lessons of 15/10 may have had other times.
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf(october(), { extra: { bells, bellsValidFrom: '2026-10-20', grid } })}
       />,
     );
@@ -416,6 +422,7 @@ describe('Frequência page: calendar and bells (owner decision 23/10/2026)', () 
     };
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf(months, { extra: { bells, bellsValidFrom: '2026-06-22', grid: swapped } })}
       />,
     );
@@ -433,6 +440,7 @@ describe('Frequência page: calendar and bells (owner decision 23/10/2026)', () 
     const unknown = [{ ...grid[0]!, validFrom: null }];
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={clientOf(october(), {
           extra: { bells, bellsValidFrom: '2026-06-22', grid: unknown },
         })}
@@ -450,7 +458,7 @@ describe('Frequência page: reading', () => {
     const client = {
       readYear: vi.fn(() => new Promise<FrequencyYearSummaryV2>((resolve) => (finish = resolve))),
     };
-    render(<FrequencyPageV3 client={client} />);
+    render(<FrequencyPageV3 academicYear={2026} client={client} />);
     expect(await screen.findByText('Carregando frequência…')).toBeTruthy();
     const answer = await clientOf().readYear();
     await act(async () => finish(answer));
@@ -471,6 +479,7 @@ describe('Frequência page: reading', () => {
     const onAuthenticationLost = vi.fn();
     render(
       <FrequencyPageV3
+        academicYear={2026}
         client={client}
         onLogin={onLogin}
         onAuthenticationLost={onAuthenticationLost}
@@ -489,20 +498,38 @@ describe('Frequência page: reading', () => {
     const forbidden = {
       readYear: vi.fn(async () => Promise.reject(new FrequencyClientErrorV2('forbidden'))),
     };
-    const view = render(<FrequencyPageV3 client={forbidden} />);
+    const view = render(<FrequencyPageV3 academicYear={2026} client={forbidden} />);
     expect(await screen.findByText('A frequência não está disponível no momento.')).toBeTruthy();
     view.unmount();
     const failing = {
       readYear: vi.fn(async () => Promise.reject(new FrequencyClientErrorV2('unavailable'))),
     };
-    render(<FrequencyPageV3 client={failing} />);
+    render(<FrequencyPageV3 academicYear={2026} client={failing} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar agora' }));
     await waitFor(() => expect(failing.readYear).toHaveBeenCalledTimes(2));
   });
 
+  it('never draws another school year on a page left open while that one began', async () => {
+    const client = clientOf();
+    const nextYear = {
+      readYear: vi.fn(async (_signal: AbortSignal, year?: number) => ({
+        ...(await client.readYear()),
+        academicYear: year ?? 2027,
+      })),
+    };
+    const view = render(<FrequencyPageV3 academicYear={2026} client={nextYear} />);
+    expect(await screen.findByText(/Não foi possível carregar a frequência agora/u)).toBeTruthy();
+    expect(document.querySelector('.pa3-calendar')).toBeNull();
+    view.unmount();
+    // Asked for by name, it is the year of the page.
+    render(<FrequencyPageV3 academicYear={2026} askedYear={2026} client={nextYear} />);
+    await ready();
+    expect(nextYear.readYear.mock.calls.map(([, year]) => year)).toEqual([undefined, 2026]);
+  });
+
   it('reads again in the background only when the page comes back after ten minutes', async () => {
     const client = clientOf();
-    render(<FrequencyPageV3 client={client} />);
+    render(<FrequencyPageV3 academicYear={2026} client={client} />);
     await ready();
     expect(client.readYear).toHaveBeenCalledOnce();
     await act(async () => {
@@ -525,7 +552,7 @@ describe('Frequência page: reading', () => {
     const client = {
       readYear: vi.fn(async () => ({ ...(await clientOf().readYear()), today: schoolToday() })),
     };
-    render(<FrequencyPageV3 client={client} />);
+    render(<FrequencyPageV3 academicYear={2026} client={client} />);
     await ready();
     expect(dayButton(21).className).toContain('is-today');
     await act(async () => {

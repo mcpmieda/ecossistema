@@ -1,22 +1,20 @@
-import { allowDraftNavigationV1 } from '../shared/forms/draft-navigation-v1';
+import { allowDraftNavigationV1, allowLeavingToV1 } from '../shared/forms/draft-navigation-v1';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Label, ListBox, Select, Spinner } from '@heroui/react';
-import type { WorkspaceYearV2 } from '../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
+import { Alert, Button, Chip, ListBox, Select } from '@heroui/react';
+import type {
+  OperationalWorkspaceResponseV2,
+  WorkspaceYearV2,
+} from '../../shared/gradebook-contracts/operational-workspace/operational-workspace-transport-v2';
 import { requestOperationalWorkspaceV2 } from '../features/gradebook/operational-workspace/operational-workspace-client-v2';
-import {
-  GradebookYearContext,
-  useGradebookYear,
-  type GradebookYearContextValue,
-} from './gradebook-year-context';
-import { publishAuditYearV1 } from './audit-pending-v1';
+import { GradebookYearContext, useGradebookYear } from './gradebook-year-context';
+import { publishBancoYearV1 } from './banco-year-v1';
 import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
 
 /**
- * The effective year, so the settings and the Banco de notas reopen in the same year; each screen
- * still reads the catalogue by itself. Kept with this tab's views (session-view-v1): a reload
- * keeps the year chosen (asked by the responsável on 07/12/2026), while a new tab, or another
- * person in the same tab, starts on the newest year. Not saved to the account, so another day
- * never opens on an old year unnoticed.
+ * The year somebody chose, kept with this tab's views (session-view-v1): a reload keeps it (asked by
+ * the responsável on 07/12/2026), while a new tab, or another person in the same tab, starts on the
+ * year in course. A tab where nobody chose one follows the year in course, so it turns with it. Not
+ * saved to the account, so another day never opens on an old year unnoticed.
  */
 const YEAR_VIEW_KEY_V1 = 'gradebook-year';
 let chosenYearV1: number | null = null;
@@ -26,12 +24,26 @@ function keepYearV1(year: number | null) {
   writeSessionViewV1(YEAR_VIEW_KEY_V1, year, false);
 }
 
+/** The first wanted year that exists; with none, the year in course. */
+const openingYearV1 = (
+  { years, currentYear }: Extract<OperationalWorkspaceResponseV2, { operation: 'bootstrap' }>,
+  ...wanted: (number | null | undefined)[]
+) =>
+  wanted.find((year) => years.some((item) => item.year === year)) ??
+  currentYear ??
+  years[0]?.year ??
+  null;
+
 /** Forgets the year of this load; tests use it as a reload of the page. */
 export function forgetGradebookYearV1() {
   chosenYearV1 = null;
 }
 
-export function GradebookYearProvider({ children }: { readonly children: ReactNode }) {
+/** The school year of the whole Centro; read only for who has an area that uses it (`enabled`). */
+export function GradebookYearProvider({
+  enabled = true,
+  children,
+}: Readonly<{ enabled?: boolean; children: ReactNode }>) {
   const [year, setYear] = useState<number | null>(null);
   const [years, setYears] = useState<readonly WorkspaceYearV2[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +62,7 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
     // The catalogue itself denied access: nothing of the previous choice survives.
     keepYearV1(null);
     yearRef.current = null;
+    publishBancoYearV1(null);
     setYears([]);
     setYear(null);
     setLoading(false);
@@ -59,23 +72,23 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
     setFailure(null);
     setEpoch((current) => current + 1);
   }, []);
-  const applyYear = useCallback((nextYear: number | null) => {
+  const applyYear = useCallback((nextYear: number | null, chosen: boolean) => {
     const previous = yearRef.current;
-    // Every accepted transition, including import follow-up and catalogue fallback, must
-    // update the kept year before another page can mount its provider.
-    keepYearV1(nextYear);
+    if (chosen) keepYearV1(nextYear);
+    else if (keptYearV1() !== nextYear) keepYearV1(null);
     yearRef.current = nextYear;
-    publishAuditYearV1(nextYear);
+    publishBancoYearV1(nextYear);
     setYear(nextYear);
     if (nextYear !== previous) setEpoch((value) => value + 1);
   }, []);
   const selectYear = useCallback(
     (nextYear: number) => {
       // Reject a stale selection callback once access was withdrawn, before the next render.
-      if (yearRef.current === null || !allowDraftNavigationV1()) return;
+      if (yearRef.current === null || yearRef.current === nextYear) return;
       if (!years.some((item) => item.year === nextYear)) return;
-      if (yearRef.current === nextYear) return;
-      applyYear(nextYear);
+      // An edit still open is asked about, as by the links of the areas.
+      if (!allowLeavingToV1(window.location.href)) return;
+      applyYear(nextYear, true);
     },
     [years, applyYear],
   );
@@ -108,29 +121,20 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
       }
       setFailure(null);
       setYears(response.years);
-      const current = yearRef.current ?? keptYearV1();
-      let next;
-      if (
-        preferredYear !== undefined &&
-        response.years.some((item) => item.year === preferredYear)
-      ) {
-        next = preferredYear;
-      } else if (current !== null && response.years.some((item) => item.year === current)) {
-        next = current;
-      } else {
-        next = response.years[0]?.year ?? null;
-      }
-      applyYear(next);
+      // An edit still open in another area keeps the tab in its year.
+      const wanted = preferredYear !== undefined && allowDraftNavigationV1() ? preferredYear : null;
+      const opening = openingYearV1(response, wanted, yearRef.current ?? keptYearV1());
+      applyYear(opening, opening !== null && opening === wanted);
       setLoading(false);
     },
     [applyYear, forgetAuthorization],
   );
   useEffect(() => {
-    void refreshYears();
+    if (enabled) void refreshYears();
     return () => {
       requestSequence.current += 1;
     };
-  }, [refreshYears]);
+  }, [enabled, refreshYears]);
   const value = useMemo(
     () => ({
       year,
@@ -158,8 +162,10 @@ export function GradebookYearProvider({ children }: { readonly children: ReactNo
   return <GradebookYearContext.Provider value={value}>{children}</GradebookYearContext.Provider>;
 }
 
-function YearFailureV1({ scope }: { readonly scope: GradebookYearContextValue }) {
-  if (!scope.failure) return null;
+/** Why the year could not be read, on the pages that need it. */
+export function GradebookYearFailureV1() {
+  const scope = useGradebookYear();
+  if (!scope?.failure) return null;
   return (
     <Alert status="warning" className="basis-full">
       <Alert.Content>
@@ -180,57 +186,32 @@ function YearFailureV1({ scope }: { readonly scope: GradebookYearContextValue })
   );
 }
 
-/**
- * The school year in use, read-only: it is chosen in the settings of the Centro. With
- * `failureOnly` nothing shows unless the year could not be read.
- */
-export function GradebookYearContextBanner({
-  failureOnly = false,
-}: Readonly<{
-  failureOnly?: boolean;
-}>) {
-  const scope = useGradebookYear();
-  if (!scope || (failureOnly && !scope.failure)) return null;
-  return (
-    <div
-      aria-label="Contexto acadêmico atual"
-      className="gradebook-year-current flex min-w-0 flex-wrap items-center justify-end gap-2"
-    >
-      {failureOnly ? null : (
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          Ano letivo
-          {scope.loading ? (
-            <Spinner size="sm" />
-          ) : (
-            <strong className="text-sm font-semibold text-foreground">{scope.year ?? '—'}</strong>
-          )}
-        </p>
-      )}
-      <YearFailureV1 scope={scope} />
-    </div>
-  );
-}
+const MISSING_LABELS_V1 = { calendar: 'Sem calendário', students: 'Sem alunos' } as const;
 
-/** The selector of the global school year, in the settings of the Centro. */
+/** The school year in use, in the top of the Centro: what one is seeing and its selector. */
 export function GradebookYearSelectV1() {
   const scope = useGradebookYear();
-  if (!scope) return null;
+  if (!scope || scope.year === null) return null;
+  const missing = scope.years.find((item) => item.year === scope.year)?.missing;
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="shell-year">
+      {missing ? (
+        <Chip size="sm" color="warning" variant="soft">
+          <Chip.Label>{MISSING_LABELS_V1[missing]}</Chip.Label>
+        </Chip>
+      ) : null}
       <Select
-        className="max-w-xs"
-        selectedKey={scope.year === null ? null : String(scope.year)}
-        isDisabled={scope.loading || scope.years.length === 0}
+        aria-label="Ano letivo"
+        selectedKey={String(scope.year)}
         onSelectionChange={(key) => {
           if (key !== null) scope.selectYear(Number(key));
         }}
       >
-        <Label>Ano letivo global</Label>
-        <Select.Trigger className="min-h-11 w-full">
+        <Select.Trigger>
           <Select.Value />
-          {scope.loading ? <Spinner size="sm" /> : <Select.Indicator />}
+          <Select.Indicator />
         </Select.Trigger>
-        <Select.Popover>
+        <Select.Popover className="min-w-28">
           <ListBox>
             {scope.years.map((item) => (
               <ListBox.Item key={item.year} id={String(item.year)} textValue={String(item.year)}>
@@ -241,7 +222,6 @@ export function GradebookYearSelectV1() {
           </ListBox>
         </Select.Popover>
       </Select>
-      <YearFailureV1 scope={scope} />
     </div>
   );
 }

@@ -48,25 +48,22 @@ export function adminReadCasesV2(
   });
   sessionsCasesV2(get);
   describe('administrative read V2, bounded and compatible', () => {
-    it('reads 400 accounts per page and preserves the signed continuation and other operation limits', async () => {
+    it('reads 400 students per page and preserves the signed continuation and other operation limits', async () => {
       const admin = get().admin;
       await admin.unsafe(`INSERT INTO gradebook.aluno(id,ano,nome)
         SELECT 746000+n,2026,'SYNTHETIC READ STUDENT '||lpad(n::text,3,'0') FROM generate_series(107,406) n`);
       await admin.unsafe(`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
         SELECT 2026,746001,n,746000+n FROM generate_series(107,406) n`);
-      await admin.unsafe(`INSERT INTO student_portal.account(id,gradebook_student_id,auth_state,eligibility)
-        SELECT ('74600000-0000-4000-8000-'||lpad((n+1000)::text,12,'0'))::uuid,746000+n,'pending-activation','eligible'
-        FROM generate_series(107,406) n`);
       try {
         get().resetCalls();
         const first = await read({ page: { limit: 400 } });
         expect(first.items).toHaveLength(400);
         expect(get().calls()).toBeLessThanOrEqual(5);
         const last = await read({ page: { limit: 400, cursor: first.nextCursor } });
-        expect(last.items).toHaveLength(5);
+        expect(last.items).toHaveLength(6);
         expect(last.nextCursor).toBeNull();
         expect(new Set([...first.items, ...last.items].map((item) => item.accountId)).size).toBe(
-          405,
+          406,
         );
         await expect(read({ page: { limit: 100, cursor: first.nextCursor } })).rejects.toThrow();
         expect(adminReadQueryV2.safeParse(input({ page: { limit: 401 } })).success).toBe(false);
@@ -75,9 +72,6 @@ export function adminReadCasesV2(
             .success,
         ).toBe(false);
       } finally {
-        await admin.unsafe(
-          'DELETE FROM student_portal.account WHERE gradebook_student_id BETWEEN 746107 AND 746406',
-        );
         await admin.unsafe(
           'DELETE FROM gradebook.vinculo WHERE aluno_id BETWEEN 746107 AND 746406',
         );
@@ -91,15 +85,25 @@ export function adminReadCasesV2(
       expect(first.nextCursor).not.toBeNull();
       get().resetCalls();
       const second = await read({ page: { limit: 100, cursor: first.nextCursor } });
-      expect(second.items).toHaveLength(5);
+      expect(second.items).toHaveLength(6);
       expect(second.nextCursor).toBeNull();
       expect(new Set([...first.items, ...second.items].map((item) => item.accountId)).size).toBe(
-        105,
+        106,
       );
+      // Everybody in the class is listed; who has no card yet, under the id the account will have.
+      const withoutAccount = await get().admin.unsafe(
+        'SELECT student_uid::text AS uid FROM gradebook.aluno WHERE id=746106',
+      );
+      expect(second.items.at(-1)).toMatchObject({
+        accountId: withoutAccount[0]!.uid,
+        link: { academicYear: 2026, studentId: 746106 },
+        state: null,
+        version: 0,
+      });
       expect(firstCalls).toBeLessThanOrEqual(5);
       expect(get().calls()).toBeLessThanOrEqual(5);
       expect(first.items[0]).toMatchObject({
-        linkClosed: false,
+        accountId: readAccountIdV2(1),
         classId: 746001,
         lastAuthenticationAt: null,
         access: {
@@ -108,60 +112,44 @@ export function adminReadCasesV2(
           source: READ_SCHOOL_V2,
           accessPermitted: false,
         },
-        firstAccess: { state: 'not-required', qrIssued: false, recoveryReady: false },
+        firstAccess: { state: 'not-required', qrIssued: false, recoveryReady: true },
       });
-      expect(first.items[1]).toMatchObject({
-        firstAccess: { state: 'birth-missing', qrIssued: false, recoveryReady: false },
-      });
-      // Birth (one view read) and PIN state (one credential read) still drive each step.
+      // The birth in the registration, checked, and the card drive each step.
       const pending = first.items[1]!.accountId;
       const admin = get().admin;
+      const firstAccess = async () =>
+        (await read()).items.find((item) => item.accountId === pending)!.firstAccess;
+      const review = (required: boolean) =>
+        admin.unsafe(
+          `UPDATE gradebook.student_report_profile_v1 SET review_required=$2::boolean
+          WHERE student_uid=(SELECT student_uid FROM student_portal.account WHERE id=$1::uuid)`,
+          [pending, required],
+        );
       try {
-        await admin.unsafe(
-          `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-          VALUES ($1::uuid,2012,'unconfirmed-test')`,
-          [pending],
-        );
-        const firstAccess = async () =>
-          (await read()).items.find((item) => item.accountId === pending)!.firstAccess;
-        expect(await firstAccess()).toEqual({
-          state: 'birth-unconfirmed',
-          qrIssued: false,
-          recoveryReady: false,
-        });
-        await admin.unsafe(
-          `UPDATE student_portal.account_access_data SET confirmation='confirmed' WHERE account_id=$1::uuid`,
-          [pending],
-        );
-        expect((await firstAccess()).state).toBe('pin-missing');
-        await admin.unsafe(
-          `INSERT INTO student_portal.password_credential(account_id,pin_verifier,pin_version)
-          VALUES ($1::uuid,'{"algorithm":"synthetic","parameters":{},"salt":"s","pepperVersion":1,"digest":"d"}',1)`,
-          [pending],
-        );
-        expect(await firstAccess()).toEqual({
-          state: 'pin-outdated',
-          qrIssued: false,
-          recoveryReady: false,
-        });
-        await admin.unsafe(
-          'UPDATE student_portal.password_credential SET pin_version=0 WHERE account_id=$1::uuid',
-          [pending],
-        );
         expect(await firstAccess()).toEqual({
           state: 'qr-missing',
           qrIssued: false,
           recoveryReady: true,
         });
+        await review(true);
+        expect(await firstAccess()).toEqual({
+          state: 'birth-missing',
+          qrIssued: false,
+          recoveryReady: false,
+        });
+        await review(false);
+        await admin.unsafe(
+          `INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state)
+          VALUES (repeat('A',43),$1::uuid,1,'active')`,
+          [pending],
+        );
+        expect(await firstAccess()).toEqual({
+          state: 'ready',
+          qrIssued: true,
+          recoveryReady: true,
+        });
       } finally {
-        await admin.unsafe(
-          'DELETE FROM student_portal.password_credential WHERE account_id=$1::uuid',
-          [pending],
-        );
-        await admin.unsafe(
-          'DELETE FROM student_portal.account_access_data WHERE account_id=$1::uuid',
-          [pending],
-        );
+        await review(false);
       }
       const legacy = await readApiV2(get().sql).query(readContextV2(), {
         ...input(),
@@ -174,20 +162,6 @@ export function adminReadCasesV2(
       const api = readApiV2(get().sql);
       const accountId = readAccountIdV2(1);
       const scope = { kind: 'account', academicYear: 2026, accountId };
-      const birthQuery = {
-        contractVersion: 1,
-        operation: 'birth-years',
-        scope,
-        page: { limit: 1 },
-      };
-      const legacyBirth = await api.query(readContextV2(), birthQuery);
-      expect(legacyBirth).not.toHaveProperty('accountsScopeVersion');
-      const birth = await api.query(readContextV2(), { ...birthQuery, includeReadContext: true });
-      const accounts = await read({ scope, page: { limit: 1 } });
-      expect(birth).toMatchObject({
-        state: 'birth-years',
-        accountsScopeVersion: accounts.scopeVersion,
-      });
       const eventId = readAccountIdV2(950);
       await get().admin.unsafe(
         `INSERT INTO student_portal.audit_event
@@ -220,10 +194,15 @@ export function adminReadCasesV2(
       }
     });
     it('orders accented names and homonyms across account pages with a stable cursor', async () => {
-      await get().admin.unsafe(`UPDATE gradebook.aluno SET nome=CASE id
-        WHEN 746001 THEN 'ÁGATA' WHEN 746002 THEN 'ANA'
-        WHEN 746003 THEN 'ANA' WHEN 746004 THEN 'BIA' END
-        WHERE id BETWEEN 746001 AND 746004`);
+      // The name shown is the one of the student's registration.
+      const rename = (name: string) =>
+        get().admin.unsafe(`SET session_replication_role=replica;
+          UPDATE gradebook.student_source_observation_v1 o SET name=${name}
+          FROM gradebook.aluno a JOIN gradebook.student_report_profile_v1 p ON p.student_uid=a.student_uid
+          WHERE o.id=p.observation_id AND a.id BETWEEN 746001 AND 746004;
+          SET session_replication_role=origin;`);
+      await rename(`CASE a.id WHEN 746001 THEN 'ÁGATA' WHEN 746002 THEN 'ANA'
+        WHEN 746003 THEN 'ANA' WHEN 746004 THEN 'BIA' END`);
       try {
         const first = await read({ page: { limit: 2 } });
         const second = await read({ page: { limit: 2, cursor: first.nextCursor } });
@@ -236,43 +215,21 @@ export function adminReadCasesV2(
         ]);
         expect(second.nextCursor).not.toBeNull();
         expect(third.items[0]?.accountId).toBe(readAccountIdV2(5));
-        const birth = async (cursor?: string) => {
-          const result = await readApiV2(get().sql).query(readContextV2(), {
-            contractVersion: 1,
-            operation: 'birth-years',
-            scope: READ_CLASS_V2,
-            page: { limit: 2, ...(cursor ? { cursor } : {}) },
-          });
-          expect(result.state).toBe('birth-years');
-          if (result.state !== 'birth-years') throw new Error('Birth page unavailable');
-          return result;
-        };
-        const birthFirst = await birth();
-        const birthSecond = await birth(birthFirst.nextCursor ?? undefined);
-        const birthThird = await birth(birthSecond.nextCursor ?? undefined);
-        expect([...birthFirst.items, ...birthSecond.items].map((item) => item.accountId)).toEqual(
-          [...first.items, ...second.items].map((item) => item.accountId),
-        );
-        expect(birthThird.items.map((item) => item.accountId)).toEqual(
-          third.items.map((item) => item.accountId),
-        );
       } finally {
-        await get().admin.unsafe(`UPDATE gradebook.aluno
-          SET nome='SYNTHETIC READ STUDENT '||lpad((id-746000)::text,3,'0')
-          WHERE id BETWEEN 746001 AND 746004`);
+        await rename('a.nome');
       }
     });
-    it('reuses the complete BN catalog including empty classes and ignores the BN global year', async () => {
+    it('reuses the complete BN catalog of the year, including empty classes', async () => {
       const database = createGradebookPostgresDatabaseFromSqlV1(
         get().gradebook as unknown as GradebookPostgresSqlV1,
       );
       const catalog = createRelationalWorkspaceV2(database);
-      const first = await catalog.execute(adminClassCatalogRequestV2());
+      const first = await catalog.execute(adminClassCatalogRequestV2(2026));
       expect(first.state).toBe('ready');
       if (first.state !== 'ready' || first.operation !== 'search')
         throw new Error('Catalog unavailable');
       expect(first.items).toHaveLength(100);
-      const second = await catalog.execute(adminClassCatalogRequestV2(first.nextOffset!));
+      const second = await catalog.execute(adminClassCatalogRequestV2(2026, first.nextOffset!));
       if (second.state !== 'ready' || second.operation !== 'search')
         throw new Error('Catalog unavailable');
       expect(second.items).toHaveLength(6);
@@ -281,41 +238,34 @@ export function adminReadCasesV2(
       expect(first.context.year).toBe(2026);
       expect((await read({ scope: { ...READ_CLASS_V2, classId: 746106 } })).items).toEqual([]);
     });
-    it('distinguishes unlinked and ambiguous accounts without guessing a class or access', async () => {
-      // Deliberate corrupt-data simulation in this disposable database only.
-      // Production enforces this index; restore it even when the assertion fails.
-      await get().admin.unsafe('DROP INDEX gradebook.vinculo_um_corrente_por_aluno_uidx');
+    it('opens the record of a student without a class, without guessing one nor giving access', async () => {
+      const { admin } = get();
+      // One current class at most: the Banco refuses a second one.
+      await expect(
+        Promise.resolve(
+          admin.unsafe(
+            'INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,746002,1,746001)',
+          ),
+        ),
+      ).rejects.toThrow('vinculo_um_corrente_por_aluno_uidx');
+      await admin.unsafe('DELETE FROM gradebook.vinculo WHERE aluno_id=746001');
       try {
-        await get().admin.unsafe(
-          'INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,746002,1,746001)',
-        );
-        const ambiguous = await read({
-          scope: { kind: 'account', academicYear: 2026, accountId: readAccountIdV2(1) },
-        });
-        expect(ambiguous.items[0]).toMatchObject({
-          linkClosed: false,
-          classId: null,
-          eligibility: 'unresolved',
-          access: { state: 'unresolved', enabled: null, accessPermitted: false },
-        });
+        const scope = { kind: 'account', academicYear: 2026, accountId: readAccountIdV2(1) };
+        expect((await read({ scope })).items).toMatchObject([
+          {
+            link: { academicYear: 2026, studentId: 746001 },
+            classId: null,
+            classLabel: '',
+            eligibility: 'unresolved',
+            access: { state: 'unresolved', enabled: null, accessPermitted: false },
+          },
+        ]);
+        expect((await read()).items[0]!.accountId).toBe(readAccountIdV2(2));
       } finally {
-        await get().admin.unsafe(
-          'DELETE FROM gradebook.vinculo WHERE turma_id=746002 AND aluno_id=746001',
-        );
-        await get().admin.unsafe(
-          'CREATE UNIQUE INDEX vinculo_um_corrente_por_aluno_uidx ON gradebook.vinculo(aluno_id) WHERE situacao IS DISTINCT FROM 6',
+        await admin.unsafe(
+          'INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,746001,1,746001)',
         );
       }
-      const unlinked = await read({
-        scope: { kind: 'account', academicYear: 2026, accountId: readAccountIdV2(200) },
-      });
-      expect(unlinked.items[0]).toMatchObject({
-        linkClosed: true,
-        link: null,
-        classId: null,
-        eligibility: 'unlinked',
-        access: { state: 'unresolved' },
-      });
     });
     it('binds cursors to actor, operation and filters; searches literal names', async () => {
       const first = await read();
@@ -371,8 +321,8 @@ export function adminReadCasesV2(
         [JSON.stringify(calendar)],
       );
       await get().admin
-        .unsafe(`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,class_id,value_json,source_scope_json,version)
-        VALUES('class:2026:746001','accessEnabled','class',746001,'true'::jsonb,'{"kind":"class","academicYear":2026,"classId":746001}'::jsonb,1)`);
+        .unsafe(`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,academic_year,class_id,value_json,source_scope_json,version)
+        VALUES('class:2026:746001','accessEnabled','class',2026,746001,'true'::jsonb,'{"kind":"class","academicYear":2026,"classId":746001}'::jsonb,1)`);
       await get().admin.unsafe(
         `INSERT INTO student_portal.session(id,account_id,token_hash,security_version,created_at,expires_at,revoked_at,persistent)
         SELECT gen_random_uuid(),$1::uuid,'synthetic-read-session-'||n,CASE WHEN n=3 THEN 1 ELSE 0 END,
@@ -387,6 +337,13 @@ export function adminReadCasesV2(
         accessPermitted: true,
       });
       expect(row.validSessionCount).toBe(1);
+      // A card for every account waiting for the first access but one, as good as without account.
+      await get().admin.unsafe(
+        `INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state)
+        SELECT lpad(row_number() OVER ()::text,43,'A'),id,1,'active' FROM student_portal.account
+        WHERE auth_state='pending-activation' AND id<>$1::uuid`,
+        [readAccountIdV2(2)],
+      );
       get().resetCalls();
       const overview = await readApiV2(get().sql).query(
         readContextV2(),
@@ -395,10 +352,11 @@ export function adminReadCasesV2(
       expect(overview).toMatchObject({
         state: 'overview',
         counts: {
-          accounts: 105,
+          accounts: 106,
+          withoutCard: 2,
           active: 1,
-          pendingActivation: 104,
-          accessEnabled: 105,
+          pendingActivation: 103,
+          accessEnabled: 106,
           validSessions: 1,
         },
         health: 'normal',
@@ -413,13 +371,6 @@ export function adminReadCasesV2(
       expect(school.classes.reduce((sum, row) => sum + row.counts.accounts, 0)).toBe(
         school.counts.accounts,
       );
-      // A tab opened before the deploy still sends byClass; it is ignored for one delivery.
-      expect(
-        await readApiV2(get().sql).query(
-          readContextV2(),
-          input({ operation: 'overview', scope: READ_SCHOOL_V2, byClass: true }),
-        ),
-      ).toMatchObject({ state: 'overview', counts: school.counts, classes: school.classes });
       await get().admin.unsafe('UPDATE student_portal.account SET blocked=true WHERE id=$1::uuid', [
         readAccountIdV2(1),
       ]);

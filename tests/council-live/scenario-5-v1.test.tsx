@@ -258,6 +258,7 @@ beforeEach(async () => {
           state: 'ready',
           operation: 'bootstrap',
           years: [{ year: YEAR, minimumApprovalMilli: 60_000, maxCouncilComponents: 2 }],
+          currentYear: YEAR,
         });
       if (url === LIVE_ROUTE) return liveCall(LIVE_ROUTE, body);
       if (url === COUNCIL_ROUTE) return council(body);

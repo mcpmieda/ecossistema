@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
+import { hasHashV1, linkedPeopleV1, resemblesV1 } from './domain-v1';
 import { removableStudentV1 } from './remove-v1';
+import { NOT_STUDYING_REGISTRATION_SQL_V1, notStudyingSqlV1 } from './roster-v1';
 import { seal, unseal } from '../../auth/sealed';
 import {
   RECONCILIATION_PENDING_CAP_V1,
@@ -13,9 +16,11 @@ import {
   boolV1,
   clockV1,
   digestV1,
+  loadDomainV1,
   nullableTextV1,
   ReconciliationConflictV1,
   scalarTextV1,
+  type DbRowV1,
   type TxV1,
 } from './storage-v1';
 const cursorSchema = z
@@ -64,14 +69,21 @@ export async function catalogV1(
     })),
   };
 }
+/** Who is in a class or, without one, still has something of the year: the Smecel's registration when
+ * the report is the roster; the Portal's account when it is the Relação. Anybody else is settled. */
+const studentOfYearSqlV1 = (academicYear: number) =>
+  `(v.turma_id IS NOT NULL OR EXISTS(${
+    isReportYearV1(academicYear)
+      ? 'SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid'
+      : 'SELECT 1 FROM student_portal.student_year_v1 y WHERE y.student_id=a.id AND y.has_account'
+  }))`;
 /** Every row of the Conciliação: the students of the year and the report rows not linked yet. */
-const RECONCILIATION_ROWS_SQL_V1 = `WITH people AS (
+const rowsSqlV1 = (academicYear: number) => `WITH people AS (
     SELECT 'p:'||a.student_uid::text AS key,jsonb_build_object('kind','person','studentUid',a.student_uid,'academicStudentId',a.id,'academicYear',a.ano,
       'name',sp.name,'relationName',a.nome,
       'classId',v.turma_id,'classLabel',t.codigo,'version',COALESCE(p.version,0),
-      'reconciliation',CASE WHEN p.review_required OR r.review_required OR EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 reviewed JOIN gradebook.student_source_record_v1 origin ON origin.id=reviewed.source_id WHERE reviewed.academic_year=a.ano AND reviewed.student_uid=a.student_uid AND (reviewed.review_required OR origin.pending_reason='profile_conflict')) THEN 'review-required' WHEN p.student_uid IS NULL AND EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid) THEN 'pending'
+      'reconciliation',CASE WHEN ${notStudyingSqlV1('a.ano', 'a.student_uid')} THEN 'smecel-only' WHEN p.review_required OR r.review_required OR EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 reviewed JOIN gradebook.student_source_record_v1 origin ON origin.id=reviewed.source_id WHERE reviewed.academic_year=a.ano AND reviewed.student_uid=a.student_uid AND (reviewed.review_required OR origin.pending_reason='profile_conflict')) THEN 'review-required' WHEN p.student_uid IS NULL AND EXISTS(SELECT 1 FROM gradebook.student_source_link_v1 l WHERE l.academic_year=a.ano AND l.student_uid=a.student_uid) THEN 'pending'
         WHEN p.student_uid IS NULL THEN 'without-report' WHEN r.last_batch_id IS DISTINCT FROM s.current_batch_id THEN 'missing-current-report' ELSE 'reconciled' END,
-      'portal',CASE WHEN ac.account_id IS NOT NULL AND ac.closed_at IS NULL THEN 'with-portal' ELSE 'without-portal' END,'accountId',ac.account_id,
       'possibleSamePerson',false) AS item,
       v.turma_id AS class_id,sp.name
     FROM gradebook.aluno a JOIN gradebook.student_reconciliation_scope_v1 s ON s.academic_year=a.ano
@@ -82,11 +94,7 @@ const RECONCILIATION_ROWS_SQL_V1 = `WITH people AS (
     LEFT JOIN gradebook.student_source_record_v1 r ON r.id=o.source_id
     -- The adopted name (Relação or report) has one rule, shared with the Portal and the Desempenho.
     JOIN gradebook.student_presentation_v1 sp ON sp.student_id=a.id AND sp.academic_year=a.ano
-    LEFT JOIN student_portal.reconciliation_accounts_v1($1::smallint) ac ON ac.student_uid=a.student_uid WHERE a.ano=$1
-      -- A record without a class whose Portal account the school closed (Encerrar conta) is settled,
-      -- unless "Excluir aluno lançado por engano" started on it and did not finish.
-      AND NOT (v.turma_id IS NULL AND ac.closed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM gradebook.student_reconciliation_decision_v1 d
-        WHERE d.academic_year=a.ano AND d.action='remove-student' AND d.before_state->>'studentUid'=a.student_uid::text))
+    WHERE a.ano=$1 AND ${studentOfYearSqlV1(academicYear)}
   ), external AS (
     SELECT 'e:'||r.id::text AS key,jsonb_build_object('kind','external','id',r.id,'sourceId',r.id,'batchId',r.last_batch_id,
       'name',o.name,'classLabel',c.label,'reason',CASE WHEN r.smecel_only THEN 'smecel_only' ELSE COALESCE(r.pending_reason,'pending') END,
@@ -102,33 +110,33 @@ const RECONCILIATION_ROWS_SQL_V1 = `WITH people AS (
       WHERE b.academic_year=$1 AND b.state='awaiting_relation' AND b.expires_at>clock_timestamp()
   ) `;
 
-/** A row the Conciliação still has to settle: the one rule of the list and of its counter. A row
- * kept "Somente no Smecel" is expected, not pending. */
-const PENDING_ROW_SQL_V1 = `((all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation'<>'reconciled')`;
+/** A row the Conciliação still has to settle: the one rule of its counter and of the list, which a
+ * search widens from 2027 on (listedRowSqlV1). A row kept "Somente no Smecel" is expected, not
+ * pending. */
+const PENDING_ROW_SQL_V1 = `((all_rows.item->>'kind'='external' AND all_rows.item->>'reason'<>'smecel_only') OR all_rows.item->>'reconciliation' NOT IN ('reconciled','smecel-only'))`;
 
 /** How many rows the pending view lists (the rule of the screen), counted up to one past the cap. */
-export async function pendingCountV1(
-  tx: TxV1,
-  academicYear: number,
-): Promise<ReconciliationResponseV1> {
+export async function pendingCountV1(tx: TxV1, academicYear: number): Promise<number> {
   const [row] = await tx.query(
-    `${RECONCILIATION_ROWS_SQL_V1} SELECT count(*)::integer AS pending FROM (SELECT 1 FROM (SELECT item FROM people UNION ALL SELECT item FROM external) all_rows
+    `${rowsSqlV1(academicYear)} SELECT count(*)::integer AS pending FROM (SELECT 1 FROM (SELECT item FROM people UNION ALL SELECT item FROM external) all_rows
     WHERE ${PENDING_ROW_SQL_V1} LIMIT $2) counted`,
     [academicYear, RECONCILIATION_PENDING_CAP_V1 + 1],
   );
-  return {
-    contractVersion: 1,
-    state: 'ready',
-    operation: 'pending-count',
-    pending: Number(row?.pending ?? 0),
-  };
+  return Number(row?.pending ?? 0);
 }
 
-/** The pending rows of the Conciliação (PENDING_ROW_SQL_V1), one page at a time. */
+type ListRequestV1 = Extract<ReconciliationRequestV1, { operation: 'list' }>;
+
+/** When the report is the roster a search also finds who is settled: there a student who does not
+ * study here is marked. */
+const listedRowSqlV1 = ({ academicYear, search }: ListRequestV1) =>
+  isReportYearV1(academicYear) && search !== '' ? 'true' : PENDING_ROW_SQL_V1;
+
+/** The rows of the Conciliação (listedRowSqlV1), one page at a time. */
 export async function listV1(
   tx: TxV1,
   actor: string,
-  request: Extract<ReconciliationRequestV1, { operation: 'list' }>,
+  request: ListRequestV1,
   context: ReconciliationContextV1,
   secret: string,
 ): Promise<ReconciliationResponseV1> {
@@ -152,8 +160,8 @@ export async function listV1(
     after = c.data.key;
   }
   const rows = await tx.query(
-    `${RECONCILIATION_ROWS_SQL_V1} SELECT key,item FROM (SELECT * FROM people UNION ALL SELECT * FROM external) all_rows
-    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND name ILIKE $4 AND ${PENDING_ROW_SQL_V1} ORDER BY key LIMIT $5`,
+    `${rowsSqlV1(request.academicYear)} SELECT key,item FROM (SELECT * FROM people UNION ALL SELECT * FROM external) all_rows
+    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND name ILIKE $4 AND ${listedRowSqlV1(request)} ORDER BY key LIMIT $5`,
     [request.academicYear, after, request.classId, `%${request.search}%`, request.limit + 1],
   );
   const page = rows.slice(0, request.limit);
@@ -207,31 +215,20 @@ export async function listV1(
         : null,
   };
 }
-export async function detailV1(
+type DetailRequestV1 = Extract<ReconciliationRequestV1, { operation: 'detail' }>;
+type DetailResponseV1 = Extract<ReconciliationResponseV1, { operation: 'detail' }>;
+
+/** Who an origin can be linked to: the students of its linked classes (never "no class") and the
+ * student asked for. A student has one current class (vinculo_um_corrente_por_aluno_uidx). */
+async function relationCandidatesV1(
   tx: TxV1,
-  request: Extract<ReconciliationRequestV1, { operation: 'detail' }>,
-  context: ReconciliationContextV1,
-): Promise<ReconciliationResponseV1> {
-  const rows = await tx.query(
-    `SELECT r.id::text,r.review_required,o.id::text AS observation_id,o.name,o.birth_date::text,o.filiation1,o.inep,c.label,
-    l.student_uid::text,COALESCE(l.version,0)::text AS version,l.decision_id::text,l.review_required AS link_review,c.gradebook_class_id
-    FROM gradebook.student_source_record_v1 r JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
-    JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=r.id AND l.academic_year=r.academic_year
-    WHERE r.academic_year=$1 AND (($2::uuid IS NOT NULL AND r.id=$2::uuid) OR ($3::uuid IS NOT NULL AND l.student_uid=$3::uuid)) ORDER BY r.id LIMIT 100`,
-    [request.academicYear, request.sourceId ?? null, request.studentUid ?? null],
+  request: DetailRequestV1,
+  origins: readonly DbRowV1[],
+): Promise<DetailResponseV1['candidates']> {
+  const classIds = origins.flatMap((r) =>
+    r.gradebook_class_id === null ? [] : [Number(r.gradebook_class_id)],
   );
-  const classIds = [
-    ...new Set(
-      rows.flatMap((s) =>
-        s.gradebook_class_id === null || s.gradebook_class_id === undefined
-          ? []
-          : [Number(s.gradebook_class_id)],
-      ),
-    ),
-  ];
-  // Who the origin can be linked to: the students of its linked classes (never "no class") and the
-  // student asked for. A student has one current class (vinculo_um_corrente_por_aluno_uidx).
-  const candidates = await tx.query(
+  const students = await tx.query(
     `SELECT a.student_uid::text,a.nome,t.codigo FROM gradebook.aluno a
     LEFT JOIN gradebook.vinculo v ON v.aluno_id=a.id AND v.ano=a.ano AND v.situacao IS DISTINCT FROM 6
     LEFT JOIN gradebook.turma t ON t.id=v.turma_id
@@ -239,6 +236,65 @@ export async function detailV1(
     ORDER BY a.id LIMIT 100`,
     [request.academicYear, JSON.stringify(classIds), request.studentUid ?? null],
   );
+  return students.map((r) => ({
+    studentUid: String(r.student_uid),
+    name: String(r.nome),
+    classLabel: scalarTextV1(r.codigo ?? ''),
+  }));
+}
+
+/** From 2027 on, who an origin nobody is linked to can be, of this year or an earlier one, with the
+ * data to compare: who resembles it, who had its registration and who was separated from it. */
+async function reportCandidatesV1(
+  tx: TxV1,
+  academicYear: number,
+  origin: DbRowV1 | undefined,
+): Promise<DetailResponseV1['candidates']> {
+  if (!origin) return [];
+  const { sources, earlierSources, rejectedPairs } = await loadDomainV1(tx, academicYear);
+  const { current } = sources.find((source) => source.sourceId === origin.id)!;
+  const separated = rejectedPairs.filter((pair) => pair.sourceId === origin.id);
+  const known = new Set([
+    ...separated.map((pair) => pair.studentUid),
+    ...sources
+      .filter((source) => hasHashV1(source, current.enrollmentHash))
+      .map((source) => source.studentUid),
+  ]);
+  const people = new Map([
+    // Who was separated from the origin may have no other: its own data say who it was.
+    ...separated.map(({ studentUid }) => [studentUid, current] as const),
+    ...linkedPeopleV1([...sources, ...earlierSources])
+      .filter((source) => known.has(source.studentUid) || resemblesV1(current, source.current))
+      .map((source) => [source.studentUid!, source.current] as const),
+  ]);
+  return [...people].map(([studentUid, { name, classLabel, birthDate, filiation1, inep }]) => ({
+    studentUid,
+    name,
+    classLabel,
+    birthDate,
+    filiation1,
+    inep,
+  }));
+}
+
+export async function detailV1(
+  tx: TxV1,
+  request: DetailRequestV1,
+  context: ReconciliationContextV1,
+): Promise<ReconciliationResponseV1> {
+  const reportIsRoster = isReportYearV1(request.academicYear);
+  const rows = await tx.query(
+    `SELECT r.id::text,r.review_required,${NOT_STUDYING_REGISTRATION_SQL_V1} AS smecel_only,o.id::text AS observation_id,o.name,o.birth_date::text,o.filiation1,o.inep,c.label,
+    l.student_uid::text,COALESCE(l.version,0)::text AS version,l.decision_id::text,l.review_required AS link_review,c.gradebook_class_id
+    FROM gradebook.student_source_record_v1 r JOIN gradebook.student_source_observation_v1 o ON o.id=r.current_observation_id
+    JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=r.id AND l.academic_year=r.academic_year
+    WHERE r.academic_year=$1 AND (($2::uuid IS NOT NULL AND r.id=$2::uuid) OR ($3::uuid IS NOT NULL AND l.student_uid=$3::uuid)) ORDER BY r.id LIMIT 100`,
+    [request.academicYear, request.sourceId ?? null, request.studentUid ?? null],
+  );
+  const unlinked = rows.find((r) => r.student_uid === null);
+  const candidates = reportIsRoster
+    ? await reportCandidatesV1(tx, request.academicYear, unlinked)
+    : await relationCandidatesV1(tx, request, rows);
   const [profile] = request.studentUid
     ? await tx.query(
         `SELECT observation_id::text FROM gradebook.student_report_profile_v1 WHERE academic_year=$1 AND student_uid=$2::uuid`,
@@ -269,12 +325,9 @@ export async function detailV1(
       observationId: String(r.observation_id),
       decisionId: nullableTextV1(r.decision_id),
       reviewRequired: boolV1(r.review_required) || boolV1(r.link_review),
+      ...(reportIsRoster ? { smecelOnly: boolV1(r.smecel_only) } : {}),
     })),
-    candidates: candidates.map((r) => ({
-      studentUid: String(r.student_uid),
-      name: String(r.nome),
-      classLabel: scalarTextV1(r.codigo ?? ''),
-    })),
+    candidates,
     history: history.map((r) => ({
       id: String(r.id),
       action: String(r.action),
@@ -324,8 +377,7 @@ export async function automaticReportV1(
         ? {
             observedAt: new Date(String(row.last_observed_at)).toISOString(),
             changedAt: new Date(String(row.last_changed_at)).toISOString(),
-            outcome: String(row.outcome) as
-              'applied' | 'preparing' | 'awaiting_relation' | 'review',
+            outcome: String(row.outcome) as 'applied' | 'awaiting_relation' | 'review',
             rows: Number(row.rows),
             counts: notes.counts,
             differences: notes.differences,

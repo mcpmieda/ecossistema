@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { PolicyScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
@@ -30,12 +29,6 @@ const MORNING = { kind: 'shift', academicYear: 2026, shift: 'MATUTINO' } as cons
 const AFTERNOON = { ...MORNING, shift: 'VESPERTINO' } as const;
 const NIGHT = { ...MORNING, shift: 'NOTURNO' } as const;
 let pg: PGlite, sql: StudentPortalPostgresSqlV1, policy: PolicyServiceV1;
-let originalPin: Record<string, unknown>;
-const pinMetadata = () =>
-  sql.unsafe(`SELECT p.proowner,p.proacl,p.prosecdef,p.proconfig,
-  has_function_privilege('student_portal_app',p.oid,'EXECUTE') AS runtime_execute
-  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-  WHERE n.nspname='student_portal' AND p.proname='pin_publication_auto_approval_v2'`);
 
 beforeAll(async () => {
   pg = new PGlite();
@@ -49,17 +42,6 @@ beforeAll(async () => {
     begin: (cb) => pg.transaction((tx) => cb({ unsafe: (q, p) => run(tx, q, p) })),
   };
   await installCustomizationFixtureV1(pg, sql);
-  originalPin = (await pinMetadata())[0]!;
-  // Apply the real complete migration after the atomic-publication foundation; the shared
-  // historical fixture installs only the narrow view for old-policy compatibility reads.
-  for (const name of [
-    '0021_access_schedule_v1.sql',
-    '0022_shift_policy_v1.sql',
-    '0027_frequency_policy_v1.sql',
-    '0028_schedule_policy_v1.sql',
-    '0032_incident_policy_v1.sql',
-  ])
-    await pg.exec(readFileSync('migrations/student-portal/' + name, 'utf8'));
   policy = new PolicyServiceV1(sql);
 }, 30_000);
 afterAll(async () => pg?.close());
@@ -119,11 +101,11 @@ async function advanceSource() {
   )[0]!.revision;
 }
 const selectedRevision = async () =>
-  (await readScopedSourcesV2(sql, ACCOUNT.accountId, 746001, 746001)).find(
+  (await readScopedSourcesV2(sql, { ...ACCOUNT, studentId: 746001, classId: 746001 })).find(
     (row) => row.period === 'T1',
   )!.target_revision;
 
-it('normalizes current Relação shifts and keeps the view and replacement pin private', async () => {
+it('normalizes current Relação shifts and keeps the view and the pin private', async () => {
   const result = await customizationApiV1(sql).query(readContextV2(), {
     contractVersion: 2,
     operation: 'shifts-read',
@@ -150,15 +132,21 @@ it('normalizes current Relação shifts and keeps the view and replacement pin p
       await sql.unsafe('SELECT shift FROM student_portal.academic_class_v1 WHERE class_id=746003')
     )[0]!.shift,
   ).toBeNull();
+  // The years before the Portal stay in the Banco.
   expect(
-    await sql.unsafe('SELECT * FROM student_portal.academic_class_v1 WHERE academic_year<>2026'),
+    await sql.unsafe('SELECT * FROM student_portal.academic_class_v1 WHERE academic_year<2026'),
   ).toEqual([]);
-  expect((await pinMetadata())[0]).toEqual(originalPin);
-  expect(originalPin).toMatchObject({
-    prosecdef: true,
-    proconfig: ['search_path=pg_catalog'],
-    runtime_execute: false,
-  });
+  expect(
+    await sql.unsafe(`SELECT p.prosecdef,p.proconfig,
+      has_function_privilege('student_portal_app',p.oid,'EXECUTE') AS runtime_execute
+      FROM pg_proc p WHERE p.oid='student_portal.pin_publication_auto_approval_v2(smallint)'::regprocedure`),
+  ).toEqual([
+    {
+      prosecdef: true,
+      proconfig: ['search_path=pg_catalog', 'work_mem=16MB'],
+      runtime_execute: false,
+    },
+  ]);
   expect(
     (
       await sql.unsafe(`SELECT
@@ -170,8 +158,8 @@ it('normalizes current Relação shifts and keeps the view and replacement pin p
     )[0],
   ).toEqual({ can_read: true, can_write: false, direct_read: false, public_read: false });
   await expect(
-    sql.unsafe(`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,value_json,source_scope_json,version)
-    VALUES('shift:2026:INVALID','autoUpdate','shift','false','{"kind":"shift"}',1)`),
+    sql.unsafe(`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,academic_year,value_json,source_scope_json,version)
+    VALUES('shift:2026:INVALID','autoUpdate','shift',2026,'false','{"kind":"shift"}',1)`),
   ).rejects.toMatchObject({ code: '23514' });
 });
 
@@ -255,7 +243,7 @@ it('rejects new settings for absent shifts but permits removing an old shift ove
   expect(
     await sql.unsafe("SELECT 1 FROM student_portal.setting WHERE scope_key='shift:2026:MATUTINO'"),
   ).toEqual([]);
-  for (const operation of ['publication', 'birth-years', 'audit'])
+  for (const operation of ['publication', 'health', 'audit'])
     expect(
       adminQueryV1.safeParse({ contractVersion: 1, operation, scope: MORNING, page: { limit: 1 } })
         .success,

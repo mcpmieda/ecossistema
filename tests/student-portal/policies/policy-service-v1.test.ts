@@ -1,10 +1,9 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { schoolDatabaseV1 } from '../../support/school-database-v1';
 import type { ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { EffectiveSettingsV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import { initializePolicyDefaultsFixtureV1 } from './policy-defaults-fixture';
@@ -19,18 +18,16 @@ let accountId: string;
 let queries: string[] = [];
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await installResetSchemaFixtureV1(pg);
-  await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
+  pg = await schoolDatabaseV1();
+  await pg.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
       (900001,2026,'P1','SYNTHETIC POLICY CLASS ONE',6,'TESTE'),(900002,2026,'P2','SYNTHETIC POLICY CLASS TWO',6,'TESTE');
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900001,2026,'SYNTHETIC POLICY STUDENT');
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);
-    SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);`);
   accountId = (
     await pg.query<{ id: string }>(
-      'SELECT id FROM student_portal.account WHERE gradebook_student_id=900001',
+      `INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT gen_random_uuid(),student_uid,'active' FROM gradebook.aluno RETURNING id`,
     )
   ).rows[0]!.id;
   sql = {
@@ -59,11 +56,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event;
-    UPDATE student_portal.account SET version=0,eligibility='eligible';
+    UPDATE student_portal.account SET version=0;
     DELETE FROM gradebook.vinculo;
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);
-    DELETE FROM student_portal.lifecycle_snapshot;
-    SELECT * FROM student_portal.synchronize_profiles_v1(false);`);
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);`);
   queries = [];
 });
 afterAll(async () => {
@@ -136,20 +131,20 @@ describe('durable inherited policy', () => {
     });
   });
 
-  it('reads account, current class and policy in one SQL snapshot and changes version after a move', async () => {
+  it('reads account, current class and policy in one SQL snapshot and follows a move at once', async () => {
     await initializePolicyDefaultsFixtureV1(sql);
     await set(CLASS, { accessEnabled: true });
     queries = [];
     const before = await service.readSnapshot(accountScope());
     expect(queries).toHaveLength(1);
     expect(before.classId).toBe(900001);
-    await pg.exec(`UPDATE gradebook.vinculo SET turma_id=900002;
-      SELECT * FROM student_portal.synchronize_profiles_v1(false);`);
+    await pg.exec('UPDATE gradebook.vinculo SET turma_id=900002');
     const after = await service.readSnapshot(accountScope());
     expect(after.classId).toBe(900002);
     expect(after.settings.value.accessEnabled).toBe(false);
-    expect(after.settings.version).toBeGreaterThan(before.settings.version);
     expect(after.policyVersion).not.toBe(before.policyVersion);
+    // A command from before another change of the options is refused.
+    await set(SCHOOL, { showPartials: true });
     await expect(
       service.mutate(ACTOR, {
         contractVersion: 1,
@@ -161,6 +156,30 @@ describe('durable inherited policy', () => {
         idempotencyKey: crypto.randomUUID(),
       }),
     ).rejects.toThrow('student-portal-policy-version-conflict');
+  });
+
+  it("keeps each school year's options, class and publication dates of its own", async () => {
+    await initializePolicyDefaultsFixtureV1(sql);
+    await set(accountScope(), { showPartials: true });
+    const next = { kind: 'account', academicYear: 2027, accountId } as const;
+    // Not enrolled in 2027: there is no class to read the options of.
+    await expect(service.read(next)).rejects.toThrow('student-portal-policy-target-unresolved');
+    await pg.exec(`BEGIN; SELECT pg_advisory_xact_lock_shared(613,0); SELECT pg_advisory_xact_lock(613,2027);
+      SELECT student_portal.open_school_year_v1(2027::smallint); COMMIT;
+      SET session_replication_role=replica;
+      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900003,2027,'P1','SYNTHETIC POLICY NEXT CLASS',7,'TESTE');
+      INSERT INTO gradebook.aluno(id,ano,nome,student_uid) SELECT 900003,2027,nome,student_uid FROM gradebook.aluno WHERE id=900001;
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2027,900003,1,900003);
+      SET session_replication_role=origin;`);
+    const before = await service.readSnapshot(accountScope());
+    expect(before.settings.value).toMatchObject({ accessEnabled: false, showPartials: true });
+    const opened = await service.readSnapshot(next);
+    expect(opened.classId).toBe(900003);
+    // The school opens the year with the access on; the student's option of 2026 stays in 2026.
+    expect(opened.settings.value).toMatchObject({ accessEnabled: true, showPartials: false });
+    await set({ kind: 'school', academicYear: 2027 }, { showPartials: true });
+    expect((await service.read(next)).value.showPartials).toBe(true);
+    expect(await service.readSnapshot(accountScope())).toEqual(before);
   });
 
   it('rejects root inheritance and unresolved account scope', async () => {

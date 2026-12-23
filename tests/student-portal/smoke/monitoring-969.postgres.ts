@@ -1,41 +1,21 @@
 import { readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   isPortalMonitorSampleV1,
   type PortalMonitorSampleV1,
 } from '../../../shared/system-health-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
-import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
+import { schoolPostgresV1 } from '../support/postgres-target-v1';
 
-// This suite owns its disposable database; no existing schema or production fallback is used.
-const target = portalTestDatabaseUrlV1('Monitoring #969 requires disposable local PostgreSQL.');
-const databaseName = 'portal969_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const clients: ReturnType<typeof postgres>[] = [];
+type DatabaseV1 = Awaited<ReturnType<typeof schoolPostgresV1>>;
 const tenant = '96900000-0000-4000-8000-000000000001';
 const account = '96900000-0000-4000-8000-000000000002';
-let created = false;
-let owner: ReturnType<typeof postgres>;
-let portal: ReturnType<typeof postgres>;
+let database: DatabaseV1 | undefined;
+let owner: DatabaseV1['owner'];
+let portal: DatabaseV1['owner'];
 let runtime: Miniflare;
 let caller: Awaited<ReturnType<Miniflare['getWorker']>>;
 
-function connection(role?: string) {
-  const url = new URL(target);
-  url.pathname = '/' + databaseName;
-  if (role) {
-    url.username = role;
-    url.password = 'synthetic-local-trust-only';
-  }
-  return url.toString();
-}
-function client(role?: string) {
-  const sql = postgres(connection(role), { max: 1, onnotice: () => undefined });
-  clients.push(sql);
-  return sql;
-}
 function context() {
   return {
     actorId: account,
@@ -72,59 +52,26 @@ async function persistedState() {
 }
 
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
-  created = true;
-  owner = client();
-  const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
-  await exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  // Match the native suite when this smoke is the first test on a fresh cluster.
-  // The shared schema helper otherwise creates a NOLOGIN role that outlives this database.
-  await exec(`DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN
-      CREATE ROLE gradebook_app LOGIN NOSUPERUSER NOBYPASSRLS;
-    END IF;
-  END $$;`);
-  await installResetSchemaFixtureV1({ exec });
-  for (const migration of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-    '0011_live_event_outbox_v1.sql',
-  ])
-    await exec(readFileSync('migrations/student-portal/' + migration, 'utf8'));
-  await exec(
-    readFileSync('migrations/gradebook-simplified/0009_granular_observations_names_v1.sql', 'utf8'),
-  );
-  for (const migration of [
-    '0012_granular_observations_names_v1.sql',
-    '0013_publication_inheritance_v1.sql',
-    '0015_student_portal_rls_v1.sql',
-    '0016_audit_entities_v1.sql',
-    '0017_security_event_priority_v1.sql',
-  ])
-    await exec(readFileSync('migrations/student-portal/' + migration, 'utf8'));
-  await exec(
-    'UPDATE student_portal.publication_control_v2 SET enabled=true WHERE academic_year=2026',
-  );
-  await exec(
-    readFileSync('migrations/student-portal/0019_remove_legacy_projection_v1.sql', 'utf8'),
-  );
-  await exec(
-    'UPDATE student_portal.publication_control_v2 SET enabled=false WHERE academic_year=2026',
-  );
+  const { exec, url, connect } = (database = await schoolPostgresV1(
+    'portal969',
+    'Monitoring #969 requires disposable local PostgreSQL.',
+  ));
+  owner = database.owner;
+  // The notices of the migrations themselves are not of this test.
   await exec(`
+    DELETE FROM student_portal.live_event_outbox_v1;
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES(969001,2026,'SYNTHETIC MONITORING ACCOUNT');
-    INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility)
-      VALUES('${account}',2026,969001,'pending-activation','eligible');
+    INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT '${account}',student_uid,'pending-activation' FROM gradebook.aluno;
     INSERT INTO student_portal.audit_event(event_id,occurred_at,actor_id,scope_json,kind,result,request_id,version,raw_ip,ip_expires_at)
       VALUES(gen_random_uuid(),statement_timestamp()-interval '1 day','${account}','{}','login','success',gen_random_uuid(),0,
         '192.0.2.69',statement_timestamp()-interval '1 minute'),
       (gen_random_uuid(),statement_timestamp()-interval '13 months','${account}','{}','login','success',gen_random_uuid(),0,NULL,NULL);
-    INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,version,account_id,occurred_at,next_attempt_at,attempts,delivered_at)
-      VALUES(gen_random_uuid(),'admin','portal','synthetic:live:1','${account}',statement_timestamp(),statement_timestamp()-interval '6 minutes',2,NULL),
-      (gen_random_uuid(),'student','portal','synthetic:live:2','${account}',statement_timestamp(),statement_timestamp(),0,NULL),
-      (gen_random_uuid(),'admin','portal','synthetic:live:3','${account}',statement_timestamp(),statement_timestamp(),0,statement_timestamp());
+    INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,account_id,occurred_at,next_attempt_at,attempts,delivered_at)
+      VALUES(gen_random_uuid(),'admin','portal',2026,'synthetic:live:1','${account}',statement_timestamp(),statement_timestamp()-interval '6 minutes',2,NULL),
+      (gen_random_uuid(),'student','portal',2026,'synthetic:live:2','${account}',statement_timestamp(),statement_timestamp(),0,NULL),
+      (gen_random_uuid(),'admin','portal',2026,'synthetic:live:3','${account}',statement_timestamp(),statement_timestamp(),0,statement_timestamp());
 
     -- Test-only restrictive read policy observes settings in the actual Workerd SQL transaction.
     CREATE FUNCTION student_portal.assert_monitoring_transaction_969() RETURNS boolean
@@ -143,7 +90,7 @@ beforeAll(async () => {
     CREATE POLICY monitoring_transaction_969 ON student_portal.audit_event AS RESTRICTIVE
       FOR SELECT TO student_portal_app USING (student_portal.assert_monitoring_transaction_969());
   `);
-  portal = client('student_portal_app');
+  portal = connect('student_portal_app');
   const config = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8'));
   const keys = JSON.stringify({ 1: Buffer.alloc(32, 69).toString('base64') });
   runtime = new Miniflare(
@@ -156,7 +103,7 @@ beforeAll(async () => {
           compatibilityDate: config.compatibility_date,
           compatibilityFlags: config.compatibility_flags,
           hyperdrives: {
-            PORTAL_DB: connection(name === 'wrong-role' ? 'gradebook_app' : 'student_portal_app'),
+            PORTAL_DB: url(name === 'wrong-role' ? 'gradebook_app' : 'student_portal_app'),
           },
           bindings: {
             PORTAL_ENVIRONMENT: name === 'preview' ? 'preview' : 'production',
@@ -191,9 +138,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await runtime?.dispose();
-  for (const sql of clients) await sql.end({ timeout: 2 });
-  if (created) await cluster.unsafe('DROP DATABASE ' + databaseName);
-  await cluster.end({ timeout: 2 });
+  await database?.close();
 });
 
 it('reads bounded aggregates through private Workerd RPC, restricted role and a real read-only transaction', async () => {
@@ -234,8 +179,8 @@ it('reads bounded aggregates through private Workerd RPC, restricted role and a 
 });
 
 it('caps a real live backlog without processing or deleting pending records', async () => {
-  await owner.unsafe(`INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,version,occurred_at)
-    SELECT gen_random_uuid(),'admin','portal','synthetic:cap',statement_timestamp() FROM generate_series(1,1005)`);
+  await owner.unsafe(`INSERT INTO student_portal.live_event_outbox_v1(source_event_id,audience,domain,academic_year,version,occurred_at)
+    SELECT gen_random_uuid(),'admin','portal',2026,'synthetic:cap',statement_timestamp() FROM generate_series(1,1005)`);
   try {
     expect((await sample()).maintenance?.livePending).toBe(1001);
     const count = await owner.unsafe(
@@ -282,7 +227,7 @@ it('sanitizes a real SQL lock failure and recovers after the lock is released', 
 });
 
 it('refuses the Gradebook role instead of using it to read Portal data', async () => {
-  const gradebook = client('gradebook_app');
+  const gradebook = database!.connect('gradebook_app');
   expect((await gradebook.unsafe('SELECT current_user AS role'))[0]?.role).toBe('gradebook_app');
   expect(await sample('WRONG_ROLE')).toMatchObject({ database: 'unavailable', maintenance: null });
 });

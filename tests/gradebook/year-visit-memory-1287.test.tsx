@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useDraftNavigationGuardV1 } from '../../src/shared/forms/draft-navigation-v1';
 import {
   forgetGradebookYearV1,
   GradebookYearProvider,
@@ -15,11 +16,12 @@ const year = (value: number) => ({
   minimumApprovalMilli: 60000,
   maxCouncilComponents: 2,
 });
-const catalogue = (values = [2026, 2025]) => ({
+const catalogue = (values = [2026, 2025], currentYear = values[0] ?? null) => ({
   contractVersion: 2,
   state: 'ready',
   operation: 'bootstrap',
   years: values.map(year),
+  currentYear,
 });
 let scope: GradebookYearContextValue;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -67,12 +69,47 @@ it('keeps a manual choice in the tab across a reload, and not in the account', a
   expect(fetcher.mock.calls.some(([path]) => String(path).includes('view-preferences'))).toBe(
     false,
   );
-  // A new tab (nothing kept) starts on the newest year.
+  // A new tab (nothing kept) starts on the year in course.
   cleanup();
   forgetGradebookYearV1();
   window.sessionStorage.clear();
   mount();
   await expectYear(2026);
+});
+
+it('starts on the year in course while the next one, already open, waits for its classes', async () => {
+  fetcher.mockImplementation(async () => Response.json(catalogue([2027, 2026, 2025], 2026)));
+  mount();
+  await expectYear(2026);
+  act(() => scope.selectYear(2027));
+  await expectYear(2027);
+});
+
+it('turns with the first school day in a tab where nobody chose a year, and only there', async () => {
+  const reopen = async (currentYear: number) => {
+    cleanup();
+    forgetGradebookYearV1();
+    fetcher.mockImplementation(async () =>
+      Response.json(catalogue([2027, 2026, 2025], currentYear)),
+    );
+    mount();
+  };
+  await reopen(2026);
+  await expectYear(2026);
+  await reopen(2027);
+  await expectYear(2027);
+  act(() => scope.selectYear(2026));
+  await reopen(2027);
+  await expectYear(2026);
+});
+
+it('reads nothing for who has no area with a school year', () => {
+  render(
+    <GradebookYearProvider enabled={false}>
+      <Probe />
+    </GradebookYearProvider>,
+  );
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it('remembers the effective year selected by the real import follow-up method on remount', async () => {
@@ -86,6 +123,19 @@ it('remembers the effective year selected by the real import follow-up method on
   first.unmount();
   mount();
   await expectYear(2026);
+});
+
+it('stays in the year of an edit still open when an import asks for another', async () => {
+  mount();
+  await expectYear(2026);
+  const edit = renderHook(({ open }) => useDraftNavigationGuardV1(open), {
+    initialProps: { open: true },
+  });
+  await act(() => scope.refreshYears(2025));
+  await expectYear(2026);
+  edit.rerender({ open: false });
+  await act(() => scope.refreshYears(2025));
+  await expectYear(2025);
 });
 
 it('remembers the catalogue fallback instead of resurrecting a removed year when it returns', async () => {

@@ -3,7 +3,7 @@ import { Card, Chip } from '@heroui/react';
 import { AlertTriangle, BookMarked, BookOpen, UserMinus } from 'lucide-react';
 import type { Overview } from '../../../shared/library/library';
 import { useLoad } from './api';
-import { Loading, Problem, useLibrary } from './ui';
+import { AwayChip, Loading, Problem, useLibrary } from './ui';
 
 function Stat({ label, value, tone }: Readonly<{ label: string; value: number; tone?: string }>) {
   return (
@@ -14,7 +14,7 @@ function Stat({ label, value, tone }: Readonly<{ label: string; value: number; t
   );
 }
 
-/** Início: the two collections at a glance, what needs attention and who left with a book. */
+/** Início: the collections at a glance, what needs attention and who is away with a book. */
 export function HomeSection() {
   const { version, openReader, openCopy, openTitle } = useLibrary();
   const { data, error, loading, reload } = useLoad<Overview>('overview', version);
@@ -114,17 +114,17 @@ export function HomeSection() {
       <Card className="lib-card lib-grid__wide">
         <Card.Header className="lib-card__head">
           <UserMinus className="size-4 text-danger" />
-          <Card.Title>Saíram da escola com livro</Card.Title>
+          <Card.Title>Saíram ou estão sem turma, com livro</Card.Title>
           <Chip size="sm" variant="soft">
-            {data.left.length}
+            {data.away.length}
           </Chip>
         </Card.Header>
         <Card.Content>
-          {data.left.length === 0 ? (
+          {data.away.length === 0 ? (
             <p className="text-sm text-muted">Ninguém.</p>
           ) : (
             <ul className="lib-rows">
-              {data.left.map((reader) => (
+              {data.away.map((reader) => (
                 <li key={reader.person.type + reader.person.id}>
                   <button
                     type="button"
@@ -133,6 +133,7 @@ export function HomeSection() {
                   >
                     <span className="font-medium">{reader.name}</span>
                     <span className="text-muted">{reader.group}</span>
+                    <AwayChip reader={reader} />
                     <span className="lib-row__end">{reader.books.join(' · ')}</span>
                   </button>
                 </li>

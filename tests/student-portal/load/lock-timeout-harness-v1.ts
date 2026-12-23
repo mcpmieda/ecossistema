@@ -37,9 +37,9 @@ export async function proveWorkerLockTimeoutV1(
     ready = resolve;
     rejectReady = reject;
   });
+  // A school year being removed: the only work of the school that a student waits for.
   const holder = owner.begin(async (tx) => {
-    await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
-    await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
+    await tx.unsafe('SELECT pg_advisory_xact_lock(613,0)');
     ready();
     await released;
   });

@@ -41,14 +41,13 @@ As análises (resumo, histórico, entrada e telas, banco e conexões, fornecedor
 | Acesso do Portal | Flag atual de serviço habilitado e configuração de chaves reconhecida pelo validador existente | Credencial testada contra fornecedor ou login de aluno aprovado |
 | Banco | Sucesso/falha de uma consulta técnica privada pelo Portal/Hyperdrive/PostgreSQL | Diagnóstico causal isolado de Cloudflare ou Supabase |
 | Duração técnica | Duração observada da leitura de monitoramento, incluindo o caminho de conexão/fechamento | p95, p99 ou tempo de abertura da página pelo aluno |
-| Publicações disponíveis | Itens vencidos e livres para processamento segundo o leitor canônico, limitados a 1.001 | Total irrestrito de todos os jobs, inclusive futuros ou ocupados |
 | Avisos pendentes | Avisos live ainda não entregues, limitados a 1.001 | Número de alunos, telas ou sessões |
 | Avisos em nova tentativa | Subconjunto dos pendentes com tentativas anteriores | Quantidade a somar aos pendentes |
 | Conexões em espera | Consultas do usuário/aplicação do Portal esperando locks | Total de conexões ou utilização percentual do plano |
 | Idade da consulta em espera | Tempo desde `query_start` da consulta atualmente bloqueada | Tempo exclusivo desde o início do bloqueio |
 | Limpeza pendente | Sinal agregado de registros técnicos vencidos | Exposição de IP, evento individual ou comando de exclusão |
 
-O leitor de manutenção existente define os estados de atraso/intervenção. A V1 não altera esses critérios nem cria um SLO. O mapeamento visual mantém publicações e avisos live separados para não atribuir a uma fila a falha observada na outra.
+O leitor de manutenção existente define os estados de atraso/intervenção. A V1 não altera esses critérios nem cria um SLO.
 
 O campo novo `liveOutboxAvailable` informa a existência da tabela de avisos. Os catálogos antigos podem continuar retornando valores neutros ao consumidor anterior; no novo painel, ausência de estrutura é **Sem dados**, nunca fila saudável com zero.
 
@@ -63,7 +62,6 @@ Registre o horário da amostra e o sinal agregado na issue de acompanhamento. Um
 | Entrada pública sem confirmação ou resposta inesperada | Conferir a resposta da raiz oficial do Portal e a publicação vigente; consultar o operador Cloudflare somente leitura quando necessário. | Nova amostra HTTP 200 com HTML. Login e renderização continuam exigindo prova própria. |
 | Portal desabilitado ou credenciais incompletas | Conferir a configuração vigente com o responsável; mudanças em credenciais ou habilitação seguem o fluxo autorizado. | Nova amostra com serviço habilitado e configuração reconhecida; isso não comprova login. |
 | Leitura do banco ausente ou não concluída | Conferir binding privado, configuração e diagnóstico sanitizado do caminho Portal/Hyperdrive/PostgreSQL. Encaminhar a falha ao responsável sem atribuir causa a um fornecedor. | Nova leitura técnica concluída, com horário recente; conferir também as filas e os bloqueios. |
-| Publicações atrasadas ou tentativas esgotadas | Conferir o executor e a manutenção existentes; investigar a operação pendente antes de qualquer reprocessamento autorizado. | Nova amostra sem atraso/intervenção segundo o leitor canônico e sem tentativas esgotadas. |
 | Avisos pendentes, em nova tentativa ou estrutura ausente | Conferir o fluxo live e a estrutura esperada na versão publicada; não somar novas tentativas aos pendentes nem tratar ausência como zero. | Estrutura disponível e nova amostra sem backlog live segundo o leitor canônico. |
 | Conexões em espera | Investigar as operações concorrentes pelo diagnóstico autorizado do banco; não cancelar sessões ou alterar limites a partir deste painel. | Nova amostra sem consultas em espera; se persistirem, registrar duração e contagem agregadas para investigação. |
 | Registros técnicos vencidos | Conferir a manutenção agendada e seu resultado sanitizado; usar somente o procedimento de limpeza existente e autorizado. | Nova amostra sem registros vencidos, após execução da manutenção. |
@@ -103,7 +101,7 @@ As evidências finais devem corresponder ao head integrado e informar SHA, ambie
 - `tests/observability/system-health-production-http-v1.test.ts`: 6 testes com sessões realmente seladas pelo código de autenticação, identidades sintéticas, autorização antes do cache, expiração, isolamento e recusa de dados privados.
 - `tests/observability/system-health-ui-v1.test.tsx`: 20 testes renderizados com HeroUI, hook de identidade e controlador reais; dados ausentes/parciais/expirados, relógio incoerente, negação, troca de identidade, resposta tardia, atualização manual, pausa e independência das evidências ADM. Inclui cabeçalhos acessíveis das tabelas, expansão das evidências administrativas reais com catálogo sintético e atualização imediata do relógio ao receber uma nova coleta.
 - `tests/student-portal/runtime/system-health-public-entry.workerd.ts`: 2 testes com a fonte real no Workerd e destino HTTP sintético interceptado; confirma HEAD compatível com o runtime, ausência de credenciais e recusa de 302 sem seguir o destino. A reprodução no Workerd detectou a incompatibilidade de `redirect: error` que o mock em Node não expunha.
-- `tests/student-portal/observability/maintenance-health-v1.test.ts` e `tests/platform-snapshot-resilience-v2.test.ts`: manutenção canônica e independência das fontes da plataforma.
+- `tests/student-portal/observability/maintenance-health-v1.test.ts`: manutenção canônica.
 - `tests/student-portal/smoke/monitoring-969.postgres.ts`: 15 testes com Workerd, binding nomeado e PostgreSQL local descartável; papel restrito, transação somente leitura, limites, estrutura ausente, falha de lock e recuperação, negação de contextos e inacessibilidade pelo entrypoint público. Executar com a configuração `tests/student-portal/smoke/vitest.smoke.config.ts` e os pré-requisitos PostgreSQL do repositório.
 - `npm run verify`: lint, typecheck, suíte principal, builds do Centro e Portal e testes de runtime oficiais. Os testes PostgreSQL complementam esse comando.
 - Smoke visual desktop/mobile com dados sintéticos e smoke administrativo autenticado após publicação. Testes DOM, CI e deploy não substituem essas provas.

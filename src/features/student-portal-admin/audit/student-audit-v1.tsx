@@ -1,5 +1,4 @@
 import { StudentNameV1 } from '../shared/account-open-v1';
-import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Card, Chip, Label, ListBox, Modal, Select, Table } from '@heroui/react';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
@@ -46,6 +45,7 @@ const eventLabels: Record<NonNullable<AdminQueryV1['event']>, string> = {
   unpublished: 'Publicação retirada',
   'projection-updated': 'Notas publicadas atualizadas',
   'links-closed': 'Vínculos encerrados',
+  'account-removed': 'Conta excluída',
 };
 const resultLabels = { success: 'Concluído', denied: 'Negado', failed: 'Falhou' } as const;
 type FiltersV1 = Pick<AdminQueryV1, 'from' | 'until' | 'event' | 'result'>;
@@ -433,9 +433,6 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
   );
 }
 
-/** An event may predate a class change: its record opens by the student, not by the list's class. */
-const AUDIT_RECORD_SCOPE_V1: ScopeV1 = { kind: 'school', academicYear: 2026 };
-
 /** The student's own sign-ins and logouts have no ADM operator. */
 function actorLabelV1(event: {
   actorId: string;
@@ -495,7 +492,8 @@ const AuditEventsV1 = memo(function AuditEventsV1({
                     <StudentNameV1
                       accountId={item.accountId}
                       name={item.entities.subjectName}
-                      parentScope={AUDIT_RECORD_SCOPE_V1}
+                      // An event may predate a class change: its record opens by the student.
+                      parentScope={{ kind: 'school', academicYear: item.scope.academicYear }}
                     />
                   ) : (
                     (item.entities?.subjectName ?? 'Não registrado')

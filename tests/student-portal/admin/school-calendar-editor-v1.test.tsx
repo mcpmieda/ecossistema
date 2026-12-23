@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { allowDraftNavigationV1 } from '../../../src/shared/forms/draft-navigation-v1';
@@ -26,18 +27,32 @@ const calendar = {
   accessStartsAt: '2026-09-27T11:57:00Z',
   disclosure: { mode: 'single', at: null, periods: ['T1'] },
 };
+const calendar2026 = {
+  academicYear: 2026,
+  version: 1,
+  days: officialCalendar2026V1(),
+  startsOn: '2026-02-23',
+};
+type YearQueryV1 = { operation: string; scope: { academicYear: number } };
 const clientOf = () => {
   const command = vi.fn(async (_input: unknown) => ({ state: 'committed' }));
-  const query = vi.fn(async (input: { operation: string }): Promise<unknown> =>
+  const query = vi.fn(async (input: YearQueryV1): Promise<unknown> =>
     input.operation === 'settings'
       ? { state: 'settings', settings: { version: 7, value: { calendar } } }
       : {
           state: 'school-calendar',
-          calendar: { academicYear: 2026, version: 1, days: officialCalendar2026V1() },
+          calendar: input.scope.academicYear === 2026 ? calendar2026 : null,
         },
   );
   return { client: { query, command } as unknown as PortalAdminClientV1, query, command };
 };
+const CalendarV1 = ({
+  year = 2026,
+  ...props
+}: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'year'> & { year?: number }) => (
+  <SchoolCalendarEditorV1 {...props} year={year} />
+);
+
 /** Marking a pending date or clearing one takes effect at once, like a date already reached. */
 const confirmImmediate = async () => {
   await screen.findByText(/Estas datas mudam no Portal/u);
@@ -50,11 +65,12 @@ const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^$
 Element.prototype.releasePointerCapture ??= () => undefined;
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
 });
 
 it('shows each main date as its day, an end as its last day, and the missing ones as pending', async () => {
-  render(<SchoolCalendarEditorV1 client={clientOf().client} canWrite />);
+  render(<CalendarV1 client={clientOf().client} canWrite />);
   await screen.findByText('Datas principais');
   expect(chip('Início das matrículas').textContent).toContain('20/12/2025');
   expect(chip('Fim do 1º trimestre').textContent).toContain('15/05');
@@ -69,10 +85,10 @@ it('shows each main date as its day, an end as its last day, and the missing one
 });
 
 it('marks a pending date on a click and saves only the dates that changed, keeping the rest', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
   const onSaved = vi.fn();
-  render(<SchoolCalendarEditorV1 client={client} canWrite onSaved={onSaved} />);
+  render(<CalendarV1 client={client} canWrite onSaved={onSaved} />);
   await screen.findByText('Datas principais');
   fireEvent.click(chip('Fim do 3º trimestre'));
   expect(screen.getByText('Clique no dia de: Fim do 3º trimestre.')).toBeTruthy();
@@ -94,7 +110,7 @@ it('marks a pending date on a click and saves only the dates that changed, keepi
 });
 
 it('refuses to save main dates out of order, and a cleared one becomes pending', async () => {
-  render(<SchoolCalendarEditorV1 client={clientOf().client} canWrite />);
+  render(<CalendarV1 client={clientOf().client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(chip('Fim do 1º trimestre'));
   fireEvent.pointerDown(day('21/09'));
@@ -107,7 +123,7 @@ it('refuses to save main dates out of order, and a cleared one becomes pending',
 });
 
 it('saves the days once: when only the main dates fail, trying again sends just them', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
   let refused = false;
   command.mockImplementation(async (input: unknown) => {
@@ -118,7 +134,7 @@ it('saves the days once: when only the main dates fail, trying again sends just 
     }
     return { state: 'committed', operationId: 'x', version: 2 };
   });
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.pointerDown(day('14/12'));
   fireEvent.click(chip('Fim do 3º trimestre'));
@@ -137,7 +153,7 @@ it('saves the days once: when only the main dates fail, trying again sends just 
 });
 
 it('saves the main dates on the policy version read at save time', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, query, command } = clientOf();
   let reads = 0;
   query.mockImplementation(async (input: { operation: string }) =>
@@ -145,10 +161,10 @@ it('saves the main dates on the policy version read at save time', async () => {
       ? { state: 'settings', settings: { version: ++reads === 1 ? 7 : 8, value: { calendar } } }
       : {
           state: 'school-calendar',
-          calendar: { academicYear: 2026, version: 1, days: officialCalendar2026V1() },
+          calendar: calendar2026,
         },
   );
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(chip('Fim do 3º trimestre'));
   fireEvent.pointerDown(day('15/12'));
@@ -162,9 +178,9 @@ it('saves the main dates on the policy version read at save time', async () => {
 });
 
 it('asks before changing a main date that already came', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(chip('Fim do 1º trimestre'));
   fireEvent.pointerDown(day('14/05'));
@@ -189,6 +205,7 @@ it('lists two days of a break apart when a class day lies between them', async (
           calendar: {
             academicYear: 2026,
             version: 1,
+            startsOn: null,
             days: [
               { date: '2026-07-24', kind: 'recesso' },
               { date: '2026-07-25', kind: 'sabado-letivo' },
@@ -199,7 +216,7 @@ it('lists two days of a break apart when a class day lies between them', async (
           },
         },
   );
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   expect(screen.getByText('24/07 · Recesso')).toBeTruthy();
   expect(screen.getByText('27/07 · Recesso')).toBeTruthy();
@@ -208,7 +225,7 @@ it('lists two days of a break apart when a class day lies between them', async (
 });
 
 it('takes only the enrollment in December of the year before', async () => {
-  render(<SchoolCalendarEditorV1 client={clientOf().client} canWrite />);
+  render(<CalendarV1 client={clientOf().client} canWrite />);
   await screen.findByText('Datas principais');
   expect((day('15/12/2025') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(chip('Início das matrículas'));
@@ -217,9 +234,9 @@ it('takes only the enrollment in December of the year before', async () => {
 });
 
 it('asks before clearing a main date still ahead: the Portal changes at once', async () => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T12:00:00Z'));
+  vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(screen.getByRole('button', { name: 'Apagar Fim do ano letivo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
@@ -245,10 +262,10 @@ it('reads the calendar and the main dates at once', async () => {
       ? { state: 'settings', settings: { version: 7, value: { calendar } } }
       : {
           state: 'school-calendar',
-          calendar: { academicYear: 2026, version: 1, days: officialCalendar2026V1() },
+          calendar: calendar2026,
         };
   });
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
   release();
   await screen.findByText('Datas principais');
@@ -256,7 +273,7 @@ it('reads the calendar and the main dates at once', async () => {
 
 it('keeps an unsaved calendar from being left without asking', async () => {
   const { client } = clientOf();
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   expect(allowDraftNavigationV1()).toBe(true);
   fireEvent.pointerDown(day('14/12'));
@@ -265,22 +282,135 @@ it('keeps an unsaved calendar from being left without asking', async () => {
   expect(allowDraftNavigationV1()).toBe(true);
 });
 
-it('undoes back to the official calendar when nothing was saved yet', async () => {
-  const { client, query } = clientOf();
-  query.mockImplementation(async (input: { operation: string }) =>
+it('opens a year just created unmarked, with its own main dates, and saves both', async () => {
+  vi.setSystemTime('2026-12-22T12:00:00Z');
+  const { client, query, command } = clientOf();
+  const pending = Object.fromEntries(
+    Object.entries(calendar).map(([key, value]) => [key, key.endsWith('At') ? null : value]),
+  );
+  query.mockImplementation(async (input) =>
     input.operation === 'settings'
-      ? { state: 'settings', settings: { version: 7, value: { calendar } } }
+      ? { state: 'settings', settings: { version: 1, value: { calendar: pending } } }
       : { state: 'school-calendar', calendar: null },
   );
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
-  await screen.findByText(/Este é o calendário oficial de 2026/u);
-  // The official calendar on screen is not an edit of its own: leaving needs no confirmation.
+  render(<CalendarV1 client={client} canWrite year={2027} />);
+  await screen.findByText('Calendário escolar 2027');
+  expect(query.mock.calls.map(([input]) => input.scope.academicYear)).toEqual([2027, 2027]);
+  expect(screen.getByText('Faltam marcar 9 datas')).toBeTruthy();
+  expect(screen.getByText('Faltam 200 para 200.')).toBeTruthy();
+  // 29/02 only exists in a leap year.
+  expect(screen.queryByRole('button', { name: /^29\/02/u })).toBeNull();
+  // Nothing on screen is an edit yet: leaving needs no confirmation.
   expect(allowDraftNavigationV1()).toBe(true);
-  const official = screen.getByRole('progressbar').textContent;
+  fireEvent.pointerDown(day('22/02'));
+  fireEvent.click(chip('Início das matrículas'));
+  fireEvent.pointerDown(day('15/12/2026'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await confirmImmediate();
+  await waitFor(() => expect(command).toHaveBeenCalledTimes(2));
+  expect(command.mock.calls.map(([input]) => input)).toMatchObject([
+    {
+      operation: 'school-calendar-set',
+      academicYear: 2027,
+      expectedVersion: 0,
+      days: [{ date: '2027-02-22', kind: 'letivo' }],
+    },
+    {
+      operation: 'settings-set',
+      scope: { kind: 'school', academicYear: 2027 },
+      value: { calendar: { enrollmentStartsAt: '2026-12-15T03:00:00Z' } },
+    },
+  ]);
+});
+
+it('asks before the first school day is set, and says what it does', async () => {
+  vi.setSystemTime('2026-12-22T12:00:00Z');
+  const { client, query, command } = clientOf();
+  const answer = query.getMockImplementation()!;
+  // 199 school days from Monday, 01/02/2027: the 200th is missing.
+  const days = Array.from({ length: 330 }, (_, index) => new Date(Date.UTC(2027, 1, 1 + index)))
+    .filter((date) => date.getUTCDay() >= 1 && date.getUTCDay() <= 5)
+    .slice(0, 199)
+    .map((date) => ({ date: date.toISOString().slice(0, 10), kind: 'letivo' as const }));
+  query.mockImplementation(async (input) =>
+    input.operation === 'school-calendar' && input.scope.academicYear === 2027
+      ? {
+          state: 'school-calendar',
+          calendar: { academicYear: 2027, version: 1, days, startsOn: null },
+        }
+      : answer(input),
+  );
+  render(<CalendarV1 client={client} canWrite year={2027} />);
+  await screen.findByText('Falta 1 para 200.');
+  fireEvent.click(screen.getByRole('radio', { name: /^Dia letivo/u }));
+  fireEvent.pointerDown(day('29/01'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await screen.findByText('As aulas de 2027 começam em 29/01/2027.');
+  expect(screen.getByText('O Centro e o Portal do Aluno passam para 2027 nesse dia.')).toBeTruthy();
+  expect(command).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar e salvar' }));
+  await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+  expect(command.mock.calls[0]![0]).toMatchObject({
+    operation: 'school-calendar-set',
+    academicYear: 2027,
+    confirmStartsOn: '2027-01-29',
+  });
+});
+
+it('says that the Centro and the Portal go back when a year already begun is put off', async () => {
+  vi.setSystemTime('2027-02-01T12:00:00Z');
+  const { client, query } = clientOf();
+  const answer = query.getMockImplementation()!;
+  // 200 school days from today, Monday, 01/02/2027.
+  const days = Array.from({ length: 330 }, (_, index) => new Date(Date.UTC(2027, 1, 1 + index)))
+    .filter((date) => date.getUTCDay() >= 1 && date.getUTCDay() <= 5)
+    .slice(0, 200)
+    .map((date) => ({ date: date.toISOString().slice(0, 10), kind: 'letivo' as const }));
+  query.mockImplementation(async (input) =>
+    input.operation === 'school-calendar' && input.scope.academicYear === 2027
+      ? {
+          state: 'school-calendar',
+          calendar: { academicYear: 2027, version: 1, days, startsOn: '2027-02-01' },
+        }
+      : answer(input),
+  );
+  render(<CalendarV1 client={client} canWrite year={2027} />);
+  await screen.findByText('Datas principais');
+  // The first day goes to the end.
+  fireEvent.pointerDown(day('01/02'));
+  fireEvent.click(screen.getByRole('radio', { name: /^Dia letivo/u }));
+  fireEvent.pointerDown(day('08/11'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await screen.findByText('As aulas de 2027 começam em 02/02/2027.');
+  expect(screen.getByText('Até lá, o Centro e o Portal do Aluno voltam para 2026.')).toBeTruthy();
+});
+
+it('keeps the first school day once the classes began, unless the 200 days are marked', async () => {
+  vi.setSystemTime('2026-11-03T12:00:00Z');
+  render(<CalendarV1 client={clientOf().client} canWrite />);
+  await screen.findByText('Datas principais');
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar calendário' });
   fireEvent.pointerDown(day('14/12'));
-  expect(screen.getByRole('progressbar').textContent).not.toBe(official);
+  expect(save().disabled).toBe(false);
+  fireEvent.pointerDown(day('23/02'));
+  expect(screen.getByText(/As aulas já começaram/u)).toBeTruthy();
+  expect(save().disabled).toBe(true);
+});
+
+it('undoes back to the unmarked calendar when nothing was saved yet', async () => {
+  const { client, query } = clientOf();
+  const answer = query.getMockImplementation()!;
+  query.mockImplementation(async (input) =>
+    input.operation === 'school-calendar'
+      ? { state: 'school-calendar', calendar: null }
+      : answer(input),
+  );
+  render(<CalendarV1 client={client} canWrite />);
+  await screen.findByText('Faltam 200 para 200.');
+  fireEvent.pointerDown(day('14/12'));
+  await screen.findByText('Faltam 199 para 200.');
   expect(allowDraftNavigationV1()).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Desfazer alterações' }));
-  expect(screen.getByRole('progressbar').textContent).toBe(official);
+  expect(screen.getByText('Faltam 200 para 200.')).toBeTruthy();
   expect(allowDraftNavigationV1()).toBe(true);
 });

@@ -14,13 +14,9 @@ import {
   classifyReportClassV1,
   reportClassReferenceV1,
 } from '../../shared/student-identity/reconciliation-normalization-v1';
-import type { TrustedAdminContextV1 } from '../../shared/student-portal-contracts/ports-v1';
+import { isReportYearV1, yearToOpenV1 } from '../../shared/student-identity/report-year-v1';
 import type { RuntimeEnv } from '../env';
 import type { GradebookPostgresDatabaseV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
-import {
-  stageReconciliationCredentialsV1,
-  type StagedCredentialsV1,
-} from '../student-identity/reconciliation/http-v1';
 import { StudentReconciliationServiceV1 } from '../student-identity/reconciliation/service-v1';
 import {
   createFrequencyServiceV2,
@@ -30,8 +26,6 @@ import {
   type StudentReportPreviousV2,
 } from './service-v2';
 
-/** Credentials prepared per request (four each); the Coletor sends the report again for the rest. */
-const STAGE_CALLS_V2 = 20;
 /** A Conciliação that changed under the report (another operator's decision) is read again. */
 const ATTEMPTS_V2 = 3;
 
@@ -42,11 +36,6 @@ type Mutation = Pick<
 type Prepared = Extract<ReconciliationResponseV1, { state: 'ready'; batchId: string }>;
 type Catalog = Extract<ReconciliationResponseV1, { state: 'ready'; operation: 'catalog' }>;
 type Reconciliation = Pick<StudentReconciliationServiceV1, 'execute'>;
-type Stage = (input: {
-  batchId: string;
-  generation: string;
-  expectedRevision: number;
-}) => Promise<StagedCredentialsV1>;
 
 class RetryV2 extends Error {}
 
@@ -118,9 +107,9 @@ async function prepareV2(
   catalog: Catalog,
   input: FrequencyStudentReportV2,
   rows: readonly ReportRowV1[],
+  sourceYear: number | null,
   notes: FrequencyStudentReportNotesV2,
 ): Promise<Prepared | null> {
-  const sourceYear = sourceYearV2(rows);
   if (sourceYear !== 2026) {
     notes.differences.push('O relatório não é de 2026. Nada foi aplicado.');
     return null;
@@ -171,61 +160,42 @@ async function prepareV2(
   return null;
 }
 
-/** Portal credentials of the batch, four per call, then the Conciliação's own apply. */
-async function activateV2(
-  reconciliation: Reconciliation,
-  stage: Stage,
-  batchId: string,
-  context: ReconciliationContextV1,
-): Promise<boolean> {
-  for (let call = 0; call < STAGE_CALLS_V2; call++) {
-    const check = await reconciliation.execute({
-      ...mutationV2(context),
-      operation: 'stage',
-      batchId,
-    });
-    if (check.state !== 'ready' || check.operation !== 'stage') retryOrFail(check, 'stage');
-    const staged = await stage({
-      batchId,
-      generation: context.generation,
-      expectedRevision: context.revision,
-    });
-    if (staged.state === 'conflict' || staged.state === 'expired') throw new RetryV2();
-    if (staged.state === 'unavailable')
-      throw new FrequencyErrorV2('unavailable', 503, 'student-report-credentials-unavailable');
-    if (staged.state === 'ready') {
-      const applied = await reconciliation.execute({
-        ...mutationV2(context),
-        operation: 'apply',
-        batchId,
-        confirmDifferences: true,
-      });
-      if (applied.state !== 'committed') retryOrFail(applied, 'apply');
-      return true;
-    }
-  }
-  return false;
-}
-
 async function attemptV2(
   reconciliation: Reconciliation,
-  stage: Stage,
   input: FrequencyStudentReportV2,
   evidenceHash: string,
   coreHash: string | null,
   previous: StudentReportPreviousV2 | null,
 ): Promise<StudentReportOutcomeV2> {
+  // The Conciliação never sees the enrolment form's data (coletor#91): it is kept apart, by the
+  // frequency service, when the report is recorded.
+  const rows = input.rows
+    .filter(
+      (row) => classifyReportClassV1(row.classLabel, row.stageLabel, row.shift).kind !== 'excluded',
+    )
+    .map(({ profile: _form, ...row }) => row);
+  const sourceYear = sourceYearV2(rows);
+  const academicYear = sourceYear !== null && isReportYearV1(sourceYear) ? sourceYear : 2026;
   const catalog = await reconciliation.execute({
     contractVersion: 1,
-    academicYear: 2026,
+    academicYear,
     operation: 'catalog',
   });
-  if (catalog.state !== 'ready' || catalog.operation !== 'catalog') retryOrFail(catalog, 'catalog');
   // The same rows for the Conciliação: the report itself, or one that differs only in the enrolment
   // form's data (a phone, an address), which the Conciliação never reads. A report still waiting
   // goes on with the batch it kept; preparing it again would replace that batch for nothing.
   const same =
     previous?.evidenceHash === evidenceHash || (!!coreHash && previous?.coreHash === coreHash);
+  // Nobody opened the year of this report: it waits, and the same one is read again once it is open.
+  if (catalog.state === 'conflict' && catalog.reason === yearToOpenV1(academicYear))
+    return {
+      evidenceHash,
+      outcome: 'awaiting_relation',
+      batchId: null,
+      notes: { ...emptyNotesV2(), differences: [catalog.reason] },
+      changed: !(same && previous.outcome === 'awaiting_relation'),
+    };
+  if (catalog.state !== 'ready' || catalog.operation !== 'catalog') retryOrFail(catalog, 'catalog');
   // Still before the Relação: the batch already kept waits; nothing new to prepare.
   if (same && previous.outcome === 'awaiting_relation' && !catalog.context.relationAvailable)
     return {
@@ -235,26 +205,8 @@ async function attemptV2(
       notes: previous.notes,
       changed: false,
     };
-  // The same report whose credentials were still being prepared: go on with its batch.
-  if (same && previous.outcome === 'preparing' && previous.batchId) {
-    const done = await activateV2(reconciliation, stage, previous.batchId, catalog.context);
-    return {
-      evidenceHash,
-      outcome: done ? 'applied' : 'preparing',
-      batchId: previous.batchId,
-      notes: previous.notes,
-      changed: true,
-    };
-  }
   const notes = emptyNotesV2();
-  // The Conciliação never sees the enrolment form's data (coletor#91): it is kept apart, by the
-  // frequency service, when the report is recorded.
-  const rows = input.rows
-    .filter(
-      (row) => classifyReportClassV1(row.classLabel, row.stageLabel, row.shift).kind !== 'excluded',
-    )
-    .map(({ profile: _form, ...row }) => row);
-  const prepared = await prepareV2(reconciliation, catalog, input, rows, notes);
+  const prepared = await prepareV2(reconciliation, catalog, input, rows, sourceYear, notes);
   // Nothing right in it: everything goes to the Conciliação all the same.
   if (!prepared) return { evidenceHash, outcome: 'review', batchId: null, notes, changed: true };
   notes.counts = prepared.counts;
@@ -267,20 +219,19 @@ async function attemptV2(
       notes,
       changed: true,
     };
-  const done = await activateV2(reconciliation, stage, prepared.batchId, prepared.context);
-  return {
-    evidenceHash,
-    outcome: done ? 'applied' : 'preparing',
+  const applied = await reconciliation.execute({
+    ...mutationV2(prepared.context),
+    operation: 'apply',
     batchId: prepared.batchId,
-    notes,
-    changed: true,
-  };
+    confirmDifferences: true,
+  });
+  if (applied.state !== 'committed') retryOrFail(applied, 'apply');
+  return { evidenceHash, outcome: 'applied', batchId: prepared.batchId, notes, changed: true };
 }
 
-/** The Conciliação steps of an automatic report, with whatever reconciliation and staging given. */
+/** The Conciliação steps of an automatic report, with whatever reconciliation given. */
 export async function applyStudentReportV2(
   reconciliation: Reconciliation,
-  stage: Stage,
   input: FrequencyStudentReportV2,
   pending: StudentReportPendingV2,
 ): Promise<StudentReportOutcomeV2> {
@@ -289,7 +240,6 @@ export async function applyStudentReportV2(
     try {
       return await attemptV2(
         reconciliation,
-        stage,
         input,
         pending.evidenceHash,
         pending.coreHash,
@@ -304,23 +254,12 @@ export async function applyStudentReportV2(
   throw new FrequencyErrorV2('revision-conflict', 409, 'student-report-conciliation-busy');
 }
 
-/** The device's grant stands for the administrator who authorized it, as for every collection. */
-function trustedContextV2(actor: FrequencyActorV2): TrustedAdminContextV1 {
-  return {
-    actorId: actor.actorId,
-    tenantId: actor.tenantId,
-    requestId: crypto.randomUUID(),
-    authenticatedAt: new Date().toISOString(),
-    capability: 'platform.settings.write',
-  };
-}
-
 /**
  * The Coletor's automatic "Relatório de alunos". Three steps, so that
  * no transaction holds the school's row while the report is applied (sqlstate 55P03 in concurrent
  * operations): a short check under the lease (an unchanged report ends there, dates refreshed),
- * the Conciliação's own catalog, prepare, credentials and apply, then a short record of the outcome
- * with the request's receipt.
+ * the Conciliação's own catalog, prepare and apply, then a short record of the outcome with the
+ * request's receipt.
  */
 export async function collectStudentReportV2(
   database: GradebookPostgresDatabaseV1,
@@ -341,11 +280,6 @@ export async function collectStudentReportV2(
     actor.actorId,
     env.SESSION_SECRET,
   );
-  const outcome = await applyStudentReportV2(
-    reconciliation,
-    (stage) => stageReconciliationCredentialsV1(env, trustedContextV2(actor), stage),
-    input,
-    pending,
-  );
+  const outcome = await applyStudentReportV2(reconciliation, input, pending);
   return service.finishStudentReport(input, actor, outcome);
 }

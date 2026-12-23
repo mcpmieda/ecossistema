@@ -2,12 +2,13 @@
 
 ## Conciliação — #1269 / #1276
 
-- Domínio/normalização: três regras, vetos, continuidade/hash alterado, N→1, perfis inteiros, homônimos, rejeição, normalização, datas civis/1900/1904/INEP; somente fixtures sintéticas.
-- Serviço PostgreSQL: validação C3 antes de persistência, lote atômico e rollback, receipts, CAS obsoleto, pendências sem UID, pessoas sem conta, separação/liberação, histórico de origem, cursor, allowlist e revisão de turma (`reconciliation-core.postgres.ts`).
-- Ponte PostgreSQL: KDF retomável de quatro, falha no último PIN sem publicação parcial, mesmo ano sem regeneração, CAS/expiração/ACL, transição e reversão do legado (`reconciliation-credentials.postgres.ts`).
-- Reset: prévia/contagens, pendência antes da Relação, geração/replay, invalidação por escrita/limpeza, guarda de contas e limpeza de staging. Relação testa explicitamente outra pessoa na mesma posição, correção de grafia e proibição de mover notas entre UIDs.
-- UI/parser: cabeçalhos e células sintéticos, modalidades, erros por linha, prepare→stage→apply, paginação, decisões, ficha somente leitura e emissão QR independente. APIs manuais permanecem rejeitadas.
-- Lint/tipos/build, suítes existentes, PostgreSQL nativo e gates do head final continuam obrigatórios. [Limites e validação real posterior](../student-identity/RECONCILIATION_V1.md).
+- Domínio/normalização: o conjunto dos dados reconhece a pessoa e nunca um dado sozinho, nome e turma da Relação, vetos, continuidade/hash alterado, N→1, perfis inteiros, homônimos, rejeição, normalização, datas civis/1900/1904/INEP; somente fixtures sintéticas.
+- Serviço PostgreSQL: validação C3 antes de persistência, lote atômico e rollback, receipts, CAS obsoleto, pendências sem UID, pessoas sem conta, separação/liberação, também de quem tem conta do Portal, histórico de origem, cursor, allowlist e revisão de turma (`reconciliation-core.postgres.ts`).
+- De 2027 em diante (BN-DEC-131): recusa sem gravar nada enquanto o ano não existe, mesma pessoa com o mesmo UID, aluno novo, conferência, volta de quem era "Somente no Smecel", "Não estuda aqui" e a volta no ano seguinte, chamada antes e depois do primeiro dia de aula e reorganizada, guard de reutilização do UID e calendário do ano (`reconciliation-roster.postgres.ts`, `roll-call-v1.test.ts`, `reconciliation-report-year-ui-v1.test.tsx`).
+- Antes da Relação: aviso no 27º dia e limpeza no 30º, ativação, os mesmos fatos em qualquer ordem, saída com a exclusão do ano e geração trocada; "Somente no Smecel" e quem ficou sem turma e sem conta saem das pendências (`reconciliation-pending.postgres.ts`). Relação testa explicitamente outra pessoa na mesma posição, correção de grafia e proibição de mover notas entre UIDs.
+- Excluir aluno lançado por engano: só quem saiu da Relação e não tem nada no sistema, num passo só, com o cartão que ninguém usou; conta já usada recusa tudo, e quem está em outro ano conserva a conta e o outro ano (`reconciliation-remove.postgres.ts`, `reconciliation-remove-ui-v1.test.tsx`).
+- UI/parser: cabeçalhos e células sintéticos, modalidades, erros por linha, prepare→apply, paginação, decisões e ficha somente leitura. O comando manual de nascimento permanece rejeitado.
+- Lint/tipos/build, suítes existentes, PostgreSQL nativo e gates do head final continuam obrigatórios. [Contrato e limites](../student-identity/RECONCILIATION_V1.md).
 
 ## Retirada de Relatórios - #1271 / BN-DEC-043
 
@@ -175,19 +176,19 @@ Todo teste versionado usa dados sintéticos ou anonimizados. Arquivos reais são
 
 ## F3-648 — Conselho relacional V3
 
-Linhas revistas em 23/11/2026 pela BN-DEC-049 (#1558). Descrevem o comportamento coberto em cada camada: contrato, serviço, HTTP, hook e página.
+Descrevem o comportamento coberto em cada camada: contrato, serviço, HTTP, hook e página.
 
-- `F3-648-001`: contrato — request/response são estritos: ano de 2000 a 9999, limites explícitos (100 turmas, 150 alunos, 40 ofertas) e decisão só pelos códigos 1/2/3, sem rótulo; `classes` leva só `{ year }` e recusa `offset`, `limit` e `tally`; a resposta não traz os campos retirados (lista em `RELATIONAL_COUNCIL_V3.md`).
-- `F3-648-002`: `open` e `close` levam só `{ year, classId }` e recusam justificativa, versão esperada e chave de idempotência; `reopen` e `decision` não existem no contrato (BN-DEC-049 e BN-DEC-053); votos e motivos seguem a BN-DEC-052.
-- `F3-648-003`: abrir grava a sessão uma vez e abrir de novo responde a reunião já aberta; `session.state` admite `not-opened | open | closed` e as falhas são somente `invalid-request`, `not-authorized`, `not-found`, `unavailable` e `scope-too-large`.
-- `F3-648-004`: desde a BN-DEC-053 (04/12/2026), a reunião aberta fecha e a fechada reabre a qualquer momento, por quem pode abrir; fechar a reunião nunca aberta e gravar votos ou motivos com ela fechada respondem `invalid-request`; fechar de novo não grava nada; não se guarda quem fechou ou reabriu nem quando. A turma concluída é derivada de zero alunos a deliberar pendentes com a reunião aberta.
+- `F3-648-001`: contrato — request/response são estritos: ano de 2000 a 9999, limites explícitos (100 turmas, 150 alunos, 40 ofertas) e registro só pelos códigos 1 a 4, sem rótulo; `classes` leva `{ year }` e, opcionais, `whole` e `recorded`, e recusa `offset`, `limit` e `tally`; a resposta não traz os campos retirados (lista em `RELATIONAL_COUNCIL_V3.md`).
+- `F3-648-002`: `open` e `reset` levam só `{ year, classId }` e recusam justificativa, versão esperada e chave de idempotência; `close`, `reopen` e `decision` não existem no contrato (BN-DEC-049 e BN-DEC-066); votos e motivos seguem a BN-DEC-052.
+- `F3-648-003`: abrir grava a sessão uma vez e abrir de novo responde a reunião já aberta; `session.state` admite `not-opened | open | closed` e as falhas são somente `invalid-request`, `not-authorized`, `not-found`, `unavailable`, `scope-too-large` e `superseded` (BN-DEC-118).
+- `F3-648-004`: a turma que ficou fechada recusa votos e motivos com `invalid-request` e reabre com o mesmo `open`; nenhum comando fecha a reunião (BN-DEC-066).
 - `F3-648-005`: retirado pela BN-DEC-049 (#1558): não há fotografia, linha do tempo nem histórico, e a decisão nova substitui a atual.
-- `F3-648-006`: a votação por quantidade e os motivos seguem a BN-DEC-052; diretor/desempate/voto de minerva continuam sem existir no transporte e no schema.
+- `F3-648-006`: a votação por quantidade e os motivos seguem a BN-DEC-052; o desempate do diretor é da votação ao vivo e não existe neste transporte nem no schema.
 - `F3-648-007`: elegibilidade vem do read model relacional central e não é convertida automaticamente em decisão humana.
-- `F3-648-008`: contrato e serviço — cada aluno recebe o código do seu caso (`eligibility.code`), sem rótulo. `relationalCouncilVotableV3` delibera o elegível e o de recuperação ainda não lançada (`recovery-pending`); `relationalCouncilInformedV3` deixa para conhecimento o reprovado por N/C (`failed-no-show`) ou R/R (`failed-repeat`), sem voto e fora das contagens; situação de matrícula, em curso, acima do limite, aprovado e definições incompletas não são enviados e contam só em `summary.total`; com R/R e N/C no mesmo aluno vale `failed-repeat`; a decisão enviada é a que o cálculo do Desempenho honra. Não há comando de decisão nem de voto.
-- `F3-648-009`: HTTP — exige autenticação, a área `desempenho` do Centro, origem oficial e `no-store`; provider/gate indisponível falha fechado; 200, 400, 401/403, 404, 422 (`scope-too-large`) e 503, sem 409; abrir não dispara aviso pós-commit ao Portal.
+- `F3-648-008`: contrato e serviço — cada aluno recebe o código do seu caso (`eligibility.code`), sem rótulo. `relationalCouncilVotableV3` delibera o elegível e o de recuperação ainda não lançada (`recovery-pending`); `relationalCouncilInformedV3` deixa para conhecimento o já reprovado por N/C (`failed-no-show`), pelo regimento (`failed-repeat`), acima do limite de disciplinas (`above-limit`) ou com uma perdida depois do Conselho anterior (`previous-council`), sem voto e fora das contagens; situação de matrícula, em curso, aprovado e definições incompletas não são enviados e contam só em `summary.total`; com o regimento e N/C no mesmo aluno vale `failed-repeat`; a decisão enviada é a que o cálculo do Desempenho honra.
+- `F3-648-009`: HTTP — exige autenticação, a área `desempenho` do Centro, origem oficial e `no-store`; provider/gate indisponível falha fechado; 200, 400, 401/403, 404, 409 (`superseded`), 422 (`scope-too-large`) e 503; abrir não dispara aviso pós-commit ao Portal.
 - `F3-648-010`: migration é aditiva/transacional, não altera linhas/colunas legadas e restringe tabelas/sequências à role backend.
-- `F3-648-011`: hook e página — botões independentes (sem abas) só para as turmas que têm alguém para o Conselho, cada um com a contagem de aprovados/reprovados/pendentes ou o aviso "Contagem indisponível" da turma que não pôde ser lida; a turma só com alunos para conhecimento tem botão sem contagem e não mostra "Abrir reunião"; ano sem turma listada mostra "Nenhuma turma com alunos para o Conselho"; tocar de novo na turma aberta a fecha, sem nova leitura, e a página volta a pedir uma turma. `classes` é lido ao entrar na aba e ao voltar a ela (no máximo a cada 30 segundos, sem repetir a leitura em curso) e fica guardado enquanto o Centro está aberto; em segundo plano só a turma aberta é relida, e ela sai da lista se vier sem ninguém; lista e turma aberta têm cada uma a sua marca de dado antigo; a falha some quando a leitura seguinte dá certo, nada fica em "Carregando…" depois de uma leitura interrompida e a resposta de "Abrir reunião" é ignorada se a turma já é outra (`relational-council-hook-v3.test.tsx`); "Tentar novamente" em qualquer falha de leitura. Resumo de quatro números; linha da reunião com o botão à esquerda ("Abrir reunião", "Fechar reunião" ou "Reabrir reunião") e o estado à direita (Ainda não iniciada/Aberta/Concluída/Encerrada); com a reunião fechada os controles de voto saem da tela. Fila em até três grupos (A deliberar/Decididos/Para conhecimento). Cartão do aluno em pilha, com os pontos da fila, foto, turma, situação de fim de ano ("Reprovado" até o Conselho decidir; motivo "Não compareceu" ou "Pelo regimento"; "Recuperação pendente") e tabela no formato do boletim: componentes em colunas, nota e REC de cada trimestre, nota final ao pé, notas sempre com decimal, fundo por nota, coluna do componente não aprovado destacada e marca da recuperação ainda não lançada; a nota final usa a recuperação só quando ela está completa. Sem formulário de decisão, lista de não elegíveis, linha do tempo ou histórico.
+- `F3-648-011`: hook e página — botões independentes (sem abas) só para as turmas que têm alguém para o Conselho, cada um com quantos faltam decidir e a contagem de aprovados/reprovados/pendentes lida em voz alta, ou o aviso "Contagem indisponível" da turma que não pôde ser lida; a turma só com alunos para conhecimento tem botão sem contagem; ano sem turma listada mostra "Nenhuma turma com alunos para o Conselho"; tocar de novo na turma aberta a fecha, sem nova leitura, e a página volta a pedir uma turma. `classes` é lido ao entrar na aba e fica guardado enquanto o Centro está aberto; ao voltar, confere o carimbo dos dados e só fica com o que tem se nada mudou (BN-DEC-076); em segundo plano só a turma aberta é relida, e ela sai da lista se vier sem ninguém; lista e turma aberta têm cada uma a sua marca de dado antigo; a falha some quando a leitura seguinte dá certo, nada fica em "Carregando…" depois de uma leitura interrompida e a resposta de abrir a reunião é ignorada se a turma já é outra (`relational-council-hook-v3.test.tsx`); "Tentar novamente" em qualquer falha de leitura. Resumo de quatro números da escola. Não há botão de abrir, fechar ou reabrir reunião: a turma em tela abre sozinha enquanto a votação ao vivo segue, só com ela se vota e o resultado só é gravado quando mostrado. Fila de fotos em até três grupos (Para conhecimento/A deliberar/Decididos). Cartão do aluno em pilha, com os pontos da fila, foto, turma, situação de fim de ano ("Reprovado" até o Conselho decidir, "Reprovado por não comparecimento", o motivo do regimento, do limite ou do conselho anterior, "Recuperação pendente") e tabela no formato do boletim: componentes em colunas, nota e REC de cada trimestre, nota final ao pé, notas sempre com decimal, fundo por nota, coluna do componente não aprovado destacada e marca da recuperação ainda não lançada; a nota final usa a recuperação só quando ela está completa. Sem formulário de decisão, lista de não elegíveis, linha do tempo ou histórico.
 - `F3-648-012`: `npm run verify`, CI do head, revisão, postflight, deploy e smoke seguem BN-DEC-023; aceite visual conjunto continua explícito e separado.
 - `F3-648-013`: contrato e serviço — `classes` devolve todas as turmas do ano de uma vez, sem paginação, cada uma com `tally: { approved, rejected, pending, forInformation }` igual ao resumo da própria turma (reprovados = Conselho + falta); a turma que não pôde ser lida vem sem `tally`; ano com mais turmas que o limite responde `scope-too-large`, sem truncar; `open` lê a turma antes de gravar, e turma acima do limite ou ilegível não ganha sessão. O resumo da turma conta só quem é deliberado, mais `forInformation`, e o contrato recusa resumo que não bate com a lista de alunos.
 - `F3-648-014`: serviço — `vote` e `reason` conferem o pedido lendo só as notas do aluno e leem as da turma uma vez, para a resposta, numa transação; para cada aluno das turmas do teste, limpar, votar, faltar e não comparecer dão o mesmo resultado (`ready`, `invalid-request` ou `not-found`) que a leitura da turma indica (BN-DEC-091).
@@ -195,11 +196,11 @@ Linhas revistas em 23/11/2026 pela BN-DEC-049 (#1558). Descrevem o comportamento
 ## F1-658 — Auditoria relacional atual V2
 
 - `F1-658-001`: a superfície ativa monta somente `RelationalCurrentAuditPageV2`; Audit Workspace e painel V1 não são montados nem usados como fallback.
-- `F1-658-002`: a leitura usa apenas `GET /api/gradebook/import-diagnostics`, fixa 2026 e não consulta entidades/records do modelo anterior.
-- `F1-658-003`: achados correntes vêm de `gradebook.importacao_diagnostico`; uma nova observação transacional da fonte substitui o snapshot anterior, inclusive por vazio, e remove tratamentos de chaves que deixaram de existir.
-- `F1-658-004`: a interface explica que achado atual não é histórico de tratamento e não oferece reconhecer, resolver, descartar ou corrigir.
+- `F1-658-002`: a leitura usa apenas `GET /api/gradebook/import-diagnostics`, no ano escolhido no topo do Centro, e não consulta entidades/records do modelo anterior.
+- `F1-658-003`: achados correntes vêm de `gradebook.importacao_diagnostico`; uma nova observação transacional da fonte substitui o snapshot anterior, inclusive por vazio.
+- `F1-658-004`: a tela só mostra os problemas atuais, com o que corrigir na planilha; não oferece reconhecer, resolver, descartar ou corrigir.
 - `F1-658-005`: a trilha humana durável futura permanece pendente de contrato explícito; nenhum histórico, linha ou schema é fabricado nesta entrega.
-- `F1-658-006`: HeroUI cobre cabeçalho compacto, KPIs identificados como itens carregados, filtros por gravidade, paginação, timeline, detalhes recolhidos e estados loading/vazio/erro/autorização.
+- `F1-658-006`: HeroUI cobre o cabeçalho com as contagens, uma aba por tipo de problema, "Mostrar mais" e os estados de carregamento, vazio, falha e acesso não autorizado.
 - `F1-658-007`: não há select HTML, storage acadêmico no browser, criação/comparação de anos, DML acadêmico, mudança de regra ou autoridade.
 - `F1-658-008`: testes direcionados, `npm run verify`, CI do head, revisão, merge/deploy e smoke somente leitura seguem BN-DEC-023; validação visual conjunta continua separada.
 - `F1-658-009`: a Auditoria persistida retém somente `blocking-error` e `above-maximum`; warnings técnicos/esperados permanecem fora do snapshot corrente sem enfraquecer a validação/preflight da importação.
@@ -224,7 +225,7 @@ O ensaio de restauração do backup lógico V2 (`F14-662-001` e `F14-662-003` a 
 - `CAT-005`: `VG` não participa do cadastro nem da contagem oficial.
 - `CAT-006`: IDs técnicos são emitidos no servidor e não atravessam o request V5.
 - `CAT-007`: cadastros e registros acadêmicos confirmam ou revertem juntos.
-- `CAT-008`: somente o ano letivo 2026 é aceito pela importação canônica; outro ano falha antes da persistência e não existe criação administrativa de anos.
+- `CAT-008`: vale o ano que a planilha declara; notas de um ano que não existe são recusadas sem criar o ano, assim como a Relação de 2027 em diante, cujo ano nasce em Configurações (`relational-multiyear-rr-v1.test.ts`, BN-DEC-132).
 
 ## REL — Release
 
@@ -277,20 +278,16 @@ O ensaio de restauração do backup lógico V2 (`F14-662-001` e `F14-662-003` a 
 - `F2-646-001`: ordinal qualitativo vazio/impresso sem máximo e sem nota não cria atividade, coluna, aviso ou denominador.
 - `F2-646-002`: máximo, zero, valor indisponível persistido, descrição real e nota de outro aluno preservam o instrumento e o histórico.
 - `F2-646-003`: sigla vem somente de `CONFIGURAÇÃO`/`CONFIGURAÇÕES!H3:I16`; componente desconhecido não recebe abreviação inventada.
-- `F2-646-004`: supersedido pela #649: o shell usa 2026 fixo, sem catálogo de escolha, seletor ou preferência persistida.
-- `F2-646-005`: Importação não recebe seletor global e rejeita qualquer fonte fora de 2026 antes da persistência.
+- `F2-646-004`: o ano escolhido no topo do Centro fica só na própria aba, também depois de recarregar; sem escolha, a aba abre o ano em curso e acompanha a virada (`year-visit-memory-1287.test.tsx`, BN-DEC-132).
 - `F2-646-006`: contratos V1 recebem apenas correspondência única/exata do ano numérico; ausência, duplicidade ou vizinhança fecham o mapeamento.
 - `F2-646-007`: detalhe preserva zero/parcial/N-C/REC e recebe elegibilidade de paralela e REC final como sinais independentes do núcleo.
 - `F2-646-008`: Tabs HeroUI, quatro lentes, matriz compartilhada, gráfico investigável e controles desktop mantêm um request por seleção, não por aluno.
 - `F2-646-010`: `npm run verify`, CI do head final, revisão, merge e deploy seguem BN-DEC-023; validação visual adiada não é registrada como aprovada.
 
-## F12-649 — 2026 fixo
+## F12-649 / F5-660 — Ordem dos componentes e leituras do Desempenho
 
 A comparação entre trimestres (casos `F12-649-004` a `-009`, `F2-646-009`) foi retirada do produto em 06/12/2026, a pedido do responsável; os testes saíram com ela.
 
-- `F12-649-001`: superfície, cliente, contrato e serviço de criação de anos não existem mais no produto ativo.
-- `F12-649-002`: shell/Centrais/Desempenho não exibem seletor nem usam catálogo/sessionStorage; todo request ativo leva 2026.
-- `F12-649-003`: Centrais V2, Desempenho V2/V3 e importação V9 rejeitam outro ano antes de SQL/DML.
 - `F5-660-001`: Centrais, Desempenho, Boletins e projeção anual apresentam P, M, H, G, C e os demais componentes na ordem observada na configuração da fonte; desconhecidos ficam depois sem posição inventada.
 - `F5-660-002`: Central docente usa somente V2 relacional/2026, HeroUI Select e fatos importados, sem select HTML escrito pela aplicação ou arraste de colunas.
 - `F5-660-003`: todo payload `maintenanceVersion: 1` é recusado depois de auth e antes de instanciar/tocar o runtime legado; V2 continua read-only/repeatable-read e sem DML.
@@ -301,25 +298,25 @@ A comparação entre trimestres (casos `F12-649-004` a `-009`, `F2-646-009`) foi
 ## F13-676 — Anos materializados e R/R
 
 - `F13-676-001`: Relação 2025 materializa o ano; notas 2025 sem Relação são bloqueadas e reimportação idêntica não duplica contexto.
-- `F13-676-002`: bootstrap retorna todos os anos materializados, mais recente primeiro; troca global invalida as leituras e não persiste preferência no browser.
+- `F13-676-002`: bootstrap retorna todos os anos materializados, mais recente primeiro, e o ano em curso, em que a tela abre; troca global invalida as leituras.
 - `F13-676-003`: aluno nominalmente igual em 2025/2026 possui IDs, vínculos, notas e resultados distintos; consultas cruzadas falham fechadas.
 - `F13-676-004`: `R/R` é reconhecido somente em REC, persiste em máscara própria disjunta de `N/C` e produz histórico com estado 3.
-- `F13-676-005`: qualquer `R/R` em qualquer componente produz `REPROVADO` e `not-eligible`; não é deliberado, não entra nas contagens da turma nem aceita decisão/voto de Conselho. Desde 23/11/2026 (BN-DEC-049) aparece nos cartões do Conselho só para conhecimento.
-- `F13-676-006`: Boletins, PDFs, Desempenho e Relatórios preservam `R/R` e o resultado terminal sem exigir U oficial inexistente para esse caso.
-  A regressão de #684 também comprova emissão/reimpressão com AM oficial preservada apesar de composição calculada incompleta, presença na matriz/relatório de Recuperação e bloqueio mantido para o mesmo recorte sem R/R.
+- `F13-676-005`: `R/R` digitado numa REC é só o texto daquela recuperação (BN-DEC-081): conta como ainda não feita, não reprova ninguém, e o aluno vai a voto no Conselho com a recuperação pendente (`relational-multiyear-rr-v1.test.ts`). A reprovação pelo regimento é calculada (BN-DEC-068) e aparece no Conselho só para conhecimento.
+- `F13-676-006`: Desempenho, Ficha, Boletim e Conselho mostram `R/R` na recuperação em que ele foi digitado, com o resultado do ano que as notas dão (`relational-performance-v2.test.ts`).
 - `F13-676-007`: comparação permanece somente entre trimestres do mesmo ano; nenhum contrato oferece comparação interanual.
 - `F13-676-008`: migration 0007 é aditiva, sem backfill/DML destrutivo, e passa replay, constraints, drift/ACL e Advisor.
 - `F13-676-009`: piloto privado percorre importação, movimentações, recuperação, Conselho, votos, fechamento, boletins e relatórios com massas de teste, sem publicar PII.
 
-## F15-688 — Configurações e reset anual
+## F15-688 — Ano letivo em Configurações (BN-DEC-132)
 
-- `F15-688-001`: o shell e a busca montam uma única aba Configurações atual, sem fallback ou tela legada.
-- `F15-688-002`: prévia aceita somente ano materializado e retorna contagens de todas as 30 relações atribuíveis, revisão e frase `RESETAR <ano>`.
-- `F15-688-003`: execução exige confirmação de irreversibilidade, frase exata e revisão ainda vigente; mudança desde a prévia retorna conflito sem DML.
-- `F15-688-004`: reset usa uma transação serializável e bloqueio do conjunto; falha injetada depois de exclusões reverte todas.
-- `F15-688-005`: cadastro, notas, históricos, diagnósticos/tratamentos e Conselho do ano são removidos; diagnóstico sem ano, schema, sequências e outros anos permanecem.
-- `F15-688-006`: ano removido sai do bootstrap e pode ser materializado novamente pela Relação, com novas identidades anuais.
-- `F15-688-007`: HTTP exige autenticação, `gradebook.persistence.admin`, mesma origem, body bounded, provider/gate e `no-store`; falha é opaca.
-- `F15-688-008`: ACL acrescenta somente `DELETE` às dez relações append-only necessárias; não concede `ALL`, `TRUNCATE`, DDL ou acesso público/cliente.
-- `F15-688-009`: `vinculo.situacao = NULL` é apresentado como chip `Em curso` na matriz, sem mudar dado persistido ou regra acadêmica.
-- `F15-688-010`: testes focados, `npm run verify`, CI do head, revisão, merge/deploy e smoke seguem BN-DEC-023; smoke não confirma reset produtivo.
+Serviço em `school-years-v1.test.ts`, HTTP em `school-year-http-v1.test.ts`, tela em `platform-school-years-setting-ui-v1.test.tsx` e conexões simultâneas em `migrations.postgres.ts`. Regras em [SCHOOL_YEARS.md](SCHOOL_YEARS.md).
+
+- `F15-688-001`: só o ano seguinte pode ser criado, e uma vez só, com o calendário do ano mais novo completo e a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo.
+- `F15-688-002`: o ano nasce de uma vez, com as regras e o horário das aulas do anterior e o Portal aberto sem mostrar nada; sem calendário, o ano em curso não muda.
+- `F15-688-003`: a prévia conta o que sai e dá o código e a frase `EXCLUIR <ano>`; outra pessoa, outra frase ou uma mudança no ano depois dela recusam sem apagar nada.
+- `F15-688-004`: ano de 2026 em diante com nota não se exclui, nem ano nenhum com livro emprestado a quem só existe nele, mesmo com a prévia já feita.
+- `F15-688-005`: a exclusão leva tudo do ano e, de quem só existe nele, conta e foto; os outros anos, as contas de quem continua e a marca que recusa uma lista preparada antes permanecem, e o ano pode ser criado de novo.
+- `F15-688-006`: a rota é só do administrador e não lê o banco para mais ninguém; leitura, recusa e falha não avisam as telas; o ano sai mesmo com o armazenamento de fotos fora do ar, e a resposta diz quantos arquivos ficaram.
+- `F15-688-007`: a tela diz a partir de quando o próximo ano pode ser criado, o que falta e quantos alunos esperam conferência; só exclui com a frase digitada e a confirmação, e conta de novo o que mudou.
+- `F15-688-008`: a exclusão espera quem está gravando e vê o que foi gravado: nota lançada segura o ano, outra mudança pede nova prévia; no limite de espera, desiste sem gastar a prévia; o aluno que chega durante ela espera e é atendido.
+- `F15-688-009`: testes focados, `npm run verify`, CI do head, revisão, merge/deploy e smoke seguem BN-DEC-023; o smoke não cria nem exclui ano em produção.

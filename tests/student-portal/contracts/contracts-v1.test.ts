@@ -18,7 +18,6 @@ import {
   adminCommandV1,
   adminQueryV1,
   adminResponseV1,
-  birthYearV1,
   printCardV1,
   trustedAdminContextV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
@@ -59,22 +58,14 @@ const value = {
 };
 
 describe('Portal V1 identity and envelope', () => {
-  it('limits opt-in read context to audit detail and single-account birth years', () => {
+  it('limits opt-in read context to audit detail', () => {
     const query = { contractVersion: 1, scope, page: { limit: 1 }, includeReadContext: true };
-    expect(adminQueryV1.safeParse({ ...query, operation: 'birth-years' }).success).toBe(true);
     expect(
       adminQueryV1.safeParse({ ...query, operation: 'audit-detail', eventId: id }).success,
     ).toBe(true);
-    for (const operation of ['health', 'audit', 'publication']) {
+    for (const operation of ['health', 'audit', 'publication', 'birth-year']) {
       expect(adminQueryV1.safeParse({ ...query, operation }).success).toBe(false);
     }
-    expect(
-      adminQueryV1.safeParse({
-        ...query,
-        operation: 'birth-years',
-        scope: { kind: 'class', academicYear: 2026, classId: 1 },
-      }).success,
-    ).toBe(false);
   });
   it('constrains private audit metadata without expanding public requests or accepting claims', () => {
     const context = {
@@ -120,19 +111,19 @@ describe('Portal V1 identity and envelope', () => {
         clientIp: '192.0.2.10',
       }).success,
     ).toBe(false);
-    expect(
-      adminCommandV1.safeParse({
-        ...meta,
-        operation: 'qr-issue',
-        accountId: id,
-        clientIp: '192.0.2.10',
-      }).success,
-    ).toBe(false);
+    const issue = { ...meta, operation: 'qr-issue', academicYear: 2026, accountId: id };
+    expect(adminCommandV1.safeParse(issue).success).toBe(true);
+    expect(adminCommandV1.safeParse({ ...issue, clientIp: '192.0.2.10' }).success).toBe(false);
   });
-  it('limits link/scope to 2026 and rejects invented identity fields', () => {
-    expect(academicLinkV1.parse({ academicYear: 2026, studentId: 1 }).studentId).toBe(1);
-    for (const academicYear of [2025, 2027])
+  it('limits link/scope to the school years of the Portal and rejects invented identity fields', () => {
+    for (const academicYear of [2026, 2027, 9999]) {
+      expect(academicLinkV1.safeParse({ academicYear, studentId: 1 }).success).toBe(true);
+      expect(scopeV1.safeParse({ kind: 'school', academicYear }).success).toBe(true);
+    }
+    for (const academicYear of [2025, 10_000, 2026.5, '2026', null]) {
       expect(academicLinkV1.safeParse({ academicYear, studentId: 1 }).success).toBe(false);
+      expect(scopeV1.safeParse({ kind: 'school', academicYear }).success).toBe(false);
+    }
     expect(
       academicLinkV1.safeParse({ academicYear: 2026, studentId: 1, name: 'Example' }).success,
     ).toBe(false);
@@ -266,7 +257,7 @@ describe('Portal V1 weak passwords (owner decision 28/09/2026)', () => {
   });
 });
 
-describe('Portal V1 calendar, inheritance and birth', () => {
+describe('Portal V1 calendar and inheritance', () => {
   it('freezes approved defaults and bounded technical fields', () => {
     expect(riskPolicyV1.parse(DEFAULT_RISK_V1)).toMatchObject({
       persistentSeconds: 2592000,
@@ -328,10 +319,6 @@ describe('Portal V1 calendar, inheritance and birth', () => {
       false,
     );
   });
-  it.each(['', '20', '1899', '2027', '200a', ' 2001'])(
-    'rejects incomplete/implausible birth %s',
-    (year) => expect(birthYearV1.safeParse(year).success).toBe(false),
-  );
   it('limits each saved agenda to 40 actions, while a derived plan may hold both levels', () => {
     const events = (count: number) =>
       Array.from({ length: count }, (_, index) => ({
@@ -363,24 +350,19 @@ describe('Portal V1 calendar, inheritance and birth', () => {
     ).toBe(false);
     expect(settingsOverrideV1.safeParse({ accessSchedule: events(80) }).success).toBe(true);
   });
-  it('refuses a name search with NUL before it reaches the database', () => {
-    const query = { contractVersion: 1, operation: 'birth-years', scope, page: {} };
-    expect(adminQueryV1.safeParse({ ...query, nameSearch: 'ana' }).success).toBe(true);
-    expect(adminQueryV1.safeParse({ ...query, nameSearch: 'a\0b' }).success).toBe(false);
-  });
 });
 
 describe('Portal V1 admin and self privacy', () => {
   it('parses all mutation operations and rejects authority claims in request', () => {
+    const account = { ...meta, academicYear: 2026, accountId: id };
     const commands = [
-      ...['qr-issue', 'qr-reprint'].map((operation) => ({ ...meta, operation, accountId: id })),
+      ...['qr-issue', 'qr-reprint'].map((operation) => ({ ...account, operation })),
       ...['qr-regenerate', 'password-reset', 'account-reset'].map((operation) => ({
-        ...meta,
+        ...account,
         operation,
-        accountId: id,
         confirmed: true,
       })),
-      { ...meta, operation: 'block', accountId: id, blocked: true, confirmed: true },
+      { ...account, operation: 'block', blocked: true, confirmed: true },
       { ...meta, operation: 'sessions-revoke', scope, confirmed: true },
       {
         ...meta,
@@ -400,49 +382,71 @@ describe('Portal V1 admin and self privacy', () => {
       { ...meta, operation: 'unpublish', scope, period: 'T1', confirmed: true },
       {
         ...meta,
-        operation: 'links-close',
+        operation: 'accounts-remove',
         academicYear: 2026,
-        previewToken: 'a'.repeat(43),
-        expectedCount: 1,
+        accountIds: [id],
         confirmed: true,
       },
-      { ...meta, operation: 'qr-batch', classId: 1, accountIds: [id], confirmed: true },
+      {
+        ...meta,
+        operation: 'qr-batch',
+        academicYear: 2026,
+        classId: 1,
+        accountIds: [id],
+        confirmed: true,
+      },
     ];
     for (const command of commands) {
       expect(adminCommandV1.safeParse(command).success, command.operation).toBe(true);
       expect(adminCommandV1.safeParse({ ...command, role: 'ADMINISTRADOR' }).success).toBe(false);
       expect(adminCommandV1.safeParse({ ...command, expectedVersion: -1 }).success).toBe(false);
+      // Each says its school year (in the scope or by itself), one of the Portal's.
+      const { academicYear: _year, ...timeless } = command as Record<string, unknown>;
+      if ('academicYear' in command) {
+        expect(adminCommandV1.safeParse(timeless).success, command.operation).toBe(false);
+        expect(adminCommandV1.safeParse({ ...command, academicYear: 2025 }).success).toBe(false);
+      }
+      if ('confirmed' in command)
+        expect(adminCommandV1.safeParse({ ...command, confirmed: false }).success).toBe(false);
+      if ('accountIds' in command)
+        expect(adminCommandV1.safeParse({ ...command, accountIds: [id, id] }).success).toBe(false);
     }
   });
   it('bounds queries and requires safe responses', () => {
-    for (const operation of ['accounts', 'sessions'])
+    // The last three left with the account of each year.
+    for (const operation of ['accounts', 'sessions', 'birth-years', 'population', 'links-preview'])
       expect(
         adminQueryV1.safeParse({ contractVersion: 1, operation, scope, page: {} }).success,
       ).toBe(false);
-    for (const operation of [
-      'birth-years',
-      'settings',
-      'publication',
-      'audit',
-      'health',
-      'links-preview',
-    ])
+    for (const operation of ['birth-year', 'settings', 'publication', 'audit', 'health'])
       expect(
         adminQueryV1.safeParse({ contractVersion: 1, operation, scope, page: {} }).success,
       ).toBe(true);
+    // The PIN is read for one student, never for a class or the school.
+    for (const kind of ['school', 'class'])
+      expect(
+        adminQueryV1.safeParse({
+          contractVersion: 1,
+          operation: 'birth-year',
+          scope: { kind, academicYear: 2026, ...(kind === 'class' ? { classId: 1 } : {}) },
+          page: {},
+        }).success,
+      ).toBe(false);
     expect(
       adminResponseV1.safeParse({ ...envelope, state: 'committed', operationId: id, version: 1 })
         .success,
     ).toBe(true);
-    expect(
-      adminResponseV1.safeParse({
-        ...envelope,
-        state: 'birth-years',
-        scopeVersion: 0,
-        items: [],
-        nextCursor: null,
-      }).success,
-    ).toBe(true);
+    for (const [year, valid] of [
+      ['2001', true],
+      [null, true],
+      ['200a', false],
+      ['201', false],
+      [2001, false],
+    ])
+      expect(
+        adminResponseV1.safeParse({ ...envelope, state: 'birth-year', year }).success,
+        String(year),
+      ).toBe(valid);
     expect(
       adminResponseV1.safeParse({
         ...envelope,
@@ -468,7 +472,7 @@ describe('Portal V1 admin and self privacy', () => {
       maskedIp: null,
     };
     const responses = [
-      { ...envelope, state: 'birth-years', scopeVersion: 0, items: [], nextCursor: null },
+      { ...envelope, state: 'birth-year', year: '2001' },
       { ...envelope, state: 'audit', items: [], nextCursor: null },
       { ...envelope, state: 'settings', settings: { scope, version: 1, value, sources } },
       {
@@ -485,14 +489,6 @@ describe('Portal V1 admin and self privacy', () => {
         ],
       },
       { ...envelope, state: 'health', status: 'normal' },
-      {
-        ...envelope,
-        state: 'links-preview',
-        count: 0,
-        previewToken: 'a'.repeat(43),
-        expiresAt: at,
-        version: 1,
-      },
       { ...envelope, state: 'qr', cards: [{ mode: 'qr-only', accountId: id, qr }], version: 1 },
       { ...envelope, state: 'audit-detail', event, ip: null, ipExpiresAt: null },
     ];
@@ -514,45 +510,14 @@ describe('Portal V1 admin and self privacy', () => {
       }).success,
     ).toBe(true);
   });
-  it('requires distinct scope, account and birth versions without weakening the administrative allowlist', () => {
-    const item = { accountId: id, accountVersion: 11, year: null, confirmation: null, version: 3 };
-    const response = {
-      ...envelope,
-      state: 'birth-years',
-      scopeVersion: 27,
-      items: [item],
-      nextCursor: null,
-    };
-    expect(adminResponseV1.parse(response)).toEqual(response);
-    expect(adminResponseV1.safeParse({ ...response, scopeVersion: undefined }).success).toBe(false);
-    expect(
-      adminResponseV1.safeParse({ ...response, items: [{ ...item, accountVersion: undefined }] })
-        .success,
-    ).toBe(false);
-    for (const invalid of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
-      expect(adminResponseV1.safeParse({ ...response, scopeVersion: invalid }).success).toBe(false);
-      expect(
-        adminResponseV1.safeParse({ ...response, items: [{ ...item, accountVersion: invalid }] })
-          .success,
-      ).toBe(false);
-    }
-    for (const privateKey of ['password', 'pin', 'verifier', 'tokenHash'])
-      expect(
-        adminResponseV1.safeParse({ ...response, items: [{ ...item, [privateKey]: 'private' }] })
-          .success,
-      ).toBe(false);
-    expect(
-      adminResponseV1.safeParse({ ...response, scopeVersion: Number.MAX_SAFE_INTEGER }).success,
-    ).toBe(true);
-  });
-  it('enforces the three print modes without adding secrets or names to QR-only', () => {
+  it('enforces the two print modes without adding secrets, a class or a name to QR-only', () => {
     for (const card of [
       { mode: 'qr-only', accountId: id, qr },
       { mode: 'qr-name', accountId: id, qr, name: 'Example' },
-      { mode: 'qr-name-class', accountId: id, qr, name: 'Example', classLabel: 'Example class' },
     ]) {
       expect(printCardV1.safeParse(card).success).toBe(true);
       expect(printCardV1.safeParse({ ...card, birthYear: '2001' }).success).toBe(false);
+      expect(printCardV1.safeParse({ ...card, classLabel: 'Example class' }).success).toBe(false);
     }
     expect(
       printCardV1.safeParse({ mode: 'qr-only', accountId: id, qr, name: 'Example' }).success,

@@ -62,7 +62,7 @@ Medido em produção: uma leitura gastava 11–15 s, sendo mais de 70% no banco 
 
 - **Memória da última gravação:** o coordenador guarda, por planilha, uma impressão digital da Auditoria e de cada turma/disciplina gravada. A Auditoria só é regravada se mudou, e só as turmas/disciplinas que mudaram são enviadas (no V9, uma oferta fora do pedido fica como está). Sem mudança, o banco nem é tocado. "Ler agora" e a conferência noturna apagam a memória: a próxima leitura grava tudo.
 - **Relação em paralelo:** a conexão e a consulta da Relação começam junto com o download.
-- **Gravações em fila:** a Auditoria usa um bloqueio por ano no banco. Pelo Hyperdrive, o tempo de espera pedido na conexão não vale, então a gravação que encontra o bloqueio ocupado (`55P03`, `40P01`, `40001`) é repetida até 6 vezes com espera crescente. Cada gravação é uma transação inteira, então repetir é seguro. Do lado do Portal, as leituras do ADM e as entradas dos alunos esperam até 8 s por esse bloqueio do ano em vez de falhar, e a Auditoria do Painel do Aluno, que lê só os eventos, não o usa (11/12/2026).
+- **Gravações em fila:** a Auditoria usa um bloqueio por ano no banco. Pelo Hyperdrive, o tempo de espera pedido na conexão não vale, então a gravação que encontra o bloqueio ocupado (`55P03`, `40P01`, `40001`) é repetida até 6 vezes com espera crescente. Cada gravação é uma transação inteira, então repetir é seguro. Do lado do Portal, nem as leituras do Painel do Aluno nem as entradas dos alunos usam esse bloqueio do ano: só espera por ele quem grava no ano.
 - **Distância do banco:** o banco fica em São Paulo. O leitor roda onde o coordenador está: o primeiro coordenador nasceu em San José (EUA); o atual (`notas-onedrive-sync-sam`, `locationHint: "sam"`) ficou em Miami. Fixar a região do worker (`placement targeted`) não valeu nem por RPC nem por `SELF.fetch` (medido em 13/11/2026). O primeiro coordenador (`notas-onedrive-sync`) já se apagou; o código que o reconhecia saiu em 30/11/2026 (auditoria ENX-056).
 - **Testado sem ganho (desfeito):** comandos sem nome no banco (`prepare: false`) e região fixa do worker.
 - **Desligado ou pausado:** arquivos pendentes não acordam mais o coordenador.
@@ -97,7 +97,7 @@ A Relação do ano (por exemplo `ADMINISTRATIVO/LINHA DO TEMPO/2026/RELAÇÃO 20
 
 - **Troca de turma clara:** passa direto, mesmo várias no mesmo dia.
 - **Troca com dúvida** (o banco não consegue ligar saída e entrada sozinho, ou há sinal de outro aluno na posição): aquela Relação não é lançada e vira um achado `class-move-review` ("Troca de turma a conferir") na **Auditoria**, um por troca. A confirmação é a da importação manual da Relação. A aba OneDrive só recebe dados; nada é confirmado nela.
-- **Relação mudou:** as planilhas dos professores do mesmo ano são lidas de novo, inteiras, para entrar a nota de aluno novo que antes ficou de fora.
+- **Relação mudou:** as planilhas dos professores do mesmo ano são lidas de novo, inteiras, para entrar a nota de aluno novo que antes ficou de fora. De 2027 em diante não há Relação (BN-DEC-131): o mesmo acontece quando o relatório de alunos é aplicado ou uma decisão é gravada na Conciliação.
 - Relação igual à última gravada não toca o banco (memória por arquivo).
 
 ## Coordenador sempre no código novo (14/11/2026)

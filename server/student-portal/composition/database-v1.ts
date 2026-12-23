@@ -2,6 +2,7 @@ import { PortalRateLimitErrorV1 } from '../observability/operation-burst-v1';
 import { failureV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 import { withPortalSqlV1 } from '../runtime/database-v1';
+import { PortalYearErrorV1 } from '../runtime/http-v1';
 import {
   emitPortalMetricV1,
   measurePortalSqlV1,
@@ -38,7 +39,10 @@ export async function portalDatabaseV1<T>(
     else outcome = result === null ? 'denied' : 'ok';
     return result;
   } catch (error) {
-    if (error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited')
+    if (
+      error instanceof PortalYearErrorV1 ||
+      (error instanceof PortalRateLimitErrorV1 && error.state === 'rate-limited')
+    )
       outcome = 'denied';
     throw error;
   } finally {

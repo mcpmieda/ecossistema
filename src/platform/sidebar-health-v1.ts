@@ -14,7 +14,8 @@ const SIDE_FIRST_READ_MS_V1 = 3_000;
  * A read of the side column: after the page has its own data (3 s on opening), every five minutes
  * while the window is visible and, with a `visit`, again on moving between areas once `visitGapMs`
  * has passed. Only a read that ended counts: one cut short by a move is read again at once. Both
- * callbacks must be stable; `publish(null)` when disabled, on failure or with no answer.
+ * callbacks must be stable (another `read` is another count: it starts over); `publish(null)` when
+ * disabled, on failure or with no answer.
  */
 export function useSideColumnReaderV1<T>(
   read: (signal: AbortSignal) => Promise<T | null>,
@@ -25,8 +26,12 @@ export function useSideColumnReaderV1<T>(
     visitGapMs = SIDE_READ_EVERY_MS_V1,
   }: { enabled: boolean; visit?: string; visitGapMs?: number },
 ): void {
-  const last = useRef(-Infinity);
+  const last = useRef({ read, at: -Infinity });
   useEffect(() => {
+    if (last.current.read !== read) {
+      last.current = { read, at: -Infinity };
+      publish(null);
+    }
     if (!enabled) {
       publish(null);
       return;
@@ -38,7 +43,7 @@ export function useSideColumnReaderV1<T>(
         stopped ||
         active ||
         document.visibilityState === 'hidden' ||
-        Date.now() - last.current < gap
+        Date.now() - last.current.at < gap
       )
         return;
       const controller = new AbortController();
@@ -46,11 +51,11 @@ export function useSideColumnReaderV1<T>(
       try {
         const value = await read(controller.signal);
         if (stopped) return;
-        last.current = Date.now();
+        last.current.at = Date.now();
         publish(value);
       } catch {
         if (stopped) return;
-        last.current = Date.now();
+        last.current.at = Date.now();
         publish(null);
       } finally {
         if (active === controller) active = undefined;
@@ -68,7 +73,7 @@ export function useSideColumnReaderV1<T>(
       () => {
         void run(visitGapMs);
       },
-      last.current === -Infinity ? SIDE_FIRST_READ_MS_V1 : 0,
+      last.current.at === -Infinity ? SIDE_FIRST_READ_MS_V1 : 0,
     );
     return () => {
       stopped = true;

@@ -120,11 +120,7 @@ function category(query: string): SqlCategoryV1 {
     )
   )
     return 'coordination';
-  if (
-    /^select .*\bfrom student_portal\.(?:record_gradebook_change_v1|synchronize_gradebook_profiles_v1)\(/u.test(
-      sql,
-    )
-  )
+  if (/^select .*\bfrom student_portal\.record_gradebook_change_v1\(/u.test(sql))
     return 'finalizer';
   if (
     /^(?:insert into|update|delete from) gradebook\.(?:ano_letivo|turma|aluno|vinculo|vinculo_historico|professor|disciplina|oferta|instrumento|nota|fechamento|fechamento_historico|importacao|conselho_decisao|conselho_votacao)\b/u.test(

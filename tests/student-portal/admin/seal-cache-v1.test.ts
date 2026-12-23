@@ -10,26 +10,25 @@ import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 
 const accountId = '75600000-0000-4000-8000-000000009901';
+const studentId = 9901;
 const revision = `${'8'.repeat(32)}:1`;
 function context() {
   const defaults = initialPolicyDefaultsV1();
   return {
     account: {
       id: accountId,
+      studentUid: accountId,
       version: 1,
-      link: { academicYear: 2026, studentId: 9901 },
+      securityVersion: 0,
       state: 'active',
-      eligibility: 'eligible',
       blocked: false,
-      closedAt: null,
     },
-    eligibility: {
-      dataVersion: `${'8'.repeat(32)}:1`,
-      current: { academicYear: 2026, studentId: 9901, classId: 3, status: null },
-    },
+    student: { academicYear: 2026, studentId },
+    assessmentLabels: new Map(),
     profile: {
       ...SYNTHETIC_SELF_V1.profile,
       accountId,
+      link: { academicYear: 2026, studentId },
       academicState: 'regular',
       result: 'in-progress',
     },
@@ -59,7 +58,7 @@ function context() {
       },
     },
     now: new Date('2026-03-31T23:59:59Z'),
-  } as Parameters<typeof sealCacheFingerprintV1>[0];
+  } as unknown as Parameters<typeof sealCacheFingerprintV1>[0];
 }
 function database(saved: Record<string, unknown>[] = []) {
   return { unsafe: vi.fn(async (_sql: string, _values?: unknown[]) => saved) };
@@ -71,7 +70,7 @@ const row = (
 ) => {
   const plan = sealCacheFingerprintV1(value, edition);
   return {
-    account_id: accountId,
+    student_id: studentId,
     revision: edition,
     ...plan,
     seals,
@@ -87,7 +86,7 @@ describe('versioned private seal cache', () => {
       const current = context();
       const tx = database([row(current, seals)]);
       const result = await readSealCacheV1(tx as never, [current]);
-      expect(result.get(accountId)?.hit).toEqual({ seals });
+      expect(result.get(studentId)?.hit).toEqual({ seals });
       expect(tx.unsafe).toHaveBeenCalledTimes(1);
       expect(tx.unsafe.mock.calls.every(([sql]) => !String(sql).includes('payload_json'))).toBe(
         true,
@@ -100,15 +99,15 @@ describe('versioned private seal cache', () => {
     const saved = row(current, 9);
     // Another student's mark, a policy, a date or a release leaves this student's edition as it was.
     expect(
-      (await readSealCacheV1(database([saved]) as never, [current])).get(accountId)?.hit,
+      (await readSealCacheV1(database([saved]) as never, [current])).get(studentId)?.hit,
     ).toEqual({ seals: 9 });
     const newer = { ...saved, revision: `${'8'.repeat(32)}:2` };
     expect(
-      (await readSealCacheV1(database([newer]) as never, [current])).get(accountId)?.hit,
+      (await readSealCacheV1(database([newer]) as never, [current])).get(studentId)?.hit,
     ).toBeNull();
     const otherClass = { ...current, policy: { ...current.policy, classId: 4 } };
     expect(
-      (await readSealCacheV1(database([saved]) as never, [otherClass])).get(accountId)?.hit,
+      (await readSealCacheV1(database([saved]) as never, [otherClass])).get(studentId)?.hit,
     ).toBeNull();
     const otherEnd = context();
     otherEnd.policy.enforcedValue.calendar.t3EndsAt = '2026-10-15T00:00:00Z';
@@ -139,7 +138,7 @@ describe('versioned private seal cache', () => {
       expect(
         (
           await readSealCacheV1(database([{ ...row(current, 9), ...changed }]) as never, [current])
-        ).get(accountId)?.hit,
+        ).get(studentId)?.hit,
       ).toBeNull();
   });
 
@@ -147,6 +146,7 @@ describe('versioned private seal cache', () => {
     const sql = { unsafe: vi.fn(async () => []), begin: vi.fn() };
     const write: SealCacheWriteV1 = {
       accountId,
+      academicYear: 2026,
       fingerprint: 'a'.repeat(64),
       seals: null,
       computedAt: '2026-03-31T23:59:58Z',
@@ -156,8 +156,11 @@ describe('versioned private seal cache', () => {
     const [text, values] = sql.unsafe.mock.calls[0] as unknown as [string, string[]];
     expect(text).toContain('computed_at<=EXCLUDED.computed_at');
     expect(text).toContain('IS DISTINCT FROM');
-    expect(JSON.parse(values[0]!)).toHaveLength(1);
-    expect(JSON.parse(values[0]!)[0].seals).toBe(0);
+    expect(JSON.parse(values[0]!)).toMatchObject([{ academic_year: 2026, seals: 0 }]);
+    // The same account in another school year is another total.
+    await saveSealCacheV1(sql, [write, { ...write, academicYear: 2027 }]);
+    const [, both] = sql.unsafe.mock.calls[1] as unknown as [string, string[]];
+    expect(JSON.parse(both[0]!)).toHaveLength(2);
     sql.unsafe.mockRejectedValueOnce(new Error('synthetic-cache-unavailable'));
     await expect(saveSealCacheV1(sql, [write])).resolves.toBeUndefined();
   });

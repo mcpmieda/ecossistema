@@ -5,8 +5,7 @@ de edições e a mesma conversão para o Self, sem um segundo motor acadêmico. 
 decisão do responsável de 10/12/2026, a contagem da escola usa **todas as notas já
 preparadas** do Banco de Notas, na hora em que o professor lança, e não o que a família
 já vê: publicação, visibilidade e agenda de divulgação decidem quando o aluno vê as
-notas, não quais são as notas. Os selos das avaliações Brilhante continuam esperando o
-fim do trimestre, como na regra (`schoolSealCountV1`).
+notas, não quais são as notas. Nenhuma data segura um selo (`schoolSealCountV1`).
 
 ## Leitura e validade
 
@@ -15,24 +14,26 @@ fim do trimestre, como na regra (`schoolSealCountV1`).
   permanece em páginas de 400; classificações globais precisam ler todas as páginas.
 - O servidor autentica o administrador e verifica conta, vínculo, turma e relógio
   dentro do mesmo snapshot somente leitura. O total guardado não concede acesso.
-- A chave de cada aluno é só dele: a edição mais nova do aluno, a turma, a conta, os
-  fins dos trimestres e quais já passaram, mais a versão da regra (`school-seals:2`).
-  Nota de outro aluno, política ou liberação não mudam o total guardado. O total vence
-  no próximo fim de trimestre, quando os selos das avaliações Brilhante passam a contar.
+- A chave de cada aluno é só dele: a conta, o aluno do ano, a turma, a edição mais nova
+  e a versão da regra (`school-seals:3`). Nota de outro aluno, política, data ou
+  liberação não mudam o total guardado.
 - Um acerto não carrega edições nem reconstrói o Self: uma consulta lê os totais junto
   com a edição mais nova de cada aluno. Uma ausência ou chave divergente conta de novo
-  a partir dessa edição. `null` continua diferente de zero. A escrita derivada ocorre
-  depois do snapshot e sua falha não impede a resposta calculada.
+  a partir dessa edição. `null` continua diferente de zero; quem ainda não tem cartão
+  não tem conta e fica com `null`. A escrita derivada ocorre depois do snapshot e sua
+  falha não impede a resposta calculada.
 - A tabela privada usa RLS e acesso restrito ao papel da aplicação. Mantém uma linha
-  por conta, removida em cascata com a conta. Não armazena nomes, notas ou boletins.
+  por conta e ano letivo, removida em cascata com a conta. Não armazena nomes, notas
+  ou boletins.
 
 ## Trabalho de cada minuto
 
-O agendador do Portal (`portalSealsScheduledV1`, chamado a cada minuto) procura até 100
-alunos sem total, com total vencido ou com edição preparada depois do total, conta e
-guarda. Assim o filtro do ADM encontra os números prontos; só um aluno cuja nota acabou
-de entrar pode ser contado na própria leitura. Depois de mudar a regra, a migration que
-apaga os totais antigos (`0047`) faz esse trabalho contar a escola toda em poucos minutos.
+O agendador do Portal (`portalSealsScheduledV1`, chamado a cada minuto) procura, no ano em
+curso, até 100 alunos com conta que ainda não têm total ou têm edição preparada depois
+dele, conta os selos e guarda. Assim o filtro do ADM encontra os números prontos; só um
+aluno cuja nota acabou de entrar pode ser contado na própria leitura. Depois de mudar a
+regra, a migration que apaga os totais antigos (`0047`) faz esse trabalho contar a escola
+toda em poucos minutos.
 
 ## Custo e limites
 

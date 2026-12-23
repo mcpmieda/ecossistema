@@ -386,6 +386,56 @@ it('answers the whole year so far in one read (?year=2026), month by month, on t
     ).toBeGreaterThanOrEqual(400);
 });
 
+it('stops warning about absences once the last school day has passed', async () => {
+  const read = async (today: string) => {
+    mocks.unsafe
+      .mockReset()
+      .mockResolvedValueOnce([
+        {
+          frequency: {
+            today,
+            lastReadAt: null,
+            origins: [1, 2, 3, 4, 5].map((slot) => ({
+              occurrence_id: `33333333-3333-4333-8333-33333333333${slot}`,
+              date: '2026-12-17',
+              slot,
+              shift: 'matutino',
+              mark: 'X',
+              conflict_id: null,
+              source_class_label: 'PRIVATE_SYNTHETIC_CLASS',
+              observed_at: '2026-12-17T12:00:00Z',
+              received_at: '2026-12-17T12:01:00Z',
+              mapping_valid: true,
+            })),
+            days: [
+              {
+                date: '2026-12-17',
+                shift: 'matutino',
+                slots_json: [1, 2, 3, 4, 5],
+                complete: true,
+              },
+            ],
+          },
+        },
+      ])
+      .mockResolvedValueOnce([{ active: true }])
+      .mockResolvedValueOnce([
+        {
+          days_json: [
+            { date: '2026-12-17', kind: 'letivo' },
+            { date: '2026-12-18', kind: 'letivo' },
+          ],
+        },
+      ]);
+    return (await servePortalFrequencyV2(request(), env)).json();
+  };
+  expect(await read('2026-12-18')).toMatchObject({
+    schoolYear: { remaining: 1 },
+    comment: { kind: 'over-limit' },
+  });
+  expect(await read('2026-12-19')).toMatchObject({ schoolYear: { remaining: 0 }, comment: null });
+});
+
 it("adds the days without school, each lesson's time and, with the Horário on, the week's subjects (owner decision 23/10/2026)", async () => {
   const frequency = { frequency: { today: '2026-10-22', lastReadAt: null, origins: [], days: [] } };
   const calendar = {

@@ -12,6 +12,7 @@ import {
   PencilLine,
   ShieldCheck,
   UserCog,
+  UserX,
 } from 'lucide-react';
 import type { CardFieldV1 } from './settings-draft-v1';
 import { LiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
@@ -88,13 +89,21 @@ const categories = [
   },
 ] as const;
 export type PolicyCategoryV1 = (typeof categories)[number]['id'];
+/** What the Portal has only in the years whose attendance is read (attendanceReadV1). */
+const ATTENDANCE_CATEGORIES_V1: ReadonlySet<PolicyCategoryV1> = new Set([
+  'frequency',
+  'incidents',
+  'schedule',
+]);
 
 export function PolicyLayoutV1({
   field,
   grades,
   disabled,
+  attendance,
   shift = false,
   customizations,
+  removals,
   schoolCalendar,
   schoolBells,
   calendarEditable = false,
@@ -104,9 +113,13 @@ export function PolicyLayoutV1({
   /** The Notas tab: periods (publication and agenda), Resultado anual and options. */
   grades?: ReactNode;
   disabled: boolean;
+  /** The year has Frequência, Ocorrências and Horário in the Portal. */
+  attendance: boolean;
   shift?: boolean;
-  /** Class and student overrides of this scope: a tab of its own, mounted on first visit. */
+  /** Tabs of their own, mounted on first visit: the class and student overrides of this scope and,
+   * for the school, the accounts to remove. */
   customizations?: ReactNode;
+  removals?: ReactNode;
   /** The school's calendar of school days (school scope only), editable only in edit mode. */
   schoolCalendar?: (editing: boolean) => ReactNode;
   /** The time of each lesson and of the break (school scope only), under the Horário switch. */
@@ -117,22 +130,29 @@ export function PolicyLayoutV1({
   initialCategory?: PolicyCategoryV1;
 }>) {
   const [selected, setSelected] = useState<string>(initialCategory);
-  const [publicationVisited, setPublicationVisited] = useState(initialCategory === 'grades');
-  const [calendarVisited, setCalendarVisited] = useState(initialCategory === 'calendar');
-  const [customizationsVisited, setCustomizationsVisited] = useState(false);
-  // Calendário has content only at school level (its calendar and lesson times).
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([initialCategory]));
   const shown = categories.filter(
-    (category) => category.id !== 'calendar' || schoolCalendar || schoolBells,
+    ({ id }) =>
+      // Calendário has content only at school level (its calendar and lesson times).
+      (id !== 'calendar' || schoolCalendar || schoolBells) &&
+      (attendance || !ATTENDANCE_CATEGORIES_V1.has(id)),
   );
+  const extras = [
+    {
+      id: 'customizations',
+      label: 'Políticas personalizadas',
+      icon: UserCog,
+      content: customizations,
+    },
+    { id: 'removals', label: 'Excluir contas', icon: UserX, content: removals },
+  ].filter((extra) => extra.content);
   // Calendário opens read-only, so nothing changes by an accidental click; "Editar" unlocks it
   // and shows the save buttons. Leaving discards unsaved changes.
   const [calendarEditing, setCalendarEditing] = useState(false);
   const [calendarSession, setCalendarSession] = useState(0);
   const choose = (key: string) => {
     setSelected(key);
-    if (key === 'grades') setPublicationVisited(true);
-    if (key === 'calendar') setCalendarVisited(true);
-    if (key === 'customizations') setCustomizationsVisited(true);
+    setVisited((current) => (current.has(key) ? current : new Set([...current, key])));
   };
   // On the page, the phone's back button returns to the category seen before. Inside a window
   // (a class or student customization) back closes the window instead, so no step is kept there.
@@ -146,11 +166,7 @@ export function PolicyLayoutV1({
     { category: inWindow ? null : selected },
     (restored) => {
       if (restored.category === null || restored.category === selected) return;
-      if (
-        restored.category !== 'customizations' &&
-        !shown.some((category) => category.id === restored.category)
-      )
-        return;
+      if (![...shown, ...extras].some((category) => category.id === restored.category)) return;
       if (disabled || calendarEditing || !allowDraftNavigationV1()) return false;
       choose(restored.category);
     },
@@ -168,20 +184,13 @@ export function PolicyLayoutV1({
       >
         <Tabs.ListContainer className="pa-policy-navigation">
           <Tabs.List aria-label="Categorias de políticas">
-            {shown.map(({ id, label, icon: Icon }) => (
+            {[...shown, ...extras].map(({ id, label, icon: Icon }) => (
               <Tabs.Tab key={id} id={id} isDisabled={disabled}>
                 <Icon size={16} aria-hidden />
                 {label}
                 <Tabs.Indicator />
               </Tabs.Tab>
             ))}
-            {customizations ? (
-              <Tabs.Tab id="customizations" isDisabled={disabled}>
-                <UserCog size={16} aria-hidden />
-                Políticas personalizadas
-                <Tabs.Indicator />
-              </Tabs.Tab>
-            ) : null}
           </Tabs.List>
         </Tabs.ListContainer>
         {shown.map((category) => (
@@ -234,7 +243,7 @@ export function PolicyLayoutV1({
                 )}
               </div>
             ) : null}
-            {category.id === 'calendar' && calendarVisited ? (
+            {category.id === 'calendar' && visited.has('calendar') ? (
               <div key={calendarSession} className="pa-policy-calendar">
                 {schoolCalendar?.(calendarEditing)}
                 {/* Each lesson's time, under the school calendar; the switch that shows the weekly grid
@@ -242,22 +251,20 @@ export function PolicyLayoutV1({
                 {schoolBells?.(calendarEditing)}
               </div>
             ) : null}
-            {category.id === 'grades' && publicationVisited ? (
+            {category.id === 'grades' && visited.has('grades') ? (
               <LiveRefreshScopeV1 active={selected === 'grades'}>
                 <div className="pa-grades">{grades}</div>
               </LiveRefreshScopeV1>
             ) : null}
           </Tabs.Panel>
         ))}
-        {customizations ? (
-          <Tabs.Panel id="customizations" shouldForceMount className="pa-policy-panel">
-            {customizationsVisited ? (
-              <LiveRefreshScopeV1 active={selected === 'customizations'}>
-                {customizations}
-              </LiveRefreshScopeV1>
+        {extras.map(({ id, content }) => (
+          <Tabs.Panel key={id} id={id} shouldForceMount className="pa-policy-panel">
+            {visited.has(id) ? (
+              <LiveRefreshScopeV1 active={selected === id}>{content}</LiveRefreshScopeV1>
             ) : null}
           </Tabs.Panel>
-        ) : null}
+        ))}
       </Tabs>
     </div>
   );

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { portalYearV1 } from './core-v1';
 
 /*
  * The school's calendar of the year: marked in the ADM (Portal do Aluno
@@ -44,8 +45,6 @@ export const schoolCalendarDaysV1 = z
   .superRefine((days, ctx) => {
     const seen = new Set<string>();
     for (const day of days) {
-      if (!day.date.startsWith('2026-'))
-        ctx.addIssue({ code: 'custom', message: 'Day outside the school year' });
       if (seen.has(day.date)) ctx.addIssue({ code: 'custom', message: 'Duplicate day' });
       seen.add(day.date);
     }
@@ -53,6 +52,13 @@ export const schoolCalendarDaysV1 = z
     if (days.filter(isSchoolDayV1).length > SCHOOL_DAYS_REQUIRED_V1)
       ctx.addIssue({ code: 'custom', message: 'More school days than the rule' });
   });
+
+/** A calendar only marks days of its own year. */
+export const calendarFitsYearV1 = ({
+  academicYear,
+  days,
+}: Readonly<{ academicYear: number; days: readonly SchoolCalendarDayV1[] }>) =>
+  days.every((day) => day.date.startsWith(`${academicYear}-`));
 
 /**
  * A plain school day falls Monday to Friday, a "sábado letivo" on a Saturday and an "evento com
@@ -87,11 +93,14 @@ export const schoolCalendarDaysInputV1 = schoolCalendarDaysV1.superRefine((days,
 
 export const schoolCalendarV1 = z
   .object({
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     version: z.number().int().nonnegative().safe(),
     days: schoolCalendarDaysV1,
+    // The first school day in force (calendarStartV1): null while the calendar is a draft.
+    startsOn: z.iso.date().nullable(),
   })
-  .strict();
+  .strict()
+  .refine(calendarFitsYearV1, 'Day outside the school year');
 export type SchoolCalendarV1 = z.infer<typeof schoolCalendarV1>;
 
 /** The school days marked (isSchoolDayV1), in date order. */
@@ -101,6 +110,25 @@ export const schoolDaysOfV1 = (days: readonly SchoolCalendarDayV1[]) =>
     .map((day) => day.date)
     // ISO dates: code-unit order is the calendar order.
     .sort((a, b) => Number(a > b) - Number(a < b));
+
+/**
+ * The first school day in force once these days are saved. Only a complete calendar (the 200 school
+ * days) opens its year, on that day, for the Centro and the Portal; an incomplete one is a draft.
+ * With the classes already begun (`startsOn` came) the other days change freely, such as a holiday
+ * whose make-up day is not set yet, but moving the first one takes a complete calendar: undefined
+ * means these days cannot be saved.
+ */
+export function calendarStartV1(
+  days: readonly SchoolCalendarDayV1[],
+  current: string | null,
+  today: string,
+): string | null | undefined {
+  const school = schoolDaysOfV1(days);
+  const begun = current !== null && current <= today;
+  if (begun && school[0] === current) return current;
+  if (school.length === SCHOOL_DAYS_REQUIRED_V1) return school[0]!;
+  return begun ? undefined : null;
+}
 
 /**
  * The school year's first and last school day as the calendar marks them (the Horário ends the
@@ -114,6 +142,17 @@ export function schoolYearSpanOfV1(days: readonly SchoolCalendarDayV1[]): School
   const school = schoolDaysOfV1(days);
   return school.length ? { firstDay: school[0]!, lastDay: school.at(-1)! } : null;
 }
+
+/** The next Monday to Friday after a date: on the one after the last school day the frequência is read
+ * for the last time. */
+export function nextWeekdayV1(date: string): string {
+  let next = date;
+  do next = dayAfterV1(next);
+  while (!isWeekdayV1(next));
+  return next;
+}
+export const dayAfterV1 = (date: string) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
  * What the Portal shows of the calendar (no notes, no other kinds): how many school days the year

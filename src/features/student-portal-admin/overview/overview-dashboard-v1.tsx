@@ -7,13 +7,14 @@ import {
   KeyRound,
   Activity,
   CheckCircle2,
-  Link2,
+  IdCard,
+  QrCode,
 } from 'lucide-react';
 import type { AdminReadResponseV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import { InfoV1 } from '../shared/info-v1';
 type Counts = Extract<AdminReadResponseV2, { state: 'overview' }>['counts'];
 const stats = [
-  ['accounts', 'Alunos cadastrados', 'accent', Users, null],
+  ['accounts', 'Alunos', 'accent', Users, null],
   [
     'active',
     'Contas ativas',
@@ -109,21 +110,19 @@ export function OverviewDashboardV1({ counts }: Readonly<{ counts: Counts }>) {
         </Card>
         <Card className="pa-rise">
           <Card.Header className="flex-row justify-between items-center">
-            <h3>Cadastro e vínculo</h3>
+            <h3>Cartão de acesso</h3>
           </Card.Header>
           <Card.Content>
             <div className="pa-dashboard-bar-row">
-              <Link2 size={17} />
-              <span>Sem vínculo atual</span>
-              <Chip size="sm" variant="soft" color={counts.unlinked ? 'warning' : 'success'}>
-                {counts.unlinked}
-              </Chip>
+              <IdCard size={17} />
+              <span>Com cartão</span>
+              <strong>{counts.accounts - counts.withoutCard}</strong>
             </div>
             <div className="pa-dashboard-bar-row">
-              <ShieldAlert size={17} />
-              <span>Vínculo a conferir</span>
-              <Chip size="sm" variant="soft" color={counts.unresolved ? 'warning' : 'success'}>
-                {counts.unresolved}
+              <QrCode size={17} />
+              <span>Sem cartão</span>
+              <Chip size="sm" variant="soft" color={counts.withoutCard ? 'warning' : 'success'}>
+                {counts.withoutCard}
               </Chip>
             </div>
           </Card.Content>

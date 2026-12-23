@@ -412,6 +412,7 @@ beforeEach(() => {
           minimumApprovalMilli: 60_000,
           maxCouncilComponents: 2,
         })),
+        currentYear: years[0] ?? null,
       });
     if (url === LIVE_ROUTE) {
       liveRequests.push(body);

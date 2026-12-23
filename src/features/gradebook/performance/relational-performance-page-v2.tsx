@@ -40,7 +40,6 @@ import type {
 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import { useRelationalPerformanceV2 } from './use-relational-performance-v2';
 import { ArrowLeft, CalendarRange, ChartColumn } from 'lucide-react';
-import { GradebookYearContextBanner } from '../../../platform/gradebook-year-provider';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { readSessionViewV1, writeSessionViewV1 } from '../../../shared/ui/session-view-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
@@ -369,18 +368,14 @@ function yearScopeV2(
 const studentCountTextV2 = (matrix: { rows: readonly unknown[] } | null | undefined) =>
   matrix ? ` · ${matrix.rows.length} estudantes` : '';
 
-/** The year still loading, or the year selector saying why it cannot be read. */
+/** The year still loading; the workspace says above why it cannot be read. */
 function YearPendingV2({ loading }: Readonly<{ loading: boolean }>) {
   return loading ? (
     <div className="grid gap-3" aria-busy="true" aria-label="Carregando Desempenho">
       <Skeleton className="h-28 rounded-2xl" />
       <Skeleton className="h-72 rounded-2xl" />
     </div>
-  ) : (
-    <div className="rounded-xl border border-separator p-5">
-      <GradebookYearContextBanner />
-    </div>
-  );
+  ) : null;
 }
 
 /** The name of the student being opened, from whichever reading already shows it. */
@@ -836,10 +831,7 @@ function PerformanceControlBarV2({
   return wide ? (
     <div className="performance-control-column">
       <aside className="performance-control" aria-label="Controles de Desempenho">
-        <header className="performance-control__head">
-          {title}
-          <GradebookYearContextBanner />
-        </header>
+        <header className="performance-control__head">{title}</header>
         <PeriodTabsV2
           period={state.filters.period}
           onChange={(period) => selectInPlace({ period })}
@@ -866,7 +858,6 @@ function PerformanceControlBarV2({
     <header className="performance-head">
       {title}
       <PeriodTabsV2 ref={periodTabs} period={state.filters.period} onChange={choosePeriod} />
-      <GradebookYearContextBanner />
     </header>
   );
 }

@@ -8,6 +8,7 @@ import {
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
+import { gradesWorkbookReadV1 } from '../../../server/gradebook/application/import/relational-import-writer';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
 import { createRelationalPerformanceV2 } from '../../../server/gradebook/application/read-models/performance/relational-performance-v2';
 import {
@@ -106,6 +107,17 @@ function notes2025(): GradebookNotesImportRequestV9 {
 }
 
 describe('materialização multi-ano e R/R terminal', () => {
+  it('a partir de 2027 recusa a Relação: a lista vem do relatório do Smecel', async () => {
+    const service = createGradebookImportService(database);
+    expect(await service.execute(relation(2027, 'T27', 'd'))).toMatchObject({
+      state: 'conflict',
+      reason: 'A lista de alunos de 2027 vem do relatório do Smecel, sem Relação.',
+    });
+    expect((await pg.query('SELECT ano FROM gradebook.ano_letivo WHERE ano=2027')).rows).toEqual(
+      [],
+    );
+  });
+
   it('materializa anos pela Relação e mantém homônimos com IDs anuais distintos', async () => {
     const rows = (
       await pg.query<{ id: number; ano: number }>(
@@ -229,5 +241,55 @@ describe('materialização multi-ano e R/R terminal', () => {
     const other = await importService.execute({ ...base, ofertas: [offer, offer] });
     expect(other).toMatchObject({ state: 'blocked' });
     expect(other).not.toHaveProperty('waitsFor');
+    // From 2027 on there is no Relação to wait for: the year is opened in the Configurações.
+    expect(await importService.execute({ ...base, ano: 2027 })).toEqual({
+      transportVersion: 9,
+      state: 'blocked',
+      reason: 'Crie 2027 em Configurações.',
+    });
+  });
+
+  it('de 2027 em diante a primeira planilha de notas fica registrada, mesmo em branco', async () => {
+    const importService = createGradebookImportService(database);
+    const blank = (ano: number, turmaCodigo: string): GradebookNotesImportRequestV9 => {
+      const base = notes2025();
+      const offer = base.ofertas[0]!;
+      const empty = (term: (typeof offer.trimestres)[number]) => ({
+        ...term,
+        alunos: [[1, [null, null, null], null]] as const,
+      });
+      const [first, second, third] = offer.trimestres;
+      return {
+        ...base,
+        ano,
+        ofertas: [
+          {
+            ...offer,
+            turmaCodigo,
+            trimestres: [empty(first), empty(second), empty(third)],
+            recuperacao: null,
+          },
+        ],
+      };
+    };
+    await pg.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2027,60000,2);
+      INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(270001,2027,'T27','TURMA TESTE 2027',6,'MATUTINO');
+      INSERT INTO gradebook.aluno(id,ano,nome) VALUES(270001,2027,'ALUNO TESTE 2027');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2027,270001,1,270001);`);
+    const send = async (ano: number, classCode: string) =>
+      (await importService.execute(blank(ano, classCode))).state;
+    const registered = async (ano: number) =>
+      (await pg.query('SELECT id,tipo FROM gradebook.importacao WHERE ano=$1', [ano])).rows;
+    expect(await gradesWorkbookReadV1(database, 2027)).toBe(false);
+    expect(await send(2027, 'T27')).toBe('applied');
+    expect(await gradesWorkbookReadV1(database, 2027)).toBe(true);
+    // Once is enough: the same workbook again changes nothing.
+    const first = await registered(2027);
+    expect(first).toEqual([{ id: expect.any(Number), tipo: 2 }]);
+    expect(await send(2027, 'T27')).toBe('no-changes');
+    expect(await registered(2027)).toEqual(first);
+    // Until 2026 only a change of a result is registered (BN-DEC-039).
+    expect(await send(2026, 'T26')).toBe('applied');
+    expect(await registered(2026)).toEqual([]);
   });
 });

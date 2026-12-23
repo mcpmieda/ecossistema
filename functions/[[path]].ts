@@ -61,7 +61,7 @@ import {
 import { handleAssessmentNamesRequestV1 } from '../server/gradebook/http/assessment-names-routes-v1';
 import { handleRegistrationsRequestV1 } from '../server/gradebook/http/registrations-routes-v1';
 import { handleViewPreferencesRequestV1 } from '../server/gradebook/http/view-preferences-routes-v1';
-import { handleYearResetRequestV1 } from '../server/gradebook/http/year-reset-routes-v1';
+import { handleSchoolYearRequestV1 } from '../server/gradebook/http/school-year-routes-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../server/gradebook/persistence/postgres/official-gradebook-database-v1';
 import { collectorSignInReturnV1, handleCollectorRequestV1 } from '../server/collector/routes-v1';
@@ -199,8 +199,8 @@ async function routeOfficialGradebookRequestV1(
   const registrationsResponse = await handleRegistrationsRequestV1(request, env, afterCommit);
   if (registrationsResponse) return registrationsResponse;
 
-  const yearResetResponse = await handleYearResetRequestV1(request, env, afterCommit);
-  if (yearResetResponse) return yearResetResponse;
+  const schoolYearResponse = await handleSchoolYearRequestV1(request, env, afterCommit);
+  if (schoolYearResponse) return schoolYearResponse;
 
   const oneDriveSyncResponse = await handleOneDriveSyncRequestV1(request, env);
   if (oneDriveSyncResponse) return oneDriveSyncResponse;
@@ -481,7 +481,10 @@ async function routeServicesV1(
     const binding = env.PORTAL_SERVICE as PortalAdminServiceBindingV1 | undefined;
     if (!binding || typeof binding.query !== 'function' || typeof binding.command !== 'function')
       return portalJsonV1(portalFailureV1('unavailable'), 503);
-    return servePortalAdminV1(request, env, binding);
+    // The Banco is opened only by a command that reads it.
+    return withOfficialGradebookDatabaseV1(env, (opened) =>
+      servePortalAdminV1(request, opened, binding),
+    );
   }
 
   if (url.pathname === '/api/health') {
@@ -520,7 +523,9 @@ async function routeGradebookV1(
 ): Promise<Response | null> {
   if (url.pathname === '/api/student-reconciliation/v1') {
     const response = await withOfficialGradebookDatabaseV1(env, (executionEnv) =>
-      handleStudentReconciliationRequestV1(request, executionEnv),
+      handleStudentReconciliationRequestV1(request, executionEnv, (work) =>
+        context.waitUntil(work),
+      ),
     );
     if (response) return response;
   }

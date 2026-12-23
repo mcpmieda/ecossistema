@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../src/platform/gradebook-workspace-shell';
@@ -18,8 +17,10 @@ vi.mock('../../src/platform/gradebook-year-context', () => ({
   }),
 }));
 vi.mock('../../src/platform/gradebook-year-provider', () => ({
-  GradebookYearProvider: ({ children }: { children: ReactNode }) => children,
-  GradebookYearContextBanner: () => null,
+  GradebookYearFailureV1: () => null,
+}));
+vi.mock('../../src/features/student-portal-admin/reconciliation-surface-v1', () => ({
+  ReconciliationSurfaceV1: () => null,
 }));
 vi.mock('../../src/features/gradebook/import/import-panel', async () => {
   const { useEffect } = await import('react');

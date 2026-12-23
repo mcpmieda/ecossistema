@@ -15,6 +15,11 @@ import { FrequencyPanelV2 } from './frequency-panel-v2';
 import type { FrequencyAdminClientV2 } from './frequency-client-v2';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { usePlatformCapabilitiesV1 } from '../../../platform/capabilities-context-v1';
+import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import {
+  attendanceReadV1,
+  FIRST_PORTAL_YEAR_V1,
+} from '../../../../shared/student-portal-contracts/core-v1';
 import { auditHrefV1 } from '../../../platform/notes-module';
 import type { GradebookRelationWarningV9 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
@@ -187,6 +192,7 @@ export function NotesImportPanel({
 }: { frequencyClient?: FrequencyAdminClientV2 } = {}) {
   // The Coletor's frequency stays with the Secretaria; the Importação area alone does not open it.
   const capabilities = usePlatformCapabilitiesV1();
+  const year = useGradebookYear()?.year ?? null;
   const frequency = capabilities === null || capabilities.includes('gradebook.persistence.admin');
   const [chosen, setChosen] = useState('workbooks');
   const area = frequency ? chosen : 'workbooks';
@@ -225,11 +231,17 @@ export function NotesImportPanel({
         {frequency ? (
           <Tabs.Panel id="frequency" shouldForceMount>
             <div hidden={area !== 'frequency'}>
-              <FrequencyPanelV2
-                active={area === 'frequency'}
-                client={frequencyClient}
-                onOpenReport={() => setChosen('workbooks')}
-              />
+              {year === null || attendanceReadV1(year) ? (
+                <FrequencyPanelV2
+                  active={area === 'frequency'}
+                  client={frequencyClient}
+                  onOpenReport={() => setChosen('workbooks')}
+                />
+              ) : (
+                <p>
+                  Sem leitura da frequência em {year}. Escolha {FIRST_PORTAL_YEAR_V1} no topo.
+                </p>
+              )}
             </div>
           </Tabs.Panel>
         ) : null}

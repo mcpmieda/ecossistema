@@ -35,7 +35,7 @@ it.each([204, 401, 503])(
       const url = resourceUrl(input);
       if (url.pathname === '/api/student/photo') return new Response(null, { status });
       if (url.pathname === '/api/student/frequency')
-        // The whole year in one answer (?year=2026), read with the sign-in.
+        // The whole year in one answer, read with the sign-in.
         return Response.json({
           contractVersion: 2,
           state: 'ready',
@@ -81,7 +81,8 @@ it.each([204, 401, 503])(
     ]);
     // The whole year is read once with the sign-in, like the grades; opening Frequência asks nothing.
     await waitFor(() => expect(frequencyRequests()).toHaveLength(1));
-    expect(resourceUrl(frequencyRequests()[0]![0]).search).toBe('?year=2026');
+    // Of the year the server opens by itself: nothing to name.
+    expect(resourceUrl(frequencyRequests()[0]![0]).search).toBe('');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Frequência' }));
     await screen.findByRole('heading', { level: 3, name: /de 2026$/u });
     expect(frequencyRequests()).toHaveLength(1);

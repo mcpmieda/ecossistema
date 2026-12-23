@@ -16,6 +16,7 @@ import type { PortalFetchV1 } from '../../../../src/features/student-portal/shar
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 import { StudentPortalAdminPage } from '../../../../src/features/student-portal-admin/student-portal-admin-page';
 import { customizationsUiFixture827 } from './customizations-ui-fixture-827';
+import { SchoolYearV1 } from '../school-year-v1';
 
 afterEach(() => {
   cleanup();
@@ -89,6 +90,7 @@ it('shows only available shifts with class counts and keeps them out of other ar
   const { reader, fetch } = readerOf();
   const onShiftChange = vi.fn();
   const props = {
+    academicYear: 2026,
     reader,
     items: [{ id: 900001, label: 'Turma sintética A' }],
     selectedId: null,
@@ -125,6 +127,7 @@ it('returns an unavailable shift to the owner so the unsaved-draft guard can run
   const onShiftChange = vi.fn();
   const first = readerOf();
   const props = {
+    academicYear: 2026,
     items: [],
     selectedId: null,
     selectedShift: 'MATUTINO' as const,
@@ -144,6 +147,7 @@ it('edits the trimesters and the annual result at shift scope without publicatio
   const { reader, fetch } = readerOf();
   render(
     <PolicyScopeTabsV1
+      academicYear={2026}
       reader={reader}
       items={[]}
       selectedId={null}
@@ -239,7 +243,7 @@ it('selects a shift inside the full administrative page without changing the out
       return shiftsFetch(path, init);
     return mock.fetcher(path, init);
   };
-  render(<StudentPortalAdminPage fetcher={fetcher} />);
+  render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
   const user = userEvent.setup();
   await screen.findByRole('switch', { name: 'Portal aberto agora' });
   await user.click(

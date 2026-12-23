@@ -1,6 +1,6 @@
 import { readCustomizationsV1 } from './customizations-read-v1';
 import { readClosingPreviewV2 } from './closing-preview-v2';
-import { readAccountOriginV1 } from './account-closure-v1';
+import { readRemovableAccountsV1 } from './accounts-remove-v1';
 import { readShiftsV1 } from './shifts-read-v1';
 import { readSealsV1 } from './seals-read-v1';
 import type { SealCacheWriteV1 } from './seal-cache-v1';
@@ -17,12 +17,8 @@ import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persi
 import { accountsScopeVersionV1 } from './common-v1';
 import { accessEndV1 } from '../policies/calendar-v1';
 import { createPolicyResolutionMemoV1 } from '../policies/policy-service-v1';
-import {
-  ACCOUNT_JOIN_V1,
-  ENROLLED_ACCOUNT_SQL_V1,
-  readAdminHealthV1,
-  studentNameOrderSqlV1,
-} from './queries-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from '../auth/student-years-v1';
+import { readAdminHealthV1, STUDENT_ACCOUNTS_SQL_V1, studentNameOrderSqlV1 } from './queries-v1';
 import type { AdminCursorV1 } from './cursor-v1';
 
 const sessionAccountV2 = z.uuid();
@@ -42,7 +38,7 @@ export async function readAdminV2(
   pendingSealWrites: SealCacheWriteV1[],
 ) {
   if (query.operation === 'closing-preview') return readClosingPreviewV2(tx, query, requestId, now);
-  if (query.operation === 'account-origin') return readAccountOriginV1(tx, query, requestId, now);
+  if (query.operation === 'removable-accounts') return readRemovableAccountsV1(tx, requestId, now);
   if (query.operation === 'customizations-read')
     return readCustomizationsV1(tx, query, actor, requestId, now, cursor);
   if (query.operation === 'shifts-read') return readShiftsV1(tx, query, requestId, now);
@@ -74,12 +70,12 @@ async function readAccountsV2(
     values.push(value);
     return `$${values.length}`;
   };
-  const nameOrder = studentNameOrderSqlV1("COALESCE(s.name,'')");
+  const nameOrder = studentNameOrderSqlV1('s.name');
   const where = accountWhereV2(query, bind);
   if (after) where.push(afterWhereV2(after, alphabetical, nameOrder, bind));
   const clock = bind(now.toISOString());
   const limit = query.operation === 'overview' ? ADMIN_OVERVIEW_ACCOUNT_LIMIT_V2 : query.page.limit;
-  const orderBy = alphabetical ? nameOrder + ',a.id' : 'a.id';
+  const orderBy = alphabetical ? nameOrder + ',s.account_id' : 's.account_id';
   // Reads that do not depend on the account rows go out on the same connection without waiting
   // for them: each one would otherwise cost its own round trips to the database.
   const pending = Promise.all([
@@ -89,10 +85,10 @@ async function readAccountsV2(
       AND e.kind IN ('login','activated') AND e.result='success'
       AND e.occurred_at>${clock}::timestamptz-interval '12 months'
       AND e.occurred_at<=${clock}::timestamptz) AS last_authentication
-    ${ACCOUNT_JOIN_V1} WHERE ${where.join(' AND ')} ORDER BY ${orderBy} LIMIT ${bind(limit + 1)}`,
+    ${STUDENT_ACCOUNTS_SQL_V1} WHERE ${where.join(' AND ')} ORDER BY ${orderBy} LIMIT ${bind(limit + 1)}`,
       values,
     ),
-    accountsScopeVersionV1(tx),
+    accountsScopeVersionV1(tx, query.scope.academicYear),
     query.operation === 'overview' ? readAdminHealthV1(tx) : Promise.resolve(null),
   ] as const);
   const [rows, scopeVersion, health] = await pending;
@@ -140,15 +136,16 @@ type AdminAccountItemV2 = z.infer<typeof adminAccountReadV2>;
 /** The filters of the read; a single record opens even after the student left (audit links),
  * while lists and totals keep showing only enrolled students. */
 function accountWhereV2(query: AdminReadQueryV2, bind: (value: unknown) => string) {
-  const where = ['a.academic_year=2026'];
+  const where = [`s.academic_year=${bind(query.scope.academicYear)}`];
   if (query.scope.kind !== 'account' || query.operation !== 'accounts-read')
-    where.push(ENROLLED_ACCOUNT_SQL_V1);
-  if (query.scope.kind === 'account') where.push(`a.id=${bind(query.scope.accountId)}::uuid`);
-  if (query.scope.kind === 'class') where.push(`b.class_id=${bind(query.scope.classId)}`);
+    where.push(ENROLLED_STUDENT_SQL_V1);
+  if (query.scope.kind === 'account')
+    where.push(`s.account_id=${bind(query.scope.accountId)}::uuid`);
+  if (query.scope.kind === 'class') where.push(`s.class_id=${bind(query.scope.classId)}`);
   if (query.accountState !== undefined) where.push(`a.auth_state=${bind(query.accountState)}`);
   if (query.blocked !== undefined) where.push(`a.blocked=${bind(query.blocked)}`);
   if (query.nameSearch !== undefined)
-    where.push(`position(lower(${bind(query.nameSearch)}) in lower(COALESCE(s.name,'')))>0`);
+    where.push(`position(lower(${bind(query.nameSearch)}) in lower(s.name))>0`);
   return where;
 }
 
@@ -159,10 +156,10 @@ function afterWhereV2(
   nameOrder: string,
   bind: (value: unknown) => string,
 ) {
-  if (!alphabetical) return `a.id>${bind(after.id)}::uuid`;
+  if (!alphabetical) return `s.account_id>${bind(after.id)}::uuid`;
   const afterName = studentNameOrderSqlV1(bind(after.name) + '::text');
   const afterId = bind(after.id) + '::uuid';
-  return `(${nameOrder},a.id)>(${afterName},${afterId})`;
+  return `(${nameOrder},s.account_id)>(${afterName},${afterId})`;
 }
 
 /** Each account as the ADM reads it, and the session rules of those that may be signed in now. */
@@ -221,12 +218,11 @@ export function overviewCountsV2(items: readonly AdminAccountItemV2[]) {
     items.filter(predicate).length;
   return {
     accounts: items.length,
+    withoutCard: count((item) => item.state === null),
     active: count((item) => item.state === 'active'),
     pendingActivation: count((item) => item.state === 'pending-activation'),
     resetRequired: count((item) => item.state === 'reset-required'),
     blocked: count((item) => item.blocked),
-    unresolved: count((item) => item.eligibility === 'unresolved'),
-    unlinked: count((item) => item.eligibility === 'unlinked'),
     accessEnabled: count((item) => item.access.enabled === true),
     accessPermitted: count((item) => item.access.accessPermitted),
     validSessions: items.reduce((total, item) => total + item.validSessionCount, 0),

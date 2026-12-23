@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, SearchField } from '@heroui/react';
 import { ScanLine } from 'lucide-react';
 import type { CopyRow, PersonRef, Reader, TitleRow } from '../../../shared/library/library';
-import { codeFromScan } from '../../../shared/library/library';
+import { awayLabel, codeFromScan } from '../../../shared/library/library';
 import { api, useSearch } from './api';
 import { CopyDrawer } from './copy-drawer';
 import { HomeSection } from './home';
@@ -193,8 +193,7 @@ function QuickSearch() {
             >
               <span className="font-medium">{reader.name}</span>
               <span className="text-muted">
-                {reader.group}
-                {reader.left ? ' · saiu da escola' : ''}
+                {[reader.group, awayLabel(reader)].filter(Boolean).join(' · ')}
               </span>
             </button>
           ))}

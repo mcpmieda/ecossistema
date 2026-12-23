@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { recordMarksV1 } from '../../support/school-database-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
@@ -28,9 +28,7 @@ export async function installCustomizationFixtureV1(
     INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES(827001,2026,746001,827001,827001);
     INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte,am2_fonte,am3_fonte)
       SELECT 827001,746000+n,8000,9000,10000 FROM generate_series(1,106) n;`);
-  for (const name of ['0008_atomic_publication_v2.sql', '0013_publication_inheritance_v1.sql'])
-    await database.exec(readFileSync('migrations/student-portal/' + name, 'utf8'));
-  await sql.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=true');
+  await recordMarksV1(database, 2026);
 }
 export async function resetCustomizationFixtureV1(sql: StudentPortalPostgresSqlV1) {
   await sql.unsafe('DELETE FROM student_portal.publication_release_v2');
@@ -56,7 +54,6 @@ export function customizationApiV1(sql: StudentPortalPostgresSqlV1) {
       new Map([[1, new Uint8Array(32).fill(8)]]),
     ),
     qrKeyVersion: 1,
-    pepperVersion: 1,
   });
 }
 export async function releaseCustomizationV1(

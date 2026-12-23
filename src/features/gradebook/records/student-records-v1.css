@@ -1397,19 +1397,12 @@
 }
 
 /* ---- On paper: only the sheets, one for each A4 page ---- */
-.record-print {
-  display: none;
-}
 @page record-sheet {
   size: A4;
   margin: 0;
 }
 @media print {
-  html.record-printing body > :not(.record-print) {
-    display: none !important;
-  }
-  html.record-printing .record-print {
-    display: block;
+  .record-print--sheets {
     page: record-sheet;
   }
   .record-print .record-page {

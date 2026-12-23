@@ -498,7 +498,7 @@
   margin: 5mm;
 }
 @media print {
-  html.record-printing .record-print--reports {
+  .record-print--reports {
     page: report-sheet;
   }
   .record-print--reports .report-page {

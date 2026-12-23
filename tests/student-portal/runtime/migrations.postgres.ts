@@ -1,21 +1,29 @@
 import { openSyntheticSchoolV1 } from '../academic/open-school-fixture-v1';
-import { installReconciliationSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import {
+  installSchoolSchemaV1,
+  inYearSqlV1,
+  recordMarksV1,
+  registerStudentsV1,
+} from '../../support/school-database-v1';
 import { proveWorkerLockTimeoutV1 } from '../load/lock-timeout-harness-v1';
 import { pausedPortalQueryV1 } from '../load/paused-query-v1';
-import { accountTransactionV1 } from '../../../server/student-portal/auth/transaction-v1';
+import {
+  accountTransactionV1,
+  yearTransactionV1,
+} from '../../../server/student-portal/auth/transaction-v1';
 import { proveWorkerPublicationV1 } from '../load/publication-harness-v1';
 import { quarantineSyntheticRestoreV1 } from '../recovery/quarantine-synthetic-v1';
 import { runPortalHarnessScenariosV1 } from '../load/harness-scenarios-v1';
-import { prepareReconciliationHarnessFixtureV1 } from '../load/reconciliation-harness-fixture-v1';
 import { createLocalPortalHarnessV1 } from '../load/local-harness-v1';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
 import { cleanupPortalV1 } from '../../../server/student-portal/maintenance/retention-v1';
 import { PortalAdminApiV1 } from '../../../server/student-portal/admin/api-v1';
-import { SelfProjectionReaderV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { readSelfForAccessContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
 import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-v1';
-import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
+import { openAccountsV1, QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
+import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import {
@@ -24,14 +32,14 @@ import {
   readOfficialV1,
 } from '../academic/live-academic-source-fixture-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
-import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import { replaceGradebookImportDiagnosticsSnapshotV1 } from '../../../server/gradebook/application/import/import-diagnostics-snapshot-v1';
-import { createYearResetServiceV1 } from '../../../server/gradebook/application/settings/year-reset-v1';
+import { executeSchoolYearV1 } from '../../../server/gradebook/application/settings/school-years-v1';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
+  type GradebookPostgresDatabaseV1,
   type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import {
@@ -41,50 +49,90 @@ import {
   yearResetProofV1,
 } from '../../../server/student-portal/integration/year-reset/proof-v1';
 import { provePortalHyperdriveV1 } from '../../../server/student-portal/runtime/hyperdrive-proof-v1';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withPortalSqlV1 } from '../../../server/student-portal/runtime/database-v1';
-import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import type {
+  StudentPortalPostgresQueryV1,
+  StudentPortalPostgresSqlV1,
+} from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
+import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-fixture';
 
-// This suite intentionally requires a fresh, disposable local database.
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://missing.invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-) {
-  throw new Error('Set PORTAL_TEST_DATABASE_URL to the disposable local portal705_test database.');
+const target = portalTestDatabaseUrlV1('Native runtime tests require disposable local PostgreSQL.');
+const databaseName = 'portal_runtime_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
+let created = false;
+const clients: ReturnType<typeof postgres>[] = [];
+/** The suite's own database, as one of its roles. */
+function urlAs(username: string) {
+  const url = new URL(target);
+  url.pathname = '/' + databaseName;
+  url.username = username;
+  return url.toString();
 }
-const admin = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const clients: ReturnType<typeof postgres>[] = [admin];
 function asRole(username: string) {
-  const connection = new URL(target);
-  connection.username = username;
-  const sql = postgres(connection.toString(), { max: 1, onnotice: () => undefined });
+  const sql = postgres(urlAs(username), { max: 1, onnotice: () => undefined });
   clients.push(sql);
   return sql;
 }
+const admin = asRole(target.username);
 const portal = asRole('student_portal_app');
 const gradebook = asRole('gradebook_app');
 const anonymous = asRole('anon');
 const authenticated = asRole('authenticated');
 const migrator = asRole('portal_migration_admin');
 const persistenceSql = portal as unknown as StudentPortalPostgresSqlV1;
+const adminDatabase = { exec: (sql: string) => admin.unsafe(sql, [], { prepare: false }) };
+/** The student of the first tests; the account born with the first card takes the same id. */
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
+const gradebookOf = (sql: ReturnType<typeof postgres>) =>
+  createGradebookPostgresDatabaseFromSqlV1(sql as unknown as GradebookPostgresSqlV1);
+const schoolYear = async (database: GradebookPostgresDatabaseV1, actor: string, input: object) =>
+  (
+    await executeSchoolYearV1(
+      database,
+      { id: actor, name: 'SYNTHETIC PERSON' },
+      { contractVersion: 1, ...input },
+    )
+  ).response;
+/** The preview of a removal, and the command that confirms it. */
+async function removalOf(database: GradebookPostgresDatabaseV1, actor: string, year: number) {
+  const preview = await schoolYear(database, actor, { operation: 'preview-removal', year });
+  if (preview.state !== 'ready' || preview.operation !== 'preview-removal')
+    throw new Error(`synthetic-preview-${preview.state}`);
+  return {
+    operation: 'remove',
+    year,
+    previewRevision: preview.previewRevision,
+    confirmationPhrase: preview.confirmationPhrase,
+    understandsIrreversible: true,
+  };
+}
+/** The only grade of 2026, given and taken by the tests that need it. */
+const GRADE_2026 =
+  'INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES (705001,1,7000)';
+const NO_GRADE_2026 = 'DELETE FROM gradebook.nota WHERE instrumento_id=705001';
+/** Waits until a connection is held by somebody else's lock. */
+async function waitingV1(connection: ReturnType<typeof postgres>, pid: unknown) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const [row] =
+      await connection`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${Number(pid)}`;
+    if (row?.waiting === true) return true;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return false;
+}
 
 describe('reset proof through the application PostgreSQL facade', () => {
   it('persists only the digest and rejects a different authenticated actor', async () => {
-    const database = createGradebookPostgresDatabaseFromSqlV1(
-      gradebook as unknown as GradebookPostgresSqlV1,
-    );
+    const database = gradebookOf(gradebook);
     const token = newYearResetTokenV1();
     expect(token).toMatch(/^[a-f0-9]{64}$/u);
     expect(newYearResetTokenV1()).not.toBe(token);
     const digest = await yearResetDigestV1(token);
     const actor = await yearResetDigestV1('synthetic-operator-one');
     await database.transaction(async (tx) => {
-      await tx.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
       await lockYearResetV1(tx, 2025, 'preview');
       expect(await yearResetProofV1(tx, 'prepare', 2025, actor, digest)).toBe('clear');
     });
@@ -99,7 +147,6 @@ describe('reset proof through the application PostgreSQL facade', () => {
       )[0]?.n,
     ).toBe(0);
     await database.transaction(async (tx) => {
-      await tx.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
       await lockYearResetV1(tx, 2025, 'execute');
       expect(
         await yearResetProofV1(
@@ -113,7 +160,6 @@ describe('reset proof through the application PostgreSQL facade', () => {
     });
     await expect(
       database.transaction(async (tx) => {
-        await tx.executeNative('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE', []);
         await lockYearResetV1(tx, 2025, 'execute');
         expect(await yearResetProofV1(tx, 'consume', 2025, actor, digest)).toBe('clear');
         throw new Error('synthetic-adapter-rollback');
@@ -128,203 +174,129 @@ describe('reset proof through the application PostgreSQL facade', () => {
 });
 
 beforeAll(async () => {
-  const existing = await admin`SELECT to_regnamespace('student_portal') IS NOT NULL AS present`;
-  if (existing[0]?.present)
-    throw new Error('Disposable database must be fresh; refusing to overwrite it.');
-  await admin.unsafe(
-    readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
-  );
-  await admin.unsafe(`DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN
-      CREATE ROLE gradebook_app LOGIN NOSUPERUSER NOBYPASSRLS;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon LOGIN; END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated LOGIN; END IF;
+  // As in production, who applies the migrations owns the schemas and is no superuser: it only
+  // administers the roles of the applications.
+  await cluster.unsafe(`DO $$ DECLARE name text; BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='portal_migration_admin') THEN
       CREATE ROLE portal_migration_admin LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS;
     END IF;
-  END $$;`);
-  // Other isolated suites use SET ROLE and may have created these cluster roles as NOLOGIN.
-  // This loopback-only fixture exercises actual authentication under the restricted roles.
+    FOR name IN SELECT rolname FROM pg_roles
+      WHERE NOT rolsuper AND rolname !~ '^pg_' AND rolname<>'portal_migration_admin' LOOP
+      EXECUTE format('GRANT %I TO portal_migration_admin WITH ADMIN OPTION,INHERIT FALSE,SET FALSE',name);
+    END LOOP;
+  END $$`);
+  await cluster.unsafe(`CREATE DATABASE ${databaseName} OWNER portal_migration_admin`);
+  created = true;
+  const owner = { exec: (sql: string) => migrator.unsafe(sql, [], { prepare: false }) };
+  await installSchoolSchemaV1(owner);
+  // The other suites only SET ROLE to these; here each one signs in under its own restrictions.
   await admin.unsafe(
     'ALTER ROLE gradebook_app LOGIN; ALTER ROLE anon LOGIN; ALTER ROLE authenticated LOGIN',
   );
-  for (const name of [
-    'application_role_grants.sql',
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0008_year_reset_acl_v1.sql',
-    '0019_import_diagnostics_origin_v1.sql',
-    '0021_vinculo_fora_da_relacao_v1.sql',
-  ])
-    await admin.unsafe(readFileSync(`migrations/gradebook-simplified/${name}`, 'utf8'));
-  await admin.unsafe(`
-    GRANT CREATE ON DATABASE portal705_test TO portal_migration_admin;
-    GRANT USAGE ON SCHEMA gradebook TO portal_migration_admin;
-    GRANT SELECT, REFERENCES ON ALL TABLES IN SCHEMA gradebook TO portal_migration_admin;
-  `);
-  for (const name of [
-    '0001_identity_credentials_acl_v1.sql',
-    '0002_policy_publication_revision_v1.sql',
-    '0003_audit_receipts_closure_integration_v1.sql',
-    '0004_gradebook_integration_usage_v1.sql',
-  ])
-    await migrator.unsafe(readFileSync(`migrations/student-portal/${name}`, 'utf8'));
-  await admin.unsafe(`
-    INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
-    INSERT INTO gradebook.aluno (id,ano,nome) VALUES (1,2026,'SYNTHETIC PORTAL TEST');
-    INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2025,60000,2),(2024,60000,2);
-  `);
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0005_year_reset_protocol_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0006_gradebook_revision_year_range_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0007_lifecycle_integration_v1.sql', 'utf8'),
-  );
-  // Scoped V2 editions are the only published source Self reads; the legacy projection is removed.
-  // These also index/trigger Gradebook tables, so the schema owner applies them (as in production).
-  for (const name of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-  ])
-    await admin.unsafe(readFileSync(`migrations/student-portal/${name}`, 'utf8'));
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0014_year_reset_full_cleanup_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    'UPDATE student_portal.publication_control_v2 SET enabled=true WHERE academic_year=2026',
-  );
-  await admin.unsafe(
-    readFileSync('migrations/student-portal/0019_remove_legacy_projection_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    'UPDATE student_portal.publication_control_v2 SET enabled=false WHERE academic_year=2026',
-  );
-  // Fechamento do trimestre policy fields (#1132).
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0020_term_closing_policy_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0021_access_schedule_v1.sql', 'utf8'),
-  );
-  // 0008's SECURITY DEFINER pin is owned by the schema owner in this fixture.
-  await admin.unsafe(readFileSync('migrations/student-portal/0022_shift_policy_v1.sql', 'utf8'));
-  await migrator.unsafe(readFileSync('migrations/student-portal/0023_audit_detail_v1.sql', 'utf8'));
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0024_seal_count_cache_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0027_frequency_policy_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0028_schedule_policy_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0029_school_calendar_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(readFileSync('migrations/student-portal/0030_school_bells_v1.sql', 'utf8'));
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0031_school_bells_parada_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0032_incident_policy_v1.sql', 'utf8'),
-  );
-  await installReconciliationSchemaFixtureV1({
-    exec: (sql) => admin.unsafe(sql, [], { prepare: false }),
-  });
-  await admin.unsafe(
-    readFileSync('migrations/student-portal/0025_reconciliation_credentials_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    readFileSync('migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    readFileSync('migrations/student-portal/0034_publication_work_mem_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    readFileSync('migrations/student-portal/0035_year_coordination_exists_first_v1.sql', 'utf8'),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0038_drop_inspect_year_reset_guard_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    readFileSync(
-      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
-      'utf8',
-    ),
-  );
-  await migrator.unsafe(
-    readFileSync('migrations/student-portal/0040_drop_unused_indexes_v1.sql', 'utf8'),
-  );
-  await admin.unsafe(
-    readFileSync('migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql', 'utf8'),
-  );
-});
+  // Only the owner may choose who a student is.
+  await owner.exec(`BEGIN;
+    SELECT pg_advisory_xact_lock_shared(613,0);
+    SELECT pg_advisory_xact_lock(613,2024);
+    SELECT pg_advisory_xact_lock(613,2025);
+    INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho)
+      VALUES (2024,60000,2),(2025,60000,2),(2026,60000,2);
+    SELECT student_portal.ensure_year_coordination_v1(2024::smallint);
+    SELECT student_portal.ensure_year_coordination_v1(2025::smallint);
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+      VALUES (705001,2026,'S705','SYNTHETIC RUNTIME CLASS',6,'TESTE');
+    INSERT INTO gradebook.student_identity(id) VALUES ('${ACCOUNT}');
+    INSERT INTO gradebook.aluno (id,ano,nome,student_uid)
+      VALUES (1,2026,'SYNTHETIC PORTAL TEST','${ACCOUNT}');
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,705001,1,1);
+    INSERT INTO gradebook.professor(id,ano,nome) VALUES (705001,2026,'SYNTHETIC RUNTIME TEACHER');
+    INSERT INTO gradebook.disciplina(id,ano,nome) VALUES (705001,2026,'SYNTHETIC RUNTIME SUBJECT');
+    INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id)
+      VALUES (705001,2026,705001,705001,705001);
+    INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo)
+      VALUES (705001,705001,1,1,10000);
+    COMMIT;`);
+}, 60_000);
 
 afterAll(async () => {
   await Promise.all(clients.map((sql) => sql.end({ timeout: 1 })));
+  if (created) await cluster.unsafe('DROP DATABASE ' + databaseName);
+  await cluster.end({ timeout: 2 });
 });
 
-describe('shared account transaction barriers', () => {
+describe('who waits for whom', () => {
   const connection = asRole('student_portal_app');
-  const primary = portal as unknown as StudentPortalPostgresSqlV1;
+  const primary = persistenceSql;
   const secondary = connection as unknown as StudentPortalPostgresSqlV1;
-  it.each([0, 2026])(
-    'waits for an exclusive global/year writer and is served after it (613,%s)',
-    async (key) => {
-      const statement = `SELECT pg_advisory_xact_lock(613,${key})`;
-      const pause = pausedPortalQueryV1(secondary, (query) => query === statement);
-      const pending = pause.sql.begin(async (tx) => {
-        await tx.unsafe(statement);
+  /** Somebody at work until released, on the second connection. */
+  function atWork(begin: (hold: () => Promise<void>) => Promise<unknown>) {
+    let release!: () => void;
+    let entered!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const acquired = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const work = begin(async () => {
+      entered();
+      await released;
+    });
+    return { acquired: Promise.race([acquired, work]), release, work };
+  }
+
+  it('a student waits for a school year being removed, and is served after it', async () => {
+    const removal = atWork((hold) =>
+      secondary.begin(async (tx) => {
+        await tx.unsafe('SELECT pg_advisory_xact_lock(613,0)');
+        await hold();
+      }),
+    );
+    const pid = (await portal`SELECT pg_backend_pid() AS pid`)[0]!.pid;
+    let served: Promise<boolean> | undefined;
+    try {
+      await removal.acquired;
+      served = accountTransactionV1(primary, async () => true);
+      expect(await waitingV1(admin, pid)).toBe(true);
+    } finally {
+      removal.release();
+      await removal.work;
+    }
+    expect(await served).toBe(true);
+  });
+
+  it('a removal waits for the students at work, and gives up at its own limit', async () => {
+    const student = atWork((hold) => accountTransactionV1(secondary, hold));
+    try {
+      await student.acquired;
+      await expect(
+        admin.begin(async (tx) => {
+          await tx.unsafe("SET LOCAL lock_timeout='150ms'");
+          await tx.unsafe('SELECT pg_advisory_xact_lock(613,0)');
+        }),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      student.release();
+      await student.work;
+    }
+  });
+
+  it('who writes in a school year holds only the next writer of that year', async () => {
+    const writer = atWork((hold) => yearTransactionV1(secondary, 2026, hold));
+    try {
+      await writer.acquired;
+      await portal.unsafe("SET lock_timeout='150ms'");
+      expect(await accountTransactionV1(primary, async () => true)).toBe(true);
+      expect(await yearTransactionV1(primary, 2025, async () => true)).toBe(true);
+      await expect(yearTransactionV1(primary, 2026, async () => true)).rejects.toMatchObject({
+        code: '55P03',
       });
-      const pid = (await portal`SELECT pg_backend_pid() AS pid`)[0]!.pid;
-      let served: Promise<boolean> | undefined;
-      try {
-        await pause.entered(pending);
-        served = accountTransactionV1(primary, async () => true);
-        let waiting = false;
-        for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
-          waiting =
-            (
-              await admin`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${pid}`
-            )[0]?.waiting === true;
-          if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
-        }
-        expect(waiting).toBe(true);
-      } finally {
-        pause.release();
-        await pending;
-      }
-      expect(await served).toBe(true);
-    },
-  );
-  it.each([0, 2026])(
-    'holds back an exclusive global/year writer until its consumer commits (613,%s)',
-    async (key) => {
-      const pause = pausedPortalQueryV1(primary, (query) => query.includes('FOR SHARE'));
-      const pending = accountTransactionV1(pause.sql, async () => true);
-      try {
-        await pause.entered(pending);
-        await connection.unsafe("SET lock_timeout='150ms'");
-        await expect(
-          secondary.begin(async (tx) => {
-            await tx.unsafe(`SELECT pg_advisory_xact_lock(613,${key})`);
-          }),
-        ).rejects.toMatchObject({ code: '55P03' });
-      } finally {
-        pause.release();
-        await pending;
-        await connection.unsafe('RESET lock_timeout');
-      }
-    },
-  );
+    } finally {
+      writer.release();
+      await writer.work;
+      await portal.unsafe('RESET lock_timeout');
+    }
+    expect(await yearTransactionV1(primary, 2026, async () => true)).toBe(true);
+  });
 });
 
 describe('native PostgreSQL migrations and runtime role isolation', () => {
@@ -355,7 +327,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     await admin.unsafe(`GRANT EXECUTE ON FUNCTION ${signatures.join(', ')} TO PUBLIC`);
     const before = await acl();
     expect(before.map((row) => row.public_execute)).toEqual([true, true, true, true]);
-    await admin.unsafe(
+    await migrator.unsafe(
       readFileSync(
         'migrations/gradebook-simplified/0014_function_execute_hardening_v1.sql',
         'utf8',
@@ -446,11 +418,9 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     expect(await academicCounts()).toEqual(factsBefore);
   });
   it('runs the synthetic deployment proof and removes its committed row', async () => {
-    const connection = new URL(target);
-    connection.username = 'student_portal_app';
     expect(
       await provePortalHyperdriveV1(
-        { connectionString: connection.toString() },
+        { connectionString: urlAs('student_portal_app') },
         '11111111111111111111111111111111',
       ),
     ).toBe(true);
@@ -462,27 +432,22 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     ).toBe(0);
     expect(
       await provePortalHyperdriveV1(
-        { connectionString: target.toString() },
+        { connectionString: urlAs(target.username) },
         '22222222222222222222222222222222',
       ),
     ).toBe(false);
   });
   it('connects as the dedicated role and commits through the actual postgres.js adapter', async () => {
     expect((await portal`SELECT current_user AS role`)[0]?.role).toBe('student_portal_app');
-    await portal.begin(
-      (
-        tx,
-      ) => tx`INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,
-        eligibility,blocked,version,security_version,pin_version)
-        VALUES(${ACCOUNT},2026,1,'pending-activation','eligible',false,0,0,0)`,
-    );
-    expect(await storeTransactionV1(persistenceSql, (tx) => tx.findAccount(ACCOUNT))).toMatchObject(
-      {
-        id: ACCOUNT,
-        version: 0,
-        link: { academicYear: 2026, studentId: 1 },
-      },
-    );
+    await yearTransactionV1(persistenceSql, 2026, (tx) => openAccountsV1(tx, 2026, [ACCOUNT]));
+    expect(await storeTransactionV1(persistenceSql, (tx) => tx.findAccount(ACCOUNT))).toEqual({
+      id: ACCOUNT,
+      studentUid: ACCOUNT,
+      state: 'pending-activation',
+      blocked: false,
+      version: 0,
+      securityVersion: 0,
+    });
   });
 
   it('rolls back failed work on the real connection', async () => {
@@ -511,30 +476,35 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
         credentialId: 's'.repeat(32),
         keyVersion: 1,
         state: 'active',
-        pin: verifier,
         password: verifier,
-        pinVersion: 0,
       });
     });
     expect(
       (
-        await portal`SELECT jsonb_typeof(pin_verifier) AS kind FROM student_portal.password_credential WHERE account_id=${ACCOUNT}`
+        await portal`SELECT jsonb_typeof(password_verifier) AS kind FROM student_portal.password_credential WHERE account_id=${ACCOUNT}`
       )[0]?.kind,
     ).toBe('object');
     expect(
       await storeTransactionV1(persistenceSql, (tx) => tx.readCredentials(ACCOUNT)),
-    ).toMatchObject({
-      pin: verifier,
-      password: verifier,
-    });
+    ).toMatchObject({ password: verifier });
   });
 
-  it('denies academic tables and DDL while allowing the narrow academic view', async () => {
-    expect(
-      (await portal`SELECT count(*)::int AS count FROM student_portal.academic_student_v1`)[0]
-        ?.count,
-    ).toBe(1);
+  it('denies academic tables, DDL and the school years while allowing the narrow views', async () => {
+    for (const view of ['academic_student_v1', 'student_year_v1'])
+      expect(await portal.unsafe(`SELECT count(*)::int AS n FROM student_portal.${view}`)).toEqual([
+        { n: 1 },
+      ]);
+    // The year of birth is the PIN of the first access: only the Portal reads it.
+    expect(await portal`SELECT * FROM student_portal.student_birth_v1`).toEqual([]);
+    expect(await gradebook`SELECT count(*)::int AS n FROM student_portal.student_year_v1`).toEqual([
+      { n: 1 },
+    ]);
+    await expect(gradebook`SELECT * FROM student_portal.student_birth_v1`).rejects.toMatchObject({
+      code: '42501',
+    });
     for (const query of [
+      'SELECT student_portal.open_school_year_v1(2027::smallint)',
+      'SELECT * FROM student_portal.remove_school_year_v1(2025::smallint)',
       'SELECT * FROM gradebook.aluno LIMIT 0',
       'UPDATE gradebook.aluno SET nome=nome WHERE false',
       'CREATE TABLE student_portal.forbidden_test(id integer)',
@@ -544,14 +514,17 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   });
 
   it('denies both API roles the private schema and privileged functions', async () => {
-    for (const sql of [anonymous, authenticated]) {
-      await expect(sql`SELECT * FROM student_portal.account LIMIT 0`).rejects.toMatchObject({
-        code: '42501',
-      });
-      await expect(
-        sql`SELECT student_portal.ensure_year_coordination_v1(2026::smallint)`,
-      ).rejects.toMatchObject({ code: '42501' });
-    }
+    for (const sql of [anonymous, authenticated])
+      for (const query of [
+        'SELECT * FROM student_portal.account LIMIT 0',
+        'SELECT * FROM student_portal.student_year_v1 LIMIT 0',
+        'SELECT * FROM student_portal.student_birth_v1 LIMIT 0',
+        'SELECT student_portal.ensure_year_coordination_v1(2026::smallint)',
+        'SELECT student_portal.open_school_year_v1(2027::smallint)',
+        'SELECT * FROM student_portal.school_year_counts_v1(2026::smallint)',
+        'SELECT * FROM student_portal.remove_school_year_v1(2025::smallint)',
+      ])
+        await expect(sql.unsafe(query), query).rejects.toMatchObject({ code: '42501' });
   });
 
   it('drops the unused reset guard and denies ADM the Portal tables', async () => {
@@ -568,18 +541,22 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
     });
   });
 
-  it('keeps the academic foreign key restrictive with a linked account', async () => {
-    await expect(admin`DELETE FROM gradebook.aluno WHERE id=1 AND ano=2026`).rejects.toMatchObject({
+  it('keeps the account when its student leaves a year, and never without the person', async () => {
+    await expect(
+      admin.begin(async (tx) => {
+        await tx`DELETE FROM gradebook.vinculo WHERE aluno_id=1`;
+        await tx`DELETE FROM gradebook.aluno WHERE id=1`;
+        await tx`DELETE FROM gradebook.student_identity WHERE id=${ACCOUNT}`;
+      }),
+    ).rejects.toMatchObject({
       code: expect.stringMatching(/^(23503|23001)$/),
-      constraint_name: 'student_portal_account_gradebook_fk_v1',
+      constraint_name: 'account_student_uid_fk_v1',
     });
   });
 
   it('uses the bounded runtime connection and closes it after reading', async () => {
-    const connection = new URL(target);
-    connection.username = 'student_portal_app';
     expect(
-      await withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+      await withPortalSqlV1({ connectionString: urlAs('student_portal_app') }, (sql) =>
         storeTransactionV1(sql, (tx) => tx.findAccount(ACCOUNT)),
       ),
     ).toMatchObject({ id: ACCOUNT, blocked: false });
@@ -594,7 +571,7 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   it('refuses a privileged connection before calling the application', async () => {
     let called = false;
     await expect(
-      withPortalSqlV1({ connectionString: target.toString() }, async () => {
+      withPortalSqlV1({ connectionString: urlAs(target.username) }, async () => {
         called = true;
       }),
     ).rejects.toThrow('student-portal-database-unavailable');
@@ -602,13 +579,11 @@ describe('native PostgreSQL migrations and runtime role isolation', () => {
   });
 
   it('bounds lock waits and closes the failed runtime connection', async () => {
-    const connection = new URL(target);
-    connection.username = 'student_portal_app';
     await admin.begin(async (held) => {
       await held`SELECT id FROM student_portal.account WHERE id=${ACCOUNT} FOR UPDATE`;
       const started = Date.now();
       await expect(
-        withPortalSqlV1({ connectionString: connection.toString() }, (sql) =>
+        withPortalSqlV1({ connectionString: urlAs('student_portal_app') }, (sql) =>
           storeTransactionV1(sql, (tx) => tx.lockAccounts([ACCOUNT])),
         ),
       ).rejects.toThrow('student-portal-database-unavailable');
@@ -632,11 +607,6 @@ async function lockedProof(
   actor = actorDigest,
 ) {
   return gradebook.begin(async (tx) => {
-    await tx.unsafe(
-      operation === 'consume'
-        ? 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'
-        : 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED',
-    );
     await tx.unsafe(
       operation === 'consume'
         ? 'SELECT pg_advisory_xact_lock(613,0)'
@@ -666,14 +636,14 @@ describe('native private reset proof support #706', () => {
     ).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('blocks pending and blocked accounts regardless of sessions or eligibility', async () => {
-    expect(await lockedProof('prepare', 2, 2026)).toBe('portal-linked-accounts');
-    await portal`UPDATE student_portal.account SET blocked=true WHERE id=${ACCOUNT}`;
+  it('refuses a year of the Portal with any grade, even over a proof given before it', async () => {
+    expect(await lockedProof('prepare', 2, 2026)).toBe('clear');
+    await admin.unsafe(GRADE_2026);
     try {
-      expect(await lockedProof('prepare', 3, 2026)).toBe('portal-linked-accounts');
-      expect(await lockedProof('consume', 3, 2026)).toBe('portal-linked-accounts');
+      expect(await lockedProof('prepare', 3, 2026)).toBe('has-grades');
+      expect(await lockedProof('consume', 2, 2026)).toBe('has-grades');
     } finally {
-      await portal`UPDATE student_portal.account SET blocked=false WHERE id=${ACCOUNT}`;
+      await admin.unsafe(NO_GRADE_2026);
     }
   });
 
@@ -787,52 +757,35 @@ describe('native private reset proof support #706', () => {
     ).toBeNull();
   });
 
-  it('aborts an old serializable snapshot after waiting for a real concurrent writer', async () => {
+  it('sees what whoever it waited for changed, and refuses the old preview', async () => {
     expect(await lockedProof('prepare', 11)).toBe('clear');
-    const observer = asRole('portal_test_admin');
+    const observer = asRole(target.username);
     const contender = asRole('gradebook_app');
     const pid = (await contender`SELECT pg_backend_pid() AS pid`)[0]?.pid as number;
-    let outcome: Promise<string | undefined> | undefined;
+    let outcome: Promise<unknown> | undefined;
     await admin.begin(async (held) => {
       await held`SELECT pg_advisory_xact_lock_shared(613,0)`;
       await held`SELECT pg_advisory_xact_lock(613,2025)`;
-      outcome = contender
-        .begin(async (tx) => {
-          await tx`SET TRANSACTION ISOLATION LEVEL SERIALIZABLE`;
-          await tx`SET LOCAL lock_timeout='3s'`;
-          await tx`SELECT pg_advisory_xact_lock(613,0)`;
-          await tx`SELECT pg_advisory_xact_lock(613,2025)`;
-          await tx`SELECT student_portal.consume_year_reset_v1(2025::smallint,${actorDigest},${proofDigest(11)})`;
-          return undefined;
-        })
-        .catch((error: unknown) => (error as { code?: string }).code);
-      let waiting = false;
-      for (let attempt = 0; attempt < 100; attempt++) {
-        waiting =
-          (
-            await observer`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${pid}`
-          )[0]?.waiting === true;
-        if (waiting) break;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      expect(waiting).toBe(true);
+      outcome = contender.begin(async (tx) => {
+        await tx`SET LOCAL lock_timeout='3s'`;
+        await tx`SELECT pg_advisory_xact_lock(613,0)`;
+        await tx`SELECT pg_advisory_xact_lock(613,2025)`;
+        const [row] =
+          await tx`SELECT student_portal.consume_year_reset_v1(2025::smallint,${actorDigest},${proofDigest(11)}) AS state`;
+        return row?.state;
+      });
+      expect(await waitingV1(observer, pid)).toBe(true);
       await held`UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2025`;
     });
-    expect(await outcome).toBe('40001');
-    expect(await lockedProof('consume', 11)).toBe('preview-changed');
+    expect(await outcome).toBe('preview-changed');
   });
 });
 
-describe('native application reset service', () => {
-  it('blocks a linked account and atomically resets only a synthetic empty year', async () => {
-    const database = createGradebookPostgresDatabaseFromSqlV1(
-      gradebook as unknown as GradebookPostgresSqlV1,
-    );
-    const service = createYearResetServiceV1(database, '44444444-4444-4444-8444-444444444444');
-    expect(await service.execute({ contractVersion: 1, operation: 'preview', year: 2026 })).toEqual(
-      { contractVersion: 1, state: 'portal-linked-accounts' },
-    );
-    await admin`INSERT INTO gradebook.ano_letivo VALUES (2023,60000,2)`;
+describe('native removal of a school year', () => {
+  it('removes only an empty school year, once, with nothing of the others or of the accounts', async () => {
+    const database = gradebookOf(gradebook);
+    const actor = '44444444-4444-4444-8444-444444444444';
+    await admin`INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2023,60000,2)`;
     // A year not yet coordinated still needs the reset locks; an existing one returns at once.
     await expect(
       gradebook.begin(
@@ -842,45 +795,32 @@ describe('native application reset service', () => {
     await gradebook.begin(
       (tx) => tx`SELECT student_portal.ensure_year_coordination_v1(2026::smallint)`,
     );
-    expect(
-      await admin`SELECT to_regprocedure('student_portal.publication_source_rows_v2()') AS gone`,
-    ).toEqual([{ gone: null }]);
     await gradebook.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock_shared(613,0)`;
       await tx`SELECT pg_advisory_xact_lock(613,2023)`;
       await tx`SELECT student_portal.ensure_year_coordination_v1(2023::smallint)`;
     });
-    const preview = await service.execute({ contractVersion: 1, operation: 'preview', year: 2023 });
-    if (preview.state !== 'ready' || preview.operation !== 'preview')
-      throw new Error('synthetic-preview-failed');
-    const command = {
-      contractVersion: 1,
-      operation: 'execute',
-      year: 2023,
-      previewRevision: preview.previewRevision,
-      confirmationPhrase: preview.confirmationPhrase,
-      understandsIrreversible: true,
-    };
-    expect(await service.execute(command)).toEqual({
+    const command = await removalOf(database, actor, 2023);
+    expect(await schoolYear(database, actor, command)).toEqual({
       contractVersion: 1,
       state: 'ready',
-      operation: 'execute',
+      operation: 'remove',
       year: 2023,
       deletedRows: 1,
+      photoFilesLeft: 0,
     });
-    expect(await service.execute(command)).toEqual({
+    expect(await schoolYear(database, actor, command)).toEqual({
       contractVersion: 1,
       state: 'preview-changed',
     });
     expect(
-      (await admin`SELECT count(*)::integer AS n FROM gradebook.ano_letivo WHERE ano=2023`)[0]?.n,
-    ).toBe(0);
-    expect(
       (
-        await admin`SELECT count(*)::integer AS n FROM gradebook.ano_letivo WHERE ano IN (2025,2026)`
-      )[0]?.n,
-    ).toBe(2);
-    expect((await admin`SELECT count(*)::integer AS n FROM student_portal.account`)[0]?.n).toBe(1);
+        await admin`SELECT ano FROM gradebook.ano_letivo WHERE ano IN (2023,2025,2026) ORDER BY ano`
+      ).map((row) => row.ano),
+    ).toEqual([2025, 2026]);
+    expect((await admin`SELECT id::text FROM student_portal.account`).map((row) => row.id)).toEqual(
+      [ACCOUNT],
+    );
   });
 });
 
@@ -1090,101 +1030,81 @@ describe('native import reset revisions', () => {
   });
 });
 
-describe('native service contention with live Portal links', () => {
-  it('retries after link restoration or closure commits during its wait, without deleting academic data', async () => {
-    await portal`UPDATE student_portal.account SET gradebook_student_id=NULL,closed_at=clock_timestamp(),eligibility='unlinked' WHERE id=${ACCOUNT}`;
+describe('native contention of a removal with who writes in the year', () => {
+  it('sees what was written while it waited: a grade keeps the year, any other change asks for a new preview', async () => {
     const writer = asRole('student_portal_app');
     const contender = asRole('gradebook_app');
-    const database = createGradebookPostgresDatabaseFromSqlV1(
-      contender as unknown as GradebookPostgresSqlV1,
-    );
-    const service = createYearResetServiceV1(database, '55555555-5555-4555-8555-555555555555');
-    const preview = await service.execute({ contractVersion: 1, operation: 'preview', year: 2026 });
-    if (preview.state !== 'ready' || preview.operation !== 'preview')
-      throw new Error('preview-missing');
-    const command = {
-      contractVersion: 1,
-      operation: 'execute',
-      year: 2026,
-      previewRevision: preview.previewRevision,
-      confirmationPhrase: preview.confirmationPhrase,
-      understandsIrreversible: true,
-    };
+    const database = gradebookOf(contender);
+    const actor = '55555555-5555-4555-8555-555555555555';
     const pid = (await contender`SELECT pg_backend_pid() AS pid`)[0]!.pid;
-    const linked = ACCOUNT;
-    for (const closing of [false, true]) {
+    for (const graded of [true, false]) {
+      const command = await removalOf(database, actor, 2026);
+      let pending: ReturnType<typeof schoolYear> | undefined;
       await writer.unsafe('BEGIN');
-      let pending: ReturnType<typeof service.execute> | undefined;
       try {
         await writer`SELECT pg_advisory_xact_lock_shared(613,0)`;
         await writer`SELECT pg_advisory_xact_lock(613,2026)`;
-        if (closing) {
-          await writer`UPDATE student_portal.account SET gradebook_student_id=NULL,closed_at=clock_timestamp(),eligibility='unlinked' WHERE id=${linked}`;
-        } else {
-          await writer`UPDATE student_portal.account SET gradebook_student_id=1,closed_at=NULL,
-            auth_state='pending-activation',eligibility='eligible',blocked=true WHERE id=${linked}`;
-        }
-        await writer`UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1,portal_link_counter=portal_link_counter+1 WHERE academic_year=2026`;
-        pending = service.execute(command);
-        let waiting = false;
-        for (let attempt = 0; attempt < 100; attempt++) {
-          waiting =
-            (
-              await admin`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${pid}`
-            )[0]?.waiting === true;
-          if (waiting) break;
-          await new Promise((resolve) => setTimeout(resolve, 10));
-        }
-        expect(waiting).toBe(true);
+        if (graded) await admin.unsafe(GRADE_2026);
+        await writer`UPDATE student_portal.academic_revision SET reset_counter=reset_counter+1 WHERE academic_year=2026`;
+        pending = schoolYear(database, actor, command);
+        expect(await waitingV1(admin, pid)).toBe(true);
         await writer.unsafe('COMMIT');
         expect(await pending).toEqual({
           contractVersion: 1,
-          state: closing ? 'preview-changed' : 'portal-linked-accounts',
+          state: graded ? 'has-grades' : 'preview-changed',
         });
       } finally {
         await writer.unsafe('ROLLBACK');
         await pending?.catch(() => undefined);
+        await admin.unsafe(NO_GRADE_2026);
       }
     }
     expect(
       (await admin`SELECT count(*)::integer AS n FROM gradebook.aluno WHERE ano=2026`)[0]?.n,
     ).toBe(1);
+  });
+
+  it('leaves nothing of what was still being saved in the year when it was asked', async () => {
+    const writer = asRole('student_portal_app');
+    const contender = asRole('gradebook_app');
+    const database = gradebookOf(contender);
+    const actor = '66666666-6666-4666-8666-666666666666';
+    const pid = (await contender`SELECT pg_backend_pid() AS pid`)[0]!.pid;
+    await adminDatabase.exec(
+      inYearSqlV1(2027, 'SELECT student_portal.open_school_year_v1(2027::smallint);'),
+    );
+    const command = await removalOf(database, actor, 2027);
+    let pending: ReturnType<typeof schoolYear> | undefined;
+    await writer.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock_shared(613,0)`;
+      await tx`SELECT pg_advisory_xact_lock(613,2027)`;
+      pending = schoolYear(database, actor, command);
+      expect(await waitingV1(admin, pid)).toBe(true);
+      await tx`INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by)
+        VALUES (2027,'[]',1,${actor})`;
+    });
+    expect(await pending).toMatchObject({ state: 'ready', operation: 'remove' });
     expect(
-      (
-        await admin`SELECT count(*)::integer AS n FROM student_portal.account WHERE gradebook_student_id IS NOT NULL`
-      )[0]?.n,
-    ).toBe(0);
+      await admin`SELECT 1 FROM student_portal.school_calendar_v1 WHERE academic_year=2027`,
+    ).toHaveLength(0);
   });
 
   it('times out behind a different-year writer without consuming the preview', async () => {
     const writer = asRole('gradebook_app');
     const contender = asRole('gradebook_app');
-    const service = createYearResetServiceV1(
-      createGradebookPostgresDatabaseFromSqlV1(contender as unknown as GradebookPostgresSqlV1),
-      '77777777-7777-4777-8777-777777777777',
-    );
-    const preview = await service.execute({ contractVersion: 1, operation: 'preview', year: 2025 });
-    if (preview.state !== 'ready' || preview.operation !== 'preview')
-      throw new Error('preview-missing');
+    const database = gradebookOf(contender);
+    const actor = '77777777-7777-4777-8777-777777777777';
+    const command = await removalOf(database, actor, 2025);
     await contender.unsafe("SET lock_timeout='100ms'");
     await writer.unsafe('BEGIN');
     try {
       await writer`SELECT pg_advisory_xact_lock_shared(613,0)`;
       await writer`SELECT pg_advisory_xact_lock(613,2026)`;
-      await expect(
-        service.execute({
-          contractVersion: 1,
-          operation: 'execute',
-          year: 2025,
-          previewRevision: preview.previewRevision,
-          confirmationPhrase: preview.confirmationPhrase,
-          understandsIrreversible: true,
-        }),
-      ).rejects.toMatchObject({ code: '55P03' });
+      await expect(schoolYear(database, actor, command)).rejects.toMatchObject({ code: '55P03' });
     } finally {
       await writer.unsafe('ROLLBACK');
     }
-    const digest = await yearResetDigestV1(preview.previewRevision);
+    const digest = await yearResetDigestV1(command.previewRevision);
     expect(
       (
         await admin`SELECT consumed_at FROM student_portal.year_reset_preview_proof WHERE token_digest=${digest}`
@@ -1258,177 +1178,6 @@ describe('native diagnostic scope race', () => {
     ).toBe(3);
   });
 });
-import { LifecycleServiceV1 } from '../lifecycle/synchronize-profiles-helper';
-import { LinkClosureServiceV1 } from '../../../server/student-portal/integration/lifecycle/link-closure-v1';
-import { AcademicEligibilityReaderPostgresV1 } from '../../../server/student-portal/integration/lifecycle/academic-eligibility-v1';
-
-describe('native lifecycle transactions and least privilege', () => {
-  it('serializes simultaneous initial synchronization to one account and refuses Gradebook gate escalation', async () => {
-    await admin`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900010,2026,'S707','SYNTHETIC LIFECYCLE CLASS',6,'TESTE')`;
-    await admin`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900020,2026,'SYNTHETIC LIFECYCLE STUDENT')`;
-    await admin`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900010,1,900020)`;
-    await expect(
-      gradebook`SELECT * FROM student_portal.synchronize_profiles_v1(true)`,
-    ).rejects.toMatchObject({ code: '42501' });
-    await expect(
-      gradebook`UPDATE student_portal.lifecycle_control SET population_enabled=true`,
-    ).rejects.toMatchObject({ code: '42501' });
-    await expect(
-      anonymous`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`,
-    ).rejects.toMatchObject({ code: '42501' });
-    expect(
-      (await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`)[0]
-        ?.created_count,
-    ).toBe(0);
-    await portal`UPDATE student_portal.lifecycle_control SET population_enabled=true`;
-    const other = asRole('gradebook_app');
-    const outcomes = await Promise.all([
-      gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`,
-      other`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`,
-    ]);
-    expect(outcomes.reduce((n, rows) => n + Number(rows[0]?.created_count), 0)).toBe(1);
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.account WHERE gradebook_student_id=900020`
-      )[0]?.n,
-    ).toBe(1);
-  });
-
-  it('waits behind the reset barrier before reading or creating links', async () => {
-    const barrier = asRole('gradebook_app');
-    const contender = asRole('student_portal_app');
-    const lifecycle = new LifecycleServiceV1(contender as unknown as StudentPortalPostgresSqlV1);
-    const pid = (await contender`SELECT pg_backend_pid() AS pid`)[0]!.pid;
-    await barrier.unsafe('BEGIN');
-    let pending: ReturnType<typeof lifecycle.synchronize> | undefined;
-    try {
-      await barrier`SELECT pg_advisory_xact_lock(613,0)`;
-      await barrier`SELECT pg_advisory_xact_lock(613,2026)`;
-      pending = lifecycle.synchronize({ createProfiles: true });
-      let waiting = false;
-      for (let attempt = 0; attempt < 100; attempt++) {
-        waiting =
-          (
-            await admin`SELECT wait_event_type='Lock' AS waiting FROM pg_stat_activity WHERE pid=${pid}`
-          )[0]?.waiting === true;
-        if (waiting) break;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      expect(waiting).toBe(true);
-      await barrier.unsafe('COMMIT');
-      expect(await pending).toMatchObject({ created: 0 });
-    } finally {
-      await barrier.unsafe('ROLLBACK');
-      await pending?.catch(() => undefined);
-    }
-  });
-
-  it('rolls back native V11 exit, revision and revocation after the lifecycle hook, then commits a safe retry', async () => {
-    const account = (
-      await portal`SELECT id,security_version FROM student_portal.account WHERE gradebook_student_id=900020`
-    )[0]!;
-    await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
-      VALUES (gen_random_uuid(),${account.id},'synthetic-native-707-session',${account.security_version},now()+interval '1 day',false)`;
-    let failAfterSync = true;
-    const database = createGradebookPostgresDatabaseFromSqlV1({
-      unsafe: () => {
-        throw new Error('outside-transaction');
-      },
-      begin: (operation) =>
-        gradebook.begin(async (tx) =>
-          operation({
-            typed: (value, oid) => tx.typed(value, oid),
-            async unsafe(query, parameters = []) {
-              const result = await tx.unsafe(query, [...parameters] as never[]);
-              if (failAfterSync && query.includes('synchronize_gradebook_profiles_v1'))
-                throw new Error('synthetic-native-after-lifecycle');
-              return result;
-            },
-          }),
-        ) as ReturnType<GradebookPostgresSqlV1['begin']>,
-    } as GradebookPostgresSqlV1);
-    const service = createGradebookImportService(database);
-    const request = {
-      transportVersion: 9 as const,
-      operation: 'persist-relacao' as const,
-      ano: 2026,
-      manifest: {
-        fileName: 'synthetic-707.xlsx',
-        sha256: '7'.repeat(64),
-        parserVersion: 'synthetic-v1',
-      },
-      turmas: [
-        {
-          codigo: 'S707',
-          nome: 'SYNTHETIC LIFECYCLE CLASS',
-          etapa: 6,
-          turno: 'TESTE',
-          alunos: [[1, 'SYNTHETIC LIFECYCLE STUDENT', 3] as const],
-        },
-      ],
-    };
-    const before =
-      await portal`SELECT academic_counter,reset_counter FROM student_portal.academic_revision WHERE academic_year=2026`;
-    await expect(service.execute(request)).rejects.toThrow('synthetic-native-after-lifecycle');
-    expect(
-      await portal`SELECT academic_counter,reset_counter FROM student_portal.academic_revision WHERE academic_year=2026`,
-    ).toEqual(before);
-    expect(
-      (
-        await portal`SELECT revoked_at FROM student_portal.session WHERE token_hash='synthetic-native-707-session'`
-      )[0]?.revoked_at,
-    ).toBeNull();
-    failAfterSync = false;
-    expect(await service.execute(request)).toMatchObject({ state: 'applied' });
-    expect(
-      (
-        await portal`SELECT revoked_at IS NOT NULL AS revoked FROM student_portal.session WHERE token_hash='synthetic-native-707-session'`
-      )[0]?.revoked,
-    ).toBe(true);
-    expect(
-      await new AcademicEligibilityReaderPostgresV1().readInTransaction(
-        portal as unknown as StudentPortalPostgresSqlV1,
-        { academicYear: 2026, studentId: 900020 },
-      ),
-    ).toMatchObject({ state: 'exit' });
-  });
-
-  it('rejects stale closure then commits a tombstone and cannot repopulate the closed identity', async () => {
-    const actor = '88888888-8888-4888-8888-888888888888';
-    const closure = new LinkClosureServiceV1(portal as unknown as StudentPortalPostgresSqlV1);
-    const stale = await closure.preview(actor);
-    await portal`UPDATE student_portal.account SET version=version+1 WHERE gradebook_student_id=900020`;
-    const command = (preview: typeof stale) => ({
-      contractVersion: 1,
-      operation: 'links-close',
-      academicYear: 2026,
-      expectedVersion: preview.version,
-      expectedCount: preview.count,
-      previewToken: preview.previewToken,
-      confirmed: true,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    await expect(closure.execute(actor, command(stale))).rejects.toThrow(
-      'student-portal-link-preview-conflict',
-    );
-    const current = await closure.preview(actor);
-    expect(await closure.execute(actor, command(current))).toMatchObject({ closed: 1 });
-    expect(
-      (await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`)[0]
-        ?.created_count,
-    ).toBe(0);
-    expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.link_closure WHERE gradebook_student_id=900020`
-      )[0]?.n,
-    ).toBe(1);
-    expect(
-      (await admin`SELECT count(*)::integer AS n FROM gradebook.aluno WHERE id=900020`)[0]?.n,
-    ).toBe(1);
-  });
-});
-
-import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 
 describe('native policy persistence and concurrency', () => {
   const school = { kind: 'school' as const, academicYear: 2026 as const };
@@ -1476,40 +1225,43 @@ describe('native policy persistence and concurrency', () => {
     expect((await policy.read(school)).version).toBe(2);
   });
 
-  it('rejects a stale account policy after a Gradebook class change commits', async () => {
-    await admin`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900011,2026,'S708','SYNTHETIC POLICY NEXT CLASS',6,'TESTE')`;
-    await admin`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900021,2026,'SYNTHETIC POLICY NATIVE STUDENT')`;
-    await admin`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900010,2,900021)`;
-    await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`;
-    const row = (
-      await portal`SELECT id FROM student_portal.account WHERE gradebook_student_id=900021`
-    )[0]!;
+  it('follows the student to another class in the next read, without a new version of their own options', async () => {
+    await adminDatabase.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
+        (900010,2026,'S707','SYNTHETIC POLICY CLASS',6,'TESTE'),(900011,2026,'S708','SYNTHETIC POLICY NEXT CLASS',6,'TESTE');
+      INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900021,2026,'SYNTHETIC POLICY NATIVE STUDENT');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900010,2,900021);
+      INSERT INTO student_portal.account(id,student_uid,auth_state)
+        SELECT student_uid,student_uid,'pending-activation' FROM gradebook.aluno WHERE id=900021;`);
+    const [row] =
+      await portal`SELECT account_id FROM student_portal.student_year_v1 WHERE student_id=900021`;
     const scope = {
       kind: 'account' as const,
-      academicYear: 2026 as const,
-      accountId: String(row.id),
+      academicYear: 2026,
+      accountId: String(row!.account_id),
     };
+    const next = { kind: 'class' as const, academicYear: 2026, classId: 900011 };
+    await policy.mutate(actor, {
+      contractVersion: 1,
+      operation: 'settings-set',
+      scope: next,
+      value: { showFinalResult: true },
+      expectedVersion: (await policy.read(next)).version,
+      acknowledgeImmediateEffect: true,
+      idempotencyKey: crypto.randomUUID(),
+    });
     const before = await policy.readSnapshot(scope);
+    expect(before.classId).toBe(900010);
+    expect(before.settings.value.showFinalResult).toBe(false);
     await gradebook.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock_shared(613,0)`;
       await tx`SELECT pg_advisory_xact_lock(613,2026)`;
       await tx`UPDATE gradebook.vinculo SET turma_id=900011 WHERE aluno_id=900021`;
-      await tx`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`;
     });
     const after = await policy.readSnapshot(scope);
     expect(after.classId).toBe(900011);
+    expect(after.settings.value.showFinalResult).toBe(true);
     expect(after.policyVersion).not.toBe(before.policyVersion);
-    await expect(
-      policy.mutate(actor, {
-        contractVersion: 1,
-        operation: 'settings-set',
-        scope,
-        value: { accessEnabled: false },
-        expectedVersion: before.settings.version,
-        acknowledgeImmediateEffect: true,
-        idempotencyKey: crypto.randomUUID(),
-      }),
-    ).rejects.toThrow('student-portal-policy-version-conflict');
+    expect(after.settings.version).toBe(before.settings.version);
   });
 
   it('rolls back policy and command receipt with a failed publication composition', async () => {
@@ -1535,6 +1287,130 @@ describe('native policy persistence and concurrency', () => {
         await portal`SELECT count(*)::integer AS n FROM student_portal.operation_receipt WHERE idempotency_key=${key}`
       )[0]?.n,
     ).toBe(0);
+  });
+});
+
+describe('native first card and exit from the school', () => {
+  const actor = '88888888-8888-4888-8888-888888888888';
+  const cryptography = new PortalCryptoV1(
+    new Map([[1, new Uint8Array(32).fill(21)]]),
+    new Map([[1, new Uint8Array(32).fill(22)]]),
+  );
+  let accountId: string;
+
+  it('opens one account for two first cards asked at once', async () => {
+    await adminDatabase.exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900020,2026,'SYNTHETIC LIFECYCLE STUDENT');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900010,1,900020);`);
+    await registerStudentsV1(adminDatabase);
+    const [student] =
+      await portal`SELECT account_id,has_account FROM student_portal.student_year_v1 WHERE student_id=900020`;
+    expect(student!.has_account).toBe(false);
+    accountId = String(student!.account_id);
+    const outcomes = await Promise.allSettled(
+      [portal, asRole('student_portal_app')].map((connection) =>
+        new QrServiceV1(
+          connection as unknown as StudentPortalPostgresSqlV1,
+          cryptography,
+          1,
+        ).command(actor, {
+          contractVersion: 1,
+          operation: 'qr-issue',
+          academicYear: 2026,
+          accountId,
+          expectedVersion: 0,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      ),
+    );
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.find((outcome) => outcome.status === 'rejected')).toMatchObject({
+      reason: { message: 'student-portal-qr-version-conflict' },
+    });
+    expect(
+      await portal`SELECT a.version::integer AS version,q.state FROM student_portal.account a
+        JOIN student_portal.qr_credential q ON q.account_id=a.id WHERE a.id=${accountId}`,
+    ).toEqual([{ version: 1, state: 'active' }]);
+  });
+
+  it('finds the account that another year is opening at the same time', async () => {
+    await adminDatabase.exec(`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900039,2026,'SYNTHETIC SECOND STUDENT');
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900010,2,900039);`);
+    const [student] =
+      await portal`SELECT account_id FROM student_portal.student_year_v1 WHERE student_id=900039`;
+    const ids = [String(student!.account_id)];
+    const other = asRole('student_portal_app');
+    const pid = (await other`SELECT pg_backend_pid() AS pid`)[0]!.pid;
+    let second: Promise<unknown> | undefined;
+    await persistenceSql.begin(async (tx) => {
+      await openAccountsV1(tx, 2026, ids);
+      second = (other as unknown as StudentPortalPostgresSqlV1).begin((next) =>
+        openAccountsV1(next, 2026, ids),
+      );
+      expect(await waitingV1(admin, pid)).toBe(true);
+    });
+    await second;
+    expect(await portal`SELECT 1 FROM student_portal.account WHERE id=${ids[0]!}`).toHaveLength(1);
+    await admin`DELETE FROM student_portal.account WHERE id=${ids[0]!}`;
+  });
+
+  it('refuses at once the session of who left, and an import that fails at the end changes nothing', async () => {
+    await openSyntheticSchoolV1(persistenceSql);
+    await portal`UPDATE student_portal.account SET auth_state='active' WHERE id=${accountId}`;
+    const token = cryptography.randomToken(32);
+    await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
+      SELECT gen_random_uuid(),id,${await cryptography.hashOpaqueToken(token)},security_version,now()+interval '1 day',false
+      FROM student_portal.account WHERE id=${accountId}`;
+    const sessions = new SessionServiceV1(persistenceSql, cryptography);
+    let failAtTheEnd = true;
+    const database = createGradebookPostgresDatabaseFromSqlV1({
+      unsafe: () => {
+        throw new Error('outside-transaction');
+      },
+      begin: (operation) =>
+        gradebook.begin(async (tx) =>
+          operation({
+            typed: (value, oid) => tx.typed(value, oid),
+            async unsafe(query, parameters = []) {
+              const result = await tx.unsafe(query, [...parameters] as never[]);
+              if (failAtTheEnd && query.includes('record_gradebook_change_v1'))
+                throw new Error('synthetic-native-after-the-change');
+              return result;
+            },
+          }),
+        ) as ReturnType<GradebookPostgresSqlV1['begin']>,
+    } as GradebookPostgresSqlV1);
+    const service = createGradebookImportService(database);
+    const request = {
+      transportVersion: 9 as const,
+      operation: 'persist-relacao' as const,
+      ano: 2026,
+      manifest: {
+        fileName: 'synthetic-707.xlsx',
+        sha256: '7'.repeat(64),
+        parserVersion: 'synthetic-v1',
+      },
+      turmas: [
+        {
+          codigo: 'S707',
+          nome: 'SYNTHETIC POLICY CLASS',
+          etapa: 6,
+          turno: 'TESTE',
+          alunos: [[1, 'SYNTHETIC LIFECYCLE STUDENT', 3] as const],
+        },
+      ],
+    };
+    const revision = () =>
+      portal`SELECT academic_counter,reset_counter FROM student_portal.academic_revision WHERE academic_year=2026`;
+    const before = await revision();
+    await expect(service.execute(request)).rejects.toThrow('synthetic-native-after-the-change');
+    expect(await revision()).toEqual(before);
+    expect(await sessions.read(token, crypto.randomUUID())).toMatchObject({
+      state: 'authenticated',
+    });
+    failAtTheEnd = false;
+    expect(await service.execute(request)).toMatchObject({ state: 'applied' });
+    expect(await revision()).not.toEqual(before);
+    expect(await sessions.read(token, crypto.randomUUID())).toBeNull();
   });
 });
 
@@ -1588,7 +1464,7 @@ describe('native official academic reader and query plan', () => {
       ),
     ).toBeNull();
   });
-  it('executes a bounded statement plan and rejects a fresh exit even before lifecycle jobs run', async () => {
+  it('executes a bounded statement plan and rejects a fresh exit', async () => {
     const plan = await portal.unsafe(
       `EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ${ACADEMIC_STUDENT_QUERY_V1}`,
       [2026, 910001],
@@ -1610,60 +1486,44 @@ describe('native authentication locks with real scrypt and separate connections'
     new Map([[1, new Uint8Array(32).fill(32)]]),
   );
   const connection = asRole('student_portal_app');
-  const primary = portal as unknown as StudentPortalPostgresSqlV1;
+  const primary = persistenceSql;
   const secondary = connection as unknown as StudentPortalPostgresSqlV1;
   const auth = new AuthServiceV1(primary, cryptography, 1, { verify: async () => true });
   const other = new AuthServiceV1(secondary, cryptography, 1, { verify: async () => true });
   const qrService = new QrServiceV1(secondary, cryptography, 1);
   const sessions = new SessionServiceV1(primary, cryptography);
-  // Existing credentials are seeded only by the synthetic owner, never a retired runtime writer.
-  const owner = admin as unknown as StudentPortalPostgresSqlV1;
+  const readSelf = (
+    context: Parameters<typeof readSelfForAccessContextV1>[1],
+    tx: StudentPortalPostgresQueryV1,
+  ) => readSelfForAccessContextV1(tx, context, crypto.randomUUID());
   let number = 0;
+  /** A student with the card in hand, about to create the password. */
   async function fixture() {
     await openSyntheticSchoolV1(primary);
     const studentId = 920001 + number++;
     await admin`INSERT INTO gradebook.aluno(id,ano,nome) VALUES (${studentId},2026,'SYNTHETIC NATIVE AUTH')`;
     await admin`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900011,${30 + number},${studentId})`;
-    await gradebook`SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()`;
+    await registerStudentsV1(adminDatabase);
     const accountId = String(
       (
-        await portal`SELECT id FROM student_portal.account WHERE gradebook_student_id=${studentId}`
-      )[0]!.id,
+        await portal`SELECT account_id FROM student_portal.student_year_v1 WHERE student_id=${studentId}`
+      )[0]!.account_id,
     );
     const scope = { kind: 'account', academicYear: 2026, accountId } as const;
-    const policy = new PolicyServiceV1(primary);
-    const current = await policy.read(scope);
-    const clock = Math.floor(Date.now() / 1000) * 1000;
-    await policy.mutate(actor, {
-      contractVersion: 1,
-      operation: 'settings-set',
-      scope,
-      expectedVersion: current.version,
-      idempotencyKey: crypto.randomUUID(),
-      acknowledgeImmediateEffect: true,
-      value: {
-        accessEnabled: true,
-        calendar: {
-          ...current.value.calendar,
-          yearStartsAt: new Date(clock - 86400_000).toISOString(),
-          yearEndsAt: new Date(clock + 60 * 86400_000).toISOString(),
-        },
-      },
-    });
     const version = async () =>
       Number(
-        (await portal`SELECT version::text FROM student_portal.account WHERE id=${accountId}`)[0]!
-          .version,
+        (await portal`SELECT version::text FROM student_portal.account WHERE id=${accountId}`)[0]
+          ?.version ?? 0,
       );
     const command = async (operation: string, extra: Record<string, unknown> = {}) => ({
       contractVersion: 1,
       operation,
+      academicYear: 2026,
       accountId,
       expectedVersion: await version(),
       idempotencyKey: crypto.randomUUID(),
       ...extra,
     });
-    await writeBirthFixtureV1(owner, cryptography, accountId, '2001');
     const qr = (await qrService.command(actor, await command('qr-issue'))).qr!;
     const challenge = await auth.challenge(
       { contractVersion: 1, qr, pin: '2001' },
@@ -1678,7 +1538,7 @@ describe('native authentication locks with real scrypt and separate connections'
       confirmation: '482913',
       keepConnected: false,
     };
-    return { accountId, scope, version, command, qr, activate };
+    return { accountId, studentId, scope, version, command, qr, activate };
   }
 
   it('serves another account login, session, Self and logout while the first login holds its account lock', async () => {
@@ -1708,11 +1568,9 @@ describe('native authentication locks with real scrypt and separate connections'
       expect(await concurrentSessions.read(initial.token, crypto.randomUUID())).toMatchObject({
         state: 'authenticated',
       });
-      const reader = new SelfProjectionReaderV1(secondary);
-      const self = await concurrentSessions.withAuthorized(initial.token, (context, tx) =>
-        reader.readInTransaction(tx, context.account.id, crypto.randomUUID()),
-      );
-      expect(self?.profile.accountId).toBe(second.accountId);
+      expect(await concurrentSessions.withAuthorized(initial.token, readSelf)).toMatchObject({
+        profile: { accountId: second.accountId },
+      });
       await concurrentSessions.logout(initial.token, crypto.randomUUID());
       expect(await concurrentSessions.read(initial.token, crypto.randomUUID())).toBeNull();
     } finally {
@@ -1722,16 +1580,13 @@ describe('native authentication locks with real scrypt and separate connections'
     }
   }, 30_000);
 
-  // Owner request 11/12/2026: 18 spreadsheets saved at once held the year about 3.6 s each, and
-  // the ADM reads gave up at the connection's 1.5 s.
   const tenant = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-  /** As the composition serves a V1 read: the audit wrapper has already queried when it starts. */
+  /** As the composition serves the ADM: the audit wrapper has already queried when it starts. */
   const adminApi = (sql: StudentPortalPostgresSqlV1) =>
     new PortalAdminApiV1(withAuditSqlV1(sql, null), {
       tenantId: tenant,
       cryptoPort: cryptography,
       qrKeyVersion: 1,
-      pepperVersion: 1,
       cursorSecret: 'synthetic-native-cursor-1660-'.repeat(3),
     });
   const adminContext = () => ({
@@ -1739,10 +1594,8 @@ describe('native authentication locks with real scrypt and separate connections'
     tenantId: tenant,
     requestId: crypto.randomUUID(),
     authenticatedAt: new Date().toISOString(),
-    capability: 'platform.settings.read',
+    capability: 'platform.settings.write',
   });
-  const authClass = { kind: 'class', academicYear: 2026, classId: 900011 } as const;
-  const birthYears = { contractVersion: 1, operation: 'birth-years', scope: authClass, page: {} };
   /** A connection with the limits of the production one (runtime/database-v1.ts). */
   async function productionConnection() {
     const sql = asRole('student_portal_app');
@@ -1763,91 +1616,81 @@ describe('native authentication locks with real scrypt and separate connections'
     const writer = admin.begin(async (tx) => {
       await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
       await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
+      await tx.unsafe(
+        'SELECT 1 FROM student_portal.academic_revision WHERE academic_year=2026 FOR UPDATE',
+      );
       entered();
       await released;
     });
     return { acquired: Promise.race([acquired, writer]), release, writer };
   }
 
-  it('serves a sign-in and an ADM read after a 4 s write holding the year, and the Auditoria at once', async () => {
+  // Owner request 11/12/2026: 18 spreadsheets saved at once held the year about 3.6 s each, and
+  // sign-ins and reads of the ADM gave up behind them.
+  it('signs in, reads the marks and serves the ADM reads while a spreadsheet write holds the year', async () => {
     const student = await fixture();
-    await auth.activate(student.activate, crypto.randomUUID());
-    const signIns = await productionConnection();
-    const reads = await productionConnection();
-    const audits = await productionConnection();
+    const signedIn = await auth.activate(student.activate, crypto.randomUUID());
+    if (!('token' in signedIn)) throw new Error('synthetic-native-activation-failed');
+    const sql = await productionConnection();
     const hold = holdYear();
-    let waiting: Promise<unknown>[] = [];
     try {
       await hold.acquired;
       const started = Date.now();
-      const login = new AuthServiceV1(signIns, cryptography, 1, {
-        verify: async () => true,
-      }).login(
-        { contractVersion: 1, qr: student.qr, password: '482913', keepConnected: false },
-        crypto.randomUUID(),
-      );
-      const read = adminApi(reads).query(adminContext(), birthYears);
-      waiting = [login, read];
-      // The Auditoria takes no year lock: it answers while the write still holds it.
+      const signIns = new AuthServiceV1(sql, cryptography, 1, { verify: async () => true });
       expect(
-        await adminApi(audits).query(adminContext(), {
-          contractVersion: 1,
-          operation: 'audit',
-          scope: authClass,
-          page: { limit: 100 },
-        }),
-      ).toMatchObject({ state: 'audit' });
-      expect(Date.now() - started).toBeLessThan(1500);
-      await new Promise((resolve) => setTimeout(resolve, 4000 - (Date.now() - started)));
-      hold.release();
-      await hold.writer;
-      expect(await login).toHaveProperty('token');
-      expect(await read).toMatchObject({ state: 'birth-years' });
+        await signIns.login(
+          { contractVersion: 1, qr: student.qr, password: '482913', keepConnected: false },
+          crypto.randomUUID(),
+        ),
+      ).toHaveProperty('token');
+      expect(
+        await new SessionServiceV1(sql, cryptography, null, true).withAuthorized(
+          signedIn.token,
+          readSelf,
+        ),
+      ).toMatchObject({ profile: { accountId: student.accountId } });
+      for (const [operation, scope] of [
+        ['birth-year', student.scope],
+        ['settings', student.scope],
+        ['audit', { kind: 'class', academicYear: 2026, classId: 900011 }],
+      ] as const)
+        expect(
+          await adminApi(sql).query(adminContext(), {
+            contractVersion: 1,
+            operation,
+            scope,
+            page: {},
+          }),
+        ).toMatchObject({ state: operation });
+      expect(Date.now() - started).toBeLessThan(3000);
     } finally {
       hold.release();
       await hold.writer;
-      await Promise.allSettled(waiting);
     }
   }, 30_000);
 
-  it('gives up at about 8 s while the year stays held, and answers unavailable', async () => {
-    const reads = await productionConnection();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it("gives up a change of the ADM at the connection's 1.5 s while the year stays held, and answers unavailable", async () => {
+    const student = await fixture();
+    const api = adminApi(await productionConnection());
+    const block = async () =>
+      api.command(
+        adminContext(),
+        await student.command('block', { blocked: true, confirmed: true }),
+      );
     const hold = holdYear();
     try {
       await hold.acquired;
       const started = Date.now();
-      const answer = await adminApi(reads).query(adminContext(), birthYears);
+      expect(await block()).toMatchObject({ state: 'unavailable' });
       const waited = Date.now() - started;
-      expect(answer).toMatchObject({ state: 'unavailable' });
-      expect(waited).toBeGreaterThanOrEqual(7500);
-      expect(waited).toBeLessThan(9500);
-      // The wait for the year ended it (55P03), not the statement limit (57014).
-      expect(warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          event: 'student-portal-admin-read-failure-v1',
-          operation: 'birth-years',
-          code: '55P03',
-        }),
-      );
+      // The wait for the year ended it, not the statement limit of 5 s.
+      expect(waited).toBeGreaterThanOrEqual(1400);
+      expect(waited).toBeLessThan(4000);
     } finally {
       hold.release();
       await hold.writer;
-      warn.mockRestore();
     }
-  }, 30_000);
-
-  it('returns to the connection limits once the year is held: a slow statement still ends at 5 s', async () => {
-    const limited = await productionConnection();
-    const started = Date.now();
-    await expect(
-      accountTransactionV1(limited, async (tx) => {
-        await tx.unsafe('SELECT pg_sleep(7)');
-      }),
-    ).rejects.toMatchObject({ code: '57014' });
-    const waited = Date.now() - started;
-    expect(waited).toBeGreaterThanOrEqual(4500);
-    expect(waited).toBeLessThan(6500);
+    expect(await block()).toMatchObject({ state: 'committed' });
   }, 30_000);
 
   it('only one concurrent activation commits its single-use proof and session', async () => {
@@ -1896,12 +1739,18 @@ describe('native authentication locks with real scrypt and separate connections'
     }
   }, 30_000);
 
-  it('birth correction wins over an outstanding proof while preserving login sessions on a different active account', async () => {
+  it('asks for the birth year the school has now, and a correction reaches nobody already signed in', async () => {
+    const birth = (studentId: number, date: string) =>
+      adminDatabase.exec(`SET session_replication_role=replica;
+        UPDATE gradebook.student_source_observation_v1 SET birth_date='${date}'
+          WHERE id=md5('o'||${studentId})::uuid;
+        SET session_replication_role=origin;`);
     const pending = await fixture();
-    await writeBirthFixtureV1(owner, cryptography, pending.accountId, '2002');
-    expect(await auth.activate(pending.activate, crypto.randomUUID())).toMatchObject({
-      state: 'unauthenticated',
-    });
+    await birth(pending.studentId, '2002-05-10');
+    const pin = (value: string) =>
+      auth.challenge({ contractVersion: 1, qr: pending.qr, pin: value }, crypto.randomUUID());
+    expect(await pin('2001')).toMatchObject({ state: 'unauthenticated' });
+    expect(await pin('2002')).toMatchObject({ state: 'password-creation' });
     const active = await fixture();
     const signed = await auth.activate(active.activate, crypto.randomUUID());
     if (!('token' in signed)) throw new Error('synthetic-native-activation-failed');
@@ -1910,14 +1759,11 @@ describe('native authentication locks with real scrypt and separate connections'
         { contractVersion: 1, qr: active.qr, password: '482913', keepConnected: false },
         crypto.randomUUID(),
       ),
-      writeBirthFixtureV1(owner, cryptography, active.accountId, null),
+      birth(active.studentId, '2003-05-10'),
     ]);
-    expect(login).toHaveProperty('token');
-    expect(await sessions.read(signed.token, crypto.randomUUID())).toMatchObject({
-      state: 'authenticated',
-    });
-    if ('token' in login)
-      expect(await sessions.read(login.token, crypto.randomUUID())).toMatchObject({
+    if (!('token' in login)) throw new Error('synthetic-native-login-failed');
+    for (const { token } of [signed, login])
+      expect(await sessions.read(token, crypto.randomUUID())).toMatchObject({
         state: 'authenticated',
       });
   });
@@ -1961,7 +1807,7 @@ describe('native authentication locks with real scrypt and separate connections'
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope: classScope,
-      expectedVersion: await accountsScopeVersionV1(primary),
+      expectedVersion: await accountsScopeVersionV1(primary, 2026),
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -1980,10 +1826,9 @@ describe('native administrative facade and atomic batch receipts', () => {
     tenantId: tenant,
     cryptoPort: cryptography,
     qrKeyVersion: 1,
-    pepperVersion: 1,
     cursorSecret: 'synthetic-native-cursor-713-'.repeat(3),
   };
-  const api = new PortalAdminApiV1(portal as unknown as StudentPortalPostgresSqlV1, options);
+  const api = new PortalAdminApiV1(persistenceSql, options);
   const other = new PortalAdminApiV1(
     asRole('student_portal_app') as unknown as StudentPortalPostgresSqlV1,
     options,
@@ -2002,6 +1847,7 @@ describe('native administrative facade and atomic batch receipts', () => {
   // so this suite starts from both synthetic students enrolled again.
   beforeAll(async () => {
     await admin`UPDATE gradebook.vinculo SET situacao=NULL WHERE aluno_id IN (910001,910002)`;
+    await registerStudentsV1(adminDatabase);
   });
 
   it('executes the accounts SQL under the restricted role and commits one QR batch across competing connections', async () => {
@@ -2013,30 +1859,17 @@ describe('native administrative facade and atomic batch receipts', () => {
     });
     if (accounts.state !== 'accounts-read')
       throw new Error(`synthetic-native-accounts-${accounts.state}`);
-    expect(accounts.items).toHaveLength(2);
+    // Nobody has an account yet: the two of the class are born with the cards.
+    expect(accounts.items.map((item) => item.state)).toEqual([null, null]);
     accountIds = accounts.items.map((item) => item.accountId);
-    const pinVerifier = await cryptography.deriveVerifier('2001', 1);
-    await admin.unsafe(
-      `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation)
-      SELECT id,2001,'confirmed' FROM student_portal.account
-      WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))
-      ON CONFLICT (account_id) DO UPDATE SET birth_year=EXCLUDED.birth_year,confirmation=EXCLUDED.confirmation`,
-      [JSON.stringify(accountIds)],
-    );
-    await portal.unsafe(
-      `INSERT INTO student_portal.password_credential(account_id,pin_verifier,pin_version)
-      SELECT id,$2::text::jsonb,pin_version FROM student_portal.account
-      WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))
-      ON CONFLICT (account_id) DO UPDATE SET pin_verifier=EXCLUDED.pin_verifier,pin_version=EXCLUDED.pin_version`,
-      [JSON.stringify(accountIds), JSON.stringify(pinVerifier)],
-    );
     const request = {
       contractVersion: 1,
       operation: 'qr-batch',
+      academicYear: 2026,
       classId: scope.classId,
       accountIds,
       expectedVersion: accounts.scopeVersion,
-      mode: 'qr-name-class',
+      mode: 'qr-name',
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     };
@@ -2044,21 +1877,24 @@ describe('native administrative facade and atomic batch receipts', () => {
       api.command(context(), request),
       other.command(context(), request),
     ]);
-    expect(first.state).toBe('qr');
-    expect(replay.state).toBe('qr');
     if (first.state !== 'qr' || replay.state !== 'qr')
-      throw new Error('synthetic-native-qr-failed');
+      throw new Error(`synthetic-native-qr-${first.state}-${replay.state}`);
     expect(first.cards).toHaveLength(2);
     expect(replay.cards).toEqual(first.cards);
     expect(replay.version).toBe(first.version);
     expect(JSON.stringify(first)).not.toMatch(/birth|password|verifier|pin|tokenHash/);
-    const births = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'birth-years',
-      scope,
-      page: {},
-    });
-    expect(births.state).toBe('birth-years');
+    expect(
+      await portal`SELECT count(*)::integer AS n FROM student_portal.account
+        WHERE id IN ${portal(accountIds)}`,
+    ).toEqual([{ n: 2 }]);
+    expect(
+      await api.query(context(), {
+        contractVersion: 1,
+        operation: 'birth-year',
+        scope: { kind: 'account', academicYear: 2026, accountId: accountIds[0] },
+        page: {},
+      }),
+    ).toMatchObject({ state: 'birth-year', year: '2001' });
     const sessions = await api.query(context(), {
       contractVersion: 2,
       operation: 'sessions-read',
@@ -2113,27 +1949,25 @@ describe('native administrative facade and atomic batch receipts', () => {
     ).toMatchObject({ state: 'forbidden' });
   });
 
-  it('reads accounts, audit and the calendar while a family sign-in holds the year lock (owner report 09/11/2026)', async () => {
+  it('reads accounts, audit and the calendar while a family signs in (owner report 09/11/2026)', async () => {
     await admin.begin(async (tx) => {
-      // What a family sign-in or another ADM read holds: the shared year barrier and FOR SHARE.
-      await tx.unsafe(
-        'SELECT pg_advisory_xact_lock_shared(613,0),pg_advisory_xact_lock_shared(613,2026)',
-      );
-      await tx.unsafe(
-        'SELECT academic_year FROM student_portal.academic_revision WHERE academic_year=2026 FOR SHARE',
-      );
+      // What the sign-in holds until it commits: no year is removed meanwhile, and its own account.
+      await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
+      await tx.unsafe('SELECT id FROM student_portal.account WHERE id=$1::uuid FOR UPDATE', [
+        accountIds[0]!,
+      ]);
       await portal.unsafe("SET lock_timeout='200ms'");
       try {
         const reads = await Promise.all([
           api.query(context(), {
-            contractVersion: 1,
-            operation: 'audit',
+            contractVersion: 2,
+            operation: 'accounts-read',
             scope,
             page: { limit: 100 },
           }),
           api.query(context(), {
             contractVersion: 1,
-            operation: 'birth-years',
+            operation: 'audit',
             scope,
             page: { limit: 100 },
           }),
@@ -2145,8 +1979,8 @@ describe('native administrative facade and atomic batch receipts', () => {
           }),
         ]);
         expect(reads.map((read) => read.state)).toEqual([
+          'accounts-read',
           'audit',
-          'birth-years',
           'school-calendar',
         ]);
       } finally {
@@ -2155,23 +1989,30 @@ describe('native administrative facade and atomic batch receipts', () => {
     });
   });
 
-  it('replays link closure after commit without consuming another preview or touching academic records', async () => {
-    const before = Number((await admin`SELECT count(*)::integer AS n FROM gradebook.aluno`)[0]!.n);
-    const preview = await api.query(context(), {
-      contractVersion: 1,
-      operation: 'links-preview',
-      scope: school,
-      page: {},
-    });
-    if (preview.state !== 'links-preview')
-      throw new Error(`synthetic-native-preview-${preview.state}`);
+  it('removes the accounts of who left once, across competing connections, with the academic records in place', async () => {
+    const students = async () =>
+      (await admin`SELECT count(*)::integer AS n FROM gradebook.aluno`)[0]!.n;
+    const before = await students();
+    await admin`UPDATE gradebook.vinculo SET situacao=4 WHERE aluno_id IN (910001,910002)`;
+    const removable = async () => {
+      const read = await api.query(context(), {
+        contractVersion: 2,
+        operation: 'removable-accounts',
+        scope: school,
+        page: {},
+      });
+      if (read.state !== 'removable-accounts')
+        throw new Error(`synthetic-native-removable-${read.state}`);
+      return read;
+    };
+    const offered = await removable();
+    expect(offered.items.map((item) => item.accountId)).toEqual(expect.arrayContaining(accountIds));
     const request = {
       contractVersion: 1,
-      operation: 'links-close',
+      operation: 'accounts-remove',
       academicYear: 2026,
-      previewToken: preview.previewToken,
-      expectedCount: preview.count,
-      expectedVersion: preview.version,
+      accountIds: offered.items.map((item) => item.accountId),
+      expectedVersion: offered.scopeVersion,
       confirmed: true,
       idempotencyKey: crypto.randomUUID(),
     };
@@ -2180,17 +2021,14 @@ describe('native administrative facade and atomic batch receipts', () => {
       other.command(context(), request),
     ]);
     if (first.state !== 'committed' || replay.state !== 'committed')
-      throw new Error(`synthetic-native-close-${first.state}-${replay.state}`);
+      throw new Error(`synthetic-native-removal-${first.state}-${replay.state}`);
     expect(replay.operationId).toBe(first.operationId);
     expect(replay.version).toBe(first.version);
-    expect(Number((await admin`SELECT count(*)::integer AS n FROM gradebook.aluno`)[0]!.n)).toBe(
-      before,
-    );
+    expect((await removable()).items).toEqual([]);
     expect(
-      (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.account WHERE gradebook_student_id IS NOT NULL`
-      )[0]!.n,
-    ).toBe(0);
+      await portal`SELECT count(*)::integer AS n FROM student_portal.audit_event WHERE kind='account-removed'`,
+    ).toEqual([{ n: offered.items.length }]);
+    expect(await students()).toBe(before);
   });
 });
 
@@ -2272,9 +2110,7 @@ describe('H audit retention through native restricted PostgreSQL connections', (
 
 describe('H actual workerd and PostgreSQL application harness', () => {
   it('reaches the restricted database through the real bundled runtime factory', async () => {
-    const connection = new URL(target);
-    connection.username = 'student_portal_app';
-    const harness = await createLocalPortalHarnessV1(connection.toString());
+    const harness = await createLocalPortalHarnessV1(urlAs('student_portal_app'));
     try {
       const response = await harness.runtime.dispatchFetch(
         'https://aluno.escolaieda.com/harness/admin/query',
@@ -2300,24 +2136,19 @@ describe('H actual workerd and PostgreSQL application harness', () => {
 });
 
 it('runs synthetic account activation, sessions and bounded load through real workerd/PostgreSQL', async () => {
-  await openSyntheticSchoolV1(portal as unknown as StudentPortalPostgresSqlV1);
+  await openSyntheticSchoolV1(persistenceSql);
   await admin.unsafe(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(950001,2026,'HLOAD','SYNTHETIC WORKER LOAD',6,'TESTE');
     INSERT INTO gradebook.aluno(id,ano,nome) SELECT 950000+i,2026,'SYNTHETIC WORKER '||i FROM generate_series(1,5) i;
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) SELECT 2026,950001,i,950000+i FROM generate_series(1,5) i;
-    SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
-  const connection = new URL(target);
-  connection.username = 'student_portal_app';
-  const reconciliation = await prepareReconciliationHarnessFixtureV1(
-    createGradebookPostgresDatabaseFromSqlV1(gradebook as unknown as GradebookPostgresSqlV1),
-    admin as unknown as StudentPortalPostgresSqlV1,
-  );
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) SELECT 2026,950001,i,950000+i FROM generate_series(1,5) i;`);
+  await registerStudentsV1(adminDatabase);
   // Export is owned by the harness finally, including partial runs and rejected performance gates.
-  await runPortalHarnessScenariosV1(connection.toString(), undefined, reconciliation);
+  await runPortalHarnessScenariosV1(urlAs('student_portal_app'));
 }, 120_000);
 
 it('quarantines an old synthetic security snapshot before reopening and preserves academic data', async () => {
   const account = (
-    await portal`SELECT id,security_version FROM student_portal.account WHERE gradebook_student_id=950002`
+    await portal`SELECT a.id,a.security_version FROM student_portal.account a
+      JOIN student_portal.student_year_v1 s ON s.account_id=a.id WHERE s.student_id=950002`
   )[0]!;
   const cryptography = new PortalCryptoV1(
     new Map([[1, new Uint8Array(32).fill(51)]]),
@@ -2331,15 +2162,9 @@ it('quarantines an old synthetic security snapshot before reopening and preserve
     await portal`SELECT credential_id,key_version FROM student_portal.qr_credential WHERE account_id=${account.id} AND state='active'`
   )[0]!;
   const signedQr = `https://aluno.escolaieda.com/access#v1.${qr.credential_id}.${qr.key_version}.${await cryptography.signQr(String(qr.credential_id), Number(qr.key_version))}`;
-  const sessions = new SessionServiceV1(
-    portal as unknown as StudentPortalPostgresSqlV1,
-    cryptography,
-  );
+  const sessions = new SessionServiceV1(persistenceSql, cryptography);
   expect(await sessions.read(token, crypto.randomUUID())).not.toBeNull();
   const academicBefore = (await admin`SELECT count(*)::integer AS n FROM gradebook.aluno`)[0]!.n;
-  const closuresBefore = (
-    await portal`SELECT count(*)::integer AS n FROM student_portal.link_closure`
-  )[0]!.n;
   // An actual SQL snapshot of synthetic security state, restored after a later revocation.
   // This exercises stale data restoration, not a managed pg_dump backup/RPO/RTO service.
   await admin.unsafe(
@@ -2351,9 +2176,7 @@ it('quarantines an old synthetic security snapshot before reopening and preserve
   await portal`UPDATE student_portal.session SET revoked_at=statement_timestamp() WHERE token_hash=${tokenHash}`;
   await portal`UPDATE student_portal.qr_credential SET state='revoked',revoked_at=statement_timestamp() WHERE credential_id=${qr.credential_id}`;
   expect(await sessions.read(token, crypto.randomUUID())).toBeNull();
-  const connection = new URL(target);
-  connection.username = 'student_portal_app';
-  const closed = await createLocalPortalHarnessV1(connection.toString(), 'false');
+  const closed = await createLocalPortalHarnessV1(urlAs('student_portal_app'), 'false');
   try {
     await admin.unsafe(`UPDATE student_portal.session s SET revoked_at=old.revoked_at FROM recovery_old_session old WHERE old.id=s.id;
       UPDATE student_portal.qr_credential q SET state=old.state,revoked_at=old.revoked_at FROM recovery_old_qr old WHERE old.credential_id=q.credential_id`);
@@ -2398,20 +2221,12 @@ it('quarantines an old synthetic security snapshot before reopening and preserve
     ).toBe(0);
     expect(
       (
-        await portal`SELECT count(*)::integer AS n FROM student_portal.password_credential WHERE pin_verifier IS NOT NULL OR password_verifier IS NOT NULL`
+        await portal`SELECT count(*)::integer AS n FROM student_portal.password_credential WHERE password_verifier IS NOT NULL`
       )[0]!.n,
     ).toBe(0);
-    expect(
-      (
-        await portal`SELECT population_enabled FROM student_portal.lifecycle_control WHERE academic_year=2026`
-      )[0]!.population_enabled,
-    ).toBe(false);
     expect((await admin`SELECT count(*)::integer AS n FROM gradebook.aluno`)[0]!.n).toBe(
       academicBefore,
     );
-    expect(
-      (await portal`SELECT count(*)::integer AS n FROM student_portal.link_closure`)[0]!.n,
-    ).toBe(closuresBefore);
   } finally {
     await closed.close();
   }
@@ -2427,9 +2242,9 @@ it('releases approved BN data and unpublishes it through actual workerd and Post
       .replaceAll('PORTUGUES', 'SYNTHETIC WORKER LANGUAGE'),
   );
   const account = (
-    await portal`SELECT id FROM student_portal.account WHERE gradebook_student_id=960001`
+    await admin`INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT student_uid,student_uid,'active' FROM gradebook.aluno WHERE id=960001 RETURNING id`
   )[0]!;
-  await portal`UPDATE student_portal.account SET auth_state='active' WHERE id=${account.id}`;
   const cryptography = new PortalCryptoV1(
     new Map([[1, new Uint8Array(32).fill(51)]]),
     new Map([[1, new Uint8Array(32).fill(52)]]),
@@ -2437,19 +2252,15 @@ it('releases approved BN data and unpublishes it through actual workerd and Post
   const token = cryptography.randomToken(32);
   await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
     VALUES(gen_random_uuid(),${account.id},${await cryptography.hashOpaqueToken(token)},0,statement_timestamp()+interval '1 day',true)`;
-  const connection = new URL(target);
-  connection.username = 'student_portal_app';
   // Like a real import, the recorded change prepares the V2 edition that the release will approve.
-  await admin.unsafe(
-    "SELECT * FROM student_portal.record_gradebook_change_v1(gen_random_uuid(),2026::smallint,'marks',true,ARRAY[960001],statement_timestamp())",
-  );
-  await admin.unsafe('SELECT student_portal.activate_scoped_publication_v2()');
-  await proveWorkerPublicationV1(connection.toString(), String(account.id), token);
+  await recordMarksV1(adminDatabase, 2026);
+  await proveWorkerPublicationV1(urlAs('student_portal_app'), String(account.id), token);
 }, 90_000);
 
 it('fails closed at native lock timeout and keeps maintenance diagnostics readable', async () => {
   const account = (
-    await portal`SELECT id,security_version FROM student_portal.account WHERE gradebook_student_id=960001`
+    await portal`SELECT a.id,a.security_version FROM student_portal.account a
+      JOIN student_portal.student_year_v1 s ON s.account_id=a.id WHERE s.student_id=960001`
   )[0]!;
   const cryptography = new PortalCryptoV1(
     new Map([[1, new Uint8Array(32).fill(51)]]),
@@ -2458,10 +2269,8 @@ it('fails closed at native lock timeout and keeps maintenance diagnostics readab
   const token = cryptography.randomToken(32);
   await portal`INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent)
     VALUES(gen_random_uuid(),${account.id},${await cryptography.hashOpaqueToken(token)},${account.security_version},statement_timestamp()+interval '1 day',true)`;
-  const connection = new URL(target);
-  connection.username = 'student_portal_app';
   await proveWorkerLockTimeoutV1(
-    connection.toString(),
+    urlAs('student_portal_app'),
     portal as unknown as StudentPortalPostgresSqlV1,
     asRole('student_portal_app') as unknown as StudentPortalPostgresSqlV1,
     token,

@@ -16,6 +16,7 @@ import {
 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import { resolveEligibilityV1 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
+import { portalYearV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   selfResponseV1,
   type SelfResponseV1,
@@ -73,7 +74,7 @@ const offerSchema = z.object({
 /** Built once, not on every Portal read. */
 const bindingsSchema = z.array(
   z.object({
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     studentId: id,
     classId: id,
     status: z.union([

@@ -8,8 +8,8 @@ import type {
   ReconciliationResponseV1,
   ReportClassLinkV1,
 } from '../../../../shared/student-identity/reconciliation-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
-import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   reconciliationFailureMessageV1,
   reconciliationMessageV1,
@@ -18,10 +18,8 @@ import {
   type ReconciliationClientV1,
 } from '../shared/reconciliation-client-v1';
 import { AutomaticReportPanelV1 } from './automatic-report-v1';
-import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
-import type { PortalAdminReadClientV2 } from './accounts-client-v2';
-import { AccountCloseV1 } from './account-close-v1';
 import { RemoveStudentV1 } from './remove-student-v1';
+import { PersonDataV1, ReportCandidatesV1 } from './report-candidates-v1';
 import { PreparedReportV1 } from '../../gradebook/import/student-report-import-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
@@ -35,7 +33,6 @@ const statusV1: Record<string, string> = {
   'review-required': 'Revisão necessária',
   'missing-current-report': 'Ausente no relatório atual',
   awaiting_relation: 'Aguardando Relação',
-  class_unlinked: 'Turma sem ligação',
   birth_conflict: 'Nascimento divergente',
   homonym: 'Homônimo',
   identity_conflict: 'Conferir identidade',
@@ -45,16 +42,15 @@ const statusV1: Record<string, string> = {
   sibling_candidate: 'Conferir identidade',
   no_match: 'Sem correspondência',
   profile_conflict: 'Escolher dados cadastrais',
-  smecel_only: 'Somente no Smecel',
 };
-const stateLabelV1 = (value: string) => statusV1[value] ?? 'Pendente';
+/** A report row that is no student of the year: from 2027 on, who does not study here. */
+const smecelOnlyLabelV1 = (year: number) =>
+  isReportYearV1(year) ? 'Não estuda aqui' : 'Somente no Smecel';
 const failureMessageV1 = (cause: unknown) =>
   reconciliationFailureMessageV1(cause, 'Consulta indisponível.');
-const dateLabelV1 = (value: string) =>
-  value.includes('T') ? schoolDateTimeTextV1(value) : value.split('-').reverse().join('/');
 
 type MutateV1 = (input: ReconciliationRequestV1) => Promise<void>;
-type DecisionActionV1 = 'associate' | 'reject' | 'separate' | 'release' | 'confirm';
+type DecisionActionV1 = 'associate' | 'reject' | 'separate' | 'release' | 'confirm' | 'smecel-only';
 const actionLabelV1 = {
   associate: 'Vincular',
   reject: 'Rejeitar',
@@ -66,6 +62,12 @@ const confirmNounV1: Record<DecisionActionV1, string> = {
   release: 'liberação da rejeição',
   associate: 'vínculo',
   confirm: 'vínculo',
+  'smecel-only': 'que não estuda aqui',
+};
+/** What a decision takes away from 2027 on, when the class comes from the report. */
+const classLossV1: Partial<Record<DecisionActionV1, string>> = {
+  separate: 'Pode sair da turma e perder o número da chamada e a conta do Portal.',
+  'smecel-only': 'Sai da turma e perde o número da chamada.',
 };
 /** The decision history in words; the stored codes stay only in the entry's tooltip. */
 const historyActionV1: Record<string, string> = {
@@ -77,7 +79,6 @@ const historyActionV1: Record<string, string> = {
   'select-observation': 'Escolha dos dados',
   'class-link': 'Associação de turma',
   'name-source': 'Fonte do nome',
-  'smecel-only': 'Somente no Smecel',
 };
 const historyReasonV1: Record<string, string> = {
   operator: 'pelo operador',
@@ -85,9 +86,14 @@ const historyReasonV1: Record<string, string> = {
   name_class: 'automático (nome e turma)',
   inep_birth: 'automático (INEP e nascimento)',
   name_birth_filiation: 'automático (nome, nascimento e filiação)',
+  new_student: 'automático (aluno novo)',
+  undone: 'desfeito pelo operador',
 };
-function historyEntryLabelV1(entry: { action: string; reason: string }) {
-  const action = historyActionV1[entry.action] ?? 'Decisão';
+function historyEntryLabelV1(entry: { action: string; reason: string }, year: number) {
+  const action =
+    entry.action === 'smecel-only'
+      ? smecelOnlyLabelV1(year)
+      : (historyActionV1[entry.action] ?? 'Decisão');
   // Settings changes record their own operation as the reason: the operator made them.
   const reason =
     entry.reason === entry.action ? historyReasonV1.operator : historyReasonV1[entry.reason];
@@ -95,8 +101,11 @@ function historyEntryLabelV1(entry: { action: string; reason: string }) {
 }
 const itemKeyV1 = (item: ReconciliationListItemV1) =>
   item.kind === 'person' ? item.studentUid : item.id;
-const itemStateV1 = (item: ReconciliationListItemV1) =>
-  stateLabelV1(item.kind === 'person' ? item.reconciliation : item.reason);
+function itemStateV1(item: ReconciliationListItemV1, year: number) {
+  const state = item.kind === 'person' ? item.reconciliation : item.reason;
+  if (state === 'smecel-only' || state === 'smecel_only') return smecelOnlyLabelV1(year);
+  return statusV1[state] ?? 'Pendente';
+}
 
 function focusVisibleV1(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
@@ -123,33 +132,37 @@ function ReconciliationFeedbackV1({
   );
 }
 
-function PortalCellV1({ item }: Readonly<{ item: ReconciliationListItemV1 }>) {
-  if (item.kind === 'person')
-    return <>{item.portal === 'with-portal' ? 'Com Portal' : 'Sem Portal'}</>;
-  if (!item.expiresAt) return <>—</>;
+/** Until when a row waits for the Relação. */
+function DeadlineCellV1({ item }: Readonly<{ item: ReconciliationListItemV1 }>) {
+  if (item.kind === 'person' || !item.expiresAt) return <>—</>;
   return (
     <span>
       {item.warning ? 'Prazo próximo: ' : 'Até '}
-      {dateLabelV1(item.expiresAt)}
+      {schoolDateTimeTextV1(item.expiresAt)}
       {item.warning ? '. Reenvie após a expiração.' : ''}
     </span>
   );
 }
 
 function ReconciliationListV1({
+  year,
   items,
   busy,
   open,
   returnFocus,
-  hideEmpty,
+  emptyText,
 }: Readonly<{
+  year: number;
   items: readonly ReconciliationListItemV1[];
   busy: boolean;
   open: (item: ReconciliationListItemV1) => Promise<void>;
   returnFocus: RefObject<string | null>;
-  hideEmpty: boolean;
+  /** Null: nothing is said, the list was not read. */
+  emptyText: string | null;
 }>) {
   const [focusTarget, setFocusTarget] = useState<HTMLElement | null>(null);
+  // Only a report that waits for the Relação has a deadline.
+  const deadline = !isReportYearV1(year);
   useEffect(() => {
     if (focusTarget?.isConnected && returnFocus.current) {
       // Let the grid establish its focused cell before moving focus to its button.
@@ -158,9 +171,7 @@ function ReconciliationListV1({
     }
   }, [focusTarget, returnFocus]);
   if (items.length === 0)
-    return busy || hideEmpty ? null : (
-      <p className="text-sm text-muted">Nenhuma pendência encontrada.</p>
-    );
+    return busy || emptyText === null ? null : <p className="text-sm text-muted">{emptyText}</p>;
   return (
     <Table variant="secondary">
       <Table.ScrollContainer tabIndex={0} role="region" aria-label="Pendências de conciliação">
@@ -169,7 +180,7 @@ function ReconciliationListV1({
             <Table.Column isRowHeader>Aluno</Table.Column>
             <Table.Column>Turma</Table.Column>
             <Table.Column>Conciliação</Table.Column>
-            <Table.Column>Portal / prazo</Table.Column>
+            {deadline ? <Table.Column>Prazo</Table.Column> : null}
           </Table.Header>
           <Table.Body>
             {items.map((item) => (
@@ -195,10 +206,12 @@ function ReconciliationListV1({
                   ) : null}
                 </Table.Cell>
                 <Table.Cell>{item.classLabel ?? '—'}</Table.Cell>
-                <Table.Cell>{itemStateV1(item)}</Table.Cell>
-                <Table.Cell>
-                  <PortalCellV1 item={item} />
-                </Table.Cell>
+                <Table.Cell>{itemStateV1(item, year)}</Table.Cell>
+                {deadline ? (
+                  <Table.Cell>
+                    <DeadlineCellV1 item={item} />
+                  </Table.Cell>
+                ) : null}
               </Table.Row>
             ))}
           </Table.Body>
@@ -210,15 +223,15 @@ function ReconciliationListV1({
 
 export function StudentReconciliationV1({
   client,
-  scope,
+  year,
+  classId,
   canWrite,
-  accountClose,
 }: Readonly<{
   client: ReconciliationClientV1;
-  scope: ScopeV1;
+  year: number;
+  /** Null: every class. */
+  classId: number | null;
   canWrite: boolean;
-  /** Offers "Encerrar conta" on a record without a class, as the Portal record does. */
-  accountClose?: { client: PortalAdminClientV1; reader: PortalAdminReadClientV2 };
 }>) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -243,7 +256,7 @@ export function StudentReconciliationV1({
   const mutationAbort = useRef<AbortController | null>(null);
   const detailRead = useRef<AbortController | null>(null);
   const returnFocus = useRef<string | null>(null);
-  const classId = scope.kind === 'class' ? scope.classId : null;
+  const reportIsRoster = isReportYearV1(year);
   const locked = busy || Boolean(mutationRetry);
   const working = busy || mutating;
   useEffect(() => {
@@ -270,7 +283,7 @@ export function StudentReconciliationV1({
         const result = await client.request(
           {
             contractVersion: 1,
-            academicYear: 2026,
+            academicYear: year,
             operation: 'list',
             classId,
             search: query,
@@ -301,7 +314,7 @@ export function StudentReconciliationV1({
         if (!signal.aborted) setBusy(false);
       }
     },
-    [client, classId, query],
+    [client, year, classId, query],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -319,11 +332,13 @@ export function StudentReconciliationV1({
       detailRead.current?.abort();
     };
   }, [client, load, refresh]);
-  // The catalog only depends on the year: a search or a class change does not read it again.
+  // The catalog only depends on the year: a search or a class change does not read it again. It links
+  // the classes of the report to the Relação's, which the report that is the roster does not need.
   useEffect(() => {
+    if (reportIsRoster) return undefined;
     const controller = new AbortController();
     void client
-      .request({ contractVersion: 1, academicYear: 2026, operation: 'catalog' }, controller.signal)
+      .request({ contractVersion: 1, academicYear: year, operation: 'catalog' }, controller.signal)
       .then((result) => {
         if (
           !controller.signal.aborted &&
@@ -336,7 +351,7 @@ export function StudentReconciliationV1({
         if (!controller.signal.aborted) setCatalog(null);
       });
     return () => controller.abort();
-  }, [client, refresh]);
+  }, [client, year, reportIsRoster, refresh]);
   async function open(item: ReconciliationListItemV1) {
     setNotice('');
     detailRead.current?.abort();
@@ -356,7 +371,7 @@ export function StudentReconciliationV1({
       const result = await client.request(
         {
           contractVersion: 1,
-          academicYear: 2026,
+          academicYear: year,
           operation: 'detail',
           ...(item.kind === 'person'
             ? { studentUid: item.studentUid }
@@ -379,17 +394,19 @@ export function StudentReconciliationV1({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  /** A decision that no longer holds: back to the list as it is now, saying why. */
+  function stale(reason: string) {
+    setFocusFeedback(true);
+    setNotice(reason);
+    reload();
+  }
   function settle(result: ReconciliationResponseV1, request: ReconciliationRequestV1) {
     if (result.state === 'committed') {
-      // The removed student leaves the list: back to it, with what happened to the Portal account.
+      // The removed student leaves the list: back to it.
       if (request.operation === 'remove-student') {
         back();
         setFocusFeedback(true);
-        setNotice(
-          result.accountClosed === false
-            ? 'A posição na turma foi apagada, mas a conta do Portal não foi encerrada. Exclua de novo.'
-            : 'Aluno excluído.',
-        );
+        setNotice('Aluno excluído.');
       }
       reload();
       return;
@@ -401,12 +418,11 @@ export function StudentReconciliationV1({
       setPrepared(result);
       return;
     }
-    setFocusFeedback(true);
     if (result.state === 'conflict' || result.state === 'expired') {
-      setNotice(reconciliationMessageV1(result));
-      reload();
+      stale(reconciliationMessageV1(result));
       return;
     }
+    setFocusFeedback(true);
     setError(reconciliationMessageV1(result));
   }
   async function mutate(request: ReconciliationRequestV1) {
@@ -429,12 +445,6 @@ export function StudentReconciliationV1({
       if (!signal?.aborted) setMutating(false);
     }
   }
-  // The closed record leaves the list: the Conciliação counts it as settled.
-  const accountClosed = useCallback(() => {
-    setFocusFeedback(true);
-    setNotice('Conta encerrada. O cadastro saiu da Conciliação; o registro fica na Auditoria.');
-    reload();
-  }, [reload]);
   const back = () => {
     returnFocus.current = selected ? itemKeyV1(selected) : null;
     detailRead.current?.abort();
@@ -471,15 +481,17 @@ export function StudentReconciliationV1({
         <PreparedReportV1
           key={prepared.batchId}
           client={client}
+          year={year}
           prepared={prepared}
           decision={!pendingBatch}
           onCommitted={reload}
-          onStale={reload}
+          onStale={stale}
         />
       );
     if (detail)
       return (
         <ReconciliationDetailV1
+          year={year}
           detail={detail}
           selected={current}
           canWrite={canWrite}
@@ -491,6 +503,7 @@ export function StudentReconciliationV1({
       return (
         <PendingBatchV1
           key={pendingBatch}
+          year={year}
           batchId={pendingBatch}
           catalog={catalog}
           context={context}
@@ -502,14 +515,6 @@ export function StudentReconciliationV1({
     return null;
   }
   function selectedCard(current: ReconciliationListItemV1) {
-    const closable =
-      accountClose &&
-      current.kind === 'person' &&
-      current.accountId &&
-      current.classId === null &&
-      current.portal === 'with-portal'
-        ? current.accountId
-        : null;
     return (
       <Card>
         <Card.Content className="space-y-4">
@@ -519,17 +524,8 @@ export function StudentReconciliationV1({
           <h3 ref={focusVisibleV1} tabIndex={-1} className="break-words text-lg font-semibold">
             {current.name}
           </h3>
-          {current.kind === 'person' && current.relationName !== current.name ? (
+          {current.kind === 'person' && !reportIsRoster && current.relationName !== current.name ? (
             <p className="break-words text-sm">Relação: {current.relationName}</p>
-          ) : null}
-          {closable && accountClose ? (
-            <AccountCloseV1
-              client={accountClose.client}
-              reader={accountClose.reader}
-              accountId={closable}
-              canWrite={canWrite}
-              onClosed={accountClosed}
-            />
           ) : null}
           {current.kind === 'person' && canWrite && detail?.removable ? (
             <RemoveStudentV1
@@ -537,11 +533,9 @@ export function StudentReconciliationV1({
               disabled={locked}
               onConfirm={() =>
                 void mutate({
-                  ...reconciliationMutationV1(detail.context),
+                  ...reconciliationMutationV1(year, detail.context),
                   operation: 'remove-student',
                   studentUid: current.studentUid,
-                  // A closed account no longer holds the student (a removal left halfway).
-                  accountId: current.portal === 'with-portal' ? current.accountId : null,
                 })
               }
             />
@@ -562,21 +556,36 @@ export function StudentReconciliationV1({
     );
   }
   function listSection() {
+    // From 2027 on a search also brings who is already settled.
+    const words =
+      reportIsRoster && query !== ''
+        ? {
+            one: 'aluno encontrado',
+            many: 'alunos encontrados',
+            none: 'Nenhum aluno encontrado.',
+          }
+        : {
+            one: 'pendência carregada',
+            many: 'pendências carregadas',
+            none: 'Nenhuma pendência encontrada.',
+          };
+    const read = context !== null && !error;
     return (
       <>
-        {context && !error ? (
+        {read ? (
           <p className="text-sm text-muted">
             <output className="contents">
-              {items.length} {items.length === 1 ? 'pendência carregada' : 'pendências carregadas'}
+              {items.length} {items.length === 1 ? words.one : words.many}
             </output>
           </p>
         ) : null}
         <ReconciliationListV1
+          year={year}
           items={items}
           busy={busy}
           open={open}
           returnFocus={returnFocus}
-          hideEmpty={Boolean(error) || context === null}
+          emptyText={read ? words.none : null}
         />
         {cursor ? (
           <Button
@@ -591,6 +600,7 @@ export function StudentReconciliationV1({
         ) : null}
         {catalog && canWrite ? (
           <ClassLinksV1
+            year={year}
             catalog={catalog}
             context={context ?? catalog.context}
             busy={locked}
@@ -602,7 +612,7 @@ export function StudentReconciliationV1({
   }
   return (
     <section className="space-y-4" aria-label="Conciliação">
-      <AutomaticReportPanelV1 client={client} refresh={refresh} />
+      <AutomaticReportPanelV1 client={client} year={year} refresh={refresh} />
       <Card>
         <Card.Content className="flex flex-wrap items-center gap-3">
           <SearchField
@@ -621,7 +631,7 @@ export function StudentReconciliationV1({
           <Button variant="secondary" isDisabled={working} onPress={reload}>
             Atualizar
           </Button>
-          {context ? (
+          {context && !reportIsRoster ? (
             <label className="flex items-center gap-2 text-sm">
               <span>Nome exibido</span>
               <select
@@ -631,7 +641,7 @@ export function StudentReconciliationV1({
                 disabled={locked || !canWrite}
                 onChange={(event) =>
                   void mutate({
-                    ...reconciliationMutationV1(context),
+                    ...reconciliationMutationV1(year, context),
                     operation: 'name-source',
                     nameSource: event.target.value as 'relation' | 'report',
                   })
@@ -669,18 +679,32 @@ interface PendingConfirmationV1 {
   readonly action: DecisionActionV1;
 }
 
+const smecelOnlyRequestV1 = (
+  year: number,
+  detail: DetailV1,
+  source: DetailV1['sources'][number],
+  smecelOnly: boolean,
+): ReconciliationRequestV1 => ({
+  ...reconciliationMutationV1(year, detail.context),
+  operation: 'smecel-only',
+  sourceId: source.id,
+  smecelOnly,
+});
+
 /**
  * A report row with no student in the Relação that stays only in the Smecel: marked, it leaves the
  * pending view, the Frequência's unrecognized list and the Coletor's notices. The next report that
  * finds the student in the Relação links it as usual and clears the mark.
  */
 function SmecelOnlyV1({
+  year,
   detail,
   selected,
   source,
   busy,
   mutate,
 }: Readonly<{
+  year: number;
   detail: DetailV1;
   selected: ReconciliationListItemV1;
   source: DetailV1['sources'][number];
@@ -695,14 +719,7 @@ function SmecelOnlyV1({
         size="sm"
         variant="secondary"
         isDisabled={busy}
-        onPress={() =>
-          void mutate({
-            ...reconciliationMutationV1(detail.context),
-            operation: 'smecel-only',
-            sourceId: source.id,
-            smecelOnly: !marked,
-          })
-        }
+        onPress={() => void mutate(smecelOnlyRequestV1(year, detail, source, !marked))}
       >
         {marked ? 'Voltar a pendente' : 'Somente no Smecel'}
       </Button>
@@ -716,6 +733,7 @@ function SmecelOnlyV1({
 }
 
 function SourceActionsV1({
+  year,
   detail,
   selected,
   source,
@@ -725,6 +743,7 @@ function SourceActionsV1({
   onConfirm,
   mutate,
 }: Readonly<{
+  year: number;
   detail: DetailV1;
   selected: ReconciliationListItemV1;
   source: DetailV1['sources'][number];
@@ -737,6 +756,34 @@ function SourceActionsV1({
   const linkedUid = source.studentUid;
   const choiceDescriptionId = useId();
   const candidate = detail.candidates.find((item) => item.studentUid === choice);
+  const reportIsRoster = isReportYearV1(year);
+  if (source.smecelOnly)
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        isDisabled={busy}
+        onPress={() => void mutate(smecelOnlyRequestV1(year, detail, source, false))}
+      >
+        Estuda aqui
+      </Button>
+    );
+  if (!linkedUid && reportIsRoster)
+    return (
+      <ReportCandidatesV1
+        candidates={detail.candidates}
+        busy={busy}
+        onLink={(uid, trigger) => onConfirm({ source, uid, action: 'associate' }, trigger)}
+        onNewStudent={() =>
+          void mutate({
+            ...reconciliationMutationV1(year, detail.context),
+            operation: 'new-student',
+            sourceId: source.id,
+          })
+        }
+        onNotStudying={() => void mutate(smecelOnlyRequestV1(year, detail, source, true))}
+      />
+    );
   if (!linkedUid)
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -776,6 +823,7 @@ function SourceActionsV1({
           </Button>
         ))}
         <SmecelOnlyV1
+          year={year}
           detail={detail}
           selected={selected}
           source={source}
@@ -818,7 +866,7 @@ function SourceActionsV1({
           isDisabled={busy || source.reviewRequired}
           onPress={() =>
             void mutate({
-              ...reconciliationMutationV1(detail.context),
+              ...reconciliationMutationV1(year, detail.context),
               operation: 'select-observation',
               studentUid: selected.studentUid,
               observationId: source.observationId,
@@ -828,17 +876,31 @@ function SourceActionsV1({
           Usar estes dados
         </Button>
       ) : null}
+      {reportIsRoster ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={busy}
+          onPress={(event) =>
+            onConfirm({ source, uid: linkedUid, action: 'smecel-only' }, event.target)
+          }
+        >
+          Não estuda aqui
+        </Button>
+      ) : null}
     </div>
   );
 }
 
 function ReconciliationDetailV1({
+  year,
   detail,
   selected,
   canWrite,
   busy,
   mutate,
 }: Readonly<{
+  year: number;
   detail: DetailV1;
   selected: ReconciliationListItemV1;
   canWrite: boolean;
@@ -852,6 +914,29 @@ function ReconciliationDetailV1({
     setConfirm(null);
     focusVisibleV1(confirmationTrigger.current);
   }
+  function decide({ source, uid, action }: PendingConfirmationV1) {
+    setConfirm(null);
+    void mutate(
+      action === 'smecel-only'
+        ? smecelOnlyRequestV1(year, detail, source, true)
+        : {
+            ...reconciliationMutationV1(year, detail.context),
+            operation: 'resolve',
+            sourceId: source.id,
+            studentUid: uid,
+            action,
+            expectedLinkVersion: source.version,
+            revertsDecisionId: action === 'separate' ? source.decisionId : null,
+          },
+    );
+  }
+  const reportIsRoster = isReportYearV1(year);
+  // Until 2026 the choice stays on screen, in the list it was made in.
+  const person =
+    reportIsRoster && confirm?.action === 'associate'
+      ? detail.candidates.find((candidate) => candidate.studentUid === confirm.uid)
+      : undefined;
+  const classLoss = reportIsRoster && confirm ? classLossV1[confirm.action] : undefined;
   return (
     <>
       {detail.sources.length === 0 ? <p>Sem registro Smecel.</p> : null}
@@ -860,22 +945,10 @@ function ReconciliationDetailV1({
           <strong className="break-words">
             {source.name} — {source.classLabel}
           </strong>
-          <dl className="grid gap-2 text-sm sm:grid-cols-3">
-            <div>
-              <dt>Nascimento</dt>
-              <dd>{dateLabelV1(source.birthDate)}</dd>
-            </div>
-            <div>
-              <dt>Filiação 1</dt>
-              <dd className="break-words">{source.filiation1 ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>INEP</dt>
-              <dd>{source.inep ?? '—'}</dd>
-            </div>
-          </dl>
+          <PersonDataV1 {...source} />
           {canWrite ? (
             <SourceActionsV1
+              year={year}
               detail={detail}
               selected={selected}
               source={source}
@@ -913,24 +986,14 @@ function ReconciliationDetailV1({
           <p className="break-words">
             {confirm.source.name} — {confirm.source.classLabel}
           </p>
+          {person ? (
+            <p className="break-words">
+              com {person.name} — {person.classLabel}
+            </p>
+          ) : null}
+          {classLoss ? <p>{classLoss}</p> : null}
           <div className="flex gap-2">
-            <Button
-              isDisabled={busy}
-              onPress={() => {
-                const command = {
-                  ...reconciliationMutationV1(detail.context),
-                  operation: 'resolve' as const,
-                  sourceId: confirm.source.id,
-                  studentUid: confirm.uid,
-                  action: confirm.action,
-                  expectedLinkVersion: confirm.source.version,
-                  revertsDecisionId:
-                    confirm.action === 'separate' ? confirm.source.decisionId : null,
-                };
-                setConfirm(null);
-                void mutate(command);
-              }}
-            >
+            <Button isDisabled={busy} onPress={() => decide(confirm)}>
               Confirmar
             </Button>
             <Button variant="secondary" isDisabled={busy} onPress={cancelConfirmation}>
@@ -945,7 +1008,7 @@ function ReconciliationDetailV1({
           <ul className="mt-3 space-y-2 text-sm">
             {detail.history.map((entry) => (
               <li key={entry.id} title={`${entry.action}: ${entry.reason}`}>
-                {dateLabelV1(entry.at)} — {historyEntryLabelV1(entry)}
+                {schoolDateTimeTextV1(entry.at)} — {historyEntryLabelV1(entry, year)}
               </li>
             ))}
           </ul>
@@ -956,6 +1019,7 @@ function ReconciliationDetailV1({
 }
 
 function PendingBatchV1({
+  year,
   batchId,
   catalog,
   context,
@@ -963,6 +1027,7 @@ function PendingBatchV1({
   busy,
   mutate,
 }: Readonly<{
+  year: number;
   batchId: string;
   catalog: CatalogV1;
   context: ReconciliationContextV1;
@@ -1026,7 +1091,7 @@ function PendingBatchV1({
         }
         onPress={() =>
           void mutate({
-            ...reconciliationMutationV1(context),
+            ...reconciliationMutationV1(year, context),
             operation: 'activate-pending',
             batchId,
             classLinks: links,
@@ -1040,11 +1105,13 @@ function PendingBatchV1({
 }
 
 function ClassLinksV1({
+  year,
   catalog,
   context,
   busy,
   mutate,
 }: Readonly<{
+  year: number;
   catalog: CatalogV1;
   context: ReconciliationContextV1;
   busy: boolean;
@@ -1086,7 +1153,7 @@ function ClassLinksV1({
               }
               onPress={() =>
                 void mutate({
-                  ...reconciliationMutationV1(context),
+                  ...reconciliationMutationV1(year, context),
                   operation: 'class-link',
                   reportClassId: source.id,
                   gradebookClassId: edits[source.id] ? Number(edits[source.id]) : null,

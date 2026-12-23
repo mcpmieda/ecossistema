@@ -70,7 +70,7 @@ it('refuses fake admin context and preview before SQL; unavailable maintenance d
   };
   const query = {
     contractVersion: 1,
-    operation: 'birth-years',
+    operation: 'settings',
     scope: { kind: 'school', academicYear: 2026 },
     page: {},
   };

@@ -1,10 +1,13 @@
-import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentReportImportV1 } from '../../src/features/gradebook/import/student-report-import-v1';
 import { loadSheetJs } from '../../src/features/gradebook/import/sheetjs-loader';
 import { STUDENT_REPORT_HEADERS_V1 } from '../../src/features/gradebook/import/student-report-reader-v1';
 import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
+import {
+  GradebookYearContext,
+  type GradebookYearContextValue,
+} from '../../src/platform/gradebook-year-context';
 import type {
   SheetJs,
   Workbook,
@@ -314,7 +317,6 @@ describe('ligações de turma ao importar Relatório', () => {
             expiresAt: '2099-01-01T00:00:00Z',
             differences: [],
             counts: { rows: 2, linked: 2, pending: 0 },
-            credentialsReady: true,
           };
         return { contractVersion: 1, state: 'validation-failed', errors: [] };
       }),
@@ -342,124 +344,6 @@ describe('ligações de turma ao importar Relatório', () => {
     });
   });
 
-  it('aborta o stage sem aplicar quando a janela do relatório é fechada durante a preparação', async () => {
-    let stageCalls = 0;
-    let applyCalls = 0;
-    const stageStarted = deferredV1<void>();
-    const stageAborted = deferredV1<void>();
-    const lateStageResponse = deferredV1<void>();
-    let releaseStage: (value: ReconciliationResponseV1) => void = () => undefined;
-    const abortStates: boolean[] = [];
-    const client = {
-      request: vi.fn(
-        async (
-          input: ReconciliationRequestV1,
-          signal?: AbortSignal,
-        ): Promise<ReconciliationResponseV1> => {
-          signal?.throwIfAborted();
-          if (input.operation === 'catalog')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'catalog',
-              context: {
-                generation: '12690000-0000-4000-8000-000000000071',
-                revision: 1,
-                nameSource: 'report',
-                relationAvailable: true,
-              },
-              classes: [{ id: 7, label: '7A', stage: 7 }],
-              reportClasses: [],
-            };
-          if (input.operation === 'prepare')
-            return {
-              contractVersion: 1,
-              state: 'ready',
-              operation: 'prepare',
-              context: preparedContext,
-              batchId: preparedBatchId,
-              batchState: 'preparing',
-              expiresAt: '2099-01-01T00:00:00Z',
-              differences: [],
-              counts: { rows: 1, linked: 1, pending: 0 },
-              credentialsReady: false,
-            };
-          if (input.operation === 'stage') {
-            stageCalls++;
-            stageStarted.resolve();
-            return new Promise<ReconciliationResponseV1>((resolve, reject) => {
-              releaseStage = (value) => {
-                lateStageResponse.resolve();
-                resolve(value);
-              };
-              signal?.addEventListener(
-                'abort',
-                () => {
-                  abortStates.push(signal.aborted);
-                  stageAborted.resolve();
-                  reject(new DOMException('Aborted', 'AbortError'));
-                },
-                { once: true },
-              );
-            });
-          }
-          if (input.operation === 'apply') {
-            applyCalls++;
-            return {
-              contractVersion: 1,
-              state: 'committed',
-              context: preparedContext,
-              operationId: preparedBatchId,
-            };
-          }
-          return { contractVersion: 1, state: 'validation-failed', errors: [] };
-        },
-      ),
-    };
-    function Host() {
-      const [open, setOpen] = useState(true);
-      return open ? (
-        <>
-          <button type="button" onClick={() => setOpen(false)}>
-            Fechar host
-          </button>
-          <StudentReportImportV1
-            file={loadReport(false)}
-            client={client}
-            onClose={() => setOpen(false)}
-          />
-        </>
-      ) : (
-        <p>Relatório fechado</p>
-      );
-    }
-    render(<Host />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Preparar relatório' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar relatório' }));
-    await act(async () => {
-      await stageStarted.promise;
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar host' }));
-    await screen.findByText('Relatório fechado');
-    await act(async () => {
-      await stageAborted.promise;
-    });
-    expect(abortStates).toEqual([true]);
-    await act(async () => {
-      releaseStage({
-        contractVersion: 1,
-        state: 'ready',
-        operation: 'stage',
-        ready: true,
-        remaining: 0,
-      });
-      await lateStageResponse.promise;
-      await Promise.resolve();
-    });
-    expect(stageCalls).toBe(1);
-    expect(applyCalls).toBe(0);
-  });
-
   it.each([
     [new PortalClientErrorV1('forbidden', 403), 'Sem permissão para esta consulta.'],
     [
@@ -472,5 +356,166 @@ describe('ligações de turma ao importar Relatório', () => {
     render(<StudentReportImportV1 file={loadReport(false)} client={client} onClose={vi.fn()} />);
     expect((await screen.findByRole('alert')).textContent).toContain(message);
     expect(screen.getByRole('alert').textContent).not.toContain(failure.state);
+  });
+});
+
+describe('relatório de 2027: é a lista de alunos', () => {
+  const contextOf = (revision: number) => ({ ...preparedContext, revision });
+  type AnswerV1 = ReconciliationResponseV1 | Promise<ReconciliationResponseV1>;
+  function clientOf2027(answers: Partial<Record<'prepare' | 'apply', AnswerV1[]>>) {
+    let catalogs = 0;
+    const request = vi.fn(
+      async (
+        input: ReconciliationRequestV1,
+        _signal?: AbortSignal,
+      ): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog')
+          return {
+            contractVersion: 1,
+            state: 'ready',
+            operation: 'catalog',
+            context: contextOf(++catalogs),
+            classes: [],
+            reportClasses: [],
+          };
+        if (input.operation === 'prepare')
+          return (
+            answers.prepare?.shift() ?? {
+              contractVersion: 1,
+              state: 'ready',
+              operation: 'prepare',
+              context: contextOf(catalogs),
+              batchId: preparedBatchId,
+              batchState: 'preparing',
+              expiresAt: '2099-01-01T00:00:00Z',
+              differences: [],
+              counts: { rows: 2, linked: 1, newStudents: 1, pending: 0 },
+            }
+          );
+        if (input.operation === 'apply')
+          return (
+            answers.apply?.shift() ?? {
+              contractVersion: 1,
+              state: 'committed',
+              context: contextOf(catalogs + 1),
+              operationId: preparedBatchId,
+            }
+          );
+        throw new Error(`Unexpected ${input.operation}`);
+      },
+    );
+    return { request };
+  }
+  const file2027 = () => {
+    vi.mocked(loadSheetJs).mockResolvedValue(
+      readerForRows(
+        ['7A 2027 - MATUTINO', '7B 2027 - MATUTINO'].map((classLabel, index) => ({
+          name: `Pessoa Sintética ${index + 1}`,
+          classLabel,
+          shift: 'MATUTINO',
+          stageLabel: 'Ensino Fundamental de 9 anos - 7º Ano',
+          status: 'Matriculado',
+          enrolledAt: '2027-01-12',
+          transferredAt: null,
+          enrollmentHash: `synthetic-enrollment-2027-${index}`,
+          inep: null,
+          birthDate: '2014-03-22',
+          filiation1: null,
+        })),
+      ),
+    );
+    return syntheticFile();
+  };
+  const sent = (client: ReturnType<typeof clientOf2027>, operation: string) =>
+    client.request.mock.calls.map(([input]) => input).filter((it) => it.operation === operation);
+
+  it('prepara sozinho, sem ligar turmas, e ao aplicar passa o Centro para o ano dele', async () => {
+    const client = clientOf2027({});
+    const refreshYears = vi.fn(async () => undefined);
+    render(
+      <GradebookYearContext.Provider
+        value={{ year: 2026, refreshYears } as unknown as GradebookYearContextValue}
+      >
+        <StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />
+      </GradebookYearContext.Provider>,
+    );
+    expect(await screen.findByText('Relatório de 2027 preparado — 2 registros.')).toBeTruthy();
+    expect(screen.getByText('Reconhecidos: 1 · Novos: 1 · Para conferir: 0')).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Preparar relatório' })).toBeNull();
+    expect(sent(client, 'prepare')).toEqual([
+      expect.objectContaining({ academicYear: 2027, sourceYear: 2027, classLinks: [] }),
+    ]);
+    expect(refreshYears).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar relatório' }));
+    expect(await screen.findByText('Relatório aplicado.')).toBeTruthy();
+    expect(client.request.mock.calls.every(([input]) => input.academicYear === 2027)).toBe(true);
+    expect(refreshYears.mock.calls).toEqual([[2027]]);
+  });
+
+  it('sem o ano criado, diz onde criar e não prepara nada', async () => {
+    const refused = 'Crie 2027 em Configurações.';
+    const client = {
+      request: vi.fn(
+        async (_input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => ({
+          contractVersion: 1,
+          state: 'conflict',
+          reason: refused,
+        }),
+      ),
+    };
+    render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
+    expect((await screen.findByRole('alert')).textContent).toBe(refused);
+    expect(client.request.mock.calls.map(([input]) => input.operation)).toEqual(['catalog']);
+    expect(screen.queryByRole('button', { name: 'Preparar relatório' })).toBeNull();
+  });
+
+  it('quando a lista muda antes de aplicar, prepara de novo só a pedido', async () => {
+    const client = clientOf2027({ apply: [{ contractVersion: 1, state: 'conflict' }] });
+    render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar relatório' }));
+    const again = await screen.findByRole('button', { name: 'Preparar relatório' });
+    expect(screen.getByRole('alert').textContent).toBe('A lista mudou. Prepare novamente.');
+    expect(sent(client, 'prepare')).toHaveLength(1);
+    fireEvent.click(again);
+    await screen.findByLabelText('Conferência do relatório');
+    expect(sent(client, 'prepare')[1]).toMatchObject({ expectedRevision: 2, classLinks: [] });
+  });
+
+  it('fechar a janela enquanto aplica solta o pedido', async () => {
+    const client = clientOf2027({ apply: [new Promise(() => undefined)] });
+    const { unmount } = render(
+      <StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar relatório' }));
+    await waitFor(() => expect(sent(client, 'apply')).toHaveLength(1));
+    const [, signal] = client.request.mock.calls.at(-1)!;
+    expect(signal!.aborted).toBe(false);
+    unmount();
+    expect(signal!.aborted).toBe(true);
+  });
+
+  it('mostra as linhas recusadas do relatório', async () => {
+    const client = clientOf2027({
+      prepare: [
+        {
+          contractVersion: 1,
+          state: 'validation-failed',
+          errors: [
+            {
+              sourceRow: 2,
+              field: 'status',
+              name: 'Pessoa Sintética 1',
+              classLabel: '7A 2027 - MATUTINO',
+              reason: 'Situação desconhecida',
+            },
+          ],
+        },
+      ],
+    });
+    render(<StudentReportImportV1 file={file2027()} client={client} onClose={vi.fn()} />);
+    expect(await screen.findByText('Relatório não importado.')).toBeTruthy();
+    expect(screen.getByText('Linha 2')).toBeTruthy();
+    expect(screen.queryByLabelText('Conferência do relatório')).toBeNull();
   });
 });

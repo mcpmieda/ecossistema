@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../src/platform/gradebook-workspace-shell';
@@ -8,8 +7,7 @@ vi.mock('../../src/platform/gradebook-year-context', () => ({
   useGradebookYear: () => ({ year: 2026, epoch: 1 }),
 }));
 vi.mock('../../src/platform/gradebook-year-provider', () => ({
-  GradebookYearProvider: ({ children }: { children: ReactNode }) => children,
-  GradebookYearContextBanner: () => <span>Ano letivo global sintético</span>,
+  GradebookYearFailureV1: () => <span>Ano letivo global sintético</span>,
 }));
 vi.mock('../../src/features/gradebook/import/import-panel', () => ({
   NotesImportPanel: () => (

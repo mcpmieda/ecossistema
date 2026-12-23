@@ -46,6 +46,23 @@ it('confirms one version with a JSON body naming only its id', async () => {
   expect(JSON.parse(String(init?.body))).toEqual({ id: versionId });
 });
 
+it('reads and confirms in another school year by naming it', async () => {
+  const fetcher = vi.fn<typeof fetch>(async (_path, init) =>
+    json(
+      init?.method === 'POST'
+        ? { contractVersion: 1, state: 'ready', acknowledgedAt: '2026-10-29T12:40:00.000Z' }
+        : { contractVersion: 1, state: 'ready', incidents: [incident] },
+    ),
+  );
+  const client = createStudentIncidentsClientV1(fetcher);
+  await client.read(new AbortController().signal, 2026);
+  await client.acknowledge(versionId, 2026);
+  expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+    '/api/student/incidents?year=2026',
+    '/api/student/incidents/acknowledge?year=2026',
+  ]);
+});
+
 it('turns each failure into its state, never a provider body', async () => {
   const failing = (response: Response) => createStudentIncidentsClientV1(async () => response);
   const signal = new AbortController().signal;

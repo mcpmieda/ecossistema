@@ -4,6 +4,7 @@ import {
   type AdminCommandV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
 import {
+  calendarStartV1,
   schoolCalendarDaysV1,
   type SchoolCalendarV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
@@ -17,7 +18,8 @@ import {
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
+import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+import { authNowV1, yearTransactionV1 } from '../auth/transaction-v1';
 import { adminDigestV1 } from './common-v1';
 
 /*
@@ -37,38 +39,47 @@ type DocumentCommandV1 = Extract<
   { operation: 'school-calendar-set' | 'school-bells-set' }
 >;
 
-async function readDocumentV1(tx: StudentPortalPostgresQueryV1, document: DocumentV1) {
+async function readDocumentV1(
+  tx: StudentPortalPostgresQueryV1,
+  document: DocumentV1,
+  academicYear: number,
+) {
   const rows = await tx.unsafe(
-    `SELECT ${document.column} AS value,version FROM student_portal.${document.table} WHERE academic_year=2026`,
+    `SELECT ${document.column} AS value,version${document.name === 'school-calendar' ? ',starts_on::text AS starts_on' : ''} FROM student_portal.${document.table} WHERE academic_year=$1`,
+    [academicYear],
   );
   if (!rows.length) return null;
   const row = rows[0]!;
   return {
     version: z.coerce.number().int().positive().parse(row.version),
+    startsOn: z.iso.date().nullish().parse(row.starts_on) ?? null,
     value: typeof row.value === 'string' ? JSON.parse(row.value) : row.value,
   };
 }
 
 export async function readSchoolCalendarV1(
   tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
 ): Promise<SchoolCalendarV1 | null> {
-  const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar);
+  const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar, academicYear);
   return (
     stored && {
-      academicYear: 2026,
+      academicYear,
       version: stored.version,
       days: schoolCalendarDaysV1.parse(stored.value),
+      startsOn: stored.startsOn,
     }
   );
 }
 
 export async function readSchoolBellsV1(
   tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
 ): Promise<SchoolBellsV1 | null> {
-  const stored = await readDocumentV1(tx, DOCUMENTS_V1.bells);
+  const stored = await readDocumentV1(tx, DOCUMENTS_V1.bells, academicYear);
   return (
     stored && {
-      academicYear: 2026,
+      academicYear,
       version: stored.version,
       bells: schoolBellsDaysV1.parse(stored.value),
     }
@@ -81,8 +92,9 @@ function setDocumentV1(
   command: DocumentCommandV1,
   document: DocumentV1,
   value: unknown,
+  settle?: (tx: StudentPortalPostgresQueryV1, now: Date) => Promise<void>,
 ) {
-  return authTransactionV1(sql, async (tx, store) => {
+  return yearTransactionV1(sql, command.academicYear, async (tx, store) => {
     const now = await authNowV1(tx);
     const digest = adminDigestV1(command);
     const receiptActor = `${document.name}:${actor}`;
@@ -97,7 +109,8 @@ function setDocumentV1(
     );
     if (replay) return replay;
     const current = await tx.unsafe(
-      `SELECT version FROM student_portal.${document.table} WHERE academic_year=2026 FOR UPDATE`,
+      `SELECT version FROM student_portal.${document.table} WHERE academic_year=$1 FOR UPDATE`,
+      [command.academicYear],
     );
     const version = current.length ? Number(current[0]!.version) : 0;
     if (version !== command.expectedVersion)
@@ -105,18 +118,19 @@ function setDocumentV1(
     const next = version + 1;
     await tx.unsafe(
       `INSERT INTO student_portal.${document.table}(academic_year,${document.column},version,updated_at,updated_by)
-       VALUES(2026,$1::text::jsonb,$2,statement_timestamp(),$3::uuid)
+       VALUES($4,$1::text::jsonb,$2,statement_timestamp(),$3::uuid)
        ON CONFLICT(academic_year) DO UPDATE SET ${document.column}=EXCLUDED.${document.column},
          version=EXCLUDED.version,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by`,
-      [JSON.stringify(value), next, actor],
+      [JSON.stringify(value), next, actor, command.academicYear],
     );
+    await settle?.(tx, now);
     const operationId = crypto.randomUUID();
     await store.appendAudit({
       eventId: crypto.randomUUID(),
       at: now.toISOString(),
       actorId: actor,
       accountId: null,
-      scope: { kind: 'school', academicYear: 2026 },
+      scope: { kind: 'school', academicYear: command.academicYear },
       kind: 'settings-changed',
       result: 'success',
       requestId: command.idempotencyKey,
@@ -145,7 +159,20 @@ export async function setSchoolCalendarV1(
   if (command.operation !== 'school-calendar-set')
     throw new Error('student-portal-school-calendar-invalid-request');
   const days = [...command.days].sort((left, right) => left.date.localeCompare(right.date));
-  return setDocumentV1(sql, actor, command, DOCUMENTS_V1.calendar, days);
+  return setDocumentV1(sql, actor, command, DOCUMENTS_V1.calendar, days, async (tx, now) => {
+    const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar, command.academicYear);
+    const current = stored?.startsOn ?? null;
+    const startsOn = calendarStartV1(days, current, schoolIsoDateV1(now));
+    if (startsOn === undefined) throw new Error('student-portal-school-calendar-invalid-request');
+    if (startsOn === current) return;
+    // Another first day turns the whole school to another year, on it or at once: never unasked.
+    if (command.confirmStartsOn !== startsOn)
+      throw new Error('student-portal-school-calendar-start-conflict');
+    await tx.unsafe(
+      'UPDATE student_portal.school_calendar_v1 SET starts_on=$2::date WHERE academic_year=$1',
+      [command.academicYear, startsOn],
+    );
+  });
 }
 
 export async function setSchoolBellsV1(

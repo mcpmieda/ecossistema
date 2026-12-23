@@ -265,6 +265,9 @@ it("ends the year at the calendar's last lesson, whatever its date (owner reques
   render(<SchedulePageV3 classes={[morning()]} schoolYear={schoolYear} />);
   expect(nowTitle()).toBe('O ano letivo terminou.');
   expect(document.querySelector('.pa3-schedule-row.is-now')).toBeNull();
+  // Nor a day of today: read in the next year, no lesson of this one is "hoje".
+  expect(screen.queryByText(/hoje/iu)).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Quarta-feira' })).toBeTruthy();
   // Nothing counts any more: no tick every second.
   expect(ticks.mock.calls.some(([, delay]) => delay === 1000)).toBe(false);
   ticks.mockRestore();

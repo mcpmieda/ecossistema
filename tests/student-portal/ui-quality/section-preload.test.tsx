@@ -8,6 +8,7 @@ import {
   opJsonV1,
   operationsMockV1,
 } from '../ui/overview/fixtures-v1';
+import { SchoolYearV1 } from '../ui/school-year-v1';
 
 afterEach(() => {
   cleanup();
@@ -49,7 +50,7 @@ it('opens an area whose bundle arrived while idle without any loading state', as
   vi.stubGlobal('requestIdleCallback', idle);
   vi.stubGlobal('cancelIdleCallback', vi.fn());
   window.history.replaceState(null, '', '/#/painel-do-aluno');
-  render(page());
+  render(page(), { wrapper: SchoolYearV1 });
   await screen.findByRole('tab', { name: 'Sessões' });
   expect(idle).toHaveBeenCalledTimes(1);
   // The preload asked for the same modules the areas use; let them settle.
@@ -66,7 +67,7 @@ it('opens an area whose bundle arrived while idle without any loading state', as
 
 it('still loads an area on demand where the browser offers no idle time', async () => {
   window.history.replaceState(null, '', '/#/painel-do-aluno');
-  render(page());
+  render(page(), { wrapper: SchoolYearV1 });
   await userEvent.setup().click(await screen.findByRole('tab', { name: 'Sessões' }));
   expect(await screen.findByRole('heading', { name: 'Sessões ativas' })).toBeTruthy();
 });

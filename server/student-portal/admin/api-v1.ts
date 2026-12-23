@@ -1,4 +1,4 @@
-import { closeUnusedAccountV1 } from './account-closure-v1';
+import { removeAccountsV1 } from './accounts-remove-v1';
 import {
   readSchoolBellsV1,
   readSchoolCalendarV1,
@@ -29,30 +29,25 @@ import type {
 import type {
   CryptoPortV1,
   PortalAdminEntrypointV1,
+  TrustedAdminContextV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import {
-  boundSqlV1,
-  type StudentPortalPostgresSqlV1,
-} from '../persistence/postgres-persistence-v1';
+import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 import { QrServiceV1 } from '../auth/qr-service-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { ScopedPublicationServiceV2 } from '../publication/scoped-publication-service-v2';
 import { inheritPublicationV1 } from '../publication/publication-inheritance-v1';
-import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
-import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
+import { authNowV1 } from '../auth/transaction-v1';
 import { AdminCursorV1 } from './cursor-v1';
 import { adminFailureDetailV1, adminFailureStateV1 } from './common-v1';
-import { readAdminHealthV1, readAuditV1, readBirthYearsV1 } from './queries-v1';
-import { closeLinksIdempotentlyV1, qrBatchV1 } from './batches-v1';
-import { readPopulationV1, startPopulationV1 } from './population-v1';
+import { readAdminHealthV1, readAuditV1, readBirthYearV1 } from './queries-v1';
+import { qrBatchV1 } from './batches-v1';
 import { BulkAdminV1 } from './bulk-v1';
 
 type AdminApiOptionsV1 = {
   tenantId: string;
   cryptoPort: CryptoPortV1;
   qrKeyVersion: number;
-  pepperVersion: number;
   cursorSecret: string;
   scopedPublication?: boolean;
 };
@@ -63,11 +58,6 @@ function plainScopeV1(scope: PolicyScopeV1): ScopeV1 {
   return scope;
 }
 
-/** Reads share the year lock with each other and with family sign-ins, and wait for a write in
- * progress (lockAcademicYear). Only the link-closure preview (it writes) keeps it whole. */
-const readYearModeV1 = (operation: AdminQueryV1['operation']) =>
-  operation === 'links-preview' ? 'exclusive' : 'shared';
-
 /** Only the dedicated server-to-server ADM binding may invoke this facade. Shape validation is not authentication. */
 export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   private readonly cursor: AdminCursorV1;
@@ -77,7 +67,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   ) {
     z.uuid().parse(options.tenantId);
     z.number().int().positive().max(999999).parse(options.qrKeyVersion);
-    z.number().int().positive().safe().parse(options.pepperVersion);
     this.cursor = new AdminCursorV1(options.cursorSecret);
   }
   private context(input: unknown, write: boolean) {
@@ -149,96 +138,13 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
     if (!parsed.success) return this.failure(context.requestId, 'invalid-request');
     const query = parsed.data;
     if (
-      ['audit-detail', 'links-preview', 'bulk-preview'].includes(query.operation) &&
+      ['audit-detail', 'bulk-preview'].includes(query.operation) &&
       context.capability !== 'platform.settings.write'
     )
       return this.failure(context.requestId, 'forbidden');
     if (!this.queryFieldsAllowed(query)) return this.failure(context.requestId, 'invalid-request');
     try {
-      const base = { contractVersion: 1, requestId: context.requestId, state: query.operation };
-      if (query.operation === 'bulk-preview')
-        return await new BulkAdminV1(
-          this.sql,
-          this.options.cursorSecret,
-          new QrServiceV1(
-            this.sql,
-            this.options.cryptoPort,
-            this.options.qrKeyVersion,
-            this.options.pepperVersion,
-          ),
-        ).preview(context, query);
-      if (this.options.scopedPublication && query.operation === 'publication')
-        return adminResponseV1.parse({
-          ...base,
-          items: (await new ScopedPublicationServiceV2(this.sql).read(plainScopeV1(query.scope)))
-            .items,
-        });
-      if (this.options.scopedPublication && query.operation === 'settings')
-        return adminResponseV1.parse({
-          ...base,
-          settings: await new PolicyServiceV1(this.sql).read(query.scope),
-        });
-      if (query.operation === 'health')
-        return await this.sql.begin(async (tx) =>
-          adminResponseV1.parse({
-            ...base,
-            ...(await readAdminHealthV1(tx)),
-          }),
-        );
-      if (['audit', 'audit-detail'].includes(query.operation))
-        return await this.readAudit(base, query, context.actorId);
-      return await authTransactionV1(
-        withAuditSqlV1(this.sql, context.clientIp ?? null, context),
-        async (tx) => {
-          const sql = boundSqlV1(tx);
-          const now = await authNowV1(tx);
-          switch (query.operation) {
-            case 'birth-years':
-              return adminResponseV1.parse({
-                ...base,
-                ...(await readBirthYearsV1(tx, query, context.actorId, now, this.cursor)),
-              });
-            case 'settings':
-              return adminResponseV1.parse({
-                ...base,
-                settings: await new PolicyServiceV1(sql).read(query.scope),
-              });
-            case 'publication':
-              // Publication is scoped V2 only; without it there is no state to show.
-              throw new Error('student-portal-scoped-publication-unavailable');
-            case 'links-preview':
-              if (query.scope.kind !== 'school')
-                throw new Error('student-portal-preview-forbidden');
-              return adminResponseV1.parse({
-                ...base,
-                ...(await new LinkClosureServiceV1(sql).preview(context.actorId)),
-              });
-            case 'school-calendar':
-              if (query.scope.kind !== 'school')
-                throw new Error('student-portal-school-calendar-forbidden');
-              return adminResponseV1.parse({
-                ...base,
-                state: 'school-calendar',
-                calendar: await readSchoolCalendarV1(tx),
-              });
-            case 'school-bells':
-              if (query.scope.kind !== 'school')
-                throw new Error('student-portal-school-bells-forbidden');
-              return adminResponseV1.parse({
-                ...base,
-                state: 'school-bells',
-                bells: await readSchoolBellsV1(tx),
-              });
-            case 'population':
-              if (query.scope.kind !== 'school')
-                throw new Error('student-portal-population-forbidden');
-              return adminResponseV1.parse({ ...base, ...(await readPopulationV1(tx)) });
-            default:
-              throw new Error('student-portal-query-invalid-request');
-          }
-        },
-        readYearModeV1(query.operation),
-      );
+      return await this.answerV1(context, query);
     } catch (error) {
       const state = adminFailureStateV1(error);
       // The same sanitized record as the V2 reads: no SQL, parameter or data, only its kind.
@@ -250,6 +156,59 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
         });
       return this.failure(context.requestId, state);
     }
+  }
+  private async answerV1(
+    context: TrustedAdminContextV1,
+    query: AdminQueryV1,
+  ): Promise<AdminResponseV1 | FailureV1> {
+    const base = { contractVersion: 1, requestId: context.requestId, state: query.operation };
+    if (query.operation === 'bulk-preview')
+      return new BulkAdminV1(
+        this.sql,
+        this.options.cursorSecret,
+        new QrServiceV1(this.sql, this.options.cryptoPort, this.options.qrKeyVersion),
+      ).preview(context, query);
+    if (query.operation === 'publication') {
+      // Publication is scoped V2 only; without it there is no state to show.
+      if (!this.options.scopedPublication)
+        throw new Error('student-portal-scoped-publication-unavailable');
+      return adminResponseV1.parse({
+        ...base,
+        items: (await new ScopedPublicationServiceV2(this.sql).read(plainScopeV1(query.scope)))
+          .items,
+      });
+    }
+    if (query.operation === 'settings')
+      return adminResponseV1.parse({
+        ...base,
+        settings: await new PolicyServiceV1(this.sql).read(query.scope),
+      });
+    if (query.operation === 'health')
+      return this.sql.begin(async (tx) =>
+        adminResponseV1.parse({
+          ...base,
+          ...(await readAdminHealthV1(tx)),
+        }),
+      );
+    if (['audit', 'audit-detail'].includes(query.operation))
+      return this.readAudit(base, query, context.actorId);
+    if (query.operation === 'birth-year' && query.scope.kind === 'account')
+      return adminResponseV1.parse({
+        ...base,
+        ...(await readBirthYearV1(this.sql, query.scope.accountId)),
+      });
+    if (query.scope.kind !== 'school') throw new Error('student-portal-query-forbidden');
+    if (query.operation === 'school-calendar')
+      return adminResponseV1.parse({
+        ...base,
+        calendar: await readSchoolCalendarV1(this.sql, query.scope.academicYear),
+      });
+    if (query.operation === 'school-bells')
+      return adminResponseV1.parse({
+        ...base,
+        bells: await readSchoolBellsV1(this.sql, query.scope.academicYear),
+      });
+    throw new Error('student-portal-query-invalid-request');
   }
   /** The Auditoria reads only audit_event, which does not depend on the marks: it takes no year
    * lock, so a spreadsheet write holding the year cannot fail it (11/12/2026). The composition
@@ -266,13 +225,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
   }
   private queryFieldsAllowed(query: AdminQueryV1) {
     if (query.operation === 'bulk-preview') return true;
-    const accountList = query.operation === 'birth-years';
     const audit = ['audit', 'audit-detail'].includes(query.operation);
-    if (
-      !accountList &&
-      [query.accountState, query.blocked, query.nameSearch].some((value) => value !== undefined)
-    )
-      return false;
     if (
       !audit &&
       [query.from, query.until, query.event, query.result, query.eventId].some(
@@ -281,7 +234,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
     )
       return false;
     if (query.operation === 'audit' && query.eventId !== undefined) return false;
-    return !query.page.cursor || accountList || query.operation === 'audit';
+    return !query.page.cursor || query.operation === 'audit';
   }
   async command(inputContext: unknown, input: unknown): Promise<AdminResponseV1 | FailureV1> {
     const context = this.context(inputContext, true);
@@ -299,12 +252,7 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
           return await new BulkAdminV1(
             sql,
             this.options.cursorSecret,
-            new QrServiceV1(
-              sql,
-              this.options.cryptoPort,
-              this.options.qrKeyVersion,
-              this.options.pepperVersion,
-            ),
+            new QrServiceV1(sql, this.options.cryptoPort, this.options.qrKeyVersion),
           ).execute(context, command);
         case 'publication-inherit':
           if (!this.options.scopedPublication)
@@ -320,7 +268,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
             sql,
             this.options.cryptoPort,
             this.options.qrKeyVersion,
-            this.options.pepperVersion,
           ).command(context.actorId, command);
           return command.operation.startsWith('qr-')
             ? adminResponseV1.parse({
@@ -343,7 +290,6 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
               this.options.qrKeyVersion,
               context.actorId,
               command,
-              this.options.pepperVersion,
             )),
           });
         case 'sessions-revoke':
@@ -364,12 +310,8 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
           return committed(
             await new ScopedPublicationServiceV2(sql).command(context.actorId, command),
           );
-        case 'links-close':
-          return committed(await closeLinksIdempotentlyV1(sql, context.actorId, command));
-        case 'account-close':
-          return committed(await closeUnusedAccountV1(sql, context.actorId, command));
-        case 'population-start':
-          return committed(await startPopulationV1(sql, context.actorId, command));
+        case 'accounts-remove':
+          return committed(await removeAccountsV1(sql, context.actorId, command));
         case 'school-calendar-set':
           return committed(await setSchoolCalendarV1(sql, context.actorId, command));
         case 'school-bells-set':

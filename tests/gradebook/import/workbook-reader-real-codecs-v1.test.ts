@@ -76,7 +76,7 @@ describe('H-R17/H-R22 — real pinned codecs and V11/V10/V9', () => {
         const revision = await fixture.revision();
         const repeat = await fixture.execute(teacher.request);
         expect(repeat.response.state).toBe('no-changes');
-        expect(repeat.counts).toMatchObject({ dml: {}, revisionCalls: 0, lifecycleCalls: 0 });
+        expect(repeat.counts).toMatchObject({ dml: {}, revisionCalls: 0 });
         expect(repeat.metrics.sqlWriteCalls).toBe(0);
         expect(await fixture.snapshot()).toStrictEqual(before);
         expect(await fixture.revision()).toStrictEqual(revision);

@@ -109,24 +109,29 @@ it('the real App opens no live channel and reads again only when the window retu
   expect(input.value).toBe('rascunho local');
   expect(screen.queryByText(/Há atualizações a conferir/)).toBeNull();
   expect(Socket.instances).toHaveLength(0);
-  // Only reads: the side column's health dot, Conciliação badge and Cadastros count (its list of
-  // classes) are queried by POST; the person's last area is kept by PUT on their own saved views,
-  // never on school data.
+  // Only reads: the side column's health dot, the year the Banco opens in, the Conciliação badge and
+  // the Cadastros count (its list of classes) are queried by POST; the person's last area is kept by
+  // PUT on their own saved views, never on school data.
   const sideReads = [
     '/api/platform/system-health',
     '/api/student-reconciliation/v1',
     '/api/gradebook/view-preferences',
   ];
-  const registrationsRead = (path: unknown, init?: RequestInit) =>
-    path === '/api/gradebook/registrations' &&
-    (JSON.parse(String(init?.body)) as { operation?: string }).operation === 'classes';
+  const operationReads = new Map([
+    ['/api/gradebook/operational-workspace', 'bootstrap'],
+    ['/api/gradebook/registrations', 'classes'],
+  ]);
+  const operationRead = (path: string, init?: RequestInit) =>
+    operationReads.has(path) &&
+    (JSON.parse(String(init?.body)) as { operation?: string }).operation ===
+      operationReads.get(path);
   expect(
     fetcher.mock.calls.every(
       ([path, init]) =>
         !init?.method ||
         init.method === 'GET' ||
         sideReads.includes(String(path)) ||
-        registrationsRead(path, init),
+        operationRead(String(path), init),
     ),
   ).toBe(true);
 });

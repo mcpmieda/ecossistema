@@ -17,6 +17,7 @@ import {
   type PhotoWriteCommandV1,
 } from '../../../shared/student-photos/write-v1';
 import { syntheticWebpV1, syntheticPhotoHashV1 } from '../photos/fixture-v1';
+import { migrationsOfV1 } from '../../support/school-database-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 const target = portalTestDatabaseUrlV1('Photo write tests require disposable local PostgreSQL');
@@ -148,20 +149,10 @@ beforeAll(async () => {
   // for the concurrency tests; the driver's unsafe-transaction guard stays on.
   const migrationConnection = await db.reserve();
   try {
-    for (const migration of [
-      '0001_private_delivery_v1.sql',
-      '0002_write_journal_v1.sql',
-      '0003_runtime_catalog_v1.sql',
-      '0004_resumable_payload_v1.sql',
-      '0005_supabase_storage_v1.sql',
-      '0006_drop_legacy_profile_photo_v1.sql',
-      '0007_drop_write_audit_inline_image_v1.sql',
-    ])
-      await migrationConnection.unsafe(
-        readFileSync('migrations/student-photos/' + migration, 'utf8'),
-        [],
-        { prepare: false },
-      );
+    for (const path of migrationsOfV1('student-photos'))
+      await migrationConnection.unsafe(readFileSync('migrations/' + path, 'utf8'), [], {
+        prepare: false,
+      });
   } finally {
     await migrationConnection.release();
   }

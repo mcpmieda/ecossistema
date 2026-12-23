@@ -7,6 +7,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('is of one school year, without a choice of it', () => {
+  render(<PortalDemoAppV1 />);
+  expect(screen.getByRole('tablist', { name: 'Período das notas' })).toBeTruthy();
+  expect(screen.queryByRole('tablist', { name: 'Ano letivo' })).toBeNull();
+});
+
 it('keeps the demo on screen for every data set with the in-progress closing terms', () => {
   render(<PortalDemoAppV1 />);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Usar termos de conclusão' }));

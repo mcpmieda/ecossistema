@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../../../shared/student-identity/student-identity-v1';
-import { ensureCanonicalPinV1 } from '../birth-year/canonical-pin-v1';
-import { inOrderV1 } from '../../../shared/in-order-v1';
 import {
   auditEventV1,
   type AdminCommandV1,
@@ -11,52 +9,35 @@ import { qrUrlV1 } from '../../../shared/student-portal-contracts/auth-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import {
   appendAuditEventsV1,
-  boundSqlV1,
   receiptExpiresAtV1,
-  replayReceiptV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import { authNowV1, authTransactionV1 } from '../auth/transaction-v1';
-import { LinkClosureServiceV1 } from '../integration/lifecycle/link-closure-v1';
+import { openAccountsV1 } from '../auth/qr-service-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from '../auth/student-years-v1';
+import { accountScopeV1, authNowV1, yearTransactionV1 } from '../auth/transaction-v1';
 import { accountsScopeVersionV1, adminDigestV1 } from './common-v1';
-import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
+import { STUDENT_ACCOUNTS_SQL_V1 } from './queries-v1';
 
 type QrBatch = Extract<AdminCommandV1, { operation: 'qr-batch' }>;
 type QrBatchRowV1 = Record<string, unknown>;
 
-/** A student not yet active, with a confirmed birth year from the profile or a report, whose
- * canonical PIN was never derived: it is derived inside the batch. */
-const missingCanonicalPinV1 = (row: QrBatchRowV1) =>
-  row.auth_state !== 'active' &&
-  row.pin_verifier === null &&
-  row.birth_year !== null &&
-  row.confirmation === 'confirmed' &&
-  ['profile', 'report'].includes(String(row.birth_source));
-
-/** A student not yet active who cannot recover access: no confirmed birth year, or no current PIN. */
-const recoveryUnavailableV1 = (row: QrBatchRowV1, preparedPins: ReadonlySet<string>) =>
-  row.auth_state !== 'active' &&
-  (row.birth_year === null ||
-    row.confirmation !== 'confirmed' ||
-    (!preparedPins.has(String(row.id)) &&
-      (row.pin_verifier === null ||
-        Number(row.credential_pin_version) !== Number(row.pin_version))));
+/** A student not yet active who could not get in with the card: the year of birth is not known. */
+const recoveryUnavailableV1 = (row: QrBatchRowV1) =>
+  row.auth_state !== 'active' && row.birth_known !== true;
 
 /** A revoked credential (or one missing on a replay) is never silently replaced by a new QR. */
 const regenerationRequiredV1 = (row: QrBatchRowV1, replay: boolean) =>
   row.credential_id === null && (row.had_credential || replay);
 
-/** The printed card: the QR, with the name and the class as the chosen mode asks. */
+/** The printed card: the QR, with the name as the chosen mode asks. It lasts for all the years of the
+ * student in the school, so it never has a class. */
 function qrCardV1(accountId: string, mode: QrBatch['mode'], qr: string, row: QrBatchRowV1) {
   return {
     accountId,
     mode,
     qr,
-    ...(mode !== 'qr-only'
+    ...(mode === 'qr-name'
       ? { name: z.string().min(1).max(STUDENT_NAME_MAX_LENGTH_V1).parse(row.name) }
-      : {}),
-    ...(mode === 'qr-name-class'
-      ? { classLabel: z.string().min(1).max(80).parse(row.class_name) }
       : {}),
   };
 }
@@ -97,7 +78,7 @@ async function issueQrV1(
         at: now.toISOString(),
         actorId: actor,
         accountId: id,
-        scope: { kind: 'account', academicYear: 2026, accountId: id },
+        scope: accountScopeV1(command.academicYear, id),
         kind: isNew ? 'qr-issued' : 'qr-reprinted',
         result: 'success',
         requestId: command.idempotencyKey,
@@ -113,21 +94,22 @@ export async function qrBatchV1(
   keyVersion: number,
   actor: string,
   input: QrBatch,
-  pepperVersion = 1,
 ) {
   const command = { ...input, accountIds: input.accountIds.map((id) => id.toLowerCase()) };
   if (new Set(command.accountIds).size !== command.accountIds.length)
     throw new Error('student-portal-batch-invalid-request');
   const digest = adminDigestV1(command);
-  return authTransactionV1(sql, async (tx, store) => {
+  return yearTransactionV1(sql, command.academicYear, async (tx, store) => {
     const now = await authNowV1(tx);
     const receiptActor = `qr-batch:${actor}`;
     const receipt = await store.readIdempotency(command.idempotencyKey, receiptActor);
     const replay = receipt !== null && Date.parse(receipt.expiresAt) > now.getTime();
     if (replay && receipt.requestDigest !== digest)
       throw new Error('student-portal-batch-idempotency-conflict');
-    if ((await accountsScopeVersionV1(tx)) !== (replay ? receipt.version : command.expectedVersion))
+    const expected = replay ? receipt.version : command.expectedVersion;
+    if ((await accountsScopeVersionV1(tx, command.academicYear)) !== expected)
       throw new Error('student-portal-batch-version-conflict');
+    await openAccountsV1(tx, command.academicYear, command.accountIds);
     // Same immutable UUID lock order as the persistence port, with one round trip for the whole bounded batch.
     await tx.unsafe(
       `SELECT id FROM student_portal.account
@@ -135,38 +117,17 @@ export async function qrBatchV1(
       [JSON.stringify(command.accountIds)],
     );
     const rows = await tx.unsafe(
-      `SELECT a.id,a.closed_at,a.version::text,a.auth_state,a.pin_version,b.class_id,s.name,b.class_name,
-      q.credential_id,q.key_version,d.birth_year,d.confirmation,d.source AS birth_source,p.pin_verifier,p.pin_version AS credential_pin_version,
+      `SELECT a.id,a.version::text,a.auth_state,s.name,q.credential_id,q.key_version,
+      EXISTS(SELECT 1 FROM student_portal.student_birth_v1 b WHERE b.student_uid=s.student_uid) AS birth_known,
       EXISTS(SELECT 1 FROM student_portal.qr_credential old WHERE old.account_id=a.id) AS had_credential
-      ${ACCOUNT_JOIN_V1} LEFT JOIN student_portal.qr_credential q ON q.account_id=a.id AND q.state='active'
-      LEFT JOIN student_portal.account_birth_v1 d ON d.account_id=a.id
-      LEFT JOIN student_portal.password_credential p ON p.account_id=a.id
-      WHERE a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb)) AND a.academic_year=2026
-        AND ${ENROLLED_ACCOUNT_SQL_V1}`,
-      [JSON.stringify(command.accountIds)],
+      ${STUDENT_ACCOUNTS_SQL_V1} LEFT JOIN student_portal.qr_credential q ON q.account_id=a.id AND q.state='active'
+      WHERE s.academic_year=$1 AND s.class_id=$2 AND ${ENROLLED_STUDENT_SQL_V1}
+        AND a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($3::text::jsonb))`,
+      [command.academicYear, command.classId, JSON.stringify(command.accountIds)],
     );
-    if (
-      rows.length !== command.accountIds.length ||
-      rows.some((row) => row.closed_at !== null || row.class_id !== command.classId)
-    )
+    if (rows.length !== command.accountIds.length)
       throw new Error('student-portal-batch-forbidden');
-    const missingPins = rows.filter(missingCanonicalPinV1);
-    if (missingPins.length > 4) throw new Error('student-portal-batch-recovery-conflict');
-    const preparedPins = new Set<string>();
-    await inOrderV1(missingPins, async (row) => {
-      if (
-        await ensureCanonicalPinV1(
-          tx,
-          cryptoPort,
-          pepperVersion,
-          String(row.id),
-          Number(row.pin_version),
-        )
-      )
-        preparedPins.add(String(row.id));
-    });
-    if (rows.some((row) => recoveryUnavailableV1(row, preparedPins)))
-      throw new Error('student-portal-batch-recovery-conflict');
+    if (rows.some(recoveryUnavailableV1)) throw new Error('student-portal-batch-recovery-conflict');
     if (rows.some((row) => regenerationRequiredV1(row, replay)))
       throw new Error('student-portal-batch-regeneration-required');
     const cards: ReturnType<typeof qrCardV1>[] = [];
@@ -201,7 +162,7 @@ export async function qrBatchV1(
       );
     }
     await appendAuditEventsV1(tx, audits);
-    const version = await accountsScopeVersionV1(tx);
+    const version = await accountsScopeVersionV1(tx, command.academicYear);
     await store.saveIdempotency({
       key: command.idempotencyKey,
       actorId: receiptActor,
@@ -211,38 +172,5 @@ export async function qrBatchV1(
       expiresAt: receiptExpiresAtV1(now),
     });
     return { cards, version };
-  });
-}
-
-export async function closeLinksIdempotentlyV1(
-  sql: StudentPortalPostgresSqlV1,
-  actor: string,
-  command: Extract<AdminCommandV1, { operation: 'links-close' }>,
-) {
-  return authTransactionV1(sql, async (tx, store) => {
-    const now = await authNowV1(tx);
-    const digest = adminDigestV1(command);
-    const receiptActor = `links-close:${actor}`;
-    const replay = await replayReceiptV1(
-      tx,
-      store,
-      command.idempotencyKey,
-      receiptActor,
-      digest,
-      now,
-      'student-portal-links-idempotency-conflict',
-    );
-    if (replay) return replay;
-    const result = await new LinkClosureServiceV1(boundSqlV1(tx)).execute(actor, command);
-    const operationId = crypto.randomUUID();
-    await store.saveIdempotency({
-      key: command.idempotencyKey,
-      actorId: receiptActor,
-      requestDigest: digest,
-      operationId,
-      version: result.version,
-      expiresAt: receiptExpiresAtV1(now),
-    });
-    return { operationId, version: result.version };
   });
 }

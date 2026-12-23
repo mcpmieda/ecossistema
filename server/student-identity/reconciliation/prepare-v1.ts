@@ -13,12 +13,14 @@ import {
   reportClassReferenceV1,
   type ReportClassClassificationV1,
 } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import { isReportYearV1 } from '../../../shared/student-identity/report-year-v1';
 import {
   planStudentReconciliationV1,
   reportContentV1,
   reportRowContentV1,
   type ReconciliationRowPlanV1,
 } from './domain-v1';
+import { reportSituationV1 } from './roster-v1';
 import {
   academicRevisionV1,
   advanceV1,
@@ -65,7 +67,9 @@ function assertReportYearAndRowsV1(request: ReconciliationPrepareV1): void {
   const otherYear = request.sourceYear !== null && request.sourceYear !== request.academicYear;
   const unconfirmedYear = request.sourceYear === null && !request.confirmYear;
   const repeatedRow = new Set(request.rows.map((r) => r.sourceRow)).size !== request.rows.length;
-  if (otherYear || unconfirmedYear || repeatedRow) throw invalidV1();
+  // The report that is the roster names its own classes: there is no Relação to link them to.
+  const linkedRoster = isReportYearV1(request.academicYear) && request.classLinks.length > 0;
+  if (otherYear || unconfirmedYear || repeatedRow || linkedRoster) throw invalidV1();
 }
 
 function classMappingV1(
@@ -95,6 +99,7 @@ function rowInScopeV1(
     classification.academicYear !== input.request.academicYear
   )
     throw invalidV1();
+  if (classification.kind === 'regular' && isReportYearV1(input.request.academicYear)) return true;
   if (input.context.relationAvailable && link?.gradebookClassId === null) return false;
   // Unknown modality has no inferred eligibility. Only an explicit operator classification can admit it.
   if (classification.kind === 'unknown' && (!link?.confirmRegular || !link.gradebookClassId)) {
@@ -113,12 +118,16 @@ function rowValuesV1(row: ReportRowInputV1, input: RowInputV1) {
   const enrolled = parseCivilDateV1(row.enrolledAt, request.date1904, clock.today, false);
   const transferred = parseCivilDateV1(row.transferredAt, request.date1904, clock.today, false);
   const inep = normalizeInepV1(row.inep);
+  const unknownStatus =
+    isReportYearV1(request.academicYear) && reportSituationV1(row.status) === undefined;
   if (!birth.ok) error('birthDate', BIRTH_REASON_V1[birth.reason]);
   if (!enrolled.ok) error('enrolledAt', 'data de matrícula inválida.');
   if (!transferred.ok) error('transferredAt', 'data de transferência inválida.');
   if (!inep.ok) error('inep', 'INEP inválido.');
+  if (unknownStatus) error('status', `situação desconhecida: ${row.status.trim()}.`);
   if (!row.name.trim() || !row.enrollmentHash.trim()) throw invalidV1();
   if (!birth.ok || birth.value === null || !enrolled.ok || !transferred.ok || !inep.ok) return null;
+  if (unknownStatus) return null;
   return {
     birthDate: birth.value,
     enrolledAt: enrolled.value,
@@ -176,6 +185,15 @@ function preparedRowV1(row: ReportRowInputV1, input: RowInputV1): PreparedRowV1 
   };
 }
 
+/** The Banco has one class per code: the same code in two shifts would join two classes. */
+function classInTwoShiftsV1(rows: readonly PreparedRowV1[]): ReconciliationValidationErrorV1[] {
+  const code = (row: PreparedRowV1) => row.classKey.slice(0, 2);
+  const shifts = new Map(rows.map((row) => [code(row), row.shiftKey]));
+  return rows
+    .filter((row) => shifts.get(code(row)) !== row.shiftKey)
+    .map((row) => ({ ...errorIdentityV1(row), field: 'class', reason: 'turma em dois turnos.' }));
+}
+
 function unchangedOriginV1(
   planned: ReconciliationRowPlanV1,
   domain: DomainV1,
@@ -215,7 +233,7 @@ function profileSelectionV1(plan: PlanV1, domain: DomainV1, rows: readonly Prepa
 function pendingReasonV1(
   planned: ReconciliationRowPlanV1,
   relationAvailable: boolean,
-  profileConflicts: ReadonlySet<string>,
+  profileConflicts: ReadonlySet<string | null>,
 ): string | null {
   if (!relationAvailable) return 'awaiting_relation';
   if (planned.reason) return planned.reason;
@@ -334,6 +352,7 @@ export async function prepareReportV1(
     const prepared = preparedRowV1(row, input);
     return prepared ? [prepared] : [];
   });
+  if (isReportYearV1(request.academicYear)) errors.push(...classInTwoShiftsV1(rows));
   if (errors.length) return { contractVersion: 1, state: 'validation-failed', errors };
   if (!rows.length) throw invalidV1();
   // No batch, row, link or credential has been written before complete C3 validation.
@@ -393,6 +412,7 @@ export async function preparedResponseV1(
     `SELECT b.*, to_jsonb(b.differences) AS differences_value,
     (SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 WHERE batch_id=b.id) AS rows,
     (SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 WHERE batch_id=b.id AND target_uid IS NOT NULL) AS linked,
+    (SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 WHERE batch_id=b.id AND target_rule='new_student') AS new_students,
     (SELECT count(*)::integer FROM gradebook.student_report_pending_row_v1 p JOIN gradebook.student_source_record_v1 s ON s.id=p.target_source_id
       WHERE p.batch_id=b.id AND p.target_uid IS NULL AND s.smecel_only) AS smecel_only,
     expires_at>clock_timestamp() AS usable FROM gradebook.student_report_batch_v1 b WHERE id=$1::uuid`,
@@ -407,6 +427,7 @@ export async function preparedResponseV1(
     throw new ReconciliationConflictV1();
   if (r.state !== 'awaiting_relation' && Number(r.base_revision) !== context.revision)
     throw new ReconciliationConflictV1();
+  const reportIsRoster = isReportYearV1(Number(r.academic_year));
   return {
     contractVersion: 1,
     state: 'ready',
@@ -419,9 +440,9 @@ export async function preparedResponseV1(
     counts: {
       rows: Number(r.rows),
       linked: Number(r.linked),
+      ...(reportIsRoster ? { newStudents: Number(r.new_students) } : {}),
       // Rows marked "Somente no Smecel" (gradebook-simplified 0018) are expected, not pending.
-      pending: Number(r.rows) - Number(r.linked) - Number(r.smecel_only),
+      pending: Number(r.rows) - Number(r.linked) - Number(r.new_students) - Number(r.smecel_only),
     },
-    credentialsReady: false,
   };
 }

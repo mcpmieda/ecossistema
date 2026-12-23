@@ -1,125 +1,72 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import postgres from 'postgres';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { applyCurrentGradebookSchemaV1 } from '../../../server/gradebook/recovery/current-gradebook-schema-v1';
-import {
-  createGradebookPostgresDatabaseFromSqlV1,
-  type GradebookPostgresSqlV1,
-} from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
-import { StudentReconciliationServiceV1 } from '../../../server/student-identity/reconciliation/service-v1';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import type { ReconciliationContextV1 } from '../../../shared/student-identity/reconciliation-v1';
+import {
+  RECONCILIATION_ACTOR_V1,
+  reconciliationSchoolV1,
+  type ReconciliationSchoolV1,
+} from './reconciliation-support-v1';
 
 /** "Excluir aluno lançado por engano" (20/11/2026) on the real schema, with synthetic students. */
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-)
-  throw new Error('Removal tests require disposable local PostgreSQL');
-const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
-const databaseName = 'portal_remove_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-let owner: ReturnType<typeof postgres>, app: ReturnType<typeof postgres>;
-let service: StudentReconciliationServiceV1;
-const actor = '11111111-1111-4111-8111-111111111111';
-const exec = (sql: string) => owner.unsafe(sql, [], { prepare: false });
+let school: ReconciliationSchoolV1;
+let owner: ReconciliationSchoolV1['owner'];
 const uids = new Map<number, string>();
-const accountId = crypto.randomUUID();
-const halfwayAccountId = crypto.randomUUID();
-/** What the Portal's "Encerrar conta" does to an account (account-closure-v1.ts). */
-const closeAccount = (id: string) =>
+const base = { contractVersion: 1 as const, academicYear: 2026 as const };
+/** An account opened by the first card of each student (openAccountsV1). */
+const openAccounts = (ids: number[], state = 'pending-activation') =>
   owner.unsafe(
-    `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',
-       closed_at=now(),version=version+1 WHERE id=$1::uuid`,
-    [id],
+    `INSERT INTO student_portal.account(id,student_uid,auth_state)
+     SELECT student_uid,student_uid,$2 FROM gradebook.aluno WHERE id=ANY($1::integer[])`,
+    [ids, state],
   );
-/** What the last write published to the Portal. */
-async function lastPublication() {
-  const [event] = await owner.unsafe(
-    `SELECT cause,ARRAY(SELECT unnest(student_ids) ORDER BY 1) AS ids FROM student_portal.revision_event
-     ORDER BY split_part(reset_version,':',2)::numeric DESC LIMIT 1`,
+/** Everything there is of a student in the year, and the account of the person. */
+async function traces(id: number) {
+  const [found] = await owner.unsafe(
+    `SELECT (SELECT count(*)::integer FROM gradebook.aluno WHERE id=$1) AS student,
+       (SELECT count(*)::integer FROM gradebook.vinculo WHERE aluno_id=$1) AS places,
+       (SELECT count(*)::integer FROM student_portal.account WHERE student_uid=$2::uuid) AS accounts`,
+    [id, uids.get(id)!],
   );
-  return { cause: event!.cause, ids: (event!.ids as number[]).map(Number) };
+  return { ...found };
 }
+/** What the last write published to the Portal. */
 
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
-  const url = new URL(target);
-  url.pathname = '/' + databaseName;
-  owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await applyCurrentGradebookSchemaV1(
-    { unsafe: (sql, params = []) => owner.unsafe(sql, [...params] as never[], { prepare: false }) },
-    process.cwd(),
-  );
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((f) => /^\d{4}_.*\.sql$/u.test(f) && Number(f.slice(0, 4)) <= 24)
-    .sort()) {
-    if (file.startsWith('0019_'))
-      await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
-  for (const file of [
-    'gradebook-simplified/0015_student_reconciliation_v1.sql',
-    'student-portal/0025_reconciliation_credentials_v1.sql',
-    'gradebook-simplified/0018_smecel_only_source_v1.sql',
-    'gradebook-simplified/0020_reconciliation_remove_student_v1.sql',
-  ])
-    await exec(readFileSync('migrations/' + file, 'utf8'));
-  for (const file of readdirSync('migrations/student-photos')
-    .filter((f) => /^\d{4}_.*\.sql$/u.test(f))
-    .sort())
-    await exec(readFileSync('migrations/student-photos/' + file, 'utf8'));
-  // 720001 was entered by mistake (nothing else); 720002 has a grade; 720003 is a removal left
-  // halfway (out of the Relação, with an account never used).
-  await exec(`INSERT INTO gradebook.ano_letivo VALUES(2026,60000,2);
+  school = await reconciliationSchoolV1();
+  ({ owner } = school);
+  // 720001, 720003, 720004 and 720005 were entered by mistake (nothing else); 720002 has a grade.
+  await school.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(720001,2026,'6A','SYNTHETIC CLASS 6A',6,'MATUTINO');
-    INSERT INTO gradebook.aluno(id,ano,nome) VALUES(720001,2026,'SYNTHETIC MISTAKE'),(720002,2026,'SYNTHETIC GRADED'),(720003,2026,'SYNTHETIC HALFWAY');
+    INSERT INTO gradebook.aluno(id,ano,nome) VALUES(720001,2026,'SYNTHETIC MISTAKE'),(720002,2026,'SYNTHETIC GRADED'),
+      (720003,2026,'SYNTHETIC ACTIVE'),(720004,2026,'SYNTHETIC ENTERED ONCE'),(720005,2026,'SYNTHETIC BOTH YEARS');
     INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao) VALUES(2026,720001,720001,33,NULL),(2026,720001,720002,1,NULL);
-    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao,fora_da_relacao) VALUES(2026,720001,720003,34,NULL,true);
+    INSERT INTO gradebook.vinculo(ano,turma_id,aluno_id,numero,situacao,fora_da_relacao)
+      SELECT 2026,720001,id,id-720000+40,NULL,true FROM gradebook.aluno WHERE id>720002;
     INSERT INTO gradebook.disciplina(id,ano,nome) VALUES(720001,2026,'SYNTHETIC SUBJECT');
     INSERT INTO gradebook.professor(id,ano,nome) VALUES(720001,2026,'SYNTHETIC TEACHER');
     INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id) VALUES(720001,2026,720001,720001,720001);
     INSERT INTO gradebook.instrumento(id,oferta_id,trimestre,slot,maximo,descricao) VALUES(720001,720001,1,1,1000,'PROVA');
     INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES(720001,720002,500);`);
+  await school.inYear(
+    2027,
+    `SELECT student_portal.open_school_year_v1(2027::smallint);
+    INSERT INTO gradebook.aluno(id,ano,nome,student_uid) SELECT 730005,2027,nome,student_uid FROM gradebook.aluno WHERE id=720005;`,
+  );
   for (const row of await owner.unsafe(
-    'SELECT id,student_uid::text FROM gradebook.aluno WHERE id IN (720001,720002,720003)',
+    'SELECT id,student_uid::text FROM gradebook.aluno WHERE ano=2026',
   ))
     uids.set(Number(row.id), String(row.student_uid));
-  // The Portal account of the mistaken student, never used: it points at the student.
-  await owner.unsafe(
-    `INSERT INTO student_portal.account(id,gradebook_student_id,auth_state,eligibility,student_uid)
-     VALUES($1::uuid,720001,'pending-activation','eligible',$2::uuid)`,
-    [accountId, uids.get(720001)!],
-  );
-  await owner.unsafe(
-    `INSERT INTO student_portal.account(id,gradebook_student_id,auth_state,eligibility,student_uid)
-     VALUES($1::uuid,720003,'pending-activation','eligible',$2::uuid)`,
-    [halfwayAccountId, uids.get(720003)!],
-  );
-  app = postgres(url.toString(), { max: 1, onnotice: () => undefined });
-  await app.unsafe('SET ROLE gradebook_app');
-  service = new StudentReconciliationServiceV1(
-    createGradebookPostgresDatabaseFromSqlV1(app as unknown as GradebookPostgresSqlV1),
-    actor,
-    'synthetic-cursor-key-only-'.repeat(3),
-  );
-}, 60000);
-afterAll(async () => {
-  await app?.end({ timeout: 2 });
-  await owner?.end({ timeout: 2 });
-  await cluster.unsafe('DROP DATABASE ' + databaseName);
-  await cluster.end({ timeout: 2 });
-});
+}, 60_000);
+afterAll(() => school?.drop());
 
-const base = { contractVersion: 1 as const, academicYear: 2026 as const };
-async function context(): Promise<ReconciliationContextV1> {
-  const response = await service.execute({ ...base, operation: 'catalog' });
+let context: ReconciliationContextV1;
+beforeEach(async () => {
+  const response = await school.service.execute({ ...base, operation: 'catalog' });
   if (response.state !== 'ready' || response.operation !== 'catalog')
     throw new Error('catalog missing');
-  return response.context;
-}
+  context = response.context;
+});
 async function removable(id: number) {
-  const response = await service.execute({
+  const response = await school.service.execute({
     ...base,
     operation: 'detail',
     studentUid: uids.get(id),
@@ -127,18 +74,14 @@ async function removable(id: number) {
   if (response.state !== 'ready' || response.operation !== 'detail') throw new Error('detail');
   return response.removable;
 }
-async function removal(id: number, accountId: string | null = null) {
-  const current = await context();
-  return {
-    ...base,
-    operation: 'remove-student' as const,
-    generation: current.generation,
-    expectedRevision: current.revision,
-    idempotencyKey: crypto.randomUUID(),
-    studentUid: uids.get(id)!,
-    accountId,
-  };
-}
+const removal = (id: number) => ({
+  ...base,
+  operation: 'remove-student' as const,
+  generation: context.generation,
+  expectedRevision: context.revision,
+  idempotencyKey: crypto.randomUUID(),
+  studentUid: uids.get(id)!,
+});
 
 it('only a student out of the Relação with nothing in the system is offered for removal', async () => {
   // Still in the Relação: the line has to be deleted there first.
@@ -156,21 +99,16 @@ it('opening the photo editor does not keep the student; a saved or pending photo
   await owner.unsafe('INSERT INTO student_photos.photo_family_v1(student_uid) VALUES($1::uuid)', [
     uids.get(720001)!,
   ]);
+  const photo = (change: string) =>
+    owner.unsafe(`UPDATE student_photos.photo_family_v1 SET ${change} WHERE student_uid=$1::uuid`, [
+      uids.get(720001)!,
+    ]);
   expect(await removable(720001)).toBe(true);
-  await owner.unsafe(
-    'UPDATE student_photos.photo_family_v1 SET pending_request=gen_random_uuid() WHERE student_uid=$1::uuid',
-    [uids.get(720001)!],
-  );
+  await photo('pending_request=gen_random_uuid()');
   expect(await removable(720001)).toBe(false);
-  await owner.unsafe(
-    'UPDATE student_photos.photo_family_v1 SET pending_request=NULL,revision=gen_random_uuid() WHERE student_uid=$1::uuid',
-    [uids.get(720001)!],
-  );
+  await photo('pending_request=NULL,revision=gen_random_uuid()');
   expect(await removable(720001)).toBe(false);
-  await owner.unsafe(
-    'UPDATE student_photos.photo_family_v1 SET revision=NULL WHERE student_uid=$1::uuid',
-    [uids.get(720001)!],
-  );
+  await photo('revision=NULL');
   expect(await removable(720001)).toBe(true);
 });
 
@@ -178,7 +116,7 @@ it('a student marked approved by the previous Conselho stays; one marked not app
   const mark = (value: boolean | null) =>
     owner.unsafe(
       'UPDATE gradebook.aluno SET conselho_anterior=$1,conselho_anterior_por=CASE WHEN $1::boolean IS NULL THEN NULL ELSE $2::uuid END WHERE id=720001',
-      [value, actor],
+      [value, RECONCILIATION_ACTOR_V1],
     );
   try {
     await mark(false);
@@ -192,93 +130,87 @@ it('a student marked approved by the previous Conselho stays; one marked not app
 });
 
 it('a student with a grade is never removed', async () => {
-  const response = await service.execute(await removal(720002));
-  expect(response).toMatchObject({
+  expect(await school.service.execute(removal(720002))).toMatchObject({
     state: 'conflict',
     reason: 'O aluno tem dados no sistema e não pode ser excluído.',
   });
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.aluno WHERE id=720002')).toHaveLength(1);
+  expect(await traces(720002)).toEqual({ student: 1, places: 1, accounts: 0 });
 });
 
-it('the account the screen showed must still be the student account', async () => {
-  const response = await service.execute(await removal(720001, crypto.randomUUID()), {
-    accountVersion: 0,
-  });
-  expect(response.state).toBe('conflict');
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.vinculo WHERE aluno_id=720001')).toHaveLength(
-    1,
+it('an account somebody already used keeps the student, its place and the account', async () => {
+  await openAccounts([720003], 'active');
+  await openAccounts([720004]);
+  // Reset by the school after the first access: pending again, but it is of a real student.
+  await owner.unsafe(
+    `INSERT INTO student_portal.audit_event(event_id,occurred_at,actor_id,account_id,scope_json,kind,result,request_id,version)
+     VALUES(gen_random_uuid(),now(),$1::uuid,$1::uuid,'{"kind":"account","academicYear":2026}','activated','success',gen_random_uuid(),1)`,
+    [uids.get(720004)!],
   );
+  for (const id of [720003, 720004]) {
+    expect(await school.service.execute(removal(id))).toMatchObject({
+      state: 'conflict',
+      reason: 'A conta do Portal deste aluno já foi usada. Ele não pode ser excluído.',
+    });
+    expect(await traces(id)).toEqual({ student: 1, places: 1, accounts: 1 });
+  }
 });
 
-it('removes the class place, waits for the Portal to close the account, then the student', async () => {
-  const request = await removal(720001, accountId);
-  // The student step never comes first.
-  expect(await service.execute(request, { step: 'student' })).toMatchObject({ state: 'conflict' });
-  const unlinked = await service.execute(request, { accountVersion: 0, step: 'class' });
-  expect(unlinked.state).toBe('committed');
-  if (unlinked.state !== 'committed') return;
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.vinculo WHERE aluno_id=720001')).toHaveLength(
-    0,
-  );
+it('removes at once the class place, the student and the card nobody used', async () => {
+  await openAccounts([720001]);
+  const versions = () =>
+    owner.unsafe(
+      `SELECT academic_year,(academic_counter+portal_link_counter
+        +(SELECT sum(version) FROM student_portal.account))::integer AS version
+      FROM student_portal.academic_revision ORDER BY academic_year`,
+    );
+  await owner.unsafe('UPDATE student_portal.account SET version=5 WHERE student_uid=$1::uuid', [
+    uids.get(720001)!,
+  ]);
+  const before = await versions();
+  const request = removal(720001);
+  const removed = await school.service.execute(request);
+  expect(removed.state).toBe('committed');
+  if (removed.state !== 'committed') return;
+  expect(await traces(720001)).toEqual({ student: 0, places: 0, accounts: 0 });
   // Only this student (and its former classmates, which the Portal derives) is prepared again.
-  expect(await lastPublication()).toEqual({ cause: 'relation', ids: [720001] });
+  expect(await school.lastPublication()).toEqual({
+    cause: 'relation',
+    academic: true,
+    ids: [720001],
+  });
+  // A list of accounts read before, of any year, is old now.
+  for (const [index, { version }] of (await versions()).entries())
+    expect(version).toBeGreaterThan(before[index]!.version);
   const [decision] = await owner.unsafe(
     `SELECT action,student_uid,actor_id::text,before_state FROM gradebook.student_reconciliation_decision_v1 WHERE id=$1::uuid`,
-    [unlinked.operationId],
+    [removed.operationId],
   );
-  expect(decision).toMatchObject({
+  expect(decision).toEqual({
     action: 'remove-student',
     student_uid: null,
-    actor_id: actor,
-    before_state: expect.objectContaining({
+    actor_id: RECONCILIATION_ACTOR_V1,
+    before_state: {
       name: 'SYNTHETIC MISTAKE',
       classLabel: '6A',
       number: 33,
       studentUid: uids.get(720001),
-      accountId,
-    }),
+      academicStudentId: 720001,
+    },
   });
-  // The account still points at the student: it stays until the Portal closes the account.
-  expect(await service.execute(request, { step: 'student' })).toMatchObject({ state: 'conflict' });
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.aluno WHERE id=720001')).toHaveLength(1);
-  await closeAccount(accountId);
-  const removed = await service.execute(request, { step: 'student' });
-  expect(removed).toMatchObject({ state: 'committed', operationId: unlinked.operationId });
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.aluno WHERE id=720001')).toHaveLength(0);
-  expect(await lastPublication()).toEqual({ cause: 'relation', ids: [720001] });
-  // The same request again: the same answer, nothing else removed.
-  expect(await service.execute(request, { accountVersion: 0, step: 'class' })).toMatchObject({
+  // The same request again: the same answer. Its key with another student: a conflict.
+  expect(await school.service.execute(request)).toMatchObject({
     state: 'committed',
-    operationId: unlinked.operationId,
+    operationId: removed.operationId,
   });
-  expect(await service.execute(request, { step: 'student' })).toMatchObject({
-    state: 'committed',
+  expect(await school.service.execute({ ...request, studentUid: uids.get(720005) })).toMatchObject({
+    state: 'conflict',
   });
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.aluno WHERE id=720002')).toHaveLength(1);
+  expect(await traces(720005)).toEqual({ student: 1, places: 1, accounts: 0 });
 });
 
-it('a removal left halfway stays in the list and a new request without the closed account finishes it', async () => {
-  const request = await removal(720003, halfwayAccountId);
-  expect(await service.execute(request, { accountVersion: 0, step: 'class' })).toMatchObject({
-    state: 'committed',
-  });
-  // The Portal closed the account, but the last step never ran.
-  await closeAccount(halfwayAccountId);
-  const listed = async () => {
-    const list = await service.execute({ ...base, operation: 'list', search: 'SYNTHETIC HALFWAY' });
-    if (list.state !== 'ready' || list.operation !== 'list') throw new Error('list');
-    return list.items;
-  };
-  expect(await listed()).toEqual([
-    expect.objectContaining({ studentUid: uids.get(720003), portal: 'without-portal' }),
-  ]);
-  expect(await removable(720003)).toBe(true);
-  // The screen sends no account once it is closed.
-  const again = await removal(720003, null);
-  expect(await service.execute(again, { accountVersion: null, step: 'class' })).toMatchObject({
-    state: 'committed',
-  });
-  expect(await service.execute(again, { step: 'student' })).toMatchObject({ state: 'committed' });
-  expect(await owner.unsafe('SELECT 1 FROM gradebook.aluno WHERE id=720003')).toHaveLength(0);
-  expect(await listed()).toEqual([]);
+it('who is in another year loses only this one: the account and the other year stay', async () => {
+  await openAccounts([720005]);
+  expect(await school.service.execute(removal(720005))).toMatchObject({ state: 'committed' });
+  expect(await traces(720005)).toEqual({ student: 0, places: 0, accounts: 1 });
+  expect(await owner.unsafe('SELECT nome FROM gradebook.aluno WHERE id=730005')).toHaveLength(1);
 });

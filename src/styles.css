@@ -190,21 +190,6 @@ body {
   scrollbar-width: thin;
 }
 
-.gradebook-area-nav {
-  display: flex;
-  min-height: 3.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
-}
-
-@media (max-width: 767px) {
-  .gradebook-area-nav {
-    align-items: flex-start;
-    flex-direction: column-reverse;
-  }
-}
-
 @media (max-width: 767px) {
   .table__scroll-container {
     padding-bottom: 0.35rem;
@@ -580,11 +565,35 @@ body {
   display: flex;
   grid-area: tools;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
   min-width: 0;
 }
 .shell-tools .profile-menu-trigger {
   min-height: 2.5rem;
+}
+/* The school year in use, beside the account. */
+.shell-year {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+.shell-year .chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.shell-year .chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-year .select {
+  flex: none;
+}
+.shell-year .select__trigger {
+  min-height: 2rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The top of the open area: its sections as HeroUI secondary tabs, on a line that crosses the
@@ -636,17 +645,8 @@ body {
 .shell-main--service {
   padding: 0.6rem 0.75rem 1rem;
 }
-/* The tabs of the top bar replace the area tabs; the year selector and its warning stay. */
+/* The tabs of the top bar replace the area tabs. */
 .platform-shell--v2 .pa-area-tabs {
-  display: none;
-}
-.platform-shell--v2 .gradebook-area-nav {
-  min-height: 0;
-  justify-content: flex-end;
-  border-bottom: 0;
-}
-/* The row only reports a school year that could not be read; otherwise it takes no room. */
-.platform-shell--v2 .gradebook-area-nav:not(:has(.gradebook-year-current)) {
   display: none;
 }
 /* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
@@ -886,6 +886,13 @@ body {
     grid-column: 2;
     padding: 0 3.1rem 0 2.6rem;
   }
+  /* The school year, and what it still lacks, beside the account. */
+  .shell-topbar:has(.shell-year) ~ .shell-areabar {
+    padding-right: 7.6rem;
+  }
+  .shell-topbar:has(.shell-year .chip) ~ .shell-areabar {
+    padding-right: 13.6rem;
+  }
   .shell-areabar:empty {
     min-height: 0.9rem;
     border-bottom: 0;
@@ -1124,6 +1131,14 @@ body {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
+  }
+  /* A notice beside the year takes the middle: the crest stays by the menu. */
+  .shell-topbar:has(.shell-year .chip) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .shell-topbar:has(.shell-year .chip) .shell-path > .shell-brand {
+    position: static;
+    transform: none;
   }
   .shell-menu-button {
     display: inline-flex;

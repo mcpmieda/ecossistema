@@ -12,7 +12,7 @@ import {
   Fragment,
   type ReactNode,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import {
   Alert,
   Button,
@@ -44,6 +44,7 @@ import {
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import '../shared/class-buttons-v1.css';
 import { ReadingTraceV1 } from '../shared/reading-trace-v1';
+import { RecordPrintV1 } from '../shared/record-print-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
 import { ReferenceDateFieldV1 } from './reference-date-v1';
@@ -1100,9 +1101,8 @@ function usePrintQrsV1(sheets: readonly StudentEntryV1[], wanted: boolean) {
 }
 
 /** The sheets of the students going to paper, as the database has them now (what is in memory
- * with the stamp of now is not read again). They are laid out apart from the screen, and the
- * print opens once every photo is in place (or after a while, without the ones that did not
- * come); report cards first wait for their QR. A class that cannot be read prints nothing. */
+ * with the stamp of now is not read again); report cards first wait for their QR. A class that
+ * cannot be read prints nothing. */
 function PrintJobV1({
   entries,
   kind,
@@ -1132,69 +1132,14 @@ function PrintJobV1({
     };
   }, [entries, onDone, onFailure]);
   return qrs && sealsKnown && sheets ? (
-    <PrintSheetsV1 sheets={sheets} kind={kind} render={render} qrs={qrs} onDone={onDone} />
-  ) : null;
-}
-
-function PrintSheetsV1({
-  sheets,
-  kind,
-  render,
-  qrs,
-  onDone,
-}: Readonly<{
-  sheets: readonly StudentSheetV1[];
-  kind: KindV1;
-  render: RenderV1;
-  qrs: ReadonlyMap<number, string>;
-  onDone: () => void;
-}>) {
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const deadline = Date.now() + 15_000;
-    let timer = 0;
-    // The letterhead still being read has no picture yet: its place is empty.
-    const waiting = () =>
-      root.current?.querySelector('.record-sheet__letterhead:empty') != null ||
-      [...(root.current?.querySelectorAll('.student-photo-avatar[data-photo], img') ?? [])].some(
-        (node) => {
-          const image = node instanceof HTMLImageElement ? node : node.querySelector('img');
-          return !image?.complete;
-        },
-      );
-    const print = () => {
-      if (waiting() && Date.now() < deadline) {
-        timer = window.setTimeout(print, 120);
-        return;
-      }
-      document.documentElement.classList.add('record-printing');
-      window.print();
-    };
-    const done = () => {
-      document.documentElement.classList.remove('record-printing');
-      onDone();
-    };
-    window.addEventListener('afterprint', done);
-    timer = window.setTimeout(print, 120);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('afterprint', done);
-      document.documentElement.classList.remove('record-printing');
-    };
-  }, [onDone]);
-  return createPortal(
-    <div
-      ref={root}
-      className={kind === 'report' ? 'record-print record-print--reports' : 'record-print'}
-    >
+    <RecordPrintV1 kind={kind === 'report' ? 'reports' : 'sheets'} onDone={onDone}>
       {sheets.map((sheet) => (
         <Fragment key={sheetKeyV1(sheet)}>
           {render(sheet, qrs.get(sheet.student.id) ?? null)}
         </Fragment>
       ))}
-    </div>,
-    document.body,
-  );
+    </RecordPrintV1>
+  ) : null;
 }
 
 /** Ficha or Boletim, kept in the browser: how each student is drawn, and the report card's choices. */

@@ -364,7 +364,7 @@
 }
 .pa-access-card-name {
   position: absolute;
-  top: 34%;
+  top: 41%;
   left: 25.7%;
   font-size: 3.6cqw;
   font-weight: 850;
@@ -374,19 +374,9 @@
   display: block;
   width: 4.9cqw;
   height: 0.35cqw;
-  margin: 2.4cqw 0 1.9cqw;
+  margin-top: 2.4cqw;
   border-radius: 1cqw;
   background: #bb293a;
-}
-.pa-access-card-name em {
-  display: inline-block;
-  padding: 0.8cqw 1.4cqw;
-  border-radius: 0.9cqw;
-  background: #1b4480;
-  color: #fff;
-  font-size: 2cqw;
-  font-style: normal;
-  font-weight: 820;
 }
 .pa-access-card-qr {
   position: absolute;

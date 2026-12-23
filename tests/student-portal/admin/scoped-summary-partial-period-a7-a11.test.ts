@@ -7,15 +7,13 @@ import type { StudentPortalPostgresQueryV1 } from '../../../server/student-porta
 // Minimal synthetic schema with only the relations the scoped summary reads (A7, A11).
 const SCHEMA = `
 CREATE SCHEMA student_portal;
-CREATE TABLE student_portal.academic_student_v1(academic_year smallint,student_id integer);
-CREATE TABLE student_portal.academic_binding_v1(academic_year smallint,student_id integer,class_id integer,status integer);
-CREATE TABLE student_portal.account(id uuid,academic_year smallint,gradebook_student_id integer,closed_at timestamptz);
+CREATE TABLE student_portal.student_year_v1(academic_year smallint,student_id integer,account_id uuid,class_id integer,status integer);
 CREATE TABLE student_portal.publication_source_head_v2(academic_year smallint,generation char(32),revision numeric(20,0));
 CREATE TABLE student_portal.publication_control_v2(academic_year smallint,enabled boolean,version bigint);
 CREATE TABLE student_portal.academic_revision(academic_year smallint,academic_generation char(32),academic_counter numeric(20,0));
 CREATE TABLE student_portal.publication_release_v2(scope_key text,scope_kind text,academic_year smallint,period text,
-  target_revision text,version bigint,bound_class_id integer);
-CREATE TABLE student_portal.publication(account_id uuid,period text,published_revision text);
+  target_revision text,version bigint,inherit_version bigint,bound_class_id integer);
+CREATE TABLE student_portal.publication(academic_year smallint,account_id uuid,period text,published_revision text);
 CREATE TABLE student_portal.publication_auto_approval_v2(academic_year smallint,student_id integer,class_id integer,
   generation char(32),revision numeric(20,0));
 CREATE TABLE student_portal.setting(scope_key text,field_key text,value_json jsonb);
@@ -83,14 +81,10 @@ async function seed(newer: Record<number, ReturnType<typeof payload>>) {
     [1, 10],
     [2, 11],
   ] as const) {
-    await pg.query('INSERT INTO student_portal.academic_student_v1 VALUES(2026,$1)', [student]);
-    await pg.query('INSERT INTO student_portal.academic_binding_v1 VALUES(2026,$1,$2,1)', [
+    await pg.query('INSERT INTO student_portal.student_year_v1 VALUES(2026,$1,$2,$3,1)', [
       student,
-      classId,
-    ]);
-    await pg.query('INSERT INTO student_portal.account VALUES($1,2026,$2,NULL)', [
       account(student),
-      student,
+      classId,
     ]);
     await pg.query(
       'INSERT INTO student_portal.publication_source_v2 VALUES(2026,$1,$2,1,$3,$4,63)',
@@ -105,7 +99,7 @@ async function seed(newer: Record<number, ReturnType<typeof payload>>) {
   }
   for (const [index, period] of ['T1', 'T2', 'T3'].entries())
     await pg.query(
-      `INSERT INTO student_portal.publication_release_v2 VALUES('class:2026:10','class',2026,$1,$2,$3,NULL)`,
+      `INSERT INTO student_portal.publication_release_v2 VALUES('class:2026:10','class',2026,$1,$2,$3,0,NULL)`,
       [period, `${GENERATION}:1`, index + 1],
     );
 }

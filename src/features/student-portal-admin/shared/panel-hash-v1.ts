@@ -33,7 +33,7 @@ export function panelClassIdV1(value: unknown): number | null {
 }
 
 const PANEL_OWNER_KEY_V1 = 'pa-panel-owner-v1';
-const PANEL_KEYS_V1 = ['turma', 'turno', 'ficha', 'aluno', 'semturma'] as const;
+const PANEL_KEYS_V1 = ['turma', 'turno', 'ficha', 'aluno'] as const;
 /** Short fingerprint only, so the per-tab marker never holds the identity key itself. */
 function fingerprintV1(value: string) {
   let hash = 5381;
@@ -42,11 +42,11 @@ function fingerprintV1(value: string) {
   return (hash >>> 0).toString(36);
 }
 /**
- * The restored view belongs to the administrator who left it: another identity in the same tab
- * starts clean. Storage failures (private mode) simply start clean as well.
+ * The restored view belongs to who left it, in the school year it was in: another identity, or
+ * another year, in the same tab starts clean. Storage failures (private mode) start clean as well.
  */
-export function claimPanelHashV1(identityKey: string) {
-  const owner = fingerprintV1(identityKey);
+export function claimPanelHashV1(ownerKey: string) {
+  const owner = fingerprintV1(ownerKey);
   let previous: string | null;
   try {
     previous = window.sessionStorage.getItem(PANEL_OWNER_KEY_V1);

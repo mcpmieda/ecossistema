@@ -1,36 +1,16 @@
 // @vitest-environment node
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRelationalCouncilV3 } from '../../../server/gradebook/application/council/relational-council-v3';
-import {
-  createGradebookPostgresDatabaseFromSqlV1,
-  type GradebookPostgresDatabaseV1,
-} from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+import type { GradebookPostgresDatabaseV1 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+import { gradebookDatabaseV1, schoolDatabaseV1 } from '../../support/school-database-v1';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;');
-  await pg.exec(readFileSync('tests/gradebook/fixtures/student-presentation-relation.sql', 'utf8'));
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0003_council_session_v3.sql', 'utf8'),
-  );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/0004_council_v3_least_privilege.sql', 'utf8'),
-  );
-  for (const file of [
-    '0023_council_current_state_only_v1.sql',
-    '0027_council_recovery_records_v1.sql',
-    '0028_council_unused_v1.sql',
-    '0009_granular_observations_names_v1.sql',
-  ])
-    await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
+  pg = await schoolDatabaseV1();
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
     INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES
@@ -54,28 +34,10 @@ beforeAll(async () => {
     INSERT INTO gradebook.fechamento (oferta_id,aluno_id,rec1,rec2,rec3,rec_nc_mask,u_fonte)
       VALUES (10,1,10000,10000,10000,0,30000);
   `);
-  await installResetSchemaFixtureV1(pg);
-  database = createGradebookPostgresDatabaseFromSqlV1({
-    async unsafe() {
-      throw new Error('outside-transaction');
-    },
-    async begin(operation) {
-      return pg.transaction(async (tx) =>
-        operation({
-          async unsafe(sql, values = []) {
-            const result = await tx.query<Record<string, unknown>>(sql, [...values]);
-            return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
-          },
-        }),
-      );
-    },
-    async end() {
-      await pg.close();
-    },
-  });
-}, 30_000);
+  database = gradebookDatabaseV1(pg);
+}, 60_000);
 afterAll(async () => {
-  await database?.close();
+  await pg?.close();
 });
 
 function request(operation: string, extra: Record<string, unknown> = {}) {

@@ -25,9 +25,6 @@ export async function cleanupPortalV1(sql: StudentPortalPostgresSqlV1, limit = 1
         AND (revoked_at IS NOT NULL OR expires_at<=statement_timestamp())
       ORDER BY created_at,id LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.session a USING expired e WHERE a.id=e.id RETURNING 1`,
-    linkPreviews: `WITH expired AS (SELECT token_digest FROM student_portal.link_close_preview
-      WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_digest LIMIT $1 FOR UPDATE SKIP LOCKED)
-      DELETE FROM student_portal.link_close_preview a USING expired e WHERE a.token_digest=e.token_digest RETURNING 1`,
     resetPreviews: `WITH expired AS (SELECT token_digest FROM student_portal.year_reset_preview_proof
       WHERE expires_at<=statement_timestamp() ORDER BY expires_at,token_digest LIMIT $1 FOR UPDATE SKIP LOCKED)
       DELETE FROM student_portal.year_reset_preview_proof a USING expired e WHERE a.token_digest=e.token_digest RETURNING 1`,

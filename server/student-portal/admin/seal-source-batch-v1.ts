@@ -1,9 +1,4 @@
 import { z } from 'zod';
-import { academicVersionSchemaV1 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
-import {
-  academicBindingSchemaV1,
-  resolveEligibilityV1,
-} from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import {
   accountFromRowV1,
   type StudentPortalPostgresQueryV1,
@@ -15,76 +10,47 @@ import {
 } from '../policies/policy-service-v1';
 import {
   publicationContextFromRowsV1,
-  type publicationContextV1,
+  PUBLICATION_PROFILE_SQL_V1,
 } from '../publication/self-projection-reader-v1';
+import { STUDENT_SETTINGS_SQL_V1 } from './account-read-context-v2';
 
-type ContextV1 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
-// Built once: a schema created for each account costs more than the validation it performs.
-const batchIdsV1 = z.array(z.uuid()).min(1).max(200);
-const bindingsV1 = z.array(academicBindingSchemaV1);
-const profilesV1 = z.array(z.record(z.string(), z.unknown()));
+/** A student with an account, in one school year: what the seals are counted for. */
+export type SealContextV1 = NonNullable<ReturnType<typeof publicationContextFromRowsV1>>;
+// Built once: a schema created for each student costs more than the validation it performs.
+const studentIdsV1 = z.array(z.number().int().positive().safe()).min(1).max(200);
+const studentV1 = z.object({
+  academic_year: z.number().int(),
+  student_id: z.number().int().positive(),
+});
 
-/** Only previously selected class IDs enter this read-only request-local snapshot. */
+/** Only previously selected student IDs enter this read-only request-local snapshot. */
 export async function sealContextsBatchV1(
   tx: StudentPortalPostgresQueryV1,
-  input: readonly string[],
+  input: readonly number[],
   now: Date,
 ) {
-  const ids = batchIdsV1.parse(input);
   const rows = await tx.unsafe(
-    `SELECT a.id,a.academic_year,a.gradebook_student_id,a.auth_state,a.eligibility,a.blocked,
-      a.version,a.version::text AS account_version,a.security_version,a.pin_version,a.closed_at,
-      b.class_id,b.matches=1 AS resolved,c.shift,
-      (SELECT academic_generation||':'||academic_counter::text FROM student_portal.academic_revision
-        WHERE academic_year=a.academic_year) AS data_version,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',bb.academic_year,'studentId',bb.student_id,
-        'classId',bb.class_id,'status',bb.status)) FROM student_portal.academic_binding_v1 bb
-        JOIN student_portal.academic_student_v1 ss ON ss.academic_year=bb.academic_year AND ss.student_id=bb.student_id
-        WHERE bb.academic_year=a.academic_year AND bb.student_id=a.gradebook_student_id),'[]'::jsonb) AS bindings,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field_key',p.field_key,
-        'value_json',p.value_json,'source_scope_json',p.source_scope_json,'version',p.version))
-        FROM student_portal.setting p WHERE p.scope_key='school:2026'
-          OR p.scope_key='class:2026:'||b.class_id::text OR p.scope_key='shift:2026:'||c.shift
-          OR p.scope_key='account:2026:'||a.id::text),'[]'::jsonb) AS settings_rows,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('name',s.name,'class_name',pb.class_name,'status',pb.status,
-        'observed_class',l.class_id,'assessment_names',COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb),
-        'assessments',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.assessment_id,'term',i.term,'slot',i.slot,'label',i.label))
-          FROM student_portal.academic_offer_v1 o JOIN student_portal.academic_instrument_v1 i ON i.offer_id=o.offer_id
-          WHERE o.academic_year=a.academic_year AND o.class_id=pb.class_id AND i.slot IN (1,2)), '[]'::jsonb)))
-        FROM student_portal.academic_student_v1 s
-        JOIN student_portal.academic_binding_v1 pb ON pb.student_id=s.student_id AND pb.academic_year=s.academic_year
-        JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=a.academic_year
-        LEFT JOIN student_portal.lifecycle_snapshot l ON l.account_id=a.id
-        WHERE s.student_id=a.gradebook_student_id AND s.academic_year=a.academic_year
-          AND pb.status IS DISTINCT FROM 6),'[]'::jsonb) AS profiles
-    FROM student_portal.account a
-    CROSS JOIN LATERAL (SELECT min(class_id) AS class_id,count(*)::integer AS matches
-      FROM student_portal.academic_binding_v1 WHERE academic_year=2026 AND student_id=a.gradebook_student_id
-        AND status IS DISTINCT FROM 6) b
-    LEFT JOIN student_portal.academic_class_v1 c ON c.academic_year=2026 AND c.class_id=b.class_id
-    WHERE a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb))
-      AND a.closed_at IS NULL AND NOT a.blocked
-      AND a.eligibility='eligible' AND a.gradebook_student_id IS NOT NULL ORDER BY a.id`,
-    [JSON.stringify(ids)],
+    `SELECT a.id,a.student_uid,a.auth_state,a.blocked,a.version,a.security_version,a.version::text AS account_version,
+      s.academic_year,s.student_id,s.class_id,s.shift,true AS resolved,${PUBLICATION_PROFILE_SQL_V1},
+      ${STUDENT_SETTINGS_SQL_V1} AS settings_rows
+    FROM student_portal.student_year_v1 s JOIN student_portal.account a ON a.id=s.account_id
+    WHERE s.student_id IN (SELECT value::integer FROM jsonb_array_elements_text($1::text::jsonb))
+      AND s.class_id IS NOT NULL AND (s.status IS NULL OR s.status IN (1,2,7)) AND NOT a.blocked`,
+    [JSON.stringify(studentIdsV1.parse(input))],
   );
-  const contexts = new Map<string, ContextV1>();
+  const contexts = new Map<number, SealContextV1>();
   const policies = createPolicyResolutionMemoV1();
   for (const row of rows) {
     const account = accountFromRowV1(row);
-    // The WHERE above already keeps only open, unblocked, eligible and linked accounts.
-    if (!account.link) continue;
-    const eligibility = resolveEligibilityV1(
-      account.link,
-      academicVersionSchemaV1.parse(row.data_version),
-      bindingsV1.parse(row.bindings),
+    const student = studentV1.parse(row);
+    const link = { academicYear: student.academic_year, studentId: student.student_id };
+    const policy = await resolvePolicySnapshotRowsV1(
+      accountScopeV1(link.academicYear, account.id),
+      [row],
+      policies,
     );
-    if (eligibility.state !== 'eligible') continue;
-    const policy = await resolvePolicySnapshotRowsV1(accountScopeV1(account.id), [row], policies);
-    const context = publicationContextFromRowsV1(
-      { account, eligibility, policy, now },
-      profilesV1.parse(row.profiles),
-    );
-    if (context) contexts.set(account.id, context);
+    const context = publicationContextFromRowsV1({ account, student: link, policy, now }, [row]);
+    if (context) contexts.set(link.studentId, context);
   }
   return contexts;
 }

@@ -144,7 +144,7 @@ function makeRow(
   previousCouncilRule: boolean,
 ): PerformanceRowV2 {
   const approvedByPreviousCouncil =
-    source.conselho_anterior === true || source.conselho_anterior === 1;
+    source.previous_council === true || source.previous_council === 1;
   const info =
     request.operation !== 'cell-detail' &&
     request.previousCouncil === true &&
@@ -289,12 +289,13 @@ async function readStudentsV2(db: GradebookPostgresReadPortV1, scope: Performanc
   const filter = enrolmentFilterV2(query, scope);
   return all(
     db,
-    `SELECT v.turma_id,a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao,a.conselho_anterior
+    `SELECT v.turma_id,a.id,COALESCE(presentation.name,a.nome) AS nome,v.numero,v.situacao,tr.codigo AS turma_relacionada_codigo,cd.decisao,pc.approved AS previous_council
     FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id AND a.ano=v.ano
     LEFT JOIN gradebook.student_presentation_v1 presentation ON presentation.student_id=a.id AND presentation.academic_year=a.ano
     LEFT JOIN gradebook.turma tr ON tr.id=v.turma_relacionada_id AND tr.ano=v.ano
     LEFT JOIN gradebook.conselho_decisao cd ON cd.aluno_id=a.id
+    LEFT JOIN gradebook.previous_council_v1 pc ON pc.student_id=a.id
     WHERE ${filter}
     ORDER BY v.turma_id,v.numero,a.id LIMIT ${query.param(scopeLimitV2(scope, PERFORMANCE_LIMITS_V2.students))}`,
     query.values,

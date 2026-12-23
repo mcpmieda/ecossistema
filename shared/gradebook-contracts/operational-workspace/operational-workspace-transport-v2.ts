@@ -8,6 +8,8 @@ export interface WorkspaceYearV2 {
   readonly year: number;
   readonly minimumApprovalMilli: number;
   readonly maxCouncilComponents: number;
+  /** What a year still to begin lacks: its complete calendar or its students. */
+  readonly missing?: 'calendar' | 'students';
 }
 export interface WorkspaceLinkV2 {
   readonly kind: 'class-group';
@@ -41,6 +43,8 @@ export type OperationalWorkspaceResponseV2 =
       readonly state: 'ready';
       readonly operation: 'bootstrap';
       readonly years: readonly WorkspaceYearV2[];
+      /** The one whose classes began last; null while none did. */
+      readonly currentYear: number | null;
     }
   | {
       readonly contractVersion: 2;
@@ -70,7 +74,8 @@ function year(value: unknown): value is WorkspaceYearV2 {
     object(value) &&
     isGradebookAcademicYearV2(value.year) &&
     integer(value.minimumApprovalMilli, 0) &&
-    integer(value.maxCouncilComponents, 0, 32767)
+    integer(value.maxCouncilComponents, 0, 32767) &&
+    (value.missing === undefined || value.missing === 'calendar' || value.missing === 'students')
   );
 }
 function link(value: unknown): value is WorkspaceLinkV2 {
@@ -116,7 +121,10 @@ export function isOperationalWorkspaceResponseV2(
   if (value.operation === 'bootstrap') {
     return (
       list(value.years, year, WORKSPACE_MAX_YEARS_V2) &&
-      value.years.every((item, index, years) => index === 0 || years[index - 1]!.year > item.year)
+      value.years.every(
+        (item, index, years) => index === 0 || years[index - 1]!.year > item.year,
+      ) &&
+      (value.currentYear === null || value.years.some((item) => item.year === value.currentYear))
     );
   }
   return (

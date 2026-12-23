@@ -11,6 +11,8 @@ import {
   createPortalSelfClientV1,
   type PortalSelfClientV1,
 } from '../features/student-portal/shared/self-client-v1';
+import { loadErrorV1 } from '../features/student-portal/shared/latest-request-v1';
+import { askedYearV1 } from '../features/student-portal/shared/school-year-v1';
 import { useStudentPortraitV1 } from '../features/student-portal/photos/use-student-portrait-v1';
 import {
   StudentEntryLayoutV1,
@@ -48,12 +50,14 @@ const defaultClient = createPortalSelfClientV1({
 const defaultStatusClient = createPortalStatusClientV1();
 const defaultEntry: StudentEntryV1 = { qr: null, invalidQr: false, route: 'root' };
 
-/** The portrait is read only for a signed-in student on the Portal itself, never while leaving. */
-function portraitSubjectV1(session: ReturnType<typeof useStudentSessionV1>, access: boolean) {
+/** The portrait is read only for a signed-in student on the Portal itself, never while leaving nor
+ * before the lessons begin. */
+function portraitAccountV1(session: ReturnType<typeof useStudentSessionV1>, access: boolean) {
   return session.load.state === 'ready' &&
+    session.load.data.state !== 'not-started' &&
     !access &&
     !['pending', 'failed', 'done'].includes(session.logoutState)
-    ? session.load.data
+    ? session.load.data.profile.accountId
     : null;
 }
 
@@ -67,7 +71,8 @@ function entryStateV1(session: ReturnType<typeof useStudentSessionV1>, access: b
   const signingIn = access || session.logoutState === 'done' || anonymous || accessClosed;
   let noticesAudience: 'student' | 'anonymous' | null = null;
   if (signingIn) noticesAudience = 'anonymous';
-  else if (session.load.state === 'ready') noticesAudience = 'student';
+  else if (session.load.state === 'ready' && session.load.data.state !== 'not-started')
+    noticesAudience = 'student';
   return { anonymous, accessClosed, signingIn, noticesAudience };
 }
 
@@ -89,16 +94,19 @@ const readingCardWhileSignedInV1 = (
 const stillLoadingV1 = (load: ReturnType<typeof useStudentSessionV1>['load']) =>
   load.state === 'idle' || load.state === 'loading';
 
-/** The notices above a signed-in student's marks, once both are read. */
+/** The notices above a signed-in student's marks, once both are read. They are of the school year the
+ * server opens, so another one does not show them. */
 function signedInNoticesV1(
   notices: Parameters<typeof PortalSignedInNoticesV1>[0]['notices'] | null | undefined,
   load: ReturnType<typeof useStudentSessionV1>['load'],
 ) {
-  if (!notices || load.state !== 'ready') return undefined;
+  if (!notices || load.state !== 'ready' || load.data.state === 'not-started') return undefined;
+  const { state, profile, subjects, years } = load.data;
+  if (askedYearV1(years, profile.link.academicYear) !== undefined) return undefined;
   return (
     <PortalSignedInNoticesV1
       notices={notices}
-      hasGrades={load.data.state !== 'no-publication' && load.data.subjects.length > 0}
+      hasGrades={state !== 'no-publication' && subjects.length > 0}
     />
   );
 }
@@ -214,12 +222,10 @@ export function StudentPortalApp({
   // Right after a sign-in the opening screen says so ("Tudo certo!") while the marks load.
   const [entered, setEntered] = useState(false);
   const session = useStudentSessionV1(client);
-  const portraitSrc = useStudentPortraitV1(portraitSubjectV1(session, access));
+  const portraitSrc = useStudentPortraitV1(portraitAccountV1(session, access));
   useEffect(() => {
-    if (
-      session.load.state === 'error' &&
-      ['unavailable', 'invalid-response', 'network-error'].includes(session.load.error.state)
-    )
+    const failure = loadErrorV1(session.load);
+    if (failure && ['unavailable', 'invalid-response', 'network-error'].includes(failure.state))
       reportStudentDiagnosticV1('read');
   }, [session.load]);
   const discardQr = () => {
@@ -301,6 +307,9 @@ export function StudentPortalApp({
         discardQr();
         session.invalidateAuthorization();
         setAccess(true);
+      }}
+      onYear={(year) => {
+        void session.openYear(year);
       }}
       onLogout={
         session.load.state === 'ready'

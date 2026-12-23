@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { localPortalDatabaseV1, portalEdgeRuntimeV1 } from '../frontend-foundation/harness-v1';
+import { portalEdgeRuntimeV1 } from '../frontend-foundation/harness-v1';
 
 export interface IntegrationRequestV1 {
   surface: 'admin' | 'student';
@@ -17,10 +17,8 @@ export interface IntegrationRequestV1 {
   hostname?: string;
   upgrade?: boolean;
 }
-export async function createIntegrationHarnessV1(databaseUrl: string) {
-  const portalDatabase = localPortalDatabaseV1(databaseUrl);
-  const gradebookDatabase = new URL(portalDatabase);
-  gradebookDatabase.username = 'gradebook_app';
+/** `databaseAs` is the address of the suite's own disposable database under a role. */
+export async function createIntegrationHarnessV1(databaseAs: (role: string) => string) {
   const directory = resolve('node_modules/.cache/student-portal-integration');
   mkdirSync(directory, { recursive: true });
   await promisify(execFile)(
@@ -64,7 +62,7 @@ export async function createIntegrationHarnessV1(databaseUrl: string) {
           scriptPath: 'node_modules/.cache/student-portal/index.js',
           compatibilityDate: config.compatibility_date,
           compatibilityFlags: config.compatibility_flags,
-          hyperdrives: { PORTAL_DB: portalDatabase },
+          hyperdrives: { PORTAL_DB: databaseAs('student_portal_app') },
           durableObjects: { PORTAL_LIVE: { className: 'PortalLiveUpdatesV1', useSQLite: true } },
           bindings: {
             ...config.env.production.vars,
@@ -118,7 +116,7 @@ export async function createIntegrationHarnessV1(databaseUrl: string) {
           ],
           compatibilityDate: config.compatibility_date,
           compatibilityFlags: config.compatibility_flags,
-          hyperdrives: { PROD_DB: gradebookDatabase.toString() },
+          hyperdrives: { PROD_DB: databaseAs('gradebook_app') },
           serviceBindings: {
             EDGE: 'edge',
             PORTAL_SERVICE: { name: 'portal', entrypoint: 'PortalAdminEntrypoint' },

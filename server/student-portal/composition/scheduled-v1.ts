@@ -41,7 +41,6 @@ export async function portalScheduledV1(
         [
           () => cleanupPortalLiveEventsV1(sql),
           () => cleanupPortalV1(sql),
-          () => sql.unsafe('SELECT student_portal.cleanup_reconciliation_credentials_v1(100)'),
           () => sql.unsafe('SELECT student_portal.cleanup_reconciliation_pending_v1(100)'),
         ].map(async (cleanup) => cleanup()),
       );

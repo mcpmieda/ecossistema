@@ -21,7 +21,7 @@ const dayCard = (label: string) =>
 afterEach(cleanup);
 
 it('adds a second parada after the lessons when the day already starts with one', async () => {
-  render(<SchoolBellsEditorV1 client={clientOf()} canWrite />);
+  render(<SchoolBellsEditorV1 client={clientOf()} canWrite year={2026} />);
   await screen.findByText('Horário de cada aula');
   const monday = dayCard('Segunda');
   fireEvent.click(within(monday).getByRole('button', { name: 'Parada' }));
@@ -30,7 +30,7 @@ it('adds a second parada after the lessons when the day already starts with one'
 });
 
 it('adds a lesson before the parada that closes the day', async () => {
-  render(<SchoolBellsEditorV1 client={clientOf()} canWrite />);
+  render(<SchoolBellsEditorV1 client={clientOf()} canWrite year={2026} />);
   await screen.findByText('Horário de cada aula');
   fireEvent.click(screen.getByText('Vespertino'));
   const friday = dayCard('Sexta');

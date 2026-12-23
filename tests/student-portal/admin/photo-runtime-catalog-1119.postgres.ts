@@ -14,6 +14,7 @@ import {
   type PhotoWriteContextV1,
   photoVariantMetadataV1,
 } from '../../../shared/student-photos/write-v1';
+import { migrationsOfV1 } from '../../support/school-database-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 const target = portalTestDatabaseUrlV1('Photo catalog tests require disposable local PostgreSQL');
@@ -71,17 +72,25 @@ function planOf(assets: { portrait: PhotoAssetV1; avatar: PhotoAssetV1 }) {
     });
   return { portrait: metadata(assets.portrait), avatar: metadata(assets.avatar) };
 }
+let people = 0;
+/** A student of 2026 with an account, whose id is not the student's own. */
 async function person() {
   const context: PhotoWriteContextV1 = { studentUid: crypto.randomUUID(), actorId: actor };
   const accountId = crypto.randomUUID();
+  const studentId = ++people;
   await db.unsafe('INSERT INTO gradebook.student_identity(id) VALUES($1)', [context.studentUid]);
-  await db.unsafe(
-    'INSERT INTO student_portal.account(id,student_uid,academic_year) VALUES($1,$2,2026)',
-    [accountId, context.studentUid],
-  );
+  await db.unsafe('INSERT INTO gradebook.aluno(id,ano,student_uid) VALUES($1,2026,$2)', [
+    studentId,
+    context.studentUid,
+  ]);
+  await db.unsafe('INSERT INTO student_portal.account(id,student_uid) VALUES($1,$2)', [
+    accountId,
+    context.studentUid,
+  ]);
   return {
     context,
     accountId,
+    studentId,
     catalog: new PhotoCatalogRepositoryV1(adapter()),
     writer: new PhotoWriteRepositoryV1(adapter()),
   };
@@ -95,22 +104,12 @@ beforeAll(async () => {
   await db.unsafe(
     `CREATE SCHEMA gradebook;CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
     CREATE TABLE gradebook.aluno(id integer PRIMARY KEY,ano integer,student_uid uuid REFERENCES gradebook.student_identity(id));
-    CREATE SCHEMA student_portal;CREATE TABLE student_portal.account(id uuid PRIMARY KEY,academic_year integer,student_uid uuid REFERENCES gradebook.student_identity(id));`,
+    CREATE SCHEMA student_portal;CREATE TABLE student_portal.account(id uuid PRIMARY KEY,student_uid uuid REFERENCES gradebook.student_identity(id));`,
     [],
     { prepare: false },
   );
-  for (const file of [
-    '0001_private_delivery_v1.sql',
-    '0002_write_journal_v1.sql',
-    '0003_runtime_catalog_v1.sql',
-    '0004_resumable_payload_v1.sql',
-    '0005_supabase_storage_v1.sql',
-    '0006_drop_legacy_profile_photo_v1.sql',
-    '0007_drop_write_audit_inline_image_v1.sql',
-  ])
-    await db.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
-      prepare: false,
-    });
+  for (const path of migrationsOfV1('student-photos'))
+    await db.unsafe(readFileSync('migrations/' + path, 'utf8'), [], { prepare: false });
   portrait = new Uint8Array(
     await sharp({ create: { width: 30, height: 40, channels: 3, background: '#446699' } })
       .webp({ quality: 92 })
@@ -128,17 +127,24 @@ afterAll(async () => {
   await cluster.end({ timeout: 2 });
 });
 
-it('resolves account and academic reference to the same permanent identity', async () => {
+it('resolves account, card still to come and academic reference to the same permanent identity', async () => {
   const p = await person();
-  await db.unsafe('INSERT INTO gradebook.aluno(id,ano,student_uid) VALUES(71,2026,$1)', [
-    p.context.studentUid,
-  ]);
+  const portal = (accountId: string, academicYear = 2026) =>
+    p.catalog.resolve({ source: 'portal', academicYear, accountIds: [accountId] });
+  expect(await portal(p.accountId)).toBe(p.context.studentUid);
   expect(
-    await p.catalog.resolve({ source: 'portal', academicYear: 2026, accountIds: [p.accountId] }),
+    await p.catalog.resolve({
+      source: 'gradebook',
+      academicYear: 2026,
+      studentIds: [p.studentId],
+    }),
   ).toBe(p.context.studentUid);
-  expect(
-    await p.catalog.resolve({ source: 'gradebook', academicYear: 2026, studentIds: [71] }),
-  ).toBe(p.context.studentUid);
+  // Before the first card the list gives the student's own id: the photo does not wait for it.
+  await db.unsafe('DELETE FROM student_portal.account WHERE id=$1', [p.accountId]);
+  expect(await portal(p.context.studentUid)).toBe(p.context.studentUid);
+  // Nobody of another school year, nor an id that is of no student.
+  await expect(portal(p.context.studentUid, 2027)).rejects.toMatchObject({ code: 'not-found' });
+  await expect(portal(p.accountId)).rejects.toMatchObject({ code: 'not-found' });
 });
 
 it('publishes committed Storage paths, clears recovery bytes and revokes on removal', async () => {
@@ -249,9 +255,6 @@ it('reads the avatar image of several subjects in one statement, as the runtime 
     [adopted.context.studentUid, JSON.stringify(original)],
   );
   const without = await person();
-  await db.unsafe('INSERT INTO gradebook.aluno(id,ano,student_uid) VALUES(72,2026,$1)', [
-    edited.context.studentUid,
-  ]);
   const portal = (accountId: string) => ({
     source: 'portal' as const,
     academicYear: 2026,
@@ -265,7 +268,7 @@ it('reads the avatar image of several subjects in one statement, as the runtime 
       portal(adopted.accountId),
       portal(without.accountId),
       portal(crypto.randomUUID()),
-      { source: 'gradebook', academicYear: 2026, studentIds: [72] },
+      { source: 'gradebook', academicYear: 2026, studentIds: [edited.studentId] },
     ]),
   ).toEqual([
     { uid: edited.context.studentUid, asset: assets.avatar },

@@ -40,8 +40,8 @@ export async function provePortalHyperdriveV1(
     await sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock_shared(613,0)`;
       await tx`SELECT pg_advisory_xact_lock_shared(613,2026)`;
-      await tx`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,value_json,source_scope_json,version)
-        VALUES (${scope},'accessEnabled','school','false'::jsonb,'{}'::jsonb,1)`;
+      await tx`INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,academic_year,value_json,source_scope_json,version)
+        VALUES (${scope},'accessEnabled','school',2026,'false'::jsonb,'{}'::jsonb,1)`;
     });
     const committed =
       await sql`SELECT value_json AS value FROM student_portal.setting WHERE scope_key=${scope}`;

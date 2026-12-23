@@ -29,7 +29,7 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
   ],
   'student-name-mismatch': [
     'Aluno trocado',
-    'O nome na planilha não bate com a Relação. As notas do aluno não foram lançadas.',
+    'O nome na planilha não bate com a lista de alunos. As notas do aluno não foram lançadas.',
   ],
   'offer-owned-elsewhere': [
     'Planilha repetida',
@@ -40,8 +40,8 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
     'A Relação tem troca de turma com dúvida e não foi lançada. Confirme os pares na importação manual da Relação.',
   ],
   'student-not-in-relation': [
-    'Aluno fora da Relação',
-    'O aluno está na planilha, mas não na Relação do sistema. As notas dele não foram lançadas.',
+    'Aluno fora da lista',
+    'O aluno está na planilha, mas não na lista de alunos do sistema. As notas dele não foram lançadas.',
   ],
   'activity-without-description': [
     'Atividade sem descrição',

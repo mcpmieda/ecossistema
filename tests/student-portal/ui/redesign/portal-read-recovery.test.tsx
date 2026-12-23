@@ -102,7 +102,7 @@ describe('an absence under an open conflict', () => {
         },
       ],
     } as never);
-    render(<FrequencyPageV3 client={{ readYear: async () => year }} />);
+    render(<FrequencyPageV3 academicYear={2026} client={{ readYear: async () => year }} />);
     const disputed = await screen.findByRole('button', { name: /20 de outubro/u });
     expect(disputed.getAttribute('aria-label')).toMatch(/leitura incompleta/u);
     // The other day of the same month keeps its answer.
@@ -169,7 +169,7 @@ describe('"Vamos tentar de novo em instantes"', () => {
     const readYear = vi.fn(async () => {
       throw new FrequencyClientErrorV2('unavailable');
     });
-    render(<FrequencyPageV3 client={{ readYear }} />);
+    render(<FrequencyPageV3 academicYear={2026} client={{ readYear }} />);
     expect(await screen.findByText(/Vamos tentar de novo em instantes/u)).toBeTruthy();
     // 30 s, 1, 2, 4 min, then every 5 min.
     for (const [wait, calls] of [
@@ -210,7 +210,7 @@ describe('"Vamos tentar de novo em instantes"', () => {
       if (down) throw new FrequencyClientErrorV2('unavailable');
       return year;
     });
-    render(<FrequencyPageV3 client={{ readYear }} />);
+    render(<FrequencyPageV3 academicYear={2026} client={{ readYear }} />);
     expect(await screen.findByText(/Vamos tentar de novo em instantes/u)).toBeTruthy();
     // Past the five tries the page used to stop at (about 2,5 minutes).
     await act(async () => {
@@ -229,7 +229,7 @@ describe('"Vamos tentar de novo em instantes"', () => {
     const readYear = vi.fn(async () => {
       throw new FrequencyClientErrorV2('forbidden');
     });
-    render(<FrequencyPageV3 client={{ readYear }} />);
+    render(<FrequencyPageV3 academicYear={2026} client={{ readYear }} />);
     await screen.findByText(/não está disponível no momento/u);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(120_000);

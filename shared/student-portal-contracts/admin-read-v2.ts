@@ -17,6 +17,7 @@ import {
   pageRequestV1,
   policyScopeV1,
   portalIdV1,
+  portalYearV1,
   scopeV1,
   shiftV1,
   versionV1,
@@ -26,6 +27,7 @@ import type { OperationalWorkspaceRequestV2 } from '../gradebook-contracts/opera
 /** Reuse the complete, authorized BN catalog, including classes with no bindings/accounts. */
 export const ADMIN_ACCOUNTS_PAGE_SIZE_V2 = 400;
 export function adminClassCatalogRequestV2(
+  year: number,
   offset = 0,
   limit = 100,
   query = '',
@@ -39,7 +41,7 @@ export function adminClassCatalogRequestV2(
   return {
     contractVersion: 2,
     operation: 'search',
-    year: 2026,
+    year,
     kind: 'class-group',
     query,
     offset,
@@ -59,7 +61,7 @@ export const adminReadQueryV2 = z
       'closing-preview',
       'shifts-read',
       'seals-read',
-      'account-origin',
+      'removable-accounts',
     ]),
     scope: scopeV1,
     page: pageRequestV1.extend({
@@ -75,9 +77,6 @@ export const adminReadQueryV2 = z
       .max(ADMIN_ACCOUNTS_PAGE_SIZE_V2)
       .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length)
       .optional(),
-    // shortcut: accepted and ignored so a tab opened before the deploy that removed it does not
-    // fail the Visão geral; remove in the next delivery (ENX-114).
-    byClass: z.literal(true).optional(),
   })
   .strict()
   .refine(
@@ -107,17 +106,18 @@ export const adminReadQueryV2 = z
       (value.accountState === undefined && value.blocked === undefined),
     'Customization inventory accepts only scope and name search',
   )
-  // Fechamento do trimestre preview (D12): one student's record only.
-  // Encerrar conta: one record's own facts, no filters.
+  // Excluir contas: everybody's, of the school year in course.
   .refine(
     (value) =>
-      value.operation !== 'account-origin' ||
-      (value.scope.kind === 'account' &&
-        [value.accountState, value.blocked, value.nameSearch, value.sessionView].every(
+      value.operation !== 'removable-accounts' ||
+      (value.scope.kind === 'school' &&
+        !value.page.cursor &&
+        [value.accountState, value.blocked, value.nameSearch].every(
           (field) => field === undefined,
         )),
-    'Account origin is read for one account',
+    'Removable accounts are read for the school',
   )
+  // Fechamento do trimestre preview (D12): one student's record only.
   .refine(
     (value) =>
       value.operation !== 'closing-preview' ||
@@ -160,7 +160,6 @@ const adminAccessV2 = z
   .strict();
 export const adminAccountReadV2 = accountSummaryV1
   .extend({
-    linkClosed: z.boolean(),
     classId: z.number().int().positive().safe().nullable(),
     access: adminAccessV2,
     // Unknown in the retained window is not proof of no previous access.
@@ -168,15 +167,7 @@ export const adminAccountReadV2 = accountSummaryV1
     validSessionCount: z.number().int().nonnegative().safe(),
     firstAccess: z
       .object({
-        state: z.enum([
-          'ready',
-          'birth-missing',
-          'birth-unconfirmed',
-          'qr-missing',
-          'pin-missing',
-          'pin-outdated',
-          'not-required',
-        ]),
+        state: z.enum(['ready', 'birth-missing', 'qr-missing', 'not-required']),
         qrIssued: z.boolean(),
         recoveryReady: z.boolean(),
       })
@@ -211,12 +202,11 @@ export type ShiftSummaryV1 = z.infer<typeof shiftSummaryV1>;
 const overviewCountsV2 = z
   .object({
     accounts: count,
+    withoutCard: count,
     active: count,
     pendingActivation: count,
     resetRequired: count,
     blocked: count,
-    unresolved: count,
-    unlinked: count,
     accessEnabled: count,
     accessPermitted: count,
     validSessions: count,
@@ -227,20 +217,29 @@ export const adminReadResponseV2 = z.discriminatedUnion('state', [
   z
     .object({ ...base, state: z.literal('shifts-read'), items: z.array(shiftSummaryV1).max(3) })
     .strict(),
-  // Why a record has no class, from the records themselves.
+  // Who has an account and no class to open it with in the school year in course.
   z
     .object({
       ...base,
-      state: z.literal('account-origin'),
-      accountId: portalIdV1,
-      version: versionV1,
-      createdAt: instantV1,
-      everAccessed: z.boolean(),
-      classesThisYear: count,
-      closable: z.boolean(),
-      sameName: z
-        .array(z.object({ classLabel: z.string().max(80), accountActive: z.boolean() }).strict())
-        .max(10),
+      state: z.literal('removable-accounts'),
+      /** The one in course; the command that removes them goes with it. */
+      academicYear: portalYearV1,
+      scopeVersion: versionV1,
+      items: z
+        .array(
+          z
+            .object({
+              accountId: portalIdV1,
+              name: z.string().max(STUDENT_NAME_MAX_LENGTH_V1),
+              /** The last class the student was in, and its school year. */
+              classLabel: z.string().max(80),
+              academicYear: portalYearV1,
+              /** Approved in the last grade, gone from the school, or without a class this year. */
+              reason: z.enum(['finished', 'left', 'without-class']),
+            })
+            .strict(),
+        )
+        .max(ADMIN_OVERVIEW_ACCOUNT_LIMIT_V2),
     })
     .strict(),
   // Seals each student currently sees on the Portal; null when the Portal shows no marks to them.

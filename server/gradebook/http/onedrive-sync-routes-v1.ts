@@ -20,9 +20,33 @@ import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 const ONEDRIVE_SYNC_ROUTE_V1 = '/api/gradebook/onedrive-sync';
 
 /** The Pages → notas-onedrive-sync Worker binding (entrypoint `NotasSyncAdminV1`). */
-export type OneDriveSyncServiceBindingV1 = {
+type OneDriveSyncServiceBindingV1 = {
   handle(actor: OneDriveSyncActorV1, request: unknown): Promise<unknown>;
 };
+
+/**
+ * After the students of a year change here, the OneDrive sync reads that year's teacher workbooks
+ * again: a student added now gets the grades the workbooks already had.
+ */
+export async function rereadWorkbooksV1(
+  env: RuntimeEnv,
+  actor: OneDriveSyncActorV1,
+  year: number,
+): Promise<void> {
+  const service = env.NOTAS_SYNC_SERVICE as OneDriveSyncServiceBindingV1 | undefined;
+  try {
+    await service?.handle(actor, { action: 'reread-year', year });
+  } catch (cause) {
+    // Those grades then wait until the workbook is saved again: logged, not hidden.
+    console.warn(
+      JSON.stringify({
+        message: 'gradebook_reread_failed',
+        year,
+        error: cause instanceof Error ? cause.name : 'unknown',
+      }),
+    );
+  }
+}
 
 function response(value: OneDriveSyncResponseV1, status: number): Response {
   return Response.json(value, { status, headers: { 'Cache-Control': 'no-store, private' } });

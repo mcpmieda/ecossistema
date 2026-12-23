@@ -34,7 +34,11 @@ export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: str
   },
   'not-enrolled': {
     label: 'Sem matrícula ativa',
-    help: 'A conta não está liberada para este aluno. Conferir o vínculo na Relação.',
+    help: 'O aluno não tem turma ou saiu da escola. Conferir a matrícula.',
+  },
+  'calendar-pending': {
+    label: 'Ano sem calendário',
+    help: 'O aluno só tem matrícula num ano sem calendário. Preencher o calendário escolar.',
   },
   'first-access-pending': {
     label: 'Primeiro acesso não concluído',
@@ -42,7 +46,7 @@ export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: str
   },
   'first-access-not-ready': {
     label: 'Primeiro acesso não preparado',
-    help: 'Falta ano de nascimento confirmado ou PIN. Conferir a ficha do aluno.',
+    help: 'Falta o ano de nascimento. Conferir a ficha do aluno.',
   },
   'password-window-expired': {
     label: 'Prazo para criar a senha esgotado',

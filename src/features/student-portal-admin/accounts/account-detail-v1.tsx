@@ -29,12 +29,11 @@ import {
 } from './account-mutation-v1';
 import { useAccountsReadV1 } from './accounts-read-v1';
 import { RecordBirthV1 } from './record-birth-v1';
-import { RecordOriginV1 } from './record-origin-v1';
 import {
   AccountFailureNoticeV1,
   AccountReviewDialogV1,
   type AccountReviewV1,
-} from './account-close-v1';
+} from './account-review-v1';
 import { LiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import { AccountIdentityV1, AccountStatusV1, AccountsErrorV1 } from './accounts-presentation-v1';
 import {
@@ -42,7 +41,7 @@ import {
   accountAccessOriginV1,
   firstAccessLabelV1,
   accountCommandV1,
-  accountLinkLabelV1,
+  accountEnrolmentLabelV1,
   accountManageableV1,
   accountPageMatchesV1,
   lastAuthenticationLabelV1,
@@ -90,6 +89,8 @@ const slotLabels = {
   audit: 'Auditoria',
   settings: 'Políticas',
 } as const;
+/** What these tabs show is of the account, which is born with the first card. */
+const ACCOUNT_SLOTS_V1: ReadonlySet<string> = new Set(['closing', 'settings']);
 /** The tab a record opens on: the one asked for, else the first one this record has. The QR code
  * tab is never opened by itself: showing the current QR asks the server for a reprint, which is
  * recorded, so it only happens when someone opens that tab. */
@@ -98,35 +99,6 @@ function startSlotV1(slots: AccountSlotsV1 | undefined, initialSlot?: keyof Acco
   const keys = Object.keys(slotLabels) as (keyof AccountSlotsV1)[];
   const first = keys.find((key) => key !== 'credentials' && slots?.[key]);
   return first ?? 'credentials';
-}
-/** The birth line under the name, once the record has read its account. Without an open link
- * the birth read refuses the account, and "Vínculo" already says why. */
-function RecordBirthLineV1({
-  client,
-  reader,
-  account,
-  scopeVersion,
-}: Readonly<{
-  client: PortalAdminClientV1;
-  reader: PortalAdminReadClientV2;
-  account: AdminAccountReadV2 | null;
-  scopeVersion: number | undefined;
-}>) {
-  if (!account || scopeVersion === undefined) return null;
-  if (!account.link || account.linkClosed || account.classId === null) return null;
-  return (
-    <RecordBirthV1 client={client} reader={reader} account={account} scopeVersion={scopeVersion} />
-  );
-}
-/** What the record may write now. Closing is for a record without a class, so it does not need
- * a manageable account; every other action does. */
-function recordWriteV1(
-  writable: boolean,
-  account: AdminAccountReadV2 | null,
-  reviewing: AccountActionV1 | undefined,
-) {
-  const editable = writable && account !== null && accountManageableV1(account);
-  return { writable, editable, confirmable: reviewing === 'account-close' ? writable : editable };
 }
 /** Recovery actions (and a QR change on a not yet active account) wait for recovery data. */
 function accountActionBlockedV1(account: AdminAccountReadV2, action: AccountActionV1) {
@@ -169,8 +141,7 @@ export function AccountDetailV1(props: Readonly<AccountDetailPropsV1>) {
     </Drawer.Backdrop>
   );
 }
-/** Why this record cannot be changed here: read-only mode, a student who left, or a link the
- * credential actions do not cover. */
+/** Why this record cannot be changed here: read-only mode, or a student who left or has no class. */
 function ReadOnlyNoticesV1({
   account,
   canWrite,
@@ -181,11 +152,8 @@ function ReadOnlyNoticesV1({
       {account.eligibility === 'exit' ? (
         <p>Aluno com saída da escola: ficha somente para consulta.</p>
       ) : null}
-      {account.eligibility !== 'exit' && !accountManageableV1(account) ? (
-        <p>
-          As ações de credenciais estão indisponíveis para este vínculo. Corrija a origem ou use o
-          procedimento administrativo próprio.
-        </p>
+      {account.classId === null ? (
+        <p>Aluno sem turma em {account.link.academicYear}: ficha somente para consulta.</p>
       ) : null}
     </>
   );
@@ -217,9 +185,10 @@ function AccountDetailBodyV1({
   known,
   saving,
 }: Readonly<AccountDetailPropsV1 & { saving: RefObject<boolean> }>) {
+  const { academicYear } = parentScope;
   const ownScope = useMemo(
-    () => ({ kind: 'account' as const, academicYear: 2026 as const, accountId }),
-    [accountId],
+    () => ({ kind: 'account' as const, academicYear, accountId }),
+    [academicYear, accountId],
   );
   const parentKey = settingsScopeKeyV1(parentScope);
   const parentClassId = parentScope.kind === 'class' ? parentScope.classId : null;
@@ -332,11 +301,8 @@ function AccountDetailBodyV1({
   const [answered, setAnswered] = useState(false);
   if (!answered && !stillReadingV1(read.state.state)) setAnswered(true);
   const shown = account ?? listedAccountV1(waiting && !answered, known, accountId);
-  const { writable, editable, confirmable } = recordWriteV1(
-    canWrite && !pending && !failed,
-    account,
-    review?.action,
-  );
+  const editable =
+    canWrite && !pending && !failed && account !== null && accountManageableV1(account);
   function refresh() {
     if (pending || (failed && Date.now() < mutation.retryAt)) return;
     writer.clear();
@@ -384,7 +350,6 @@ function AccountDetailBodyV1({
                 QR atual e leia a nova imagem no Portal para voltar ao PIN.
               </p>
             )}
-            {mutation.operation === 'account-close' && <p>Conta encerrada.</p>}
             {mutation.operation === 'password-reset' && (
               <p>
                 Senha redefinida e sessões invalidadas. Leia novamente o mesmo QR no Portal para
@@ -407,7 +372,6 @@ function AccountDetailBodyV1({
             retryReady={retryReady}
             onRetry={() => void writer.retry()}
             onReload={refresh}
-            reloadLabel="Recarregar ficha"
           />
         )}
         {!protectedFailure && read.refreshError && (
@@ -446,16 +410,9 @@ function AccountDetailBodyV1({
               <AccountIdentityV1
                 account={shown}
                 detail
-                birth={
-                  <RecordBirthLineV1
-                    client={client}
-                    reader={reader}
-                    account={account}
-                    scopeVersion={context?.accountsScopeVersion}
-                  />
-                }
+                birth={account ? <RecordBirthV1 client={client} scope={ownScope} /> : null}
               />
-              <RecordSealsV1 reader={reader} accountId={shown.accountId} />
+              <RecordSealsV1 reader={reader} scope={ownScope} />
             </div>
             <StudentPhotoPanelV1
               showAvatar={false}
@@ -485,20 +442,14 @@ function AccountDetailBodyV1({
                 <dd>{shown.validSessionCount}</dd>
               </div>
               <div>
-                <dt>Vínculo</dt>
-                <dd>{accountLinkLabelV1(shown)}</dd>
+                <dt>Matrícula em {academicYear}</dt>
+                <dd>{accountEnrolmentLabelV1(shown)}</dd>
               </div>
               <div>
                 <dt>Regra de acesso</dt>
                 <dd>{accountAccessOriginV1(shown.access.source)}</dd>
               </div>
             </dl>
-            <RecordOriginV1
-              reader={reader}
-              account={account}
-              canWrite={writable}
-              onClose={(target) => openReview(target, 'account-close')}
-            />
           </>
         )}
         {account && context && (
@@ -522,7 +473,11 @@ function AccountDetailBodyV1({
                 <Tabs.ListContainer className="max-w-full overflow-x-auto">
                   <Tabs.List aria-label="Dados do aluno">
                     {Object.entries(slotLabels)
-                      .filter(([key]) => slots?.[key as keyof AccountSlotsV1])
+                      .filter(
+                        ([key]) =>
+                          slots?.[key as keyof AccountSlotsV1] &&
+                          (account.state !== null || !ACCOUNT_SLOTS_V1.has(key)),
+                      )
                       .map(([key, label]) => (
                         <Tabs.Tab key={key} id={key}>
                           {label}
@@ -558,7 +513,7 @@ function AccountDetailBodyV1({
         )}
         <AccountReviewDialogV1
           review={review}
-          confirmable={confirmable}
+          confirmable={editable}
           pending={pending}
           onCancel={() => setReview(null)}
           onConfirm={(command) => {
@@ -574,9 +529,12 @@ function AccountDetailBodyV1({
 /** Beside the profile: the Selos brilhantes the student sees on the Portal. */
 function RecordSealsV1({
   reader,
-  accountId,
-}: Readonly<{ reader: AccountDetailPropsV1['reader']; accountId: string }>) {
-  const seals = useSealCountsV1(reader, { accountId });
+  scope: { academicYear, accountId },
+}: Readonly<{
+  reader: AccountDetailPropsV1['reader'];
+  scope: Extract<ScopeV1, { kind: 'account' }>;
+}>) {
+  const seals = useSealCountsV1(reader, academicYear, { accountId });
   const count = seals.state === 'ready' ? seals.counts.get(accountId) : undefined;
   if (count === undefined || count === null) return null;
   // No seal yet: plain grey text, the gold is kept for a real seal.

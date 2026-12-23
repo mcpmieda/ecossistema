@@ -11,7 +11,7 @@ const scopedInventory = (query: Query) => query.operation === 'customizations-re
 const settingsKeyV1 = z
   .string()
   .regex(
-    /^(?:class:2026:[1-9]\d*|shift:2026:(?:MATUTINO|VESPERTINO|NOTURNO)|account:2026:[0-9a-f-]{36})$/u,
+    /^(?:class:\d{4}:[1-9]\d*|shift:\d{4}:(?:MATUTINO|VESPERTINO|NOTURNO)|account:\d{4}:[0-9a-f-]{36})$/u,
   );
 const cursorV1 = z
   .object({

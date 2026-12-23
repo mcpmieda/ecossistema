@@ -16,6 +16,8 @@ import {
 import type { PortalAdminServiceBindingV1 } from '../../../../shared/student-portal-contracts/ports-v1';
 import type { RuntimeEnv } from '../../../env';
 import { centroApiRequestAllowedV1, HttpError, readBoundedJson } from '../../../http/security';
+import type { GradebookPostgresDatabaseV1 } from '../../../gradebook/persistence/postgres/postgres-database-v1';
+import { pendingCountV1 } from '../../../student-identity/reconciliation/queries-v1';
 import { portalJsonV1 } from '../../runtime/http-v1';
 import { verifiedPagesContextV1 } from '../../admin-client/pages-context-v1';
 
@@ -51,7 +53,7 @@ async function queryBindingV1(
   const parsed = adminQueryRequestV2.safeParse(body);
   if (!parsed.success) return 'invalid-request';
   const query = parsed.data;
-  const elevated = ['audit-detail', 'links-preview', 'bulk-preview'].includes(query.operation);
+  const elevated = ['audit-detail', 'bulk-preview'].includes(query.operation);
   const context = await verifiedPagesContextV1(request, env, elevated, requestId, [
     'painel-do-aluno',
   ]);
@@ -62,6 +64,12 @@ async function queryBindingV1(
     expectedVersion: query.contractVersion,
   };
 }
+
+/** Whoever the Conciliação did not recognise yet looks like somebody who left the school. */
+const studentsToCheckV1 = (env: RuntimeEnv, academicYear: number): Promise<number> =>
+  (env.GRADEBOOK_DATABASE as GradebookPostgresDatabaseV1).transaction((tx) =>
+    pendingCountV1(tx, academicYear),
+  );
 
 async function commandBindingV1(
   request: Request,
@@ -74,6 +82,11 @@ async function commandBindingV1(
   if (!parsed.success) return 'invalid-request';
   const context = await verifiedPagesContextV1(request, env, true, requestId, ['painel-do-aluno']);
   if (typeof context === 'string') return context;
+  if (
+    parsed.data.operation === 'accounts-remove' &&
+    (await studentsToCheckV1(env, parsed.data.academicYear)) !== 0
+  )
+    return 'conflict';
   return {
     result: await binding.command(context, parsed.data),
     expected: commandState(parsed.data),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
+import { yearQueryV1 } from '../shared/school-year-v1';
 import { bellDayV1 } from '../../../../shared/student-portal-contracts/school-bells-v1';
 import {
   schoolDaysOffV1,
@@ -51,17 +52,20 @@ const failure = z.looseObject({
   state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable']),
 });
 type StudentScheduleV1 = Omit<z.infer<typeof answer>, 'contractVersion' | 'state'>;
-export type StudentScheduleClientV1 = { read(signal: AbortSignal): Promise<StudentScheduleV1> };
+export type StudentScheduleClientV1 = {
+  /** Of the school year the server opens by itself, or of `year`. */
+  read(signal: AbortSignal, year?: number): Promise<StudentScheduleV1>;
+};
 
 export function createStudentScheduleClientV1(
   fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
 ): StudentScheduleClientV1 {
   return {
-    async read(signal) {
+    async read(signal, year) {
       // A week of 30 lessons in a few classes is a few kilobytes; anything far larger is not ours.
       const { response, body } = await portalJsonBodyV2(
         fetcher,
-        '/api/student/schedule',
+        '/api/student/schedule' + yearQueryV1(year),
         { signal },
         200_000,
       );

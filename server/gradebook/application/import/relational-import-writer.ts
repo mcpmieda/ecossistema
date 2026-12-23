@@ -46,9 +46,11 @@ import {
 } from '../../persistence/postgres/relational-import-read-set-v11';
 import {
   requireTransactionDatabaseV1,
+  type GradebookPostgresReadPortV1,
   type GradebookPostgresScalarV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { isReportYearV1, yearToOpenV1 } from '../../../../shared/student-identity/report-year-v1';
 
 type Row = Record<string, unknown>;
 
@@ -82,6 +84,18 @@ class RelationalImportErrorV9 extends Error {
       ...(this.waitsFor ? { waitsFor: this.waitsFor } : {}),
     };
   }
+}
+
+/** A refusal the list of students resolves: until 2026 the Relação, for which the screen holds the
+ * workbook, and from 2027 on the report of the Smecel. */
+function missingFromListV9(
+  year: number,
+  relation: string,
+  report: string,
+): RelationalImportErrorV9 {
+  return isReportYearV1(year)
+    ? new RelationalImportErrorV9('blocked', report)
+    : new RelationalImportErrorV9('blocked', relation, undefined, 'relation');
 }
 
 function dbNameKey(value: string): string {
@@ -170,6 +184,19 @@ async function ensureImport(
   state.importId = asNumber(row.id, 'import-id');
   state.writes++;
   return state.importId;
+}
+
+/** Whether the year already took a workbook of grades, which finds each student by the number in the
+ * class: from then on the numbers are the workbook's too. */
+export async function gradesWorkbookReadV1(
+  database: GradebookPostgresReadPortV1,
+  year: number,
+): Promise<boolean> {
+  const rows = await database.query(
+    'SELECT 1 FROM gradebook.importacao WHERE ano = $1 AND tipo = 2 LIMIT 1',
+    [year],
+  );
+  return rows.length > 0;
 }
 
 async function changedRun(
@@ -615,6 +642,11 @@ async function persistRelation(
   state: ImportStateV9,
   actorId: string | undefined,
 ): Promise<void> {
+  if (isReportYearV1(request.ano))
+    throw new RelationalImportErrorV9(
+      'conflict',
+      `A lista de alunos de ${request.ano} vem do relatório do Smecel, sem Relação.`,
+    );
   const { existing, classRows } = await previewRelationV9(database, request, actorId);
   await lockAcademicYear(database, request.ano);
   const year = await first<Row>(database, 'SELECT ano FROM gradebook.ano_letivo WHERE ano = $1', [
@@ -786,7 +818,7 @@ async function reconcileInstrumentNotesV9(
   instrument: InstrumentStateV9,
   hasValue: boolean,
 ): Promise<void> {
-  const { database, state, offer, turmaId, bindings, observedInstruments, notes } = scope;
+  const { database, state, request, offer, turmaId, bindings, observedInstruments, notes } = scope;
   const slot = term.instrumentos[column]![0];
   const activeInstrument = isRelationalInstrumentActiveV9({
     slot,
@@ -799,12 +831,8 @@ async function reconcileInstrumentNotesV9(
   for (const [numero, values] of term.alunos) {
     const alunoId = bindings.get(`${turmaId}:${numero}`);
     if (alunoId === undefined) {
-      throw new RelationalImportErrorV9(
-        'blocked',
-        `Aluno número ${numero} não existe na turma ${offer.turmaCodigo}. Importe a Relação primeiro.`,
-        undefined,
-        'relation',
-      );
+      const missing = `Aluno número ${numero} não existe na turma ${offer.turmaCodigo}.`;
+      throw missingFromListV9(request.ano, `${missing} Importe a Relação primeiro.`, missing);
     }
     const noteKey = `${instrument.id}:${alunoId}`;
     const mutation = resolveRelationalNoteMutationV9({
@@ -1016,11 +1044,10 @@ function preparedOffersV9(
   for (const [sourceIndex, offer] of request.ofertas.entries()) {
     const turmaId = classes.get(classKey(offer.turmaCodigo));
     if (turmaId === undefined) {
-      throw new RelationalImportErrorV9(
-        'blocked',
+      throw missingFromListV9(
+        request.ano,
         `Turma ${offer.turmaCodigo} não existe na Relação ${request.ano}.`,
-        undefined,
-        'relation',
+        `Turma ${offer.turmaCodigo} não está na lista de alunos de ${request.ano}.`,
       );
     }
     const key = `${turmaId}:${dbNameKey(offer.disciplina)}`;
@@ -1044,11 +1071,10 @@ async function persistNotes(
     request.ano,
   ]);
   if (!year) {
-    throw new RelationalImportErrorV9(
-      'blocked',
+    throw missingFromListV9(
+      request.ano,
       `Relação ${request.ano} ainda não foi importada.`,
-      undefined,
-      'relation',
+      yearToOpenV1(request.ano),
     );
   }
   const classRows = await all<Row>(
@@ -1077,6 +1103,10 @@ async function persistNotes(
   }
   const professorId = await resolveProfessor(database, state, request);
   const prepared = preparedOffersV9(request, classes);
+  // Until 2026 only a change of a result is registered. From 2027 on the first workbook is too, even
+  // blank: it closes "Reorganizar chamada" (registrations/roll-call-v1.ts).
+  if (isReportYearV1(request.ano) && !(await gradesWorkbookReadV1(database, request.ano)))
+    await ensureImport(database, state, request, 2);
   const catalog = await resolveRelationalImportCatalogV11(
     database,
     request.ano,

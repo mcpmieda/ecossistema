@@ -21,6 +21,7 @@ const layout = (editable: boolean) => {
   render(
     <PolicyLayoutV1
       disabled={false}
+      attendance
       calendarEditable={editable}
       field={(name) => <span key={name}>{`${name}:campo`}</span>}
       schoolCalendar={(editing) => <Editor editing={editing} name="calendario" />}
@@ -63,6 +64,7 @@ it('mounts the calendar and the bells (and their reads) only on the first visit 
   render(
     <PolicyLayoutV1
       disabled={false}
+      attendance
       field={(name) => <span key={name}>{name}</span>}
       schoolCalendar={() => {
         opened.push('calendario');
@@ -81,7 +83,27 @@ it('mounts the calendar and the bells (and their reads) only on the first visit 
 });
 
 it('has no Calendário tab where there is no school calendar (class, shift and student)', () => {
-  render(<PolicyLayoutV1 disabled={false} field={(name) => <span key={name}>{name}</span>} />);
+  render(
+    <PolicyLayoutV1 disabled={false} attendance field={(name) => <span key={name}>{name}</span>} />,
+  );
   expect(screen.queryByRole('tab', { name: 'Calendário' })).toBeNull();
   expect(screen.getByRole('tab', { name: 'Acesso' })).toBeTruthy();
+});
+
+it('has no Frequência, Ocorrências nor Horário in a year whose attendance is not read yet', () => {
+  render(
+    <PolicyLayoutV1
+      disabled={false}
+      attendance={false}
+      field={(name) => <span key={name}>{name}</span>}
+      removals={<p>contas</p>}
+    />,
+  );
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Acesso',
+    'Notas',
+    'Relatório de notas',
+    'Segurança',
+    'Excluir contas',
+  ]);
 });

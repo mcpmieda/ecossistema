@@ -11,6 +11,7 @@ import type { FailureV1 } from '../../../shared/student-portal-contracts/core-v1
 import { AuthServiceV1, parseQrV1 } from '../auth/auth-service-v1';
 import { deviceFamilyV1 } from '../auth/device-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
+import { schoolYearInCourseV1 } from '../auth/student-years-v1';
 import { TurnstileVerifierV1 } from '../auth/turnstile-v1';
 import { servePortalAuthV1, sessionCookieTokenV1 } from '../http/auth/handler-v1';
 import { portalServingGateV1, portalServingV1 } from '../maintenance/serving-gate-v1';
@@ -23,14 +24,20 @@ import {
 import { checkPortalAnonymousV1, portalAnonymousPeerV1 } from '../observability/anonymous-peer-v1';
 import { portalAuthBurstV1 } from '../observability/auth-burst-v1';
 import { readSelfForAccessContextV1 } from '../publication/self-projection-reader-v1';
+import { selfWaitingV1 } from '../../../shared/student-portal-contracts/self-v1';
 import { scopedPublicationEnabledV2 } from '../publication/scoped-source-v2';
-import { portalFailureV1, portalJsonV1, portalRequestOriginAllowedV1 } from '../runtime/http-v1';
+import {
+  portalFailureV1,
+  portalJsonV1,
+  portalRequestOriginAllowedV1,
+  PortalYearErrorV1,
+  portalYearOfV1,
+} from '../runtime/http-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
 import { portalStatusResponseV1 } from '../../../shared/student-portal-contracts/notices-v1';
 import { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { portalNoticesForPolicyV1 } from '../policies/calendar-v1';
 import { portalDatabaseV1 } from './database-v1';
-import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import {
   connectPortalLiveV1,
   portalLiveStubV1,
@@ -141,19 +148,6 @@ async function invokeAuthV1<T>(
   );
 }
 
-/** The student's current class for the live channel: the security renewal and the opening of the
- * channel must agree on it. */
-async function liveClassIdV1(tx: StudentPortalPostgresQueryV1, studentId: number) {
-  const classes = await tx.unsafe(
-    `SELECT class_id FROM student_portal.academic_binding_v1
-    WHERE academic_year=2026 AND student_id=$1 AND status IS DISTINCT FROM 6
-    ORDER BY class_id LIMIT 2`,
-    [studentId],
-  );
-  if (classes.length > 1) throw new Error('student-portal-live-class-ambiguous');
-  return classes[0]?.class_id === undefined ? null : Number(classes[0].class_id);
-}
-
 /** The session read, renewing the live security channel when a connection asks for it. */
 function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
   const { request, env, clientIp, snapshotReads, connectionId } = self;
@@ -173,14 +167,13 @@ function readSessionV1(self: SelfContextV1): SessionServiceV1['read'] {
         includeClosed,
         connectionId === null
           ? undefined
-          : async (context, tx, session) => {
-              if (!context.account.link) return;
+          : (context, _tx, session) => {
               renewal = {
                 connectionId,
                 sessionId: session.id,
                 accountId: context.account.id,
-                studentId: context.account.link.studentId,
-                classId: await liveClassIdV1(tx, context.account.link.studentId),
+                studentId: context.student.studentId,
+                classId: context.student.classId,
                 verifiedAt,
                 expiresAt: session.expiresAt,
               };
@@ -215,13 +208,9 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
   const identity = await portalDatabaseV1(env, 'live', (sql) =>
     new SessionServiceV1(sql, keys.cryptoPort, undefined, true, (accountId) =>
       checkPortalOperationV1(env.PORTAL_LIVE_ACCOUNT, 'live', accountId),
-    ).withAuthorized(token, async (context, tx, session) => {
-      if (
-        !context.account.link ||
-        (expectedAccount !== null && context.account.id !== expectedAccount.toLowerCase())
-      )
+    ).withAuthorized(token, async (context, _tx, session) => {
+      if (expectedAccount !== null && context.account.id !== expectedAccount.toLowerCase())
         return null;
-      const classId = await liveClassIdV1(tx, context.account.link.studentId);
       return {
         ...(connectionId === null ? {} : { connectionId, sessionId: session.id }),
         expiresAt: new Date(
@@ -229,8 +218,8 @@ async function serveLiveV1(self: SelfContextV1): Promise<Response> {
         ).toISOString(),
         effectiveExpiresAt: session.expiresAt,
         accountId: context.account.id,
-        studentId: context.account.link.studentId,
-        classId,
+        studentId: context.student.studentId,
+        classId: context.student.classId,
       };
     }),
   );
@@ -270,7 +259,7 @@ async function serveStatusV1(self: SelfContextV1): Promise<Response> {
           checkPortalOperationV1(env.PORTAL_STATUS_ACCOUNT, 'status', accountId),
         )
           .withAuthorized(token, async (context) =>
-            portalNoticesForPolicyV1(context.policy.enforcedValue, context.now),
+            portalNoticesForPolicyV1(context.entry.enforcedValue, context.now),
           )
           .catch((error) => {
             if (error instanceof PortalRateLimitErrorV1) throw error;
@@ -278,7 +267,10 @@ async function serveStatusV1(self: SelfContextV1): Promise<Response> {
           })
       : null;
     if (student) return { scope: 'student' as const, notices: student, now };
-    const school = await policies.readSnapshot({ kind: 'school', academicYear: 2026 });
+    const school = await policies.readSnapshot({
+      kind: 'school',
+      academicYear: await schoolYearInCourseV1(sql),
+    });
     return {
       scope: 'school' as const,
       notices: portalNoticesForPolicyV1(school.enforcedValue, now),
@@ -298,7 +290,8 @@ async function serveStatusV1(self: SelfContextV1): Promise<Response> {
   );
 }
 
-/** The signed-in student's own projection, from the scoped V2 publication only. */
+/** The signed-in student's own projection, from the scoped V2 publication only: the year the Portal
+ * opens, or another of the student's (`?year=`). Before the lessons begin, only when they do. */
 async function serveMeV1(self: SelfContextV1): Promise<Response> {
   const { request, env, clientIp, snapshotReads } = self;
   if (request.method !== 'GET') return portalJsonV1(portalFailureV1('invalid-request'), 400);
@@ -309,13 +302,30 @@ async function serveMeV1(self: SelfContextV1): Promise<Response> {
   const keys = portalKeysV1(env);
   await checkPortalAnonymousV1(env, 'read-entry', request);
   const result = await portalDatabaseV1(env, 'self', (sql) =>
-    new SessionServiceV1(sql, keys.cryptoPort, clientIp, snapshotReads, (accountId) =>
-      checkPortalOperationV1(env.PORTAL_READ_ACCOUNT, 'read', accountId),
+    new SessionServiceV1(
+      sql,
+      keys.cryptoPort,
+      clientIp,
+      snapshotReads,
+      (accountId) => checkPortalOperationV1(env.PORTAL_READ_ACCOUNT, 'read', accountId),
+      portalYearOfV1(request),
     ).withAuthorized(token, async (context, tx) => {
+      const requestId = crypto.randomUUID();
+      if (context.startsOn !== null)
+        return selfWaitingV1.parse({
+          contractVersion: 1,
+          requestId,
+          state: 'not-started',
+          profile: { accountId: context.account.id, name: context.student.name },
+          startsOn: context.startsOn,
+        });
       // Scoped V2 editions are the only published source; without them Self fails closed.
-      if (env.PORTAL_PUBLICATION_MODE !== 'scoped-v2' || !(await scopedPublicationEnabledV2(tx)))
+      if (
+        env.PORTAL_PUBLICATION_MODE !== 'scoped-v2' ||
+        !(await scopedPublicationEnabledV2(tx, context.student.academicYear))
+      )
         throw new Error('student-portal-scoped-publication-unavailable');
-      return readSelfForAccessContextV1(tx, context, crypto.randomUUID());
+      return readSelfForAccessContextV1(tx, context, requestId);
     }),
   );
   return result ? portalJsonV1(result, 200) : portalJsonV1(portalFailureV1('unauthenticated'), 401);
@@ -331,6 +341,13 @@ const attendanceRoutesV1 = new Map<
   ['/api/student/incidents', servePortalIncidentsV1],
   ['/api/student/incidents/acknowledge', servePortalIncidentsV1],
 ]);
+
+function selfFailureV1(error: unknown): Response {
+  if (error instanceof PortalRateLimitErrorV1) return portalRateLimitResponseV1(error);
+  if (error instanceof PortalYearErrorV1)
+    return portalJsonV1(portalFailureV1('invalid-request'), 400);
+  return portalJsonV1(portalFailureV1('unavailable'), 503);
+}
 
 export async function servePortalSelfV1(
   request: Request,
@@ -379,7 +396,6 @@ export async function servePortalSelfV1(
       { read: readSessionV1(self), logout: logoutV1(self) },
     );
   } catch (error) {
-    if (error instanceof PortalRateLimitErrorV1) return portalRateLimitResponseV1(error);
-    return portalJsonV1(portalFailureV1('unavailable'), 503);
+    return selfFailureV1(error);
   }
 }

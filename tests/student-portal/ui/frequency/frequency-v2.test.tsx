@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('reads the year from a private endpoint and rejects unknown payloads', async () => {
+it('reads a school year from a private endpoint and rejects unknown payloads', async () => {
   const fetcher = vi.fn<typeof fetch>(
     async () =>
       new Response(JSON.stringify({ contractVersion: 2, state: 'something-new' }), {
@@ -20,15 +20,55 @@ it('reads the year from a private endpoint and rejects unknown payloads', async 
       }),
   );
   const client = createStudentFrequencyClientV2(fetcher);
-  await expect(client.readYear(new AbortController().signal)).rejects.toMatchObject({
-    state: 'unavailable',
+  // The year the server opens by itself is asked for without naming it.
+  for (const year of [undefined, 2027])
+    await expect(client.readYear(new AbortController().signal, year)).rejects.toMatchObject({
+      state: 'unavailable',
+    });
+  expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+    '/api/student/frequency',
+    '/api/student/frequency?year=2027',
+  ]);
+  for (const [, init] of fetcher.mock.calls)
+    expect(init).toMatchObject({
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+    });
+});
+
+it('reads any school year of the Portal, never with a month or a mark of another', async () => {
+  const month = (key: string, date = `${key}-05`) => ({
+    contractVersion: 2,
+    state: 'ready',
+    month: key,
+    marks: [{ date, slot: 1, shift: 'MATUTINO', mark: 'X' }],
+    conflicts: 0,
   });
-  expect(fetcher.mock.calls[0]?.[0]).toBe('/api/student/frequency?year=2026');
-  expect(fetcher.mock.calls[0]?.[1]).toMatchObject({
-    cache: 'no-store',
-    credentials: 'same-origin',
-    redirect: 'error',
+  const answer = (academicYear: number, months: unknown[]) => ({
+    contractVersion: 2,
+    state: 'ready',
+    academicYear,
+    today: '2027-02-20',
+    lastReadAt: null,
+    months,
   });
+  const read = (body: unknown) =>
+    createStudentFrequencyClientV2(
+      async () =>
+        new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
+    ).readYear(new AbortController().signal);
+  await expect(read(answer(2027, [month('2027-01'), month('2027-02')]))).resolves.toMatchObject({
+    academicYear: 2027,
+    months: [{ month: '2027-01' }, { month: '2027-02' }],
+  });
+  for (const body of [
+    answer(2027, [month('2026-01')]),
+    answer(2027, [month('2027-01', '2026-01-05')]),
+    answer(2027, [month('2027-02')]),
+    answer(2025, []),
+  ])
+    await expect(read(body)).rejects.toMatchObject({ state: 'unavailable' });
 });
 
 it('reads the year with or without the totals the page never shows, so the server can drop them', async () => {

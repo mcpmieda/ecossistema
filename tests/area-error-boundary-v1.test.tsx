@@ -10,6 +10,7 @@ import {
   opJsonV1,
   operationsMockV1,
 } from './student-portal/ui/overview/fixtures-v1';
+import { SchoolYearV1 } from './student-portal/ui/school-year-v1';
 
 vi.mock('../src/platform/system-health-page-v1', () => ({
   SystemHealthPageV1: () => {
@@ -66,7 +67,7 @@ it('a failure in an area of the Painel keeps the Painel and its tabs (A14)', asy
     );
   });
   window.history.replaceState(null, '', '/#/painel-do-aluno');
-  render(<StudentPortalAdminPage fetcher={fetcher} />);
+  render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
   await userEvent.setup().click(await screen.findByRole('tab', { name: 'Sessões' }));
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Área do Painel indisponível');

@@ -5,7 +5,9 @@ import {
 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import { accountsScopeVersionV1, adminInstantV1 } from './common-v1';
-import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
+import { sessionAccountsSqlV1 } from '../auth/session-service-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from '../auth/student-years-v1';
+import { STUDENT_ACCOUNTS_SQL_V1 } from './queries-v1';
 import { ADMIN_ACCOUNT_FIELDS_V2, accountReadContextV2 } from './account-read-context-v2';
 import { createPolicyResolutionMemoV1 } from '../policies/policy-service-v1';
 import type { AdminCursorV1 } from './cursor-v1';
@@ -21,23 +23,17 @@ type SessionItemV2 = Extract<
 >['items'][number];
 type SessionViewV2 = AdminReadQueryV2['sessionView'];
 
-/** The accounts of the scope: the listed (enrolled) ones, or all that `sessions-revoke` reaches
- * (SessionServiceV1.revocationScope, which also covers a class's assistido students). */
-function sessionScopeSqlV2(scope: AdminReadQueryV2['scope'], enrolledOnly: boolean) {
-  const values: unknown[] = [];
-  const bind = (value: unknown) => {
-    values.push(value);
-    return '$' + values.length;
+/** The accounts listed: the enrolled ones. What `sessions-revoke` reaches (sessionAccountsSqlV1) also
+ * covers a class's assistido students and, for the school, who is in no class of the year. */
+function listedAccountsSqlV2(scope: AdminReadQueryV2['scope']) {
+  const values: unknown[] = [scope.academicYear];
+  const where = ['s.academic_year=$1', ENROLLED_STUDENT_SQL_V1];
+  if (scope.kind === 'account') where.push(`s.account_id=$${values.push(scope.accountId)}::uuid`);
+  if (scope.kind === 'class') where.push(`s.class_id=$${values.push(scope.classId)}`);
+  return {
+    predicate: `a.id IN (SELECT s.account_id FROM student_portal.student_year_v1 s WHERE ${where.join(' AND ')})`,
+    values,
   };
-  const where = enrolledOnly
-    ? ['a.academic_year=2026', ENROLLED_ACCOUNT_SQL_V1]
-    : ['a.academic_year=2026'];
-  if (scope.kind === 'account') where.push('a.id=' + bind(scope.accountId) + '::uuid');
-  if (scope.kind === 'class')
-    where.push(`EXISTS (SELECT 1 FROM student_portal.academic_binding_v1 bb
-    WHERE bb.student_id=a.gradebook_student_id AND bb.academic_year=a.academic_year
-      AND bb.class_id=${bind(scope.classId)} AND bb.status IS DISTINCT FROM 6)`);
-  return { predicate: where.join(' AND '), values };
 }
 
 async function sessionVersionV2(
@@ -45,7 +41,9 @@ async function sessionVersionV2(
   query: AdminReadQueryV2,
   accountVersion: unknown,
 ) {
-  return query.scope.kind === 'account' ? Number(accountVersion) : accountsScopeVersionV1(tx);
+  return query.scope.kind === 'account'
+    ? Number(accountVersion)
+    : accountsScopeVersionV1(tx, query.scope.academicYear);
 }
 
 async function readSessionWindowV2(
@@ -76,6 +74,7 @@ async function readSessionWindowV2(
 
 async function loadSessionContextsV2(
   tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
   rows: readonly Record<string, unknown>[],
   contexts: Map<string, SessionContextV2>,
   now: Date,
@@ -85,9 +84,9 @@ async function loadSessionContextsV2(
   );
   if (!ids.length) return;
   const accounts = await tx.unsafe(
-    `SELECT ${ADMIN_ACCOUNT_FIELDS_V2} ${ACCOUNT_JOIN_V1}
-     WHERE a.academic_year=2026 AND a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::text::jsonb)) ORDER BY a.id`,
-    [JSON.stringify(ids)],
+    `SELECT ${ADMIN_ACCOUNT_FIELDS_V2} ${STUDENT_ACCOUNTS_SQL_V1}
+     WHERE s.academic_year=$1 AND a.id IN (SELECT value::uuid FROM jsonb_array_elements_text($2::text::jsonb))`,
+    [academicYear, JSON.stringify(ids)],
   );
   const policies = createPolicyResolutionMemoV1();
   for (const account of accounts) {
@@ -176,8 +175,8 @@ export async function readSessionsV2(
 ) {
   const after = await cursor.read(query, actor, now);
   if (after?.at) throw new Error('student-portal-cursor-invalid-request');
-  const { predicate, values } = sessionScopeSqlV2(query.scope, true);
-  const revocation = sessionScopeSqlV2(query.scope, false);
+  const { predicate, values } = listedAccountsSqlV2(query.scope);
+  const revocation = sessionAccountsSqlV1(query.scope);
   const totals = await tx.unsafe(
     `SELECT count(ss.id) FILTER (WHERE ss.revoked_at IS NULL
       AND ss.expires_at>$${revocation.values.length + 1}::timestamptz)::integer AS revocable_count,
@@ -207,7 +206,7 @@ export async function readSessionsV2(
       now,
     );
     const selected = candidates.slice(0, limit);
-    await loadSessionContextsV2(tx, selected, contexts, now);
+    await loadSessionContextsV2(tx, query.scope.academicYear, selected, contexts, now);
     const appended = appendSessionRowsV2(
       selected,
       contexts,

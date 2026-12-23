@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { portalYearV1 } from '../../student-portal-contracts/core-v1';
 
 export const portalAcademicLinkSchemaV1 = z
   .object({
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     studentId: z.number().int().positive().safe(),
   })
   .strict();

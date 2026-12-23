@@ -1,5 +1,5 @@
 import type { GradebookAfterCommitV1 } from './live-after-commit-v1';
-import type { PreviousCouncilResponseV1 } from '../../../shared/gradebook-contracts/registrations/previous-council-v1';
+import type { RegistrationsResponseV1 } from '../../../shared/gradebook-contracts/registrations/registrations-v1';
 import { requireAuth } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
 import {
@@ -10,28 +10,29 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { failureStateOfV1, requestErrorStatusV1 } from '../../http/request-error-v1';
-import { createPreviousCouncilServiceV1 } from '../application/registrations/previous-council-v1';
+import { createRegistrationsServiceV1 } from '../application/registrations/registrations-v1';
 import { authorizeGradebookRuntimeV1 } from '../authorization-v1';
 import type { GradebookPostgresWritePortV1 } from '../persistence/postgres/postgres-database-v1';
 
 export const REGISTRATIONS_ROUTE_V1 = '/api/gradebook/registrations';
 
-function response(value: PreviousCouncilResponseV1, status: number): Response {
+function response(value: RegistrationsResponseV1, status: number): Response {
   return Response.json(value, { status, headers: NO_STORE_HEADERS_V1 });
 }
 
 function failure(
-  state: Exclude<PreviousCouncilResponseV1['state'], 'ready'>,
+  state: Exclude<RegistrationsResponseV1['state'], 'ready'>,
   status: number,
 ): Response {
   return response({ contractVersion: 1, state }, status);
 }
 
-function statusFor(value: PreviousCouncilResponseV1): number {
+function statusFor(value: RegistrationsResponseV1): number {
   if (value.state === 'ready') return 200;
   if (value.state === 'invalid-request') return 400;
   if (value.state === 'not-authorized') return 403;
   if (value.state === 'not-found') return 404;
+  if (value.state === 'conflict') return 409;
   if (value.state === 'scope-too-large') return 422;
   return 503;
 }
@@ -66,7 +67,7 @@ export function createRegistrationsRequestHandlerV1() {
 
     try {
       // The gradebook and the Portal hear of a save only when it wrote something.
-      const value = await createPreviousCouncilServiceV1(
+      const value = await createRegistrationsServiceV1(
         env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
         session.oid,
       ).execute(payload, () => afterCommit?.(session));

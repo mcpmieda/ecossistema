@@ -15,6 +15,11 @@ import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1'
 import { settingsScopeLabelV1 } from './settings-values-v1';
 
 type ShiftV1 = 'MATUTINO' | 'VESPERTINO' | 'NOTURNO';
+type ShiftNoticePropsV1 = {
+  reader: PortalAdminReadClientV2;
+  academicYear: number;
+  shift: ShiftV1;
+};
 const shiftOfV1 = (items: readonly ShiftSummaryV1[] | null, shift: ShiftV1) =>
   items?.find((item) => item.shift === shift) ?? null;
 
@@ -34,11 +39,8 @@ function ShiftNoticeTextV1({ data }: Readonly<{ data: ShiftSummaryV1 | null }>) 
   );
 }
 /** Outside the scope tabs (the customization drawer): the shift read here. */
-function ShiftNoticeReadV1({
-  reader,
-  shift,
-}: Readonly<{ reader: PortalAdminReadClientV2; shift: ShiftV1 }>) {
-  const read = useShiftsReadV1(reader);
+function ShiftNoticeReadV1({ reader, academicYear, shift }: Readonly<ShiftNoticePropsV1>) {
+  const read = useShiftsReadV1(reader, academicYear);
   if (read.state.state === 'error')
     return (
       <AccountsErrorV1 error={read.state.error} canReload={read.canReload} onReload={read.reload} />
@@ -53,15 +55,12 @@ function ShiftNoticeReadV1({
   );
 }
 /** Under the scope tabs, the shift they read (they show its failures and refresh it). */
-function ShiftNoticeV1({
-  reader,
-  shift,
-}: Readonly<{ reader: PortalAdminReadClientV2; shift: ShiftV1 }>) {
+function ShiftNoticeV1(props: Readonly<ShiftNoticePropsV1>) {
   const shared = useContext(PolicyShiftsContextV1);
   return shared === undefined ? (
-    <ShiftNoticeReadV1 reader={reader} shift={shift} />
+    <ShiftNoticeReadV1 {...props} />
   ) : (
-    <ShiftNoticeTextV1 data={shiftOfV1(shared.items, shift)} />
+    <ShiftNoticeTextV1 data={shiftOfV1(shared.items, props.shift)} />
   );
 }
 /** The publication list of a class or the school, with the Notas tab's slots placed in it. */
@@ -103,7 +102,12 @@ export function StudentPoliciesV1(
         label={props.scopeLabel ?? settingsScopeLabelV1(scope)}
         note={
           scope.kind === 'shift' ? (
-            <ShiftNoticeV1 key={revision} reader={props.reader} shift={scope.shift} />
+            <ShiftNoticeV1
+              key={revision}
+              reader={props.reader}
+              academicYear={scope.academicYear}
+              shift={scope.shift}
+            />
           ) : undefined
         }
       />

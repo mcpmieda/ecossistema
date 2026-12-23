@@ -48,7 +48,6 @@ export function qrMockV1(
   const accounts: AdminAccountReadV2[] = Array.from({ length: options.count ?? 3 }, (_, index) => ({
     accountId: qrPrintIdV1(index + 1),
     link: { academicYear: 2026, studentId: 755000 + index + 1 },
-    linkClosed: false,
     name: 'SYNTHETIC PRINT ' + String(index + 1).padStart(3, '0'),
     classLabel: 'SYNTHETIC CLASS 6A',
     classId: 755001,
@@ -127,9 +126,7 @@ export function qrMockV1(
     const chosen = accounts.filter((a) => ids.includes(a.accountId));
     if (
       chosen.length !== ids.length ||
-      chosen.some(
-        (a) => a.linkClosed || (command.operation === 'qr-batch' && a.classId !== command.classId),
-      )
+      chosen.some((a) => command.operation === 'qr-batch' && a.classId !== command.classId)
     )
       return qrJsonV1({ ...QR_META_V1, state: 'forbidden' }, 403);
     const mode = command.operation === 'qr-batch' ? command.mode : 'qr-only';
@@ -142,8 +139,7 @@ export function qrMockV1(
         accountId: a.accountId,
         qr: qrPrintUrlV1(Number(a.accountId.slice(-12))),
         mode,
-        ...(mode !== 'qr-only' ? { name: a.name } : {}),
-        ...(mode === 'qr-name-class' ? { classLabel: a.classLabel } : {}),
+        ...(mode === 'qr-name' ? { name: a.name } : {}),
       })),
     });
     receipts.set(command.idempotencyKey, { body, response });

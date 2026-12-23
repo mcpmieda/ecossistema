@@ -268,9 +268,18 @@ function IncidentsLoadStatusV3({
 
 export function IncidentsPageV3({
   client,
+  askedYear,
   onAuthenticationLost,
-}: Readonly<{ client: StudentIncidentsClientV1; onAuthenticationLost?: () => void }>) {
-  const read = useCallback((signal: AbortSignal) => client.read(signal), [client]);
+}: Readonly<{
+  client: StudentIncidentsClientV1;
+  /** The school year on the page, when the server must be asked for it by name (askedYearV1). */
+  askedYear?: number;
+  onAuthenticationLost?: () => void;
+}>) {
+  const read = useCallback(
+    (signal: AbortSignal) => client.read(signal, askedYear),
+    [client, askedYear],
+  );
   const load = useCachedReadV3(read, usePortalPageActiveV3(), onAuthenticationLost);
   // Confirmed here since the last read: shown at once, without reading everything again.
   const [seen, setSeen] = useState<Record<string, string>>({});
@@ -287,7 +296,7 @@ export function IncidentsPageV3({
   if (changed && load.data && !incidents.some((item) => !item.acknowledgedAt)) setChanged(false);
   const acknowledge = async (id: string) => {
     try {
-      const { acknowledgedAt } = await client.acknowledge(id);
+      const { acknowledgedAt } = await client.acknowledge(id, askedYear);
       setSeen((current) => ({ ...current, [id]: acknowledgedAt }));
       setChanged(false);
     } catch (reason) {

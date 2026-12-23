@@ -3,8 +3,8 @@
 ## Mudanças de contrato — auditoria 2026-11-25 (grupo contratos do Portal)
 
 - ADM V1 (`admin-v1.ts`): saíram `birth-write`, `birth-batch`, a resposta `batch` e `savedBirth` (ENX-115); o parse recusa esses comandos como `invalid-request` antes da cota de escrita. `settings-set` aceita no máximo 40 ações por agenda salva; o plano derivado escola + turma/aluno pode ter até 80 (`accessScheduleV1`, BUG-023).
-- Busca por nome (`nameSearch` em V1/V2 e `search` da conciliação) recusa NUL como pedido inválido (BUG-074).
-- Visão geral V2: a resposta `overview` sempre traz `classes` e o cliente não envia mais `byClass` (ENX-114). O contrato ainda aceita e ignora `byClass` por uma entrega, para uma aba aberta antes do deploy não receber `invalid-request`; o campo sai na entrega seguinte.
+- Busca por nome (`nameSearch` na V2 e `search` da conciliação) recusa NUL como pedido inválido (BUG-074).
+- Visão geral V2: a resposta `overview` sempre traz `classes`; o campo `byClass` saiu do contrato (ENX-114).
 - Self (`self-v1.ts`): saiu `closingSummary`; vale só `closingSummaries`, sem trimestre repetido. `termClosingSummaryV1` exige mensagem do mesmo modo (ENX-116, BUG-118).
 - Portas (`ports-v1.ts`): saiu `PersistencePortV1`, junto com a classe `StudentPortalPostgresPersistenceV1`, que só os testes usavam; o servidor abre a transação com `sql.begin` e `portalStoreV1` (#1569).
 - Leitor acadêmico (`academic-student-reader-v1.ts`): saiu a situação `awaiting-council`, sem produtor (ENX-074), também retirada do Self (`self-v1.ts`).
@@ -12,27 +12,27 @@
 - Fixtures sintéticas do contrato saíram de `shared/` para `tests/student-portal/fixtures/contracts-fixtures-v1.ts` (ENX-245).
 - Rótulo de atividade acima de 120 caracteres chega encurtado ao Portal (`academicLabelV1`); o Banco aceita a descrição até o limite da importação, 512 (BUG-022).
 
-Na PR #1122, Self passa a ler somente edições preparadas V2 e falha fechado sem V2 ativa. A migração destrutiva `0019_remove_legacy_projection_v1.sql` remove a antiga tabela de cópias por aluno somente após o deploy do Worker; sua aplicação em produção ainda está pendente.
+Desde a PR #1122, Self lê somente edições preparadas V2 e falha fechado quando o ano lido não tem a publicação V2 ligada. A migração destrutiva `0019_remove_legacy_projection_v1.sql` tirou a antiga tabela de cópias por aluno (23/09/2026).
 
 ## Concorrência de contas — #782
 
-`accountTransactionV1` usa global compartilhado(613,0) → ano compartilhado(613,2026) → revisão `FOR SHARE`; contas continuam `FOR UPDATE` antes de credenciais/sessões/jobs. Auth individual, sessão própria/Self (inclusive leitura aninhada), cron/reconciliação e execução/claim de jobs usam esse modo. `authTransactionV1` conserva o padrão exclusivo para demais operações. Escritores BN, políticas, reset e comandos administrativos continuam excluindo os consumidores. O adapter impede upgrade e escritas acadêmicas/de vínculo no modo compartilhado. Ver PA-DEC-008 e o delta em `docs/gradebook/YEAR_RESET_SETTINGS.md`; essa exceção substitui somente a exclusividade dos consumidores rotineiros no inventário histórico abaixo. Sem DDL, cache, retry cego ou mudança de autorização.
+A conta não é de um ano. `accountTransactionV1` (entrada, saída e ciência de ocorrência) usa só o global compartilhado (613,0), que espera apenas a exclusão de um ano; a trava da própria conta (`FOR UPDATE`) vem antes de credenciais e sessões e põe em ordem quem a muda. As leituras do aluno são um retrato só de leitura (`readPortalSnapshotV2`), sem trava. `yearTransactionV1` (cartões, senhas, sessões, contas, calendário e horário das aulas, no Centro) e as políticas usam global compartilhado → ano exclusivo (613,ano) → revisão `FOR UPDATE` → contas; as limpezas da noite (`prune_publication_source_v1`) e da Conciliação (`cleanup_reconciliation_pending_v1`) também pegam o ano exclusivo; a publicação trava só o próprio controle do ano. Ver PA-DEC-008, com a substituição da BN-DEC-132, e a ordem das travas em `docs/gradebook/SCHOOL_YEARS.md`.
 
 ## Publicação manual e atualização automática — #1112
 
 A primeira liberação de um período continua explícita: `autoUpdate` nunca publica um período que ainda não possui decisão de publicação. Depois da primeira liberação, `autoUpdate=true` seleciona imediatamente a revisão acadêmica mais recente preparada para aquele aluno/período, sem comando adicional, job ou polling da página. Ao desligar, a última revisão já aprovada fica congelada; uma revisão posterior aparece como `update-pending` e exige `publish-update`.
 
-A UI espelha essa autoridade: `Publicar notas` existe apenas para a primeira publicação; `Atualizar notas publicadas` aparece somente quando `autoUpdate=false` e o servidor devolve `update-pending`; período já atual não oferece republicação redundante. O backend recusa `publish-update` sem pendência, protegendo contra aba obsoleta e corrida de política. O comando `publish` continua disponível para decisões explícitas de escopo/personalização, mas a UI comum não o oferece como republicação redundante.
+A UI espelha essa autoridade: `Publicar as notas novas` aparece na primeira publicação e, depois dela, somente quando `autoUpdate=false` e o servidor devolve `update-pending`; período já atual não oferece republicação redundante. O backend recusa `publish-update` sem pendência, protegendo contra aba obsoleta e corrida de política. O comando `publish` continua disponível para decisões explícitas de escopo/personalização, mas a UI comum não o oferece como republicação redundante.
 
 ## Composição corrente — #757
 
-Aluno: entrada própria consome e remove o fragmento de /access antes do React/widget; QR e senha ficam em memória transitória. StudentPortalShellV1 recebe children/onLogout; StudentPortalPageV1 recebe o estado Self e o slot grades, ambos da mesma resposta. Session precede me; expiração, saída e retorno do histórico limpam dados. Saída com falha mantém a tela protegida vazia e permite tentar a saída novamente. Cancelar/ocultar autenticação também descarta o QR na composição.
+Aluno: entrada própria consome e remove o fragmento de /access antes do React/widget; QR e senha ficam em memória transitória. StudentPortalShellV1 recebe children/onLogout; StudentPortalPageV1 recebe o estado Self, e perfil e notas saem da mesma resposta. Session precede me; expiração, saída e retorno do histórico limpam dados. Saída com falha mantém a tela protegida vazia e permite tentar a saída novamente. Cancelar/ocultar autenticação também descarta o QR na composição.
 
-ADM: Painel do Aluno integra manifesto, rota, pesquisa e shell existentes, com platform.settings.read/write herdadas. /api/me fornece identityKey e expiresAt da mesma sessão Entra; esses campos só delimitam a vida da UI, sem conceder autoridade. Os oito módulos recebem clientes estáveis e scope 2026, independente do ano global BN. Troca/perda/expiração de identidade desmonta dados e artefatos privados; 401/403 das APIs invalida a composição. Ficha oferece slots sob demanda; colapsar um slot já aberto não interrompe autosave.
+ADM: Painel do Aluno integra manifesto, rota, pesquisa e shell existentes, para quem tem a área Painel do Aluno (`area.painel-do-aluno`, #1513; o administrador tem todas). /api/me fornece identityKey e expiresAt da mesma sessão Entra; esses campos só delimitam a vida da UI, sem conceder autoridade. Os módulos recebem clientes estáveis e o ano escolhido no topo do Centro; outro ano é outro Painel, sem nada do anterior. Troca/perda/expiração de identidade desmonta dados e artefatos privados; 401/403 das APIs invalida a composição. Ficha oferece slots sob demanda; um slot já aberto continua montado quando outro é escolhido.
 
-Accounts/overview/sessions usam leitura V2; comandos e demais consultas V1 permanecem. Auditoria de 25/11/2026 (D19): retiradas as consultas V1 `accounts` e `sessions` (com `SessionServiceV1.readRevocationScope`), a consulta V2 `settings-overrides` (substituída por `customizations-read`), a porta `PublishedProjectionPortV1` e `SelfProjectionReaderV1.read`/`readAuthorized`, `PolicyServiceV1.initializeDefaults` (as linhas `school:2026` vêm por SQL; os testes usam fixture própria), `PortalTransactionV1.compareAndSetSettings` (as políticas são gravadas por `PolicyServiceV1`) e `withPortalPersistenceV1`; nenhuma tinha consumidor de produção. O total revogável de Sessões segue o escopo de `sessions-revoke` e só conta sessões ainda não expiradas, que são as únicas que a revogação altera. Cursor assinado delimita ator/operação/filtro/contrato/TTL, não substitui CAS. Validade de sessão usa política efetiva; contagem de revogações é observação e não lock. Publicação aceita não equivale a projeção já observada. Cada editor preserva intenção/idempotência e revisão; QR emitido entrega PNG privado, sem reemitir silenciosamente quando falha a renderização. IP de auditoria mantém retenção própria.
+Contas, visão geral, sessões, personalizações, turnos, selos, prévia do fechamento e contas a excluir usam leitura V2 (`admin-read-v2.ts`); comandos e demais consultas V1 permanecem. Auditoria de 25/11/2026 (D19): retiradas as consultas V1 `accounts` e `sessions` (com `SessionServiceV1.readRevocationScope`), a consulta V2 `settings-overrides` (substituída por `customizations-read`), a porta `PublishedProjectionPortV1` e `SelfProjectionReaderV1.read`/`readAuthorized`, `PolicyServiceV1.initializeDefaults` (as linhas da escola vêm por SQL, as de um ano novo por `open_school_year_v1`; os testes usam fixture própria), `PortalTransactionV1.compareAndSetSettings` (as políticas são gravadas por `PolicyServiceV1`) e `withPortalPersistenceV1`; nenhuma tinha consumidor de produção. O total revogável de Sessões segue o escopo de `sessions-revoke` e só conta sessões ainda não expiradas, que são as únicas que a revogação altera. Cursor assinado delimita ator/operação/filtro/contrato/TTL, não substitui CAS. Validade de sessão usa política efetiva; contagem de revogações é observação e não lock. Publicação aceita não equivale a projeção já observada. Cada editor preserva intenção/idempotência e revisão; QR emitido entrega PNG privado, sem reemitir silenciosamente quando falha a renderização. IP de auditoria mantém retenção própria.
 
-Topologia, origem, cookies, headers, roles SQL e bindings permanecem. O harness de composição usa os handlers Pages, Worker/RPC e PostgreSQL reais com massa exclusivamente inventada; o selo Entra sintético é limite explícito, nunca prova de autenticação institucional. Sem DDL, abertura, população, nascimento confirmado ou reset produtivo. #758/#759 recebem a validação integrada e o aceite real.
+Topologia, origem, cookies, headers, roles SQL e bindings permanecem. O harness de composição usa os handlers Pages, Worker/RPC e PostgreSQL reais com massa exclusivamente inventada; o selo Entra sintético é limite explícito, nunca prova de autenticação institucional.
 
 ## Desenho histórico da preparação #743 (interfaces substituídas pela composição acima)
 
@@ -52,11 +52,11 @@ Interfaces de UI (somente composição, sem nova autoridade HTTP):
 
 ## Delta integrado #703–#714 e composição publicada #715
 
-A descrição original abaixo é o registro de desenho da #702, não inventário atual. Runtime, DNS, schema/ACL, KDF e módulos isolados foram implementados; inventário/evidência atual em PRODUCTION_READINESS. Locks ratificados: global compartilhado(613,0)→ano exclusivo(613,2026)→revisão→contas ordenadas; reset global exclusivo. Migrations0001–0007 aplicadas. API/DTOs complementares #732/CAS e #735/IP integram contratosV1.
+A descrição original abaixo é o registro de desenho da #702, não inventário atual. Runtime, DNS, schema/ACL, KDF e módulos isolados foram implementados; inventário/evidência atual em PRODUCTION_READINESS. Locks ratificados: global compartilhado(613,0)→ano exclusivo(613,ano)→revisão→contas ordenadas; exclusão de ano com o global exclusivo. Migrations0001–0007 aplicadas. API/DTOs complementares #732/CAS e #735/IP integram contratosV1.
 
 A composição usa adapters HTTP já validados e conexões por invocação; métodos auth são lazy para validar bytes/schema e rate limit antes de SQL. Self lê sessão/projeção na mesma transação autorizada. Contexto ADM é criado da sessão Entra selada no Pages, transportado apenas pelo binding nomeado e revalidado no Worker. IP é metadata Cloudflare, nunca identidade; fonte em subrequest pode ser o Worker intermediário. SQL de toda operação ADM recebe contexto IP, inclusive configurações/publicação.
 
-Cron e manutenção estão delimitados na prontidão e em [OPERATIONS_V1.md](OPERATIONS_V1.md). O gate externo não habilita população. Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
+Cron e manutenção estão delimitados na prontidão e em [OPERATIONS_V1.md](OPERATIONS_V1.md). Naquele checkpoint P1 ainda não havia interface P2; a composição corrente está descrita acima.
 
 ## Registro de arquitetura na fundação #702
 
@@ -85,54 +85,57 @@ Worker público/default expõe apenas rotas self e health; métodos admin não e
 
 | Método/rota | Schema request → resposta | Autoridade |
 |---|---|---|
-| POST /api/student/auth/challenge | challengeRequestV1 → challengeResponseV1 | QR/HMAC+estado; PIN só ativação/reset; risco antes KDF |
+| POST /api/student/auth/challenge | challengeRequestV1 → challengeResponseV1 | QR/HMAC+estado; PIN só ativação/reset, contra o ano de nascimento do cadastro; risco antes do PIN |
 | POST /api/student/auth/activate | activateRequestV1 → sessionResponseV1 | desafio único e versões válidas; cookie após commit |
 | POST /api/student/auth/login | loginRequestV1 → sessionResponseV1 | QR+senha+política+eligibilidade fresca |
 | POST /api/student/auth/logout | logoutRequestV1 → logoutResponseV1 | sessão própria/origem; idempotente |
 | GET /api/student/session | sem body → sessionResponseV1 | sessão PG sem cache |
-| GET /api/student/me | sem body → selfResponseV1 | projeção própria autorizada/revisões vigentes |
+| GET /api/student/me | sem body, `?year=AAAA` opcional → selfResponseV1; selfWaitingV1 (`not-started`) antes do primeiro dia de aula | projeção própria autorizada/revisões vigentes, do ano que o Portal abre ou do pedido |
 | GET /healthz | sem body → healthV1 | só estado, nunca inventário/DB/secrets |
-| POST /api/student-portal/admin/query | adminQueryV1 → adminResponseV1 | Pages Entra platform.settings.read |
-| POST /api/student-portal/admin/command | adminCommandV1 → adminResponseV1 | Pages Entra platform.settings.write |
+| POST /api/student-portal/admin/query | adminQueryV1 → adminResponseV1; adminReadQueryV2 → adminReadResponseV2 | Pages Entra, área `painel-do-aluno` |
+| POST /api/student-portal/admin/command | adminCommandV1 → adminResponseV1 | Pages Entra, área `painel-do-aluno`, com a regra de escrita `areaWriteAllowedV1` |
 | RPC PortalAdminEntrypoint.query/command | mesmos DTOs + TrustedAdminContextV1 | contexto exclusivo servidor Pages autenticado |
 
-Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: query accounts→accounts, sessions→sessions, birth-years→birth-years, settings→settings, publication→publication, audit→audit, audit-detail→audit-detail, health→health, links-preview→links-preview. Comandos QR→qr; demais→committed. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
+Sem endpoints GET mutantes. Falha usa failureV1 e ERROR_HTTP_V1. Resposta success genérica por operação deve ser verificada contra state permitido: o de uma consulta é o nome da operação (birth-year→birth-year, removable-accounts→removable-accounts). Comandos QR→qr; demais→committed. `/me`, `/frequency`, `/schedule`, `/incidents` e `/incidents/acknowledge` aceitam `?year=`; ano fora dos do aluno é400, nunca401. Falha DB não é409, mas503. Credenciais inválidas compartilham401 genérico; só QR válido determina próximo passo sem identidade. Auth max8KiB; ADM64KiB antes parse; query cursor opaco estável escopado+expiração; limite1…100 (contas, até400), default50. Unknown keys são rejeitadas, não silently stripped. Todos responses protegidos no-store; corpo/cookie não são logados.
 
-Mutações CAS verificam expectedVersion agregado e item quando aplicável; idempotencyKey é escopada por ator/operação+digest canônico. Retry mesmo payload retorna referência de resultado comprometido, outro payload409. Retenção de recibos24h (técnica); tokens/senhas não entram no recibo. Perda de resposta de ativação não armazena token para replay: desafio consumido recusa reuso; novo login seguro gera sessão. Birth batch transação por item, item sem autorização recusado, sem lost update; outerVersion identifica revisão do lote/escopo. QR batch limitado100 e escopo/classe rechecados; resposta somente operador autorizado. Efeito imediato e encerramento exigem confirmação do escopo atual, não booleano sem preview/contagem.
+Mutações CAS verificam expectedVersion agregado e item quando aplicável; idempotencyKey é escopada por ator/operação+digest canônico. Retry mesmo payload retorna referência de resultado comprometido, outro payload409. Retenção de recibos24h (técnica); tokens/senhas não entram no recibo. Perda de resposta de ativação não armazena token para replay: desafio consumido recusa reuso; novo login seguro gera sessão. QR batch limitado100 e escopo/classe rechecados; resposta somente operador autorizado. Efeito imediato e exclusão de contas (`accounts-remove`, até200 por comando) exigem confirmação do escopo atual, não booleano sem preview/contagem.
 
 ## Estados e transações
 
-| Evento | Conta/QR/senha | Sessão/desafio/vínculo |
+| Evento | Conta/QR/senha | Sessão/desafio/matrícula |
 |---|---|---|
-| perfil novo | pending-activation, vínculo único2026 | sem sessão; nascimento ausente bloqueia ativação |
+| primeiro cartão | a conta nasce em pending-activation, uma por pessoa, com o id dela (`student_uid`) | sem sessão; sem ano de nascimento não há cartão nem primeiro acesso |
 | ativação | active, mesmo QR, senha verifier | desafio consumido e sessão criada mesmo commit |
-| reset senha | reset-required, QR igual, senha inválida | revoga sessões/desafios; vínculo intacto |
+| reset senha | reset-required, QR igual, senha inválida | revoga sessões/desafios |
 | regenerar QR | conta/senha iguais, QR anterior revogado | incrementa securityVersion/revoga sessões/desafios |
-| reset conta | pending-activation, QR novo, senha inválida | revoga sessões/desafios; vínculo intacto |
-| nascimento corrigido/limpo | mesmo estado/QR/senha | incrementa pinVersion/invalida desafios; sessão preservada |
-| saída/bloqueio | elegibilidade exit ou blocked=true | revoga; retorno não restaura tokens antigos |
-| troca turma | conta/QR/senha/nascimento iguais | política/projeção antigo escopo inválidas |
-| links-close | histórico preservado, vínculo ativo null+tombstone | revoga acesso; perfil não repopula por importação |
+| reset conta | pending-activation, QR novo, senha inválida | revoga sessões/desafios |
+| nascimento corrigido no Smecel | mesmo estado/QR/senha | vale no próximo PIN, lido na hora; sessão preservada |
+| bloqueio | blocked=true | revoga; desbloquear não restaura tokens antigos |
+| saída da escola | conta/QR/senha iguais | recusa já na requisição seguinte, pela matrícula no ano que o Portal abre; não revoga no banco |
+| troca turma | conta/QR/senha iguais | política/projeção antigo escopo inválidas |
+| começo de um ano | conta/QR/senha iguais | o Portal passa a abrir o ano novo para quem tem turma nele; os anteriores ficam para leitura (`?year=`) |
+| exclusão da conta | apaga conta, QR, senha e as regras e liberações próprias | apaga sessões/desafios; notas, foto e livros ficam, e a auditoria guarda o nome |
 
-Proposta de locks a ratificar exclusivamente #703: ordem ano→tabelas acadêmicas quando reset→contas em UUID ordenado→credenciais/sessões/jobs. Reusar advisory (613,ano) do importador no começo de todas transações de vínculo/reset; não adquirir em ordem inversa após table lock atual. Guards dentro da transação, com FK sem cascade e versão relevante de preview, não hash de contagens isolado. SQL plano/concorrência/multiconexão são #706/#707, não provados por interfaces TS.
+Ordem dos locks: global (613,0)→ano (613,ano)→tabelas acadêmicas quando exclusão de ano→revisão do ano→contas em UUID ordenado→credenciais/sessões; nunca em ordem inversa ([SCHOOL_YEARS](../gradebook/SCHOOL_YEARS.md)).
 
 ## Modelo físico e slots de migration (autoria #704)
 
 | Tabela student_portal | Campos/constraints mínimos e índices |
 |---|---|
-| account | UUID PK, academic_year=2026, gradebook_student_id nullable após fechamento, UNIQUE vínculo ativo, FK(id,ano) sem cascade, authState, eligibility, blocked, version/securityVersion/pinVersion, closedAt; índice vínculo e turma efetiva via BN |
-| account_access_data | account FK única, birthYear nullable1900…2026, confirmation nullable/coerente, version; sem nome/nota/data completa |
+| account | UUID PK, `student_uid` único com FK para `gradebook.student_identity`, authState, blocked, version/securityVersion; de ano nenhum |
+| student_year_v1 (view) | por pessoa e ano: aluno, conta, nome, turma, turno e situação, do BN |
+| student_birth_v1 (view) | ano de nascimento do cadastro mais novo do Smecel que não espera conferência; é o PIN |
 | qr_credential | credentialId aleatório único, account FK, keyVersion, active/revoked/timestamps; único ativo parcial por conta; nunca payload completo |
-| password_credential | account única, verifier PIN/senha nullable, salt/algoritmo/parâmetros/pepperVersion e versões; sem credenciais plaintext |
+| password_credential | account única, verifier da senha nullable, salt/algoritmo/parâmetros/pepperVersion; sem credenciais plaintext |
 | session | UUID PK, tokenHash único, account/securityVersion, expires/revoked/persistent; índices hash, conta, expiração |
-| setting | scope+field key única, valor validado e versão; índice escopo |
-| publication | scope/período, revisão aprovada/disponível, estado e versão; chave única escopo/período |
-| auth_attempt / auth_challenge | conta/credencial+janela/counter/bloqueio; tokenHash único, expires/consumed e security/pinVersion; índices expiry |
+| setting | scope+field key única, o scope com o ano (`school:AAAA`, `class:AAAA:id`, `shift:AAAA:TURNO`, `account:AAAA:id`), valor validado e versão; índice escopo |
+| publication | scope/período, revisão aprovada/disponível, estado e versão; chave única escopo/período. Legada e só de 2026, sem escritor desde a publicação V2, que guarda as decisões de cada ano em `publication_release_v2` |
+| auth_attempt / auth_challenge | conta/credencial+janela/counter/bloqueio; tokenHash único, expires/consumed e securityVersion; índices expiry |
 | publication_job | unique conta/revisões/ação, lease/estado/tentativas/nextAt; índice estado/nextAt. Sem escritor desde a publicação V2 e sem leitor no código desde a auditoria ENX-004 (25/11/2026); o Worker não emite mais as chaves legadas da fila na Saúde (#1569); fica congelada até ser removida |
 | academic_revision / revision_event | revisão durável e evento idempotente na mesma transação de produtor BN; não readAt |
 | audit_event | UUID/ator/escopo/tipo/resultado/correlação/versão/timestamp, IP restrito com expiry; índice data/conta/tipo |
-| operation_receipt / link_closure | idempotência+digest sem secrets; tombstone/preview/escopo/versão para encerramento explícito preservando histórico |
+| operation_receipt | idempotência+digest sem secrets |
 
-Slots reservados:0001 schema/role/identidade/credenciais/ACL;0002 políticas/calendário/publicação/jobs/revisões;0003 auditoria/recibos/encerramento/índices de integração;0004 validação adicional aditiva se necessária. Somente #704 escreve migrations; #705 aplica. Nomes account_access_data/revision_event/link_closure substituem diretório externo obsoleto, com finalidade delimitada. DDL real final precisa satisfazer invariantes e ledger atual; nunca reaplicar migrations BN antigas. Role Portal sem DDL/BYPASSRLS/superuser, sem writeBN; leitura por views/colunas aprovadas em #703. gradebook_app só função estreita de integração com search_path fixo, sem DML geral de credenciais; PUBLIC/anon/authenticated sem acesso. Separar role DDL, secrets próprios e inventário de versões de chaves.
+Slots reservados:0001 schema/role/identidade/credenciais/ACL;0002 políticas/calendário/publicação/jobs/revisões;0003 auditoria/recibos/encerramento/índices de integração;0004 validação adicional aditiva se necessária. Somente #704 escreve migrations; #705 aplica. DDL real final precisa satisfazer invariantes e ledger atual; nunca reaplicar migrations BN antigas. Role Portal sem DDL/BYPASSRLS/superuser, sem writeBN; leitura por views/colunas aprovadas em #703. gradebook_app só função estreita de integração com search_path fixo, sem DML geral de credenciais; PUBLIC/anon/authenticated sem acesso. Separar role DDL, secrets próprios e inventário de versões de chaves.
 
 Fontes: [Pages DNS externo](https://developers.cloudflare.com/pages/configuration/custom-domains/), [Worker custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/), [RPC](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/). Provas operacionais pendentes na #705; essa documentação não comprova assinatura/custo.

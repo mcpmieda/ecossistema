@@ -5,7 +5,11 @@ import { portalDatabaseV1 } from './database-v1';
 import { portalServingV1 } from '../maintenance/serving-gate-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
-import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
+import {
+  portalRequestOriginAllowedV1,
+  portalSessionJsonV1,
+  portalYearOfV1,
+} from '../runtime/http-v1';
 import { checkPortalOperationV1, portalRouteFailureV1 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1 } from '../observability/anonymous-peer-v1';
 import { portalFrequencyYearV2 } from '../../attendance/service-v2';
@@ -15,6 +19,7 @@ import {
   schoolYearProgressOfV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
 import { bellShiftOfLabelV1 } from '../../../shared/student-portal-contracts/school-bells-v1';
+import { attendanceShownV1 } from '../policies/attendance-v1';
 import { jsonOf, readPortalScheduleClassesV1, schoolBellsAndCalendarV1 } from './schedule-v1';
 const originsSchema = z
   .array(
@@ -69,28 +74,32 @@ export async function servePortalFrequencyV2(
   if (!portalRequestOriginAllowedV1(request, env.PORTAL_ENVIRONMENT, env.PORTAL_ORIGIN))
     return fail('forbidden', 403);
   if (request.method !== 'GET') return fail('invalid-request', 405);
-  // The whole year so far in one answer (?year=2026): the Portal reads it with the sign-in and
-  // changes months without asking again.
-  const params = [...new URL(request.url).searchParams];
-  if (params.length !== 1 || params[0]![0] !== 'year' || params[0]![1] !== '2026')
-    return fail('invalid-request', 400);
   if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) return fail('unavailable', 503);
   const token = sessionCookieTokenV1(request);
   if (!token) return fail('unauthenticated', 401);
   try {
     await checkPortalAnonymousV1(env, 'frequency-entry', request);
     const keys = portalKeysV1(env);
+    // The whole year so far in one answer: the Portal reads it with the sign-in and changes months
+    // without asking again.
+    const requested = portalYearOfV1(request);
     const summary = await portalDatabaseV1(env, 'self', (sql) =>
-      new SessionServiceV1(sql, keys.cryptoPort, undefined, true, (accountId) =>
-        checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+      new SessionServiceV1(
+        sql,
+        keys.cryptoPort,
+        undefined,
+        true,
+        (accountId) => checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+        requested,
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Frequência: off for this student's level hides the attendance data entirely.
-        if (!context.policy.enforcedValue.showFrequency) return HIDDEN;
+        if (!attendanceShownV1(context, 'showFrequency')) return HIDDEN;
+        const year = context.student.academicYear;
         // v4 (attendance 0012): the whole year's marks and lesson days in one read, with the school's
         // today and the class's last reading; the month and the year are worked out from it.
         const rows = await tx.unsafe(
           'SELECT attendance.read_portal_frequency_v4($1::uuid,$2::uuid,$3::text,$4::text) AS frequency',
-          [context.account.id, session.id, '2026-01', '2026-12'],
+          [context.account.id, session.id, `${year}-01`, `${year}-12`],
         );
         const raw = rows[0]?.frequency;
         if (raw === null || raw === undefined) return null;
@@ -102,8 +111,8 @@ export async function servePortalFrequencyV2(
         // The school's calendar (ADM, student-portal 0029): only its school days count, and the
         // countdown runs to its last one. No calendar yet: the diary as it is, no countdown.
         const calendar = await tx.unsafe(
-          'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
-          [],
+          'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
+          [year],
         );
         const calendarDays = calendar?.[0]?.days_json;
         const marked =
@@ -113,7 +122,7 @@ export async function servePortalFrequencyV2(
         // The days without school with their description (Frequência calendar), each lesson's time
         // and, when the Horário is on for this student, the subject of each position of the week
         // (e.g. "Faltou na 3ª aula (08:50–09:45), MATEMATICA").
-        const { bells, bellsValidFrom, daysOff } = await schoolBellsAndCalendarV1(tx, {
+        const { bells, bellsValidFrom, daysOff } = await schoolBellsAndCalendarV1(tx, year, {
           days: marked,
         });
         let grid: {
@@ -121,7 +130,7 @@ export async function servePortalFrequencyV2(
           validFrom?: string;
           lessons: { weekday: number; slot: number; subject: string }[];
         }[] = [];
-        if (context.policy.enforcedValue.showSchedule)
+        if (attendanceShownV1(context, 'showSchedule'))
           grid = (
             (await readPortalScheduleClassesV1(tx, context.account.id, session.id)) ?? []
           ).flatMap((item) => {
@@ -138,8 +147,11 @@ export async function servePortalFrequencyV2(
                 ]
               : [];
           });
+        const frequency = portalFrequencyYearV2(read, schoolDays, schoolYear?.remaining ?? 0);
         return {
-          ...portalFrequencyYearV2(read, schoolDays, schoolYear?.remaining ?? 0),
+          ...frequency,
+          // "Mais faltas podem reprovar" says nothing of a year whose classes are over.
+          comment: schoolYear?.remaining === 0 ? null : frequency.comment,
           schoolYear,
           daysOff,
           bells,

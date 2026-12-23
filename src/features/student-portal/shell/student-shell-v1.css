@@ -528,8 +528,9 @@
   line-height: 1.5;
 }
 .pa-grades-section {
-  margin-top: 1.75rem;
+  max-width: 56rem;
   min-width: 0;
+  margin: 1.75rem auto 0;
 }
 .pa-empty-card {
   border: 1px solid var(--border);
@@ -543,6 +544,14 @@
 .pa-empty-card p {
   margin: 0;
   font-size: 0.875rem;
+}
+/* Before the lessons begin, all the sheet has: the day they do. */
+.pa-waiting-card {
+  margin-top: 1rem;
+  padding-block: 2rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
 }
 .pa-shell-alert {
   max-width: 38rem;

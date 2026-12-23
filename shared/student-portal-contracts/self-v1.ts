@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { STUDENT_NAME_MAX_LENGTH_V1 } from '../student-identity/student-identity-v1';
-import { academicLinkV1, instantV1, periodV1, portalIdV1, revisionsV1 } from './core-v1';
+import {
+  academicLinkV1,
+  instantV1,
+  periodV1,
+  portalIdV1,
+  portalYearV1,
+  revisionsV1,
+} from './core-v1';
 import { termClosingSummaryV1, termClosingV1 } from './term-closing-v1';
 
 export const markV1 = z.discriminatedUnion('kind', [
@@ -133,6 +140,9 @@ export const selfResponseV1 = z
       .max(3)
       .refine((v) => new Set(v.map((s) => s.period)).size === v.length, 'Duplicate summary')
       .optional(),
+    // The school years the student may read, the one that opens first; only when there is more than
+    // one, so there is something to choose.
+    years: z.array(portalYearV1).min(2).optional(),
     // Política Frequência. Only `true` shows the attendance section;
     // absent (a server before this field) keeps it hidden.
     showFrequency: z.boolean().optional(),
@@ -159,6 +169,20 @@ export const selfResponseV1 = z
       });
   });
 export type SelfResponseV1 = z.infer<typeof selfResponseV1>;
+/** Enrolled, with the lessons still to begin: who the student is and the first school day, nothing
+ * else (the class shows on that day). */
+export const selfWaitingV1 = z
+  .object({
+    contractVersion: z.literal(1),
+    requestId: portalIdV1,
+    state: z.literal('not-started'),
+    profile: z
+      .object({ accountId: portalIdV1, name: z.string().min(1).max(STUDENT_NAME_MAX_LENGTH_V1) })
+      .strict(),
+    startsOn: z.iso.date(),
+  })
+  .strict();
+export type SelfWaitingV1 = z.infer<typeof selfWaitingV1>;
 
 type AnnualSituationV1 = NonNullable<SelfResponseV1['profile']['annualSituation']>;
 type SubjectSituationV1 = NonNullable<SelfResponseV1['subjects'][number]['annualSituation']>;

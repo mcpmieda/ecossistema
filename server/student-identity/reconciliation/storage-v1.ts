@@ -1,8 +1,9 @@
 import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
-import { SCHOOL_TIME_ZONE_V1 } from '../../../shared/school-time-zone-v1';
+import { SCHOOL_TODAY_SQL_V1 } from '../../gradebook/application/school-year-v1';
 import type { GradebookPostgresTransactionV1 } from '../../gradebook/persistence/postgres/postgres-database-v1';
 import { lockResetWriterV1 } from '../../student-portal/integration/year-reset/writer-v1';
 import { normalizeStudentNameV1 } from '../../../shared/student-identity/reconciliation-normalization-v1';
+import { isReportYearV1, yearToOpenV1 } from '../../../shared/student-identity/report-year-v1';
 import type {
   ReconciliationContextV1,
   ReconciliationMutationV1,
@@ -50,11 +51,24 @@ export function boolV1(v: unknown): boolean {
 }
 export async function clockV1(tx: TxV1) {
   const [r] = await tx.query(
-    `SELECT clock_timestamp()::text AS now, (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today`,
+    `SELECT clock_timestamp()::text AS now, ${SCHOOL_TODAY_SQL_V1}::text AS today`,
     [],
   );
   if (!r) throw new Error('reconciliation-clock-unavailable');
   return { now: new Date(String(r.now)), today: String(r.today) };
+}
+function contextOfV1(year: number, row: DbRowV1): ReconciliationContextV1 {
+  const relationAvailable = boolV1(row.relation_available);
+  // Up to 2026 a report waits for the Relação, which opens the year. The report that is itself the
+  // roster opens none: it is refused, and with it whatever this transaction wrote.
+  if (isReportYearV1(year) && !relationAvailable)
+    throw new ReconciliationConflictV1('conflict', yearToOpenV1(year));
+  return {
+    generation: String(row.generation),
+    revision: Number(row.revision),
+    nameSource: row.name_source as 'relation' | 'report',
+    relationAvailable,
+  };
 }
 export async function contextV1(
   tx: TxV1,
@@ -84,12 +98,7 @@ export async function contextV1(
     [year],
   );
   if (!r) throw new ReconciliationConflictV1();
-  return {
-    generation: String(r.generation),
-    revision: Number(r.revision),
-    nameSource: r.name_source as 'relation' | 'report',
-    relationAvailable: boolV1(r.relation_available),
-  };
+  return contextOfV1(year, r);
 }
 /**
  * The context for a read: no lock and no write. The revision is the one the next
@@ -108,13 +117,7 @@ export async function readContextV1(
     FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year=$1`,
     [year, current],
   );
-  if (!r) return null;
-  return {
-    generation: String(r.generation),
-    revision: Number(r.revision),
-    nameSource: r.name_source as 'relation' | 'report',
-    relationAvailable: boolV1(r.relation_available),
-  };
+  return r ? contextOfV1(year, r) : null;
 }
 export function assertContextV1(
   context: ReconciliationContextV1,
@@ -123,9 +126,11 @@ export function assertContextV1(
   if (context.generation !== request.generation || context.revision !== request.expectedRevision)
     throw new ReconciliationConflictV1();
 }
+/** What a plan was made on. From 2027 on it also reads who was linked in the years before. */
 export async function academicRevisionV1(tx: TxV1, year: number): Promise<string> {
   const [r] = await tx.query(
-    `SELECT student_portal.reconciliation_revision_v1($1::smallint) AS revision`,
+    `SELECT concat_ws(':',student_portal.reconciliation_revision_v1($1::smallint),
+      (SELECT sum(revision) FROM gradebook.student_reconciliation_scope_v1 WHERE academic_year<$1)) AS revision`,
     [year],
   );
   return r ? String(r.revision) : 'absent';
@@ -144,8 +149,8 @@ export async function advanceV1(
     `UPDATE gradebook.student_reconciliation_scope_v1 SET revision=revision+1 WHERE academic_year=$1`,
     [year],
   );
-  // The existing deferred trigger captures the account projection and queues invalidation at commit.
-  // Preparing a batch only invalidates reset previews; it cannot publish proposed personal data.
+  // The deferred trigger prepares the publication again at commit. Preparing a batch only invalidates
+  // reset previews; it cannot publish proposed personal data.
   await tx.query(
     `SELECT student_portal.record_gradebook_change_v1($1::uuid,$2::smallint,$3,$4::integer::boolean,
       CASE WHEN $4::integer=0 THEN ARRAY[]::integer[] WHEN $5::text IS NULL THEN ARRAY(SELECT id FROM gradebook.aluno WHERE ano=$2)
@@ -198,44 +203,33 @@ function normalizedDbRowV1(r: DbRowV1): NormalizedReportRowV1 {
     transferredAt: nullableTextV1(r.transferred_at)?.slice(0, 10) ?? null,
   };
 }
-export async function loadDomainV1(tx: TxV1, year: number) {
-  const academic = await tx.query(
-    `SELECT a.student_uid::text,a.id,a.nome,v.turma_id,t.codigo,t.etapa,v.situacao,account.legacy_birth_year
-    FROM gradebook.aluno a LEFT JOIN gradebook.vinculo v ON v.aluno_id=a.id AND v.ano=a.ano AND v.situacao IS DISTINCT FROM 6
-    LEFT JOIN gradebook.turma t ON t.id=v.turma_id
-    LEFT JOIN student_portal.reconciliation_accounts_v1($1::smallint) account
-      ON account.student_uid=a.student_uid
+async function relationStudentsV1(tx: TxV1, year: number): Promise<ReconciliationStudentV1[]> {
+  const rows = await tx.query(
+    `SELECT a.student_uid::text,a.nome,v.turma_id
+    FROM gradebook.aluno a JOIN gradebook.vinculo v ON v.aluno_id=a.id AND v.ano=a.ano AND v.situacao IS DISTINCT FROM 6
     WHERE a.ano=$1 ORDER BY a.id,v.turma_id`,
     [year],
   );
-  const students: ReconciliationStudentV1[] = academic
-    .filter((r) => r.turma_id !== null)
-    .map((r) => ({
-      studentUid: String(r.student_uid),
-      classId: Number(r.turma_id),
-      nameKey: normalizeStudentNameV1(String(r.nome)),
-      legacyBirthYear:
-        r.legacy_birth_year === null || r.legacy_birth_year === undefined
-          ? null
-          : Number(r.legacy_birth_year),
-    }));
-  const observations = await tx.query(
-    `SELECT o.*,o.birth_date::text,o.enrolled_at::text,o.transferred_at::text,
+  return rows.map((r) => ({
+    studentUid: String(r.student_uid),
+    classId: Number(r.turma_id),
+    nameKey: normalizeStudentNameV1(String(r.nome)),
+  }));
+}
+const OBSERVATIONS_SQL_V1 = `SELECT o.*,o.birth_date::text,o.enrolled_at::text,o.transferred_at::text,
     c.label AS class_label,c.class_key,c.stage,c.gradebook_class_id,r.current_observation_id::text,r.last_batch_id::text,r.review_required AS source_review,r.smecel_only,
     l.student_uid::text,l.review_required AS link_review,(p.observation_id=o.id AND NOT p.review_required) AS profile_selected FROM gradebook.student_source_observation_v1 o
     JOIN gradebook.student_report_class_v1 c ON c.id=o.report_class_id
     JOIN gradebook.student_source_record_v1 r ON r.id=o.source_id
     LEFT JOIN gradebook.student_source_link_v1 l ON l.source_id=o.source_id AND l.academic_year=o.academic_year
-    LEFT JOIN gradebook.student_report_profile_v1 p ON p.academic_year=o.academic_year AND p.student_uid=l.student_uid
-    WHERE o.academic_year=$1 ORDER BY o.source_id,o.version`,
-    [year],
-  );
+    LEFT JOIN gradebook.student_report_profile_v1 p ON p.academic_year=o.academic_year AND p.student_uid=l.student_uid`;
+function sourcesOfV1(observations: readonly DbRowV1[]): ReconciliationSourceV1[] {
   const grouped = new Map<string, DbRowV1[]>();
   for (const r of observations) {
     const id = String(r.source_id);
     grouped.set(id, [...(grouped.get(id) ?? []), r]);
   }
-  const sources: ReconciliationSourceV1[] = [...grouped].map(([sourceId, rows]) => {
+  return [...grouped].map(([sourceId, rows]) => {
     const current = rows.find((r) => r.id === r.current_observation_id);
     if (!current) throw new Error('reconciliation-source-invalid');
     return {
@@ -248,19 +242,46 @@ export async function loadDomainV1(tx: TxV1, year: number) {
       history: rows.filter((r) => r !== current).map(normalizedDbRowV1),
     };
   });
+}
+/** Who already studied here and has no report of the year yet, by the last year they had one; and
+ * the registrations the last Relação left "Somente no Smecel", with no student of ours. */
+async function earlierSourcesV1(tx: TxV1, year: number): Promise<ReconciliationSourceV1[]> {
+  const people = await tx.query(
+    `${OBSERVATIONS_SQL_V1} JOIN (SELECT student_uid,max(academic_year) AS academic_year FROM gradebook.student_source_link_v1
+        WHERE academic_year<=$1 GROUP BY student_uid) last ON last.student_uid=l.student_uid AND last.academic_year=l.academic_year
+      WHERE o.id=r.current_observation_id AND l.academic_year<$1 ORDER BY o.source_id`,
+    [year],
+  );
+  // "Não estuda aqui" ends with its year: whoever is in the next report came back.
+  if (isReportYearV1(year - 1)) return sourcesOfV1(people);
+  const keptOut = await tx.query(
+    `${OBSERVATIONS_SQL_V1}
+      WHERE o.id=r.current_observation_id AND o.academic_year=$1 AND r.smecel_only AND l.source_id IS NULL ORDER BY o.source_id`,
+    [year - 1],
+  );
+  return sourcesOfV1([...people, ...keptOut]);
+}
+export async function loadDomainV1(tx: TxV1, year: number) {
+  const reportIsRoster = isReportYearV1(year);
+  const observations = await tx.query(
+    `${OBSERVATIONS_SQL_V1} JOIN gradebook.student_report_batch_v1 b ON b.id=r.last_batch_id
+      WHERE o.academic_year=$1 ORDER BY b.applied_revision,o.source_id,o.version`,
+    [year],
+  );
+  // The last decision about each pair: linking it again ends the separation.
   const rejected = await tx.query(
     `SELECT source_id::text,student_uid::text FROM (
     SELECT DISTINCT ON(source_id,student_uid) source_id,student_uid,action
     FROM gradebook.student_reconciliation_decision_v1 WHERE academic_year=$1 AND source_id IS NOT NULL AND student_uid IS NOT NULL
-      AND action IN ('reject','separate','release') ORDER BY source_id,student_uid,sequence DESC,recorded_at DESC,id DESC
+      AND action IN ('reject','separate','release','associate') ORDER BY source_id,student_uid,sequence DESC,recorded_at DESC,id DESC
     ) d WHERE action IN ('reject','separate')`,
     [year],
   );
   return {
-    academic,
     observations,
-    students,
-    sources,
+    students: reportIsRoster ? null : await relationStudentsV1(tx, year),
+    sources: sourcesOfV1(observations),
+    earlierSources: reportIsRoster ? await earlierSourcesV1(tx, year) : [],
     rejectedPairs: rejected.map((r) => ({
       sourceId: String(r.source_id),
       studentUid: String(r.student_uid),

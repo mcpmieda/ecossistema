@@ -1,16 +1,15 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
-  installCurrentGradebookSchemaV1,
-  installReconciliationSchemaFixtureV1,
-  installResetSchemaFixtureV1,
-} from '../year-reset/schema-fixture';
+  applyMigrationV1,
+  installSchoolSchemaV1,
+  schoolMigrationsV1,
+} from '../../support/school-database-v1';
 
-// Who the auto-update approves after Portal 0052, against the rule before it (0022), which read each
-// student's link from its newest payload. A synthetic school crosses every level of the policy
-// (account, shift, class, school) and every kind of link.
+// Who the auto-update approves in a school year (Portal 0055), against the first rule (0022), which
+// read each student's link from its newest payload. A synthetic school crosses every level of the
+// policy (account, shift, class, school) and every kind of link.
 const [A, B, C] = [752001, 752002, 752003];
 // a1: account OFF over the school's ON. a2: situation 4, not approved. a3: ON by the school.
 // b1, b2: class B OFF, but its shift ON wins. b3: left B for C. c1: class C OFF.
@@ -19,7 +18,9 @@ const account = (n: number) => `75200000-0000-4000-8000-${String(n).padStart(12,
 let pg: PGlite;
 let before: { student_id: number; class_id: number }[];
 
-const migration = (file: string) => readFileSync('migrations/student-portal/' + file, 'utf8');
+/** The school of 2026 as it was, and the migrations that bring the Portal by school year. */
+const migrations = schoolMigrationsV1();
+const byYear = migrations.indexOf('student-portal/0055_portal_by_year_v1.sql');
 
 /** 0022's rule: the link of each student read from its newest payload. */
 async function payloadRule() {
@@ -29,7 +30,8 @@ async function payloadRule() {
     CROSS JOIN LATERAL (SELECT DISTINCT ON(student_id) student_id,class_id,payload_json
       FROM student_portal.publication_source_v2 WHERE academic_year=2026 AND generation=h.generation AND revision<=h.revision
       ORDER BY student_id,revision DESC) s
-    LEFT JOIN student_portal.account a ON a.academic_year=2026 AND a.gradebook_student_id=s.student_id AND a.closed_at IS NULL
+    JOIN gradebook.aluno st ON st.id=s.student_id
+    LEFT JOIN student_portal.account a ON a.student_uid=st.student_uid
     LEFT JOIN student_portal.setting sa ON sa.scope_key='account:2026:'||a.id::text AND sa.field_key='autoUpdate'
     LEFT JOIN student_portal.academic_class_v1 c ON c.academic_year=2026 AND c.class_id=s.class_id
     LEFT JOIN student_portal.setting sh ON sh.scope_key='shift:2026:'||c.shift AND sh.field_key='autoUpdate'
@@ -75,8 +77,8 @@ async function autoUpdate(scope: string, value: boolean | null) {
     );
   else
     await pg.query(
-      `INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,class_id,account_id,value_json,source_scope_json,version)
-      VALUES($1,'autoUpdate',$2,$3,$4,$5::jsonb,'{}'::jsonb,1)
+      `INSERT INTO student_portal.setting(scope_key,field_key,scope_kind,academic_year,class_id,account_id,value_json,source_scope_json,version)
+      VALUES($1,'autoUpdate',$2,2026,$3,$4,$5::jsonb,'{}'::jsonb,1)
       ON CONFLICT(scope_key,field_key) DO UPDATE SET value_json=EXCLUDED.value_json`,
       [
         scope,
@@ -90,27 +92,7 @@ async function autoUpdate(scope: string, value: boolean | null) {
 
 beforeAll(async () => {
   pg = new PGlite();
-  await installCurrentGradebookSchemaV1(pg);
-  await installResetSchemaFixtureV1(pg);
-  await installReconciliationSchemaFixtureV1(pg);
-  for (const file of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-    '0011_live_event_outbox_v1.sql',
-    '0012_granular_observations_names_v1.sql',
-    '0022_shift_policy_v1.sql',
-    '0026_publication_source_retention_v1.sql',
-    '0034_publication_work_mem_v1.sql',
-    '0037_publication_prune_class_capture_trigger_v1.sql',
-    '0045_regiment_publication_v1.sql',
-    '0046_publication_format_full_capture_v1.sql',
-    '0048_previous_council_publication_v1.sql',
-    '0049_publication_prune_batches_v1.sql',
-    '0050_publication_capture_faster_v1.sql',
-    '0051_publication_format_new_revision_v1.sql',
-  ])
-    await pg.exec(migration(file));
+  await installSchoolSchemaV1(pg, migrations.slice(0, byYear));
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2)
       ON CONFLICT DO NOTHING;
@@ -139,10 +121,10 @@ beforeAll(async () => {
   await autoUpdate('shift:2026:VESPERTINO', true);
   await autoUpdate(`class:2026:${C}`, false);
   await autoUpdate(`account:2026:${account(1)}`, false);
-  // A write captures the school and approves it with the rule before 0052.
+  // A write captures the school and approves it as before the Portal by year.
   await write('SELECT 1', 'relation', []);
   before = await approved();
-  await pg.exec(migration('0052_publication_auto_approval_live_link_v1.sql'));
+  for (const path of migrations.slice(byYear)) await applyMigrationV1(pg, path);
 }, 60_000);
 
 afterAll(async () => pg?.close());

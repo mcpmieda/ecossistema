@@ -3,7 +3,6 @@ import { expect, it } from 'vitest';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { dataVectorV1, PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
-import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import {
   resolveSimplifiedTermV1,
   type SimplifiedInstrumentSlotV1,
@@ -12,7 +11,7 @@ import {
   PARALLEL_VERSION_848,
   parallelFixture848,
 } from '../../gradebook/performance/parallel-visibility-fixture-848';
-import { selfContext848, selfPolicy848 } from './scoped-self-fixture-848';
+import { selfContext848, selfPolicy848, selfSources848 } from './scoped-self-fixture-848';
 
 function approvedSource848(
   kind: 'score' | 'nc' | 'rr' | 'recovery-pending' = 'score',
@@ -136,13 +135,7 @@ it('keeps the selected older edition and published REC through scopedSelfV2 with
     available_mask: 63,
     latest_revision: '2',
   }));
-  const queries: string[] = [];
-  const tx: StudentPortalPostgresQueryV1 = {
-    async unsafe<R extends Record<string, unknown>>(query: string) {
-      queries.push(query);
-      return structuredClone(rows) as unknown as R[];
-    },
-  };
+  const { tx, queries } = selfSources848(rows);
   const context = selfContext848(selfPolicy848({ showFinalResult: true }), link);
   const result = await scopedSelfV2(tx, context, '84800000-0000-4000-8000-000000000099');
   expect(queries).toHaveLength(1);
@@ -199,17 +192,12 @@ async function selfWith848(
     };
   });
   const context = selfContext848(selfPolicy848({ showTermClosing: true, ...policy }), fixture.link);
-  const tx = {
-    unsafe: async () => {
-      throw new Error('unexpected-query');
-    },
-  } as unknown as StudentPortalPostgresQueryV1;
-  return scopedSelfV2(tx, context, '84800000-0000-4000-8000-000000000098', {
-    scoped: async () => structuredClone(rows) as never,
-    latest: async () =>
-      ({ payload_json: source, class_id: 848001, revision: PARALLEL_VERSION_848 }) as never,
-    studentKey: async () => 'synthetic-student-key' as never,
+  const { tx } = selfSources848(rows, {
+    payload_json: source,
+    class_id: 848001,
+    revision: PARALLEL_VERSION_848,
   });
+  return scopedSelfV2(tx, context, '84800000-0000-4000-8000-000000000098');
 }
 
 it('shows EM RECUPERAÇÃO only while the 3º trimestre it comes from is published', async () => {

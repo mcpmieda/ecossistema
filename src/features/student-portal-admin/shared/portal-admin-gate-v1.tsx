@@ -63,9 +63,7 @@ export function PortalAdminGateV1({
                   ? 'Consulta pausada'
                   : 'Acesso administrativo indisponível'}
               </Alert.Title>
-              <Alert.Description>
-                Confirme sua sessão para consultar o Portal de 2026.
-              </Alert.Description>
+              <Alert.Description>Confirme sua sessão para continuar.</Alert.Description>
               <Button
                 onPress={() => {
                   void auth.refresh();
@@ -81,8 +79,10 @@ export function PortalAdminGateV1({
   return children(auth.state.identity, auth.lost);
 }
 
-/** The administrative clients over one authorization-aware fetch; a lost session is reported. */
+/** The administrative clients over one authorization-aware fetch; a lost session is reported. The
+ * class catalog is of one school year. */
 export function usePanelClientsV1(
+  year: number,
   onLost: (error: PortalClientErrorV1) => void,
   fetcher?: PortalFetchV1,
 ) {
@@ -92,11 +92,11 @@ export function usePanelClientsV1(
       client: createPortalAdminClientV1({ fetch: send, respectRetryAfter: true }),
       reconciliation: createReconciliationClientV1({ fetch: send, respectRetryAfter: true }),
       reader: createPortalAdminReadClientV2({ fetch: send, respectRetryAfter: true }),
-      catalog: createPortalClassCatalogV2((input, signal) =>
+      catalog: createPortalClassCatalogV2(year, (input, signal) =>
         requestOperationalWorkspaceV2(input, signal, send),
       ),
     };
-  }, [fetcher, onLost]);
+  }, [fetcher, onLost, year]);
 }
 
 /** The administrator writes; so does a person given the area (#1513). Same rule as the server. */

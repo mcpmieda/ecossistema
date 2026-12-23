@@ -3,7 +3,7 @@ import { schoolShortDateMediumTimeTextV1 } from '../../../../shared/locale-forma
 import { useMemo, useState } from 'react';
 import { CalendarDateTime, parseDateTime, today } from '@internationalized/date';
 import { I18nProvider } from 'react-aria-components';
-import { Checkbox, DateField, DatePicker, Input, Label, TextField, Switch } from '@heroui/react';
+import { DateField, DatePicker, Input, Label, TextField, Switch } from '@heroui/react';
 import { DatePickerCalendarV1, DatePickerSuffixV1 } from '../../../shared/ui/date-picker-parts-v1';
 import {
   riskPolicyV1,
@@ -29,28 +29,6 @@ function booleanText(field: SettingsFieldV1, value: unknown) {
   return value ? on : off;
 }
 
-export function SettingsCheckboxV1({
-  label,
-  selected,
-  disabled,
-  onChange,
-}: Readonly<{
-  label: string;
-  selected: boolean;
-  disabled?: boolean;
-  onChange: (selected: boolean) => void;
-}>) {
-  return (
-    <Checkbox isSelected={selected} isDisabled={disabled} onChange={onChange}>
-      <Checkbox.Content>
-        <Checkbox.Control>
-          <Checkbox.Indicator />
-        </Checkbox.Control>
-        <Label>{label}</Label>
-      </Checkbox.Content>
-    </Checkbox>
-  );
-}
 export function DateInputV1({
   label,
   value,

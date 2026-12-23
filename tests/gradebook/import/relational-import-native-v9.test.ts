@@ -68,8 +68,6 @@ function fixture(
               ];
             } else if (text.startsWith('INSERT INTO gradebook.aluno')) rows = [{ id: 20 }];
             else if (text.startsWith('SELECT reset_version')) rows = [{ reset_version: '2026:1' }];
-            else if (text.includes('synchronize_gradebook_profiles_v1'))
-              rows = [{ synchronized: 1 }];
             else if (options.existing && text.startsWith('SELECT ano FROM')) rows = [{ ano: 2026 }];
             else if (
               options.existing &&
@@ -166,14 +164,14 @@ describe('V9 native import port', () => {
       ['gradebook.aluno', [2026, 'ALUNO SINTETICO']],
       ['gradebook.vinculo', [2026, 10, 1, 20, null, null]],
     ]);
-    expect(calls.at(-2)?.values).toEqual([
+    expect(calls.at(-1)?.text).toContain('record_gradebook_change_v1');
+    expect(calls.at(-1)?.values).toEqual([
       expect.any(String),
       2026,
       'relation',
       1,
       { value: '[]', oid: 25 },
     ]);
-    expect(calls.at(-1)?.text).toContain('synchronize_gradebook_profiles_v1');
   });
 
   it('keeps an identical relation read-only with no revision or import ledger write', async () => {
@@ -205,9 +203,7 @@ describe('V9 native import port', () => {
       expect(calls.every(({ text }) => text.startsWith('SELECT'))).toBe(true);
       expect(
         calls.some(({ text }) =>
-          /ensure_year_coordination_v1|record_gradebook_change_v1|synchronize_gradebook_profiles_v1/u.test(
-            text,
-          ),
+          /ensure_year_coordination_v1|record_gradebook_change_v1/u.test(text),
         ),
       ).toBe(false);
     },

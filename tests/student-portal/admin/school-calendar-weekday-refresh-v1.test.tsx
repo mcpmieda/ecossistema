@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SchoolCalendarEditorV1 } from '../../../src/features/student-portal-admin/settings/school-calendar-editor-v1';
@@ -35,10 +36,17 @@ const calendarClientOf = (days: SchoolCalendarDayV1[] = officialCalendar2026V1()
   const query = vi.fn(async (input: { operation: string }) =>
     input.operation === 'settings'
       ? { state: 'settings', settings: { version: 7, value: { calendar } } }
-      : { state: 'school-calendar', calendar: { academicYear: 2026, version: 1, days } },
+      : {
+          state: 'school-calendar',
+          calendar: { academicYear: 2026, version: 1, days, startsOn: null },
+        },
   );
   return { client: { query, command } as unknown as PortalAdminClientV1, query, command };
 };
+const CalendarV1 = (props: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'year'>) => (
+  <SchoolCalendarEditorV1 {...props} year={2026} />
+);
+
 const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}:`, 'u') });
 const brush = (id: string) =>
   document.querySelector(`.pa-school-brush.pa-school-kind--${id}`) as HTMLElement;
@@ -50,7 +58,7 @@ afterEach(cleanup);
 
 it('releases the touch from the first day and stops painting when the touch is cancelled', async () => {
   const release = vi.spyOn(Element.prototype, 'releasePointerCapture');
-  render(<SchoolCalendarEditorV1 client={calendarClientOf().client} canWrite />);
+  render(<CalendarV1 client={calendarClientOf().client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(brush('clear'));
   fireEvent.pointerDown(day('10/12'), { pointerId: 7 });
@@ -64,7 +72,7 @@ it('releases the touch from the first day and stops painting when the touch is c
 });
 
 it('skips the weekend while dragging a dia letivo, and says why on a click', async () => {
-  render(<SchoolCalendarEditorV1 client={calendarClientOf().client} canWrite />);
+  render(<CalendarV1 client={calendarClientOf().client} canWrite />);
   await screen.findByText('Datas principais');
   fireEvent.click(brush('clear'));
   fireEvent.pointerDown(day('11/12'));
@@ -94,7 +102,7 @@ it('skips the weekend while dragging a dia letivo, and says why on a click', asy
 it('flags a dia letivo saved on a Sunday before the rule and does not save it', async () => {
   const days = officialCalendar2026V1().filter((each) => each.date !== '2026-12-15');
   days.push({ date: '2026-06-07', kind: 'letivo' });
-  render(<SchoolCalendarEditorV1 client={calendarClientOf(days).client} canWrite />);
+  render(<CalendarV1 client={calendarClientOf(days).client} canWrite />);
   await screen.findByText('Datas principais');
   expect(screen.getByText(/^07\/06 está como Dia letivo no dia da semana errado/u)).toBeTruthy();
   fireEvent.click(brush('clear'));
@@ -107,7 +115,7 @@ it('flags a dia letivo saved on a Sunday before the rule and does not save it', 
 
 it('says the calendar was saved when only reading it back fails', async () => {
   const { client, query, command } = calendarClientOf();
-  render(<SchoolCalendarEditorV1 client={client} canWrite />);
+  render(<CalendarV1 client={client} canWrite />);
   await screen.findByText('Datas principais');
   query.mockImplementation(async () => {
     throw new Error('503');
@@ -136,7 +144,11 @@ it('says the bells were saved when only reading them back fails', async () => {
     version: 1,
   }));
   render(
-    <SchoolBellsEditorV1 client={{ query, command } as unknown as PortalAdminClientV1} canWrite />,
+    <SchoolBellsEditorV1
+      client={{ query, command } as unknown as PortalAdminClientV1}
+      canWrite
+      year={2026}
+    />,
   );
   await screen.findByText('Horário de cada aula');
   query.mockImplementation(async () => {

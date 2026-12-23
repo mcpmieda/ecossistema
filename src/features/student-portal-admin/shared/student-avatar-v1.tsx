@@ -3,16 +3,17 @@ import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-
 import './student-avatar-v1.css';
 
 /** The image this avatar asks for, so a list can request its first rows before they mount. */
-export function studentAvatarPhotoV1(id: string) {
-  const subject = { source: 'portal' as const, academicYear: 2026, accountIds: [id] };
+export function studentAvatarPhotoV1(academicYear: number, id: string) {
+  const subject = { source: 'portal' as const, academicYear, accountIds: [id] };
   return { url: photoImageUrlV1(subject, 'avatar'), subject };
 }
 
 /** All callers provide a Portal account reference, never a guessed canonical person ID. */
 export function StudentAvatarV1({
+  academicYear,
   id,
   detail = false,
-}: Readonly<{ id: string; detail?: boolean }>) {
+}: Readonly<{ academicYear: number; id: string; detail?: boolean }>) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   return (
@@ -22,7 +23,7 @@ export function StudentAvatarV1({
       loading={detail ? 'eager' : 'lazy'}
       fallbackTone={hash % 6}
       className="pa-student-avatar"
-      subject={{ source: 'portal', academicYear: 2026, accountIds: [id] }}
+      subject={{ source: 'portal', academicYear, accountIds: [id] }}
     />
   );
 }

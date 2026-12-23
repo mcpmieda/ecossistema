@@ -16,6 +16,7 @@ import {
 } from '@heroui/react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import {
+  awayLabel,
   CONDITION_LABELS,
   CONDITIONS,
   statusLabel,
@@ -23,6 +24,7 @@ import {
   type Kind,
   type Named,
   type PersonRef,
+  type Reader,
   type Status,
 } from '../../../shared/library/library';
 import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
@@ -145,6 +147,17 @@ export function StatusChip({ status, kind }: Readonly<{ status: Status; kind: Ki
   return (
     <Chip size="sm" variant="soft" color={STATUS_COLORS[status]}>
       {statusLabel(status, kind)}
+    </Chip>
+  );
+}
+
+/** Beside the name of a reader who left the school or has no class; nothing for the others. */
+export function AwayChip({ reader, className }: Readonly<{ reader: Reader; className?: string }>) {
+  const label = awayLabel(reader);
+  if (!label) return null;
+  return (
+    <Chip size="sm" variant="soft" color={reader.left ? 'danger' : 'warning'} className={className}>
+      {label}
     </Chip>
   );
 }

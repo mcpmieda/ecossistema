@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NotesImportPanel } from '../../src/features/gradebook/import/import-panel';
+import {
+  GradebookYearContext,
+  type GradebookYearContextValue,
+} from '../../src/platform/gradebook-year-context';
 
 const mocks = vi.hoisted(() => ({ upload: vi.fn(async () => {}), reports: vi.fn() }));
 vi.mock('../../src/features/gradebook/import/use-import-batch', () => {
@@ -76,4 +80,18 @@ it('keeps the report draft and workbook importer mounted without triggering uplo
   );
   expect(mocks.upload).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByText('Nenhum computador registrado.')).toBeNull());
+});
+
+it('never shows the frequência of 2026 as if it were of the year at the top', async () => {
+  const client = { status: vi.fn(), mutate: vi.fn() };
+  render(
+    <GradebookYearContext.Provider value={{ year: 2027 } as GradebookYearContextValue}>
+      <NotesImportPanel frequencyClient={client} />
+    </GradebookYearContext.Provider>,
+  );
+  await userEvent.setup().click(screen.getByRole('tab', { name: 'Frequência' }));
+  expect(
+    await screen.findByText('Sem leitura da frequência em 2027. Escolha 2026 no topo.'),
+  ).toBeTruthy();
+  expect(client.status).not.toHaveBeenCalled();
 });

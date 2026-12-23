@@ -25,15 +25,15 @@ describe('administrative account readers', () => {
       state: 'invalid-response',
     });
   });
-  it('fetches a full paged BN catalog including empty classes, always in2026', async () => {
+  it('fetches a full paged BN catalog of the chosen year, including empty classes', async () => {
     const calls: unknown[] = [];
-    const catalog = createPortalClassCatalogV2(async (request) => {
+    const catalog = createPortalClassCatalogV2(2027, async (request) => {
       calls.push(request);
       return {
         contractVersion: 2,
         state: 'ready',
         operation: 'search',
-        context: { year: 2026, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
+        context: { year: 2027, minimumApprovalMilli: 60000, maxCouncilComponents: 2 },
         items: [
           {
             entity: { kind: 'class-group', id: 753002, label: 'SYNTHETIC EMPTY CLASS' },
@@ -44,7 +44,7 @@ describe('administrative account readers', () => {
       };
     });
     expect((await catalog(100, '')).items[0]?.id).toBe(753002);
-    expect(calls[0]).toMatchObject({ year: 2026, kind: 'class-group', offset: 100, limit: 100 });
+    expect(calls[0]).toMatchObject({ year: 2027, kind: 'class-group', offset: 100, limit: 100 });
   });
   it('does not accept a foreign year or unauthorized response', async () => {
     const result = {
@@ -55,13 +55,11 @@ describe('administrative account readers', () => {
       items: [],
       nextOffset: null,
     };
-    await expect(createPortalClassCatalogV2(async () => result)(0, '')).rejects.toThrow();
-    await expect(
-      createPortalClassCatalogV2(async () => ({ contractVersion: 2, state: 'not-authorized' }))(
-        0,
-        '',
-      ),
-    ).rejects.toMatchObject({ state: 'forbidden' });
+    await expect(createPortalClassCatalogV2(2026, async () => result)(0, '')).rejects.toThrow();
+    const refused = async () => ({ contractVersion: 2 as const, state: 'not-authorized' as const });
+    await expect(createPortalClassCatalogV2(2026, refused)(0, '')).rejects.toMatchObject({
+      state: 'forbidden',
+    });
   });
 });
 

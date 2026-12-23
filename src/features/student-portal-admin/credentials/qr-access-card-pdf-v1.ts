@@ -9,11 +9,7 @@ import {
 } from './qr-access-card-render-v1';
 import { QR_LAYOUT_V1, qrMatrixV1 } from './qr-artifacts-v1';
 import { qrLayerPathsV1 } from './qr-shapes-v1';
-import {
-  QrArtifactErrorV1,
-  validatePrintCardCollectionV1,
-  type QrArtifactV1,
-} from './qr-values-v1';
+import { QrArtifactErrorV1, validatePrintCardsV1, type QrArtifactV1 } from './qr-values-v1';
 
 const ptPerMm = 72 / 25.4;
 /** Cards keep the art's own proportion (93.5 × 59 mm, what fits the lamination pouch) and touch
@@ -152,10 +148,10 @@ export function prefetchQrCardPhotosV1(
     readPhotoOrNoneV1(dependencies, accountId, academicYear, signal);
 }
 
-export type QrCardIdentityV1 = { accountId: string; name: string; classLabel: string };
+export type QrCardIdentityV1 = { accountId: string; name: string };
 export type QrCardArtSourceV1 = (card: QrCardIdentityV1) => Promise<Blob>;
 
-/** Paints card art (portrait, name, class; the QR is vector) as portraits arrive, so the batch
+/** Paints card art (portrait and name; the QR is vector) as portraits arrive, so the batch
  * can start at click time, while the server is still issuing the credentials.
  */
 export function prepareQrCardArtV1(
@@ -173,13 +169,13 @@ export function prepareQrCardArtV1(
   const paint = async (card: QrCardIdentityV1) => {
     const photo = await photoFor(card.accountId);
     signal.throwIfAborted();
-    const identity = { name: card.name, classLabel: card.classLabel };
+    const { name } = card;
     try {
-      return await dependencies.renderCard({ ...identity, photo }, signal);
+      return await dependencies.renderCard({ name, photo }, signal);
     } catch (error) {
       signal.throwIfAborted();
       if (!photo) throw error;
-      return dependencies.renderCard(identity, signal); // Undecodable portrait.
+      return dependencies.renderCard({ name }, signal); // Undecodable portrait.
     }
   };
   const painted = new Map<string, QrCardIdentityV1 & { art: Promise<Blob> }>();
@@ -194,10 +190,8 @@ export function prepareQrCardArtV1(
   }
   return (card) => {
     const entry = painted.get(card.accountId.toLowerCase());
-    // The server's name and class win: art painted from a stale list row is repainted.
-    return entry?.name === card.name && entry.classLabel === card.classLabel
-      ? entry.art
-      : paint(card);
+    // The server's name wins: art painted from a stale list row is repainted.
+    return entry?.name === card.name ? entry.art : paint(card);
   };
 }
 
@@ -239,8 +233,8 @@ export async function renderQrAccessCardsPdfV1(
   signal.throwIfAborted();
   if (!Number.isInteger(academicYear) || academicYear < 1900 || academicYear > 9999)
     throw new QrArtifactErrorV1('invalid-cards');
-  const cards = validatePrintCardCollectionV1(input).map((card) => {
-    if (card.mode !== 'qr-name-class') throw new QrArtifactErrorV1('invalid-cards');
+  const cards = validatePrintCardsV1(input).map((card) => {
+    if (card.mode !== 'qr-name') throw new QrArtifactErrorV1('invalid-cards');
     return card;
   });
   const pdf = await PDFDocument.create();

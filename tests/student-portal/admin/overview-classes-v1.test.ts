@@ -7,12 +7,12 @@ import {
 import { overviewClassRowsV1 } from '../../../src/features/student-portal-admin/overview/overview-classes-v1';
 
 type Item = Parameters<typeof overviewCountsV2>[0][number];
-const item = (classId: number | null, extra: Partial<Item> = {}) =>
+const item = (classId: number, extra: Partial<Item> = {}) =>
   ({
     classId,
     state: 'active',
     blocked: false,
-    eligibility: classId === null ? 'unlinked' : 'eligible',
+    eligibility: 'eligible',
     access: { enabled: true, accessPermitted: true },
     validSessionCount: 0,
     ...extra,
@@ -23,29 +23,33 @@ describe('Visão geral por turma (10/11/2026)', () => {
     item(2, { state: 'pending-activation' }),
     item(1, { validSessionCount: 2 }),
     item(1, { blocked: true }),
-    item(null),
+    item(2, { state: null }),
   ];
 
   it('separa as mesmas contas por turma sem perder nenhuma', () => {
     const classes = overviewClassesV2(items);
     const byId = new Map(classes.map((row) => [row.classId, row.counts]));
     expect(byId.get(1)).toMatchObject({ accounts: 2, active: 2, blocked: 1, validSessions: 2 });
-    expect(byId.get(2)).toMatchObject({ accounts: 1, active: 0, pendingActivation: 1 });
-    expect(byId.get(null)).toMatchObject({ accounts: 1, unlinked: 1 });
+    expect(byId.get(2)).toMatchObject({
+      accounts: 2,
+      withoutCard: 1,
+      active: 0,
+      pendingActivation: 1,
+    });
     const total = overviewCountsV2(items);
     for (const key of Object.keys(total) as (keyof typeof total)[])
       expect(classes.reduce((sum, row) => sum + row.counts[key], 0)).toBe(total[key]);
   });
 
-  it('ordena por nome da turma e deixa "Sem turma" no fim', () => {
+  it('ordena por nome da turma', () => {
     const rows = overviewClassRowsV1(overviewClassesV2(items), [
       { id: 1, label: '7º ANO B' },
       { id: 2, label: '7º ANO A' },
     ]);
-    expect(rows.map((row) => row.label)).toEqual(['7º ANO A', '7º ANO B', 'Sem turma']);
-    expect(overviewClassRowsV1([{ classId: 9, counts: overviewCountsV2([]) }], [])[0]?.label).toBe(
-      'Turma 9',
-    );
+    expect(rows.map((row) => [row.label, row.counts.accounts])).toEqual([
+      ['7º ANO A', 2],
+      ['7º ANO B', 2],
+    ]);
   });
 
   it('turma do cadastro sem alunos aparece com zero', () => {

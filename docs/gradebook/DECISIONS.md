@@ -406,6 +406,8 @@ Antes do DDL foi capturado um dump lógico privado e seu restore foi comprovado 
 
 A importação da Relação materializa idempotentemente o ano letivo declarado. Planilhas de notas somente ingressam depois da Relação do mesmo ano e nunca são reinterpretadas em outro ano. Aluno, vínculo, turma, oferta, fatos, diagnósticos, Conselho, fechamento, boletim e relatório permanecem isolados por `ano`; a mesma pessoa nominal em anos diferentes recebe IDs distintos e não é unida pelo nome.
 
+De 2027 em diante o ano é criado em Configurações, e a tela abre no ano em curso (BN-DEC-132).
+
 O shell oferece um único seletor global, alimentado pelos anos já materializados e mantido somente em memória. O ano mais recente abre por padrão. Trocar o ano invalida leituras anteriores e todas as áreas passam a operar no novo contexto sem seletores locais. Comparações continuam restritas a trimestres do mesmo ano, conforme a regra proporcional da BN-DEC-024.
 
 `R/R` é um marcador de fonte exclusivo da Recuperação e distinto de nota, vazio e `N/C`. Se aparecer em qualquer trimestre de recuperação de qualquer componente, o resultado anual do aluno é exatamente `REPROVADO`, sem recuperação pendente e sem elegibilidade ao Conselho. A ocorrência é preservada em máscara própria e histórico de fechamento; não é convertida em voto nem decisão humana. AM/U importadas continuam autoridade oficial e o Conselho continua humano somente para elegíveis.
@@ -553,7 +555,7 @@ Quando `Resetar o sistema` conclui com sucesso, o ano deixa de existir também n
 
 O guard de contas Portal permanece: qualquer conta com vínculo acadêmico vivo bloqueia preview/execute. Contas, credenciais, sessões, auditoria de identidade e tombstones de vínculo não são apagados por conveniência. Diagnósticos sem ano continuam preservados. Diagnóstico com ano explícito só é persistido se o ano estiver materializado sob o lock anual, evitando que uma planilha antiga recrie revisão depois do reset; a primeira Relação confirmada repete sua Auditoria após materializar o ano. Uma nova Relação é a autoridade para rematerializar o ano; seu escritor recria a coordenação anual sob os mesmos locks antes das novas escritas.
 
-O contrato V1 não ganha campos: suas contagens e `deletedRows` permanecem acadêmicos para compatibilidade, enquanto a ausência de resíduos técnicos passa a ser pós-condição interna obrigatória. Detalhes e regressões em [YEAR_RESET_SETTINGS.md](YEAR_RESET_SETTINGS.md).
+O contrato V1 não ganha campos: suas contagens e `deletedRows` permanecem acadêmicos para compatibilidade, enquanto a ausência de resíduos técnicos passa a ser pós-condição interna obrigatória. Detalhes e regressões em [SCHOOL_YEARS.md](SCHOOL_YEARS.md).
 
 ## BN-DEC-041 — Retirada autorizada da compatibilidade D1
 
@@ -624,6 +626,8 @@ Sem alteração acadêmica, DDL/DML produtivo, exclusão de migrations aplicadas
 **Data:** 2026-10-11. **Origem:** decisões do responsável registradas na [#1269](https://github.com/mcpmieda/ecossistema-escola/issues/1269) (quatro rodadas de 10/10/2026 e complementos 1, 2, C3 e C4 aprovados em 11/10/2026); contrato [#1276](https://github.com/mcpmieda/ecossistema-escola/issues/1276), PR #1277, com as correções de auditoria pedidas pelo responsável em 11/10/2026. Vale para a primeira entrega; a frequência é entrega posterior e consome este núcleo. Esta decisão não aplica migration, não integra nem publica: a liberação segue o roteiro de [RECONCILIATION_V1.md](../student-identity/RECONCILIATION_V1.md).
 
 **Identidade.** O identificador do aluno continua sendo o `studentUid` existente. Nome, nascimento, Filiação 1, INEP e hash da matrícula são evidências e podem mudar; nenhum deles é chave e nenhum hash de atributos vira identidade. A conciliação é central (`server/student-identity/reconciliation/`) e serve a todo o Ecossistema; nenhum consumidor mantém pareamento próprio. Conciliar não cria conta, não une contas, fotos, senhas, QR, sessões ou permissões e não funde dois `studentUid`.
+
+As regras de associação são as da BN-DEC-131 desde 22/12/2026.
 
 **Regras.** Com a turma ligada explicitamente pelo operador, associam sozinhas: nome igual na turma, um de cada lado; INEP e nascimento iguais; nome, nascimento e Filiação 1 iguais com INEP diferente. Nascimento divergente, homônimos, candidatos de identidades distintas e associação rejeitada ou desfeita pedem decisão humana e têm prioridade sobre as regras automáticas. Uma origem já ligada e sem revisão aberta conserva seu vínculo nas reimportações; parente com mesmo nascimento e filiação, ou rejeição registrada para outro par, não o reabre. Várias matrículas do relatório podem apontar para o mesmo aluno. Toda associação pode ser separada, e a separação não é refeita sem nova autorização.
 
@@ -957,6 +961,8 @@ Ficam na árvore os documentos canônicos listados no README do Banco, os runboo
 **Substitui** a escolha do redesenho de 13/10/2026 (PR #1287): "o ano escolhido vale para a visita, sem armazenamento no navegador".
 
 **Consequências.** Sem contrato nem migration. O preview deixa de guardar o ano por conta própria, porque usa a mesma regra do Centro.
+
+Onde se lê "ano mais recente", vale o ano em curso desde a BN-DEC-132.
 
 ## BN-DEC-064 - Conselho ao vivo: telas do celular, trimestres e o ano de frequência
 
@@ -2979,3 +2985,200 @@ voto de desempate. O diretor de verdade sai da sala na hora, e a coordenação p
 
 **Contratos alterados (BN-DEC-051):** nenhum campo; `name-taken` passa a valer para o nome do diretor
 e `director-taken`, só para outro nome. Sem migration.
+
+## BN-DEC-131 - De 2027 em diante os alunos vêm do relatório do Smecel
+
+**Data:** 22/12/2026. **Origem:** responsável, ao planejar a virada para 2027 em etapas, "primeiro com o
+cadastro dos alunos": "não haveria mais relação importada, a fonte viria de um lugar só"; sobre INEP e
+CPF, "são dados que podem estar errados então eu não confio. o que eu confio são a impressão digital de
+cada cadastro"; "se caso o relatório não tiver aluno cadastrado no nosso banco, ele seria um novo aluno";
+sobre a chamada, "eu sempre gosto de o aluno ter seu próprio número", "só da turma" e "uma opção que não
+precise clicar em nada para definir".
+
+**Decisão.**
+
+- **Uma fonte só.** De 2027 em diante o relatório de alunos do Smecel é o cadastro do ano. Com o ano já
+  criado em Configurações (BN-DEC-132), aplicá-lo cria as turmas, os alunos e a chamada; sem o ano, a
+  lista é recusada com "Crie 2027 em Configurações.", sem gravar nada. A Relação desses anos é recusada.
+  2026 continua com a Relação e as planilhas.
+- **Reconhecimento pelo conjunto dos dados.** É a mesma pessoa com nascimento igual e mais dois entre
+  nome, INEP e Filiação 1. Nenhum campo decide sozinho e um INEP vazio não impede. Vale também para 2026,
+  onde INEP e nascimento bastavam, mesmo com nome e mãe diferentes. Quem já estudou aqui conserva a
+  identidade e, com ela, a foto e o histórico.
+- **Aluno novo entra sozinho**, sem confirmação, quando ninguém se parece com a linha. Só vai para
+  conferência quando parte dos dados bate com alguém: o mesmo INEP; o mesmo nome com o mesmo nascimento ou
+  a mesma Filiação 1; o mesmo nascimento e a mesma Filiação 1 (pode ser gêmeo). Ali a escola vincula ao
+  aluno certo ou diz que é aluno novo.
+- **"Não estuda aqui"** tira da turma quem está no Smecel e não estuda na escola, em todas as matrículas
+  dele no ano, até ser desfeito. Quem já tem nota no ano não sai. A marca acaba com o ano: quem volta na
+  lista do ano seguinte entra direto na turma, porque "significa que eles voltaram" (23/12/2026).
+- **Chamada.** O número é do aluno e só da turma. A lista fica alfabética até o primeiro dia de aula do
+  calendário do ADM ou a primeira nota lançada no ano; daí em diante só o botão "Reorganizar chamada"
+  (BN-DEC-133) muda os números, quem chega vai para o fim, quem sai da escola conserva o seu e quem troca
+  de turma conserva a linha na antiga. Quem nunca estudou aqui sai da lista; se era o último, o próximo a
+  chegar recebe o número. Se o calendário adiar o primeiro dia de aula antes da primeira nota, a lista
+  volta a ser alfabética até ele.
+- **Textos.** O relatório preparado diz de que ano é, e quem o aplica passa para o ano dele, naquela aba,
+  para conferir as pendências. As contagens da coluna lateral seguem o ano do Banco. Onde a tela falava em
+  Relação e vale para os dois casos (Auditoria, reset do ano e histórico do OneDrive), fala em lista ou em
+  alunos, também em 2026.
+
+**Substitui.** De 2027 em diante, a Relação como cadastro mestre do ano (BN-DEC-022 e BN-DEC-028); as
+regras de associação da BN-DEC-044 (INEP e nascimento já não bastam e, de 2027 em diante, quem tem nota
+não é separado da única matrícula).
+
+**Conferido com dados reais, só leitura.** Relatório de 2025 contra 2026: os 276 alunos que continuaram
+foram reconhecidos, os 112 novos não se pareciam com ninguém e não houve troca. O Smecel guarda um
+cadastro só por aluno, o mesmo em todos os anos; só o hash da matrícula muda.
+
+**Limites.** Só é reconhecido quem está ligado a um relatório: antes do primeiro de 2027, resolver as
+pendências da Conciliação de 2026, senão esses alunos entram como novos. Frequência e Coletor seguem só em
+2026 até a etapa de cada um. O relatório não diz quem é Especial ou Assistido. Uma situação de matrícula,
+uma turma ou um turno desconhecido, ou a mesma turma em dois turnos, recusa o relatório inteiro, sem
+gravar nada.
+
+**Contratos alterados (BN-DEC-051):** `reconciliation-v1` aceita anos de 2026 em diante, a operação
+`new-student`, o erro `status`, a situação `smecel-only` da pessoa, `counts.newStudents`, `smecelOnly` nas
+origens e os dados de comparação nos candidatos, estes só de 2027 em diante;
+`import-persistence-transport-v9`, `waitsFor` só nos anos com Relação. Migrations
+`gradebook-simplified/0034` e `student-portal/0053`, aplicadas em produção em 23/12/2026.
+
+## BN-DEC-132 - Ano letivo criado em Configurações; o Portal por ano e a conta da pessoa
+
+**Data:** 22/12/2026. **Origem:** responsável, na etapa 2 da virada para 2027: "no fim do ano criar o ano
+letivo seguinte, nas configurações"; "conta livre de anos"; "a criação se daria na primeira geração do qr
+code"; "opção de excluir contas dos alunos do nono ano aprovados"; "haverá um seletor no início da
+página"; "o calendário escolar viria vazio para preenchimento"; e, sobre o cartão, sem a turma. Índice das
+decisões na PR #1779.
+
+**Decisão.**
+
+- **Criar e excluir o ano.** Só o administrador, em Configurações › Ano letivo. O ano seguinte pode ser
+  criado a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo do ano mais novo: é
+  nesse dia de semana que a frequência será lida pela última vez (leitura ainda a construir). Nasce de uma
+  vez: regras do Banco e horário das aulas do ano anterior, Portal aberto sem mostrar nada e calendário
+  vazio. Excluir tira tudo do ano e, de quem só existe nele, a conta, o cartão e a foto. Ano de 2026 em diante com nota não se exclui; com livro emprestado a quem só existe nele,
+  primeiro volta o livro.
+- **O calendário manda.** Só vale completo, com os 200 dias letivos. O primeiro deles começa o ano: até
+  lá, e sem calendário, o Centro e o Portal continuam no anterior. Mudar ou tirar o primeiro dia pede
+  confirmação; depois de começadas as aulas, o calendário não pode ficar sem ele. Marcar o calendário não
+  é só do administrador: vale para quem tem acesso ao Centro (23/12/2026), pela área Painel do Aluno, onde
+  ele fica.
+- **Um ano só no topo do Centro.** O seletor vale para o Banco, a Importação e o Painel do Aluno, avisa
+  "Sem calendário" ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
+  curso, o mais novo cujas aulas já começaram; quem cria um ano passa para ele.
+- **A conta é da pessoa.** Segue com o aluno de um ano para o outro e nasce com o primeiro cartão. Sem
+  cartão, o aluno aparece no Painel como "Sem cartão". O bloqueio, a senha e o cartão valem para todos os
+  anos; as opções, as liberações e as notas são de cada ano.
+- **Primeiro acesso.** O PIN é o ano de nascimento do cadastro do Smecel, lido na hora: corrigir a data no
+  Smecel basta. Sem cadastro confirmado, não há cartão nem primeiro acesso.
+- **O aluno vê o ano mais novo já começado em que tem turma**, e é a matrícula nele que decide se ele
+  entra. Com mais de um ano, escolhe no começo da página. Quem só tem ano que não começou entra e vê o
+  próprio nome e "Suas aulas começam em…"; sem data no calendário, o cartão dele responde "Acesso ao Portal
+  fechado".
+  Desligar o acesso de um ano anterior esconde tudo dele, notas e frequência, de quem já está no seguinte.
+- **Cartão sem a turma**, com nome e foto, porque vale por vários anos. O PDF de uma turma sai num pedido
+  só.
+- **Vínculo desfeito.** De 2027 em diante, separar um aluno do cadastro errado na Conciliação, quando ele
+  fica sem nenhum no ano, exclui a conta dele: o cartão e a senha podem estar com a outra família.
+- **Excluir contas**, em Políticas: quem concluiu o 9º ano aprovado já vem marcado; também aparecem quem
+  saiu e quem não tem turma no ano em curso. Só com zero alunos para conferir na Conciliação. Notas, foto
+  e livros ficam, e a Auditoria guarda quem excluiu.
+- **Frequência, Horário e Ocorrências** só existem em 2026 até a leitura do Coletor chegar a 2027: nos
+  outros anos o Portal e as Políticas não os mostram. Depois do último dia de aula, a Frequência não
+  mostra mais a frase sobre faltas: "mais faltas podem reprovar" não serve a um ano encerrado.
+
+**Substitui.** No Portal: a conta criada sozinha para cada aluno (#738), "Encerrar conta" (11/11/2026) e
+"Encerrar vínculos de 2026"; o ano de nascimento digitado à mão; a turma no cartão. Em Configurações do
+Banco, "Zerar ano letivo", que passa a ser "Excluir". "O ano mais recente abre por padrão" (BN-DEC-028 e
+BN-DEC-063), que passa a ser o ano em curso.
+
+**Limites.** A aba do Centro aberta antes da publicação precisa ser recarregada. Excluir um ano deixa o
+código interno da pessoa e uma marca técnica que recusa lista preparada antes. Se o armazenamento de fotos
+não responder, a tela diz quantos arquivos ficaram. Protocolo em [SCHOOL_YEARS.md](SCHOOL_YEARS.md).
+
+**Contratos alterados (BN-DEC-051):** `settings/school-year-contract-v1` no lugar de `year-reset`;
+`operational-workspace-transport-v2` (`currentYear` e, em cada ano, `missing` no `bootstrap`); no Portal,
+`academicYear` de 2026 em diante em todos os escopos e comandos, `accounts-remove`, `removable-accounts`,
+`birth-year`, `years` e a espera em `/me`; `reconciliation-v1` sem `stage`, `credentialsReady`, `portal`,
+`accountId` e `accountClosed`. **Migrations**: `student-portal/0054` a `0056`,
+`attendance/0037` e `student-photos/0008`, aplicadas em produção em 23/12/2026, antes do
+deploy; `student-portal/0057`, ainda não aplicada, só depois dele.
+
+## BN-DEC-133 - Cadastros: número da chamada, lista para imprimir, Reorganizar chamada e Conselho anterior herdado
+
+**Data:** 22/12/2026. **Origem:** responsável, na etapa 2 da virada para 2027: o número se fixa sozinho no
+primeiro dia de aula, mas "se depois eu quiser reorganizar, faço isso por um botão", por enquanto em Banco
+de notas → Cadastros, com a lista da turma para imprimir; quem o Conselho de 2026 aprovou já entra marcado
+em 2027, e a marca pode ser corrigida em Cadastros.
+
+**Decisão.**
+
+- **Número e lista.** Cadastros mostra o número da chamada ao lado de cada nome e imprime a lista da turma
+  (número e nome de quem está na sala), em qualquer ano.
+- **Reorganizar chamada.** De 2027 em diante, na turma aberta ou em todas: quem está na sala volta à ordem
+  alfabética, de 1 em diante, e quem saiu da escola ou foi para outra turma vem depois, na ordem em que
+  estava. Nenhuma linha some e nenhuma nota muda. A tela mostra antes quem muda de número e diz que o já
+  impresso fica com o número antigo; se a chamada mudar antes da confirmação, mostra a mudança nova em vez
+  de gravar. Não existe até 2026, em que o número é da Relação, nem depois da primeira planilha de notas
+  do ano, que acha o aluno pelo número. Por isso, de 2027 em diante a primeira planilha é registrada em
+  `gradebook.importacao` mesmo em branco (exceção à BN-DEC-039).
+- **Aprovado no Conselho anterior.** De 2027 em diante, o aluno sem marca feita à mão tem a que o ano
+  anterior diz da mesma pessoa:
+  - aprovado, se o Conselho aprovou;
+  - não aprovado, se estudou aqui e o Conselho não aprovou;
+  - sem cadastro, se não estudou aqui naquele ano, se foi transferido, ou se o Conselho aprovou e uma nota
+    dele mudou depois do voto. A nota que chega depois vale mais que o voto (BN-DEC-100), e só o cálculo
+    daquele ano diz se a decisão continua valendo: a escola marca em Cadastros, ou o Conselho vota de
+    novo. O total que a planilha escreve sozinha (U) não conta como nota.
+- **A marca é só leitura** (`gradebook.previous_council_v1`): nada é gravado e ela acompanha a decisão do
+  ano anterior. A feita à mão vale mais. Uma marca herdada não se desmarca: para corrigir, marca-se o
+  outro lado; desmarcar a feita à mão devolve a herdada. "Marcar todos" grava só em quem ainda não lê
+  aquela marca, e os outros continuam acompanhando o ano anterior. Nunca antes de 2027, porque o 2025 do
+  banco é massa de testes.
+- **Somente no Smecel.** Quem 2026 deixou assim, sem aluno, e vem na lista de 2027 espera na conferência
+  em vez de entrar sozinho como aluno novo.
+
+**Substitui.** Na BN-DEC-070, de 2027 em diante: a marca do Conselho anterior deixa de depender só de
+alguém marcar em Cadastros.
+
+**Limites.** Uma regra do ano anterior mudada depois do voto (mínimo, limite de disciplinas, regimento,
+conselho anterior) também pode desfazer a decisão e não deixa sinal: o aluno continua marcado até alguém
+corrigir. Quem teve nota mudada e continua aprovado pelo Conselho também fica sem cadastro: conferir a
+lista antes do começo das aulas. Zerar o Conselho de um ano muda as marcas herdadas do seguinte. Não há
+registro de quem reorganizou a chamada. A lista automática do Coletor continua aplicando só 2026 até a
+etapa dele.
+
+**Contratos alterados (BN-DEC-051):** o contrato da rota de Cadastros passa a se chamar
+`registrations/registrations-v1` e ganha `reorganizable` nas turmas, `number` e `inherited` nos alunos, as
+operações `roll`, `reorganize-preview` e `reorganize` e o estado `conflict`; `save` responde com a marca
+como ela ficou. `registrations/previous-council-v1` fica só com a turma e o aluno com a marca. Migration
+`gradebook-simplified/0035`, aplicada em produção em 23/12/2026, antes da `student-portal/0055`.
+
+## BN-DEC-134 - Biblioteca contínua
+
+**Data:** 22/12/2026. **Origem:** responsável, na etapa 2 da virada para 2027: "a biblioteca poderia ser
+contínua".
+
+**Decisão.** A Biblioteca não olha o calendário. O ano dela é o mais novo que já tem turma, desde o dia em
+que a lista de alunos é aplicada; por isso as turmas e os kits de 2027 aparecem em janeiro, antes das
+aulas.
+
+- **Leitor.** O livro fica com a pessoa até voltar. Cada aluno aparece com a turma mais nova que tem, e a
+  de um ano anterior diz o ano ("6º ANO A de 2026"). "Saiu da escola" é só de quem tem a última matrícula
+  como desistente, transferido ou falecido. Quem não saiu e não tem turma no ano da Biblioteca aparece
+  como "sem turma em 2027": quem terminou o 9º ano, quem ainda não foi matriculado e quem foi marcado "Não
+  estuda aqui". Emprestar nos dois casos continua permitido, com aviso.
+- **Início.** "Saíram ou estão sem turma, com livro" traz os dois casos e os professores fora do grupo;
+  cada linha diz qual é.
+- **Turmas do ano anterior.** Ficam no fim da lista, só para a devolução, enquanto um aluno delas tiver
+  didático da série da turma: já abrem com os livros para marcar, e a entrega é pela turma do ano novo.
+  Não contam o PERDIDO nem o de quem repete a série, que vale para a turma nova enquanto o ciclo do livro
+  não termina. Nelas aparecem só esses livros, para que "Marcar todos" não devolva os do ano novo.
+- **Devolução.** Encerra o empréstimo que está na tela, não o exemplar: se o livro já foi para outra
+  pessoa, o empréstimo dela continua.
+
+**Contratos alterados (BN-DEC-051):** `shared/library/library.ts`: `Reader.withoutClassIn` e `awayLabel`;
+`Overview.left` passa a `away`; em `ClassDetail`, cada aluno é um `Reader`, `name` sai, entra `returnOnly`
+e o livro traz `loanId` no lugar de `copyId`; `returnInput` recebe `loanIds` no lugar de `copyIds`. Sem
+migration.

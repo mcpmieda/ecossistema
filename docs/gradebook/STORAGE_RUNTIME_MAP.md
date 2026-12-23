@@ -42,16 +42,7 @@ Em todos os ambientes:
 
 Desde a BN-08, o parser de ambiente **não injeta mais `d1` por default**. Provider ausente permanece `undefined`; produção continua fail-closed e exige `postgres` explicitamente.
 
-Auditoria 2026-11-25 (MAN-095): o interruptor `GRADEBOOK_PRODUCTION_ENABLED`, que só existia como secret do projeto Pages fora do repositório, saiu das rotas de Desempenho, Área Operacional, nomes de avaliação, tratamento de diagnósticos, preferências de visão, virada de ano e conciliação de identidade. Produção passa a depender apenas de `provider=postgres` e do banco oficial. A última leitura, no Conselho (`council-routes-v1.ts`), e a chave de `server/env.ts` saíram em 13/12/2026 (#1569): nenhum código lê mais o interruptor. Resta apagar o secret do projeto Pages, depois do deploy e com autorização explícita.
-
-## Admin de persistência
-
-As URLs `/api/gradebook/admin/persistence/*` permanecem iguais. A implementação foi renomeada para `http/persistence-admin-routes-v1.ts`, com `handleGradebookPersistenceAdminRequestV1`.
-
-Em todos os ambientes (com gate de ativacao preservado para status produtivo):
-- status consulta o PostgreSQL oficial por `withOfficialGradebookDatabaseV1`;
-- migrations pela rota antiga retornam `410 retired`;
-- runtime D1/migration runner foi arquivado e nao e acessivel nem em local/preview.
+Auditoria 2026-11-25 (MAN-095): o interruptor `GRADEBOOK_PRODUCTION_ENABLED`, que só existia como secret do projeto Pages fora do repositório, saiu das rotas de Desempenho, Área Operacional, nomes de avaliação, tratamento de diagnósticos, preferências de visão, ano letivo e conciliação de identidade. Produção passa a depender apenas de `provider=postgres` e do banco oficial. A última leitura, no Conselho (`council-routes-v1.ts`), e a chave de `server/env.ts` saíram em 13/12/2026 (#1569): nenhum código lê mais o interruptor. Resta apagar o secret do projeto Pages, depois do deploy e com autorização explícita.
 
 ## Classificação dos principais módulos
 

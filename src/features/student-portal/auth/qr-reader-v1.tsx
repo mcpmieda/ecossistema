@@ -183,7 +183,6 @@ function AccessCardV1() {
         <span className="pa-access-card-name">
           {'SEU NOME'}
           <i />
-          <em>SUA TURMA</em>
         </span>
         <span className="pa-access-card-qr" />
       </div>

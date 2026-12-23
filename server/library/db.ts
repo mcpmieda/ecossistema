@@ -85,22 +85,27 @@ export const foldText = (value: string) =>
     .toUpperCase()
     .trim();
 
-/** The Relação's current year: the latest one with classes. */
+/** The Biblioteca's year: the newest one with classes, from the day its list of students is applied. */
 export const YEAR = '(SELECT max(ano) FROM gradebook.turma)';
 
+/** A class (`t`) by its name; one of an earlier year says which: 6º ANO A de 2026. */
+export const CLASS_NAME = `t.nome || CASE WHEN t.ano < ${YEAR} THEN ' de ' || t.ano ELSE '' END`;
+
 /**
- * Each student's latest Relação row and class (never the "foi para" row of a moved student) and
- * whether the student left: absent from the current year, desistente, transferido or falecido.
+ * Each student with the newest class they have (never the "foi para" line of a moved student), or
+ * with none when no year has them in a class.
+ * `left_school`: desistente, transferido or falecido there. `without_class_in`: the Biblioteca's
+ * year, for who did not leave and has no class in it.
  */
 export const STUDENTS = `students AS (
-  SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, t.nome AS class_name,
-    a.id AS aluno_id, a.ano AS year,
-    t.id AS class_id, t.etapa AS grade, v.numero AS number,
-    (a.ano < ${YEAR} OR coalesce(v.situacao, 0) IN (3, 4, 5)) AS left_school
+  SELECT DISTINCT ON (a.student_uid) a.student_uid AS uid, a.nome AS name, a.id AS aluno_id,
+    a.ano AS year, t.id AS class_id, ${CLASS_NAME} AS class_name, t.etapa AS grade,
+    coalesce(v.situacao, 0) IN (3, 4, 5) AS left_school,
+    CASE WHEN v.situacao IN (3, 4, 5) OR t.ano = ${YEAR} THEN NULL ELSE ${YEAR} END AS without_class_in
   FROM gradebook.aluno a
-  JOIN gradebook.vinculo v ON v.aluno_id = a.id AND v.ano = a.ano AND coalesce(v.situacao, 0) <> 6
-  JOIN gradebook.turma t ON t.id = v.turma_id
-  ORDER BY a.student_uid, a.ano DESC
+  LEFT JOIN gradebook.vinculo v ON v.aluno_id = a.id AND v.ano = a.ano AND coalesce(v.situacao, 0) <> 6
+  LEFT JOIN gradebook.turma t ON t.id = v.turma_id
+  ORDER BY a.student_uid, t.id IS NULL, a.ano DESC
 )`;
 
 /** Every place with its full path: BIBLIOTECA > ESTANTE 3. */

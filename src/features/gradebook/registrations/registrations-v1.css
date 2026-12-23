@@ -233,6 +233,14 @@ fieldset.registrations-summary {
   font-variant-numeric: tabular-nums;
 }
 
+/* What is done with the whole class, in a line of its own from the card's edge. */
+.registrations-card__actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* The head of the columns and every line share the same three columns and the same edges. */
 .registrations-sheet__head,
 .registrations-row {
@@ -338,6 +346,16 @@ fieldset.registrations-summary {
   gap: 0.65rem;
 }
 
+/* The number of the roll call, in a column of its own. */
+.registrations-row__number {
+  min-width: 2ch;
+  flex: none;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .registrations-row__name {
   overflow: hidden;
   font-size: 0.9rem;
@@ -377,6 +395,40 @@ fieldset.registrations-summary {
 
 .registrations-marks .toggle-button:not([data-selected='true']) > svg {
   opacity: 0.3;
+}
+
+/* Who changes number, in the window of "Reorganizar chamada": always of the same height, so nothing
+   moves when it comes or the choice changes. */
+.registrations-changes {
+  display: flex;
+  height: min(20rem, 45dvh);
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+.registrations-changes h3 {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.registrations-changes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registrations-changes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.3rem;
+  border-top: 1px solid var(--separator);
+}
+
+.registrations-changes li > span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 /* With room enough (the page's own width, with the side menu open or not): the class takes the
@@ -422,6 +474,10 @@ fieldset.registrations-summary {
 /* A phone: the marks' columns are narrower, a long name takes two lines and how much is registered
    goes under the name, from the card's edge. */
 @container (width < 30rem) {
+  .registrations-card__actions > .button {
+    flex: 1 1 auto;
+  }
+
   .registrations-card__status {
     margin-left: 0;
   }
@@ -453,4 +509,54 @@ fieldset.registrations-summary {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+}
+
+/* ---- The class on paper (record-print-v1.tsx): one A4 sheet for a class of up to 45, in black
+   whatever the theme on screen ---- */
+@page roll-paper {
+  size: A4;
+  margin: 14mm 16mm;
+}
+
+@media print {
+  .record-print--roll {
+    page: roll-paper;
+  }
+}
+
+.roll-paper {
+  background: #fff;
+  color: #000;
+  font-size: 11pt;
+  line-height: 1.2;
+}
+
+.roll-paper > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 3mm;
+  font-size: 15pt;
+  font-weight: 700;
+}
+
+.roll-paper > table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.roll-paper :is(th, td) {
+  padding: 0.35mm 2mm;
+  border-bottom: 0.2mm solid #999;
+  text-align: left;
+}
+
+.roll-paper :is(th, td):first-child {
+  width: 12mm;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.roll-paper tr {
+  break-inside: avoid;
 }

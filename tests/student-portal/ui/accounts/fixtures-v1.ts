@@ -38,7 +38,6 @@ export function accountFixtureV1(n = 1): AdminAccountReadV2 {
   return {
     accountId: accountIdV1(n),
     link: { academicYear: 2026, studentId: 753000 + n },
-    linkClosed: false,
     name: 'SYNTHETIC ACCOUNT ' + String(n).padStart(3, '0'),
     classLabel: 'SYNTHETIC CLASS A',
     classId: 753001,
@@ -130,27 +129,8 @@ export function accountsMockV1(
     fetch: async (_path, init) => {
       const raw = JSON.parse(String(init.body));
       // The record's birth line (10/11/2026) is a read, not a command: answered, never a write.
-      if (raw.operation === 'birth-years' && raw.scope?.kind === 'account') {
-        const account = accounts.find((item) => item.accountId === raw.scope.accountId);
-        return accountJsonV1({
-          ...ACCOUNT_META_V1,
-          state: 'birth-years',
-          scopeVersion: 1,
-          accountsScopeVersion: 4,
-          nextCursor: null,
-          items: account
-            ? [
-                {
-                  accountId: account.accountId,
-                  accountVersion: account.version,
-                  year: null,
-                  confirmation: null,
-                  version: 0,
-                },
-              ]
-            : [],
-        });
-      }
+      if (raw.operation === 'birth-year')
+        return accountJsonV1({ ...ACCOUNT_META_V1, state: 'birth-year', year: null });
       const input: AdminCommandV1 = raw;
       writes.push(input);
       bodies.push(String(init.body));

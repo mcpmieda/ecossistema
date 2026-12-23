@@ -17,11 +17,11 @@ G-B é aceito com essas limitações. G-P aprova a release técnica fechada por 
 
 ## Publicação e autoUpdate — #1112
 
-`admin/import-auto-update.postgres.ts` prova em PostgreSQL nativo: primeira publicação explícita; revisão nova vira `update-pending` com autoUpdate desligado; ligar autoUpdate serve a revisão mais nova imediatamente; desligar congela a última revisão; update manual só é aceito quando a pendência existe; retirada explícita não é ressuscitada por importação. `publication/publication-v1.test.ts` aplica a mesma restrição ao caminho legado de compatibilidade e mantém concorrência/retirada sobre uma revisão realmente pendente. `ui/publication/student-publication-v1.test.ts` prova que a UI não oferece atualização manual com autoUpdate ligado nem republicação sem revisão nova e usa os rótulos `Publicar notas` / `Atualizar notas publicadas`.
+`admin/import-auto-update.postgres.ts` prova em PostgreSQL nativo: primeira publicação explícita; revisão nova vira `update-pending` com autoUpdate desligado; ligar autoUpdate serve a revisão mais nova imediatamente; desligar congela a última revisão; update manual só é aceito quando a pendência existe; retirada explícita não é ressuscitada por importação. `ui/publication/student-publication-v1.test.ts` prova que a UI não oferece atualização manual com autoUpdate ligado nem republicação sem revisão nova e usa o rótulo `Publicar as notas novas`.
 
 ## Contenção de autenticação — #782
 
-`runtime/migrations.postgres.ts` acrescenta sobreposição real: login pausado após lock de conta permite login/sessão/Self/logout de outra conta; snapshot de reconciliação não serializa login; job de publicação pausado permite transação de outra conta. `load/paused-query-v1.ts` apenas pausa depois da query real, sem substituir SQL/resultados. Testes existentes preservam ativação única, falhas concorrentes sem perda de contador, reset/bloqueio/rotação, revogação, leases/CAS/publicação e barreiras de reset/timeout. `persistence/postgres-persistence-v1.test.ts` recusa promoção de lock e escrita de vínculo/revisão compartilhada. PGlite verifica a guarda; somente PostgreSQL nativo prova contenção. Gates/ambiente/SHA/limites efetivos na #782, sem presumir ausência universal de indisponibilidade.
+`runtime/migrations.postgres.ts` prova com sobreposição real quem espera quem: o aluno só espera a exclusão de um ano, e ela espera o que os alunos têm em andamento; quem escreve num ano segura só o próximo escritor dele; login pausado após lock de conta permite login/sessão/Self/logout de outra conta; login, notas e consultas do Centro seguem enquanto uma planilha segura o ano. `load/paused-query-v1.ts` apenas pausa depois da query real, sem substituir SQL/resultados. O mesmo arquivo preserva ativação única, um só primeiro cartão, falhas concorrentes sem perda de contador, reset/bloqueio/rotação, revogação e as barreiras da exclusão de ano e de timeout. `persistence/postgres-persistence-v1.test.ts` confere a ordem dos escritores de um ano, a das contas e o CAS. PGlite verifica a guarda; somente PostgreSQL nativo prova contenção. Gates/ambiente/SHA/limites efetivos na #782, sem presumir ausência universal de indisponibilidade.
 
 ## Recuperação de conexão — #786
 
@@ -48,7 +48,7 @@ Base publicada `dda837fddeb32d9eefd2b523975fd36fbd71e6dc` (PR #775); branch `tes
 | `ui-quality/session-entry.test.tsx`: espera neutra sem cabeçalho/perfil/notas; sessão 401/503 não consulta perfil; página somente após sessão e perfil válidos | Regressão do cabeçalho transitório antes do login; respostas adiadas, sem temporizadores artificiais |
 | `frontend-security/browser-boundary.test.ts`: build Vite real com import dinâmico e reexport, rejeitando servidor/Worker/Functions/PostgreSQL nos dois frontends e módulos ADM no aluno | Barreira no grafo de dependências; contrato público e apresentação ADM continuam permitidos na superfície correta |
 | Suítes existentes `runtime`, `smoke`, `frontend-foundation`, `admin` e `frontend-integration` | Reutilizam provas de auth/Host/Origin/CSRF, cache, publicação, orçamento SQL, KDF/NAT, recovery e isolamento; nenhum skip é PASS |
-| `npm run verify`: regressões do BN, auth/Entra, importação, boletins/reimpressão, Conselho, relatórios e reset | Fixtures sintéticas; não repete mutações acadêmicas produtivas nem constitui aceite institucional |
+| `npm run verify`: regressões do BN, auth/Entra, importação, boletins/reimpressão, Conselho, relatórios e exclusão de ano | Fixtures sintéticas; não repete mutações acadêmicas produtivas nem constitui aceite institucional |
 
 O comando nativo `test:student-portal-postgres` inclui a nova configuração e2e, portanto os workflows oficiais de PR e deploy executam esses quatro cenários. Não há novo workflow, contrato, dependência ou redução de budget/KDF.
 
@@ -66,13 +66,14 @@ Autoria #743–#756 concluída, testada e publicada; os handoffs das filhas cont
 | Classificação oficial/zero/máximo ausente/limite do mínimo | #745/#747/#750 | #758; sem cálculo na UI |
 | Períodos/partials ocultos fora payload, REC/N-C/R-R/ASSISTIDO/resultados | #750/#752 | rede/SQL/browser #757–#759 |
 | Catálogo/último acesso/contexto/resumo sem N+1 | #746/#753/#756 | PG real/contrato/query-budget #746/#758 |
-| AD-03 autosave completo, clear explícito/CAS/retomada por item | #754 | #758/#759, senha/QR preservados |
+| PIN do cadastro do Smecel, lido na hora; sem ele, nem cartão nem primeiro acesso | BN-DEC-132 | `auth/auth-service-v1.test.ts` e `runtime/migrations.postgres.ts`, senha/QR preservados |
 | AD-04 calendário/herança/data única/seis datas/efeito imediato | #751/#752 | limites de fuso/data e jobs #758/#759 |
 | Bloqueio/reset/regeneração/reprint/cookie/revogação | #749/#753/#756 | #758 sintético; legítimos #759 |
-| QR-only/QR+nome/QR+nome+turma, cópia imagem, PDF/cancelamento | #755 | decode/render #755; impressão física #759 |
+| QR-only/QR+nome, cópia imagem, PDF/cancelamento | #755 | decode/render #755; impressão física #759 |
 | Entra/API real/binding privado, IDOR/CSRF/Origin/Host/no-store | #757 | #758 sintético; Entra legítimo #759 |
 | Audit IP90d/metadados12m e saúde sem dado inventado | #756 | #758; detalhes reais delimitados #759 |
-| Opção A links-preview/close distinta do reset, isolamento2025/2026 | #751/#757 | #758 sintético; preview real somente leitura #759 |
+| Conta da pessoa; ano que o Portal abre, `?year=`, espera pelo primeiro dia de aula; políticas e notas de cada ano | BN-DEC-132 | `auth/student-years-v1.test.ts`, `composition/school-years.test.ts`, `admin/accounts-by-year.test.ts`, `ui/shell/school-years-v1.test.tsx` |
+| Excluir contas e excluir um ano sem tocar nos outros | BN-DEC-132 | `admin/accounts-by-year.test.ts`, `ui/settings/remove-accounts-v1.test.tsx`, `runtime/migrations.postgres.ts` |
 | Regressão BN importação/boletins/Conselho/relatórios/autoridade | #747/#757 | #758/#759 sem reset real |
 | Carga/KDF/queries/bundle/recovery/rollback sem reativação | #758 | #759 quando pertinente, sem backup gerenciado alegado |
 | Dados/calendário legítimos, encerramento de piloto, G-B/G-P | #759 | #760 somente após aceite e abertura deliberada |

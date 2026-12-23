@@ -5,103 +5,25 @@ import {
   auditEventV1,
   type AdminQueryV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
-import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
-import { accountsScopeVersionV1, adminInstantV1 } from './common-v1';
+import { adminInstantV1 } from './common-v1';
 import type { AdminCursorV1 } from './cursor-v1';
-import { scalarTextV1 } from '../../../shared/scalar-text-v1';
 
-export const ACCOUNT_JOIN_V1 = `FROM student_portal.account a
-  LEFT JOIN student_portal.academic_student_v1 s ON s.student_id=a.gradebook_student_id AND s.academic_year=a.academic_year
-  LEFT JOIN LATERAL (SELECT min(class_id) AS class_id,min(class_name) AS class_name,count(*)::integer AS matches
-    FROM student_portal.academic_binding_v1 WHERE student_id=a.gradebook_student_id AND academic_year=a.academic_year
-      AND status IS DISTINCT FROM 6) b ON b.matches=1`;
-/** The admin lists and operations show only em curso, especial and estava no: assistido (2),
- * desistente (3), transferido (4) and falecido (5) are hidden. "Foi para" (6) is already history
- * outside the class binding. A closed account leaves lists and totals too; the audit keeps its
- * closure. Needs the `a` alias.
- */
-export const ENROLLED_ACCOUNT_SQL_V1 = `(a.closed_at IS NULL AND NOT EXISTS(SELECT 1 FROM student_portal.academic_binding_v1 exit_b
-  WHERE exit_b.student_id=a.gradebook_student_id AND exit_b.academic_year=a.academic_year
-    AND exit_b.status IN (2,3,4,5)))`;
+/** The students of a school year, each with the account when there is one. Who has none reads as an
+ * account not opened yet, under the id it will have (student_year_v1). */
+export const STUDENT_ACCOUNTS_SQL_V1 = `FROM student_portal.student_year_v1 s
+  LEFT JOIN student_portal.account a ON a.id=s.account_id`;
 export const studentNameOrderSqlV1 = (value: string) =>
   `translate(lower(${value}),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc') COLLATE "C"`;
-function accountFilter(query: AdminQueryV1, parameters: unknown[]): string {
-  const bind = (value: unknown) => {
-    parameters.push(value);
-    return `$${parameters.length}`;
-  };
-  const predicates = ['a.academic_year=2026', ENROLLED_ACCOUNT_SQL_V1];
-  if (query.scope.kind === 'account') predicates.push(`a.id=${bind(query.scope.accountId)}::uuid`);
-  if (query.scope.kind === 'class') predicates.push(`b.class_id=${bind(query.scope.classId)}`);
-  if (query.accountState !== undefined) predicates.push(`a.auth_state=${bind(query.accountState)}`);
-  if (query.blocked !== undefined) predicates.push(`a.blocked=${bind(query.blocked)}`);
-  if (query.nameSearch !== undefined)
-    predicates.push(`position(lower(${bind(query.nameSearch)}) in lower(COALESCE(s.name,'')))>0`);
-  return predicates.join(' AND ');
-}
 
-/** The birth years of the enrolled accounts in scope, by name, with a name and id cursor. */
-export async function readBirthYearsV1(
-  tx: StudentPortalPostgresQueryV1,
-  query: AdminQueryV1,
-  actor: string,
-  now: Date,
-  cursor: AdminCursorV1,
-) {
-  const after = await cursor.read(query, actor, now);
-  if (after && (after.at || after.name === undefined))
-    throw new Error('student-portal-cursor-invalid-request');
-  const parameters: unknown[] = [];
-  const filter = accountFilter(query, parameters);
-  const nameOrder = studentNameOrderSqlV1("COALESCE(s.name,'')");
-  let cursorClause = 'TRUE';
-  if (after) {
-    parameters.push(after.name, after.id);
-    const nameParameter = '$' + (parameters.length - 1) + '::text';
-    const idParameter = '$' + parameters.length + '::uuid';
-    cursorClause = `(${nameOrder},a.id)>(${studentNameOrderSqlV1(nameParameter)},${idParameter})`;
-  }
-  parameters.push(query.page.limit + 1);
-  const rows = await tx.unsafe(
-    `SELECT a.id,a.version::text AS account_version,d.birth_year,d.confirmation,
-      COALESCE(d.version,0)::text AS birth_version,COALESCE(s.name,'') AS name
-    ${ACCOUNT_JOIN_V1} LEFT JOIN student_portal.account_birth_v1 d ON d.account_id=a.id
-    WHERE ${filter} AND ${cursorClause}
-    ORDER BY ${nameOrder},a.id LIMIT $${parameters.length}`,
-    parameters,
+/** The PIN of a student's first access. */
+export async function readBirthYearV1(tx: StudentPortalPostgresQueryV1, accountId: string) {
+  const [row] = await tx.unsafe(
+    `SELECT birth_year::text AS year FROM student_portal.student_birth_v1
+    WHERE student_uid=COALESCE((SELECT student_uid FROM student_portal.account WHERE id=$1::uuid),$1::uuid)`,
+    [accountId],
   );
-  const selected = rows.slice(0, query.page.limit);
-  const last = selected.at(-1);
-  const nextCursor =
-    rows.length > query.page.limit
-      ? await cursor.next(
-          query,
-          actor,
-          now,
-          z.uuid().parse(last!.id),
-          undefined,
-          String(last!.name),
-        )
-      : null;
-  const revision = await tx.unsafe(
-    'SELECT (academic_counter+portal_link_counter)::text AS version FROM student_portal.academic_revision WHERE academic_year=2026',
-  );
-  if (revision.length !== 1) throw new Error('student-portal-admin-unavailable');
-  return {
-    scopeVersion: versionV1.parse(Number(revision[0]!.version)),
-    ...(query.includeReadContext && query.scope.kind === 'account'
-      ? { accountsScopeVersion: await accountsScopeVersionV1(tx) }
-      : {}),
-    items: selected.map((row) => ({
-      accountId: row.id,
-      accountVersion: Number(row.account_version),
-      year: row.birth_year === null ? null : scalarTextV1(row.birth_year),
-      confirmation: row.confirmation,
-      version: Number(row.birth_version),
-    })),
-    nextCursor,
-  };
+  return { year: row?.year ?? null };
 }
 
 /** A stored detail that no longer fits the contract is left out rather than failing the list. */
@@ -110,15 +32,15 @@ function auditDetailOfV1(value: unknown) {
   return parsed.success && Object.keys(parsed.data).length ? { detail: parsed.data } : {};
 }
 
-/** The audit filters in bind order: the 2026 year and 12 months, the scope (a class through the
- * event's own class or its account), the chosen filters, and the page cursor. */
+/** The audit filters in bind order: the school year and 12 months, the scope (a class through the
+ * event's own class or its student's), the chosen filters, and the page cursor. */
 function auditPredicatesV1(
   query: AdminQueryV1,
   after: Awaited<ReturnType<AdminCursorV1['read']>>,
   bind: (value: unknown) => string,
 ) {
   const predicates: string[] = [
-    "e.scope_json->>'academicYear'='2026'",
+    `e.scope_json->>'academicYear'=${bind(String(query.scope.academicYear))}`,
     "e.occurred_at>statement_timestamp()-interval '12 months'",
   ];
   if (query.scope.kind === 'account')
@@ -128,7 +50,8 @@ function auditPredicatesV1(
     // With entities the event carries the student's class; otherwise it is found through the account.
     const inClass = query.includeEntities
       ? `e.subject_class_id=${classParam}::integer`
-      : `EXISTS(SELECT 1 ${ACCOUNT_JOIN_V1} WHERE a.id=e.account_id AND b.class_id=${classParam}::integer)`;
+      : `e.account_id IN (SELECT s.account_id FROM student_portal.student_year_v1 s
+        WHERE s.class_id=${classParam}::integer)`;
     predicates.push(`((e.scope_json->>'kind'='class' AND e.scope_json->>'classId'=${classParam}::text)
       OR ${inClass})`);
   }

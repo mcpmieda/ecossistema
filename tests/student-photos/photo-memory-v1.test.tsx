@@ -227,7 +227,7 @@ it('asks ahead for the first rows of a list so they mount with their photos', as
     together(asked(init).map(webp)),
   );
   vi.stubGlobal('fetch', fetcher);
-  primePhotoMemoryV1([5, 6, 7].map((n) => studentAvatarPhotoV1(account(n))));
+  primePhotoMemoryV1([5, 6, 7].map((n) => studentAvatarPhotoV1(2026, account(n))));
   // The request leaves at once, without waiting for the screen to finish mounting.
   expect(fetcher).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(created).toHaveBeenCalledTimes(3));
@@ -380,7 +380,7 @@ it('keeps an unresolved reference as a fallback instead of breaking its enclosin
 it('does not change the accessible student name when the decorative avatar is added', () => {
   render(
     <button aria-label="Selecionar aluno">
-      <StudentAvatarV1 id="10000000-0000-4000-8000-000000000001" />
+      <StudentAvatarV1 academicYear={2026} id="10000000-0000-4000-8000-000000000001" />
       SYNTHETIC STUDENT
     </button>,
   );

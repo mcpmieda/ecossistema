@@ -157,27 +157,29 @@ function useRevealV1() {
 /**
  * The year is the page: the stage its disciplines slide on reaches out to the sheet's edges, which
  * cut it, and each discipline's sky goes up to the sheet's top, behind the bar of disciplines,
- * which stands on it. Read off where the page lays the stage out (offsets, so a slide in progress
- * does not count), once for every discipline. Without layout nothing reaches out.
+ * which stands on it. With the school years over the pages, the sky starts where the pages do: the
+ * years stay on the paper, where they are read. Read off where the page lays the stage out (offsets,
+ * so a slide in progress does not count), once for every discipline. Without layout nothing reaches
+ * out.
  */
 type ReachV1 = { top: number; left: number; right: number };
 /** The last reach measured: the page lies in the same place the next time, so it starts from it. */
 let lastReachV1: ReachV1 | null = null;
-/** Where `element` starts inside the sheet, from the sheet's outer edge. */
-function placeInSheetV1(element: HTMLElement, sheet: HTMLElement) {
-  let top = sheet.clientTop;
-  let left = sheet.clientLeft;
+/** Where `element` starts inside `box`, from the outer edge of `box`. */
+function placeInV1(element: HTMLElement, box: HTMLElement) {
+  let top = box.clientTop;
+  let left = box.clientLeft;
   let node: Element | null = element;
-  while (node instanceof HTMLElement && node !== sheet) {
+  while (node instanceof HTMLElement && node !== box) {
     top += node.offsetTop;
     left += node.offsetLeft;
     node = node.offsetParent;
-    if (node instanceof HTMLElement && node !== sheet) {
+    if (node instanceof HTMLElement && node !== box) {
       top += node.clientTop;
       left += node.clientLeft;
     }
   }
-  return node === sheet ? { top, left } : null;
+  return node === box ? { top, left } : null;
 }
 export function useYearReachV1(stage: Readonly<{ current: HTMLElement | null }>, on: boolean) {
   const [reach, setReach] = useState(lastReachV1);
@@ -188,9 +190,11 @@ export function useYearReachV1(stage: Readonly<{ current: HTMLElement | null }>,
     const column = element?.parentElement;
     const sheet = column?.closest<HTMLElement>('.pa-shell-content');
     if (!on || !element || !column || !sheet || typeof ResizeObserver !== 'function') return;
+    const pages = column.closest<HTMLElement>('.pa3-stage');
+    const ceiling = pages?.previousElementSibling ? pages : sheet;
     const measure = () => {
-      const side = placeInSheetV1(column, sheet);
-      const above = placeInSheetV1(element, sheet);
+      const side = placeInV1(column, sheet);
+      const above = placeInV1(element, ceiling);
       if (!side || !above) return;
       const frame = getComputedStyle(column);
       const inset = (edge: 'Left' | 'Right') =>

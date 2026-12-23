@@ -13,6 +13,7 @@ import { api, errorText, LibraryError, useLoad, useSearch } from './api';
 import { uploadPhoto } from './files';
 import { PhotoPick } from './title-form';
 import {
+  AwayChip,
   canAutoFocus,
   Choice,
   ConditionPicker,
@@ -36,7 +37,7 @@ export function ClassStudent({
         decorative
         size="sm"
         loading="lazy"
-        studentUid={student.uid}
+        studentUid={student.person.id}
         subject={{ source: 'gradebook', academicYear: year, studentIds: [student.studentId] }}
       />
       <span className="lib-person__name">{student.name}</span>
@@ -44,12 +45,28 @@ export function ClassStudent({
   );
 }
 
+/**
+ * The classes, the one chosen and its students. A class of the year before leaves the list with its
+ * last textbook, and is then no longer the one chosen.
+ */
+export function useClassChoice() {
+  const { version } = useLibrary();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const classes = useLoad<ClassRow[]>('classes', version);
+  const gone = classes.data?.every((item) => String(item.id) !== chosen);
+  const classId = gone ? null : chosen;
+  const detail = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version, true);
+  return { classes, classId, setClassId: setChosen, detail };
+}
+
 /** A student picked from a class list, as quick as a tap. */
 function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>) {
-  const { version } = useLibrary();
-  const [classId, setClassId] = useState<string | null>(null);
-  const classes = useLoad<ClassRow[]>('classes', version);
-  const { data, held } = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version, true);
+  const {
+    classes,
+    classId,
+    setClassId,
+    detail: { data, held },
+  } = useClassChoice();
   return (
     <div className="grid gap-1">
       <Choice
@@ -65,21 +82,10 @@ function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>)
           inert={held}
         >
           {data.students.map((student) => (
-            <li key={student.uid}>
-              <button
-                type="button"
-                className="lib-row"
-                onClick={() =>
-                  onPick({
-                    person: { type: 'student', id: student.uid },
-                    name: student.name,
-                    group: data.name,
-                    left: student.left,
-                  })
-                }
-              >
+            <li key={student.person.id}>
+              <button type="button" className="lib-row" onClick={() => onPick(student)}>
                 <ClassStudent year={data.year} student={student} />
-                {student.left && <span className="lib-row__end text-danger">saiu da escola</span>}
+                <AwayChip reader={student} className="ml-auto" />
               </button>
             </li>
           ))}
@@ -89,7 +95,7 @@ function ClassPicker({ onPick }: Readonly<{ onPick: (reader: Reader) => void }>)
   );
 }
 
-/** Finds a student of the Relação or a teacher by name, or a student by class. */
+/** Finds a student of any year or a teacher by name, or a student by class. */
 export function PersonSearch({
   onPick,
   teachers = true,
@@ -124,7 +130,7 @@ export function PersonSearch({
               <button type="button" className="lib-row" onClick={() => onPick(reader)}>
                 <span className="font-medium">{reader.name}</span>
                 <span className="text-muted">{reader.group}</span>
-                {reader.left && <span className="lib-row__end text-danger">saiu da escola</span>}
+                <AwayChip reader={reader} className="ml-auto" />
               </button>
             </li>
           ))}
@@ -225,7 +231,8 @@ export function LendBox({
     <div className="lib-box">
       {reader ? (
         <p className="lib-big">
-          Para <strong>{reader.name}</strong> <span className="text-muted">({reader.group})</span>
+          Para <strong>{reader.name}</strong>{' '}
+          {reader.group && <span className="text-muted">({reader.group})</span>}
           {!person && (
             <Button size="sm" variant="ghost" onPress={() => setReader(null)}>
               trocar
@@ -236,6 +243,9 @@ export function LendBox({
         <PersonSearch onPick={setReader} teachers={literary} />
       )}
       {reader?.left && <Warning>Este leitor saiu da escola.</Warning>}
+      {reader?.withoutClassIn && (
+        <Warning>Este leitor está sem turma em {reader.withoutClassIn}.</Warning>
+      )}
       {stateless && (
         <>
           <span className="lib-label">Estado do livro</span>
@@ -268,20 +278,21 @@ export function LendBox({
   );
 }
 
-/** Returns copies: state (optional), the sentence when it came back worse, a photo if wanted. */
+/** Ends loans: state (optional), the sentence when it came back worse, a photo if wanted. */
 export function ReturnBox({
-  copyIds,
+  loanIds,
   before,
   titleId,
   onDone,
   onCancel,
   children,
 }: Readonly<{
-  copyIds: number[];
+  loanIds: number[];
   /** The state the copy had (chosen at first); null for several copies at once. */
   before: Condition | null;
   titleId: number | null;
-  onDone: () => void;
+  /** With how many books came back: a loan that had already ended does not count. */
+  onDone: (returned: number) => void;
   onCancel?: () => void;
   children?: ReactNode;
 }>) {
@@ -295,14 +306,14 @@ export function ReturnBox({
   /** The return is saved but its photo is not: only the photo is sent again. */
   const [photoLoan, setPhotoLoan] = useState<number | null>(null);
   const worse = isWorse(before, condition) || asked;
-  const finish = () => {
+  const finish = (returned: number) => {
     changed();
-    onDone();
+    onDone(returned);
   };
   const sendPhoto = async (loanId: number) => {
     try {
       await uploadPhoto(photo!, titleId!, { loanId });
-      finish();
+      finish(1);
     } catch (error) {
       setPhotoLoan(loanId);
       setProblem('Devolução feita. A foto não foi enviada: ' + errorText(error));
@@ -313,11 +324,11 @@ export function ReturnBox({
     setBusy(true);
     try {
       if (photoLoan !== null) return await sendPhoto(photoLoan);
-      const { loanIds } = await api<{ loanIds: number[] }>('return', {
-        body: { copyIds, condition, note: note || undefined },
+      const { loanIds: ended } = await api<{ loanIds: number[] }>('return', {
+        body: { loanIds, condition, note: note || undefined },
       });
-      if (photo && titleId && loanIds[0]) await sendPhoto(loanIds[0]);
-      else finish();
+      if (photo && titleId && ended[0]) await sendPhoto(ended[0]);
+      else finish(ended.length);
     } catch (error) {
       // The server knows each copy's state; it asks for the sentence when one came back worse.
       if (error instanceof LibraryError && error.extra.needsNote) setAsked(true);
@@ -357,7 +368,7 @@ export function ReturnBox({
           </Button>
         )}
         {photoLoan !== null && (
-          <Button variant="ghost" onPress={finish}>
+          <Button variant="ghost" onPress={() => finish(1)}>
             Seguir sem a foto
           </Button>
         )}

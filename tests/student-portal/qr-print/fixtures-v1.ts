@@ -7,13 +7,13 @@ export const qrPrintIdV1 = (n: number) => '75500000-0000-4000-8000-' + String(n)
 /** Invented, unsigned credential-shaped payloads: cannot authenticate real students. */
 export const qrPrintUrlV1 = (n: number) =>
   `https://aluno.escolaieda.com/access#v1.SYNTHETIC${String(n).padStart(34, '0')}.1.${'B'.repeat(43)}`;
-export function qrPrintCardsV1(count = 1, mode: PrintModeV1 = 'qr-name-class'): PrintCardV1[] {
+export function qrPrintCardsV1(count = 1, mode: PrintModeV1 = 'qr-name'): PrintCardV1[] {
   return Array.from({ length: count }, (_, index) =>
     printCardV1.parse({
       accountId: qrPrintIdV1(index + 1),
       qr: qrPrintUrlV1(index + 1),
       mode,
-      ...(mode !== 'qr-only'
+      ...(mode === 'qr-name'
         ? {
             name:
               index === 0
@@ -22,9 +22,6 @@ export function qrPrintCardsV1(count = 1, mode: PrintModeV1 = 'qr-name-class'): 
                   ? 'W'.repeat(200)
                   : 'SYNTHETIC PRINT ' + String(index + 1).padStart(3, '0'),
           }
-        : {}),
-      ...(mode === 'qr-name-class'
-        ? { classLabel: index === count - 1 ? 'W'.repeat(80) : 'SYNTHETIC CLASS 6A' }
         : {}),
     }),
   );

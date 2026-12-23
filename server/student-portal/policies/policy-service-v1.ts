@@ -47,7 +47,8 @@ const schoolValueV1 = (school: readonly StoredRowV1[]) =>
   completeStoredPolicyValueV1(
     Object.fromEntries(school.map((row) => [row.field_key, row.value_json])),
   );
-const SCHOOL = { kind: 'school', academicYear: 2026 } as const;
+const schoolOfV1 = ({ academicYear }: Pick<PolicyScopeV1, 'academicYear'>) =>
+  ({ kind: 'school', academicYear }) as const;
 const storedRow = z.object({
   scope_key: z.string(),
   field_key: z.enum(FIELDS),
@@ -80,11 +81,6 @@ function canonical(input: unknown): string {
 
 const hash = (input: unknown) => sha256HexV1(canonical(input));
 
-async function lockYear(tx: StudentPortalPostgresQueryV1) {
-  await tx.unsafe('SELECT pg_advisory_xact_lock_shared(613,0)');
-  await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
-}
-
 async function writeField(
   tx: StudentPortalPostgresQueryV1,
   scope: PolicyScopeV1,
@@ -95,13 +91,14 @@ async function writeField(
   await tx.unsafe(
     `INSERT INTO student_portal.setting
     (scope_key,field_key,scope_kind,academic_year,class_id,account_id,value_json,source_scope_json,version)
-    VALUES ($1,$2,$3,2026,$4,$5::uuid,$6::text::jsonb,$7::text::jsonb,$8)
+    VALUES ($1,$2,$3,$4,$5,$6::uuid,$7::text::jsonb,$8::text::jsonb,$9)
     ON CONFLICT (scope_key,field_key) DO UPDATE SET value_json=EXCLUDED.value_json,
       source_scope_json=EXCLUDED.source_scope_json,version=EXCLUDED.version,updated_at=statement_timestamp()`,
     [
       policyScopeKeyV1(scope),
       field,
       scope.kind,
+      scope.academicYear,
       scope.kind === 'class' ? scope.classId : null,
       scope.kind === 'account' ? scope.accountId : null,
       JSON.stringify(value),
@@ -163,8 +160,9 @@ function immediateCalendarChange(previous: unknown, next: unknown, now: number):
   return false;
 }
 
-function schoolDefaultsV1(records: readonly StoredRowV1[]) {
-  const school = records.filter((row) => row.scope_key === policyScopeKeyV1(SCHOOL));
+function schoolDefaultsV1(records: readonly StoredRowV1[], scope: PolicyScopeV1) {
+  const key = policyScopeKeyV1(schoolOfV1(scope));
+  const school = records.filter((row) => row.scope_key === key);
   const present = new Set(school.map((row) => row.field_key));
   const complete =
     schoolFieldCountValidV1(school.length) &&
@@ -172,12 +170,7 @@ function schoolDefaultsV1(records: readonly StoredRowV1[]) {
     FIELDS.every((field) => present.has(field) || OPTIONAL_SCHOOL_FIELDS.has(field)) &&
     new Set(school.map((row) => row.version)).size === 1;
   if (!complete) throw new Error('student-portal-policy-defaults-unavailable');
-  if (
-    school.some(
-      (row) =>
-        policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== policyScopeKeyV1(SCHOOL),
-    )
-  )
+  if (school.some((row) => policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== key))
     throw new Error('student-portal-policy-defaults-unavailable');
   try {
     const defaults = settingsValueV1.parse(schoolValueV1(school));
@@ -198,9 +191,10 @@ function scopeChainV1(
   classId: number | null,
   shift: ShiftV1 | null,
 ): PolicyScopeV1[] {
-  const chain: PolicyScopeV1[] = [SCHOOL];
-  if (classId !== null) chain.push({ kind: 'class', academicYear: 2026, classId });
-  if (shift !== null) chain.push({ kind: 'shift', academicYear: 2026, shift });
+  const { academicYear } = scope;
+  const chain: PolicyScopeV1[] = [schoolOfV1(scope)];
+  if (classId !== null) chain.push({ kind: 'class', academicYear, classId });
+  if (shift !== null) chain.push({ kind: 'shift', academicYear, shift });
   if (scope.kind === 'account') chain.push(scope);
   return chain;
 }
@@ -258,7 +252,7 @@ export function resolvePolicyValuesRowsV1(
   const target = rows[0]!;
   const memoKey = memo
     ? JSON.stringify([
-        scope.kind === 'account' ? 'account' : scope,
+        scope.kind === 'account' ? ['account', scope.academicYear] : scope,
         target.class_id ?? null,
         target.shift ?? null,
         target.settings_rows,
@@ -267,7 +261,7 @@ export function resolvePolicyValuesRowsV1(
   let resolved = memoKey === null ? undefined : memo!.get(memoKey);
   if (!resolved) {
     const records = storedRowsV1.parse(target.settings_rows);
-    const school = schoolDefaultsV1(records);
+    const school = schoolDefaultsV1(records, scope);
     const { value, sources } = resolvedValuesV1(
       records,
       scopeChainV1(scope, targetClassV1(target), targetShiftV1(scope, target)),
@@ -275,7 +269,7 @@ export function resolvePolicyValuesRowsV1(
     for (const [field, fallback] of Object.entries(OPTIONAL_STORED_POLICY_DEFAULTS_V1))
       if (!(field in value)) {
         value[field] = fallback;
-        sources[field] = SCHOOL;
+        sources[field] = schoolOfV1(scope);
       }
     const checked = resolvedPolicyV1.parse({ value, sources });
     resolved = {
@@ -425,10 +419,14 @@ async function applySettingsCommandV1(
   return applySettingsInheritV1(tx, scope, command);
 }
 
-async function advancePolicyEpochV1(tx: StudentPortalPostgresQueryV1, nextEpoch: number) {
+async function advancePolicyEpochV1(
+  tx: StudentPortalPostgresQueryV1,
+  scope: PolicyScopeV1,
+  nextEpoch: number,
+) {
   const advanced = await tx.unsafe(
-    "UPDATE student_portal.setting SET version=$1,updated_at=statement_timestamp() WHERE scope_key='school:2026' RETURNING field_key",
-    [nextEpoch],
+    'UPDATE student_portal.setting SET version=$1,updated_at=statement_timestamp() WHERE scope_key=$2 RETURNING field_key',
+    [nextEpoch, policyScopeKeyV1(schoolOfV1(scope))],
   );
   if (!schoolFieldCountValidV1(advanced.length))
     throw new Error('student-portal-policy-defaults-unavailable');
@@ -486,35 +484,33 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
     return this.readSnapshotInTransaction(this.sql, scope);
   }
 
-  /** One SQL snapshot includes current class and shift, account version, overrides and school epoch. */
+  /** One SQL snapshot includes the year's class and shift, account version, overrides and school epoch. */
   async readSnapshotInTransaction(tx: StudentPortalPostgresQueryV1, input: PolicyScopeV1) {
     const scope = normalizedScope(input);
     const rows = await tx.unsafe(
-      `WITH current_account AS (
-      SELECT a.version::text AS account_version,b.class_id,b.matches FROM student_portal.account a
-      CROSS JOIN LATERAL (SELECT min(class_id) AS class_id,count(*)::integer AS matches
-        FROM student_portal.academic_binding_v1 WHERE academic_year=2026 AND student_id=a.gradebook_student_id
-          AND status IS DISTINCT FROM 6) b
-      WHERE a.id=$2::uuid AND a.academic_year=2026 AND a.closed_at IS NULL AND a.gradebook_student_id IS NOT NULL
+      `WITH student AS (
+      SELECT a.version::text AS account_version,s.class_id,s.shift FROM student_portal.account a
+      LEFT JOIN LATERAL (SELECT class_id,shift FROM student_portal.student_year_v1
+        WHERE student_uid=a.student_uid AND academic_year=$5) s ON true
+      WHERE a.id=$2::uuid
     ), target AS (
-      SELECT CASE WHEN $1='account' THEN (SELECT class_id FROM current_account) ELSE $3::integer END AS class_id,
-        CASE WHEN $1='account' THEN COALESCE((SELECT matches=1 FROM current_account),false) ELSE true END AS resolved,
-        CASE WHEN $1='account' THEN COALESCE((SELECT account_version FROM current_account),'0') ELSE '0' END AS account_version
-    ), shifted AS (
-      SELECT target.*,CASE WHEN $1='shift' THEN $4::text
-        ELSE (SELECT c.shift FROM student_portal.academic_class_v1 c
-          WHERE c.academic_year=2026 AND c.class_id=target.class_id) END AS shift FROM target
-    ) SELECT shifted.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      SELECT CASE WHEN $1='account' THEN (SELECT class_id FROM student) ELSE $3::integer END AS class_id,
+        $1<>'account' OR (SELECT class_id FROM student) IS NOT NULL AS resolved,
+        COALESCE((SELECT account_version FROM student),'0') AS account_version,
+        CASE $1 WHEN 'account' THEN (SELECT shift FROM student) WHEN 'shift' THEN $4::text
+          ELSE (SELECT shift FROM student_portal.academic_class_v1 WHERE class_id=$3::integer AND academic_year=$5) END AS shift
+    ) SELECT target.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'scope_key',s.scope_key,'field_key',s.field_key,'value_json',s.value_json,'source_scope_json',s.source_scope_json,'version',s.version))
-      FROM student_portal.setting s WHERE s.scope_key='school:2026'
-        OR s.scope_key='class:2026:'||shifted.class_id::text
-        OR s.scope_key='shift:2026:'||shifted.shift
-        OR ($1='account' AND s.scope_key='account:2026:'||$2::uuid::text)), '[]'::jsonb) AS settings_rows FROM shifted`,
+      FROM student_portal.setting s WHERE s.scope_key='school:'||$5::integer
+        OR s.scope_key='class:'||$5::integer||':'||target.class_id
+        OR s.scope_key='shift:'||$5::integer||':'||target.shift
+        OR ($1='account' AND s.scope_key='account:'||$5::integer||':'||$2::uuid)), '[]'::jsonb) AS settings_rows FROM target`,
       [
         scope.kind,
         scope.kind === 'account' ? scope.accountId : null,
         scope.kind === 'class' ? scope.classId : null,
         scope.kind === 'shift' ? scope.shift : null,
+        scope.academicYear,
       ],
     );
     return resolvePolicySnapshotRowsV1(scope, rows);
@@ -532,8 +528,8 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
     if (command.operation === 'settings-inherit' && scope.kind === 'school')
       throw new Error('student-portal-school-cannot-inherit');
 
-    await lockYear(tx);
     const persistence = portalStoreV1(tx);
+    await persistence.lockAcademicYear(scope.academicYear);
     const now = await statementNowV1(tx);
     const receiptActor = `policy:${actor}`;
     const requestDigest = await hash({ ...command, scope });
@@ -550,8 +546,8 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
 
     if (scope.kind === 'shift' && command.operation === 'settings-set') {
       const existing = await tx.unsafe(
-        'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=2026 AND shift=$1 LIMIT 1',
-        [scope.shift],
+        'SELECT 1 FROM student_portal.academic_class_v1 WHERE academic_year=$1 AND shift=$2 LIMIT 1',
+        [scope.academicYear, scope.shift],
       );
       if (existing.length === 0) throw new Error('student-portal-shift-invalid-request');
     }
@@ -574,7 +570,7 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
       before.settings.value.calendar,
       now,
     );
-    if (changed) await advancePolicyEpochV1(tx, nextEpoch);
+    if (changed) await advancePolicyEpochV1(tx, scope, nextEpoch);
 
     const after = await this.readSnapshotInTransaction(tx, scope);
     return savePolicyMutationV1(persistence, {

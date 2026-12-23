@@ -42,13 +42,13 @@ describe('list seal preparation and scoped memory', () => {
     const view = renderHook(() => useSealCountsCacheV1(reader));
     await act(async () => {
       for (let id = 1; id <= 40; id++)
-        await view.result.current.read({ accountIds: [accountIdV1(id)] });
+        await view.result.current.read({ academicYear: 2026, accountIds: [accountIdV1(id)] });
     });
     expect(view.result.current.entries.size).toBe(32);
-    await view.result.current.read({ accountIds: [accountIdV1(40)] });
+    await view.result.current.read({ academicYear: 2026, accountIds: [accountIdV1(40)] });
     expect(reader.query).toHaveBeenCalledTimes(40);
     now += 60_001;
-    await view.result.current.read({ accountIds: [accountIdV1(40)] });
+    await view.result.current.read({ academicYear: 2026, accountIds: [accountIdV1(40)] });
     expect(view.result.current.entries.size).toBe(1);
     expect(reader.query).toHaveBeenCalledTimes(41);
   });
@@ -59,9 +59,12 @@ describe('list seal preparation and scoped memory', () => {
       items: (input.accountIds ?? []).map((accountId) => ({ accountId, seals: 2 })),
     }));
     const ids = Array.from({ length: 401 }, (_, index) => accountIdV1(index + 1));
-    const view = renderHook(({ selected }) => useSealCountsV1(reader, { accountIds: selected }), {
-      initialProps: { selected: ids.slice(0, 400) },
-    });
+    const view = renderHook(
+      ({ selected }) => useSealCountsV1(reader, 2026, { accountIds: selected }),
+      {
+        initialProps: { selected: ids.slice(0, 400) },
+      },
+    );
     await waitFor(() => expect(counts(view.result.current).size).toBe(400));
     expect(reader.query).toHaveBeenCalledTimes(1);
     expect(reader.query.mock.calls[0]?.[0]).toMatchObject({
@@ -85,9 +88,12 @@ describe('list seal preparation and scoped memory', () => {
       );
     });
     const ids = Array.from({ length: 801 }, (_, index) => accountIdV1(index + 1));
-    const view = renderHook(({ selected }) => useSealCountsV1(reader, { accountIds: selected }), {
-      initialProps: { selected: ids },
-    });
+    const view = renderHook(
+      ({ selected }) => useSealCountsV1(reader, 2026, { accountIds: selected }),
+      {
+        initialProps: { selected: ids },
+      },
+    );
     await waitFor(() => expect(reader.query).toHaveBeenCalledTimes(2));
     const oldSignals = reader.query.mock.calls.map((call) => call[1]);
     view.rerender({ selected: [accountIdV1(999)] });
@@ -97,7 +103,7 @@ describe('list seal preparation and scoped memory', () => {
   });
   it('reuses prepared counts across class discovery, order and target changes', async () => {
     const reader = readerFixture();
-    const view = renderHook(({ ids }) => useSealCountsV1(reader, { classIds: ids }), {
+    const view = renderHook(({ ids }) => useSealCountsV1(reader, 2026, { classIds: ids }), {
       initialProps: { ids: [1] },
     });
     await waitFor(() => expect(view.result.current.state).toBe('ready'));
@@ -112,11 +118,24 @@ describe('list seal preparation and scoped memory', () => {
     expect(reader.query).toHaveBeenCalledTimes(2);
   });
 
+  it('never answers one school year with the counts of another', async () => {
+    const reader = readerFixture();
+    const view = renderHook(({ year }) => useSealCountsV1(reader, year, { classIds: [1] }), {
+      initialProps: { year: 2026 },
+    });
+    await waitFor(() => expect(view.result.current.state).toBe('ready'));
+    view.rerender({ year: 2027 });
+    await waitFor(() => expect(reader.query).toHaveBeenCalledTimes(2));
+    expect(reader.query.mock.calls.map(([input]) => input.scope.academicYear)).toEqual([
+      2026, 2027,
+    ]);
+  });
+
   it('refreshes expired counts when another class is discovered', async () => {
     let now = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     const reader = readerFixture();
-    const view = renderHook(({ ids }) => useSealCountsV1(reader, { classIds: ids }), {
+    const view = renderHook(({ ids }) => useSealCountsV1(reader, 2026, { classIds: ids }), {
       initialProps: { ids: [1] },
     });
     await waitFor(() => expect(view.result.current.state).toBe('ready'));
@@ -136,7 +155,7 @@ describe('list seal preparation and scoped memory', () => {
           pending.set(input.scope.classId, resolve);
         }),
     );
-    const view = renderHook(({ ids }) => useSealCountsV1(reader, { classIds: ids }), {
+    const view = renderHook(({ ids }) => useSealCountsV1(reader, 2026, { classIds: ids }), {
       initialProps: { ids: [1] },
     });
     await waitFor(() => expect(pending.has(1)).toBe(true));
@@ -155,7 +174,7 @@ describe('list seal preparation and scoped memory', () => {
   it('invalidates memory on academic changes even while automatic reads are paused', async () => {
     const reader = readerFixture();
     const view = renderHook(
-      ({ ids, active }) => useSealCountsV1(reader, { classIds: ids }, { active }),
+      ({ ids, active }) => useSealCountsV1(reader, 2026, { classIds: ids }, { active }),
       {
         initialProps: { ids: [1], active: true },
       },
@@ -174,7 +193,7 @@ describe('list seal preparation and scoped memory', () => {
   it('revalidates counts when the authoritative list revision changes', async () => {
     const reader = readerFixture();
     const view = renderHook(
-      ({ revision }) => useSealCountsV1(reader, { classIds: [1] }, { revision }),
+      ({ revision }) => useSealCountsV1(reader, 2026, { classIds: [1] }, { revision }),
       {
         initialProps: { revision: 1 },
       },
@@ -195,7 +214,7 @@ describe('list seal preparation and scoped memory', () => {
           pending.set(input.scope.classId, resolve);
         }),
     );
-    const view = renderHook(() => useSealCountsV1(reader, { classIds: [1, 2, 3] }));
+    const view = renderHook(() => useSealCountsV1(reader, 2026, { classIds: [1, 2, 3] }));
     await waitFor(() => expect(pending.size).toBe(2));
     expect(pending.has(3)).toBe(false);
     await act(async () => pending.get(1)!(response(1)));
@@ -209,7 +228,7 @@ describe('list seal preparation and scoped memory', () => {
 
   it('clears denied counts and does not reuse them after a new target', async () => {
     const reader = readerFixture();
-    const view = renderHook(({ ids }) => useSealCountsV1(reader, { classIds: ids }), {
+    const view = renderHook(({ ids }) => useSealCountsV1(reader, 2026, { classIds: ids }), {
       initialProps: { ids: [1] },
     });
     await waitFor(() => expect(view.result.current.state).toBe('ready'));

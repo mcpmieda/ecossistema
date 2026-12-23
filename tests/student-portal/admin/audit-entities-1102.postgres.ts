@@ -1,10 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
 import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
+import { installSchoolSchemaV1 } from '../../support/school-database-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 const target = portalTestDatabaseUrlV1('Audit tests require disposable local PostgreSQL');
 const name = 'portal1102_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
@@ -27,10 +27,6 @@ const event = () =>
     version: 1,
     maskedIp: null,
   }) as const;
-const acl = () =>
-  owner.unsafe(
-    "SELECT relname,relacl::text,relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='student_portal' AND c.relkind='r' ORDER BY relname",
-  );
 beforeAll(async () => {
   await cluster.unsafe('CREATE DATABASE ' + name);
   created = true;
@@ -38,32 +34,14 @@ beforeAll(async () => {
   url.pathname = '/' + name;
   owner = postgres(url.toString(), { max: 1, onnotice: () => undefined });
   const exec = (q: string) => owner.unsafe(q, [], { prepare: false });
-  await exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await exec(
-    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='gradebook_app') THEN CREATE ROLE gradebook_app LOGIN NOSUPERUSER NOBYPASSRLS; END IF; END $$",
-  );
-  await exec(
-    'ALTER TABLE gradebook.fechamento ADD COLUMN IF NOT EXISTS rec_rr_mask SMALLINT NOT NULL DEFAULT 0',
-  );
-  for (const file of readdirSync('migrations/student-portal')
-    .filter((f) => /^00(?:0[1-9]|1[0-5])_/.test(f))
-    .sort()) {
-    if (file.startsWith('0012_'))
-      await exec(
-        readFileSync(
-          'migrations/gradebook-simplified/0009_granular_observations_names_v1.sql',
-          'utf8',
-        ),
-      );
-    await exec(readFileSync('migrations/student-portal/' + file, 'utf8'));
-  }
+  await installSchoolSchemaV1({ exec });
   await exec(ACADEMIC_FIXTURE_SQL_V1);
   account = (
-    await owner.unsafe('SELECT id FROM student_portal.account WHERE gradebook_student_id=910001')
+    await owner.unsafe(
+      `INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT gen_random_uuid(),student_uid,'active' FROM gradebook.aluno WHERE id=910001 RETURNING id`,
+    )
   )[0]!.id;
-  const before = await acl();
-  await exec(readFileSync('migrations/student-portal/0016_audit_entities_v1.sql', 'utf8'));
-  expect(await acl()).toEqual(before);
   const raw = owner as unknown as StudentPortalPostgresSqlV1;
   sql = {
     unsafe: raw.unsafe.bind(raw),

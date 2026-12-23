@@ -107,7 +107,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
             {holder.name}
           </button>
           <p className="text-sm">
-            {holder.group} · desde {formatDate(holder.outOn)}
+            {holder.group && `${holder.group} · `}desde {formatDate(holder.outOn)}
             {holder.dueOn && ` · devolver até ${formatDate(holder.dueOn)}`}
             {late && (
               <Chip size="sm" color="danger" variant="soft" className="ml-2">
@@ -173,7 +173,7 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
           )}
           {mode === 'return' && (
             <ReturnBox
-              copyIds={[data.id]}
+              loanIds={[holder.loanId]}
               before={data.condition}
               titleId={data.title.id}
               onDone={() => setMode(null)}

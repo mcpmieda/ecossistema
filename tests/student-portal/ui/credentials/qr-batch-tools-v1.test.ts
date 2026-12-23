@@ -2,7 +2,7 @@ import { createElement, StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QrBatchToolsV1 } from '../../../../src/features/student-portal-admin/credentials/qr-batch-tools-v1';
-import { QR_CLASS_V1, QR_META_V1, qrJsonV1, qrMockV1, syntheticQrRendererV1 } from './fixtures-v1';
+import { QR_META_V1, qrJsonV1, qrMockV1, syntheticQrRendererV1 } from './fixtures-v1';
 import { qrPrintIdV1 } from '../../qr-print/fixtures-v1';
 
 beforeEach(() => {
@@ -38,25 +38,15 @@ function toolsV1(mock: ReturnType<typeof qrMockV1>, overrides: Partial<ToolsProp
     ...overrides,
   });
 }
-/** The class version read again, as the class list does: one accounts-read row of the class. */
-const readScopeVersionV1 = (mock: ReturnType<typeof qrMockV1>) =>
-  vi.fn(async (signal: AbortSignal) => {
-    const page = await mock.reader.query(
-      { contractVersion: 2, operation: 'accounts-read', scope: QR_CLASS_V1, page: { limit: 1 } },
-      signal,
-    );
-    if (page.state !== 'accounts-read') throw new Error('synthetic-unexpected-read');
-    return page.scopeVersion;
-  });
 const pdf = () => screen.getByRole('button', { name: 'Baixar PDF' });
 const firstOnly = () => new Set([qrPrintIdV1(1)]);
 
 describe('PDF of QR for the class list', () => {
-  it('leaves out an account whose birth was not confirmed by the backend', () => {
+  it('leaves out who has no year of birth to get in with', () => {
     const mock = qrMockV1();
     mock.accounts[0]!.firstAccess = {
-      state: 'birth-unconfirmed',
-      qrIssued: true,
+      state: 'birth-missing',
+      qrIssued: false,
       recoveryReady: false,
     };
     render(toolsV1(mock));
@@ -77,7 +67,7 @@ describe('PDF of QR for the class list', () => {
       expectedVersion: 755,
       accountIds: [qrPrintIdV1(1)],
       classId: 755001,
-      mode: 'qr-name-class',
+      mode: 'qr-name',
       confirmed: true,
     });
     expect(mock.queries).toHaveLength(0);
@@ -135,54 +125,29 @@ describe('PDF of QR for the class list', () => {
       'qr-only',
     ]);
   });
-  it('asks for a selection while the list loads, then prepares every QR in chunks of four', async () => {
-    const mock = qrMockV1({ count: 105 });
+  it('asks for a selection while the list loads, then prepares the whole class in one request', async () => {
+    const mock = qrMockV1({ count: 40 });
     const view = render(toolsV1(mock, { hasMore: true }));
     expect(screen.getByText('0 selecionados')).toBeTruthy();
     expect(pdf().hasAttribute('disabled')).toBe(true);
     view.rerender(toolsV1(mock));
-    expect(screen.getByText('Lista inteira · 105')).toBeTruthy();
+    expect(screen.getByText('Lista inteira · 40')).toBeTruthy();
     fireEvent.click(pdf());
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
-    expect(mock.writes).toHaveLength(27);
-    expect(
-      mock.writes.every((entry) => entry.operation === 'qr-batch' && entry.accountIds.length <= 4),
-    ).toBe(true);
-    expect(
-      mock.writes.flatMap((entry) => (entry.operation === 'qr-batch' ? entry.accountIds : [])),
-    ).toHaveLength(105);
-  }, 30_000);
-  it('repeats a later chunk once with the version read again after a school-wide change', async () => {
-    let writes = 0;
-    const mock = qrMockV1({
-      count: 8,
-      write: () => {
-        // An account outside the class changes between the first and the second chunk.
-        if (++writes === 2) mock.setScopeVersion(756);
-        return undefined;
-      },
-    });
-    const readScopeVersion = readScopeVersionV1(mock);
-    render(toolsV1(mock, { readScopeVersion }));
-    expect(screen.getByText('Lista inteira · 8')).toBeTruthy();
-    fireEvent.click(pdf());
-    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
-    expect(readScopeVersion).toHaveBeenCalledTimes(1);
-    expect(mock.writes.map((entry) => entry.expectedVersion)).toEqual([755, 755, 756]);
-    expect(mock.writes[2]).toMatchObject({
-      accountIds: (mock.writes[1] as unknown as { accountIds: readonly string[] }).accountIds,
-    });
-    expect(mock.writes[2]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
-    expect(screen.queryByText(/A turma mudou/)).toBeNull();
+    expect(mock.writes).toEqual([
+      expect.objectContaining({
+        operation: 'qr-batch',
+        academicYear: 2026,
+        accountIds: mock.accounts.map((account) => account.accountId),
+      }),
+    ]);
   });
-  it('still stops when the first chunk meets a conflict', async () => {
+  it('stops when the class changed since the list was read', async () => {
     const mock = qrMockV1({ count: 8 });
-    const readScopeVersion = readScopeVersionV1(mock);
-    render(toolsV1(mock, { readScopeVersion }));
+    render(toolsV1(mock));
     mock.setScopeVersion(756);
     fireEvent.click(pdf());
     await screen.findByText(/A turma mudou/);
-    expect(readScopeVersion).not.toHaveBeenCalled();
     expect(mock.writes).toHaveLength(1);
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });

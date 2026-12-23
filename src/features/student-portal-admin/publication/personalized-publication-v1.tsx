@@ -121,7 +121,7 @@ function ScopedPersonalizedPublicationV1(props: Props) {
       {context && !context.resolved ? (
         <p>
           <output className="contents">
-            Não foi possível resolver o padrão para este vínculo.
+            Não foi possível resolver o padrão para esta matrícula.
           </output>
         </p>
       ) : null}

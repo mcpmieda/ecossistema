@@ -60,7 +60,8 @@ export async function removableStudentV1(
   studentUid: string,
 ): Promise<RemovableStudentV1 | null> {
   const [student] = await tx.query(
-    `SELECT a.id,a.nome,a.conselho_anterior,t.codigo,v.numero FROM gradebook.aluno a
+    `SELECT a.id,a.nome,pc.approved AS previous_council,t.codigo,v.numero FROM gradebook.aluno a
+     LEFT JOIN gradebook.previous_council_v1 pc ON pc.student_id=a.id
      LEFT JOIN LATERAL (SELECT turma_id,numero FROM gradebook.vinculo WHERE aluno_id=a.id ORDER BY ano DESC LIMIT 1) v ON true
      LEFT JOIN gradebook.turma t ON t.id=v.turma_id
      WHERE a.ano=$1 AND a.student_uid=$2::uuid`,
@@ -68,7 +69,7 @@ export async function removableStudentV1(
   );
   // Sem aluno, ou aluno aprovado pelo Conselho do ano anterior (aluno real). One marked "Não
   // aprovado" may still be a student entered by mistake (BN-DEC-070).
-  if (!student || boolV1(student.conselho_anterior)) return null;
+  if (!student || boolV1(student.previous_council)) return null;
   const relations = [
     ...BY_STUDENT_ID_V1,
     ...BY_STUDENT_UID_V1.map(([relation]) => relation),
@@ -112,65 +113,42 @@ export async function removableStudentV1(
 }
 
 const KEPT_REASON_V1 = 'O aluno tem dados no sistema e não pode ser excluído.';
+const USED_REASON_V1 = 'A conta do Portal deste aluno já foi usada. Ele não pode ser excluído.';
 
-/** The two steps of a removal (the Portal account points at the student until it is closed). */
-export type RemovalStepV1 = 'class' | 'student';
-
-async function openAccountV1(tx: TxV1, year: number, studentUid: string) {
-  const [account] = await tx.query(
-    `SELECT account_id::text,account_version::text FROM student_portal.reconciliation_accounts_v1($1::smallint)
-     WHERE student_uid=$2::uuid AND closed_at IS NULL`,
-    [year, studentUid],
-  );
-  return account
-    ? { id: String(account.account_id).toLowerCase(), version: Number(account.account_version) }
-    : null;
-}
-
-/**
- * "Excluir aluno lançado por engano", in two steps around the Portal: the Portal account points at
- * the student, and the Portal closes only an account whose student has no class.
- *
- * - `class`: checks that nothing keeps the student and that its account is still the one the caller
- *   found never used (`accountVersion`; null: no open account), removes its places in classes and
- *   records who, when and what in the Conciliação's decisions (without a reference to the student).
- * - `student`: after that step (same request) and with no open account left, removes the student.
- */
+/** "Excluir aluno lançado por engano": the student, its places in the classes and, when it is in no
+ * other year, the Portal account nobody used. Who, when and what stay in the Conciliação's decisions
+ * (without a reference to the student). */
 export async function removeStudentV1(
   tx: TxV1,
   actor: string,
   request: RemoveRequestV1,
   context: ReconciliationContextV1,
-  accountVersion: number | null,
-  step: RemovalStepV1,
 ): Promise<ReconciliationResponseV1> {
+  const { academicYear, studentUid } = request;
   const digest = await digestV1(request);
   const [receipt] = await tx.query(
     `SELECT id::text,request_digest FROM gradebook.student_reconciliation_decision_v1
      WHERE academic_year=$1 AND generation=$2::uuid AND actor_id=$3::uuid AND idempotency_key=$4::uuid`,
-    [request.academicYear, request.generation, actor, request.idempotencyKey],
+    [academicYear, request.generation, actor, request.idempotencyKey],
   );
-  if (receipt && receipt.request_digest !== digest) throw new ReconciliationConflictV1();
-  if (step === 'student') {
-    if (!receipt) throw new ReconciliationConflictV1();
-    return removeStudentRecordV1(tx, request, String(receipt.id));
-  }
-  if (receipt)
+  if (receipt) {
+    if (receipt.request_digest !== digest) throw new ReconciliationConflictV1();
     return { contractVersion: 1, state: 'committed', context, operationId: String(receipt.id) };
+  }
   assertContextV1(context, request);
   await tx.query(
     `SELECT id FROM gradebook.aluno WHERE ano=$1 AND student_uid=$2::uuid FOR UPDATE`,
-    [request.academicYear, request.studentUid],
+    [academicYear, studentUid],
   );
-  const student = await removableStudentV1(tx, request.academicYear, request.studentUid);
+  const student = await removableStudentV1(tx, academicYear, studentUid);
   if (!student) throw new ReconciliationConflictV1('conflict', KEPT_REASON_V1);
-  const account = await openAccountV1(tx, request.academicYear, request.studentUid);
-  if (
-    (account?.id ?? null) !== (request.accountId?.toLowerCase() ?? null) ||
-    (account && account.version !== accountVersion)
-  )
-    throw new ReconciliationConflictV1();
   await tx.executeNative(`DELETE FROM gradebook.vinculo WHERE aluno_id=$1`, [student.id]);
+  await tx.executeNative(`DELETE FROM gradebook.aluno WHERE id=$1`, [student.id]);
+  const [account] = await tx.query(
+    `SELECT student_portal.remove_unused_account_v1($1::uuid) AS removed`,
+    [studentUid],
+  );
+  if (!boolV1(account?.removed)) throw new ReconciliationConflictV1('conflict', USED_REASON_V1);
   const id = crypto.randomUUID();
   await tx.executeNative(
     `INSERT INTO gradebook.student_reconciliation_decision_v1
@@ -178,61 +156,27 @@ export async function removeStudentV1(
     VALUES($1::uuid,$2,$3::uuid,$4,$5::uuid,'remove-student',$6,$7::text::jsonb,'{}'::jsonb,$8::uuid,$9)`,
     [
       id,
-      request.academicYear,
+      academicYear,
       context.generation,
       context.revision + 1,
       actor,
       'Aluno lançado por engano',
       JSON.stringify({
-        studentUid: request.studentUid,
+        studentUid,
         academicStudentId: student.id,
         name: student.name,
         classLabel: student.classLabel,
         number: student.number,
-        accountId: account?.id ?? null,
       }),
       request.idempotencyKey,
       digest,
     ],
   );
-  await advanceV1(tx, request.academicYear, [student.id]);
+  await advanceV1(tx, academicYear, [student.id]);
   return {
     contractVersion: 1,
     state: 'committed',
-    context: await contextV1(tx, request.academicYear),
+    context: await contextV1(tx, academicYear),
     operationId: id,
   };
-}
-
-/** The second step: the student itself, once it has no class and no open Portal account. */
-async function removeStudentRecordV1(
-  tx: TxV1,
-  request: RemoveRequestV1,
-  operationId: string,
-): Promise<ReconciliationResponseV1> {
-  const [locked] = await tx.query(
-    `SELECT id FROM gradebook.aluno WHERE ano=$1 AND student_uid=$2::uuid FOR UPDATE`,
-    [request.academicYear, request.studentUid],
-  );
-  const done = async (): Promise<ReconciliationResponseV1> => ({
-    contractVersion: 1,
-    state: 'committed',
-    context: await contextV1(tx, request.academicYear),
-    operationId,
-  });
-  // Already removed (a repeated request).
-  if (!locked) return done();
-  const [classes] = await tx.query(
-    `SELECT count(*)::integer AS n FROM gradebook.vinculo WHERE aluno_id=$1`,
-    [Number(locked.id)],
-  );
-  if (
-    Number(classes?.n) > 0 ||
-    !(await removableStudentV1(tx, request.academicYear, request.studentUid)) ||
-    (await openAccountV1(tx, request.academicYear, request.studentUid))
-  )
-    throw new ReconciliationConflictV1();
-  await tx.executeNative(`DELETE FROM gradebook.aluno WHERE id=$1`, [Number(locked.id)]);
-  await advanceV1(tx, request.academicYear, [Number(locked.id)]);
-  return done();
 }

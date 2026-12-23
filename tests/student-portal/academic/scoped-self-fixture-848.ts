@@ -1,5 +1,6 @@
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
+import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 import { SYNTHETIC_SELF_V1 } from '../fixtures/contracts-fixtures-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
@@ -36,10 +37,27 @@ export function selfPolicy848(overrides: Record<string, unknown> = {}) {
   });
 }
 
+/** The database as the Self reads it: the edition of each period and the newest one. */
+export function selfSources848(
+  rows: readonly Record<string, unknown>[],
+  latest?: { payload_json: unknown; class_id: number; revision: string },
+) {
+  const queries: string[] = [];
+  const tx = {
+    async unsafe(query: string) {
+      queries.push(query);
+      if (query.includes('selected.*')) return structuredClone(rows);
+      if (query.includes('SELECT s.student_id,s.payload_json')) return latest ? [latest] : [];
+      throw new Error('unexpected-query');
+    },
+  } as unknown as StudentPortalPostgresQueryV1;
+  return { tx, queries };
+}
+
 /** The Self context after authentication; authorization and SQL selection have their own gates. */
 export function selfContext848(value: ReturnType<typeof selfPolicy848>, link: unknown) {
   return {
-    account: { id: PARALLEL_ACCOUNT_848, link },
+    account: { id: PARALLEL_ACCOUNT_848, studentUid: 'synthetic-student-key' },
     policy: {
       enforcedValue: value,
       classId: 848001,

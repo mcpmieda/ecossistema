@@ -4,12 +4,7 @@ import {
 } from '../../../../shared/student-portal-contracts/admin-v1';
 import { PortalClientErrorV1, isPortalRetryableV1 } from '../../student-portal/shared/transport-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
-import {
-  validatePrintCardsV1,
-  validatePrintCardCollectionV1,
-  type PrintCardV1,
-  type QrArtifactV1,
-} from './qr-values-v1';
+import { validatePrintCardsV1, type PrintCardV1, type QrArtifactV1 } from './qr-values-v1';
 import { copyQrImageV1, createQrDownloadsV1, pngDataUrlV1 } from './qr-browser-v1';
 
 export type QrCommandV1 = Extract<
@@ -18,7 +13,7 @@ export type QrCommandV1 = Extract<
 >;
 export type QrOperationStateV1 =
   | { state: 'idle' | 'expired' }
-  | { state: 'requesting'; count: number; completed: number }
+  | { state: 'requesting'; count: number }
   | { state: 'rendering'; completed: number; total: number }
   | {
       state: 'ready';
@@ -95,10 +90,7 @@ export function createQrOperationV1({
   render = defaultRenderer,
   now = Date.now,
   onAuthorizationLost,
-  readVersion,
 }: Readonly<{
-  /** The current batch version, read again when a later chunk of a qr-batch meets a conflict. */
-  readVersion?: (signal: AbortSignal) => Promise<number>;
   client: PortalAdminClientV1;
   publish: (state: QrOperationStateV1) => void;
   canWrite: boolean;
@@ -111,7 +103,6 @@ export function createQrOperationV1({
   let active: AbortController | undefined;
   let prepared: ReturnType<PortalAdminClientV1['prepareCommand']> | undefined;
   let command: QrCommandV1 | undefined;
-  let queue: QrCommandV1[] = [];
   let format: 'pdf' | 'png' = 'pdf';
   let cards: PrintCardV1[] | undefined;
   let artifact: QrArtifactV1 | undefined;
@@ -130,63 +121,18 @@ export function createQrOperationV1({
     active = undefined;
     previewUrl = undefined;
     prepared = command = cards = artifact = undefined;
-    queue = [];
     downloads.clear();
     emit({ state: next });
   }
 
-  /**
-   * The batch version counts every account of the school, so a later chunk can meet a change
-   * outside the class. The first chunk already checked what the operator reviewed; a later one
-   * reads the version again once, and the server still checks each account. Anything else fails.
-   */
-  async function retryWithNewVersion(
-    error: unknown,
-    captured: QrCommandV1,
-    refreshed: QrCommandV1 | undefined,
-    current: number,
-    controller: AbortController,
-  ): Promise<QrCommandV1 | false> {
-    const conflict = error instanceof PortalClientErrorV1 && error.state === 'conflict';
-    if (!conflict || !readVersion || !cards?.length || refreshed === captured) throw error;
-    const version = await readVersion(controller.signal);
-    if (current !== generation || controller.signal.aborted) return false;
-    return { ...captured, expectedVersion: version, idempotencyKey: crypto.randomUUID() };
-  }
-
   async function requestCards(current: number, controller: AbortController) {
-    let refreshed: QrCommandV1 | undefined;
-    while (command && prepared) {
-      const captured = command!;
-      const done = cards?.length ?? 0;
-      emit({
-        state: 'requesting',
-        count: done + [captured, ...queue].reduce((total, next) => total + commandSizeV1(next), 0),
-        completed: done,
-      });
-      let response: Awaited<ReturnType<NonNullable<typeof prepared>['execute']>>;
-      try {
-        response = await prepared!.execute(controller.signal);
-      } catch (error) {
-        const retry = await retryWithNewVersion(error, captured, refreshed, current, controller);
-        if (!retry) return false;
-        command = refreshed = retry;
-        prepared = client.prepareCommand(command);
-        continue;
-      }
-      if (current !== generation || controller.signal.aborted) return false;
-      if (response.state !== 'qr') throw new PortalClientErrorV1('invalid-response');
-
-      const received = receivedCardsV1(response.cards);
-      cards = [...(cards ?? []), ...orderedCardsV1(received, captured, response.version)];
-      prepared = command = undefined;
-      const next = queue.shift();
-      if (next) {
-        command = { ...next, expectedVersion: response.version };
-        prepared = client.prepareCommand(command);
-      }
-    }
-    cards = validatePrintCardCollectionV1(cards);
+    const captured = command!;
+    emit({ state: 'requesting', count: commandSizeV1(captured) });
+    const response = await prepared!.execute(controller.signal);
+    if (current !== generation || controller.signal.aborted) return false;
+    if (response.state !== 'qr') throw new PortalClientErrorV1('invalid-response');
+    cards = orderedCardsV1(receivedCardsV1(response.cards), captured, response.version);
+    prepared = command = undefined;
     return true;
   }
 
@@ -234,7 +180,6 @@ export function createQrOperationV1({
     const retryable = stage === 'render' || isPortalRetryableV1(failure);
     if (!retryable) {
       prepared = command = cards = undefined;
-      queue = [];
     }
     emit({
       state: 'error',
@@ -273,31 +218,15 @@ export function createQrOperationV1({
   return {
     async submit(input: QrCommandV1, requestedFormat: 'pdf' | 'png') {
       if (!canWrite || active || prepared || cards || artifact) return;
-      const chunks: QrCommandV1[] = [];
-      if (input.operation === 'qr-batch') {
-        if (
-          !input.accountIds.length ||
-          new Set(input.accountIds.map((id) => id.toLowerCase())).size !== input.accountIds.length
-        )
-          throw new PortalClientErrorV1('invalid-request');
-        for (let offset = 0; offset < input.accountIds.length; offset += 4)
-          chunks.push({
-            ...input,
-            accountIds: input.accountIds.slice(offset, offset + 4),
-            idempotencyKey: offset === 0 ? input.idempotencyKey : crypto.randomUUID(),
-          });
-      } else chunks.push(input);
-      const parsed = adminCommandV1.safeParse(chunks[0]);
+      const parsed = adminCommandV1.safeParse(input);
       if (
         !parsed.success ||
-        chunks.some((chunk) => !adminCommandV1.safeParse(chunk).success) ||
         !['qr-issue', 'qr-reprint', 'qr-batch'].includes(parsed.data.operation) ||
         (requestedFormat === 'png' && input.operation === 'qr-batch') ||
         (requestedFormat === 'pdf' && input.operation !== 'qr-batch')
       )
         throw new PortalClientErrorV1('invalid-request');
       command = parsed.data as QrCommandV1;
-      queue = chunks.slice(1);
       format = requestedFormat;
       prepared = client.prepareCommand(command);
       startedAt = now();

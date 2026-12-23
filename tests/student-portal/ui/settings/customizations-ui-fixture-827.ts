@@ -243,24 +243,6 @@ export function customizationsUiFixture827(count = 1) {
           version: state.version,
         })),
       });
-    if (input.operation === 'birth-years')
-      return accountJsonV1({
-        ...meta,
-        state: 'birth-years',
-        scopeVersion: 4,
-        items: accounts
-          .filter(
-            (item) => input.scope.kind !== 'account' || item.accountId === input.scope.accountId,
-          )
-          .map((item) => ({
-            accountId: item.accountId,
-            accountVersion: 9,
-            year: null,
-            confirmation: null,
-            version: 0,
-          })),
-        nextCursor: null,
-      });
     throw new Error('Unexpected synthetic customization query: ' + input.operation);
   };
   return { state, fetcher, accounts, queries, commands, bodies, row };

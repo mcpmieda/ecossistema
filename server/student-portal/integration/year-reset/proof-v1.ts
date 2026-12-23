@@ -1,7 +1,7 @@
 import type { GradebookPostgresReadPortV1 } from '../../../gradebook/persistence/postgres/postgres-database-v1';
 import { bytesToHexV1 } from '../../../../shared/sha256-hex-v1';
 
-type ProofState = 'clear' | 'portal-linked-accounts' | 'not-found' | 'preview-changed';
+type ProofState = 'clear' | 'has-grades' | 'open-loans' | 'not-found' | 'preview-changed';
 
 export { sha256HexV1 as yearResetDigestV1 } from '../../../../shared/sha256-hex-v1';
 
@@ -50,8 +50,8 @@ export async function yearResetProofV1(
   )[0];
   const allowed =
     operation === 'prepare'
-      ? ['clear', 'portal-linked-accounts', 'not-found']
-      : ['clear', 'portal-linked-accounts', 'preview-changed'];
+      ? ['clear', 'has-grades', 'open-loans', 'not-found']
+      : ['clear', 'has-grades', 'open-loans', 'preview-changed'];
   if (!row || typeof row.state !== 'string' || !allowed.includes(row.state)) {
     throw new Error('year-reset-proof-unavailable');
   }

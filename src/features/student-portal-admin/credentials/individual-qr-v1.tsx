@@ -96,7 +96,7 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
       accountPageMatchesV1(value, scope);
       return value.items[0] ?? null;
     },
-    [reader, scope.accountId],
+    [reader, scope.academicYear, scope.accountId],
   );
   const read = useAccountsReadV1(load);
   const operation = useMemo(
@@ -170,6 +170,7 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
       {
         contractVersion: 1,
         operation: 'qr-reprint',
+        academicYear: scope.academicYear,
         accountId: account.accountId,
         expectedVersion: account.version,
         idempotencyKey: crypto.randomUUID(),
@@ -200,7 +201,6 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
           qr,
           photo,
           name: account.name || 'Nome indisponível',
-          classLabel: account.classLabel || 'Turma não resolvida',
         },
         controller.signal,
       );
@@ -232,7 +232,6 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
     account?.accountId,
     account?.version,
     account?.name,
-    account?.classLabel,
     operation,
     printer,
     cardDownloads,
@@ -286,7 +285,7 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
         {props.regenerateQr && !imageUrl ? (
           <div className="pa-individual-qr-head">{regenerateButton}</div>
         ) : null}
-        {!canWrite ? (
+        {!canWrite && account?.firstAccess.qrIssued !== false ? (
           <p>
             <output className="contents">
               Somente operadores autorizados podem consultar o QR.
@@ -300,7 +299,7 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
             onReload={read.reload}
           />
         ) : null}
-        {canWrite && read.state.state === 'ready' && !read.state.data?.firstAccess.qrIssued ? (
+        {read.state.state === 'ready' && !account?.firstAccess.qrIssued ? (
           <p>
             <output className="contents">Nenhum QR emitido. Use a emissão pela turma.</output>
           </p>

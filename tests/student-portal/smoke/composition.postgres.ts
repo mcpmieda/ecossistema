@@ -1,4 +1,5 @@
-import { seedExistingBirthFixtureV1 } from './legacy-seed-fixture-v1';
+import { registerStudentsV1 } from '../../support/school-database-v1';
+import { schoolPostgresV1 } from '../support/postgres-target-v1';
 import { openSyntheticSchoolV1 } from '../academic/open-school-fixture-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { execFile } from 'node:child_process';
@@ -6,7 +7,6 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import postgres from 'postgres';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
@@ -22,19 +22,12 @@ const PORTAL_CONFIG_V1 = JSON.parse(readFileSync('wrangler.student-portal.jsonc'
   compatibility_flags: string[];
 };
 
-const target = new URL(process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid');
-if (
-  target.protocol !== 'postgres:' ||
-  target.hostname !== '127.0.0.1' ||
-  target.pathname !== '/portal705_test'
-)
-  throw new Error('Local synthetic database required');
-const sql = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const scope = { kind: 'class', academicYear: 2026, classId: 970001 };
 const directory = mkdtempSync(join(tmpdir(), 'portal-composition-715-'));
+let database: Awaited<ReturnType<typeof schoolPostgresV1>> | undefined;
+let sql: Awaited<ReturnType<typeof schoolPostgresV1>>['owner'];
 let runtime: Miniflare;
 let caller: Awaited<ReturnType<Miniflare['getWorker']>>;
-let scopedBefore: boolean | undefined;
 async function call(
   path: string,
   input?: unknown,
@@ -67,27 +60,14 @@ async function command(input: object) {
   return adminResponseV1.parse(await response.json());
 }
 beforeAll(async () => {
-  await openSyntheticSchoolV1(sql as unknown as StudentPortalPostgresSqlV1);
-  // The historical native migration suite intentionally stops before the live outbox.
-  // This composed scheduled runtime exercises its existing retention contract too.
-  const outbox = await sql`SELECT to_regclass('student_portal.live_event_outbox_v1') AS relation`;
-  if (outbox[0]?.relation === null) {
-    for (const name of ['0011_live_event_outbox_v1.sql', '0017_security_event_priority_v1.sql'])
-      await sql.unsafe(readFileSync(`migrations/student-portal/${name}`, 'utf8'));
-  }
-  // Schema was replayed by the preceding native suite. New synthetic class avoids all H fixture state.
-  await sql.unsafe(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(970001,2026,'I715','SYNTHETIC COMPOSITION',6,'TESTE');
+  database = await schoolPostgresV1('portal_smoke', 'Local synthetic database required');
+  sql = database.owner;
+  await database.exec(`INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES(2026,60000,2);
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES(970001,2026,'I715','SYNTHETIC COMPOSITION',6,'TESTE');
     INSERT INTO gradebook.aluno(id,ano,nome) VALUES(970001,2026,'SYNTHETIC COMPOSITION ACCOUNT');
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,970001,1,970001);
-    SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
-  // Production serves Self only from scoped V2 editions; restore the shared chain's state afterwards.
-  scopedBefore =
-    (
-      await sql.unsafe(
-        'SELECT enabled FROM student_portal.publication_control_v2 WHERE academic_year=2026',
-      )
-    )[0]!.enabled === true;
-  if (!scopedBefore) await sql.unsafe('SELECT student_portal.activate_scoped_publication_v2()');
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,970001,1,970001);`);
+  await registerStudentsV1(database);
+  await openSyntheticSchoolV1(sql as unknown as StudentPortalPostgresSqlV1);
   for (const config of [
     'wrangler.student-portal.jsonc',
     'tests/student-portal/smoke/wrangler.caller.jsonc',
@@ -112,9 +92,6 @@ beforeAll(async () => {
     );
   }
   const workerConfig = JSON.parse(readFileSync('wrangler.student-portal.jsonc', 'utf8'));
-  const restricted = new URL(target);
-  restricted.username = 'student_portal_app';
-  restricted.password = 'synthetic-local-trust-only';
   runtime = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -124,7 +101,7 @@ beforeAll(async () => {
           script: readFileSync(join(directory, 'index.js'), 'utf8'),
           compatibilityDate: PORTAL_CONFIG_V1.compatibility_date,
           compatibilityFlags: PORTAL_CONFIG_V1.compatibility_flags,
-          hyperdrives: { PORTAL_DB: restricted.toString() },
+          hyperdrives: { PORTAL_DB: database.url('student_portal_app') },
           bindings: {
             PORTAL_ENVIRONMENT: 'production',
             PORTAL_ORIGIN: 'https://aluno.escolaieda.com',
@@ -175,11 +152,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await runtime?.dispose();
-  if (scopedBefore === false)
-    await sql.unsafe(
-      'UPDATE student_portal.publication_control_v2 SET enabled=false WHERE academic_year=2026',
-    );
-  await sql.end();
+  await database?.close();
   if (
     resolve(directory).startsWith(resolve(tmpdir())) &&
     basename(directory).startsWith('portal-composition-715-')
@@ -204,30 +177,15 @@ it('uses real sealed ADM identity, named RPC and restricted Hyperdrive for the c
   );
   expect(csrf.status).toBe(403);
   expect((await query('health')).state).toBe('health');
-  const birth = await query('birth-years');
-  if (birth.state !== 'birth-years' || birth.items.length !== 1)
-    throw new Error('synthetic-birth-state');
-  const accountId = birth.items[0]!.accountId;
-  const retired = await call('/api/student-portal/admin/command', {
+  const unknown = await call('/api/student-portal/admin/command', {
     contractVersion: 1,
     idempotencyKey: crypto.randomUUID(),
-    operation: 'birth-batch',
-    classId: 970001,
-    expectedVersion: birth.scopeVersion,
-    expectedCount: 1,
+    operation: 'population-enable',
+    academicYear: 2026,
+    expectedVersion: 0,
     confirmed: true,
-    items: [
-      {
-        action: 'set',
-        accountId,
-        expectedVersion: birth.items[0]!.version,
-        year: '2001',
-        confirmation: 'confirmed',
-      },
-    ],
   });
-  expect(retired.status).toBe(400);
-  await seedExistingBirthFixtureV1(sql, accountId);
+  expect(unknown.status).toBe(400);
   const settings = await query('settings');
   if (settings.state !== 'settings') throw new Error('synthetic-settings-state');
   const now = Math.floor(Date.now() / 1000) * 1000;
@@ -258,10 +216,12 @@ it('uses real sealed ADM identity, named RPC and restricted Hyperdrive for the c
   expect(listed.status).toBe(200);
   const accounts = adminReadResponseV2.parse(await listed.json());
   if (accounts.state !== 'accounts-read') throw new Error('synthetic-accounts-state');
+  expect(accounts.items).toHaveLength(1);
   const qr = await command({
     operation: 'qr-batch',
+    academicYear: 2026,
     classId: 970001,
-    accountIds: [accountId],
+    accountIds: accounts.items.map((item) => item.accountId),
     mode: 'qr-only',
     confirmed: true,
     expectedVersion: accounts.scopeVersion,

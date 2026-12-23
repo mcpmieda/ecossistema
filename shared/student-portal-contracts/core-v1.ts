@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-const PORTAL_YEAR_V1 = 2026 as const;
+/** The Portal began in 2026; each school year has its own classes, settings and grades. */
+export const FIRST_PORTAL_YEAR_V1 = 2026;
+/**
+ * Whether the Portal has the Frequência, the Horário and the Ocorrências of a school year.
+ * shortcut: only 2026, as the Coletor reads no other year yet; they open to each year with its
+ * reading.
+ */
+export const attendanceReadV1 = (academicYear: number) => academicYear === 2026;
+export const portalYearV1 = z.number().int().min(FIRST_PORTAL_YEAR_V1).max(9999);
 export const PORTAL_ORIGIN_V1 = 'https://aluno.escolaieda.com';
 export const portalIdV1 = z.uuid();
 export const versionV1 = z.number().int().safe().nonnegative();
@@ -26,23 +34,23 @@ export const nameSearchV1 = z
 export const periodV1 = z.enum(['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3']);
 export const academicLinkV1 = z
   .object({
-    academicYear: z.literal(PORTAL_YEAR_V1),
+    academicYear: portalYearV1,
     studentId: z.number().int().positive().safe(),
   })
   .strict();
 export const scopeV1 = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('school'), academicYear: z.literal(PORTAL_YEAR_V1) }).strict(),
+  z.object({ kind: z.literal('school'), academicYear: portalYearV1 }).strict(),
   z
     .object({
       kind: z.literal('class'),
-      academicYear: z.literal(PORTAL_YEAR_V1),
+      academicYear: portalYearV1,
       classId: z.number().int().positive().safe(),
     })
     .strict(),
   z
     .object({
       kind: z.literal('account'),
-      academicYear: z.literal(PORTAL_YEAR_V1),
+      academicYear: portalYearV1,
       accountId: portalIdV1,
     })
     .strict(),
@@ -56,7 +64,7 @@ export const SHIFTS_V1 = ['MATUTINO', 'VESPERTINO', 'NOTURNO'] as const;
 export const shiftV1 = z.enum(SHIFTS_V1);
 export type ShiftV1 = z.infer<typeof shiftV1>;
 const shiftScopeV1 = z
-  .object({ kind: z.literal('shift'), academicYear: z.literal(PORTAL_YEAR_V1), shift: shiftV1 })
+  .object({ kind: z.literal('shift'), academicYear: portalYearV1, shift: shiftV1 })
   .strict();
 /** Scopes that own policy settings: every scope plus the shift level. */
 export const policyScopeV1 = z.discriminatedUnion('kind', [...scopeV1.options, shiftScopeV1]);
@@ -75,7 +83,8 @@ export const pageRequestV1 = z
   .object({ cursor: pageCursorV1.optional(), limit: z.number().int().min(1).max(100).default(50) })
   .strict();
 export const accountStateV1 = z.enum(['pending-activation', 'active', 'reset-required']);
-export const eligibilityStateV1 = z.enum(['eligible', 'exit', 'unresolved', 'unlinked']);
+/** In a class this year, out of the school, or without a class. */
+export const eligibilityStateV1 = z.enum(['eligible', 'exit', 'unresolved']);
 export const publicationStateV1 = z.enum(['no-data', 'available', 'published', 'update-pending']);
 export const revisionV1 = z
   .string()
@@ -113,5 +122,4 @@ export const failureV1 = z
   })
   .strict();
 export type ScopeV1 = z.infer<typeof scopeV1>;
-export type AcademicLinkV1 = z.infer<typeof academicLinkV1>;
 export type FailureV1 = z.infer<typeof failureV1>;

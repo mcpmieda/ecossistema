@@ -11,17 +11,21 @@ export function loadErrorV1<T>(load: PortalLoadStateV1<T>) {
   return load.state === 'ready' ? load.refreshError : undefined;
 }
 
-/** A background failure keeps content verified in the last minute (a silent read keeps it with
- * its notice); denial, conflict and malformed data are never hidden behind old content. */
+/** A background failure keeps content verified in the last minute (a silent read keeps it with its
+ * notice); denial, conflict and malformed data are never hidden behind old content. The failure of a
+ * read of other content says nothing about the one on screen: only a refusal takes it away. */
 function failedStateV1<T>(
   error: unknown,
   previous: { data: T } | null,
-  retained: boolean,
+  { silent, keep }: ReadOptionsV1,
+  recent: boolean,
 ): PortalLoadStateV1<T> {
   const failure =
     error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
   const transient = ['network-error', 'unavailable', 'rate-limited'].includes(failure.state);
-  if (previous && transient && retained)
+  const refused = [400, 401, 403].includes(failure.status);
+  const stays = keep ? !refused : transient && (silent || recent);
+  if (previous && stays)
     return { state: 'ready', data: previous.data, refreshing: false, refreshError: failure };
   return { state: 'error', error: failure };
 }
@@ -51,7 +55,12 @@ function sameReadV1(left: unknown, right: unknown): boolean {
   );
 }
 
-type ReadOptionsV1 = { background?: boolean; silent?: boolean };
+type ReadOptionsV1 = {
+  background?: boolean;
+  silent?: boolean;
+  /** Other content someone asked for (another school year): what is on screen stays until it comes. */
+  keep?: boolean;
+};
 type ReadyStateV1<T> = Extract<PortalLoadStateV1<T>, { state: 'ready' }>;
 
 /** A silent read never waits for another read; a read someone asked for replaces it. */
@@ -108,18 +117,15 @@ export function createLatestPortalRequestV1<T>(publish: (state: PortalLoadStateV
       verifiedAt = 0;
       emit({ state: 'idle' });
     },
-    async run(
-      load: (signal: AbortSignal) => Promise<T>,
-      options: { background?: boolean; silent?: boolean } = {},
-    ) {
+    async run(load: (signal: AbortSignal) => Promise<T>, options: ReadOptionsV1 = {}) {
       if (active && yieldsToRunningReadV1(options, activeSilent)) return;
       const current = ++generation;
       active?.abort();
       const controller = new AbortController();
       active = controller;
       activeSilent = Boolean(options.silent);
-      const previous =
-        (options.background || options.silent) && state.state === 'ready' ? state : null;
+      const keepsContent = options.background || options.silent || options.keep;
+      const previous = keepsContent && state.state === 'ready' ? state : null;
       if (!options.silent) emit(startedStateV1(previous));
       try {
         const data = await load(controller.signal);
@@ -131,7 +137,7 @@ export function createLatestPortalRequestV1<T>(publish: (state: PortalLoadStateV
         }
       } catch (error) {
         if (current !== generation || controller.signal.aborted) return;
-        emit(failedStateV1(error, previous, options.silent || Date.now() - verifiedAt <= 60_000));
+        emit(failedStateV1(error, previous, options, Date.now() - verifiedAt <= 60_000));
         return false;
       } finally {
         if (current === generation) {

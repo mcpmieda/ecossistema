@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { Alert, Button, Surface } from '@heroui/react';
 import { SchoolCoinV1 } from '../shared/brand/school-coin-v1';
-import { GradebookYearContextBanner, GradebookYearProvider } from './gradebook-year-provider';
+import { GradebookYearFailureV1 } from './gradebook-year-provider';
 import { useGradebookYear } from './gradebook-year-context';
 import { NotesImportPanel } from '../features/gradebook/import/import-panel';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
@@ -193,14 +193,6 @@ function SurfaceLoading({ label }: { readonly label: string }) {
 }
 
 export function GradebookWorkspaceShell() {
-  return (
-    <GradebookYearProvider>
-      <GradebookWorkspaceShellContent />
-    </GradebookYearProvider>
-  );
-}
-
-function GradebookWorkspaceShellContent() {
   const scope = useGradebookYear();
   const capabilities = usePlatformCapabilitiesV1();
   // Only the areas this person may open come down while the browser is idle (#1513).
@@ -279,11 +271,7 @@ function GradebookWorkspaceShellContent() {
       <h2 id="gradebook-workspace-heading" className="sr-only">
         {activeSurface === 'importacao' ? 'Importação' : 'Banco de notas'}
       </h2>
-      {/* The areas are chosen in the top bar; this row keeps the year warning. */}
-      <div className="gradebook-area-nav">
-        {/* Desempenho carries the year in its own header. */}
-        {activeSurface === 'performance' ? null : <GradebookYearContextBanner failureOnly />}
-      </div>
+      <GradebookYearFailureV1 />
 
       <p className="sr-only" aria-live="polite">
         {GRADEBOOK_WORKSPACE_SURFACES.find((surface) => surface.id === activeSurface)?.label} ativa.

@@ -103,7 +103,6 @@ function assertNoWrites(execution: Execution) {
   expect(execution.counts).toMatchObject({
     dml: {},
     revisionCalls: 0,
-    lifecycleCalls: 0,
     commits: 1,
     rollbacks: 0,
   });
@@ -203,15 +202,12 @@ afterEach(async () => {
 
 describe('H1/H2: real V11 idempotency against ordered relational and Portal facts', () => {
   it('H-I01: applies the same Relation and notes three times, with no new facts or revisions after the first', async () => {
-    const firstRelation = await stableThree(relation());
-    expect(firstRelation.counts.lifecycleCalls).toBe(1);
-    expect(
-      (await fixture.pg.query('SELECT eligibility FROM student_portal.account ORDER BY id')).rows,
-    ).toEqual(Array.from({ length: 6 }, () => ({ eligibility: 'eligible' })));
+    expect((await stableThree(relation())).counts.revisionCalls).toBe(1);
+    // An account of the Portal is born with the first card, never with the class roll.
+    expect((await fixture.pg.query('SELECT id FROM student_portal.account')).rows).toEqual([]);
     const firstNotes = await stableThree(notes());
     expect(firstNotes.counts.dml['nota:insert']?.affectedRows).toBe(72);
     expect(firstNotes.counts.revisionCalls).toBe(1);
-    expect(firstNotes.counts.lifecycleCalls).toBe(0);
     expect(
       (await fixture.pg.query('SELECT count(*)::integer AS qty FROM gradebook.nota_historico'))
         .rows,
@@ -565,7 +561,7 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     };
     const changed = await stableThree(moved);
     expect(changed.counts.dml['vinculo_historico:insert']?.affectedRows).toBe(1);
-    expect(changed.counts.lifecycleCalls).toBe(1);
+    expect(changed.counts.revisionCalls).toBe(1);
     const source = notes([
       offer(0),
       { ...offer(1, 4), recuperacao: [[4, ['n'], ['r'], ['u'], 20_000]] },
@@ -692,25 +688,22 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
     30_000,
   );
 
-  it.each(['after-note-flush', 'after-revision', 'after-lifecycle'] as const)(
-    'H-I15: failure %s rolls back all facts, history, revision and Portal effects; a retry stabilizes',
-    async (failure) => {
+  const exits = () => ({
+    ...relation(),
+    turmas: relation().turmas.map((item) => ({
+      ...item,
+      alunos: item.alunos.map(([numero, nome]) => [numero, nome, 3] as const),
+    })),
+  });
+  it.each([
+    ['after-note-flush', 'notes', notes],
+    ['after-revision', 'notes', notes],
+    ['after-revision', 'exits', exits],
+  ] as const)(
+    'H-I15: failure %s of %s rolls back all facts, history, revision and Portal effects; a retry stabilizes',
+    async (failure, _kind, request) => {
       await seed();
-      if (failure === 'after-lifecycle')
-        await fixture.pg.exec(`
-        INSERT INTO student_portal.session (id,account_id,token_hash,security_version,expires_at,persistent)
-        SELECT gen_random_uuid(),id,'synthetic-idempotency-session-'||id,security_version,
-          now()+interval '1 day',false FROM student_portal.account`);
-      const source =
-        failure === 'after-lifecycle'
-          ? {
-              ...relation(),
-              turmas: relation().turmas.map((item) => ({
-                ...item,
-                alunos: item.alunos.map(([numero, nome]) => [numero, nome, 3] as const),
-              })),
-            }
-          : notes();
+      const source = request();
       const before = await fixture.snapshot();
       fixture.setFailure(failure);
       await expect(fixture.execute(source)).rejects.toThrow(`synthetic-${failure}`);
@@ -722,19 +715,6 @@ describe('H1/H2: real V11 idempotency against ordered relational and Portal fact
       expect(await fixture.snapshot()).toEqual(before);
       fixture.setFailure('none');
       await stableThree(source);
-      if (failure === 'after-lifecycle') {
-        expect(
-          (await fixture.pg.query('SELECT eligibility FROM student_portal.account ORDER BY id'))
-            .rows,
-        ).toEqual(Array.from({ length: 6 }, () => ({ eligibility: 'exit' })));
-        expect(
-          (
-            await fixture.pg.query(
-              'SELECT revoked_at IS NOT NULL AS revoked FROM student_portal.session ORDER BY id',
-            )
-          ).rows,
-        ).toEqual(Array.from({ length: 6 }, () => ({ revoked: true })));
-      }
     },
   );
 

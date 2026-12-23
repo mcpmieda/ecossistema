@@ -55,7 +55,7 @@ describe('opt-in administrative read contract', () => {
     expect(adminReadResponseV2.safeParse({ ...data, observedAt: undefined }).success).toBe(false);
     expect(adminResponseV1.safeParse(data).success).toBe(false);
   });
-  it('requires an explicit Portal closure instead of inferring it from unresolved access', () => {
+  it('says who has no card by the absent state, always with the student of the year', () => {
     const item = {
       accountId: response.requestId,
       link: { academicYear: 2026, studentId: 753001 },
@@ -77,21 +77,31 @@ describe('opt-in administrative read contract', () => {
       validSessionCount: 0,
       firstAccess: { state: 'not-required', qrIssued: true, recoveryReady: true },
     };
-    expect(adminAccountReadV2.safeParse(item).success).toBe(false);
-    expect(
-      adminAccountReadV2.parse({
-        ...item,
-        linkClosed: true,
-        link: null,
-        classId: null,
-        eligibility: 'unlinked',
-      }).linkClosed,
-    ).toBe(true);
-    expect(adminAccountReadV2.parse({ ...item, linkClosed: false }).linkClosed).toBe(false);
+    expect(adminAccountReadV2.safeParse(item).success).toBe(true);
+    expect(adminAccountReadV2.safeParse({ ...item, state: null }).success).toBe(true);
+    for (const closed of [
+      { link: null },
+      { eligibility: 'unlinked' },
+      { linkClosed: true },
+      { state: undefined },
+    ])
+      expect(adminAccountReadV2.safeParse({ ...item, ...closed }).success).toBe(false);
+  });
+  it('reads the accounts to remove for the whole school at once, without filters', () => {
+    const removable = { ...query, operation: 'removable-accounts' };
+    expect(adminReadQueryV2.safeParse(removable).success).toBe(true);
+    for (const invalid of [
+      { scope: { kind: 'class', academicYear: 2026, classId: 1 } },
+      { page: { cursor: 'a'.repeat(80) } },
+      { nameSearch: 'ana' },
+      { blocked: true },
+      { accountState: 'active' },
+    ])
+      expect(adminReadQueryV2.safeParse({ ...removable, ...invalid }).success).toBe(false);
   });
   it('keeps V1 envelopes strict and accepts either version only at the read boundary', () => {
     expect(adminReadQueryV2.parse(query).page.limit).toBe(50);
-    const legacy = { ...query, contractVersion: 1, operation: 'birth-years' };
+    const legacy = { ...query, contractVersion: 1, operation: 'health' };
     expect(adminQueryRequestV2.safeParse(legacy).success).toBe(true);
     expect(adminQueryRequestV2.safeParse(query).success).toBe(true);
     expect(adminQueryV1.safeParse(query).success).toBe(false);
@@ -117,21 +127,21 @@ describe('opt-in administrative read contract', () => {
       adminReadResponseV2.safeParse({ ...response, privateSource: 'not-allowed' }).success,
     ).toBe(false);
   });
-  it('fixes the complete class catalog to 2026 and explicitly bounds continuation', () => {
-    expect(adminClassCatalogRequestV2()).toEqual({
+  it('reads the complete class catalog of the year and explicitly bounds continuation', () => {
+    expect(adminClassCatalogRequestV2(2027)).toEqual({
       contractVersion: 2,
       operation: 'search',
-      year: 2026,
+      year: 2027,
       kind: 'class-group',
       offset: 0,
       limit: 100,
       query: '',
     });
-    expect(adminClassCatalogRequestV2(100).offset).toBe(100);
+    expect(adminClassCatalogRequestV2(2026, 100)).toMatchObject({ year: 2026, offset: 100 });
     for (const offset of [-1, 1.5, 100001])
-      expect(() => adminClassCatalogRequestV2(offset)).toThrow();
-    expect(() => adminClassCatalogRequestV2(0, 101)).toThrow();
-    expect(() => adminClassCatalogRequestV2(0, 100, '\0')).toThrow();
+      expect(() => adminClassCatalogRequestV2(2026, offset)).toThrow();
+    expect(() => adminClassCatalogRequestV2(2026, 0, 101)).toThrow();
+    expect(() => adminClassCatalogRequestV2(2026, 0, 100, '\0')).toThrow();
   });
 });
 

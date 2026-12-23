@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { PortalRateLimitErrorV1 } from '../observability/operation-burst-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
+import { PortalYearErrorV1 } from './http-v1';
 
 type PortalSqlClientV1 = StudentPortalPostgresSqlV1 & {
   end: (options: { timeout: number }) => Promise<void>;
@@ -78,8 +79,8 @@ export async function withPortalSqlV1<T>(
     applicationStarted = Date.now();
     return await operation(sql);
   } catch (error) {
-    // Only this bounded domain error is safe to cross the SQL lifecycle boundary.
-    if (error instanceof PortalRateLimitErrorV1) throw error;
+    // Only these bounded domain errors are safe to cross the SQL lifecycle boundary.
+    if (error instanceof PortalRateLimitErrorV1 || error instanceof PortalYearErrorV1) throw error;
     // Deliberately discard provider errors, including their causes: they may contain
     // connection details or SQL values. Raise the generic error after cleanup below.
   } finally {

@@ -18,9 +18,9 @@ import { trustedAdminContextV1 } from '../../../shared/student-portal-contracts/
 import type { TrustedAdminContextV1 } from '../../../shared/student-portal-contracts/ports-v1';
 import type { StudentPortalPostgresSqlV1 } from '../persistence/postgres-persistence-v1';
 import type { QrServiceV1 } from '../auth/qr-service-v1';
-import { accountScopeV1, authNowV1, authTransactionV1 } from '../auth/transaction-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from '../auth/student-years-v1';
+import { accountScopeV1, authNowV1, yearTransactionV1 } from '../auth/transaction-v1';
 import { accountsScopeVersionV1 } from './common-v1';
-import { ACCOUNT_JOIN_V1, ENROLLED_ACCOUNT_SQL_V1 } from './queries-v1';
 
 const TTL = 300_000;
 const proofItemV1 = z
@@ -108,7 +108,7 @@ export class BulkAdminV1 {
     return this.sql.begin(async (tx) => {
       await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
       const now = await authNowV1(tx);
-      const scopeVersion = await accountsScopeVersionV1(tx);
+      const scopeVersion = await accountsScopeVersionV1(tx, query.scope.academicYear);
       let last: string | null = null;
       let created = now.getTime();
       let expires = created + TTL;
@@ -133,22 +133,15 @@ export class BulkAdminV1 {
         created = parsed.data.created;
         expires = parsed.data.expires;
       }
-      const parameters = [query.scope.classId];
-      const filter = `a.academic_year=2026 AND a.gradebook_student_id IS NOT NULL
-        AND b.class_id=$1::integer AND ${ENROLLED_ACCOUNT_SQL_V1}`;
-      const count = await tx.unsafe(
-        `SELECT count(*)::text AS total ${ACCOUNT_JOIN_V1} WHERE ${filter}`,
-        parameters,
-      );
+      // Who has no card yet has nothing to block, reset or replace.
+      const parameters = [query.scope.academicYear, query.scope.classId];
+      const students = `FROM student_portal.student_year_v1 s JOIN student_portal.account a ON a.id=s.account_id
+        WHERE s.academic_year=$1 AND s.class_id=$2 AND ${ENROLLED_STUDENT_SQL_V1}`;
+      const count = await tx.unsafe(`SELECT count(*)::text AS total ${students}`, parameters);
       const rows = await tx.unsafe(
-        `SELECT a.id,a.version::text,b.class_id,COALESCE(s.name,'') AS name,COALESCE(b.class_name,'') AS class_label,
-          a.auth_state,a.blocked,
-          COALESCE(d.birth_year IS NOT NULL AND d.confirmation='confirmed'
-            AND p.pin_verifier IS NOT NULL AND p.pin_version=a.pin_version,false) AS recovery_ready
-        ${ACCOUNT_JOIN_V1}
-        LEFT JOIN student_portal.account_birth_v1 d ON d.account_id=a.id
-        LEFT JOIN student_portal.password_credential p ON p.account_id=a.id
-        WHERE ${filter} AND ($2::uuid IS NULL OR a.id>$2::uuid) ORDER BY a.id LIMIT $3`,
+        `SELECT a.id,a.version::text,s.class_id,s.name,s.class_name AS class_label,a.auth_state,a.blocked,
+          EXISTS(SELECT 1 FROM student_portal.student_birth_v1 b WHERE b.student_uid=s.student_uid) AS recovery_ready
+        ${students} AND ($3::uuid IS NULL OR a.id>$3::uuid) ORDER BY a.id LIMIT $4`,
         [...parameters, last, query.page.limit + 1],
       );
       const items = rows.slice(0, query.page.limit).map((row) => ({
@@ -223,8 +216,9 @@ export class BulkAdminV1 {
     command: BulkExecuteCommandV1,
     error: unknown,
   ) {
+    const { academicYear } = command;
     try {
-      await authTransactionV1(this.sql, async (tx, store) => {
+      await yearTransactionV1(this.sql, academicYear, async (tx, store) => {
         await store.lockAccounts([command.accountId]);
         const account = await store.findAccount(command.accountId);
         const now = await authNowV1(tx);
@@ -233,7 +227,9 @@ export class BulkAdminV1 {
           at: now.toISOString(),
           actorId: context.actorId,
           accountId: account?.id ?? null,
-          scope: account ? accountScopeV1(account.id) : { kind: 'school', academicYear: 2026 },
+          scope: account
+            ? accountScopeV1(academicYear, account.id)
+            : { kind: 'school', academicYear },
           kind: auditKinds[command.action],
           result:
             error instanceof Error &&
@@ -268,7 +264,12 @@ export class BulkAdminV1 {
       const item = proof.items.find(
         (entry) => entry.accountId.toLowerCase() === command.accountId.toLowerCase(),
       );
-      if (!item || item.version !== command.expectedVersion || proof.scope.classId !== item.classId)
+      if (
+        !item ||
+        item.version !== command.expectedVersion ||
+        proof.scope.classId !== item.classId ||
+        proof.scope.academicYear !== command.academicYear
+      )
         throw new Error('student-portal-bulk-forbidden');
       // Expiry is checked by the mutation after receipt lookup, preserving retries of unknown responses.
       const result = await this.qr.command(
@@ -276,6 +277,7 @@ export class BulkAdminV1 {
         {
           contractVersion: 1,
           operation: command.action,
+          academicYear: command.academicYear,
           accountId: item.accountId,
           expectedVersion: command.expectedVersion,
           idempotencyKey: command.idempotencyKey,
@@ -283,7 +285,7 @@ export class BulkAdminV1 {
           ...(command.action === 'block' ? { blocked: true } : {}),
         },
         {
-          expectedScope: { kind: 'class', academicYear: 2026, classId: item.classId },
+          expectedScope: proof.scope,
           proofExpiresAt: new Date(proof.expires).toISOString(),
           proofDigest: digest(command.proof),
         },

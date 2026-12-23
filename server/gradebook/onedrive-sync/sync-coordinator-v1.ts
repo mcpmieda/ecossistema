@@ -806,7 +806,7 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
     this.setMeta('nightlyRequested', true);
   }
 
-  /** A Relação was applied: the year's teacher workbooks are read again, whole. */
+  /** The students of the year changed: its teacher workbooks are read again, whole. */
   private rereadYear(year: number): void {
     const now = Date.now();
     for (const file of this.files()) {
