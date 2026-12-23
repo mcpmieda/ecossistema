@@ -353,8 +353,10 @@ function saveFailureV1(error: unknown, daysSaved: boolean): string {
 
 const fullDate = (date: string) => date.split('-').reverse().join('/');
 /** "15/05", with the year when it is not the calendar's. */
-const dayLabelV1 = (year: number, date: string) =>
-  `${date.slice(8)}/${date.slice(5, 7)}${date.startsWith(`${year}-`) ? '' : '/' + date.slice(0, 4)}`;
+function dayLabelV1(year: number, date: string) {
+  const [dateYear, month, day] = date.split('-');
+  return `${day}/${month}${Number(dateYear) === year ? '' : '/' + dateYear}`;
+}
 
 /** What saving another first school day does, asked before it is saved; `before` is the one in force. */
 function startChangeV1(
