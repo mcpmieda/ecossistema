@@ -38,11 +38,12 @@ const attendsV1 = ({ status }: StudentYearV1) => ![3, 4, 5].includes(status ?? 0
 export function portalYearsV1(years: readonly StudentYearV1[]): PortalYearsV1 {
   const enrolled = years
     .filter((year) => year.classId !== null)
-    .sort((one, other) => other.academicYear - one.academicYear);
+    .sort((one, other) => one.academicYear - other.academicYear);
   const begun = enrolled.filter((year) => year.started);
-  const [opens] = begun;
-  if (opens && attendsV1(opens)) return { state: 'open', opens, readable: begun.filter(attendsV1) };
-  const next = enrolled.filter((year) => !year.started && attendsV1(year)).at(-1);
+  const opens = begun.at(-1);
+  if (opens && attendsV1(opens))
+    return { state: 'open', opens, readable: begun.filter(attendsV1).reverse() };
+  const next = enrolled.find((year) => !year.started && attendsV1(year));
   if (!next) return { state: 'none' };
   return next.startsOn === null
     ? { state: 'unscheduled' }

@@ -160,12 +160,10 @@ BEGIN
     AND NOT EXISTS(SELECT 1 FROM student_portal.audit_event e
       WHERE e.account_id=a.id AND e.kind IN ('login','activated') AND e.result='success')
     RETURNING a.version INTO v_version;
-  IF NOT FOUND THEN
-    RETURN NOT EXISTS(SELECT 1 FROM student_portal.account WHERE student_uid=p_student_uid);
-  END IF;
   -- What it added to the version of every list of accounts goes on (accounts-remove-v1.ts).
-  UPDATE student_portal.academic_revision SET portal_link_counter=portal_link_counter+v_version+1,updated_at=now();
-  RETURN true;
+  UPDATE student_portal.academic_revision SET portal_link_counter=portal_link_counter+v_version+1,updated_at=now()
+    WHERE v_version IS NOT NULL;
+  RETURN NOT EXISTS(SELECT 1 FROM student_portal.account WHERE student_uid=p_student_uid);
 END
 $fn$;
 
@@ -246,14 +244,14 @@ REVOKE ALL ON FUNCTION student_portal.open_school_year_v1(smallint),student_port
   student_portal.school_year_held_v1(smallint),student_portal.school_year_counts_v1(smallint),
   student_portal.remove_accounts_v1(uuid[],smallint),student_portal.remove_school_year_v1(smallint),
   student_portal.remove_unused_account_v1(uuid) FROM PUBLIC;
-DO $$ DECLARE client_role text; BEGIN
+DO $$ DECLARE client_role text; signature text; BEGIN
   FOREACH client_role IN ARRAY ARRAY['anon','authenticated'] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=client_role) THEN
-      EXECUTE format('REVOKE ALL ON FUNCTION student_portal.open_school_year_v1(smallint),
-        student_portal.only_in_school_year_v1(smallint),student_portal.school_year_held_v1(smallint),
-        student_portal.school_year_counts_v1(smallint),student_portal.remove_accounts_v1(uuid[],smallint),
-        student_portal.remove_school_year_v1(smallint),student_portal.remove_unused_account_v1(uuid) FROM %I', client_role);
-    END IF;
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=client_role);
+    FOREACH signature IN ARRAY ARRAY['open_school_year_v1(smallint)','only_in_school_year_v1(smallint)',
+      'school_year_held_v1(smallint)','school_year_counts_v1(smallint)','remove_accounts_v1(uuid[],smallint)',
+      'remove_school_year_v1(smallint)','remove_unused_account_v1(uuid)'] LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION student_portal.%s FROM %I', signature, client_role);
+    END LOOP;
   END LOOP;
 END $$;
 GRANT EXECUTE ON FUNCTION student_portal.open_school_year_v1(smallint),student_portal.school_year_counts_v1(smallint),

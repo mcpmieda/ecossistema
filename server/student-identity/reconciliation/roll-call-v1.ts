@@ -25,9 +25,9 @@ export interface StudentPlaceV1 {
 export const WENT_TO_V1 = 6;
 const CAME_FROM_V1 = 7;
 /** Who is in the classroom: studying, Especial, Assistido or come from another class. */
-const IN_CLASSROOM_V1: readonly RollLineV1['situation'][] = [null, 1, 2, CAME_FROM_V1];
+const IN_CLASSROOM_V1 = new Set<RollLineV1['situation']>([null, 1, 2, CAME_FROM_V1]);
 export const inClassroomV1 = ({ situation }: Pick<RollLineV1, 'situation'>) =>
-  IN_CLASSROOM_V1.includes(situation);
+  IN_CLASSROOM_V1.has(situation);
 
 type NamedStudentV1 = Pick<StudentPlaceV1, 'studentId' | 'name'>;
 /** Alphabetical; homonyms always in the same order. */

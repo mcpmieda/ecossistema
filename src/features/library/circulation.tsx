@@ -51,12 +51,12 @@ export function ClassStudent({
  */
 export function useClassChoice() {
   const { version } = useLibrary();
-  const [chosen, setClassId] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const classes = useLoad<ClassRow[]>('classes', version);
   const gone = classes.data?.every((item) => String(item.id) !== chosen);
   const classId = gone ? null : chosen;
   const detail = useLoad<ClassDetail>(classId ? 'classes/' + classId : null, version, true);
-  return { classes, classId, setClassId, detail };
+  return { classes, classId, setClassId: setChosen, detail };
 }
 
 /** A student picked from a class list, as quick as a tap. */

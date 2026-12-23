@@ -59,7 +59,7 @@ const KIND_LABELS: Record<SchoolDayKindV1, string> = {
   evento: 'Evento sem aula',
 };
 /** Kinds with a description of their own (a plain school day needs none). */
-const DESCRIBED = new Set<SchoolDayKindV1>(['evento-letivo', 'feriado', 'recesso', 'evento']);
+const DESCRIBED = new Set<BrushV1>(['evento-letivo', 'feriado', 'recesso', 'evento']);
 const MONTHS = [
   'Janeiro',
   'Fevereiro',
@@ -352,6 +352,10 @@ function saveFailureV1(error: unknown, daysSaved: boolean): string {
 }
 
 const fullDate = (date: string) => date.split('-').reverse().join('/');
+/** "15/05", with the year when it is not the calendar's. */
+const dayLabelV1 = (year: number, date: string) =>
+  `${date.slice(8)}/${date.slice(5, 7)}${date.startsWith(`${year}-`) ? '' : '/' + date.slice(0, 4)}`;
+
 /** What saving another first school day does, asked before it is saved; `before` is the one in force. */
 function startChangeV1(
   year: number,
@@ -376,12 +380,109 @@ function startChangeV1(
   return { title, text: `O Centro e o Portal do Aluno passam para ${year} ${now}.` };
 }
 
-function CalendarMessageV1({ message }: Readonly<{ message: string }>) {
+/** The calendar as the server has it. */
+type SavedV1 = { version: number; days: Map<string, DayV1>; startsOn: string | null };
+
+/** What the days on screen say of the year: how many count, whether they changed, the first school
+ * day they put in force, what saving that does and what keeps them from being saved. */
+function daysStateV1(
+  year: number,
+  draft: ReadonlyMap<string, DayV1> | null,
+  saved: SavedV1 | null,
+) {
+  const problems: string[] = [];
+  if (!draft || !saved)
+    return { count: 0, daysChanged: false, startsOn: null, startChange: null, problems };
+  const count = schoolDaysIn(draft);
+  // A calendar saved before the weekday rule may still have one: the server refuses it now.
+  const misplaced = misplacedDayV1(draft);
+  if (misplaced)
+    problems.push(
+      `${dayLabelV1(year, misplaced)} está como ${KIND_LABELS[draft.get(misplaced)!.kind]} no dia da semana errado. Corrija para salvar.`,
+    );
+  const days = listOf(draft);
+  const kept = { count, daysChanged: true, startsOn: saved.startsOn, startChange: null, problems };
+  if (JSON.stringify(days) === JSON.stringify(listOf(saved.days)))
+    return { ...kept, daysChanged: false };
+  const startsOn = calendarStartV1(days, saved.startsOn, schoolIsoDateV1());
+  if (startsOn === undefined)
+    problems.push('As aulas já começaram: para mudar o primeiro dia, marque os 200 dias letivos.');
+  if (startsOn === undefined || startsOn === saved.startsOn) return kept;
+  return { ...kept, startsOn, startChange: startChangeV1(year, saved.startsOn, startsOn, count) };
+}
+
+/** Saves the days; another first school day goes along, as the person confirmed it. */
+async function saveDaysV1(
+  client: PortalAdminClientV1,
+  academicYear: number,
+  saved: SavedV1,
+  days: ReadonlyMap<string, DayV1>,
+  startsOn: string | null,
+): Promise<SavedV1> {
+  const result = await client.command({
+    contractVersion: 1,
+    operation: 'school-calendar-set',
+    academicYear,
+    expectedVersion: saved.version,
+    idempotencyKey: crypto.randomUUID(),
+    days: listOf(days),
+    ...(startsOn === saved.startsOn ? {} : { confirmStartsOn: startsOn }),
+  });
+  if (result.state !== 'committed') throw new PortalClientErrorV1('invalid-response');
+  return { version: result.version, days: new Map(days), startsOn };
+}
+
+function CalendarMessageV1({ message }: Readonly<{ message: string | null }>) {
+  if (!message) return null;
   return (
     <Alert status={message === 'Calendário salvo.' ? 'success' : 'warning'}>
       <Alert.Indicator />
       <Alert.Content>
         <Alert.Description>{message}</Alert.Description>
+      </Alert.Content>
+    </Alert>
+  );
+}
+
+/** Asked before saving what counts at once: another first school day, or main dates already past. */
+function ConfirmSaveV1({
+  startChange,
+  pastMarkers,
+  isDisabled,
+  onConfirm,
+  onBack,
+}: Readonly<{
+  startChange: ReturnType<typeof startChangeV1> | null;
+  pastMarkers: readonly string[];
+  isDisabled: boolean;
+  onConfirm: () => void;
+  onBack: () => void;
+}>) {
+  if (!startChange && pastMarkers.length === 0) return null;
+  return (
+    <Alert status="warning" className="pa-school-calendar__confirm">
+      <Alert.Indicator />
+      <Alert.Content>
+        {startChange ? (
+          <>
+            <Alert.Title>{startChange.title}</Alert.Title>
+            {startChange.text ? <Alert.Description>{startChange.text}</Alert.Description> : null}
+          </>
+        ) : null}
+        {pastMarkers.length ? (
+          <>
+            <Alert.Title>Estas datas mudam no Portal assim que você salvar:</Alert.Title>
+            <Alert.Description>{pastMarkers.join(', ')}.</Alert.Description>
+          </>
+        ) : null}
+        <div className="pa-settings-actions">
+          <Button size="sm" variant="primary" isDisabled={isDisabled} onPress={onConfirm}>
+            {startChange ? 'Confirmar e salvar' : 'Salvar mesmo assim'}
+          </Button>
+          <Button size="sm" variant="secondary" onPress={onBack}>
+            Voltar
+          </Button>
+        </div>
       </Alert.Content>
     </Alert>
   );
@@ -505,11 +606,7 @@ export function SchoolCalendarEditorV1({
   onSaved?: () => void;
 }>) {
   const schoolYear = useGradebookYear();
-  const [saved, setSaved] = useState<{
-    version: number;
-    days: Map<string, DayV1>;
-    startsOn: string | null;
-  } | null>(null);
+  const [saved, setSaved] = useState<SavedV1 | null>(null);
   const [draft, setDraft] = useState<Map<string, DayV1> | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
@@ -580,35 +677,20 @@ export function SchoolCalendarEditorV1({
     };
   }, []);
 
-  const count = useMemo(() => (draft ? schoolDaysIn(draft) : 0), [draft]);
-  const daysChanged = useMemo(
-    () =>
-      !!draft && !!saved && JSON.stringify(listOf(draft)) !== JSON.stringify(listOf(saved.days)),
-    [draft, saved],
+  const { count, daysChanged, startsOn, startChange, problems } = useMemo(
+    () => daysStateV1(year, draft, saved),
+    [year, draft, saved],
   );
-  // A calendar saved before the weekday rule may still have one: the server refuses it now.
-  const misplaced = useMemo(() => (draft ? misplacedDayV1(draft) : null), [draft]);
   const { changed: markersChanged, pending, past: pastMarkers } = markerStateV1(markers, policy);
   const changed = daysChanged || markersChanged;
-  // The first school day the days on screen put in force; undefined when they cannot be saved.
-  const startsOn = useMemo(
-    () =>
-      draft && saved ? calendarStartV1(listOf(draft), saved.startsOn, schoolIsoDateV1()) : null,
-    [draft, saved],
-  );
-  const startChange =
-    daysChanged && saved && startsOn !== undefined && startsOn !== saved.startsOn
-      ? startChangeV1(year, saved.startsOn, startsOn, count)
-      : null;
   useDraftNavigationGuardV1(canWrite && (changed || state === 'saving'));
   // In the year's order, as the server requires (an end may share the day of the next start).
   const outOfOrder = useMemo(() => outOfOrderV1(markers), [markers]);
+  const blocked = count > SCHOOL_DAYS_REQUIRED_V1 || !!outOfOrder || problems.length > 0;
   const markersAt = (date: string) =>
     markers ? MARKERS.filter(({ key }) => markers[key] === date) : [];
   const inYear = (date: string) => date.startsWith(`${year}-`);
-  /** "15/05", with the year when it is not the calendar's. */
-  const dayLabel = (date: string) =>
-    `${date.slice(8)}/${date.slice(5, 7)}${inYear(date) ? '' : '/' + date.slice(0, 4)}`;
+  const dayLabel = (date: string) => dayLabelV1(year, date);
   /** With a main date chosen, a click marks it on that day instead of painting. */
   const place = (date: string) => {
     if (!armed || !canWrite || state !== 'ready') return false;
@@ -634,8 +716,7 @@ export function SchoolCalendarEditorV1({
   };
 
   const save = async (confirmed = false) => {
-    if (!draft || !saved || count > SCHOOL_DAYS_REQUIRED_V1 || outOfOrder || misplaced) return;
-    if (startsOn === undefined) return;
+    if (!draft || !saved || blocked) return;
     if ((pastMarkers.length || startChange) && !confirmed) {
       setConfirming(true);
       return;
@@ -647,22 +728,11 @@ export function SchoolCalendarEditorV1({
     let daysSaved = false;
     try {
       if (daysChanged) {
-        const result = await client.command({
-          contractVersion: 1,
-          operation: 'school-calendar-set',
-          academicYear: year,
-          expectedVersion: saved.version,
-          idempotencyKey: crypto.randomUUID(),
-          days: listOf(draft),
-          ...(startChange ? { confirmStartsOn: startsOn } : {}),
-        });
         // The days are saved: if the main dates fail below, trying again sends only them.
-        if (result.state === 'committed') {
-          setSaved({ ...saved, version: result.version, days: new Map(draft), startsOn });
-          daysSaved = true;
-          // The top of the Centro says whether the year has a calendar.
-          if (startChange) void schoolYear?.refreshYears();
-        }
+        setSaved(await saveDaysV1(client, year, saved, draft, startsOn));
+        daysSaved = true;
+        // The top of the Centro says whether the year has a calendar.
+        if (startChange) void schoolYear?.refreshYears();
       }
       if (markersChanged && policy && markers) {
         await saveMarkersV1(client, year, policy.markers, markers);
@@ -682,15 +752,7 @@ export function SchoolCalendarEditorV1({
     }
   };
 
-  if (state === 'loading' && !draft)
-    return (
-      <Card className="pa-school-calendar" aria-busy="true">
-        <Card.Content className="pa-school-calendar__status">
-          <Spinner size="sm" /> Carregando calendário…
-        </Card.Content>
-      </Card>
-    );
-  if (state === 'error' || !draft || !saved)
+  if (state === 'error')
     return (
       <Alert status="danger" className="pa-school-calendar">
         <Alert.Indicator />
@@ -703,6 +765,14 @@ export function SchoolCalendarEditorV1({
           </Alert.Description>
         </Alert.Content>
       </Alert>
+    );
+  if (!draft || !saved)
+    return (
+      <Card className="pa-school-calendar" aria-busy="true">
+        <Card.Content className="pa-school-calendar__status">
+          <Spinner size="sm" /> Carregando calendário…
+        </Card.Content>
+      </Card>
     );
 
   /** One month: its days (painted with the brush, or marked with a main date) and its lines. */
@@ -890,7 +960,7 @@ export function SchoolCalendarEditorV1({
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        {brush !== 'clear' && DESCRIBED.has(brush) ? (
+        {DESCRIBED.has(brush) ? (
           <TextField
             className="pa-school-calendar__note"
             value={note}
@@ -902,19 +972,13 @@ export function SchoolCalendarEditorV1({
             <Input placeholder="Ex.: Padroeiro da cidade" />
           </TextField>
         ) : null}
-        {message ? <CalendarMessageV1 message={message} /> : null}
+        <CalendarMessageV1 message={message} />
         {refreshFailed ? (
           <CalendarMessageV1 message="Salvo, mas não foi possível atualizar a tela. Recarregue a página para conferir." />
         ) : null}
-        {misplaced ? (
-          <CalendarMessageV1
-            message={`${dayLabel(misplaced)} está como ${KIND_LABELS[draft.get(misplaced)!.kind]} no dia da semana errado. Corrija para salvar.`}
-          />
-        ) : null}
-
-        {startsOn === undefined ? (
-          <CalendarMessageV1 message="As aulas já começaram: para mudar o primeiro dia, marque os 200 dias letivos." />
-        ) : null}
+        {problems.map((problem) => (
+          <CalendarMessageV1 key={problem} message={problem} />
+        ))}
 
         <div className="pa-school-calendar__months">
           {/* December of the year before: only the enrollment's start is marked there. */}
@@ -923,53 +987,21 @@ export function SchoolCalendarEditorV1({
         </div>
       </Card.Content>
 
-      {canWrite && confirming && (startChange || pastMarkers.length) ? (
-        <Alert status="warning" className="pa-school-calendar__confirm">
-          <Alert.Indicator />
-          <Alert.Content>
-            {startChange ? (
-              <>
-                <Alert.Title>{startChange.title}</Alert.Title>
-                {startChange.text ? (
-                  <Alert.Description>{startChange.text}</Alert.Description>
-                ) : null}
-              </>
-            ) : null}
-            {pastMarkers.length ? (
-              <>
-                <Alert.Title>Estas datas mudam no Portal assim que você salvar:</Alert.Title>
-                <Alert.Description>{pastMarkers.join(', ')}.</Alert.Description>
-              </>
-            ) : null}
-            <div className="pa-settings-actions">
-              <Button
-                size="sm"
-                variant="primary"
-                isDisabled={state !== 'ready'}
-                onPress={() => void save(true)}
-              >
-                {startChange ? 'Confirmar e salvar' : 'Salvar mesmo assim'}
-              </Button>
-              <Button size="sm" variant="secondary" onPress={() => setConfirming(false)}>
-                Voltar
-              </Button>
-            </div>
-          </Alert.Content>
-        </Alert>
+      {canWrite && confirming ? (
+        <ConfirmSaveV1
+          startChange={startChange}
+          pastMarkers={pastMarkers}
+          isDisabled={state !== 'ready'}
+          onConfirm={() => void save(true)}
+          onBack={() => setConfirming(false)}
+        />
       ) : null}
       {canWrite ? (
         <Card.Footer className="pa-school-calendar__actions">
           <Button
             variant="primary"
             onPress={() => void save()}
-            isDisabled={
-              !changed ||
-              state === 'saving' ||
-              count > SCHOOL_DAYS_REQUIRED_V1 ||
-              !!outOfOrder ||
-              !!misplaced ||
-              startsOn === undefined
-            }
+            isDisabled={!changed || state === 'saving' || blocked}
           >
             <SaveLabelV1 saving={state === 'saving'} />
           </Button>

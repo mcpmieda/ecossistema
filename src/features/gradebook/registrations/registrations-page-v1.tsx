@@ -47,6 +47,17 @@ export function forgetRegistrationsV1(): void {
   KEPT_CLASSES_V1.forget();
   KEPT_STUDENTS_V1.forget();
 }
+/** The class on screen, as its button has it, with its students. */
+function openClassV1(
+  year: number,
+  classes: readonly PreviousCouncilClassV1[] | null,
+  roster: RosterV1 | null,
+) {
+  const item = classes?.find(({ id }) => id === roster?.classId);
+  return item && roster
+    ? { key: `${year}:${item.id}`, item, students: roster.students }
+    : undefined;
+}
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
 type UnsavedV1 = { readonly studentId: number | null; readonly value: ValueV1 };
@@ -167,6 +178,7 @@ function ClassCardV1({
   held,
   writing,
   printing,
+  reorganizable,
   onMark,
   onMarkAll,
   onPrint,
@@ -181,11 +193,12 @@ function ClassCardV1({
   writing: boolean;
   /** Its list is on the way to paper. */
   printing: boolean;
+  /** Not in a year whose numbers are not the school's to change. */
+  reorganizable: boolean;
   onMark: (studentId: number, value: ValueV1) => void;
   onMarkAll: (value: boolean) => void;
   onPrint: () => void;
-  /** None in a year whose numbers are not the school's to change. */
-  onReorganize?: () => void;
+  onReorganize: () => void;
 }>) {
   const registered = students.filter((student) => student.value !== null).length;
   const coverage = coverageV1({ total: students.length, registered });
@@ -224,7 +237,7 @@ function ClassCardV1({
             <Printer size={16} aria-hidden="true" />
             Imprimir lista
           </Button>
-          {onReorganize ? (
+          {reorganizable ? (
             <Button size="sm" variant="secondary" isDisabled={writing} onPress={onReorganize}>
               <ArrowDownAZ size={16} aria-hidden="true" />
               Reorganizar chamada
@@ -296,13 +309,14 @@ function ClassCardV1({
 }
 
 /** Nothing to show yet: no class chosen, or none in the year. */
-function EmptyV1({ hasClasses }: Readonly<{ hasClasses: boolean }>) {
+function EmptyV1({ classes }: Readonly<{ classes: readonly PreviousCouncilClassV1[] | null }>) {
+  if (!classes) return null;
   return (
     <div className="grid min-h-64 place-items-center p-8 text-center">
       <div>
         <ClipboardCheck size={72} strokeWidth={1.3} className="mx-auto mb-4 text-muted" />
         <strong className="text-lg">
-          {hasClasses ? 'Escolha uma turma para abrir os cadastros' : 'Nenhuma turma neste ano'}
+          {classes.length ? 'Escolha uma turma para abrir os cadastros' : 'Nenhuma turma neste ano'}
         </strong>
       </div>
     </div>
@@ -577,7 +591,7 @@ function RegistrationsV1({
   };
   const printed = useCallback(() => setPaper(null), []);
 
-  const open = classes?.find((item) => item.id === roster?.classId);
+  const open = openClassV1(year, classes, roster);
   const roll = typeof paper === 'object' ? paper : null;
   return (
     <section aria-labelledby="registrations-heading" className="registrations-page min-w-0">
@@ -602,7 +616,7 @@ function RegistrationsV1({
           ) : (
             <Skeleton className="registrations-side__skeleton" />
           )}
-          {roster && open ? <SummaryV1 students={roster.students} /> : null}
+          {open ? <SummaryV1 students={open.students} /> : null}
         </aside>
         <div className="registrations-main">
           {failure ? (
@@ -619,27 +633,32 @@ function RegistrationsV1({
             />
           ) : null}
           {paper === 'failed' && open ? (
-            <RetryV1 message="Não foi possível imprimir." onRetry={() => void print(open.id)} />
+            <RetryV1
+              message="Não foi possível imprimir."
+              onRetry={() => void print(open.item.id)}
+            />
           ) : null}
-          {classId === null && classes ? <EmptyV1 hasClasses={classes.length > 0} /> : null}
-          {classId === null ? null : (
+          {classId === null ? (
+            <EmptyV1 classes={classes} />
+          ) : (
             <div className="registrations-stage">
               <div className="registrations-deck">
                 {/* Nothing in its place while the first class is read: it arrives as the
                     others do. */}
-                <CardPileV1 identity={roster && open ? `${year}:${roster.classId}` : 'loading'}>
-                  {roster && open ? (
+                <CardPileV1 identity={open?.key ?? 'loading'}>
+                  {open ? (
                     <ClassCardV1
-                      item={open}
-                      students={roster.students}
+                      item={open.item}
+                      students={open.students}
                       year={year}
-                      held={roster.classId !== classId}
+                      held={open.item.id !== classId}
                       writing={writing}
                       printing={paper !== null && paper !== 'failed'}
+                      reorganizable={reorganizable}
                       onMark={(studentId, value) => void save(studentId, value)}
                       onMarkAll={markAll}
-                      onPrint={() => void print(open.id)}
-                      onReorganize={reorganizable ? () => setReorganizing(true) : undefined}
+                      onPrint={() => void print(open.item.id)}
+                      onReorganize={() => setReorganizing(true)}
                     />
                   ) : null}
                 </CardPileV1>
@@ -656,7 +675,7 @@ function RegistrationsV1({
       {reorganizing && open ? (
         <ReorganizeRollV1
           year={year}
-          classId={open.id}
+          classId={open.item.id}
           onClose={() => setReorganizing(false)}
           onDone={(id) => {
             setReorganizing(false);

@@ -342,6 +342,13 @@ const attendanceRoutesV1 = new Map<
   ['/api/student/incidents/acknowledge', servePortalIncidentsV1],
 ]);
 
+function selfFailureV1(error: unknown): Response {
+  if (error instanceof PortalRateLimitErrorV1) return portalRateLimitResponseV1(error);
+  if (error instanceof PortalYearErrorV1)
+    return portalJsonV1(portalFailureV1('invalid-request'), 400);
+  return portalJsonV1(portalFailureV1('unavailable'), 503);
+}
+
 export async function servePortalSelfV1(
   request: Request,
   env: PortalCompositionEnvV1,
@@ -389,9 +396,6 @@ export async function servePortalSelfV1(
       { read: readSessionV1(self), logout: logoutV1(self) },
     );
   } catch (error) {
-    if (error instanceof PortalRateLimitErrorV1) return portalRateLimitResponseV1(error);
-    if (error instanceof PortalYearErrorV1)
-      return portalJsonV1(portalFailureV1('invalid-request'), 400);
-    return portalJsonV1(portalFailureV1('unavailable'), 503);
+    return selfFailureV1(error);
   }
 }

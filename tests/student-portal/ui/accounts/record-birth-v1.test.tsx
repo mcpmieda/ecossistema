@@ -25,8 +25,8 @@ it('mostra o ano de nascimento lido do cadastro do aluno, no ano escolhido', asy
 
 it('sem o cadastro do Smecel espera o Relatório; com falha de rede diz indisponível', async () => {
   read(async () => accountJsonV1({ ...ACCOUNT_META_V1, state: 'birth-year', year: null }));
-  await screen.findByText('Nascimento: aguardando Relatório');
+  expect(await screen.findByText('Nascimento: aguardando Relatório')).toBeTruthy();
   cleanup();
   read(() => Promise.reject(new TypeError('offline')));
-  await screen.findByText('Nascimento: indisponível');
+  expect(await screen.findByText('Nascimento: indisponível')).toBeTruthy();
 });
