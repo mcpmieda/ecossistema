@@ -150,9 +150,6 @@ export function adminReadCasesV2(
         });
       } finally {
         await review(false);
-        await admin.unsafe('DELETE FROM student_portal.qr_credential WHERE account_id=$1::uuid', [
-          pending,
-        ]);
       }
       const legacy = await readApiV2(get().sql).query(readContextV2(), {
         ...input(),
@@ -340,6 +337,13 @@ export function adminReadCasesV2(
         accessPermitted: true,
       });
       expect(row.validSessionCount).toBe(1);
+      // A card for every account waiting for the first access but one, as good as without account.
+      await get().admin.unsafe(
+        `INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state)
+        SELECT lpad(row_number() OVER ()::text,43,'A'),id,1,'active' FROM student_portal.account
+        WHERE auth_state='pending-activation' AND id<>$1::uuid`,
+        [readAccountIdV2(2)],
+      );
       get().resetCalls();
       const overview = await readApiV2(get().sql).query(
         readContextV2(),
@@ -349,9 +353,9 @@ export function adminReadCasesV2(
         state: 'overview',
         counts: {
           accounts: 106,
-          withoutCard: 1,
+          withoutCard: 2,
           active: 1,
-          pendingActivation: 104,
+          pendingActivation: 103,
           accessEnabled: 106,
           validSessions: 1,
         },

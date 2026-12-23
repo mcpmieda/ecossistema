@@ -74,6 +74,7 @@ export async function installAdminReadFixtureV2(
 export async function resetAdminReadFixtureV2(sql: StudentPortalPostgresSqlV1) {
   await sql.unsafe(`DELETE FROM student_portal.session`);
   await sql.unsafe(`DELETE FROM student_portal.audit_event`);
+  await sql.unsafe(`DELETE FROM student_portal.qr_credential`);
   await sql.unsafe(`DELETE FROM student_portal.setting WHERE scope_kind<>'school'`);
   await sql.unsafe(
     `UPDATE student_portal.setting SET value_json='false'::jsonb WHERE scope_key='school:2026' AND field_key='accessEnabled'`,
