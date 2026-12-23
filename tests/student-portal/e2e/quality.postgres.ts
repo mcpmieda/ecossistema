@@ -1,16 +1,12 @@
-import { seedExistingBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
-import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createIntegrationHarnessV1 } from '../frontend-integration/harness-v1';
 import { installIntegrationFixtureV1 } from '../frontend-integration/fixture-v1';
-import { localPortalDatabaseV1 } from '../frontend-foundation/harness-v1';
+import { schoolPostgresV1 } from '../support/postgres-target-v1';
 import { createPortalAdminClientV1 } from '../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { createPortalAdminReadClientV2 } from '../../../src/features/student-portal-admin/accounts/accounts-client-v2';
 import { createPortalSelfClientV1 } from '../../../src/features/student-portal/shared/self-client-v1';
 
-const target = process.env.PORTAL_TEST_DATABASE_URL ?? 'http://invalid';
-localPortalDatabaseV1(target);
-const sql = postgres(target, { max: 1, onnotice: () => undefined });
+let database: Awaited<ReturnType<typeof schoolPostgresV1>> | undefined;
 let harness: Awaited<ReturnType<typeof createIntegrationHarnessV1>>;
 let fixture: Awaited<ReturnType<typeof installIntegrationFixtureV1>>;
 const adminFetch = async (path: string, init: RequestInit) =>
@@ -62,14 +58,16 @@ async function version(accountId: string) {
 }
 async function activate(accountId: string, student: ReturnType<typeof studentClient>) {
   const scope = scopeOf(accountId);
-  const birth = await admin.query({
+  // The account, with its own options, is born with the first card.
+  const qr = await admin.command({
     contractVersion: 1,
-    operation: 'birth-years',
-    scope,
-    page: {},
+    operation: 'qr-issue',
+    academicYear: 2026,
+    accountId,
+    expectedVersion: await version(accountId),
+    idempotencyKey: crypto.randomUUID(),
   });
-  if (birth.state !== 'birth-years') throw new Error('Synthetic birth missing');
-  await seedExistingBirthFixtureV1(sql, accountId);
+  if (qr.state !== 'qr') throw new Error('Synthetic QR missing');
   const settings = await admin.query({
     contractVersion: 1,
     operation: 'settings',
@@ -95,14 +93,6 @@ async function activate(accountId: string, student: ReturnType<typeof studentCli
       },
     },
   });
-  const qr = await admin.command({
-    contractVersion: 1,
-    operation: 'qr-issue',
-    accountId,
-    expectedVersion: await version(accountId),
-    idempotencyKey: crypto.randomUUID(),
-  });
-  if (qr.state !== 'qr') throw new Error('Synthetic QR missing');
   const challenge = await student.client.challenge({
     contractVersion: 1,
     qr: qr.cards[0]!.qr,
@@ -119,8 +109,12 @@ async function activate(accountId: string, student: ReturnType<typeof studentCli
   return qr.cards[0]!.qr;
 }
 beforeAll(async () => {
-  fixture = await installIntegrationFixtureV1(sql);
-  harness = await createIntegrationHarnessV1(target);
+  database = await schoolPostgresV1(
+    'portal758',
+    'The quality tests require disposable local PostgreSQL.',
+  );
+  fixture = await installIntegrationFixtureV1(database);
+  harness = await createIntegrationHarnessV1(database.url);
   const accounts = await reader.query({
     contractVersion: 2,
     operation: 'accounts-read',
@@ -135,7 +129,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await harness?.dispose();
-  await sql.end({ timeout: 2 });
+  await database?.close();
 });
 
 it('isolates two actual cookie sessions and rejects target selectors and forged administration', async () => {
@@ -144,21 +138,29 @@ it('isolates two actual cookie sessions and rejects target selectors and forged 
     [second, secondId, firstId],
   ] as const) {
     const self = await student.client.me();
+    if (self.state === 'not-started') throw new Error('Synthetic school year has not begun');
     expect(self.profile.accountId).toBe(own);
     expect(JSON.stringify(self)).not.toContain(other);
     expect(self.subjects).toHaveLength(0);
-    for (const path of [
-      '/api/student/me?accountId=' + other,
-      '/api/student/me?academicYear=2025',
-    ]) {
-      const response = await harness.fetch({ surface: 'student', path, cookie: student.cookie });
-      expect(response.status).toBe(403);
+    for (const [query, status] of [
+      ['accountId=' + other, 403],
+      ['academicYear=2025', 403],
+      // A school year the student does not have.
+      ['year=2027', 400],
+    ] as const) {
+      const response = await harness.fetch({
+        surface: 'student',
+        path: '/api/student/me?' + query,
+        cookie: student.cookie,
+      });
+      expect(response.status).toBe(status);
       expect(await response.text()).not.toContain(other);
     }
   }
   const forged = {
     contractVersion: 1,
     operation: 'block',
+    academicYear: 2026,
     accountId: secondId,
     blocked: true,
     confirmed: true,
@@ -216,6 +218,7 @@ it('keeps revocation and QR rotation effective across compatible runtime restart
   const rotated = await admin.command({
     contractVersion: 1,
     operation: 'qr-regenerate',
+    academicYear: 2026,
     accountId: firstId,
     expectedVersion: await version(firstId),
     idempotencyKey: crypto.randomUUID(),
@@ -223,7 +226,7 @@ it('keeps revocation and QR rotation effective across compatible runtime restart
   });
   expect(rotated.state).toBe('qr');
   await harness.dispose();
-  harness = await createIntegrationHarnessV1(target);
+  harness = await createIntegrationHarnessV1(database!.url);
   const revoked = await harness.fetch({
     surface: 'student',
     path: '/api/student/me',

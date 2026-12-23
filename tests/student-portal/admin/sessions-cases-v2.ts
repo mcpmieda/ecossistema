@@ -213,40 +213,31 @@ export function sessionsCasesV2(
         );
       }
     });
-    it('keeps ambiguous class members visible and revocable while denying validity', async () => {
+    it('leaves who has no class this year out of the lists, still revocable by the school and from the own record', async () => {
       await enable();
       await seed(1);
-      await get().admin.unsafe('DROP INDEX gradebook.vinculo_um_corrente_por_aluno_uidx');
+      await get().admin.unsafe('DELETE FROM gradebook.vinculo WHERE aluno_id=746001');
       try {
-        await get().admin.unsafe(
-          'INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,746002,1,746001)',
-        );
-        for (const classId of [746001, 746002]) {
-          const page = await read({ ...READ_CLASS_V2, classId });
-          expect(page).toMatchObject({ revocableCount: 1 });
-          expect(page.items[0]).toMatchObject({ validity: 'unavailable', classLabel: '' });
-        }
-        const scope = { ...READ_CLASS_V2, classId: 746002 };
-        const before = await read(scope);
+        expect(await read(READ_CLASS_V2)).toMatchObject({ items: [], revocableCount: 0 });
+        expect(await read(account)).toMatchObject({ items: [], revocableCount: 1 });
+        const before = await read(READ_SCHOOL_V2);
+        expect(before).toMatchObject({ items: [], revocableCount: 1 });
         const result = await readApiV2(get().sql).command(
           { ...readContextV2(), capability: 'platform.settings.write' },
           {
             contractVersion: 1,
             operation: 'sessions-revoke',
-            scope,
+            scope: READ_SCHOOL_V2,
             expectedVersion: before.version,
             idempotencyKey: crypto.randomUUID(),
             confirmed: true,
           },
         );
         expect(result.state).toBe('committed');
-        expect((await read()).items[0]!.validity).toBe('revoked');
+        expect((await read(account)).revocableCount).toBe(0);
       } finally {
         await get().admin.unsafe(
-          'DELETE FROM gradebook.vinculo WHERE turma_id=746002 AND aluno_id=746001',
-        );
-        await get().admin.unsafe(
-          'CREATE UNIQUE INDEX vinculo_um_corrente_por_aluno_uidx ON gradebook.vinculo(aluno_id) WHERE situacao IS DISTINCT FROM 6',
+          'INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES(2026,746001,1,746001)',
         );
       }
     });

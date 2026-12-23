@@ -1,15 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthServiceV1 } from '../../../server/student-portal/auth/auth-service-v1';
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
-import { writeBirthFixtureV1 } from '../smoke/legacy-seed-fixture-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import type { CryptoPortV1 } from '../../../shared/student-portal-contracts/ports-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import {
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedStudentV1,
+  seedYearV1,
+} from '../../support/school-database-v1';
 import { accountsScopeVersionV1 } from '../../../server/student-portal/admin/common-v1';
 import { servePortalAuthV1 } from '../../../server/student-portal/http/auth/handler-v1';
 import { ACCESS_CLOSED_ACCEPT_HEADER_V1 } from '../../../shared/student-portal-contracts/auth-v1';
@@ -51,15 +55,10 @@ function cryptoWithV1(overrides: Partial<CryptoPortV1> = {}): CryptoPortV1 {
 }
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await installResetSchemaFixtureV1(pg);
-  await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
-    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (900001,2026,'A1','SYNTHETIC AUTH CLASS',6,'TESTE');
-    INSERT INTO gradebook.aluno(id,ano,nome) VALUES (900001,2026,'SYNTHETIC AUTH STUDENT');
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,900001,1,900001);
-    SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
-  accountId = (await pg.query<{ id: string }>('SELECT id FROM student_portal.account')).rows[0]!.id;
+  pg = await schoolDatabaseV1();
+  await seedYearV1(pg, 2026, schoolDayV1(-200));
+  // The account is born with the first card, with the student's own id.
+  accountId = await seedStudentV1(pg, 1, { 2026: null });
   const run = async <R extends Record<string, unknown>>(
     target: Pick<PGlite, 'query'>,
     query: string,
@@ -102,24 +101,31 @@ async function version() {
         'SELECT version::text FROM student_portal.account WHERE id=$1',
         [accountId],
       )
-    ).rows[0]!.version,
+    ).rows[0]?.version ?? 0,
   );
 }
 async function command(operation: string, extra: Record<string, unknown> = {}) {
   return {
     contractVersion: 1,
     operation,
+    academicYear: 2026,
     accountId,
     expectedVersion: await version(),
     idempotencyKey: id(),
     ...extra,
   };
 }
-async function birthWrite(
-  year: string | null = '2001',
-  confirmation: 'confirmed' | 'unconfirmed-test' = 'confirmed',
-) {
-  await writeBirthFixtureV1(sql, cryptoPort, accountId, year, confirmation);
+/** The birth of a new reading of the Smecel; null: a registration somebody still has to check. */
+async function birthWrite(year: number | null) {
+  await pg.exec(`SET session_replication_role=replica;
+    WITH read AS (INSERT INTO gradebook.student_source_observation_v1(id,academic_year,source_id,version,
+        batch_id,report_class_id,name,name_key,birth_date,enrollment_hash,shift,shift_key,status,status_key)
+      SELECT gen_random_uuid(),o.academic_year,o.source_id,o.version+1,gen_random_uuid(),o.report_class_id,
+        o.name,o.name_key,'${year ?? 2001}-05-10',o.enrollment_hash,o.shift,o.shift_key,o.status,o.status_key
+      FROM gradebook.student_source_observation_v1 o ORDER BY o.version DESC LIMIT 1 RETURNING id)
+    UPDATE gradebook.student_report_profile_v1 SET observation_id=read.id,review_required=${year === null}
+      FROM read;
+    SET session_replication_role=origin;`);
 }
 async function proof() {
   const result = await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id());
@@ -146,11 +152,9 @@ beforeEach(async () => {
   nowCalls = 0;
   shiftNowAtCall = 0;
   risk.verify.mockClear();
-  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event,
-    student_portal.account_access_data,student_portal.password_credential,student_portal.qr_credential,
-    student_portal.session,student_portal.auth_attempt,student_portal.auth_challenge;
-    UPDATE student_portal.account SET version=0,pin_version=0,security_version=0,auth_state='pending-activation',blocked=false,eligibility='eligible';
-    UPDATE gradebook.vinculo SET situacao=NULL,turma_id=900001;`);
+  await pg.exec(`TRUNCATE student_portal.setting,student_portal.operation_receipt,student_portal.audit_event;
+    DELETE FROM student_portal.account;
+    UPDATE gradebook.vinculo SET situacao=NULL,turma_id=2026;`);
   await initializePolicyDefaultsFixtureV1(sql);
   const current = await policy.read(SCHOOL);
   const now = Date.now();
@@ -170,7 +174,7 @@ beforeEach(async () => {
       },
     },
   });
-  await birthWrite();
+  await birthWrite(2001);
   qr = (await qrService.command(ACTOR, await command('qr-issue'))).qr!;
 }, 30_000);
 afterAll(async () => {
@@ -230,7 +234,8 @@ describe('KDF transaction boundary', () => {
         id(),
       ),
     ).toHaveProperty('token');
-    expect(phases).toEqual(['verify', 'derive', 'verify']);
+    // The first access's PIN is the year of birth, read from the registration: nothing to derive.
+    expect(phases).toEqual(['derive', 'verify']);
   });
 
   it('rejects a stale password proof if credentials rotate during KDF', async () => {
@@ -287,7 +292,7 @@ describe('KDF transaction boundary', () => {
   });
 });
 
-describe('auth with real schema, policies, birth service and scrypt', () => {
+describe('auth with real schema, policies and scrypt', () => {
   it('rejects a weak new password without consuming the proof or spending an attempt', async () => {
     const challenge = await proof();
     const input = {
@@ -499,31 +504,25 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     expect(await counts()).toEqual([]);
   });
 
-  it('birth correction/clear rejects old proofs without revoking a valid session, and unconfirmed birth cannot activate', async () => {
-    const old = await proof();
-    await birthWrite('2002');
-    expect(
-      await auth.activate(
-        {
-          contractVersion: 1,
-          challenge: old,
-          password: '482913',
-          confirmation: '482913',
-          keepConnected: false,
-        },
-        id(),
-      ),
-    ).toMatchObject({ state: 'unauthenticated' });
-    await birthWrite();
+  it('the PIN is the birth year the Smecel has now, and a registration to check gives none', async () => {
+    await birthWrite(2002);
+    expect(await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id())).toMatchObject({
+      state: 'unauthenticated',
+    });
+    expect(await auth.challenge({ contractVersion: 1, qr, pin: '2002' }, id())).toMatchObject({
+      state: 'password-creation',
+    });
+    await birthWrite(2001);
     const signed = await activate();
+    // Whoever already has a password keeps it, whatever happens to the registration.
     await birthWrite(null);
     expect(await new SessionServiceV1(sql, cryptoPort).read(signed.token, id())).toHaveProperty(
       'state',
       'authenticated',
     );
-    await birthWrite();
+    await birthWrite(2001);
     await qrService.command(ACTOR, await command('password-reset', { confirmed: true }));
-    await birthWrite('2001', 'unconfirmed-test');
+    await birthWrite(null);
     const failuresBefore = Number(
       (
         await pg.query<{ count: string }>(
@@ -621,12 +620,9 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
     await activate();
     await qrService.command(ACTOR, await command('account-reset', { confirmed: true }));
     expect((await qrService.command(ACTOR, await command('qr-reprint'))).qr).not.toBe(qr);
-    expect(
-      (await pg.query('SELECT birth_year FROM student_portal.account_access_data')).rows,
-    ).toEqual([{ birth_year: 2001 }]);
   });
 
-  it('blocking/unblocking never resurrects sessions and eligibility is freshly checked without lifecycle synchronization', async () => {
+  it('blocking/unblocking never resurrects sessions and the enrolment is read at each request', async () => {
     const signed = await activate();
     await pg.exec('UPDATE gradebook.vinculo SET situacao=3');
     expect(await sessions.read(signed.token, id())).toBeNull();
@@ -790,12 +786,12 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
       id(),
     );
     expect(second).toHaveProperty('token');
-    const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
+    const scope = { kind: 'class', academicYear: 2026, classId: 2026 } as const;
     const input = {
       contractVersion: 1,
       operation: 'sessions-revoke',
       scope,
-      expectedVersion: await accountsScopeVersionV1(sql),
+      expectedVersion: await accountsScopeVersionV1(sql, 2026),
       idempotencyKey: id(),
       confirmed: true,
     };
@@ -809,18 +805,18 @@ describe('auth with real schema, policies, birth service and scrypt', () => {
   });
 
   it('cannot reuse an old class confirmation when removing an account would offset the revision increase', async () => {
-    const scope = { kind: 'class', academicYear: 2026, classId: 900001 } as const;
-    const before = await accountsScopeVersionV1(sql);
+    const scope = { kind: 'class', academicYear: 2026, classId: 2026 } as const;
+    const before = await accountsScopeVersionV1(sql, 2026);
     await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
-      (900002,2026,'A2','SYNTHETIC MOVED AUTH CLASS',6,'TESTE') ON CONFLICT DO NOTHING;
-      UPDATE gradebook.vinculo SET turma_id=900002 WHERE aluno_id=900001;
+      (20262,2026,'6B','6º ANO B',6,'MATUTINO');
+      UPDATE gradebook.vinculo SET turma_id=20262;
       UPDATE student_portal.academic_revision SET academic_counter=academic_counter+
-        (SELECT version FROM student_portal.account WHERE gradebook_student_id=900001) WHERE academic_year=2026;`);
+        (SELECT version FROM student_portal.account) WHERE academic_year=2026;`);
     const remaining = await pg.query(
-      `SELECT 1 FROM student_portal.academic_binding_v1 WHERE class_id=900001 AND academic_year=2026`,
+      `SELECT 1 FROM student_portal.academic_binding_v1 WHERE class_id=2026 AND academic_year=2026`,
     );
     expect(remaining.rows).toHaveLength(0);
-    expect(await accountsScopeVersionV1(sql)).toBeGreaterThan(before);
+    expect(await accountsScopeVersionV1(sql, 2026)).toBeGreaterThan(before);
     await expect(
       sessions.revoke(ACTOR, {
         contractVersion: 1,
@@ -1195,8 +1191,8 @@ describe('terminal auth result and audited refusal reasons (#1207)', () => {
       ),
     ).toMatchObject({ state: 'unauthenticated' });
     consumeMiss = false;
-    // Third DB clock read in a PIN challenge: proof snapshot, locked context, then issuance.
-    shiftNowAtCall = 3;
+    // Second DB clock read in a PIN challenge: locked context, then issuance.
+    shiftNowAtCall = 2;
     expect(await auth.challenge({ contractVersion: 1, qr, pin: '2001' }, id())).toMatchObject({
       state: 'unauthenticated',
     });

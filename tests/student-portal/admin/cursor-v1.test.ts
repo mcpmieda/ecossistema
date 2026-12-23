@@ -1,36 +1,41 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
-import { adminQueryV1, adminResponseV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import {
+  adminReadQueryV2,
+  adminReadResponseV2,
+} from '../../../shared/student-portal-contracts/admin-read-v2';
 import { opaqueV1, pageCursorV1 } from '../../../shared/student-portal-contracts/core-v1';
 
 const secret = 'synthetic-cursor-regression-'.repeat(3);
 const actor = '11111111-1111-4111-8111-111111111111';
 const id = '22222222-2222-4222-8222-222222222222';
 const now = new Date('2026-10-11T12:00:00.000Z');
-const query = adminQueryV1.parse({
-  contractVersion: 1,
-  operation: 'birth-years',
+const query = adminReadQueryV2.parse({
+  contractVersion: 2,
+  operation: 'accounts-read',
   scope: { kind: 'school', academicYear: 2026 },
   page: { limit: 1 },
 });
 const cursor = new AdminCursorV1(secret);
 
-describe('bounded V1 cursor envelope compatibility', () => {
+describe('bounded cursor envelope', () => {
   it.each([200, 201, 300])(
     'round-trips a %i-character accented name without changing request/response framing',
     async (length) => {
       const name = 'ÁÉÕÇ'.repeat(75).slice(0, length);
       const token = await cursor.next(query, actor, now, id, undefined, name);
-      const request = adminQueryV1.parse({ ...query, page: { limit: 1, cursor: token } });
+      const request = adminReadQueryV2.parse({ ...query, page: { limit: 1, cursor: token } });
       expect(
-        adminResponseV1.safeParse({
-          contractVersion: 1,
+        adminReadResponseV2.safeParse({
+          contractVersion: 2,
           requestId: actor,
-          state: 'birth-years',
+          observedAt: now.toISOString(),
+          state: 'accounts-read',
           scopeVersion: 0,
           items: [],
           nextCursor: token,
+          lastAuthenticationWindowMonths: 12,
         }).success,
       ).toBe(true);
       expect(await cursor.read(request, actor, now)).toEqual({ id, name });

@@ -1,13 +1,12 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
 import { PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
-import type { StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import {
   PARALLEL_VERSION_848,
   parallelFixture848,
 } from '../../gradebook/performance/parallel-visibility-fixture-848';
-import { selfContext848, selfPolicy848 } from './scoped-self-fixture-848';
+import { selfContext848, selfPolicy848, selfSources848 } from './scoped-self-fixture-848';
 
 const NEWER_848 = `${'8'.repeat(32)}:2`;
 const NEWEST_848 = `${'8'.repeat(32)}:3`;
@@ -71,17 +70,11 @@ async function selfEditionsA2(published: Partial<Record<PeriodA2, PublishedA2>>)
       latest_revision: '3',
     };
   });
-  const context = selfContext848(selfPolicy848(), link);
-  const tx = {
-    unsafe: vi.fn(async () => {
-      throw new Error('unexpected-query');
-    }),
-  } as unknown as StudentPortalPostgresQueryV1;
-  return scopedSelfV2(tx, context, '84800000-0000-4000-8000-0000000000a2', {
-    scoped: async () => structuredClone(rows) as never,
-    latest: async () => null as never,
-    studentKey: async () => 'synthetic-student-key' as never,
-  });
+  return scopedSelfV2(
+    selfSources848(rows).tx,
+    selfContext848(selfPolicy848(), link),
+    '84800000-0000-4000-8000-0000000000a2',
+  );
 }
 
 /** Low edition: every term at 14 (T3 14/40, in recovery). High edition: every term at 30. `swap` puts the high one first. */

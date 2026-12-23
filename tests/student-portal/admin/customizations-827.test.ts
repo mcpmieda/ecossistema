@@ -106,7 +106,7 @@ async function option(scope: ScopeV1, value: Record<string, unknown>) {
   });
 }
 const approved = async (period = 'T2') =>
-  (await readScopedSourcesV2(sql, account.accountId, 746001, 746001)).find(
+  (await readScopedSourcesV2(sql, { ...account, studentId: 746001, classId: 746001 })).find(
     (item) => item.period === period,
   )?.approved_revision;
 
@@ -263,7 +263,7 @@ it('paginates more than 100 current owners and applies search/scope filters befo
   await sql.unsafe(
     `INSERT INTO student_portal.publication_release_v2(scope_key,scope_kind,academic_year,account_id,bound_class_id,period,target_revision,version)
     SELECT 'account:2026:'||a.id::text,'account',2026,a.id,746001,'T2',$1,2
-    FROM student_portal.account a WHERE a.closed_at IS NULL`,
+    FROM student_portal.account a`,
     [revision],
   );
   await sql.unsafe('UPDATE student_portal.publication_control_v2 SET version=2');

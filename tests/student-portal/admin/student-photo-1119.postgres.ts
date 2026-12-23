@@ -15,6 +15,7 @@ import {
   syntheticPhotoHashV1,
   syntheticWebpV1,
 } from '../photos/fixture-v1';
+import { migrationsOfV1 } from '../../support/school-database-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
 const target = portalTestDatabaseUrlV1('Photo tests require disposable local PostgreSQL');
@@ -59,16 +60,8 @@ beforeAll(async () => {
   INSERT INTO student_portal.account VALUES ('${photoAccountV1}',2026,'${photoUidV1}'),('${otherPhotoAccountV1}',2026,'${otherPhotoUidV1}');`);
   const before = await native().unsafe('SELECT * FROM student_portal.account ORDER BY id');
   // The real migrations, policy and constraints that production runs (0005 needs an empty table).
-  for (const file of [
-    '0001_private_delivery_v1.sql',
-    '0002_write_journal_v1.sql',
-    '0003_runtime_catalog_v1.sql',
-    '0004_resumable_payload_v1.sql',
-    '0005_supabase_storage_v1.sql',
-    '0006_drop_legacy_profile_photo_v1.sql',
-    '0007_drop_write_audit_inline_image_v1.sql',
-  ])
-    await exec(readFileSync('migrations/student-photos/' + file, 'utf8'));
+  for (const path of migrationsOfV1('student-photos'))
+    await exec(readFileSync('migrations/' + path, 'utf8'));
   expect(await native().unsafe('SELECT * FROM student_portal.account ORDER BY id')).toEqual(before);
   for (const [uid, revision, authorized] of [
     [photoUidV1, photoRevisionFixtureV1, true],

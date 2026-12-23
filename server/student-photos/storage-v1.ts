@@ -239,6 +239,19 @@ export class PhotoStorageV1 {
     if (!Array.isArray(removed) || removed.length !== 1)
       throw new Error('student-photo-storage-delete-conflict');
   }
+  /** The files of people the database no longer has (a school year removed). */
+  async removeForgotten(paths: readonly string[], signal: AbortSignal): Promise<void> {
+    for (const path of paths) this.objectUrl(path);
+    const response = await this.request(
+      `${base}/${PHOTO_BUCKET_V1}`,
+      'DELETE',
+      signal,
+      JSON.stringify({ prefixes: paths }),
+      { 'Content-Type': 'application/json' },
+    );
+    await response.body?.cancel();
+    if (!response.ok) throw new Error('student-photo-storage-delete');
+  }
 }
 
 /** Reads through the Worker's own cache (owner decision #1473); every write is refused by deny. */

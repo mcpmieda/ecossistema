@@ -1,5 +1,4 @@
 import postgres from 'postgres';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
@@ -69,6 +68,8 @@ async function policy(autoUpdate: boolean) {
     value: {
       autoUpdate,
       accessEnabled: true,
+      // Open without a closing date, as the school leaves it: no test waits for the end of 2026.
+      accessSchedule: [],
       showPartials: true,
       allowedPeriods: ['T1'],
       calendar: {
@@ -127,21 +128,11 @@ beforeAll(async () => {
         CASE WHEN s=1 THEN 'AV1' WHEN s=2 THEN 'AV2' ELSE 'QUALITATIVA' END
       FROM generate_series(1,3) t CROSS JOIN (VALUES(1),(2),(11)) slots(s);
     INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) VALUES(806001,746001,2000);
-    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte) SELECT 806001,746000+n,8000 FROM generate_series(1,50) n;
-    SELECT * FROM student_portal.synchronize_profiles_v1(false);`,
+    INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte) SELECT 806001,746000+n,8000 FROM generate_series(1,50) n;`,
     [],
     { prepare: false },
   );
-  for (const migration of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-  ])
-    await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
-      prepare: false,
-    });
   sql = client('student_portal_app') as unknown as StudentPortalPostgresSqlV1;
-  await owner.unsafe('SELECT student_portal.activate_scoped_publication_v2()');
 }, 30_000);
 beforeEach(async () => {
   await policy(false);
@@ -172,7 +163,7 @@ afterAll(async () => {
 it('selects no data for an empty target', async () => {
   expect(
     await owner.unsafe(
-      'SELECT student_id FROM student_portal.publication_source_rows_v3(ARRAY[]::integer[])',
+      'SELECT student_id FROM student_portal.publication_source_rows_v3(2026::smallint,ARRAY[]::integer[])',
     ),
   ).toHaveLength(0);
 });
@@ -190,7 +181,7 @@ it('prepares only the affected class, retains unrelated editions and publishes u
     written_sources: 1,
   });
   expect(await score()).toMatchObject({ value: 9 });
-  expect((await readSelfV2(sql, readAccountIdV2(1)))?.profile.accountId).toBe(own);
+  expect(await readSelfV2(sql, own)).toMatchObject({ profile: { accountId: own } });
 });
 it('expands instrument metadata changes to classmates, not the school', async () => {
   await ownerSql().begin(async (tx) => {

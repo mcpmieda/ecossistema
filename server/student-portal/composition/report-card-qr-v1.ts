@@ -5,7 +5,7 @@ import {
   reportCardQrRequestV1,
   reportCardQrResultV1,
 } from '../../../shared/student-portal-contracts/report-card-qr-v1';
-import { ENROLLED_ACCOUNT_SQL_V1 } from '../admin/queries-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from '../auth/student-years-v1';
 import { limitTrustedOperationV1 } from './admin-rate-limit-v1';
 import { portalKeysV1, type PortalCompositionEnvV1 } from './config-v1';
 import { portalContextFreshV1 } from './monitoring-v1';
@@ -17,18 +17,17 @@ import type {
   StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 
-/** The listed students' active QR, enrolled this year, signed as the Painel do Aluno reprints it. */
+/** The listed students' active QR, enrolled in their year, signed as the Painel do Aluno reprints it. */
 export async function readReportCardQrsV1(
   sql: StudentPortalPostgresQueryV1,
   cryptoPort: Pick<CryptoPortV1, 'signQr'>,
   studentIds: readonly number[],
 ) {
   const rows = await sql.unsafe(
-    `SELECT a.gradebook_student_id::text AS student_id,q.credential_id,q.key_version
-    FROM student_portal.account a
-    JOIN student_portal.qr_credential q ON q.account_id=a.id AND q.state='active'
-    WHERE a.academic_year=2026 AND ${ENROLLED_ACCOUNT_SQL_V1}
-      AND a.gradebook_student_id IN (SELECT value::bigint FROM jsonb_array_elements_text($1::text::jsonb))`,
+    `SELECT s.student_id,q.credential_id,q.key_version FROM student_portal.student_year_v1 s
+    JOIN student_portal.qr_credential q ON q.account_id=s.account_id AND q.state='active'
+    WHERE ${ENROLLED_STUDENT_SQL_V1}
+      AND s.student_id IN (SELECT value::integer FROM jsonb_array_elements_text($1::text::jsonb))`,
     [JSON.stringify(studentIds)],
   );
   const cards = await Promise.all(

@@ -8,13 +8,7 @@ import type {
   auditEventV1,
   trustedAdminContextV1,
 } from './admin-v1';
-import type {
-  AcademicLinkV1,
-  ScopeV1,
-  FailureV1,
-  accountStateV1,
-  eligibilityStateV1,
-} from './core-v1';
+import type { ScopeV1, FailureV1, accountStateV1 } from './core-v1';
 import type { EffectiveSettingsV1 } from './policy-v1';
 export interface VerifierV1 {
   algorithm: string;
@@ -31,16 +25,14 @@ export interface CryptoPortV1 {
   signQr(credentialId: string, keyVersion: number): Promise<string>;
   verifyQr(credentialId: string, keyVersion: number, signature: string): Promise<boolean>;
 }
+/** The account of a person, of no school year. */
 export interface AccountRecordV1 {
   id: string;
-  link: AcademicLinkV1 | null;
+  studentUid: string;
   state: z.infer<typeof accountStateV1>;
-  eligibility: z.infer<typeof eligibilityStateV1>;
   blocked: boolean;
   version: number;
   securityVersion: number;
-  pinVersion: number;
-  closedAt: string | null;
 }
 export interface SessionRecordV1 {
   id: string;
@@ -55,7 +47,6 @@ export interface ChallengeRecordV1 {
   tokenHash: string;
   accountId: string;
   securityVersion: number;
-  pinVersion: number;
   expiresAt: string;
   consumedAt: string | null;
 }
@@ -64,15 +55,7 @@ export interface CredentialRecordV1 {
   credentialId: string;
   keyVersion: number;
   state: 'active' | 'revoked';
-  pin: VerifierV1 | null;
   password: VerifierV1 | null;
-  pinVersion: number;
-}
-export interface BirthRecordV1 {
-  accountId: string;
-  year: string | null;
-  confirmation: 'confirmed' | 'unconfirmed-test' | null;
-  version: number;
 }
 export interface AttemptRecordV1 {
   accountId: string;
@@ -90,34 +73,24 @@ export interface IdempotencyRecordV1 {
   expiresAt: string;
 }
 export interface PortalTransactionV1 {
-  /** Shared consumers never change academic/link revisions; writers retain the exclusive default. */
-  lockAcademicYear(year: number, mode?: 'exclusive' | 'shared'): Promise<void>;
+  /** Orders the writers of one school year, the Banco's included. */
+  lockAcademicYear(year: number): Promise<void>;
   lockAccounts(accountIdsSorted: readonly string[]): Promise<void>;
   findAccount(id: string): Promise<AccountRecordV1 | null>;
   compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean>;
   saveSession(record: SessionRecordV1): Promise<void>;
-  revokeSessions(scope: ScopeV1, revokedAt: string, sessionId?: string): Promise<number>;
-  consumeChallenge(
-    hash: string,
-    securityVersion: number,
-    pinVersion: number,
-    now: string,
-  ): Promise<boolean>;
+  revokeSessions(accountId: string, revokedAt: string, sessionId?: string): Promise<number>;
+  consumeChallenge(hash: string, securityVersion: number, now: string): Promise<boolean>;
   saveChallenge(record: ChallengeRecordV1): Promise<void>;
   readCredentials(accountId: string): Promise<CredentialRecordV1 | null>;
   saveCredentials(record: CredentialRecordV1): Promise<void>;
-  readBirth(accountId: string): Promise<BirthRecordV1 | null>;
+  /** The year of birth in the student's newest registration: the first access's PIN. */
+  readBirthYear(studentUid: string): Promise<string | null>;
   readAttempts(accountId: string): Promise<AttemptRecordV1 | null>;
   saveAttempts(record: AttemptRecordV1): Promise<void>;
   readIdempotency(key: string, actorId: string): Promise<IdempotencyRecordV1 | null>;
   saveIdempotency(record: IdempotencyRecordV1): Promise<void>;
   appendAudit(event: z.infer<typeof auditEventV1>): Promise<void>;
-  closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number>;
-  closeUnusedAccountLink(
-    accountId: string,
-    expectedVersion: number,
-    closedAt: string,
-  ): Promise<{ studentId: number; version: number }>;
 }
 export interface EffectivePolicyPortV1 {
   read(scope: ScopeV1): Promise<EffectiveSettingsV1>;
@@ -135,22 +108,7 @@ export interface PortalAdminEntrypointV1 {
 }
 /** Internal service capability only; never accepted as identity from public HTTP. */
 export type AdminOperationV1 = 'read' | 'import' | 'write' | 'export' | 'revoke';
-export interface ReconciliationCredentialRequestV1 {
-  contractVersion: 1;
-  batchId: string;
-  generation: string;
-  expectedScopeRevision: number;
-}
-export interface ReconciliationCredentialResultV1 {
-  state: 'ready' | 'preparing' | 'conflict' | 'expired';
-  preparedCount: number;
-  remainingCount: number;
-}
 export interface PortalAdminServiceBindingV1 extends PortalAdminEntrypointV1 {
-  prepareReconciliationCredentials?(
-    context: TrustedAdminContextV1,
-    request: ReconciliationCredentialRequestV1,
-  ): Promise<ReconciliationCredentialResultV1 | FailureV1>;
   limitOperation?(
     context: TrustedAdminContextV1,
     operation: AdminOperationV1,

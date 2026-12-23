@@ -37,7 +37,7 @@ export const customizationRowV1 = z
     id: z
       .string()
       .regex(
-        /^(?:class:2026:[1-9]\d*|shift:2026:(?:MATUTINO|VESPERTINO|NOTURNO)|account:2026:[0-9a-f-]{36})$/u,
+        /^(?:class:\d{4}:[1-9]\d*|shift:\d{4}:(?:MATUTINO|VESPERTINO|NOTURNO)|account:\d{4}:[0-9a-f-]{36})$/u,
       ),
     scope: policyScopeV1.refine((scope) => scope.kind !== 'school'),
     label: z.string().max(STUDENT_NAME_MAX_LENGTH_V1),

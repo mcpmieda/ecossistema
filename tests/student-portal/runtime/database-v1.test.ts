@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { PortalRateLimitErrorV1 } from '../../../server/student-portal/observability/operation-burst-v1';
+import { PortalYearErrorV1 } from '../../../server/student-portal/runtime/http-v1';
 import { describe, expect, it, vi } from 'vitest';
 import {
   withPortalSqlV1,
@@ -125,10 +126,13 @@ describe('withPortalSqlV1', () => {
   });
 });
 
-it('preserves only bounded limiter failures after authorization while closing the SQL client once', async () => {
-  for (const state of ['rate-limited', 'unavailable'] as const) {
+it('preserves only the limiter and the school year refusals after authorization while closing the SQL client once', async () => {
+  for (const error of [
+    new PortalRateLimitErrorV1('rate-limited'),
+    new PortalRateLimitErrorV1('unavailable'),
+    new PortalYearErrorV1(),
+  ]) {
     const client = testClientV1(async () => [{ role: 'student_portal_app' }]);
-    const error = new PortalRateLimitErrorV1(state);
     const create = factoryV1(client);
     await expect(
       withPortalSqlV1(

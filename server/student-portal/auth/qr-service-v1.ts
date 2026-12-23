@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { ensureCanonicalPinV1 } from '../birth-year/canonical-pin-v1';
 import {
   adminCommandV1,
   type AdminCommandV1,
@@ -24,13 +23,28 @@ import {
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
-import {
-  accountScopeV1,
-  authAuditV1,
-  authNowV1,
-  authTransactionV1,
-  revokeChallengesV1,
-} from './transaction-v1';
+import { ENROLLED_STUDENT_SQL_V1 } from './student-years-v1';
+import { authAuditV1, authNowV1, revokeChallengesV1, yearTransactionV1 } from './transaction-v1';
+
+/**
+ * An account is born with the first card of a student enrolled in the year. Its id is the person's
+ * own, the one the lists already give who has none (student_year_v1). Asked for in two years at once,
+ * the second card finds the account of the first.
+ */
+export async function openAccountsV1(
+  tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
+  accountIds: readonly string[],
+) {
+  await tx.unsafe(
+    `INSERT INTO student_portal.account(id,student_uid,auth_state)
+    SELECT s.account_id,s.student_uid,'pending-activation' FROM student_portal.student_year_v1 s
+    WHERE s.academic_year=$1 AND NOT s.has_account AND ${ENROLLED_STUDENT_SQL_V1}
+      AND s.student_uid IN (SELECT value::uuid FROM jsonb_array_elements_text($2::text::jsonb))
+    ON CONFLICT DO NOTHING`,
+    [academicYear, JSON.stringify(accountIds)],
+  );
+}
 
 const operations = [
   'qr-issue',
@@ -87,20 +101,14 @@ function requiresRecoveryProofV1(operation: Operation, account: AccountRecordV1)
   );
 }
 
+/** Without the year of birth the student could not get in with the card. */
 async function assertRecoveryReadyV1(
-  tx: StudentPortalPostgresQueryV1,
   store: PortalTransactionV1,
   account: AccountRecordV1,
   operation: Operation,
 ) {
   if (!requiresRecoveryProofV1(operation, account)) return;
-  const birth = await store.readBirth(account.id);
-  const pin = await tx.unsafe(
-    `SELECT (pin_verifier IS NOT NULL AND pin_version=$2) AS ready
-    FROM student_portal.password_credential WHERE account_id=$1::uuid`,
-    [account.id, account.pinVersion],
-  );
-  if (!birth?.year || birth.confirmation !== 'confirmed' || pin[0]?.ready !== true)
+  if ((await store.readBirthYear(account.studentUid)) === null)
     throw new Error('student-portal-qr-recovery-conflict');
 }
 
@@ -265,7 +273,7 @@ async function applySecurityChangeV1(
   if (changed && !(await store.compareAndSetAccount(next, account.version)))
     throw new Error('student-portal-qr-version-conflict');
   if (!securityChanged) return;
-  await store.revokeSessions(accountScopeV1(account.id), now.toISOString());
+  await store.revokeSessions(account.id, now.toISOString());
   await revokeChallengesV1(tx, account.id, now);
 }
 
@@ -289,37 +297,34 @@ async function saveReceiptV1(
   return operationId;
 }
 
-/** Private primitive: the admin API supplies trusted admin authorization and transport; no public route. */
-
 /** A bulk operation acts only while its preview proof lasts, and only on a student still in the
  * previewed scope (one current binding, in the previewed class). */
 async function checkBulkGuardV1(
-  tx: Parameters<Parameters<typeof authTransactionV1>[1]>[0],
+  tx: StudentPortalPostgresQueryV1,
   guard: z.infer<typeof bulkGuardV1>,
-  studentId: number,
-  accountId: string,
+  account: AccountRecordV1,
   now: Date,
 ) {
   if (Date.parse(guard.proofExpiresAt) <= now.getTime())
     throw new Error('student-portal-bulk-preview-conflict');
   const scope = guard.expectedScope;
-  if (scope.kind === 'account' && scope.accountId.toLowerCase() !== accountId)
+  if (scope.kind === 'account' && scope.accountId.toLowerCase() !== account.id)
     throw new Error('student-portal-bulk-scope-forbidden');
-  const rows = await tx.unsafe(
-    `SELECT class_id FROM student_portal.academic_binding_v1
-          WHERE academic_year=2026 AND student_id=$1 AND status IS DISTINCT FROM 6 ORDER BY class_id LIMIT 2`,
-    [studentId],
+  const [row] = await tx.unsafe(
+    `SELECT class_id FROM student_portal.student_year_v1
+    WHERE academic_year=$1 AND student_uid=$2::uuid AND class_id IS NOT NULL`,
+    [scope.academicYear, account.studentUid],
   );
-  if (rows.length !== 1 || (scope.kind === 'class' && Number(rows[0]!.class_id) !== scope.classId))
+  if (!row || (scope.kind === 'class' && Number(row.class_id) !== scope.classId))
     throw new Error('student-portal-bulk-scope-conflict');
 }
 
+/** Private primitive: the admin API supplies trusted admin authorization and transport; no public route. */
 export class QrServiceV1 {
   constructor(
     private readonly sql: StudentPortalPostgresSqlV1,
     private readonly cryptoPort: CryptoPortV1,
     private readonly keyVersion: number,
-    private readonly pepperVersion = 1,
   ) {
     z.number().int().positive().max(999999).parse(keyVersion);
   }
@@ -342,12 +347,12 @@ export class QrServiceV1 {
       : commandDigestV1(command, accountId);
     const receiptActor = `${operation}:${actor}`;
 
-    return authTransactionV1(this.sql, async (tx, store) => {
+    return yearTransactionV1(this.sql, command.academicYear, async (tx, store) => {
+      if (operation === 'qr-issue') await openAccountsV1(tx, command.academicYear, [accountId]);
       await store.lockAccounts([accountId]);
       const now = await authNowV1(tx);
       const account = await store.findAccount(accountId);
-      if (!account || (!guard && (!account.link || account.closedAt !== null)))
-        throw new Error('student-portal-qr-forbidden');
+      if (!account) throw new Error('student-portal-qr-forbidden');
 
       const replay = await replayQrReceiptV1(tx, store, {
         command,
@@ -360,23 +365,13 @@ export class QrServiceV1 {
         receiptOnly: guard !== undefined,
       });
       if (replay) return replay;
-      if (!account.link || account.closedAt !== null)
-        throw new Error('student-portal-qr-forbidden');
-      if (guard) await checkBulkGuardV1(tx, guard, account.link.studentId, accountId, now);
+      if (guard) await checkBulkGuardV1(tx, guard, account, now);
 
       if (account.version !== command.expectedVersion)
         throw new Error('student-portal-qr-version-conflict');
       const credential = await store.readCredentials(accountId);
       const active = activeCredentialV1(credential);
-      if (operation === 'qr-issue' && account.state !== 'active')
-        await ensureCanonicalPinV1(
-          tx,
-          this.cryptoPort,
-          this.pepperVersion,
-          account.id,
-          account.pinVersion,
-        );
-      await assertRecoveryReadyV1(tx, store, account, operation);
+      await assertRecoveryReadyV1(store, account, operation);
       assertCredentialOperationV1(operation, credential, active);
 
       const { newQr, resetPassword, securityChanged } = operationFlagsV1(command, account, active);
@@ -394,9 +389,15 @@ export class QrServiceV1 {
       const changed = newQr || securityChanged;
       const next = nextAccountV1(command, account, changed, securityChanged);
       await applySecurityChangeV1(tx, store, account, next, changed, securityChanged, now);
-      await authAuditV1(store, next, auditKindV1(command), now, command.idempotencyKey, {
-        actorId: actor,
-      });
+      await authAuditV1(
+        store,
+        next,
+        command.academicYear,
+        auditKindV1(command),
+        now,
+        command.idempotencyKey,
+        { actorId: actor },
+      );
       const operationId = await saveReceiptV1(
         store,
         command,

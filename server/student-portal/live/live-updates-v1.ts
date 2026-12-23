@@ -42,8 +42,6 @@ const securityRenewalV1 = z
   })
   .strict();
 
-/** One SQLite-backed coordination atom per authenticated audience/year. Browser sockets never access it directly. */
-
 /** The socket identity the authenticated HTTP composition put in the private headers. */
 function socketIdentityInputV1(headers: Headers) {
   return {
@@ -77,6 +75,7 @@ function reauthorizeV1(socket: WebSocket, identity: SocketIdentityV1) {
   sendOrCloseV1(socket, JSON.stringify({ contractVersion: 1, type: 'reauthorize' }));
 }
 
+/** One SQLite-backed coordination atom for every student. Browser sockets never access it directly. */
 export class PortalLiveUpdatesV1
   extends DurableObject<PortalCompositionEnvV1>
   implements LiveStubV1

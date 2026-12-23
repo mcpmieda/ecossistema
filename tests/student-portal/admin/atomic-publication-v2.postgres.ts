@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
 import { AcademicStudentReaderPostgresV1 } from '../../../server/student-portal/academic/academic-reader-v1';
 import { currentRevisionV1, readLiveSourceV1 } from '../academic/live-academic-source-fixture-v1';
-import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
+import { registerStudentsV1 } from '../../support/school-database-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
 import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
@@ -56,7 +55,6 @@ let owner: ReturnType<typeof postgres>;
 let admin: StudentPortalPostgresSqlV1;
 let portal: StudentPortalPostgresSqlV1;
 let peer: StudentPortalPostgresSqlV1;
-let disabledAtInstall = false;
 let failReceipt = false;
 const queries: string[] = [];
 const own = readAccountIdV2(1);
@@ -163,7 +161,10 @@ async function release(
     await command(scope, operation, period),
   );
 }
-const self = (account = own) => readSelfV2(portal, account);
+const self = async (account = own) => {
+  const value = await readSelfV2(portal, account);
+  return value && selfResponseV1.parse(value);
+};
 const score = async () =>
   (await self())?.subjects[0]?.periods.find((item) => item.period === 'T1')?.final;
 const editions = async () =>
@@ -184,13 +185,6 @@ beforeAll(async () => {
     { exec: (sql) => owner.unsafe(sql, [], { prepare: false }) },
     admin,
   );
-  // Production has had it since student-portal 0018; the scoped source reads the column directly
-  // (issue #1426, 33), as it did through to_jsonb before.
-  await owner.unsafe(
-    'ALTER TABLE student_portal.account ADD COLUMN IF NOT EXISTS student_uid uuid',
-    [],
-    { prepare: false },
-  );
   await owner.unsafe(
     `INSERT INTO gradebook.professor(id,ano,nome) VALUES(803001,2026,'SYNTHETIC PRIVATE TEACHER');
     INSERT INTO gradebook.disciplina(id,ano,nome) VALUES(803001,2026,'MATEMATICA');
@@ -201,61 +195,39 @@ beforeAll(async () => {
       FROM generate_series(1,3) t CROSS JOIN (VALUES(1),(2),(11)) slots(s);
     INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor) SELECT 803001,746000+n,CASE WHEN n=1 THEN 0 ELSE 1000+n END FROM generate_series(1,106) n;
     INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte) SELECT 803001,746000+n,8000+n FROM generate_series(1,106) n;
-    UPDATE student_portal.account SET auth_state='active' WHERE closed_at IS NULL;
-    SELECT * FROM student_portal.synchronize_profiles_v1(false);`,
+    UPDATE student_portal.account SET auth_state='active';`,
     [],
     { prepare: false },
   );
-  for (const migration of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0024_seal_count_cache_v1.sql',
-    '0026_publication_source_retention_v1.sql',
-    '0027_frequency_policy_v1.sql',
-    '0028_schedule_policy_v1.sql',
-    '0029_school_calendar_v1.sql',
-    '0030_school_bells_v1.sql',
-    '0031_school_bells_parada_v1.sql',
-    '0032_incident_policy_v1.sql',
-    '0037_publication_prune_class_capture_trigger_v1.sql',
-    '0049_publication_prune_batches_v1.sql',
-  ])
-    await owner.unsafe(readFileSync('migrations/student-portal/' + migration, 'utf8'), [], {
-      prepare: false,
-    });
   portal = measured(client('student_portal_app') as unknown as StudentPortalPostgresSqlV1);
   peer = client('student_portal_app') as unknown as StudentPortalPostgresSqlV1;
-  disabledAtInstall = !(await scopedPublicationEnabledV2(portal));
 }, 30_000);
 let cohortReady = false;
 async function resetPublicationFixture() {
   failReceipt = false;
   await owner.unsafe(
-    `UPDATE student_portal.publication_control_v2 SET enabled=false;
-    DELETE FROM student_portal.publication_release_v2;
+    `DELETE FROM student_portal.publication_release_v2;
     DELETE FROM student_portal.publication_auto_approval_v2;
-    DELETE FROM student_portal.publication_job;
-    DELETE FROM student_portal.publication;
     DELETE FROM student_portal.operation_receipt;
     DELETE FROM student_portal.audit_event;
     DELETE FROM student_portal.session;
     DELETE FROM student_portal.setting WHERE scope_kind<>'school';
     UPDATE student_portal.setting SET value_json='false'::jsonb WHERE field_key='autoUpdate';
     UPDATE gradebook.vinculo SET turma_id=746001,situacao=NULL WHERE aluno_id=746001;
-    UPDATE student_portal.account SET blocked=false WHERE id='74600000-0000-4000-8000-000000000001';
-    SELECT * FROM student_portal.synchronize_profiles_v1(false);`,
+    UPDATE student_portal.account SET blocked=false WHERE id='74600000-0000-4000-8000-000000000001';`,
     [],
     { prepare: false },
   );
   await preparedChange(8001);
   await policy({
     accessEnabled: true,
+    // Open without a closing date, as the school leaves it: no test waits for the end of 2026.
+    accessSchedule: [],
     showPartials: true,
     allowedPeriods: ['T1', 'T2'],
     autoUpdate: false,
     calendar,
   });
-  await owner.unsafe('SELECT student_portal.activate_scoped_publication_v2()');
   queries.length = 0;
 }
 beforeEach(async () => {
@@ -267,8 +239,7 @@ afterAll(async () => {
   await cluster.end({ timeout: 2 });
 });
 
-it('installs closed and prepares students independently of account creation', async () => {
-  expect(disabledAtInstall).toBe(true);
+it('prepares every student, with or without an account', async () => {
   const prepared = await owner.unsafe(
     'SELECT count(DISTINCT student_id) AS n FROM student_portal.publication_source_v2',
   );
@@ -288,7 +259,6 @@ it('publishes in one scoped row and serves individual grades immediately, withou
   expect(queries.some((sql) => sql.includes('pg_advisory_xact_lock'))).toBe(false);
   expect(queries.some((sql) => /student_portal\.account[\s\S]*FOR UPDATE/u.test(sql))).toBe(false);
   expect(await count('publication_release_v2')).toBe(1);
-  expect(await count('publication_job')).toBe(0);
   expect(await score()).toMatchObject({ kind: 'score', value: 8.001 });
   expect((await self())?.subjects[0]?.periods[0]?.partials?.[0]?.mark).toMatchObject({
     kind: 'score',
@@ -300,7 +270,7 @@ it('publishes in one scoped row and serves individual grades immediately, withou
   expect(JSON.stringify(await self())).not.toContain('PRIVATE TEACHER');
   console.log(
     'P803_SYNTHETIC_RELEASE',
-    JSON.stringify({ students: 106, queries: calls, elapsedMs: elapsed, jobs: 0 }),
+    JSON.stringify({ students: 106, queries: calls, elapsedMs: elapsed }),
   );
 });
 it.each([200, 201, 300])(
@@ -310,17 +280,26 @@ it.each([200, 201, 300])(
     const before = await self();
     expect(before?.state).toBe('ready');
     const name = 'ÁÉÕÇ'.repeat(75).slice(0, length);
+    // The name shown is the one of the student's registration.
+    const rename = async (value: string) => {
+      await owner.unsafe('SET session_replication_role=replica');
+      await owner.unsafe(
+        `UPDATE gradebook.student_source_observation_v1 o SET name=$1
+        FROM gradebook.aluno a JOIN gradebook.student_report_profile_v1 p ON p.student_uid=a.student_uid
+        WHERE o.id=p.observation_id AND a.id=746001`,
+        [value],
+      );
+      await owner.unsafe('SET session_replication_role=origin');
+    };
     try {
-      await owner.unsafe('UPDATE gradebook.aluno SET nome=$1 WHERE id=746001', [name]);
+      await rename(name);
       const current = await self();
       expect(selfResponseV1.safeParse(current).success).toBe(true);
       expect(current?.profile.name).toBe(name);
       expect(current?.subjects).toEqual(before?.subjects);
       expect((await self(readAccountIdV2(2)))?.profile.name).not.toBe(name);
     } finally {
-      await owner.unsafe('UPDATE gradebook.aluno SET nome=$1 WHERE id=746001', [
-        before!.profile.name,
-      ]);
+      await rename(before!.profile.name);
     }
   },
 );
@@ -353,7 +332,9 @@ it('counts class seals from every prepared mark with real SQL and app ACLs in fo
   const expected = [await canonical(own), await canonical(second)];
   expect(expected.every((value) => typeof value === 'number')).toBe(true);
   const visible = await batch();
-  expect(visible).toHaveLength(105);
+  // The last student has no account, and so no count.
+  expect(visible).toHaveLength(106);
+  expect(visible.filter((item) => item.seals === null)).toHaveLength(1);
   expect(visible.find((item) => item.accountId === own)?.seals).toBe(expected[0]);
   expect(visible.find((item) => item.accountId === second)?.seals).toBe(expected[1]);
   await policy({ showTermClosing: true });
@@ -388,7 +369,7 @@ it("reuses stored totals without edition payload SQL and recounts only a student
     return { items: value.items, writes, payloads };
   };
   const cold = await read();
-  expect(cold.items).toHaveLength(105);
+  expect(cold.items).toHaveLength(106);
   expect(cold.writes).toHaveLength(105);
   expect(cold.payloads).toBeGreaterThan(0);
   await saveSealCacheV1(portal, cold.writes);
@@ -402,7 +383,6 @@ it("reuses stored totals without edition payload SQL and recounts only a student
     cursorSecret: 'synthetic-scoped-803-'.repeat(4),
     cryptoPort: cryptography,
     qrKeyVersion: 1,
-    pepperVersion: 1,
     scopedPublication: true,
   });
   queries.length = 0;
@@ -461,6 +441,7 @@ it("reuses stored totals without edition payload SQL and recounts only a student
   )[0]!;
   const ownWrite: SealCacheWriteV1 = {
     accountId: own,
+    academicYear: 2026,
     fingerprint: String(storedRow.fingerprint),
     seals: storedRow.seals === null ? null : Number(storedRow.seals),
     computedAt: new Date(storedRow.computed_at as string).toISOString(),
@@ -511,14 +492,12 @@ it("reuses stored totals without edition payload SQL and recounts only a student
   });
 });
 it("reads the report cards' selos brilhantes as the Portal role, by the Banco's student ids", async () => {
-  const students = (
-    await owner.unsafe(
-      'SELECT gradebook_student_id::int AS id FROM student_portal.account WHERE academic_year=2026 AND gradebook_student_id IS NOT NULL ORDER BY 1',
-    )
-  ).map((row) => Number(row.id));
+  const students = Array.from({ length: 106 }, (_, index) => 746001 + index);
   const read = await readReportCardSealsV1(portal, students);
-  expect(read.seals.length).toBeGreaterThan(0);
-  expect(read.seals.every((item) => students.includes(item.studentId))).toBe(true);
+  // Everybody with an account: the last student still has none.
+  expect(read.seals.map((item) => item.studentId).sort((a, b) => a - b)).toEqual(
+    students.slice(0, 105),
+  );
 });
 it('adds the Fechamento do trimestre from the newest edition only when the policy asks (#1132)', async () => {
   await release();
@@ -677,7 +656,6 @@ it('keeps the edition released in the old class when the pruning runs during a t
       await tx.unsafe(
         'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
       );
-      await tx.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
     });
   await preparedChange(8100);
   await release();
@@ -772,7 +750,6 @@ it('does not reuse an approved source from the previous class after a transfer',
     await tx.unsafe(
       'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
     );
-    await tx.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
   });
   expect((await self())?.state).toBe('no-publication');
 });
@@ -786,9 +763,6 @@ it('denies blocked accounts and private snapshot writes even when a school relea
   await expect(
     portal.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=false'),
   ).rejects.toThrow();
-  await expect(
-    portal.unsafe('SELECT student_portal.activate_scoped_publication_v2()'),
-  ).rejects.toThrow();
   const permissions = await owner.unsafe(
     "SELECT has_schema_privilege('anon','student_portal','USAGE') AS anon,has_schema_privilege('authenticated','student_portal','USAGE') AS authenticated",
   );
@@ -800,7 +774,6 @@ it('runs the real administrative facade with its audit wrapper and without a nes
     cursorSecret: 'synthetic-scoped-803-'.repeat(4),
     cryptoPort: cryptography,
     qrKeyVersion: 1,
-    pepperVersion: 1,
     scopedPublication: true,
   });
   expect(
@@ -928,8 +901,9 @@ describe('synthetic cohort load', () => {
       SELECT 804000+n,2026,'SYNTHETIC LOAD STUDENT '||n FROM generate_series(1,400) n;
     INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
       SELECT 2026,746010,n,804000+n FROM generate_series(1,400) n;
-    INSERT INTO student_portal.account(id,gradebook_student_id,auth_state,eligibility)
-      SELECT ('80300000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,804000+n,'active','eligible' FROM generate_series(1,400) n;
+    INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT ('80300000-0000-4000-8000-'||lpad((id-804000)::text,12,'0'))::uuid,student_uid,'active'
+      FROM gradebook.aluno WHERE id>804000;
     INSERT INTO gradebook.disciplina(id,ano,nome) SELECT 804000+n,2026,'SYNTHETIC SUBJECT '||n FROM generate_series(1,10) n;
     INSERT INTO gradebook.oferta(id,ano,turma_id,professor_id,disciplina_id)
       SELECT 804000+n,2026,746010,803001,804000+n FROM generate_series(1,10) n;
@@ -941,6 +915,7 @@ describe('synthetic cohort load', () => {
       [],
       { prepare: false },
     );
+    await registerStudentsV1({ exec: (sql) => owner.unsafe(sql, [], { prepare: false }) });
     // Seed construction is not the measured release. Keep each fixture insertion bounded,
     // without disabling foreign keys, preparation triggers or the five-second runtime budget.
     for (let offer = 804001; offer <= 804010; offer++) {
@@ -954,7 +929,6 @@ describe('synthetic cohort load', () => {
     }
     await owner.unsafe(`INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte)
     SELECT 804000+o,804000+n,8000 FROM generate_series(1,10) o CROSS JOIN generate_series(1,400) n`);
-    await owner.unsafe('SELECT * FROM student_portal.synchronize_profiles_v1(false)');
     const preparing = performance.now();
     await owner.unsafe(
       'UPDATE student_portal.academic_revision SET academic_counter=academic_counter+1 WHERE academic_year=2026',
@@ -974,7 +948,6 @@ describe('synthetic cohort load', () => {
     const calls = queries.length;
     expect(calls).toBeLessThanOrEqual(10);
     expect(await count('publication_release_v2')).toBe(1);
-    expect(await count('publication_job')).toBe(0);
     const startedRead = performance.now();
     const data = await self('80300000-0000-4000-8000-000000000001');
     const readMs = performance.now() - startedRead;
@@ -994,7 +967,6 @@ describe('synthetic cohort load', () => {
         releaseMs,
         readMs,
         queries: calls,
-        jobs: 0,
       }),
     );
   }, 30_000);

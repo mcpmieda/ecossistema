@@ -12,7 +12,7 @@ import { accessGateV1, applyPublishedVisibilityV1 } from '../policies/calendar-v
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 import type { publicationContextV1 } from './self-projection-reader-v1';
 import { dataVectorV1, PERIODS_V1, publicationDigestV1 } from './state-v1';
-import { readLatestSourceV2, readScopedSourcesV2, readStudentKeyV2 } from './scoped-source-v2';
+import { readLatestSourceV2, readScopedSourcesV2 } from './scoped-source-v2';
 import {
   attachTermClosingsV1,
   buildTermClosingsV1,
@@ -21,11 +21,6 @@ import {
 import { settingsValueV1 } from '../../../shared/student-portal-contracts/policy-v1';
 
 type ContextV2 = NonNullable<Awaited<ReturnType<typeof publicationContextV1>>>;
-export type ScopedSelfSourceReaderV2 = {
-  scoped(context: ContextV2): ReturnType<typeof readScopedSourcesV2>;
-  latest(studentId: number): ReturnType<typeof readLatestSourceV2>;
-  studentKey(accountId: string): ReturnType<typeof readStudentKeyV2>;
-};
 type SubjectV2 = SelfResponseV1['subjects'][number];
 type SourceV2 = NonNullable<ReturnType<AcademicStudentReaderPostgresV1['projectPreparedSourceV2']>>;
 type ScopedRowV2 = Awaited<ReturnType<typeof readScopedSourcesV2>>[number];
@@ -76,7 +71,7 @@ function preparedSourceV2(
   const cached = decoded.get(revision);
   if (cached) return cached;
   const accountId = context.account.id;
-  const source = reader.projectPreparedSourceV2(context.account.link!, revision, {
+  const source = reader.projectPreparedSourceV2(context.profile.link, revision, {
     ...preparedPayloadV2.parse(row.payload_json),
     account_id: accountId,
     data_version: revision,
@@ -251,13 +246,13 @@ export async function scopedSelfV2(
   tx: StudentPortalPostgresQueryV1,
   context: ContextV2,
   requestId: string,
-  sources?: ScopedSelfSourceReaderV2,
 ): Promise<SelfResponseV1> {
-  const accountId = context.account.id;
-  const link = context.account.link!;
-  const rows = sources
-    ? await sources.scoped(context)
-    : await readScopedSourcesV2(tx, accountId, link.studentId, context.policy.classId!);
+  const { link, accountId } = context.profile;
+  const rows = await readScopedSourcesV2(tx, {
+    ...link,
+    accountId,
+    classId: context.policy.classId!,
+  });
   if (rows.length !== PERIODS_V1.length) throw new Error('student-portal-preparation-unavailable');
   const subjects = new Map<number, SubjectV2>();
   const reader = new AcademicStudentReaderPostgresV1();
@@ -305,21 +300,7 @@ export async function scopedSelfV2(
     context.now,
     finalAuthority,
   );
-  const withClosings = await termClosingsV2(
-    tx,
-    context,
-    visible,
-    published,
-    reader,
-    decoded,
-    sources,
-  );
-  return selfResponseV1.parse({
-    ...withClosings,
-    showFrequency: context.policy.enforcedValue.showFrequency,
-    showSchedule: context.policy.enforcedValue.showSchedule,
-    showIncidents: context.policy.enforcedValue.showIncidents,
-  });
+  return termClosingsV2(tx, context, visible, published, reader, decoded);
 }
 
 /**
@@ -333,7 +314,6 @@ async function termClosingsV2(
   published: readonly (typeof PERIODS_V1)[number][],
   reader: AcademicStudentReaderPostgresV1,
   decoded: Map<string, DecodedV2>,
-  sources?: ScopedSelfSourceReaderV2,
 ): Promise<SelfResponseV1> {
   const allowed = termClosingTargetsV1(
     context.policy.enforcedValue,
@@ -345,7 +325,7 @@ async function termClosingsV2(
     periods: allowed.periods.filter((period) => published.includes(period)),
   };
   if (targets.periods.length === 0) return projection;
-  const source = await closingSourceV2(tx, context, reader, decoded, sources);
+  const source = await closingSourceV2(tx, context, reader, decoded);
   return source
     ? attachTermClosingsV1({
         projection,
@@ -362,11 +342,8 @@ async function closingSourceV2(
   context: ContextV2,
   reader: AcademicStudentReaderPostgresV1,
   decoded: Map<string, DecodedV2>,
-  sources?: ScopedSelfSourceReaderV2,
 ) {
-  const latest = sources
-    ? await sources.latest(context.account.link!.studentId)
-    : await readLatestSourceV2(tx, context.account.link!.studentId);
+  const latest = await readLatestSourceV2(tx, context.profile.link.studentId);
   if (!latest || latest.payload_json === null || latest.class_id !== context.policy.classId)
     return null;
   try {
@@ -381,9 +358,7 @@ async function closingSourceV2(
     return {
       evaluations: source.closings,
       sourceSubjects: source.student.subjects,
-      studentKey: sources
-        ? await sources.studentKey(context.account.id)
-        : await readStudentKeyV2(tx, context.account.id),
+      studentKey: context.account.studentUid,
     };
   } catch {
     return null;

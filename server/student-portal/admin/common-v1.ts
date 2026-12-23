@@ -7,10 +7,18 @@ export const adminDigestV1 = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const adminInstantV1 = (value: unknown) =>
   (value instanceof Date ? value : new Date(z.string().parse(value))).toISOString();
-export async function accountsScopeVersionV1(tx: StudentPortalPostgresQueryV1): Promise<number> {
-  const rows = await tx.unsafe(`SELECT (academic_counter+portal_link_counter+
-    COALESCE((SELECT sum(version) FROM student_portal.account WHERE academic_year=2026),0))::text AS version
-    FROM student_portal.academic_revision WHERE academic_year=2026`);
+/** Grows with anything that changes the students of the year or an account (removing accounts adds
+ * what they summed: accounts-remove-v1), so a command is told when its list is old. */
+export async function accountsScopeVersionV1(
+  tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
+): Promise<number> {
+  const rows = await tx.unsafe(
+    `SELECT (academic_counter+portal_link_counter+
+    COALESCE((SELECT sum(version) FROM student_portal.account),0))::text AS version
+    FROM student_portal.academic_revision WHERE academic_year=$1`,
+    [academicYear],
+  );
   if (rows.length !== 1) throw new Error('student-portal-admin-unavailable');
   return versionV1.parse(Number(rows[0]!.version));
 }

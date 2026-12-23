@@ -2,7 +2,7 @@ import { emitPortalOperationBurstMetricV1 } from './metrics-v1';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { cloudflareClientIpV1 } from './audit-context-v1';
-import { portalJsonV1 } from '../runtime/http-v1';
+import { portalJsonV1, PortalYearErrorV1 } from '../runtime/http-v1';
 import type { FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
 
 /** The provider has no precise reset timestamp. Every configured window is 60 seconds. */
@@ -116,12 +116,14 @@ export function portalRateLimitResponseV1(
   return response;
 }
 
-/** A failure of the Portal's own reading routes: 429 with Retry-After only when the limit was
- * reached; an unavailable limiter, like any other failure, is 503. The body stays 'unavailable'. */
+/** A failure of the Portal's own reading routes: 400 for a school year the student does not have,
+ * 429 with Retry-After only when the limit was reached; an unavailable limiter, like any other
+ * failure, is 503. The body stays 'unavailable'. */
 export function portalRouteFailureV1(
   error: unknown,
-  fail: (state: 'unavailable', status: number) => Response,
+  fail: (state: 'invalid-request' | 'unavailable', status: number) => Response,
 ): Response {
+  if (error instanceof PortalYearErrorV1) return fail('invalid-request', 400);
   if (!(error instanceof PortalRateLimitErrorV1) || error.state !== 'rate-limited')
     return fail('unavailable', 503);
   const limited = fail('unavailable', 429);

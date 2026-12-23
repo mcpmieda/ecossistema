@@ -3,7 +3,6 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { adminReadCasesV2 } from './read-cases-v2';
 import {
   installAdminReadFixtureV2,
-  readAccountIdV2,
   readApiV2,
   readContextV2,
   READ_CLASS_V2,
@@ -58,7 +57,11 @@ function measured(sql: StudentPortalPostgresSqlV1): StudentPortalPostgresSqlV1 {
   };
 }
 beforeAll(async () => {
-  await cluster.unsafe('CREATE DATABASE ' + databaseName);
+  // The lists order the names by their small letters, which a server in the C locale only knows
+  // without accents.
+  await cluster.unsafe(
+    `CREATE DATABASE ${databaseName} TEMPLATE template0 LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8'`,
+  );
   created = true;
   const owner = client();
   admin = owner as unknown as StudentPortalPostgresSqlV1;
@@ -87,12 +90,10 @@ adminReadCasesV2(() => ({
 // correctness, not latency.
 it('refuses an oversized overview instead of returning truncated school totals', async () => {
   await resetAdminReadFixtureV2(admin);
-  // Open accounts only: closed ones leave the totals (owner decision 10/11/2026).
   await admin.unsafe(`INSERT INTO gradebook.aluno(id,ano,nome)
     SELECT 760000+n,2026,'SYNTHETIC OVERSIZED '||n FROM generate_series(1000,6000) n`);
-  await admin.unsafe(`INSERT INTO student_portal.account(id,gradebook_student_id,auth_state,eligibility)
-    SELECT ('74600000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,760000+n,'pending-activation','unresolved'
-    FROM generate_series(1000,6000) n`);
+  await admin.unsafe(`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
+    SELECT 2026,746106,n,760000+n FROM generate_series(1000,6000) n`);
   try {
     const response = await readApiV2(portal).query(readContextV2(), {
       contractVersion: 2,
@@ -103,10 +104,7 @@ it('refuses an oversized overview instead of returning truncated school totals',
     expect(response.state).toBe('unavailable');
     expect(response).not.toHaveProperty('counts');
   } finally {
-    await admin.unsafe(
-      'DELETE FROM student_portal.account WHERE id BETWEEN $1::uuid AND $2::uuid',
-      [readAccountIdV2(1000), readAccountIdV2(6000)],
-    );
+    await admin.unsafe('DELETE FROM gradebook.vinculo WHERE turma_id=746106');
     await admin.unsafe('DELETE FROM gradebook.aluno WHERE id BETWEEN 761000 AND 766000');
   }
 }, 90_000);

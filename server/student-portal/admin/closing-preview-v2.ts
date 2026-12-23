@@ -8,12 +8,14 @@ import {
   type StudentPortalPostgresQueryV1,
 } from '../persistence/postgres-persistence-v1';
 import { publicationContextV1 } from '../publication/self-projection-reader-v1';
+import { PortalYearErrorV1 } from '../runtime/http-v1';
 import { termClosingPreviewV2 } from '../publication/scoped-self-v2';
 
 /**
  * Fechamento do trimestre preview in the student's record (D12, R7). Same engine and
  * variants as the student page, inside the caller's read-only snapshot; like the other record
- * reads it writes nothing. Unresolved, closed, blocked or ineligible links return `available: false`.
+ * reads it writes nothing. `available: false` for who does not open that year in the Portal: blocked,
+ * out of the school, or with its lessons still to begin.
  */
 export async function readClosingPreviewV2(
   tx: StudentPortalPostgresQueryV1,
@@ -29,9 +31,11 @@ export async function readClosingPreviewV2(
     tx,
     portalStoreV1(tx),
     accountId,
-    false,
-    false,
-  );
+    query.scope.academicYear,
+  ).catch((error: unknown) => {
+    if (error instanceof PortalYearErrorV1) return null;
+    throw error;
+  });
   const preview = context
     ? await termClosingPreviewV2(tx, context)
     : {

@@ -74,7 +74,6 @@ const prepared = (fields: Record<string, unknown> = {}) =>
     expiresAt: '2026-01-11T12:00:00Z',
     differences: [],
     counts: { rows: 2, linked: 2, pending: 0 },
-    credentialsReady: false,
     ...fields,
   }) as ReconciliationResponseV1;
 
@@ -90,21 +89,12 @@ function fake(
         const value = request as ReconciliationRequestV1;
         requests.push(value);
         const queue = answers[value.operation];
-        if (value.operation === 'stage')
-          return {
-            contractVersion: 1,
-            state: 'ready',
-            operation: 'stage',
-            ready: false,
-            remaining: 0,
-          } as ReconciliationResponseV1;
         if (!queue?.length) throw new Error(`unexpected ${value.operation}`);
         return queue.length > 1 ? queue.shift()! : queue[0]!;
       },
     },
   };
 }
-const ready = async () => ({ state: 'ready' as const, remaining: 0 });
 const pending = (previous: StudentReportPreviousV2 | null = null) =>
   new StudentReportPendingV2('h'.repeat(43), previous);
 const committed = {
@@ -115,7 +105,7 @@ const committed = {
 } as ReconciliationResponseV1;
 
 describe('automatic student report (Conciliação steps)', () => {
-  it('prepares with the linked classes, prepares the credentials and applies confirming the differences', async () => {
+  it('prepares with the linked classes and applies in the same call, confirming the differences', async () => {
     const { reconciliation, requests } = fake({
       catalog: [catalog],
       prepare: [
@@ -129,7 +119,6 @@ describe('automatic student report (Conciliação steps)', () => {
     // An AEE class is left out before anything is prepared, as the ADM's reader does.
     const outcome = await applyStudentReportV2(
       reconciliation,
-      ready,
       input([row(2), row(3), row(4, { classLabel: 'AEE - SALA MULTIFUNCIONAL' })]),
       pending(),
     );
@@ -143,6 +132,7 @@ describe('automatic student report (Conciliação steps)', () => {
         invalid: [],
       },
     });
+    expect(requests.map((r) => r.operation)).toEqual(['catalog', 'prepare', 'apply']);
     const prepare = requests.find((r) => r.operation === 'prepare') as Extract<
       ReconciliationRequestV1,
       { operation: 'prepare' }
@@ -183,7 +173,7 @@ describe('automatic student report (Conciliação steps)', () => {
       prepare: [invalid, prepared()],
       apply: [committed],
     });
-    const outcome = await applyStudentReportV2(reconciliation, ready, input(), pending());
+    const outcome = await applyStudentReportV2(reconciliation, input(), pending());
     expect(outcome.outcome).toBe('applied');
     expect(outcome.notes.invalid).toEqual([
       {
@@ -214,7 +204,7 @@ describe('automatic student report (Conciliação steps)', () => {
       })),
     };
     const { reconciliation, requests } = fake({ catalog: [catalog], prepare: [invalid] });
-    const outcome = await applyStudentReportV2(reconciliation, ready, input(), pending());
+    const outcome = await applyStudentReportV2(reconciliation, input(), pending());
     expect(outcome).toMatchObject({ outcome: 'review', batchId: null, changed: true });
     expect(outcome.notes.invalid).toHaveLength(2);
     expect(outcome.notes.differences).toEqual(['Nenhuma linha do relatório pôde ser aplicada.']);
@@ -229,7 +219,6 @@ describe('automatic student report (Conciliação steps)', () => {
     });
     const outcome = await applyStudentReportV2(
       reconciliation,
-      ready,
       input([row(2), row(3, { classLabel: '6Z 2026 - MATUTINO' })]),
       pending(),
     );
@@ -243,34 +232,6 @@ describe('automatic student report (Conciliação steps)', () => {
     ).toBeNull();
   });
 
-  it('credentials not ready yet: the batch is kept and the same report goes on with it', async () => {
-    const first = fake({ catalog: [catalog], prepare: [prepared()] });
-    const slow = async () => ({ state: 'preparing' as const, remaining: 9 });
-    const outcome = await applyStudentReportV2(first.reconciliation, slow, input(), pending());
-    expect(outcome).toMatchObject({
-      outcome: 'preparing',
-      batchId: '90000000-0000-4000-8000-000000000001',
-    });
-    const second = fake({
-      catalog: [{ ...catalog, context: { ...context, revision: 5 } } as ReconciliationResponseV1],
-      apply: [committed],
-    });
-    const done = await applyStudentReportV2(
-      second.reconciliation,
-      ready,
-      input(),
-      pending({
-        evidenceHash: 'h'.repeat(43),
-        coreHash: null,
-        outcome: 'preparing',
-        batchId: outcome.batchId,
-        notes: outcome.notes,
-      }),
-    );
-    expect(done).toMatchObject({ outcome: 'applied', batchId: outcome.batchId });
-    expect(second.requests.some((r) => r.operation === 'prepare')).toBe(false);
-  });
-
   it('a Conciliação changed under it is read again and prepared anew', async () => {
     const conflict = { contractVersion: 1, state: 'conflict' } as ReconciliationResponseV1;
     const { reconciliation, requests } = fake({
@@ -278,7 +239,7 @@ describe('automatic student report (Conciliação steps)', () => {
       prepare: [prepared()],
       apply: [conflict, committed],
     });
-    const outcome = await applyStudentReportV2(reconciliation, ready, input(), pending());
+    const outcome = await applyStudentReportV2(reconciliation, input(), pending());
     expect(outcome.outcome).toBe('applied');
     expect(requests.filter((r) => r.operation === 'prepare')).toHaveLength(2);
   });
@@ -295,7 +256,6 @@ describe('automatic student report (Conciliação steps)', () => {
     const notes = { counts: { rows: 2, linked: 0, pending: 2 }, differences: [], invalid: [] };
     const outcome = await applyStudentReportV2(
       reconciliation,
-      ready,
       input(),
       pending({
         evidenceHash: 'h'.repeat(43),
@@ -309,61 +269,68 @@ describe('automatic student report (Conciliação steps)', () => {
     expect(requests.map((r) => r.operation)).toEqual(['catalog']);
   });
 
+  it('the report of a year nobody opened waits, saying where to open it, and is read again once it is open', async () => {
+    const refused = 'Crie 2027 em Configurações.';
+    const closed = fake({ catalog: [{ contractVersion: 1, state: 'conflict', reason: refused }] });
+    const report = input([row(2, { classLabel: '6A 2027 - MATUTINO' })]);
+    const first = await applyStudentReportV2(closed.reconciliation, report, pending());
+    expect(first).toEqual({
+      evidenceHash: 'h'.repeat(43),
+      outcome: 'awaiting_relation',
+      batchId: null,
+      notes: { counts: null, differences: [refused], invalid: [] },
+      changed: true,
+    });
+    // Asked once, of its own year: a refusal is not a Conciliação that changed under it.
+    expect(closed.requests).toEqual([
+      { contractVersion: 1, academicYear: 2027, operation: 'catalog' },
+    ]);
+    const same = pending({ ...first, coreHash: null });
+    expect(await applyStudentReportV2(closed.reconciliation, report, same)).toMatchObject({
+      outcome: 'awaiting_relation',
+      changed: false,
+    });
+    // Open, it no longer waits.
+    const open = fake({ catalog: [catalog] });
+    expect(await applyStudentReportV2(open.reconciliation, report, same)).toMatchObject({
+      outcome: 'review',
+      notes: { differences: ['O relatório não é de 2026. Nada foi aplicado.'] },
+    });
+  });
+
   it('a waiting report whose enrolment form alone changed goes on with the batch it kept', async () => {
     // Another report hash (a phone changed in the Smecel), the same rows for the Conciliação.
     const other = 'x'.repeat(43);
     const core = 'c'.repeat(43);
     const notes = { counts: { rows: 2, linked: 0, pending: 2 }, differences: [], invalid: [] };
-    const waiting = fake({
-      catalog: [
-        {
-          ...catalog,
-          context: { ...context, relationAvailable: false },
-        } as ReconciliationResponseV1,
-      ],
-    });
-    const stillWaiting = await applyStudentReportV2(
-      waiting.reconciliation,
-      ready,
-      input(),
+    const catalogWaiting = {
+      ...catalog,
+      context: { ...context, relationAvailable: false },
+    } as ReconciliationResponseV1;
+    const report = (coreHash: string) =>
       new StudentReportPendingV2(
         'h'.repeat(43),
         { evidenceHash: other, coreHash: core, outcome: 'awaiting_relation', batchId: 'b', notes },
-        core,
-      ),
+        coreHash,
+      );
+    const waiting = fake({ catalog: [catalogWaiting] });
+    expect(await applyStudentReportV2(waiting.reconciliation, input(), report(core))).toMatchObject(
+      { outcome: 'awaiting_relation', changed: false, batchId: 'b' },
     );
-    expect(stillWaiting).toMatchObject({
-      outcome: 'awaiting_relation',
-      changed: false,
-      batchId: 'b',
-    });
     expect(waiting.requests.map((r) => r.operation)).toEqual(['catalog']);
-    const preparing = fake({ catalog: [catalog], apply: [committed] });
-    const done = await applyStudentReportV2(
-      preparing.reconciliation,
-      ready,
-      input(),
-      new StudentReportPendingV2(
-        'h'.repeat(43),
-        { evidenceHash: other, coreHash: core, outcome: 'preparing', batchId: 'b', notes },
-        core,
-      ),
-    );
-    expect(done).toMatchObject({ outcome: 'applied', batchId: 'b' });
-    expect(preparing.requests.some((r) => r.operation === 'prepare')).toBe(false);
-    // Other rows for the Conciliação: prepared anew, as before.
-    const changed = fake({ catalog: [catalog], prepare: [prepared()], apply: [committed] });
-    await applyStudentReportV2(
-      changed.reconciliation,
-      ready,
-      input(),
-      new StudentReportPendingV2(
-        'h'.repeat(43),
-        { evidenceHash: other, coreHash: core, outcome: 'preparing', batchId: 'b', notes },
-        'd'.repeat(43),
-      ),
-    );
-    expect(changed.requests.some((r) => r.operation === 'prepare')).toBe(true);
+    // Other rows for the Conciliação: prepared anew, still waiting.
+    const changed = fake({
+      catalog: [catalogWaiting],
+      prepare: [prepared({ batchState: 'awaiting_relation' })],
+    });
+    expect(
+      await applyStudentReportV2(changed.reconciliation, input(), report('d'.repeat(43))),
+    ).toMatchObject({
+      outcome: 'awaiting_relation',
+      changed: true,
+      batchId: '90000000-0000-4000-8000-000000000001',
+    });
+    expect(changed.requests.map((r) => r.operation)).toEqual(['catalog', 'prepare']);
   });
 });
 
@@ -428,7 +395,6 @@ describe("the enrolment form's data (coletor#91)", () => {
     });
     await applyStudentReportV2(
       reconciliation,
-      ready,
       input([row(2, { profile }), row(3, { profile })]),
       pending(),
     );

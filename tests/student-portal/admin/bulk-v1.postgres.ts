@@ -1,5 +1,4 @@
 import postgres from 'postgres';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { BulkAdminV1 } from '../../../server/student-portal/admin/bulk-v1';
 import { QrServiceV1 } from '../../../server/student-portal/auth/qr-service-v1';
@@ -8,7 +7,7 @@ import type {
   StudentPortalPostgresQueryV1,
   StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { installSchoolSchemaV1, registerStudentsV1 } from '../../support/school-database-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
@@ -80,6 +79,7 @@ async function input(action: 'block' | 'qr-regenerate' = 'block') {
   return {
     contractVersion: 1,
     operation: 'bulk-execute',
+    academicYear: 2026,
     action,
     proof: preview.proof,
     accountId: item.accountId,
@@ -93,15 +93,12 @@ beforeAll(async () => {
   created = true;
   owner = client();
   peer = client();
-  await owner.unsafe(
-    readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
-    [],
-    { prepare: false },
-  );
-  await installResetSchemaFixtureV1({
-    exec: (statement) => owner.unsafe(statement, [], { prepare: false }),
-  });
-  await owner.unsafe(ACADEMIC_FIXTURE_SQL_V1, [], { prepare: false });
+  const database = {
+    exec: (statement: string) => owner.unsafe(statement, [], { prepare: false }),
+  };
+  await installSchoolSchemaV1(database);
+  await database.exec(ACADEMIC_FIXTURE_SQL_V1);
+  await registerStudentsV1(database);
   app = client('student_portal_app', 3);
   sql = wrap(app);
   bulk = new BulkAdminV1(sql, secret, new QrServiceV1(sql, cryptography, 1));
@@ -109,11 +106,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   timeOffset = 0;
   await owner.unsafe(
-    `TRUNCATE student_portal.audit_event,student_portal.operation_receipt,student_portal.qr_credential;
-    UPDATE student_portal.account SET gradebook_student_id=l.gradebook_student_id,closed_at=NULL,eligibility='eligible',blocked=false,version=0,auth_state='active'
-      FROM student_portal.link_closure l WHERE l.account_id=student_portal.account.id;
-    DELETE FROM student_portal.link_closure;
-    UPDATE student_portal.account SET blocked=false,version=0,auth_state='active';
+    `TRUNCATE student_portal.audit_event,student_portal.operation_receipt;
+    DELETE FROM student_portal.account;
+    INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT gen_random_uuid(),student_uid,'active' FROM gradebook.aluno;
     UPDATE gradebook.vinculo SET turma_id=910001;`,
     [],
     { prepare: false },
@@ -153,7 +149,7 @@ it('checks CAS after a transfer under the native academic lock', async () => {
   const transfer = peer.begin(async (tx) => {
     await tx.unsafe('SELECT pg_advisory_xact_lock(613,2026)');
     await tx.unsafe(
-      'UPDATE gradebook.vinculo SET turma_id=910002 WHERE aluno_id=(SELECT gradebook_student_id FROM student_portal.account WHERE id=$1)',
+      'UPDATE gradebook.vinculo SET turma_id=910002 WHERE aluno_id=(SELECT student_id FROM student_portal.student_year_v1 WHERE account_id=$1)',
       [command.accountId],
     );
     locked();
@@ -224,23 +220,18 @@ it('recovers a lost response after proof expiry and refuses replay after 25 hour
   ).toBe(1);
 });
 
-it('returns only the original receipt after account closure, never a credential or new mutation', async () => {
+it('answers a retry with the original receipt, never a credential, and refuses it once the account is removed', async () => {
   const command = await input('qr-regenerate');
   const first = await bulk.execute(context, command);
-  // Preserve the old link in the existing closure table, as the production lifecycle does.
-  await owner.unsafe(
-    `INSERT INTO student_portal.link_closure(account_id,academic_year,gradebook_student_id,closed_at,version)
-    SELECT id,academic_year,gradebook_student_id,statement_timestamp(),version+1 FROM student_portal.account WHERE id=$1`,
-    [command.accountId],
-  );
-  await owner.unsafe(
-    "UPDATE student_portal.account SET gradebook_student_id=NULL,closed_at=statement_timestamp(),eligibility='unlinked',version=version+1 WHERE id=$1",
-    [command.accountId],
-  );
   timeOffset = 6 * 60_000;
   expect(await bulk.execute(context, command)).toEqual(first);
   expect(Object.keys(first)).not.toContain('qr');
-  await expect(
-    bulk.execute(context, { ...command, idempotencyKey: crypto.randomUUID() }),
-  ).rejects.toThrow('forbidden');
+  await owner.unsafe('DELETE FROM student_portal.account WHERE id=$1', [command.accountId]);
+  for (const idempotencyKey of [command.idempotencyKey, crypto.randomUUID()])
+    await expect(bulk.execute(context, { ...command, idempotencyKey })).rejects.toThrow(
+      'forbidden',
+    );
+  expect(
+    await owner.unsafe('SELECT 1 FROM student_portal.account WHERE id=$1', [command.accountId]),
+  ).toHaveLength(0);
 });

@@ -7,8 +7,7 @@ import { POLICY_FIELDS_V1 } from '../../../shared/student-portal-contracts/polic
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 
 /**
- * Turnos: the shifts that have classes this year, from the Relação
- * (INICIO!I7:I28 → gradebook.turma.turno), each with the options it sets itself and its classes with
+ * Turnos: the shifts that have classes in the year, each with the options it sets itself and its classes with
  * the options they set themselves. A shift with no class (Noturno this year) is not listed, so the
  * panel never offers it. Read-only, inside the admin dispatcher's repeatable-read transaction.
  */
@@ -22,17 +21,18 @@ export async function readShiftsV1(
   const rows = await tx.unsafe(
     `WITH classes AS (
       SELECT c.class_id,c.shift,COALESCE(NULLIF(c.class_code,''),c.class_name) AS label
-      FROM student_portal.academic_class_v1 c WHERE c.academic_year=2026 AND c.shift IS NOT NULL
+      FROM student_portal.academic_class_v1 c WHERE c.academic_year=$1 AND c.shift IS NOT NULL
     ), own AS (
       SELECT st.scope_key,st.field_key FROM student_portal.setting st
-      WHERE st.academic_year=2026 AND st.scope_kind IN ('class','shift')
+      WHERE st.academic_year=$1 AND st.scope_kind IN ('class','shift')
         AND st.source_scope_json->>'kind'=st.scope_kind
     ) SELECT cl.shift,cl.class_id,cl.label,
       COALESCE((SELECT jsonb_agg(o.field_key ORDER BY o.field_key) FROM own o
-        WHERE o.scope_key='class:2026:'||cl.class_id::text),'[]'::jsonb) AS class_fields,
+        WHERE o.scope_key='class:'||$1::integer||':'||cl.class_id),'[]'::jsonb) AS class_fields,
       COALESCE((SELECT jsonb_agg(o.field_key ORDER BY o.field_key) FROM own o
-        WHERE o.scope_key='shift:2026:'||cl.shift),'[]'::jsonb) AS shift_fields
+        WHERE o.scope_key='shift:'||$1::integer||':'||cl.shift),'[]'::jsonb) AS shift_fields
     FROM classes cl ORDER BY cl.label COLLATE "C",cl.class_id`,
+    [query.scope.academicYear],
   );
   const known = (fields: unknown) =>
     (Array.isArray(fields) ? fields : []).filter(

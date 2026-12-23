@@ -1,6 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { adminQueryV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import { withAuditSqlV1 } from '../../../server/student-portal/observability/audit-context-v1';
@@ -8,7 +7,7 @@ import { readAuditV1 } from '../../../server/student-portal/admin/queries-v1';
 import { AdminCursorV1 } from '../../../server/student-portal/admin/cursor-v1';
 import { type StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import { schoolDatabaseV1 } from '../../support/school-database-v1';
 import { ACADEMIC_FIXTURE_SQL_V1 } from '../academic/academic-fixture-v1';
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
@@ -39,13 +38,12 @@ const query = (extra: Record<string, unknown> = {}) =>
 const read = (extra: Record<string, unknown> = {}) =>
   readAuditV1(sql, query(extra), actor, new Date(), cursor);
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await installResetSchemaFixtureV1(pg);
+  pg = await schoolDatabaseV1();
   await pg.exec(ACADEMIC_FIXTURE_SQL_V1);
   account = (
     await pg.query<{ id: string }>(
-      'SELECT id FROM student_portal.account WHERE gradebook_student_id=910001',
+      `INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT gen_random_uuid(),student_uid,'active' FROM gradebook.aluno WHERE id=910001 RETURNING id`,
     )
   ).rows[0]!.id;
   sql = {
@@ -63,12 +61,14 @@ beforeAll(async () => {
 afterAll(async () => {
   await pg?.close();
 });
-it('keeps legacy queries working before migration and historical unknown identities null', async () => {
+it('gives the entities only when asked, and unknown ones of an event from before them as null', async () => {
   const old = event();
   await storeTransactionV1(sql, (tx) => tx.appendAudit(old));
-  const legacy = await read();
-  expect('items' in legacy && legacy.items?.[0]).not.toHaveProperty('entities');
-  await pg.exec(readFileSync('migrations/student-portal/0016_audit_entities_v1.sql', 'utf8'));
+  await pg.exec(
+    'UPDATE student_portal.audit_event SET actor_name=NULL,subject_name=NULL,subject_class_id=NULL,subject_class_label=NULL',
+  );
+  const plain = await read();
+  expect('items' in plain && plain.items?.[0]).not.toHaveProperty('entities');
   const enriched = await read({ includeEntities: true });
   expect('items' in enriched && enriched.items?.[0]?.entities).toEqual({
     actorName: null,
@@ -103,6 +103,42 @@ it('captures verified operator and immutable entity snapshots; class transfer do
   expect('items' in moved && moved.items).toEqual([]);
   const legacy = await read({ scope: { kind: 'class', academicYear: 2026, classId: 910002 } });
   expect('items' in legacy && legacy.items).toHaveLength(1);
+});
+it('names the student where the person is in the year of the event, or was last, and keeps it after the account', async () => {
+  // In 2027 the same student is in another class, with the name the school has there.
+  await pg.exec(`BEGIN; SELECT pg_advisory_xact_lock_shared(613,0); SELECT pg_advisory_xact_lock(613,2027);
+    SELECT student_portal.open_school_year_v1(2027::smallint); COMMIT;
+    SET session_replication_role=replica;
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (910027,2027,'S27','SYNTHETIC CLASS OF 2027',7,'TESTE');
+    INSERT INTO gradebook.aluno(id,ano,nome,student_uid)
+      SELECT 910027,2027,'SYNTHETIC NAME OF 2027',student_uid FROM gradebook.aluno WHERE id=910001;
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2027,910027,1,910027);
+    SET session_replication_role=origin;`);
+  const labels = async (academicYear: number) => {
+    const told = {
+      ...event(),
+      scope: { kind: 'account', academicYear, accountId: account },
+    } as const;
+    await storeTransactionV1(sql, (tx) => tx.appendAudit(told));
+    return async () =>
+      (await read({ includeEntities: true, scope: { kind: 'school', academicYear } })).items?.find(
+        (item) => item.eventId === told.eventId,
+      )?.entities?.classLabel;
+  };
+  const in2026 = await labels(2026);
+  const in2027 = await labels(2027);
+  // A year the student is not in: the last class known.
+  const in2028 = await labels(2028);
+  const named = async () => [await in2026(), await in2027(), await in2028()];
+  const expected = ['SYNTHETIC NEXT CLASS', 'SYNTHETIC CLASS OF 2027', 'SYNTHETIC CLASS OF 2027'];
+  expect(await named()).toEqual(expected);
+  await pg.query('DELETE FROM student_portal.account WHERE id=$1', [account]);
+  expect(await named()).toEqual(expected);
+  await pg.query(
+    `INSERT INTO student_portal.account(id,student_uid,auth_state)
+    SELECT $1,student_uid,'active' FROM gradebook.aluno WHERE id=910001`,
+    [account],
+  );
 });
 it('clears all transaction context, rejects actor mismatch and rolls back the audit atomically', async () => {
   const clean = event();
@@ -154,7 +190,7 @@ it('clears all transaction context, rejects actor mismatch and rolls back the au
 });
 it('binds includeEntities to the cursor and refuses it on non-audit queries', async () => {
   expect(
-    adminQueryV1.safeParse({ ...query(), operation: 'birth-years', includeEntities: true }).success,
+    adminQueryV1.safeParse({ ...query(), operation: 'health', includeEntities: true }).success,
   ).toBe(false);
   const now = new Date();
   const token = await cursor.next(query(), actor, now, crypto.randomUUID(), now.toISOString());

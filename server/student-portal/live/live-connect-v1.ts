@@ -29,6 +29,7 @@ export interface PortalLiveEnvV1 {
 
 export function portalLiveStubV1(env: PortalLiveEnvV1, audience: 'admin' | 'student') {
   if (!env.PORTAL_LIVE) throw new Error('student-portal-live-unavailable');
+  // The room's name, the same since the first year: it serves every school year.
   return env.PORTAL_LIVE.get(env.PORTAL_LIVE.idFromName(`${audience}:2026`));
 }
 

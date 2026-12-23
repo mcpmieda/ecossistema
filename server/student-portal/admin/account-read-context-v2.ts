@@ -1,70 +1,54 @@
 import { z } from 'zod';
 import { adminAccountReadV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
-import {
-  academicBindingSchemaV1,
-  resolveEligibilityV1,
-} from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
+import { eligibilityStateOfV1 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 import {
   resolvePolicyValuesRowsV1,
   type PolicyResolutionMemoV1,
 } from '../policies/policy-service-v1';
 import { accessGateV1, sessionExpiryV1 } from '../policies/calendar-v1';
+import { accountScopeV1 } from '../auth/transaction-v1';
 import { adminInstantV1 } from './common-v1';
 
-/** Shared bounded account/policy snapshot; never a second academic rule. Birth and PIN state are
- * one scalar subquery each, evaluated only for the rows the page's LIMIT keeps. */
-export const ADMIN_ACCOUNT_FIELDS_V2 = `a.id,a.gradebook_student_id,a.auth_state,a.eligibility,a.blocked,
-    a.version::text AS account_version,a.security_version::text,a.closed_at,
-    COALESCE(s.name,'') AS name,COALESCE(b.class_name,'') AS class_name,b.class_id,
-    (b.class_id IS NOT NULL AND a.closed_at IS NULL AND a.gradebook_student_id IS NOT NULL) AS resolved,
-    (SELECT academic_generation||':'||academic_counter::text FROM student_portal.academic_revision WHERE academic_year=2026) AS data_version,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',bb.academic_year,'studentId',bb.student_id,
-      'classId',bb.class_id,'status',bb.status)) FROM student_portal.academic_binding_v1 bb
-      WHERE bb.academic_year=2026 AND bb.student_id=a.gradebook_student_id),'[]'::jsonb) AS bindings,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field_key',p.field_key,
+/** The stored rules that reach a student: the school's, the class's, the shift's and their own; over
+ * `student_year_v1 s`. */
+export const STUDENT_SETTINGS_SQL_V1 = `COALESCE((SELECT jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field_key',p.field_key,
       'value_json',p.value_json,'source_scope_json',p.source_scope_json,'version',p.version))
-      FROM student_portal.setting p WHERE p.scope_key='school:2026'
-        OR p.scope_key='class:2026:'||b.class_id::text
-        OR p.scope_key='shift:2026:'||(SELECT c.shift FROM student_portal.academic_class_v1 c
-          WHERE c.academic_year=2026 AND c.class_id=b.class_id)
-        OR p.scope_key='account:2026:'||a.id::text),'[]'::jsonb) AS settings_rows,
-    (SELECT c.shift FROM student_portal.academic_class_v1 c WHERE c.academic_year=2026 AND c.class_id=b.class_id) AS shift,
-    (SELECT jsonb_build_object('year',d.birth_year,'confirmation',d.confirmation,'source',d.source)
-      FROM student_portal.account_birth_v1 d WHERE d.account_id=a.id) AS birth,
-    EXISTS(SELECT 1 FROM student_portal.qr_credential q WHERE q.account_id=a.id AND q.state='active') AS qr_issued,
-    (SELECT CASE WHEN c.pin_verifier IS NULL THEN 'none' WHEN c.pin_version=a.pin_version THEN 'current' ELSE 'outdated' END
-      FROM student_portal.password_credential c WHERE c.account_id=a.id) AS pin_state`;
+      FROM student_portal.setting p WHERE p.scope_key IN ('school:'||s.academic_year,
+        'class:'||s.academic_year||':'||s.class_id,'shift:'||s.academic_year||':'||s.shift,
+        'account:'||s.academic_year||':'||s.account_id)),'[]'::jsonb)`;
+
+/** Shared bounded account/policy snapshot; never a second academic rule. The birth is one scalar
+ * subquery, evaluated only for the rows the page's LIMIT keeps. */
+export const ADMIN_ACCOUNT_FIELDS_V2 = `s.academic_year,s.student_id,s.account_id AS id,s.name,s.class_id,
+    COALESCE(s.class_name,'') AS class_name,s.shift,s.status,s.class_id IS NOT NULL AS resolved,
+    a.auth_state,COALESCE(a.blocked,false) AS blocked,COALESCE(a.version,0)::text AS account_version,
+    COALESCE(a.security_version,0)::text AS security_version,
+    ${STUDENT_SETTINGS_SQL_V1} AS settings_rows,
+    EXISTS(SELECT 1 FROM student_portal.student_birth_v1 b WHERE b.student_uid=s.student_uid) AS birth_known,
+    EXISTS(SELECT 1 FROM student_portal.qr_credential q WHERE q.account_id=a.id AND q.state='active') AS qr_issued`;
 
 // Built once: a schema created for each account costs more than the validation it performs.
-const accountIdV2 = z.uuid();
-const studentIdV2 = z.number().int().positive().safe();
-const dataVersionV2 = z.string();
-const bindingsV2 = z.array(academicBindingSchemaV1);
-const securityVersionV2 = z.coerce.number().int().nonnegative().safe();
+const rowV2 = z.object({
+  id: z.uuid(),
+  academic_year: z.number().int(),
+  student_id: z.number().int().positive().safe(),
+  class_id: z.number().int().positive().safe().nullable(),
+  status: z.number().int().nullable(),
+  security_version: z.coerce.number().int().nonnegative().safe(),
+});
 
+/** What the first access still needs: the year of birth (its PIN) and the card. */
 function firstAccessV2(row: Record<string, unknown>) {
   const qrIssued = row.qr_issued === true;
-  const birth = (row.birth ?? null) as {
-    year: unknown;
-    confirmation: unknown;
-    source: unknown;
-  } | null;
-  const birthYear = birth?.year ?? null;
-  const pinRegistered = row.pin_state === 'current' || row.pin_state === 'outdated';
-  const pinCurrent = row.pin_state === 'current';
-  const recoveryReady =
-    birthYear !== null && birth?.confirmation === 'confirmed' && pinRegistered && pinCurrent;
+  const recoveryReady = row.birth_known === true;
   if (row.auth_state === 'active')
     return { state: 'not-required' as const, qrIssued, recoveryReady };
-  if (birthYear === null) return { state: 'birth-missing' as const, qrIssued, recoveryReady };
-  if (birth?.confirmation !== 'confirmed')
-    return { state: 'birth-unconfirmed' as const, qrIssued, recoveryReady };
-  if (!pinRegistered && !qrIssued && ['report', 'profile'].includes(String(birth.source)))
-    return { state: 'qr-missing' as const, qrIssued, recoveryReady };
-  if (!pinRegistered) return { state: 'pin-missing' as const, qrIssued, recoveryReady };
-  if (!pinCurrent) return { state: 'pin-outdated' as const, qrIssued, recoveryReady };
-  if (!qrIssued) return { state: 'qr-missing' as const, qrIssued, recoveryReady };
-  return { state: 'ready' as const, qrIssued, recoveryReady };
+  if (!recoveryReady) return { state: 'birth-missing' as const, qrIssued, recoveryReady };
+  return {
+    state: qrIssued ? ('ready' as const) : ('qr-missing' as const),
+    qrIssued,
+    recoveryReady,
+  };
 }
 
 export async function accountReadContextV2(
@@ -72,22 +56,8 @@ export async function accountReadContextV2(
   now: Date,
   memo?: PolicyResolutionMemoV1,
 ) {
-  const accountId = accountIdV2.parse(row.id);
-  const link =
-    row.gradebook_student_id === null
-      ? null
-      : {
-          academicYear: 2026 as const,
-          studentId: studentIdV2.parse(row.gradebook_student_id),
-        };
-  const eligibility =
-    link === null
-      ? 'unlinked'
-      : resolveEligibilityV1(
-          link,
-          dataVersionV2.parse(row.data_version),
-          bindingsV2.parse(row.bindings),
-        ).state;
+  const student = rowV2.parse(row);
+  const eligibility = eligibilityStateOfV1(student.status, student.class_id === null);
   let policy: ReturnType<typeof resolvePolicyValuesRowsV1> | null = null;
   let access: z.infer<typeof adminAccountReadV2>['access'] = {
     state: 'unresolved',
@@ -99,31 +69,31 @@ export async function accountReadContextV2(
   if (row.resolved === true) {
     // The list applies the policy; nothing here reads its version digest.
     policy = resolvePolicyValuesRowsV1(
-      { kind: 'account', academicYear: 2026, accountId },
+      accountScopeV1(student.academic_year, student.id),
       [row],
       memo,
     );
-    const accessPermitted =
-      eligibility === 'eligible' &&
-      row.eligibility === 'eligible' &&
-      row.blocked === false &&
-      sessionExpiryV1(policy.enforcedValue, now, false) !== null;
     access = {
       state: 'resolved',
       enabled: accessGateV1(policy.enforcedValue, now),
       source: policy.settings.sources.accessEnabled,
       settingsVersion: policy.settings.version,
-      accessPermitted,
+      accessPermitted:
+        row.auth_state !== null &&
+        eligibility === 'eligible' &&
+        row.blocked === false &&
+        sessionExpiryV1(policy.enforcedValue, now, false) !== null,
     };
   }
   const item = adminAccountReadV2.parse({
-    accountId,
-    link,
-    linkClosed: row.closed_at !== null,
+    accountId: student.id,
+    link: { academicYear: student.academic_year, studentId: student.student_id },
     name: row.name,
     classLabel: row.class_name,
-    classId: row.class_id,
-    state: row.auth_state,
+    classId: student.class_id,
+    // The Portal of before opened an account for everybody: without a card, it is as good as none.
+    state:
+      row.auth_state === 'pending-activation' && row.qr_issued !== true ? null : row.auth_state,
     eligibility,
     blocked: row.blocked,
     version: Number(row.account_version),
@@ -133,9 +103,5 @@ export async function accountReadContextV2(
     validSessionCount: 0,
     firstAccess: firstAccessV2(row),
   });
-  return {
-    item,
-    policy,
-    securityVersion: securityVersionV2.parse(row.security_version),
-  };
+  return { item, policy, securityVersion: student.security_version };
 }

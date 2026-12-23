@@ -6,8 +6,6 @@ import {
   commandMetaV1,
   eligibilityStateV1,
   instantV1,
-  nameSearchV1,
-  opaqueV1,
   pageCursorV1,
   pageRequestV1,
   periodV1,
@@ -42,6 +40,9 @@ import {
   bulkPreviewResponseV1,
 } from './bulk-v1';
 
+/** One request removes at most this many accounts: more than a whole last grade. */
+export const REMOVABLE_ACCOUNTS_MAX_V1 = 200;
+
 // Private binding metadata only. Valid shape does not authenticate the caller.
 export const trustedAdminContextV1 = z
   .object({
@@ -55,12 +56,9 @@ export const trustedAdminContextV1 = z
   })
   .strict();
 
-export const birthYearV1 = z
-  .string()
-  .regex(/^\d{4}$/u)
-  .refine((s) => Number(s) >= 1900 && Number(s) <= 2026, 'Birth year outside V1 range');
-const account = { ...commandMetaV1, accountId: portalIdV1 };
-const printModeV1 = z.enum(['qr-only', 'qr-name', 'qr-name-class']);
+/** The school year says where the student is: the first card opens the account of who is in a class. */
+const account = { ...commandMetaV1, academicYear: portalYearV1, accountId: portalIdV1 };
+const printModeV1 = z.enum(['qr-only', 'qr-name']);
 export const adminCommandV1 = z
   .discriminatedUnion('operation', [
     bulkExecuteCommandV1,
@@ -76,9 +74,15 @@ export const adminCommandV1 = z
     z
       .object({ ...account, operation: z.literal('account-reset'), confirmed: z.literal(true) })
       .strict(),
-    // Encerrar conta: only a record with no class this year, never used.
+    // Excluir contas: who has no class in the school year in course, or left it.
     z
-      .object({ ...account, operation: z.literal('account-close'), confirmed: z.literal(true) })
+      .object({
+        ...commandMetaV1,
+        operation: z.literal('accounts-remove'),
+        academicYear: portalYearV1,
+        accountIds: z.array(portalIdV1).min(1).max(REMOVABLE_ACCOUNTS_MAX_V1),
+        confirmed: z.literal(true),
+      })
       .strict(),
     z
       .object({
@@ -141,25 +145,6 @@ export const adminCommandV1 = z
         confirmed: z.literal(true),
       })
       .strict(),
-    z
-      .object({
-        ...commandMetaV1,
-        operation: z.literal('links-close'),
-        academicYear: z.literal(2026),
-        previewToken: opaqueV1,
-        expectedCount: z.number().int().nonnegative(),
-        confirmed: z.literal(true),
-      })
-      .strict(),
-    z
-      .object({
-        ...commandMetaV1,
-        operation: z.literal('population-start'),
-        academicYear: z.literal(2026),
-        clearOverrides: z.literal(true),
-        confirmed: z.literal(true),
-      })
-      .strict(),
     // Calendário escolar: the whole year's marked days, school-wide.
     z
       .object({
@@ -186,9 +171,10 @@ export const adminCommandV1 = z
       .object({
         ...commandMetaV1,
         operation: z.literal('qr-batch'),
+        academicYear: portalYearV1,
         classId: z.number().int().positive(),
         accountIds: z.array(portalIdV1).min(1).max(100),
-        mode: printModeV1.default('qr-name-class'),
+        mode: printModeV1.default('qr-name'),
         confirmed: z.literal(true),
       })
       .strict(),
@@ -200,7 +186,10 @@ export const adminCommandV1 = z
         path: ['scope'],
         message: 'Individual session requires account scope',
       });
-    if (v.operation === 'qr-batch' && new Set(v.accountIds).size !== v.accountIds.length)
+    if (
+      (v.operation === 'qr-batch' || v.operation === 'accounts-remove') &&
+      new Set(v.accountIds).size !== v.accountIds.length
+    )
       ctx.addIssue({ code: 'custom', path: ['accountIds'], message: 'Duplicate account' });
     if (v.operation === 'settings-set') {
       const { accessSchedule, calendar } = v.value;
@@ -234,20 +223,19 @@ export const auditKindV1 = z.enum([
   'unpublished',
   'projection-updated',
   'links-closed',
+  'account-removed',
 ]);
 export const adminQueryV1 = z
   .object({
     contractVersion: z.literal(1),
     operation: z.enum([
-      'birth-years',
+      'birth-year',
       'settings',
       'publication',
       'audit',
       'audit-detail',
       'presence',
       'health',
-      'links-preview',
-      'population',
       'bulk-preview',
       'school-calendar',
       'school-bells',
@@ -262,9 +250,6 @@ export const adminQueryV1 = z
     includeReadContext: z.literal(true).optional(),
     includeEntities: z.literal(true).optional(),
     eventId: portalIdV1.optional(),
-    accountState: accountStateV1.optional(),
-    blocked: z.boolean().optional(),
-    nameSearch: nameSearchV1.optional(),
   })
   .strict()
   .refine(
@@ -281,11 +266,12 @@ export const adminQueryV1 = z
     'Audit detail requires eventId',
   )
   .refine(
-    (v) =>
-      !v.includeReadContext ||
-      v.operation === 'audit-detail' ||
-      (v.operation === 'birth-years' && v.scope.kind === 'account'),
-    'Read context requires audit detail or account birth years',
+    (v) => !v.includeReadContext || v.operation === 'audit-detail',
+    'Read context requires audit detail',
+  )
+  .refine(
+    (v) => v.operation !== 'birth-year' || v.scope.kind === 'account',
+    'The birth year is read for one student',
   )
   .refine(
     (v) => !v.includeEntities || v.operation === 'audit' || v.operation === 'audit-detail',
@@ -301,10 +287,11 @@ export const adminQueryV1 = z
 export const accountSummaryV1 = z
   .object({
     accountId: portalIdV1,
-    link: academicLinkV1.nullable(),
+    link: academicLinkV1,
     name: z.string().max(STUDENT_NAME_MAX_LENGTH_V1),
     classLabel: z.string().max(80),
-    state: accountStateV1,
+    /** Null: no card yet, and so no account (openAccountsV1). */
+    state: accountStateV1.nullable(),
     eligibility: eligibilityStateV1,
     blocked: z.boolean(),
     version: versionV1,
@@ -318,14 +305,6 @@ export const printCardV1 = z.discriminatedUnion('mode', [
       ...card,
       mode: z.literal('qr-name'),
       name: z.string().min(1).max(STUDENT_NAME_MAX_LENGTH_V1),
-    })
-    .strict(),
-  z
-    .object({
-      ...card,
-      mode: z.literal('qr-name-class'),
-      name: z.string().min(1).max(STUDENT_NAME_MAX_LENGTH_V1),
-      classLabel: z.string().min(1).max(80),
     })
     .strict(),
 ]);
@@ -342,6 +321,7 @@ const AUDIT_REASONS_V1 = [
   'card-replaced',
   'account-blocked',
   'not-enrolled',
+  'calendar-pending',
   'first-access-pending',
   'first-access-not-ready',
   'password-window-expired',
@@ -397,23 +377,12 @@ export const adminResponseV1 = z.discriminatedUnion('state', [
   z
     .object({
       ...base,
-      state: z.literal('birth-years'),
-      scopeVersion: versionV1,
-      accountsScopeVersion: versionV1.optional(),
-      items: z
-        .array(
-          z
-            .object({
-              accountId: portalIdV1,
-              accountVersion: versionV1,
-              year: birthYearV1.nullable(),
-              confirmation: z.enum(['confirmed', 'unconfirmed-test']).nullable(),
-              version: versionV1,
-            })
-            .strict(),
-        )
-        .max(100),
-      ...paging,
+      state: z.literal('birth-year'),
+      /** The PIN of the first access; null while the registration has to be checked. */
+      year: z
+        .string()
+        .regex(/^\d{4}$/u)
+        .nullable(),
     })
     .strict(),
   z.object({ ...base, state: z.literal('settings'), settings: effectiveSettingsV1 }).strict(),
@@ -470,33 +439,6 @@ export const adminResponseV1 = z.discriminatedUnion('state', [
       ...base,
       state: z.literal('health'),
       status: z.enum(['normal', 'attention', 'intervention']),
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      state: z.literal('links-preview'),
-      count: z.number().int().nonnegative(),
-      previewToken: opaqueV1,
-      expiresAt: instantV1,
-      version: versionV1,
-    })
-    .strict(),
-  z
-    .object({
-      ...base,
-      state: z.literal('population'),
-      enabled: z.boolean(),
-      version: versionV1,
-      sourceProfiles: z.number().int().nonnegative().safe(),
-      eligibleSourceProfiles: z.number().int().nonnegative().safe(),
-      exitSourceProfiles: z.number().int().nonnegative().safe(),
-      classes: z.number().int().nonnegative().safe(),
-      accounts: z.number().int().nonnegative().safe(),
-      eligibleAccounts: z.number().int().nonnegative().safe(),
-      deniedAccounts: z.number().int().nonnegative().safe(),
-      missingProfiles: z.number().int().nonnegative().safe(),
-      overrideRows: z.number().int().nonnegative().safe(),
     })
     .strict(),
   z

@@ -5,7 +5,6 @@ import { checkPortalOperationV1 } from '../../server/student-portal/observabilit
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { serveObservedPortalSelfV1 } from '../../server/student-portal/composition/observed-self-v1';
 import { portalAdminRpcV1 } from '../../server/student-portal/composition/admin-v1';
-import { portalReconciliationCredentialsRpcV1 } from '../../server/student-portal/composition/reconciliation-v1';
 import { portalReportCardQrRpcV1 } from '../../server/student-portal/composition/report-card-qr-v1';
 import { portalReportCardSealsRpcV1 } from '../../server/student-portal/composition/report-card-seals-v1';
 import { portalMonitoringRpcV1 } from '../../server/student-portal/composition/monitoring-v1';
@@ -122,9 +121,6 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
   async query(context: unknown, request: unknown) {
     return portalAdminRpcV1(this.env, 'query', context, request);
   }
-  async prepareReconciliationCredentials(context: unknown, request: unknown) {
-    return portalReconciliationCredentialsRpcV1(this.env, context, request);
-  }
   /** The Banco's printed report cards: the students' active QR, read only. */
   async reportCardQrs(context: unknown, request: unknown) {
     return portalReportCardQrRpcV1(this.env, context, request);
@@ -172,7 +168,7 @@ async function schedulerWatchV1(env: PortalEnvV1): Promise<PortalSchedulerWatchV
     return { late: true, minutesSinceLast: null, minutesBetweenLastTwo: null };
   }
 }
-// No admin RPC on the default/self capability. Population remains an explicit, separate operation.
+// No admin RPC on the default/self capability.
 export default {
   fetch: (request, env, ctx) => servePortalSelfV1(request, env, ctx),
   async scheduled(controller, env) {

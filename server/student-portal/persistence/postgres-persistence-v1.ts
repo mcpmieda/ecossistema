@@ -1,16 +1,10 @@
 import { AUDIT_IP_MASK_V1, AUDIT_IP_SOURCE_V1 } from '../observability/audit-context-v1';
-import {
-  accountStateV1,
-  eligibilityStateV1,
-  scopeV1,
-  type AcademicLinkV1,
-  type ScopeV1,
-} from '../../../shared/student-portal-contracts/core-v1';
+import { PortalYearErrorV1 } from '../runtime/http-v1';
+import { accountStateV1 } from '../../../shared/student-portal-contracts/core-v1';
 import { auditEventV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import type {
   AccountRecordV1,
   AttemptRecordV1,
-  BirthRecordV1,
   ChallengeRecordV1,
   CredentialRecordV1,
   IdempotencyRecordV1,
@@ -119,59 +113,14 @@ function verifier(value: unknown, field: string): VerifierV1 | null {
 }
 
 export function accountFromRowV1(row: SqlRowV1): AccountRecordV1 {
-  const studentId =
-    row.gradebook_student_id === null ? null : integer(row.gradebook_student_id, 'student-id');
-  const year = integer(row.academic_year, 'academic-year');
-  const link = studentId === null ? null : ({ academicYear: year, studentId } as AcademicLinkV1);
   return {
     id: text(row.id, 'account-id'),
-    link,
+    studentUid: text(row.student_uid, 'student-uid'),
     state: accountStateV1.parse(text(row.auth_state, 'account-state')),
-    eligibility: eligibilityStateV1.parse(text(row.eligibility, 'eligibility')),
     blocked: booleanValue(row.blocked, 'blocked'),
     version: integer(row.version, 'account-version'),
     securityVersion: integer(row.security_version, 'security-version'),
-    pinVersion: integer(row.pin_version, 'pin-version'),
-    closedAt: nullableInstant(row.closed_at, 'closed-at'),
   };
-}
-
-/** PostgreSQL integer[] literal. A JS array parameter reaches the production driver (Hyperdrive,
- * no prepared types) as "127" and fails with "malformed array literal"; a literal works in both. */
-function integerArrayLiteralV1(values: readonly number[]): string {
-  for (const value of values)
-    if (!Number.isSafeInteger(value)) throw new Error('student-portal-student-id-invalid');
-  return '{' + values.join(',') + '}';
-}
-
-async function bumpPortalLinkRevision(
-  sql: StudentPortalPostgresQueryV1,
-  studentIds: readonly number[],
-): Promise<void> {
-  const state = await rows<SqlRowV1>(
-    sql,
-    `UPDATE student_portal.academic_revision
-       SET reset_counter=reset_counter+1,
-           portal_link_counter=portal_link_counter+1,
-           updated_at=now()
-     WHERE academic_year=$1
-     RETURNING academic_generation,academic_counter,reset_generation,reset_counter,
-               portal_link_generation,portal_link_counter`,
-    [2026],
-  );
-  const current = state[0];
-  if (!current) throw new Error('student-portal-revision-state-missing');
-  const dataVersion = `${text(current.academic_generation, 'academic-generation')}:${String(current.academic_counter)}`;
-  const resetVersion = `${text(current.reset_generation, 'reset-generation')}:${String(current.reset_counter)}`;
-  const portalLinkVersion = `${text(current.portal_link_generation, 'portal-link-generation')}:${String(current.portal_link_counter)}`;
-  await rows(
-    sql,
-    `INSERT INTO student_portal.revision_event
-       (event_id,academic_year,student_ids,cause,affects_academic,affects_reset,
-        data_version,reset_version,portal_link_version,occurred_at)
-     VALUES (gen_random_uuid(),$1,$2::integer[],'portal-link',false,true,$3,$4,$5,now())`,
-    [2026, integerArrayLiteralV1(studentIds), dataVersion, resetVersion, portalLinkVersion],
-  );
 }
 
 /** Many audit events in one statement, with the request's IP context, as appendAudit writes one. */
@@ -207,64 +156,24 @@ export async function appendAuditEventsV1(
   );
 }
 
-type TransactionLimitsV1 = { readonly lockTimeout: string; readonly statementTimeout: string };
-/** A spreadsheet write holds the year for about 3.6 s (measured on 11/12/2026). A sign-in or an
- * ADM read waits up to 8 s for it instead of failing at the connection's 1.5 s; the statement
- * limit is raised with it, or it would cut the wait short. */
-const SHARED_YEAR_WAIT_V1: TransactionLimitsV1 = {
-  lockTimeout: '8000ms',
-  statementTimeout: '10000ms',
-};
-
 class StudentPortalTransaction implements PortalTransactionV1 {
-  private yearLock: 'exclusive' | 'shared' | null = null;
   constructor(private readonly sql: StudentPortalPostgresQueryV1) {}
 
-  private requireYearWriter(): void {
-    if (this.yearLock === 'shared') throw new Error('student-portal-shared-year-write-forbidden');
-  }
-
-  /** Sets the limits of this transaction only (they end with it and never reach a pooled
-   * connection) and answers the ones in force before, read first, to give them back. */
-  private async setLimits(limits: TransactionLimitsV1): Promise<TransactionLimitsV1> {
-    const before = await rows<SqlRowV1>(
-      this.sql,
-      `WITH before AS MATERIALIZED (
-         SELECT current_setting('lock_timeout') AS lock_timeout,
-                current_setting('statement_timeout') AS statement_timeout)
-       SELECT before.lock_timeout,before.statement_timeout,
-              set_config('lock_timeout',$1,true),set_config('statement_timeout',$2,true)
-         FROM before`,
-      [limits.lockTimeout, limits.statementTimeout],
-    );
-    return {
-      lockTimeout: text(before[0]?.lock_timeout, 'lock-timeout'),
-      statementTimeout: text(before[0]?.statement_timeout, 'statement-timeout'),
-    };
-  }
-
-  async lockAcademicYear(year: number, mode: 'exclusive' | 'shared' = 'exclusive'): Promise<void> {
-    if (mode === 'exclusive') this.requireYearWriter();
-    // Only who reads waits longer; a writer keeps the connection's limits.
-    const connectionLimits = mode === 'shared' ? await this.setLimits(SHARED_YEAR_WAIT_V1) : null;
+  async lockAcademicYear(year: number): Promise<void> {
     await rows(this.sql, 'SELECT pg_advisory_xact_lock_shared($1,$2)', [613, 0]);
-    await rows(
+    await rows(this.sql, 'SELECT pg_advisory_xact_lock($1,$2)', [613, year]);
+    // Nothing is written, or told in the audit, under a year the school has not created.
+    const [open] = await rows(
       this.sql,
-      mode === 'shared'
-        ? 'SELECT pg_advisory_xact_lock_shared($1,$2)'
-        : 'SELECT pg_advisory_xact_lock($1,$2)',
-      [613, year],
-    );
-    await rows(
-      this.sql,
-      mode === 'shared'
-        ? 'SELECT academic_year FROM student_portal.academic_revision WHERE academic_year=$1 FOR SHARE'
-        : 'SELECT academic_year FROM student_portal.academic_revision WHERE academic_year=$1 FOR UPDATE',
+      'SELECT 1 FROM student_portal.school_year_v1 WHERE academic_year=$1',
       [year],
     );
-    // The year is held: what follows runs under the connection's own limits again.
-    if (connectionLimits) await this.setLimits(connectionLimits);
-    if (this.yearLock !== 'exclusive') this.yearLock = mode;
+    if (!open) throw new PortalYearErrorV1();
+    await rows(
+      this.sql,
+      'SELECT academic_year FROM student_portal.academic_revision WHERE academic_year=$1 FOR UPDATE',
+      [year],
+    );
   }
 
   async lockAccounts(accountIdsSorted: readonly string[]): Promise<void> {
@@ -287,34 +196,27 @@ class StudentPortalTransaction implements PortalTransactionV1 {
   async findAccount(id: string): Promise<AccountRecordV1 | null> {
     const result = await rows(
       this.sql,
-      `SELECT id,academic_year,gradebook_student_id,auth_state,eligibility,blocked,
-              version,security_version,pin_version,closed_at
+      `SELECT id,student_uid,auth_state,blocked,version,security_version
          FROM student_portal.account WHERE id=$1::uuid`,
       [id],
     );
     return result[0] ? accountFromRowV1(result[0]) : null;
   }
 
-  /** Version and link are checked by the UPDATE itself (the academic year is fixed by a CHECK). */
   async compareAndSetAccount(record: AccountRecordV1, expectedVersion: number): Promise<boolean> {
     const result = await rows(
       this.sql,
       `UPDATE student_portal.account
-          SET auth_state=$1,eligibility=$2,blocked=$3,version=$4,
-              security_version=$5,pin_version=$6,updated_at=now()
-        WHERE id=$7::uuid AND version=$8
-          AND gradebook_student_id IS NOT DISTINCT FROM $9
+          SET auth_state=$1,blocked=$2,version=$3,security_version=$4,updated_at=now()
+        WHERE id=$5::uuid AND version=$6
         RETURNING id`,
       [
         record.state,
-        record.eligibility,
         record.blocked,
         record.version,
         record.securityVersion,
-        record.pinVersion,
         record.id,
         expectedVersion,
-        record.link?.studentId ?? null,
       ],
     );
     return Boolean(result[0]);
@@ -338,53 +240,27 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     );
   }
 
-  async revokeSessions(scope: ScopeV1, revokedAt: string, sessionId?: string): Promise<number> {
-    scopeV1.parse(scope);
-    const parameters: unknown[] = [revokedAt];
-    let predicate: string;
-    if (scope.kind === 'account') {
-      parameters.push(scope.accountId);
-      predicate = 's.account_id=$2::uuid';
-      if (sessionId) {
-        parameters.push(sessionId);
-        predicate += ' AND s.id=$3::uuid';
-      }
-    } else if (scope.kind === 'class') {
-      parameters.push(scope.academicYear, scope.classId);
-      predicate = `s.account_id IN (
-        SELECT a.id FROM student_portal.account a
-        JOIN student_portal.academic_binding_v1 b
-          ON b.academic_year=a.academic_year AND b.student_id=a.gradebook_student_id
-       WHERE a.academic_year=$2 AND b.class_id=$3 AND b.status IS DISTINCT FROM 6
-      )`;
-    } else {
-      parameters.push(scope.academicYear);
-      predicate = 's.account_id IN (SELECT id FROM student_portal.account WHERE academic_year=$2)';
-    }
+  async revokeSessions(accountId: string, revokedAt: string, sessionId?: string): Promise<number> {
     const result = await rows(
       this.sql,
-      `UPDATE student_portal.session s SET revoked_at=$1::timestamptz
-        WHERE ${predicate} AND s.revoked_at IS NULL AND s.expires_at>$1::timestamptz
-        RETURNING s.id`,
-      parameters,
+      `UPDATE student_portal.session SET revoked_at=$1::timestamptz
+        WHERE account_id=$2::uuid AND ($3::uuid IS NULL OR id=$3::uuid)
+          AND revoked_at IS NULL AND expires_at>$1::timestamptz
+        RETURNING id`,
+      [revokedAt, accountId, sessionId ?? null],
     );
     return result.length;
   }
 
-  async consumeChallenge(
-    hash: string,
-    securityVersion: number,
-    pinVersion: number,
-    now: string,
-  ): Promise<boolean> {
+  async consumeChallenge(hash: string, securityVersion: number, now: string): Promise<boolean> {
     const result = await rows(
       this.sql,
       `UPDATE student_portal.auth_challenge
           SET consumed_at=$1::timestamptz
-        WHERE token_hash=$2 AND security_version=$3 AND pin_version=$4
+        WHERE token_hash=$2 AND security_version=$3
           AND consumed_at IS NULL AND expires_at>$1::timestamptz
         RETURNING token_hash`,
-      [now, hash, securityVersion, pinVersion],
+      [now, hash, securityVersion],
     );
     return Boolean(result[0]);
   }
@@ -393,13 +269,12 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     await rows(
       this.sql,
       `INSERT INTO student_portal.auth_challenge
-         (token_hash,account_id,security_version,pin_version,expires_at,consumed_at)
-       VALUES ($1,$2::uuid,$3,$4,$5::timestamptz,$6::timestamptz)`,
+         (token_hash,account_id,security_version,expires_at,consumed_at)
+       VALUES ($1,$2::uuid,$3,$4::timestamptz,$5::timestamptz)`,
       [
         record.tokenHash,
         record.accountId,
         record.securityVersion,
-        record.pinVersion,
         record.expiresAt,
         record.consumedAt,
       ],
@@ -409,8 +284,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
   async readCredentials(accountId: string): Promise<CredentialRecordV1 | null> {
     const result = await rows(
       this.sql,
-      `SELECT q.account_id,q.credential_id,q.key_version,q.state,
-              p.pin_verifier,p.password_verifier,p.pin_version
+      `SELECT q.account_id,q.credential_id,q.key_version,q.state,p.password_verifier
          FROM student_portal.qr_credential q
          LEFT JOIN student_portal.password_credential p ON p.account_id=q.account_id
         WHERE q.account_id=$1::uuid
@@ -425,9 +299,7 @@ class StudentPortalTransaction implements PortalTransactionV1 {
       credentialId: text(row.credential_id, 'credential-id'),
       keyVersion: integer(row.key_version, 'key-version'),
       state: text(row.state, 'credential-state') === 'active' ? 'active' : 'revoked',
-      pin: verifier(row.pin_verifier, 'pin-verifier'),
       password: verifier(row.password_verifier, 'password-verifier'),
-      pinVersion: row.pin_version === null ? 0 : integer(row.pin_version, 'pin-version'),
     };
   }
 
@@ -453,39 +325,21 @@ class StudentPortalTransaction implements PortalTransactionV1 {
     );
     await rows(
       this.sql,
-      `INSERT INTO student_portal.password_credential
-         (account_id,pin_verifier,password_verifier,pin_version)
-       VALUES ($1::uuid,$2::text::jsonb,$3::text::jsonb,$4)
+      `INSERT INTO student_portal.password_credential(account_id,password_verifier)
+       VALUES ($1::uuid,$2::text::jsonb)
        ON CONFLICT (account_id) DO UPDATE
-         SET pin_verifier=EXCLUDED.pin_verifier,password_verifier=EXCLUDED.password_verifier,
-             pin_version=EXCLUDED.pin_version,updated_at=now()`,
-      [
-        record.accountId,
-        record.pin === null ? null : JSON.stringify(record.pin),
-        record.password === null ? null : JSON.stringify(record.password),
-        record.pinVersion,
-      ],
+         SET password_verifier=EXCLUDED.password_verifier,updated_at=now()`,
+      [record.accountId, record.password === null ? null : JSON.stringify(record.password)],
     );
   }
 
-  async readBirth(accountId: string): Promise<BirthRecordV1 | null> {
-    const result = await rows(
+  async readBirthYear(studentUid: string): Promise<string | null> {
+    const [row] = await rows(
       this.sql,
-      `SELECT account_id,birth_year,confirmation,version
-         FROM student_portal.account_birth_v1 WHERE account_id=$1::uuid`,
-      [accountId],
+      'SELECT birth_year FROM student_portal.student_birth_v1 WHERE student_uid=$1::uuid',
+      [studentUid],
     );
-    const row = result[0];
-    if (!row) return null;
-    return {
-      accountId: text(row.account_id, 'account-id'),
-      year: row.birth_year === null ? null : String(integer(row.birth_year, 'birth-year')),
-      confirmation:
-        row.confirmation === null
-          ? null
-          : (text(row.confirmation, 'birth-confirmation') as BirthRecordV1['confirmation']),
-      version: integer(row.version, 'birth-version'),
-    };
+    return row ? String(integer(row.birth_year, 'birth-year')) : null;
   }
 
   async readAttempts(accountId: string): Promise<AttemptRecordV1 | null> {
@@ -589,109 +443,6 @@ class StudentPortalTransaction implements PortalTransactionV1 {
         parsed.maskedIp,
         ...(detail ? [detail] : []),
       ],
-    );
-  }
-
-  async closeAcademicLinks(year: 2026, expectedCount: number, closedAt: string): Promise<number> {
-    await this.lockAcademicYear(year);
-    const linked = await rows(
-      this.sql,
-      `SELECT id,gradebook_student_id,version FROM student_portal.account
-        WHERE academic_year=$1 AND gradebook_student_id IS NOT NULL AND closed_at IS NULL
-        ORDER BY id FOR UPDATE`,
-      [year],
-    );
-    if (linked.length !== expectedCount) throw new Error('student-portal-link-count-conflict');
-    if (linked.length === 0) return 0;
-    const studentIds: number[] = [];
-    for (const row of linked) {
-      const studentId = integer(row.gradebook_student_id, 'student-id');
-      studentIds.push(studentId);
-      await this.closeOneLink(
-        year,
-        text(row.id, 'account-id'),
-        studentId,
-        integer(row.version, 'account-version') + 1,
-        closedAt,
-      );
-    }
-    await bumpPortalLinkRevision(this.sql, studentIds);
-    return linked.length;
-  }
-
-  /**
-   * Encerrar conta: one record that has no class this year and was never used (a duplicate left
-   * by an import), closed exactly like the yearly closure.
-   */
-  async closeUnusedAccountLink(
-    accountId: string,
-    expectedVersion: number,
-    closedAt: string,
-  ): Promise<{ studentId: number; version: number }> {
-    await this.lockAcademicYear(2026);
-    const found = await rows(
-      this.sql,
-      `SELECT a.gradebook_student_id,a.version,a.auth_state,a.closed_at,
-          EXISTS(SELECT 1 FROM student_portal.academic_binding_v1 b
-            WHERE b.academic_year=a.academic_year AND b.student_id=a.gradebook_student_id) AS has_class,
-          EXISTS(SELECT 1 FROM student_portal.audit_event e WHERE e.account_id=a.id
-            AND e.kind IN ('login','activated') AND e.result='success') AS used
-        FROM student_portal.account a WHERE a.id=$1::uuid AND a.academic_year=2026
-        FOR UPDATE OF a`,
-      [accountId],
-    );
-    const row = found[0];
-    if (!row || integer(row.version, 'account-version') !== expectedVersion)
-      throw new Error('student-portal-account-close-conflict');
-    if (
-      row.closed_at !== null ||
-      row.gradebook_student_id === null ||
-      row.auth_state !== 'pending-activation' ||
-      row.has_class !== false ||
-      row.used !== false
-    )
-      throw new Error('student-portal-account-close-conflict');
-    const studentId = integer(row.gradebook_student_id, 'student-id');
-    const version = expectedVersion + 1;
-    await this.closeOneLink(2026, accountId, studentId, version, closedAt);
-    await bumpPortalLinkRevision(this.sql, [studentId]);
-    return { studentId, version };
-  }
-
-  /** The closure of one account: its record, the account itself, its sessions and challenges. */
-  private async closeOneLink(
-    year: 2026,
-    accountId: string,
-    studentId: number,
-    version: number,
-    closedAt: string,
-  ) {
-    await rows(
-      this.sql,
-      `INSERT INTO student_portal.link_closure
-         (account_id,academic_year,gradebook_student_id,closed_at,version)
-       VALUES ($1::uuid,$2,$3,$4::timestamptz,$5)`,
-      [accountId, year, studentId, closedAt, version],
-    );
-    await rows(
-      this.sql,
-      `UPDATE student_portal.account
-          SET gradebook_student_id=NULL,eligibility='unlinked',closed_at=$1::timestamptz,
-              version=$2,security_version=security_version+1,updated_at=now()
-        WHERE id=$3::uuid`,
-      [closedAt, version, accountId],
-    );
-    await rows(
-      this.sql,
-      `UPDATE student_portal.session SET revoked_at=$1::timestamptz
-        WHERE account_id=$2::uuid AND revoked_at IS NULL AND expires_at>$1::timestamptz`,
-      [closedAt, accountId],
-    );
-    await rows(
-      this.sql,
-      `UPDATE student_portal.auth_challenge SET consumed_at=$1::timestamptz
-        WHERE account_id=$2::uuid AND consumed_at IS NULL`,
-      [closedAt, accountId],
     );
   }
 }

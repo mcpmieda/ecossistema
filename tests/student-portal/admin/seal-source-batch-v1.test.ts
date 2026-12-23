@@ -1,277 +1,224 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
-import { type StudentPortalPostgresQueryV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { storeTransactionV1 } from '../support/store-transaction-v1';
-import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
-import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
-import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
-import { initialPolicyDefaultsV1 } from '../policies/policy-defaults-fixture';
-import { PERIODS_V1 } from '../../../server/student-portal/publication/state-v1';
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  parallelFixture848,
-  PARALLEL_VERSION_848,
-} from '../../gradebook/performance/parallel-visibility-fixture-848';
+  saveSealCacheV1,
+  type SealCacheWriteV1,
+} from '../../../server/student-portal/admin/seal-cache-v1';
+import { readSealsV1 } from '../../../server/student-portal/admin/seals-read-v1';
+import {
+  portalStoreV1,
+  type StudentPortalPostgresQueryV1,
+  type StudentPortalPostgresSqlV1,
+} from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
+import { scopedSelfV2 } from '../../../server/student-portal/publication/scoped-self-v2';
+import { ScopedPublicationServiceV2 } from '../../../server/student-portal/publication/scoped-publication-service-v2';
+import { publicationContextV1 } from '../../../server/student-portal/publication/self-projection-reader-v1';
+import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
+import type { ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
+import type { EffectiveSettingsV1 } from '../../../shared/student-portal-contracts/policy-v1';
+import {
+  openPortalV1,
+  recordMarksV1,
+  roleSqlV1,
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedMarksV1,
+  seedYearV1,
+} from '../../support/school-database-v1';
 
-const now = new Date('2026-09-18T00:00:00.000Z');
-const requestId = '75600000-0000-4000-8000-000000000001';
-const scope = { kind: 'class' as const, academicYear: 2026 as const, classId: 848001 };
-const query = {
-  contractVersion: 2 as const,
-  operation: 'seals-read' as const,
-  page: { limit: 100 },
-  scope,
-};
-const id = (index: number) => `75600000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
+const ACTOR = '11111111-1111-4111-8111-111111111111';
+const REQUEST = '75600000-0000-4000-8000-000000000001';
+const CLASS = { kind: 'class', academicYear: 2026, classId: 2026 } as const;
+/** The account of each student, by number: an id of its own, as the accounts of 2026 have. */
+const accountId = (number: number) => `75600000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+const account = (number: number, academicYear = 2026) =>
+  ({ kind: 'account', academicYear, accountId: accountId(number) }) as const;
+let pg: PGlite;
+let portal: StudentPortalPostgresSqlV1;
+const statements: string[] = [];
 
-function fixture(index: number, options: { closings?: boolean; visible?: boolean } = {}) {
-  const academic = parallelFixture848({
-    studentId: 848001 + index,
-    term: 2,
-    av1: 6750,
-    av2: 6750,
-    qualitative: 16500,
-  });
-  const defaults = initialPolicyDefaultsV1();
-  const value = {
-    ...defaults,
-    accessEnabled: options.visible !== false,
-    showPartials: true,
-    showFinalResult: true,
-    showTermClosing: options.closings === true,
-    allowedPeriods: [...PERIODS_V1],
-    calendar: {
-      ...defaults.calendar,
-      yearStartsAt: '2026-01-01T00:00:00Z',
-      t1EndsAt: '2026-04-01T00:00:00Z',
-      t2StartsAt: '2026-04-02T00:00:00Z',
-      t2EndsAt: '2026-07-01T00:00:00Z',
-      t3StartsAt: '2026-07-02T00:00:00Z',
-      t3EndsAt: '2026-08-31T00:00:00Z',
-      recoveriesStartAt: '2026-09-01T00:00:00Z',
-      yearEndsAt: '2026-12-31T23:59:59Z',
-      finalDisclosureAt: '2026-09-17T00:00:00Z',
-      disclosure: { mode: 'single', at: null, periods: [...PERIODS_V1] },
-    },
-  };
-  const row = {
-    id: id(index),
-    academic_year: 2026,
-    gradebook_student_id: academic.link.studentId,
-    auth_state: 'active',
-    eligibility: 'eligible',
-    blocked: false,
-    version: 1,
-    account_version: '1',
-    security_version: 1,
-    pin_version: 1,
-    closed_at: null as string | null,
-    resolved: true,
-    class_id: scope.classId,
-    shift: null,
-    data_version: PARALLEL_VERSION_848,
-    bindings: academic.portalSource.bindings.map((binding) => ({
-      academicYear: binding.academicYear,
-      studentId: binding.studentId,
-      classId: binding.classId,
-      status: binding.status,
-    })),
-    settings_rows: Object.entries(value).map(([field_key, value_json]) => ({
-      scope_key: 'school:2026',
-      field_key,
-      value_json,
-      source_scope_json: { kind: 'school', academicYear: 2026 },
-      version: 1,
-    })) as Record<string, unknown>[],
-    profiles: [
-      {
-        name: 'ESTUDANTE SINTETICO',
-        class_name: 'TURMA SINTETICA',
-        status: null,
-        observed_class: scope.classId,
-        assessment_names: {},
-        assessments: [],
+/** The administrative read of the seals, in its own read-only snapshot. */
+function read(scope: ScopeV1, accountIds?: string[], writes: SealCacheWriteV1[] = []) {
+  statements.length = 0;
+  return portal.begin(async (tx) => {
+    await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    const recorded: StudentPortalPostgresQueryV1 = {
+      unsafe: (query, parameters) => {
+        statements.push(query);
+        return tx.unsafe(query, parameters);
       },
-    ],
-  };
-  const payload = academic.portalSource;
-  const sources = PERIODS_V1.map((period, position) => ({
-    account_id: row.id,
-    period,
-    mask: 1 << position,
-    decision_version: 1,
-    approved_revision: PARALLEL_VERSION_848,
-    target_revision: PARALLEL_VERSION_848,
-    payload_json: payload,
-    edition_class_id: scope.classId,
-    edition_revision: '1',
-    available_mask: 63,
-    latest_revision: '1',
-  }));
-  const closing = {
-    account_id: row.id,
-    student_id: academic.link.studentId,
-    uid: `synthetic:${index}`,
-    payload_json: payload,
-    class_id: scope.classId,
-    revision: PARALLEL_VERSION_848,
-  };
-  return { row, sources, closing };
+    };
+    const result = await readSealsV1(
+      recorded,
+      {
+        contractVersion: 2,
+        operation: 'seals-read',
+        page: { limit: 100 },
+        scope,
+        ...(accountIds ? { accountIds } : {}),
+      },
+      REQUEST,
+      new Date(),
+      writes,
+    );
+    if (result.state !== 'seals-read') throw new Error(result.state);
+    return new Map(result.items.map((item) => [item.accountId, item.seals]));
+  });
 }
-type Fixture = ReturnType<typeof fixture>;
-
-function database(fixtures: Fixture[]) {
-  const calls: string[] = [];
-  const tx: StudentPortalPostgresQueryV1 = {
-    async unsafe<R extends Record<string, unknown>>(sql: string, values: readonly unknown[] = []) {
-      calls.push(sql);
-      let rows: Record<string, unknown>[];
-      const selected = fixtures.find(
-        (item) => item.row.id === values[0] || item.row.id === values[1],
-      );
-      if (sql.includes('SELECT statement_timestamp()')) rows = [{ now }];
-      else if (sql.includes('seal_count_cache_v1 c'))
-        // The stored totals with each student's newest edition: nothing stored yet.
-        rows = fixtures.map((item) => ({
-          account_id: item.row.id,
-          revision: item.closing.revision,
-          fingerprint: null,
-          seals: null,
-          computed_at: null,
-          expires_at: null,
-        }));
-      else if (sql.includes(' AS profiles')) {
-        // Production disables dynamic array type discovery; IDs must cross as JSON text.
-        expect(sql).toContain('jsonb_array_elements_text($1::text::jsonb)');
-        expect(values).toEqual([JSON.stringify(fixtures.map((item) => item.row.id))]);
-        // The statement's WHERE is the only filter for open, unblocked, eligible and linked accounts.
-        expect(sql).toMatch(
-          /a\.closed_at IS NULL AND NOT a\.blocked\s+AND a\.eligibility='eligible' AND a\.gradebook_student_id IS NOT NULL/,
-        );
-        rows = fixtures
-          .map((item) => item.row)
-          .filter(
-            (row) =>
-              row.closed_at === null &&
-              !row.blocked &&
-              row.eligibility === 'eligible' &&
-              row.gradebook_student_id !== null,
-          );
-      } else if (sql.includes('SELECT a.id ') && sql.includes('LIMIT 201'))
-        rows = fixtures.map(({ row }) => ({ id: row.id }));
-      else if (sql.includes('selected.*'))
-        rows = sql.includes('jsonb_to_recordset')
-          ? fixtures.flatMap((item) => item.sources)
-          : (selected?.sources ?? []);
-      else if (sql.includes(' AS uid') && sql.includes('jsonb_to_recordset'))
-        rows = fixtures.map((item) => item.closing);
-      else if (sql.includes('SELECT to_jsonb(a)'))
-        rows = selected ? [{ uid: selected.closing.uid }] : [];
-      else if (sql.includes('SELECT s.payload_json'))
-        rows = fixtures
-          .filter((item) => item.row.gradebook_student_id === values[0])
-          .map((item) => item.closing);
-      else if (sql.includes('SELECT s.name')) rows = selected?.row.profiles ?? [];
-      else if (sql.includes('WITH current_account')) rows = selected ? [selected.row] : [];
-      else if (sql.includes(' AS bindings'))
-        rows = fixtures
-          .filter((item) => item.row.gradebook_student_id === values[1])
-          .map(({ row }) => row);
-      else if (sql.includes('FROM student_portal.account WHERE id='))
-        rows = selected ? [selected.row] : [];
-      else throw new Error('unexpected-test-query');
-      return rows as R[];
-    },
-  };
-  return { tx, calls };
+/** What the family counts in the Portal; null when it shows them no marks. */
+const shown = (number: number, academicYear = 2026) =>
+  portal.begin(async (tx) => {
+    const context = await publicationContextV1(
+      portal,
+      tx,
+      portalStoreV1(tx),
+      accountId(number),
+      academicYear,
+    );
+    const self = await scopedSelfV2(tx, context!, REQUEST);
+    return self.state === 'ready' ? brilliantSealCountV1(self.subjects) : null;
+  });
+async function set(scope: ScopeV1, value: Partial<EffectiveSettingsV1['value']>) {
+  const policy = new PolicyServiceV1(portal);
+  await policy.mutate(ACTOR, {
+    contractVersion: 1,
+    operation: 'settings-set',
+    scope,
+    value,
+    expectedVersion: (await policy.read(scope)).version,
+    idempotencyKey: crypto.randomUUID(),
+    acknowledgeImmediateEffect: true,
+  });
 }
 
-async function canonical(item: Fixture, queryCounts?: number[]) {
-  const { tx, calls } = database([item]);
-  const sql = {
-    unsafe: tx.unsafe.bind(tx),
-    begin: <T>(run: (value: StudentPortalPostgresQueryV1) => Promise<T>) => run(tx),
-  };
-  const context = await storeTransactionV1(sql, (store) =>
-    publicationContextV1(sql, tx, store, item.row.id, false, false),
+beforeAll(async () => {
+  pg = await schoolDatabaseV1();
+  portal = roleSqlV1(pg, 'student_portal_app');
+  await seedYearV1(pg, 2026, schoolDayV1(-300));
+  // Everybody but the last one has an account.
+  await pg.exec(`INSERT INTO gradebook.aluno(id,ano,nome)
+      SELECT 20260000+n,2026,'ESTUDANTE INVENTADO '||n FROM generate_series(1,200) n;
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id)
+      SELECT 2026,2026,n,20260000+n FROM generate_series(1,200) n;
+    INSERT INTO student_portal.account(id,student_uid,auth_state)
+      SELECT ('75600000-0000-4000-8000-'||lpad((id-20260000)::text,12,'0'))::uuid,student_uid,'active'
+      FROM gradebook.aluno WHERE id<20260200;
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (2,2026,'6B','6º ANO B',6,'MATUTINO');`);
+  await openPortalV1(pg, 2026);
+  await seedMarksV1(pg, 2026, 12);
+  // Full marks in the 1st trimester: its own seal and the one of the AV1.
+  await pg.exec(
+    'UPDATE gradebook.nota SET valor=6750; UPDATE gradebook.fechamento SET am1_fonte=30000;',
   );
-  if (!context) {
-    queryCounts?.push(calls.length);
-    return null;
-  }
-  const self = await scopedSelfV2(tx, context, requestId);
-  queryCounts?.push(calls.length);
-  return self.state === 'ready' ? brilliantSealCountV1(self.subjects) : null;
-}
+  await recordMarksV1(pg, 2026);
+  const service = new ScopedPublicationServiceV2(portal);
+  const school = { kind: 'school', academicYear: 2026 } as const;
+  const { version, dataVersion } = await service.read(school);
+  await service.command(ACTOR, {
+    contractVersion: 1,
+    operation: 'publish',
+    scope: school,
+    period: 'T1',
+    targetDataVersion: dataVersion,
+    expectedVersion: version,
+    idempotencyKey: crypto.randomUUID(),
+  });
+}, 60_000);
+afterAll(async () => {
+  await pg?.close();
+});
 
 describe('school seal counts (owner decision 10/12/2026)', () => {
   it.each([2, 200])('uses four SQL statements for %i students', async (size) => {
-    const fixtures = Array.from({ length: size }, (_, index) => fixture(index));
-    const { tx, calls } = database(fixtures);
-    const writes: unknown[] = [];
-    const result = await readSealsV1(tx, query, requestId, now, writes as never);
-    expect(result.state).toBe('seals-read');
-    expect('items' in result && result.items).toHaveLength(size);
-    expect(calls).toHaveLength(4);
-    expect(writes).toHaveLength(size);
-    expect(calls.every((sql) => !/FOR UPDATE|INSERT|UPDATE student_portal/.test(sql))).toBe(true);
+    const writes: SealCacheWriteV1[] = [];
+    const ids = Array.from({ length: size }, (_, index) => accountId(index + 1));
+    const seals = await read({ kind: 'school', academicYear: 2026 }, ids, writes);
+    // The last student has no account, and so no count, stored or not.
+    expect(seals.size).toBe(Math.min(size, 199));
+    expect([...seals.values()].every((count) => count === 2)).toBe(true);
+    expect(writes).toHaveLength(Math.min(size, 199));
+    expect(statements).toHaveLength(4);
   });
 
   it("equals the student's own Portal count when every mark is already shown", async () => {
-    const fixtures = [fixture(0), fixture(1, { closings: true })];
-    const expected = await Promise.all(fixtures.map((item) => canonical(item)));
-    const { tx } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
-      items: fixtures.map(({ row }, index) => ({ accountId: row.id, seals: expected[index] })),
-    });
-    expect(expected[0]).toBeGreaterThan(0);
+    const seals = await read(CLASS);
+    expect(seals.size).toBe(200);
+    expect(await shown(1)).toBe(2);
+    expect(seals.get(accountId(1))).toBe(2);
   });
 
   it('counts every prepared mark, whatever the family may see yet', async () => {
-    const fixtures = Array.from({ length: 5 }, (_, index) =>
-      fixture(index, { visible: index !== 1 }),
-    );
-    const override = (index: number, field_key: string, value_json: unknown) => {
-      const row = fixtures[index]!.row;
-      row.settings_rows.push({
-        scope_key: `account:2026:${row.id}`,
-        field_key,
-        value_json,
-        source_scope_json: { kind: 'account', academicYear: 2026, accountId: row.id },
-        version: 1,
-      });
-    };
-    override(2, 'showPartials', false);
-    override(3, 'allowedPeriods', ['T1']);
-    const calendar = fixtures[4]!.row.settings_rows.find(
-      (row) => row.field_key === 'calendar',
-    )!.value_json;
-    override(4, 'calendar', {
-      ...(calendar as object),
-      disclosure: { mode: 'single', at: '2026-12-01T00:00:00Z', periods: [...PERIODS_V1] },
+    const { calendar } = (await new PolicyServiceV1(portal).read(account(1))).value;
+    await set(account(2), { accessEnabled: false });
+    await set(account(3), { showPartials: false });
+    if (calendar.disclosure.mode !== 'agenda') throw new Error('synthetic-agenda-required');
+    const { periods } = calendar.disclosure;
+    await set(account(4), {
+      calendar: {
+        ...calendar,
+        disclosure: {
+          mode: 'agenda',
+          periods: { ...periods, T1: { enabled: false, schedule: [] } },
+        },
+      },
     });
-    const shown = await Promise.all(fixtures.map((item) => canonical(item)));
-    const { tx } = database(fixtures);
-    const result = await readSealsV1(tx, query, requestId, now, []);
-    const seals = result.state === 'seals-read' ? result.items.map((item) => item.seals) : [];
-    // The family's view hides or trims marks; the school's count stays the same for all five.
-    expect(seals).toEqual(fixtures.map(() => shown[0]));
-    expect(shown.slice(1).every((value) => value === null || value < shown[0]!)).toBe(true);
+    // The family's view hides or trims marks; the school's count stays the same for all of them.
+    expect([await shown(2), await shown(3), await shown(4)]).toEqual([null, 1, null]);
+    const seals = await read(CLASS);
+    expect([2, 3, 4].map((number) => seals.get(accountId(number)))).toEqual([2, 2, 2]);
   });
 
-  it('keeps blocked, closed, ambiguous and class-mismatched students without a count', async () => {
-    const fixtures = Array.from({ length: 5 }, (_, index) => fixture(index));
-    fixtures[0]!.row.closed_at = now.toISOString();
-    fixtures[1]!.row.bindings.push({
-      ...fixtures[1]!.row.bindings[0]!,
-      classId: scope.classId + 1,
-    });
-    fixtures[2]!.row.profiles[0]!.observed_class = scope.classId + 1;
-    fixtures[3]!.closing.class_id = scope.classId + 1;
-    fixtures[4]!.row.blocked = true;
-    const { tx } = database(fixtures);
-    expect(await readSealsV1(tx, query, requestId, now, [])).toMatchObject({
-      items: fixtures.map(({ row }) => ({ accountId: row.id, seals: null })),
-    });
+  it('gives no count to who is blocked, left the school, changed class just now or has no account', async () => {
+    await pg.exec(`UPDATE student_portal.account SET blocked=true WHERE id='${accountId(5)}';
+      UPDATE gradebook.vinculo SET situacao=4 WHERE aluno_id=20260006;
+      UPDATE gradebook.vinculo SET turma_id=2 WHERE aluno_id=20260007;`);
+    const uid = (
+      await pg.query<{ uid: string }>(
+        'SELECT student_uid::text AS uid FROM gradebook.aluno WHERE id=20260200',
+      )
+    ).rows[0]!.uid;
+    const ids = [accountId(1), accountId(5), accountId(6), accountId(7), uid];
+    expect([...(await read({ kind: 'school', academicYear: 2026 }, ids))]).toEqual(
+      expect.arrayContaining([
+        [accountId(1), 2],
+        [accountId(5), null],
+        [accountId(6), null],
+        [accountId(7), null],
+        [uid, null],
+      ]),
+    );
+  });
+
+  it('keeps one total for each school year of the same account', async () => {
+    await seedYearV1(pg, 2027, schoolDayV1(0));
+    await pg.exec(`SET session_replication_role=replica;
+      INSERT INTO gradebook.aluno(id,ano,nome,student_uid)
+        SELECT 20270001,2027,nome,student_uid FROM gradebook.aluno WHERE id=20260001;
+      INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2027,2027,1,20270001);
+      SET session_replication_role=origin;`);
+    await openPortalV1(pg, 2027);
+    await seedMarksV1(pg, 2027, 12);
+    const writes: SealCacheWriteV1[] = [];
+    expect((await read(account(1), undefined, writes)).get(accountId(1))).toBe(2);
+    expect((await read(account(1, 2027), undefined, writes)).get(accountId(1))).toBe(0);
+    await saveSealCacheV1(portal, writes);
+    expect(
+      (
+        await pg.query(
+          'SELECT academic_year,seals FROM student_portal.seal_count_cache_v1 ORDER BY academic_year',
+        )
+      ).rows,
+    ).toEqual([
+      { academic_year: 2026, seals: 2 },
+      { academic_year: 2027, seals: 0 },
+    ]);
+    // Both stored totals hold: nothing is counted again.
+    for (const year of [2026, 2027]) {
+      const again: SealCacheWriteV1[] = [];
+      await read(account(1, year), undefined, again);
+      expect(again).toEqual([]);
+    }
   });
 });

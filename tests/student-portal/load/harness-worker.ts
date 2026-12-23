@@ -14,7 +14,6 @@ import { measurePortalSqlV1 } from '../../../server/student-portal/observability
 import { portalJsonV1 } from '../../../server/student-portal/runtime/http-v1';
 import { portalServingGateV1 } from '../../../server/student-portal/maintenance/serving-gate-v1';
 import { scopedPublicationEnabledV2 } from '../../../server/student-portal/publication/scoped-source-v2';
-import { prepareReconciliationCredentialsV1 } from '../../../server/student-portal/birth-year/reconciliation-credentials-v1';
 
 // Local-only synthetic harness. Never deploy; no production resource or secret is referenced.
 export default {
@@ -37,7 +36,7 @@ export default {
     const target = new URL(env.TEST_DATABASE_URL);
     if (
       target.hostname !== '127.0.0.1' ||
-      target.pathname !== '/portal705_test' ||
+      !/^\/portal_runtime_[a-f0-9]{12}$/u.test(target.pathname) ||
       target.username !== 'student_portal_app'
     )
       return new Response(null, { status: 503 });
@@ -51,25 +50,13 @@ export default {
         );
         const path = new URL(request.url).pathname;
         let response: Response;
-        if (path === '/harness/reconciliation/stage') {
-          response = portalJsonV1(
-            await prepareReconciliationCredentialsV1(
-              sql,
-              cryptography,
-              1,
-              '11111111-1111-4111-8111-111111111111',
-              await request.json(),
-            ),
-            200,
-          );
-        } else if (path === '/harness/admin/query' || path === '/harness/admin/command') {
+        if (path === '/harness/admin/query' || path === '/harness/admin/command') {
           const api = new PortalAdminApiV1(sql, {
             tenantId: '22222222-2222-4222-8222-222222222222',
             cryptoPort: cryptography,
             qrKeyVersion: 1,
-            pepperVersion: 1,
             cursorSecret: 'synthetic-local-harness-cursor-714-'.repeat(2),
-            scopedPublication: await scopedPublicationEnabledV2(sql),
+            scopedPublication: await scopedPublicationEnabledV2(sql, 2026),
           });
           const context = {
             actorId: '11111111-1111-4111-8111-111111111111',

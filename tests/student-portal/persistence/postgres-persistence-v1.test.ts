@@ -1,82 +1,35 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { installLegacyBirthReadFixtureV1 } from '../year-reset/schema-fixture';
 import {
-  type StudentPortalPostgresQueryV1,
-  type StudentPortalPostgresResultV1,
+  portalStoreV1,
   type StudentPortalPostgresSqlV1,
 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
+import {
+  roleSqlV1,
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedStudentV1,
+  seedYearV1,
+} from '../../support/school-database-v1';
 import { storeTransactionV1 } from '../support/store-transaction-v1';
 
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
+let studentUid: string;
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const ACCOUNT_TWO = '22222222-2222-4222-8222-222222222222';
-
-type Row = Record<string, unknown>;
-
-async function execute<R extends Row>(
-  client: Pick<PGlite, 'query'>,
-  query: string,
-  values: readonly unknown[] = [],
-) {
-  const result = await client.query<R>(query, [...values]);
-  return Object.assign(result.rows, {
-    count: result.affectedRows ?? result.rows.length,
-  }) as StudentPortalPostgresResultV1<R>;
-}
-
-async function applySchema() {
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await pg.exec(
-    'CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;',
-  );
-  await pg.exec(
-    readFileSync('migrations/gradebook-simplified/application_role_grants.sql', 'utf8'),
-  );
-  for (const file of [
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0008_year_reset_acl_v1.sql',
-  ])
-    await pg.exec(readFileSync(`migrations/gradebook-simplified/${file}`, 'utf8'));
-  for (const file of [
-    '0001_identity_credentials_acl_v1.sql',
-    '0002_policy_publication_revision_v1.sql',
-    '0003_audit_receipts_closure_integration_v1.sql',
-    '0004_gradebook_integration_usage_v1.sql',
-  ])
-    await pg.exec(readFileSync(`migrations/student-portal/${file}`, 'utf8'));
-  await installLegacyBirthReadFixtureV1(pg);
-  await pg.exec(`
-    INSERT INTO gradebook.ano_letivo (ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
-    INSERT INTO gradebook.turma (id,ano,codigo,nome,etapa,turno) VALUES (1,2026,'S1','TURMA SINTETICA',6,'TESTE');
-    INSERT INTO gradebook.aluno (id,ano,nome) VALUES (1,2026,'ALUNO SINTETICO UM'),(2,2026,'ALUNO SINTETICO DOIS');
-    INSERT INTO gradebook.vinculo (ano,turma_id,numero,aluno_id) VALUES (2026,1,1,1),(2026,1,2,2);
-  `);
-  await insertAccount(pg, ACCOUNT, 1);
-}
-
-async function insertAccount(client: Pick<PGlite, 'query'>, id: string, studentId: number) {
-  await client.query(
-    `INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,
-      blocked,version,security_version,pin_version) VALUES($1,2026,$2,'pending-activation','eligible',false,0,0,0)`,
-    [id, studentId],
-  );
-}
-
-async function portalLinkCounter() {
-  return (
-    await pg.query<{ portal_link_counter: number }>(
-      'SELECT portal_link_counter::integer FROM student_portal.academic_revision WHERE academic_year=2026',
-    )
-  ).rows[0]!.portal_link_counter;
-}
+/** From the clock, never fixed dates: the database refuses a proof used before it was created. */
+const after = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
+const newSession = (tokenHash: string) => ({
+  id: crypto.randomUUID(),
+  accountId: ACCOUNT,
+  tokenHash,
+  securityVersion: 0,
+  expiresAt: after(86_400_000),
+  revokedAt: null,
+  persistent: true,
+});
 
 async function session(hash: string) {
   return (
@@ -88,22 +41,14 @@ async function session(hash: string) {
 }
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await applySchema();
-  sql = {
-    unsafe<R extends Row>(query: string, values: readonly unknown[] = []) {
-      return execute<R>(pg, query, values);
-    },
-    async begin<T>(operation: (sql: StudentPortalPostgresQueryV1) => Promise<T>) {
-      return pg.transaction(async (transaction) =>
-        operation({
-          unsafe<R extends Row>(query: string, values: readonly unknown[] = []) {
-            return execute<R>(transaction, query, values);
-          },
-        }),
-      );
-    },
-  };
+  pg = await schoolDatabaseV1();
+  sql = roleSqlV1(pg, 'student_portal_app');
+  await seedYearV1(pg, 2026, schoolDayV1(-200));
+  studentUid = await seedStudentV1(pg, 1, { 2026: null }, 2012);
+  await pg.query(
+    "INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES ($1,$2,'pending-activation')",
+    [ACCOUNT, studentUid],
+  );
 }, 30_000);
 
 afterAll(async () => {
@@ -111,67 +56,23 @@ afterAll(async () => {
 });
 
 describe('Student Portal store over PostgreSQL', () => {
-  it('refuses shared-to-exclusive promotion and link writes in a shared year transaction', async () => {
+  it('orders the writers of a school year and waits for one being removed, any of them', async () => {
+    const locks = await sql.begin(async (tx) => {
+      await portalStoreV1(tx).lockAcademicYear(2026);
+      return tx.unsafe(
+        "SELECT classid::integer,objid::integer,mode FROM pg_locks WHERE locktype='advisory' ORDER BY objid",
+      );
+    });
+    expect([...locks]).toEqual([
+      { classid: 613, objid: 0, mode: 'ShareLock' },
+      { classid: 613, objid: 2026, mode: 'ExclusiveLock' },
+    ]);
+  });
+
+  it("reads the student's year of birth, verifiers, challenge and opaque session hashes", async () => {
     await storeTransactionV1(sql, async (tx) => {
-      await tx.lockAcademicYear(2026, 'shared');
-      await expect(tx.lockAcademicYear(2026)).rejects.toThrow(
-        'student-portal-shared-year-write-forbidden',
-      );
-      await expect(tx.closeAcademicLinks(2026, 0, new Date().toISOString())).rejects.toThrow(
-        'student-portal-shared-year-write-forbidden',
-      );
-    });
-  });
-
-  it('sends student ids as an integer[] literal, as the production driver needs (11/11/2026)', async () => {
-    // Production (Hyperdrive, no prepared types) sends a JS array as "127": "malformed array literal".
-    const strict = (client: Pick<PGlite, 'query'>) => ({
-      unsafe<R extends Row>(query: string, values: readonly unknown[] = []) {
-        if (values.some(Array.isArray)) throw new Error('array parameter');
-        return execute<R>(client, query, values);
-      },
-    });
-    let open: Pick<PGlite, 'query'> | undefined;
-    const strictSql: StudentPortalPostgresSqlV1 = {
-      ...strict(pg),
-      async begin<T>(operation: (sql: StudentPortalPostgresQueryV1) => Promise<T>) {
-        return pg.transaction(async (transaction) => {
-          open = transaction;
-          return operation(strict(transaction));
-        });
-      },
-    };
-    // Rolled back at the end: the following tests keep their own data.
-    let ids: number[] | undefined;
-    await expect(
-      storeTransactionV1(strictSql, async (tx) => {
-        await insertAccount(open!, ACCOUNT_TWO, 2);
-        expect(await tx.closeAcademicLinks(2026, 2, new Date().toISOString())).toBe(2);
-        ids = (
-          await open!.query<{ student_ids: number[] }>(
-            "SELECT student_ids FROM student_portal.revision_event WHERE cause='portal-link' ORDER BY occurred_at DESC LIMIT 1",
-          )
-        ).rows[0]?.student_ids;
-        throw new Error('synthetic-rollback');
-      }),
-    ).rejects.toThrow('synthetic-rollback');
-    expect([...(ids ?? [])].sort()).toEqual([1, 2]);
-  });
-
-  it('reads pre-transition birth, verifiers, challenge and opaque session hashes', async () => {
-    await pg.query(
-      `INSERT INTO student_portal.account_access_data(account_id,birth_year,confirmation,version)
-      VALUES($1,2012,'unconfirmed-test',1)`,
-      [ACCOUNT],
-    );
-    const birth = await storeTransactionV1(sql, async (tx) => {
-      return tx.readBirth(ACCOUNT);
-    });
-    expect(birth).toEqual({
-      accountId: ACCOUNT,
-      year: '2012',
-      confirmation: 'unconfirmed-test',
-      version: 1,
+      expect(await tx.readBirthYear(studentUid)).toBe('2012');
+      expect(await tx.readBirthYear(ACCOUNT)).toBeNull();
     });
 
     const verifier = {
@@ -181,74 +82,55 @@ describe('Student Portal store over PostgreSQL', () => {
       pepperVersion: 1,
       digest: 'synthetic-digest',
     };
-    // From the clock, never fixed dates: the database refuses a challenge consumed before it was created.
-    const after = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
     await storeTransactionV1(sql, async (tx) => {
       await tx.saveCredentials({
         accountId: ACCOUNT,
         credentialId: 'A'.repeat(32),
         keyVersion: 1,
         state: 'active',
-        pin: verifier,
-        password: null,
-        pinVersion: 0,
+        password: verifier,
       });
       await tx.saveChallenge({
         tokenHash: 'challenge-hash',
         accountId: ACCOUNT,
         securityVersion: 0,
-        pinVersion: 0,
         expiresAt: after(86_400_000),
         consumedAt: null,
       });
-      await tx.saveSession({
-        id: '33333333-3333-4333-8333-333333333333',
-        accountId: ACCOUNT,
-        tokenHash: 'session-hash',
-        securityVersion: 0,
-        expiresAt: after(86_400_000),
-        revokedAt: null,
-        persistent: true,
-      });
+      await tx.saveSession(newSession('session-hash'));
     });
     expect(await storeTransactionV1(sql, async (tx) => tx.readCredentials(ACCOUNT))).toMatchObject({
       credentialId: 'A'.repeat(32),
-      pin: verifier,
-      password: null,
+      password: verifier,
     });
     expect(await session('session-hash')).toMatchObject({
       account_id: ACCOUNT,
       persistent: true,
       revoked_at: null,
     });
-    expect(
-      await storeTransactionV1(sql, async (tx) =>
-        tx.consumeChallenge('challenge-hash', 0, 0, after(60_000)),
-      ),
-    ).toBe(true);
-    expect(
-      await storeTransactionV1(sql, async (tx) =>
-        tx.consumeChallenge('challenge-hash', 0, 0, after(61_000)),
-      ),
-    ).toBe(false);
+    // Once, and only for the account's security as it was when the proof was given.
+    const consume = (securityVersion: number, now: string) =>
+      storeTransactionV1(sql, async (tx) =>
+        tx.consumeChallenge('challenge-hash', securityVersion, now),
+      );
+    expect(await consume(1, after(60_000))).toBe(false);
+    expect(await consume(0, after(60_000))).toBe(true);
+    expect(await consume(0, after(61_000))).toBe(false);
   });
 
-  it('rolls back account and revision changes as one PostgreSQL transaction', async () => {
-    const before = await portalLinkCounter();
+  it('rolls back an account and its session as one PostgreSQL transaction', async () => {
+    const before = await storeTransactionV1(sql, async (tx) => tx.findAccount(ACCOUNT));
     await expect(
       storeTransactionV1(sql, async (tx) => {
-        await tx.closeAcademicLinks(2026, 1, new Date().toISOString());
+        expect(await tx.compareAndSetAccount({ ...before!, state: 'active', version: 1 }, 0)).toBe(
+          true,
+        );
+        await tx.saveSession(newSession('rolled-back-hash'));
         throw new Error('synthetic-rollback');
       }),
     ).rejects.toThrow('synthetic-rollback');
-    expect(
-      (
-        await pg.query('SELECT gradebook_student_id FROM student_portal.account WHERE id=$1', [
-          ACCOUNT,
-        ])
-      ).rows,
-    ).toEqual([{ gradebook_student_id: 1 }]);
-    expect(await portalLinkCounter()).toBe(before);
+    expect(await storeTransactionV1(sql, async (tx) => tx.findAccount(ACCOUNT))).toEqual(before);
+    expect(await session('rolled-back-hash')).toBeUndefined();
   });
 
   it('locks several accounts in one sorted statement and refuses an unsorted list', async () => {
@@ -266,7 +148,14 @@ describe('Student Portal store over PostgreSQL', () => {
 
   it('updates account state with CAS but refuses a stale version', async () => {
     const current = await storeTransactionV1(sql, async (tx) => tx.findAccount(ACCOUNT));
-    expect(current).not.toBeNull();
+    expect(current).toEqual({
+      id: ACCOUNT,
+      studentUid,
+      state: 'pending-activation',
+      blocked: false,
+      version: 0,
+      securityVersion: 0,
+    });
     const updated = {
       ...current!,
       state: 'active' as const,
@@ -321,28 +210,21 @@ describe('Student Portal store over PostgreSQL', () => {
     ).toEqual([{ kind: 'blocked', result: 'success', raw_ip: null }]);
   });
 
-  it('closes all live 2026 links explicitly, revokes sessions and preserves tombstones', async () => {
-    const closed = await storeTransactionV1(sql, async (tx) =>
-      tx.closeAcademicLinks(2026, 1, '2026-11-02T12:00:00.000Z'),
-    );
-    expect(closed).toBe(1);
-    expect(
-      (
-        await pg.query('SELECT gradebook_student_id FROM student_portal.account WHERE id=$1', [
-          ACCOUNT,
-        ])
-      ).rows,
-    ).toEqual([{ gradebook_student_id: null }]);
-    expect(
-      (
-        await pg.query(
-          'SELECT academic_year,gradebook_student_id FROM student_portal.link_closure WHERE account_id=$1',
-          [ACCOUNT],
-        )
-      ).rows,
-    ).toEqual([{ academic_year: 2026, gradebook_student_id: 1 }]);
-    expect((await session('session-hash'))?.revoked_at?.toISOString()).toBe(
-      '2026-11-02T12:00:00.000Z',
-    );
+  it('revokes one session or all that are still open, once', async () => {
+    const [one, other] = [newSession('one-hash'), newSession('other-hash')];
+    const revoke = (revokedAt: string, sessionId?: string) =>
+      storeTransactionV1(sql, async (tx) => tx.revokeSessions(ACCOUNT, revokedAt, sessionId));
+    await storeTransactionV1(sql, async (tx) => {
+      await tx.saveSession(one);
+      await tx.saveSession(other);
+    });
+    const first = after(1000);
+    expect(await revoke(first, one.id)).toBe(1);
+    expect((await session('one-hash'))?.revoked_at?.toISOString()).toBe(first);
+    expect((await session('other-hash'))?.revoked_at).toBeNull();
+    // The one of the test above and the other: the first keeps the moment it was revoked.
+    expect(await revoke(after(2000))).toBe(2);
+    expect((await session('one-hash'))?.revoked_at?.toISOString()).toBe(first);
+    expect(await revoke(after(3000))).toBe(0);
   });
 });

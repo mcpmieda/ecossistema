@@ -1,27 +1,29 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
-  installCurrentGradebookSchemaV1,
-  installReconciliationSchemaFixtureV1,
-  installResetSchemaFixtureV1,
-} from '../year-reset/schema-fixture';
+  applyMigrationV1,
+  installSchoolSchemaV1,
+  schoolMigrationsV1,
+} from '../../support/school-database-v1';
 
-// The publication the Portal shows, built by the capture of production (Portal 0045, 0046, 0048)
-// and then by 0050 and 0051 on the same synthetic school: two classes, marks, blanks and closings.
+// The publication the Portal shows, built before the Portal by school year and then after it (0055)
+// on the same synthetic school: two classes, marks, blanks and closings.
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const CLASS_A = [751001, 751002, 751003];
 const CLASS_B = [751004, 751005];
 let pg: PGlite;
 let before: Map<number, string>;
 
-const migration = (file: string) => readFileSync('migrations/student-portal/' + file, 'utf8');
+/** The school of 2026 as it was, and the migrations that bring the Portal by school year. */
+const migrations = schoolMigrationsV1();
+const byYear = migrations.indexOf('student-portal/0055_portal_by_year_v1.sql');
 
-async function sources() {
+/** What each student would see now; `students` are the arguments for everybody. */
+async function sources(students: string) {
   const rows = await pg.query<{ student_id: number; source: string }>(
     `SELECT student_id,payload_json::text||':'||period_mask AS source
-    FROM student_portal.publication_source_rows_v3(NULL) ORDER BY student_id`,
+    FROM student_portal.publication_source_rows_v3(${students}) ORDER BY student_id`,
   );
   return new Map(rows.rows.map((row) => [row.student_id, row.source]));
 }
@@ -45,15 +47,20 @@ async function latest(studentId: number) {
 }
 
 /** One academic write as the Banco does it: the facts and their revision in one transaction. */
-async function write(statement: string, changes: [cause: string, studentIds: number[]][]) {
+async function write(
+  statement: string,
+  changes: [cause: string, studentIds: number[]][],
+  year = 2026,
+) {
   await pg.transaction(async (tx) => {
-    await tx.query('SELECT pg_advisory_xact_lock(613,2026)');
+    await tx.query('SELECT pg_advisory_xact_lock_shared(613,0)');
+    await tx.query('SELECT pg_advisory_xact_lock(613,$1)', [year]);
     await tx.exec(statement);
     for (const [cause, studentIds] of changes)
       await tx.query(
-        `SELECT * FROM student_portal.record_gradebook_change_v1($1::uuid,2026::smallint,$2,true,
+        `SELECT * FROM student_portal.record_gradebook_change_v1($1::uuid,$4::smallint,$2,true,
         $3::integer[],statement_timestamp())`,
-        [crypto.randomUUID(), cause, studentIds],
+        [crypto.randomUUID(), cause, studentIds, year],
       );
   });
 }
@@ -77,35 +84,26 @@ async function editions(studentId: number) {
   ).rows[0]!.n;
 }
 
+const prune = async () =>
+  (
+    await pg.query<{ removed: number }>(
+      'SELECT student_portal.prune_publication_source_v1() AS removed',
+    )
+  ).rows[0]!.removed;
+
 /** A later migration as production applies them: under the year's locks, ending with the capture. */
 async function migrate(statement: string) {
   await pg.transaction(async (tx) => {
     await tx.query('SELECT pg_advisory_xact_lock_shared(613,0)');
     await tx.query('SELECT pg_advisory_xact_lock(613,2026)');
     await tx.exec(statement);
-    await tx.query('SELECT student_portal.capture_publication_source_v2()');
+    await tx.query('SELECT student_portal.capture_publication_source_v2(2026::smallint)');
   });
 }
 
 beforeAll(async () => {
   pg = new PGlite();
-  await installCurrentGradebookSchemaV1(pg);
-  await installResetSchemaFixtureV1(pg);
-  await installReconciliationSchemaFixtureV1(pg);
-  for (const file of [
-    '0008_atomic_publication_v2.sql',
-    '0009_publication_cutover_guard_v2.sql',
-    '0010_incremental_publication_v3.sql',
-    '0011_live_event_outbox_v1.sql',
-    '0012_granular_observations_names_v1.sql',
-    '0026_publication_source_retention_v1.sql',
-    '0037_publication_prune_class_capture_trigger_v1.sql',
-    '0045_regiment_publication_v1.sql',
-    '0046_publication_format_full_capture_v1.sql',
-    '0048_previous_council_publication_v1.sql',
-    '0049_publication_prune_batches_v1.sql',
-  ])
-    await pg.exec(migration(file));
+  await installSchoolSchemaV1(pg, migrations.slice(0, byYear));
   await pg.exec(`
     INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2);
     INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
@@ -140,18 +138,18 @@ beforeAll(async () => {
     UPDATE gradebook.aluno SET conselho_anterior=true,conselho_anterior_por='${ACTOR}',
       conselho_anterior_em=now() WHERE id=751004;
   `);
-  // As in production: every student has a source of the capture before 0050, and the revision
+  // As in production: every student has a source of the capture before 0055, and the revision
   // moved on after it. A capture at the revision of a stored source keeps that source whatever it
-  // builds, so only then does the full capture of 0050 compare every student.
+  // builds, so only then does the full capture of 0055 compare every student.
   await write('SELECT 1', [['relation', []]]);
   await write('SELECT 1', [['marks', [CLASS_A[0]!]]]);
-  before = await sources();
-  await pg.exec(migration('0050_publication_capture_faster_v1.sql'));
+  before = await sources('NULL');
+  for (const path of migrations.slice(byYear)) await applyMigrationV1(pg, path);
 }, 60_000);
 
 afterAll(async () => pg?.close());
 
-it('builds every student exactly as before, and the full capture of the new format writes nothing', async () => {
+it('builds every student of 2026 exactly as before the Portal by year, and its full capture writes nothing', async () => {
   const sample = [...before.values()].join('\n');
   // The school covers what a source carries: marks, observed blanks, an assessment shown only for
   // its marks, closings and both councils.
@@ -160,7 +158,7 @@ it('builds every student exactly as before, and the full capture of the new form
   expect(sample).toContain('"decision": 2');
   expect(sample).toContain('"previous_council": true');
   expect(before.size).toBe(CLASS_A.length + CLASS_B.length);
-  expect(await sources()).toEqual(before);
+  expect(await sources('2026::smallint,NULL')).toEqual(before);
   expect(await metrics()).toMatchObject({
     mode: 'full',
     scanned_students: before.size,
@@ -202,23 +200,18 @@ it('still builds the whole class of a grade change, and a decision beside it alo
 
 it('takes a new format to every student at a new revision, also to those captured at the current one', async () => {
   const revision = await head();
-  // The last write left sources at the current revision; 0051 changes the format right after it.
-  await pg.exec(migration('0051_publication_format_new_revision_v1.sql'));
-  expect(await head()).toBe(revision + 1);
-  expect(await metrics()).toMatchObject({ mode: 'full', scanned_students: 5, written_sources: 0 });
-  // A later format, again right after a write.
+  // The write leaves a source at the current revision; the format changes right after it.
   await write(
     `INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
     VALUES (751004,1,'${ACTOR}',now())`,
     [['council', [751004]]],
   );
-  const source = migration('0050_publication_capture_faster_v1.sql');
-  const rows = source.slice(
-    source.indexOf('CREATE OR REPLACE FUNCTION student_portal.publication_source_rows_v3'),
-    source.indexOf('REVOKE ALL ON FUNCTION'),
+  const { rows } = await pg.query<{ definition: string }>(
+    `SELECT pg_get_functiondef(
+      'student_portal.publication_source_rows_v3(smallint,integer[])'::regprocedure) AS definition`,
   );
-  await migrate(rows.replace("'name',target.name", "'name',target.name||' *'"));
-  expect(await head()).toBe(revision + 3);
+  await migrate(rows[0]!.definition.replace("'name',target.name", "'name',target.name||' *'"));
+  expect(await head()).toBe(revision + 2);
   expect(await metrics()).toMatchObject({ mode: 'full', written_sources: 5 });
   for (const id of [...CLASS_A, ...CLASS_B]) expect((await latest(id))?.name).toMatch(/ \*$/u);
 });
@@ -236,10 +229,39 @@ it('prunes every source of a student the Conciliação removed, and keeps the ot
   );
   expect(await editions(751003)).toBeGreaterThan(0);
   // One call: the school is far below a batch.
-  const pruned = await pg.query<{ removed: number }>(
-    'SELECT student_portal.prune_publication_source_v1() AS removed',
-  );
-  expect(pruned.rows[0]!.removed).toBeGreaterThan(0);
+  expect(await prune()).toBeGreaterThan(0);
   expect(await editions(751003)).toBe(0);
   for (const id of [751001, 751002, 751004, 751005]) expect(await editions(id)).toBeGreaterThan(0);
+});
+
+it('prepares and prunes each school year on its own, one year at a time', async () => {
+  await write(
+    `SELECT student_portal.open_school_year_v1(2027::smallint);
+    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno)
+      VALUES (751027,2027,'7A','TURMA SINTETICA 2027',7,'MATUTINO');
+    INSERT INTO gradebook.aluno(id,ano,nome) VALUES (751027,2027,'ALUNO SINTETICO 2027');
+    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2027,751027,1,751027);`,
+    [['relation', []]],
+    2027,
+  );
+  // Two editions of one student in each year: the newest is the only one still to be shown.
+  for (const [year, id] of [
+    [2026, 751001],
+    [2027, 751027],
+  ] as const)
+    await write(
+      `INSERT INTO gradebook.conselho_decisao(aluno_id,decisao,registrado_por,registrado_em)
+      VALUES (${id},3,'${ACTOR}',now()) ON CONFLICT (aluno_id) DO UPDATE SET decisao=3`,
+      [['council', [id]]],
+      year,
+    );
+  expect((await latest(751027))?.bindings).toMatchObject([{ academicYear: 2027, classId: 751027 }]);
+  const [before, next] = [await editions(751001), await editions(751027)];
+  expect(await prune()).toBeGreaterThan(0);
+  expect(await editions(751001)).toBeLessThan(before);
+  expect(await editions(751027)).toBe(next);
+  expect(await prune()).toBeGreaterThan(0);
+  expect(await editions(751027)).toBe(1);
+  expect((await latest(751027))?.decision).toBe(3);
+  expect(await prune()).toBe(0);
 });

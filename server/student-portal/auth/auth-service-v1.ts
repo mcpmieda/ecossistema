@@ -14,6 +14,7 @@ import {
 import type { FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { AuditDetailV1 } from '../../../shared/student-portal-contracts/admin-v1';
 import type {
+  AccountRecordV1,
   AttemptRecordV1,
   CredentialRecordV1,
   CryptoPortV1,
@@ -33,6 +34,7 @@ import {
   type AccessContextV1,
 } from './transaction-v1';
 import { createSessionV1 } from './session-service-v1';
+import { lastYearV1, portalYearsV1, readStudentYearsV1 } from './student-years-v1';
 import { accessEndV1 } from '../policies/calendar-v1';
 import type { RiskVerifierV1 } from './turnstile-v1';
 
@@ -78,7 +80,7 @@ async function attempts(
     (previous.blockedUntil !== null &&
       Date.parse(previous.blockedUntil) <= context.now.getTime()) ||
     Date.parse(previous.windowStartedAt) +
-      context.policy.enforcedValue.risk.failureWindowSeconds * 1000 <=
+      context.entry.enforcedValue.risk.failureWindowSeconds * 1000 <=
       context.now.getTime()
   ) {
     return {
@@ -115,7 +117,7 @@ async function failed(
   requestId: string,
   kind: 'pin' | 'password',
 ) {
-  const { blockAfter, blockSeconds } = context.policy.enforcedValue.risk;
+  const { blockAfter, blockSeconds } = context.entry.enforcedValue.risk;
   const failures = previous.failures + 1;
   // D07: before activation a second block follows another blockAfter wrong PINs and lasts until
   // the school unblocks the account in the Painel.
@@ -139,11 +141,7 @@ async function failed(
     blockAfter: blockAt,
     ...(attempt.blockedUntil ? { blockedUntil: attempt.blockedUntil } : {}),
   };
-  await authAuditV1(store, context.account, 'login-failed', context.now, requestId, {
-    actorId: context.account.id,
-    result: 'denied',
-    detail,
-  });
+  await contextAuditV1(store, context, 'login-failed', requestId, { result: 'denied', detail });
   if (locked) return lockedAfterBlocksV1(store, context, attempt, requestId, detail);
   // Return, never throw: a failed credential must commit its durable counter.
   return blocked(attempt, context, requestId) ?? denied(requestId);
@@ -167,7 +165,7 @@ async function lockedAfterBlocksV1(
   if (!(await store.compareAndSetAccount(next, account.version)))
     throw new Error('student-portal-auth-conflict');
   await clearAttempts(store, context, attempt);
-  await authAuditV1(store, next, 'blocked', context.now, requestId, { detail });
+  await contextAuditV1(store, { ...context, account: next }, 'blocked', requestId, { detail });
   return denied(requestId);
 }
 async function clearAttempts(
@@ -183,24 +181,51 @@ async function clearAttempts(
     version: previous.version + 1,
   });
 }
+/** An event of who is signing in, told under the school year the Portal opens. */
+const contextAuditV1 = (
+  store: PortalTransactionV1,
+  { account, student, now }: Pick<AccessContextV1, 'account' | 'student' | 'now'>,
+  kind: Parameters<typeof authAuditV1>[3],
+  requestId: string,
+  options?: Parameters<typeof authAuditV1>[6],
+) => authAuditV1(store, account, student.academicYear, kind, now, requestId, options);
 async function auditedDenied(
   store: PortalTransactionV1,
-  account: AccessContextV1['account'],
-  now: Date,
+  context: AccessContextV1,
   requestId: string,
-  detail?: AuditDetailV1,
+  detail: AuditDetailV1,
 ) {
-  await authAuditV1(store, account, 'login-failed', now, requestId, {
-    actorId: account.id,
-    result: 'denied',
-    detail,
-  });
+  await contextAuditV1(store, context, 'login-failed', requestId, { result: 'denied', detail });
   return denied(requestId);
 }
 
-/** Why an account cannot sign in now, read from the account itself (blocked, left the school). */
-function unavailableReasonV1(account: AccessContextV1['account']): AuditDetailV1['reason'] {
-  return account.blocked ? 'account-blocked' : 'not-enrolled';
+/**
+ * Who does not enter at all: blocked, out of the school or, enrolled for a year the school has not
+ * given a calendar yet, too early to say when. To the last one the Portal is still closed.
+ */
+async function refusedAccountV1(
+  tx: StudentPortalPostgresQueryV1,
+  store: PortalTransactionV1,
+  account: AccountRecordV1,
+  requestId: string,
+  step: NonNullable<AuditDetailV1['step']>,
+  known?: AuditDetailV1['reason'],
+): Promise<FailureV1> {
+  const years = await readStudentYearsV1(tx, account.studentUid);
+  const unscheduled = !account.blocked && portalYearsV1(years).state === 'unscheduled';
+  let reason: AuditDetailV1['reason'] = 'not-enrolled';
+  if (account.blocked) reason = 'account-blocked';
+  else if (unscheduled) reason = 'calendar-pending';
+  await authAuditV1(
+    store,
+    account,
+    lastYearV1(years),
+    'login-failed',
+    await authNowV1(tx),
+    requestId,
+    { result: 'denied', detail: { reason: known ?? reason, step } },
+  );
+  return unscheduled && !known ? accessClosed(requestId) : denied(requestId);
 }
 
 /** A refusal while the account is temporarily blocked after wrong attempts. */
@@ -211,14 +236,13 @@ async function auditedBlockedV1(
   requestId: string,
   step: NonNullable<AuditDetailV1['step']>,
 ) {
-  await authAuditV1(store, context.account, 'login-failed', context.now, requestId, {
-    actorId: context.account.id,
+  await contextAuditV1(store, context, 'login-failed', requestId, {
     result: 'denied',
     detail: {
       reason: 'temporarily-blocked',
       step,
       failures: attempt.failures,
-      blockAfter: context.policy.enforcedValue.risk.blockAfter,
+      blockAfter: context.entry.enforcedValue.risk.blockAfter,
       ...(attempt.blockedUntil ? { blockedUntil: attempt.blockedUntil } : {}),
     },
   });
@@ -237,7 +261,7 @@ function sameVerifier(left: VerifierV1, right: VerifierV1): boolean {
 }
 
 type QrIdentityV1 = ReturnType<typeof parseQrV1>;
-type CredentialProofV1 = { accountId: string; verifier: VerifierV1; valid: boolean };
+type PasswordProofV1 = { accountId: string; verifier: VerifierV1; valid: boolean };
 
 async function activeQrAccountIdV1(
   sql: StudentPortalPostgresQueryV1,
@@ -285,54 +309,34 @@ async function qrAuthStateV1(
     credential.keyVersion !== qr.keyVersion
   )
     return {
-      result: await auditedDenied(store, account, await authNowV1(tx), requestId, {
-        reason: 'card-replaced',
-        step,
-      }),
+      result: await refusedAccountV1(tx, store, account, requestId, step, 'card-replaced'),
     };
-  const context = await accessContextV1(sql, tx, store, accountId, true);
-  if (!context)
-    return {
-      result: await auditedDenied(store, account, await authNowV1(tx), requestId, {
-        reason: unavailableReasonV1(account),
-        step,
-      }),
-    };
+  const context = await accessContextV1(sql, tx, store, accountId, { includeClosed: true });
+  if (!context) return { result: await refusedAccountV1(tx, store, account, requestId, step) };
   if (!context.accessOpen) {
-    await authAuditV1(store, account, 'login-failed', context.now, requestId, {
-      actorId: account.id,
-      result: 'denied',
-      detail: {
-        reason: 'access-closed',
-        step,
-      },
-    });
+    await auditedDenied(store, context, requestId, { reason: 'access-closed', step });
     return { result: accessClosed(requestId) };
   }
   return { accountId, context, credential, attempt: await attempts(store, context) };
 }
 
-async function credentialProofV1(
+/** The password's key derivation is slow by design: it runs here, outside any database lock. */
+async function passwordProofV1(
   sql: StudentPortalPostgresSqlV1,
   cryptoPort: CryptoPortV1,
   qr: QrIdentityV1,
-  secret: string,
-  kind: 'pin' | 'password',
+  password: string,
   requestId: string,
   riskPassed: boolean,
-): Promise<CredentialProofV1 | null> {
+): Promise<PasswordProofV1 | null> {
   const snapshot = await accountTransactionV1(sql, async (tx, store) => {
     const accountId = await activeQrAccountIdV1(tx, qr);
     if (!accountId) return null;
     const locked = await lockedCredentialV1(store, accountId);
     if (!locked) return null;
     const { account, credential } = locked;
-    const stateAllowed =
-      kind === 'password'
-        ? account.state === 'active'
-        : account.state === 'pending-activation' || account.state === 'reset-required';
     if (
-      !stateAllowed ||
+      account.state !== 'active' ||
       credential?.state !== 'active' ||
       credential.credentialId !== qr.credentialId ||
       credential.keyVersion !== qr.keyVersion
@@ -342,15 +346,14 @@ async function credentialProofV1(
     if (!context) return null;
     const attempt = await attempts(store, context);
     if (blocked(attempt, context, requestId)) return null;
-    if (attempt.failures >= context.policy.enforcedValue.risk.challengeAfter && !riskPassed)
+    if (attempt.failures >= context.entry.enforcedValue.risk.challengeAfter && !riskPassed)
       return null;
-    const verifier = kind === 'pin' ? credential.pin : credential.password;
-    return verifier ? { accountId, verifier } : null;
+    return credential.password ? { accountId, verifier: credential.password } : null;
   });
   if (!snapshot) return null;
   return {
     ...snapshot,
-    valid: await cryptoPort.verifySecret(secret, snapshot.verifier),
+    valid: await cryptoPort.verifySecret(password, snapshot.verifier),
   };
 }
 
@@ -381,26 +384,22 @@ async function activationStateV1(
   if (!locked) return denied(requestId);
   const { account, credential } = locked;
   const context = await accessContextV1(sql, tx, store, accountId);
-  const birth = await store.readBirth(accountId);
   if (!context)
-    return auditedDenied(store, account, await authNowV1(tx), requestId, {
-      reason: account.blocked ? 'account-blocked' : 'retry-needed',
-      step: 'create',
-    });
+    return refusedAccountV1(
+      tx,
+      store,
+      account,
+      requestId,
+      'create',
+      account.blocked ? 'account-blocked' : 'retry-needed',
+    );
   const createDenied = (reason: NonNullable<AuditDetailV1['reason']>) =>
-    auditedDenied(store, context.account, context.now, requestId, { reason, step: 'create' });
+    auditedDenied(store, context, requestId, { reason, step: 'create' });
   // Only a proven deadline is reported as expired; a consumed proof is a retry.
   if (rows[0]!.usable !== true)
     return createDenied(rows[0]!.expired === true ? 'password-window-expired' : 'retry-needed');
   if (context.account.state === 'active') return createDenied('already-active');
-  if (
-    credential?.state !== 'active' ||
-    !credential.pin ||
-    credential.pinVersion !== context.account.pinVersion ||
-    !birth?.year ||
-    birth.confirmation !== 'confirmed'
-  )
-    return createDenied('retry-needed');
+  if (credential?.state !== 'active') return createDenied('retry-needed');
   const attempt = await attempts(store, context);
   const limited = blocked(attempt, context, requestId);
   if (limited) {
@@ -409,9 +408,9 @@ async function activationStateV1(
   }
   const valid = await tx.unsafe(
     `SELECT token_hash FROM student_portal.auth_challenge WHERE token_hash=$1
-    AND account_id=$2::uuid AND security_version=$3 AND pin_version=$4
+    AND account_id=$2::uuid AND security_version=$3
     AND consumed_at IS NULL AND expires_at>statement_timestamp()`,
-    [hash, accountId, context.account.securityVersion, context.account.pinVersion],
+    [hash, accountId, context.account.securityVersion],
   );
   if (valid.length !== 1) return createDenied('retry-needed');
   return { accountId, context, credential, attempt };
@@ -505,66 +504,44 @@ export class AuthServiceV1 {
     if (!qr) return denied(requestId);
     // Remote verification finishes before acquiring any database lock.
     const riskPassed = await this.riskPassed(request.riskToken);
-    const pinProof =
-      request.pin === undefined
-        ? null
-        : await credentialProofV1(
-            this.sql,
-            this.cryptoPort,
-            qr,
-            request.pin,
-            'pin',
-            requestId,
-            riskPassed,
-          );
     const step = request.pin === undefined ? 'card' : 'pin';
     const device = this.device ? { device: this.device } : {};
     return accountTransactionV1(this.sql, async (tx, store) => {
       const locked = await qrAuthStateV1(this.sql, tx, store, qr, requestId, step);
       if ('result' in locked) return locked.result;
-      const { accountId, context, credential, attempt } = locked;
+      const { accountId, context, attempt } = locked;
       const limited = blocked(attempt, context, requestId);
       if (limited) {
         await auditedBlockedV1(store, context, attempt, requestId, step);
         return limited;
       }
       if (context.account.state === 'active') {
-        if (attempt.failures >= context.policy.enforcedValue.risk.challengeAfter && !riskPassed)
+        if (attempt.failures >= context.entry.enforcedValue.risk.challengeAfter && !riskPassed)
           return required(requestId, 'risk');
         return required(requestId, 'password');
       }
-      const birth = await store.readBirth(accountId);
-      if (
-        !birth?.year ||
-        birth.confirmation !== 'confirmed' ||
-        !credential.pin ||
-        credential.pinVersion !== context.account.pinVersion
-      )
-        return auditedDenied(store, context.account, context.now, requestId, {
+      // The PIN of the first access is the year of birth as the school has it now.
+      const birthYear = await store.readBirthYear(context.account.studentUid);
+      if (birthYear === null)
+        return auditedDenied(store, context, requestId, {
           reason: 'first-access-not-ready',
           step,
           ...device,
         });
-      if (attempt.failures >= context.policy.enforcedValue.risk.challengeAfter && !riskPassed)
+      if (attempt.failures >= context.entry.enforcedValue.risk.challengeAfter && !riskPassed)
         return required(requestId, 'risk');
       if (request.pin === undefined) return required(requestId, 'pin');
-      if (pinProof?.accountId !== accountId || !sameVerifier(pinProof.verifier, credential.pin))
-        return auditedDenied(store, context.account, context.now, requestId, {
-          reason: 'retry-needed',
-          step,
-          ...device,
-        });
-      if (!pinProof.valid) return failed(store, context, attempt, requestId, 'pin');
+      if (request.pin !== birthYear) return failed(store, context, attempt, requestId, 'pin');
       context.now = await authNowV1(tx);
       const token = this.cryptoPort.randomToken(32);
       const expiresAt = new Date(
         Math.min(
-          context.now.getTime() + context.policy.enforcedValue.risk.challengeTtlSeconds * 1000,
-          accessEndV1(context.policy.enforcedValue, context.now),
+          context.now.getTime() + context.entry.enforcedValue.risk.challengeTtlSeconds * 1000,
+          accessEndV1(context.entry.enforcedValue, context.now),
         ),
       ).toISOString();
       if (Date.parse(expiresAt) <= context.now.getTime())
-        return auditedDenied(store, context.account, context.now, requestId, {
+        return auditedDenied(store, context, requestId, {
           reason: 'password-window-expired',
           step,
           ...device,
@@ -575,7 +552,6 @@ export class AuthServiceV1 {
         tokenHash: await this.cryptoPort.hashOpaqueToken(token),
         accountId,
         securityVersion: context.account.securityVersion,
-        pinVersion: context.account.pinVersion,
         expiresAt,
         consumedAt: null,
       });
@@ -615,11 +591,10 @@ export class AuthServiceV1 {
         !(await store.consumeChallenge(
           hash,
           current.context.account.securityVersion,
-          current.context.account.pinVersion,
           current.context.now.toISOString(),
         ))
       )
-        return auditedDenied(store, current.context.account, current.context.now, requestId, {
+        return auditedDenied(store, current.context, requestId, {
           reason: 'retry-needed',
           step: 'create',
         });
@@ -634,21 +609,12 @@ export class AuthServiceV1 {
       await store.saveCredentials({ ...current.credential, password });
       await revokeChallengesV1(tx, current.accountId, current.context.now);
       await clearAttempts(store, current.context, current.attempt);
-      await authAuditV1(
-        store,
-        current.context.account,
-        'activated',
-        current.context.now,
-        requestId,
-        {
-          actorId: current.context.account.id,
-          result: 'success',
-          detail: {
-            keepConnected: request.keepConnected,
-            ...(this.device ? { device: this.device } : {}),
-          },
+      await contextAuditV1(store, current.context, 'activated', requestId, {
+        detail: {
+          keepConnected: request.keepConnected,
+          ...(this.device ? { device: this.device } : {}),
         },
-      );
+      });
       return createSessionV1(
         store,
         current.context,
@@ -671,12 +637,11 @@ export class AuthServiceV1 {
     const qr = await this.qrAccount(request.qr);
     if (!qr) return denied(requestId);
     const riskPassed = await this.riskPassed(request.riskToken);
-    const passwordProof = await credentialProofV1(
+    const passwordProof = await passwordProofV1(
       this.sql,
       this.cryptoPort,
       qr,
       request.password,
-      'password',
       requestId,
       riskPassed,
     );
@@ -686,11 +651,7 @@ export class AuthServiceV1 {
       if ('result' in locked) return locked.result;
       const { accountId, context, credential, attempt } = locked;
       const passwordDenied = (reason: NonNullable<AuditDetailV1['reason']>) =>
-        auditedDenied(store, context.account, context.now, requestId, {
-          reason,
-          step: 'password',
-          ...device,
-        });
+        auditedDenied(store, context, requestId, { reason, step: 'password', ...device });
       if (context.account.state !== 'active' || !credential.password)
         return passwordDenied('first-access-pending');
       const limited = blocked(attempt, context, requestId);
@@ -698,7 +659,7 @@ export class AuthServiceV1 {
         await auditedBlockedV1(store, context, attempt, requestId, 'password');
         return limited;
       }
-      if (attempt.failures >= context.policy.enforcedValue.risk.challengeAfter && !riskPassed)
+      if (attempt.failures >= context.entry.enforcedValue.risk.challengeAfter && !riskPassed)
         return passwordDenied('verification-required');
       if (
         passwordProof?.accountId !== accountId ||
@@ -708,13 +669,8 @@ export class AuthServiceV1 {
       if (!passwordProof.valid) return failed(store, context, attempt, requestId, 'password');
       context.now = await authNowV1(tx);
       await clearAttempts(store, context, attempt);
-      await authAuditV1(store, context.account, 'login', context.now, requestId, {
-        actorId: context.account.id,
-        result: 'success',
-        detail: {
-          keepConnected: request.keepConnected,
-          ...device,
-        },
+      await contextAuditV1(store, context, 'login', requestId, {
+        detail: { keepConnected: request.keepConnected, ...device },
       });
       return createSessionV1(store, context, this.cryptoPort, request.keepConnected, requestId);
     });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SchoolCalendarEditorV1 } from '../../../src/features/student-portal-admin/settings/school-calendar-editor-v1';
@@ -43,13 +43,9 @@ const calendarClientOf = (days: SchoolCalendarDayV1[] = officialCalendar2026V1()
   );
   return { client: { query, command } as unknown as PortalAdminClientV1, query, command };
 };
-/** The page keeps the year the calendar is on. */
-function CalendarV1(
-  props: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'year' | 'onYearChange'>,
-) {
-  const [year, setYear] = useState(2026);
-  return <SchoolCalendarEditorV1 {...props} year={year} onYearChange={setYear} />;
-}
+const CalendarV1 = (props: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'year'>) => (
+  <SchoolCalendarEditorV1 {...props} year={2026} />
+);
 
 const day = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}:`, 'u') });
 const brush = (id: string) =>
@@ -148,7 +144,11 @@ it('says the bells were saved when only reading them back fails', async () => {
     version: 1,
   }));
   render(
-    <SchoolBellsEditorV1 client={{ query, command } as unknown as PortalAdminClientV1} canWrite />,
+    <SchoolBellsEditorV1
+      client={{ query, command } as unknown as PortalAdminClientV1}
+      canWrite
+      year={2026}
+    />,
   );
   await screen.findByText('Horário de cada aula');
   query.mockImplementation(async () => {

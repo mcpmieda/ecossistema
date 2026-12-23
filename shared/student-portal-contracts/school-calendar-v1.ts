@@ -143,6 +143,17 @@ export function schoolYearSpanOfV1(days: readonly SchoolCalendarDayV1[]): School
   return school.length ? { firstDay: school[0]!, lastDay: school.at(-1)! } : null;
 }
 
+/** The next Monday to Friday after a date: on the one after the last school day the frequência is read
+ * for the last time. */
+export function nextWeekdayV1(date: string): string {
+  let next = date;
+  do next = dayAfterV1(next);
+  while (!isWeekdayV1(next));
+  return next;
+}
+export const dayAfterV1 = (date: string) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
 /**
  * What the Portal shows of the calendar (no notes, no other kinds): how many school days the year
  * has, how many are left counting today, and the last one (the countdown's end).

@@ -613,7 +613,7 @@ export type FrequencyStudentReportStateV2 = {
   observedAt: string;
   receivedAt: string;
   changedAt: string;
-  outcome: 'applied' | 'preparing' | 'awaiting_relation' | 'review';
+  outcome: 'applied' | 'awaiting_relation' | 'review';
   rows: number;
   notes: FrequencyStudentReportNotesV2;
 };

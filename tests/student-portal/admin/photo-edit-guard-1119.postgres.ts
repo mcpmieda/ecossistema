@@ -18,6 +18,7 @@ import {
   type PhotoAssetsV1,
 } from '../../../shared/student-photos/write-v1';
 import { probePhotoSourceV1 } from '../../../shared/student-photos/source-probe-v1';
+import { migrationsOfV1 } from '../../support/school-database-v1';
 import { syntheticWebpHeaderV1 } from '../photos/fixture-v1';
 import { portalTestDatabaseUrlV1 } from '../support/postgres-target-v1';
 
@@ -126,18 +127,8 @@ beforeAll(async () => {
   const connection = await db.reserve();
   try {
     // Production's photo schema: every migration, not the early write journal alone.
-    for (const file of [
-      '0001_private_delivery_v1.sql',
-      '0002_write_journal_v1.sql',
-      '0003_runtime_catalog_v1.sql',
-      '0004_resumable_payload_v1.sql',
-      '0005_supabase_storage_v1.sql',
-      '0006_drop_legacy_profile_photo_v1.sql',
-      '0007_drop_write_audit_inline_image_v1.sql',
-    ])
-      await connection.unsafe(readFileSync('migrations/student-photos/' + file, 'utf8'), [], {
-        prepare: false,
-      });
+    for (const path of migrationsOfV1('student-photos'))
+      await connection.unsafe(readFileSync('migrations/' + path, 'utf8'), [], { prepare: false });
   } finally {
     await connection.release();
   }

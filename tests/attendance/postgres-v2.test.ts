@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import postgres from 'postgres';
-import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, beforeEach, afterAll, describe, it, expect, onTestFinished, vi } from 'vitest';
 import {
   createFrequencyServiceV2,
   resetFrequencyYearV2,
@@ -205,6 +205,11 @@ afterAll(async () => {
 });
 describe('frequency V2 private PostgreSQL service', () => {
   it("dates a collection and the Portal's today by the school's day, whatever zone the agenda keeps (BUG-054)", async () => {
+    // Half past eleven at night of the 9th at the school.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-06-10T02:30:00Z') });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const [clock] = (
       await pg.query<{ base: string; next: string; ahead: string; behind: string }>(
         `SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS base,
@@ -1547,10 +1552,10 @@ describe('frequency V2 private PostgreSQL service', () => {
       .catch((error: unknown) => error)) as StudentReportPendingV2;
     expect(next).toBeInstanceOf(StudentReportPendingV2);
     expect(next.previous).toMatchObject({ evidenceHash, outcome: 'applied' });
-    // Credentials still being prepared: the same report is not "unchanged" until it is applied.
+    // Waiting for the Relação: the same report is not "unchanged" until it is applied.
     await service.finishStudentReport(changed, actor, {
       evidenceHash: next.evidenceHash,
-      outcome: 'preparing',
+      outcome: 'awaiting_relation',
       batchId: id(),
       notes,
       changed: true,

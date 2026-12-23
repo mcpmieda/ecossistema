@@ -15,6 +15,18 @@ export async function lockResetWriterV1(
   ]);
 }
 
+/** Who the audit of the Portal names for what the rest of the transaction does there. */
+export type PortalAuditActorV1 = { readonly id: string; readonly name: string | null };
+export async function setPortalAuditActorV1(
+  transaction: GradebookPostgresWritePortV1,
+  { id, name }: PortalAuditActorV1,
+): Promise<void> {
+  await transaction.query(
+    "SELECT set_config('student_portal.audit_actor_id',$1,true),set_config('student_portal.audit_actor_name',$2,true)",
+    [id.toLowerCase(), name ?? ''],
+  );
+}
+
 export async function recordResetWriteV1(
   transaction: GradebookPostgresWritePortV1,
   year: number,
@@ -43,15 +55,6 @@ export async function recordResetWriteV1(
   ).rows[0];
   if (!result || typeof result.reset_version !== 'string') {
     throw new Error('year-reset-writer-revision-unavailable');
-  }
-  if (year === 2026 && cause === 'relation' && academic.changed) {
-    const synchronized = (
-      await transaction.query(
-        'SELECT * FROM student_portal.synchronize_gradebook_profiles_v1()',
-        [],
-      )
-    )[0];
-    if (!synchronized) throw new Error('student-portal-lifecycle-unavailable');
   }
 }
 

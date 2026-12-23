@@ -5,58 +5,62 @@ import {
   assessmentNamesSchemaV1,
 } from '../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { academicLabelV1 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
-import { type SelfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
+import {
+  selfResponseV1,
+  type SelfResponseV1,
+} from '../../../shared/student-portal-contracts/self-v1';
 import type {
   AccountRecordV1,
   PortalTransactionV1,
 } from '../../../shared/student-portal-contracts/ports-v1';
-import {
-  portalStoreV1,
-  type StudentPortalPostgresQueryV1,
-  type StudentPortalPostgresSqlV1,
+import type {
+  StudentPortalPostgresQueryV1,
+  StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
 import { accessContextV1, type AccessContextV1 } from '../auth/transaction-v1';
+import type { StudentYearV1 } from '../auth/student-years-v1';
+import { attendanceShownV1 } from '../policies/attendance-v1';
 import type { PolicyServiceV1 } from '../policies/policy-service-v1';
 import { scopedSelfV2 } from './scoped-self-v2';
-import type { EligibilityV1 } from '../../../shared/gradebook-contracts/student-portal/eligibility-v1';
 
-/** Fresh names/status come from the BN; the lifecycle snapshot proves the projection scope.
- * lockAccount=false is reserved for a caller-owned REPEATABLE READ READ ONLY transaction.
- */
+/** The student's record as the ADM previews it in one school year: the same reading as /me, whether
+ * the access is open or not. Reserved for a caller-owned REPEATABLE READ READ ONLY transaction. */
 export async function publicationContextV1(
   sql: StudentPortalPostgresSqlV1,
   tx: StudentPortalPostgresQueryV1,
   store: PortalTransactionV1,
   accountId: string,
-  requireAccess = true,
-  lockAccount = true,
+  year: number,
 ) {
-  if (lockAccount) await store.lockAccounts([accountId]);
-  const access = await accessContextV1(sql, tx, store, accountId, !requireAccess);
+  const access = await accessContextV1(sql, tx, store, accountId, { includeClosed: true, year });
   if (!access) return null;
-  return publicationContextFromRowsV1(access, await readPublicationProfileRowsV1(tx, accountId));
+  return publicationContextFromRowsV1(
+    access,
+    await readPublicationProfileRowsV1(tx, access.student),
+  );
 }
 
-/** The profile the projection is scoped by: names, class, status and assessment labels. */
-function readPublicationProfileRowsV1(tx: StudentPortalPostgresQueryV1, accountId: string) {
-  return tx.unsafe(
-    `SELECT s.name,b.class_name,b.status,l.class_id AS observed_class,
-    COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb) AS assessment_names,
+/** What of the profile a publication is shown with; over `student_year_v1 s`. */
+export const PUBLICATION_PROFILE_SQL_V1 = `s.name,s.class_name,s.status,
+    COALESCE((SELECT y.assessment_names FROM student_portal.academic_year_policy_v1 y
+      WHERE y.academic_year=s.academic_year),'{}'::jsonb) AS assessment_names,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.assessment_id,'term',i.term,'slot',i.slot,'label',i.label))
       FROM student_portal.academic_offer_v1 o JOIN student_portal.academic_instrument_v1 i ON i.offer_id=o.offer_id
-      WHERE o.academic_year=a.academic_year AND o.class_id=b.class_id AND i.slot IN (1,2)), '[]'::jsonb) AS assessments
-    FROM student_portal.account a JOIN student_portal.academic_student_v1 s
-      ON s.student_id=a.gradebook_student_id AND s.academic_year=a.academic_year
-    JOIN student_portal.academic_binding_v1 b ON b.student_id=s.student_id AND b.academic_year=s.academic_year
-    JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=a.academic_year
-    LEFT JOIN student_portal.lifecycle_snapshot l ON l.account_id=a.id
-    WHERE a.id=$1::uuid AND b.status IS DISTINCT FROM 6`,
-    [accountId],
+      WHERE o.academic_year=s.academic_year AND o.class_id=s.class_id AND i.slot IN (1,2)),'[]'::jsonb) AS assessments`;
+/** The profile the projection is scoped by: names, class, status and assessment labels. */
+function readPublicationProfileRowsV1(
+  tx: StudentPortalPostgresQueryV1,
+  { academicYear, studentId }: StudentYearV1,
+) {
+  return tx.unsafe(
+    `SELECT ${PUBLICATION_PROFILE_SQL_V1} FROM student_portal.student_year_v1 s
+    WHERE s.academic_year=$1 AND s.student_id=$2`,
+    [academicYear, studentId],
   );
 }
 
 /**
- * /me: the session already resolved account, eligibility, policy and clock in this same snapshot
+ * /me: the session already resolved account, year, policy and clock in this same snapshot
  * (withSession, access open), so only the profile is read before the projection.
  */
 export async function readSelfForAccessContextV1(
@@ -67,13 +71,20 @@ export async function readSelfForAccessContextV1(
   if (context.account.state !== 'active') return null;
   const publication = publicationContextFromRowsV1(
     context,
-    await readPublicationProfileRowsV1(tx, context.account.id),
+    await readPublicationProfileRowsV1(tx, context.student),
   );
   if (!publication) return null;
-  return labelPublishedAssessmentsV1(
+  const self = labelPublishedAssessmentsV1(
     await scopedSelfV2(tx, publication, requestId),
     publication.assessmentLabels,
   );
+  return selfResponseV1.parse({
+    ...self,
+    ...(context.years.length > 1 ? { years: context.years } : {}),
+    showFrequency: attendanceShownV1(context, 'showFrequency'),
+    showSchedule: attendanceShownV1(context, 'showSchedule'),
+    showIncidents: attendanceShownV1(context, 'showIncidents'),
+  });
 }
 
 // Built once: a schema created for each student costs more than the validation it performs.
@@ -94,15 +105,15 @@ const profileAssessmentsV1 = z
 export function publicationContextFromRowsV1(
   context: {
     account: AccountRecordV1;
-    eligibility: EligibilityV1;
+    student: Pick<StudentYearV1, 'academicYear' | 'studentId'>;
     policy: Awaited<ReturnType<PolicyServiceV1['readSnapshotInTransaction']>>;
     now: Date;
   },
   rows: readonly Record<string, unknown>[],
 ) {
   const accountId = context.account.id;
-  const row = rows[0];
-  if (rows.length !== 1 || !row || row.observed_class !== context.policy.classId) return null;
+  const [row] = rows;
+  if (!row || context.policy.classId === null) return null;
   let academicState;
   if (row.status === 2) {
     academicState = 'assisted' as const;
@@ -113,7 +124,7 @@ export function publicationContextFromRowsV1(
   }
   const profile = {
     accountId,
-    link: context.account.link!,
+    link: { academicYear: context.student.academicYear, studentId: context.student.studentId },
     name: profileNameV1.parse(row.name),
     classLabel: profileClassLabelV1.parse(row.class_name),
     academicState,
@@ -128,34 +139,6 @@ export function publicationContextFromRowsV1(
     ]),
   );
   return { ...context, profile, assessmentLabels };
-}
-/** Serves Self only from scoped V2 prepared editions (the legacy stored projection was removed). */
-export class SelfProjectionReaderV1 {
-  constructor(private readonly sql: StudentPortalPostgresSqlV1) {}
-  async readInTransaction(
-    tx: StudentPortalPostgresQueryV1,
-    accountId: string,
-    requestId: string,
-    snapshot = false,
-  ) {
-    const store = portalStoreV1(tx);
-    if (!snapshot) await store.lockAcademicYear(2026, 'shared');
-    return this.authorized(tx, store, accountId, requestId, snapshot);
-  }
-  private async authorized(
-    tx: StudentPortalPostgresQueryV1,
-    store: PortalTransactionV1,
-    accountId: string,
-    requestId: string,
-    snapshot: boolean,
-  ): Promise<SelfResponseV1 | null> {
-    const context = await publicationContextV1(this.sql, tx, store, accountId, true, !snapshot);
-    if (context?.account.state !== 'active') return null;
-    return labelPublishedAssessmentsV1(
-      await scopedSelfV2(tx, context, requestId),
-      context.assessmentLabels,
-    );
-  }
 }
 
 /** Presentation-only overlay. Frozen marks, visibility, and publication revisions stay intact. */

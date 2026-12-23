@@ -35,7 +35,7 @@ export async function inheritPublicationV1(
       const changed = await tx.unsafe(
         `UPDATE student_portal.publication_release_v2
         SET inherit_version=version
-        WHERE academic_year=2026 AND scope_key=$1 AND scope_kind=$2 AND period=$3
+        WHERE scope_key=$1 AND scope_kind=$2 AND period=$3
           AND version=$4 AND inherit_version<version RETURNING version`,
         [policyScopeKeyV1(scope), scope.kind, command.period, command.expectedDecisionVersion],
       );

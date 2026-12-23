@@ -1,4 +1,8 @@
-import { PORTAL_ORIGIN_V1, type FailureV1 } from '../../../shared/student-portal-contracts/core-v1';
+import {
+  PORTAL_ORIGIN_V1,
+  portalYearV1,
+  type FailureV1,
+} from '../../../shared/student-portal-contracts/core-v1';
 import {
   STUDENT_PHOTO_CONTENT_PATH_V1,
   photoRevisionV1,
@@ -30,13 +34,31 @@ export function portalSessionJsonV1(value: unknown, status = 200): Response {
     },
   });
 }
+/** A school year the student cannot read: a wrong request, never a lost session. */
+export class PortalYearErrorV1 extends Error {
+  constructor() {
+    super('student-portal-year-invalid-request');
+  }
+}
+/** The school year a request asks for (`?year=`); absent, the one the Portal opens. */
+export function portalYearOfV1(request: Request): number | undefined {
+  const value = new URL(request.url).searchParams.get('year');
+  if (value === null) return undefined;
+  const year = portalYearV1.safeParse(Number(value));
+  if (!year.success) throw new PortalYearErrorV1();
+  return year.data;
+}
+/** What is read by school year (`?year=2026`). */
+const YEAR_PATHS_V1: ReadonlySet<string> = new Set([
+  '/api/student/me',
+  '/api/student/frequency',
+  '/api/student/schedule',
+  '/api/student/incidents',
+  '/api/student/incidents/acknowledge',
+]);
 function securityQueryAllowedV1(url: URL): boolean {
   if (!url.search) return true;
-  if (url.pathname === '/api/student/frequency') {
-    const entries = [...url.searchParams];
-    // The whole year so far.
-    return entries.length === 1 && entries[0]?.[0] === 'year' && entries[0]?.[1] === '2026';
-  }
+  if (YEAR_PATHS_V1.has(url.pathname)) return /^\?year=\d{4}$/u.test(url.search);
   // This is only a freshness selector. The photo handler still authorizes the
   // session and binds the read to its own account; it never accepts a student ID.
   if (url.pathname === STUDENT_PHOTO_CONTENT_PATH_V1) {

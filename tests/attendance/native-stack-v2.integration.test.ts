@@ -1,8 +1,11 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
-import { applyCurrentGradebookSchemaV1 } from '../../server/gradebook/recovery/current-gradebook-schema-v1';
+import {
+  applyMigrationV1,
+  installSchoolSchemaV1,
+  migrationsOfV1,
+} from '../support/school-database-v1';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresSqlV1,
@@ -15,7 +18,7 @@ import {
   withLessonDaysV2,
   type PortalFrequencyYearReadV2,
 } from '../../server/attendance/service-v2';
-import { createYearResetServiceV1 } from '../../server/gradebook/application/settings/year-reset-v1';
+import { executeSchoolYearV1 } from '../../server/gradebook/application/settings/school-years-v1';
 import { resolveReconciledSourcesV2 } from '../../server/student-identity/reconciliation/resolve-source-batch-v2';
 import type {
   FrequencyActorV2,
@@ -117,53 +120,21 @@ native('frequency V2 complete native migration stack', () => {
         )
       )[0],
     ).toEqual({ rolsuper: false, rolbypassrls: false, rolcreaterole: true });
-    await applyCurrentGradebookSchemaV1(
-      { unsafe: (sql, args = []) => owner.unsafe(sql, [...args] as never[], { prepare: false }) },
-      process.cwd(),
-    );
-    for (const file of readdirSync('migrations/student-portal')
-      .filter((f) => /^\d{4}_.*\.sql$/u.test(f) && Number(f.slice(0, 4)) <= 24)
-      .sort()) {
-      if (file.startsWith('0019_'))
-        await exec('UPDATE student_portal.publication_control_v2 SET enabled=true');
-      await exec(readFileSync(`migrations/student-portal/${file}`, 'utf8'));
-    }
-    for (const path of [
-      'migrations/gradebook-simplified/0015_student_reconciliation_v1.sql',
-      'migrations/student-portal/0025_reconciliation_credentials_v1.sql',
-      'migrations/student-portal/0026_publication_source_retention_v1.sql',
-      'migrations/student-portal/0027_frequency_policy_v1.sql',
-      'migrations/student-portal/0028_schedule_policy_v1.sql',
-      'migrations/student-portal/0029_school_calendar_v1.sql',
-      'migrations/student-portal/0030_school_bells_v1.sql',
-      'migrations/student-portal/0031_school_bells_parada_v1.sql',
-      'migrations/student-portal/0032_incident_policy_v1.sql',
-      'migrations/student-portal/0033_reconciliation_cleanup_idle_v1.sql',
-      'migrations/student-portal/0039_reconciliation_revision_without_reset_v1.sql',
-      'migrations/gradebook-simplified/0016_reconciliation_year_reset_v1.sql',
-      'migrations/gradebook-simplified/0018_smecel_only_source_v1.sql',
-      ...readdirSync('migrations/collector')
-        .filter(
-          (f) =>
-            /^\d{4}_.*\.sql$/u.test(f) &&
-            ![
-              '0007_scheduled_retention_v2.sql',
-              '0008_cron_history_retention_v2.sql',
-              '0010_daily_evidence_pruning_v2.sql',
-              '0013_scheduled_retention_now_v2.sql',
-              '0016_scheduled_retention_session_v2.sql',
-              '0022_scheduled_retention_states_v2.sql',
-              '0023_cron_history_every_job_v2.sql',
-            ].includes(f),
-        )
-        .sort()
-        .map((f) => `migrations/collector/${f}`),
-      ...readdirSync('migrations/attendance')
-        .filter((f) => /^\d{4}_.*\.sql$/u.test(f))
-        .sort()
-        .map((f) => `migrations/attendance/${f}`),
-    ])
-      await exec(readFileSync(path, 'utf8'));
+    await installSchoolSchemaV1({ exec });
+    for (const path of migrationsOfV1('collector'))
+      // These schedule the hosting's own cron, which this server does not have.
+      if (
+        ![
+          'collector/0007_scheduled_retention_v2.sql',
+          'collector/0008_cron_history_retention_v2.sql',
+          'collector/0010_daily_evidence_pruning_v2.sql',
+          'collector/0013_scheduled_retention_now_v2.sql',
+          'collector/0016_scheduled_retention_session_v2.sql',
+          'collector/0022_scheduled_retention_states_v2.sql',
+          'collector/0023_cron_history_every_job_v2.sql',
+        ].includes(path)
+      )
+        await applyMigrationV1({ exec }, path);
     const sql: GradebookPostgresSqlV1 = {
       unsafe: () => {
         throw new Error('frequency-native-query-outside-tx');
@@ -265,7 +236,7 @@ native('frequency V2 complete native migration stack', () => {
       has_schema_privilege('frequency_bridge_v2','attendance','CREATE') OR has_schema_privilege('frequency_bridge_v2','collector_auth','CREATE') OR has_schema_privilege('frequency_portal_bridge_v2','attendance','CREATE') AS owner_create`);
     expect(authority).toEqual({ owner_membership: false, owner_create: false });
     await exec(`SET ROLE frequency_migrator_v2;
- INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,student_uid) VALUES('${account}',2026,1,'active','eligible','${uid}');
+ INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES('${account}','${uid}','active');
  INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent) VALUES('${session}','${account}','synthetic-hash',0,clock_timestamp()+interval '10 minutes',false); RESET ROLE;`);
     // One month through v4: the student's marks and lesson days, under the session checks.
     const lessonRead = (who = account) =>
@@ -404,7 +375,7 @@ native('frequency V2 complete native migration stack', () => {
     await exec(`SET ROLE frequency_migrator_v2;
  INSERT INTO gradebook.student_identity(id) VALUES('${other.uid}');
  INSERT INTO gradebook.aluno(id,ano,nome,student_uid) VALUES(2,2026,'OTHER SYNTHETIC PERSON','${other.uid}');
- INSERT INTO student_portal.account(id,academic_year,gradebook_student_id,auth_state,eligibility,student_uid) VALUES('${other.account}',2026,2,'active','eligible','${other.uid}');
+ INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES('${other.account}','${other.uid}','active');
  INSERT INTO student_portal.session(id,account_id,token_hash,security_version,expires_at,persistent) VALUES('${other.session}','${other.account}','synthetic-hash-2',0,clock_timestamp()+interval '10 minutes',false); RESET ROLE;`);
     const [otherRead] = await asRole('student_portal_app', (tx) =>
       tx.unsafe(`SELECT attendance.read_portal_schedule_v1($1::uuid,$2::uuid) AS schedule`, [
@@ -480,38 +451,45 @@ native('frequency V2 complete native migration stack', () => {
         )
       )[0],
     ).toEqual({ revoked_by: actorId });
-    await exec(
-      `UPDATE student_portal.account SET gradebook_student_id=NULL,eligibility='unlinked',closed_at=clock_timestamp() WHERE academic_year=2026`,
-    );
-    const reset = createYearResetServiceV1(database, actorId);
-    let preview = await reset.execute({ contractVersion: 1, operation: 'preview', year: 2026 });
-    if (preview.state !== 'ready' || preview.operation !== 'preview')
-      throw new Error('frequency-native-reset-preview-unavailable');
-    expect(preview.counts.attendance).toBeGreaterThan(0);
-    const stale = {
-      contractVersion: 1,
-      operation: 'execute',
-      year: 2026,
-      previewRevision: preview.previewRevision,
-      confirmationPhrase: preview.confirmationPhrase,
-      understandsIrreversible: true,
-    };
-    await service.execute(request('set-paused', { expectedRevision: 0, paused: true }), admin);
-    expect(await reset.execute(stale)).toMatchObject({ state: 'preview-changed' });
-    preview = await reset.execute({ contractVersion: 1, operation: 'preview', year: 2026 });
-    if (preview.state !== 'ready' || preview.operation !== 'preview')
-      throw new Error('frequency-native-reset-preview-unavailable');
-    expect(
-      await reset.execute({
-        ...stale,
+    const schoolYear = async (input: object) =>
+      (
+        await executeSchoolYearV1(
+          database,
+          { id: actorId, name: null },
+          { contractVersion: 1, year: 2026, ...input },
+        )
+      ).response;
+    const removal = async () => {
+      const preview = await schoolYear({ operation: 'preview-removal' });
+      if (preview.state !== 'ready' || preview.operation !== 'preview-removal')
+        throw new Error('frequency-native-removal-preview-unavailable');
+      expect(preview.counts.attendance).toBeGreaterThan(0);
+      return {
+        operation: 'remove',
         previewRevision: preview.previewRevision,
         confirmationPhrase: preview.confirmationPhrase,
-      }),
-    ).toMatchObject({ state: 'ready', operation: 'execute' });
+        understandsIrreversible: true,
+      };
+    };
+    const stale = await removal();
+    await service.execute(request('set-paused', { expectedRevision: 0, paused: true }), admin);
+    expect(await schoolYear(stale)).toMatchObject({ state: 'preview-changed' });
+    expect(await schoolYear(await removal())).toMatchObject({
+      state: 'ready',
+      operation: 'remove',
+    });
     const [remaining] = await exec(
-      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
+      `SELECT (SELECT count(*)::integer FROM attendance.batch_v2) AS batches,(SELECT count(*)::integer FROM attendance.occurrence_v2) AS marks,(SELECT count(*)::integer FROM attendance.receipt_v2) AS receipts,(SELECT count(*)::integer FROM student_portal.account) AS accounts,(SELECT count(*)::integer FROM gradebook.student_identity WHERE id='${uid}') AS identities,(SELECT paused FROM attendance.school_state_v2 WHERE academic_year=2026) AS paused`,
     );
-    expect(remaining).toEqual({ batches: 0, marks: 0, receipts: 0, identities: 1, paused: true });
+    // Whoever only existed in the year loses the account; the pause of the reading stays.
+    expect(remaining).toEqual({
+      batches: 0,
+      marks: 0,
+      receipts: 0,
+      accounts: 0,
+      identities: 1,
+      paused: true,
+    });
   }, 60000);
   it('a heartbeat and the revocation of the same computer at the same time both finish, without deadlock (DES-014)', async () => {
     const grant = '31000000-0000-4000-8000-000000000002',

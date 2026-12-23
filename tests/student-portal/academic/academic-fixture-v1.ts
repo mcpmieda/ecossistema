@@ -1,6 +1,6 @@
 /** Entirely invented records for disposable test databases only. */
 export const ACADEMIC_FIXTURE_SQL_V1 = `
-INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2) ON CONFLICT DO NOTHING;
+INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2) ON CONFLICT DO NOTHING;
 INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
   (910001,2026,'S710','SYNTHETIC ACADEMIC CLASS',6,'TESTE'),(910002,2026,'S712','SYNTHETIC NEXT CLASS',6,'TESTE');
 INSERT INTO gradebook.aluno(id,ano,nome) VALUES (910001,2026,'SYNTHETIC ACADEMIC ONE'),(910002,2026,'SYNTHETIC ACADEMIC OTHER');
@@ -17,5 +17,4 @@ INSERT INTO gradebook.nota(instrumento_id,aluno_id,valor)
   SELECT id,910001,CASE WHEN slot=1 THEN 0 ELSE 1000 END FROM gradebook.instrumento WHERE oferta_id IN (910001,910002);
 INSERT INTO gradebook.fechamento(oferta_id,aluno_id,am1_fonte,am2_fonte,am3_fonte,u_fonte)
   VALUES (910001,910001,25000,NULL,0,99000),(910002,910001,24000,NULL,0,NULL);
-SELECT * FROM student_portal.synchronize_profiles_v1(true);
 `;

@@ -23,15 +23,15 @@ import {
 import { accountsScopeVersionV1 } from '../admin/common-v1';
 import { accessEndV1, sessionExpiryV1, sessionTokenEndV1 } from '../policies/calendar-v1';
 import { readPortalSnapshotV2 } from './read-snapshot-v2';
-import { scopeParametersV1 } from '../publication/state-v1';
+import { lastYearV1, readStudentYearsV1 } from './student-years-v1';
 import {
   accessContextV1,
   accountScopeV1,
   authAuditV1,
   authInstantV1,
   authNowV1,
-  authTransactionV1,
   accountTransactionV1,
+  yearTransactionV1,
   type AccessContextV1,
 } from './transaction-v1';
 
@@ -43,7 +43,7 @@ export async function createSessionV1(
   persistent: boolean,
   requestId: string,
 ) {
-  const expiresAt = sessionExpiryV1(context.policy.enforcedValue, context.now, persistent);
+  const expiresAt = sessionExpiryV1(context.entry.enforcedValue, context.now, persistent);
   if (!expiresAt) throw new Error('student-portal-session-unavailable');
   const token = cryptoPort.randomToken(32);
   await store.saveSession({
@@ -73,7 +73,7 @@ async function revokeAccountSessionsV1(
   tx: StudentPortalPostgresQueryV1,
   accounts: readonly { id: string; version: number }[],
   now: Date,
-  command: { idempotencyKey: string; sessionId?: string },
+  command: { idempotencyKey: string; sessionId?: string; scope: ScopeV1 },
   actor: string,
 ) {
   if (accounts.length === 0) return;
@@ -114,7 +114,7 @@ async function revokeAccountSessionsV1(
       at: now.toISOString(),
       actorId: actor,
       accountId: account.id,
-      scope: accountScopeV1(account.id),
+      scope: accountScopeV1(command.scope.academicYear, account.id),
       kind: 'session-revoked',
       result: 'success',
       requestId: command.idempotencyKey,
@@ -124,6 +124,19 @@ async function revokeAccountSessionsV1(
   );
 }
 
+/** The accounts a revocation reaches: one, everybody in a class that year or, for the school, every
+ * account: who finished it still reads the year before. The administrative list counts the same ones
+ * (sessions-read-v2). */
+export function sessionAccountsSqlV1(scope: ScopeV1): { predicate: string; values: unknown[] } {
+  if (scope.kind === 'account') return { predicate: 'a.id=$1::uuid', values: [scope.accountId] };
+  if (scope.kind === 'school') return { predicate: 'true', values: [] };
+  return {
+    predicate: `a.id IN (SELECT account_id FROM student_portal.student_year_v1
+      WHERE academic_year=$1 AND class_id=$2)`,
+    values: [scope.academicYear, scope.classId],
+  };
+}
+
 export class SessionServiceV1 {
   constructor(
     private readonly sql: StudentPortalPostgresSqlV1,
@@ -131,6 +144,8 @@ export class SessionServiceV1 {
     clientIp?: string | null,
     private readonly snapshotReads = false,
     private readonly onVerifiedAccount?: (accountId: string) => Promise<void>,
+    /** Another school year the student may read, instead of the one the Portal opens. */
+    private readonly year?: number,
   ) {
     // Read-only snapshots cannot append audit events. In particular, their SET TRANSACTION
     // must precede the audit wrapper's set_config SELECT, which would start a snapshot too early.
@@ -139,17 +154,10 @@ export class SessionServiceV1 {
 
   private async revocationScope(tx: StudentPortalPostgresQueryV1, input: ScopeV1) {
     const scope = scopeV1.parse(input);
-    let predicate = 'true';
-    if (scope.kind === 'account') predicate = 'a.id=$1::uuid';
-    else if (scope.kind === 'class')
-      predicate = `a.id IN (
-      SELECT a2.id FROM student_portal.account a2 JOIN student_portal.academic_binding_v1 b
-        ON b.student_id=a2.gradebook_student_id AND b.academic_year=a2.academic_year
-      WHERE b.class_id=$1 AND b.status IS DISTINCT FROM 6)`;
+    const { predicate, values } = sessionAccountsSqlV1(scope);
     const rows = await tx.unsafe(
-      `SELECT a.id,a.version::text FROM student_portal.account a
-      WHERE a.academic_year=2026 AND ${predicate} ORDER BY a.id`,
-      scopeParametersV1(scope),
+      `SELECT a.id,a.version::text FROM student_portal.account a WHERE ${predicate} ORDER BY a.id`,
+      values,
     );
     const accounts = rows.map((row) => ({
       id: z.uuid().parse(row.id),
@@ -157,7 +165,7 @@ export class SessionServiceV1 {
     }));
     if (scope.kind === 'account') return { accounts, version: accounts[0]?.version ?? 0 };
     // The same version the administrative session read (sessions-read-v2) hands to this command.
-    return { accounts, version: await accountsScopeVersionV1(tx) };
+    return { accounts, version: await accountsScopeVersionV1(tx, scope.academicYear) };
   }
 
   async revoke(actorId: string, input: unknown) {
@@ -173,7 +181,7 @@ export class SessionServiceV1 {
       .update(JSON.stringify({ ...command, scope }))
       .digest('hex');
     const receiptActor = `sessions-revoke:${actor}`;
-    return authTransactionV1(this.sql, async (tx, store) => {
+    return yearTransactionV1(this.sql, scope.academicYear, async (tx, store) => {
       const now = await authNowV1(tx);
       const replay = await replayReceiptV1(
         tx,
@@ -188,7 +196,7 @@ export class SessionServiceV1 {
       const snapshot = await this.revocationScope(tx, scope);
       if (snapshot.version !== command.expectedVersion)
         throw new Error('student-portal-session-version-conflict');
-      await revokeAccountSessionsV1(tx, snapshot.accounts, now, command, actor);
+      await revokeAccountSessionsV1(tx, snapshot.accounts, now, { ...command, scope }, actor);
       const version = (await this.revocationScope(tx, scope)).version;
       const operationId = crypto.randomUUID();
       await store.saveIdempotency({
@@ -231,7 +239,10 @@ export class SessionServiceV1 {
       if (expectedAccountId !== undefined && accountId !== expectedAccountId.toLowerCase())
         return null;
       if (!this.snapshotReads) await store.lockAccounts([accountId]);
-      const context = await accessContextV1(this.sql, tx, store, accountId, includeClosed);
+      const context = await accessContextV1(this.sql, tx, store, accountId, {
+        includeClosed,
+        year: this.year,
+      });
       if (context?.account.state !== 'active') return null;
       const row = this.snapshotReads
         ? located[0]
@@ -249,7 +260,7 @@ export class SessionServiceV1 {
         return null;
       const persistent = z.boolean().parse(row.persistent);
       const tokenEnd = sessionTokenEndV1(
-        context.policy.enforcedValue,
+        context.entry.enforcedValue,
         authInstantV1(row.created_at).getTime(),
         authInstantV1(row.expires_at).getTime(),
         persistent,
@@ -257,7 +268,7 @@ export class SessionServiceV1 {
       if (tokenEnd <= context.now.getTime()) return null;
       await this.onVerifiedAccount?.(context.account.id);
       if (!context.accessOpen) return { state: 'access-closed' };
-      const end = Math.min(tokenEnd, accessEndV1(context.policy.enforcedValue, context.now));
+      const end = Math.min(tokenEnd, accessEndV1(context.entry.enforcedValue, context.now));
       if (end <= context.now.getTime()) return null;
       return {
         state: 'ready',
@@ -332,12 +343,9 @@ export class SessionServiceV1 {
       if (!account) return;
       await onVerifiedAccount?.(account.id);
       const now = await authNowV1(tx);
-      await store.revokeSessions(
-        accountScopeV1(accountId),
-        now.toISOString(),
-        z.uuid().parse(rows[0]!.id),
-      );
-      await authAuditV1(store, account, 'session-revoked', now, requestId);
+      await store.revokeSessions(accountId, now.toISOString(), z.uuid().parse(rows[0]!.id));
+      const year = lastYearV1(await readStudentYearsV1(tx, account.studentUid));
+      await authAuditV1(store, account, year, 'session-revoked', now, requestId);
     });
   }
 }

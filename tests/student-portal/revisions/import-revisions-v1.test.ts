@@ -1,25 +1,21 @@
 // @vitest-environment node
-import {
-  installResetSchemaFixtureV1,
-  installReconciliationSchemaFixtureV1,
-} from '../year-reset/schema-fixture';
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { roleSqlV1, schoolDatabaseV1 } from '../../support/school-database-v1';
 import { createGradebookImportService } from '../../../server/gradebook/application/import/import-service';
 import {
   createGradebookPostgresDatabaseFromSqlV1,
   type GradebookPostgresDatabaseV1,
-  type GradebookPostgresQuerySqlV1,
-  type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
+import {
+  portalYearsV1,
+  readStudentYearsV1,
+} from '../../../server/student-portal/auth/student-years-v1';
 import type {
   GradebookNotesImportRequestV9,
   GradebookRelationImportRequestV9,
 } from '../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 
-type Row = Record<string, unknown>;
-const migrations = 'migrations/gradebook-simplified/';
 const manifest = (fileName: string, digit: string) => ({
   fileName,
   sha256: digit.repeat(64),
@@ -28,47 +24,29 @@ const manifest = (fileName: string, digit: string) => ({
 
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
-let failAfterSync = false;
-
-async function execute(
-  client: Pick<PGlite, 'query'>,
-  query: string,
-  values: readonly unknown[] = [],
-) {
-  const result = await client.query<Row>(query, [...values]);
-  if (failAfterSync && query.includes('synchronize_gradebook_profiles_v1'))
-    throw new Error('synthetic-after-lifecycle');
-  return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
-}
+let failAfterEvent = false;
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync(`${migrations}0001_current_schema.sql`, 'utf8'));
-  await pg.exec('CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;');
-  for (const migration of [
-    '0003_council_session_v3.sql',
-    '0004_council_v3_least_privilege.sql',
-    '0005_relational_bulletin_snapshot_v2.sql',
-    '0006_import_diagnostic_treatment_v1.sql',
-    '0007_multiyear_rr_v1.sql',
-    '0009_granular_observations_names_v1.sql',
-    '0021_vinculo_fora_da_relacao_v1.sql',
-  ])
-    await pg.exec(readFileSync(`${migrations}${migration}`, 'utf8'));
-  const sql: GradebookPostgresSqlV1 = {
-    unsafe: (query, values = []) => execute(pg, query, values),
+  pg = await schoolDatabaseV1();
+  await pg.exec(
+    'INSERT INTO gradebook.ano_letivo(ano,minimo_aprovacao,max_componentes_conselho) VALUES (2026,60000,2)',
+  );
+  const sql = roleSqlV1(pg, 'gradebook_app');
+  database = createGradebookPostgresDatabaseFromSqlV1({
+    ...sql,
     begin: (operation) =>
-      pg.transaction((client) => {
-        const transaction: GradebookPostgresQuerySqlV1 = {
-          unsafe: (query, values = []) => execute(client, query, values),
-        };
-        return operation(transaction);
-      }),
+      sql.begin((tx) =>
+        operation({
+          unsafe: async (query, values) => {
+            const rows = await tx.unsafe(query, values);
+            if (failAfterEvent && query.includes('record_gradebook_change_v1'))
+              throw new Error('synthetic-after-event');
+            return rows;
+          },
+        }),
+      ),
     end: () => pg.close(),
-  };
-  await installResetSchemaFixtureV1(pg);
-  await installReconciliationSchemaFixtureV1(pg);
-  database = createGradebookPostgresDatabaseFromSqlV1(sql);
+  });
 }, 30_000);
 
 afterAll(async () => {
@@ -143,16 +121,24 @@ async function revision() {
   ).rows[0]!;
 }
 
-describe('real V11 revision and lifecycle finalizer', () => {
-  it('records one academic event after the physical relation flush and creates a profile when the local gate is enabled', async () => {
-    await pg.exec('UPDATE student_portal.lifecycle_control SET population_enabled=true');
+/** What the Portal finds of the student, as soon as the import is saved. */
+async function portalYear() {
+  const portal = roleSqlV1(pg, 'student_portal_app');
+  const [student] = await portal.unsafe<{ uid: string }>(
+    'SELECT student_uid::text AS uid FROM student_portal.student_year_v1',
+  );
+  return portalYearsV1(await readStudentYearsV1(portal, student!.uid)).state;
+}
+
+describe('real V11 revision and what the Portal reads of it', () => {
+  it('records one academic event after the physical relation flush, and the Portal follows without an account', async () => {
     const before = await revision();
     const service = createGradebookImportService(database);
     expect(await service.execute(relation(2026, 'T26', 'a'))).toMatchObject({ state: 'applied' });
     expect((await revision()).academic).toBe(before.academic + 1);
-    expect((await pg.query('SELECT eligibility FROM student_portal.account')).rows).toEqual([
-      { eligibility: 'eligible' },
-    ]);
+    expect(await portalYear()).toBe('open');
+    // The account is only born with the first card.
+    expect((await pg.query('SELECT id FROM student_portal.account')).rows).toEqual([]);
     const after = await revision();
     expect(await service.execute(relation(2026, 'T26', 'a'))).toMatchObject({
       state: 'no-changes',
@@ -174,37 +160,28 @@ describe('real V11 revision and lifecycle finalizer', () => {
     expect(await revision()).toEqual({ academic: after.academic, reset: after.reset + 1 });
   });
 
-  it('rolls back a failure after event and lifecycle writes; a retry then revokes the session with the exit', async () => {
+  it('rolls back a failure after the event; a retry then closes the Portal with the exit', async () => {
     const service = createGradebookImportService(database);
-    await pg.exec(`INSERT INTO student_portal.session (id,account_id,token_hash,security_version,expires_at,persistent)
-      SELECT gen_random_uuid(),id,'synthetic-import-session',security_version,now()+interval '1 day',false FROM student_portal.account`);
     const before = await revision();
     const relationExit = relation(2026, 'T26', 'b');
     const request: GradebookRelationImportRequestV9 = {
       ...relationExit,
       turmas: relationExit.turmas.map((t) => ({ ...t, alunos: [[1, 'ALUNO HOMONIMO TESTE', 3]] })),
     };
-    failAfterSync = true;
+    failAfterEvent = true;
     try {
-      await expect(service.execute(request)).rejects.toThrow('synthetic-after-lifecycle');
+      await expect(service.execute(request)).rejects.toThrow('synthetic-after-event');
     } finally {
-      failAfterSync = false;
+      failAfterEvent = false;
     }
     expect(await revision()).toEqual(before);
     expect((await pg.query('SELECT situacao FROM gradebook.vinculo')).rows).toEqual([
       { situacao: null },
     ]);
-    expect((await pg.query('SELECT revoked_at FROM student_portal.session')).rows).toEqual([
-      { revoked_at: null },
-    ]);
+    expect(await portalYear()).toBe('open');
     expect(await service.execute(request)).toMatchObject({ state: 'applied' });
     expect((await revision()).academic).toBe(before.academic + 1);
-    expect((await pg.query('SELECT eligibility FROM student_portal.account')).rows).toEqual([
-      { eligibility: 'exit' },
-    ]);
-    expect(
-      (await pg.query('SELECT revoked_at IS NOT NULL AS revoked FROM student_portal.session')).rows,
-    ).toEqual([{ revoked: true }]);
+    expect(await portalYear()).toBe('none');
     const after = await revision();
     expect(await service.execute(request)).toMatchObject({ state: 'no-changes' });
     expect(await revision()).toEqual(after);

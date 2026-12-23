@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 /** The Portal began in 2026; each school year has its own classes, settings and grades. */
 export const FIRST_PORTAL_YEAR_V1 = 2026;
+/**
+ * Whether the Portal has the Frequência, the Horário and the Ocorrências of a school year.
+ * shortcut: only 2026, as the Coletor reads no other year yet; they open to each year with its
+ * reading.
+ */
+export const attendanceReadV1 = (academicYear: number) => academicYear === 2026;
 export const portalYearV1 = z.number().int().min(FIRST_PORTAL_YEAR_V1).max(9999);
 export const PORTAL_ORIGIN_V1 = 'https://aluno.escolaieda.com';
 export const portalIdV1 = z.uuid();
@@ -77,7 +83,8 @@ export const pageRequestV1 = z
   .object({ cursor: pageCursorV1.optional(), limit: z.number().int().min(1).max(100).default(50) })
   .strict();
 export const accountStateV1 = z.enum(['pending-activation', 'active', 'reset-required']);
-export const eligibilityStateV1 = z.enum(['eligible', 'exit', 'unresolved', 'unlinked']);
+/** In a class this year, out of the school, or without a class. */
+export const eligibilityStateV1 = z.enum(['eligible', 'exit', 'unresolved']);
 export const publicationStateV1 = z.enum(['no-data', 'available', 'published', 'update-pending']);
 export const revisionV1 = z
   .string()
@@ -115,5 +122,4 @@ export const failureV1 = z
   })
   .strict();
 export type ScopeV1 = z.infer<typeof scopeV1>;
-export type AcademicLinkV1 = z.infer<typeof academicLinkV1>;
 export type FailureV1 = z.infer<typeof failureV1>;

@@ -22,6 +22,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
    CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);
    ALTER TABLE gradebook.aluno ADD COLUMN student_uid uuid REFERENCES gradebook.student_identity(id);
    CREATE VIEW gradebook.student_presentation_v1 WITH(security_invoker=true) AS SELECT id AS student_id,ano AS academic_year,nome AS name FROM gradebook.aluno;
+   CREATE VIEW gradebook.previous_council_v1 WITH(security_invoker=true) AS SELECT id AS student_id,conselho_anterior AS approved FROM gradebook.aluno;
    CREATE SCHEMA student_portal;
    CREATE TABLE student_portal.frequency_test_coordination(year smallint PRIMARY KEY,counter bigint DEFAULT 0);
    CREATE TABLE student_portal.school_calendar_v1(academic_year smallint PRIMARY KEY,days_json jsonb);

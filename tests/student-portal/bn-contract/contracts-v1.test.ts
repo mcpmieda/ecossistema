@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   academicVersionSchemaV1,
   portalAcademicLinkSchemaV1,
@@ -13,8 +13,6 @@ import {
   academicMarkSchemaV1,
   academicStudentSchemaV1,
 } from '../../../shared/gradebook-contracts/student-portal/academic-student-reader-v1';
-import { yearResetResponseSchemaV1 } from '../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
-import { requestYearResetV1 } from '../../../src/features/gradebook/settings/year-reset-client-v1';
 import { selfResponseV1 } from '../../../shared/student-portal-contracts/self-v1';
 import { resolveSimplifiedAnnualOutcomeV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-annual-outcome-v1';
 import type { SimplifiedComponentRecoveryOutcomeV1 } from '../../../src/gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
@@ -80,8 +78,18 @@ describe('BN identity and movement contract', () => {
         state: 'unresolved',
       });
   });
-  it.each([2025, 2027, 0, NaN])('rejects Portal year %s', (academicYear) => {
+  it.each([2025, 10_000, 0, NaN])('rejects Portal year %s', (academicYear) => {
     expect(portalAcademicLinkSchemaV1.safeParse({ ...link, academicYear }).success).toBe(false);
+  });
+  it('resolves each school year by its own bindings', () => {
+    const nextYear = { ...binding, academicYear: 2027 };
+    expect(portalAcademicLinkSchemaV1.safeParse({ ...link, academicYear: 2027 }).success).toBe(
+      true,
+    );
+    expect(
+      resolveEligibilityV1({ ...link, academicYear: 2027 }, version, [nextYear]).current,
+    ).toEqual(nextYear);
+    expect(resolveEligibilityV1(link, version, [nextYear]).state).toBe('unresolved');
   });
   it('rejects fabricated status 0 and inconsistent eligibility envelopes', () => {
     expect(() =>
@@ -260,32 +268,5 @@ describe('official academic values and PA compatibility', () => {
         previousCouncilApproval: false,
       }),
     ).toMatchObject({ visibleResult: result, councilEligibility: council });
-  });
-});
-
-describe('reset wire compatibility', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it('existing browser client accepts the new refusal without granting success', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ contractVersion: 1, state: 'portal-linked-accounts' }), {
-            status: 409,
-          }),
-      ),
-    );
-    expect(
-      await requestYearResetV1({ contractVersion: 1, operation: 'preview', year: 2026 }),
-    ).toEqual({ contractVersion: 1, state: 'portal-linked-accounts' });
-  });
-  it('reset response exposes no student list', () => {
-    expect(
-      yearResetResponseSchemaV1.safeParse({
-        contractVersion: 1,
-        state: 'portal-linked-accounts',
-        students: [],
-      }).success,
-    ).toBe(false);
   });
 });

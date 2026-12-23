@@ -58,6 +58,7 @@ function releaseValuesV2(
   return [
     policyScopeKeyV1(scope),
     scope.kind,
+    scope.academicYear,
     scope.kind === 'class' ? scope.classId : null,
     scope.kind === 'account' ? scope.accountId : null,
     scope.kind === 'account' ? summary.classId : null,
@@ -88,7 +89,8 @@ export function withPublicationDecisionV2(
   return sql.begin(async (tx) => {
     // This mutex serializes only brief publication decisions, never login, imports or student reads.
     const control = await tx.unsafe(
-      'SELECT enabled,version::text FROM student_portal.publication_control_v2 WHERE academic_year=2026 FOR UPDATE',
+      'SELECT enabled,version::text FROM student_portal.publication_control_v2 WHERE academic_year=$1 FOR UPDATE',
+      [input.scope.academicYear],
     );
     if (control.length !== 1 || control[0]!.enabled !== true)
       throw new Error('student-portal-scoped-publication-unavailable');
@@ -111,8 +113,8 @@ export function withPublicationDecisionV2(
     const version = versionV1.parse(current + 1);
     await apply(tx, now, version);
     await tx.unsafe(
-      'UPDATE student_portal.publication_control_v2 SET version=$1 WHERE academic_year=2026',
-      [version],
+      'UPDATE student_portal.publication_control_v2 SET version=$1 WHERE academic_year=$2',
+      [version, input.scope.academicYear],
     );
     const operationId = crypto.randomUUID();
     await store.appendAudit({
@@ -182,7 +184,7 @@ export class ScopedPublicationServiceV2 {
         await tx.unsafe(
           `INSERT INTO student_portal.publication_release_v2
           (scope_key,scope_kind,academic_year,class_id,account_id,bound_class_id,period,target_revision,version,released_at)
-          VALUES($1,$2,2026,$3,$4::uuid,$5,$6,$7,$8,$9::timestamptz)
+          VALUES($1,$2,$3,$4,$5::uuid,$6,$7,$8,$9,$10::timestamptz)
           ON CONFLICT(scope_key,period) DO UPDATE SET target_revision=EXCLUDED.target_revision,
             bound_class_id=EXCLUDED.bound_class_id,version=EXCLUDED.version,released_at=EXCLUDED.released_at`,
           releaseValuesV2(scope, summary, command.period, removed, version, now),

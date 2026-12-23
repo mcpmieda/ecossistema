@@ -6,7 +6,11 @@ import { portalDatabaseV1 } from './database-v1';
 import { portalServingV1 } from '../maintenance/serving-gate-v1';
 import { SessionServiceV1 } from '../auth/session-service-v1';
 import { sessionCookieTokenV1 } from '../http/auth/handler-v1';
-import { portalRequestOriginAllowedV1, portalSessionJsonV1 } from '../runtime/http-v1';
+import {
+  portalRequestOriginAllowedV1,
+  portalSessionJsonV1,
+  portalYearOfV1,
+} from '../runtime/http-v1';
 import { checkPortalOperationV1, portalRouteFailureV1 } from '../observability/operation-burst-v1';
 import { checkPortalAnonymousV1 } from '../observability/anonymous-peer-v1';
 import {
@@ -21,6 +25,7 @@ import {
   type SchoolCalendarDayV1,
 } from '../../../shared/student-portal-contracts/school-calendar-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import { attendanceShownV1 } from '../policies/attendance-v1';
 
 // The weekly grid of the student's own class(es) (attendance 0011).
 // The subject exactly as the Smecel names it; no teacher; a free position is absent.
@@ -73,12 +78,13 @@ export async function readPortalScheduleClassesV1(
  */
 export async function schoolBellsAndCalendarV1(
   tx: StudentPortalPostgresQueryV1,
+  academicYear: number,
   known?: { readonly days: readonly SchoolCalendarDayV1[] | null },
 ) {
   // Saved by the system (student-portal 0030/0031, the official sheets) or by a person in the ADM.
   const bells = await tx.unsafe(
-    `SELECT bells_json,updated_by='00000000-0000-4000-8000-000000000000' AS by_system,(updated_at AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS saved_on FROM student_portal.school_bells_v1 WHERE academic_year=2026`,
-    [],
+    `SELECT bells_json,updated_by='00000000-0000-4000-8000-000000000000' AS by_system,(updated_at AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS saved_on FROM student_portal.school_bells_v1 WHERE academic_year=$1`,
+    [academicYear],
   );
   // A caller that already read and validated the calendar passes its days: one query and one
   // parse less per Portal entry.
@@ -86,8 +92,8 @@ export async function schoolBellsAndCalendarV1(
   if (!known) {
     const rawDays = (
       await tx.unsafe(
-        'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=2026',
-        [],
+        'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
+        [academicYear],
       )
     )?.[0]?.days_json;
     if (rawDays != null) days = schoolCalendarDaysV1.parse(jsonOf(rawDays));
@@ -113,19 +119,24 @@ export async function servePortalScheduleV1(
   if (!portalRequestOriginAllowedV1(request, env.PORTAL_ENVIRONMENT, env.PORTAL_ORIGIN))
     return fail('forbidden', 403);
   if (request.method !== 'GET') return fail('invalid-request', 405);
-  if ([...new URL(request.url).searchParams.keys()].length) return fail('invalid-request', 400);
   if (!portalServingV1(env.PORTAL_SERVING_ENABLED)) return fail('unavailable', 503);
   const token = sessionCookieTokenV1(request);
   if (!token) return fail('unauthenticated', 401);
   try {
     await checkPortalAnonymousV1(env, 'schedule-entry', request);
     const keys = portalKeysV1(env);
+    const year = portalYearOfV1(request);
     const read = await portalDatabaseV1(env, 'self', (sql) =>
-      new SessionServiceV1(sql, keys.cryptoPort, undefined, true, (accountId) =>
-        checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+      new SessionServiceV1(
+        sql,
+        keys.cryptoPort,
+        undefined,
+        true,
+        (accountId) => checkPortalOperationV1(env.PORTAL_SESSION_ACCOUNT, 'session', accountId),
+        year,
       ).withAuthorized(token, async (context, tx, session) => {
         // Política Horário: off for this student's level hides the grid entirely.
-        if (!context.policy.enforcedValue.showSchedule) return HIDDEN;
+        if (!attendanceShownV1(context, 'showSchedule')) return HIDDEN;
         const classes = await readPortalScheduleClassesV1(tx, context.account.id, session.id);
         if (!classes) return null;
         // The database's clock (the lesson going on now and its countdown run on the server's time,
@@ -135,7 +146,10 @@ export async function servePortalScheduleV1(
           [session.expiresAt],
         );
         if (clock[0]?.active !== true) return null;
-        const { bells, daysOff, schoolYear } = await schoolBellsAndCalendarV1(tx);
+        const { bells, daysOff, schoolYear } = await schoolBellsAndCalendarV1(
+          tx,
+          context.student.academicYear,
+        );
         return {
           // Each class with its shift's bells (the shift named in its label), or null. The reading's
           // moment as ISO: Postgres text ("2026-10-30 07:34:38.049-03") is not a format every

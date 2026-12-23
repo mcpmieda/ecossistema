@@ -37,7 +37,8 @@ export function pgliteGradebookSqlV1(pg: PGlite): GradebookPostgresSqlV1 {
   };
 }
 
-// Complete private schema on a disposable test database, never a production fallback.
+// The Banco's import tests over the first migrations of the Portal, on a disposable database. What
+// exercises the Portal itself uses tests/support/school-database-v1.ts, the school's whole schema.
 export async function installResetSchemaFixtureV1(database: {
   exec(sql: string): Promise<unknown>;
 }): Promise<void> {
@@ -62,34 +63,6 @@ export async function installResetSchemaFixtureV1(database: {
     '0023_audit_detail_v1.sql',
   ])
     await database.exec(readFileSync(`migrations/student-portal/${name}`, 'utf8'));
-  await installShiftReadViewFixtureV1(database);
-  await installLegacyBirthReadFixtureV1(database);
-}
-
-/** Historical schemas have only the legacy source; current runtime still uses the single reader. */
-export async function installLegacyBirthReadFixtureV1(database: {
-  exec(sql: string): Promise<unknown>;
-}): Promise<void> {
-  await database.exec(`CREATE VIEW student_portal.account_birth_v1 AS
-    SELECT a.id AS account_id,d.birth_year,d.confirmation,COALESCE(d.version,0)::bigint AS version,
-      CASE WHEN d.birth_year IS NULL THEN 'missing' ELSE 'legacy' END AS source
-    FROM student_portal.account a LEFT JOIN student_portal.account_access_data d ON d.account_id=a.id;
-    GRANT SELECT ON student_portal.account_birth_v1 TO student_portal_app;`);
-}
-
-/** This historical fixture predates atomic publication (0008). Current policy reads need the
- * narrow class view, but installing the replacement pin function here would collide with the
- * original CREATE FUNCTION in fixtures that subsequently install 0008. Reuse the actual view
- * DDL; shift-policy tests apply the complete 0022 migration after 0008/0013/0021. */
-export async function installShiftReadViewFixtureV1(database: {
-  exec(sql: string): Promise<unknown>;
-}): Promise<void> {
-  const migration = readFileSync('migrations/student-portal/0022_shift_policy_v1.sql', 'utf8');
-  const view = migration.match(
-    /CREATE OR REPLACE VIEW student_portal\.academic_class_v1[\s\S]+?GRANT SELECT ON student_portal\.academic_class_v1 TO student_portal_app;/u,
-  )?.[0];
-  if (!view) throw new Error('Missing shift-policy view migration');
-  await database.exec(view);
 }
 
 /** Current Relação writers require the shared UID and reconciliation evidence tables. */
@@ -111,5 +84,8 @@ export async function installReconciliationSchemaFixtureV1(
   );
   await database.exec(
     readFileSync('migrations/gradebook-simplified/0018_smecel_only_source_v1.sql', 'utf8'),
+  );
+  await database.exec(
+    readFileSync('migrations/gradebook-simplified/0035_previous_council_v1.sql', 'utf8'),
   );
 }

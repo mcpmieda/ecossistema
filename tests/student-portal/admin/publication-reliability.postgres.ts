@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { authTransactionV1 } from '../../../server/student-portal/auth/transaction-v1';
+import {
+  accountTransactionV1,
+  yearTransactionV1,
+} from '../../../server/student-portal/auth/transaction-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
 import {
   installAdminReadFixtureV2,
@@ -22,7 +24,6 @@ if (!/^portal801_publication_[a-f0-9]{12}$/u.test(databaseName))
 const cluster = postgres(target.toString(), { max: 1, onnotice: () => undefined });
 const clients: ReturnType<typeof postgres>[] = [];
 let created = false;
-let ownerSql: ReturnType<typeof postgres>;
 let portal: StudentPortalPostgresSqlV1;
 let peer: StudentPortalPostgresSqlV1;
 const queries: { query: string; values: readonly unknown[] }[] = [];
@@ -59,7 +60,6 @@ beforeAll(async () => {
   await cluster.unsafe('CREATE DATABASE ' + databaseName);
   created = true;
   const owner = client();
-  ownerSql = owner;
   await installAdminReadFixtureV2(
     { exec: (query) => owner.unsafe(query, [], { prepare: false }) },
     owner as unknown as StudentPortalPostgresSqlV1,
@@ -73,7 +73,8 @@ afterAll(async () => {
   await cluster.end({ timeout: 2 });
 });
 
-async function withYearHeld(mode: 'shared' | 'exclusive', run: () => Promise<void>) {
+/** While somebody else is at work: a student (no year) or a writer of the school year. */
+async function whileHeld(holder: 'student' | 'year', run: () => Promise<void>) {
   let release!: () => void;
   let entered!: () => void;
   let failed!: (error: unknown) => void;
@@ -84,14 +85,12 @@ async function withYearHeld(mode: 'shared' | 'exclusive', run: () => Promise<voi
     entered = resolve;
     failed = reject;
   });
-  const holding = authTransactionV1(
-    peer,
-    async () => {
-      entered();
-      await gate;
-    },
-    mode,
-  );
+  const hold = async () => {
+    entered();
+    await gate;
+  };
+  const holding =
+    holder === 'year' ? yearTransactionV1(peer, 2026, hold) : accountTransactionV1(peer, hold);
   void holding.catch(failed);
   try {
     await acquired;
@@ -102,41 +101,43 @@ async function withYearHeld(mode: 'shared' | 'exclusive', run: () => Promise<voi
   }
 }
 
-it('allows the settings query with scoped publication off while another account holds a shared year', async () => {
-  await withYearHeld('shared', async () => {
-    const result = await readApiV2(portal).query(readContextV2(), {
-      contractVersion: 1,
-      operation: 'settings',
-      scope: READ_CLASS_V2,
-      page: { limit: 50 },
-    });
-    expect(result.state).toBe('settings');
+/** An option of the class, saved with the version just read. */
+async function saveOption() {
+  const read = await readApiV2(portal).query(readContextV2(), {
+    contractVersion: 1,
+    operation: 'settings',
+    scope: READ_CLASS_V2,
+    page: { limit: 50 },
   });
-});
-it('keeps writer/reset barriers for the fallback reader (scoped publication off)', async () => {
-  await withYearHeld('exclusive', async () => {
-    const result = await readApiV2(portal).query(readContextV2(), {
+  if (read.state !== 'settings') throw new Error(read.state);
+  const saved = await readApiV2(portal).command(
+    { ...readContextV2(), capability: 'platform.settings.write' },
+    {
       contractVersion: 1,
-      operation: 'settings',
+      operation: 'settings-set',
       scope: READ_CLASS_V2,
-      page: { limit: 50 },
-    });
-    expect(result.state).toBe('unavailable');
+      value: { showPartials: !read.settings.value.showPartials },
+      expectedVersion: read.settings.version,
+      idempotencyKey: crypto.randomUUID(),
+      acknowledgeImmediateEffect: true,
+    },
+  );
+  return saved.state;
+}
+it("makes the year's writers go one at a time, and a student's work never holds them", async () => {
+  await whileHeld('student', async () => {
+    expect(await saveOption()).toBe('committed');
   });
+  await whileHeld('year', async () => {
+    expect(await saveOption()).toBe('unavailable');
+  });
+  expect(await saveOption()).toBe('committed');
 });
-// Production reads publication and settings with scoped publication on (scoped-v2): one snapshot
-// SELECT that does not wait for the academic-year lock. Last: it installs 0008 and 0013.
+// One snapshot SELECT that does not wait for the lock of the school year.
 it.each(['publication', 'settings'] as const)(
-  'answers %s with scoped publication on even while the year is held exclusively',
+  'answers %s even while a writer holds the year',
   async (operation) => {
-    if (operation === 'publication') {
-      for (const name of ['0008_atomic_publication_v2.sql', '0013_publication_inheritance_v1.sql'])
-        await ownerSql.unsafe(readFileSync('migrations/student-portal/' + name, 'utf8'), [], {
-          prepare: false,
-        });
-      await ownerSql.unsafe('UPDATE student_portal.publication_control_v2 SET enabled=true');
-    }
-    await withYearHeld('exclusive', async () => {
+    await whileHeld('year', async () => {
       const result = await readApiV2(portal, { scopedPublication: true }).query(readContextV2(), {
         contractVersion: 1,
         operation,

@@ -63,6 +63,7 @@ export const bulkExecuteCommandV1 = z
   .object({
     contractVersion: z.literal(1),
     operation: z.literal('bulk-execute'),
+    academicYear: portalYearV1,
     action: bulkActionV1,
     proof: bulkProofTokenV1,
     accountId: portalIdV1,

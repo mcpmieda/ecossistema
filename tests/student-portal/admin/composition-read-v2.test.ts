@@ -2,7 +2,6 @@
 import { expect, it } from 'vitest';
 import { portalAdminRpcV1 } from '../../../server/student-portal/composition/admin-v1';
 import { assertPortalMonitoringContextV1 } from '../../../server/student-portal/composition/monitoring-v1';
-import { portalReconciliationCredentialsRpcV1 } from '../../../server/student-portal/composition/reconciliation-v1';
 import { portalReportCardQrRpcV1 } from '../../../server/student-portal/composition/report-card-qr-v1';
 import { readContextV2, READ_CLASS_V2, READ_TENANT_V2 } from './read-fixture-v2';
 const env = {
@@ -58,7 +57,6 @@ it('refuses a context signed more than five minutes ago at every private RPC', a
   };
   const serving = { ...env, PORTAL_SERVING_ENABLED: 'true' };
   expect((await portalAdminRpcV1(serving, 'query', stale, input)).state).toBe('forbidden');
-  expect((await portalReconciliationCredentialsRpcV1(serving, stale, {})).state).toBe('forbidden');
   expect((await portalReportCardQrRpcV1(serving, stale, {})).state).toBe('forbidden');
   expect(() => assertPortalMonitoringContextV1(serving, stale)).toThrow('portal-monitor-forbidden');
 });

@@ -25,6 +25,7 @@ import {
 import { emptyReconciliationReadV1 } from '../student-portal/ui/accounts/fixtures-v1';
 import userEvent from '@testing-library/user-event';
 import { StudentPortalAdminPage } from '../../src/features/student-portal-admin/student-portal-admin-page';
+import { SchoolYearV1 } from '../student-portal/ui/school-year-v1';
 import type { PortalFetchV1 } from '../../src/features/student-portal/shared/transport-v1';
 import type { AdminReadQueryV2 } from '../../shared/student-portal-contracts/admin-read-v2';
 
@@ -193,7 +194,7 @@ it('Visão geral: a return read without network keeps the summary instead of "in
   const mock = operationsMockV1({
     query: () => (offline ? Promise.reject(new TypeError('Synthetic network failure')) : undefined),
   });
-  render(<StudentOverviewV1 {...mock.props} />);
+  render(<StudentOverviewV1 {...mock.props} academicYear={2026} />);
   await until(() => screen.queryByText('Operando normalmente'));
   const summary = screen.getByText('Operando normalmente');
   await advance(5 * 60_000);
@@ -229,7 +230,7 @@ it('F5 brings the Painel do Aluno back on the same area, class and open record',
     );
   };
   window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
-  const first = render(<StudentPortalAdminPage fetcher={fetcher} />);
+  const first = render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
   const user = userEvent.setup();
   await user.click(await screen.findByRole('tab', { name: 'SYNTHETIC OP CLASS' }));
   await user.click(
@@ -244,7 +245,7 @@ it('F5 brings the Painel do Aluno back on the same area, class and open record',
   // the address the browser keeps is the one shown before it.
   first.unmount();
   window.history.replaceState(null, '', '/' + address);
-  render(<StudentPortalAdminPage fetcher={fetcher} />);
+  render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
   expect(await screen.findByRole('dialog', { name: 'Ficha do aluno' })).toBeTruthy();
   expect(
     (await screen.findByRole('tab', { name: 'SYNTHETIC OP CLASS', hidden: true })).getAttribute(

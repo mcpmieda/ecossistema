@@ -45,27 +45,16 @@ async function readDocumentV1(
   academicYear: number,
 ) {
   const rows = await tx.unsafe(
-    `SELECT ${document.column} AS value,version FROM student_portal.${document.table} WHERE academic_year=$1`,
+    `SELECT ${document.column} AS value,version${document.name === 'school-calendar' ? ',starts_on::text AS starts_on' : ''} FROM student_portal.${document.table} WHERE academic_year=$1`,
     [academicYear],
   );
   if (!rows.length) return null;
   const row = rows[0]!;
   return {
     version: z.coerce.number().int().positive().parse(row.version),
+    startsOn: z.iso.date().nullish().parse(row.starts_on) ?? null,
     value: typeof row.value === 'string' ? JSON.parse(row.value) : row.value,
   };
-}
-
-/** The first school day in force of a year's calendar; null while it is a draft, or has none. */
-async function readStartsOnV1(tx: StudentPortalPostgresQueryV1, academicYear: number) {
-  const rows = await tx.unsafe(
-    'SELECT starts_on::text AS starts_on FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
-    [academicYear],
-  );
-  return z.iso
-    .date()
-    .nullable()
-    .parse(rows[0]?.starts_on ?? null);
 }
 
 export async function readSchoolCalendarV1(
@@ -78,7 +67,7 @@ export async function readSchoolCalendarV1(
       academicYear,
       version: stored.version,
       days: schoolCalendarDaysV1.parse(stored.value),
-      startsOn: await readStartsOnV1(tx, academicYear),
+      startsOn: stored.startsOn,
     }
   );
 }
@@ -171,7 +160,8 @@ export async function setSchoolCalendarV1(
     throw new Error('student-portal-school-calendar-invalid-request');
   const days = [...command.days].sort((left, right) => left.date.localeCompare(right.date));
   return setDocumentV1(sql, actor, command, DOCUMENTS_V1.calendar, days, async (tx, now) => {
-    const current = await readStartsOnV1(tx, command.academicYear);
+    const stored = await readDocumentV1(tx, DOCUMENTS_V1.calendar, command.academicYear);
+    const current = stored?.startsOn ?? null;
     const startsOn = calendarStartV1(days, current, schoolIsoDateV1(now));
     if (startsOn === undefined) throw new Error('student-portal-school-calendar-invalid-request');
     if (startsOn === current) return;

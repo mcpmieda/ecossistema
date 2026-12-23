@@ -23,18 +23,16 @@ const activeInstrument = ACTIVE_INSTRUMENT_PREDICATE_V1.replace(
 );
 
 export const ACADEMIC_STUDENT_QUERY_V1 = `WITH context AS (
-  SELECT a.id AS account_id,s.name,r.academic_generation||':'||r.academic_counter::text AS data_version,
-    y.minimum_approval,y.max_council_components,COALESCE(to_jsonb(y)->'assessment_names','{}'::jsonb) AS assessment_names,
-    COALESCE((to_jsonb(y)->>'regiment_limit')::integer,0) AS regiment_limit,
+  SELECT s.account_id,s.name,r.academic_generation||':'||r.academic_counter::text AS data_version,
+    y.minimum_approval,y.max_council_components,y.assessment_names,y.regiment_limit,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('academicYear',b.academic_year,'studentId',b.student_id,
       'classId',b.class_id,'status',b.status,'classLabel',b.class_name)) FROM student_portal.academic_binding_v1 b
       WHERE b.academic_year=$1 AND b.student_id=$2 AND b.status IS DISTINCT FROM 6),'[]'::jsonb) AS bindings,
     (SELECT decision FROM student_portal.academic_council_decision_v1 WHERE academic_year=$1 AND student_id=$2) AS decision
-  FROM student_portal.account a JOIN student_portal.academic_student_v1 s
-    ON s.student_id=a.gradebook_student_id AND s.academic_year=a.academic_year
-  JOIN student_portal.academic_revision r ON r.academic_year=a.academic_year
-  JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=a.academic_year
-  WHERE a.academic_year=$1 AND a.gradebook_student_id=$2 AND a.closed_at IS NULL
+  FROM student_portal.student_year_v1 s
+  JOIN student_portal.academic_revision r ON r.academic_year=s.academic_year
+  JOIN student_portal.academic_year_policy_v1 y ON y.academic_year=s.academic_year
+  WHERE s.academic_year=$1 AND s.student_id=$2
 ), target AS (SELECT *,CASE WHEN jsonb_array_length(bindings)=1 THEN (bindings->0->>'classId')::integer ELSE NULL END AS class_id FROM context)
 SELECT target.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
   'offerId',o.offer_id,'subjectId',o.subject_id,'label',o.subject_label,

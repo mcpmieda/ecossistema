@@ -84,7 +84,7 @@ async function resetInput(scope: ScopeV1 = account, period: 'T2' | 'T3' = 'T2') 
   };
 }
 const approved = async (period = 'T2') =>
-  (await readScopedSourcesV2(app, account.accountId, 746001, 746001)).find(
+  (await readScopedSourcesV2(app, { ...account, studentId: 746001, classId: 746001 })).find(
     (row) => row.period === period,
   )?.approved_revision;
 
@@ -150,11 +150,14 @@ it('does not resurrect a legacy individual approval and follows later school cha
   await release(app, account, 'T2');
   const approvedRevision = await approved();
   if (typeof approvedRevision !== 'string') throw new Error('Missing synthetic approved revision');
+  // A row of before the scoped publication: nothing writes there any more (0009).
+  await owner.unsafe('SET session_replication_role=replica');
   await owner.unsafe(
     `INSERT INTO student_portal.publication(scope_key,scope_kind,academic_year,account_id,period,state,available_revision,published_revision,version)
     VALUES($1,'account',2026,$2::uuid,'T2','published',$3,$3,1)`,
     ['account:2026:' + account.accountId, account.accountId, approvedRevision],
   );
+  await owner.unsafe('SET session_replication_role=origin');
   await inheritPublicationV1(app, READ_ACTOR_V2, await resetInput());
   expect(await approved()).toBeNull();
   expect((await read(account)).items).toEqual([]);
@@ -178,22 +181,22 @@ it('keeps later independent student differences when a class follows school agai
   expect(await approved('T3')).toBeTruthy();
 });
 it('reads an account option the school never stored against the default (Frequência, Horário)', async () => {
-  // The fixture's schema predates Frequência and Horário; Fechamento do trimestre takes the same
-  // path: an option with a code default and no school row.
-  await owner.unsafe(
-    "DELETE FROM student_portal.setting WHERE scope_key='school:2026' AND field_key='showTermClosing'",
-  );
+  expect(
+    await owner.unsafe(
+      "SELECT 1 FROM student_portal.setting WHERE scope_key='school:2026' AND field_key='showFrequency'",
+    ),
+  ).toHaveLength(0);
   await owner.unsafe(
     `INSERT INTO student_portal.setting
     (scope_key,field_key,scope_kind,academic_year,class_id,account_id,value_json,source_scope_json,version)
-    SELECT 'account:2026:'||$1,'showTermClosing','account',2026,NULL,$1::uuid,'true'::jsonb,
+    SELECT 'account:2026:'||$1,'showFrequency','account',2026,NULL,$1::uuid,'true'::jsonb,
       jsonb_build_object('kind','account','academicYear',2026,'accountId',$1::text),
       (SELECT min(version) FROM student_portal.setting WHERE scope_key='school:2026')`,
     [account.accountId],
   );
   const own = (await read(account)).items[0]!;
-  expect(own.value).toEqual({ showTermClosing: true });
-  expect(own.inheritedValue).toEqual({ showTermClosing: false });
-  expect(own.schoolValue).toEqual({ showTermClosing: false });
+  expect(own.value).toEqual({ showFrequency: true });
+  expect(own.inheritedValue).toEqual({ showFrequency: false });
+  expect(own.schoolValue).toEqual({ showFrequency: false });
   expect((await read()).items.map((row) => row.id)).toContain('account:2026:' + account.accountId);
 });

@@ -11,6 +11,16 @@ import type {
 import type { Role } from '../../../server/auth/roles';
 import { adminSessionCookieV1 } from '../../fixtures';
 
+/** The students of the Conciliação somebody still has to check, by school year. */
+const toCheck = vi.hoisted(() => vi.fn<(academicYear: number) => Promise<number>>());
+vi.mock('../../../server/student-identity/reconciliation/queries-v1', () => ({
+  pendingCountV1: (_tx: unknown, academicYear: number) => toCheck(academicYear),
+}));
+vi.mock('../../../server/gradebook/persistence/postgres/official-gradebook-database-v1', () => ({
+  withOfficialGradebookDatabaseV1: (env: unknown, operation: (env: unknown) => unknown) =>
+    operation(env),
+}));
+
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const TENANT = '22222222-2222-4222-8222-222222222222';
 const ORIGIN = 'https://admin.escolaieda.com';
@@ -19,6 +29,7 @@ const env = {
   TENANT_ID: TENANT,
   RUNTIME_ENVIRONMENT: 'production',
   OFFICIAL_ORIGIN: ORIGIN,
+  GRADEBOOK_DATABASE: { transaction: (run: (tx: unknown) => unknown) => run({}) },
 } as unknown as RuntimeEnv;
 const query = {
   contractVersion: 1,
@@ -29,6 +40,7 @@ const query = {
 const command = {
   contractVersion: 1,
   operation: 'block',
+  academicYear: 2026,
   accountId: ACTOR,
   expectedVersion: 1,
   idempotencyKey: TENANT,
@@ -171,6 +183,31 @@ describe('ADM Pages to private Portal binding', () => {
       ).status,
     ).toBe(400);
     expect(seen).toHaveLength(2);
+  });
+
+  it('removes accounts only with nobody left to check in the Conciliação of the year', async () => {
+    const { rpc, seen } = binding();
+    const remove = {
+      contractVersion: 1,
+      operation: 'accounts-remove',
+      academicYear: 2027,
+      accountIds: [ACTOR],
+      expectedVersion: 1,
+      idempotencyKey: TENANT,
+      confirmed: true,
+    };
+    const send = async () =>
+      (await servePortalAdminV1(await request(remove, {}, 'command'), env, rpc)).status;
+    // Whoever was not recognised yet looks like somebody who left the school.
+    toCheck.mockResolvedValueOnce(1);
+    expect(await send()).toBe(409);
+    toCheck.mockRejectedValueOnce(new Error('private-db-error'));
+    expect(await send()).toBe(503);
+    expect(seen).toHaveLength(0);
+    toCheck.mockResolvedValueOnce(0);
+    expect(await send()).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(toCheck.mock.calls).toEqual([[2027], [2027], [2027]]);
   });
 
   it('elevates the destructive bulk preview to the write capability it is authorized under', async () => {
@@ -353,10 +390,8 @@ describe('ADM Pages to private Portal binding', () => {
       (id: string) => ({
         contractVersion: 1,
         requestId: id,
-        state: 'birth-years',
-        scopeVersion: 0,
-        items: [],
-        nextCursor: null,
+        state: 'birth-year',
+        year: '2001',
       }),
       () => ({ contractVersion: 1, requestId: ACTOR, state: 'health', status: 'normal' }),
       (id: string) => ({
