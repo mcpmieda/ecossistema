@@ -46,10 +46,11 @@ import {
 } from '../../persistence/postgres/relational-import-read-set-v11';
 import {
   requireTransactionDatabaseV1,
+  type GradebookPostgresReadPortV1,
   type GradebookPostgresScalarV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
-import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
+import { isReportYearV1, yearToOpenV1 } from '../../../../shared/student-identity/report-year-v1';
 
 type Row = Record<string, unknown>;
 
@@ -183,6 +184,19 @@ async function ensureImport(
   state.importId = asNumber(row.id, 'import-id');
   state.writes++;
   return state.importId;
+}
+
+/** Whether the year already took a workbook of grades, which finds each student by the number in the
+ * class: from then on the numbers are the workbook's too. */
+export async function gradesWorkbookReadV1(
+  database: GradebookPostgresReadPortV1,
+  year: number,
+): Promise<boolean> {
+  const rows = await database.query(
+    'SELECT 1 FROM gradebook.importacao WHERE ano = $1 AND tipo = 2 LIMIT 1',
+    [year],
+  );
+  return rows.length > 0;
 }
 
 async function changedRun(
@@ -1060,7 +1074,7 @@ async function persistNotes(
     throw missingFromListV9(
       request.ano,
       `Relação ${request.ano} ainda não foi importada.`,
-      `A lista de alunos de ${request.ano} ainda não foi importada: envie o relatório de alunos do Smecel.`,
+      yearToOpenV1(request.ano),
     );
   }
   const classRows = await all<Row>(
@@ -1089,6 +1103,10 @@ async function persistNotes(
   }
   const professorId = await resolveProfessor(database, state, request);
   const prepared = preparedOffersV9(request, classes);
+  // Until 2026 only a change of a result is registered. From 2027 on the first workbook is too, even
+  // blank: it closes "Reorganizar chamada" (registrations/roll-call-v1.ts).
+  if (isReportYearV1(request.ano) && !(await gradesWorkbookReadV1(database, request.ano)))
+    await ensureImport(database, state, request, 2);
   const catalog = await resolveRelationalImportCatalogV11(
     database,
     request.ano,

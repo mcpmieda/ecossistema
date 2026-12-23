@@ -15,8 +15,8 @@ import {
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import {
-  createReconciliationActivationV1,
   createReconciliationClientV1,
+  reconciliationApplyV1,
   reconciliationFailureMessageV1,
   reconciliationMessageV1,
   reconciliationMutationV1,
@@ -87,9 +87,9 @@ function countsTextV1({ linked, newStudents, pending }: PreparedReconciliationV1
     : `Reconhecidos: ${linked} · Novos: ${newStudents} · Para conferir: ${pending}`;
 }
 
-function applyLabelV1(busy: boolean, remaining: number | null, decision: boolean): string {
-  if (!busy) return decision ? 'Confirmar decisão' : 'Aplicar relatório';
-  return remaining === null ? 'Preparando…' : `Preparando atualização: ${remaining} restantes`;
+function applyLabelV1(busy: boolean, decision: boolean): string {
+  if (busy) return 'Aplicando…';
+  return decision ? 'Confirmar decisão' : 'Aplicar relatório';
 }
 
 export function PreparedReportV1({
@@ -110,9 +110,8 @@ export function PreparedReportV1({
 }>) {
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const activation = useRef<ReturnType<typeof createReconciliationActivationV1> | null>(null);
+  const request = useRef<ReconciliationRequestV1 | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   const expired = Date.parse(prepared.expiresAt) <= Date.now();
@@ -123,9 +122,9 @@ export function PreparedReportV1({
     active.current = controller;
     setBusy(true);
     setError('');
-    activation.current ??= createReconciliationActivationV1(year, prepared, confirmed);
+    request.current ??= reconciliationApplyV1(year, prepared, confirmed);
     try {
-      const result = await activation.current(client, setRemaining, controller.signal);
+      const result = await client.request(request.current, controller.signal);
       if (result.state === 'committed') onCommitted();
       else if (result.state === 'conflict' || result.state === 'expired')
         onStale(reconciliationMessageV1(result));
@@ -157,7 +156,7 @@ export function PreparedReportV1({
       {!awaiting && prepared.differences.length > 0 ? (
         <Checkbox
           isSelected={confirmed}
-          isDisabled={busy || activation.current !== null}
+          isDisabled={busy || request.current !== null}
           onChange={setConfirmed}
         >
           <Checkbox.Content>
@@ -176,11 +175,11 @@ export function PreparedReportV1({
           isDisabled={expired || (!confirmed && prepared.differences.length > 0)}
           onPress={() => void apply()}
         >
-          {applyLabelV1(busy, remaining, decision)}
+          {applyLabelV1(busy, decision)}
         </Button>
       ) : (
         <p className="text-sm">
-          Envie a Relação e confirme as turmas na aba Alunos antes do prazo.
+          Envie a Relação e confirme as turmas na aba Conciliação antes do prazo.
         </p>
       )}
     </Surface>
@@ -427,7 +426,7 @@ export function StudentReportImportV1({
           onCommitted={() => {
             setPrepared(null);
             setDone(true);
-            // Applying it may have opened the year: the Centro goes to it, as after a new Relação.
+            // The Centro goes to the year of the list, where what is left to confer is.
             if (reportIsRoster) void schoolYear?.refreshYears(year);
           }}
           onStale={() => void refreshCatalog(year)}

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
+import { SCHOOL_YEAR_ROUTE_V1 } from '../shared/gradebook-contracts/settings/school-year-contract-v1';
 import { PLATFORM_CAPABILITIES } from '../shared/platform-contract';
 
 const years = {
@@ -36,11 +37,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function network(academic: () => Promise<Response> = async () => Response.json(years)) {
+function network(
+  academic: () => Promise<Response> = async () => Response.json(years),
+  capabilities: readonly string[] = PLATFORM_CAPABILITIES,
+) {
   const fetcher = vi.fn<typeof fetch>(async (path, init) => {
-    if (path === '/api/me')
-      return Response.json({ authenticated: true, capabilities: PLATFORM_CAPABILITIES });
+    if (path === '/api/me') return Response.json({ authenticated: true, capabilities });
     if (path === '/api/platform/settings/session') return Response.json(session);
+    if (path === SCHOOL_YEAR_ROUTE_V1)
+      return Response.json({
+        contractVersion: 1,
+        state: 'ready',
+        operation: 'list',
+        years: [],
+        next: null,
+      });
     if (path === '/api/gradebook/operational-workspace') return academic();
     if (path === '/api/gradebook/performance')
       return Response.json({ transportVersion: 2, state: 'unavailable' }, { status: 503 });
@@ -53,27 +64,27 @@ function network(academic: () => Promise<Response> = async () => Response.json(y
 }
 const bootstrapCalls = (fetcher: ReturnType<typeof network>) =>
   fetcher.mock.calls.filter(([path]) => path === '/api/gradebook/operational-workspace').length;
-async function yearSelector(container: HTMLElement) {
-  // Query the actual year card, not unrelated controls or portals elsewhere in document.body.
-  // findByRole still enforces uniqueness: duplicate controls inside this card remain a failure.
-  const heading = await within(container).findByRole('heading', { name: 'Ano letivo' });
-  const card = heading.closest<HTMLElement>('[data-slot="card"], .card');
-  if (!card) throw new Error('The school-year heading must belong to its rendered settings card');
-  // The trigger is named by its value and its label, e.g. "2026 Ano letivo global".
-  return within(card).findByRole('button', { name: /Ano letivo global$/u });
-}
+/** The one selector of the school year, at the top; named by its value and its label. */
+const yearSelector = (container: HTMLElement) =>
+  within(container).findByRole('button', { name: /Ano letivo$/u });
 
-it('keeps native settings mounted and carries the selected year to the real Banco', async () => {
+it('chooses the school year at the top, one for every area that has one', async () => {
+  window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
   const fetcher = network();
   const view = render(<App />);
   const trigger = await yearSelector(view.container);
-  await waitFor(() => expect(trigger.hasAttribute('disabled')).toBe(false));
+  expect(trigger.textContent).toContain('2026');
+  // The real lazy screen first: the year is changed under it.
+  await within(view.container).findByRole(
+    'region',
+    { name: 'Desempenho relacional' },
+    { timeout: 15_000 },
+  );
   const user = userEvent.setup();
   await user.click(trigger);
   await user.click(await screen.findByRole('option', { name: '2025' }));
   expect(trigger.textContent).toContain('2025');
   const main = within(view.container).getByRole('navigation', { name: 'Navegação principal' });
-  await user.click(within(main).getByRole('link', { name: 'Banco de notas' }));
   await waitFor(() =>
     expect(
       fetcher.mock.calls.some(
@@ -82,12 +93,13 @@ it('keeps native settings mounted and carries the selected year to the real Banc
       ),
     ).toBe(true),
   );
-  expect(bootstrapCalls(fetcher)).toBe(2);
   await user.click(within(main).getByRole('link', { name: 'Configurações' }));
-  const second = await yearSelector(view.container);
-  await waitFor(() => expect(second.textContent).toContain('2025'));
-  expect(bootstrapCalls(fetcher)).toBe(3);
-});
+  await within(view.container).findByRole('heading', { name: 'Ano letivo' });
+  expect(within(view.container).queryByRole('button', { name: /Ano letivo$/u })).toBeNull();
+  await user.click(within(main).getByRole('link', { name: 'Banco de notas' }));
+  expect((await yearSelector(view.container)).textContent).toContain('2025');
+  expect(bootstrapCalls(fetcher)).toBe(1);
+}, 30_000);
 
 it('saves a new session duration through the authenticated route', async () => {
   const fetcher = network();
@@ -118,7 +130,7 @@ it.each([
   );
   const view = render(<App />);
   expect(await within(view.container).findByText(shown)).toBeTruthy();
-  expect(within(view.container).queryByRole('button', { name: /Ano letivo global$/u })).toBeNull();
+  expect(within(view.container).queryByRole('button', { name: /Ano letivo$/u })).toBeNull();
   const paths = fetcher.mock.calls.map(([path]) => String(path));
   expect(paths).toContain('/api/me');
   expect(paths).not.toContain('/api/platform/settings/session');
@@ -126,19 +138,16 @@ it.each([
 });
 
 it('does not manufacture academic years when the PostgreSQL catalogue is unavailable', async () => {
+  window.history.replaceState(null, '', '/#/banco-de-notas?area=performance');
   network(async () => Response.json({ contractVersion: 2, state: 'unavailable' }, { status: 503 }));
   const view = render(<App />);
-  const trigger = await yearSelector(view.container);
   await within(view.container).findByText('Não foi possível carregar os anos letivos disponíveis.');
-  expect(trigger.hasAttribute('disabled')).toBe(true);
-  expect(trigger.textContent).not.toContain('2025');
-  expect(trigger.textContent).not.toContain('2026');
-  expect(within(view.container).getByRole('heading', { name: 'Ano letivo' })).toBeTruthy();
+  expect(within(view.container).queryByRole('button', { name: /Ano letivo$/u })).toBeNull();
 });
 
-it('does not bootstrap an academic catalogue merely to open a nonacademic area', async () => {
+it('asks for no school year for who has no area with one', async () => {
   window.history.replaceState(null, '', '/#/operacao');
-  const fetcher = network();
+  const fetcher = network(undefined, ['platform.snapshot.read', 'area.saude']);
   const view = render(<App />);
   await within(view.container).findByRole('heading', { name: 'Saúde' });
   expect(bootstrapCalls(fetcher)).toBe(0);

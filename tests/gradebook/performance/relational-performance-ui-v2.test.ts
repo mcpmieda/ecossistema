@@ -12,6 +12,7 @@ import { buildPerformanceDashboardOverviewV5 } from '../../../server/gradebook/a
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../../src/platform/gradebook-workspace-shell';
+import { GradebookYearProvider } from '../../../src/platform/gradebook-year-provider';
 import { forgetPerformanceV1 } from '../../../src/features/gradebook/performance/performance-memory-v1';
 import { forgetStudentRecordsV1 } from '../../../src/features/gradebook/records/student-records-read-v1';
 import { notifyLiveChangeV1 } from '../../../src/shared/live-data/live-refresh-v1';
@@ -293,7 +294,9 @@ async function waitFor(predicate: () => boolean) {
 async function mount() {
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(GradebookWorkspaceShell));
+    root!.render(
+      createElement(GradebookYearProvider, null, createElement(GradebookWorkspaceShell)),
+    );
   });
   await settle();
 }
@@ -473,18 +476,11 @@ describe('real shell, shared year and rendered performance journey', () => {
         ['classes', 'matrix', 'dashboard'].includes(String(value.operation)),
       ),
     ).toHaveLength(0);
-    // The year is chosen in the settings of the Centro; Importation does not depend on it and
-    // shows nothing about it unless it could not be read.
-    expect(host.querySelector('[aria-label="Contexto acadêmico atual"]')).toBeNull();
   });
   it('loads the global catalogue and uses its selected year without browser persistence', async () => {
     await mount();
     await waitFor(() =>
       requests.some((value) => value.operation === 'classes' && value.year === 2026),
-    );
-    expect(document.querySelector('select[aria-label="Ano letivo do Banco"]')).toBeNull();
-    expect(host.querySelector('[aria-label="Contexto acadêmico atual"]')?.textContent).toContain(
-      '2026',
     );
     expect(requests.filter((value) => value.operation === 'bootstrap')).toHaveLength(1);
   });
@@ -505,7 +501,6 @@ describe('real shell, shared year and rendered performance journey', () => {
     await loaded();
     expect(host.textContent).toContain('Desempenho');
     expect(host.textContent).toContain(student.name);
-    expect(host.querySelectorAll('select[aria-label="Ano letivo do Banco"]')).toHaveLength(0);
     await click(student.name);
     expect(document.body.textContent).not.toContain('Conselho anterior');
     expect(requests.filter((value) => value.operation === 'dashboard')).toHaveLength(1);
@@ -860,16 +855,12 @@ describe('real shell, shared year and rendered performance journey', () => {
     await scroll(true);
     expect(lists()).toHaveLength(1);
   });
-  it('clears loaded student data after an authorization loss while keeping 2026 fixed', async () => {
+  it('clears loaded student data after an authorization loss', async () => {
     await loaded();
     mock.mockResolvedValueOnce(reply({}, 401));
     await select('Período', '2');
     expect(host.textContent).not.toContain(student.name);
     expect(host.textContent).toContain('Entre novamente');
-    expect(document.querySelector('select[aria-label="Ano letivo do Banco"]')).toBeNull();
-    expect(host.querySelector('[aria-label="Contexto acadêmico atual"]')?.textContent).toContain(
-      '2026',
-    );
   });
 });
 

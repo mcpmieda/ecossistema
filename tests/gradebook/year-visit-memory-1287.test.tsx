@@ -2,11 +2,9 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useDraftNavigationGuardV1 } from '../../src/shared/forms/draft-navigation-v1';
-import { publishBancoYearV1, useBancoYearV1 } from '../../src/platform/banco-year-v1';
 import {
   forgetGradebookYearV1,
   GradebookYearProvider,
-  useOpeningYearReaderV1,
 } from '../../src/platform/gradebook-year-provider';
 import {
   useGradebookYear,
@@ -87,31 +85,31 @@ it('starts on the year in course while the next one, already open, waits for its
   await expectYear(2027);
 });
 
-it('with another area opened first, asks once which year the Banco would open in', async () => {
-  const sideColumn = async () => {
-    publishBancoYearV1(null);
-    fetcher.mockClear();
-    const { result } = renderHook(() => {
-      useOpeningYearReaderV1(true);
-      return useBancoYearV1();
-    });
-    expect(result.current).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    return result.current;
+it('turns with the first school day in a tab where nobody chose a year, and only there', async () => {
+  const reopen = async (currentYear: number) => {
+    cleanup();
+    forgetGradebookYearV1();
+    fetcher.mockImplementation(async () =>
+      Response.json(catalogue([2027, 2026, 2025], currentYear)),
+    );
+    mount();
   };
-  fetcher.mockImplementation(async () => Response.json(catalogue([2027, 2026, 2025], 2026)));
-  mount();
+  await reopen(2026);
   await expectYear(2026);
-  vi.useFakeTimers();
-  try {
-    expect(await sideColumn()).toBe(2026);
-    // The year chosen in this tab.
-    act(() => scope.selectYear(2025));
-    expect(await sideColumn()).toBe(2025);
-  } finally {
-    vi.useRealTimers();
-  }
+  await reopen(2027);
+  await expectYear(2027);
+  act(() => scope.selectYear(2026));
+  await reopen(2027);
+  await expectYear(2026);
+});
+
+it('reads nothing for who has no area with a school year', () => {
+  render(
+    <GradebookYearProvider enabled={false}>
+      <Probe />
+    </GradebookYearProvider>,
+  );
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it('remembers the effective year selected by the real import follow-up method on remount', async () => {

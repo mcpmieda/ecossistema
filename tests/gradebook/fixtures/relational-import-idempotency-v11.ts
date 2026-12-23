@@ -30,14 +30,12 @@ const tables = [
   'importacao',
 ] as const;
 type DmlCategory = `${(typeof tables)[number]}:${Action}`;
-export type IdempotencyFailureV11 =
-  'none' | 'after-note-flush' | 'after-revision' | 'after-lifecycle';
+export type IdempotencyFailureV11 = 'none' | 'after-note-flush' | 'after-revision';
 
 function emptyCounts() {
   return {
     dml: {} as Partial<Record<DmlCategory, { statements: number; affectedRows: number }>>,
     revisionCalls: 0,
-    lifecycleCalls: 0,
     commits: 0,
     rollbacks: 0,
   };
@@ -50,7 +48,6 @@ export async function createRelationalImportIdempotencyFixtureV11() {
   await installCurrentGradebookSchemaV1(pg);
   await installResetSchemaFixtureV1(pg);
   await installReconciliationSchemaFixtureV1(pg);
-  await pg.exec('UPDATE student_portal.lifecycle_control SET population_enabled=true');
 
   let counts = emptyCounts();
   let failure: IdempotencyFailureV11 = 'none';
@@ -85,10 +82,6 @@ export async function createRelationalImportIdempotencyFixtureV11() {
     if (query.includes('record_gradebook_change_v1')) {
       counts.revisionCalls++;
       if (failure === 'after-revision') throw new Error('synthetic-after-revision');
-    }
-    if (query.includes('synchronize_gradebook_profiles_v1')) {
-      counts.lifecycleCalls++;
-      if (failure === 'after-lifecycle') throw new Error('synthetic-after-lifecycle');
     }
     return Object.assign(result.rows, { count: affectedRows });
   }

@@ -6,7 +6,7 @@ import {
 } from './academic-revision-v1';
 
 /** No single current enrollment is unresolved; Smecel statuses 3, 4 and 5 are an exit. */
-function eligibilityStateOfV1(status: number | null | undefined, unresolved: boolean) {
+export function eligibilityStateOfV1(status: number | null | undefined, unresolved: boolean) {
   if (unresolved) return 'unresolved';
   return [3, 4, 5].includes(status ?? 0) ? 'exit' : 'eligible';
 }
@@ -75,8 +75,4 @@ export function resolveEligibilityV1(
     current,
     state: eligibilityStateOfV1(current?.status, current === null),
   });
-}
-
-export interface AcademicEligibilityReaderV1<TTransaction> {
-  readInTransaction(tx: TTransaction, link: PortalAcademicLinkV1): Promise<EligibilityV1>;
 }

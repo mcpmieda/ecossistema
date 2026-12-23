@@ -6,7 +6,7 @@ import { usePlatformCapabilitiesV1 } from './capabilities-context-v1';
 import { preloadedSectionV1, usePreloadedSectionsV1 } from '../shared/ui/preloaded-section-v1';
 import { NotesPage } from './notes-page';
 import { AreaErrorBoundaryV1 } from '../shared/ui/area-error-boundary-v1';
-import { GradebookYearProvider, GradebookYearSelectV1 } from './gradebook-year-provider';
+import { SchoolYearsSettingV1 } from './school-years-setting-v1';
 const SystemHealthPage = preloadedSectionV1(() =>
   import('./system-health-page-v1').then((module) => module.SystemHealthPageV1),
 );
@@ -244,17 +244,7 @@ function SettingsPage() {
         description="Ano letivo, duração da sessão, cabeçalho dos documentos, acessos e grupos do Centro."
       />
 
-      <Card variant="default" className="mb-5 overflow-hidden">
-        <Card.Header className="border-b border-border/60">
-          <Card.Title>Ano letivo</Card.Title>
-        </Card.Header>
-        <Card.Content className="p-5 sm:p-6">
-          <GradebookYearProvider>
-            <GradebookYearSelectV1 />
-          </GradebookYearProvider>
-        </Card.Content>
-      </Card>
-
+      <SchoolYearsSettingV1 />
       <SessionDurationSetting />
       <SchoolLetterheadSettingV1 />
       <AccessGrantsSettingV1 />

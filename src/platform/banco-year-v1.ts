@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The Banco's year for what is outside its provider: the counts of the side column follow it. The
+ * The year of the Centro for what is kept outside React: the counts of the side column follow it. The
  * provider publishes it (gradebook-year-provider.tsx); null until it is known.
  */
 let bancoYear: number | null = null;

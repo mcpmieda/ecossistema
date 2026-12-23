@@ -8,6 +8,8 @@ export interface WorkspaceYearV2 {
   readonly year: number;
   readonly minimumApprovalMilli: number;
   readonly maxCouncilComponents: number;
+  /** What a year still to begin lacks: its complete calendar or its students. */
+  readonly missing?: 'calendar' | 'students';
 }
 export interface WorkspaceLinkV2 {
   readonly kind: 'class-group';
@@ -72,7 +74,8 @@ function year(value: unknown): value is WorkspaceYearV2 {
     object(value) &&
     isGradebookAcademicYearV2(value.year) &&
     integer(value.minimumApprovalMilli, 0) &&
-    integer(value.maxCouncilComponents, 0, 32767)
+    integer(value.maxCouncilComponents, 0, 32767) &&
+    (value.missing === undefined || value.missing === 'calendar' || value.missing === 'students')
   );
 }
 function link(value: unknown): value is WorkspaceLinkV2 {

@@ -6,18 +6,21 @@ import {
   yearResetProofV1,
 } from '../../../student-portal/integration/year-reset/proof-v1';
 import {
-  confirmationPhraseForYearResetV1,
-  YEAR_RESET_CONTRACT_VERSION_V1,
-  yearResetRequestSchemaV1,
-  yearResetResponseSchemaV1,
-  type YearResetCountsV1,
-  type YearResetResponseV1,
-} from '../../../../shared/gradebook-contracts/settings/year-reset-contract-v1';
+  setPortalAuditActorV1,
+  type PortalAuditActorV1,
+} from '../../../student-portal/integration/year-reset/writer-v1';
 import {
-  type GradebookPostgresWritePortV1,
-  type GradebookPostgresScalarV1,
-  type GradebookPostgresTransactionV1,
-  transactionalDatabaseV1,
+  removalPhraseV1,
+  SCHOOL_YEAR_CONTRACT_VERSION_V1,
+  type SchoolYearCountsV1,
+  type SchoolYearFailureV1,
+  type SchoolYearRequestV1,
+  type SchoolYearResponseV1,
+} from '../../../../shared/gradebook-contracts/settings/school-year-contract-v1';
+import type {
+  GradebookPostgresScalarV1,
+  GradebookPostgresTransactionalPortV1,
+  GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 
 import { inOrderV1 } from '../../../../shared/in-order-v1';
@@ -81,14 +84,14 @@ const RECONCILIATION_COUNTS_SQL_V1 = RECONCILIATION_TABLES_V1.map(
 async function loadCounts(
   database: GradebookPostgresTransactionV1,
   year: number,
-): Promise<YearResetCountsV1> {
+): Promise<SchoolYearCountsV1> {
   const row = await first(
     database,
     `WITH y AS (SELECT $1::smallint AS ano)
      SELECT
        (SELECT count(*)::integer FROM gradebook.ano_letivo a,y WHERE a.ano=y.ano) AS academic_year,
-       (${RECONCILIATION_COUNTS_SQL_V1}
-         +student_portal.reconciliation_credential_counts_v1($1::smallint))::integer AS reconciliation,
+       (${RECONCILIATION_COUNTS_SQL_V1})::integer AS reconciliation,
+       portal.accounts,portal.photos,portal.portal,
        (SELECT count(*)::integer FROM gradebook.aluno a,y WHERE a.ano=y.ano) AS students,
        (SELECT count(*)::integer FROM gradebook.turma t,y WHERE t.ano=y.ano) AS classes,
        (SELECT count(*)::integer FROM gradebook.professor p,y WHERE p.ano=y.ano) AS teachers,
@@ -104,11 +107,12 @@ async function loadCounts(
         +(SELECT count(*) FROM gradebook.conselho_sessao c,y WHERE c.ano=y.ano)
         +(SELECT count(*) FROM gradebook.conselho_votacao c,y WHERE c.ano=y.ano))::integer AS council,
        ((SELECT count(*) FROM gradebook.fechamento_historico h JOIN gradebook.oferta o ON o.id=h.oferta_id,y WHERE o.ano=y.ano)
-        +(SELECT count(*) FROM gradebook.vinculo_historico h JOIN gradebook.turma t ON t.id=h.turma_id,y WHERE t.ano=y.ano))::integer AS histories`,
+        +(SELECT count(*) FROM gradebook.vinculo_historico h JOIN gradebook.turma t ON t.id=h.turma_id,y WHERE t.ano=y.ano))::integer AS histories
+     FROM student_portal.school_year_counts_v1($1::smallint) portal`,
     [year],
   );
   if (!row) throw new Error('year-reset-counts-missing');
-  const attendance = (await hasFrequency(database, year))
+  const attendance = (await hasFrequency(database))
     ? Object.values(await frequencyYearCountsV2(database, year)).reduce(
         (sum, value) => sum + integer(value),
         0,
@@ -131,6 +135,9 @@ async function loadCounts(
     histories: integer(row.histories),
     reconciliation: integer(row.reconciliation),
     attendance,
+    accounts: integer(row.accounts),
+    photos: integer(row.photos),
+    portal: integer(row.portal),
   };
   return {
     ...counts,
@@ -138,11 +145,7 @@ async function loadCounts(
   };
 }
 
-async function hasFrequency(
-  database: GradebookPostgresTransactionV1,
-  year: number,
-): Promise<boolean> {
-  if (year !== 2026) return false;
+async function hasFrequency(database: GradebookPostgresTransactionV1): Promise<boolean> {
   const row = await first(
     database,
     "SELECT to_regclass('attendance.school_state_v2') IS NOT NULL AS installed",
@@ -158,9 +161,18 @@ function changed(result: { readonly changes: number }): number {
   return value;
 }
 
-async function removeYear(database: GradebookPostgresTransactionV1, year: number): Promise<number> {
-  let deleted = 0;
-  if (await hasFrequency(database, year)) {
+async function removeYear(
+  database: GradebookPostgresTransactionV1,
+  year: number,
+  { accounts, photos, portal: portalRows }: SchoolYearCountsV1,
+): Promise<{ deleted: number; photoPaths: string[] }> {
+  // First, while the Banco still tells who only exists in this year.
+  const files = await database.query<{ photo_path: string }>(
+    'SELECT photo_path FROM student_portal.remove_school_year_v1($1::smallint)',
+    [year],
+  );
+  let deleted = accounts + photos + portalRows;
+  if (await hasFrequency(database)) {
     const counts = await resetFrequencyYearV2(database, year);
     deleted += Object.values(counts).reduce((sum, value) => sum + integer(value), 0);
   }
@@ -168,13 +180,6 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
     deleted += changed(await database.executeNative(sql, [year]));
   };
 
-  const portal = await first(
-    database,
-    'SELECT student_portal.clear_reconciliation_credentials_v1($1::smallint) AS deleted',
-    [year],
-  );
-  if (!portal) throw new Error('year-reset-reconciliation-count-missing');
-  deleted += integer(portal.deleted);
   await database.executeNative(
     'UPDATE gradebook.student_reconciliation_scope_v1 SET current_batch_id=NULL WHERE academic_year=$1',
     [year],
@@ -214,102 +219,85 @@ async function removeYear(database: GradebookPostgresTransactionV1, year: number
   for (const table of ['aluno', 'turma', 'professor', 'disciplina', 'ano_letivo'] as const) {
     await run(`DELETE FROM gradebook.${table} WHERE ano=$1`);
   }
-  return deleted;
+  return { deleted, photoPaths: files.map((file) => file.photo_path) };
 }
 
-/** Postgres 40001: a serializable transaction lost a race and may be retried from the start. */
-function serializationFailureV1(cause: unknown) {
-  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
-  return code === '40001';
-}
+type RemovalRequestV1 = Extract<SchoolYearRequestV1, { operation: 'preview-removal' | 'remove' }>;
 
-export function createYearResetServiceV1(database: GradebookPostgresWritePortV1, actorOid: string) {
-  return {
-    async execute(input: unknown): Promise<YearResetResponseV1> {
-      const parsed = yearResetRequestSchemaV1.safeParse(input);
-      if (!parsed.success) {
-        return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state: 'invalid-request' };
-      }
-      if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iu.test(actorOid)) {
-        return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state: 'not-authorized' };
-      }
-      const transactional = transactionalDatabaseV1(database);
-      if (!transactional) {
-        return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state: 'unavailable' };
-      }
-      const request = parsed.data;
-      const actorDigest = await yearResetDigestV1(actorOid.toLowerCase());
-      const token =
-        request.operation === 'preview' ? newYearResetTokenV1() : request.previewRevision;
-      const tokenDigest = await yearResetDigestV1(token);
-      if (
-        request.operation === 'execute' &&
-        request.confirmationPhrase !== confirmationPhraseForYearResetV1(request.year)
-      ) {
-        return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state: 'preview-changed' };
-      }
-      // Restart the entire physical transaction once; never continue an old snapshot.
-      for (let attempt = 0; ; attempt += 1) {
-        try {
-          const response = await transactional.transaction(async (transaction) => {
-            await transaction.executeNative(
-              request.operation === 'preview'
-                ? 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED'
-                : 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',
-              [],
-            );
-            await lockYearResetV1(transaction, request.year, request.operation);
-            if (request.operation === 'execute') {
-              await transaction.executeNative(
-                `LOCK TABLE ${RESET_TABLES_V1.map((table) => 'gradebook.' + table).join(',')} IN SHARE ROW EXCLUSIVE MODE`,
-                [],
-              );
-            }
-            const state = await yearResetProofV1(
-              transaction,
-              request.operation === 'preview' ? 'prepare' : 'consume',
-              request.year,
-              actorDigest,
-              tokenDigest,
-            );
-            if (state !== 'clear')
-              return { contractVersion: YEAR_RESET_CONTRACT_VERSION_V1, state };
-            const counts = await loadCounts(transaction, request.year);
-            if (
-              counts.academicYear !== 1 &&
-              !(counts.academicYear === 0 && counts.reconciliation + counts.attendance > 0)
-            )
-              throw new Error('year-reset-year-missing-after-proof');
-            if (request.operation === 'preview') {
-              return {
-                contractVersion: YEAR_RESET_CONTRACT_VERSION_V1,
-                state: 'ready',
-                operation: 'preview',
-                year: request.year,
-                counts,
-                previewRevision: token,
-                confirmationPhrase: confirmationPhraseForYearResetV1(request.year),
-              } as const;
-            }
-            const deletedRows = await removeYear(transaction, request.year);
-            if (deletedRows !== counts.totalRows) throw new Error('year-reset-incomplete-delete');
-            const remaining = await loadCounts(transaction, request.year);
-            if (remaining.totalRows !== 0) throw new Error('year-reset-postcondition-failed');
-            await completeYearResetV1(transaction, request.year, actorDigest, tokenDigest);
-            return {
-              contractVersion: YEAR_RESET_CONTRACT_VERSION_V1,
-              state: 'ready',
-              operation: 'execute',
-              year: request.year,
-              deletedRows,
-            } as const;
-          });
-          return yearResetResponseSchemaV1.parse(response);
-        } catch (cause) {
-          if (serializationFailureV1(cause) && attempt === 0) continue;
-          throw cause;
-        }
-      }
-    },
-  };
+/**
+ * Removes a school year entirely, in one transaction: the preview counts it and gives a five-minute
+ * proof, bound to the person and to what the year had; the removal consumes the proof. The photo files
+ * leave the Storage after it, by the caller.
+ */
+export async function removeSchoolYearV1(
+  database: GradebookPostgresTransactionalPortV1,
+  actor: PortalAuditActorV1,
+  request: RemovalRequestV1,
+): Promise<{ response: SchoolYearResponseV1; photoPaths: readonly string[] }> {
+  const answer = (response: SchoolYearResponseV1, photoPaths: readonly string[] = []) => ({
+    response,
+    photoPaths,
+  });
+  const failed = (state: SchoolYearFailureV1) =>
+    answer({ contractVersion: SCHOOL_YEAR_CONTRACT_VERSION_V1, state });
+  const { year } = request;
+  const preview = request.operation === 'preview-removal';
+  if (!preview && request.confirmationPhrase !== removalPhraseV1(year))
+    return failed('preview-changed');
+  const actorDigest = await yearResetDigestV1(actor.id.toLowerCase());
+  const token = preview ? newYearResetTokenV1() : request.previewRevision;
+  const tokenDigest = await yearResetDigestV1(token);
+  return database.transaction(async (transaction) => {
+    // The locks are what protects it. A snapshot would be older than them, and leave behind what
+    // whoever was still writing in the year saved meanwhile.
+    await transaction.executeNative('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
+    await lockYearResetV1(transaction, year, preview ? 'preview' : 'execute');
+    if (!preview) {
+      await transaction.executeNative(
+        `LOCK TABLE ${RESET_TABLES_V1.map((table) => 'gradebook.' + table).join(',')} IN SHARE ROW EXCLUSIVE MODE`,
+        [],
+      );
+      await setPortalAuditActorV1(transaction, actor);
+    }
+    const state = await yearResetProofV1(
+      transaction,
+      preview ? 'prepare' : 'consume',
+      year,
+      actorDigest,
+      tokenDigest,
+    );
+    if (state !== 'clear') return failed(state);
+    const counts = await loadCounts(transaction, year);
+    if (
+      counts.academicYear !== 1 &&
+      !(counts.academicYear === 0 && counts.reconciliation + counts.attendance > 0)
+    )
+      throw new Error('year-reset-year-missing-after-proof');
+    if (preview)
+      return answer({
+        contractVersion: SCHOOL_YEAR_CONTRACT_VERSION_V1,
+        state: 'ready',
+        operation: 'preview-removal',
+        year,
+        counts,
+        previewRevision: token,
+        confirmationPhrase: removalPhraseV1(year),
+      });
+    const { deleted, photoPaths } = await removeYear(transaction, year, counts);
+    if (deleted !== counts.totalRows) throw new Error('year-reset-incomplete-delete');
+    const remaining = await loadCounts(transaction, year);
+    if (remaining.totalRows !== 0) throw new Error('year-reset-postcondition-failed');
+    await completeYearResetV1(transaction, year, actorDigest, tokenDigest);
+    return answer(
+      {
+        contractVersion: SCHOOL_YEAR_CONTRACT_VERSION_V1,
+        state: 'ready',
+        operation: 'remove',
+        year,
+        deletedRows: deleted,
+        photoFilesLeft: 0,
+      },
+      photoPaths,
+    );
+  });
 }

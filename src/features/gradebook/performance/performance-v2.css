@@ -2197,13 +2197,6 @@
   gap: 0.6rem;
 }
 
-.performance-control__head .gradebook-year-current p {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0;
-  line-height: 1.15;
-}
-
 /* The groups apart by a line, as the rows of the Conselho's card. */
 .performance-control__classes,
 .performance-control__perspectives,

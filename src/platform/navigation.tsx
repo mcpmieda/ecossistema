@@ -28,7 +28,6 @@ import {
 import type { CoreModuleContract, PlatformRoute } from '../../shared/platform-contract';
 import { defaultNotesSectionId, notesSectionCapabilityV1, notesSections } from './notes-module';
 import { useSidebarHealthV1 } from './sidebar-health-v1';
-import { useOpeningYearReaderV1 } from './gradebook-year-provider';
 import {
   reconciliationPendingLabelV1,
   useReconciliationPendingCountV1,
@@ -304,7 +303,6 @@ export function ShellSidebarV3({
     area.sections.some((item) => item.id === 'registrations'),
   );
   const visit = `${route}:${section}`;
-  useOpeningYearReaderV1(readsAudit || readsReconciliation || readsRegistrations);
   useAuditPendingReaderV1(readsAudit, visit);
   useReconciliationPendingReaderV1(readsReconciliation, visit);
   useRegistrationsPendingReaderV1(readsRegistrations, visit);

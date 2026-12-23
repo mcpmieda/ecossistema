@@ -21,6 +21,7 @@ import {
   ShellSidebarV3,
   serviceSectionFromHashV2,
 } from './platform/navigation';
+import { GradebookYearProvider, GradebookYearSelectV1 } from './platform/gradebook-year-provider';
 import { PageContent } from './platform/pages';
 import { BrandMark, initials } from './platform/presentation';
 import { SCHOOL_NAME_V1 } from './shared/brand/school-mark-v1';
@@ -89,6 +90,8 @@ function addressAllowedV1(
     (route !== 'banco-de-notas' || open.sections.some((item) => item.id === section))
   );
 }
+/** The areas that show one school year at a time, chosen at the top. */
+const YEAR_ROUTES_V1: ReadonlySet<PlatformRoute> = new Set(['banco-de-notas', 'painel-do-aluno']);
 /** The side column collapsed to its icons, kept with the person's profile. */
 const SIDE_COLLAPSED_KEY_V1 = 'side-collapsed';
 function useSideCollapsedV1(): [boolean, () => void] {
@@ -442,6 +445,7 @@ function AdminShell({ identity }: Readonly<{ identity: Identity }>) {
           </a>
         </div>
         <div className="shell-tools">
+          {YEAR_ROUTES_V1.has(route) ? <GradebookYearSelectV1 /> : null}
           <form
             ref={logoutFormRef}
             method="post"
@@ -571,10 +575,14 @@ export function App() {
       photos={seesPhotos}
     >
       <PlatformCapabilitiesProviderV1 value={identity.capabilities}>
-        <AdminShell
+        <GradebookYearProvider
           key={`${identity.identityKey ?? 'current-session'}:${identity.capabilities.join(',')}`}
-          identity={identity}
-        />
+          enabled={modulesForCapabilitiesV1(identity.capabilities).some((module) =>
+            YEAR_ROUTES_V1.has(module.route),
+          )}
+        >
+          <AdminShell identity={identity} />
+        </GradebookYearProvider>
       </PlatformCapabilitiesProviderV1>
     </AccountViewsGateV1>
   );

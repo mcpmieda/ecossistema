@@ -8,6 +8,7 @@ import {
 } from '../server/http/admin-rate-limit-v1';
 import { readSession, SESSION_COOKIE } from '../server/auth/session';
 import type { RuntimeEnv } from '../server/env';
+import { SCHOOL_YEAR_ROUTE_V1 } from '../shared/gradebook-contracts/settings/school-year-contract-v1';
 import { photoAdminResponseV1 } from '../shared/student-photos/admin-http-v1';
 import { adminSessionCookieV1, testEnv } from './fixtures';
 
@@ -99,7 +100,7 @@ describe('Pages ADM quota boundary', () => {
     expect(await req.json()).toEqual({ transportVersion: 6, operation: 'synthetic' });
   });
   it('rejects chunked over-limit classification without a tee cancellation deadlock', async () => {
-    const req = await request('/api/gradebook/year-reset', 'POST', { synthetic: 'x'.repeat(3000) });
+    const req = await request(SCHOOL_YEAR_ROUTE_V1, 'POST', { synthetic: 'x'.repeat(3000) });
     expect((await guardAdminOperationV1(req, environment()))?.status).toBe(413);
   });
   it.each([
@@ -235,6 +236,18 @@ describe('Pages ADM quota boundary', () => {
         operation: 'open',
       }),
     ).toBe('write');
+    for (const operation of ['classes', 'students', 'roll', 'reorganize-preview'])
+      expect(classifyAdminOperationV1('/api/gradebook/registrations', 'POST', { operation })).toBe(
+        'read',
+      );
+    for (const operation of ['save', 'save-class', 'reorganize'])
+      expect(classifyAdminOperationV1('/api/gradebook/registrations', 'POST', { operation })).toBe(
+        'write',
+      );
+    for (const operation of ['list', 'preview-removal'])
+      expect(classifyAdminOperationV1(SCHOOL_YEAR_ROUTE_V1, 'POST', { operation })).toBe('read');
+    for (const operation of ['open', 'remove'])
+      expect(classifyAdminOperationV1(SCHOOL_YEAR_ROUTE_V1, 'POST', { operation })).toBe('write');
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'GET', {})).toBe('read');
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'POST', {})).toBe(
       'import',

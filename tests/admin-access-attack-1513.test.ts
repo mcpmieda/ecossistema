@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { onRequest } from '../functions/[[path]]';
+import { SCHOOL_YEAR_ROUTE_V1 } from '../shared/gradebook-contracts/settings/school-year-contract-v1';
 import { ACCESS_AREA_IDS, type AccessArea } from '../shared/platform-contract';
 import {
   setAccessGrantsPortForTestsV1,
@@ -78,7 +79,18 @@ const adminOnlyCalls: CallV1[] = [
     'POST',
     { contractVersion: 1, operation: 'classes', year: 2026 },
   ],
-  ['/api/gradebook/year-reset', 'POST', { contractVersion: 1, year: 2026 }],
+  [
+    '/api/gradebook/registrations',
+    'POST',
+    {
+      contractVersion: 1,
+      operation: 'reorganize',
+      year: 2027,
+      classId: null,
+      digest: 'a'.repeat(64),
+    },
+  ],
+  [SCHOOL_YEAR_ROUTE_V1, 'POST', { contractVersion: 1, operation: 'open', year: 2027 }],
 ];
 
 beforeEach(() => {

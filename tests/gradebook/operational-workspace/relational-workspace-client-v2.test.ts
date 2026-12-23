@@ -211,6 +211,31 @@ describe('global academic year lifecycle through the retained V2 bootstrap', () 
     expect(current.epoch).toBe(epoch + 1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it('asks before another year discards an edit still open', async () => {
+    await mount();
+    const from = current.year;
+    const to = from === 2026 ? 2025 : 2026;
+    const keep = (event: Event) => event.preventDefault();
+    window.addEventListener('ecossistema-before-navigation', keep);
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    try {
+      await act(async () => {
+        current.selectYear(to);
+      });
+      expect(current.year).toBe(from);
+      await act(async () => {
+        current.selectYear(to);
+      });
+      expect(current.year).toBe(to);
+      expect(confirm).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('ecossistema-before-navigation', keep);
+      confirm.mockRestore();
+    }
+  });
   it('ignores an older catalogue response after a newer refresh selects a materialized year', async () => {
     await mount();
     const old = deferred();

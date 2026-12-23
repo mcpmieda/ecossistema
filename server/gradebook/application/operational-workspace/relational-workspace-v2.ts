@@ -30,6 +30,7 @@ function context(row: Row): WorkspaceYearV2 {
     year: integer(row.ano),
     minimumApprovalMilli: integer(row.minimo_aprovacao),
     maxCouncilComponents: integer(row.max_componentes_conselho),
+    ...(row.missing === 'calendar' || row.missing === 'students' ? { missing: row.missing } : {}),
   };
 }
 async function all(
@@ -58,8 +59,11 @@ async function execute(
   if (request.operation === 'bootstrap') {
     const rows = await all(
       db,
-      `SELECT ano,minimo_aprovacao,max_componentes_conselho,${SCHOOL_YEAR_SQL_V1} AS current_year
-      FROM gradebook.ano_letivo ORDER BY ano DESC LIMIT $1`,
+      `SELECT y.ano,y.minimo_aprovacao,y.max_componentes_conselho,current.year AS current_year,
+        CASE WHEN y.ano<=current.year THEN NULL WHEN s.starts_on IS NULL THEN 'calendar'
+          WHEN NOT EXISTS(SELECT 1 FROM gradebook.turma t WHERE t.ano=y.ano) THEN 'students' END AS missing
+      FROM gradebook.ano_letivo y JOIN student_portal.school_year_v1 s ON s.academic_year=y.ano
+      CROSS JOIN (SELECT ${SCHOOL_YEAR_SQL_V1} AS year) current ORDER BY y.ano DESC LIMIT $1`,
       [WORKSPACE_MAX_YEARS_V2 + 1],
     );
     if (rows.length > WORKSPACE_MAX_YEARS_V2) throw new Error('workspace-year-catalog-limit');

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GradebookWorkspaceShell } from '../../src/platform/gradebook-workspace-shell';
@@ -18,9 +17,7 @@ vi.mock('../../src/platform/gradebook-year-context', () => ({
   }),
 }));
 vi.mock('../../src/platform/gradebook-year-provider', () => ({
-  GradebookYearProvider: ({ children }: { children: ReactNode }) => children,
-  GradebookYearContextBanner: ({ failureOnly }: { failureOnly?: boolean }) =>
-    failureOnly ? null : <p>Ano letivo {probe.year}</p>,
+  GradebookYearFailureV1: () => null,
 }));
 vi.mock('../../src/features/student-portal-admin/reconciliation-surface-v1', () => ({
   ReconciliationSurfaceV1: () => null,
@@ -148,14 +145,6 @@ it('loads only the active academic area in a new year and preserves an already m
   expect(importInput.value).toBe('lote parcialmente processado');
   expect(probe.importMounts).toBe(1);
   expect(probe.reads).toHaveLength(4);
-});
-
-it('says which year the Conciliação is on, the one area without a header of its own', async () => {
-  window.history.replaceState(null, '', '#/banco-de-notas?area=reconciliation');
-  render(<GradebookWorkspaceShell />);
-  expect(screen.getByText(`Ano letivo ${probe.year}`)).toBeTruthy();
-  await openArea('audit');
-  expect(screen.queryByText(`Ano letivo ${probe.year}`)).toBeNull();
 });
 
 it('closes the area whose edit was discarded, so the next link of the Banco does not ask again', async () => {
