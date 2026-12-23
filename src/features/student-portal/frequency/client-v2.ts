@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { requestSignalV1 } from '../shared/request-signal-v1';
+import { yearQueryV1 } from '../shared/school-year-v1';
 import type { FrequencyYearSummaryV2 } from '../../../../shared/attendance-contracts/frequency-v2';
+import { portalYearV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   BELL_SHIFTS_V1,
   schoolBellsDaysV1,
@@ -112,7 +114,7 @@ const summary = z
   .object({
     contractVersion: z.literal(2),
     state: z.literal('ready'),
-    month: z.string().regex(/^2026-(0[1-9]|1[0-2])$/u),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/u),
     absences: count,
     justified: count,
     denominator: count,
@@ -161,7 +163,7 @@ const wholeYear = z
   .object({
     contractVersion: z.literal(2),
     state: z.literal('ready'),
-    academicYear: z.literal(2026),
+    academicYear: portalYearV1,
     today: z.iso.date(),
     // Not read by the page either (ENX-185): optional until the server stops sending it.
     year: yearCounts.nullable().optional(),
@@ -228,23 +230,28 @@ const wholeYear = z
   })
   .strict();
 
+/** The server's answer, of the school year it says (its own type still names only 2026). */
+export type StudentFrequencyYearV2 = Omit<FrequencyYearSummaryV2, 'academicYear'> & {
+  academicYear: number;
+};
 export type StudentFrequencyClientV2 = {
-  /** The whole school year so far in one answer (read with the sign-in). */
-  readYear(signal: AbortSignal): Promise<FrequencyYearSummaryV2>;
+  /** The whole school year so far in one answer (read with the sign-in): the one the server opens by
+   * itself, or `year`. */
+  readYear(signal: AbortSignal, year?: number): Promise<StudentFrequencyYearV2>;
 };
 export function createStudentFrequencyClientV2(
   fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
 ): StudentFrequencyClientV2 {
   return {
-    async readYear(signal) {
+    async readYear(signal, year) {
       const parsed = wholeYear.safeParse(
-        await frequencyJsonV2(fetcher, '/api/student/frequency?year=2026', { signal }),
+        await frequencyJsonV2(fetcher, '/api/student/frequency' + yearQueryV1(year), { signal }),
       );
       if (
         !parsed.success ||
         parsed.data.months.some(
           (month, index) =>
-            month.month !== `2026-${String(index + 1).padStart(2, '0')}` ||
+            month.month !== `${parsed.data.academicYear}-${String(index + 1).padStart(2, '0')}` ||
             month.marks.some((mark) => !mark.date.startsWith(month.month + '-')),
         )
       )

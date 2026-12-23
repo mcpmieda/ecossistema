@@ -38,8 +38,9 @@
   /* The page road's gutter starts this far in, and the cards stop this far from the right edge. */
   --pa-year-road-start: 0.4rem;
   --pa-year-road-end: 0.9rem;
-  /* Up to the sheet's top, behind the bar of disciplines (measured: --pa-year-reach-top). Its
-     stage already goes out to the sheet's sides (.pa-year-stage). */
+  /* Up behind the bar of disciplines, to the sheet's top or to the school years over the pages
+     (measured: --pa-year-reach-top). Its stage already goes out to the sheet's sides
+     (.pa-year-stage). */
   margin-top: calc(-1 * var(--pa-year-reach-top, 0px));
   color: #0f2747;
   text-align: left;
@@ -105,8 +106,8 @@
 }
 
 /* The cover is the sky and the range, then the verdict standing on the same ground. Its sky
-   starts at the sheet's top, behind the bar of disciplines. The sheet's own rounded corners cut
-   it, so two covers side by side, one leaving and one coming, meet with no notch between them. */
+   starts behind the bar of disciplines. At the sheet's top, the sheet's own rounded corners cut it,
+   so two covers side by side, one leaving and one coming, meet with no notch between them. */
 .pa-year-cover {
   overflow: hidden;
   padding-top: var(--pa-year-reach-top, 0px);

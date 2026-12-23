@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
 import { createLatestPortalRequestV1, type PortalLoadStateV1 } from '../shared/latest-request-v1';
-import type { PortalSelfClientV1 } from '../shared/self-client-v1';
+import { askedYearV1 } from '../shared/school-year-v1';
+import type { PortalSelfClientV1, PortalSelfV1 } from '../shared/self-client-v1';
 import { PortalClientErrorV1 } from '../shared/transport-v1';
 import { createStudentSecurityV1 } from './student-security-v1';
 
 export type LogoutStateV1 = 'idle' | 'pending' | 'failed' | 'done';
 export function createStudentSessionV1(
   client: PortalSelfClientV1,
-  publish: (load: PortalLoadStateV1<SelfResponseV1>) => void,
+  publish: (load: PortalLoadStateV1<PortalSelfV1>) => void,
   logoutState: (state: LogoutStateV1) => void,
   now: () => number = Date.now,
 ) {
@@ -18,7 +18,7 @@ export function createStudentSessionV1(
     blocked = false,
     disposed = false;
   let logoutRequest: AbortController | undefined;
-  let lastLoad: PortalLoadStateV1<SelfResponseV1> = { state: 'idle' };
+  let lastLoad: PortalLoadStateV1<PortalSelfV1> = { state: 'idle' };
   let securityGeneration = 0;
   let securityVerifiedAt = 0;
   const checkExpiry = () => {
@@ -30,7 +30,7 @@ export function createStudentSessionV1(
     latest.clear();
     publish({ state: 'error', error: new PortalClientErrorV1('unauthenticated', 401) });
   };
-  const latest = createLatestPortalRequestV1<SelfResponseV1>((load) => {
+  const latest = createLatestPortalRequestV1<PortalSelfV1>((load) => {
     if (disposed) return;
     lastLoad = load;
     clearTimeout(timer);
@@ -101,6 +101,13 @@ export function createStudentSessionV1(
       throw error;
     }
   };
+  /** Another tab may have signed in another student: never one's page over the other's. */
+  const requireAccount = (data: PortalSelfV1, accountId: string | null) => {
+    if (accountId !== null && accountId !== data.profile.accountId)
+      throw new PortalClientErrorV1('unauthenticated', 401);
+    return data;
+  };
+  /** The page of the school year the server opens by itself, with the session checked first. */
   const refresh = async () => {
     if (blocked || disposed) return;
     const previousAccount = lastLoad.state === 'ready' ? lastLoad.data.profile.accountId : null;
@@ -109,10 +116,8 @@ export function createStudentSessionV1(
       const startedAt = now();
       const session = await client.session(signal);
       signal.throwIfAborted();
-      const data = await client.me(signal);
+      const data = requireAccount(await client.me(signal), previousAccount);
       signal.throwIfAborted();
-      if (previousAccount !== null && previousAccount !== data.profile.accountId)
-        throw new PortalClientErrorV1('unauthenticated', 401);
       if (startedAt >= securityVerifiedAt) {
         expiresAt = Date.parse(session.expiresAt);
         securityVerifiedAt = startedAt;
@@ -140,6 +145,23 @@ export function createStudentSessionV1(
       void refresh();
     },
     refresh,
+    /** Another of the student's school years: the one on screen stays until it comes. The choice is
+     * only the page on screen, so the next opening is again on the year the server opens. */
+    async openYear(year: number) {
+      if (blocked || disposed || lastLoad.state !== 'ready') return;
+      const { data } = lastLoad;
+      if (data.state === 'not-started') return;
+      const { accountId, link } = data.profile;
+      if (link.academicYear === year) {
+        latest.cancel();
+        return;
+      }
+      await latest.run(
+        async (signal) =>
+          requireAccount(await client.me(signal, askedYearV1(data.years, year)), accountId),
+        { keep: true },
+      );
+    },
     async authenticated() {
       blocked = false;
       logoutState('idle');
@@ -181,7 +203,7 @@ export function createStudentSessionV1(
 
 /** Read on entry or explicit action; a restored page must reauthorize its protected data. */
 export function useStudentSessionV1(client: PortalSelfClientV1) {
-  const [load, setLoad] = useState<PortalLoadStateV1<SelfResponseV1>>({ state: 'idle' });
+  const [load, setLoad] = useState<PortalLoadStateV1<PortalSelfV1>>({ state: 'idle' });
   const [logoutState, setLogoutState] = useState<LogoutStateV1>('idle');
   const session = useRef<ReturnType<typeof createStudentSessionV1> | null>(null);
   useEffect(() => {
@@ -232,6 +254,7 @@ export function useStudentSessionV1(client: PortalSelfClientV1) {
     load,
     logoutState,
     refresh: () => session.current?.refresh(),
+    openYear: (year: number) => session.current?.openYear(year),
     authenticated: () => session.current?.authenticated(),
     logout: () => session.current?.logout(),
     invalidateAuthorization: () => session.current?.invalidateAuthorization(),

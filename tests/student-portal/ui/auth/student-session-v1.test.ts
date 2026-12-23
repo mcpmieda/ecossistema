@@ -5,7 +5,10 @@ import {
   type LogoutStateV1,
 } from '../../../../src/features/student-portal/auth/student-session-v1';
 import type { PortalLoadStateV1 } from '../../../../src/features/student-portal/shared/latest-request-v1';
-import type { PortalSelfClientV1 } from '../../../../src/features/student-portal/shared/self-client-v1';
+import type {
+  PortalSelfClientV1,
+  PortalSelfV1,
+} from '../../../../src/features/student-portal/shared/self-client-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import { SYNTHETIC_SELF_V1 } from '../../fixtures/contracts-fixtures-v1';
 import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
@@ -17,7 +20,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 function setup() {
   const client = clientFixtureV1(),
-    publish = vi.fn<(s: PortalLoadStateV1<SelfResponseV1>) => void>(),
+    publish = vi.fn<(s: PortalLoadStateV1<PortalSelfV1>) => void>(),
     logoutState = vi.fn<(s: LogoutStateV1) => void>();
   const session = createStudentSessionV1(client, publish, logoutState);
   return { client, publish, logoutState, session, state: () => publish.mock.lastCall![0] };
@@ -147,6 +150,73 @@ describe('student session revalidation and data clearing', () => {
     expect(s.state()).toEqual({ state: 'idle' });
   });
 });
+describe('another school year of the signed-in student', () => {
+  const ofYear = (year: number): SelfResponseV1 => ({
+    ...SYNTHETIC_SELF_V1,
+    profile: { ...SYNTHETIC_SELF_V1.profile, link: { academicYear: year, studentId: year } },
+    years: [2027, 2026],
+  });
+  async function onYears() {
+    const s = setup();
+    s.client.me.mockImplementation(async (_signal, year) => ofYear(year ?? 2027));
+    await s.session.refresh();
+    return s;
+  }
+  it('is one read more, of that year, under the session already confirmed', async () => {
+    const s = await onYears();
+    await s.session.openYear(2026);
+    expect(s.state()).toEqual({ state: 'ready', data: ofYear(2026) });
+    await s.session.openYear(2027);
+    expect(s.state()).toEqual({ state: 'ready', data: ofYear(2027) });
+    expect(s.client.me.mock.calls.map(([, year]) => year)).toEqual([undefined, 2026, undefined]);
+    expect(s.client.session).toHaveBeenCalledOnce();
+    s.session.dispose();
+  });
+  it('still ends at the deadline of the session', async () => {
+    const s = setup();
+    s.client.me.mockImplementation(async (_signal, year) => ofYear(year ?? 2027));
+    s.client.session.mockResolvedValueOnce({
+      ...SESSION,
+      expiresAt: new Date(NOW + 2000).toISOString(),
+    });
+    await s.session.refresh();
+    await vi.advanceTimersByTimeAsync(1000);
+    await s.session.openYear(2026);
+    expect(s.state().state).toBe('ready');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(s.state()).toMatchObject({ state: 'error', error: { state: 'unauthenticated' } });
+    s.session.dispose();
+  });
+  it('never shows the page of another student signed in on this browser', async () => {
+    const s = await onYears();
+    s.client.me.mockResolvedValueOnce({
+      ...ofYear(2026),
+      profile: {
+        ...ofYear(2026).profile,
+        accountId: '00000000-0000-4000-8000-000000000099',
+      },
+    });
+    await s.session.openYear(2026);
+    expect(s.state()).toMatchObject({ state: 'error', error: { state: 'unauthenticated' } });
+    s.session.dispose();
+  });
+  it('does not arrive after signing out, and the next sign-in is on the year of the server', async () => {
+    const s = await onYears();
+    let resolve!: (value: SelfResponseV1) => void;
+    s.client.me.mockImplementationOnce(() => new Promise((done) => (resolve = done)));
+    const opening = s.session.openYear(2026);
+    await s.session.logout();
+    resolve(ofYear(2026));
+    await opening;
+    expect(s.state().state).toBe('error');
+    await s.session.openYear(2026);
+    expect(s.client.me).toHaveBeenCalledTimes(2);
+    await s.session.authenticated();
+    expect(s.client.me.mock.lastCall?.[1]).toBeUndefined();
+    expect(s.state()).toEqual({ state: 'ready', data: ofYear(2027) });
+    s.session.dispose();
+  });
+});
 describe('student-wide invalidation on frequency 401', () => {
   it('discards previous profile, blocks late refresh and allows reauthentication', async () => {
     let reads = 0;
@@ -158,7 +228,7 @@ describe('student-wide invalidation on frequency 401', () => {
       }),
       logout: vi.fn(async () => undefined),
     } as unknown as PortalSelfClientV1;
-    const seen: PortalLoadStateV1<SelfResponseV1>[] = [];
+    const seen: PortalLoadStateV1<PortalSelfV1>[] = [];
     const session = createStudentSessionV1(
       client,
       (state) => seen.push(state),

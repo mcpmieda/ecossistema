@@ -111,7 +111,7 @@ it('turns a confirmed record into a check at once, for that version, without rea
   expect(
     await screen.findByText(/Você confirmou a leitura em 29\/10\/2026, às 09:40/u),
   ).toBeTruthy();
-  expect(client.acknowledge).toHaveBeenCalledExactlyOnceWith(warning.id);
+  expect(client.acknowledge).toHaveBeenCalledExactlyOnceWith(warning.id, undefined);
   expect(client.read).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Toque aqui para confirmar que leu' })).toBeNull();
 });

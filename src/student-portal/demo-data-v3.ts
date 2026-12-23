@@ -199,7 +199,7 @@ function demoMonthV3(key: string, today: string): DemoFrequencyV3 {
   };
 }
 
-/** The whole year so far, as GET /api/student/frequency?year=2026 answers it. */
+/** The whole year so far, as GET /api/student/frequency answers it. */
 function demoFrequencyYearV3(today: string): FrequencyYearSummaryV2 {
   const months = Array.from({ length: 12 }, (_, index) => `2026-${pad(index + 1)}`).filter(
     (key) => key <= today.slice(0, 7),

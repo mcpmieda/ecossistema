@@ -50,7 +50,7 @@ afterEach(() => {
 
 it('says only the day the school year ended, without asking for a refresh', async () => {
   vi.setSystemTime(new Date('2026-12-20T12:00:00-03:00'));
-  render(<FrequencyPageV3 client={clientOf('2026-12-20')} />);
+  render(<FrequencyPageV3 academicYear={2026} client={clientOf('2026-12-20')} />);
   expect(await screen.findByText('O ano letivo terminou em 15/12.')).toBeTruthy();
   expect(screen.queryByText('Atualize a página para ver.')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Atualizar página' })).toBeNull();
@@ -59,7 +59,7 @@ it('says only the day the school year ended, without asking for a refresh', asyn
 
 it('still counts down on the last school day', async () => {
   vi.setSystemTime(new Date('2026-12-15T12:00:00-03:00'));
-  render(<FrequencyPageV3 client={clientOf('2026-12-15')} />);
+  render(<FrequencyPageV3 academicYear={2026} client={clientOf('2026-12-15')} />);
   expect(await screen.findByText(/O ano letivo termina em 15\/12\/2026/u)).toBeTruthy();
   expect(screen.getByRole('timer')).toBeTruthy();
   expect(screen.queryByText(/O ano letivo terminou/u)).toBeNull();

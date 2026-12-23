@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
+import { useEffect, useState } from 'react';
 import {
   createPortraitClientV1,
   type PortraitClientV1,
@@ -14,56 +13,41 @@ const dispose = (photo: PortraitObjectV1 | undefined) => {
     /* Optional media cleanup cannot interrupt logout. */
   }
 };
-export type PortraitScopeV1 = Pick<SelfResponseV1, 'requestId'> & {
-  profile: Pick<SelfResponseV1['profile'], 'accountId'>;
-};
 
-/** No polling, persistence, focus listener, session transition or academic dependency. */
+/** Read once for the signed-in account, whatever school year is on screen. No polling, persistence,
+ * focus listener, session transition or academic dependency. */
 export function useStudentPortraitV1(
-  self: PortraitScopeV1 | null,
+  accountId: string | null,
   client: PortraitClientV1 = defaultClient,
 ): string | undefined {
-  const accountId = self?.profile.accountId;
-  const requestId = self?.requestId;
   const [shown, setShown] = useState<{
     accountId: string;
     client: PortraitClientV1;
     photo: PortraitObjectV1;
   }>();
-  const held = useRef<PortraitObjectV1 | undefined>(undefined);
-  // The signed-in account owns the photo on screen: another account or a logout releases it at once.
-  useEffect(
-    () => () => {
-      dispose(held.current);
-      held.current = undefined;
-      setShown(undefined);
-    },
-    [accountId, client],
-  );
   useEffect(() => {
-    if (!accountId || !requestId) return;
+    if (!accountId) return;
     const controller = new AbortController();
-    let current = true;
+    let held: PortraitObjectV1 | undefined;
     // StrictMode's abandoned initial setup must not cause a duplicate network download.
     void Promise.resolve()
       .then(() => (controller.signal.aborted ? undefined : client(accountId, controller.signal)))
-      .then((value) => {
-        if (!current) {
-          dispose(value);
+      .then((photo) => {
+        if (controller.signal.aborted) {
+          dispose(photo);
           return;
         }
-        // A new read of the same account keeps the current photo until its answer arrives.
-        const previous = held.current;
-        held.current = value;
-        setShown(value ? { accountId, client, photo: value } : undefined);
-        dispose(previous);
+        held = photo;
+        setShown(photo && { accountId, client, photo });
       })
       .catch(() => undefined);
+    // The account owns the photo on screen: another one or a logout releases it at once.
     return () => {
-      current = false;
       controller.abort();
+      dispose(held);
+      setShown(undefined);
     };
-  }, [accountId, requestId, client]);
+  }, [accountId, client]);
   return accountId && shown?.accountId === accountId && shown.client === client
     ? shown.photo.src
     : undefined;

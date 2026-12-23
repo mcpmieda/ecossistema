@@ -80,11 +80,12 @@ const SESSION_CHECK_PATH_V1 = new RegExp(
   'iu',
 );
 
-/** Fixed same-origin paths only: the student session and auth routes, the Portal ADM query and
- * command, and the session check of one account (with its live connection). */
+/** Fixed same-origin paths only: the student session and auth routes, the student's page (of one
+ * school year), the Portal ADM query and command, and the session check of one account (with its live
+ * connection). */
 function allowedPortalPathV1(path: string) {
   return (
-    /^\/api\/(?:student\/(?:session|me|status|auth\/(?:challenge|activate|login|logout))|student-portal\/admin\/(?:query|command))$/u.test(
+    /^\/api\/(?:student\/(?:session|me(?:\?year=\d{4})?|status|auth\/(?:challenge|activate|login|logout))|student-portal\/admin\/(?:query|command))$/u.test(
       path,
     ) || SESSION_CHECK_PATH_V1.test(path)
   );

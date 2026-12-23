@@ -3,8 +3,13 @@ import { Alert } from '@heroui/react/alert';
 import { Button } from '@heroui/react/button';
 import { Card } from '@heroui/react/card';
 import { GraduationCap, LogOut, Star } from 'lucide-react';
-import type { SelfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
+import type {
+  SelfResponseV1,
+  SelfWaitingV1,
+} from '../../../../shared/student-portal-contracts/self-v1';
 import type { PortalLoadStateV1 } from '../shared/latest-request-v1';
+import { askedYearV1 } from '../shared/school-year-v1';
+import type { PortalSelfV1 } from '../shared/self-client-v1';
 import { StudentPortalWorkspaceV1 } from '../workspace/student-workspace-v1';
 import { brilliantSealCountV1 } from '../../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { SCHOOL_NAME_V1 } from '../../../shared/brand/school-mark-v1';
@@ -20,6 +25,12 @@ import {
 } from '../incidents/client-v1';
 import { PortalPagesV3 } from '../redesign/portal-pages-v3';
 import { PageLoadingV3 } from '../redesign/page-loading-v3';
+import { YearTabsV3 } from '../redesign/year-tabs-v3';
+import {
+  PortalPreferenceScopeV1,
+  usePortalPreferenceKeyV1,
+  yearPreferenceV1,
+} from './preference-scope-v1';
 import { markStudentModuleFailureV1 } from '../../../student-portal/diagnostics-v1';
 import { StudentDiagnosticBoundaryV1 } from '../../../student-portal/diagnostic-boundary-v1';
 
@@ -184,7 +195,8 @@ export function StudentProfileV1({
   portraitSrc,
   seals = 0,
 }: Readonly<{
-  profile: SelfResponseV1['profile'];
+  /** Only the name while the lessons did not begin: the class and its seals show on that day. */
+  profile: Pick<SelfResponseV1['profile'], 'name' | 'classLabel'> | SelfWaitingV1['profile'];
   onLogout?: () => void;
   loggingOut?: boolean;
   /**
@@ -249,17 +261,21 @@ export function StudentProfileV1({
               {profile.name}
             </h3>
 
-            <div className="pa-hero-details">
-              <p>
-                <GraduationCap size={21} aria-hidden="true" />
-                <span>{profile.classLabel}</span>
-              </p>
-            </div>
+            {'classLabel' in profile ? (
+              <>
+                <div className="pa-hero-details">
+                  <p>
+                    <GraduationCap size={21} aria-hidden="true" />
+                    <span>{profile.classLabel}</span>
+                  </p>
+                </div>
 
-            {/* The year's result is told by the Boletim's result card, not here (owner, 18/12/2026). */}
-            <div className="pa-profile-meta">
-              <SealCountV1 count={seals} />
-            </div>
+                {/* The year's result is told by the Boletim's result card, not here (owner, 18/12/2026). */}
+                <div className="pa-profile-meta">
+                  <SealCountV1 count={seals} />
+                </div>
+              </>
+            ) : null}
           </div>
 
           {/* The original 3×4 photo in an arch taken from the cover geometry. No photo, or one
@@ -350,11 +366,13 @@ export interface StudentPagePropsV1 extends Omit<
   StudentShellPropsV1,
   'children' | 'busy' | 'hero'
 > {
-  load: PortalLoadStateV1<SelfResponseV1>;
+  load: PortalLoadStateV1<PortalSelfV1>;
   status?: ReactNode;
   onRetry?: () => void;
   onLogin?: () => void;
   onAuthenticationLost?: () => void;
+  /** Another school year was chosen, by who has more than one. */
+  onYear?: (year: number) => void;
   portraitSrc?: string;
   frequencyClient?: StudentFrequencyClientV2;
   scheduleClient?: StudentScheduleClientV1;
@@ -368,30 +386,44 @@ function errorMessageKindV1(state: string): StudentMessageKindV1 {
   return 'error';
 }
 
-/** Consumes the foundation's load state. Error/loading transitions cannot retain old profile/grades. */
-export function StudentPortalPageV1({
-  load,
+/**
+ * Notas, Frequência, Horário and Ocorrências of the school year on screen: one page each behind the
+ * menu. All but Notas exist only when the school's ADM keys are on for this student in this year
+ * (`showFrequency`, `showSchedule`, `showIncidents` from /api/student/me); off, nothing of their APIs
+ * is asked for, and with Notas alone the portal looks as it did. Each page is keyed by the account and
+ * the year, so neither a new sign-in nor another year ever shows what the previous one read.
+ */
+function StudentYearPagesV1({
+  data,
+  loading,
+  failed,
   status,
-  onRetry,
   onLogin,
   onAuthenticationLost,
+  onYear,
   portraitSrc,
   frequencyClient = defaultFrequencyClient,
   scheduleClient = defaultScheduleClient,
   incidentsClient = defaultIncidentsClient,
   ...shell
-}: Readonly<StudentPagePropsV1>) {
+}: Readonly<
+  Omit<StudentPagePropsV1, 'load' | 'onRetry'> & {
+    data: SelfResponseV1;
+    /** Another school year is on its way, or could not be read. */
+    loading: boolean;
+    failed: boolean;
+  }
+>) {
   const gradesHeading = useId();
-  if (load.state === 'ready') {
-    const data = load.data;
-    // Notas, Frequência, Horário and Ocorrências: one page each behind the menu. All but
-    // Notas exist only when the school's ADM keys are on for this student (`showFrequency`,
-    // `showSchedule`, `showIncidents` from /api/student/me); off, nothing of their APIs is asked for, and with Notas
-    // alone the portal looks as it did. Each page is keyed by the account, so a new sign-in never
-    // shows what the previous one read.
-    return (
+  const { academicYear } = data.profile.link;
+  const askedYear = askedYearV1(data.years, academicYear);
+  const pageKey = `${data.profile.accountId}:${academicYear}`;
+  const preferences = usePortalPreferenceKeyV1(yearPreferenceV1(academicYear));
+  return (
+    <PortalPreferenceScopeV1 value={preferences}>
       <PortalPagesV3
         {...shell}
+        busy={loading}
         hero={
           <StudentProfileV1
             profile={data.profile}
@@ -400,6 +432,17 @@ export function StudentPortalPageV1({
             loggingOut={shell.loggingOut}
             portraitSrc={portraitSrc}
           />
+        }
+        years={
+          data.years && onYear ? (
+            <YearTabsV3
+              years={data.years}
+              year={academicYear}
+              loading={loading}
+              failed={failed}
+              onYear={onYear}
+            />
+          ) : undefined
         }
         grades={
           <>
@@ -412,17 +455,18 @@ export function StudentPortalPageV1({
                 <StudentPortalMessageV1 kind="empty" />
               </section>
             ) : (
-              <StudentPortalWorkspaceV1 data={data} />
+              <StudentPortalWorkspaceV1 key={pageKey} data={data} />
             )}
           </>
         }
         frequency={
           data.showFrequency === true ? (
-            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+            <StudentDiagnosticBoundaryV1 inline key={pageKey}>
               <Suspense fallback={<PageLoadingV3 page="frequency" />}>
                 <FrequencyPageV3
                   client={frequencyClient}
-                  academicYear={data.profile.link.academicYear}
+                  academicYear={academicYear}
+                  askedYear={askedYear}
                   onLogin={onLogin}
                   onAuthenticationLost={onAuthenticationLost}
                 />
@@ -432,10 +476,11 @@ export function StudentPortalPageV1({
         }
         schedule={
           data.showSchedule === true ? (
-            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+            <StudentDiagnosticBoundaryV1 inline key={pageKey}>
               <Suspense fallback={<PageLoadingV3 page="schedule" />}>
                 <SchedulePageV3
                   client={scheduleClient}
+                  askedYear={askedYear}
                   onLogin={onLogin}
                   onAuthenticationLost={onAuthenticationLost}
                 />
@@ -445,10 +490,11 @@ export function StudentPortalPageV1({
         }
         incidents={
           data.showIncidents === true ? (
-            <StudentDiagnosticBoundaryV1 inline key={data.profile.accountId}>
+            <StudentDiagnosticBoundaryV1 inline key={pageKey}>
               <Suspense fallback={<PageLoadingV3 page="incidents" />}>
                 <IncidentsPageV3
                   client={incidentsClient}
+                  askedYear={askedYear}
                   onAuthenticationLost={onAuthenticationLost}
                 />
               </Suspense>
@@ -456,11 +502,45 @@ export function StudentPortalPageV1({
           ) : undefined
         }
       />
+    </PortalPreferenceScopeV1>
+  );
+}
+
+/** Enrolled, with the lessons still to begin: the name and the first school day, nothing else. */
+function StudentWaitingV1({
+  data,
+  ...shell
+}: Readonly<{ data: SelfWaitingV1 } & Pick<StudentShellPropsV1, 'onLogout' | 'loggingOut'>>) {
+  return (
+    <StudentPortalShellV1 hero={<StudentProfileV1 profile={data.profile} {...shell} />}>
+      <Card className="pa-waiting-card">
+        <Card.Content>
+          <p>Suas aulas começam em {data.startsOn.split('-').reverse().join('/')}.</p>
+        </Card.Content>
+      </Card>
+    </StudentPortalShellV1>
+  );
+}
+
+/** Consumes the foundation's load state. Error/loading transitions cannot retain old profile/grades. */
+export function StudentPortalPageV1({ load, onRetry, ...page }: Readonly<StudentPagePropsV1>) {
+  const { onLogin, onLogout, loggingOut } = page;
+  if (load.state === 'ready') {
+    const { data } = load;
+    if (data.state === 'not-started')
+      return <StudentWaitingV1 data={data} onLogout={onLogout} loggingOut={loggingOut} />;
+    return (
+      <StudentYearPagesV1
+        {...page}
+        data={data}
+        loading={load.refreshing === true}
+        failed={load.refreshError !== undefined}
+      />
     );
   }
   const kind = load.state === 'error' ? errorMessageKindV1(load.error.state) : null;
   return (
-    <StudentPortalShellV1 {...shell} busy={kind === null}>
+    <StudentPortalShellV1 onLogout={onLogout} loggingOut={loggingOut} busy={kind === null}>
       {kind ? (
         <StudentPortalMessageV1 kind={kind} onAction={kind === 'expired' ? onLogin : onRetry} />
       ) : null}

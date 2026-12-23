@@ -58,6 +58,7 @@ import {
 } from './mark-reading-v1';
 import { subjectStyleV3, type SubjectKindV3 } from '../redesign/subject-style-v3';
 import { usePortalPageAgainV3 } from '../redesign/portal-pages-v3';
+import { usePortalPreferenceKeyV1 } from '../shell/preference-scope-v1';
 import {
   useDragSwipeV1,
   useSwipeWindowV1,
@@ -1627,11 +1628,9 @@ type WorkspaceEntryV1 = {
 const SUMMARY_KEYS_V1: ReadonlySet<string> = new Set<SummaryKeyV1>([...MAIN_PERIODS_V1, 'ANO']);
 
 /** Reads a workspace entry from history; anything unknown is dropped, never trusted. */
-function readWorkspaceEntryV1(state: unknown): WorkspaceEntryV1 | null {
+function readWorkspaceEntryV1(state: unknown, historyKey: string): WorkspaceEntryV1 | null {
   const entry =
-    state && typeof state === 'object'
-      ? (state as Record<string, unknown>)[WORKSPACE_HISTORY_KEY_V1]
-      : undefined;
+    state && typeof state === 'object' ? (state as Record<string, unknown>)[historyKey] : undefined;
   if (!entry || typeof entry !== 'object') return null;
   const { area, subjectId, period, summary } = entry as Record<string, unknown>;
   if (area !== 'summary' && area !== 'subject') return null;
@@ -1682,7 +1681,9 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
   );
   const firstSubjectId = subjects[0]?.subjectId ?? 0;
   // Everything the student chose lives here and in the history entry, so it survives moving
-  // between Boletim and Disciplina, switching subjects, Back/Forward and a page reload.
+  // between Boletim and Disciplina, switching subjects, Back/Forward and a page reload. The entry has
+  // a place for each school year: the disciplines of one are not in another.
+  const historyKey = usePortalPreferenceKeyV1(WORKSPACE_HISTORY_KEY_V1);
   const [area, setArea] = useState<WorkspaceAreaV1>('summary');
   const [selectedSubjectId, setSelectedSubjectId] = useState(firstSubjectId);
   const [subjectPeriod, setSubjectPeriod] = useState<SummaryKeyV1 | undefined>();
@@ -1751,7 +1752,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     if (typeof window === 'undefined') return;
     const state =
       window.history.state && typeof window.history.state === 'object' ? window.history.state : {};
-    const next = { ...state, [WORKSPACE_HISTORY_KEY_V1]: entry };
+    const next = { ...state, [historyKey]: entry };
     if (mode === 'push') window.history.pushState(next, '');
     else window.history.replaceState(next, '');
   };
@@ -1863,7 +1864,7 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const initial = readWorkspaceEntryV1(window.history.state);
+    const initial = readWorkspaceEntryV1(window.history.state, historyKey);
     if (initial) applyEntry(initial);
     else {
       writeEntry({ area: 'summary', subjectId: firstSubjectId }, 'replace');
@@ -1871,8 +1872,11 @@ export function StudentPortalWorkspaceV1({ data }: Readonly<{ data: SelfResponse
     }
 
     const restore = (event: PopStateEvent) => {
-      const entry = readWorkspaceEntryV1(event.state);
       const shown = shownEntry.current;
+      // A step from before this school year was opened has no place for it: it is its Boletim.
+      const entry =
+        readWorkspaceEntryV1(event.state, historyKey) ??
+        (shown && { ...shown, area: 'summary' as const });
       const same =
         !!entry &&
         !!shown &&

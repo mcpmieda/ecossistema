@@ -1,6 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { PortalCryptoV1 } from '../../../server/student-portal/crypto/crypto-v1';
 import { PolicyServiceV1 } from '../../../server/student-portal/policies/policy-service-v1';
@@ -8,7 +7,12 @@ import { checkPortalOperationV1 } from '../../../server/student-portal/observabi
 import { SessionServiceV1 } from '../../../server/student-portal/auth/session-service-v1';
 import { readOwnPortraitV1 } from '../../../server/student-portal/photos/read-v1';
 import type { StudentPortalPostgresSqlV1 } from '../../../server/student-portal/persistence/postgres-persistence-v1';
-import { installResetSchemaFixtureV1 } from '../year-reset/schema-fixture';
+import {
+  schoolDatabaseV1,
+  schoolDayV1,
+  seedStudentV1,
+  seedYearV1,
+} from '../../support/school-database-v1';
 import {
   syntheticWebpV1,
   syntheticPhotoHashV1,
@@ -22,7 +26,7 @@ import { initializePolicyDefaultsFixtureV1 } from '../policies/policy-defaults-f
 let pg: PGlite;
 let sql: StudentPortalPostgresSqlV1;
 let policy: PolicyServiceV1;
-let owners: { id: string; student_uid: string }[];
+const owners: { id: string; student_uid: string }[] = [];
 let statements: string[] = [];
 const cryptography = new PortalCryptoV1(
   new Map([[1, new Uint8Array(32).fill(11)]]),
@@ -33,26 +37,17 @@ const tokenA = cryptography.randomToken(32),
 const school = { kind: 'school', academicYear: 2026 } as const;
 
 beforeAll(async () => {
-  pg = new PGlite();
-  await pg.exec(readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'));
-  await installResetSchemaFixtureV1(pg);
-  await pg.exec(
-    readFileSync('migrations/student-portal/0018_shared_student_identity_v1.sql', 'utf8'),
-  );
-  await pg.exec(readFileSync('migrations/student-photos/0001_private_delivery_v1.sql', 'utf8'));
-  await pg.exec(
-    'ALTER TABLE student_photos.portal_delivery_v1 ADD COLUMN storage_path text; ALTER TABLE student_photos.portal_delivery_v1 ADD COLUMN byte_size integer;',
-  );
-  await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES (2026,60000,2);
-    INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES (901,2026,'PHOTO','SYNTHETIC PHOTO CLASS',6,'TEST');
-    INSERT INTO gradebook.aluno(id,ano,nome) VALUES (901,2026,'SYNTHETIC PHOTO A'),(902,2026,'SYNTHETIC PHOTO B');
-    INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) VALUES (2026,901,1,901),(2026,901,2,902);
-    SELECT * FROM student_portal.synchronize_profiles_v1(true);`);
-  owners = (
-    await pg.query<{ id: string; student_uid: string }>(
-      'SELECT id,student_uid FROM student_portal.account ORDER BY gradebook_student_id',
-    )
-  ).rows;
+  pg = await schoolDatabaseV1();
+  await seedYearV1(pg, 2026, schoolDayV1(-200));
+  for (const number of [1, 2]) {
+    const student_uid = await seedStudentV1(pg, number, { 2026: null });
+    const id = crypto.randomUUID();
+    await pg.query(
+      "INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES ($1,$2,'active')",
+      [id, student_uid],
+    );
+    owners.push({ id, student_uid });
+  }
   const run = async <R extends Record<string, unknown>>(
     db: Pick<PGlite, 'query'>,
     query: string,
@@ -74,7 +69,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await pg.exec(`TRUNCATE student_photos.portal_delivery_v1,student_portal.session,student_portal.setting,
     student_portal.operation_receipt,student_portal.audit_event;
-    UPDATE student_portal.account SET auth_state='active',blocked=false,eligibility='eligible',security_version=0;
+    UPDATE student_portal.account SET blocked=false,security_version=0;
     UPDATE gradebook.vinculo SET situacao=NULL;`);
   await initializePolicyDefaultsFixtureV1(sql);
   const current = await policy.read(school),

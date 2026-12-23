@@ -12,6 +12,7 @@ import * as qrMediaV1 from '../../../../src/features/student-portal/auth/qr-medi
 import { QrInputErrorV1 } from '../../../../src/features/student-portal/auth/qr-input-v1';
 import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { clientFixtureV1, NOW, PROOF, REQUIRED, SESSION } from './fixtures-v1';
+import { createPortalSelfClientV1 } from '../../../../src/features/student-portal/shared/self-client-v1';
 import { PortalClientErrorV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
@@ -39,6 +40,53 @@ function view(client = clientFixtureV1(), initialQr: string | null = SYNTHETIC_Q
   return { client, success, user: userEvent.setup() };
 }
 describe('student authentication forms', () => {
+  it('says the Portal is unavailable at the card and at the PIN while the school has no calendar', async () => {
+    const answers = [REQUIRED('pin'), 503, 503, 503, 503].map((answer) =>
+      Response.json(
+        typeof answer === 'number'
+          ? { contractVersion: 1, requestId: SESSION.requestId, state: 'unavailable' }
+          : answer,
+        {
+          status: typeof answer === 'number' ? answer : 200,
+          headers: { 'Cache-Control': 'no-store' },
+        },
+      ),
+    );
+    const client = createPortalSelfClientV1({ fetch: async () => answers.shift()! });
+    const user = userEvent.setup();
+    render(
+      createElement(StudentAuthenticationV1, {
+        client,
+        onAuthenticated: vi.fn(),
+        initialQr: SYNTHETIC_QR_V1,
+        sitekey: 'synthetic-sitekey',
+      }),
+    );
+    // The year of birth typed, then the card read again: each refused twice by the server.
+    await user.type(await screen.findByLabelText('Ano de nascimento do aluno'), '2001');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'O portal está em uma pausa rápida',
+    );
+    await user.click(screen.getByRole('button', { name: 'Usar outro cartão' }));
+    vi.spyOn(qrMediaV1, 'readQrImageV1').mockResolvedValueOnce(SYNTHETIC_QR_V1);
+    await user.upload(
+      screen.getByLabelText('Imagem do QR'),
+      new File(['synthetic-image'], 'synthetic.png', { type: 'image/png' }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'O portal está em uma pausa rápida',
+    );
+    expect(screen.queryByText('Cartão não reconhecido')).toBeNull();
+    expect(answers).toEqual([]);
+  });
+  it('draws the card as it is printed: the name and the photo, no class', () => {
+    view(clientFixtureV1(), null);
+    const card = document.querySelector('.pa-access-card')!;
+    expect(card.textContent).toContain('SEU NOME');
+    expect(card.querySelector('.pa-access-card-photo')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/turma/iu);
+  });
   it('shows access closed after the QR is checked without blaming the student credentials', async () => {
     const client = clientFixtureV1();
     client.challenge.mockRejectedValueOnce(new PortalClientErrorV1('access-closed', 403));

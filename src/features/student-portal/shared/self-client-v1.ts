@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   activateRequestV1,
   challengeRequestV1,
@@ -8,7 +8,8 @@ import {
   logoutResponseV1,
   sessionResponseV1,
 } from '../../../../shared/student-portal-contracts/auth-v1';
-import { selfResponseV1 } from '../../../../shared/student-portal-contracts/self-v1';
+import { selfResponseV1, selfWaitingV1 } from '../../../../shared/student-portal-contracts/self-v1';
+import { yearQueryV1 } from './school-year-v1';
 import {
   createPortalTransportV1,
   isAmbiguousPortalResponseV1,
@@ -16,6 +17,10 @@ import {
   portalRequestBodyV1,
   type PortalTransportOptionsV1,
 } from './transport-v1';
+
+const meV1 = z.discriminatedUnion('state', [selfResponseV1, selfWaitingV1]);
+/** The student's page of one school year or, before the lessons begin, the day they do. */
+export type PortalSelfV1 = z.infer<typeof meV1>;
 
 export function createPortalSelfClientV1(options: PortalTransportOptionsV1 = {}) {
   const send = createPortalTransportV1({
@@ -73,7 +78,9 @@ export function createPortalSelfClientV1(options: PortalTransportOptionsV1 = {})
       }
       return send('/api/student/session' + query, sessionResponseV1, signal);
     },
-    me: (signal?: AbortSignal) => send('/api/student/me', selfResponseV1, signal),
+    /** The school year the server opens by itself, or `year`, another of the student's. */
+    me: (signal?: AbortSignal, year?: number) =>
+      send('/api/student/me' + yearQueryV1(year), meV1, signal),
     challenge,
     activate: (input: z.input<typeof activateRequestV1>, signal?: AbortSignal) =>
       send(

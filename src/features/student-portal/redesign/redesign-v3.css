@@ -136,6 +136,31 @@
 .pa3-app .pa-shell--with-hero .pa-shell-content {
   overflow: clip;
 }
+/* The school years, the first thing of the sheet, as wide as the Boletim under them. The line over
+   the tabs also says when a year could not be opened, so nothing moves to make room for it. */
+.pa3-years {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  max-width: 56rem;
+  margin: 0 auto 1rem;
+}
+.pa3-years-label {
+  margin: 0 0.35rem;
+  color: var(--pa3-muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.pa3-years-label--failed {
+  color: var(--pa3-red);
+}
+/* Another year on its way: what is of the year on screen fades where it is, until the new one comes. */
+.pa3-app :is(.pa3-stage, .pa-hero-details, .pa-profile-meta) {
+  transition: opacity 160ms ease-out;
+}
+.pa3-app.is-busy :is(.pa3-stage, .pa-hero-details, .pa-profile-meta) {
+  opacity: 0.5;
+}
 /* The content not on screen stays laid out but invisible and out of the flow, so switching only
    slides (no first layout in the middle of the move) and it never takes space or focus. */
 .pa3-panel--inactive {

@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Context,
   type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -21,7 +22,8 @@ import './redesign-v3.css';
  * Horário, and a menu of icons at the bottom on a phone and at the side on a computer. Switching
  * only changes what is inside the sheet: the cover, the sheet and the menu stay still; the menu's
  * highlight glides to the chosen item. A page the school turned off in the ADM (Frequência,
- * Horário, Ocorrências) has no menu item, and with Notas alone the menu shows Notas only.
+ * Horário, Ocorrências) has no menu item, and with Notas alone the menu shows Notas only. Who has
+ * more than one school year chooses it above the pages; all of them change with it.
  */
 type PortalPageIdV3 = 'grades' | 'frequency' | 'schedule' | 'incidents';
 /**
@@ -38,6 +40,18 @@ const PortalPageAgainV3 = createContext(0);
 export const usePortalPageAgainV3 = () => useContext(PortalPageAgainV3);
 
 /**
+ * What a page tells the menu, before the screen is painted. A page that leaves takes it back, so the
+ * menu of another school year never shows what the last one said.
+ */
+function useReportV3<T>(channel: Context<(value: T) => void>, value: T, nothing: T) {
+  const report = useContext(channel);
+  useLayoutEffect(() => {
+    report(value);
+    return () => report(nothing);
+  }, [report, value, nothing]);
+}
+
+/**
  * The Frequência item of the menu says how it is going: a red X on the
  * calendar while the page has a red warning at the top (its approved sentences), a green check
  * otherwise. Unknown until the year is read (the plain check). The page reports it.
@@ -45,8 +59,7 @@ export const usePortalPageAgainV3 = () => useContext(PortalPageAgainV3);
 type FrequencyToneV3 = 'good' | 'alert' | null;
 const FrequencyToneReportV3 = createContext<(tone: FrequencyToneV3) => void>(() => {});
 export function useReportFrequencyToneV3(tone: FrequencyToneV3) {
-  const report = useContext(FrequencyToneReportV3);
-  useEffect(() => report(tone), [report, tone]);
+  useReportV3(FrequencyToneReportV3, tone, null);
 }
 
 /**
@@ -55,8 +68,7 @@ export function useReportFrequencyToneV3(tone: FrequencyToneV3) {
  */
 const OpenIncidentsReportV3 = createContext<(open: number | null) => void>(() => {});
 export function useReportOpenIncidentsV3(open: number | null) {
-  const report = useContext(OpenIncidentsReportV3);
-  useEffect(() => report(open), [report, open]);
+  useReportV3(OpenIncidentsReportV3, open, null);
 }
 
 /**
@@ -66,8 +78,7 @@ export function useReportOpenIncidentsV3(open: number | null) {
  */
 const IncidentsTurnedOffReportV3 = createContext<(off: boolean) => void>(() => {});
 export function useReportIncidentsTurnedOffV3(off: boolean) {
-  const report = useContext(IncidentsTurnedOffReportV3);
-  useEffect(() => report(off), [report, off]);
+  useReportV3(IncidentsTurnedOffReportV3, off, false);
 }
 
 /** A menu item's icon: Frequência's calendar says how it is going, Horário's clock tells the time. */
@@ -226,17 +237,20 @@ function useNavHighlightV3(page: PortalPageIdV3, items: number) {
  * Back inside Notas never changes the page hidden behind Frequência.
  */
 const PAGE_HISTORY_KEY_V3 = 'pa3Page';
-const pageOfState = (state: unknown, pages: readonly { id: PortalPageIdV3 }[]): PortalPageIdV3 => {
+const pageOfState = (state: unknown): PortalPageIdV3 => {
   const saved =
     state && typeof state === 'object'
       ? (state as Record<string, unknown>)[PAGE_HISTORY_KEY_V3]
       : null;
-  return pages.find((item) => item.id === saved)?.id ?? 'grades';
+  return PAGES.find((item) => item.id === saved)?.id ?? 'grades';
 };
 
-type PortalPagesPropsV3 = Omit<StudentShellPropsV1, 'children' | 'hero' | 'busy'> & {
+/** `busy`: another school year is on its way; the pages on screen fade in their place until it comes. */
+type PortalPagesPropsV3 = Omit<StudentShellPropsV1, 'children' | 'hero'> & {
   /** The student's cover (StudentProfileV1). */
   hero: ReactNode;
+  /** The choice of the school year (YearTabsV3), only for who has more than one. */
+  years?: ReactNode;
   /** Notas: the portal's workspace (and its notices), always there. */
   grades: ReactNode;
   /** Frequência, only when the school's "Frequência" key is on for the student. */
@@ -249,6 +263,7 @@ type PortalPagesPropsV3 = Omit<StudentShellPropsV1, 'children' | 'hero' | 'busy'
 
 export function PortalPagesV3({
   hero,
+  years,
   grades,
   frequency,
   schedule,
@@ -258,23 +273,36 @@ export function PortalPagesV3({
   const contentOf: Record<PortalPageIdV3, ReactNode> = { grades, frequency, schedule, incidents };
   const pages = PAGES.filter((item) => item.id === 'grades' || contentOf[item.id] != null);
   // Notas alone (both keys off): the bottom bar stays, with Notas only.
-  return <PortalMenuPagesV3 hero={hero} pages={pages} contentOf={contentOf} shell={shell} />;
+  return (
+    <PortalMenuPagesV3
+      hero={hero}
+      years={years}
+      pages={pages}
+      contentOf={contentOf}
+      shell={shell}
+    />
+  );
 }
 
 function PortalMenuPagesV3({
   hero,
+  years,
   pages,
   contentOf,
   shell,
 }: Readonly<{
   hero: ReactNode;
+  years: ReactNode;
   pages: typeof PAGES;
   contentOf: Record<PortalPageIdV3, ReactNode>;
-  shell: Omit<StudentShellPropsV1, 'children' | 'hero' | 'busy'>;
+  shell: Omit<StudentShellPropsV1, 'children' | 'hero'>;
 }>) {
-  const [page, setPage] = useState<PortalPageIdV3>(() =>
-    typeof window === 'undefined' ? 'grades' : pageOfState(window.history.state, pages),
+  const [chosen, setChosen] = useState<PortalPageIdV3>(() =>
+    typeof window === 'undefined' ? 'grades' : pageOfState(window.history.state),
   );
+  // This school year may not have the page chosen (no Frequência yet): Notas, which all have.
+  const pageFor = (id: PortalPageIdV3) => (pages.some((item) => item.id === id) ? id : 'grades');
+  const page = pageFor(chosen);
   // The content sliding out, until its move ends.
   const [leaving, setLeaving] = useState<PortalPageIdV3 | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -294,10 +322,12 @@ function PortalMenuPagesV3({
   // A Back or Forward that came during the slide: the browser has already moved in its history, so
   // it cannot be dropped like a second tap on the menu; it is applied when the slide ends.
   const pending = useRef<PortalPageIdV3 | null>(null);
-  const show = (next: PortalPageIdV3) => {
-    if (next === page) pending.current = null;
-    if (next === page || leaving) return;
+  const show = (nextChosen: PortalPageIdV3) => {
+    const next = pageFor(nextChosen);
+    if (leaving && next !== page) return;
     pending.current = null;
+    setChosen(nextChosen);
+    if (next === page) return;
     const direction: SlideV3 =
       pages.findIndex((item) => item.id === next) > pages.findIndex((item) => item.id === page)
         ? 'forward'
@@ -306,11 +336,11 @@ function PortalMenuPagesV3({
     entering.current = animated ? direction : null;
     switched.current = true;
     if (animated) setLeaving(page);
-    setPage(next);
   };
   const choose = (next: PortalPageIdV3) => {
     if (leaving) return;
     if (next === page) {
+      show(next);
       setAgain((counts) => ({ ...counts, [next]: (counts[next] ?? 0) + 1 }));
       return;
     }
@@ -321,11 +351,9 @@ function PortalMenuPagesV3({
   };
   const showRef = useRef(show);
   showRef.current = show;
-  const pagesRef = useRef(pages);
-  pagesRef.current = pages;
   useEffect(() => {
     const restore = (event: PopStateEvent) => {
-      pending.current = pageOfState(event.state, pagesRef.current);
+      pending.current = pageOfState(event.state);
       showRef.current(pending.current);
     };
     window.addEventListener('popstate', restore);
@@ -382,13 +410,14 @@ function PortalMenuPagesV3({
     return ' pa3-panel--inactive';
   };
   return (
-    <div className="pa3-app">
+    <div className={'pa3-app' + (shell.busy ? ' is-busy' : '')}>
       <div className="pa3-page">
         <FrequencyToneReportV3 value={setFrequencyTone}>
           <OpenIncidentsReportV3 value={setOpenIncidents}>
             <IncidentsTurnedOffReportV3 value={setIncidentsOff}>
               <StudentPortalShellV1 {...shell} hero={hero}>
-                <div ref={stage} className="pa3-stage">
+                {years}
+                <div ref={stage} className="pa3-stage" inert={shell.busy}>
                   {pages.map(({ id, label }) => (
                     <section
                       key={id}

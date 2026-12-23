@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FrequencyClientErrorV2, portalJsonBodyV2 } from '../frequency/client-v2';
+import { yearQueryV1 } from '../shared/school-year-v1';
 
 /*
  * The student's Smecel records and the family's "Estou ciente", from
@@ -46,9 +47,10 @@ const failure = z.looseObject({
   state: z.enum(['unauthenticated', 'forbidden', 'invalid-request', 'unavailable', 'changed']),
 });
 export type StudentIncidentV1 = z.infer<typeof incident>;
+/** Of the school year the server opens by itself, or of `year`. */
 export type StudentIncidentsClientV1 = {
-  read(signal: AbortSignal): Promise<{ incidents: StudentIncidentV1[] }>;
-  acknowledge(id: string): Promise<{ acknowledgedAt: string }>;
+  read(signal: AbortSignal, year?: number): Promise<{ incidents: StudentIncidentV1[] }>;
+  acknowledge(id: string, year?: number): Promise<{ acknowledgedAt: string }>;
 };
 
 /** One request: the answer's body checked against `schema`, or the failure's state as the error. */
@@ -71,14 +73,19 @@ export function createStudentIncidentsClientV1(
   fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
 ): StudentIncidentsClientV1 {
   return {
-    async read(signal) {
-      const { incidents } = await requestV1(fetcher, '/api/student/incidents', { signal }, answer);
+    async read(signal, year) {
+      const { incidents } = await requestV1(
+        fetcher,
+        '/api/student/incidents' + yearQueryV1(year),
+        { signal },
+        answer,
+      );
       return { incidents };
     },
-    async acknowledge(id) {
+    async acknowledge(id, year) {
       const { acknowledgedAt } = await requestV1(
         fetcher,
-        '/api/student/incidents/acknowledge',
+        '/api/student/incidents/acknowledge' + yearQueryV1(year),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
