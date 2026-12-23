@@ -21,10 +21,11 @@ const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
 };
 
 /** The new students the last report that changed brought, and when. */
-const newStudentsV1 = ({ counts, changedAt }: AutomaticReportV1) =>
-  counts?.newStudents
-    ? ` · ${counts.newStudents} ${counts.newStudents === 1 ? 'aluno novo' : 'alunos novos'} em ${schoolShortDateTimeTextV1(changedAt)}`
-    : '';
+function newStudentsV1({ counts, changedAt }: AutomaticReportV1): string {
+  const count = counts?.newStudents;
+  if (!count) return '';
+  return ` · ${count} ${count === 1 ? 'aluno novo' : 'alunos novos'} em ${schoolShortDateTimeTextV1(changedAt)}`;
+}
 
 /**
  * The Coletor's automatic "Relatório de alunos": what it applied, and
