@@ -3256,3 +3256,30 @@ continua parando em "50+". A aba do Centro aberta antes da publicação precisa 
 notas do relatório, `counts.newStudents`; `reconciliation-v1`: `automatic-report` ganha
 `counts.newStudents`, e `pending-count`, `later`, com os anos seguintes que têm alguém para conferir;
 `school-calendar-v1` ganha `studentListReadV1`. Sem migration.
+
+## BN-DEC-137 - Uma cópia das notas por noite, fora do Supabase, com trava para nunca ser cobrada
+
+**Data:** 23/12/2026. **Origem:** responsável: "daria pra fazer um backup de segurança para o banco da
+cloudflare?", "em um tipo de arquivo rápido e fácil de ler"; depois, "crie regra para não chegar perto dos
+10 para eu não pagar" e "eu só quero os dados mesmo. Notas. Não precisa guardar as fotos lá".
+
+**Decisão.**
+
+- **Onde:** no R2 da Cloudflare, bucket privado `ecossistema-copia`, um arquivo por dia. O D1 também
+  caberia, mas é outro tipo de banco: na volta, os dados teriam de ser convertidos.
+- **O quê:** um arquivo do Excel por turma, com as notas como foram lançadas, e todas as tabelas do Banco e
+  da Biblioteca, com o script que as devolve a um banco vazio. Fotos, frequência, contas, cartões, senhas e
+  Políticas ficam de fora.
+- **Quando:** todo dia às 3h10, com nova tentativa a cada hora. Sem cópia até as 8h10, a escola recebe um
+  e-mail; no dia 1º, outro diz quantas cópias há e quanto espaço usam.
+- **Quanto fica:** 30 dias, mais a última de cada um dos últimos 12 meses e dos últimos 5 anos. Em 1 GB, um
+  décimo do que o R2 dá de graça, as mais antigas saem antes do prazo.
+
+**Substitui.** Em `README.md` do Banco, "Backup/restore gerenciado, RPO e RTO não existem".
+
+**Limites.** Perde-se até um dia de notas. A lista de tabelas vem do catálogo: tabela nova de `gradebook` ou
+`library` entra sozinha, e sem permissão de leitura para `gradebook_app` a cópia falha e avisa. O ensaio com
+uma cópia real é do responsável.
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration. O Worker `notas-onedrive-sync` ganha o binding
+`COPIA` (R2).

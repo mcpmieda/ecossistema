@@ -217,6 +217,38 @@ export function crc32V1(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/** A new zip file with these contents, in this order (UTF-8 names, dated 01/01/1980). Each one is
+ * compressed as it arrives: only the largest is ever whole in memory. */
+export async function zipFilesV1(
+  files: AsyncIterable<readonly [name: string, content: Uint8Array]>,
+): Promise<Uint8Array> {
+  const none = new Uint8Array();
+  const entries: ZipEntryV1[] = [];
+  for await (const [name, content] of files) {
+    const data = await deflateRawV1(content);
+    entries.push({
+      name,
+      nameBytes: new TextEncoder().encode(name),
+      versionMadeBy: 20,
+      versionNeeded: 20,
+      flags: 0x0800,
+      method: 8,
+      time: 0,
+      date: 0x21,
+      crc32: crc32V1(content),
+      compressedSize: data.length,
+      size: content.length,
+      localExtra: none,
+      centralExtra: none,
+      comment: none,
+      internalAttributes: 0,
+      externalAttributes: 0,
+      data,
+    });
+  }
+  return rewriteZipPackageV1({ entries, comment: none }, new Map());
+}
+
 /** A new package where the named parts get new content; every other entry is copied raw. */
 export async function rewriteZipPackageV1(
   pkg: ZipPackageV1,
