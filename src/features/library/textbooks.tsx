@@ -117,9 +117,7 @@ function ClassWork({ mode, onMode }: Readonly<{ mode: Mode; onMode: (mode: Mode)
             ]}
           />
         </DeskGroupV1>
-        {classes.data && (
-          <ClassPills classes={classes.data} value={row?.id ?? null} onChange={choose} />
-        )}
+        <ClassPills classes={classes.data ?? []} value={row?.id ?? null} onChange={choose} />
       </Choices>
       <Problem message={classes.error ?? detail.error} retry />
       <Problem message={action.problem} />

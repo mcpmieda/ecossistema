@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Switch, buttonVariants } from '@heroui/react';
+import { Button, Switch, buttonVariants } from '@heroui/react';
 import { ExternalLink, Presentation } from 'lucide-react';
 import {
   PUBLIC_DEMO_ADMIN_PATH_V1,
@@ -28,10 +28,13 @@ async function request(path: string, body: unknown, signal?: AbortSignal) {
  * just asked for. */
 function PublicDemoSwitchV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
   const [state, setState] = useState<PublicDemoStateV1 | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('Consultando estado…');
+  const [busy, setBusy] = useState(true);
+  const [message, setMessage] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
+    setBusy(true);
+    setMessage('Consultando estado…');
     void request(PUBLIC_DEMO_ADMIN_PATH_V1, {}, controller.signal)
       .then(({ value }) => {
         if (!controller.signal.aborted) {
@@ -41,9 +44,12 @@ function PublicDemoSwitchV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
       })
       .catch(() => {
         if (!controller.signal.aborted) setMessage('Demonstração pública indisponível.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
   async function change() {
     if (!state || busy) return;
     setBusy(true);
@@ -62,7 +68,7 @@ function PublicDemoSwitchV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
       );
     } catch {
       setState(null);
-      setMessage('Não foi possível confirmar o estado. Reabra esta área para consultar novamente.');
+      setMessage('Não foi possível confirmar o estado.');
     } finally {
       setBusy(false);
     }
@@ -87,6 +93,11 @@ function PublicDemoSwitchV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
           <output className="contents">{message}</output>
         </p>
       ) : null}
+      {state || busy ? null : (
+        <Button size="sm" variant="secondary" onPress={() => setAttempt((value) => value + 1)}>
+          Tentar novamente
+        </Button>
+      )}
       {state?.enabled ? <PublicDemoLinkV1 /> : null}
     </>
   );

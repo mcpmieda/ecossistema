@@ -138,7 +138,6 @@ const LIBRARY_SECTION_ICONS: Record<string, LucideIcon> = {
   inicio: LayoutDashboard,
   literario: BookOpen,
   didaticos: BookMarked,
-  leitores: Users,
   inventario: ClipboardCheck,
   relatorios: ChartColumn,
   cadastros: Settings2,

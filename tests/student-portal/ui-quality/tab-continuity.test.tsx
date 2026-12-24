@@ -75,7 +75,8 @@ it('opens the full original student experience directly without reconciliation r
   expect(await within(drawer).findByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
   await user.click(within(drawer).getByRole('button', { name: 'Fechar ficha' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ficha do aluno' })).toBeNull());
-  expect(document.activeElement).toBe(open);
+  // The drawer gives the focus back a moment after it leaves.
+  await waitFor(() => expect(document.activeElement).toBe(open));
   expect(mock.writes).toHaveLength(0);
   expect(fetcher.mock.calls.some(([path]) => path === '/api/student-reconciliation/v1')).toBe(
     false,

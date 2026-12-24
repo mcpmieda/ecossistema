@@ -38,12 +38,22 @@ it('does not optimistically activate and disables the switch until confirmation'
   expect(link.getAttribute('rel')).toBe('noreferrer noopener');
   expect(link.getAttribute('target')).toBe('_blank');
 });
-it('does not expose a clickable link when state is unavailable', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({}, 503)));
+it('offers no link while the state is unavailable, and asks for it again', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(reply({}, 503))
+      .mockResolvedValueOnce(reply({ enabled: true, revision: 1 })),
+  );
   render(<PublicDemoControlV1 canWrite controls />);
   await screen.findByText('Demonstração pública indisponível.');
   expect(demoSwitch().disabled).toBe(true);
   expect(demoLink()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(demoSwitch().checked).toBe(true));
+  expect(demoLink()).not.toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
 });
 it('removes the link after confirmed disabling', async () => {
   vi.stubGlobal(

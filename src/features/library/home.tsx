@@ -1,3 +1,4 @@
+import { Skeleton } from '@heroui/react';
 import {
   BookCheck,
   BookMarked,
@@ -213,29 +214,34 @@ type Away = Reader & { books: string[] };
 export function HomeSection() {
   const { version, openReader } = useLibrary();
   const { data, error } = useLoad<Overview>('overview', version, true);
-  const todo = data ? pending(data) : [];
+  const todo = data && pending(data);
   return (
     <Section
       icon={Library}
       title="Biblioteca"
       note={
-        data &&
-        `${(data.lit.copies + data.did.copies).toLocaleString('pt-BR')} exemplares no acervo`
+        data
+          ? `${(data.lit.copies + data.did.copies).toLocaleString('pt-BR')} exemplares no acervo`
+          : 'Acervo da escola'
       }
       choices={
-        todo.length > 0 && (
+        (todo ? todo.length > 0 : !error) && (
           <DeskGroupV1 label="Para fazer">
-            <ul className="lib-todo">
-              {todo.map((item) => (
-                <li key={item.label}>
-                  <button type="button" onClick={() => go(item.to)}>
-                    <item.icon size={15} aria-hidden="true" />
-                    <span>{item.label}</span>
-                    <b>{item.count.toLocaleString('pt-BR')}</b>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {todo ? (
+              <ul className="lib-todo">
+                {todo.map((item) => (
+                  <li key={item.label}>
+                    <button type="button" onClick={() => go(item.to)}>
+                      <item.icon size={15} aria-hidden="true" />
+                      <span>{item.label}</span>
+                      <b>{item.count.toLocaleString('pt-BR')}</b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Skeleton className="h-[1.9rem] rounded-full" />
+            )}
           </DeskGroupV1>
         )
       }

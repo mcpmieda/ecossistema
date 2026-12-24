@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { allowDraftNavigationV1, allowLeavingToV1 } from '../shared/forms/draft-navigation-v1';
+import { centerInStripV1 } from '../shared/ui/center-in-strip-v1';
 import { goToHashV1 } from './back-closes-overlay-v1';
 import './section-links-v1.css';
 
@@ -25,18 +26,12 @@ export function SectionLinksV1({
   readonly section: string;
   readonly sections: readonly { id: string; label: string; href: string; count?: string | null }[];
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
   const links = useRef(new Map<string, HTMLAnchorElement>());
+  // Its count comes later and widens it.
+  const count = sections.find(({ id }) => id === section)?.count;
   useEffect(() => {
-    const container = scroller.current;
-    const current = links.current.get(section);
-    if (!container || !current) return;
-    // Reveal only within the header scroller; do not scroll the workspace or move its focus.
-    const viewport = container.getBoundingClientRect();
-    const bounds = current.getBoundingClientRect();
-    if (bounds.left < viewport.left) container.scrollLeft -= viewport.left - bounds.left;
-    else if (bounds.right > viewport.right) container.scrollLeft += bounds.right - viewport.right;
-  }, [label, section]);
+    centerInStripV1(links.current.get(section) ?? null);
+  }, [label, section, count]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLAnchorElement>, id: string) {
     if (
@@ -74,7 +69,7 @@ export function SectionLinksV1({
       className="tabs tabs--secondary shell-sections__tabs"
       data-orientation="horizontal"
     >
-      <div ref={scroller} className="tabs__list-container overflow-x-auto">
+      <div className="tabs__list-container overflow-x-auto">
         <div className="tabs__list" data-orientation="horizontal">
           {sections.map((item) => {
             const selected = item.id === section;

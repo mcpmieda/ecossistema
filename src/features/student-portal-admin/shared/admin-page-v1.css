@@ -6,44 +6,8 @@
   gap: 0.75rem;
   container-type: inline-size;
 }
-.pa-qr-handoff {
-  min-width: 0;
-  width: min(32rem, calc(100vw - 2rem));
-  overflow-wrap: anywhere;
-}
-.pa-qr-handoff [data-slot='modal-footer'] {
-  flex-wrap: wrap;
-}
 
-/* Horizontal navigation is shared with Desempenho in workspace-tabs-v1.css.
- * Do not impose a second scroll container or override vertical widgets here. */
-.pa-admin-page h2 {
-  font-size: 1.15rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-.pa-admin-page .card__content {
-  gap: 0.75rem;
-}
-.pa-admin-page .card__header {
-  gap: 0.5rem;
-}
-.pa-info {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  flex: 0 0 auto;
-  color: var(--muted);
-  cursor: help;
-  border-radius: 50%;
-}
-.pa-info:hover,
-.pa-info:focus-visible {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
+/* The end of a list that goes on: reading more, or trying again. */
 .pa-continuous-end {
   display: flex;
   align-items: center;
@@ -57,91 +21,13 @@
   padding: 0.75rem;
 }
 
-/* Keep the existing table models; sticky cells stay in their own scroll region. */
-.pa-admin-page .table__scroll-container {
-  position: relative;
-  scroll-padding-top: 3rem;
-}
-.pa-admin-page .table__column {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface-secondary);
-}
-
-.pa-admin-page .pa-policies {
-  display: grid;
-  min-width: 0;
-  gap: 1rem;
-}
-.pa-student-drawer .pa-policies {
-  min-width: 0;
-}
-
-/* A single scope label is shared by all policy categories. */
-.pa-policy-scope {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  padding: 0.25rem 0 0.75rem;
-}
-.pa-policy-scope > span {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  letter-spacing: normal;
-}
-.pa-policy-scope strong {
-  font-size: 0.875rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.pa-student-drawer .pa-settings--policies .pa-settings-fields {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/*
- * Responsive: records that open cleanly on phones and desktops, compact tables and no needless
- * line breaks.
- */
-/* Tab labels stay on one line; the tab strip scrolls instead of wrapping "Relatório de notas". */
+/* Tab labels stay on one line; the tab strip slides instead of wrapping "Relatório de notas". */
 .pa-admin-page [role='tab'],
 .pa-student-drawer [role='tab'] {
   white-space: nowrap;
 }
+
 /* HeroUI's drawer body uses the muted text colour, which made the record read as disabled. */
 .pa-student-drawer .drawer__body {
   color: var(--foreground);
-}
-/* Inside a record there is one student: tables fit the drawer and wrap instead of clipping. */
-.pa-student-drawer .drawer__body table {
-  min-width: 0;
-  width: 100%;
-}
-.pa-student-drawer .drawer__body td,
-.pa-student-drawer .drawer__body th {
-  overflow-wrap: break-word;
-}
-.pa-student-drawer .drawer__body .card .card {
-  box-shadow: none;
-  border: 1px solid var(--border);
-}
-.pa-student-drawer .drawer__body table .pa-student-avatar {
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: none;
-}
-@media (max-width: 640px) {
-  .pa-student-drawer .drawer__body {
-    padding-inline: 0.75rem;
-  }
-  .pa-student-drawer .drawer__body .card__content,
-  .pa-student-drawer .drawer__body .card__header {
-    padding-inline: 0.5rem;
-  }
 }

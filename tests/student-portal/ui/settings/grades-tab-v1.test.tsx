@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GradeShowV1 } from '../../../../src/features/student-portal-admin/settings/grades-tab-v1';
 import { AccessPlanCardV1 } from '../../../../src/features/student-portal-admin/settings/access-plan-v1';
-import { settingsFixtureV1 } from './fixtures-v1';
+import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 
 const SHOW = '2026-10-20T13:00:00.000Z'; // 10:00 in São Paulo
 const HIDE = '2026-10-20T21:00:00.000Z'; // 18:00
@@ -79,8 +79,7 @@ describe('Aba Notas schedule rows', () => {
 describe('Entrada no Portal schedule rows (same rows as the Notas tab)', () => {
   const CLOSE = '2026-10-20T13:00:00.000Z'; // 10:00
   const OPEN = '2026-10-20T21:00:00.000Z'; // 18:00
-  function setupAccess() {
-    const settings = settingsFixtureV1();
+  function setupAccess(settings = settingsFixtureV1()) {
     settings.value.accessEnabled = true;
     settings.value.accessSchedule = [
       { at: CLOSE, action: 'close' },
@@ -107,6 +106,26 @@ describe('Entrada no Portal schedule rows (same rows as the Notas tab)', () => {
       vi.advanceTimersByTime(7 * 60_000);
     });
     expect(screen.getAllByRole('button', { name: /Remover agendamento/ })).toHaveLength(1);
+  });
+
+  it('shows the next changes on a line: a class only opens while the school is open too', () => {
+    const settings = settingsFixtureV1(SETTINGS_CLASS_V1);
+    // The school opens after the class, at the second of two Abrir in a row: the first does nothing.
+    settings.schoolAccess = {
+      enabled: true,
+      schedule: [
+        { at: CLOSE, action: 'close' },
+        { at: '2026-10-20T22:00:00.000Z', action: 'open' },
+        { at: '2026-10-20T23:00:00.000Z', action: 'open' },
+      ],
+    };
+    setupAccess(settings);
+    const line = within(screen.getByRole('list', { name: 'Próximas mudanças' }));
+    const steps = line.getAllByRole('listitem').map((step) => step.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toBe('Abertoagora');
+    expect(steps[1]).toMatch(/^Fecha.*10:00/u);
+    expect(steps[2]).toMatch(/^Abre.*20:00/u);
   });
 
   it('saves the other rows when a saved action already happened', () => {

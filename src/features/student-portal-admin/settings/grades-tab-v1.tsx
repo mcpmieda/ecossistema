@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, Card, Chip, Label, Switch } from '@heroui/react';
-import { Award, CalendarClock, Eye, EyeOff, Info } from 'lucide-react';
+import { Button } from '@heroui/react';
+import { Award, CalendarClock, Eye, EyeOff, type LucideIcon } from 'lucide-react';
 import {
   settingsOverrideV1,
   type EffectiveSettingsV1,
@@ -12,16 +12,31 @@ import {
   type AccessEventV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
-import { AccessPlanSummaryV1, type PlanWordsV1 } from './access-plan-v1';
+import { DeskCardV1, DeskValueV1, type DeskToneV1 } from '../../../shared/ui/desk-v1';
+import { InfoV1 } from '../shared/info-v1';
+import {
+  AccessPlanSummaryV1,
+  PlanTimelineV1,
+  planStepsV1,
+  type PlanWordsV1,
+} from './access-plan-v1';
 import { ownsSettingV1, scopeSubjectV1 } from './settings-values-v1';
 import {
+  GRADE_LABELS_V1,
   calendarWithGradePlanV1,
   gradeOfV1,
   gradePlanOfV1,
   gradesFromCalendarV1,
   type GradeKeyV1,
-  type GradePeriodV1,
 } from './grades-agenda-v1';
+import { publicationPartialV1, type PublicationItemV1 } from '../publication/publication-values-v1';
+import {
+  DraftSaveV1,
+  PolicyRowV1,
+  PolicyStateV1,
+  PolicySwitchV1,
+  PolicyWordsV1,
+} from './policy-parts-v1';
 import {
   ScheduleEditorV1,
   parseScheduleRowsV1,
@@ -38,7 +53,6 @@ export type GradeReviewIntentV1 = {
   value: OverrideV1;
   presentation: { title: string; body: ReactNode };
 };
-type PublicationStateV1 = 'no-data' | 'available' | 'published' | 'update-pending';
 
 const GRADE_WORDS_V1: PlanWordsV1 = {
   openNow: 'Visível para os alunos agora.',
@@ -49,63 +63,28 @@ const GRADE_WORDS_V1: PlanWordsV1 = {
   becameClosed: 'Os alunos deixam de ver agora.',
 };
 
-/** What students see of an agenda now: shown, shown from a later moment, or hidden. */
-export function gradeVisibilityV1(plan: AccessPlanV1, now: number) {
-  if (accessOpenAtV1(plan, now)) return { open: true as const };
-  return { open: false as const, opens: nextAccessChangeV1(plan, now, true) };
-}
-
-/**
- * One sentence of what students see for a period: publication and its agenda together.
- * Nothing is shown without a publication, whatever the agenda says.
- */
-export function GradeStatusChipV1({
-  settings,
-  period,
-  state,
-  partial = null,
-}: Readonly<{
-  settings: EffectiveSettingsV1;
-  period: GradePeriodV1;
-  state: PublicationStateV1;
-  /** A7: the period reaches only `published` of the `total` students of this scope. */
-  partial?: { published: number; total: number } | null;
-}>) {
-  const now = useScheduleClockV1();
-  const plan = gradePlanOfV1(settings.value, period);
-  if (state === 'no-data')
-    return (
-      <Chip size="sm" variant="soft">
-        Sem notas no Banco ainda
-      </Chip>
-    );
-  if (state === 'available')
-    return (
-      <Chip size="sm" variant="soft">
-        Ainda não publicadas
-      </Chip>
-    );
-  const visibility = gradeVisibilityV1(plan, now);
-  if (visibility.open)
-    return partial ? (
-      <Chip size="sm" variant="soft" color="warning">
-        <Eye size={14} aria-hidden="true" /> Só {partial.published} de {partial.total} alunos veem
-        agora
-      </Chip>
-    ) : (
-      <Chip size="sm" variant="soft" color="success">
-        <Eye size={14} aria-hidden="true" /> Os alunos veem agora
-      </Chip>
-    );
-  return visibility.opens !== null ? (
-    <Chip size="sm" variant="soft" color="warning">
-      <CalendarClock size={14} aria-hidden="true" /> Aparece em {scheduleWhenV1(visibility.opens)}
-    </Chip>
-  ) : (
-    <Chip size="sm" variant="soft">
-      <EyeOff size={14} aria-hidden="true" /> Oculto para os alunos
-    </Chip>
-  );
+export type GradeSeenV1 = Readonly<{ tone: DeskToneV1; icon: LucideIcon; text: string }>;
+const notSeenV1 = (text: string): GradeSeenV1 => ({ tone: 'neutral', icon: EyeOff, text });
+/** What students see of a trimester now, the publication and its agenda together: nothing is shown
+ * without a publication, whatever the agenda says. */
+export function gradeSeenV1(
+  settings: EffectiveSettingsV1,
+  item: PublicationItemV1,
+  now: number,
+): GradeSeenV1 {
+  if (item.state === 'no-data') return notSeenV1('Sem notas no Banco ainda');
+  if (item.state === 'available') return notSeenV1('Ainda não publicadas');
+  const plan = gradePlanOfV1(settings.value, item.period);
+  if (accessOpenAtV1(plan, now)) {
+    // A7: the publication may reach only some of the students of this scope.
+    const partial = publicationPartialV1(item);
+    if (!partial) return { tone: 'success', icon: Eye, text: 'Os alunos veem agora' };
+    const { published, total } = partial;
+    return { tone: 'warning', icon: Eye, text: `Só ${published} de ${total} alunos veem agora` };
+  }
+  const opens = nextAccessChangeV1(plan, now, true);
+  if (opens === null) return notSeenV1('Oculto para os alunos');
+  return { tone: 'warning', icon: CalendarClock, text: `Aparece em ${scheduleWhenV1(opens)}` };
 }
 
 /** The schedule actions name the annual result or the trimester's grades. */
@@ -117,11 +96,25 @@ function scheduleLabelsV1(gradeKey: GradeKeyV1) {
   };
 }
 
-/** Unsaved schedules lock the switch; dates still read from the Calendário say where they came from. */
-function gradeShowNoticeV1(unsaved: boolean, fromCalendar: boolean): string | null {
+/** What goes with the state: the lock of unsaved schedules, or how long it lasts. */
+function gradeNoteV1(openNow: boolean, unsaved: boolean, until: string | null) {
   if (unsaved) return 'Salve ou desfaça os agendamentos antes de usar a chave.';
-  return fromCalendar ? 'Vieram das datas do Calendário. Ao salvar, passam a valer daqui.' : null;
+  if (until) return `até ${scheduleWhenV1(until)}`;
+  return openNow ? 'até alguém ocultar' : 'até alguém mostrar';
 }
+
+type GradePropsV1 = Readonly<{
+  settings: EffectiveSettingsV1;
+  gradeKey: GradeKeyV1;
+  /** Its own band; without a title it is a line of the trimester's. */
+  title?: string;
+  /** Nothing published yet: with the switch on, students still see nothing. */
+  unpublished?: boolean;
+  canWrite: boolean;
+  disabled: boolean;
+  review: (intent: GradeReviewIntentV1) => void;
+  onDirtyChange: (key: string, dirty: boolean) => void;
+}>;
 
 /**
  * "Mostrar para os alunos": the switch (state now) and its Mostrar/Ocultar, saved together into
@@ -130,18 +123,13 @@ function gradeShowNoticeV1(unsaved: boolean, fromCalendar: boolean): string | nu
 export function GradeShowV1({
   settings,
   gradeKey,
+  title,
+  unpublished = false,
   canWrite,
   disabled,
   review,
   onDirtyChange,
-}: Readonly<{
-  settings: EffectiveSettingsV1;
-  gradeKey: GradeKeyV1;
-  canWrite: boolean;
-  disabled: boolean;
-  review: (intent: GradeReviewIntentV1) => void;
-  onDirtyChange: (key: string, dirty: boolean) => void;
-}>) {
+}: GradePropsV1) {
   const now = useScheduleClockV1();
   const plan = useMemo(() => gradePlanOfV1(settings.value, gradeKey), [settings, gradeKey]);
   const fromCalendar = gradesFromCalendarV1(settings.value, gradeKey);
@@ -152,8 +140,8 @@ export function GradeShowV1({
     onDirtyChange(dirtyKey, dirty);
     return () => onDirtyChange(dirtyKey, false);
   }, [dirty, dirtyKey, onDirtyChange]);
-  const openNow = accessOpenAtV1(plan, now);
-  const nextChange = nextAccessChangeV1(plan, now, !openNow);
+  const steps = planStepsV1(plan, now);
+  const openNow = steps[0]!.open;
   const submit = (next: AccessPlanV1) =>
     review({
       field: 'calendar',
@@ -186,45 +174,22 @@ export function GradeShowV1({
       setError(error_ instanceof Error ? error_.message : 'Confira os agendamentos.');
     }
   };
-  const steadyText = openNow
-    ? 'Fica visível até alguém ocultar.'
-    : 'Fica oculto até alguém mostrar.';
-  const notice = gradeShowNoticeV1(
-    canWrite && dirty,
-    Boolean(fromCalendar && saved.schedule.length),
-  );
-  return (
-    <div className="pa-grade-show">
-      <div className="pa-grade-show-now">
-        <div>
-          <p className="pa-grade-show-state">{openNow ? 'Mostrando agora' : 'Oculto agora'}</p>
-          <p className="pa-access-status-next">
-            {nextChange === null ? (
-              steadyText
-            ) : (
-              <>
-                <CalendarClock size={14} aria-hidden="true" />
-                {openNow ? 'Oculta' : 'Mostra'} sozinho em {scheduleWhenV1(nextChange)}
-              </>
-            )}
-          </p>
-        </div>
-        {canWrite ? (
-          <Switch
-            aria-label={`Mostrar ${gradeKey === 'final' ? 'o resultado anual' : 'as notas ' + gradeOfV1(gradeKey)} agora`}
-            isSelected={openNow}
-            isDisabled={disabled || dirty}
-            onChange={(value) => submit(anticipateAccessV1(plan, Date.now(), value))}
-          >
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <Label>{openNow ? 'Mostrar' : 'Oculto'}</Label>
-            </Switch.Content>
-          </Switch>
-        ) : null}
-      </div>
+  const shown = unpublished ? 'Assim que publicar' : 'Mostrando agora';
+  const words = {
+    state: openNow ? shown : 'Oculto agora',
+    note: gradeNoteV1(openNow, canWrite && dirty, steps[1]?.at ?? null),
+  };
+  const control = canWrite ? (
+    <PolicySwitchV1
+      label={`Mostrar ${gradeKey === 'final' ? 'o resultado anual' : 'as notas ' + gradeOfV1(gradeKey)} agora`}
+      on={openNow}
+      disabled={disabled || dirty}
+      onChange={(value) => submit(anticipateAccessV1(plan, Date.now(), value))}
+    />
+  ) : null;
+  let agenda: ReactNode = null;
+  if (canWrite)
+    agenda = (
       <ScheduleEditorV1
         rows={rows}
         onRowsChange={(next) => {
@@ -233,26 +198,60 @@ export function GradeShowV1({
         }}
         labels={scheduleLabelsV1(gradeKey)}
         openNow={openNow}
-        canWrite={canWrite}
+        canWrite
         disabled={disabled}
         error={error}
         empty="Nenhum agendamento."
-        notice={notice ? <p className="pa-settings-hint">{notice}</p> : null}
+        notice={
+          fromCalendar && saved.schedule.length && !dirty ? (
+            <p className="pa-settings-hint">
+              Vieram das datas do Calendário. Ao salvar, passam a valer daqui.
+            </p>
+          ) : null
+        }
         actions={
           dirty ? (
-            <Button
-              size="sm"
-              variant="primary"
-              isDisabled={disabled}
-              aria-label={`Salvar agendamentos ${gradeOfV1(gradeKey)}`}
-              onPress={save}
+            <DraftSaveV1
+              name={GRADE_LABELS_V1[gradeKey]}
+              category="grades"
+              label={`Salvar agendamentos ${gradeOfV1(gradeKey)}`}
+              disabled={disabled}
+              onSave={save}
             >
-              Salvar agendamentos
-            </Button>
+              Salvar
+            </DraftSaveV1>
           ) : null
         }
       />
-    </div>
+    );
+  // The words already tell the next change.
+  else if (steps.length > 2)
+    agenda = (
+      <PlanTimelineV1
+        steps={steps}
+        words={{ open: 'Visível', closed: 'Oculto', opens: 'Mostra', closes: 'Oculta' }}
+      />
+    );
+  if (!title)
+    return (
+      <>
+        <PolicyRowV1 label="Mostrar para os alunos" beside={<PolicyWordsV1 {...words} />}>
+          {control}
+        </PolicyRowV1>
+        {agenda}
+      </>
+    );
+  return (
+    <PolicyStateV1
+      inside
+      icon={openNow ? Eye : EyeOff}
+      tone={openNow ? 'success' : 'neutral'}
+      title={title}
+      {...words}
+      control={control}
+    >
+      {agenda}
+    </PolicyStateV1>
   );
 }
 
@@ -276,7 +275,7 @@ function FinalWithT3V1({
   canWrite,
   disabled,
   review,
-}: Readonly<Omit<Parameters<typeof GradeShowV1>[0], 'gradeKey' | 'onDirtyChange'>>) {
+}: Omit<GradePropsV1, 'gradeKey' | 'onDirtyChange'>) {
   const on = settings.value.calendar.finalWithT3 === true;
   const submit = (value: boolean) =>
     review({
@@ -301,24 +300,24 @@ function FinalWithT3V1({
       },
     });
   return (
-    <div className="pa-grade-show-now">
-      <p className="pa-grade-show-state">Junto com o 3º trimestre</p>
-      {canWrite ? (
-        <Switch
-          aria-label="Resultado anual junto com o 3º trimestre"
-          isSelected={on}
-          isDisabled={disabled}
-          onChange={submit}
-        >
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <Label>{on ? 'Ligado' : 'Desligado'}</Label>
-          </Switch.Content>
-        </Switch>
-      ) : null}
-    </div>
+    <PolicyStateV1
+      inside
+      icon={on ? Eye : EyeOff}
+      tone={on ? 'success' : 'neutral'}
+      title="Antes da recuperação"
+      state={on ? 'Junto com o 3º trimestre' : 'Oculto'}
+      note={on ? null : 'O resultado só aparece depois da recuperação.'}
+      control={
+        canWrite ? (
+          <PolicySwitchV1
+            label="Resultado anual junto com o 3º trimestre"
+            on={on}
+            disabled={disabled}
+            onChange={submit}
+          />
+        ) : null
+      }
+    />
   );
 }
 
@@ -327,53 +326,64 @@ function FinalWithT3V1({
  * after the recoveries and the Council, by its own agenda. Only the official result the school
  * authorized in the Banco.
  */
-export function FinalResultCardV1(props: Omit<Parameters<typeof GradeShowV1>[0], 'gradeKey'>) {
+export function FinalResultCardV1(props: Omit<GradePropsV1, 'gradeKey' | 'title'>) {
   return (
-    <Card className="pa-settings-card pa-grade-card">
-      <Card.Header>
-        <div className="pa-grade-card-heading">
-          <h3>
-            <Award size={18} aria-hidden="true" /> Resultado anual
-          </h3>
-        </div>
-        <p className="pa-settings-field-help">
-          Como a escola oficializou. Só aparece depois de autorizado no Banco.
-        </p>
-      </Card.Header>
-      <Card.Content className="pa-grade-steps">
-        <section className="pa-grade-step" aria-labelledby="pa-final-early-title">
-          <p id="pa-final-early-title" className="pa-grade-step-title">
-            Antes da recuperação
+    <DeskCardV1
+      icon={Award}
+      title="Resultado anual"
+      note={
+        <InfoV1 title="Sobre o resultado anual">
+          <p>Como a escola oficializou. Só aparece depois de autorizado no Banco.</p>
+          <p>
+            <strong>Antes da recuperação:</strong> aprovado direto, em recuperação ou reprovado pelo
+            regimento.
           </p>
-          <p className="pa-grade-step-text">
-            Aprovado direto, em recuperação ou reprovado pelo regimento.
+          <p>
+            <strong>Depois da recuperação:</strong> notas da recuperação e o resultado, aprovado ou
+            reprovado, inclusive pelo Conselho.
           </p>
-          <FinalWithT3V1 {...props} />
-        </section>
-        <section className="pa-grade-step" aria-labelledby="pa-final-after-title">
-          <p id="pa-final-after-title" className="pa-grade-step-title">
-            Depois da recuperação
-          </p>
-          <p className="pa-grade-step-text">
-            Notas da recuperação e o resultado: aprovado ou reprovado, inclusive pelo Conselho.
-          </p>
-          <GradeShowV1 {...props} gradeKey="final" />
-        </section>
-      </Card.Content>
-    </Card>
+        </InfoV1>
+      }
+    >
+      <FinalWithT3V1 {...props} />
+      <GradeShowV1 {...props} gradeKey="final" title="Depois da recuperação" />
+    </DeskCardV1>
   );
 }
 
-export function GradesIntroV1() {
+/** What the options of the Notas tab do. */
+export function GradesHelpV1() {
   return (
-    <div className="pa-grades-intro" role="note">
-      <Info size={16} aria-hidden="true" />
+    <InfoV1 title="O que cada opção faz">
+      <p>
+        <strong>Notas de cada atividade:</strong> o aluno vê a nota de cada avaliação e atividade,
+        além da nota do trimestre.
+      </p>
+      <p>
+        <strong>Publicar notas novas sozinho:</strong> quando o Banco tiver notas mais novas de um
+        período já publicado, elas são publicadas sem precisar clicar. A primeira publicação de cada
+        período continua manual.
+      </p>
+    </InfoV1>
+  );
+}
+
+/** How the grades of a trimester reach the students. */
+export function TrimestersHelpV1() {
+  return (
+    <InfoV1 title="Como funciona">
       <p>
         Para o aluno ver as notas de um trimestre: <strong>1. publique</strong> a versão do Banco e{' '}
-        <strong>2. mostre</strong> agora ou agende. Antes de um “Mostrar”, as notas ficam ocultas;
-        antes de um “Ocultar”, ficam visíveis. Horários de Brasília.
+        <strong>2. mostre</strong> agora ou agende.
       </p>
-    </div>
+      <p>
+        Antes de um “Mostrar”, as notas ficam ocultas; antes de um “Ocultar”, ficam visíveis.
+        Horários de Brasília.
+      </p>
+      <p>
+        O acesso de cada aluno continua sujeito à matrícula, ao calendário e às permissões vigentes.
+      </p>
+    </InfoV1>
   );
 }
 
@@ -411,10 +421,8 @@ export function GradesScopeNoteV1({
     explanation = `${level} segue as datas ${source}. Salvar um agendamento aqui cria datas próprias para ${pronoun}.`;
   }
   return (
-    <div className="pa-grades-scope" role="note">
-      <Chip size="sm" variant="soft" color={owns ? 'warning' : 'default'}>
-        {origin}
-      </Chip>
+    <div className="pa-row pa-row--note" role="note">
+      <DeskValueV1 tone={owns ? 'accent' : 'neutral'}>{origin}</DeskValueV1>
       <p>{explanation}</p>
       {owns && canWrite ? (
         <Button

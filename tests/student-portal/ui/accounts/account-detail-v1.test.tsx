@@ -215,20 +215,27 @@ it('gives the slots a new revision after each saved action', async () => {
   expect(screen.getByText('Revisão 1')).toBeTruthy();
 });
 
-it('opens on the area asked for with its tab in sight', async () => {
-  const seen: (string | null)[] = [];
-  // jsdom has no layout, so it does not have this either.
-  Element.prototype.scrollIntoView = function (this: Element) {
-    seen.push(this.textContent);
-  };
+it('opens on the area asked for with its tab in the middle of the strip', async () => {
+  // jsdom has no layout: a strip 300 px wide whose last tab starts beyond its end.
+  const layout = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    return this.getAttribute('role') === 'tab'
+      ? new DOMRect(400, 0, 100, 30)
+      : new DOMRect(0, 0, 300, 30);
+  });
   openRecord(accountsMockV1({ count: 1 }), {
     initialSlot: 'settings',
     slots: { sessions: () => <span>Acessos</span>, settings: () => <span>Opções</span> },
   });
   await advance(0);
-  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  layout.mockRestore();
   expect(screen.getByText('Opções')).toBeTruthy();
-  expect(seen).toEqual(['Políticas']);
+  const strip = screen
+    .getByRole('tab', { name: 'Políticas' })
+    .closest('.tabs__list-container__scroller')!;
+  // The tab's middle (450) goes to the strip's (150).
+  expect(strip.scrollLeft).toBe(300);
 });
 
 it('shows only what a student without a card has', async () => {

@@ -6,8 +6,10 @@ import type { AdminReadQueryV2 } from '../../../../shared/student-portal-contrac
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import {
   customizationsResponseV1,
+  type CustomizationRowV1,
   type PublicationContextItemV1,
 } from '../../../../shared/student-portal-contracts/customizations-v1';
+import { settingsOverrideV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import { initialPolicyDefaultsV1 } from '../../policies/policy-defaults-fixture';
 import type { PortalFetchV1 } from '../../../../src/features/student-portal/shared/transport-v1';
 import {
@@ -21,6 +23,27 @@ import {
 } from '../accounts/fixtures-v1';
 
 const periods = ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'] as const;
+type OverrideV1 = NonNullable<CustomizationRowV1['value']>;
+/** The dates with the 1º trimestre shown to the students or not. */
+function calendarWithT1V1(enabled: boolean): OverrideV1 {
+  const hidden = { enabled: false, schedule: [] };
+  return settingsOverrideV1.parse({
+    calendar: {
+      ...initialPolicyDefaultsV1().calendar,
+      disclosure: {
+        mode: 'agenda',
+        periods: {
+          T1: { enabled, schedule: [] },
+          T2: hidden,
+          T3: hidden,
+          REC1: hidden,
+          REC2: hidden,
+          REC3: hidden,
+        },
+      },
+    },
+  });
+}
 const revision = 'a'.repeat(32) + ':1';
 const at = '2026-09-16T12:00:00Z';
 const key = (scope: ScopeV1) =>
@@ -36,6 +59,8 @@ export function customizationsUiFixture827(count = 1) {
     individual: true,
     classExtra: false,
     extraSetting: false,
+    /** The class hides the 1º trimestre, which the school shows. */
+    classHidesT1: false,
     blocked: false,
     version: 7,
     identity: 'synthetic-customizations-827',
@@ -76,6 +101,15 @@ export function customizationsUiFixture827(count = 1) {
         ? accounts.find((item) => item.accountId === scope.accountId)!
         : null;
     const options = scope.kind === 'account' && state.extraSetting;
+    const difference = (value: OverrideV1, inherited: OverrideV1) => ({
+      value,
+      inheritedValue: inherited,
+      schoolValue: inherited,
+    });
+    let own: ReturnType<typeof difference> | null = null;
+    if (options) own = difference({ showPartials: false }, { showPartials: true });
+    else if (scope.kind === 'class' && state.classHidesT1)
+      own = difference(calendarWithT1V1(false), calendarWithT1V1(true));
     return {
       id: key(scope),
       scope,
@@ -86,9 +120,10 @@ export function customizationsUiFixture827(count = 1) {
       accountVersion: account?.version ?? null,
       settingsVersion: 11,
       publicationVersion: state.version,
-      value: options ? { showPartials: false } : null,
-      inheritedValue: options ? { showPartials: true } : null,
-      schoolValue: options ? { showPartials: true } : null,
+      value: null,
+      inheritedValue: null,
+      schoolValue: null,
+      ...own,
       blocked: scope.kind === 'account' && state.blocked,
       publications: contexts(scope).filter((item) => item.customized),
       updatedAt: at,
@@ -137,8 +172,10 @@ export function customizationsUiFixture827(count = 1) {
       if (input.operation === 'publication-inherit') {
         if (input.scope.kind === 'account') state.individual = false;
         else state.classExtra = false;
-      } else if (input.operation === 'settings-inherit') state.extraSetting = false;
-      else if (input.operation === 'block') state.blocked = input.blocked;
+      } else if (input.operation === 'settings-inherit') {
+        if (input.scope.kind === 'class') state.classHidesT1 = false;
+        else state.extraSetting = false;
+      } else if (input.operation === 'block') state.blocked = input.blocked;
       else if (
         input.operation === 'publish' &&
         input.scope.kind === 'account' &&

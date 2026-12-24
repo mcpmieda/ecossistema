@@ -20,7 +20,6 @@ import { GradebookYearFailureV1 } from '../../platform/gradebook-year-provider';
 import type { PolicyScopeV1, ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { CustomizationRowV1 } from '../../../shared/student-portal-contracts/customizations-v1';
 import { notifyLiveChangeV1 } from '../../shared/live-data/live-refresh-v1';
-import type { CustomizationAreaV1 } from './settings/customization-values-v1';
 import {
   portalSectionFromHash,
   studentPortalHref,
@@ -163,6 +162,7 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         scopeLabel={context.account.name}
         // Not the record's own: an action being saved must not drop what was typed here.
         canWrite={common.canWrite && accountManageableV1(context.account)}
+        initialCategory={context.initialSubject}
         onCommitted={context.refresh}
       />
     ),
@@ -241,7 +241,7 @@ function sectionContentV1({
   accountsView: AccountsViewV1;
   selectedShift: ShiftKeyV1 | null;
   onShiftChange: (shift: ShiftKeyV1 | null) => void;
-  onOpenCustomization: (row: CustomizationRowV1, area: CustomizationAreaV1) => void;
+  onOpenCustomization: (row: CustomizationRowV1) => void;
   onOpenAccounts: (view: AccountsViewV1) => void;
 }): ReactNode {
   const school: ScopeV1 = { kind: 'school', academicYear: year };
@@ -325,10 +325,7 @@ function PortalWorkspace({
   const [selectedShift, setSelectedShift] = useState<ShiftKeyV1 | null>(initialPanel.shift);
   // What Alunos opens filtered by when reached from a number of the Visão geral, and only then.
   const [accountsView, setAccountsView] = useState<AccountsViewV1>({});
-  const [customizationTarget, setCustomizationTarget] = useState<{
-    row: CustomizationRowV1;
-    area: CustomizationAreaV1;
-  } | null>(null);
+  const [customizationTarget, setCustomizationTarget] = useState<CustomizationRowV1 | null>(null);
   const [openedAccount, setOpenedAccount] = useState<{ id: string; parentScope: ScopeV1 } | null>(
     () =>
       initialPanel.accountId === null
@@ -353,7 +350,7 @@ function PortalWorkspace({
     return () => window.removeEventListener('hashchange', change);
   }, []);
   const clients = usePanelClientsV1(year, onLost, fetcher);
-  const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
+  const { read: classRead, items: classItems, waiting } = useClassOptionsV1(clients.catalog);
   // A class restored from the address takes its label from the catalog, or is dropped if gone.
   useEffect(() => {
     if (classRead.state.state !== 'ready' || !selectedClass || selectedClass.label) return;
@@ -434,8 +431,8 @@ function PortalWorkspace({
     setCustomizationTarget(null);
     setOpenedAccount(null);
   };
-  const openCustomization = useCallback((row: CustomizationRowV1, area: CustomizationAreaV1) => {
-    if (allowDraftNavigationV1()) setCustomizationTarget({ row, area });
+  const openCustomization = useCallback((row: CustomizationRowV1) => {
+    if (allowDraftNavigationV1()) setCustomizationTarget(row);
   }, []);
   const closeCustomization = () => {
     setCustomizationTarget(null);
@@ -471,6 +468,7 @@ function PortalWorkspace({
           ...panelScope,
           canWrite: common.canWrite,
           classes: classItems,
+          waiting,
           chooseClass: (id) => choose(null, id),
         }}
       >
@@ -493,9 +491,8 @@ function PortalWorkspace({
           {customizationTarget ? (
             <Suspense fallback={sectionFallback}>
               <CustomizationTargetV1
-                key={customizationTarget.row.id + ':' + customizationTarget.area}
-                row={customizationTarget.row}
-                area={customizationTarget.area}
+                key={customizationTarget.id}
+                row={customizationTarget}
                 client={clients.client}
                 reader={clients.reader}
                 canWrite={common.canWrite}

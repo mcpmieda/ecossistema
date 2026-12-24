@@ -12,9 +12,9 @@ import type { AdminQueryV1 } from '../../shared/student-portal-contracts/admin-v
 import { SYNTHETIC_ID_V1 } from '../student-portal/fixtures/contracts-fixtures-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from '../student-portal/ui/settings/fixtures-v1';
 import {
-  PUBLICATION_META_V1,
   publicationFixtureV1,
   publicationResponseV1,
+  publicationSlotsV1,
 } from '../student-portal/ui/publication/fixtures-v1';
 import {
   CLASS_CATALOG_PATH_V1,
@@ -126,17 +126,10 @@ it('Publicação: the return read keeps the period actions and hides the reading
   const fixture = publicationFixtureV1();
   let reads = 0;
   const client = createPortalAdminClientV1({
-    fetch: async (path, init) => {
+    fetch: async (path) => {
       if (!path.endsWith('/query')) throw new Error('Unexpected synthetic write');
       reads++;
-      const input: AdminQueryV1 = JSON.parse(String(init.body));
-      return answers.wait(
-        json(
-          input.operation === 'publication'
-            ? publicationResponseV1(fixture)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: fixture.settings },
-        ),
-      );
+      return answers.wait(json(publicationResponseV1(fixture)));
     },
   });
   render(
@@ -145,6 +138,7 @@ it('Publicação: the return read keeps the period actions and hides the reading
       scope: SETTINGS_CLASS_V1,
       canWrite: true,
       scopeLabel: 'Turma sintética · 2026',
+      ...publicationSlotsV1(fixture.settings),
     }),
   );
   await until(() => screen.queryByRole('heading', { name: '1º trimestre' }));
@@ -153,7 +147,7 @@ it('Publicação: the return read keeps the period actions and hides the reading
   answers.hold();
   await focusReturn();
   await advance(300);
-  expect(reads).toBe(4);
+  expect(reads).toBe(2);
   expect(disabledControls()).toBe(disabled);
   expect(document.body.innerHTML).toBe(page);
   answers.release();
@@ -252,8 +246,6 @@ it('F5 brings the Painel do Aluno back on the same area, class and open record',
       'aria-selected',
     ),
   ).toBe('true');
-  expect(
-    screen.getByRole('tab', { name: 'Alunos', hidden: true }).getAttribute('aria-selected'),
-  ).toBe('true');
+  expect(screen.getByRole('heading', { name: 'Alunos', hidden: true })).toBeTruthy();
   expect(window.location.hash).toBe(address);
 });

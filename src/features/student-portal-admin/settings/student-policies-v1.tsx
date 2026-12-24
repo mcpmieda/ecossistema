@@ -9,14 +9,15 @@ import {
 import { PersonalizedPublicationV1 } from '../publication/personalized-publication-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { SHIFT_LABELS_V1, type ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
-import { PolicyScopeV1 } from './policy-scope-v1';
 import { PolicyScopeChoiceV1, useShiftsReadV1, type ShiftV1 } from './policy-scope-choice-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
 import { PortalPanelV1, usePanelScopeV1 } from '../shared/panel-scope-v1';
-import { DeskV1 } from '../../../shared/ui/desk-v1';
+import { DeskGroupV1, DeskV1 } from '../../../shared/ui/desk-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { settingsScopeLabelV1 } from './settings-values-v1';
 
+type PoliciesPropsV1 = Omit<StudentSettingsPropsV1, 'note' | 'publication'> & {
+  reader: PortalAdminReadClientV2;
+};
 type ShiftNoticePropsV1 = {
   reader: PortalAdminReadClientV2;
   academicYear: number;
@@ -57,10 +58,7 @@ function ShiftNoticeReadV1({ reader, academicYear, shift }: Readonly<ShiftNotice
   );
 }
 /** The publication list of a class or the school, with the Notas tab's slots placed in it. */
-function personalizedPublicationV1(
-  props: StudentSettingsPropsV1 & { reader: PortalAdminReadClientV2 },
-  scope: ScopeV1,
-) {
+function personalizedPublicationV1(props: PoliciesPropsV1, scope: ScopeV1) {
   return (slots: PublicationSlotsV1) => (
     <PersonalizedPublicationV1
       client={props.client}
@@ -68,13 +66,10 @@ function personalizedPublicationV1(
       scope={scope}
       scopeLabel={props.scopeLabel}
       canWrite={props.canWrite}
-      embedded
       {...slots}
     />
   );
 }
-
-type PoliciesPropsV1 = StudentSettingsPropsV1 & { reader: PortalAdminReadClientV2 };
 
 /** The policies of one scope: in a student's record, in the drawer of a customization and in the
  * Políticas area. */
@@ -108,14 +103,10 @@ export function StudentPoliciesV1({
       />
     );
   return (
-    <section className="pa-policies" aria-label="Políticas do Portal">
-      <PolicyScopeV1
-        scope={scope}
-        label={props.scopeLabel ?? settingsScopeLabelV1(scope)}
-        note={note}
-      />
+    <section aria-label="Políticas do Portal">
       <StudentSettingsV1
         {...props}
+        note={note}
         onCommitted={committed}
         publication={scope.kind === 'shift' ? undefined : personalizedPublicationV1(props, scope)}
       />
@@ -128,11 +119,12 @@ export function PoliciesAreaV1({
   selectedShift,
   onShiftChange,
   ...props
-}: Omit<PoliciesPropsV1, 'scope' | 'scopeLabel'> & {
+}: Omit<PoliciesPropsV1, 'scope' | 'scopeLabel' | 'listTarget'> & {
   selectedShift: ShiftV1 | null;
   onShiftChange: (shift: ShiftV1 | null) => void;
 }) {
   const panel = usePanelScopeV1()!;
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const { academicYear } = panel.scope;
   const read = useShiftsReadV1(props.reader, academicYear);
   const items = read.state.state === 'ready' ? read.state.data : null;
@@ -166,6 +158,7 @@ export function PoliciesAreaV1({
               onShiftChange(shift);
             }}
           />
+          <DeskGroupV1 columns={2} mount={setMenu} />
         </PortalPanelV1>
       }
     >
@@ -182,6 +175,7 @@ export function PoliciesAreaV1({
         scope={selectedShift ? { kind: 'shift', academicYear, shift: selectedShift } : panel.scope}
         scopeLabel={selectedShift ? undefined : panel.label}
         shifts={{ items, reloadNow: read.reloadNow }}
+        listTarget={menu}
       />
     </DeskV1>
   );

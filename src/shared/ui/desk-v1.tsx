@@ -3,6 +3,7 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@heroui/react/button';
 import { Tabs } from '@heroui/react/tabs';
 import { ChevronDown, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { centerInStripV1 } from './center-in-strip-v1';
 import { ReadingTraceV1 } from './reading-trace-v1';
 
 /** What a colour says on every desk: never the colour alone, always with its word or icon. */
@@ -107,6 +108,7 @@ export function DeskGroupV1({
   label,
   columns,
   look,
+  waiting = false,
   children,
   mount,
 }: Readonly<{
@@ -116,6 +118,8 @@ export function DeskGroupV1({
   columns?: number;
   /** `pills`: round buttons with no box around them, as the classes. */
   look?: 'pills';
+  /** Its choices are still on their way: what they would push down comes with them. */
+  waiting?: boolean;
   children?: ReactNode;
   /** Where another component draws its list (ClassTabsV1's `listTarget`). */
   mount?: (element: HTMLDivElement | null) => void;
@@ -125,6 +129,7 @@ export function DeskGroupV1({
       ref={mount}
       className="desk-group"
       data-look={look}
+      data-waiting={waiting || undefined}
       style={columns ? ({ '--desk-columns': columns } as CSSProperties) : undefined}
     >
       {label ? <span className="desk-group__label">{label}</span> : null}
@@ -177,10 +182,16 @@ export function DeskChoiceV1<Id extends string>({
         if (next && next.id !== value) onChange(next.id);
       }}
     >
-      <Tabs.ListContainer>
+      {/* The strip only measures itself when drawn: items that arrive later draw it again. */}
+      <Tabs.ListContainer key={items.length}>
         <Tabs.List aria-label={label}>
           {items.map((item) => (
-            <Tabs.Tab key={item.id} id={item.id} data-wide={item.wide}>
+            <Tabs.Tab
+              key={item.id}
+              id={item.id}
+              ref={item.id === value ? centerInStripV1 : undefined}
+              data-wide={item.wide}
+            >
               {item.icon}
               <span className="desk-choice__label">{item.label}</span>
               {item.count === undefined ? null : (

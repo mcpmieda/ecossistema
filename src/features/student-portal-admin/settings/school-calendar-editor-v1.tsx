@@ -1,22 +1,28 @@
 import { schoolInstantOfV1, schoolIsoDateV1 } from '../../../../shared/locale-format-v1';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type SyntheticEvent,
+} from 'react';
+import {
+  AlertDialog,
   Button,
-  Card,
-  Chip,
-  CloseButton,
   Input,
-  Label,
-  ProgressBar,
-  Spinner,
+  Skeleton,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
 } from '@heroui/react';
-import { Flag } from 'lucide-react';
+import { Eraser, Flag } from 'lucide-react';
 import {
   calendarStartV1,
+  dayAfterV1,
   SCHOOL_DAY_COUNTS_V1,
   SCHOOL_DAYS_REQUIRED_V1,
   schoolDayFitsWeekdayV1,
@@ -28,28 +34,26 @@ import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
+import { DeskBarV1 } from '../../../shared/ui/desk-v1';
+import { PolicyFailureV1 } from './policy-parts-v1';
+import { SchoolNoticeV1, SchoolSaveBarV1, type BehindV1 } from './school-save-bar-v1';
 import './school-calendar-editor-v1.css';
 
 /*
- * Calendário escolar: the school's days of the year, marked by hand in
- * the ADM, one calendar for the whole school. Pick a brush, click a day or drag over several, and
- * the count of school days follows at once. The rule is 200 school days and the editor never goes
- * past it (the server refuses it too): at 200, a new school day is not marked until another one is
- * cleared. Holidays, breaks and events carry a short description shown to families. The next year's
- * is marked before its classes begin.
+ * Calendário escolar: the school's days of the year, marked by hand in the ADM, one calendar for
+ * the whole school. Reading, a kind of day lights up its days; editing, the kinds are the brush:
+ * pick one, click a day or drag over several, and the count of school days follows at once. The
+ * rule is 200 school days and the editor never goes past it (the server refuses it too): at 200, a
+ * new school day is not marked until another one is cleared. Holidays, breaks and events carry a
+ * short description shown to families. The next year's is marked before its classes begin.
  */
 type BrushV1 = SchoolDayKindV1 | 'clear';
-type DayV1 = { kind: SchoolDayKindV1; note?: string };
+/** The tiles of the kinds: reading, "Todos" puts out the light; editing, "Apagar" takes its place. */
+type TileV1 = BrushV1 | 'all';
+type DayV1 = { readonly kind: SchoolDayKindV1; readonly note?: string };
+type DaysV1 = ReadonlyMap<string, DayV1>;
+type DatedV1 = DayV1 & { readonly date: string };
 
-const BRUSHES: readonly { id: BrushV1; label: string; hint: string }[] = [
-  { id: 'letivo', label: 'Dia letivo', hint: 'Dia com aula' },
-  { id: 'sabado-letivo', label: 'Sábado letivo', hint: 'Sábado com aula' },
-  { id: 'evento-letivo', label: 'Evento com aula', hint: 'Conta como dia letivo' },
-  { id: 'feriado', label: 'Feriado', hint: 'Sem aula' },
-  { id: 'recesso', label: 'Recesso', hint: 'Sem aula' },
-  { id: 'evento', label: 'Evento sem aula', hint: 'Jornada, matrícula…' },
-  { id: 'clear', label: 'Apagar', hint: 'Dia sem marcação' },
-];
 const KIND_LABELS: Record<SchoolDayKindV1, string> = {
   letivo: 'Dia letivo',
   'sabado-letivo': 'Sábado letivo',
@@ -58,8 +62,14 @@ const KIND_LABELS: Record<SchoolDayKindV1, string> = {
   recesso: 'Recesso',
   evento: 'Evento sem aula',
 };
-/** Kinds with a description of their own (a plain school day needs none). */
-const DESCRIBED = new Set<BrushV1>(['evento-letivo', 'feriado', 'recesso', 'evento']);
+const KINDS = Object.keys(KIND_LABELS) as SchoolDayKindV1[];
+/** Kinds with a description of their own (a plain school day needs none), each with an example. */
+const DESCRIBED: ReadonlyMap<BrushV1, string> = new Map([
+  ['evento-letivo', 'Show de talentos'],
+  ['feriado', 'Padroeiro da cidade'],
+  ['recesso', 'Recesso junino'],
+  ['evento', 'Jornada pedagógica'],
+]);
 const MONTHS = [
   'Janeiro',
   'Fevereiro',
@@ -75,32 +85,39 @@ const MONTHS = [
   'Dezembro',
 ];
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const COUNT_COLOR = { done: 'success', over: 'danger', short: 'warning' } as const;
 const missingV1 = (count: number) => {
   const missing = SCHOOL_DAYS_REQUIRED_V1 - count;
   return missing === 1 ? 'Falta 1' : `Faltam ${missing}`;
 };
-/** Under the school-day count: ready, how many too many, or how many still missing. */
-function countNote(tone: keyof typeof COUNT_COLOR, count: number) {
-  if (tone === 'done') return 'Pronto: 200 dias letivos.';
-  if (tone === 'over') return `${count - SCHOOL_DAYS_REQUIRED_V1} a mais. Desmarque para salvar.`;
-  return `${missingV1(count)} para 200.`;
+/** The count against the 200 school days: ready, how many too many, or how many still missing. */
+function countStateV1(count: number): { tone: 'success' | 'danger' | 'warning'; note: string } {
+  const over = count - SCHOOL_DAYS_REQUIRED_V1;
+  if (over === 0) return { tone: 'success', note: 'Pronto: 200 dias letivos.' };
+  if (over > 0) return { tone: 'danger', note: `${over} a mais. Desmarque para salvar.` };
+  return { tone: 'warning', note: `${missingV1(count)} para 200.` };
 }
 const pad = (value: number) => String(value).padStart(2, '0');
-const mapOf = (days: readonly SchoolCalendarDayV1[]) =>
-  new Map<string, DayV1>(
-    days.map((day) => [day.date, { kind: day.kind, ...(day.note ? { note: day.note } : {}) }]),
-  );
-const listOf = (days: ReadonlyMap<string, DayV1>): SchoolCalendarDayV1[] =>
-  [...days.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([date, day]) => ({
+const mapOf = (days: readonly SchoolCalendarDayV1[]): DaysV1 =>
+  new Map(
+    days.map(({ date, kind, note }) => [
       date,
-      kind: day.kind,
-      ...(day.note && DESCRIBED.has(day.kind) ? { note: day.note } : {}),
+      { kind, ...(note && DESCRIBED.has(kind) ? { note } : {}) },
+    ]),
+  );
+const listOf = (days: DaysV1): DatedV1[] =>
+  [...days]
+    // ISO dates: code-unit order is the calendar order.
+    .sort(([left], [right]) => (left < right ? -1 : 1))
+    .map(([date, day]) => ({ date, ...day }));
+const sameDaysV1 = (left: DaysV1, right: DaysV1) =>
+  left === right ||
+  (left.size === right.size &&
+    [...left].every(([date, day]) => {
+      const other = right.get(date);
+      return other?.kind === day.kind && other.note === day.note;
     }));
-const schoolDaysIn = (days: ReadonlyMap<string, DayV1>) =>
-  [...days.values()].filter((day) => SCHOOL_DAY_COUNTS_V1[day.kind]).length;
+const isSchoolV1 = (day: DayV1 | undefined) => !!day && SCHOOL_DAY_COUNTS_V1[day.kind];
+const schoolDaysIn = (days: DaysV1) => [...days.values()].filter(isSchoolV1).length;
 
 /*
  * Datas principais: the year's main dates are marked on this calendar
@@ -123,55 +140,45 @@ const MARKERS = [
 ] as const;
 type MarkerKeyV1 = (typeof MARKERS)[number]['key'];
 type MarkersV1 = Record<MarkerKeyV1, string | null>;
+const markerLabelV1 = (key: MarkerKeyV1) => MARKERS.find((marker) => marker.key === key)!.label;
+/** The same dates by what they open and close. */
+const SPANS: readonly { name: string; starts?: MarkerKeyV1; ends?: MarkerKeyV1 }[] = [
+  { name: 'Matrículas', starts: 'enrollmentStartsAt' },
+  { name: '1º trimestre', starts: 'yearStartsAt', ends: 't1EndsAt' },
+  { name: '2º trimestre', starts: 't2StartsAt', ends: 't2EndsAt' },
+  { name: '3º trimestre', starts: 't3StartsAt', ends: 't3EndsAt' },
+  { name: 'Recuperações', starts: 'recoveriesStartAt' },
+  { name: 'Ano letivo', ends: 'yearEndsAt' },
+];
 /** The school day an instant names: an end is the day before its moment (its last day). */
 const dateOfInstant = (instant: string | null, end: boolean) =>
   instant ? schoolIsoDateV1(new Date(Date.parse(instant) - Number(end))) : null;
 /** Back to the instant, at the day's first moment in the school's time zone. */
-const instantOfDate = (date: string, end: boolean) => {
-  const day = end
-    ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-    : date;
-  return new Date(schoolInstantOfV1(`${day}T00:00:00`)).toISOString().replace('.000Z', 'Z');
-};
+const instantOfDate = (date: string, end: boolean) =>
+  new Date(schoolInstantOfV1(`${end ? dayAfterV1(date) : date}T00:00:00`))
+    .toISOString()
+    .replace('.000Z', 'Z');
 const markersOf = (calendar: CalendarV1): MarkersV1 =>
   Object.fromEntries(
     MARKERS.map(({ key, end }) => [key, dateOfInstant(calendar[key] ?? null, end)]),
   ) as MarkersV1;
 
-/** Only unmarked Saturdays and Sundays lie between the two days (no class day in between). */
-function weekendBetweenV1(days: ReadonlyMap<string, DayV1>, from: string, to: string) {
-  const end = Date.parse(`${to}T12:00:00Z`);
-  for (let at = Date.parse(`${from}T12:00:00Z`) + 86_400_000; at < end; at += 86_400_000) {
-    const date = new Date(at);
-    if (
-      (date.getUTCDay() !== 0 && date.getUTCDay() !== 6) ||
-      days.has(date.toISOString().slice(0, 10))
-    )
-      return false;
-  }
-  return true;
+const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+/** One day comes right after the other, or with only an unmarked weekend between them. */
+function followsV1(from: string, to: string): boolean {
+  let next = dayAfterV1(from);
+  while (next < to && weekdayOf(next) % 6 === 0) next = dayAfterV1(next);
+  return next === to;
 }
-
-/** Consecutive days of the same kind and description, shown as one line ("20/07 a 31/07 · Recesso"). */
-function eventsOf(days: ReadonlyMap<string, DayV1>, prefix: string) {
-  const lines: { from: string; to: string; kind: SchoolDayKindV1; note?: string }[] = [];
-  for (const [date, day] of [...days.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    if (!date.startsWith(prefix) || !DESCRIBED.has(day.kind)) continue;
+type LineV1 = DayV1 & { from: string; to: string };
+/** Days in a row of the same kind and description, as one line ("20 a 31/07 Recesso"). */
+function linesOf(days: readonly DatedV1[]): LineV1[] {
+  const lines: LineV1[] = [];
+  for (const { date, ...day } of days) {
     const last = lines.at(-1);
-    // Consecutive days, or a weekend between two days of the same break, stay on one line.
-    const gap = last
-      ? (Date.parse(`${date}T12:00:00Z`) - Date.parse(`${last.to}T12:00:00Z`)) / 86_400_000
-      : Infinity;
-    if (
-      last &&
-      last.kind === day.kind &&
-      last.note === day.note &&
-      gap <= 3 &&
-      weekendBetweenV1(days, last.to, date)
-    )
+    if (last?.kind === day.kind && last.note === day.note && followsV1(last.to, date))
       last.to = date;
-    else
-      lines.push({ from: date, to: date, kind: day.kind, ...(day.note ? { note: day.note } : {}) });
+    else lines.push({ from: date, to: date, ...day });
   }
   return lines;
 }
@@ -186,22 +193,16 @@ function movedCalendarV1(policy: { calendar: CalendarV1; markers: MarkersV1 }, m
   return calendar;
 }
 
-/** The count against the 200 school days: reached, over, or still short. */
-function countToneV1(count: number): 'done' | 'over' | 'short' {
-  if (count === SCHOOL_DAYS_REQUIRED_V1) return 'done';
-  return count > SCHOOL_DAYS_REQUIRED_V1 ? 'over' : 'short';
-}
-
 /** A painted day; only described kinds keep the typed description (up to 80 characters). */
-function paintedDayV1(brush: Exclude<BrushV1, 'clear'>, note: string): DayV1 {
-  const text = note.trim();
-  return { kind: brush, ...(DESCRIBED.has(brush) && text ? { note: text.slice(0, 80) } : {}) };
+function paintedDayV1(brush: SchoolDayKindV1, note: string): DayV1 {
+  const text = note.trim().slice(0, 80);
+  return { kind: brush, ...(DESCRIBED.has(brush) && text ? { note: text } : {}) };
 }
 
 const DAY_LIMIT_MESSAGE_V1 = `O limite é ${SCHOOL_DAYS_REQUIRED_V1} dias letivos. Desmarque um dia letivo antes de marcar outro.`;
 
 /** The first main date out of the year's order (an end may share the day of the next start). */
-function outOfOrderV1(markers: MarkersV1 | null): string | null {
+function outOfOrderV1(markers: MarkersV1 | undefined): string | null {
   if (!markers) return null;
   let previous = -Infinity;
   for (const { key, label, end } of MARKERS) {
@@ -221,75 +222,94 @@ const WEEKDAY_MESSAGE_V1: Partial<Record<SchoolDayKindV1, string>> = {
   'evento-letivo': 'Evento com aula não pode ser num domingo.',
 };
 
-/**
- * One day painted on screen: the days to show and the message for it. A refused weekday says why
- * only on a single click (a drag passes over weekends quietly); `message` undefined keeps the
- * message shown.
- */
-function paintStepV1(
-  current: Map<string, DayV1>,
+/** What is on screen and what the last click answered. One state: of the days a quick drag paints
+ * before the next frame, none is lost. */
+type EditV1 = {
+  readonly days: DaysV1;
+  readonly markers: MarkersV1;
+  /** The main date the next click marks. */
+  readonly armed: MarkerKeyV1 | null;
+  readonly message: string | null;
+};
+
+/** The armed main date on a day; the next pending one is armed, so a new year is filled in one go. */
+function placedV1(edit: EditV1, armed: MarkerKeyV1, date: string, year: number): EditV1 {
+  if (armed !== 'enrollmentStartsAt' && !date.startsWith(`${year}-`)) return edit;
+  const next = MARKERS.find(({ key }) => key !== armed && !edit.markers[key]);
+  return {
+    ...edit,
+    markers: { ...edit.markers, [armed]: date },
+    armed: next?.key ?? null,
+    message: null,
+  };
+}
+
+/** The armed main date pending again. */
+const erasedV1 = (edit: EditV1): EditV1 =>
+  edit.armed
+    ? { ...edit, markers: { ...edit.markers, [edit.armed]: null }, armed: null, message: null }
+    : edit;
+
+/** The days with one more painted, or why not: past the 200 school days, or the wrong weekday. */
+function paintedDaysV1(
+  current: DaysV1,
   date: string,
+  brush: BrushV1,
+  note: string,
+): DaysV1 | 'limit' | 'weekday' {
+  const before = current.get(date);
+  const next = new Map(current);
+  if (brush === 'clear') return next.delete(date) ? next : current;
+  if (!schoolDayFitsWeekdayV1({ date, kind: brush })) return 'weekday';
+  // The rule: never more than 200 school days.
+  if (
+    SCHOOL_DAY_COUNTS_V1[brush] &&
+    !isSchoolV1(before) &&
+    schoolDaysIn(current) >= SCHOOL_DAYS_REQUIRED_V1
+  )
+    return 'limit';
+  const day = paintedDayV1(brush, note);
+  return before?.kind === day.kind && before.note === day.note ? current : next.set(date, day);
+}
+
+/** The days a click or a drag painted. A wrong weekday is refused with its reason only on a click:
+ * a drag passes over weekends quietly. */
+function paintedV1(
+  edit: EditV1,
+  dates: readonly string[],
   brush: BrushV1,
   note: string,
   dragging: boolean,
-): { readonly draft: Map<string, DayV1>; readonly message?: string | null } {
-  const next = paintedDraftV1(current, date, brush, note);
-  if (next === 'weekday') {
-    return dragging || brush === 'clear'
-      ? { draft: current }
-      : { draft: current, message: WEEKDAY_MESSAGE_V1[brush] ?? null };
+): EditV1 {
+  let { days, message } = edit;
+  for (const date of dates) {
+    const painted = paintedDaysV1(days, date, brush, note);
+    if (painted === 'limit') message = DAY_LIMIT_MESSAGE_V1;
+    else if (painted === 'weekday') {
+      if (!dragging && brush !== 'clear') message = WEEKDAY_MESSAGE_V1[brush] ?? null;
+    } else {
+      days = painted;
+      message = null;
+    }
   }
-  if (next === 'limit') return { draft: current, message: DAY_LIMIT_MESSAGE_V1 };
-  return { draft: next, message: null };
-}
-
-/** The days with one more painted, or why not: past the 200 school days, or the wrong weekday. */
-function paintedDraftV1(
-  current: ReadonlyMap<string, DayV1>,
-  date: string,
-  brush: BrushV1,
-  note: string,
-): Map<string, DayV1> | 'limit' | 'weekday' {
-  const next = new Map(current);
-  if (brush === 'clear') {
-    next.delete(date);
-    return next;
-  }
-  if (!schoolDayFitsWeekdayV1({ date, kind: brush })) return 'weekday';
-  const before = next.get(date);
-  const counts = SCHOOL_DAY_COUNTS_V1[brush] && !(before && SCHOOL_DAY_COUNTS_V1[before.kind]);
-  // The rule: never more than 200 school days.
-  if (counts && schoolDaysIn(current) >= SCHOOL_DAYS_REQUIRED_V1) return 'limit';
-  next.set(date, paintedDayV1(brush, note));
-  return next;
+  return days === edit.days && message === edit.message ? edit : { ...edit, days, message };
 }
 
 /** The first day marked on the wrong weekday (a calendar saved before the rule), or null. */
-function misplacedDayV1(days: ReadonlyMap<string, DayV1>): string | null {
-  const wrong = [...days.entries()]
-    .filter(([date, day]) => !schoolDayFitsWeekdayV1({ date, kind: day.kind }))
-    .map(([date]) => date)
-    .sort((left, right) => left.localeCompare(right));
-  return wrong[0] ?? null;
-}
+const misplacedDayV1 = (days: readonly DatedV1[]) =>
+  days.find((day) => !schoolDayFitsWeekdayV1(day)) ?? null;
 
 /**
- * The main dates on screen against the policy as read: whether any changed, which are still
- * unmarked, and the ones this save changes with immediate effect (the editor asks first).
+ * The main dates on screen against the policy as read: whether any changed and the ones this save
+ * changes with immediate effect (the editor asks first).
  */
 export function markerStateV1(
   markers: MarkersV1 | null,
   policy: { calendar: CalendarV1; markers: MarkersV1 } | null,
-): {
-  readonly changed: boolean;
-  readonly pending: (typeof MARKERS)[number][];
-  readonly past: string[];
-} {
-  if (!markers) return { changed: false, pending: [], past: [] };
-  const pending = MARKERS.filter(({ key }) => !markers[key]);
-  if (!policy) return { changed: false, pending, past: [] };
+): { readonly changed: boolean; readonly past: string[] } {
+  if (!markers || !policy) return { changed: false, past: [] };
   const changed = MARKERS.some(({ key }) => markers[key] !== policy.markers[key]);
-  return { changed, pending, past: changed ? pastMarkersV1(policy, markers) : [] };
+  return { changed, past: changed ? pastMarkersV1(policy, markers) : [] };
 }
 
 /**
@@ -343,20 +363,24 @@ async function saveMarkersV1(
   });
 }
 
-function saveFailureV1(error: unknown, daysSaved: boolean): string {
-  const reason =
-    error instanceof PortalClientErrorV1 && error.state === 'conflict'
-      ? 'Outra pessoa alterou o calendário. Recarregue para ver a versão atual.'
-      : 'Não foi possível salvar agora. Tente de novo.';
+function saveFailureV1(conflict: boolean, daysSaved: boolean): string {
+  const reason = conflict
+    ? 'Outra pessoa alterou o calendário. Recarregue para ver a versão atual.'
+    : 'Não foi possível salvar agora. Tente de novo.';
   return daysSaved ? `Os dias foram salvos, mas as datas principais não. ${reason}` : reason;
 }
 
 const fullDate = (date: string) => date.split('-').reverse().join('/');
+const shortDate = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
 /** "15/05", with the year when it is not the calendar's. */
-function dayLabelV1(year: number, date: string) {
-  const [dateYear, month, day] = date.split('-');
-  return `${day}/${month}${Number(dateYear) === year ? '' : '/' + dateYear}`;
-}
+const dayLabelV1 = (year: number, date: string) =>
+  date.startsWith(`${year}-`) ? shortDate(date) : fullDate(date);
+/** "24/07", "20 a 31/07", "28/06 a 04/07". */
+const rangeLabelV1 = ({ from, to }: LineV1) => {
+  if (from === to) return shortDate(to);
+  const start = from.slice(0, 7) === to.slice(0, 7) ? from.slice(8) : shortDate(from);
+  return `${start} a ${shortDate(to)}`;
+};
 
 /** What saving another first school day does, asked before it is saved; `before` is the one in force. */
 function startChangeV1(
@@ -383,30 +407,23 @@ function startChangeV1(
 }
 
 /** The calendar as the server has it. */
-type SavedV1 = { version: number; days: Map<string, DayV1>; startsOn: string | null };
+type SavedV1 = { version: number; days: DaysV1; startsOn: string | null };
 
 /** What the days on screen say of the year: how many count, whether they changed, the first school
  * day they put in force, what saving that does and what keeps them from being saved. */
-function daysStateV1(
-  year: number,
-  draft: ReadonlyMap<string, DayV1> | null,
-  saved: SavedV1 | null,
-) {
+function daysStateV1(year: number, days: DaysV1, list: readonly DatedV1[], saved: SavedV1 | null) {
   const problems: string[] = [];
-  if (!draft || !saved)
-    return { count: 0, daysChanged: false, startsOn: null, startChange: null, problems };
-  const count = schoolDaysIn(draft);
+  const count = schoolDaysIn(days);
+  if (!saved) return { count, daysChanged: false, startsOn: null, startChange: null, problems };
   // A calendar saved before the weekday rule may still have one: the server refuses it now.
-  const misplaced = misplacedDayV1(draft);
+  const misplaced = misplacedDayV1(list);
   if (misplaced)
     problems.push(
-      `${dayLabelV1(year, misplaced)} está como ${KIND_LABELS[draft.get(misplaced)!.kind]} no dia da semana errado. Corrija para salvar.`,
+      `${shortDate(misplaced.date)} está como ${KIND_LABELS[misplaced.kind]} no dia da semana errado. Corrija para salvar.`,
     );
-  const days = listOf(draft);
   const kept = { count, daysChanged: true, startsOn: saved.startsOn, startChange: null, problems };
-  if (JSON.stringify(days) === JSON.stringify(listOf(saved.days)))
-    return { ...kept, daysChanged: false };
-  const startsOn = calendarStartV1(days, saved.startsOn, schoolIsoDateV1());
+  if (sameDaysV1(days, saved.days)) return { ...kept, daysChanged: false };
+  const startsOn = calendarStartV1(list, saved.startsOn, schoolIsoDateV1());
   if (startsOn === undefined)
     problems.push('As aulas já começaram: para mudar o primeiro dia, marque os 200 dias letivos.');
   if (startsOn === undefined || startsOn === saved.startsOn) return kept;
@@ -418,7 +435,7 @@ async function saveDaysV1(
   client: PortalAdminClientV1,
   academicYear: number,
   saved: SavedV1,
-  days: ReadonlyMap<string, DayV1>,
+  days: DaysV1,
   startsOn: string | null,
 ): Promise<SavedV1> {
   const result = await client.command({
@@ -431,169 +448,388 @@ async function saveDaysV1(
     ...(startsOn === saved.startsOn ? {} : { confirmStartsOn: startsOn }),
   });
   if (result.state !== 'committed') throw new PortalClientErrorV1('invalid-response');
-  return { version: result.version, days: new Map(days), startsOn };
-}
-
-function CalendarMessageV1({ message }: Readonly<{ message: string | null }>) {
-  if (!message) return null;
-  return (
-    <Alert status={message === 'Calendário salvo.' ? 'success' : 'warning'}>
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>{message}</Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
+  return { version: result.version, days, startsOn };
 }
 
 /** Asked before saving what counts at once: another first school day, or main dates already past. */
 function ConfirmSaveV1({
   startChange,
   pastMarkers,
-  isDisabled,
   onConfirm,
   onBack,
 }: Readonly<{
   startChange: ReturnType<typeof startChangeV1> | null;
   pastMarkers: readonly string[];
-  isDisabled: boolean;
   onConfirm: () => void;
   onBack: () => void;
 }>) {
-  if (!startChange && pastMarkers.length === 0) return null;
   return (
-    <Alert status="warning" className="pa-school-calendar__confirm">
-      <Alert.Indicator />
-      <Alert.Content>
-        {startChange ? (
-          <>
-            <Alert.Title>{startChange.title}</Alert.Title>
-            {startChange.text ? <Alert.Description>{startChange.text}</Alert.Description> : null}
-          </>
-        ) : null}
-        {pastMarkers.length ? (
-          <>
-            <Alert.Title>Estas datas mudam no Portal assim que você salvar:</Alert.Title>
-            <Alert.Description>{pastMarkers.join(', ')}.</Alert.Description>
-          </>
-        ) : null}
-        <div className="pa-settings-actions">
-          <Button size="sm" variant="primary" isDisabled={isDisabled} onPress={onConfirm}>
-            {startChange ? 'Confirmar e salvar' : 'Salvar mesmo assim'}
-          </Button>
-          <Button size="sm" variant="secondary" onPress={onBack}>
-            Voltar
-          </Button>
-        </div>
-      </Alert.Content>
-    </Alert>
+    <AlertDialog.Backdrop
+      isOpen
+      isKeyboardDismissDisabled={false}
+      onOpenChange={(open) => {
+        if (!open) onBack();
+      }}
+    >
+      <AlertDialog.Container>
+        <AlertDialog.Dialog>
+          <AlertDialog.Header>
+            <AlertDialog.Icon status="warning" />
+            <AlertDialog.Heading>{startChange?.title ?? 'Salvar calendário?'}</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body className="pa-school-confirm">
+            {startChange?.text ? <p>{startChange.text}</p> : null}
+            {pastMarkers.length ? (
+              <>
+                <p>Estas datas mudam no Portal assim que você salvar:</p>
+                <ul>
+                  {pastMarkers.map((label) => (
+                    <li key={label}>{label}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button autoFocus variant="secondary" onPress={onBack}>
+              Voltar
+            </Button>
+            <Button variant="primary" onPress={onConfirm}>
+              {startChange ? 'Confirmar e salvar' : 'Salvar mesmo assim'}
+            </Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
   );
 }
 
-function SaveLabelV1({ saving }: Readonly<{ saving: boolean }>) {
-  return <>{saving ? 'Salvando…' : 'Salvar calendário'}</>;
-}
-
-function PendingMarkersAlertV1({
-  pending,
-}: Readonly<{ pending: readonly (typeof MARKERS)[number][] }>) {
-  if (!pending.length) return null;
-  return (
-    <Alert status="warning">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>
-          {pending.length === 1 ? 'Falta marcar 1 data' : `Faltam marcar ${pending.length} datas`}
-        </Alert.Title>
-        <Alert.Description>{pending.map(({ label }) => label).join(', ')}.</Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
-}
-
-function OutOfOrderAlertV1({ label: outOfOrder }: Readonly<{ label: string | null }>) {
-  if (!outOfOrder) return null;
-  return (
-    <Alert status="danger">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>
-          As datas principais estão fora de ordem: confira {outOfOrder}. Corrija para salvar.
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
-}
-
-/** Datas principais: pick one, then click its day in the calendar. */
-function MainDatesV1({
-  markers,
-  armed,
-  pending,
-  outOfOrder,
-  canWrite,
-  isDisabled,
-  dayLabel,
-  onPick,
-  onErase,
+/** The kinds of day with how many of each: reading, the one chosen lights up its days; editing, it
+ * is the brush. */
+const KindsV1 = memo(function KindsV1({
+  days,
+  painting,
+  value,
+  onChange,
 }: Readonly<{
-  markers: MarkersV1;
-  armed: MarkerKeyV1 | null;
-  pending: readonly (typeof MARKERS)[number][];
-  outOfOrder: string | null;
-  canWrite: boolean;
-  isDisabled: boolean;
-  dayLabel: (date: string) => string;
-  onPick: (key: MarkerKeyV1 | null) => void;
-  onErase: (key: MarkerKeyV1) => void;
+  /** Null while they are read. */
+  days: DaysV1 | null;
+  painting: boolean;
+  /** Null when the next click marks a main date. */
+  value: TileV1 | null;
+  onChange: (tile: TileV1) => void;
 }>) {
-  const armedLabel = MARKERS.find(({ key }) => key === armed)?.label;
+  const count = (kind: SchoolDayKindV1) =>
+    days ? [...days.values()].filter((day) => day.kind === kind).length : '–';
   return (
-    <Card variant="secondary" className="pa-school-marks">
-      <Card.Header>
-        <Card.Title>Datas principais</Card.Title>
-        <Card.Description>
-          {armedLabel
-            ? `Clique no dia de: ${armedLabel}.`
-            : 'Escolha uma data e clique no dia dela no calendário.'}
-        </Card.Description>
-      </Card.Header>
-      <Card.Content className="pa-school-marks__body">
-        <PendingMarkersAlertV1 pending={pending} />
-        <OutOfOrderAlertV1 label={outOfOrder} />
-        <ul className="pa-school-marks__list">
-          {MARKERS.map(({ key, label }) => {
-            const date = markers[key];
+    <ToggleButtonGroup
+      className="pa-school-kinds"
+      aria-label={painting ? 'Pincel' : 'Destacar'}
+      isDetached
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={value ? [value] : []}
+      onSelectionChange={(keys) => onChange([...keys][0] as TileV1)}
+    >
+      {painting ? (
+        <ToggleButton id="clear" className="pa-school-kind">
+          <span className="pa-school-kind__name">Apagar</span>
+          <Eraser aria-hidden="true" />
+        </ToggleButton>
+      ) : (
+        <ToggleButton id="all" className="pa-school-kind">
+          <span className="pa-school-kind__name">Todos</span>
+          <strong>{days?.size ?? '–'}</strong>
+        </ToggleButton>
+      )}
+      {KINDS.map((kind) => (
+        <ToggleButton key={kind} id={kind} className="pa-school-kind" data-kind={kind}>
+          <span className="pa-school-kind__name">{KIND_LABELS[kind]}</span>
+          <strong>{count(kind)}</strong>
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+});
+
+/** What the next click does: marks the chosen main date, or paints with the brush and the
+ * description typed here. */
+function HandV1({
+  armed,
+  dated,
+  brush,
+  note,
+  onNote,
+  onErase,
+  onCancel,
+}: Readonly<{
+  armed: MarkerKeyV1 | null;
+  /** The chosen main date already has its day. */
+  dated: boolean;
+  brush: BrushV1;
+  note: string;
+  onNote: (note: string) => void;
+  onErase: () => void;
+  onCancel: () => void;
+}>) {
+  const example = DESCRIBED.get(brush);
+  if (armed)
+    return (
+      <div className="pa-school-hand">
+        <Flag aria-hidden="true" />
+        <p>Clique no dia de: {markerLabelV1(armed)}.</p>
+        {dated ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Apagar ${markerLabelV1(armed)}`}
+            onPress={onErase}
+          >
+            Apagar data
+          </Button>
+        ) : null}
+        <Button size="sm" variant="ghost" onPress={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    );
+  return (
+    <div className="pa-school-hand">
+      {example ? (
+        <TextField
+          aria-label="Descrição dos dias marcados agora"
+          value={note}
+          maxLength={80}
+          onChange={onNote}
+        >
+          <Input placeholder={`Descrição. Ex.: ${example}`} />
+        </TextField>
+      ) : (
+        <p>Clique num dia ou arraste sobre vários.</p>
+      )}
+    </div>
+  );
+}
+
+type MonthPropsV1 = Readonly<{
+  /** The calendar's year. */
+  year: number;
+  /** "2026-03" */
+  month: string;
+  name: string;
+  days: DaysV1;
+  markers: MarkersV1 | undefined;
+  /** Its days can be marked. */
+  open: boolean;
+  /** The day Tab stops at, when it is one of this month. */
+  cursor: string | null;
+  today: string;
+}>;
+const datesOf = (month: string) =>
+  Array.from(
+    { length: new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate() },
+    (_, index) => `${month}-${pad(index + 1)}`,
+  );
+/** One month. Drawn again only when a day of its own changed: a year has 365 of these buttons. */
+const MonthV1 = memo(
+  function MonthV1({ year, month, name, days, markers, open, cursor, today }: MonthPropsV1) {
+    const dates = datesOf(month);
+    const school = dates.filter((date) => isSchoolV1(days.get(date))).length;
+    return (
+      <div className="pa-school-month" role="group" aria-label={name}>
+        <p className="pa-school-month__head">
+          <b>{name}</b>
+          {school ? <span>{school === 1 ? '1 letivo' : `${school} letivos`}</span> : null}
+        </p>
+        <div className="pa-school-month__days">
+          {WEEKDAYS.map((day, column) => (
+            <span key={column} aria-hidden="true">
+              {day}
+            </span>
+          ))}
+          {dates.map((date, index) => {
+            const day = days.get(date);
+            const joins = (other: number) =>
+              !!day && days.get(dates[other] ?? '')?.kind === day.kind;
+            const flags = MARKERS.filter(({ key }) => markers?.[key] === date);
+            const kind = day ? KIND_LABELS[day.kind] : 'sem marcação';
+            const label =
+              `${dayLabelV1(year, date)}: ${kind}${day?.note ? ` — ${day.note}` : ''}` +
+              flags.map((flag) => ` · ${flag.label}`).join('');
             return (
-              <li key={key} className="pa-school-mark">
-                <ToggleButton
-                  className="pa-school-mark__pick"
-                  size="sm"
-                  isSelected={armed === key}
-                  isDisabled={!canWrite || isDisabled}
-                  onChange={(selected) => onPick(selected ? key : null)}
-                >
-                  <Flag size={14} aria-hidden="true" />
-                  <span className="pa-school-mark__label">{label}</span>
-                  <Chip size="sm" variant="soft" color={date ? 'accent' : 'warning'}>
-                    {date ? dayLabel(date) : 'Pendente'}
-                  </Chip>
-                </ToggleButton>
-                {date && canWrite ? (
-                  <CloseButton
-                    aria-label={`Apagar ${label}`}
-                    isDisabled={isDisabled}
-                    onPress={() => onErase(key)}
-                  />
-                ) : null}
-              </li>
+              <button
+                key={date}
+                type="button"
+                className="pa-school-day"
+                data-date={date}
+                data-kind={day?.kind}
+                data-join={`${joins(index - 1) ? 'before' : ''} ${joins(index + 1) ? 'after' : ''}`}
+                data-flag={flags.length > 0 || undefined}
+                title={label}
+                aria-label={label}
+                aria-current={date === today ? 'date' : undefined}
+                disabled={!open}
+                tabIndex={date === cursor ? 0 : -1}
+                style={index ? undefined : { gridColumnStart: weekdayOf(date) + 1 }}
+              >
+                {index + 1}
+              </button>
             );
           })}
-        </ul>
-      </Card.Content>
-    </Card>
+        </div>
+      </div>
+    );
+  },
+  ({ days: before, ...shown }, { days: after, ...next }) =>
+    (Object.keys(next) as (keyof typeof next)[]).every((key) => shown[key] === next[key]) &&
+    (before === after || datesOf(next.month).every((date) => before.get(date) === after.get(date))),
+);
+
+/** Datas principais: pick one, then click its day in the calendar. */
+const MainDatesV1 = memo(function MainDatesV1({
+  year,
+  markers,
+  armed,
+  wrong,
+  canWrite,
+  isDisabled,
+  onPick,
+}: Readonly<{
+  year: number;
+  markers: MarkersV1 | undefined;
+  armed: MarkerKeyV1 | null;
+  /** The one out of the year's order. */
+  wrong: string | null;
+  canWrite: boolean;
+  isDisabled: boolean;
+  onPick: (key: MarkerKeyV1 | null) => void;
+}>) {
+  const cell = (key: MarkerKeyV1 | undefined) => {
+    if (!key || !markers) return null;
+    const label = markerLabelV1(key);
+    const date = markers[key];
+    const text = date ? dayLabelV1(year, date) : 'Pendente';
+    let tone = date ? undefined : 'warning';
+    if (label === wrong) tone = 'danger';
+    if (!canWrite)
+      return (
+        <span className="pa-school-date" data-tone={tone}>
+          {text}
+        </span>
+      );
+    return (
+      <ToggleButton
+        className="pa-school-date"
+        data-tone={tone}
+        aria-label={`${label}: ${text}`}
+        isSelected={armed === key}
+        isDisabled={isDisabled}
+        onChange={(selected) => onPick(selected ? key : null)}
+      >
+        {text}
+      </ToggleButton>
+    );
+  };
+  return (
+    <table className="pa-school-dates">
+      <thead>
+        <tr>
+          <th scope="col">Datas principais</th>
+          <th scope="col">Início</th>
+          <th scope="col">Fim</th>
+        </tr>
+      </thead>
+      <tbody>
+        {SPANS.map(({ name, starts, ends }) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            <td>{cell(starts)}</td>
+            <td>{cell(ends)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+});
+
+/** The holidays, breaks and events of the year or, reading, only the kind lit up; null while they
+ * are on their way. */
+const LinesV1 = memo(function LinesV1({
+  lines,
+  only,
+}: Readonly<{ lines: readonly LineV1[] | null; only: SchoolDayKindV1 | null }>) {
+  const shown = lines?.filter(({ kind }) => (only ? kind === only : DESCRIBED.has(kind)));
+  const title = only ? KIND_LABELS[only] : 'Feriados, recessos e eventos';
+  return (
+    <section className="pa-school-lines" aria-label={title}>
+      <h4>
+        {title}
+        <span>{shown?.length}</span>
+      </h4>
+      <ol>
+        {shown?.map((line) => (
+          <li key={line.from} data-kind={line.kind}>
+            <time dateTime={line.from}>{rangeLabelV1(line)}</time>
+            <span>{line.note ?? KIND_LABELS[line.kind]}</span>
+            {line.note ? <span className="sr-only">({KIND_LABELS[line.kind]})</span> : null}
+          </li>
+        )) ??
+          WEEKDAYS.map((_, index) => (
+            <li key={index} aria-hidden="true">
+              <Skeleton className="h-2.5 rounded" />
+              <Skeleton className="h-2.5 rounded" />
+            </li>
+          ))}
+      </ol>
+    </section>
+  );
+});
+
+/** Where a key takes the focus from a day: the next day, week or month, or the month's ends. */
+function keyDateV1(date: string, key: string): string | null {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const at = (inMonth: number, inDay: number) =>
+    new Date(Date.UTC(year, inMonth - 1, inDay)).toISOString().slice(0, 10);
+  const last = (inMonth: number) => new Date(Date.UTC(year, inMonth, 0)).getUTCDate();
+  switch (key) {
+    case 'ArrowLeft':
+      return at(month, day - 1);
+    case 'ArrowRight':
+      return at(month, day + 1);
+    case 'ArrowUp':
+      return at(month, day - 7);
+    case 'ArrowDown':
+      return at(month, day + 7);
+    case 'Home':
+      return at(month, 1);
+    case 'End':
+      return at(month, last(month));
+    case 'PageUp':
+      return at(month - 1, Math.min(day, last(month - 1)));
+    case 'PageDown':
+      return at(month + 1, Math.min(day, last(month + 1)));
+    default:
+      return null;
+  }
+}
+
+/** The days a drag passed since the last one: a quick one jumps over some of the same week. */
+function passedV1(from: string, to: string): string[] {
+  const gap = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  if (from.slice(0, 7) !== to.slice(0, 7) || weekdayOf(to) - weekdayOf(from) !== gap) return [to];
+  const day = Number(from.slice(8));
+  return Array.from(
+    { length: Math.abs(gap) },
+    (_, index) => `${from.slice(0, 8)}${pad(day + Math.sign(gap) * (index + 1))}`,
   );
 }
+
+/** The day under a pointer or with the focus, when it can be marked. */
+const dayAtV1 = (event: SyntheticEvent) =>
+  (event.target as Element).closest<HTMLButtonElement>('.pa-school-day:enabled');
+
+const NO_DAYS: DaysV1 = new Map();
+const SAVED_MESSAGE_V1 = 'Calendário salvo.';
 
 export function SchoolCalendarEditorV1({
   client,
@@ -609,20 +845,20 @@ export function SchoolCalendarEditorV1({
 }>) {
   const schoolYear = useGradebookYear();
   const [saved, setSaved] = useState<SavedV1 | null>(null);
-  const [draft, setDraft] = useState<Map<string, DayV1> | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
-  const [message, setMessage] = useState<string | null>(null);
-  const [brush, setBrush] = useState<BrushV1>('feriado');
-  const [note, setNote] = useState('');
-  const painting = useRef(false);
   // The school's Calendário policy as read and its main dates.
   const [policy, setPolicy] = useState<{ calendar: CalendarV1; markers: MarkersV1 } | null>(null);
-  const [markers, setMarkers] = useState<MarkersV1 | null>(null);
-  const [armed, setArmed] = useState<MarkerKeyV1 | null>(null);
+  const [edit, setEdit] = useState<EditV1 | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
+  const [brush, setBrush] = useState<BrushV1>('feriado');
+  const [note, setNote] = useState('');
+  const [lit, setLit] = useState<SchoolDayKindV1 | 'all'>('all');
   const [confirming, setConfirming] = useState(false);
-
-  // Saved, but reading it back failed: the editor stays, with a warning apart from "Calendário salvo.".
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const today = schoolIsoDateV1();
+  // The year is one Tab stop: the arrows move from day to day.
+  const [cursor, setCursor] = useState(today.startsWith(`${year}-`) ? today : `${year}-01-01`);
+  // The press under way: the last day it reached and, for a finger, whether it may be a scroll.
+  const press = useRef<{ date: string; waiting: boolean } | null>(null);
+  const [behind, setBehind] = useState<BehindV1 | null>(null);
 
   /** Reads the calendar; after a save (keepOnFailure), a failure keeps the editor on screen. */
   const load = useCallback(
@@ -641,18 +877,17 @@ export function SchoolCalendarEditorV1({
         if (result.state !== 'school-calendar' || settings.state !== 'settings')
           throw new PortalClientErrorV1('invalid-response');
         const { calendar } = settings.settings.value;
-        setPolicy({ calendar, markers: markersOf(calendar) });
-        setMarkers(markersOf(calendar));
-        setArmed(null);
+        const markers = markersOf(calendar);
         const days = mapOf(result.calendar?.days ?? []);
         // A year just created has only its school days to mark.
         if (days.size === 0) setBrush('letivo');
+        setPolicy({ calendar, markers });
         setSaved({
           version: result.calendar?.version ?? 0,
           days,
           startsOn: result.calendar?.startsOn ?? null,
         });
-        setDraft(new Map(days));
+        setEdit((current) => ({ days, markers, armed: null, message: current?.message ?? null }));
         setState('ready');
         return true;
       } catch {
@@ -667,360 +902,260 @@ export function SchoolCalendarEditorV1({
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
-  useEffect(() => {
-    const stop = () => {
-      painting.current = false;
-    };
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
-    return () => {
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-    };
-  }, []);
 
+  const days = edit?.days ?? NO_DAYS;
+  const markers = edit?.markers;
+  const armed = edit?.armed ?? null;
+  const list = useMemo(() => listOf(days), [days]);
+  const lines = useMemo(() => linesOf(list), [list]);
   const { count, daysChanged, startsOn, startChange, problems } = useMemo(
-    () => daysStateV1(year, draft, saved),
-    [year, draft, saved],
+    () => daysStateV1(year, days, list, saved),
+    [year, days, list, saved],
   );
-  const { changed: markersChanged, pending, past: pastMarkers } = markerStateV1(markers, policy);
+  const { changed: markersChanged, past: pastMarkers } = markerStateV1(markers ?? null, policy);
   const changed = daysChanged || markersChanged;
   useDraftNavigationGuardV1(canWrite && (changed || state === 'saving'));
   // In the year's order, as the server requires (an end may share the day of the next start).
   const outOfOrder = useMemo(() => outOfOrderV1(markers), [markers]);
   const blocked = count > SCHOOL_DAYS_REQUIRED_V1 || !!outOfOrder || problems.length > 0;
-  const markersAt = (date: string) =>
-    markers ? MARKERS.filter(({ key }) => markers[key] === date) : [];
-  const inYear = (date: string) => date.startsWith(`${year}-`);
-  const dayLabel = (date: string) => dayLabelV1(year, date);
-  /** With a main date chosen, a click marks it on that day instead of painting. */
-  const place = (date: string) => {
-    if (!armed || !canWrite || state !== 'ready') return false;
-    if (armed !== 'enrollmentStartsAt' && !inYear(date)) return true;
-    setMarkers((current) => (current ? { ...current, [armed]: date } : current));
-    setMessage(null);
-    // The next pending one is ready to be marked, so a new year is filled in one go.
-    const next = MARKERS.find(({ key }) => key !== armed && markers && !markers[key]);
-    setArmed(next ? next.key : null);
-    return true;
+  const open = canWrite && state === 'ready' && !!edit;
+  const say = (message: string | null) => setEdit((current) => current && { ...current, message });
+  const reload = () => {
+    say(null);
+    setBehind(null);
+    void load();
   };
-
-  /** A drag passes over the days of the wrong weekday (a weekend in a week of school days). */
-  const paint = (date: string, dragging = false) => {
-    if (place(date)) return;
-    if (!canWrite || state !== 'ready' || !inYear(date)) return;
-    setDraft((current) => {
+  const arm = useCallback(
+    (key: MarkerKeyV1 | null) => setEdit((current) => current && { ...current, armed: key }),
+    [],
+  );
+  const chooseBrush = useCallback(
+    (tile: TileV1) => {
+      if (tile !== 'all') setBrush(tile);
+      // The brush takes the place of the main date about to be marked.
+      arm(null);
+    },
+    [arm],
+  );
+  const light = useCallback((tile: TileV1) => setLit(tile === 'clear' ? 'all' : tile), []);
+  const mark = (dates: readonly string[], dragging = false) =>
+    setEdit((current) => {
       if (!current) return current;
-      const painted = paintStepV1(current, date, brush, note, dragging);
-      if (painted.message !== undefined) setMessage(painted.message);
-      return painted.draft;
+      return current.armed
+        ? placedV1(current, current.armed, dates[0]!, year)
+        : paintedV1(current, dates, brush, note, dragging);
     });
+
+  const onPointerDown = (event: PointerEvent) => {
+    const button = dayAtV1(event);
+    if (!button || event.button) return;
+    event.preventDefault();
+    // A touch is captured by the day it started on, so the next days would never see it pass.
+    button.releasePointerCapture(event.pointerId);
+    const date = button.dataset.date!;
+    // A finger may be scrolling the page: its day is marked when it lifts or moves to another day.
+    const waiting = event.pointerType === 'touch';
+    // A main date is marked on one day, never dragged.
+    press.current = waiting || !armed ? { date, waiting } : null;
+    if (!waiting) mark([date]);
+    const end = ({ type }: Event) => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (press.current?.waiting && type === 'pointerup') mark([press.current.date]);
+      press.current = null;
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  const onPointerOver = (event: PointerEvent) => {
+    // Released where this page could not see it: over the browser's menu, in another window.
+    if (event.pointerType === 'mouse' && !event.buttons) press.current = null;
+    const from = press.current;
+    const date = dayAtV1(event)?.dataset.date;
+    if (!from || armed || !date || date === from.date) return;
+    press.current = { date, waiting: false };
+    mark([...(from.waiting ? [from.date] : []), ...passedV1(from.date, date)], true);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const date = dayAtV1(event)?.dataset.date;
+    if (!date || event.altKey || event.ctrlKey || event.metaKey) return;
+    const to = keyDateV1(date, event.key);
+    if (to) event.currentTarget.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
+    else if (event.key === 'Enter' || event.key === ' ') mark([date]);
+    else return;
+    event.preventDefault();
   };
 
   const save = async (confirmed = false) => {
-    if (!draft || !saved || blocked) return;
+    if (!edit || !saved || blocked) return;
     if ((pastMarkers.length || startChange) && !confirmed) {
       setConfirming(true);
       return;
     }
     setConfirming(false);
     setState('saving');
-    setMessage(null);
-    setRefreshFailed(false);
+    say(null);
+    setBehind(null);
     let daysSaved = false;
     try {
       if (daysChanged) {
         // The days are saved: if the main dates fail below, trying again sends only them.
-        setSaved(await saveDaysV1(client, year, saved, draft, startsOn));
+        setSaved(await saveDaysV1(client, year, saved, edit.days, startsOn));
         daysSaved = true;
         // The top of the Centro says whether the year has a calendar.
         if (startChange) void schoolYear?.refreshYears();
       }
-      if (markersChanged && policy && markers) {
-        await saveMarkersV1(client, year, policy.markers, markers);
+      if (markersChanged && policy) {
+        await saveMarkersV1(client, year, policy.markers, edit.markers);
         // Saved: the next save reads the policy again, so only the dates on screen move here.
-        setPolicy({
-          ...policy,
-          calendar: movedCalendarV1(policy, markers),
-          markers: { ...markers },
-        });
+        setPolicy({ calendar: movedCalendarV1(policy, edit.markers), markers: edit.markers });
         onSaved?.();
       }
-      setMessage('Calendário salvo.');
-      if (!(await load(undefined, true))) setRefreshFailed(true);
+      say(SAVED_MESSAGE_V1);
+      if (!(await load(undefined, true)))
+        setBehind({
+          tone: 'warning',
+          text: 'Salvo, mas não foi possível atualizar a tela. Recarregue para conferir.',
+        });
     } catch (error) {
       setState('ready');
-      setMessage(saveFailureV1(error, daysSaved));
+      const conflict = error instanceof PortalClientErrorV1 && error.state === 'conflict';
+      const text = saveFailureV1(conflict, daysSaved);
+      if (conflict) setBehind({ tone: 'danger', text });
+      else say(text);
     }
   };
 
   if (state === 'error')
     return (
-      <Alert status="danger" className="pa-school-calendar">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>Não foi possível carregar o calendário.</Alert.Title>
-          <Alert.Description>
-            <Button size="sm" variant="secondary" onPress={() => void load()}>
-              Tentar de novo
-            </Button>
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
-    );
-  if (!draft || !saved)
-    return (
-      <Card className="pa-school-calendar" aria-busy="true">
-        <Card.Content className="pa-school-calendar__status">
-          <Spinner size="sm" /> Carregando calendário…
-        </Card.Content>
-      </Card>
+      <PolicyFailureV1 onRetry={() => void load()}>
+        Não foi possível carregar o calendário.
+      </PolicyFailureV1>
     );
 
-  /** One month: its days (painted with the brush, or marked with a main date) and its lines. */
-  const monthOf = (monthYear: number, month: number, name: string) => {
-    const first = new Date(Date.UTC(monthYear, month - 1, 1)).getUTCDay();
-    const length = new Date(Date.UTC(monthYear, month, 0)).getUTCDate();
-    const prefix = `${monthYear}-${pad(month)}-`;
-    const events = eventsOf(draft, prefix);
-    const marked = MARKERS.flatMap(({ key, label }) => {
-      const date = markers?.[key];
-      return date?.startsWith(prefix) ? [{ date, label }] : [];
-    }).sort((left, right) => left.date.localeCompare(right.date));
-    const schoolDays = [...draft.entries()].filter(
-      ([date, day]) => date.startsWith(prefix) && SCHOOL_DAY_COUNTS_V1[day.kind],
-    ).length;
-    // Before the year, only the enrollment can be marked, and only while it is the one chosen.
-    const before = monthYear !== year;
-    let monthNote = 'só matrículas';
-    if (!before) monthNote = schoolDays ? `${schoolDays} letivos` : 'sem aula';
-    return (
-      <Card
-        key={prefix}
-        variant="secondary"
-        className={'pa-school-month' + (before ? ' pa-school-month--before' : '')}
-      >
-        <div className="pa-school-month__head">
-          <b>{name}</b>
-          <Chip size="sm" variant="soft" color={!before && schoolDays ? 'success' : 'default'}>
-            {monthNote}
-          </Chip>
-        </div>
-        <div className="pa-school-month__grid">
-          {WEEKDAYS.map((day, column) => (
-            <span key={column} className="pa-school-month__weekday" aria-hidden="true">
-              {day}
-            </span>
-          ))}
-          {Array.from({ length: first }, (_, blank) => (
-            <span key={'b' + blank} aria-hidden="true" />
-          ))}
-          {Array.from({ length }, (_, offset) => {
-            const date = `${prefix}${pad(offset + 1)}`;
-            const day = draft.get(date);
-            const flags = markersAt(date);
-            const note = day?.note ? ` — ${day.note}` : '';
-            const label =
-              `${dayLabel(date)}: ${day ? KIND_LABELS[day.kind] + note : 'sem marcação'}` +
-              flags.map((flag) => ` · ${flag.label}`).join('');
-            return (
-              <button
-                key={date}
-                type="button"
-                className={
-                  'pa-school-day' +
-                  (day ? ` pa-school-kind--${day.kind}` : '') +
-                  (flags.length ? ' has-mark' : '')
-                }
-                title={label}
-                aria-label={label}
-                disabled={
-                  !canWrite || state !== 'ready' || (before && armed !== 'enrollmentStartsAt')
-                }
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  // A touch is captured by the day it started on, so the next days would never
-                  // see it pass: released, the drag paints them as it does with a mouse.
-                  event.currentTarget.releasePointerCapture(event.pointerId);
-                  painting.current = !armed;
-                  paint(date);
-                }}
-                onPointerEnter={() => {
-                  if (painting.current) paint(date, true);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    paint(date);
-                  }
-                }}
-              >
-                {offset + 1}
-              </button>
-            );
-          })}
-        </div>
-        {events.length || marked.length ? (
-          <ul className="pa-school-month__events">
-            {marked.map((line) => (
-              <li key={line.label} className="pa-school-month__mark">
-                <Flag size={12} aria-hidden="true" />
-                {dayLabel(line.date)} · {line.label}
-              </li>
-            ))}
-            {events.map((line) => (
-              <li key={line.from}>
-                <span
-                  className={`pa-school-brush__dot pa-school-kind--${line.kind}`}
-                  aria-hidden="true"
-                />
-                {dayLabel(line.from)}
-                {line.to !== line.from ? ` a ${dayLabel(line.to)}` : ''} ·{' '}
-                {line.note ?? KIND_LABELS[line.kind]}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Card>
-    );
-  };
-
-  const tone = countToneV1(count);
+  const monthOf = (month: string, name: string) => (
+    <MonthV1
+      key={month}
+      year={year}
+      month={month}
+      name={name}
+      days={days}
+      markers={markers}
+      open={open}
+      cursor={cursor.startsWith(month) ? cursor : null}
+      today={today}
+    />
+  );
+  const total = countStateV1(count);
   return (
-    <Card className="pa-school-calendar" aria-labelledby="pa-school-calendar-title">
-      <Card.Header className="pa-school-calendar__head">
-        <div>
-          <Card.Title id="pa-school-calendar-title">Calendário escolar {year}</Card.Title>
-          <Card.Description>
-            Vale para a escola inteira. Escolha um pincel e clique nos dias, ou arraste para marcar
-            vários.
-          </Card.Description>
+    <section
+      className="pa-school-calendar"
+      aria-label={`Calendário escolar ${year}`}
+      aria-busy={!edit}
+      data-editing={canWrite || undefined}
+    >
+      <div
+        className="pa-school-calendar__body"
+        onPointerDown={onPointerDown}
+        onPointerOver={onPointerOver}
+        onKeyDown={onKeyDown}
+        onFocus={(event) => {
+          const date = dayAtV1(event)?.dataset.date;
+          if (date) setCursor(date);
+        }}
+      >
+        <div className="pa-school-calendar__year">
+          <div className="pa-school-calendar__tools">
+            <KindsV1
+              days={edit?.days ?? null}
+              painting={canWrite}
+              value={canWrite ? (armed ? null : brush) : lit}
+              onChange={canWrite ? chooseBrush : light}
+            />
+            {canWrite ? (
+              <HandV1
+                armed={armed}
+                dated={!!armed && !!markers?.[armed]}
+                brush={brush}
+                note={note}
+                onNote={setNote}
+                onErase={() => setEdit((current) => current && erasedV1(current))}
+                onCancel={() => arm(null)}
+              />
+            ) : null}
+          </div>
+          <div className="pa-school-calendar__months" data-lit={canWrite ? undefined : lit}>
+            {MONTHS.map((name, index) => monthOf(`${year}-${pad(index + 1)}`, name))}
+          </div>
         </div>
-        <ProgressBar
-          className="pa-school-calendar__count"
-          aria-label="Dias letivos marcados"
-          value={Math.min(count, SCHOOL_DAYS_REQUIRED_V1)}
-          maxValue={SCHOOL_DAYS_REQUIRED_V1}
-          color={COUNT_COLOR[tone]}
-        >
-          <Label>
-            <strong>{count}</strong> / {SCHOOL_DAYS_REQUIRED_V1} dias letivos
-          </Label>
-          <ProgressBar.Track>
-            <ProgressBar.Fill />
-          </ProgressBar.Track>
-          <span
-            className={`pa-school-calendar__count-note pa-school-calendar__count-note--${tone}`}
-          >
-            <output className="contents">{countNote(tone, count)}</output>
-          </span>
-        </ProgressBar>
-      </Card.Header>
-
-      <Card.Content className="pa-school-calendar__body">
-        {markers ? (
-          <MainDatesV1
-            markers={markers}
-            armed={armed}
-            pending={pending}
-            outOfOrder={outOfOrder}
-            canWrite={canWrite}
-            isDisabled={state !== 'ready'}
-            dayLabel={dayLabel}
-            onPick={setArmed}
-            onErase={(key) =>
-              setMarkers((current) => (current ? { ...current, [key]: null } : current))
-            }
-          />
-        ) : null}
-
-        <ToggleButtonGroup
-          className="pa-school-calendar__tools"
-          aria-label="Pincel"
-          size="sm"
-          isDetached
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[brush]}
-          isDisabled={!canWrite}
-          onSelectionChange={(keys) => {
-            const next = [...keys][0];
-            if (typeof next === 'string') setBrush(next as BrushV1);
+        <div className="pa-school-calendar__side">
+          <div className="pa-school-count" data-tone={edit ? total.tone : undefined}>
+            <p>
+              <strong>{edit ? count : '–'}</strong> / {SCHOOL_DAYS_REQUIRED_V1} dias letivos
+            </p>
+            <DeskBarV1 share={count / SCHOOL_DAYS_REQUIRED_V1} />
+            <output>{edit ? total.note : ''}</output>
+          </div>
+          <div className="pa-school-calendar__dates">
+            <MainDatesV1
+              year={year}
+              markers={markers}
+              armed={armed}
+              wrong={outOfOrder}
+              canWrite={canWrite}
+              isDisabled={!open}
+              onPick={arm}
+            />
+            {/* Only the enrollment's start is marked in the year before. */}
+            {armed === 'enrollmentStartsAt'
+              ? monthOf(`${year - 1}-12`, `Dezembro de ${year - 1}`)
+              : null}
+          </div>
+          <LinesV1 lines={edit && lines} only={canWrite || lit === 'all' ? null : lit} />
+        </div>
+      </div>
+      {canWrite ? (
+        <SchoolSaveBarV1
+          label="Salvar calendário"
+          canUndo={changed}
+          canSave={changed && !blocked}
+          saving={state === 'saving'}
+          onUndo={() => {
+            if (saved && policy)
+              setEdit({ days: saved.days, markers: policy.markers, armed: null, message: null });
           }}
+          onSave={() => void save()}
         >
-          {BRUSHES.map((item) => (
-            <ToggleButton
-              key={item.id}
-              id={item.id}
-              className={`pa-school-brush pa-school-kind--${item.id}`}
-            >
-              <span className="pa-school-brush__dot" aria-hidden="true" />
-              <span className="pa-school-brush__text">
-                {item.label}
-                <small>{item.hint}</small>
-              </span>
-            </ToggleButton>
+          {problems.map((text) => (
+            <SchoolNoticeV1 key={text} tone="danger">
+              {text}
+            </SchoolNoticeV1>
           ))}
-        </ToggleButtonGroup>
-        {DESCRIBED.has(brush) ? (
-          <TextField
-            className="pa-school-calendar__note"
-            value={note}
-            maxLength={80}
-            isDisabled={!canWrite}
-            onChange={setNote}
-          >
-            <Label>Descrição dos dias marcados agora</Label>
-            <Input placeholder="Ex.: Padroeiro da cidade" />
-          </TextField>
-        ) : null}
-        <CalendarMessageV1 message={message} />
-        {refreshFailed ? (
-          <CalendarMessageV1 message="Salvo, mas não foi possível atualizar a tela. Recarregue a página para conferir." />
-        ) : null}
-        {problems.map((problem) => (
-          <CalendarMessageV1 key={problem} message={problem} />
-        ))}
-
-        <div className="pa-school-calendar__months">
-          {/* December of the year before: only the enrollment's start is marked there. */}
-          {monthOf(year - 1, 12, `Dezembro de ${year - 1}`)}
-          {MONTHS.map((name, index) => monthOf(year, index + 1, name))}
-        </div>
-      </Card.Content>
-
-      {canWrite && confirming ? (
+          {outOfOrder ? (
+            <SchoolNoticeV1 tone="danger">
+              As datas principais estão fora de ordem: confira {outOfOrder}. Corrija para salvar.
+            </SchoolNoticeV1>
+          ) : null}
+          {edit?.message ? (
+            <SchoolNoticeV1 tone={edit.message === SAVED_MESSAGE_V1 ? 'success' : 'danger'}>
+              {edit.message}
+            </SchoolNoticeV1>
+          ) : null}
+          {behind ? (
+            <SchoolNoticeV1 tone={behind.tone} onReload={reload}>
+              {behind.text}
+            </SchoolNoticeV1>
+          ) : null}
+        </SchoolSaveBarV1>
+      ) : null}
+      {confirming ? (
         <ConfirmSaveV1
           startChange={startChange}
           pastMarkers={pastMarkers}
-          isDisabled={state !== 'ready'}
           onConfirm={() => void save(true)}
           onBack={() => setConfirming(false)}
         />
       ) : null}
-      {canWrite ? (
-        <Card.Footer className="pa-school-calendar__actions">
-          <Button
-            variant="primary"
-            onPress={() => void save()}
-            isDisabled={!changed || state === 'saving' || blocked}
-          >
-            <SaveLabelV1 saving={state === 'saving'} />
-          </Button>
-          <Button
-            variant="secondary"
-            isDisabled={!changed || state === 'saving'}
-            onPress={() => {
-              setDraft(new Map(saved.days));
-              setMarkers(policy ? { ...policy.markers } : null);
-              setArmed(null);
-              setConfirming(false);
-            }}
-          >
-            Desfazer alterações
-          </Button>
-        </Card.Footer>
-      ) : null}
-    </Card>
+    </section>
   );
 }

@@ -508,9 +508,3 @@
     width: 100vw;
   }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .pa-record__tabs > .tabs__list-container > .tabs__list-container__scroller {
-    scroll-behavior: smooth;
-  }
-}

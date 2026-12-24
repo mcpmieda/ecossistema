@@ -1,19 +1,21 @@
-import { Button, Drawer } from '@heroui/react';
+import { Drawer } from '@heroui/react';
+import { Clock, UsersRound } from 'lucide-react';
 import type { CustomizationRowV1 } from '../../../../shared/student-portal-contracts/customizations-v1';
 import { AccountDetailV1, type AccountDetailPropsV1 } from '../accounts/account-detail-v1';
 import { StudentPoliciesV1 } from './student-policies-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
-import type { CustomizationAreaV1 } from './customization-values-v1';
+import { customizationSubjectV1 } from './customization-values-v1';
 
-type Props = Omit<AccountDetailPropsV1, 'accountId' | 'parentScope' | 'initialSlot'> & {
-  row: CustomizationRowV1;
-  area: CustomizationAreaV1;
-};
-/** Students use the shared account drawer. A class has its own scope,
+type Props = Omit<
+  AccountDetailPropsV1,
+  'accountId' | 'parentScope' | 'initialSlot' | 'initialSubject'
+> & { row: CustomizationRowV1 };
+/** Students use the shared account drawer. A class has its own scope, in the same frame,
  * never an invented student identity or a second copy of the publication editor.
- * A class's publication difference opens on its Notas tab. */
+ * Both open on the subject of the first difference listed. */
 export function CustomizationTargetV1(props: Props) {
-  const { row, area, client, reader, canWrite, onClose, onChanged } = props;
+  const { row, client, reader, canWrite, onClose, onChanged } = props;
+  const subject = customizationSubjectV1(row);
   if (row.scope.kind === 'account')
     return (
       <AccountDetailV1
@@ -21,39 +23,48 @@ export function CustomizationTargetV1(props: Props) {
         accountId={row.scope.accountId}
         parentScope={{ kind: 'school', academicYear: row.scope.academicYear }}
         initialSlot="settings"
+        initialSubject={subject}
       />
     );
-  const close = () => {
-    if (allowDraftNavigationV1()) onClose();
-  };
+  const [Icon, title] =
+    row.scope.kind === 'shift'
+      ? ([Clock, 'Políticas do turno'] as const)
+      : ([UsersRound, 'Políticas da turma'] as const);
   return (
     <Drawer.Backdrop
       isOpen
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open && allowDraftNavigationV1()) onClose();
       }}
     >
       <Drawer.Content placement="right">
-        <Drawer.Dialog
-          aria-label={row.scope.kind === 'shift' ? 'Políticas do turno' : 'Políticas da turma'}
-          className="pa-student-drawer"
-        >
-          <Drawer.Header className="flex-row items-center justify-between">
-            <Drawer.Heading>{row.label}</Drawer.Heading>
-            <Button size="sm" variant="ghost" onPress={close}>
-              Fechar
-            </Button>
-          </Drawer.Header>
+        <Drawer.Dialog aria-label={title} className="pa-student-drawer">
+          <Drawer.CloseTrigger aria-label="Fechar" className="pa-record-close" />
           <Drawer.Body>
-            <StudentPoliciesV1
-              client={client}
-              reader={reader}
-              scope={row.scope}
-              scopeLabel={row.label}
-              canWrite={canWrite}
-              initialCategory={area === 'publication' ? 'grades' : undefined}
-              onCommitted={onChanged}
-            />
+            <div className="desk pa-record">
+              <header className="pa-record__head">
+                <span className="desk-icon" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <div className="pa-record__who">
+                  <div className="pa-record__name">
+                    <Drawer.Heading>{row.label}</Drawer.Heading>
+                  </div>
+                  <p className="pa-record__line">
+                    <span>{title}</span>
+                  </p>
+                </div>
+              </header>
+              <StudentPoliciesV1
+                client={client}
+                reader={reader}
+                scope={row.scope}
+                scopeLabel={row.label}
+                canWrite={canWrite}
+                initialCategory={subject}
+                onCommitted={onChanged}
+              />
+            </div>
           </Drawer.Body>
         </Drawer.Dialog>
       </Drawer.Content>

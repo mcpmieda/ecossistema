@@ -45,6 +45,7 @@ import {
   useDraftNavigationGuardV1,
 } from '../../../shared/forms/draft-navigation-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
+import { centerInStripV1 } from '../../../shared/ui/center-in-strip-v1';
 import {
   DeskEmptyV1,
   DeskLinesSkeletonV1,
@@ -53,6 +54,7 @@ import {
   DeskValueV1,
   type DeskToneV1,
 } from '../../../shared/ui/desk-v1';
+import type { PolicyCategoryV1 } from '../settings/policy-layout-v1';
 import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
 import type { PortalAdminReadClientV2 } from './accounts-client-v2';
 import { createAccountMutationV1, type AccountMutationStateV1 } from './account-mutation-v1';
@@ -86,6 +88,8 @@ export interface AccountSlotContextV1 {
   /** Grows after each confirmed action and each reload of the record: a slot whose read depends
    * on access or policies reads again. */
   revision: number;
+  /** The subject Políticas opens on. */
+  initialSubject?: PolicyCategoryV1;
   /** "Mudar QR" lives in the QR code tab; it opens the record's review. `waiting`: an action may
    * have changed the QR, and the record does not show its result yet. */
   regenerateQr: { disabled: boolean; waiting: boolean; open: () => void };
@@ -107,6 +111,7 @@ export interface AccountDetailPropsV1 {
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
   slots?: AccountSlotsV1;
   initialSlot?: SlotV1;
+  initialSubject?: AccountSlotContextV1['initialSubject'];
   /** The account as the list that opened the record already shows it: displayed at once, while
    * the record's own read confirms it. Actions and tabs wait for that read. */
   known?: AdminAccountReadV2;
@@ -185,6 +190,7 @@ function AccountDetailBodyV1({
   onAuthorizationLost,
   slots,
   initialSlot,
+  initialSubject,
   known,
 }: Readonly<AccountDetailPropsV1>) {
   const { academicYear } = parentScope;
@@ -298,6 +304,7 @@ function AccountDetailBodyV1({
         canWrite: editable,
         refresh,
         revision,
+        initialSubject,
         regenerateQr: {
           disabled: actionDisabled(account, 'qr-regenerate'),
           waiting: !settled,
@@ -636,10 +643,6 @@ function RecordActionsV1({
   );
 }
 
-/** The chosen tab: on a phone it may be out of the strip's sight, or half under its arrow. */
-const intoSightV1 = (tab: HTMLElement | null) =>
-  tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-
 /** The record's areas. Each one mounts when first opened and stays mounted, hidden, with whatever
  * is being written in it. */
 function RecordTabsV1({
@@ -671,7 +674,7 @@ function RecordTabsV1({
       <Tabs.ListContainer>
         <Tabs.List aria-label="Dados do aluno">
           {offered.map(({ id, label, icon: Icon }) => (
-            <Tabs.Tab key={id} id={id} ref={id === active ? intoSightV1 : undefined}>
+            <Tabs.Tab key={id} id={id} ref={id === active ? centerInStripV1 : undefined}>
               <Icon aria-hidden="true" />
               {label}
               <Tabs.Indicator />

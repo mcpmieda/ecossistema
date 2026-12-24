@@ -45,11 +45,13 @@ it('keeps search input immediate and sends one query after consecutive keystroke
       onOpen={() => {}}
     />,
   );
-  await screen.findByRole('button', { name: 'Editar personalizações de SYNTHETIC ACCOUNT 001' });
+  await screen.findByRole('button', { name: 'Abrir personalizações de SYNTHETIC ACCOUNT 001' });
   const queries = () => mock.queries.filter((q) => q.operation === 'customizations-read');
   expect(queries()).toHaveLength(1);
   vi.useFakeTimers();
-  const input = screen.getByRole('textbox', { name: 'Buscar personalizações por aluno ou turma' });
+  const input = screen.getByRole('searchbox', {
+    name: 'Buscar personalizações por aluno ou turma',
+  });
   fireEvent.change(input, { target: { value: 'S' } });
   fireEvent.change(input, { target: { value: 'SY' } });
   fireEvent.change(input, { target: { value: 'SYN' } });

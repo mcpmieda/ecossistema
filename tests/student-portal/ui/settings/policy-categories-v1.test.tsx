@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
@@ -10,6 +10,7 @@ import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1, settingsFixtureV1 } from './fixt
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -77,7 +78,7 @@ function setup(
 }
 
 describe('policy categories preserve editing and inheritance', () => {
-  it('keeps an unsaved draft when visiting another category', async () => {
+  it('keeps an unsaved draft when visiting another category, and stays there when it is undone', async () => {
     const user = userEvent.setup();
     const mock = setup();
     await user.click(await screen.findByRole('tab', { name: 'Segurança' }));
@@ -91,7 +92,17 @@ describe('policy categories preserve editing and inheritance', () => {
       (screen.getByRole('spinbutton', { name: 'Pedir verificação após' }) as HTMLInputElement)
         .value,
     ).toBe('4');
-    expect(screen.getByRole('button', { name: 'Desfazer edições' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Desfazer edições' }));
+    // The same subject, with what is saved.
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('spinbutton', { name: 'Pedir verificação após' }) as HTMLInputElement)
+          .value,
+      ).toBe('3'),
+    );
+    expect(screen.getByRole('tab', { name: 'Segurança' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     expect(mock.writes).toHaveLength(0);
   });
 
@@ -115,11 +126,17 @@ describe('policy categories preserve editing and inheritance', () => {
   });
 
   it('personalizes the inherited access of a class with one confirmed command', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-16T12:00:00Z') });
     const initial = settingsFixtureV1(SETTINGS_CLASS_V1);
-    initial.value.accessEnabled = true;
+    // What the class follows: closed now, open tomorrow at 7:00.
+    initial.value.accessSchedule = [{ at: '2026-09-17T10:00:00Z', action: 'open' }];
     const user = userEvent.setup();
     const mock = setup(initial);
-    await user.click(await screen.findByRole('button', { name: 'Personalizar Entrada no Portal' }));
+    await screen.findByRole('region', { name: 'Entrada no Portal' });
+    // Nothing changed: nothing to save, so a class never keeps a copy of the default by accident.
+    expect(screen.queryByRole('button', { name: 'Personalizar Entrada no Portal' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Remover agendamento 1' }));
+    await user.click(screen.getByRole('button', { name: 'Personalizar Entrada no Portal' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Fechado agora.')).toBeTruthy();
     expect(mock.writes).toHaveLength(0);
@@ -134,6 +151,21 @@ describe('policy categories preserve editing and inheritance', () => {
     });
     await screen.findByText('Definido aqui');
     expect(mock.writes).toHaveLength(1);
+    // Its own now, and nothing changed since.
+    expect(screen.queryByRole('button', { name: 'Salvar agendamentos' })).toBeNull();
+  });
+
+  it('offers to personalize the security limits only after one of them changed', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole('tab', { name: 'Segurança' }));
+    const save = () => screen.queryByRole('button', { name: 'Revisar Segurança do acesso' });
+    const field = screen.getByRole('spinbutton', { name: 'Pedir verificação após' });
+    expect(save()).toBeNull();
+    fireEvent.change(field, { target: { value: '4' } });
+    expect(save()?.textContent).toBe('Personalizar');
+    fireEvent.change(field, { target: { value: '3' } });
+    expect(save()).toBeNull();
   });
 
   it.each([false, true])(

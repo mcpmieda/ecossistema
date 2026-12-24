@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Button } from '@heroui/react';
+import { CircleAlert, UserCog } from 'lucide-react';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { useOperationalReadV1 } from '../overview/operations-values-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
@@ -35,6 +36,7 @@ function ScopedPersonalizedPublicationV1(props: Props) {
   );
   const read = useOperationalReadV1(load);
   const [reset, setReset] = useState<CustomizationResetChoiceV1[] | null>(null);
+  const [undone, setUndone] = useState(0);
   const data = read.state.state === 'ready' ? read.state.data : null;
   const context = data?.context;
   const differences =
@@ -45,8 +47,59 @@ function ScopedPersonalizedPublicationV1(props: Props) {
     ) ?? [];
   const finish = () => {
     setReset(null);
+    setUndone((value) => value + 1);
     read.reload();
   };
+  let lines: ReactNode = null;
+  if (context && !context.resolved)
+    lines = (
+      <div className="pa-note" data-tone="warning">
+        <CircleAlert size={15} aria-hidden="true" />
+        <p>
+          <output className="contents">
+            Não foi possível resolver o padrão para esta matrícula.
+          </output>
+        </p>
+      </div>
+    );
+  else if (differences.length > 0)
+    lines = (
+      <div role="group" aria-label="Diferenças do padrão de publicação" className="grid gap-2">
+        {differences.map((item) => {
+          const choice =
+            scope.kind !== 'school'
+              ? publicationResetChoiceV1(scope, item, data!.publicationVersion)
+              : null;
+          return (
+            <div key={item.period} className="pa-note" data-tone="accent">
+              <UserCog size={15} aria-hidden="true" />
+              <div>
+                <strong>{item.customized ? 'Publicação própria' : 'Publicação da turma'}</strong>
+                <span>
+                  {publicationDifferenceV1(
+                    item,
+                    item.customized ? scope : (item.current.source ?? scope),
+                  )}
+                </span>
+                {item.customized && item.inherited.source?.kind === 'class'
+                  ? ' Ao voltar ao padrão, será aplicada a regra vigente da turma.'
+                  : null}
+              </div>
+              {choice && canWrite ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={read.refreshing}
+                  onPress={() => setReset([choice])}
+                >
+                  Voltar ao padrão
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    );
   if (
     read.state.state === 'error' &&
     ['unauthenticated', 'forbidden'].includes(read.state.error.state)
@@ -63,69 +116,15 @@ function ScopedPersonalizedPublicationV1(props: Props) {
           onReload={read.reload}
         />
       ) : null}
-      {context?.resolved && (!props.embedded || differences.length > 0) ? (
-        <div
-          aria-label="Diferenças do padrão de publicação"
-          className="grid gap-2 rounded-xl border border-separator p-3 text-sm"
-        >
-          {differences.length === 0 ? (
-            <p className="text-muted">
-              Sem diferença individual de publicação em relação ao padrão aplicável.
-            </p>
-          ) : (
-            differences.map((item) => {
-              const choice =
-                scope.kind !== 'school'
-                  ? publicationResetChoiceV1(scope, item, data!.publicationVersion)
-                  : null;
-              return (
-                <div
-                  key={item.period}
-                  className="flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong>
-                      {item.customized ? 'Publicação própria' : 'Publicação da turma'}
-                    </strong>
-                    <p>
-                      {publicationDifferenceV1(
-                        item,
-                        item.customized ? scope : (item.current.source ?? scope),
-                      )}
-                    </p>
-                    {item.customized && item.inherited.source?.kind === 'class' ? (
-                      <p className="text-xs text-muted">
-                        Ao voltar ao padrão, será aplicada a regra vigente da turma.
-                      </p>
-                    ) : null}
-                  </div>
-                  {choice && canWrite ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      isDisabled={read.refreshing}
-                      onPress={() => setReset([choice])}
-                    >
-                      Voltar ao padrão
-                    </Button>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-          <p className="text-xs text-muted">
-            A visualização continua sujeita ao acesso, às datas e aos períodos permitidos.
-          </p>
-        </div>
-      ) : null}
-      {context && !context.resolved ? (
-        <p>
-          <output className="contents">
-            Não foi possível resolver o padrão para esta matrícula.
-          </output>
-        </p>
-      ) : null}
-      <StudentPublicationV1 {...props} />
+      <StudentPublicationV1
+        {...props}
+        own={{
+          waiting: read.state.state === 'idle' || read.state.state === 'loading',
+          lines,
+          undone,
+          onDecided: read.reload,
+        }}
+      />
       {reset && data && canWrite ? (
         <CustomizationResetV1
           client={client}

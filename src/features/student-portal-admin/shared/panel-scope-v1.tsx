@@ -9,6 +9,8 @@ type PanelScopeV1 = {
   label: string;
   canWrite: boolean;
   classes: readonly { id: number; label: string }[];
+  /** The classes are still on their way. */
+  waiting: boolean;
   /** null: the whole school. */
   chooseClass: (id: number | null) => void;
 };
@@ -52,7 +54,7 @@ export function PortalPanelV1({
     >
       {lead}
       {classes && panel ? (
-        <DeskGroupV1 columns={4} look="pills">
+        <DeskGroupV1 columns={4} look="pills" waiting={panel.waiting}>
           <DeskChoiceV1
             label="Turmas"
             items={[

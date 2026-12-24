@@ -50,7 +50,7 @@ export function PolicyScopeChoiceV1({
   // stay out of the way until asked for, and a narrower scope in use always shows.
   const [asked, setAsked] = useState(false);
   if (!panel) return null;
-  const { scope, classes, chooseClass } = panel;
+  const { scope, classes, waiting, chooseClass } = panel;
   const selected = selectedShift ?? (scope.kind === 'class' ? String(scope.classId) : 'all');
   const narrowed = selected !== 'all';
   const items: DeskChoiceItemV1<string>[] = [{ id: 'all', label: 'Toda a escola', wide: 'line' }];
@@ -65,7 +65,7 @@ export function PolicyScopeChoiceV1({
       ...classes.map((item) => ({ id: String(item.id), label: item.label })),
     );
   return (
-    <DeskGroupV1 columns={4} look="pills">
+    <DeskGroupV1 columns={4} look="pills" waiting={waiting && (asked || narrowed)}>
       <DeskChoiceV1
         label="Alcance das políticas"
         items={items}

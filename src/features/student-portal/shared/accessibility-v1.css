@@ -6,7 +6,7 @@
   .pa-student-drawer,
   .pa-account-dialog,
   .pa-operations-dialog,
-  [role='dialog']:has(.pa-settings-review, .pa-publication-review)
+  [role='dialog']:has(.pa-settings-review)
 ) {
   --accent: #0063b8;
   --accent-hover: #00549e;

@@ -1,0 +1,52 @@
+/* The foot of the calendar and of the bells while they are edited, in sight wherever the page is. */
+.pa-school-save {
+  position: sticky;
+  z-index: 3;
+  bottom: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 0.4rem;
+  margin-top: 0.75rem;
+  padding: 0.4rem;
+  border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: 0 8px 24px -14px rgb(15 23 42 / 0.35);
+}
+
+.pa-school-save > [role='status'] {
+  min-width: 0;
+  flex: 1 1 12rem;
+  font-size: 0.78rem;
+  font-weight: 550;
+  line-height: 1.1rem;
+}
+
+.pa-school-save p {
+  display: flex;
+  min-height: 1.5rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.4rem;
+}
+
+.pa-school-save p[data-tone='success'] {
+  color: color-mix(in oklab, var(--success) 62%, var(--foreground));
+}
+.pa-school-save p[data-tone='warning'] {
+  color: color-mix(in oklab, var(--warning) 62%, var(--foreground));
+}
+.pa-school-save p[data-tone='danger'] {
+  color: color-mix(in oklab, var(--danger) 72%, var(--foreground));
+}
+
+.pa-school-save p > svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.pa-school-save p > :is(svg, button) {
+  flex: none;
+}

@@ -189,6 +189,13 @@
   background: var(--accent);
 }
 
+/* A strip slides to the one just tapped; drawn anew, it starts on it. */
+@media (prefers-reduced-motion: no-preference) {
+  .desk .tabs__list-container:focus-within > .tabs__list-container__scroller {
+    scroll-behavior: smooth;
+  }
+}
+
 /* The classes: round, the chosen one in the accent's tint, with no box around them. */
 .desk-group[data-look='pills'] :is(.tabs__list-container, .tabs__list) {
   background: transparent;
@@ -582,6 +589,8 @@
 .desk .desk-scroll {
   overflow: auto;
   overscroll-behavior-x: contain;
+  /* What the keyboard reaches never stops under the header. */
+  scroll-padding-top: 2rem;
   scrollbar-gutter: stable;
 }
 
@@ -760,8 +769,16 @@
 
 /* ---- Narrow: each group one line that slides sideways ---- */
 @container desk (width < 52rem) {
+  /* The one the keyboard reaches stops clear of the fades at the ends. */
   .desk-panel .tabs__list-container__scroller {
+    scroll-padding-inline: 2.75rem;
     scrollbar-width: none;
+  }
+
+  /* A strip that slides would cut the ring of the one focused. */
+  .desk-panel .tabs__list-container__scroller[data-orientation='horizontal'] {
+    margin: -0.2rem;
+    padding: 0.2rem;
   }
 
   .desk-panel .filter-tags-v1 .tag-group__list {
@@ -844,9 +861,16 @@
     flex: none;
   }
 
-  .desk-group {
+  .desk-panel .desk-group {
     padding-top: 0.6rem;
     border-top: 1px solid var(--separator);
+  }
+
+  /* Choices still on their way will take lines of their own here: what is under them comes with
+     them, and nothing on screen is pushed down. */
+  .desk-group[data-waiting='true'] ~ *,
+  .desk__side:has(.desk-group[data-waiting='true']) > .desk__under {
+    display: none;
   }
 
   .desk-panel .tabs__list-container,

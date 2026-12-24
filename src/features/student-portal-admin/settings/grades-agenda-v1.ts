@@ -16,7 +16,7 @@ import { PERIODS_V1, type CalendarV1 } from './settings-values-v1';
  * Mostrar/Ocultar), like access. A scope still on the older dates is read as the agenda those dates
  * mean, so the tab opens showing what students see today, and it is saved as an agenda.
  */
-export type GradePeriodV1 = (typeof PERIODS_V1)[number];
+type GradePeriodV1 = (typeof PERIODS_V1)[number];
 export type GradeKeyV1 = GradePeriodV1 | 'final';
 type ValueV1 = EffectiveSettingsV1['value'];
 

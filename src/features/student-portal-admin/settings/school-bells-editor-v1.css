@@ -1,88 +1,207 @@
-/* Horário das aulas: HeroUI cards, one per weekday, with the times of each lesson and of the
-   break, per shift. Colours from the theme. */
-.pa-school-bells {
-  margin-top: 1rem;
+/* Horário das aulas: the weekdays side by side, each a low list in a grey frame, a line per lesson,
+   break and parada, all of one height, so the days line up. */
+.pa-bells {
+  --field-shadow: 0 0 0 0 transparent inset;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  container: pa-bells / inline-size;
 }
-.pa-school-bells__status {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--muted);
-}
-.pa-school-bells__head {
+
+.pa-bells__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.pa-school-bells__body {
-  display: grid;
-  gap: 0.9rem;
-}
-.pa-school-bells__days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 0.75rem;
-}
-.pa-school-bells__day {
-  align-content: start;
-}
-.pa-school-bells__day.is-wrong {
-  box-shadow: inset 0 0 0 1.5px var(--danger);
-}
-.pa-school-bells__day-head {
-  display: flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-}
-.pa-school-bells__list {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pa-school-bells__item {
-  display: grid;
-  grid-template-columns: 4.6rem auto auto;
-  justify-content: start;
-  align-items: center;
-  gap: 0.35rem;
-}
-.pa-school-bells__item--intervalo .pa-school-bells__name {
-  color: var(--warning-soft-foreground);
-}
-.pa-school-bells__name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--foreground);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.pa-school-bells__times {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.6rem;
   color: var(--muted);
-}
-.pa-school-bells__times > * {
-  flex: 0 0 auto;
-}
-.pa-school-bells__error {
-  margin: 0.5rem 0 0;
-  color: var(--danger);
   font-size: 0.78rem;
 }
-.pa-school-bells__add,
-.pa-school-bells__actions {
-  display: flex;
-  flex-wrap: wrap;
+
+.pa-bells__head .toggle-button {
+  height: 1.8rem;
+  font-size: 0.78rem;
+}
+
+.pa-bells__days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
-.pa-school-bells__item--parada .pa-school-bells__name {
+
+.pa-bells__day {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  flex-direction: column;
+  border: 0.25rem solid var(--surface-secondary);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  font-size: 0.75rem;
+}
+
+.pa-bells__day[data-wrong] {
+  box-shadow: 0 0 0 1.5px var(--danger);
+}
+
+.pa-bells__day > h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.15rem 0.45rem 0.3rem;
+  background: var(--surface-secondary);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+
+.pa-bells__day > h4 > span {
   color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 550;
+}
+
+.pa-bells__day li {
+  display: flex;
+  height: 1.85rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding-inline: 0.45rem;
+}
+
+.pa-bells__day li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.pa-bells__day li > :first-child {
+  flex: 1;
+}
+
+.pa-bells__day li[data-kind] > :first-child {
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.pa-bells__day li[data-kind='intervalo'] {
+  background: color-mix(in oklab, var(--warning) 15%, transparent);
+  color: color-mix(in oklab, var(--warning) 45%, var(--foreground));
+}
+
+.pa-bells__day li[data-kind='parada'] {
+  color: var(--muted);
+}
+
+.pa-bells__times {
+  display: flex;
+  align-items: center;
+  color: var(--foreground);
+}
+
+.pa-bells[data-editing] .pa-bells__times {
+  gap: 0.15rem;
+}
+
+.pa-bells__times > span {
+  color: var(--muted);
+}
+
+/* Low fields of one width, with the time in the middle. */
+.pa-bells .date-input-group {
+  width: 2.9rem;
+  height: 1.45rem;
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.pa-bells .date-input-group__input {
+  justify-content: center;
+  padding: 0;
+  font-size: inherit;
+}
+
+.pa-bells .date-input-group__segment:not([data-type='literal']) {
+  padding-inline: 1px;
+}
+
+.pa-bells__day li > .button {
+  width: 1.35rem;
+  min-width: 0;
+  height: 1.35rem;
+  margin-right: -0.2rem;
+  color: var(--muted);
+}
+
+.pa-bells__day .button > svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin: 0;
+}
+
+.pa-bells__add {
+  display: flex;
+  gap: 0.2rem;
+  margin-top: auto;
+  padding: 0.25rem 0 0;
+  background: var(--surface-secondary);
+}
+
+.pa-bells__add > .button {
+  height: 1.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 0.15rem;
+  padding-inline: 0.2rem;
+  font-size: 0.7rem;
+}
+
+/* A finger needs a day to a line and higher fields. */
+@container pa-bells (width < 34rem) {
+  .pa-bells[data-editing] .pa-bells__days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-bells[data-editing] .pa-bells__day li {
+    height: 2.6rem;
+  }
+
+  .pa-bells .date-input-group {
+    width: 4.2rem;
+    height: 2rem;
+    font-size: 1rem;
+  }
+
+  .pa-bells__day li > .button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .pa-bells__add > .button {
+    height: 2rem;
+    font-size: 0.78rem;
+  }
+}
+
+@container pa-bells (width >= 34rem) {
+  .pa-bells__days {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+}
+
+/* The five days on one line; with the fields of editing they need more room. */
+@container pa-bells (width >= 45rem) {
+  .pa-bells:not([data-editing]) .pa-bells__days {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .pa-bells:not([data-editing]) .pa-bells__day li {
+    padding-inline: 0.35rem;
+  }
+}
+
+@container pa-bells (width >= 58rem) {
+  .pa-bells__days {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
