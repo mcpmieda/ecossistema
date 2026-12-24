@@ -378,6 +378,9 @@ async function clearScheduleV1(
 }
 
 type ChangedFieldV1 = NonNullable<AuditDetailV1['changed']>[number];
+/** What the audit says of an option that took a value: a yes/no one also says which. */
+const changedFieldV1 = (field: Field, value: unknown): ChangedFieldV1 =>
+  typeof value === 'boolean' ? { field, on: value } : { field };
 
 async function applySettingsSetV1(
   tx: StudentPortalPostgresQueryV1,
@@ -403,7 +406,7 @@ async function applySettingsSetV1(
     if (!command.acknowledgeImmediateEffect && immediate)
       throw new Error('student-portal-policy-immediate-confirmation-required');
     await writeField(tx, scope, field, value, nextEpoch);
-    changed.push(typeof value === 'boolean' ? { field, on: value } : { field });
+    changed.push(changedFieldV1(field, value));
   }
   return changed;
 }
