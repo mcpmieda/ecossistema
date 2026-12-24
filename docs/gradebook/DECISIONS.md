@@ -3358,6 +3358,12 @@ clicar em editar, vai ter as opções de ajustar e remover".
 
 **Decisão.**
 
+- **Mesa compacta.** Importação, Painel do Aluno e Biblioteca seguem o desenho do Desempenho: o conteúdo à
+  esquerda e um painel só à direita (no celular, em cima) com todas as escolhas da página. As peças são as de
+  `src/shared/ui/desk-v1.tsx`. Nome de pessoa nunca é cortado: quebra em duas linhas.
+- **Telas que saíram.** No Painel do Aluno, "Notas publicadas" (a Auditoria é só de eventos) e "Configurações"
+  (a chave da demonstração do Portal fica na Visão geral). Na Biblioteca, "Leitores" (a busca abre a ficha de
+  cada um) e o relatório "Acervo por situação" (os números estão no Início).
 - **Só o cartão completo.** A aba QR code da ficha mostra, baixa, copia e imprime o cartão com nome, foto e
   escudo. Saem o QR sozinho, a janela "Novo QR disponível" e, no PDF da turma, "QR compacto", "Somente QR",
   "QR + nome" e a frase de instrução. "Mudar QR" troca o cartão na própria aba.
