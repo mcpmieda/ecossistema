@@ -200,12 +200,12 @@ it('returns to dynamic defaults with a marker, preserves notes/audit and makes t
     beforeNotes,
   );
   expect(
-    (
-      await sql.unsafe(
-        "SELECT count(*)::integer AS n FROM student_portal.audit_event WHERE kind='settings-changed'",
-      )
-    )[0]!.n,
-  ).toBe(1);
+    await sql.unsafe('SELECT kind,detail_json FROM student_portal.audit_event ORDER BY version'),
+  ).toEqual([
+    { kind: 'published', detail_json: { period: 'T1' } },
+    { kind: 'published', detail_json: { period: 'T2' } },
+    { kind: 'settings-changed', detail_json: { period: 'T2', inherited: true } },
+  ]);
   await release(sql, READ_SCHOOL_V2, 'T2');
   expect(await approved()).toBeTruthy();
   expect((await read(account)).items).toEqual([]);

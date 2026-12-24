@@ -5,17 +5,16 @@ export async function enterDateV1(
   label: string,
   value: string,
 ) {
-  const [date, time = '00:00'] = value.split('T');
+  const [date, time] = value.split('T');
   const [year, month, day] = date!.split('-');
-  const [hour, minute] = time.split(':');
+  const [hour, minute] = time?.split(':') ?? [];
   const first = screen.getByRole('spinbutton', { name: `ano, ${label}` });
   const field = first.closest('[role="group"]') ?? first.parentElement!;
   for (const [part, text] of [
     ['ano', year],
     ['mês', month],
     ['dia', day],
-    ['hora', hour],
-    ['minuto', minute],
+    ...(time ? [['hora', hour] as const, ['minuto', minute] as const] : []),
   ]) {
     const segment = within(field as HTMLElement).getByRole('spinbutton', {
       name: `${part}, ${label}`,

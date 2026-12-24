@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { adminCommandV1 } from '../../../shared/student-portal-contracts/admin-v1';
+import {
+  adminCommandV1,
+  type AuditDetailV1,
+} from '../../../shared/student-portal-contracts/admin-v1';
 import { versionV1, type ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import {
   portalStoreV1,
@@ -83,6 +86,7 @@ export function withPublicationDecisionV2(
     readonly digest: string;
     readonly expectedVersion: number;
     readonly auditKind: 'published' | 'unpublished' | 'settings-changed';
+    readonly auditDetail: AuditDetailV1;
   },
   apply: (tx: StudentPortalPostgresQueryV1, now: Date, version: number) => Promise<void>,
 ): Promise<{ operationId: string; version: number }> {
@@ -128,6 +132,7 @@ export function withPublicationDecisionV2(
       requestId: input.idempotencyKey,
       version,
       maskedIp: null,
+      detail: input.auditDetail,
     });
     await store.saveIdempotency({
       key: input.idempotencyKey,
@@ -176,6 +181,7 @@ export class ScopedPublicationServiceV2 {
         digest,
         expectedVersion: command.expectedVersion,
         auditKind: removed ? 'unpublished' : 'published',
+        auditDetail: { period: command.period },
       },
       async (tx, now, version) => {
         const summary = await scopedSummaryV2(tx, scope);

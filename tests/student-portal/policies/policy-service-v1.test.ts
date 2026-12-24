@@ -238,9 +238,9 @@ describe('durable inherited policy', () => {
     const before = await service.readSnapshot(SCHOOL);
     await set(SCHOOL, { accessEnabled: true });
     expect(await service.readSnapshot(SCHOOL)).toEqual(before);
-    expect(
-      (await pg.query('SELECT count(*)::integer AS count FROM student_portal.audit_event')).rows,
-    ).toEqual([{ count: 1 }]);
+    expect((await pg.query('SELECT detail_json FROM student_portal.audit_event')).rows).toEqual([
+      { detail_json: { changed: [{ field: 'accessEnabled', on: true }] } },
+    ]);
   });
 
   it('requires acknowledgment for immediate effect and rolls back every field when a later field is rejected', async () => {

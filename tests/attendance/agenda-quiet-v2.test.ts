@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agendaNearV2,
+  collectionLateV2,
   onlineSecondsV2,
   ONLINE_QUIET_SECONDS_V2,
 } from '../../server/attendance/agenda-quiet-v2';
@@ -49,6 +50,18 @@ describe('agenda quieta do Coletor (issue #1426, 6B)', () => {
     expect(agendaNearV2(null, { ...report, enabled: false }, Date.UTC(2026, 10, 16, 17, 55))).toBe(
       false,
     );
+  });
+
+  it('coleta atrasada: um horário de hoje passou há mais de 1 hora e nada foi lido depois', () => {
+    const hour = 3_600_000;
+    expect(collectionLateV2(schedule, 0, SLOT + hour)).toBe(false);
+    expect(collectionLateV2(schedule, 0, SLOT + hour + 1)).toBe(true);
+    // Lida depois do horário, mesmo há muito tempo: o próximo ainda não chegou.
+    expect(collectionLateV2(schedule, SLOT + 1000, SLOT + 5 * hour)).toBe(false);
+    // Antes da primeira coleta do dia, num dia sem horário e sem agenda.
+    expect(collectionLateV2(schedule, 0, SLOT - hour)).toBe(false);
+    expect(collectionLateV2(schedule, 0, SLOT + 24 * hour)).toBe(false);
+    expect(collectionLateV2(null, 0, SLOT + 2 * hour)).toBe(false);
   });
 
   it('longe da agenda, o computador visto há até 17 min continua ligado', () => {

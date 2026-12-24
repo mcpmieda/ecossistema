@@ -225,6 +225,14 @@ export const auditKindV1 = z.enum([
   'links-closed',
   'account-removed',
 ]);
+/** What the school decides for everybody of a scope: these events of the school and of its shift are
+ * told in each class too (owner decision 24/12/2026). Any other event is about one student. */
+export const AUDIT_DECISIONS_V1 = [
+  'settings-changed',
+  'published',
+  'unpublished',
+  'links-closed',
+] as const satisfies readonly z.infer<typeof auditKindV1>[];
 export const adminQueryV1 = z
   .object({
     contractVersion: z.literal(1),
@@ -249,6 +257,8 @@ export const adminQueryV1 = z
     result: z.enum(['success', 'denied', 'failed']).optional(),
     includeReadContext: z.literal(true).optional(),
     includeEntities: z.literal(true).optional(),
+    /** What each decision changed, for a page that knows it: an older open one refuses the field. */
+    includeChanges: z.literal(true).optional(),
     includeSchoolAccess: z.literal(true).optional(),
     eventId: portalIdV1.optional(),
   })
@@ -275,8 +285,11 @@ export const adminQueryV1 = z
     'The birth year is read for one student',
   )
   .refine(
-    (v) => !v.includeEntities || v.operation === 'audit' || v.operation === 'audit-detail',
-    'Entities require audit',
+    (v) =>
+      (!v.includeEntities && !v.includeChanges) ||
+      v.operation === 'audit' ||
+      v.operation === 'audit-detail',
+    'Entities and changes require audit',
   )
   .refine(
     (v) => !v.includeSchoolAccess || v.operation === 'settings',
@@ -333,8 +346,19 @@ const AUDIT_REASONS_V1 = [
   'already-active',
   'retry-needed',
 ] as const;
+/** The school's documents of the year, told in the audit beside the policy options. */
+const AUDIT_CHANGED_V1 = [...POLICY_FIELDS_V1, 'school-calendar', 'school-bells'] as const;
 export const auditDetailV1 = z
   .object({
+    /** The trimester or the annual result a publication is of. */
+    period: periodV1.optional(),
+    /** What a decision changed; `on`: what a yes/no option became. */
+    changed: z
+      .array(z.object({ field: z.enum(AUDIT_CHANGED_V1), on: z.boolean().optional() }).strict())
+      .max(AUDIT_CHANGED_V1.length)
+      .optional(),
+    /** It went back to the default instead of taking a value of its own. */
+    inherited: z.literal(true).optional(),
     reason: z.enum(AUDIT_REASONS_V1).optional(),
     step: z.enum(['card', 'pin', 'password', 'create']).optional(),
     failures: z.number().int().min(0).max(1000).optional(),

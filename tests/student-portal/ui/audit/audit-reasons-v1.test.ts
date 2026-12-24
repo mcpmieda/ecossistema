@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUDIT_REASON_LABELS_V1,
+  auditChangeV1,
   auditDetailRowsV1,
   auditReasonLineV1,
 } from '../../../../src/features/student-portal-admin/audit/audit-reasons-v1';
@@ -37,5 +38,24 @@ describe('audit refusal reason labels (#1207)', () => {
       'Ano de nascimento incorreto (3 de 5)',
     );
     expect(JSON.stringify(AUDIT_REASON_LABELS_V1)).not.toContain('PIN');
+  });
+});
+
+describe('what a decision was about (owner decision 24/12/2026)', () => {
+  it('names the trimester, the options and what each became', () => {
+    expect(auditChangeV1({ period: 'T2' })).toBe('2º trimestre');
+    expect(
+      auditChangeV1({ changed: [{ field: 'showFrequency', on: true }, { field: 'risk' }] }),
+    ).toBe('Frequência no Portal: Ativado, Segurança do acesso');
+    expect(auditChangeV1({ changed: [{ field: 'school-calendar' }] })).toBe('Calendário escolar');
+    expect(auditChangeV1({ period: 'T1', inherited: true })).toBe('Voltou ao padrão: 1º trimestre');
+    expect(auditDetailRowsV1({ period: 'T3' }, (value) => value)).toEqual([
+      { label: 'O que mudou', value: '3º trimestre' },
+    ]);
+  });
+
+  it('says nothing for an event from before it was recorded', () => {
+    expect(auditChangeV1(undefined)).toBeNull();
+    expect(auditChangeV1({ keepConnected: true })).toBeNull();
   });
 });

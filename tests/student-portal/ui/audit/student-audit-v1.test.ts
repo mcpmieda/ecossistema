@@ -55,8 +55,8 @@ describe('audit filters and restricted detail interface', () => {
     render(createElement(StudentAuditV1, { ...mock.props, scope: OP_CLASS_V1 }));
     await listed();
     choosePeriod('Datas');
-    await enterDateV1(user, 'Desde', '2026-09-14T10:00:00');
-    await enterDateV1(user, 'Até', '2026-09-13T10:00:00');
+    await enterDateV1(user, 'Desde', '2026-09-14');
+    await enterDateV1(user, 'Até', '2026-09-13');
     const before = audits(mock).length;
     expect(await screen.findByText(/Confira a ordem das datas/)).toBeTruthy();
     expect(audits(mock)).toHaveLength(before);
@@ -66,7 +66,7 @@ describe('audit filters and restricted detail interface', () => {
     await user.click(await screen.findByRole('option', { name: 'Sessão encerrada' }));
     await user.click(screen.getByRole('row', { name: 'Concluído' }));
     choosePeriod('Datas');
-    await enterDateV1(user, 'Desde', '2026-01-01T00:00:00');
+    await enterDateV1(user, 'Desde', '2026-01-01');
     await waitFor(() =>
       expect(mock.queries.at(-1)).toMatchObject({
         operation: 'audit',
@@ -89,17 +89,18 @@ describe('audit filters and restricted detail interface', () => {
     expect(mock.queries.at(-1)!.page.cursor).toBeTruthy();
     expect(mock.writes).toHaveLength(0);
   }, 20_000);
-  it('"Até" includes the whole chosen minute', async () => {
+  it('"Até" includes the whole chosen day, and no time is asked', async () => {
     const user = userEvent.setup();
     const mock = operationsMockV1({ count: 3 });
     render(createElement(StudentAuditV1, { ...mock.props, scope: OP_CLASS_V1 }));
     await listed();
     choosePeriod('Datas');
-    await enterDateV1(user, 'Até', '2026-11-03T14:30:00');
+    expect(screen.queryByRole('spinbutton', { name: /^hora/ })).toBeNull();
+    await enterDateV1(user, 'Até', '2026-11-03');
     await waitFor(() =>
       expect(mock.queries.at(-1)).toMatchObject({
         operation: 'audit',
-        until: '2026-11-03T17:30:59.999Z',
+        until: '2026-11-04T02:59:59.999Z',
       }),
     );
     expect(mock.writes).toHaveLength(0);

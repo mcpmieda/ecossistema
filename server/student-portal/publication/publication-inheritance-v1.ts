@@ -30,6 +30,7 @@ export async function inheritPublicationV1(
       digest,
       expectedVersion: command.expectedVersion,
       auditKind: 'settings-changed',
+      auditDetail: { period: command.period, inherited: true },
     },
     async (tx) => {
       const changed = await tx.unsafe(

@@ -1,5 +1,12 @@
 import type { AuditDetailV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 
+import {
+  booleanLabelsV1,
+  periodLabelV1,
+  SETTINGS_LABELS_V1,
+  type SettingsFieldV1,
+} from '../settings/settings-values-v1';
+
 type ReasonV1 = NonNullable<AuditDetailV1['reason']>;
 
 /**
@@ -99,6 +106,31 @@ export function auditReasonLineV1(detail: AuditDetailV1 | undefined): string | n
   return label + counted;
 }
 
+const DOCUMENT_LABELS_V1 = {
+  'school-calendar': 'Calendário escolar',
+  'school-bells': 'Horário das aulas',
+};
+type ChangedV1 = NonNullable<AuditDetailV1['changed']>[number];
+const changedTextV1 = ({ field, on }: ChangedV1) => {
+  if (field in DOCUMENT_LABELS_V1)
+    return DOCUMENT_LABELS_V1[field as keyof typeof DOCUMENT_LABELS_V1];
+  const option = field as SettingsFieldV1;
+  const label = SETTINGS_LABELS_V1[option];
+  if (on === undefined) return label;
+  return `${label}: ${booleanLabelsV1(option)[on ? 0 : 1]}`;
+};
+
+/** What a decision was about: "1º trimestre", "Frequência no Portal: Ativado". Older events do
+ * not say. */
+export function auditChangeV1(detail: AuditDetailV1 | undefined): string | null {
+  const parts = [
+    ...(detail?.period ? [periodLabelV1(detail.period)] : []),
+    ...(detail?.changed ?? []).map((item) => changedTextV1(item)),
+  ];
+  if (!detail || !parts.length) return null;
+  return (detail.inherited ? 'Voltou ao padrão: ' : '') + parts.join(', ');
+}
+
 /** The device it came from: "Android · Chrome". */
 export const auditDeviceV1 = (device: AuditDetailV1['device']) =>
   device && `${PLATFORM_LABELS_V1[device.platform]} · ${BROWSER_LABELS_V1[device.browser]}`;
@@ -110,6 +142,8 @@ export function auditDetailRowsV1(
 ): { label: string; value: string }[] {
   if (!detail) return [];
   const rows: { label: string; value: string }[] = [];
+  const change = auditChangeV1(detail);
+  if (change) rows.push({ label: 'O que mudou', value: change });
   if (detail.reason) {
     rows.push(
       { label: 'Motivo', value: AUDIT_REASON_LABELS_V1[detail.reason].label },

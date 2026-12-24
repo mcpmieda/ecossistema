@@ -218,3 +218,35 @@ it('includes explicit class events and denies details outside the requested acco
     }),
   ).rejects.toThrow('audit-forbidden');
 });
+it('tells what a decision changed only to a page that asks for it', async () => {
+  await pg.exec('TRUNCATE student_portal.audit_event');
+  await storeTransactionV1(sql, (tx) =>
+    tx.appendAudit({ ...event(), kind: 'published', detail: { period: 'T1' } }),
+  );
+  expect((await read({ includeEntities: true })).items?.[0]).not.toHaveProperty('detail');
+  expect((await read({ includeChanges: true })).items?.[0]?.detail).toEqual({ period: 'T1' });
+});
+it('tells in a class what was decided for the whole school and for its shift, never another scope', async () => {
+  await pg.exec('TRUNCATE student_portal.audit_event');
+  await pg.exec("UPDATE gradebook.turma SET turno='MATUTINO' WHERE id=910001");
+  const school = { kind: 'school', academicYear: 2026 } as const;
+  const shift = (name: 'MATUTINO' | 'VESPERTINO') =>
+    ({ kind: 'shift', academicYear: 2026, shift: name }) as const;
+  const told = [
+    { ...event(), accountId: null, scope: school, kind: 'published' as const },
+    { ...event(), accountId: null, scope: shift('MATUTINO') },
+  ];
+  const others = [
+    { ...event(), accountId: null, scope: shift('VESPERTINO') },
+    { ...event(), accountId: null, scope: { kind: 'class', academicYear: 2026, classId: 910002 } },
+    // About one student, even recorded with none: it never enters every class.
+    { ...event(), accountId: null, scope: school, kind: 'blocked' as const, result: 'failed' },
+  ] as const;
+  await storeTransactionV1(sql, async (tx) => {
+    for (const item of [...told, ...others]) await tx.appendAudit(item);
+  });
+  const { items } = await read({ scope: { kind: 'class', academicYear: 2026, classId: 910001 } });
+  expect(new Set(items?.map((item) => item.eventId))).toEqual(
+    new Set(told.map((item) => item.eventId)),
+  );
+});

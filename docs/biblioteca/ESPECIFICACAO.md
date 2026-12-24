@@ -38,7 +38,8 @@ O que não estiver aqui não será construído.
   - Literário: `LIT-00042`. A numeração é uma só para todo o acervo literário.
   - Didático: `MAT7-0042`, com a sigla da matéria e a série. Cada combinação de sigla e série tem a própria numeração.
 - "LIT" não pode ser sigla de matéria.
-- A sigla e a série não mudam depois que as etiquetas forem impressas.
+- A sigla e a série não mudam depois que uma etiqueta foi impressa ou um exemplar foi emprestado. Antes disso, corrigir a
+  matéria ou a série dá códigos novos a todos os exemplares; os antigos não voltam a ser usados.
 
 ### 3.2 Etiqueta
 

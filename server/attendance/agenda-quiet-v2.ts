@@ -88,26 +88,49 @@ function agendaDays(
   return out;
 }
 
+/** The instants of the agenda on some days around today, in its own zone. */
+function agendaInstants(
+  { zone, days }: ReturnType<typeof agendaDays>[number],
+  nowMs: number,
+  offsets: readonly number[],
+): number[] {
+  const local = nowMs + offsetMs(zone, nowMs);
+  const midnight = Math.floor(local / DAY_MS) * DAY_MS;
+  return offsets.flatMap((offset) => {
+    const day = midnight + offset * DAY_MS;
+    return (days.get(new Date(day).getUTCDay()) ?? []).map((wall) => {
+      const guess = day + (Number(wall.slice(0, 2)) * 60 + Number(wall.slice(3))) * 60_000;
+      return guess - offsetMs(zone, guess - offsetMs(zone, guess));
+    });
+  });
+}
+
 /** True from 10 min before a collection or report time until 5 min after it (the Coletor's agenda_near). */
 export function agendaNearV2(
   schedule: FrequencyScheduleV2 | null,
   report: FrequencyReportScheduleV2 | null | undefined,
   nowMs: number,
 ): boolean {
-  for (const { zone, days } of agendaDays(schedule, report)) {
-    const local = nowMs + offsetMs(zone, nowMs);
-    const midnight = Math.floor(local / DAY_MS) * DAY_MS;
-    for (const offset of [-1, 0, 1]) {
-      const day = midnight + offset * DAY_MS;
-      for (const wall of days.get(new Date(day).getUTCDay()) ?? []) {
-        const guess = day + (Number(wall.slice(0, 2)) * 60 + Number(wall.slice(3))) * 60_000;
-        const at = guess - offsetMs(zone, guess - offsetMs(zone, guess));
-        const delta = (at - nowMs) / 1000;
-        if (delta >= -AGENDA_TAIL_SECONDS_V2 && delta <= AGENDA_LEAD_SECONDS_V2) return true;
-      }
-    }
-  }
-  return false;
+  return agendaDays(schedule, report).some((agenda) =>
+    agendaInstants(agenda, nowMs, [-1, 0, 1]).some((at) => {
+      const delta = (at - nowMs) / 1000;
+      return delta >= -AGENDA_TAIL_SECONDS_V2 && delta <= AGENDA_LEAD_SECONDS_V2;
+    }),
+  );
+}
+
+/** How long after a time of the agenda the ADM says that its collection is late. */
+const LATE_MS_V2 = 3_600_000;
+
+/** True when a collection time of today passed over an hour ago and nothing was read since. */
+export function collectionLateV2(
+  schedule: FrequencyScheduleV2 | null,
+  lastReadMs: number,
+  nowMs: number,
+): boolean {
+  return agendaDays(schedule, null).some((agenda) =>
+    agendaInstants(agenda, nowMs, [0]).some((at) => at > lastReadMs && nowMs - at > LATE_MS_V2),
+  );
 }
 
 /** How recently a computer must have been seen to count as online now. */

@@ -1,6 +1,7 @@
 import { portalMaintenanceHealthV1 } from '../observability/maintenance-health-v1';
 import { z } from 'zod';
 import {
+  AUDIT_DECISIONS_V1,
   auditDetailV1,
   auditEventV1,
   type AdminQueryV1,
@@ -26,10 +27,15 @@ export async function readBirthYearV1(tx: StudentPortalPostgresQueryV1, accountI
   return { year: row?.year ?? null };
 }
 
-/** A stored detail that no longer fits the contract is left out rather than failing the list. */
-function auditDetailOfV1(value: unknown) {
+/** A stored detail that no longer fits the contract is left out rather than failing the list, and
+ * what a decision changed goes only to a page that asks for it. */
+function auditDetailOfV1(value: unknown, includeChanges: boolean) {
   const parsed = auditDetailV1.safeParse(value);
-  return parsed.success && Object.keys(parsed.data).length ? { detail: parsed.data } : {};
+  if (!parsed.success) return {};
+  const { data } = parsed;
+  if (!includeChanges)
+    for (const key of ['period', 'changed', 'inherited'] as const) delete data[key];
+  return Object.keys(data).length ? { detail: data } : {};
 }
 
 /** The audit filters in bind order: 12 months, the scope (an account in every year, as its card,
@@ -52,7 +58,11 @@ function auditPredicatesV1(
       : `e.account_id IN (SELECT s.account_id FROM student_portal.student_year_v1 s
         WHERE s.class_id=${classParam}::integer)`;
     predicates.push(`((e.scope_json->>'kind'='class' AND e.scope_json->>'classId'=${classParam}::text)
-      OR ${inClass})`);
+      OR ${inClass}
+      OR (e.kind=ANY(ARRAY['${AUDIT_DECISIONS_V1.join("','")}']) AND (e.scope_json->>'kind'='school'
+        OR (e.scope_json->>'kind'='shift' AND e.scope_json->>'shift'=(SELECT c.shift
+          FROM student_portal.academic_class_v1 c WHERE c.class_id=${classParam}::integer
+          AND c.academic_year=${bind(query.scope.academicYear)}::integer)))))`);
   }
   if (query.from) predicates.push(`e.occurred_at>=${bind(query.from)}::text::timestamptz`);
   if (query.until) predicates.push(`e.occurred_at<=${bind(query.until)}::text::timestamptz`);
@@ -109,7 +119,7 @@ export async function readAuditV1(
       requestId: row.request_id,
       version: Number(row.version),
       maskedIp: row.masked_ip,
-      ...auditDetailOfV1(row.detail_json),
+      ...auditDetailOfV1(row.detail_json, query.includeChanges === true),
       ...(query.includeEntities
         ? {
             entities: {

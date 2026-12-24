@@ -136,6 +136,7 @@ function setDocumentV1(
       requestId: command.idempotencyKey,
       version: next,
       maskedIp: null,
+      detail: { changed: [{ field: document.name }] },
     });
     await store.saveIdempotency({
       key: command.idempotencyKey,
