@@ -17,19 +17,24 @@ import {
   type GradebookPostgresTransactionV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
+import { inClassroomV1, rollCallV1 } from '../../../student-identity/reconciliation/roll-call-v1';
+import { rollLinesV1, writeRollV1 } from '../../../student-identity/reconciliation/roster-v1';
 import { previewReorganizationV1, readRollV1, reorganizableV1, reorganizeV1 } from './roll-call-v1';
 
 type Row = Record<string, unknown>;
 
 /*
- * Cadastros: the roll call of a class (roll-call-v1.ts), and who the previous year's Conselho
- * approved (BN-DEC-070), marked on the student of the current year (gradebook.aluno.conselho_anterior;
- * the trigger fills in when). From 2027 on a student without a mark has the one the year before gives
+ * Cadastros: the roll call of a class (roll-call-v1.ts); who is "Não reprova" or Assistido
+ * (BN-DEC-139, gradebook.aluno.marca_escola); and who the previous year's Conselho approved
+ * (BN-DEC-070), marked on the student of the current year (gradebook.aluno.conselho_anterior; the
+ * trigger fills in when). From 2027 on a student without a mark has the one the year before gives
  * (gradebook.previous_council_v1): the mark made here corrects it. An active student is the one the
  * Desempenho indicator counts (relational-performance-v2.ts `indicatorEligible`: no status, or
- * ESTAVA NO).
+ * ESTAVA NO). Who is "Não reprova" or Assistido is not one of them: neither goes to the Conselho.
  */
 const ACTIVE_SQL_V1 = '(v.situacao IS NULL OR v.situacao = 7)';
+const ACTIVE_OR_MARKED_SQL_V1 = '(v.situacao IS NULL OR v.situacao IN (1,2,7))';
 /** SQL: the mark of a student (`a`) as it reads (`pc`), and whether the year before gives it. */
 const MARK_SQL_V1 =
   'pc.approved,(a.conselho_anterior IS NULL AND pc.approved IS NOT NULL) AS inherited';
@@ -99,6 +104,7 @@ async function readStudentsV1(
   db: GradebookPostgresTransactionV1,
   year: number,
   classId: number,
+  marked: boolean,
 ): Promise<RegistrationsResponseV1> {
   const [found] = await db.query<Row>('SELECT 1 FROM gradebook.turma WHERE ano=$1 AND id=$2', [
     year,
@@ -108,12 +114,12 @@ async function readStudentsV1(
   const limit = RELATIONAL_COUNCIL_LIMITS_V3.students;
   // The same joins as the Desempenho, so the name reads the same.
   const rows = await db.query<Row>(
-    `SELECT a.id,v.numero,COALESCE(p.name,a.nome) AS nome,${MARK_SQL_V1}
+    `SELECT a.id,v.numero,v.situacao,COALESCE(p.name,a.nome) AS nome,${MARK_SQL_V1}
     FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id AND a.ano=v.ano
     LEFT JOIN gradebook.student_presentation_v1 p ON p.student_id=a.id AND p.academic_year=a.ano
     LEFT JOIN gradebook.previous_council_v1 pc ON pc.student_id=a.id
-    WHERE v.ano=$1 AND v.turma_id=$2 AND ${ACTIVE_SQL_V1}
+    WHERE v.ano=$1 AND v.turma_id=$2 AND ${marked ? ACTIVE_OR_MARKED_SQL_V1 : ACTIVE_SQL_V1}
     ORDER BY v.numero,a.id LIMIT $3`,
     [year, classId, limit + 1],
   );
@@ -129,6 +135,7 @@ async function readStudentsV1(
       number: integer(row.numero),
       name: text(row.nome),
       ...markOf(row),
+      ...(row.situacao === 1 || row.situacao === 2 ? { mark: row.situacao } : {}),
     })),
   };
 }
@@ -201,12 +208,47 @@ async function saveClassV1(
   onChanged: () => void,
 ): Promise<RegistrationsResponseV1> {
   // Before writing: the class exists and is within the limit the answer can carry.
-  const before = await readStudentsV1(db, request.year, request.classId);
+  const marked = request.marked === true;
+  const before = await readStudentsV1(db, request.year, request.classId, marked);
   if (before.state !== 'ready') return before;
   await markV1(db, request, actorId, onChanged);
-  const after = await readStudentsV1(db, request.year, request.classId);
+  const after = await readStudentsV1(db, request.year, request.classId, marked);
   if (after.state !== 'ready' || after.operation !== 'students') return after;
   return { ...after, operation: 'save-class' };
+}
+
+/**
+ * "Não reprova" (1), Assistido (2) or neither, on a student who is in the classroom: kept on the
+ * student and written on the line of the roll, which every reader follows. The Portal publishes the
+ * student again.
+ */
+async function markStudentV1(
+  db: GradebookPostgresTransactionV1,
+  { year, studentId, mark }: Extract<RegistrationsRequestV1, { operation: 'mark' }>,
+  actorId: string,
+  onChanged: () => void,
+): Promise<RegistrationsResponseV1> {
+  if (!isReportYearV1(year)) return fail('invalid-request');
+  const own = (await rollLinesV1(db, year)).filter((line) => line.studentId === studentId);
+  const here = own.find(inClassroomV1);
+  if (!here) return fail('not-found');
+  const changed = await db.executeNative(
+    `UPDATE gradebook.aluno SET marca_escola=$1::integer::smallint,
+      marca_escola_por=CASE WHEN $1::integer IS NOT NULL THEN $2::uuid END,
+      marca_escola_em=CASE WHEN $1::integer IS NOT NULL THEN now() END
+    WHERE id=$3 AND marca_escola IS DISTINCT FROM $1::integer RETURNING id`,
+    [mark, actorId, studentId],
+  );
+  if (changed.rows.length > 0) {
+    const place = { studentId, name: here.name, classId: here.classId, left: null, mark };
+    // The number is the student's already, so it stays, before the classes start too.
+    await writeRollV1(db, year, own, rollCallV1(own, [place], true));
+    await recordResetWriteV1(db, year, 'relation', { changed: true, studentIds: [studentId] });
+    onChanged();
+  }
+  const read = await readStudentsV1(db, year, here.classId, true);
+  if (read.state !== 'ready' || read.operation !== 'students') return read;
+  return { ...read, operation: 'mark', studentId };
 }
 
 type ReadRequestV1 = Extract<
@@ -224,7 +266,7 @@ function readV1(
     case 'classes':
       return readClassesV1(db, request.year);
     case 'students':
-      return readStudentsV1(db, request.year, request.classId);
+      return readStudentsV1(db, request.year, request.classId, request.marked === true);
     case 'roll':
       return readRollV1(db, request);
     case 'reorganize-preview':
@@ -243,6 +285,8 @@ function writeV1(
       return saveV1(db, request, actorId, onChanged);
     case 'save-class':
       return saveClassV1(db, request, actorId, onChanged);
+    case 'mark':
+      return markStudentV1(db, request, actorId, onChanged);
     case 'reorganize':
       return reorganizeV1(db, request);
   }

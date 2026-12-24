@@ -13,18 +13,20 @@ export interface NamedRollLineV1 extends RollLineV1 {
   readonly name: string;
 }
 
-/** The class the report has a student in, and how the student left the school (null while studying). */
+/** The class the report has a student in, how the student left the school (null while studying) and
+ * what the school marked on the student, which the report does not say (null, 1 or 2). */
 export interface StudentPlaceV1 {
   readonly studentId: number;
   readonly name: string;
   readonly classId: number;
   readonly left: number | null;
+  readonly mark: number | null;
 }
 
 /** The situations of a change of class: "foi para" in the old one, "estava no" in the new one. */
 export const WENT_TO_V1 = 6;
 const CAME_FROM_V1 = 7;
-/** Who is in the classroom: studying, Especial, Assistido or come from another class. */
+/** Who is in the classroom: studying, "Não reprova", Assistido or come from another class. */
 const IN_CLASSROOM_V1 = new Set<RollLineV1['situation']>([null, 1, 2, CAME_FROM_V1]);
 export const inClassroomV1 = ({ situation }: Pick<RollLineV1, 'situation'>) =>
   IN_CLASSROOM_V1.has(situation);
@@ -63,7 +65,7 @@ export function rollCallV1(
       (one, other) =>
         Number(one.left !== null) - Number(other.left !== null) || byNameV1(one, other),
     )
-    .flatMap(({ studentId, classId, left }) => {
+    .flatMap(({ studentId, classId, left, mark }) => {
       const own = kept.filter((line) => line.studentId === studentId);
       const here = own.find((line) => line.classId === classId);
       const elsewhere = own
@@ -81,14 +83,15 @@ export function rollCallV1(
         written ??
         elsewhere.find((line) => line.relatedClassId === classId)?.classId ??
         null;
-      const moved = left === null && from !== null;
+      // The mark takes the place of "estava no"; without it, the old class tells where from again.
+      const moved = left === null && mark === null && from !== null;
       return [
         ...elsewhere,
         {
           classId,
           number: here?.number ?? nextNumber(classId),
           studentId,
-          situation: moved ? CAME_FROM_V1 : left,
+          situation: moved ? CAME_FROM_V1 : (left ?? mark),
           relatedClassId: moved ? from : null,
         },
       ];

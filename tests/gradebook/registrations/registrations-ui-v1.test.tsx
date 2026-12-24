@@ -60,6 +60,8 @@ const CLASSES = [
   [14, '6E', '6º ANO E'],
 ] as const;
 let failSave = false;
+/** "Não reprova" (1) or Assistido (2). */
+let schoolMarks: Record<number, 1 | 2 | null>;
 /** The numbers of each class, by student: in the order of the list, unless a test says otherwise. */
 let numbers: Record<number, Record<number, number>>;
 let reorganizable = false;
@@ -80,6 +82,7 @@ const students = (classId: number) =>
     name: NAMES[id]!,
     value: markOf(id),
     inherited: fromTheYearBefore(id),
+    ...(schoolMarks[id] ? { mark: schoolMarks[id] } : {}),
   })).sort((one, other) => one.number - other.number);
 /** Who changes number once each class is in alphabetical order. */
 const reorganized = (classId: number | null) =>
@@ -105,8 +108,10 @@ function answer(request: RegistrationsRequestV1): RegistrationsResponseV1 {
         id,
         label,
         name,
-        total: roster[id]!.length,
-        registered: roster[id]!.filter((student) => markOf(student) !== null).length,
+        total: roster[id]!.filter((student) => !schoolMarks[student]).length,
+        registered: roster[id]!.filter(
+          (student) => !schoolMarks[student] && markOf(student) !== null,
+        ).length,
       })),
     };
   if (request.operation === 'students')
@@ -165,6 +170,19 @@ function answer(request: RegistrationsRequestV1): RegistrationsResponseV1 {
       students: students(request.classId),
     };
   }
+  if (request.operation === 'mark') {
+    schoolMarks[request.studentId] = request.mark;
+    const classId = CLASSES.find(([id]) => roster[id]!.includes(request.studentId))![0];
+    return {
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'mark',
+      year: bancoYear,
+      studentId: request.studentId,
+      classId,
+      students: students(classId),
+    };
+  }
   write(request.studentId, request.value);
   return {
     contractVersion: 1,
@@ -183,6 +201,7 @@ beforeEach(() => {
   numbers = {};
   reorganizable = false;
   inherited = {};
+  schoolMarks = {};
   vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => answer(request));
 });
 afterEach(() => {
@@ -381,7 +400,14 @@ it('marks the whole class at once from the head of a column, without asking when
   expect(screen.queryByRole('alertdialog')).toBeNull();
   // One write for the class, not one for each student.
   expect(sent('save-class')).toEqual([
-    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 14, value: true },
+    {
+      contractVersion: 1,
+      operation: 'save-class',
+      year: 2026,
+      classId: 14,
+      value: true,
+      marked: true,
+    },
   ]);
   expect(sent('save')).toEqual([]);
   expect([marks[6], marks[7], marks[8]]).toEqual([true, true, true]);
@@ -426,7 +452,14 @@ it('unmarks the whole class from the side every student has, at once and without
   // One more press gives the marks back, so nothing was asked.
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(sent('save-class')).toEqual([
-    { contractVersion: 1, operation: 'save-class', year: 2026, classId: 11, value: null },
+    {
+      contractVersion: 1,
+      operation: 'save-class',
+      year: 2026,
+      classId: 11,
+      value: null,
+      marked: true,
+    },
   ]);
   await waitFor(() => expect(coverageOf('6B')).toBe('none'));
   expect(all('Aprovado').disabled).toBe(false);
@@ -674,5 +707,69 @@ describe('reorganizing the roll call', () => {
     failSave = false;
     await user.click(confirm());
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+});
+
+describe('"Não reprova" e Assistido', () => {
+  const open = async (label: string) => {
+    const user = userEvent.setup();
+    render(<RegistrationsPageV1 />);
+    await user.click(await waitFor(() => classButton(label)));
+    return user;
+  };
+  const row = (name: string) => screen.getByText(name).closest('li')!;
+
+  it('is marked in its own window; the previous Conselho is no longer asked about the student', async () => {
+    bancoYear = 2027;
+    const user = await open('6E');
+    await screen.findByText('ALUNO SINTETICO SEIS');
+    expect(classButton('6E').textContent).toContain('3');
+    await user.click(screen.getByRole('button', { name: 'Não reprova e Assistido' }));
+    const dialog = await screen.findByRole('dialog');
+    const seven = within(dialog).getByRole('radiogroup', { name: 'ALUNO SINTETICO SETE' });
+    await user.click(within(seven).getByRole('radio', { name: 'Não reprova' }));
+    expect(sent('mark')).toEqual([
+      { contractVersion: 1, operation: 'mark', year: 2027, studentId: 7, mark: 1 },
+    ]);
+    await waitFor(() =>
+      expect(
+        within(seven).getByRole('radio', { name: 'Não reprova' }).getAttribute('aria-checked'),
+      ).toBe('true'),
+    );
+    // Assistido instead, and then neither.
+    await user.click(within(seven).getByRole('radio', { name: 'Assistido' }));
+    await waitFor(() => expect(schoolMarks[7]).toBe(2));
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // In the class the student has the mark in the place of the two answers, and counts no more.
+    expect(within(row('ALUNO SINTETICO SETE')).getByText('Assistido')).toBeTruthy();
+    expect(within(row('ALUNO SINTETICO SETE')).queryByRole('radio')).toBeNull();
+    expect(classButton('6E').textContent).toContain('2');
+    await user.click(all('Aprovado'));
+    await waitFor(() => expect(coverageOf('6E')).toBe('complete'));
+    expect(screen.getByText('ALUNO SINTETICO SETE')).toBeTruthy();
+  });
+
+  it('offers to try again when it could not be saved', async () => {
+    bancoYear = 2027;
+    const user = await open('6A');
+    await screen.findByText('ALUNO SINTETICO UM');
+    await user.click(screen.getByRole('button', { name: 'Não reprova e Assistido' }));
+    const dialog = await screen.findByRole('dialog');
+    failSave = true;
+    await user.click(within(dialog).getByRole('radio', { name: 'Assistido' }));
+    await within(dialog).findByText('Não foi possível salvar.');
+    failSave = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(schoolMarks[1]).toBe(2));
+    expect(within(dialog).queryByText('Não foi possível salvar.')).toBeNull();
+  });
+
+  it('up to 2026 it is the Relação that says it: shown, never offered', async () => {
+    schoolMarks = { 7: 1 };
+    await open('6E');
+    await screen.findByText('ALUNO SINTETICO SETE');
+    expect(within(row('ALUNO SINTETICO SETE')).getByText('Não reprova')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Não reprova e Assistido' })).toBeNull();
   });
 });

@@ -373,6 +373,13 @@ fieldset.registrations-summary {
   gap: 0.5rem;
 }
 
+/* "Não reprova" or Assistido, in the place of the marks: the previous Conselho is not asked about
+   this student. */
+.registrations-row__mark {
+  grid-column: span 2;
+  justify-self: center;
+}
+
 /* A mark made is a full circle in its line's colour (HeroUI's own tokens of the button); one not
    made is an empty circle with a faint sign of what pressing it does. */
 .registrations-row[data-mark='yes'] .toggle-button {
@@ -429,6 +436,28 @@ fieldset.registrations-summary {
 .registrations-changes li > span:last-child {
   flex: none;
   font-variant-numeric: tabular-nums;
+}
+
+/* The window of "Não reprova e Assistido": the lines of the class with its own two columns, their
+   head in sight while the list goes down inside the window. */
+.registrations-school-marks {
+  --registrations-mark: 4.75rem;
+  --registrations-pad: 0.25rem;
+}
+
+.registrations-school-marks .registrations-row__name {
+  display: -webkit-box;
+  color: var(--foreground);
+  font-size: 0.84rem;
+  line-height: 1.2;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.registrations-school-marks .registrations-sheet__head {
+  top: 0;
+  background: var(--overlay);
 }
 
 /* With room enough (the page's own width, with the side menu open or not): the class takes the

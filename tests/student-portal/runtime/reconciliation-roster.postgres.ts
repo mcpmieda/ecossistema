@@ -942,3 +942,87 @@ describe('a lista do Coletor', () => {
     expect(await rolls()).toEqual(['8A 1 A', '8A 2 B']);
   });
 });
+
+describe('"Não reprova" e Assistido, marcados pela escola', () => {
+  const LAST = YEAR + 1;
+  const mark = async (letter: string, value: 1 | 2 | null, year = YEAR) => {
+    const [student] = await query('SELECT id FROM gradebook.aluno WHERE ano=$1 AND nome=$2', [
+      year,
+      `SYNTHETIC ${letter}`,
+    ]);
+    return createRegistrationsServiceV1(school.database, actor).execute({
+      contractVersion: 1,
+      operation: 'mark',
+      year,
+      studentId: Number(student!.id),
+      mark: value,
+    });
+  };
+  const marks = (year = YEAR) =>
+    query(
+      `SELECT replace(nome,'SYNTHETIC ','')||' '||marca_escola||CASE WHEN marca_escola_por IS NULL THEN '' ELSE ' marcado' END AS line
+      FROM gradebook.aluno WHERE ano=$1 AND marca_escola IS NOT NULL ORDER BY 1`,
+      [year],
+    ).then((found) => found.map(({ line }) => line));
+  const list = [a, b, d, e];
+
+  beforeAll(async () => {
+    await school.drop();
+    await openSchoolV1();
+    // In 2026 the Relação says it.
+    await query('UPDATE gradebook.vinculo SET situacao=1 WHERE ano=2026 AND aluno_id=710001');
+    await query('UPDATE gradebook.vinculo SET situacao=2 WHERE ano=2026 AND aluno_id=710002');
+    await school.inYear(YEAR, `SELECT student_portal.open_school_year_v1(${YEAR}::smallint);`);
+  }, 60_000);
+
+  it('quem estava marcado em 2026 entra marcado em 2027', async () => {
+    await report(list);
+    expect(await rolls()).toEqual(['6A 1 D', '8A 1 A (1)', '8A 2 B (2)', '8A 3 E']);
+    expect(await marks()).toEqual(['A 1', 'B 2']);
+  });
+
+  it('a lista seguinte, a troca de turma, a saída e a volta não apagam a marca', async () => {
+    await firstSchoolDay('2000-01-02');
+    expect(await mark('E', 1)).toMatchObject({ state: 'ready', operation: 'mark' });
+    expect(await mark('A', null)).toMatchObject({ state: 'ready' });
+    const marked = ['6A 1 D', '8A 1 A', '8A 2 B (2)', '8A 3 E (1)'];
+    expect(await rolls()).toEqual(marked);
+    await report(list);
+    expect(await rolls()).toEqual(marked);
+    const moved = { ...e, ...inClass('8B') };
+    await report([a, { ...b, status: 'Transferido' }, d, moved]);
+    expect(await rolls()).toEqual([
+      '6A 1 D',
+      '8A 1 A',
+      '8A 2 B (4)',
+      '8A 3 E (6 8B)',
+      '8B 1 E (1)',
+    ]);
+    await report([a, b, d, moved]);
+    expect(await rolls()).toEqual([
+      '6A 1 D',
+      '8A 1 A',
+      '8A 2 B (2)',
+      '8A 3 E (6 8B)',
+      '8B 1 E (1)',
+    ]);
+    // Taken back, the change of class is there again.
+    await mark('E', null);
+    expect((await rolls()).at(-1)).toBe('8B 1 E (7 8A)');
+    await mark('E', 1);
+  });
+
+  it('o ano seguinte começa com as marcas do anterior, e mudar um não muda o outro', async () => {
+    await school.inYear(LAST, `SELECT student_portal.open_school_year_v1(${LAST}::smallint);`);
+    await report(
+      ['A', 'B', 'E'].map((letter) =>
+        row(letter, '9A', { ...inClass('9A', LAST), ...(letter === 'B' ? { inep: null } : {}) }),
+      ),
+      LAST,
+    );
+    expect(await rolls(LAST)).toEqual(['9A 1 A', '9A 2 B (2)', '9A 3 E (1)']);
+    expect(await marks(LAST)).toEqual(['B 2', 'E 1 marcado']);
+    await mark('B', null, LAST);
+    expect(await marks()).toEqual(['B 2', 'E 1 marcado']);
+  });
+});

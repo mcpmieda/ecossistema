@@ -41,7 +41,7 @@ Excluir um ano leva também o que o Portal tem dele e, de quem só existe nele, 
 
 ### Apresentação acadêmica — #745
 
-Contrato `shared/gradebook-contracts/student-portal/academic-presentation-v1.ts`: valor/máximo da nota e mínimo anual no mesmo snapshot, e `special` para o aluno especial (nota sempre no mínimo ou acima, BN-DEC-095); saída V1 `boolean | null`. Regra proporcional em `application/results/relational-performance-facts-v2.ts`; fatos oficiais AM/U continuam independentes dos cálculos descritivos. Detalhes em [CONTRACTS.md](CONTRACTS.md).
+Contrato `shared/gradebook-contracts/student-portal/academic-presentation-v1.ts`: valor/máximo da nota e mínimo anual no mesmo snapshot, e `special` para quem é "Não reprova" (nota sempre no mínimo ou acima, BN-DEC-095); saída V1 `boolean | null`. Regra proporcional em `application/results/relational-performance-facts-v2.ts`; fatos oficiais AM/U continuam independentes dos cálculos descritivos. Detalhes em [CONTRACTS.md](CONTRACTS.md).
 
 | Caminho                                                                                             | Papel / estado desta entrega                                                                                                                                             |
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

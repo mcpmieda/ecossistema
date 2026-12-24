@@ -45,10 +45,14 @@ export async function openClassesV1(tx: TxV1, batchId: string): Promise<void> {
 
 /** Enrols in the year everybody the rows of a batch name, already known or new. */
 export async function enrolStudentsV1(tx: TxV1, batchId: string): Promise<void> {
-  // Who already studied here keeps the same UID, and with it the photo and the history.
+  // Who already studied here keeps the same UID, and with it the photo and the history; and, from the
+  // year before, the school's mark (in 2026 it is the Relação's).
   await tx.executeNative(
-    `INSERT INTO gradebook.aluno(ano,nome,student_uid)
-    SELECT DISTINCT ON(r.target_uid) r.academic_year,r.name,r.target_uid FROM gradebook.student_report_pending_row_v1 r
+    `INSERT INTO gradebook.aluno(ano,nome,student_uid,marca_escola,marca_escola_por,marca_escola_em)
+    SELECT DISTINCT ON(r.target_uid) r.academic_year,r.name,r.target_uid,COALESCE(b.marca_escola,v.situacao),b.marca_escola_por,b.marca_escola_em
+    FROM gradebook.student_report_pending_row_v1 r
+    LEFT JOIN gradebook.aluno b ON b.student_uid=r.target_uid AND b.ano=r.academic_year-1
+    LEFT JOIN gradebook.vinculo v ON v.aluno_id=b.id AND v.situacao IN (1,2)
     WHERE r.batch_id=$1::uuid AND r.target_uid IS NOT NULL
       AND NOT EXISTS(SELECT 1 FROM gradebook.aluno a WHERE a.ano=r.academic_year AND a.student_uid=r.target_uid)
     ORDER BY r.target_uid,r.selected_profile DESC,r.source_row`,
@@ -129,7 +133,7 @@ async function reportPlacesV1(
   lines: readonly RollLineV1[],
 ): Promise<StudentPlaceV1[]> {
   const registrations = await tx.query(
-    `SELECT DISTINCT ON(a.id) a.id,a.nome,c.gradebook_class_id AS class_id,o.status,(r.review_required OR l.review_required) AS in_review,
+    `SELECT DISTINCT ON(a.id) a.id,a.nome,a.marca_escola,c.gradebook_class_id AS class_id,o.status,(r.review_required OR l.review_required) AS in_review,
       bool_or(r.smecel_only) OVER (PARTITION BY a.id) AS not_studying
     FROM gradebook.student_source_link_v1 l JOIN gradebook.aluno a ON a.ano=l.academic_year AND a.student_uid=l.student_uid
     JOIN gradebook.student_source_record_v1 r ON r.id=l.source_id
@@ -147,15 +151,16 @@ async function reportPlacesV1(
     if (boolV1(registration.not_studying)) return [];
     const studentId = Number(registration.id);
     const name = String(registration.nome);
+    const mark = registration.marca_escola === null ? null : Number(registration.marca_escola);
     if (!boolV1(registration.in_review)) {
       const left = reportSituationV1(String(registration.status)) ?? null;
-      return [{ studentId, name, classId: Number(registration.class_id), left }];
+      return [{ studentId, name, classId: Number(registration.class_id), left, mark }];
     }
     // A registration under review says nothing yet: the student keeps the place of before.
     const line = current.get(studentId);
     if (!line) return [];
     const left = [...SITUATIONS_V1.values()].includes(line.situation) ? line.situation : null;
-    return [{ studentId, name, classId: line.classId, left }];
+    return [{ studentId, name, classId: line.classId, left, mark }];
   });
 }
 

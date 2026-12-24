@@ -7,10 +7,16 @@ import {
 } from './previous-council-v1';
 
 /*
- * Cadastros: who the previous year's Conselho approved, class by class, and the roll call of a
- * class, on paper and in "Reorganizar chamada".
+ * Cadastros: who the previous year's Conselho approved, class by class; who is "Não reprova" or
+ * Assistido; and the roll call of a class, on paper and in "Reorganizar chamada".
  */
 const { id, number, name, value, inherited } = previousCouncilStudentSchemaV1.shape;
+/** What the school marks on a student: 1, "Não reprova"; 2, Assistido (gradebook.vinculo.situacao). */
+const schoolMark = z.union([z.literal(1), z.literal(2)]);
+export type SchoolMarkV1 = z.infer<typeof schoolMark>;
+/** Asks for who is marked too, each with the `mark`: neither goes to the Conselho, so the list of the
+ * previous one leaves them out. */
+const marked = z.literal(true).optional();
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
 
 /** Operations that only read; the ADM limiter and the service both use this list. */
@@ -24,7 +30,13 @@ export const REGISTRATIONS_READ_OPERATIONS_V1 = [
 export const registrationsRequestSchemaV1 = z.discriminatedUnion('operation', [
   z.object({ contractVersion: z.literal(1), operation: z.literal('classes'), year }).strict(),
   z
-    .object({ contractVersion: z.literal(1), operation: z.literal('students'), year, classId: id })
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('students'),
+      year,
+      classId: id,
+      marked,
+    })
     .strict(),
   z
     .object({
@@ -44,6 +56,18 @@ export const registrationsRequestSchemaV1 = z.discriminatedUnion('operation', [
       year,
       classId: id,
       value,
+      marked,
+    })
+    .strict(),
+  // Marks a student of the class "Não reprova" or Assistido, or takes the mark back (null): from 2027
+  // on, when no Relação says it.
+  z
+    .object({
+      contractVersion: z.literal(1),
+      operation: z.literal('mark'),
+      year,
+      studentId: id,
+      mark: schoolMark.nullable(),
     })
     .strict(),
   // The class as it goes to paper: who is in the classroom, by number.
@@ -85,7 +109,9 @@ const classes = z
     classes: z.array(previousCouncilClassSchemaV1).max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
   })
   .strict();
-const roster = z.array(previousCouncilStudentSchemaV1).max(RELATIONAL_COUNCIL_LIMITS_V3.students);
+const student = previousCouncilStudentSchemaV1.extend({ mark: schoolMark.optional() }).strict();
+export type RegistrationsStudentV1 = z.infer<typeof student>;
+const roster = z.array(student).max(RELATIONAL_COUNCIL_LIMITS_V3.students);
 const students = z
   .object({
     contractVersion: z.literal(1),
@@ -103,6 +129,18 @@ const savedClass = z
     state: z.literal('ready'),
     operation: z.literal('save-class'),
     year,
+    classId: id,
+    students: roster,
+  })
+  .strict();
+/** The student's class as it reads after the mark, who is marked included. */
+const markedStudent = z
+  .object({
+    contractVersion: z.literal(1),
+    state: z.literal('ready'),
+    operation: z.literal('mark'),
+    year,
+    studentId: id,
     classId: id,
     students: roster,
   })
@@ -182,6 +220,7 @@ export const registrationsResponseSchemaV1 = z.union([
   students,
   saved,
   savedClass,
+  markedStudent,
   roll,
   reorganizePreview,
   reorganized,
