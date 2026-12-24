@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { previewOneDriveSyncV1 } from '../../../src/adm-preview/onedrive-sync-preview-v1';
 import { requestOneDriveSyncV1 } from '../../../src/features/gradebook/onedrive-sync/onedrive-sync-client-v1';
@@ -135,4 +135,30 @@ it('stops reading after 10 min untouched and reads at once on the next click', a
   });
   await advance(10);
   expect(vi.mocked(requestOneDriveSyncV1).mock.calls).toHaveLength(paused + 1);
+});
+
+it('a read asked for before a command does not bring back what the command changed', async () => {
+  if (still.state !== 'status') throw new Error('preview status');
+  const off = {
+    ...still,
+    status: { ...still.status, settings: { ...still.status.settings, enabled: false } },
+  };
+  let answerRead = (_answer: typeof still) => undefined as void;
+  vi.mocked(requestOneDriveSyncV1).mockResolvedValueOnce(still);
+  render(<OneDriveSyncPageV1 />);
+  await advance(10);
+  vi.mocked(requestOneDriveSyncV1).mockImplementation((request) =>
+    request.action === 'status'
+      ? new Promise((resolve) => {
+          answerRead = resolve;
+        })
+      : Promise.resolve(off),
+  );
+  await advance(60_000);
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Desligar' })[0]!);
+  });
+  expect(screen.getByText('Desligada')).toBeTruthy();
+  await act(async () => answerRead(still));
+  expect(screen.getByText('Desligada')).toBeTruthy();
 });

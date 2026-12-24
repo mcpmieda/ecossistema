@@ -143,14 +143,16 @@ export interface DeskChoiceItemV1<Id extends string> {
   readonly wide?: 'line' | 'two';
 }
 
-/** One of a few, in a box of even columns; the chosen one slides from place to place. `strong`
- * fills it with the accent: the page's main choice. */
+/** One of a few, in a box of even columns (`vertical`: names too long for them, one a line); the
+ * chosen one slides from place to place. `strong` fills it with the accent: the page's main
+ * choice. */
 export function DeskChoiceV1<Id extends string>({
   label,
   items,
   value,
   onChange,
   strong = false,
+  vertical = false,
   disabled = false,
 }: Readonly<{
   label: string;
@@ -158,11 +160,13 @@ export function DeskChoiceV1<Id extends string>({
   value: Id;
   onChange: (id: Id) => void;
   strong?: boolean;
+  vertical?: boolean;
   disabled?: boolean;
 }>) {
   return (
     <Tabs
       className="desk-choice"
+      orientation={vertical ? 'vertical' : 'horizontal'}
       data-strong={strong || undefined}
       isDisabled={disabled}
       selectedKey={value}
@@ -241,6 +245,8 @@ export function DeskStatV1({
   note,
   share,
   onOpen,
+  pressed,
+  disabled,
 }: Readonly<{
   icon: LucideIcon;
   tone?: DeskToneV1;
@@ -251,6 +257,9 @@ export function DeskStatV1({
   /** From 0 to 1: a thin bar under the number. */
   share?: number;
   onOpen?: () => void;
+  /** The number filters the list: whether it is the one chosen. */
+  pressed?: boolean;
+  disabled?: boolean;
 }>) {
   const inside = (
     <>
@@ -268,7 +277,7 @@ export function DeskStatV1({
   return (
     <li className="desk-stat" data-tone={tone}>
       {onOpen ? (
-        <button type="button" onClick={onOpen}>
+        <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onOpen}>
           {inside}
         </button>
       ) : (

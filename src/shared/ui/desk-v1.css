@@ -257,7 +257,8 @@
   opacity: 0.75;
 }
 
-/* Buttons and fields as low as the rest of the card. */
+/* Buttons and fields as low as the rest of the card, the fields with a line round them: white on
+   white they would not be seen. */
 .desk-panel .button:not(.button--icon-only) {
   height: 1.95rem;
   min-height: 0;
@@ -266,12 +267,27 @@
   font-size: 0.78rem;
 }
 
-.desk-panel .search-field__group {
+.desk-panel :is(.search-field__group, .select__trigger, .input) {
   min-height: 2.1rem;
   height: 2.1rem;
   border: var(--desk-line);
   box-shadow: none;
   font-size: 0.8rem;
+}
+
+.desk-panel .select__trigger {
+  align-items: center;
+  padding-block: 0;
+}
+
+/* An empty box to tick is as white as its line. */
+.desk .checkbox__control {
+  border: 1px solid color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.desk .checkbox:is([data-selected='true'], [data-indeterminate='true']) .checkbox__control {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .desk-actions {
@@ -389,13 +405,26 @@
 
 .desk-stat > button {
   cursor: pointer;
-  transition: background-color 140ms var(--platform-ease);
+  transition:
+    background-color 140ms var(--platform-ease),
+    border-color 140ms var(--platform-ease),
+    opacity 140ms var(--platform-ease);
+}
+
+.desk-stat > button:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 @media (hover: hover) {
-  .desk-stat > button:hover {
+  .desk-stat > button:hover:enabled {
     background: color-mix(in oklab, var(--desk-tone) 11%, var(--surface));
   }
+}
+
+.desk-stat > button[aria-pressed='true'] {
+  border-color: var(--desk-tone);
+  background: color-mix(in oklab, var(--desk-tone) 15%, var(--surface));
 }
 
 .desk-stat > button:focus-visible {
@@ -746,6 +775,19 @@
     flex: 1 0 auto;
   }
 
+  .desk-choice[data-orientation='vertical'] > .tabs__list-container {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .desk-panel .tabs__list-container__scroller[data-orientation='vertical'] {
+    overflow: auto hidden;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] {
+    flex-direction: row;
+  }
+
   .desk-more:not([data-open]) {
     display: none;
   }
@@ -823,6 +865,20 @@
 
   .desk-panel .tabs__tab {
     padding-inline: 0.25rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] {
+    width: 100%;
+    gap: 0.1rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] .tabs__tab {
+    justify-content: flex-start;
+    padding-inline: 0.55rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] .desk-choice__count {
+    margin-left: auto;
   }
 
   .desk-panel .tabs__tab[data-wide='line'] {

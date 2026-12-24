@@ -1,18 +1,41 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Chip, Spinner, Surface } from '@heroui/react';
+import './onedrive-sync-page-v1.css';
 import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from 'react';
+import { Button, Modal, Popover, Skeleton, Spinner, Table } from '@heroui/react';
+import {
+  CheckCheck,
   ChevronRight,
+  CircleCheck,
+  CircleX,
+  Clock,
   CloudCog,
+  CloudOff,
+  Ellipsis,
+  Equal,
   FileSpreadsheet,
   FolderOpen,
+  History,
+  Info,
   Link2,
+  LockKeyhole,
   Pause,
   Play,
   Plus,
   Power,
   RefreshCcw,
   RotateCw,
+  ShieldAlert,
   Trash2,
+  TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react';
 import type {
   OneDriveSyncRequestV1,
@@ -24,9 +47,23 @@ import {
   PT_BR_UP_TO_1_DECIMAL_V1,
 } from '../../../../shared/locale-format-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskEmptyV1,
+  DeskLinesSkeletonV1,
+  DeskMoreV1,
+  DeskPanelV1,
+  DeskPersonV1,
+  DeskStatV1,
+  DeskV1,
+  DeskValueV1,
+  type DeskToneV1,
+} from '../../../shared/ui/desk-v1';
 import { requestOneDriveSyncV1 } from './onedrive-sync-client-v1';
 
 type FileV1 = OneDriveSyncStatusV1['files'][number];
+type LinkFileV1 = OneDriveSyncStatusV1['links']['files'][number];
 type PreviewV1 = Extract<OneDriveSyncResponseV1, { state: 'preview' }>['preview'];
 type FolderV1 = Extract<OneDriveSyncResponseV1, { state: 'folders' }>['folders'][number];
 type WorkbookEntryV1 = NonNullable<
@@ -38,7 +75,6 @@ type ChosenSourceV1 = {
   readonly itemId: string;
   readonly path: string;
 };
-type ChipColor = 'accent' | 'success' | 'warning' | 'danger' | 'default';
 
 /** Reads while a file is being read or waits, after a failed read, and when nothing moves. */
 const REFRESH_BUSY_MS = 10_000;
@@ -48,16 +84,83 @@ const REFRESH_PAUSE_AFTER_MS = 10 * 60_000;
 const RESUME_DELAY_MS = 1_000;
 const REFRESH_FAILURES_SHOWN = 3;
 
-const OUTCOME_LABELS: Record<NonNullable<FileV1['lastOutcome']>, [string, ChipColor]> = {
-  applied: ['Lançado', 'success'],
-  'no-changes': ['Sem mudança', 'default'],
-  blocked: ['Nada lançado — ver Auditoria', 'warning'],
-  rejected: ['Recusado pelo banco', 'danger'],
-  unreadable: ['Planilha não reconhecida', 'warning'],
-  ignored: ['Ignorado (não é de professor)', 'default'],
-  'too-large': ['Arquivo grande demais', 'warning'],
-  failed: ['Falhou — nova tentativa automática', 'danger'],
+type ChoiceV1 = 'notes' | 'links';
+type TileIdV1 = 'done' | 'same' | 'attention' | 'failed' | 'waiting' | 'other';
+
+/** What a workbook is now: its words and colour, and the tile that counts it. */
+interface SituationV1 {
+  readonly label: string;
+  readonly tone: DeskToneV1;
+  readonly tile: TileIdV1;
+  /** What asks for someone. */
+  readonly warning?: string;
+}
+
+const OUTCOMES_V1: Record<NonNullable<FileV1['lastOutcome']>, SituationV1> = {
+  applied: { label: 'Lançado', tone: 'success', tile: 'done' },
+  'no-changes': { label: 'Sem mudança', tone: 'neutral', tile: 'same' },
+  blocked: { label: 'Nada lançado — ver Auditoria', tone: 'warning', tile: 'attention' },
+  rejected: { label: 'Recusado pelo banco', tone: 'danger', tile: 'failed' },
+  unreadable: { label: 'Planilha não reconhecida', tone: 'warning', tile: 'failed' },
+  ignored: { label: 'Ignorado (não é de professor)', tone: 'neutral', tile: 'other' },
+  'too-large': { label: 'Arquivo grande demais', tone: 'warning', tile: 'failed' },
+  failed: { label: 'Falhou — nova tentativa automática', tone: 'danger', tile: 'failed' },
 };
+
+function notesSituationV1(file: FileV1): SituationV1 {
+  if (file.removed) return { label: 'Removido da pasta', tone: 'neutral', tile: 'other' };
+  if (file.state === 'reading') return { label: 'Lendo', tone: 'accent', tile: 'waiting' };
+  // A failed read waits for its next try too: what shows is that it failed.
+  if (file.state === 'pending' && file.lastOutcome !== 'failed')
+    return { label: 'Aguardando', tone: 'accent', tile: 'waiting' };
+  if (!file.lastOutcome) return { label: 'Ainda não lido', tone: 'neutral', tile: 'other' };
+  const situation = OUTCOMES_V1[file.lastOutcome];
+  const held = [
+    // Students waiting for the Relação (different name, not in it): their notes arrive when it is
+    // fixed. A save that changes nothing else leaves them held.
+    file.heldStudents && (file.lastOutcome === 'applied' || file.lastOutcome === 'no-changes')
+      ? `${file.heldStudents} aluno(s) retido(s) — ver Auditoria`
+      : null,
+    // A class/subject of this workbook already comes from another one of the folder (BN-DEC-072).
+    file.heldOffers ? 'Turma/disciplina de outra planilha — ver Histórico' : null,
+  ].filter(Boolean);
+  if (held.length === 0) return situation;
+  return { ...situation, tone: 'warning', tile: 'attention', warning: held.join(' · ') };
+}
+
+const LINK_OUTCOMES_V1: Record<NonNullable<LinkFileV1['lastOutcome']>, SituationV1> = {
+  unchanged: { label: 'Em dia', tone: 'success', tile: 'same' },
+  written: { label: 'Atualizado', tone: 'success', tile: 'done' },
+  'no-links': { label: 'Sem vínculos', tone: 'neutral', tile: 'other' },
+  locked: {
+    label: 'Aberto por alguém — nova tentativa automática',
+    tone: 'warning',
+    tile: 'attention',
+  },
+  'changed-meanwhile': {
+    label: 'Salvo durante a atualização — nova tentativa',
+    tone: 'accent',
+    tile: 'waiting',
+  },
+  settling: { label: 'Aguardando o salvamento terminar', tone: 'accent', tile: 'waiting' },
+  'too-large': { label: 'Arquivo grande demais', tone: 'warning', tile: 'failed' },
+  gone: { label: 'Removido', tone: 'neutral', tile: 'other' },
+  failed: { label: 'Falhou', tone: 'danger', tile: 'failed' },
+};
+
+function linksSituationV1(file: LinkFileV1): SituationV1 {
+  if (file.state === 'working') return { label: 'Atualizando', tone: 'accent', tile: 'waiting' };
+  const outcome = file.lastOutcome;
+  if (file.state === 'pending') {
+    // Waiting for another try, what shows is why the last one did not go through.
+    if (outcome === 'failed') return OUTCOMES_V1.failed;
+    if (outcome !== 'locked' && outcome !== 'changed-meanwhile' && outcome !== 'settling')
+      return { label: 'Aguardando', tone: 'accent', tile: 'waiting' };
+  }
+  return outcome
+    ? LINK_OUTCOMES_V1[outcome]
+    : { label: 'Ainda não conferido', tone: 'neutral', tile: 'other' };
+}
 
 const ACTION_LABELS: Record<string, string> = {
   enable: 'ligou a leitura',
@@ -106,13 +209,10 @@ export function minutesSecondsV1(ms: number | null | undefined): string | null {
   return minutes === 0 ? `${rest} s` : `${minutes.toLocaleString('pt-BR')} min ${rest} s`;
 }
 
-/** "14/11 13:12 · 1 min 42 s após salvar", or only the time when the save is not the cause. */
-function arrivalTextV1(
-  file: Pick<FileV1, 'lastAppliedAt' | 'lastSavedToWrittenMs'>,
-): string | null {
-  if (!file.lastAppliedAt) return null;
-  const after = minutesSecondsV1(file.lastSavedToWrittenMs);
-  return after ? `${time(file.lastAppliedAt)} · ${after} após salvar` : time(file.lastAppliedAt);
+/** "1 min 42 s após salvar"; nothing when the arrival did not come from a save. */
+function afterSaveV1(file: Pick<FileV1, 'lastAppliedAt' | 'lastSavedToWrittenMs'>): string | null {
+  const after = file.lastAppliedAt ? minutesSecondsV1(file.lastSavedToWrittenMs) : null;
+  return after && `${after} após salvar`;
 }
 
 type EventDetailV1 = Record<string, unknown>;
@@ -185,74 +285,624 @@ function eventText(event: OneDriveSyncStatusV1['events'][number]): string {
   return EVENT_TEXTS_V1.get(event.kind)?.(detail) ?? event.kind;
 }
 
-function StateChip({ status }: Readonly<{ status: OneDriveSyncStatusV1 }>) {
+/** The item with the latest date (the file whose grades arrived last, the last links update). */
+function latestByV1<T>(items: readonly T[], at: (item: T) => number | null | undefined): T | null {
+  let last: T | null = null;
+  let lastAt = 0;
+  for (const item of items) {
+    const value = at(item) ?? 0;
+    if (value > lastAt) [last, lastAt] = [item, value];
+  }
+  return last;
+}
+
+/** The workbook's name without its extension. */
+const workbookTitleV1 = (name: string) => name.replace(/\.(xlsb|xlsx|xlsm|xls)$/iu, '');
+
+type ChosenItemV1 = Pick<SourceV1, 'itemId' | 'kind' | 'path' | 'setBy' | 'setAt'> & {
+  readonly year?: number;
+};
+
+/** A workbook of the list, the same for the grades read and for the links kept up to date. */
+interface LineV1 extends SituationV1 {
+  readonly id: string;
+  readonly name: string;
+  readonly removed: boolean;
+  /** Being read or updated right now. */
+  readonly moving: boolean;
+  readonly checkedAt: number | null;
+  readonly arrivedAt: number | null;
+  /** Under the arrival: how long after the save, how many cells. */
+  readonly arrival: string | null;
+  /** What the last arrival changed. */
+  readonly change?: string;
+  readonly again: Readonly<{ label: string; request: OneDriveSyncRequestV1; disabled: boolean }>;
+}
+
+/** What each choice shows now, in one shape for both. */
+interface ViewV1 {
+  readonly state: Readonly<{ label: string; tone: DeskToneV1; note?: string }>;
+  readonly on: boolean;
+  /** Whether it can be switched now: with no source the reading has nothing to turn on for. */
+  readonly switchable: boolean;
+  readonly paused: boolean;
+  readonly last: Readonly<{ label: string; name?: string; text: string }> | null;
+  readonly chosen: readonly ChosenItemV1[];
+  readonly lines: readonly LineV1[];
+}
+
+function notesStateV1(status: OneDriveSyncStatusV1): ViewV1['state'] {
   const { enabled, paused } = status.settings;
-  let label = 'Desligada';
-  let color: ChipColor = 'default';
-  if (enabled && status.activeYear === null) [label, color] = ['Ligada, sem pasta', 'warning'];
-  else if (enabled && status.breakerUntil !== null && status.breakerUntil > Date.now())
-    [label, color] = [`Disjuntor até ${time(status.breakerUntil)}`, 'danger'];
-  else if (enabled && paused) [label, color] = ['Pausada', 'warning'];
-  else if (enabled) [label, color] = ['Ligada', 'success'];
+  if (!enabled) return { label: 'Desligada', tone: 'neutral' };
+  if (status.activeYear === null) return { label: 'Ligada, sem pasta', tone: 'warning' };
+  if (status.breakerUntil !== null && status.breakerUntil > Date.now())
+    return {
+      label: 'Disjuntor',
+      tone: 'danger',
+      note: `Leitura pausada até ${time(status.breakerUntil)}, após falhas seguidas.`,
+    };
+  const note = status.webhook.active
+    ? undefined
+    : 'Sem aviso do OneDrive: a pasta é conferida a cada minuto.';
+  return paused
+    ? { label: 'Pausada', tone: 'warning', note }
+    : { label: 'Ligada', tone: 'success', note };
+}
+
+function notesViewV1(status: OneDriveSyncStatusV1): ViewV1 {
+  const last = latestByV1(status.files, (file) => file.lastAppliedAt);
+  const read = Math.max(0, ...status.files.map((file) => file.lastReadAt ?? 0));
+  const { enabled, paused } = status.settings;
+  let shown: ViewV1['last'] = null;
+  if (last?.lastAppliedAt)
+    shown = {
+      label: 'Última chegada de notas',
+      name: workbookTitleV1(last.name),
+      text: [time(last.lastAppliedAt), afterSaveV1(last)].filter(Boolean).join(' · '),
+    };
+  // Before any workbook has an arrival (`lastAppliedAt`): the last reading.
+  else if (read > 0) shown = { label: 'Última leitura', text: time(read) };
+  return {
+    state: notesStateV1(status),
+    on: enabled,
+    switchable: enabled || status.activeYear !== null,
+    paused: enabled && paused,
+    last: shown,
+    chosen: status.sources,
+    lines: status.files.map((file) => ({
+      ...notesSituationV1(file),
+      id: file.id,
+      name: file.name,
+      removed: file.removed,
+      moving: file.state === 'reading',
+      checkedAt: file.lastReadAt,
+      arrivedAt: file.lastAppliedAt ?? null,
+      arrival: afterSaveV1(file),
+      again: {
+        label: `Ler de novo ${file.name}`,
+        request: { action: 'read-now', fileId: file.id },
+        disabled:
+          file.removed ||
+          file.state === 'reading' ||
+          (file.state === 'pending' && file.lastOutcome !== 'failed'),
+      },
+    })),
+  };
+}
+
+/**
+ * Links between workbooks (#1541): the sync keeps the copy of the source cells that Excel stores
+ * for each link up to date, in the folders (or workbooks) chosen here, and the results of the
+ * formulas that depend on them (BN-DEC-048).
+ */
+function linksViewV1(status: OneDriveSyncStatusV1): ViewV1 {
+  const { links, settings } = status;
+  let state: ViewV1['state'] = { label: 'Desligada', tone: 'neutral' };
+  if (links.enabled)
+    state =
+      settings.enabled && !settings.paused
+        ? { label: 'Ligada', tone: 'success' }
+        : { label: 'Parada', tone: 'warning', note: 'Leitura automática desligada ou pausada.' };
+  const last = latestByV1(links.files, (file) => file.lastWrittenAt);
+  const check = Math.max(0, ...links.files.map((file) => file.lastCheckedAt ?? 0));
+  let shown: ViewV1['last'] = null;
+  if (last?.lastWrittenAt)
+    shown = {
+      label: 'Última atualização',
+      name: workbookTitleV1(last.name),
+      text: time(last.lastWrittenAt),
+    };
+  else if (check > 0) shown = { label: 'Última conferência', text: time(check) };
+  return {
+    state,
+    on: links.enabled,
+    switchable: true,
+    paused: false,
+    last: shown,
+    chosen: links.targets,
+    lines: links.files.map((file) => ({
+      ...linksSituationV1(file),
+      change: file.recalcCells ? `${file.recalcCells} célula(s) recalculada(s)` : undefined,
+      warning:
+        [
+          file.unavailableLinks ? `${file.unavailableLinks} vínculo(s) sem origem acessível` : null,
+          file.recalcNote ? `Recálculo: ${file.recalcNote}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
+      id: file.id,
+      name: file.name,
+      removed: file.removed,
+      moving: file.state === 'working',
+      checkedAt: file.lastCheckedAt,
+      arrivedAt: file.lastWrittenAt,
+      arrival: file.changedCells ? `${file.changedCells} célula(s)` : null,
+      again: {
+        label: `Atualizar os vínculos de ${file.name}`,
+        request: { action: 'links-refresh-now', fileId: file.id },
+        disabled: file.state === 'working',
+      },
+    })),
+  };
+}
+
+interface TileV1 {
+  readonly id: TileIdV1;
+  readonly label: string;
+  readonly tone: DeskToneV1;
+  readonly icon: LucideIcon;
+}
+const SHARED_TILES_V1: readonly TileV1[] = [
+  { id: 'failed', label: 'Falhou', tone: 'danger', icon: CircleX },
+  { id: 'waiting', label: 'Aguardando', tone: 'accent', icon: Clock },
+  { id: 'other', label: 'Outras', tone: 'neutral', icon: Ellipsis },
+];
+
+/** The words, tiles and commands of each choice; both are the same screen. */
+const CHOICES_V1 = {
+  notes: {
+    label: 'Notas',
+    name: 'Leitura automática',
+    icon: FileSpreadsheet,
+    view: notesViewV1,
+    on: 'enable',
+    off: 'disable',
+    checkAll: 'read-all',
+    pauses: true,
+    chosen: 'Fontes',
+    noneChosen: 'Nenhuma fonte escolhida.',
+    adding: 'Adicionar fonte',
+    remove: 'remove-source',
+    list: 'Planilhas',
+    noneListed: 'Nenhuma planilha lida ainda.',
+    columns: ['Lido', 'Notas chegaram', 'Aviso'],
+    when: ['lido', 'notas'],
+    tiles: [
+      { id: 'done', label: 'Lançado', tone: 'success', icon: CircleCheck },
+      { id: 'same', label: 'Sem mudança', tone: 'neutral', icon: Equal },
+      { id: 'attention', label: 'Ver Auditoria', tone: 'warning', icon: ShieldAlert },
+      ...SHARED_TILES_V1,
+    ],
+  },
+  links: {
+    label: 'Vínculos',
+    name: 'Vínculos entre planilhas',
+    icon: Link2,
+    view: linksViewV1,
+    on: 'links-on',
+    off: 'links-off',
+    checkAll: 'links-check-all',
+    pauses: false,
+    chosen: 'Pastas e planilhas',
+    noneChosen: 'Nenhuma pasta escolhida.',
+    adding: 'Adicionar aos vínculos',
+    remove: 'links-remove-target',
+    list: 'Planilhas com vínculos',
+    noneListed: 'Nenhuma planilha conferida ainda.',
+    columns: ['Conferido', 'Atualizado', 'Mudança ou aviso'],
+    when: ['conferido', 'atualizado'],
+    tiles: [
+      { id: 'done', label: 'Atualizado', tone: 'success', icon: CircleCheck },
+      { id: 'same', label: 'Em dia', tone: 'success', icon: CheckCheck },
+      { id: 'attention', label: 'Aberto', tone: 'warning', icon: LockKeyhole },
+      ...SHARED_TILES_V1,
+    ],
+  },
+} as const satisfies Record<ChoiceV1, unknown>;
+type ChoiceTextsV1 = (typeof CHOICES_V1)[ChoiceV1];
+
+/** Sends a command; true when the sync answered with its status (the command went through). */
+type SendV1 = (request: OneDriveSyncRequestV1) => Promise<boolean>;
+/** One command at a time: the one on its way (`sending`) and how to send another. */
+type CommandsV1 = Readonly<{ sending: OneDriveSyncRequestV1 | null; send: SendV1 }>;
+
+/** A command's button: while one is on its way the others wait, and that one says so. */
+function CommandButtonV1({
+  request,
+  commands: { sending, send },
+  isDisabled = false,
+  ...button
+}: Omit<ComponentProps<typeof Button>, 'onPress' | 'isPending'> &
+  Readonly<{ request: OneDriveSyncRequestV1; commands: CommandsV1 }>) {
+  const mine = sending !== null && JSON.stringify(sending) === JSON.stringify(request);
   return (
-    <Chip size="sm" variant="soft" color={color}>
-      <Chip.Label>{label}</Chip.Label>
-    </Chip>
+    <Button
+      {...button}
+      size="sm"
+      isPending={mine}
+      isDisabled={isDisabled || (sending !== null && !mine)}
+      onPress={() => void send(request)}
+    />
   );
 }
 
-function FileRow({
-  file,
-  busy,
-  onRead,
-}: Readonly<{ file: FileV1; busy: boolean; onRead: () => void }>) {
-  const outcome = file.lastOutcome ? OUTCOME_LABELS[file.lastOutcome] : null;
-  let state: [string, ChipColor] | null = null;
-  if (file.removed) state = ['Removido da pasta', 'default'];
-  else if (file.state === 'reading') state = ['Lendo', 'accent'];
-  else if (file.state === 'pending') state = ['Aguardando', 'accent'];
-  let [label, color] = state ?? outcome ?? ['Ainda não lido', 'default'];
-  // Lançado, but some students waited for the Relação (different name, not in it): their notes
-  // arrive when the Relação is fixed.
-  if (!state && file.lastOutcome === 'applied' && file.heldStudents) {
-    label = `Lançado · ${file.heldStudents} aluno(s) retido(s) — ver Auditoria`;
-    color = 'warning';
-  }
-  // A class/subject of this workbook already comes from another one of the folder (BN-DEC-072).
-  if (!state && file.heldOffers) {
-    label = 'Turma/disciplina de outra planilha — ver Histórico';
-    color = 'warning';
-  }
-  const arrival = arrivalTextV1(file);
+/** On, paused or off, with its switch, what arrived last and, when it fails, the failure. */
+function SyncStateV1({
+  choice,
+  view,
+  failure,
+  commands,
+}: Readonly<{
+  choice: ChoiceTextsV1;
+  view: ViewV1 | null;
+  failure: string | null;
+  commands: CommandsV1;
+}>) {
   return (
-    <li className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5 last:border-b-0">
-      <FileSpreadsheet className="size-4 shrink-0 text-muted" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-medium" title={file.name}>
-            {file.name}
-          </span>
-          <Chip size="sm" variant="soft" color={color}>
-            <Chip.Label>{label}</Chip.Label>
-          </Chip>
-        </div>
-        {arrival || file.lastReadAt ? (
-          <p className="mt-0.5 text-xs text-muted">
-            {arrival ? `Notas chegaram ${arrival}` : `Lido ${time(file.lastReadAt)}`}
-          </p>
-        ) : null}
+    <div className="desk-stat" data-tone={view?.state.tone ?? 'neutral'}>
+      <section className="sync-state" aria-label={`Situação: ${choice.name}`} aria-busy={!view}>
+        {view ? (
+          <>
+            <div className="sync-state__head">
+              <strong>
+                <span
+                  className="sync-pulse"
+                  data-live={view.state.tone === 'success' || undefined}
+                />
+                {view.state.label}
+              </strong>
+              <CommandButtonV1
+                request={{ action: view.on ? choice.off : choice.on }}
+                commands={commands}
+                variant={view.on ? 'danger-soft' : 'primary'}
+                isDisabled={!view.switchable}
+              >
+                <Power aria-hidden="true" />
+                {view.on ? 'Desligar' : 'Ligar'}
+              </CommandButtonV1>
+            </div>
+            {view.last ? (
+              <p>
+                <small>{view.last.label}</small>
+                {view.last.name ? <strong title={view.last.name}>{view.last.name}</strong> : null}
+                <span>{view.last.text}</span>
+              </p>
+            ) : null}
+            {view.state.note ? (
+              <p data-tone={view.state.tone === 'danger' ? 'danger' : 'warning'}>
+                {view.state.note}
+              </p>
+            ) : null}
+            {failure ? (
+              <p data-tone="danger" role="alert">
+                {failure}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Skeleton className="h-4 w-24 rounded-full" />
+            <Skeleton className="h-3 w-40 rounded-full" />
+            <Skeleton className="h-3 w-32 rounded-full" />
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** A workbook or a folder, where a person's line has the photo. */
+const FileIconV1 = ({ icon: Icon }: Readonly<{ icon: LucideIcon }>) => (
+  <span className="sync-file" aria-hidden="true">
+    <Icon size={15} />
+  </span>
+);
+
+/** The folders and workbooks chosen (what is read, or whose links are kept), each removable. */
+function ChosenItemsV1({
+  choice,
+  items,
+  canAdd,
+  onAdd,
+  commands,
+}: Readonly<{
+  choice: ChoiceTextsV1;
+  /** Null while the first status is on its way. */
+  items: readonly ChosenItemV1[] | null;
+  canAdd: boolean;
+  onAdd: () => void;
+  commands: CommandsV1;
+}>) {
+  const title = useId();
+  return (
+    <section className="desk-group sync-chosen" aria-labelledby={title}>
+      <div className="sync-chosen__head">
+        <h3 id={title} className="desk-group__label">
+          {choice.chosen}
+        </h3>
+        <Button
+          size="sm"
+          variant="ghost"
+          isDisabled={!canAdd || !items || commands.sending !== null}
+          onPress={onAdd}
+        >
+          <Plus aria-hidden="true" />
+          Adicionar
+        </Button>
       </div>
+      {items?.length === 0 ? <p>{choice.noneChosen}</p> : null}
+      <ul>
+        {items ? null : <Skeleton className="h-[1.85rem] rounded-lg" />}
+        {items?.map((item) => {
+          const slash = item.path.lastIndexOf('/');
+          return (
+            <li key={item.itemId} title={`${item.path}\n${item.setBy} em ${time(item.setAt)}`}>
+              <DeskPersonV1
+                photo={<FileIconV1 icon={item.kind === 'folder' ? FolderOpen : FileSpreadsheet} />}
+                name={item.path.slice(slash + 1)}
+                note={
+                  <>
+                    {item.year === undefined ? null : (
+                      <DeskValueV1 tone="accent">{item.year}</DeskValueV1>
+                    )}
+                    {item.path.slice(0, Math.max(slash, 0))}
+                  </>
+                }
+              />
+              <CommandButtonV1
+                request={{ action: choice.remove, itemId: item.itemId }}
+                commands={commands}
+                variant="ghost"
+                isIconOnly
+                aria-label={`Remover ${item.path}`}
+              >
+                <Trash2 aria-hidden="true" />
+              </CommandButtonV1>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** How many workbooks are read at once, of the most it can: the reading itself sets it. */
+function ParallelV1({ now, most }: Readonly<{ now: number; most: number }>) {
+  return (
+    <p className="desk-group sync-parallel">
+      <span className="desk-group__label">Leituras ao mesmo tempo</span>
+      <span className="sync-parallel__marks" aria-hidden="true">
+        {Array.from({ length: most }, (_, index) => (
+          <i key={index} data-on={index < now || undefined} />
+        ))}
+      </span>
+      <strong>
+        {now} de {most}
+      </strong>
+    </p>
+  );
+}
+
+/** How many workbooks are in each situation; a tap keeps only those on the list, another tap
+ * brings all back. */
+function TilesV1({
+  tiles,
+  lines,
+  chosen,
+  onChoose,
+}: Readonly<{
+  tiles: readonly TileV1[];
+  lines: readonly LineV1[] | null;
+  chosen: TileIdV1 | null;
+  onChoose: (tile: TileIdV1 | null) => void;
+}>) {
+  return (
+    <ul className="desk-stats sync-tiles" aria-label="Planilhas por situação">
+      {tiles.map(({ id, ...look }) => {
+        const count = lines?.filter((line) => line.tile === id).length ?? 0;
+        const pressed = chosen === id;
+        return (
+          <DeskStatV1
+            key={id}
+            {...look}
+            value={lines ? count : '–'}
+            share={lines?.length ? count / lines.length : 0}
+            pressed={pressed}
+            disabled={count === 0 && !pressed}
+            onOpen={() => onChoose(pressed ? null : id)}
+          />
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What changed and the warning of a workbook, on one line each; the whole text opens over them. */
+function LineNotesV1({ line }: Readonly<{ line: LineV1 }>) {
+  if (!line.change && !line.warning) return null;
+  const Icon = line.warning ? TriangleAlert : Info;
+  const notes = (
+    <>
+      {line.change ? <span>{line.change}</span> : null}
+      {line.warning ? <span data-warning>{line.warning}</span> : null}
+    </>
+  );
+  return (
+    <Popover>
       <Button
         size="sm"
         variant="ghost"
-        isIconOnly
-        aria-label={`Ler de novo ${file.name}`}
-        isDisabled={busy || file.removed || file.state !== 'idle'}
-        onPress={onRead}
+        className="sync-notes"
+        data-tone={line.warning ? 'warning' : 'neutral'}
       >
-        <RotateCw className="size-4" aria-hidden="true" />
+        <Icon aria-hidden="true" />
+        <span>{notes}</span>
       </Button>
-    </li>
+      <Popover.Content className="sync-more" placement="bottom start">
+        <Popover.Dialog>
+          <Popover.Heading>{workbookTitleV1(line.name)}</Popover.Heading>
+          {notes}
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  );
+}
+
+/** The workbooks of a choice: how many are in each situation and, under them, one line each. */
+function WorkbooksV1({
+  choice,
+  lines,
+  commands,
+}: Readonly<{
+  choice: ChoiceTextsV1;
+  /** Null while the first status is on its way. */
+  lines: readonly LineV1[] | null;
+  commands: CommandsV1;
+}>) {
+  const [tile, setTile] = useState<TileIdV1 | null>(null);
+  const shown = lines?.filter((line) => tile === null || line.tile === tile) ?? [];
+  const [checked, arrived, notes] = choice.columns;
+  const situation = choice.tiles.find(({ id }) => id === tile)?.label;
+  return (
+    <div className="sync-view">
+      {lines?.length === 0 ? null : (
+        <TilesV1 tiles={choice.tiles} lines={lines} chosen={tile} onChoose={setTile} />
+      )}
+      <DeskCardV1
+        icon={choice.icon}
+        title={choice.list}
+        count={lines ? shown.filter((line) => tile !== null || !line.removed).length : null}
+        note={situation}
+        reading={lines === null}
+      >
+        {lines === null ? <DeskLinesSkeletonV1 /> : null}
+        {lines?.length === 0 ? (
+          <DeskEmptyV1 icon={choice.icon}>{choice.noneListed}</DeskEmptyV1>
+        ) : null}
+        {lines?.length && shown.length === 0 ? (
+          <DeskEmptyV1 icon={CircleCheck}>Nenhuma planilha nesta situação.</DeskEmptyV1>
+        ) : null}
+        {shown.length > 0 ? (
+          <Table>
+            <Table.ScrollContainer
+              className="desk-scroll sync-table"
+              tabIndex={0}
+              role="region"
+              aria-label={`Rolagem: ${choice.list}`}
+            >
+              <Table.Content aria-label={choice.list}>
+                <Table.Header>
+                  <Table.Column isRowHeader>Planilha</Table.Column>
+                  <Table.Column className="desk-extra">{checked}</Table.Column>
+                  <Table.Column className="desk-extra">{arrived}</Table.Column>
+                  <Table.Column>{notes}</Table.Column>
+                  <Table.Column>
+                    <span className="sr-only">Atualizar</span>
+                  </Table.Column>
+                </Table.Header>
+                <Table.Body>
+                  {shown.map((line) => (
+                    <Table.Row
+                      key={line.id}
+                      id={line.id}
+                      textValue={line.name}
+                      className="desk-line sync-line"
+                      data-tone={line.tone}
+                      data-moving={line.moving || undefined}
+                    >
+                      <Table.Cell>
+                        <DeskPersonV1
+                          photo={<FileIconV1 icon={FileSpreadsheet} />}
+                          name={<span title={line.name}>{workbookTitleV1(line.name)}</span>}
+                          note={
+                            <>
+                              {line.label}
+                              {line.arrivedAt || line.checkedAt ? (
+                                <span className="sync-when">
+                                  {' · '}
+                                  <span>
+                                    {choice.when[line.arrivedAt ? 1 : 0]}{' '}
+                                    {time(line.arrivedAt ?? line.checkedAt)}
+                                  </span>
+                                </span>
+                              ) : null}
+                            </>
+                          }
+                        />
+                      </Table.Cell>
+                      <Table.Cell className="desk-extra">{time(line.checkedAt)}</Table.Cell>
+                      <Table.Cell className="desk-extra">
+                        <span className="sync-arrival">
+                          {time(line.arrivedAt)}
+                          {line.arrival ? <small>{line.arrival}</small> : null}
+                        </span>
+                      </Table.Cell>
+                      <Table.Cell>
+                        <LineNotesV1 line={line} />
+                      </Table.Cell>
+                      <Table.Cell>
+                        <CommandButtonV1
+                          request={line.again.request}
+                          commands={commands}
+                          variant="ghost"
+                          isIconOnly
+                          className="sync-again"
+                          aria-label={line.again.label}
+                          isDisabled={line.again.disabled}
+                        >
+                          <RotateCw aria-hidden="true" />
+                        </CommandButtonV1>
+                      </Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
+          </Table>
+        ) : null}
+      </DeskCardV1>
+    </div>
+  );
+}
+
+/** Who changed what and when; closed, its line tells the last one. */
+function HistoryV1({ events }: Readonly<{ events: OneDriveSyncStatusV1['events'] }>) {
+  const last = events[0];
+  return (
+    <details className="desk-card sync-history">
+      <summary className="desk-card__head">
+        <span className="desk-icon" data-tone="neutral" aria-hidden="true">
+          <History size={16} />
+        </span>
+        <h3>Histórico</h3>
+        <span className="desk-card__note">
+          {last ? `${time(last.at)} · ${eventText(last)}` : 'Nenhuma alteração registrada.'}
+        </span>
+        {last ? <ChevronRight size={16} aria-hidden="true" /> : null}
+      </summary>
+      {last ? (
+        <ol>
+          {events.map((event, index) => (
+            <li key={`${event.at}-${index}`}>
+              <time>{time(event.at)}</time>
+              <span>
+                <strong>{event.actor ?? 'Sistema'}</strong> {eventText(event)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </details>
   );
 }
 
@@ -274,59 +924,20 @@ function webhookLabelV1(accepted: boolean | null): string {
 function PreviewSummary({ preview }: Readonly<{ preview: PreviewV1 }>) {
   const { sample } = preview;
   return (
-    <div className="grid gap-1 rounded-xl border border-border/70 bg-surface p-3 text-sm">
+    <div className="sync-picker__preview">
       <strong>
         {preview.workbooks} planilha(s) ·{' '}
         {PT_BR_UP_TO_1_DECIMAL_V1.format(preview.workbookBytes / 1048576)} MB
       </strong>
-      <span className="text-muted">
+      <span>
         Leitura de teste (sem gravar): {SAMPLE_LABELS[sample.outcome]}
         {sample.readMs !== null && sample.readMs > 0
           ? ` em ${minutesSecondsV1(sample.readMs)}`
           : ''}
       </span>
-      <span className="text-muted">Aviso da Graph: {webhookLabelV1(preview.webhook.accepted)}</span>
-      {preview.names.length > 0 ? (
-        <span className="text-xs text-muted">{preview.names.join(' · ')}</span>
-      ) : null}
+      <span>Aviso da Graph: {webhookLabelV1(preview.webhook.accepted)}</span>
+      {preview.names.length > 0 ? <small>{preview.names.join(' · ')}</small> : null}
     </div>
-  );
-}
-
-/** The workbooks of the folder shown, each one can be chosen as a source on its own (e.g. the Relação). */
-function WorkbookChoices({
-  workbooks,
-  label,
-  disabled,
-  onChoose,
-}: Readonly<{
-  workbooks: readonly WorkbookEntryV1[];
-  label: string;
-  disabled: boolean;
-  onChoose: (workbook: WorkbookEntryV1) => void;
-}>) {
-  return (
-    <>
-      {workbooks.map((workbook) => (
-        <li
-          key={workbook.id}
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 text-sm"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <FileSpreadsheet className="size-4 shrink-0 text-muted" aria-hidden="true" />
-            <span className="truncate">{workbook.name}</span>
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={disabled}
-            onPress={() => onChoose(workbook)}
-          >
-            {label}
-          </Button>
-        </li>
-      ))}
-    </>
   );
 }
 
@@ -334,35 +945,42 @@ function WorkbookChoices({
  * Navigates the secretaria's OneDrive and chooses the folder shown or one of its workbooks: a
  * source of the reading (after a preview) or a folder whose links are kept up to date.
  */
-function SourcePicker({
+function SourcePickerV1({
+  title,
   folderLabel,
   fileLabel,
   previewRequired,
+  failure,
   onChosen,
   onCancel,
 }: Readonly<{
+  title: string;
   folderLabel: string;
   fileLabel: string;
   previewRequired: boolean;
+  /** The sync did not take the choice (or does not answer). */
+  failure: string | null;
   onChosen: (source: ChosenSourceV1) => Promise<void>;
   onCancel: () => void;
 }>) {
   const [trail, setTrail] = useState<Array<{ id: string; name: string }>>([]);
-  const [folders, setFolders] = useState<FolderV1[] | null>(null);
+  const [folders, setFolders] = useState<FolderV1[]>([]);
   const [workbooks, setWorkbooks] = useState<WorkbookEntryV1[]>([]);
   const [preview, setPreview] = useState<PreviewV1 | null>(null);
-  const [busy, setBusy] = useState<'list' | 'preview' | 'save' | null>('list');
-  const [failure, setFailure] = useState<string | null>(null);
+  /** What is on its way: the list, the preview, or the item chosen (its id). */
+  const [busy, setBusy] = useState<string | null>('list');
+  const [ownFailure, setOwnFailure] = useState<string | null>(null);
   const [listFailed, setListFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const current = trail.at(-1) ?? null;
   const path = trail.map((item) => item.name).join('/');
+  const shownFailure = ownFailure ?? failure;
 
   useEffect(() => {
     const controller = new AbortController();
     setBusy('list');
     setPreview(null);
-    setFailure(null);
+    setOwnFailure(null);
     setListFailed(false);
     void requestOneDriveSyncV1(
       { action: 'folders', parentId: current?.id ?? null },
@@ -373,7 +991,7 @@ function SourcePicker({
         setFolders(answer.state === 'folders' ? answer.folders : []);
         setWorkbooks(answer.state === 'folders' ? (answer.files ?? []) : []);
         if (answer.state !== 'folders') {
-          setFailure('Não foi possível listar as pastas do OneDrive.');
+          setOwnFailure('Não foi possível listar as pastas do OneDrive.');
           setListFailed(true);
         }
       })
@@ -392,7 +1010,7 @@ function SourcePicker({
     if (!current) return;
     const folderId = current.id;
     setBusy('preview');
-    setFailure(null);
+    setOwnFailure(null);
     try {
       const answer = await requestOneDriveSyncV1({
         action: 'preview',
@@ -401,78 +1019,102 @@ function SourcePicker({
       });
       if (shown.current !== folderId) return;
       if (answer.state === 'preview') setPreview(answer.preview);
-      else setFailure('Não foi possível ver a prévia desta pasta.');
+      else setOwnFailure('Não foi possível ver a prévia desta pasta.');
     } finally {
       if (shown.current === folderId) setBusy(null);
     }
   };
+  const choose = (source: ChosenSourceV1) => {
+    setBusy(source.itemId);
+    void onChosen(source).finally(() => setBusy(null));
+  };
 
   return (
-    <div className="grid gap-3 rounded-2xl border border-border p-4">
-      <nav aria-label="Caminho da pasta" className="flex flex-wrap items-center gap-1 text-sm">
-        <Button size="sm" variant="ghost" onPress={() => setTrail([])}>
-          OneDrive da secretaria
-        </Button>
-        {trail.map((item, index) => (
-          <span key={item.id} className="flex items-center gap-1">
-            <ChevronRight className="size-4 text-muted" aria-hidden="true" />
-            <Button size="sm" variant="ghost" onPress={() => setTrail(trail.slice(0, index + 1))}>
-              {item.name}
-            </Button>
-          </span>
-        ))}
-      </nav>
-      {busy === 'list' ? (
-        <Spinner size="sm" />
-      ) : (
-        <ul className="grid max-h-64 gap-1 overflow-auto">
-          {(folders ?? []).length === 0 && workbooks.length === 0 ? (
-            <li className="text-sm text-muted">Nada aqui.</li>
-          ) : null}
-          {(folders ?? []).map((folder) => (
-            <li key={folder.id}>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="w-full justify-start"
-                onPress={() => setTrail([...trail, { id: folder.id, name: folder.name }])}
-              >
-                <FolderOpen className="size-4" aria-hidden="true" />
-                {folder.name}
+    <>
+      <Modal.Header>
+        <Modal.Heading>{title}</Modal.Heading>
+      </Modal.Header>
+      <Modal.Body>
+        <nav aria-label="Caminho da pasta">
+          <Button size="sm" variant="ghost" onPress={() => setTrail([])}>
+            OneDrive da secretaria
+          </Button>
+          {trail.map((item, index) => (
+            <Fragment key={item.id}>
+              <ChevronRight size={14} aria-hidden="true" />
+              <Button size="sm" variant="ghost" onPress={() => setTrail(trail.slice(0, index + 1))}>
+                {item.name}
               </Button>
-            </li>
+            </Fragment>
           ))}
-          <WorkbookChoices
-            workbooks={workbooks}
-            label={fileLabel}
-            disabled={busy !== null}
-            onChoose={(workbook) => {
-              setBusy('save');
-              void onChosen({
-                kind: 'file',
-                itemId: workbook.id,
-                path: path ? `${path}/${workbook.name}` : workbook.name,
-              }).finally(() => setBusy(null));
-            }}
-          />
-        </ul>
-      )}
-      {preview ? <PreviewSummary preview={preview} /> : null}
-      {failure ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
-          {failure}
-          {listFailed ? (
-            <Button size="sm" variant="ghost" onPress={() => setAttempt((value) => value + 1)}>
-              Tentar de novo
-            </Button>
-          ) : null}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
+        </nav>
+        <div className="sync-picker__list" aria-busy={busy === 'list'}>
+          {busy === 'list' ? (
+            <Spinner size="sm" aria-label="Lendo a pasta" />
+          ) : (
+            <ul>
+              {folders.length === 0 && workbooks.length === 0 ? (
+                <li className="sync-picker__none">Nada aqui.</li>
+              ) : null}
+              {folders.map((folder) => (
+                <li key={folder.id}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    fullWidth
+                    onPress={() => setTrail([...trail, { id: folder.id, name: folder.name }])}
+                  >
+                    <FolderOpen aria-hidden="true" />
+                    <span>{folder.name}</span>
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+              {/* Each workbook can be chosen as a source on its own (e.g. the Relação). */}
+              {workbooks.map((workbook) => (
+                <li key={workbook.id} className="sync-picker__file">
+                  <FileSpreadsheet size={16} aria-hidden="true" />
+                  <span>{workbook.name}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isPending={busy === workbook.id}
+                    isDisabled={busy !== null && busy !== workbook.id}
+                    onPress={() =>
+                      choose({
+                        kind: 'file',
+                        itemId: workbook.id,
+                        path: path ? `${path}/${workbook.name}` : workbook.name,
+                      })
+                    }
+                  >
+                    {fileLabel}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {preview ? <PreviewSummary preview={preview} /> : null}
+        {shownFailure ? (
+          <p className="sync-picker__failure" role="alert">
+            {shownFailure}
+            {listFailed ? (
+              <Button size="sm" variant="ghost" onPress={() => setAttempt((value) => value + 1)}>
+                Tentar de novo
+              </Button>
+            ) : null}
+          </p>
+        ) : null}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="ghost" onPress={onCancel}>
+          Cancelar
+        </Button>
         {previewRequired ? (
           <Button
             variant="secondary"
-            isDisabled={!current || busy !== null}
+            isDisabled={!current || (busy !== null && busy !== 'preview')}
             isPending={busy === 'preview'}
             onPress={() => void runPreview()}
           >
@@ -481,464 +1123,17 @@ function SourcePicker({
         ) : null}
         <Button
           variant="primary"
-          isDisabled={!current || (previewRequired && !preview) || busy !== null}
-          isPending={busy === 'save'}
+          isDisabled={
+            !current || (previewRequired && !preview) || (busy !== null && busy !== current.id)
+          }
+          isPending={busy !== null && busy === current?.id}
           onPress={() => {
-            if (current) {
-              setBusy('save');
-              void onChosen({ kind: 'folder', itemId: current.id, path }).finally(() =>
-                setBusy(null),
-              );
-            }
+            if (current) choose({ kind: 'folder', itemId: current.id, path });
           }}
         >
           {folderLabel}
         </Button>
-        <Button variant="ghost" onPress={onCancel}>
-          Cancelar
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Sends a command; true when the sync answered with its status (the command went through). */
-type SendV1 = (request: OneDriveSyncRequestV1) => Promise<boolean>;
-
-/** The item with the latest date (the file whose grades arrived last, the last links update). */
-function latestByV1<T>(items: readonly T[], at: (item: T) => number | null | undefined): T | null {
-  let last: T | null = null;
-  let lastAt = 0;
-  for (const item of items) {
-    const value = at(item) ?? 0;
-    if (value > lastAt) [last, lastAt] = [item, value];
-  }
-  return last;
-}
-
-/** The workbook's name without its extension. */
-const workbookTitleV1 = (name: string) => name.replace(/\.(xlsb|xlsx|xlsm|xls)$/iu, '');
-
-type ChosenItemV1 = Pick<SourceV1, 'itemId' | 'kind' | 'path' | 'setBy' | 'setAt'> & {
-  readonly year?: number;
-};
-
-/** The folders and workbooks chosen (sources of the reading or links destinations), each removable. */
-function ChosenItemsV1({
-  items,
-  empty,
-  busy,
-  onRemove,
-}: Readonly<{
-  items: readonly ChosenItemV1[];
-  empty: string;
-  busy: boolean;
-  onRemove: (itemId: string) => void;
-}>) {
-  if (items.length === 0) return <p className="text-sm text-muted">{empty}</p>;
-  return (
-    <ul className="min-w-0 divide-y divide-border/60 rounded-xl border border-border/70">
-      {items.map((item) => (
-        <li
-          key={item.itemId}
-          className="flex items-center gap-2 py-1 pl-3 pr-1 text-sm"
-          title={`${item.setBy} em ${time(item.setAt)}`}
-        >
-          {item.kind === 'folder' ? (
-            <FolderOpen className="size-4 shrink-0 text-muted" aria-hidden="true" />
-          ) : (
-            <FileSpreadsheet className="size-4 shrink-0 text-muted" aria-hidden="true" />
-          )}
-          {item.year === undefined ? null : (
-            <Chip size="sm" variant="soft">
-              {item.year}
-            </Chip>
-          )}
-          <span className="min-w-0 flex-1 truncate">{item.path}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            isDisabled={busy}
-            aria-label={`Remover ${item.path}`}
-            onPress={() => onRemove(item.itemId)}
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Before any file has an arrival (`lastAppliedAt`): the last reading. */
-function lastReadTextV1(files: readonly FileV1[]): string | null {
-  const latest = Math.max(0, ...files.map((file) => file.lastReadAt ?? 0));
-  return latest > 0 ? `Última leitura: ${time(latest)}` : null;
-}
-
-function SyncHeader({
-  status,
-  busy,
-  send,
-}: Readonly<{
-  status: OneDriveSyncStatusV1;
-  busy: boolean;
-  send: SendV1;
-}>) {
-  const { enabled, paused } = status.settings;
-  const last = latestByV1(status.files, (file) => file.lastAppliedAt);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-          <CloudCog className="size-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold">Leitura automática</h3>
-            <StateChip status={status} />
-          </div>
-          <p className="mt-0.5 text-sm text-muted">
-            {last ? (
-              <>
-                Última chegada de notas:{' '}
-                <span className="text-foreground">{workbookTitleV1(last.name)}</span> ·{' '}
-                {arrivalTextV1(last)}
-              </>
-            ) : (
-              lastReadTextV1(status.files)
-            )}
-          </p>
-          {enabled && !status.webhook.active ? (
-            <p className="mt-0.5 text-xs text-warning">
-              Sem aviso do OneDrive: a pasta é conferida a cada minuto.
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={enabled ? 'secondary' : 'primary'}
-          isDisabled={busy || (!enabled && status.activeYear === null)}
-          onPress={() => void send({ action: enabled ? 'disable' : 'enable' })}
-        >
-          <Power className="size-4" aria-hidden="true" />
-          {enabled ? 'Desligar' : 'Ligar'}
-        </Button>
-        {enabled ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={busy}
-            onPress={() => void send({ action: paused ? 'resume' : 'pause' })}
-          >
-            {paused ? (
-              <Play className="size-4" aria-hidden="true" />
-            ) : (
-              <Pause className="size-4" aria-hidden="true" />
-            )}
-            {paused ? 'Retomar' : 'Pausar'}
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={busy || !enabled}
-          onPress={() => void send({ action: 'read-all' })}
-        >
-          <RefreshCcw className="size-4" aria-hidden="true" />
-          Conferir tudo
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** The folders and single workbooks read, each tied to its academic year; one is added at a time. */
-function SourcesSection({
-  sources,
-  year,
-  busy,
-  send,
-}: Readonly<{
-  sources: readonly SourceV1[];
-  year: number | null;
-  busy: boolean;
-  send: SendV1;
-}>) {
-  const [picking, setPicking] = useState(false);
-  return (
-    <section className="grid min-w-0 grid-cols-1 gap-2" aria-labelledby="onedrive-sources-title">
-      <div className="flex items-center justify-between gap-2">
-        <h4 id="onedrive-sources-title" className="text-sm font-semibold">
-          Fontes
-        </h4>
-        {picking ? null : (
-          <Button
-            size="sm"
-            variant="ghost"
-            isDisabled={busy || year === null}
-            onPress={() => setPicking(true)}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Adicionar
-          </Button>
-        )}
-      </div>
-      <ChosenItemsV1
-        items={sources}
-        empty="Nenhuma fonte escolhida."
-        busy={busy}
-        onRemove={(itemId) => void send({ action: 'remove-source', itemId })}
-      />
-      {picking && year !== null ? (
-        <SourcePicker
-          folderLabel={`Ler esta pasta inteira em ${year}`}
-          fileLabel={`Ler só este arquivo em ${year}`}
-          previewRequired
-          onCancel={() => setPicking(false)}
-          onChosen={async (source) => {
-            const added = await send({
-              action: 'add-source',
-              year,
-              itemId: source.itemId,
-              kind: source.kind,
-              path: source.path.slice(0, 400),
-            });
-            if (added) setPicking(false);
-          }}
-        />
-      ) : null}
-    </section>
-  );
-}
-
-function SettingsSection({ status }: Readonly<{ status: OneDriveSyncStatusV1 }>) {
-  return (
-    <section className="flex min-w-0 flex-wrap items-end gap-3" aria-label="Ajustes">
-      <p className="text-sm text-muted">
-        Leituras ao mesmo tempo:{' '}
-        <span className="font-medium text-foreground tabular-nums">
-          {status.settings.maxParallel}
-        </span>
-        {` de ${status.parallelCeiling}`} · automático
-      </p>
-    </section>
-  );
-}
-
-type LinksV1 = OneDriveSyncStatusV1['links'];
-type LinkFileV1 = LinksV1['files'][number];
-
-const LINK_OUTCOME_LABELS: Record<NonNullable<LinkFileV1['lastOutcome']>, [string, ChipColor]> = {
-  unchanged: ['Em dia', 'success'],
-  written: ['Atualizado', 'success'],
-  'no-links': ['Sem vínculos', 'default'],
-  locked: ['Aberto por alguém — nova tentativa automática', 'warning'],
-  'changed-meanwhile': ['Salvo durante a atualização — nova tentativa', 'accent'],
-  settling: ['Aguardando o salvamento terminar', 'accent'],
-  'too-large': ['Arquivo grande demais', 'warning'],
-  gone: ['Removido', 'default'],
-  failed: ['Falhou', 'danger'],
-};
-
-function linkChipV1(file: LinkFileV1): [string, ChipColor] {
-  if (file.state === 'working') return ['Atualizando', 'accent'];
-  const outcome = file.lastOutcome;
-  if (file.state === 'pending') {
-    if (outcome === 'failed') return ['Falhou — nova tentativa automática', 'danger'];
-    if (outcome === 'locked' || outcome === 'changed-meanwhile' || outcome === 'settling')
-      return LINK_OUTCOME_LABELS[outcome];
-    return ['Aguardando', 'accent'];
-  }
-  return outcome ? LINK_OUTCOME_LABELS[outcome] : ['Ainda não conferido', 'default'];
-}
-
-function LinkFileRow({
-  file,
-  busy,
-  onRefresh,
-}: Readonly<{ file: LinkFileV1; busy: boolean; onRefresh: () => void }>) {
-  const [label, color] = linkChipV1(file);
-  // Like the Planilhas rows: the update when there was one, otherwise the last check.
-  let shown: string | null = null;
-  if (file.lastWrittenAt) shown = `Atualizado ${time(file.lastWrittenAt)}`;
-  else if (file.lastCheckedAt) shown = `Conferido ${time(file.lastCheckedAt)}`;
-  const detail = [
-    shown,
-    file.unavailableLinks ? `${file.unavailableLinks} vínculo(s) sem origem acessível` : null,
-    file.recalcCells ? `${file.recalcCells} célula(s) recalculada(s)` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <li className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5 last:border-b-0">
-      <FileSpreadsheet className="size-4 shrink-0 text-muted" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-medium" title={file.name}>
-            {file.name}
-          </span>
-          <Chip size="sm" variant="soft" color={color}>
-            <Chip.Label>{label}</Chip.Label>
-          </Chip>
-        </div>
-        {detail ? <p className="mt-0.5 text-xs text-muted">{detail}</p> : null}
-        {file.recalcNote ? (
-          <p className="mt-0.5 text-xs text-warning">Recálculo: {file.recalcNote}</p>
-        ) : null}
-      </div>
-      <Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
-        aria-label={`Atualizar os vínculos de ${file.name}`}
-        isDisabled={busy || file.state === 'working'}
-        onPress={onRefresh}
-      >
-        <RotateCw className="size-4" aria-hidden="true" />
-      </Button>
-    </li>
-  );
-}
-
-/**
- * Links between workbooks (#1541): the sync keeps the copy of the source cells that Excel stores
- * for each link up to date, in the folders (or workbooks) chosen here, and the results of the
- * formulas that depend on them (BN-DEC-048).
- */
-function LinksSection({
-  status,
-  busy,
-  send,
-}: Readonly<{ status: OneDriveSyncStatusV1; busy: boolean; send: SendV1 }>) {
-  const [picking, setPicking] = useState(false);
-  const links = status.links;
-  const stopped = links.enabled && (!status.settings.enabled || status.settings.paused);
-  let chip: [string, ChipColor] = ['Desligada', 'default'];
-  if (stopped) chip = ['Parada — leitura automática desligada ou pausada', 'warning'];
-  else if (links.enabled) chip = ['Ligada', 'success'];
-  // Like the reading's header: the last update, otherwise the last check.
-  const last = latestByV1(links.files, (file) => file.lastWrittenAt);
-  const lastCheck = Math.max(0, ...links.files.map((file) => file.lastCheckedAt ?? 0));
-  let subtitle: ReactNode = null;
-  if (last?.lastWrittenAt)
-    subtitle = (
-      <>
-        Última atualização: <span className="text-foreground">{workbookTitleV1(last.name)}</span> ·{' '}
-        {time(last.lastWrittenAt)}
-      </>
-    );
-  else if (lastCheck > 0) subtitle = `Última conferência: ${time(lastCheck)}`;
-  return (
-    <>
-      <Surface className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-              <Link2 className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold">Vínculos entre planilhas</h3>
-                <Chip size="sm" variant="soft" color={chip[1]}>
-                  <Chip.Label>{chip[0]}</Chip.Label>
-                </Chip>
-              </div>
-              {subtitle ? <p className="mt-0.5 text-sm text-muted">{subtitle}</p> : null}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={links.enabled ? 'secondary' : 'primary'}
-              isDisabled={busy}
-              onPress={() => void send({ action: links.enabled ? 'links-off' : 'links-on' })}
-            >
-              <Power className="size-4" aria-hidden="true" />
-              {links.enabled ? 'Desligar' : 'Ligar'}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={busy || !links.enabled}
-              onPress={() => void send({ action: 'links-check-all' })}
-            >
-              <RefreshCcw className="size-4" aria-hidden="true" />
-              Conferir tudo
-            </Button>
-          </div>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4 px-5 py-4">
-          <section
-            className="grid min-w-0 grid-cols-1 gap-2"
-            aria-labelledby="onedrive-links-title"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 id="onedrive-links-title" className="text-sm font-semibold">
-                Pastas e planilhas
-              </h4>
-              {picking ? null : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  isDisabled={busy}
-                  onPress={() => setPicking(true)}
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Adicionar
-                </Button>
-              )}
-            </div>
-            <ChosenItemsV1
-              items={links.targets}
-              empty="Nenhuma pasta escolhida."
-              busy={busy}
-              onRemove={(itemId) => void send({ action: 'links-remove-target', itemId })}
-            />
-            {picking ? (
-              <SourcePicker
-                folderLabel="Usar esta pasta"
-                fileLabel="Usar só este arquivo"
-                previewRequired={false}
-                onCancel={() => setPicking(false)}
-                onChosen={async (target) => {
-                  const added = await send({
-                    action: 'links-add-target',
-                    itemId: target.itemId,
-                    kind: target.kind,
-                    path: target.path.slice(0, 400),
-                  });
-                  if (added) setPicking(false);
-                }}
-              />
-            ) : null}
-          </section>
-        </div>
-      </Surface>
-
-      <Surface className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <h4 className="border-b border-border px-4 py-3 text-sm font-semibold">
-          Planilhas com vínculos{' '}
-          <span className="text-muted tabular-nums">({links.files.length})</span>
-        </h4>
-        {links.files.length === 0 ? (
-          <p className="p-4 text-sm text-muted">Nenhuma planilha conferida ainda.</p>
-        ) : (
-          <ul>
-            {links.files.map((file) => (
-              <LinkFileRow
-                key={file.id}
-                file={file}
-                busy={busy}
-                onRefresh={() => void send({ action: 'links-refresh-now', fileId: file.id })}
-              />
-            ))}
-          </ul>
-        )}
-      </Surface>
+      </Modal.Footer>
     </>
   );
 }
@@ -962,7 +1157,8 @@ function statusMovingV1(answer: OneDriveSyncResponseV1): boolean {
 function useStatusRefreshV1(
   isActive: boolean,
   apply: (answer: OneDriveSyncResponseV1) => void,
-  loaded: { readonly current: boolean },
+  loaded: RefObject<boolean>,
+  answered: RefObject<number>,
 ): void {
   useEffect(() => {
     if (!isActive) return undefined;
@@ -991,8 +1187,12 @@ function useStatusRefreshV1(
       }
       controller.abort();
       controller = new AbortController();
+      const before = answered.current;
       void requestOneDriveSyncV1({ action: 'status' }, controller.signal)
-        .then(applyRefresh)
+        .then((answer) => {
+          // Asked before a command was answered, it can still tell how things were before it.
+          if (answered.current === before) applyRefresh(answer);
+        })
         .catch(() => undefined)
         .finally(() => {
           if (!controller.signal.aborted) schedule(moving ? REFRESH_BUSY_MS : REFRESH_IDLE_MS);
@@ -1026,15 +1226,19 @@ function useStatusRefreshV1(
       for (const name of ['pointerdown', 'keydown'] as const)
         window.removeEventListener(name, onTouch);
     };
-  }, [apply, isActive, loaded]);
+  }, [answered, apply, isActive, loaded]);
 }
 
 export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } = {}) {
   const year = useGradebookYear()?.year ?? null;
+  const [choiceId, setChoiceId] = useState<ChoiceV1>('notes');
+  const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState<OneDriveSyncStatusV1 | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<OneDriveSyncRequestV1 | null>(null);
   const loaded = useRef(false);
+  /** How many commands were answered. */
+  const answered = useRef(0);
 
   const apply = useCallback((answer: OneDriveSyncResponseV1) => {
     if (answer.state === 'status') {
@@ -1048,105 +1252,132 @@ export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } =
 
   const send = useCallback(
     async (request: OneDriveSyncRequestV1) => {
-      setBusy(true);
+      setSending(request);
       try {
         const answer = await requestOneDriveSyncV1(request);
+        answered.current += 1;
         apply(answer);
         return answer.state === 'status';
       } finally {
-        setBusy(false);
+        setSending(null);
       }
     },
     [apply],
   );
 
-  useStatusRefreshV1(isActive, apply, loaded);
+  useStatusRefreshV1(isActive, apply, loaded, answered);
 
-  if (!status) {
-    return failure ? (
-      <Alert status="danger" role="alert">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>{failure}</Alert.Title>
-        </Alert.Content>
-      </Alert>
-    ) : (
-      <Spinner aria-label="Carregando a leitura automática" />
-    );
-  }
+  const choice = CHOICES_V1[choiceId];
+  const view = status && choice.view(status);
+  const commands = { sending, send };
+  // A source is of a year; the folders of the links are not.
+  const canAdd = choiceId === 'links' || year !== null;
+  const add = async ({ itemId, kind, path }: ChosenSourceV1) => {
+    const item = { itemId, kind, path: path.slice(0, 400) };
+    let request: OneDriveSyncRequestV1 = { action: 'links-add-target', ...item };
+    if (choiceId === 'notes') {
+      if (year === null) return;
+      request = { action: 'add-source', year, ...item };
+    }
+    if (await send(request)) setAdding(false);
+  };
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4">
-      <Surface className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
-        <SyncHeader status={status} busy={busy} send={send} />
-        <div className="grid min-w-0 grid-cols-1 gap-4 px-5 py-4">
-          {failure ? (
-            <p className="text-sm text-danger" role="alert">
-              {failure}
-            </p>
-          ) : null}
-          <SourcesSection sources={status.sources} year={year} busy={busy} send={send} />
-          <SettingsSection status={status} />
-        </div>
-      </Surface>
-
-      <Surface className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <h4 className="border-b border-border px-4 py-3 text-sm font-semibold">
-          Planilhas{' '}
-          <span className="text-muted tabular-nums">
-            ({status.files.filter((file) => !file.removed).length})
-          </span>
-        </h4>
-        {status.files.length === 0 ? (
-          <p className="p-4 text-sm text-muted">Nenhuma planilha lida ainda.</p>
-        ) : (
-          <ul>
-            {status.files.map((file) => (
-              <FileRow
-                key={file.id}
-                file={file}
-                busy={busy}
-                onRead={() => void send({ action: 'read-now', fileId: file.id })}
-              />
-            ))}
-          </ul>
-        )}
-      </Surface>
-
-      <LinksSection status={status} busy={busy} send={send} />
-
-      <details className="group overflow-hidden rounded-2xl border border-border bg-surface">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
-          <ChevronRight
-            className="size-4 transition-transform group-open:rotate-90"
-            aria-hidden="true"
+    <DeskV1
+      panel={
+        <DeskPanelV1 icon={CloudCog} title="OneDrive" note={choice.name}>
+          <DeskChoiceV1
+            strong
+            label="Notas ou vínculos"
+            value={choiceId}
+            onChange={setChoiceId}
+            items={(['notes', 'links'] as const).map((id) => {
+              const { label, icon: Icon } = CHOICES_V1[id];
+              return { id, label, icon: <Icon aria-hidden="true" /> };
+            })}
           />
-          Histórico
-        </summary>
-        {status.events.length === 0 ? (
-          <p className="border-t border-border p-4 text-sm text-muted">
-            Nenhuma alteração registrada.
-          </p>
-        ) : (
-          <ul className="grid border-t border-border">
-            {status.events.map((event, index) => (
-              <li
-                key={`${event.at}-${index}`}
-                className="border-b border-border/60 px-4 py-2 text-sm last:border-b-0"
-              >
-                <span className="tabular-nums text-muted">{time(event.at)}</span>
-                {' · '}
-                {event.actor ? (
-                  <strong>{event.actor}</strong>
-                ) : (
-                  <span className="text-muted">Sistema</span>
-                )}{' '}
-                {eventText(event)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
-    </div>
+          {failure && !view ? null : (
+            <>
+              <SyncStateV1
+                choice={choice}
+                view={view}
+                // The window that adds a source shows its own.
+                failure={adding ? null : failure}
+                commands={commands}
+              />
+              <div className="desk-buttons sync-actions">
+                <CommandButtonV1
+                  request={{ action: choice.checkAll }}
+                  commands={commands}
+                  variant="secondary"
+                  isDisabled={!view?.on}
+                >
+                  <RefreshCcw aria-hidden="true" />
+                  Conferir tudo
+                </CommandButtonV1>
+                {choice.pauses ? (
+                  <CommandButtonV1
+                    request={{ action: view?.paused ? 'resume' : 'pause' }}
+                    commands={commands}
+                    variant="secondary"
+                    isDisabled={!view?.on}
+                  >
+                    {view?.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+                    {view?.paused ? 'Retomar' : 'Pausar'}
+                  </CommandButtonV1>
+                ) : null}
+              </div>
+              <DeskMoreV1 label={choice.chosen} active={view?.chosen.length}>
+                <ChosenItemsV1
+                  choice={choice}
+                  items={view && view.chosen}
+                  canAdd={canAdd}
+                  onAdd={() => setAdding(true)}
+                  commands={commands}
+                />
+                {choiceId === 'notes' && status ? (
+                  <ParallelV1 now={status.settings.maxParallel} most={status.parallelCeiling} />
+                ) : null}
+              </DeskMoreV1>
+            </>
+          )}
+        </DeskPanelV1>
+      }
+    >
+      {failure && !view ? (
+        <DeskCardV1 icon={choice.icon} title={choice.list}>
+          <DeskEmptyV1 icon={CloudOff}>
+            <span role="alert">{failure}</span>
+          </DeskEmptyV1>
+        </DeskCardV1>
+      ) : (
+        <WorkbooksV1
+          key={choiceId}
+          choice={choice}
+          lines={view && view.lines}
+          commands={commands}
+        />
+      )}
+      {status ? <HistoryV1 events={status.events} /> : null}
+      <Modal.Backdrop isOpen={adding && canAdd} onOpenChange={setAdding}>
+        <Modal.Container placement="center">
+          <Modal.Dialog className="sync-picker">
+            <SourcePickerV1
+              title={choice.adding}
+              folderLabel={
+                choiceId === 'notes' ? `Ler esta pasta inteira em ${year}` : 'Usar esta pasta'
+              }
+              fileLabel={
+                choiceId === 'notes' ? `Ler só este arquivo em ${year}` : 'Usar só este arquivo'
+              }
+              previewRequired={choiceId === 'notes'}
+              failure={failure}
+              onChosen={add}
+              onCancel={() => setAdding(false)}
+            />
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </DeskV1>
   );
 }

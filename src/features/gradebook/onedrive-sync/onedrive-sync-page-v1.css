@@ -1,0 +1,594 @@
+/* OneDrive: what the desk does not have. */
+
+/* A choice (notes or links) comes in with a short step. */
+.sync-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+  animation: sync-in 200ms var(--platform-ease);
+}
+
+@keyframes sync-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+
+/* A dot in the colour of the situation; while something is on, it breathes. */
+.sync-pulse {
+  position: relative;
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--desk-tone);
+}
+
+.sync-pulse[data-live]::after {
+  position: absolute;
+  border-radius: inherit;
+  background: inherit;
+  animation: sync-pulse 2.6s ease-out infinite;
+  content: '';
+  inset: 0;
+}
+
+@keyframes sync-pulse {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  75%,
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@keyframes sync-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The workbook or folder of a line, where a person would have the photo. */
+.sync-file {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--desk-tone, var(--accent)) 14%, transparent);
+  color: color-mix(in oklab, var(--desk-tone, var(--accent)) 85%, var(--foreground));
+}
+
+/* ---- The panel: the state with its switch, what is chosen, the readings at once ---- */
+.desk-stat > .sync-state {
+  gap: 0.35rem;
+  min-height: 6.5rem;
+}
+
+.sync-state__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sync-state__head > strong {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  color: color-mix(in oklab, var(--desk-tone) 78%, var(--foreground));
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.desk-panel .sync-state__head > .button:not(.button--icon-only) {
+  height: 1.7rem;
+  flex: none;
+  padding-inline: 0.65rem;
+}
+
+.sync-state > p {
+  display: grid;
+  min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.sync-state > p > small {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.sync-state > p > strong {
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-state > p > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-state > p[data-tone] {
+  color: color-mix(in oklab, var(--desk-tone) 80%, var(--foreground));
+}
+
+.desk-panel .sync-actions > .button:only-child {
+  justify-content: center;
+  grid-column: 1 / -1;
+}
+
+.sync-chosen__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.desk-panel .sync-chosen__head > .button:not(.button--icon-only) {
+  height: 1.5rem;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+  color: var(--accent);
+  font-size: 0.72rem;
+}
+
+.sync-chosen > p {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.sync-chosen > ul {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sync-chosen > ul > li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sync-chosen .desk-person {
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.sync-chosen .desk-value {
+  min-width: 0;
+  margin-right: 0.3rem;
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  font-size: inherit;
+}
+
+.sync-chosen li > .button {
+  width: 1.7rem;
+  min-width: 0;
+  height: 1.7rem;
+  color: var(--muted);
+}
+
+.desk-group.sync-parallel {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-parallel__marks {
+  display: flex;
+  gap: 0.2rem;
+  margin-left: auto;
+}
+
+.sync-parallel__marks > i {
+  width: 0.35rem;
+  height: 0.8rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--border) 70%, transparent);
+}
+
+.sync-parallel__marks > i[data-on] {
+  background: var(--accent);
+}
+
+/* ---- The tiles: the one chosen is filled; one with nothing to show waits, dimmed ---- */
+.desk-stats.sync-tiles {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* ---- The table of the workbooks ---- */
+.sync-table .table__content {
+  table-layout: fixed;
+}
+
+.sync-table .table__column:nth-child(1) {
+  width: 40%;
+}
+
+.sync-table .table__column:nth-child(2) {
+  width: 6.5rem;
+}
+
+.sync-table .table__column:nth-child(3) {
+  width: 9.25rem;
+}
+
+.sync-table .table__column:nth-child(5) {
+  width: 3rem;
+}
+
+.sync-arrival {
+  display: grid;
+}
+
+.sync-arrival > small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 0.85rem;
+}
+
+/* The dates are columns of their own; a phone tells the one that matters after the situation. */
+.sync-when {
+  display: none;
+}
+
+.sync-when > span {
+  white-space: nowrap;
+}
+
+.sync-notes.button {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 1.6rem;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  margin-left: -0.45rem;
+  padding: 0 0.45rem;
+  border-radius: 0.55rem;
+  color: var(--foreground);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 0.9rem;
+  text-align: left;
+}
+
+.sync-notes > svg {
+  color: var(--desk-tone);
+}
+
+.sync-notes > span {
+  display: grid;
+  min-width: 0;
+}
+
+.sync-notes > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-notes [data-warning] {
+  color: color-mix(in oklab, var(--warning) 78%, var(--foreground));
+}
+
+.sync-again.button {
+  display: flex;
+  width: 1.75rem;
+  min-width: 0;
+  height: 1.75rem;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.sync-line[data-moving] .sync-again > svg,
+.sync-again[data-pending='true'] > svg {
+  animation: sync-turn 1.1s linear infinite;
+}
+
+/* The whole text of a line, over the page: outside the desk. */
+.sync-more {
+  max-width: 22rem;
+}
+
+.sync-more > .popover__dialog {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.sync-more [data-warning] {
+  color: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+}
+
+/* ---- The history, closed on its last line ---- */
+.sync-history:not([open]) {
+  gap: 0;
+}
+
+.sync-history > summary {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sync-history > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sync-history > summary > .desk-card__note {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-history > summary > svg {
+  flex: none;
+  color: var(--muted);
+  transition: rotate 160ms var(--platform-ease);
+}
+
+.sync-history[open] > summary > svg {
+  rotate: 90deg;
+}
+
+.sync-history[open] > summary > .desk-card__note {
+  visibility: hidden;
+}
+
+.sync-history li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.35rem 0.25rem;
+  border-top: 1px solid var(--separator);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.sync-history time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Choosing a folder or a workbook of the OneDrive: over the page, always of one size ---- */
+.sync-picker {
+  max-width: 36rem;
+}
+
+.sync-picker > .modal__body {
+  display: flex;
+  height: min(24rem, 60dvh);
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sync-picker nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-inline: -0.5rem;
+}
+
+.sync-picker nav > .button {
+  height: 1.6rem;
+  padding-inline: 0.5rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.sync-picker nav > .button:last-child {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.sync-picker__list {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+  align-content: start;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  scrollbar-width: thin;
+}
+
+.sync-picker__list[aria-busy='true'] {
+  place-content: center;
+}
+
+.sync-picker__list > ul > li,
+.sync-picker__list li > .button--full-width {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.8rem;
+}
+
+.sync-picker__list li > .button--full-width {
+  height: 2.2rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.7rem;
+}
+
+.sync-picker__list li span {
+  overflow: hidden;
+  flex: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-picker__list li > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.sync-picker__list > ul > .sync-picker__file {
+  min-height: 2.2rem;
+  padding-inline: 0.6rem 0.3rem;
+}
+
+.sync-picker__file > .button {
+  height: 1.65rem;
+  flex: none;
+  padding-inline: 0.65rem;
+  font-size: 0.72rem;
+}
+
+.sync-picker__list > ul > .sync-picker__none {
+  justify-content: center;
+  padding: 1rem;
+  color: var(--muted);
+}
+
+.sync-picker__preview {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-2xl);
+  background: var(--accent-soft);
+  font-size: 0.78rem;
+}
+
+.sync-picker__preview > strong {
+  color: var(--foreground);
+}
+
+.sync-picker__failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.sync-picker > .modal__footer > .button {
+  height: 2.1rem;
+  padding-inline: 0.9rem;
+  font-size: 0.8rem;
+}
+
+.sync-picker > .modal__footer > .button:first-child {
+  margin-right: auto;
+}
+
+@media (width < 40rem) {
+  .sync-picker > .modal__footer {
+    flex-direction: column-reverse;
+  }
+
+  .sync-picker > .modal__footer > .button {
+    width: 100%;
+  }
+}
+
+/* Little room: the names take two lines, and of what changed only its icon shows (its text is still
+   read aloud, and opens). */
+@container desk (width < 68rem) {
+  .desk-stats.sync-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sync-line .desk-person :is(strong, small) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .sync-table .table__column:nth-child(1) {
+    width: auto;
+  }
+
+  .sync-table .table__column:nth-child(4) {
+    width: 2.6rem;
+    font-size: 0;
+  }
+
+  .sync-table .table__column:nth-child(n + 3)::after {
+    content: none;
+  }
+
+  .sync-notes.button {
+    width: 1.75rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sync-notes > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container desk (width < 52rem) {
+  .desk-stats.sync-tiles {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sync-tiles > li {
+    min-width: 7.5rem;
+    flex: 1 0 auto;
+  }
+
+  .sync-when {
+    display: inline;
+  }
+
+  .sync-table .table__column:nth-child(n + 4) {
+    width: 2.4rem;
+  }
+
+  .sync-table .table__column::after {
+    content: none;
+  }
+
+  .sync-table .table__cell:nth-child(n + 4) {
+    padding-inline: 0;
+  }
+
+  .sync-notes.button,
+  .sync-again.button {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-view,
+  .sync-pulse[data-live]::after,
+  .sync-line[data-moving] .sync-again > svg,
+  .sync-again[data-pending='true'] > svg {
+    animation: none;
+  }
+}

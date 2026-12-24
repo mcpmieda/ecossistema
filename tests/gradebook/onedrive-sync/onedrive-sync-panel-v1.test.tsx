@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { OneDriveSyncResponseV1 } from '../../../shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1';
+import type {
+  OneDriveSyncResponseV1,
+  OneDriveSyncStatusV1,
+} from '../../../shared/gradebook-contracts/onedrive-sync/onedrive-sync-contract-v1';
 import { previewOneDriveSyncV1 } from '../../../src/adm-preview/onedrive-sync-preview-v1';
 import { requestOneDriveSyncV1 } from '../../../src/features/gradebook/onedrive-sync/onedrive-sync-client-v1';
 import { OneDriveSyncPageV1 } from '../../../src/features/gradebook/onedrive-sync/onedrive-sync-page-v1';
@@ -77,30 +80,32 @@ async function openPreviewOf2026Folder(sample: 'unreadable' | 'ready') {
     },
   });
   render(<OneDriveSyncPageV1 />);
-  const sources = await screen.findByRole('region', { name: 'Fontes' });
+  await screen.findByText('Ligada');
+  const sources = screen.getByRole('region', { name: 'Fontes' });
   await act(async () => {
-    fireEvent.click(within(sources).getByRole('button', { name: /Adicionar/u }));
+    fireEvent.click(within(sources).getByRole('button', { name: 'Adicionar' }));
   });
+  const picker = await screen.findByRole('dialog', { name: 'Adicionar fonte' });
   for (const folder of ['PEDAGÓGICO', 'CONTROLE DE NOTAS', 'CONTROLE DE NOTAS 2026'])
     await act(async () => {
-      fireEvent.click(await within(sources).findByRole('button', { name: folder }));
+      fireEvent.click(await within(picker).findByRole('button', { name: folder }));
     });
   await act(async () => {
-    fireEvent.click(within(sources).getByRole('button', { name: 'Ver prévia desta pasta' }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Ver prévia desta pasta' }));
   });
-  return sources;
+  return picker;
 }
 
 it('the test read of a folder says why it is not ready, in words (audit MAN-055)', async () => {
-  const sources = await openPreviewOf2026Folder('unreadable');
+  const picker = await openPreviewOf2026Folder('unreadable');
   expect(
-    await within(sources).findByText(/Leitura de teste \(sem gravar\): planilha não reconhecida/u),
+    await within(picker).findByText(/Leitura de teste \(sem gravar\): planilha não reconhecida/u),
   ).toBeTruthy();
 });
 
 it('the folder picker stays open with its preview when adding the source fails (audit BUG-088)', async () => {
-  const sources = await openPreviewOf2026Folder('ready');
-  const use = within(sources).getByRole('button', { name: 'Ler esta pasta inteira em 2026' });
+  const picker = await openPreviewOf2026Folder('ready');
+  const use = within(picker).getByRole('button', { name: 'Ler esta pasta inteira em 2026' });
   vi.mocked(requestOneDriveSyncV1).mockImplementationOnce(async () => ({
     contractVersion: 1,
     state: 'unavailable',
@@ -108,16 +113,69 @@ it('the folder picker stays open with its preview when adding the source fails (
   await act(async () => {
     fireEvent.click(use);
   });
-  expect(within(sources).getByText(/Leitura de teste \(sem gravar\): reconhecida/u)).toBeTruthy();
+  expect(within(picker).getByText(/Leitura de teste \(sem gravar\): reconhecida/u)).toBeTruthy();
   expect(
     screen.getByText('A leitura automática não respondeu agora. Tente de novo em instantes.'),
   ).toBeTruthy();
   await act(async () => {
-    fireEvent.click(
-      within(sources).getByRole('button', { name: 'Ler esta pasta inteira em 2026' }),
-    );
+    fireEvent.click(within(picker).getByRole('button', { name: 'Ler esta pasta inteira em 2026' }));
   });
-  expect(within(sources).queryByRole('button', { name: 'Ver prévia desta pasta' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+/** The local preview with these workbooks in the place of its own. */
+async function renderWorkbooks(files: Partial<OneDriveSyncStatusV1['files'][number]>[]) {
+  const answer = previewOneDriveSyncV1(JSON.stringify({ action: 'status' }));
+  if (answer.state !== 'status') throw new Error('unexpected');
+  const [base] = answer.status.files;
+  if (!base) throw new Error('the preview lists no workbook');
+  const status = {
+    ...answer.status,
+    files: files.map((file, index) => ({ ...base, id: `item-${index}`, ...file })),
+  };
+  answerWith({ status: { ...answer, status } });
+  render(<OneDriveSyncPageV1 />);
+  await screen.findByText('Ligada');
+}
+/** The names on the list, without their extension. */
+const listed = () =>
+  within(screen.getByRole('grid', { name: 'Planilhas' }))
+    .getAllByRole('rowheader')
+    .map((cell) => cell.querySelector('strong')?.textContent);
+
+it('a read that failed says so while it waits for its next try, and can be asked for now', async () => {
+  await renderWorkbooks([
+    { name: 'SINTETICO A.xlsb', state: 'pending', lastOutcome: 'failed' },
+    { name: 'SINTETICO B.xlsb', state: 'pending', lastOutcome: 'no-changes' },
+  ]);
+  expect(screen.getByText('Falhou — nova tentativa automática')).toBeTruthy();
+  const enabled = (name: string) =>
+    !screen.getByRole<HTMLButtonElement>('button', { name: `Ler de novo ${name}` }).disabled;
+  expect(enabled('SINTETICO A.xlsb')).toBe(true);
+  expect(enabled('SINTETICO B.xlsb')).toBe(false);
+});
+
+it('students held by the Relação stay on the line when the next save changes nothing', async () => {
+  await renderWorkbooks([
+    { name: 'SINTETICO A.xlsb', state: 'idle', lastOutcome: 'no-changes', heldStudents: 2 },
+  ]);
+  expect(screen.getByText('2 aluno(s) retido(s) — ver Auditoria')).toBeTruthy();
+});
+
+it('a tile keeps on the list only the workbooks it counts; another tap brings all back', async () => {
+  await renderWorkbooks([
+    { name: 'SINTETICO A.xlsb', state: 'idle', lastOutcome: 'applied' },
+    { name: 'SINTETICO B.xlsb', state: 'idle', lastOutcome: 'too-large' },
+    { name: 'SINTETICO C.xlsb', state: 'pending', lastOutcome: 'failed' },
+  ]);
+  const tile = screen.getByRole('button', { name: /^Falhou ?2$/u });
+  fireEvent.click(tile);
+  expect(tile.getAttribute('aria-pressed')).toBe('true');
+  expect(listed()).toEqual(['SINTETICO B', 'SINTETICO C']);
+  fireEvent.click(tile);
+  expect(listed()).toEqual(['SINTETICO A', 'SINTETICO B', 'SINTETICO C']);
+  const none = screen.getByRole<HTMLButtonElement>('button', { name: /^Sem mudança ?0$/u });
+  expect(none.disabled).toBe(true);
 });
 
 it('a request cancelled while its answer is read is rejected, never taken as "unavailable" (audit BUG-087)', async () => {
