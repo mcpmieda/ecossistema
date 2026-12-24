@@ -72,31 +72,37 @@ export function DeskPanelV1({
 export function DeskMoreV1({
   label,
   active = 0,
+  open,
+  onOpenChange,
   children,
 }: Readonly<{
   label: string;
   /** How many of the folded choices are narrowing the page now. */
   active?: number;
+  /** Where something else opens it too. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }>) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const shown = open ?? pressed;
   return (
     <>
       <Button
         className="desk-more__button"
         size="sm"
         variant="tertiary"
-        aria-expanded={open}
+        aria-expanded={shown}
         aria-controls={id}
-        onPress={() => setOpen(!open)}
+        onPress={() => (onOpenChange ?? setPressed)(!shown)}
       >
         <SlidersHorizontal size={14} aria-hidden />
         {label}
         {active > 0 ? <span className="desk-count">{active}</span> : null}
         <ChevronDown className="desk-more__arrow" size={14} aria-hidden />
       </Button>
-      <div id={id} className="desk-more" data-open={open || undefined}>
+      <div id={id} className="desk-more" data-open={shown || undefined}>
         {children}
       </div>
     </>
@@ -121,7 +127,7 @@ export function DeskGroupV1({
   /** Its choices are still on their way: what they would push down comes with them. */
   waiting?: boolean;
   children?: ReactNode;
-  /** Where another component draws its list (ClassTabsV1's `listTarget`). */
+  /** Where another component draws its list. */
   mount?: (element: HTMLDivElement | null) => void;
 }>) {
   return (
@@ -398,6 +404,47 @@ export function DeskValueV1({
     <span className="desk-value" data-tone={tone}>
       {children}
     </span>
+  );
+}
+
+/** A list that is only read, in the look of the library's table and scrolling under its own header.
+ * The library's rebuilds every line at each change, which only pays off to select or sort them. */
+export function DeskTableV1({
+  label,
+  region,
+  columns,
+  children,
+}: Readonly<{
+  label: string;
+  /** The name of the part that scrolls. */
+  region: string;
+  /** A name, or a name and the class of its cells. */
+  columns: readonly (string | readonly [name: string, className: string])[];
+  /** Its lines: `tr.table__row.desk-line`. */
+  children: ReactNode;
+}>) {
+  // What scrolls is reached by the keyboard too.
+  const scroller = { tabIndex: 0, 'aria-label': region };
+  return (
+    <div className="table-root table-root--primary">
+      <section className="table__scroll-container desk-scroll" {...scroller}>
+        <table className="table__content" aria-label={label}>
+          <thead className="table__header">
+            <tr>
+              {columns.map((column) => {
+                const [name, className = ''] = typeof column === 'string' ? [column] : column;
+                return (
+                  <th key={name} scope="col" className={`table__column ${className}`}>
+                    {name}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="table__body">{children}</tbody>
+        </table>
+      </section>
+    </div>
   );
 }
 

@@ -18,7 +18,6 @@ export function FilterTagsV1({
   onChange,
   single = false,
   inline = false,
-  className = '',
 }: Readonly<{
   label: string;
   selected: ReadonlySet<string>;
@@ -27,7 +26,6 @@ export function FilterTagsV1({
   single?: boolean;
   /** Label beside the tags instead of above them. */
   inline?: boolean;
-  className?: string;
 }>) {
   return (
     <TagGroup
@@ -35,7 +33,7 @@ export function FilterTagsV1({
       disallowEmptySelection={single}
       selectedKeys={selected as Set<string>}
       size="sm"
-      className={`filter-tags-v1${inline ? ' filter-tags-v1--inline' : ''}${className ? ' ' + className : ''}`}
+      className={`filter-tags-v1${inline ? ' filter-tags-v1--inline' : ''}`}
       onSelectionChange={(keys) => {
         const allowed = new Set(options.map((item) => item.id));
         onChange(
