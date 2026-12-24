@@ -106,6 +106,7 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0033_recovery_rr_text_v1.sql',
   'gradebook-simplified/0034_report_roster_v1.sql',
   'gradebook-simplified/0035_previous_council_v1.sql',
+  'gradebook-simplified/0036_school_mark_v1.sql',
 ] as const;
 
 export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [

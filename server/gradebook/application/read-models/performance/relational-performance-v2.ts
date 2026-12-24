@@ -2,6 +2,7 @@ import {
   assessmentLabelV1,
   assessmentNamesSchemaV1,
 } from '../../../../../shared/gradebook-contracts/settings/assessment-names-v1';
+import { STUDENT_STATUS_LABELS_V1 } from '../../../../../shared/gradebook-contracts/student-status-v1';
 import { INSTRUMENT_DESCRIPTION_MAX_CHARS_V9 } from '../../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { ACTIVE_INSTRUMENT_PREDICATE_V1 } from '../../../persistence/postgres/active-instrument-predicate-v1';
 import { createGradebookPostgresParametersV1 as parameters } from '../../../persistence/postgres/postgres-parameters-v1';
@@ -73,14 +74,7 @@ const all = (
   sql: string,
   values: readonly GradebookPostgresScalarV1[] = [],
 ): Promise<readonly Row[]> => db.query<Row>(sql, values);
-const STATUS_LABELS = {
-  1: 'Especial',
-  2: 'Assistido',
-  3: 'Desistente',
-  4: 'Transferido',
-  5: 'Falecido',
-  7: 'Estava no',
-} as const;
+const STATUS_LABELS = { ...STUDENT_STATUS_LABELS_V1, 7: 'Estava no' } as const;
 const DECISION_LABELS = {
   1: 'APROVADO PELO CONSELHO',
   2: 'REPROVADO PELO CONSELHO',

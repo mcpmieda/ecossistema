@@ -29,6 +29,7 @@ import {
   ToggleButtonGroup,
 } from '@heroui/react';
 import { Broom, Printer } from 'lucide-react';
+import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts/student-status-v1';
 import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsFailureV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { reportCardQrResultV1 } from '../../../../shared/student-portal-contracts/report-card-qr-v1';
@@ -94,9 +95,9 @@ const GROUP_OF_V1 = new Map([
   ...SITUATIONS_V1.flatMap(([group, situations]) =>
     situations.map((item) => [item, group] as const),
   ),
-  // A rare one, by the name the Desempenho gives it: a special student passes without the grades
-  // deciding it ('APROVADO' alone).
-  ['APROVADO', 'Aluno especial'] as const,
+  // A rare one, by the name the Desempenho gives it: who passes without the grades deciding it
+  // ('APROVADO' alone).
+  ['APROVADO', STUDENT_STATUS_LABELS_V1[1]] as const,
 ]);
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
 /** The sheets behind the one on top, on each side, while the list has them. */

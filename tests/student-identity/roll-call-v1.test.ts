@@ -13,6 +13,7 @@ const place = (studentId: number, change: Partial<StudentPlaceV1> = {}): Student
   name: NAMES[studentId - 1]!,
   classId: 7,
   left: null,
+  mark: null,
   ...change,
 });
 const line = (studentId: number, number: number, change: Partial<RollLineV1> = {}): RollLineV1 => ({
@@ -98,6 +99,24 @@ describe('número da chamada', () => {
       ]);
       expect(byNumber(move(back, 8))).toEqual(byNumber(back));
     });
+    it('a marca da escola segue o aluno: na troca de turma, na saída e na volta', () => {
+      const marked = (change: Partial<StudentPlaceV1> = {}) => place(2, { mark: 1, ...change });
+      const start = rollCallV1([line(2, 1)], [marked()], true);
+      expect(start).toEqual([line(2, 1, { situation: 1 })]);
+      const moved = rollCallV1(start, [marked({ classId: 8 })], true);
+      expect(byNumber(moved)).toEqual([
+        line(2, 1, { situation: 6, relatedClassId: 8 }),
+        line(2, 1, { classId: 8, situation: 1 }),
+      ]);
+      // Who left is a transfer; the mark waits for the return.
+      const gone = rollCallV1(moved, [marked({ classId: 8, left: 4 })], true);
+      expect(byNumber(gone)[1]).toEqual(line(2, 1, { classId: 8, situation: 4 }));
+      expect(byNumber(rollCallV1(gone, [marked({ classId: 8 })], true))).toEqual(byNumber(moved));
+      // Without the mark, "estava no" is there again.
+      expect(byNumber(rollCallV1(moved, [place(2, { classId: 8 })], true))[1]).toEqual(
+        line(2, 1, { classId: 8, situation: 7, relatedClassId: 7 }),
+      );
+    });
     it('a mesma lista não muda nada', () => {
       const places = [place(4), place(2, { left: 3 })];
       const lines = [line(2, 1, { situation: 3 }), line(4, 2)];
@@ -122,7 +141,7 @@ describe('reorganizar a chamada', () => {
       })),
     );
 
-  it('quem está na sala fica em ordem alfabética, sem buracos; também Especial, Assistido e quem veio de outra turma', () => {
+  it('quem está na sala fica em ordem alfabética, sem buracos; também "Não reprova", Assistido e quem veio de outra turma', () => {
     const lines = [
       named(4, 2),
       named(3, 5, { situation: 1 }),

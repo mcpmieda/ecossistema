@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installCurrentGradebookSchemaV1,
   installReconciliationSchemaFixtureV1,
@@ -697,5 +697,126 @@ describe('Cadastros: the roll call', () => {
     expect(await offered(YEAR)).toBe(false);
     expect(await ask({ operation: 'reorganize-preview', classId: null })).toEqual(refused);
     expect(await ask({ ...reorganize, digest })).toEqual(refused);
+  });
+});
+
+describe('Cadastros: "Não reprova" and Assistido (BN-DEC-139)', () => {
+  const YEAR = 2027;
+  const ask = (request: Record<string, unknown>, onChanged?: () => void) =>
+    service().execute({ contractVersion: 1, year: YEAR, ...request }, onChanged);
+  const mark = (studentId: number, value: 1 | 2 | null, onChanged?: () => void) =>
+    ask({ operation: 'mark', studentId, mark: value }, onChanged);
+  const lines = async (studentId: number) =>
+    (
+      await pg.query(
+        `SELECT turma_id AS class,numero AS number,situacao AS situation,turma_relacionada_id AS related
+        FROM gradebook.vinculo WHERE aluno_id=$1 ORDER BY turma_id`,
+        [studentId],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    await pg.exec(`INSERT INTO gradebook.turma(id,ano,codigo,nome,etapa,turno) VALUES
+      (50,2027,'9A','9º ANO A',9,'M'),(51,2027,'9B','9º ANO B',9,'M')`);
+    await enrol(501, YEAR, 50, 1, { name: 'PRIMEIRO' });
+    await enrol(502, YEAR, 50, 2, { name: 'SEGUNDO', situation: 4 });
+    await enrol(503, YEAR, 51, 1, { name: 'TERCEIRO', situation: 6, related: 50 });
+    await pg.query(`INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id,situacao,turma_relacionada_id)
+      VALUES(2027,50,3,503,7,51)`);
+  });
+
+  it('marks with who and when, takes the mark back, and republishes only that student', async () => {
+    const changed = vi.fn();
+    const events = async () =>
+      (
+        await pg.query<{ cause: string; ids: number[] }>(
+          "SELECT cause,student_ids AS ids FROM student_portal.revision_event WHERE affects_academic AND cause='relation'",
+        )
+      ).rows;
+    const before = (await events()).length;
+    expect(await mark(501, 1, changed)).toMatchObject({
+      state: 'ready',
+      operation: 'mark',
+      studentId: 501,
+      classId: 50,
+      students: [
+        { id: 501, number: 1, mark: 1 },
+        { id: 503, number: 3 },
+      ],
+    });
+    expect(await lines(501)).toEqual([{ class: 50, number: 1, situation: 1, related: null }]);
+    const kept = async () =>
+      (
+        await pg.query(
+          'SELECT marca_escola AS mark,marca_escola_por AS by,marca_escola_em IS NOT NULL AS at FROM gradebook.aluno WHERE id=501',
+        )
+      ).rows[0];
+    expect(await kept()).toEqual({ mark: 1, by: ACTOR, at: true });
+    // The same again writes nothing.
+    await mark(501, 1, changed);
+    expect((await events()).slice(before)).toEqual([{ cause: 'relation', ids: [501] }]);
+    expect(changed).toHaveBeenCalledOnce();
+    await mark(501, null, changed);
+    expect(await kept()).toEqual({ mark: null, by: null, at: false });
+    expect(await lines(501)).toEqual([{ class: 50, number: 1, situation: null, related: null }]);
+  });
+
+  it('who came from another class goes back to "estava no" when the mark is taken', async () => {
+    const before = await lines(503);
+    await mark(503, 2);
+    expect(await lines(503)).toEqual([
+      { class: 50, number: 3, situation: 2, related: null },
+      { class: 51, number: 1, situation: 6, related: 50 },
+    ]);
+    await mark(503, null);
+    expect(await lines(503)).toEqual(before);
+  });
+
+  it('is listed only for who asks, and out of what the previous Conselho is asked about', async () => {
+    await mark(501, 1);
+    const names = async (request: Record<string, unknown>) => {
+      const read = await ask({ classId: 50, ...request });
+      return read.state === 'ready' && 'students' in read
+        ? read.students.map((item) => `${item.name} ${'value' in item ? String(item.value) : ''}`)
+        : read.state;
+    };
+    expect(await names({ operation: 'students' })).toEqual(['TERCEIRO null']);
+    expect(await names({ operation: 'students', marked: true })).toEqual([
+      'PRIMEIRO null',
+      'TERCEIRO null',
+    ]);
+    expect(await names({ operation: 'save-class', value: true, marked: true })).toEqual([
+      'PRIMEIRO null',
+      'TERCEIRO true',
+    ]);
+    const read = await ask({ operation: 'classes' });
+    expect(read.state === 'ready' && read.operation === 'classes' && read.classes).toContainEqual({
+      id: 50,
+      label: '9A',
+      name: '9º ANO A',
+      total: 1,
+      registered: 1,
+    });
+    // The class on paper has the student, and nothing about the mark.
+    expect(await ask({ operation: 'roll', classId: 50 })).toMatchObject({
+      students: [
+        { number: 1, name: 'PRIMEIRO' },
+        { number: 3, name: 'TERCEIRO' },
+      ],
+    });
+  });
+
+  it('refuses who left, another year and a year of the Relação', async () => {
+    const missing = { contractVersion: 1, state: 'not-found' };
+    expect(await mark(502, 1)).toEqual(missing);
+    expect(await mark(1, 1)).toEqual(missing);
+    expect(await ask({ operation: 'mark', year: 2026, studentId: 1, mark: 1 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+    expect(await ask({ operation: 'mark', studentId: 501, mark: 3 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
   });
 });

@@ -45,6 +45,7 @@ const ORDER = [
   ['student-photos', '0008'],
   ['student-portal', '0057'],
   ['attendance', '0038', '0039'],
+  ['gradebook-simplified', '0036'],
 ] as const;
 
 /** The numbered migrations of a folder, as `folder/file`. */

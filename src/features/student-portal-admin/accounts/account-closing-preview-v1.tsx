@@ -105,7 +105,7 @@ export function AccountClosingPreviewV1({
         {preview.mode === 'progress'
           ? 'Nenhum trimestre em andamento pelas datas configuradas nas políticas.'
           : 'Nenhum trimestre encerrado ainda. O fechamento aparece a partir da data de encerramento configurada nas políticas.'}{' '}
-        Alunos assistidos ou especiais não recebem esta leitura.
+        Alunos marcados como Assistido ou Não reprova não recebem esta leitura.
       </p>
     );
   const names = new Map(preview.subjects.map((subject) => [subject.subjectId, subject.label]));

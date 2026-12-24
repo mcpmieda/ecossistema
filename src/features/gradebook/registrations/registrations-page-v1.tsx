@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertDialog, Button, Skeleton, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import {
+  AlertDialog,
+  Button,
+  Chip,
+  Skeleton,
+  ToggleButton,
+  ToggleButtonGroup,
+} from '@heroui/react';
 import {
   ArrowDownAZ,
   Check,
@@ -7,6 +14,7 @@ import {
   CircleDashed,
   ClipboardCheck,
   Printer,
+  UserRoundCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -18,7 +26,13 @@ import type {
   PreviousCouncilClassV1,
   PreviousCouncilStudentV1,
 } from '../../../../shared/gradebook-contracts/registrations/previous-council-v1';
-import type { RegistrationsResponseV1 } from '../../../../shared/gradebook-contracts/registrations/registrations-v1';
+import type {
+  RegistrationsResponseV1,
+  RegistrationsStudentV1,
+  SchoolMarkV1,
+} from '../../../../shared/gradebook-contracts/registrations/registrations-v1';
+import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts/student-status-v1';
+import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import { CardPileV1 } from '../shared/card-pile-v1';
@@ -27,14 +41,17 @@ import { createStampedMemoryV1, readThroughV1 } from '../performance/performance
 import { requestRegistrationsV1 } from './registrations-client-v1';
 import { RetryV1 } from './retry-v1';
 import { ReorganizeRollV1, RollPaperV1, type RollV1 } from './roll-call-v1';
+import { SchoolMarksV1 } from './school-marks-v1';
 import './registrations-v1.css';
 
 type ValueV1 = PreviousCouncilStudentV1['value'];
 type MarkV1 = Pick<PreviousCouncilStudentV1, 'value' | 'inherited'>;
 type RosterV1 = {
   readonly classId: number;
-  readonly students: readonly PreviousCouncilStudentV1[];
+  readonly students: readonly RegistrationsStudentV1[];
 };
+/** Who the previous Conselho is asked about: who is "Não reprova" or Assistido never goes to one. */
+const askedV1 = (students: RosterV1['students']) => students.filter((item) => !item.mark);
 type ReadyV1 = Extract<RegistrationsResponseV1, { state: 'ready' }>;
 /** The classes of each year and the students of each class (year:class), kept in the page's memory
  * with the gradebook's stamp known before they were read: coming back to Cadastros reads again
@@ -101,7 +118,8 @@ function ClassCoverageV1({ item }: Readonly<{ item: PreviousCouncilClassV1 }>) {
 
 /** The class on screen in numbers, under the classes. */
 function SummaryV1({ students }: Readonly<{ students: RosterV1['students'] }>) {
-  const marked = (value: ValueV1) => students.filter((item) => item.value === value).length;
+  const asked = askedV1(students);
+  const marked = (value: ValueV1) => asked.filter((item) => item.value === value).length;
   const counts = [
     { count: students.length, one: 'aluno', many: 'alunos', icon: <Users size={15} /> },
     { count: marked(true), one: 'aprovado', many: 'aprovados', icon: <Check size={15} /> },
@@ -183,6 +201,7 @@ function ClassCardV1({
   onMarkAll,
   onPrint,
   onReorganize,
+  onSchoolMarks,
 }: Readonly<{
   item: PreviousCouncilClassV1;
   students: RosterV1['students'];
@@ -199,9 +218,11 @@ function ClassCardV1({
   onMarkAll: (value: boolean) => void;
   onPrint: () => void;
   onReorganize: () => void;
+  onSchoolMarks: () => void;
 }>) {
-  const registered = students.filter((student) => student.value !== null).length;
-  const coverage = coverageV1({ total: students.length, registered });
+  const asked = askedV1(students);
+  const registered = asked.filter((student) => student.value !== null).length;
+  const coverage = coverageV1({ total: asked.length, registered });
   return (
     <article
       className="registrations-card"
@@ -222,7 +243,7 @@ function ClassCardV1({
           <span className="registrations-card__status">
             <strong>
               {coverage === 'complete' ? <Check size={14} strokeWidth={3} /> : null}
-              {`${registered} de ${countedV1(students.length, 'cadastrado', 'cadastrados')}`}
+              {`${registered} de ${countedV1(asked.length, 'cadastrado', 'cadastrados')}`}
             </strong>
           </span>
         ) : null}
@@ -243,6 +264,18 @@ function ClassCardV1({
               Reorganizar chamada
             </Button>
           ) : null}
+          {/* Up to 2026 the Relação says it. */}
+          {isReportYearV1(year) ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={writing || students.length === 0}
+              onPress={onSchoolMarks}
+            >
+              <UserRoundCheck size={16} aria-hidden="true" />
+              Não reprova e Assistido
+            </Button>
+          ) : null}
         </div>
       </header>
       <div className="registrations-sheet__head">
@@ -251,7 +284,7 @@ function ClassCardV1({
           <ColumnV1
             key={mark.key}
             mark={mark}
-            students={students}
+            students={asked}
             disabled={writing}
             onPress={() => onMarkAll(mark.value)}
           />
@@ -262,7 +295,9 @@ function ClassCardV1({
           <li
             key={student.id}
             className="registrations-row"
-            data-mark={MARKS_V1.find((mark) => mark.value === student.value)?.key}
+            data-mark={
+              student.mark ? undefined : MARKS_V1.find((mark) => mark.value === student.value)?.key
+            }
           >
             <span className="registrations-row__student">
               <span className="registrations-row__number">{student.number}</span>
@@ -275,32 +310,38 @@ function ClassCardV1({
               />
               <span className="registrations-row__name">{student.name}</span>
             </span>
-            <ToggleButtonGroup
-              aria-label={`Conselho anterior: ${student.name}`}
-              className="registrations-marks"
-              isDetached
-              isDisabled={writing}
-              selectionMode="single"
-              disallowEmptySelection={student.inherited}
-              selectedKeys={student.value === null ? [] : [student.value ? 'yes' : 'no']}
-              onSelectionChange={(keys) => {
-                const [key] = [...keys];
-                onMark(student.id, key === undefined ? null : key === 'yes');
-              }}
-            >
-              {MARKS_V1.map((mark) => (
-                <ToggleButton
-                  key={mark.key}
-                  id={mark.key}
-                  isIconOnly
-                  size="sm"
-                  variant="ghost"
-                  aria-label={mark.label}
-                >
-                  {mark.value ? <Check strokeWidth={2.75} /> : <X />}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
+            {student.mark ? (
+              <Chip size="sm" variant="soft" color="accent" className="registrations-row__mark">
+                <Chip.Label>{STUDENT_STATUS_LABELS_V1[student.mark]}</Chip.Label>
+              </Chip>
+            ) : (
+              <ToggleButtonGroup
+                aria-label={`Conselho anterior: ${student.name}`}
+                className="registrations-marks"
+                isDetached
+                isDisabled={writing}
+                selectionMode="single"
+                disallowEmptySelection={student.inherited}
+                selectedKeys={student.value === null ? [] : [student.value ? 'yes' : 'no']}
+                onSelectionChange={(keys) => {
+                  const [key] = [...keys];
+                  onMark(student.id, key === undefined ? null : key === 'yes');
+                }}
+              >
+                {MARKS_V1.map((mark) => (
+                  <ToggleButton
+                    key={mark.key}
+                    id={mark.key}
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    aria-label={mark.label}
+                  >
+                    {mark.value ? <Check strokeWidth={2.75} /> : <X />}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            )}
           </li>
         ))}
       </ul>
@@ -362,7 +403,8 @@ function ConfirmV1({
   );
 }
 
-/** Cadastros: who the previous year's Conselho approved (BN-DEC-070). */
+/** Cadastros: who the previous year's Conselho approved (BN-DEC-070), who is "Não reprova" or
+ * Assistido (BN-DEC-139) and the roll call. */
 export function RegistrationsPageV1({ isActive = true }: Readonly<{ isActive?: boolean }>) {
   const scope = useGradebookYear();
   if (!scope?.year) return null;
@@ -395,6 +437,7 @@ function RegistrationsV1({
   const [writing, setWriting] = useState(false);
   const [asking, setAsking] = useState<{ value: boolean; count: number } | null>(null);
   const [reorganizing, setReorganizing] = useState(false);
+  const [marking, setMarking] = useState(false);
   const [paper, setPaper] = useState<RollV1 | 'reading' | 'failed' | null>(null);
   // The newest reading wins (a class chosen while the list still loads); a refresh waits for the
   // writes still on their way.
@@ -429,7 +472,13 @@ function RegistrationsV1({
             },
             alive,
             () =>
-              requestRegistrationsV1({ contractVersion: 1, operation: 'students', year, classId }),
+              requestRegistrationsV1({
+                contractVersion: 1,
+                operation: 'students',
+                year,
+                classId,
+                marked: true,
+              }),
           );
     if (list === 'dropped' || read === 'dropped' || !alive()) return;
     const refused = (answer: typeof list | null) =>
@@ -485,6 +534,18 @@ function RegistrationsV1({
     setClasses((list) =>
       list ? list.map((item) => (item.id === id ? change(item) : item)) : list,
     );
+
+  /** The class as an answer to a write brings it: on its button and on screen. */
+  const readBack = (id: number, students: RosterV1['students']) => {
+    const asked = askedV1(students);
+    recount(id, (item) => ({
+      ...item,
+      total: asked.length,
+      registered: asked.filter((student) => student.value !== null).length,
+    }));
+    setRoster((current) => (current?.classId === id ? { classId: id, students } : current));
+    wrote(id);
+  };
 
   /** Shown at once; written next; put back as it was if the write fails. */
   const save = async (studentId: number, value: ValueV1) => {
@@ -546,6 +607,7 @@ function RegistrationsV1({
       year,
       classId: id,
       value,
+      marked: true,
     });
     saving.current -= 1;
     setWriting(false);
@@ -554,15 +616,27 @@ function RegistrationsV1({
       if (chosen.current === id) setUnsaved({ studentId: null, value });
       return;
     }
-    recount(id, (item) => ({
-      ...item,
-      total: response.students.length,
-      registered: response.students.filter((student) => student.value !== null).length,
-    }));
-    setRoster((current) =>
-      current?.classId === id ? { classId: id, students: response.students } : current,
-    );
-    wrote(id);
+    readBack(id, response.students);
+  };
+
+  /** "Não reprova", Assistido or neither, on one student; the class reads again as the server left
+   * it, since the previous Conselho is no longer asked about who is marked. */
+  const saveMark = async (studentId: number, mark: SchoolMarkV1 | null): Promise<boolean> => {
+    setWriting(true);
+    saving.current += 1;
+    const response = await requestRegistrationsV1({
+      contractVersion: 1,
+      operation: 'mark',
+      year,
+      studentId,
+      mark,
+    });
+    saving.current -= 1;
+    setWriting(false);
+    if (response.state === 'not-authorized') onAuthorizationLost();
+    if (response.state !== 'ready' || response.operation !== 'mark') return false;
+    readBack(response.classId, response.students);
+    return true;
   };
 
   /** Every student in one mark; pressed with the whole class already in it, the marks made by hand
@@ -570,9 +644,10 @@ function RegistrationsV1({
    * about first: they would change. */
   const markAll = (value: boolean) => {
     if (!roster) return;
-    const marked = roster.students.filter((item) => item.value === value).length;
-    const other = roster.students.filter((item) => item.value === !value).length;
-    if (marked === roster.students.length) void saveClass(null);
+    const asked = askedV1(roster.students);
+    const marked = asked.filter((item) => item.value === value).length;
+    const other = asked.filter((item) => item.value === !value).length;
+    if (marked === asked.length) void saveClass(null);
     else if (other > 0) setAsking({ value, count: other });
     else void saveClass(value);
   };
@@ -659,6 +734,7 @@ function RegistrationsV1({
                       onMarkAll={markAll}
                       onPrint={() => void print(open.item.id)}
                       onReorganize={() => setReorganizing(true)}
+                      onSchoolMarks={() => setMarking(true)}
                     />
                   ) : null}
                 </CardPileV1>
@@ -683,6 +759,15 @@ function RegistrationsV1({
             void load();
           }}
           onAuthorizationLost={onAuthorizationLost}
+        />
+      ) : null}
+      {marking && open ? (
+        <SchoolMarksV1
+          name={open.item.name}
+          students={open.students}
+          writing={writing}
+          onMark={saveMark}
+          onClose={() => setMarking(false)}
         />
       ) : null}
       {roll ? (

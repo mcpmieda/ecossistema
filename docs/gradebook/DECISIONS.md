@@ -3316,3 +3316,35 @@ encerrados. O ensaio com uma cópia real é do responsável.
 
 **Contratos alterados (BN-DEC-051):** nenhum HTTP. O entrypoint interno `PortalSchedulerEntrypoint` ganha
 `backupTables` e `backupPhotos`, ligados só ao `notas-onedrive-sync`. Sem migration.
+
+## BN-DEC-139 - "Não reprova", o novo nome do Especial, e Assistido marcados no Centro
+
+**Data:** 23/12/2026. **Origem:** responsável, em 22/12, ao trocar a Relação pela lista do Smecel:
+"Especial e Assistido são marcados no Centro, presos ao aluno"; e em 23/12, ao mandar construir: "o especial
+vai se chamar 'não reprova'. Acho mais condizente".
+
+**Decisão.**
+
+- **O nome.** "Especial" e "Aluno especial" passam a "Não reprova" em todo o Centro, em qualquer ano, na
+  Ficha impressa e na cópia de segurança. A regra é a da BN-DEC-095: aprovado sem depender das notas, notas
+  em azul, sem recuperação e fora do Conselho. A Relação de 2026 continua escrevendo ESPECIAL, e a família
+  continua lendo só "Aprovado".
+- **Onde se marca.** De 2027 em diante, em Banco de Notas › Cadastros, na turma: o botão "Não reprova e
+  Assistido" abre a lista com as duas marcas, uma ou outra. Só o administrador, como o resto de Cadastros. Até
+  2026 quem diz é a Relação, e a tela só mostra.
+- **É do aluno.** A marca fica nele (`gradebook.aluno.marca_escola`, com quem marcou e quando) e a chamada a
+  repete em `vinculo.situacao`, onde tudo já a lê. Troca de turma, lista nova, saída e volta não a apagam.
+- **De um ano para o outro.** Quem está marcado num ano entra marcado no seguinte, pela lista. Daí em diante
+  cada ano tem a sua: mudar um não muda o outro.
+- **No conselho anterior** a turma mostra quem está marcado, com a marca no lugar das duas respostas, e não
+  o conta: ele não vai ao Conselho.
+
+**Substitui.** De 2027 em diante, a situação da Relação como origem das duas marcas; e o nome "Especial" da
+BN-DEC-095.
+
+**Limites.** Quem esteve fora no ano anterior não traz a marca. Se 2027 for criado antes desta versão, quem
+já estiver na lista é marcado à mão.
+
+**Contratos alterados (BN-DEC-051):** `registrations-v1` ganha a operação `mark` e, para quem pede com
+`marked`, quem está marcado em `students` e `save-class`. `statusLabel` e `enrollment` mudam de texto.
+Migration `gradebook-simplified/0036`, antes do deploy.

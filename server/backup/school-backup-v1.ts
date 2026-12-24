@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { STUDENT_STATUS_LABELS_V1 } from '../../shared/gradebook-contracts/student-status-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import {
   CONDITION_LABELS,
@@ -273,11 +274,7 @@ interface MarksRowV1 extends Record<string, unknown> {
 
 const TERMS_V1 = [1, 2, 3] as const;
 const STATUS_V1: Readonly<Record<number, string>> = {
-  1: 'Especial',
-  2: 'Assistido',
-  3: 'Desistente',
-  4: 'Transferido',
-  5: 'Falecido',
+  ...STUDENT_STATUS_LABELS_V1,
   7: 'Estava em outra turma',
 };
 const SLOTS_V1: Readonly<Record<number, string>> = { 1: 'Avaliação', 2: 'Simulado', 3: 'Paralela' };

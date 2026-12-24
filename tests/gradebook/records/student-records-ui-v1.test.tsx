@@ -301,8 +301,8 @@ it('counts a special student apart, by the name the Desempenho gives it', async 
   const situations = screen.getByRole('group', { name: 'Situação' });
   const chips = within(situations).getAllByRole('button');
   // A rare one: after the others, only while some student has it.
-  expect(chips.slice(-2).map((item) => item.textContent)).toEqual(['Aluno especial1', 'Limpar']);
-  fireEvent.click(chips.find((item) => item.title === 'Aluno especial')!);
+  expect(chips.slice(-2).map((item) => item.textContent)).toEqual(['Não reprova1', 'Limpar']);
+  fireEvent.click(chips.find((item) => item.title === 'Não reprova')!);
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
 });
 

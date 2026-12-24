@@ -56,7 +56,7 @@ describe('countYearV1', () => {
     ]);
     expect(counts).toMatchObject({ total: 9, approved: 2, failed: 1, counted: 5 });
     expect(counts.groups.find((group) => group.id === 'approved')?.items.at(-1)).toEqual({
-      label: 'Aluno especial',
+      label: 'Não reprova',
       count: 1,
     });
   });

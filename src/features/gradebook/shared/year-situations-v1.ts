@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts/student-status-v1';
 import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
 import type { StudentRecordsRosterV1 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import {
@@ -46,8 +47,8 @@ const YEAR_GROUPS_V1: readonly YearGroupV1[] = [
       { label: 'Direto', matches: isV1('APROVADO DIRETO'), always: true },
       { label: 'Pela recuperação', matches: isV1('APROVADO PELA RECUPERAÇÃO'), always: true },
       { label: 'Pelo Conselho', matches: isV1('APROVADO PELO CONSELHO'), always: true },
-      // A special student passes without the grades deciding it ('APROVADO' alone, status 1).
-      { label: 'Aluno especial', matches: isV1('APROVADO'), always: false },
+      // Passes without the grades deciding it ('APROVADO' alone, status 1).
+      { label: STUDENT_STATUS_LABELS_V1[1], matches: isV1('APROVADO'), always: false },
     ],
   },
   {

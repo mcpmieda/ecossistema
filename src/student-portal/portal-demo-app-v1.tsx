@@ -751,7 +751,7 @@ const SITUATION_OPTIONS_V1: readonly [AdminSimulationV1['situation'], string][] 
   ['approved-direct', 'Aprovado direto'],
   ['approved-after-recovery', 'Aprovado pela recuperação'],
   ['approved-by-council', 'Aprovado pelo Conselho'],
-  ['approved-special', 'Aprovado (especial)'],
+  ['approved-special', 'Aprovado (não reprova)'],
   ['failed-after-recovery', 'Reprovado após recuperação'],
   ['failed-no-show', 'Reprovado por não comparecimento'],
   ['failed-repeat', 'Reprovado pelo regimento'],
@@ -1147,7 +1147,7 @@ function AdminSimulatorPanelV1({
         >
           <option value="regular">Regular</option>
           <option value="assisted">Assistido</option>
-          <option value="special">Especial</option>
+          <option value="special">Não reprova</option>
         </select>
       </div>
       <div style={rowStyle}>

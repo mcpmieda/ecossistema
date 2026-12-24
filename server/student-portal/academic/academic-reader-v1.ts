@@ -103,7 +103,7 @@ const offersSchema = z.array(offerSchema).max(100);
 const accountIdSchema = z.uuid();
 type Mark = z.infer<typeof academicMarkSchemaV1>;
 
-/** Smecel's status: 2 is assisted (AEE), 1 special, anything else regular. */
+/** The situation in the class: 2 is assisted (AEE), 1 special ("Não reprova"), anything else regular. */
 function academicStateV1(status: unknown) {
   if (status === 2) return 'assisted';
   return status === 1 ? 'special' : 'regular';
