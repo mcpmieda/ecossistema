@@ -31,6 +31,10 @@
   padding: 0.4rem 0.55rem;
   border: 0;
 }
+/* What is under the classes waits for them unseen: nothing is pushed down when they come. */
+.records-classes[data-waiting] ~ * {
+  visibility: hidden;
+}
 /* The classes framed as the Conselho's and the Cadastros' (class-buttons-v1), low, the code in the
    middle; a long one is cut short, the whole of it in the button's title. */
 .records-classes > .records-class {

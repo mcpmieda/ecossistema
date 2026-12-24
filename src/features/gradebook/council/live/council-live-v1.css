@@ -842,8 +842,11 @@
 }
 
 /* Under it nothing shows, but the question a button of its own asks (cancelling the room). */
-.council-page:has(> .council-live-full) > :not(.council-live-full, .alert-dialog__backdrop) {
+.council-page:has(> .council-live-full) {
   visibility: hidden;
+}
+.council-page > :is(.council-live-full, .alert-dialog__backdrop) {
+  visibility: visible;
 }
 
 /* The cover takes the focus when it comes: no ring on the whole screen. */

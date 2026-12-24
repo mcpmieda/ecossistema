@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   Fragment,
   type ReactNode,
 } from 'react';
@@ -52,10 +51,8 @@ import { ReferenceDateFieldV1 } from './reference-date-v1';
 import { useStudentRecordsV1 } from './use-student-records-v1';
 import {
   askSealsV1,
-  knownSealsV1,
   readForCardsV1,
   sheetsForPrintV1,
-  subscribeSealsV1,
   type StudentEntryV1,
   type StudentSheetV1,
 } from './student-records-read-v1';
@@ -199,7 +196,11 @@ function ClassChipsV1({
   onSelect: (choice: number | 'all') => void;
 }>) {
   return (
-    <fieldset className="records-classes" aria-label="Turma">
+    <fieldset
+      className="records-classes"
+      aria-label="Turma"
+      data-waiting={classes === null || undefined}
+    >
       {classes?.length ? (
         <button
           type="button"
@@ -583,12 +584,16 @@ const ListedReportV1 = memo(function ListedReportV1({
   entry,
   sheet,
   eager,
+  follows,
   render,
   onNear,
 }: Readonly<{
   entry: StudentEntryV1;
   sheet: StudentSheetV1 | undefined;
   eager: boolean;
+  /** Under the first ones, of their class: drawn right after them when the class is read. The
+   * other classes' come at once, or a fast scroll would meet blank sheets. */
+  follows: boolean;
   render: (sheet: StudentSheetV1) => ReactNode;
   onNear: (classId: number) => void;
 }>) {
@@ -597,10 +602,12 @@ const ListedReportV1 = memo(function ListedReportV1({
   useEffect(() => {
     if (near) onNear(classId);
   }, [near, classId, onNear]);
+  const later = useDeferredValue(sheet);
+  const drawn = follows ? later : sheet;
   const blank = near ? <SheetSkeletonV1 kind="report" /> : <div className="report-page" />;
   return (
     <div ref={nearRef} id={`report-${sheetKeyV1(entry)}`} className="records-reports__item">
-      {near && sheet ? render(sheet) : blank}
+      {near && drawn ? render(drawn) : blank}
     </div>
   );
 });
@@ -631,6 +638,7 @@ function ReportListV1({
           entry={sheet}
           sheet={sheetOf(sheet)}
           eager={index < eager}
+          follows={index >= eager && sheet.classGroup.id === sheets[0]!.classGroup.id}
           render={render}
           onNear={onNear}
         />
@@ -1029,14 +1037,15 @@ function foldV1(toAll: boolean, apply: () => void) {
 }
 
 type RenderV1 = (sheet: StudentSheetV1, qr?: string | null) => ReactNode;
-type DrawV1 = (sheet: StudentSheetV1, qr?: string | null, seals?: number) => ReactNode;
 
 /** The list grows as its sheets are read: the students that come within a moment go together. */
 const SEALS_GATHER_MS_V1 = 300;
 /** The report cards of a list whose counts are asked before the others': about a screen of them. */
 const SEALS_FIRST_V1 = 12;
-const idsOfV1 = (entries: readonly StudentEntryV1[]) =>
-  [...new Set(entries.map((entry) => entry.student.id))].sort((a, b) => a - b);
+/** In the list's order: with more than one reading, the cards on top have their counts first. */
+const idsOfV1 = (entries: readonly StudentEntryV1[]) => [
+  ...new Set(entries.map((entry) => entry.student.id)),
+];
 /** The counts of the students listed: those on screen (`first`) asked at once, a short reading of
  * their own, and the rest of the list after them. */
 function useReportSealsV1(
@@ -1044,7 +1053,6 @@ function useReportSealsV1(
   first: readonly StudentEntryV1[],
   wanted: boolean,
 ) {
-  const seals = useSyncExternalStore(subscribeSealsV1, knownSealsV1, knownSealsV1);
   const ids = useMemo(() => (wanted ? idsOfV1(entries).join(',') : ''), [entries, wanted]);
   const firstIds = useMemo(() => (wanted ? idsOfV1(first).join(',') : ''), [first, wanted]);
   useEffect(() => {
@@ -1058,7 +1066,6 @@ function useReportSealsV1(
     );
     return () => window.clearTimeout(timer);
   }, [ids]);
-  return seals;
 }
 /** Whether the counts of the report cards going to paper are known (or could not be read). */
 function usePrintSealsV1(entries: readonly StudentEntryV1[], wanted: boolean) {
@@ -1175,10 +1182,10 @@ function useDocumentV1() {
   );
   const referenceDate = notice.referenceDate;
   const setReferenceDate = school.changeDate;
-  const draw = useCallback<DrawV1>(
-    (sheet, qr, seals) =>
+  const draw = useCallback<RenderV1>(
+    (sheet, qr) =>
       report ? (
-        <StudentReportCardV1 sheet={sheet} options={options} qr={qr} seals={seals} />
+        <StudentReportCardV1 sheet={sheet} options={options} qr={qr} />
       ) : (
         <StudentRecordSheetV1 sheet={sheet} referenceDate={referenceDate} />
       ),
@@ -1306,7 +1313,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
   }, [sheets, state.others, groups, wanted]);
   const shown = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const current = shown.find((sheet) => sheetKeyV1(sheet) === currentKey) ?? shown[0];
-  const seals = useReportSealsV1(
+  useReportSealsV1(
     useMemo(() => [...shown, ...(printing ?? [])], [shown, printing]),
     // On screen: the first cards of the list, or the one on top of the pile.
     useMemo(
@@ -1315,10 +1322,6 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
       [reportsAll, shown, current],
     ),
     kind === 'report',
-  );
-  const render = useCallback<RenderV1>(
-    (sheet, qr) => draw(sheet, qr, seals.get(sheet.student.id)),
-    [draw, seals],
   );
   const { reading, asked, share } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
@@ -1411,7 +1414,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               waiting={state.pending}
               kind={kind}
               all={reportsAll}
-              render={render}
+              render={draw}
               onNear={nearClass}
             />
           )}
@@ -1507,7 +1510,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         <PrintJobV1
           entries={printing}
           kind={kind}
-          render={render}
+          render={draw}
           onDone={endPrint}
           onFailure={failPrint}
         />
