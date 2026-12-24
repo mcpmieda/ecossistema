@@ -134,12 +134,10 @@ export function SessionRevocationV1({
             confirmed: true,
           },
         });
-      } catch (failure) {
+      } catch (error_) {
         if (controller.signal.aborted) return;
         const error =
-          failure instanceof PortalClientErrorV1
-            ? failure
-            : new PortalClientErrorV1('network-error');
+          error_ instanceof PortalClientErrorV1 ? error_ : new PortalClientErrorV1('network-error');
         setCheck({ state: 'failed', error });
         if (authorizationLostV1(error)) onAuthorizationLost?.(error);
         else if (error.retryAfterSeconds) onWait(Date.now() + error.retryAfterSeconds * 1000);

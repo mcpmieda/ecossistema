@@ -98,8 +98,8 @@ export function ReportsSection() {
     setSaving(kind);
     try {
       await write({ title: heading, rows });
-    } catch (failure) {
-      setProblem(errorText(failure));
+    } catch (error_) {
+      setProblem(errorText(error_));
     } finally {
       setSaving(null);
     }

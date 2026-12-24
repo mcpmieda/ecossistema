@@ -45,7 +45,7 @@ export function schoolSealCountV1(
     account_id: accountId,
     data_version: revision,
   });
-  if (!source || source.student.profile.classId !== classId) return null;
+  if (source?.student.profile.classId !== classId) return null;
   const { subjects } = academicToSelfV1(source.student, accountId);
   return brilliantSealCountV1(subjects);
 }

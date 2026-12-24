@@ -111,7 +111,7 @@ export interface AccountDetailPropsV1 {
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
   slots?: AccountSlotsV1;
   initialSlot?: SlotV1;
-  initialSubject?: AccountSlotContextV1['initialSubject'];
+  initialSubject?: PolicyCategoryV1;
   /** The account as the list that opened the record already shows it: displayed at once, while
    * the record's own read confirms it. Actions and tabs wait for that read. */
   known?: AdminAccountReadV2;

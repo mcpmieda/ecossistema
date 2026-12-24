@@ -398,7 +398,7 @@ export function StudentReportImportV1({
         data?.report.classes[at]?.key === key ? { ...item, ...change } : item,
       ),
     );
-  function classLinks({ report, catalog }: ReportDataV1) {
+  function classLinks(report: ReadStudentReportV1, catalog: CatalogV1) {
     const { relationAvailable } = catalog.context;
     return (
       <ReportClassLinksV1
@@ -471,7 +471,7 @@ export function StudentReportImportV1({
     if (reportIsRoster && busy) return <DeskLinesSkeletonV1 lines={6} />;
     return (
       <>
-        {reportIsRoster ? null : classLinks(data)}
+        {reportIsRoster ? null : classLinks(data.report, data.catalog)}
         <div className="import-form__end">
           {report.sourceYear === null ? (
             <DeclareV1 selected={confirmYear} disabled={busy} onChange={setConfirmYear}>

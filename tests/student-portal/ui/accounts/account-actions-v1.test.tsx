@@ -317,7 +317,7 @@ describe('actions of the student record', () => {
     await record.findByText('Salvando…');
     await act(async () => window.history.back());
     await pause(600);
-    expect(screen.queryByRole('dialog', { name: 'Ficha do aluno' })).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Ficha do aluno' })).toBeTruthy();
     expect(sent?.aborted).toBe(false);
   });
   it('asks for a reprint only while the QR tab is on screen', async () => {

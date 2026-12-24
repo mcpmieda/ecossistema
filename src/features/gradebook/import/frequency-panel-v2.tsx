@@ -54,6 +54,8 @@ import { useFrequencyReadV2 } from '../../student-portal/frequency/use-frequency
 type Mutate = (input: FrequencyAdminCommandV2) => Promise<boolean>;
 
 const defaultClient = createFrequencyAdminClientV2();
+/** The field of a line just opened takes the keyboard. */
+const focusV2 = (field: { focus: () => void } | null) => field?.focus();
 const weekdays = [
   'Domingo',
   'Segunda-feira',
@@ -290,7 +292,7 @@ function DeviceLineV2({
                 <label>
                   <span>Nome do computador</span>
                   <input
-                    autoFocus
+                    ref={focusV2}
                     value={label}
                     maxLength={80}
                     onChange={(event) => setLabel(event.target.value)}
@@ -476,7 +478,7 @@ function ConflictLineV2({
               <label>
                 <span>Decisão</span>
                 <select
-                  autoFocus
+                  ref={focusV2}
                   aria-label="Decisão"
                   className="import-select"
                   value={choice}
