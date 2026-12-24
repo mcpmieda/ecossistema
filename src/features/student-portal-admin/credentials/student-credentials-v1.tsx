@@ -30,8 +30,8 @@ import { qrCardFilenameV1 } from './qr-filename-v1';
 import { createQrOperationV1, type QrDrawingV1, type QrOperationStateV1 } from './qr-operation-v1';
 import { createQrPrintV1 } from './qr-print-v1';
 
-/** The card before its QR arrives, and what to say of its portrait. */
-type CardArtV1 = { imageUrl?: string; note?: string };
+/** The card before its QR arrives, and why it has no portrait. */
+type CardArtV1 = { imageUrl?: string; missing?: keyof typeof PHOTO_NOTES_V1 };
 const PHOTO_NOTES_V1 = { none: 'Sem foto cadastrada', unavailable: 'A foto não carregou' } as const;
 
 /** One student's card: the portrait and the name are drawn while the QR is on its way. */
@@ -47,10 +47,7 @@ function cardDrawingV1(
     Promise.all([card, photo]).then(
       ([{ imageUrl }, read]) => {
         if (signal.aborted) return;
-        show({
-          imageUrl: imageUrl(),
-          note: read instanceof Blob ? undefined : PHOTO_NOTES_V1[read],
-        });
+        show({ imageUrl: imageUrl(), missing: read instanceof Blob ? undefined : read });
       },
       () => undefined, // Said when the card's own turn comes.
     );
@@ -93,7 +90,7 @@ function QrErrorV1({
   );
 }
 
-export interface StudentCredentialsPropsV1 {
+interface StudentCredentialsPropsV1 {
   client: PortalAdminClientV1;
   /** The student as the record shows them: their version is the one whose QR is asked for. */
   account: AdminAccountReadV2;
@@ -124,7 +121,6 @@ export function StudentCredentialsV1({
   const visible = useLiveRefreshScopeV1();
   const [state, setState] = useState<QrOperationStateV1>({ state: 'idle' });
   const [art, setArt] = useState<CardArtV1>({});
-  const [printFailed, setPrintFailed] = useState(false);
   const [visit, setVisit] = useState(0);
   const notify = useRef(onAuthorizationLost);
   notify.current = onAuthorizationLost;
@@ -238,7 +234,47 @@ export function StudentCredentialsV1({
         regenerate={regenerate}
       />
     );
-  const ready = state.state === 'ready' ? state : null;
+  return (
+    <StudentCardV1
+      ready={state.state === 'ready' ? state : null}
+      art={art}
+      operation={operation}
+      printer={printer}
+      filename={qrCardFilenameV1(account.name)}
+      regenerate={regenerate}
+    />
+  );
+}
+
+/** The card on screen: as it was drawn before its QR, until the whole one is ready. */
+function CardPictureV1({ cardUrl, artUrl }: Readonly<{ cardUrl: string | null; artUrl?: string }>) {
+  if (cardUrl)
+    return <img src={cardUrl} alt="Cartão completo de acesso" width={856} height={540} />;
+  return (
+    <>
+      {artUrl ? <img src={artUrl} alt="" width={856} height={540} /> : null}
+      <Skeleton data-over={artUrl ? '' : undefined} />
+    </>
+  );
+}
+
+/** The card with what can be done with it once it is ready. */
+function StudentCardV1({
+  ready,
+  art,
+  operation,
+  printer,
+  filename,
+  regenerate,
+}: Readonly<{
+  ready: Extract<QrOperationStateV1, { state: 'ready' }> | null;
+  art: CardArtV1;
+  operation: ReturnType<typeof createQrOperationV1>;
+  printer: ReturnType<typeof createQrPrintV1>;
+  filename: string;
+  regenerate: ReactNode;
+}>) {
+  const [printFailed, setPrintFailed] = useState(false);
   const cardUrl = operation.imageUrl();
   const copied = ready?.copy === 'copied';
   function print() {
@@ -256,21 +292,11 @@ export function StudentCredentialsV1({
   return (
     <div className="pa-qr">
       <div className="pa-qr__card">
-        {cardUrl ? (
-          <img src={cardUrl} alt="Cartão completo de acesso" width={856} height={540} />
-        ) : (
-          <>
-            {art.imageUrl ? <img src={art.imageUrl} alt="" width={856} height={540} /> : null}
-            <Skeleton data-over={art.imageUrl ? '' : undefined} />
-          </>
-        )}
+        <CardPictureV1 cardUrl={cardUrl} artUrl={art.imageUrl} />
       </div>
       <div className="pa-qr__side">
         <div className="pa-qr__actions">
-          <Button
-            isDisabled={!ready}
-            onPress={() => operation.download(qrCardFilenameV1(account.name))}
-          >
+          <Button isDisabled={!ready} onPress={() => operation.download(filename)}>
             <Download aria-hidden="true" />
             Baixar cartão
           </Button>
@@ -288,10 +314,20 @@ export function StudentCredentialsV1({
           </Button>
           {regenerate}
         </div>
-        {art.note ? (
+        {art.missing ? (
           <p className="pa-qr__note">
             <ImageOff size={14} aria-hidden="true" />
-            {art.note}
+            <output className="contents">{PHOTO_NOTES_V1[art.missing]}</output>
+            {art.missing === 'unavailable' ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                isDisabled={!ready}
+                onPress={() => void operation.redraw()}
+              >
+                Tentar novamente
+              </Button>
+            ) : null}
           </p>
         ) : null}
         {failures.map((failure) => (

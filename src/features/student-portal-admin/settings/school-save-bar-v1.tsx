@@ -6,6 +6,10 @@ import './school-save-bar-v1.css';
 /** What keeps the screen behind the server until it is read again: another person saved first, or
  * what was saved could not be read back. */
 export type BehindV1 = Readonly<{ tone: 'warning' | 'danger'; text: string }>;
+export const UNREAD_V1: BehindV1 = {
+  tone: 'warning',
+  text: 'Salvo, mas não foi possível atualizar a tela. Recarregue para conferir.',
+};
 
 /** One line of the bar: what blocks the save, or what the last action answered. */
 export function SchoolNoticeV1({
@@ -53,7 +57,7 @@ export function SchoolSaveBarV1({
 }>) {
   return (
     <footer className="pa-school-save">
-      <div role="status">{saving ? <p>Salvando…</p> : children}</div>
+      <output>{saving ? <p>Salvando…</p> : children}</output>
       <Button size="sm" variant="secondary" isDisabled={!canUndo || saving} onPress={onUndo}>
         Desfazer alterações
       </Button>

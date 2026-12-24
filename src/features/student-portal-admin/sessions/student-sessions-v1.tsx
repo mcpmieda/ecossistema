@@ -389,10 +389,12 @@ function SessionsTableV1({
 
 const endAtV1 = (row: SessionRowV2) => row.revokedAt ?? row.effectiveExpiresAt;
 
-/** On a phone, beside the class: "até hoje, 13:03", "encerrada ontem, 18:20". */
+/** On a phone, beside the class: "até 23/01, 09:16", "encerrada ontem, 18:20". */
 function briefEndV1(row: SessionRowV2, today: string) {
   const at = endAtV1(row);
-  return [ENDED_V1[row.validity] ?? 'até', at && instantTextV1(at, today)]
+  const when = at && instantTextV1(at, today);
+  const ended = ENDED_V1[row.validity];
+  return (ended ? [ended, when] : ['até', when?.replace(/\/\d{4}/u, '')])
     .filter(Boolean)
     .join(' ')
     .toLowerCase();

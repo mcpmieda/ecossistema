@@ -35,6 +35,9 @@ function ScopedPersonalizedPublicationV1(props: Props) {
     [reader, key],
   );
   const read = useOperationalReadV1(load);
+  // Only the first read is waited for: another one never takes an open draft off the screen.
+  const [answered, setAnswered] = useState(false);
+  if (!answered && ['ready', 'error'].includes(read.state.state)) setAnswered(true);
   const [reset, setReset] = useState<CustomizationResetChoiceV1[] | null>(null);
   const [undone, setUndone] = useState(0);
   const data = read.state.state === 'ready' ? read.state.data : null;
@@ -64,7 +67,7 @@ function ScopedPersonalizedPublicationV1(props: Props) {
     );
   else if (differences.length > 0)
     lines = (
-      <div role="group" aria-label="Diferenças do padrão de publicação" className="grid gap-2">
+      <fieldset aria-label="Diferenças do padrão de publicação" className="grid min-w-0 gap-2">
         {differences.map((item) => {
           const choice =
             scope.kind !== 'school'
@@ -98,7 +101,7 @@ function ScopedPersonalizedPublicationV1(props: Props) {
             </div>
           );
         })}
-      </div>
+      </fieldset>
     );
   if (
     read.state.state === 'error' &&
@@ -119,7 +122,7 @@ function ScopedPersonalizedPublicationV1(props: Props) {
       <StudentPublicationV1
         {...props}
         own={{
-          waiting: read.state.state === 'idle' || read.state.state === 'loading',
+          waiting: !answered,
           lines,
           undone,
           onDecided: read.reload,

@@ -57,6 +57,27 @@ type CheckV1 =
   | { state: 'ready'; command: RevokeCommandV1; count: number }
   | { state: 'failed'; error: PortalClientErrorV1 };
 
+/** What stopped it, in words; null while nothing did. */
+function revocationFailureV1(
+  check: CheckV1,
+  mutation: SessionMutationStateV1,
+  retryable: boolean,
+): string | null {
+  if (check.state === 'failed') return failureTextV1(check.error, false);
+  if (mutation.state === 'error') return failureTextV1(mutation.error, retryable);
+  if (mutation.state === 'expired')
+    return 'O prazo de retomada terminou. Consulte o estado antes de uma nova decisão.';
+  return null;
+}
+
+/** What is being done or, once checked, what will be ended. */
+function revocationStatusV1(check: CheckV1, writing: boolean, target: RevocationTargetV1): string {
+  if (writing) return 'Encerrando sessões…';
+  if (check.state !== 'ready') return 'Conferindo acessos…';
+  if (target.session) return `Iniciada em ${schoolShortDateTimeTextV1(target.session.createdAt)}`;
+  return openSessionsV1(check.count);
+}
+
 /** Ending sessions, from the click to the server's answer: what is open is read again before it
  * can be confirmed, and an answer that did not come repeats the same request. */
 export function SessionRevocationV1({
@@ -135,18 +156,8 @@ export function SessionRevocationV1({
   const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
 
   const retryable = mutation.state === 'error' && mutation.retryable;
-  let failure: string | null = null;
-  if (check.state === 'failed') failure = failureTextV1(check.error, false);
-  else if (mutation.state === 'error') failure = failureTextV1(mutation.error, retryable);
-  else if (mutation.state === 'expired')
-    failure = 'O prazo de retomada terminou. Consulte o estado antes de uma nova decisão.';
+  const failure = revocationFailureV1(check, mutation, retryable);
   const writing = mutation.state === 'pending' || mutation.state === 'committed';
-  let status = 'Conferindo acessos…';
-  if (writing) status = 'Encerrando sessões…';
-  else if (check.state === 'ready')
-    status = target.session
-      ? `Iniciada em ${schoolShortDateTimeTextV1(target.session.createdAt)}`
-      : openSessionsV1(check.count);
   return (
     <AlertDialog.Backdrop
       isOpen
@@ -172,7 +183,7 @@ export function SessionRevocationV1({
                 {writing || check.state === 'reading' ? (
                   <Spinner size="sm" aria-hidden="true" />
                 ) : null}
-                {status}
+                {revocationStatusV1(check, writing, target)}
               </output>
             )}
             <p>Senha e QR permanecem. Um novo login permitido pode criar outra sessão depois.</p>

@@ -21,7 +21,7 @@ export function StudentNameV1({
     <Button
       variant="ghost"
       size="sm"
-      className="pa-student-name"
+      className="desk-open"
       aria-label={'Abrir ficha de ' + name}
       onPress={() => {
         if (allowDraftNavigationV1()) open(accountId, parentScope);

@@ -34,7 +34,7 @@ export type PublicationMutationV1 =
       retryAt: number;
     }
   | AcceptedV1;
-export interface PublicationViewV1 {
+interface PublicationViewV1 {
   load: PortalLoadStateV1<PublicationItemV1[]>;
   refreshing: boolean;
   readRetryAt: number;

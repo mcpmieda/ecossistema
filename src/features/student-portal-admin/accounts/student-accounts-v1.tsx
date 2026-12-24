@@ -1,8 +1,18 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { Button, Checkbox, SearchField, Table } from '@heroui/react';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
-import { ArrowDownAZ, Clock, SearchX, Star, UsersRound } from 'lucide-react';
+import { ArrowDownAZ, Clock, QrCode, SearchX, Star, UsersRound, X } from 'lucide-react';
 import {
   sealLabelV1,
   useSealCountsV1,
@@ -33,6 +43,7 @@ import {
   accountCredentialPreparableV1,
   accountPageMatchesV1,
   lastAuthenticationLabelV1,
+  selectedCountLabelV1,
 } from './accounts-values-v1';
 import { QrBatchToolsV1 } from '../credentials/qr-batch-tools-v1';
 import { primePhotoMemoryV1 } from '../../student-photos/photo-memory-v1';
@@ -141,6 +152,11 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
   // How many accounts each filter finds, once the whole list is read.
   const [counts, setCounts] = useState<ReturnType<typeof countAccountFiltersV1> | null>(null);
   const [toolsMount, setToolsMount] = useState<HTMLDivElement | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const showTools = useCallback(() => {
+    flushSync(() => setToolsOpen(true));
+    toolsMount?.focus();
+  }, [toolsMount]);
   // The controls answer the click at once; the list follows without blocking them.
   const listOrder = useDeferredValue(order);
   const listStates = useDeferredValue(states);
@@ -193,6 +209,8 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
           <DeskMoreV1
             label={classId === null ? 'Filtros e ordem' : 'Filtros, QR e ações'}
             active={states.size + blocks.size}
+            open={toolsOpen}
+            onOpenChange={setToolsOpen}
           >
             <DeskGroupV1 columns={1}>
               <FilterTagsV1
@@ -220,7 +238,9 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
                 onChange={setOrder}
               />
             </DeskGroupV1>
-            {classId === null ? null : <div ref={setToolsMount} className="pa-account-tools" />}
+            {classId === null ? null : (
+              <div ref={setToolsMount} className="pa-account-tools" tabIndex={-1} />
+            )}
           </DeskMoreV1>
         </PortalPanelV1>
       }
@@ -236,6 +256,7 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
         search={listSearch}
         classId={listClassId}
         toolsMount={toolsMount}
+        onTools={showTools}
         onCounts={setCounts}
         listLabel={
           listClassLabel ?? props.scopeLabel ?? (listClassId === null ? 'Escola' : 'Turma')
@@ -633,6 +654,56 @@ function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
     : scope;
 }
 
+/** The table or, in its place, why there is nothing to list. */
+function AccountsListV1({
+  rows,
+  complete,
+  table,
+  end,
+  control,
+}: Readonly<{
+  /** Null while nothing was read. */
+  rows: number | null;
+  /** Nothing more to read: an empty list is an answer. */
+  complete: boolean;
+  table: ReactNode;
+  end: ReactNode;
+  control: Ref<HTMLDivElement>;
+}>) {
+  return (
+    <div className="pa-accounts" tabIndex={-1} ref={control}>
+      {rows === 0 && complete ? (
+        <DeskEmptyV1 icon={SearchX}>
+          <output className="contents">Nenhum aluno encontrado.</output>
+        </DeskEmptyV1>
+      ) : null}
+      {rows === 0 ? end : null}
+      {rows ? table : null}
+    </div>
+  );
+}
+
+/** The ticked students over the list, where the operations are folded away from it. */
+function MarkedBarV1({
+  count,
+  onTools,
+  onClear,
+}: Readonly<{ count: number; onTools: () => void; onClear: () => void }>) {
+  if (count === 0) return null;
+  return (
+    <div className="desk-float pa-accounts-marked">
+      <strong>{selectedCountLabelV1(count)}</strong>
+      <Button size="sm" onPress={onTools}>
+        <QrCode size={15} aria-hidden />
+        QR e ações
+      </Button>
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Limpar seleção" onPress={onClear}>
+        <X size={16} aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
 const AccountsResultsV1 = memo(function AccountsResultsV1(
   props: AccountsBodyPropsV1 & {
     query: AdminReadQueryV2;
@@ -644,6 +715,8 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     classId: number | null;
     /** Where the class's QR and bulk operations go, in the panel. */
     toolsMount: HTMLDivElement | null;
+    /** Brings them into view: a phone keeps them folded over the list. */
+    onTools: () => void;
     onCounts: (counts: ReturnType<typeof countAccountFiltersV1> | null) => void;
     listLabel: string;
   },
@@ -733,7 +806,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     [current?.items, props.classId],
   );
   const { onCounts } = props;
-  const wholeList = current !== null && current.nextCursor === null;
+  const wholeList = current?.nextCursor === null;
   useEffect(
     () => onCounts(wholeList ? countAccountFiltersV1(classItems) : null),
     [onCounts, wholeList, classItems],
@@ -837,9 +910,10 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     setSelected: setSelectedQr,
   } = useOwnedSelectionV1(selectionOwner, eligibleQr);
   // With a search or a filter and nothing ticked, the bulk operations act on what is listed, as the
-  // PDF does, never on the rest of the class.
+  // PDF does, never on the rest of the class. Ticks that all left the list ask for new ones.
   const listed =
     selectedQr.size === 0 &&
+    !selectionLapsed &&
     (props.search !== '' || props.states.size > 0 || props.blocks.size > 0);
   const bulkAccounts = useMemo(
     () => (listed ? new Set(orderedItems.map((account) => account.accountId)) : selectedQr),
@@ -904,7 +978,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   };
   const liveFailed = liveReadFailedV1(read.refreshError, props.order, sealError);
   const lost = authorizationError !== null || protectedFailure;
-  const empty = current !== null && visibleItems.length === 0;
   const latest = useRef({ loadRows, retry: read.reload });
   latest.current = { loadRows, retry: read.reload };
   const readFailed = Boolean(read.refreshError);
@@ -953,7 +1026,11 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
                   className="pa-account-pick"
                   aria-label="Selecionar alunos para QR"
                 >
-                  <Checkbox slot="selection" aria-label="Selecionar alunos disponíveis">
+                  <Checkbox
+                    slot="selection"
+                    aria-label="Selecionar alunos disponíveis"
+                    isDisabled={!props.canWrite}
+                  >
                     <Checkbox.Content>
                       <Checkbox.Control>
                         <Checkbox.Indicator />
@@ -1042,16 +1119,23 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
         {authorizationError && bulkInterrupted ? (
           <BulkInterruptedNoticeV1 interrupted={bulkInterrupted} />
         ) : null}
-        <div className="pa-accounts" tabIndex={-1} ref={listControl}>
-          {empty && !current.nextCursor ? (
-            <DeskEmptyV1 icon={SearchX}>
-              <output className="contents">Nenhum aluno encontrado.</output>
-            </DeskEmptyV1>
-          ) : null}
-          {empty ? end : null}
-          {current && !empty ? table : null}
-        </div>
+        <AccountsListV1
+          rows={current ? visibleItems.length : null}
+          complete={!current?.nextCursor}
+          table={table}
+          end={end}
+          control={listControl}
+        />
       </DeskCardV1>
+      <MarkedBarV1
+        count={selectedQr.size}
+        onTools={props.onTools}
+        onClear={() => {
+          setSelectedQr(NO_SELECTION_V1);
+          // The button leaves with the bar.
+          listControl.current?.focus({ preventScroll: true });
+        }}
+      />
       {selectedId && !lost && (
         <AccountDetailV1
           accountId={selectedId}

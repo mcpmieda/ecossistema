@@ -167,9 +167,21 @@ describe('QR tab of the student record: the complete card, never issued by openi
       'fetch',
       vi.fn(async () => new Response(null, { status: 503 })),
     );
-    render(tab(qrMockV1()));
-    expect(await screen.findByText('A foto não carregou', {}, { timeout: 4000 })).toBeTruthy();
+    const mock = qrMockV1();
+    render(tab(mock));
+    expect((await screen.findByText('A foto não carregou', {}, { timeout: 4000 })).tagName).toBe(
+      'OUTPUT',
+    );
     expect((await cardOnScreen()).getAttribute('src')).toBe(complete);
+    // Asked for again, with the QR it already has: no other reprint is recorded.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByText('Sem foto cadastrada')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+    expect(mock.writes).toHaveLength(1);
   });
 
   it('does not issue or regenerate a missing QR just by opening the tab', async () => {

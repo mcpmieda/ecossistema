@@ -1,5 +1,5 @@
 import './student-audit-v1.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ScrollText, ShieldCheck } from 'lucide-react';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import {
@@ -91,13 +91,12 @@ function useAuditFiltersV1(today: string) {
   };
 }
 
-/** The events of the school or of a class, on a page of their own, or those of one student inside
- * the record: there with no panel, no card and no name. */
-function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
-  const { client, scope, canWrite, refreshKey, onAuthorizationLost } = props;
-  const record = scope.kind === 'account';
-  const today = useSchoolDayV1();
-  const { filters, asked, invalid, change } = useAuditFiltersV1(today);
+/** The events asked for, page after page. The ones on screen stay until the next ones arrive, but
+ * never under the name of another class. */
+function useAuditEventsV1(
+  { client, scope, refreshKey, onAuthorizationLost }: Readonly<OperationsPropsV1>,
+  asked: string,
+) {
   const scopeKey = settingsScopeKeyV1(scope);
   const load = useCallback(
     async (cursor: string | undefined, signal: AbortSignal) => {
@@ -129,6 +128,80 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
   );
   const read = useContinuousReadV1(load, 'eventId', onAuthorizationLost);
   useReadAgainV1(refreshKey, read.reloadNow);
+  const { state } = read.state;
+  const ready = read.state.state === 'ready' ? read.state.data : null;
+  const [last, setLast] = useState({ scopeKey, page: ready });
+  if (state !== 'loading' && last.page !== ready) setLast({ scopeKey, page: ready });
+  const held = state === 'loading' && last.scopeKey === scopeKey ? last.page : null;
+  return {
+    read,
+    reading: state === 'loading' || state === 'idle',
+    data: ready ?? (held?.items.length ? held : null),
+  };
+}
+
+/** The event opened over the page, with what only its own reading brings. */
+function useAuditDetailV1({
+  client,
+  scope,
+  canWrite,
+  onAuthorizationLost,
+}: Readonly<OperationsPropsV1>) {
+  const [opened, setOpened] = useState<AuditEventV1 | null>(null);
+  const [detail, setDetail] = useState<AuditDetailStateV1>({ state: 'idle' });
+  const reader = useMemo(
+    () =>
+      createAuditDetailV1(
+        {
+          canWrite,
+          client: {
+            ...client,
+            query: (input, signal) => retryingReadV1(() => client.query(input, signal), signal),
+          },
+        },
+        setDetail,
+      ),
+    [client, canWrite],
+  );
+  useEffect(() => () => reader.clear(), [reader]);
+  useEffect(() => {
+    if (detail.state === 'error' && authorizationLostV1(detail.error))
+      onAuthorizationLost?.(detail.error);
+  }, [detail, onAuthorizationLost]);
+  const canReload = useRetryReadyV1(detail.state === 'error' ? detail.retryAt : 0);
+  const open = useCallback(
+    (event: AuditEventV1) => {
+      setOpened(event);
+      void reader.open(scope, event.eventId);
+    },
+    [reader, settingsScopeKeyV1(scope)],
+  );
+  const dialog = opened ? (
+    <AuditEventDetailV1
+      event={opened}
+      detail={detail}
+      canReload={canReload}
+      onReload={() => open(opened)}
+      onClose={() => {
+        setOpened(null);
+        reader.clear();
+      }}
+    />
+  ) : null;
+  return { open, dialog };
+}
+
+/** The list or, in its place, why there is nothing to show. */
+function AuditEventsV1({
+  events: { read, data, reading },
+  filtered,
+  ...list
+}: Readonly<
+  { events: ReturnType<typeof useAuditEventsV1>; filtered: boolean } & Pick<
+    ComponentProps<typeof AuditListV1>,
+    'today' | 'view' | 'record' | 'onOpen'
+  >
+>) {
   // Stable callbacks and a memoized end keep the list's memo effective.
   const latestRead = useRef(read);
   latestRead.current = read;
@@ -147,46 +220,40 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
     ),
     [read.more, read.refreshing, endFailed, loadMore, retry],
   );
-
-  const [opened, setOpened] = useState<AuditEventV1 | null>(null);
-  const [detail, setDetail] = useState<AuditDetailStateV1>({ state: 'idle' });
-  const detailReader = useMemo(
-    () =>
-      createAuditDetailV1(
-        {
-          canWrite,
-          client: {
-            ...client,
-            query: (input, signal) => retryingReadV1(() => client.query(input, signal), signal),
-          },
-        },
-        setDetail,
-      ),
-    [client, canWrite],
+  return (
+    <>
+      {read.state.state === 'error' ? (
+        <AccountsErrorV1
+          error={read.state.error}
+          canReload={read.canReload}
+          onReload={read.reload}
+        />
+      ) : null}
+      {reading ? <output className="sr-only">Consultando auditoria…</output> : null}
+      {reading && !data ? <DeskLinesSkeletonV1 lines={list.record ? 6 : 12} /> : null}
+      {data && !data.items.length ? (
+        <DeskEmptyV1 icon={ScrollText}>
+          {filtered ? 'Nenhum evento com esses filtros.' : 'Nenhum evento registrado.'}
+        </DeskEmptyV1>
+      ) : null}
+      {data?.items.length ? (
+        <AuditListV1 {...list} events={data.items} held={reading} end={end} />
+      ) : null}
+    </>
   );
-  useEffect(() => () => detailReader.clear(), [detailReader]);
-  useEffect(() => {
-    if (detail.state === 'error' && authorizationLostV1(detail.error))
-      onAuthorizationLost?.(detail.error);
-  }, [detail, onAuthorizationLost]);
-  const canReloadDetail = useRetryReadyV1(detail.state === 'error' ? detail.retryAt : 0);
-  const openDetail = useCallback(
-    (event: AuditEventV1) => {
-      setOpened(event);
-      void detailReader.open(scope, event.eventId);
-    },
-    [detailReader, scopeKey],
-  );
+}
 
-  // The events on screen stay until the next ones arrive, but never under the name of another class.
-  const { state } = read.state;
-  const ready = read.state.state === 'ready' ? read.state.data : null;
-  const [last, setLast] = useState({ scopeKey, page: ready });
-  if (state !== 'loading' && last.page !== ready) setLast({ scopeKey, page: ready });
-  const held = state === 'loading' && last.scopeKey === scopeKey ? last.page : null;
-  const data = ready ?? (held?.items.length ? held : null);
-  const reading = state === 'loading' || state === 'idle';
-
+/** The events of the school or of a class, on a page of their own, or those of one student inside
+ * the record: there with no panel, no card and no name. */
+function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
+  const { scope, canWrite } = props;
+  const record = scope.kind === 'account';
+  const today = useSchoolDayV1();
+  const { filters, asked, invalid, change } = useAuditFiltersV1(today);
+  const events = useAuditEventsV1(props, asked);
+  const { open, dialog } = useAuditDetailV1(props);
+  const { data, reading } = events;
+  const more = data?.nextCursor ? '+' : '';
   const fields = (
     <AuditFilterFieldsV1
       filters={filters}
@@ -197,47 +264,16 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
     />
   );
   const list = (
-    <>
-      {read.state.state === 'error' ? (
-        <AccountsErrorV1
-          error={read.state.error}
-          canReload={read.canReload}
-          onReload={read.reload}
-        />
-      ) : null}
-      {reading ? <output className="sr-only">Consultando auditoria…</output> : null}
-      {reading && !data ? <DeskLinesSkeletonV1 lines={record ? 6 : 12} /> : null}
-      {data && !data.items.length ? (
-        <DeskEmptyV1 icon={ScrollText}>
-          {asked === '{}' ? 'Nenhum evento registrado.' : 'Nenhum evento com esses filtros.'}
-        </DeskEmptyV1>
-      ) : null}
-      {data?.items.length ? (
-        <AuditListV1
-          events={data.items}
-          today={today}
-          view={scopeKey + asked}
-          record={record}
-          held={reading}
-          onOpen={canWrite ? openDetail : null}
-          end={end}
-        />
-      ) : null}
-    </>
-  );
-  const dialog = opened ? (
-    <AuditEventDetailV1
-      event={opened}
-      detail={detail}
-      canReload={canReloadDetail}
-      onReload={() => openDetail(opened)}
-      onClose={() => {
-        setOpened(null);
-        detailReader.clear();
-      }}
+    <AuditEventsV1
+      events={events}
+      filtered={asked !== '{}'}
+      today={today}
+      view={settingsScopeKeyV1(scope) + asked}
+      record={record}
+      onOpen={canWrite ? open : null}
     />
-  ) : null;
-  const notice = <LiveReadNoticeV1 failed={endFailed} />;
+  );
+  const notice = <LiveReadNoticeV1 failed={Boolean(events.read.refreshError)} />;
 
   if (record)
     return (
@@ -268,7 +304,7 @@ function AuditBodyV1(props: Readonly<OperationsPropsV1>) {
       <DeskCardV1
         icon={ScrollText}
         title="Eventos"
-        count={data ? `${data.items.length}${data.nextCursor ? '+' : ''}` : null}
+        count={data ? `${data.items.length}${more}` : null}
         note={filters.period === 'all' ? 'Últimos 12 meses' : null}
         actions={notice}
         reading={reading}

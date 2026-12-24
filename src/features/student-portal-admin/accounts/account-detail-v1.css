@@ -179,12 +179,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
-.pa-record__actions > .button {
+:is(.pa-record__actions, .pa-account-notice) > .button {
   height: 1.95rem;
   min-height: 0;
   gap: 0.4rem;
@@ -192,7 +189,7 @@
   font-size: 0.78rem;
 }
 
-.pa-record__actions > .button svg {
+:is(.pa-record__actions, .pa-account-notice) > .button svg {
   width: 0.9rem;
   height: 0.9rem;
   margin: 0;
@@ -206,7 +203,7 @@
 }
 
 .pa-record__actions > .button--outline {
-  --button-fg: color-mix(in oklab, var(--warning) 60%, var(--foreground));
+  --button-fg: color-mix(in oklab, var(--warning) 55%, var(--foreground));
   border-color: color-mix(in oklab, var(--warning) 55%, transparent);
 }
 
@@ -291,20 +288,6 @@
 .pa-account-notice > p {
   min-width: min(100%, 14rem);
   flex: 1;
-}
-
-.pa-account-notice > .button {
-  height: 1.95rem;
-  min-height: 0;
-  gap: 0.4rem;
-  padding-inline: 0.75rem;
-  font-size: 0.78rem;
-}
-
-.pa-account-notice > .button svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  margin: 0;
 }
 
 /* ---- Relatório de notas: what the student reads of each subject, in the lines of a list ---- */
@@ -440,6 +423,10 @@
   .pa-record__actions > :is(.button, .pa-record__wait-action) {
     width: 100%;
     height: 2.25rem;
+  }
+
+  .pa-record__actions > .button--outline {
+    grid-column: 1 / -1;
   }
 
   .pa-record__status {

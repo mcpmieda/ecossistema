@@ -15,7 +15,7 @@ import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import { PolicyFailureV1 } from './policy-parts-v1';
-import { SchoolNoticeV1, SchoolSaveBarV1, type BehindV1 } from './school-save-bar-v1';
+import { SchoolNoticeV1, SchoolSaveBarV1, UNREAD_V1, type BehindV1 } from './school-save-bar-v1';
 import './school-bells-editor-v1.css';
 
 /*
@@ -212,6 +212,13 @@ const BellsDayV1 = memo(function BellsDayV1({
     items?.filter((item) => item.kind === kind).length ?? 0;
   const lessons = count('aula');
   const full = count('aula') + count('intervalo') + count('parada') >= 10;
+  const left = {
+    // In the order of their start once the person is done with the day: a line that moved while its
+    // times are typed would take the focus to another lesson.
+    onBlur: (event: FocusEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) onChange(weekday, sortedV1);
+    },
+  };
   const add = (label: string, isDisabled: boolean, change: ChangeV1) => (
     <Button
       size="sm"
@@ -224,23 +231,12 @@ const BellsDayV1 = memo(function BellsDayV1({
     </Button>
   );
   return (
-    <section
-      className="pa-bells__day"
-      role="group"
-      aria-label={day}
-      data-wrong={wrong || undefined}
-    >
+    <fieldset className="pa-bells__day" aria-label={day} data-wrong={wrong || undefined}>
       <h4>
         {day}
         {items ? <span>{lessons === 1 ? '1 aula' : `${lessons} aulas`}</span> : null}
       </h4>
-      <ol
-        // In the order of their start once the person is done with the day: a line that moved while
-        // its times are typed would take the focus to another lesson.
-        onBlur={(event: FocusEvent) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) onChange(weekday, sortedV1);
-        }}
-      >
+      <ol {...left}>
         {items?.map((item, index) => (
           <BellV1
             key={
@@ -272,7 +268,7 @@ const BellsDayV1 = memo(function BellsDayV1({
           {add('Parada', count('parada') >= 2, (list) => withParadaV1(list, opens))}
         </div>
       ) : null}
-    </section>
+    </fieldset>
   );
 });
 
@@ -375,11 +371,7 @@ export function SchoolBellsEditorV1({
       // Saved: if reading it back fails, the screen still knows what was saved.
       if (result.state === 'committed') setSaved({ version: result.version, bells: draft });
       setMessage(SAVED_MESSAGE_V1);
-      if (!(await load(undefined, true)))
-        setBehind({
-          tone: 'warning',
-          text: 'Salvo, mas não foi possível atualizar a tela. Recarregue para conferir.',
-        });
+      if (!(await load(undefined, true))) setBehind(UNREAD_V1);
     } catch (error) {
       setState('ready');
       if (error instanceof PortalClientErrorV1 && error.state === 'conflict')
@@ -429,7 +421,7 @@ export function SchoolBellsEditorV1({
               key={weekday}
               day={label}
               weekday={weekday}
-              items={draft && draft[shift][weekday]}
+              items={draft?.[shift][weekday] ?? null}
               opens={SHIFTS.find(({ id }) => id === shift)!.opens}
               wrong={wrong.some(({ key }) => key === `${shift}:${weekday}`)}
               editable={canWrite}

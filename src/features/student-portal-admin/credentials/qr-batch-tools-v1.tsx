@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import { Download } from 'lucide-react';
 import { DeskGroupV1 } from '../../../shared/ui/desk-v1';
+import { PHOTO_CHANGED_EVENT_V1 } from '../../student-photos/catalog-client-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
@@ -16,11 +17,21 @@ import type { QrCardIdentityV1 } from './qr-access-card-pdf-v1';
 
 const cardPdfV1 = () => import('./qr-access-card-pdf-v1');
 /** The class's cards in a PDF: the art (portrait and name) is painted from the click onwards, while
- * the server is still issuing the QR. */
-function cardsDrawingV1(cards: readonly QrCardIdentityV1[], academicYear: number): QrDrawingV1 {
+ * the server is still issuing the QR. `photosFailed` is told how many portraits did not load. */
+function cardsDrawingV1(
+  cards: readonly QrCardIdentityV1[],
+  academicYear: number,
+  photosFailed: (count: number) => void,
+): QrDrawingV1 {
   return (signal) => {
+    let failed = 0;
+    photosFailed(failed);
+    const photoFailed = () => {
+      failed += 1;
+      photosFailed(failed);
+    };
     const prepared = cardPdfV1().then(({ prepareQrCardArtV1, renderQrAccessCardsPdfV1 }) => ({
-      art: prepareQrCardArtV1(cards, academicYear, signal),
+      art: prepareQrCardArtV1(cards, academicYear, signal, { photoFailed }),
       renderQrAccessCardsPdfV1,
     }));
     prepared.catch(() => {}); // Said when the cards' own turn comes.
@@ -47,49 +58,64 @@ const batchFailureText = (state: string) =>
 const selectionCountLabelV1 = (wholeList: boolean, count: number) =>
   wholeList ? `Lista inteira · ${count}` : selectedCountLabelV1(count);
 
-/** Progress while the QR and the PDF are prepared, a download that did not start, or the failure
- * with its retry. */
-function QrBatchStatusV1({
-  state,
+const cardsText = (count: number) => (count === 1 ? '1 cartão' : `${count} cartões`);
+const workText = (work: Extract<QrOperationStateV1, { state: 'requesting' | 'rendering' }>) =>
+  work.state === 'rendering'
+    ? `Gerando PDF: ${work.completed} de ${work.total}`
+    : `Preparando ${cardsText(work.count)}`;
+
+/** The failure with its retry. */
+function QrBatchFailureV1({
+  failure,
   onRetry,
   onReload,
 }: Readonly<{
-  state: QrOperationStateV1;
+  failure: Extract<QrOperationStateV1, { state: 'error' }>;
   onRetry: () => void;
   onReload: () => void;
 }>) {
-  const retryReady = useRetryReadyV1(state.state === 'error' ? state.retryAt : 0);
+  const retryReady = useRetryReadyV1(failure.retryAt);
+  return (
+    <div role="alert">
+      <p>
+        {failure.stage === 'render'
+          ? 'O servidor confirmou os QR. Tentar novamente gera somente o arquivo.'
+          : batchFailureText(failure.error.state)}
+      </p>
+      <Button
+        size="sm"
+        variant="secondary"
+        isDisabled={!retryReady}
+        onPress={failure.retryable ? onRetry : onReload}
+      >
+        {failure.retryable ? 'Repetir mesma solicitação' : 'Recarregar disponibilidade'}
+      </Button>
+    </div>
+  );
+}
+
+/** Progress while the QR and the PDF are prepared, or what the ready file has missing. */
+function QrBatchStatusV1({
+  state,
+  photosFailed,
+}: Readonly<{ state: QrOperationStateV1; photosFailed: number }>) {
+  if (state.state === 'requesting' || state.state === 'rendering')
+    return (
+      <p>
+        <output className="contents">{workText(state)}</output>
+      </p>
+    );
+  if (state.state !== 'ready') return null;
   return (
     <>
-      {state.state === 'requesting' || state.state === 'rendering' ? (
-        <p>
-          <output className="contents">
-            {state.state === 'rendering'
-              ? `Gerando PDF: ${state.completed} de ${state.total}`
-              : `Preparando ${state.count} ${state.count === 1 ? 'cartão' : 'cartões'}`}
-          </output>
-        </p>
-      ) : null}
-      {state.state === 'ready' && state.downloadFailed ? (
+      {state.downloadFailed ? (
         <p role="alert">O PDF está pronto, mas o download não começou.</p>
       ) : null}
-      {state.state === 'error' ? (
-        <div role="alert">
-          <p>
-            {state.stage === 'render'
-              ? 'O servidor confirmou os QR. Tentar novamente gera somente o arquivo.'
-              : batchFailureText(state.error.state)}
-          </p>
-          {state.retryable ? (
-            <Button size="sm" variant="secondary" isDisabled={!retryReady} onPress={onRetry}>
-              Repetir mesma solicitação
-            </Button>
-          ) : (
-            <Button size="sm" variant="secondary" isDisabled={!retryReady} onPress={onReload}>
-              Recarregar disponibilidade
-            </Button>
-          )}
-        </div>
+      {photosFailed > 0 ? (
+        <p role="alert">
+          {cardsText(photosFailed)} {photosFailed === 1 ? 'ficou' : 'ficaram'} sem a foto, que não
+          carregou.
+        </p>
       ) : null}
     </>
   );
@@ -123,6 +149,7 @@ export function QrBatchToolsV1({
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
 }>) {
   const [state, setState] = useState<QrOperationStateV1>({ state: 'idle' });
+  const [photosFailed, setPhotosFailed] = useState(0);
   const capture = useRef({ filename: '', run: '', selectionKey: '' });
   const callbacks = useRef({ onAuthorizationLost, onCommitted });
   callbacks.current = { onAuthorizationLost, onCommitted };
@@ -148,6 +175,16 @@ export function QrBatchToolsV1({
       operation.clear();
     };
   }, [operation]);
+  const working = state.state === 'requesting' || state.state === 'rendering';
+  const ready = state.state === 'ready';
+  useEffect(() => {
+    // The photo there was before the change: a ready file is not offered again, and one on its way
+    // is drawn again.
+    if (!ready && !working) return;
+    const changed = () => (ready ? operation.clear() : void operation.redraw());
+    window.addEventListener(PHOTO_CHANGED_EVENT_V1, changed);
+    return () => window.removeEventListener(PHOTO_CHANGED_EVENT_V1, changed);
+  }, [ready, working, operation]);
   useEffect(() => {
     if (
       state.state !== 'ready' ||
@@ -159,7 +196,6 @@ export function QrBatchToolsV1({
     operation.download(capture.current.filename);
     callbacks.current.onCommitted();
   }, [state, operation]);
-  const working = state.state === 'requesting' || state.state === 'rendering';
   const unresolved = state.state === 'error';
   // Nothing ticked means the whole list, as in the bulk operations. A list still loading more
   // rows is not whole, so it keeps asking for an explicit selection.
@@ -197,6 +233,7 @@ export function QrBatchToolsV1({
       cardsDrawingV1(
         chosen.map(({ accountId, name }) => ({ accountId, name })),
         academicYear,
+        setPhotosFailed,
       ),
     );
   }
@@ -226,14 +263,17 @@ export function QrBatchToolsV1({
             </Button>
           ) : null}
         </div>
-        <QrBatchStatusV1
-          state={state}
-          onRetry={() => void operation.retry()}
-          onReload={() => {
-            operation.clear();
-            callbacks.current.onCommitted();
-          }}
-        />
+        <QrBatchStatusV1 state={state} photosFailed={photosFailed} />
+        {state.state === 'error' ? (
+          <QrBatchFailureV1
+            failure={state}
+            onRetry={() => void operation.retry()}
+            onReload={() => {
+              operation.clear();
+              callbacks.current.onCommitted();
+            }}
+          />
+        ) : null}
       </DeskGroupV1>
     </section>
   );

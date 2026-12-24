@@ -26,7 +26,10 @@ export const QR_ACCESS_CARD_PDF_LAYOUT_V1 = {
 const PHOTO_CONCURRENCY = 32;
 
 const defaultDependencies = { ...QR_CARD_PHOTO_READS_V1, renderCard: renderQrAccessCardPrintV1 };
-type CardArtDependenciesV1 = typeof defaultDependencies;
+type CardArtDependenciesV1 = typeof defaultDependencies & {
+  /** A portrait did not load, and its card goes without it. */
+  photoFailed?: () => void;
+};
 
 /** Grid origin (PDF coordinates, bottom-left) centred on the page, away from printer margins. */
 export function qrAccessCardSlotV1(slot: number) {
@@ -51,6 +54,7 @@ async function readPhotoOrNoneV1(
   signal: AbortSignal,
 ): Promise<Blob | undefined> {
   const photo = await readQrCardPhotoV1(accountId, academicYear, signal, dependencies);
+  if (photo === 'unavailable') dependencies.photoFailed?.();
   return photo instanceof Blob ? photo : undefined;
 }
 
@@ -105,7 +109,7 @@ export function prefetchQrCardPhotosV1(
 }
 
 export type QrCardIdentityV1 = { accountId: string; name: string };
-export type QrCardArtSourceV1 = (card: QrCardIdentityV1) => Promise<Blob>;
+type QrCardArtSourceV1 = (card: QrCardIdentityV1) => Promise<Blob>;
 
 /** Paints card art (portrait and name; the QR is vector) as portraits arrive, so the batch
  * can start at click time, while the server is still issuing the credentials.
@@ -114,8 +118,9 @@ export function prepareQrCardArtV1(
   identities: readonly QrCardIdentityV1[],
   academicYear: number,
   signal: AbortSignal,
-  dependencies: CardArtDependenciesV1 = defaultDependencies,
+  own: Partial<CardArtDependenciesV1> = {},
 ): QrCardArtSourceV1 {
+  const dependencies = { ...defaultDependencies, ...own };
   const photoFor = prefetchQrCardPhotosV1(
     identities.map((card) => card.accountId),
     academicYear,

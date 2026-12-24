@@ -162,6 +162,7 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         scopeLabel={context.account.name}
         // Not the record's own: an action being saved must not drop what was typed here.
         canWrite={common.canWrite && accountManageableV1(context.account)}
+        refreshKey={context.revision}
         initialCategory={context.initialSubject}
         onCommitted={context.refresh}
       />
@@ -423,14 +424,27 @@ function PortalWorkspace({
     [clients, identity, onLost, panelScope],
   );
   // Another class or shift: a record open in the one before must not reopen in the next list.
-  const choose = (shift: ShiftKeyV1 | null, classId: number | null) => {
-    if (!allowDraftNavigationV1()) return;
-    writePanelHashParamsV1({ aluno: null });
-    setSelectedShift(shift);
-    setSelectedClass(classItems.find((item) => item.id === classId) ?? null);
-    setCustomizationTarget(null);
-    setOpenedAccount(null);
-  };
+  const choose = useCallback(
+    (shift: ShiftKeyV1 | null, classId: number | null) => {
+      if (!allowDraftNavigationV1()) return;
+      writePanelHashParamsV1({ aluno: null });
+      setSelectedShift(shift);
+      setSelectedClass(classItems.find((item) => item.id === classId) ?? null);
+      setCustomizationTarget(null);
+      setOpenedAccount(null);
+    },
+    [classItems],
+  );
+  const panel = useMemo(
+    () => ({
+      ...panelScope,
+      canWrite: common.canWrite,
+      classes: classItems,
+      waiting,
+      chooseClass: (id: number | null) => choose(null, id),
+    }),
+    [panelScope, common.canWrite, classItems, waiting, choose],
+  );
   const openCustomization = useCallback((row: CustomizationRowV1) => {
     if (allowDraftNavigationV1()) setCustomizationTarget(row);
   }, []);
@@ -463,15 +477,7 @@ function PortalWorkspace({
   });
   return (
     <AccountOpenContextV1.Provider value={openAccount}>
-      <PanelScopeContextV1.Provider
-        value={{
-          ...panelScope,
-          canWrite: common.canWrite,
-          classes: classItems,
-          waiting,
-          chooseClass: (id) => choose(null, id),
-        }}
-      >
+      <PanelScopeContextV1.Provider value={panel}>
         <section className="pa-admin-page">
           <h1 className="sr-only">Painel do Aluno</h1>
           {section !== 'sessions' && classRead.state.state === 'error' ? (

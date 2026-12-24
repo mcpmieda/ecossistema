@@ -180,6 +180,61 @@ function listedAccountV1<T extends { accountId: string }>(
   return firstRead && known?.accountId === accountId ? known : null;
 }
 
+/** An action ends when the record shows its version: the next one is written over it. */
+function settledV1(mutation: AccountMutationStateV1, account: AdminAccountReadV2 | null) {
+  if (mutation.state === 'committed')
+    return account !== null && account.version >= mutation.version;
+  return mutation.state !== 'pending' && mutation.state !== 'error';
+}
+
+/** What went wrong: an action without its answer, a read that failed, or nobody found. */
+function RecordNoticesV1({
+  mutation,
+  read,
+  protectedFailure,
+  onRetry,
+  onReload,
+}: Readonly<{
+  mutation: AccountMutationStateV1;
+  read: ReturnType<typeof useAccountsReadV1<AdminAccountReadV2 | null>>;
+  /** The action was refused for lack of a session or permission: how the read went is left out. */
+  protectedFailure: boolean;
+  onRetry: () => void;
+  onReload: () => void;
+}>) {
+  const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
+  const canReload = read.canReload && mutation.state !== 'pending';
+  return (
+    <>
+      {mutation.state === 'error' ? (
+        <AccountFailureNoticeV1
+          mutation={mutation}
+          protectedFailure={protectedFailure}
+          retryReady={retryReady}
+          onRetry={onRetry}
+          onReload={onReload}
+        />
+      ) : null}
+      {!protectedFailure && read.refreshError ? (
+        <div className="pa-account-notice">
+          <LiveReadNoticeV1 failed />
+          <Button variant="secondary" isDisabled={!canReload} onPress={onReload}>
+            Recarregar ficha
+          </Button>
+        </div>
+      ) : null}
+      {!protectedFailure && read.state.state === 'error' ? (
+        <AccountsErrorV1 error={read.state.error} canReload={canReload} onReload={onReload} />
+      ) : null}
+      {!protectedFailure && read.state.state === 'ready' && !read.state.data ? (
+        <DeskEmptyV1 icon={UserX}>
+          <output>Conta não encontrada neste escopo.</output>
+        </DeskEmptyV1>
+      ) : null}
+    </>
+  );
+}
+
 function AccountDetailBodyV1({
   accountId,
   parentScope,
@@ -223,7 +278,6 @@ function AccountDetailBodyV1({
       previous.has(activeSlot) ? previous : new Set([...previous, activeSlot]),
     );
   }, [activeSlot]);
-  const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
   const [revision, setRevision] = useState(0);
   const writer = useMemo(
     () => createAccountMutationV1(client, accountId, setMutation),
@@ -273,11 +327,12 @@ function AccountDetailBodyV1({
   const [answered, setAnswered] = useState(false);
   if (!answered && !stillReadingV1(read.state.state)) setAnswered(true);
   const shown = account ?? listedAccountV1(waiting && !answered, known, accountId);
-  // An action ends when the record shows its version: the next one is written over it.
-  const settled =
-    !pending &&
-    !failed &&
-    (mutation.state !== 'committed' || (account !== null && account.version >= mutation.version));
+  const settled = settledV1(mutation, account);
+  useEffect(() => {
+    // The button of the action was off while it saved, and could not take the focus back.
+    if ((settled || failed) && document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+  }, [settled, failed]);
   const editable = canWrite && settled && account !== null && accountManageableV1(account);
   function refresh() {
     if (pending || (failed && Date.now() < mutation.retryAt)) return;
@@ -345,35 +400,13 @@ function AccountDetailBodyV1({
               onOpen={(action) => openReview(account, action)}
             />
           ) : null}
-          {failed ? (
-            <AccountFailureNoticeV1
-              mutation={mutation}
-              protectedFailure={protectedFailure}
-              retryReady={retryReady}
-              onRetry={() => void writer.retry()}
-              onReload={refresh}
-            />
-          ) : null}
-          {!protectedFailure && read.refreshError ? (
-            <div className="pa-account-notice">
-              <LiveReadNoticeV1 failed />
-              <Button variant="secondary" isDisabled={!read.canReload || pending} onPress={refresh}>
-                Recarregar ficha
-              </Button>
-            </div>
-          ) : null}
-          {!protectedFailure && read.state.state === 'error' ? (
-            <AccountsErrorV1
-              error={read.state.error}
-              canReload={read.canReload && !pending}
-              onReload={refresh}
-            />
-          ) : null}
-          {!protectedFailure && read.state.state === 'ready' && !account ? (
-            <DeskEmptyV1 icon={UserX}>
-              <output>Conta não encontrada neste escopo.</output>
-            </DeskEmptyV1>
-          ) : null}
+          <RecordNoticesV1
+            mutation={mutation}
+            read={read}
+            protectedFailure={protectedFailure}
+            onRetry={() => void writer.retry()}
+            onReload={refresh}
+          />
           {context ? (
             <RecordTabsV1
               context={context}

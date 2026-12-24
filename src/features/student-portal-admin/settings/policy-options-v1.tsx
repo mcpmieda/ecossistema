@@ -15,10 +15,10 @@ export type SectionFieldV1 = 'showTermClosing' | 'showFrequency' | 'showIncident
 /** An option that is a line of another subject. */
 type LineFieldV1 = 'showPartials' | 'autoUpdate' | 'termClosingConclusive';
 type OptionFieldV1 = SectionFieldV1 | LineFieldV1;
-export type OptionReviewV1 =
+type OptionReviewV1 =
   | { field: OptionFieldV1; inherit: true }
   | { field: OptionFieldV1; inherit: false; value: ReturnType<typeof singleSettingV1> };
-export type OptionPropsV1<Field extends OptionFieldV1 = OptionFieldV1> = Readonly<{
+type OptionPropsV1<Field extends OptionFieldV1 = OptionFieldV1> = Readonly<{
   field: Field;
   settings: EffectiveSettingsV1;
   canWrite: boolean;
@@ -69,6 +69,7 @@ function OptionControlV1({
     );
   const owns = ownsSettingV1(settings, field);
   const [onLabel, offLabel] = booleanLabelsV1(field);
+  const inherited = `Padrão · ${value ? onLabel : offLabel}`;
   const selectedKey = !owns && !school ? 'inherit' : String(value);
   return (
     <Select
@@ -91,7 +92,7 @@ function OptionControlV1({
         <ListBox>
           {!school ? (
             <ListBox.Item id="inherit" textValue="Usar padrão">
-              {owns ? 'Usar padrão' : `Padrão · ${value ? onLabel : offLabel}`}
+              {owns ? 'Usar padrão' : inherited}
               <ListBox.ItemIndicator />
             </ListBox.Item>
           ) : null}

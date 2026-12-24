@@ -73,16 +73,6 @@
   animation: spin 900ms linear infinite;
 }
 
-/* The name of a line opens the record: a button with no look of its own. */
-.pa-sessions .pa-student-name.button {
-  display: flex;
-  height: auto;
-  min-width: 0;
-  justify-content: flex-start;
-  padding: 0;
-  background: none;
-}
-
 /* A date with what it means under it; only the reason of an end takes the colour of the line. */
 .pa-session-when {
   display: grid;
@@ -96,7 +86,7 @@
 }
 
 .pa-sessions .desk-line[data-tone] :is(.pa-session-why, .pa-session-brief) {
-  color: color-mix(in oklab, var(--desk-tone) 82%, var(--foreground));
+  color: var(--desk-ink);
 }
 
 .pa-sessions .pa-session-end {
@@ -250,7 +240,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pa-presence .pa-presence__dot::after,
+  .pa-presence[data-tone='success'] .pa-presence__dot::after,
   .pa-presence [data-reading] {
     animation: none;
   }

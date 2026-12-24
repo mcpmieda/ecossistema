@@ -1,4 +1,7 @@
 /* The list: the seals at the end of the name, and the ticks of a class. */
+.pa-accounts {
+  outline: none;
+}
 .pa-accounts:empty {
   display: none;
 }
@@ -14,6 +17,13 @@
 .pa-account-tools {
   display: grid;
   gap: 0.6rem;
+  outline: none;
+}
+/* A wide page has the operations beside the list. */
+@container desk (width >= 52rem) {
+  .desk-float.pa-accounts-marked {
+    display: none;
+  }
 }
 
 /* Full-screen bulk dialog: the count, the consequence and the typed confirmation get the focus. */

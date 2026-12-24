@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
   type SyntheticEvent,
@@ -36,7 +37,8 @@ import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import { DeskBarV1 } from '../../../shared/ui/desk-v1';
 import { PolicyFailureV1 } from './policy-parts-v1';
-import { SchoolNoticeV1, SchoolSaveBarV1, type BehindV1 } from './school-save-bar-v1';
+import { centerInStripV1 } from '../../../shared/ui/center-in-strip-v1';
+import { SchoolNoticeV1, SchoolSaveBarV1, UNREAD_V1, type BehindV1 } from './school-save-bar-v1';
 import './school-calendar-editor-v1.css';
 
 /*
@@ -95,6 +97,19 @@ function countStateV1(count: number): { tone: 'success' | 'danger' | 'warning'; 
   if (over === 0) return { tone: 'success', note: 'Pronto: 200 dias letivos.' };
   if (over > 0) return { tone: 'danger', note: `${over} a mais. Desmarque para salvar.` };
   return { tone: 'warning', note: `${missingV1(count)} para 200.` };
+}
+/** The count over the bar that fills up to 200; null while the calendar is read. */
+function SchoolCountV1({ count }: Readonly<{ count: number | null }>) {
+  const state = count === null ? null : countStateV1(count);
+  return (
+    <div className="pa-school-count" data-tone={state?.tone}>
+      <p>
+        <strong>{count ?? '–'}</strong> / {SCHOOL_DAYS_REQUIRED_V1} dias letivos
+      </p>
+      <DeskBarV1 share={(count ?? 0) / SCHOOL_DAYS_REQUIRED_V1} />
+      <output>{state?.note}</output>
+    </div>
+  );
 }
 const pad = (value: number) => String(value).padStart(2, '0');
 const mapOf = (days: readonly SchoolCalendarDayV1[]): DaysV1 =>
@@ -543,7 +558,13 @@ const KindsV1 = memo(function KindsV1({
         </ToggleButton>
       )}
       {KINDS.map((kind) => (
-        <ToggleButton key={kind} id={kind} className="pa-school-kind" data-kind={kind}>
+        <ToggleButton
+          key={kind}
+          ref={kind === value ? centerInStripV1 : undefined}
+          id={kind}
+          className="pa-school-kind"
+          data-kind={kind}
+        >
           <span className="pa-school-kind__name">{KIND_LABELS[kind]}</span>
           <strong>{count(kind)}</strong>
         </ToggleButton>
@@ -636,7 +657,7 @@ const MonthV1 = memo(
     const dates = datesOf(month);
     const school = dates.filter((date) => isSchoolV1(days.get(date))).length;
     return (
-      <div className="pa-school-month" role="group" aria-label={name}>
+      <fieldset className="pa-school-month" aria-label={name}>
         <p className="pa-school-month__head">
           <b>{name}</b>
           {school ? <span>{school === 1 ? '1 letivo' : `${school} letivos`}</span> : null}
@@ -654,7 +675,8 @@ const MonthV1 = memo(
             const flags = MARKERS.filter(({ key }) => markers?.[key] === date);
             const kind = day ? KIND_LABELS[day.kind] : 'sem marcação';
             const label =
-              `${dayLabelV1(year, date)}: ${kind}${day?.note ? ` — ${day.note}` : ''}` +
+              `${dayLabelV1(year, date)}: ${kind}` +
+              (day?.note ? ` — ${day.note}` : '') +
               flags.map((flag) => ` · ${flag.label}`).join('');
             return (
               <button
@@ -677,7 +699,7 @@ const MonthV1 = memo(
             );
           })}
         </div>
-      </div>
+      </fieldset>
     );
   },
   ({ days: before, ...shown }, { days: after, ...next }) =>
@@ -774,7 +796,7 @@ const LinesV1 = memo(function LinesV1({
             {line.note ? <span className="sr-only">({KIND_LABELS[line.kind]})</span> : null}
           </li>
         )) ??
-          WEEKDAYS.map((_, index) => (
+          Array.from({ length: 7 }, (_, index) => (
             <li key={index} aria-hidden="true">
               <Skeleton className="h-2.5 rounded" />
               <Skeleton className="h-2.5 rounded" />
@@ -828,6 +850,106 @@ function passedV1(from: string, to: string): string[] {
 const dayAtV1 = (event: SyntheticEvent) =>
   (event.target as Element).closest<HTMLButtonElement>('.pa-school-day:enabled');
 
+/** Marking by hand, listened to once for the whole year: a press marks its day and the ones it goes
+ * over, the arrows move from day to day and Enter marks. */
+function useDayHandV1({
+  armed,
+  mark,
+  onFocusDay,
+}: Readonly<{
+  /** A main date is marked on one day, never dragged. */
+  armed: boolean;
+  mark: (dates: readonly string[], dragging?: boolean) => void;
+  onFocusDay: (date: string) => void;
+}>) {
+  // The press under way: the last day it reached and, for a finger, whether it may be a scroll.
+  const press = useRef<{ date: string; waiting: boolean } | null>(null);
+  return {
+    onPointerDown(event: PointerEvent) {
+      const button = dayAtV1(event);
+      if (!button || event.button) return;
+      event.preventDefault();
+      // A touch is captured by the day it started on, so the next days would never see it pass.
+      button.releasePointerCapture(event.pointerId);
+      const date = button.dataset.date!;
+      // A finger may be scrolling the page: its day is marked when it lifts or moves to another day.
+      const waiting = event.pointerType === 'touch';
+      press.current = waiting || !armed ? { date, waiting } : null;
+      if (!waiting) mark([date]);
+      const end = ({ type }: Event) => {
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if (press.current?.waiting && type === 'pointerup') mark([press.current.date]);
+        press.current = null;
+      };
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    },
+    onPointerOver(event: PointerEvent) {
+      // Released where this page could not see it: over the browser's menu, in another window.
+      if (event.pointerType === 'mouse' && !event.buttons) press.current = null;
+      const from = press.current;
+      const date = dayAtV1(event)?.dataset.date;
+      if (!from || armed || !date || date === from.date) return;
+      press.current = { date, waiting: false };
+      mark([...(from.waiting ? [from.date] : []), ...passedV1(from.date, date)], true);
+    },
+    onKeyDown(event: KeyboardEvent) {
+      const date = dayAtV1(event)?.dataset.date;
+      if (!date || event.altKey || event.ctrlKey || event.metaKey) return;
+      const to = keyDateV1(date, event.key);
+      if (to) event.currentTarget.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
+      else if (event.key === 'Enter' || event.key === ' ') mark([date]);
+      else return;
+      event.preventDefault();
+    },
+    onFocus(event: FocusEvent) {
+      const date = dayAtV1(event)?.dataset.date;
+      if (date) onFocusDay(date);
+    },
+  };
+}
+
+/** What stands in the way of saving, and how the last save went. */
+function SaveNoticesV1({
+  problems,
+  outOfOrder,
+  message,
+  behind,
+  onReload,
+}: Readonly<{
+  problems: readonly string[];
+  outOfOrder: string | null;
+  message: string | null;
+  behind: BehindV1 | null;
+  onReload: () => void;
+}>) {
+  return (
+    <>
+      {problems.map((text) => (
+        <SchoolNoticeV1 key={text} tone="danger">
+          {text}
+        </SchoolNoticeV1>
+      ))}
+      {outOfOrder ? (
+        <SchoolNoticeV1 tone="danger">
+          As datas principais estão fora de ordem: confira {outOfOrder}. Corrija para salvar.
+        </SchoolNoticeV1>
+      ) : null}
+      {message ? (
+        <SchoolNoticeV1 tone={message === SAVED_MESSAGE_V1 ? 'success' : 'danger'}>
+          {message}
+        </SchoolNoticeV1>
+      ) : null}
+      {behind ? (
+        <SchoolNoticeV1 tone={behind.tone} onReload={onReload}>
+          {behind.text}
+        </SchoolNoticeV1>
+      ) : null}
+    </>
+  );
+}
+
 const NO_DAYS: DaysV1 = new Map();
 const SAVED_MESSAGE_V1 = 'Calendário salvo.';
 
@@ -856,8 +978,6 @@ export function SchoolCalendarEditorV1({
   const today = schoolIsoDateV1();
   // The year is one Tab stop: the arrows move from day to day.
   const [cursor, setCursor] = useState(today.startsWith(`${year}-`) ? today : `${year}-01-01`);
-  // The press under way: the last day it reached and, for a finger, whether it may be a scroll.
-  const press = useRef<{ date: string; waiting: boolean } | null>(null);
   const [behind, setBehind] = useState<BehindV1 | null>(null);
 
   /** Reads the calendar; after a save (keepOnFailure), a failure keeps the editor on screen. */
@@ -946,45 +1066,14 @@ export function SchoolCalendarEditorV1({
         : paintedV1(current, dates, brush, note, dragging);
     });
 
-  const onPointerDown = (event: PointerEvent) => {
-    const button = dayAtV1(event);
-    if (!button || event.button) return;
-    event.preventDefault();
-    // A touch is captured by the day it started on, so the next days would never see it pass.
-    button.releasePointerCapture(event.pointerId);
-    const date = button.dataset.date!;
-    // A finger may be scrolling the page: its day is marked when it lifts or moves to another day.
-    const waiting = event.pointerType === 'touch';
-    // A main date is marked on one day, never dragged.
-    press.current = waiting || !armed ? { date, waiting } : null;
-    if (!waiting) mark([date]);
-    const end = ({ type }: Event) => {
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      if (press.current?.waiting && type === 'pointerup') mark([press.current.date]);
-      press.current = null;
-    };
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-  const onPointerOver = (event: PointerEvent) => {
-    // Released where this page could not see it: over the browser's menu, in another window.
-    if (event.pointerType === 'mouse' && !event.buttons) press.current = null;
-    const from = press.current;
-    const date = dayAtV1(event)?.dataset.date;
-    if (!from || armed || !date || date === from.date) return;
-    press.current = { date, waiting: false };
-    mark([...(from.waiting ? [from.date] : []), ...passedV1(from.date, date)], true);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const date = dayAtV1(event)?.dataset.date;
-    if (!date || event.altKey || event.ctrlKey || event.metaKey) return;
-    const to = keyDateV1(date, event.key);
-    if (to) event.currentTarget.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
-    else if (event.key === 'Enter' || event.key === ' ') mark([date]);
-    else return;
-    event.preventDefault();
-  };
+  const hand = useDayHandV1({
+    armed: armed !== null,
+    mark,
+    onFocusDay: (date) => {
+      // The December before has a stop of its own, and leaves once its date is marked.
+      if (date.startsWith(`${year}-`)) setCursor(date);
+    },
+  });
 
   const save = async (confirmed = false) => {
     if (!edit || !saved || blocked) return;
@@ -1012,11 +1101,7 @@ export function SchoolCalendarEditorV1({
         onSaved?.();
       }
       say(SAVED_MESSAGE_V1);
-      if (!(await load(undefined, true)))
-        setBehind({
-          tone: 'warning',
-          text: 'Salvo, mas não foi possível atualizar a tela. Recarregue para conferir.',
-        });
+      if (!(await load(undefined, true))) setBehind(UNREAD_V1);
     } catch (error) {
       setState('ready');
       const conflict = error instanceof PortalClientErrorV1 && error.state === 'conflict';
@@ -1033,7 +1118,11 @@ export function SchoolCalendarEditorV1({
       </PolicyFailureV1>
     );
 
-  const monthOf = (month: string, name: string) => (
+  const monthOf = (
+    month: string,
+    name: string,
+    stop = cursor.startsWith(month) ? cursor : null,
+  ) => (
     <MonthV1
       key={month}
       year={year}
@@ -1042,11 +1131,12 @@ export function SchoolCalendarEditorV1({
       days={days}
       markers={markers}
       open={open}
-      cursor={cursor.startsWith(month) ? cursor : null}
+      cursor={stop}
       today={today}
     />
   );
-  const total = countStateV1(count);
+  // The brush rests while a main date is about to be marked.
+  const held = armed ? null : brush;
   return (
     <section
       className="pa-school-calendar"
@@ -1054,22 +1144,13 @@ export function SchoolCalendarEditorV1({
       aria-busy={!edit}
       data-editing={canWrite || undefined}
     >
-      <div
-        className="pa-school-calendar__body"
-        onPointerDown={onPointerDown}
-        onPointerOver={onPointerOver}
-        onKeyDown={onKeyDown}
-        onFocus={(event) => {
-          const date = dayAtV1(event)?.dataset.date;
-          if (date) setCursor(date);
-        }}
-      >
+      <div className="pa-school-calendar__body" {...hand}>
         <div className="pa-school-calendar__year">
           <div className="pa-school-calendar__tools">
             <KindsV1
               days={edit?.days ?? null}
               painting={canWrite}
-              value={canWrite ? (armed ? null : brush) : lit}
+              value={canWrite ? held : lit}
               onChange={canWrite ? chooseBrush : light}
             />
             {canWrite ? (
@@ -1089,13 +1170,7 @@ export function SchoolCalendarEditorV1({
           </div>
         </div>
         <div className="pa-school-calendar__side">
-          <div className="pa-school-count" data-tone={edit ? total.tone : undefined}>
-            <p>
-              <strong>{edit ? count : '–'}</strong> / {SCHOOL_DAYS_REQUIRED_V1} dias letivos
-            </p>
-            <DeskBarV1 share={count / SCHOOL_DAYS_REQUIRED_V1} />
-            <output>{edit ? total.note : ''}</output>
-          </div>
+          <SchoolCountV1 count={edit ? count : null} />
           <div className="pa-school-calendar__dates">
             <MainDatesV1
               year={year}
@@ -1108,7 +1183,7 @@ export function SchoolCalendarEditorV1({
             />
             {/* Only the enrollment's start is marked in the year before. */}
             {armed === 'enrollmentStartsAt'
-              ? monthOf(`${year - 1}-12`, `Dezembro de ${year - 1}`)
+              ? monthOf(`${year - 1}-12`, `Dezembro de ${year - 1}`, `${year - 1}-12-01`)
               : null}
           </div>
           <LinesV1 lines={edit && lines} only={canWrite || lit === 'all' ? null : lit} />
@@ -1126,26 +1201,13 @@ export function SchoolCalendarEditorV1({
           }}
           onSave={() => void save()}
         >
-          {problems.map((text) => (
-            <SchoolNoticeV1 key={text} tone="danger">
-              {text}
-            </SchoolNoticeV1>
-          ))}
-          {outOfOrder ? (
-            <SchoolNoticeV1 tone="danger">
-              As datas principais estão fora de ordem: confira {outOfOrder}. Corrija para salvar.
-            </SchoolNoticeV1>
-          ) : null}
-          {edit?.message ? (
-            <SchoolNoticeV1 tone={edit.message === SAVED_MESSAGE_V1 ? 'success' : 'danger'}>
-              {edit.message}
-            </SchoolNoticeV1>
-          ) : null}
-          {behind ? (
-            <SchoolNoticeV1 tone={behind.tone} onReload={reload}>
-              {behind.text}
-            </SchoolNoticeV1>
-          ) : null}
+          <SaveNoticesV1
+            problems={problems}
+            outOfOrder={outOfOrder}
+            message={edit?.message ?? null}
+            behind={behind}
+            onReload={reload}
+          />
         </SchoolSaveBarV1>
       ) : null}
       {confirming ? (

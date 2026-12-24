@@ -69,36 +69,34 @@ export function OverviewDashboardV1({
           </DeskStatsV1>
         </div>
       </DeskCardV1>
-      <div className="pa-overview-now">
-        <DeskStatsV1 label="Acesso ao Portal">
-          <DeskStatV1
-            icon={UserRoundCheck}
-            tone="success"
-            label="Podem entrar"
-            value={figure(counts?.accessPermitted)}
-            note={counts ? `de ${numberV1(total)}` : undefined}
-          />
-          <DeskStatV1
-            icon={DoorOpen}
-            label="Acesso ativado"
-            value={figure(counts?.accessEnabled)}
-            note={counts ? `de ${numberV1(total)}` : undefined}
-          />
-          <DeskStatV1
-            icon={MonitorSmartphone}
-            label="Sessões ativas"
-            value={figure(counts?.validSessions)}
-            onOpen={onOpenSessions}
-          />
-          <DeskStatV1
-            icon={ShieldAlert}
-            tone="danger"
-            label="Bloqueadas"
-            value={figure(counts?.blocked)}
-            onOpen={open({ block: 'blocked' })}
-          />
-        </DeskStatsV1>
-      </div>
+      <DeskStatsV1 label="Acesso ao Portal">
+        <DeskStatV1
+          icon={UserRoundCheck}
+          tone="success"
+          label="Podem entrar"
+          value={figure(counts?.accessPermitted)}
+          note={counts ? `de ${numberV1(total)}` : undefined}
+        />
+        <DeskStatV1
+          icon={DoorOpen}
+          label="Acesso ativado"
+          value={figure(counts?.accessEnabled)}
+          note={counts ? `de ${numberV1(total)}` : undefined}
+        />
+        <DeskStatV1
+          icon={MonitorSmartphone}
+          label="Sessões ativas"
+          value={figure(counts?.validSessions)}
+          onOpen={onOpenSessions}
+        />
+        <DeskStatV1
+          icon={ShieldAlert}
+          tone={counts?.blocked ? 'danger' : 'neutral'}
+          label="Bloqueadas"
+          value={figure(counts?.blocked)}
+          onOpen={open({ block: 'blocked' })}
+        />
+      </DeskStatsV1>
     </>
   );
 }

@@ -62,7 +62,7 @@
 
 .pa-agenda .toggle-button[data-selected='true'] {
   background: color-mix(in oklab, var(--agenda-tone) 16%, var(--surface));
-  color: color-mix(in oklab, var(--agenda-tone) 72%, var(--foreground));
+  color: color-mix(in oklab, var(--agenda-tone) 55%, var(--foreground));
   font-weight: 650;
 }
 
@@ -107,7 +107,7 @@
 }
 
 .pa-agenda__error {
-  color: color-mix(in oklab, var(--danger) 78%, var(--foreground));
+  color: color-mix(in oklab, var(--danger) 55%, var(--foreground));
   font-weight: 600;
 }
 

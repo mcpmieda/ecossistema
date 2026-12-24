@@ -30,7 +30,7 @@ export type CustomizationResetCommandV1 = Extract<
   { operation: 'publication-inherit' | 'settings-inherit' | 'block' }
 >;
 /** One difference of an owner: the policy, what it is there and the default it would return to. */
-export interface CustomizationChangeV1 {
+interface CustomizationChangeV1 {
   policy: string;
   own: string;
   inherited: string;

@@ -38,7 +38,7 @@ function dispose(value: Confirmation | null) {
 }
 /** Opening the record never shows a write failure nobody asked for. */
 const READ_FAILED_V1 = 'Não foi possível carregar a foto agora.';
-function messageFor(error: unknown, kind: 'replace' | 'avatar') {
+function messageFor(error: unknown, kind: PhotoWriteCommandV1['kind']) {
   if (error instanceof PhotoAdminClientErrorV1) {
     if (error.code === 'forbidden') return 'Sua permissão não permite alterar esta foto.';
     if (error.code === 'unauthenticated')
@@ -51,7 +51,9 @@ function messageFor(error: unknown, kind: 'replace' | 'avatar') {
     if (error.code === 'conflict' || error.code === 'busy')
       return 'A foto mudou ou existe uma operação pendente. Atualize os dados antes de continuar.';
   }
-  return 'A foto não foi salva. A anterior continua valendo.';
+  return kind === 'remove'
+    ? 'Não foi possível confirmar a remoção. Tente de novo.'
+    : 'A foto não foi salva. A anterior continua valendo.';
 }
 
 const PHOTO_ACTIONS_V1 = [
@@ -225,7 +227,7 @@ function PhotoPanelSessionV1({ subject }: StudentPhotoPanelPropsV1) {
       await operation(signal);
     } catch (error) {
       if (signal.aborted) return;
-      setMessage(messageFor(error, kind));
+      setMessage(messageFor(error, removing ? 'remove' : kind));
       // "Atualize os dados antes de continuar" needs the button that re-reads them.
       if (
         error instanceof PhotoAdminClientErrorV1 &&
@@ -399,6 +401,7 @@ function PhotoPanelSessionV1({ subject }: StudentPhotoPanelPropsV1) {
     else if (action === 'avatar') openEditor('avatar');
     else {
       discard();
+      setMessage('');
       setRemoving(true);
     }
   }

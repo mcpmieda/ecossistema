@@ -116,7 +116,7 @@ export function AuditFilterFieldsV1({
         onChange({ ...filters, event: key === 'all' ? undefined : auditKindV1.parse(key) })
       }
     >
-      <Label>Evento</Label>
+      <Label className="desk-group__label">Evento</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />
@@ -177,7 +177,7 @@ export function AuditFilterFieldsV1({
   if (record)
     return (
       <>
-        <div className="pa-audit-bar">
+        <div className="pa-audit-bar desk-strip">
           {period}
           {event}
           {result}

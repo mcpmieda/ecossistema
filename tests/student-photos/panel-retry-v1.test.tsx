@@ -160,3 +160,17 @@ it('salvou, mas a releitura falhou: o editor não reabre e o aviso é de leitura
   expect(vi.mocked(announcePhotoChangeV1).mock.calls[0]?.[1].revision).toBe(saved);
   expect(spies.save).toHaveBeenCalledOnce();
 });
+
+it('a remoção que falhou fala da remoção, não de foto não salva', async () => {
+  const user = userEvent.setup();
+  vi.mocked(readPhotoCatalogV1).mockResolvedValue(catalog());
+  spies.save.mockRejectedValueOnce(new PhotoAdminClientErrorV1('unavailable'));
+  render(<StudentPhotoPanelV1 subject={subject} />);
+  await user.click(await screen.findByRole('button', { name: 'Editar foto' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Remover' }));
+  await user.click(await screen.findByRole('button', { name: 'Remover foto' }));
+  expect(
+    (await screen.findAllByText('Não foi possível confirmar a remoção. Tente de novo.')).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryByText(/não foi salva/)).toBeNull();
+});

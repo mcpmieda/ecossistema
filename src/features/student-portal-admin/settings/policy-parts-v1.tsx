@@ -34,8 +34,7 @@ export function PolicyStateV1({
 }: Readonly<{
   icon: LucideIcon;
   tone: DeskToneV1;
-  /** None where what is around it names it already. */
-  title?: string;
+  title: string;
   state: string;
   note?: ReactNode;
   /** Who set it, outside the school's own policies. */
@@ -57,20 +56,18 @@ export function PolicyStateV1({
       className={inside ? 'pa-state' : 'desk-card pa-state'}
       data-tone={tone}
       data-strong={strong || undefined}
-      aria-labelledby={title ? id : undefined}
+      aria-labelledby={id}
     >
       <div className="pa-state__line">
         <span className="desk-icon" aria-hidden="true">
           <Icon />
         </span>
         <div className="pa-state__text">
-          {title ? (
-            <div className="pa-state__title">
-              <Title id={id}>{title}</Title>
-              {info}
-              {origin}
-            </div>
-          ) : null}
+          <div className="pa-state__title">
+            <Title id={id}>{title}</Title>
+            {info}
+            {origin}
+          </div>
           <PolicyWordsV1 state={state} note={note} />
         </div>
         {actions || control ? (
@@ -120,11 +117,12 @@ export function PolicyRowsV1({
   label,
   children,
 }: Readonly<{ label?: string; children: ReactNode }>) {
+  const Rows = label ? 'fieldset' : 'div';
   return (
-    <div className="pa-rows" role={label ? 'group' : undefined} aria-label={label}>
+    <Rows className="pa-rows" aria-label={label}>
       {label ? <p className="pa-rows__label">{label}</p> : null}
       {children}
-    </div>
+    </Rows>
   );
 }
 

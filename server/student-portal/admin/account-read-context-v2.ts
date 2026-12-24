@@ -14,7 +14,7 @@ const RULE_SQL_V1 = `jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field
       'value_json',p.value_json,'source_scope_json',p.source_scope_json,'version',p.version))`;
 /** A student's own stored rules, over `student_year_v1 s`; the shared ones come from
  * `readSharedRulesV1`. */
-export const STUDENT_SETTINGS_SQL_V1 = `COALESCE((SELECT ${RULE_SQL_V1} FROM student_portal.setting p
+const STUDENT_SETTINGS_SQL_V1 = `COALESCE((SELECT ${RULE_SQL_V1} FROM student_portal.setting p
       WHERE p.scope_key='account:'||s.academic_year||':'||s.account_id),'[]'::jsonb)`;
 
 /** The rules of the school, the classes and the shifts of a year, read once; the answer completes a

@@ -6,7 +6,7 @@ import { accountStateCountsV1 } from './overview-dashboard-v1';
 
 type OverviewV2 = Extract<AdminReadResponseV2, { state: 'overview' }>;
 type ClassRowV1 = OverviewV2['classes'][number];
-export type ClassLabelV1 = Readonly<{ id: number; label: string }>;
+type ClassLabelV1 = Readonly<{ id: number; label: string }>;
 
 export const ZERO_COUNTS_V1: ClassRowV1['counts'] = {
   accounts: 0,

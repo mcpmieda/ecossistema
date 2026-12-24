@@ -152,6 +152,35 @@ describe('bulk operations act on what is listed', () => {
     expect(await affectedV1()).toBe('9 alunos serão afetados');
     expect(dialog.getByText('Somente a lista filtrada')).toBeTruthy();
   });
+  it('asks for new ticks when the ticked students leave the filter, never the rest of the list', async () => {
+    const mock: Mock = accountsMockV1({
+      count: 6,
+      write: async (input) => {
+        if ((input as { operation: string }).operation === 'bulk-preview')
+          return bulkPreviewV1(mock, input as unknown as BulkPreviewQueryV1);
+        const answer = commitV1(mock, input);
+        for (const account of mock.accounts)
+          if ('accountId' in input && account.accountId === input.accountId) account.blocked = true;
+        return answer;
+      },
+    });
+    const user = userEvent.setup();
+    renderClassV1(mock);
+    await listedV1('6');
+    await user.click(screen.getByRole('row', { name: /^Sem bloqueio/u }));
+    const ticks = await screen.findAllByRole('checkbox', { name: /^Selecionar para QR/u });
+    for (const tick of ticks.slice(0, 2)) await user.click(tick);
+    const bulk = within(screen.getByRole('region', { name: 'Operações em massa' }));
+    expect(bulk.getByText('SYNTHETIC CLASS A · 2 selecionados')).toBeTruthy();
+    await user.click(bulk.getByRole('button', { name: 'Bloquear acesso' }));
+    await affectedV1();
+    await user.type(screen.getByRole('textbox'), 'BLOQUEAR ACESSO');
+    await user.click(screen.getByRole('button', { name: 'Confirmar bloquear acesso' }));
+    await user.click(await screen.findByRole('button', { name: 'Fechar' }));
+    await listedV1('4');
+    expect(bulk.getByText('SYNTHETIC CLASS A · 0 selecionados')).toBeTruthy();
+    expect(bulk.getByRole<HTMLButtonElement>('button', { name: 'Mudar QR' }).disabled).toBe(true);
+  });
   it('tells how many ticked students stay out because they have no card', async () => {
     const mock: Mock = accountsMockV1({
       count: 10,
@@ -170,6 +199,33 @@ describe('bulk operations act on what is listed', () => {
     const bulk = within(screen.getByRole('region', { name: 'Operações em massa' }));
     await user.click(bulk.getByRole('button', { name: 'Mudar QR' }));
     expect(await affectedV1()).toBe('6 alunos serão afetados · 4 não elegíveis ficam de fora');
+  });
+  it('keeps the keyboard in the list when the ticks are cleared', async () => {
+    const user = userEvent.setup();
+    renderClassV1(accountsMockV1({ count: 3 }));
+    const [tick] = await screen.findAllByRole('checkbox', { name: /^Selecionar para QR/u });
+    await user.click(tick!);
+    (await screen.findByRole('button', { name: 'Limpar seleção' })).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Limpar seleção' })).toBeNull(),
+    );
+    expect(document.activeElement?.contains(tick!)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+  it('ticks nobody for who only reads', async () => {
+    const mock = accountsMockV1({ count: 3 });
+    render(
+      createElement(StudentAccountsV1, {
+        ...mock.props,
+        canWrite: false,
+        scope: ACCOUNT_CLASS_V1,
+        scopeLabel: 'SYNTHETIC CLASS A',
+      }),
+    );
+    await listedV1('3');
+    for (const tick of screen.getAllByRole<HTMLInputElement>('checkbox'))
+      expect(tick.disabled).toBe(true);
   });
 });
 
@@ -214,6 +270,27 @@ describe('actions of the student record', () => {
     await confirm('Bloquear acesso');
     await waitFor(() => expect(mock.accounts[0]!.version).toBe(version + 2));
     expect(record.queryByText(/A conta mudou/u)).toBeNull();
+  });
+  it('keeps the keyboard in the record after an action', async () => {
+    let answer!: () => void;
+    const mock: Mock = accountsMockV1({
+      write: (input) =>
+        new Promise((done) => {
+          answer = () => done(commitV1(mock, input));
+        }),
+    });
+    render(createElement(StudentAccountsV1, { ...mock.props, slots: slotsV1(mock) }));
+    const { record, confirm } = await openRecordV1();
+    await confirm('Bloquear acesso');
+    await record.findByText('Salvando…');
+    await waitFor(() => expect(document.activeElement).toBe(document.body));
+    answer();
+    await record.findByText('Alteração salva.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        record.getByRole('heading', { name: 'SYNTHETIC ACCOUNT 001' }),
+      ),
+    );
   });
   it('stays open, with its request alive, when the phone goes back during a save', async () => {
     Object.defineProperty(navigator, 'userActivation', {

@@ -146,20 +146,8 @@ export function RemoveAccountsV1({
           onReload={read.reload}
         />
       ) : null}
-      {data && data.pending > 0 && items.length > 0 ? (
-        <div className="pa-note" data-tone="warning" role="note">
-          <TriangleAlert size={15} aria-hidden />
-          <p>
-            Confira primeiro {reconciliationPendingLabelV1(data.pending)}{' '}
-            {data.pending === 1 ? 'aluno' : 'alunos'} na Conciliação de {data.academicYear}.
-          </p>
-        </div>
-      ) : null}
-      {data && items.length === 0 ? (
-        <DeskEmptyV1 icon={UserCheck}>Nenhuma conta para excluir.</DeskEmptyV1>
-      ) : null}
-      {data && items.length > 0 ? (
-        <RemovableTableV1 data={data} selected={canWrite ? selected : null} onChoose={setChosen} />
+      {data ? (
+        <RemovableListV1 data={data} selected={canWrite ? selected : null} onChoose={setChosen} />
       ) : null}
       {review ? (
         <RemovalDialogV1
@@ -181,22 +169,41 @@ export function RemoveAccountsV1({
   );
 }
 
-function RemovableTableV1({
-  data,
-  selected,
-  onChoose,
-}: Readonly<{
-  data: RemovableV1;
+type RemovableListPropsV1 = Readonly<{
+  data: RemovableV1 & { pending: number };
   /** Null for who only reads: nobody is chosen. */
   selected: ReadonlySet<string> | null;
   onChoose: (chosen: ReadonlySet<string>) => void;
-}>) {
+}>;
+
+/** Who can be removed, under what has to be checked first. */
+function RemovableListV1(props: RemovableListPropsV1) {
+  const { items, pending, academicYear } = props.data;
+  if (items.length === 0)
+    return <DeskEmptyV1 icon={UserCheck}>Nenhuma conta para excluir.</DeskEmptyV1>;
+  return (
+    <>
+      {pending > 0 ? (
+        <div className="pa-note" data-tone="warning" role="note">
+          <TriangleAlert size={15} aria-hidden />
+          <p>
+            Confira primeiro {reconciliationPendingLabelV1(pending)}{' '}
+            {pending === 1 ? 'aluno' : 'alunos'} na Conciliação de {academicYear}.
+          </p>
+        </div>
+      ) : null}
+      <RemovableTableV1 {...props} />
+    </>
+  );
+}
+
+function RemovableTableV1({ data, selected, onChoose }: RemovableListPropsV1) {
   const rows = useMemo(
     () => data.items.map((item) => ({ ...item, id: item.accountId })),
     [data.items],
   );
   return (
-    <Table className="pa-removable">
+    <Table>
       <Table.ScrollContainer
         className="desk-scroll"
         tabIndex={0}

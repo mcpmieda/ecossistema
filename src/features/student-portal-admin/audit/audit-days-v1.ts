@@ -32,7 +32,7 @@ export function dayLineV1(day: string, today: string): string {
   const [year, month, date] = day.split('-');
   const weekday = WEEKDAY_V1.format(new Date(day));
   const name = nearDayV1(day, today) ?? weekday[0]!.toUpperCase() + weekday.slice(1);
-  return `${name} · ${date}/${month}${today.startsWith(year!) ? '' : `/${year}`}`;
+  return `${name} · ${date}/${month}` + (today.startsWith(year!) ? '' : `/${year}`);
 }
 
 /** An instant as people say it: "Hoje, 01:56", "Ontem, 23:17", "22/01/2027, 23:17". */

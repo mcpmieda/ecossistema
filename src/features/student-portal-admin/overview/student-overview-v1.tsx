@@ -87,6 +87,38 @@ function HealthV1({ health }: Readonly<{ health: keyof typeof healthLabels | nul
   );
 }
 
+/** Funcionamento: the service's state and the moment the numbers are of. */
+function HealthCardV1({
+  data,
+  reading,
+  failed,
+}: Readonly<{
+  data: {
+    overview: { observedAt: string } | null;
+    health: keyof typeof healthLabels | null;
+  } | null;
+  reading: boolean;
+  failed: boolean;
+}>) {
+  return (
+    <DeskCardV1 icon={Activity} title="Funcionamento" reading={reading}>
+      <div className="pa-overview-health">
+        {data ? (
+          <HealthV1 health={data.health} />
+        ) : (
+          <output className="text-muted">Consultando operação…</output>
+        )}
+        {data?.overview ? (
+          <p>
+            Consultado em <time>{operationDateV1(data.overview.observedAt)}</time>
+          </p>
+        ) : null}
+        <LiveReadNoticeV1 failed={failed} />
+      </div>
+    </DeskCardV1>
+  );
+}
+
 function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
   const { academicYear } = props;
   const panel = usePanelScopeV1();
@@ -132,21 +164,7 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
       under={
         <>
           {data || reading ? (
-            <DeskCardV1 icon={Activity} title="Funcionamento" reading={reading}>
-              <div className="pa-overview-health">
-                {data ? (
-                  <HealthV1 health={data.health} />
-                ) : (
-                  <output className="text-muted">Consultando operação…</output>
-                )}
-                {overview ? (
-                  <p>
-                    Consultado em <time>{operationDateV1(overview.observedAt)}</time>
-                  </p>
-                ) : null}
-                <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
-              </div>
-            </DeskCardV1>
+            <HealthCardV1 data={data} reading={reading} failed={Boolean(read.refreshError)} />
           ) : null}
           {props.demo}
         </>

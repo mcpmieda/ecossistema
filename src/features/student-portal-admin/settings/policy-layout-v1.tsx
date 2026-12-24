@@ -91,8 +91,8 @@ export function PolicyLayoutV1({
   /** The person may change the Calendário tab: it shows "Editar". */
   calendarEditable?: boolean;
 }>) {
-  const own = useState('access');
-  const [chosen, choose] = category ?? own;
+  const [ownChoice, setOwnChoice] = useState('access');
+  const [chosen, choose] = category ?? [ownChoice, setOwnChoice];
   // Calendário has content only at school level (its calendar and lesson times).
   const shown = CATEGORIES_V1.filter(
     ({ id }) => id !== 'calendar' || schoolCalendar || schoolBells,

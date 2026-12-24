@@ -14,11 +14,11 @@ const labels = {
   close: 'Ocultar',
   noEffect: 'Sem efeito: a ação seguinte é igual.',
 };
-function Agenda({ from = [], canWrite = true }: Readonly<{ from?: RowsV1; canWrite?: boolean }>) {
+function Agenda({ from = [] }: Readonly<{ from?: RowsV1 }>) {
   const [rows, onRowsChange] = useState(from);
   return (
     <ScheduleEditorV1
-      {...{ rows, onRowsChange, labels, canWrite }}
+      {...{ rows, onRowsChange, labels }}
       openNow
       disabled={false}
       error={null}
@@ -55,17 +55,13 @@ it('changes what a line does and never leaves it without an action', () => {
   expect(actions()).toEqual(['Ocultar']);
 });
 
-it('says which line changes nothing, and only reads for who cannot change it', () => {
+it('says which line changes nothing', () => {
   const from: RowsV1 = [
     { id: -1, at: '2026-12-29T18:00:00', action: 'open' },
     { id: -2, at: '2026-12-28T10:00:00', action: 'open' },
   ];
-  render(<Agenda from={from} canWrite={false} />);
+  render(<Agenda from={from} />);
   const [later, sooner] = screen.getAllByRole('listitem');
   expect(within(sooner!).getByText(labels.noEffect)).toBeTruthy();
   expect(within(later!).queryByText(labels.noEffect)).toBeNull();
-  expect(screen.queryByRole('button', { name: /^(Novo|Remover) agendamento/u })).toBeNull();
-  expect(screen.getAllByRole<HTMLButtonElement>('radio').every(({ disabled }) => disabled)).toBe(
-    true,
-  );
 });

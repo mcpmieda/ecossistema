@@ -26,6 +26,7 @@ it("shows the student's photo by the account, never by the row key", async () =>
       scope={ACCOUNT_SCHOOL_V1}
       canWrite
       onOpen={() => {}}
+      onCommitted={() => {}}
     />,
   );
   await screen.findByRole('button', { name: 'Abrir personalizações de SYNTHETIC ACCOUNT 001' });
@@ -43,6 +44,7 @@ it('keeps search input immediate and sends one query after consecutive keystroke
       scope={ACCOUNT_SCHOOL_V1}
       canWrite
       onOpen={() => {}}
+      onCommitted={() => {}}
     />,
   );
   await screen.findByRole('button', { name: 'Abrir personalizações de SYNTHETIC ACCOUNT 001' });

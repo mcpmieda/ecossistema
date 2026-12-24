@@ -139,8 +139,10 @@ it("reads the school's and the class's rules once, and still gives each student 
 it('a schedule left without its own switch closes nobody', async () => {
   await set(CLASS, { accessEnabled: false, accessSchedule: [] });
   expect((await accessOf(students[1]!)).accessPermitted).toBe(false);
-  // What "Voltar ao padrão" used to undo by itself, still stored for some class.
-  await change(CLASS, { operation: 'settings-inherit', keys: ['accessEnabled'] });
+  // What "Voltar ao padrão" used to leave, still stored for some class.
+  await pg.exec(
+    "DELETE FROM student_portal.setting WHERE scope_kind='class' AND field_key='accessEnabled'",
+  );
   expect((await accessOf(students[1]!)).accessPermitted).toBe(true);
 });
 

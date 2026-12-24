@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Modal, Skeleton } from '@heroui/react';
 import { CalendarRange, EyeOff } from 'lucide-react';
@@ -50,7 +50,7 @@ export interface StudentPublicationPropsV1 {
   readonly own?: OwnPublicationV1;
 }
 /** Where a class or a student leaves the default, told over its trimesters. */
-export interface OwnPublicationV1 {
+interface OwnPublicationV1 {
   /** Still being read: the card shows everything at once. */
   readonly waiting: boolean;
   readonly lines: ReactNode;
@@ -409,12 +409,8 @@ function PublicationScopeV1({
   useEffect(() => {
     if (undone) void controller.refresh();
   }, [controller, undone]);
-  const onDecided = useRef(own?.onDecided);
   useEffect(() => {
-    onDecided.current = own?.onDecided;
-  });
-  useEffect(() => {
-    if (shownByServerV1(mutation)) onDecided.current?.();
+    if (shownByServerV1(mutation)) own?.onDecided();
   }, [mutation]);
   const reload = () => {
     setReview(null);

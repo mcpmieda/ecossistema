@@ -58,6 +58,7 @@ import { accessOpenAtV1 } from '../../../../shared/student-portal-contracts/acce
 import { DeskCardV1 } from '../../../shared/ui/desk-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import { useReadAgainV1 } from '../shared/continuous-read-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import './student-settings-v1.css';
 
@@ -87,6 +88,8 @@ export interface StudentSettingsPropsV1 {
   readonly scopeLabel?: string;
   /** One line about this scope, above its options (what a shift suspends). */
   readonly note?: ReactNode;
+  /** Changes when the account did (an action of the record): the version to save over moved. */
+  readonly refreshKey?: number;
   readonly onCommitted?: () => void;
   readonly onOpenCustomization?: OpenCustomizationV1;
   /** Excluir contas, for the whole school. */
@@ -347,13 +350,13 @@ const controlledByShiftV1 = (
   field: SettingsFieldV1,
 ) => scope.kind === 'class' && data.sources[field].kind === 'shift';
 
-/** What a shift decides for this class now. */
+/** What a shift decides for this class now; nothing until it is read. */
 function ShiftControlNoteV1({
   scope,
   data,
-}: Readonly<{ scope: PolicyScopeV1; data: EffectiveSettingsV1 }>) {
-  const fields = (Object.keys(SETTINGS_LABELS_V1) as SettingsFieldV1[]).filter((field) =>
-    controlledByShiftV1(scope, data, field),
+}: Readonly<{ scope: PolicyScopeV1; data: EffectiveSettingsV1 | null }>) {
+  const fields = (Object.keys(SETTINGS_LABELS_V1) as SettingsFieldV1[]).filter(
+    (field) => data && controlledByShiftV1(scope, data, field),
   );
   if (fields.length === 0) return null;
   return (
@@ -407,6 +410,57 @@ function MutationErrorV1({
   );
 }
 
+/** Calendário, which only the school has: its days and dates, and the time of each lesson. */
+const schoolTabV1 = (
+  { canWrite, ...editor }: { client: PortalAdminClientV1; canWrite: boolean; year: number },
+  onSaved: () => void,
+) => ({
+  schoolCalendar: (editing: boolean) => (
+    <DeskCardV1 icon={CalendarDays} title="Calendário escolar" note={editor.year}>
+      <SchoolCalendarEditorV1 {...editor} canWrite={canWrite && editing} onSaved={onSaved} />
+    </DeskCardV1>
+  ),
+  schoolBells: (editing: boolean) => (
+    <DeskCardV1 icon={Clock} title="Horário de cada aula">
+      <SchoolBellsEditorV1 {...editor} canWrite={canWrite && editing} />
+    </DeskCardV1>
+  ),
+});
+
+/** In the dock: what is on screen may be old, or a change could not even be sent. */
+function DockNoticesV1({
+  load,
+  unchecked,
+  unprepared,
+  onCheck,
+}: Readonly<{
+  load: PortalLoadStateV1<EffectiveSettingsV1>;
+  /** A change was saved and is not on screen yet. */
+  unchecked: boolean;
+  unprepared: boolean;
+  onCheck: () => void;
+}>) {
+  return (
+    <>
+      {load.state === 'ready' && load.refreshError ? (
+        <div className="pa-dock__line">
+          <LiveReadNoticeV1 failed />
+          {unchecked ? (
+            <Button size="sm" variant="secondary" onPress={onCheck}>
+              Conferir alteração salva
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {unprepared ? (
+        <DockLineV1 failed>
+          Não foi possível preparar a alteração. Recarregue e revise os valores.
+        </DockLineV1>
+      ) : null}
+    </>
+  );
+}
+
 function SettingsScopeV1({
   publication,
   client,
@@ -415,6 +469,7 @@ function SettingsScopeV1({
   canWrite,
   scopeLabel,
   note,
+  refreshKey,
   onCommitted,
   onOpenCustomization,
   removals,
@@ -567,6 +622,12 @@ function SettingsScopeV1({
     setDirtyFields(new Set());
     void reload(true);
   }, [reload, writer]);
+  /** The version to save over moved elsewhere. A change whose answer was lost stays unknown: a
+   * newer version read now would call it saved. */
+  const readAgain = () => {
+    if (mutation.state === 'idle') void reload(true, true);
+  };
+  useReadAgainV1(refreshKey, readAgain);
   // An automatic read leaves the editors enabled and redraws them only for changed settings.
   useLiveRefreshV1(() => reload(true, true), {
     canRefresh: () =>
@@ -635,7 +696,7 @@ function SettingsScopeV1({
   return (
     <section className="pa-settings" aria-label="Configurações do Aluno">
       {note ? <SettingsNoteV1>{note}</SettingsNoteV1> : null}
-      {data ? <ShiftControlNoteV1 scope={fixedScope} data={data} /> : null}
+      <ShiftControlNoteV1 scope={fixedScope} data={data} />
       <SettingsDockV1.Provider value={dock}>
         <PolicyLayoutV1
           category={category}
@@ -661,61 +722,30 @@ function SettingsScopeV1({
                 scope={fixedScope}
                 canWrite={canWrite}
                 onOpen={onOpenCustomization}
+                onCommitted={() => {
+                  readAgain();
+                  onCommitted?.();
+                }}
               />
             ) : null
           }
           removals={refused ? null : removals}
           calendarEditable={canWrite && school}
-          schoolCalendar={
-            school
-              ? (editing) => (
-                  <DeskCardV1
-                    icon={CalendarDays}
-                    title="Calendário escolar"
-                    note={fixedScope.academicYear}
-                  >
-                    <SchoolCalendarEditorV1
-                      client={client}
-                      canWrite={canWrite && editing}
-                      year={fixedScope.academicYear}
-                      // It saved its dates: read again, keeping what is being edited.
-                      onSaved={() => void reload(true)}
-                    />
-                  </DeskCardV1>
-                )
-              : undefined
-          }
-          schoolBells={
-            school
-              ? (editing) => (
-                  <DeskCardV1 icon={Clock} title="Horário de cada aula">
-                    <SchoolBellsEditorV1
-                      client={client}
-                      canWrite={canWrite && editing}
-                      year={fixedScope.academicYear}
-                    />
-                  </DeskCardV1>
-                )
-              : undefined
-          }
+          {...(school
+            ? // It saved its dates: read again, keeping what is being edited.
+              schoolTabV1({ client, canWrite, year: fixedScope.academicYear }, () => {
+                void reload(true);
+              })
+            : null)}
         />
       </SettingsDockV1.Provider>
       <div ref={setBar} className="pa-dock">
-        {load.state === 'ready' && load.refreshError ? (
-          <div className="pa-dock__line">
-            <LiveReadNoticeV1 failed />
-            {pendingReset ? (
-              <Button size="sm" variant="secondary" onPress={() => void reload(true)}>
-                Conferir alteração salva
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {unprepared ? (
-          <DockLineV1 failed>
-            Não foi possível preparar a alteração. Recarregue e revise os valores.
-          </DockLineV1>
-        ) : null}
+        <DockNoticesV1
+          load={load}
+          unchecked={pendingReset !== null}
+          unprepared={unprepared}
+          onCheck={() => void reload(true)}
+        />
         {data ? (
           <MutationErrorV1
             mutation={mutation}
@@ -754,7 +784,7 @@ export function StudentSettingsV1({
   initialCategory = 'access',
   ...props
 }: StudentSettingsPropsV1) {
-  const category = useState<string>(initialCategory);
+  const [category, setCategory] = useState<string>(initialCategory);
   const key = settingsScopeKeyV1(props.scope) + ':' + props.canWrite;
   const last = useRef({ key, props });
   const [kept, setKept] = useState<{ key: string; props: typeof props } | null>(null);
@@ -784,7 +814,7 @@ export function StudentSettingsV1({
           >
             <SettingsScopeV1
               {...item.props}
-              category={category}
+              category={[category, setCategory]}
               listTarget={before && item.props.listTarget ? null : item.props.listTarget}
               onSettled={before ? undefined : settle}
             />

@@ -16,7 +16,7 @@
   box-shadow: 0 8px 24px -14px rgb(15 23 42 / 0.35);
 }
 
-.pa-school-save > [role='status'] {
+.pa-school-save > output {
   min-width: 0;
   flex: 1 1 12rem;
   font-size: 0.78rem;
@@ -32,14 +32,8 @@
   padding-inline: 0.4rem;
 }
 
-.pa-school-save p[data-tone='success'] {
-  color: color-mix(in oklab, var(--success) 62%, var(--foreground));
-}
-.pa-school-save p[data-tone='warning'] {
-  color: color-mix(in oklab, var(--warning) 62%, var(--foreground));
-}
-.pa-school-save p[data-tone='danger'] {
-  color: color-mix(in oklab, var(--danger) 72%, var(--foreground));
+.pa-school-save p[data-tone] {
+  color: var(--desk-ink);
 }
 
 .pa-school-save p > svg {

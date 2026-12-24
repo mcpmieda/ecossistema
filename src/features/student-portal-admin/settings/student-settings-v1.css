@@ -180,7 +180,7 @@
 }
 
 .pa-words > strong {
-  color: color-mix(in oklab, var(--desk-tone) 72%, var(--foreground));
+  color: var(--desk-ink);
   font-weight: 650;
 }
 
@@ -253,9 +253,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 0.6rem 0.2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .pa-timeline > li {
@@ -296,6 +293,7 @@
 
 .pa-rows {
   display: grid;
+  min-width: 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   column-gap: 1.75rem;
   align-content: start;
@@ -357,6 +355,13 @@
 .pa-control :is(.select__value, .input) {
   font-size: 0.78rem;
   line-height: 1.2rem;
+}
+
+/* An iPhone zooms in on a field whose text is smaller than this. */
+@media (pointer: coarse) {
+  .pa-control .input {
+    font-size: 1rem;
+  }
 }
 
 /* "3 tentativas": the unit inside the box, as in the durations beside it. */
@@ -564,7 +569,6 @@
   display: grid;
   gap: 0.75rem;
   overflow-wrap: anywhere;
-  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -584,7 +588,6 @@
 }
 
 .pa-changes thead th {
-  color: var(--muted);
   font-size: 0.72rem;
 }
 
@@ -599,13 +602,11 @@
 .pa-changes td:has(svg) {
   width: 0;
   padding-inline: 0;
-  color: var(--muted);
 }
 
 .pa-settings-summary {
   display: grid;
   gap: 0.35rem 1rem;
-  margin: 0;
   font-size: 0.8125rem;
 }
 
@@ -616,15 +617,6 @@
   gap: 0 0.75rem;
 }
 
-.pa-settings-summary dt {
-  color: var(--muted);
-}
-
-.pa-settings-summary dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .pa-access-summary {
   display: grid;
   gap: 0.35rem;
@@ -633,7 +625,6 @@
 .pa-access-summary ul {
   display: grid;
   gap: 0.25rem;
-  margin: 0;
   padding-left: 1.1rem;
   list-style: disc;
 }
@@ -665,12 +656,37 @@
 
   .pa-customized .table__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(56%);
+    padding-bottom: 0.4rem;
+    background: var(--surface);
   }
 
   .pa-customized .table__cell {
     height: auto;
-    padding-block: 0 0.4rem;
+  }
+
+  /* A policy and its value share a line of the row: a long one wraps beside the other, never cut.
+     The cells stay boxes (a `contents` one cannot take the focus); 60 is more than their options. */
+  .pa-customized .table__cell:not(.desk-extra):has(> .pa-lines) {
+    display: grid;
+    grid-row: 2 / span 60;
+    grid-template-rows: subgrid;
+    padding-block: 0;
+  }
+
+  .pa-customized .pa-lines {
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .pa-customized .pa-lines > * {
+    padding-block: 0.18rem;
+  }
+
+  .pa-customized .pa-own {
+    text-align: right;
   }
 
   .pa-customized .desk-line__lead {
@@ -681,10 +697,6 @@
 
   .pa-customized .desk-line__lead:has(~ .pa-undo) {
     padding-right: 3rem;
-  }
-
-  .pa-customized .pa-own {
-    text-align: right;
   }
 
   .pa-customized .pa-undo {

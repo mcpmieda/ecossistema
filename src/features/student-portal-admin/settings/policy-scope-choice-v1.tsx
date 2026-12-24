@@ -66,6 +66,18 @@ export function PolicyScopeChoiceV1({
     );
   return (
     <DeskGroupV1 columns={4} look="pills" waiting={waiting && (asked || narrowed)}>
+      {narrowed ? null : (
+        <Button
+          fullWidth
+          size="sm"
+          variant="tertiary"
+          aria-expanded={asked}
+          onPress={() => setAsked(!asked)}
+        >
+          {asked ? <ChevronUp size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
+          {asked ? 'Ocultar turmas e turnos' : 'Configurar turma ou turno'}
+        </Button>
+      )}
       <DeskChoiceV1
         label="Alcance das políticas"
         items={items}
@@ -76,12 +88,6 @@ export function PolicyScopeChoiceV1({
           else chooseClass(id === 'all' ? null : Number(id));
         }}
       />
-      {narrowed ? null : (
-        <Button size="sm" variant="tertiary" aria-expanded={asked} onPress={() => setAsked(!asked)}>
-          {asked ? <ChevronUp size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
-          {asked ? 'Ocultar turmas e turnos' : 'Configurar turma ou turno'}
-        </Button>
-      )}
     </DeskGroupV1>
   );
 }

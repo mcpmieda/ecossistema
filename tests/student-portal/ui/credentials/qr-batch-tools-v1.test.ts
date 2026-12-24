@@ -1,6 +1,7 @@
 import { createElement, StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PHOTO_CHANGED_EVENT_V1 } from '../../../../src/features/student-photos/catalog-client-v1';
 import { QrBatchToolsV1 } from '../../../../src/features/student-portal-admin/credentials/qr-batch-tools-v1';
 import { QR_META_V1, qrJsonV1, qrMockV1 } from './fixtures-v1';
 import { qrPrintIdV1 } from '../../qr-print/fixtures-v1';
@@ -122,6 +123,20 @@ describe('PDF of QR for the class list', () => {
     expect(signal.aborted).toBe(true);
     expect(pdfOf.render).not.toHaveBeenCalled();
   });
+  it('says how many cards of the PDF are without a photo that did not load', async () => {
+    pdfOf.prepare.mockImplementation((_cards, _year, _signal, { photoFailed }) => {
+      photoFailed();
+      photoFailed();
+      return async () => new Blob();
+    });
+    await openToolsV1(qrMockV1());
+    fireEvent.click(pdf());
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '2 cartões ficaram sem a foto, que não carregou.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preparar outro PDF' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('no longer offers a ready file once the class was read after a later change', async () => {
     const mock = qrMockV1();
     const view = await openToolsV1(mock);
@@ -133,6 +148,31 @@ describe('PDF of QR for the class list', () => {
     expect(screen.getByRole('button', { name: 'Baixar PDF pronto' })).toBeTruthy();
     view.rerender(toolsV1(mock, { scopeVersion: 756 }));
     expect(pdf()).toBeTruthy();
+    expect(mock.writes).toHaveLength(1);
+  });
+  it('no longer offers a ready file with the photo there was before a change', async () => {
+    await openToolsV1(qrMockV1());
+    fireEvent.click(pdf());
+    await screen.findByRole('button', { name: 'Baixar PDF pronto' });
+    act(() => void window.dispatchEvent(new Event(PHOTO_CHANGED_EVENT_V1)));
+    expect(pdf()).toBeTruthy();
+    fireEvent.click(pdf());
+    await waitFor(() => expect(pdfOf.prepare).toHaveBeenCalledTimes(2));
+  });
+  it('draws the cards again when a photo changes on the way to the file', async () => {
+    let first!: () => void;
+    pdfOf.render.mockImplementationOnce(
+      () => new Promise((done) => (first = () => done({ file: () => new Blob(['OLD']) }))),
+    );
+    const mock = qrMockV1();
+    await openToolsV1(mock);
+    fireEvent.click(pdf());
+    await waitFor(() => expect(pdfOf.render).toHaveBeenCalledOnce());
+    act(() => void window.dispatchEvent(new Event(PHOTO_CHANGED_EVENT_V1)));
+    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce());
+    await act(async () => first());
+    expect(pdfOf.prepare).toHaveBeenCalledTimes(2);
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
     expect(mock.writes).toHaveLength(1);
   });
   it('asks for a selection while the list loads, then prepares the whole class in one request', async () => {

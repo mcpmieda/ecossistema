@@ -147,44 +147,20 @@ function sessionValidityV2(
   return current ? 'valid' : 'unavailable';
 }
 
-/** One repeatable-read snapshot. <=100 returned sessions. Filtered feeds scan <=500 rows;
- * <=100 policy contexts per SQL batch, no per-session queries.
- * The list shows the enrolled students; the revocable total and the version follow
- * SessionServiceV1.revocationScope, including ambiguity, and count what the revocation changes
- * (sessions neither revoked nor past their stored expiry).
- * No tokens, hashes, credentials, audit IP or birth data cross this boundary.
- */
-export async function readSessionsV2(
+/** A page of the list after `position`. Filtered feeds scan bounded windows, not every session in
+ * the school: the position advances over inspected rows, even when none match this window. */
+async function readSessionPageV2(
   tx: StudentPortalPostgresQueryV1,
   query: AdminReadQueryV2,
-  actor: string,
-  requestId: string,
+  position: SessionPositionV2 | null,
   now: Date,
-  cursor: AdminCursorV1,
+  withRules: Awaited<ReturnType<typeof readSharedRulesV1>>,
 ) {
-  const after = await cursor.read(query, actor, now);
-  if (after && !after.at) throw new Error('student-portal-cursor-invalid-request');
   const { predicate, values } = listedAccountsSqlV2(query.scope);
-  const revocation = sessionAccountsSqlV1(query.scope);
-  const [totals, withRules] = await Promise.all([
-    tx.unsafe(
-      `SELECT count(ss.id) FILTER (WHERE ss.revoked_at IS NULL
-      AND ss.expires_at>$${revocation.values.length + 1}::timestamptz)::integer AS revocable_count,
-    COALESCE(max(a.version),0)::text AS account_version
-    FROM student_portal.account a LEFT JOIN student_portal.session ss ON ss.account_id=a.id
-    WHERE ${revocation.predicate}`,
-      [...revocation.values, now.toISOString()],
-    ),
-    readSharedRulesV1(tx, query.scope.academicYear),
-  ]);
-  const version = await sessionVersionV2(tx, query, totals[0]!.account_version);
   const contexts = new Map<string, SessionContextV2>();
   const items: SessionItemV2[] = [];
-  let position: SessionPositionV2 | null = after ? { id: after.id, at: after.at! } : null;
   let more = true;
   let scanned = 0;
-  // Filtered feeds scan bounded windows, not every session in the school. The cursor is
-  // bound to the view and advances over inspected rows, even when none match this window.
   const budget = query.sessionView ? 500 : query.page.limit;
   while (more && scanned < budget && items.length < query.page.limit) {
     const limit = Math.min(query.sessionView ? 100 : query.page.limit, budget - scanned);
@@ -210,6 +186,41 @@ export async function readSessionsV2(
     scanned += seen;
     more = seen < candidates.length;
   }
+  return { items, next: more ? position : null };
+}
+
+/** One repeatable-read snapshot. <=100 returned sessions. Filtered feeds scan <=500 rows;
+ * <=100 policy contexts per SQL batch, no per-session queries.
+ * The list shows the enrolled students; the revocable total and the version follow
+ * SessionServiceV1.revocationScope, including ambiguity, and count what the revocation changes
+ * (sessions neither revoked nor past their stored expiry).
+ * No tokens, hashes, credentials, audit IP or birth data cross this boundary.
+ */
+export async function readSessionsV2(
+  tx: StudentPortalPostgresQueryV1,
+  query: AdminReadQueryV2,
+  actor: string,
+  requestId: string,
+  now: Date,
+  cursor: AdminCursorV1,
+) {
+  const after = await cursor.read(query, actor, now);
+  if (after && !after.at) throw new Error('student-portal-cursor-invalid-request');
+  const revocation = sessionAccountsSqlV1(query.scope);
+  const [totals, withRules] = await Promise.all([
+    tx.unsafe(
+      `SELECT count(ss.id) FILTER (WHERE ss.revoked_at IS NULL
+      AND ss.expires_at>$${revocation.values.length + 1}::timestamptz)::integer AS revocable_count,
+    COALESCE(max(a.version),0)::text AS account_version
+    FROM student_portal.account a LEFT JOIN student_portal.session ss ON ss.account_id=a.id
+    WHERE ${revocation.predicate}`,
+      [...revocation.values, now.toISOString()],
+    ),
+    readSharedRulesV1(tx, query.scope.academicYear),
+  ]);
+  const version = await sessionVersionV2(tx, query, totals[0]!.account_version);
+  const start = after ? { id: after.id, at: after.at! } : null;
+  const { items, next } = await readSessionPageV2(tx, query, start, now, withRules);
   return adminReadResponseV2.parse({
     contractVersion: 2,
     requestId,
@@ -220,8 +231,7 @@ export async function readSessionsV2(
     revocableCount: totals[0]!.revocable_count,
     ...(query.sessionView ? { sessionView: query.sessionView } : {}),
     items,
-    nextCursor:
-      more && position ? await cursor.next(query, actor, now, position.id, position.at) : null,
+    nextCursor: next ? await cursor.next(query, actor, now, next.id, next.at) : null,
   });
 }
 

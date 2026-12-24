@@ -32,12 +32,15 @@ export function CustomizedSettingsV1({
   canWrite,
   scope,
   onOpen,
+  onCommitted,
 }: Readonly<{
   reader: PortalAdminReadClientV2;
   client: PortalAdminClientV1;
   canWrite: boolean;
   scope: ScopeV1;
   onOpen: OpenCustomizationV1;
+  /** A customization was undone here. */
+  onCommitted: () => void;
 }>) {
   const key = settingsScopeKeyV1(scope);
   const [search, setSearch] = useState('');
@@ -72,15 +75,21 @@ export function CustomizedSettingsV1({
   const open = (row: CustomizationRowV1) => {
     if (allowDraftNavigationV1()) onOpen(row);
   };
+  const askReset = canWrite
+    ? (row: CustomizationRowV1) => {
+        if (allowDraftNavigationV1()) setReset(row);
+      }
+    : null;
   const endReset = () => {
     setReset(null);
     read.reload();
   };
+  const more = shown?.nextCursor ? '+' : '';
   return (
     <DeskCardV1
       icon={UserCog}
       title="Políticas personalizadas"
-      count={shown ? `${shown.items.length}${shown.nextCursor ? '+' : ''}` : null}
+      count={shown ? `${shown.items.length}${more}` : null}
       note={
         <InfoV1 title="Sobre as políticas personalizadas">
           <p>
@@ -122,55 +131,16 @@ export function CustomizedSettingsV1({
       {reading ? <output className="sr-only">Consultando personalizações…</output> : null}
       {reading && !shown ? <DeskLinesSkeletonV1 lines={6} /> : null}
       {shown?.items.length === 0 && !shown.nextCursor ? (
-        <DeskEmptyV1 icon={nameSearch ? SearchX : UserCog}>
-          {nameSearch
-            ? 'Nenhuma personalização corresponde à busca.'
-            : 'Nenhuma personalização atual. Alunos e turmas seguem o padrão.'}
-        </DeskEmptyV1>
+        <NoneV1 searched={nameSearch !== ''} />
       ) : null}
-      {shown && shown.items.length > 0 ? (
-        <Table className="pa-customized" data-stale={reading || undefined}>
-          <Table.ScrollContainer
-            className="desk-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label="Tabela de personalizações"
-          >
-            <Table.Content aria-label="Políticas personalizadas">
-              <Table.Header>
-                <Table.Column isRowHeader>Aluno ou turma</Table.Column>
-                <Table.Column>Política</Table.Column>
-                <Table.Column>Aqui</Table.Column>
-                <Table.Column className="desk-extra">Padrão</Table.Column>
-                {canWrite ? (
-                  <Table.Column>
-                    <span className="sr-only">Voltar ao padrão</span>
-                  </Table.Column>
-                ) : null}
-              </Table.Header>
-              <Table.Body items={shown.items}>
-                {(row) =>
-                  customizationRowV1(row, {
-                    open,
-                    reset: canWrite
-                      ? (item) => {
-                          if (allowDraftNavigationV1()) setReset(item);
-                        }
-                      : null,
-                    disabled: read.refreshing,
-                  })
-                }
-              </Table.Body>
-            </Table.Content>
-            <ContinuousEndV1
-              more={read.more}
-              busy={read.refreshing}
-              failed={Boolean(read.refreshError)}
-              loadMore={read.loadMore}
-              retry={read.reload}
-            />
-          </Table.ScrollContainer>
-        </Table>
+      {shown?.items.length ? (
+        <CustomizationsTableV1
+          items={shown.items}
+          stale={reading}
+          read={read}
+          onOpen={open}
+          onReset={askReset}
+        />
       ) : null}
       {reset && data && canWrite ? (
         <CustomizationResetV1
@@ -179,10 +149,78 @@ export function CustomizedSettingsV1({
           choices={customizationResetChoicesV1(reset, Date.now())}
           canWrite={canWrite}
           onClose={endReset}
-          onCommitted={endReset}
+          onCommitted={() => {
+            endReset();
+            onCommitted();
+          }}
         />
       ) : null}
     </DeskCardV1>
+  );
+}
+
+const NoneV1 = ({ searched }: Readonly<{ searched: boolean }>) =>
+  searched ? (
+    <DeskEmptyV1 icon={SearchX}>Nenhuma personalização corresponde à busca.</DeskEmptyV1>
+  ) : (
+    <DeskEmptyV1 icon={UserCog}>
+      Nenhuma personalização atual. Alunos e turmas seguem o padrão.
+    </DeskEmptyV1>
+  );
+
+function CustomizationsTableV1({
+  items,
+  stale,
+  read,
+  onOpen,
+  onReset,
+}: Readonly<{
+  items: CustomizationRowV1[];
+  /** Another search is being read: these fade. */
+  stale: boolean;
+  read: Pick<
+    ReturnType<typeof useContinuousReadV1>,
+    'more' | 'refreshing' | 'refreshError' | 'loadMore' | 'reload'
+  >;
+  onOpen: (row: CustomizationRowV1) => void;
+  /** None for who only reads. */
+  onReset: ((row: CustomizationRowV1) => void) | null;
+}>) {
+  return (
+    <Table className="pa-customized" data-stale={stale || undefined}>
+      <Table.ScrollContainer
+        className="desk-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Tabela de personalizações"
+      >
+        <Table.Content aria-label="Políticas personalizadas">
+          <Table.Header>
+            <Table.Column isRowHeader>Aluno ou turma</Table.Column>
+            <Table.Column>Política</Table.Column>
+            <Table.Column>Aqui</Table.Column>
+            <Table.Column className="desk-extra">Padrão</Table.Column>
+            {onReset ? (
+              <Table.Column>
+                <span className="sr-only">Voltar ao padrão</span>
+              </Table.Column>
+            ) : null}
+          </Table.Header>
+          <Table.Body items={items} dependencies={[read.refreshing]}>
+            {(row) =>
+              customizationRowV1(row, { open: onOpen, reset: onReset, disabled: read.refreshing })
+            }
+          </Table.Body>
+        </Table.Content>
+        <ContinuousEndV1
+          more={read.more}
+          busy={read.refreshing}
+          failed={Boolean(read.refreshError)}
+          loadMore={read.loadMore}
+          retry={read.reload}
+        />
+      </Table.ScrollContainer>
+    </Table>
   );
 }
 
@@ -251,18 +289,16 @@ function customizationRowV1(
       {reset ? (
         <Table.Cell className="pa-undo">
           <Tooltip>
-            <Tooltip.Trigger>
-              <Button
-                isIconOnly
-                size="sm"
-                variant="ghost"
-                aria-label={`Voltar ao padrão de ${row.label}`}
-                isDisabled={disabled}
-                onPress={() => reset(row)}
-              >
-                <Undo2 size={16} />
-              </Button>
-            </Tooltip.Trigger>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label={`Voltar ao padrão de ${row.label}`}
+              isDisabled={disabled}
+              onPress={() => reset(row)}
+            >
+              <Undo2 size={16} />
+            </Button>
             <Tooltip.Content>Voltar ao padrão</Tooltip.Content>
           </Tooltip>
         </Table.Cell>

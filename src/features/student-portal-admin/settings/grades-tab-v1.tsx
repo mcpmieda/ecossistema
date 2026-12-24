@@ -46,7 +46,7 @@ import {
 } from './schedule-editor-v1';
 
 type OverrideV1 = ReturnType<typeof settingsOverrideV1.parse>;
-export type GradeReviewIntentV1 = {
+type GradeReviewIntentV1 = {
   field: 'calendar';
   draftKey: string;
   inherit: false;
@@ -86,6 +86,9 @@ export function gradeSeenV1(
   if (opens === null) return notSeenV1('Oculto para os alunos');
   return { tone: 'warning', icon: CalendarClock, text: `Aparece em ${scheduleWhenV1(opens)}` };
 }
+
+const gradesNamedV1 = (gradeKey: GradeKeyV1) =>
+  gradeKey === 'final' ? 'o resultado anual' : `as notas ${gradeOfV1(gradeKey)}`;
 
 /** The schedule actions name the annual result or the trimester's grades. */
 function scheduleLabelsV1(gradeKey: GradeKeyV1) {
@@ -181,7 +184,7 @@ export function GradeShowV1({
   };
   const control = canWrite ? (
     <PolicySwitchV1
-      label={`Mostrar ${gradeKey === 'final' ? 'o resultado anual' : 'as notas ' + gradeOfV1(gradeKey)} agora`}
+      label={`Mostrar ${gradesNamedV1(gradeKey)} agora`}
       on={openNow}
       disabled={disabled || dirty}
       onChange={(value) => submit(anticipateAccessV1(plan, Date.now(), value))}
@@ -198,7 +201,6 @@ export function GradeShowV1({
         }}
         labels={scheduleLabelsV1(gradeKey)}
         openNow={openNow}
-        canWrite
         disabled={disabled}
         error={error}
         empty="Nenhum agendamento."

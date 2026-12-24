@@ -112,6 +112,23 @@ it('is one stop of Tab: the keys go from day to day and mark them', async () => 
   expect(day('01/03').tabIndex).toBe(0);
 });
 
+it('stays within reach of Tab after the enrollment is marked in the December before', async () => {
+  await edit();
+  const stops = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.pa-school-day')]
+      .filter(({ tabIndex }) => tabIndex === 0)
+      .map(({ dataset }) => dataset.date);
+  const [own] = stops();
+  fireEvent.click(screen.getByRole('button', { name: /^Início das matrículas/u }));
+  // The December that just showed up has a stop of its own.
+  expect(stops()).toEqual([own, '2025-12-01']);
+  const before = day('15/12/2025');
+  before.focus();
+  fireEvent.keyDown(before, { key: 'Enter' });
+  expect(before.isConnected).toBe(false);
+  expect(stops()).toEqual([own]);
+});
+
 it('takes the brush instead of the main date about to be marked', async () => {
   await edit();
   fireEvent.click(screen.getByRole('button', { name: /^Fim do ano letivo/u }));

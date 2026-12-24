@@ -82,7 +82,11 @@ function PresenceBodyV1({
     note = <output className="contents">Não foi possível consultar as conexões.</output>;
   else if (ready) {
     const at = schoolWallClockV1(Date.parse(ready.data.observedAt)).slice(11, 16);
-    note = <time dateTime={ready.data.observedAt}>às {at}</time>;
+    note = (
+      <time dateTime={ready.data.observedAt}>
+        {scope.kind === 'account' ? 'conferido às' : 'às'} {at}
+      </time>
+    );
   }
   return (
     <section

@@ -200,6 +200,13 @@ function scopeChainV1(
   return chain;
 }
 
+/** For the reads that list the stored rows: only the ones that act, as in `resolvedValuesV1`. */
+export const actingSettingSqlV1 = (
+  alias: string,
+) => `(${alias}.field_key<>'accessSchedule' OR EXISTS (
+  SELECT 1 FROM student_portal.setting switch
+  WHERE switch.scope_key=${alias}.scope_key AND switch.field_key='accessEnabled'))`;
+
 function resolvedValuesV1(records: readonly StoredRowV1[], chain: readonly PolicyScopeV1[]) {
   const value: Record<string, unknown> = {};
   const sources: Record<string, PolicyScopeV1> = {};
@@ -404,7 +411,11 @@ async function applySettingsInheritV1(
   command: SettingsInheritCommandV1,
 ) {
   let changed = false;
-  for (const field of command.keys) {
+  const keys = new Set(command.keys);
+  // The switch and its schedules go back together, whichever one a page still open asks for.
+  if (keys.has('accessEnabled') || keys.has('accessSchedule'))
+    keys.add('accessEnabled').add('accessSchedule');
+  for (const field of keys) {
     const deleted = await tx.unsafe(
       'DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2 RETURNING field_key',
       [policyScopeKeyV1(scope), field],

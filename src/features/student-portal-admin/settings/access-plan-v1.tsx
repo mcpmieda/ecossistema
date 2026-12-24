@@ -135,14 +135,16 @@ export function PlanTimelineV1({
   if (steps.length < 2) return null;
   return (
     <ol className="pa-timeline" aria-label="Próximas mudanças">
-      {steps.map(({ at, open }) => (
-        <li key={at ?? 'now'} data-tone={open ? 'success' : 'danger'}>
-          <strong>
-            {at === null ? (open ? words.open : words.closed) : open ? words.opens : words.closes}
-          </strong>
-          <small>{at === null ? 'agora' : scheduleWhenV1(at)}</small>
-        </li>
-      ))}
+      {steps.map(({ at, open }) => {
+        const [opened, shut] =
+          at === null ? [words.open, words.closed] : [words.opens, words.closes];
+        return (
+          <li key={at ?? 'now'} data-tone={open ? 'success' : 'danger'}>
+            <strong>{open ? opened : shut}</strong>
+            <small>{at === null ? 'agora' : scheduleWhenV1(at)}</small>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -184,6 +186,41 @@ function accessNoteV1(openNow: boolean, dirty: boolean, held: boolean, scheduled
   if (held) return 'Aberto aqui, mas a escola está fechada.';
   if (scheduled) return null;
   return openNow ? 'até alguém fechar' : 'até alguém abrir';
+}
+
+/** What the agenda offers: to save what was changed or, untouched, to take the dates that still
+ * come from the Calendário as its own. */
+function AgendaActionV1({
+  dirty,
+  owns,
+  legacy,
+  disabled,
+  onSave,
+}: Readonly<{
+  dirty: boolean;
+  owns: boolean;
+  legacy: boolean;
+  disabled: boolean;
+  onSave: () => void;
+}>) {
+  if (dirty)
+    return (
+      <DraftSaveV1
+        name="Entrada no Portal"
+        category="access"
+        label={owns ? 'Salvar agendamentos' : 'Personalizar Entrada no Portal'}
+        disabled={disabled}
+        onSave={onSave}
+      >
+        {owns ? 'Salvar' : 'Personalizar'}
+      </DraftSaveV1>
+    );
+  if (!legacy) return null;
+  return (
+    <Button size="sm" isDisabled={disabled} onPress={onSave}>
+      Salvar agendamentos
+    </Button>
+  );
 }
 
 /**
@@ -306,7 +343,6 @@ export function AccessPlanCardV1({
                 'Sem efeito: a ação seguinte é igual, então o Portal só muda no horário dela.',
             }}
             openNow={on}
-            canWrite
             disabled={disabled}
             error={error}
             empty="Nenhum agendamento. O Portal fica como a chave estiver."
@@ -319,21 +355,13 @@ export function AccessPlanCardV1({
               ) : null
             }
             actions={
-              dirty ? (
-                <DraftSaveV1
-                  name="Entrada no Portal"
-                  category="access"
-                  label={owns ? 'Salvar agendamentos' : 'Personalizar Entrada no Portal'}
-                  disabled={disabled}
-                  onSave={saveSchedule}
-                >
-                  {owns ? 'Salvar' : 'Personalizar'}
-                </DraftSaveV1>
-              ) : legacy ? (
-                <Button size="sm" isDisabled={disabled} onPress={saveSchedule}>
-                  Salvar agendamentos
-                </Button>
-              ) : null
+              <AgendaActionV1
+                dirty={dirty}
+                owns={owns}
+                legacy={legacy}
+                disabled={disabled}
+                onSave={saveSchedule}
+              />
             }
           />
         </DeskCardV1>

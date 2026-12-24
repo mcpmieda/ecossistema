@@ -36,11 +36,8 @@
 
 .pa-audit-day > ul {
   overflow: clip;
-  margin: 0;
-  padding: 0;
   border-radius: min(32px, var(--radius-2xl));
   background: var(--surface);
-  list-style: none;
 }
 
 .pa-audit-line {
@@ -126,7 +123,7 @@
 
 /* Why it went wrong is read whole, in two lines where the column is short. */
 .pa-audit-line[data-tone] > .pa-audit-line__result {
-  color: color-mix(in oklab, var(--desk-tone) 82%, var(--foreground));
+  color: var(--desk-ink);
   white-space: normal;
 }
 
@@ -174,21 +171,14 @@ button.pa-audit-line__event:focus-visible::after {
   }
 
   button.pa-audit-line__event:hover,
-  .pa-audit-line .pa-student-name:hover strong {
+  .pa-audit-line .desk-open:hover strong {
     color: var(--accent);
   }
 }
 
-/* The name opens the record: a button with no look of its own. */
-.pa-audit-line .pa-student-name.button {
-  position: relative;
-  display: flex;
-  max-width: 100%;
-  height: auto;
-  min-width: 0;
-  justify-content: flex-start;
-  padding: 0;
-  background: none;
+/* Only the name opens the record: the rest of its column opens the event, as the line does. */
+.pa-audit-line .desk-open.button {
+  flex: 0 1 auto;
 }
 
 /* Every line has the same columns, so they line up from one day to the next: the event over how it
@@ -306,19 +296,12 @@ button.pa-audit-line__event:focus-visible::after {
   gap: 0.35rem;
 }
 
-.pa-audit-event > .label {
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 :where(.pa-audit-event) .select__trigger {
+  --field-shadow: 0 0 0 0 transparent inset;
   min-height: 1.95rem;
   align-items: center;
   padding-block: 0.2rem;
   border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
-  box-shadow: none;
 }
 
 .pa-audit-event .select__value {
@@ -348,9 +331,9 @@ button.pa-audit-line__event:focus-visible::after {
 }
 
 .pa-audit-dates .date-input-group {
+  --field-shadow: 0 0 0 0 transparent inset;
   height: 1.95rem;
   border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
-  box-shadow: none;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
@@ -455,10 +438,6 @@ button.pa-audit-line__event:focus-visible::after {
 
 .pa-audit-detail dl > div + div {
   border-top: 1px solid var(--separator);
-}
-
-.pa-audit-detail dt {
-  color: var(--muted);
 }
 
 .pa-audit-detail dd {

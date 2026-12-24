@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPhotoPanelV1 } from '../../src/features/student-photos/student-photo-panel-v1';
@@ -109,6 +109,22 @@ it('offers one button, with replace, adjust and remove inside', async () => {
   expect(await screen.findByRole('dialog', { name: 'Editar foto do aluno' })).toBeTruthy();
   expect(readCurrentPhotoV1).toHaveBeenCalledOnce();
   expect(spies.save).not.toHaveBeenCalled();
+});
+it('asks to confirm a removal without the message of the last action', async () => {
+  const user = userEvent.setup();
+  vi.mocked(readPhotoCatalogV1)
+    .mockResolvedValueOnce(catalog())
+    .mockRejectedValueOnce(new PhotoAdminClientErrorV1('unavailable'))
+    .mockResolvedValue(catalog());
+  render(<StudentPhotoPanelV1 subject={subject} />);
+  await choose(user, 'Remover');
+  await user.click(screen.getByRole('button', { name: 'Remover foto' }));
+  const said = await screen.findByRole('status');
+  await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(said.textContent).not.toBe('');
+  await choose(user, 'Remover');
+  const dialog = await screen.findByRole('dialog', { name: 'Remover foto do aluno' });
+  expect(within(dialog).queryByRole('status')).toBeNull();
 });
 it('waits for an unfinished change before offering another', async () => {
   vi.mocked(readPhotoCatalogV1).mockResolvedValue(

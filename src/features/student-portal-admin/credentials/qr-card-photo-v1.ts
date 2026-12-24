@@ -19,7 +19,7 @@ const waitV1 = (milliseconds: number, signal: AbortSignal) =>
     signal.addEventListener('abort', abort, { once: true });
   });
 
-export type QrCardPhotoReadsV1 = { readPhoto: typeof readCurrentPhotoV1; wait: typeof waitV1 };
+type QrCardPhotoReadsV1 = { readPhoto: typeof readCurrentPhotoV1; wait: typeof waitV1 };
 export const QR_CARD_PHOTO_READS_V1: QrCardPhotoReadsV1 = {
   readPhoto: readCurrentPhotoV1,
   wait: waitV1,

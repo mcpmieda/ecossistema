@@ -123,7 +123,6 @@ export function ScheduleEditorV1({
   onRowsChange,
   labels,
   openNow,
-  canWrite,
   disabled,
   error,
   empty,
@@ -135,7 +134,6 @@ export function ScheduleEditorV1({
   labels: ScheduleLabelsV1;
   /** The state now, so a first new row proposes the change that makes sense. */
   openNow: boolean;
-  canWrite: boolean;
   disabled: boolean;
   error: string | null;
   empty: string;
@@ -144,7 +142,6 @@ export function ScheduleEditorV1({
   actions?: ReactNode;
 }>) {
   const redundant = redundantRowsV1(rows);
-  const locked = disabled || !canWrite;
   const update = (id: number, patch: Partial<ScheduleRowV1>) =>
     onRowsChange(rows.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   return (
@@ -164,7 +161,7 @@ export function ScheduleEditorV1({
                 selectionMode="single"
                 disallowEmptySelection
                 selectedKeys={[row.action]}
-                isDisabled={locked}
+                isDisabled={disabled}
                 onSelectionChange={([action]) =>
                   update(row.id, { action: action as ScheduleRowV1['action'] })
                 }
@@ -175,21 +172,19 @@ export function ScheduleEditorV1({
               <DateInputV1
                 label={`Data do agendamento ${index + 1}`}
                 value={row.at}
-                disabled={locked}
+                disabled={disabled}
                 onChange={(at) => update(row.id, { at })}
               />
-              {canWrite ? (
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Remover agendamento ${index + 1}`}
-                  isDisabled={disabled}
-                  onPress={() => onRowsChange(rows.filter((item) => item.id !== row.id))}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              ) : null}
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label={`Remover agendamento ${index + 1}`}
+                isDisabled={disabled}
+                onPress={() => onRowsChange(rows.filter((item) => item.id !== row.id))}
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
               {redundant.has(row.id) ? <p>{labels.noEffect}</p> : null}
             </li>
           ))}
@@ -202,27 +197,20 @@ export function ScheduleEditorV1({
       ) : null}
       <div className="pa-agenda__foot">
         {rows.length ? null : <p>{empty}</p>}
-        {canWrite ? (
-          <>
-            <Button
-              size="sm"
-              variant="tertiary"
-              isDisabled={disabled || rows.length >= ACCESS_SCHEDULE_INPUT_MAX_V1}
-              onPress={() => {
-                // The opposite of the last one or, being the first, of the state now.
-                const open = rows.length ? rows.at(-1)!.action === 'open' : openNow;
-                onRowsChange([
-                  ...rows,
-                  { id: nextRowId++, at: '', action: open ? 'close' : 'open' },
-                ]);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              Novo agendamento
-            </Button>
-            {actions}
-          </>
-        ) : null}
+        <Button
+          size="sm"
+          variant="tertiary"
+          isDisabled={disabled || rows.length >= ACCESS_SCHEDULE_INPUT_MAX_V1}
+          onPress={() => {
+            // The opposite of the last one or, being the first, of the state now.
+            const open = rows.length ? rows.at(-1)!.action === 'open' : openNow;
+            onRowsChange([...rows, { id: nextRowId++, at: '', action: open ? 'close' : 'open' }]);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          Novo agendamento
+        </Button>
+        {actions}
       </div>
     </div>
   );
