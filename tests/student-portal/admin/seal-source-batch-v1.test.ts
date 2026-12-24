@@ -131,7 +131,7 @@ afterAll(async () => {
 });
 
 describe('school seal counts (owner decision 10/12/2026)', () => {
-  it.each([2, 200])('uses four SQL statements for %i students', async (size) => {
+  it.each([2, 200])('uses two SQL statements for %i students, one when stored', async (size) => {
     const writes: SealCacheWriteV1[] = [];
     const ids = Array.from({ length: size }, (_, index) => accountId(index + 1));
     const seals = await read({ kind: 'school', academicYear: 2026 }, ids, writes);
@@ -139,7 +139,13 @@ describe('school seal counts (owner decision 10/12/2026)', () => {
     expect(seals.size).toBe(Math.min(size, 199));
     expect([...seals.values()].every((count) => count === 2)).toBe(true);
     expect(writes).toHaveLength(Math.min(size, 199));
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(2);
+    await saveSealCacheV1(portal, writes);
+    const again: SealCacheWriteV1[] = [];
+    expect(await read({ kind: 'school', academicYear: 2026 }, ids, again)).toEqual(seals);
+    expect(again).toEqual([]);
+    expect(statements).toHaveLength(1);
+    await pg.exec('DELETE FROM student_portal.seal_count_cache_v1');
   });
 
   it("equals the student's own Portal count when every mark is already shown", async () => {

@@ -2,10 +2,16 @@ import { z } from 'zod';
 import { academicVersionSchemaV1 } from '../../../shared/gradebook-contracts/student-portal/academic-revision-v1';
 import { brilliantSealCountV1 } from '../../../shared/student-portal-contracts/brilliant-seal-v1';
 import { AcademicStudentReaderPostgresV1, academicToSelfV1 } from '../academic/academic-reader-v1';
-import type { SealContextV1 } from './seal-source-batch-v1';
 
 const payloadV1 = z.record(z.string(), z.unknown());
 
+/** A student with an account, in one school year: what the seals are counted for. */
+export type SealStudentV1 = Readonly<{
+  accountId: string;
+  academicYear: number;
+  studentId: number;
+  classId: number;
+}>;
 /** The student's newest prepared edition (readLatestSourceBatchV2). */
 export type LatestSealSourceV1 = {
   payload_json?: unknown;
@@ -22,7 +28,7 @@ export type LatestSealSourceV1 = {
  * Null when the student has no edition of the current class.
  */
 export function schoolSealCountV1(
-  context: SealContextV1,
+  { accountId, academicYear, studentId, classId }: SealStudentV1,
   latest: LatestSealSourceV1 | undefined,
   reader = new AcademicStudentReaderPostgresV1(),
 ): number | null {
@@ -30,16 +36,16 @@ export function schoolSealCountV1(
     !latest?.revision ||
     latest.payload_json === null ||
     latest.payload_json === undefined ||
-    Number(latest.class_id) !== context.policy.classId
+    Number(latest.class_id) !== classId
   )
     return null;
   const revision = academicVersionSchemaV1.parse(latest.revision);
-  const source = reader.projectPreparedSourceV2(context.profile.link, revision, {
+  const source = reader.projectPreparedSourceV2({ academicYear, studentId }, revision, {
     ...payloadV1.parse(latest.payload_json),
-    account_id: context.account.id,
+    account_id: accountId,
     data_version: revision,
   });
-  if (!source || source.student.profile.classId !== context.policy.classId) return null;
-  const { subjects } = academicToSelfV1(source.student, context.account.id);
+  if (!source || source.student.profile.classId !== classId) return null;
+  const { subjects } = academicToSelfV1(source.student, accountId);
   return brilliantSealCountV1(subjects);
 }

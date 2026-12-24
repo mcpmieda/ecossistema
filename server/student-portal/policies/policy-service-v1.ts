@@ -32,6 +32,7 @@ import {
   type StudentPortalPostgresQueryV1,
   type StudentPortalPostgresSqlV1,
 } from '../persistence/postgres-persistence-v1';
+import { accessPlanOfV1 } from '../../../shared/student-portal-contracts/access-schedule-v1';
 import { normalizeCalendarV1 } from './calendar-v1';
 
 const FIELDS = POLICY_FIELDS_V1;
@@ -204,7 +205,11 @@ function resolvedValuesV1(records: readonly StoredRowV1[], chain: readonly Polic
   const sources: Record<string, PolicyScopeV1> = {};
   for (const origin of chain) {
     const originKey = policyScopeKeyV1(origin);
-    for (const row of records.filter((item) => item.scope_key === originKey)) {
+    const own = records.filter((item) => item.scope_key === originKey);
+    for (const row of own) {
+      // The switch and its schedules are one unit: without its own switch, no schedule of its own.
+      if (row.field_key === 'accessSchedule' && !own.some((o) => o.field_key === 'accessEnabled'))
+        continue;
       // Foundation snapshots may annotate inherited values. Only the owning scope overrides.
       if (policyScopeKeyV1(normalizedScope(row.source_scope_json)) !== originKey) continue;
       value[row.field_key] =
@@ -218,6 +223,7 @@ function resolvedValuesV1(records: readonly StoredRowV1[], chain: readonly Polic
 const resolvedPolicyV1 = effectiveSettingsV1.pick({ value: true, sources: true });
 type ResolvedPolicyV1 = z.infer<typeof resolvedPolicyV1> & {
   enforced: ReturnType<typeof enforceSchoolAccessV1>;
+  schoolAccess: ReturnType<typeof accessPlanOfV1>;
   epoch: number;
 };
 /**
@@ -272,9 +278,11 @@ export function resolvePolicyValuesRowsV1(
         sources[field] = schoolOfV1(scope);
       }
     const checked = resolvedPolicyV1.parse({ value, sources });
+    const schoolValue = settingsValueV1.parse(schoolValueV1(school));
     resolved = {
       ...checked,
-      enforced: enforceSchoolAccessV1(checked, settingsValueV1.parse(schoolValueV1(school))),
+      enforced: enforceSchoolAccessV1(checked, schoolValue),
+      schoolAccess: accessPlanOfV1(schoolValue),
       epoch: school[0]!.version,
     };
     // An account's own rule makes the result that account's alone.
@@ -293,7 +301,8 @@ export function resolvePolicyValuesRowsV1(
     value: own(resolved.value),
     sources: own(resolved.sources),
   };
-  return { settings, enforcedValue: own(resolved.enforced), classId, shift, epoch: resolved.epoch };
+  const { epoch, schoolAccess } = resolved;
+  return { settings, enforcedValue: own(resolved.enforced), schoolAccess, classId, shift, epoch };
 }
 function targetClassV1(target: Record<string, unknown>) {
   return target.class_id === null ? null : targetClassIdV1.parse(target.class_id);

@@ -14,6 +14,7 @@ import {
   releaseSelectionSqlV1,
 } from '../publication/release-selection-v1';
 import type { AdminCursorV1 } from './cursor-v1';
+import { studentNameOrderSqlV1 } from './queries-v1';
 
 /** Source-code aliases only. Values from a request always use bound parameters. */
 const source = (alias: string) => `CASE WHEN ${alias}.scope_key IS NULL THEN NULL
@@ -104,7 +105,7 @@ export async function readCustomizationsV1(
   if (query.scope.kind === 'account') where.push(`s.scope_key=${contextKey}`);
   if (query.nameSearch !== undefined)
     where.push(
-      `position(lower(${bind(query.nameSearch)}) in lower(s.label||' '||s.class_label))>0`,
+      `position((${studentNameOrderSqlV1(`${bind(query.nameSearch)}::text`)}) in (${studentNameOrderSqlV1("s.label||' '||s.class_label")}))>0`,
     );
   if (after) where.push(`s.scope_key COLLATE "C">${bind(after.id)} COLLATE "C"`);
   const limit = bind(query.page.limit + 1);

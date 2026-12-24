@@ -5,6 +5,7 @@ import { hasHashV1, linkedPeopleV1, resemblesV1 } from './domain-v1';
 import { removableStudentV1 } from './remove-v1';
 import { NOT_STUDYING_REGISTRATION_SQL_V1, notStudyingSqlV1 } from './roster-v1';
 import { seal, unseal } from '../../auth/sealed';
+import { studentNameOrderSqlV1 } from '../../student-portal/admin/queries-v1';
 import {
   RECONCILIATION_PENDING_CAP_V1,
   reconciliationListItemV1,
@@ -175,8 +176,8 @@ export async function listV1(
   }
   const rows = await tx.query(
     `${rowsSqlV1(request.academicYear)} SELECT key,item FROM (SELECT * FROM people UNION ALL SELECT * FROM external) all_rows
-    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND name ILIKE $4 AND ${listedRowSqlV1(request)} ORDER BY key LIMIT $5`,
-    [request.academicYear, after, request.classId, `%${request.search}%`, request.limit + 1],
+    WHERE key>$2 AND ($3::integer IS NULL OR class_id=$3) AND position((${studentNameOrderSqlV1('$4::text')}) in (${studentNameOrderSqlV1('name')}))>0 AND ${listedRowSqlV1(request)} ORDER BY key LIMIT $5`,
+    [request.academicYear, after, request.classId, request.search, request.limit + 1],
   );
   const page = rows.slice(0, request.limit);
   const peers = await tx.query(

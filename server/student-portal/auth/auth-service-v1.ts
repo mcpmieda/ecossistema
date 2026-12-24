@@ -263,12 +263,12 @@ function sameVerifier(left: VerifierV1, right: VerifierV1): boolean {
 type QrIdentityV1 = ReturnType<typeof parseQrV1>;
 type PasswordProofV1 = { accountId: string; verifier: VerifierV1; valid: boolean };
 
-async function activeQrAccountIdV1(
+async function qrAccountIdV1(
   sql: StudentPortalPostgresQueryV1,
   qr: QrIdentityV1,
 ): Promise<string | null> {
   const rows = await sql.unsafe(
-    "SELECT account_id FROM student_portal.qr_credential WHERE credential_id=$1 AND key_version=$2 AND state='active'",
+    'SELECT account_id FROM student_portal.qr_credential WHERE credential_id=$1 AND key_version=$2',
     [qr.credentialId, qr.keyVersion],
   );
   return rows.length === 1 ? z.uuid().parse(rows[0]!.account_id) : null;
@@ -298,7 +298,7 @@ async function qrAuthStateV1(
   requestId: string,
   step: NonNullable<AuditDetailV1['step']>,
 ): Promise<QrAuthStateV1> {
-  const accountId = await activeQrAccountIdV1(tx, qr);
+  const accountId = await qrAccountIdV1(tx, qr);
   if (!accountId) return { result: denied(requestId) };
   const locked = await lockedCredentialV1(store, accountId);
   if (!locked) return { result: denied(requestId) };
@@ -330,7 +330,7 @@ async function passwordProofV1(
   riskPassed: boolean,
 ): Promise<PasswordProofV1 | null> {
   const snapshot = await accountTransactionV1(sql, async (tx, store) => {
-    const accountId = await activeQrAccountIdV1(tx, qr);
+    const accountId = await qrAccountIdV1(tx, qr);
     if (!accountId) return null;
     const locked = await lockedCredentialV1(store, accountId);
     if (!locked) return null;

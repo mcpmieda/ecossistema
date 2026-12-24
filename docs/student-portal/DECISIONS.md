@@ -208,3 +208,7 @@ Encontrado ao conferir o Portal contra o banco ("procure por todo portal [...] a
 - O resultado de cada disciplina segue a mesma regra: total que bate com o motor, ou, numa reprovação que não tem total (N/C, regimento), os três trimestres na planilha.
 - Na tela, a disciplina sem total mas com recuperação (N/C, R/R ou nota por lançar) abre a Nota final da disciplina e mantém a aba Nota final; a recuperação ainda sem nota tem o título "Em recuperação final"; com o aluno aprovado pelo Conselho, ela também aparece como "Aprovado pelo Conselho".
 - Nenhuma regra acadêmica mudou: o motor do Banco segue decidindo cada situação; mudou só o que o Portal espera da planilha para liberar.
+
+## Auditoria só com eventos (24/12/2026, decisão do responsável)
+
+A aba "Notas publicadas" saiu da Auditoria do Painel do Aluno: a página é só de eventos. A situação de cada trimestre, quantos alunos têm as notas, o que eles veem agora e as diferenças da turma ficam em Políticas › Notas, também para quem só consulta.
