@@ -92,27 +92,30 @@ async function tableCsvV1(db: GradebookPostgresReadPortV1, table: TableV1): Prom
       ? `coalesce("${name}"::text,'')`
       : `coalesce('"'||replace("${name}"::text,'"','""')||'"','')`,
   );
+  const line = cells.join("||';'||");
   const [row] = await db.query<{ lines: string | null }>(
-    `SELECT string_agg(line,E'\\r\\n' ORDER BY line COLLATE "C") AS lines
-    FROM (SELECT ${cells.join(`||';'||`)} AS line FROM ${table.name}) rows`,
+    `SELECT string_agg(line,chr(13)||chr(10) ORDER BY line COLLATE "C") AS lines
+    FROM (SELECT ${line} AS line FROM ${table.name}) rows`,
     [],
   );
   const header = table.columns.map((column) => column.name).join(';');
-  return `\uFEFF${header}\r\n${row?.lines ? `${row.lines}\r\n` : ''}`;
+  return [`\uFEFF${header}`, ...(row?.lines ? [row.lines] : []), ''].join('\r\n');
+}
+
+function loadSqlV1({ name, columns }: TableV1): string {
+  const list = columns.map((column) => `"${column.name}"`).join(',');
+  return String.raw`\copy ${name} (${list}) FROM '${name}.csv' WITH (FORMAT csv, HEADER true, DELIMITER ';')`;
 }
 
 const restoreSqlV1 = (tables: readonly TableV1[]): string =>
   [
     '-- Devolve esta cópia a um banco vazio que já tem a estrutura do sistema. Ver LEIA-ME.txt.',
-    '\\encoding UTF8',
+    String.raw`\encoding UTF8`,
     'BEGIN;',
     "DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.aluno) THEN RAISE EXCEPTION 'Este banco já tem alunos: use um banco vazio.'; END IF; END $$;",
     'SET LOCAL session_replication_role=replica;',
     ...tables.map((table) => `DELETE FROM ${table.name};`),
-    ...tables.map(
-      (table) =>
-        `\\copy ${table.name} (${table.columns.map((column) => `"${column.name}"`).join(',')}) FROM '${table.name}.csv' WITH (FORMAT csv, HEADER true, DELIMITER ';')`,
-    ),
+    ...tables.map(loadSqlV1),
     ...tables.flatMap((table) =>
       table.columns
         .filter((column) => column.identity)
@@ -150,6 +153,7 @@ const STATUS_V1: Readonly<Record<number, string>> = {
   7: 'Estava em outra turma',
 };
 const SLOTS_V1: Readonly<Record<number, string>> = { 1: 'Avaliação', 2: 'Simulado', 3: 'Paralela' };
+const slotNameV1 = (slot: number) => SLOTS_V1[slot] ?? `Atividade ${slot - 10}`;
 
 /** Every mark of a year as it was given, and the totals the teacher's workbook brought: a row per
  * student and subject. Nothing is calculated here. */
@@ -198,7 +202,7 @@ function marksWorkbookV1(name: string, rows: readonly MarksRowV1[]): Uint8Array 
     'Disciplina',
     'Professor',
     ...TERMS_V1.flatMap((term, index) => [
-      ...slots[index]!.map((slot) => `${term}º tri: ${SLOTS_V1[slot] ?? `Atividade ${slot - 10}`}`),
+      ...slots[index]!.map((slot) => `${term}º tri: ${slotNameV1(slot)}`),
       `${term}º tri: Total`,
     ]),
     ...TERMS_V1.map((term) => `Recuperação do ${term}º tri`),
