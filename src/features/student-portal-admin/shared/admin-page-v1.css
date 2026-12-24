@@ -144,11 +144,4 @@
   .pa-student-drawer .drawer__body .card__header {
     padding-inline: 0.5rem;
   }
-  .pa-student-drawer .pa-account-identity--detail .pa-student-avatar {
-    width: 3.5rem;
-    height: 3.5rem;
-  }
-  .pa-student-drawer .pa-account-actions > button {
-    flex: 1 1 calc(50% - 0.3rem);
-  }
 }

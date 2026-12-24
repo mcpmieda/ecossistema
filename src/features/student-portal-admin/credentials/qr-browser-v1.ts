@@ -1,18 +1,10 @@
 import type { QrArtifactV1 } from './qr-values-v1';
 
-export async function pngDataUrlV1(blob: Blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = '';
-  for (let index = 0; index < bytes.length; index += 0x8000)
-    binary += String.fromCodePoint(...bytes.subarray(index, index + 0x8000));
-  return 'data:' + blob.type + ';base64,' + btoa(binary);
-}
-
-/** Called by an explicit click, with a ready bitmap: no await before clipboard.write. */
+/** Called by an explicit click: the image is made on the spot, with no await before
+ * clipboard.write. */
 export async function copyQrImageV1(
   artifact: QrArtifactV1,
 ): Promise<'copied' | 'download-required'> {
-  if (artifact.format !== 'png' || artifact.blob.type !== 'image/png') return 'download-required';
   try {
     if (
       !globalThis.isSecureContext ||
@@ -21,7 +13,7 @@ export async function copyQrImageV1(
       (ClipboardItem.supports && !ClipboardItem.supports('image/png'))
     )
       return 'download-required';
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': artifact.blob })]);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': artifact.file() })]);
     return 'copied';
   } catch {
     return 'download-required';
@@ -35,8 +27,8 @@ export function createQrDownloadsV1() {
     URL.revokeObjectURL(url);
   }
   return {
-    download(artifact: QrArtifactV1, filename?: string) {
-      const url = URL.createObjectURL(artifact.blob),
+    download(artifact: QrArtifactV1, filename: string) {
+      const url = URL.createObjectURL(artifact.file()),
         anchor = document.createElement('a');
       urls.set(
         url,
@@ -44,8 +36,7 @@ export function createQrDownloadsV1() {
       );
       try {
         anchor.href = url;
-        anchor.download =
-          filename ?? (artifact.format === 'png' ? 'portal-qr.png' : 'portal-cartoes.pdf');
+        anchor.download = filename;
         document.body.appendChild(anchor);
         anchor.click();
       } catch (error) {

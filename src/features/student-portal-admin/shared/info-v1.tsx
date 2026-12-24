@@ -1,14 +1,33 @@
 import type { ReactNode } from 'react';
-import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
+import { Button, Popover } from '@heroui/react';
 import { Info } from 'lucide-react';
 
-export function InfoV1({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+/** What a page no longer explains in place: behind a round "i", opened when asked for. */
+export function InfoV1({
+  title,
+  children,
+}: Readonly<{
+  /** Names the button and heads what it opens. */
+  title: string;
+  children: ReactNode;
+}>) {
   return (
-    <Tooltip delay={120} closeDelay={0}>
-      <Tooltip.Trigger aria-label={label} tabIndex={0} className="pa-info">
+    <Popover>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        className="size-6 min-w-0 text-muted"
+        aria-label={title}
+      >
         <Info size={15} aria-hidden="true" />
-      </Tooltip.Trigger>
-      <Tooltip.Content className="max-w-80 text-sm">{children}</Tooltip.Content>
-    </Tooltip>
+      </Button>
+      <Popover.Content placement="bottom" className="max-w-88">
+        <Popover.Dialog className="grid gap-2 rounded-[inherit] text-xs leading-normal">
+          <Popover.Heading className="text-sm font-semibold">{title}</Popover.Heading>
+          {children}
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }

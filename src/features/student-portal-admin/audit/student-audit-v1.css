@@ -1,0 +1,486 @@
+/* ---- The events: the grey frame of the dense tables, a white block for each day ---- */
+.pa-audit {
+  min-width: 0;
+  border: 0 solid var(--surface-secondary);
+  border-width: 0 0.25rem 0.25rem;
+  border-radius: min(32px, calc(var(--radius) * 2.5));
+  background: var(--surface-secondary);
+  transition: opacity 180ms var(--platform-ease);
+}
+
+.pa-audit[data-held] {
+  opacity: 0.5;
+}
+
+.pa-audit-day > h4 {
+  padding: 0.35rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.05rem;
+}
+
+/* On the page, the line of a day stays in sight until the next one pushes it up. */
+.pa-audit:not([data-record]) .pa-audit-day > h4 {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  border-radius: inherit;
+  background: var(--surface-secondary);
+}
+
+.pa-audit-day:first-child {
+  border-start-start-radius: min(32px, calc(var(--radius) * 2.5));
+  border-start-end-radius: min(32px, calc(var(--radius) * 2.5));
+}
+
+.pa-audit-day > ul {
+  overflow: clip;
+  margin: 0;
+  padding: 0;
+  border-radius: min(32px, var(--radius-2xl));
+  background: var(--surface);
+  list-style: none;
+}
+
+.pa-audit-line {
+  --pa-line-shade: 0%;
+  --pa-line-tint: 0%;
+  position: relative;
+  display: grid;
+  min-height: 2.1rem;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.6rem;
+  padding: 0.125rem 0.6rem;
+  background: linear-gradient(
+    to right,
+    color-mix(
+      in oklab,
+      var(--foreground) var(--pa-line-shade),
+      color-mix(in oklab, var(--desk-tone, var(--surface)) var(--pa-line-tint), var(--surface))
+    ),
+    color-mix(
+        in oklab,
+        var(--foreground) var(--pa-line-shade),
+        color-mix(
+          in oklab,
+          var(--desk-tone, var(--surface)) calc(var(--pa-line-tint) / 7),
+          var(--surface)
+        )
+      )
+      45%
+  );
+  font-size: 0.75rem;
+}
+
+.pa-audit-line[data-tone] {
+  --pa-line-tint: 14%;
+}
+
+.pa-audit-line + .pa-audit-line {
+  border-top: 1px solid color-mix(in oklab, var(--separator-tertiary) 50%, transparent);
+}
+
+.pa-audit-line > * {
+  min-width: 0;
+}
+
+.pa-audit-line > :is(.pa-audit-line__event, .pa-audit-line__actor, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pa-audit-line > time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  grid-area: time;
+}
+
+.pa-audit-line > .desk-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  grid-area: icon;
+}
+
+.pa-audit-line__event {
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 550;
+  grid-area: event;
+  justify-self: start;
+  line-height: 1rem;
+}
+
+.pa-audit-line small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 0.85rem;
+}
+
+.pa-audit-line__result {
+  grid-area: result;
+}
+
+/* Why it went wrong is read whole, in two lines where the column is short. */
+.pa-audit-line[data-tone] > .pa-audit-line__result {
+  color: color-mix(in oklab, var(--desk-tone) 82%, var(--foreground));
+  white-space: normal;
+}
+
+.pa-audit-line__subject {
+  display: flex;
+  grid-area: subject;
+}
+
+.pa-audit-line .desk-person > .desk-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.pa-audit-line__actor {
+  grid-area: actor;
+  line-height: 1rem;
+}
+
+.pa-audit-line__device {
+  align-self: start;
+  grid-area: device;
+}
+
+/* The whole line opens the event; the name of the student stays above it. */
+button.pa-audit-line__event::after {
+  position: absolute;
+  content: '';
+  cursor: pointer;
+  inset: 0;
+}
+
+button.pa-audit-line__event:focus-visible {
+  outline: none;
+}
+
+button.pa-audit-line__event:focus-visible::after {
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+@media (hover: hover) {
+  .pa-audit-line:has(> button):hover {
+    --pa-line-shade: 4%;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  button.pa-audit-line__event:hover,
+  .pa-audit-line .pa-student-name:hover strong {
+    color: var(--accent);
+  }
+}
+
+/* The name opens the record: a button with no look of its own. */
+.pa-audit-line .pa-student-name.button {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  height: auto;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+}
+
+/* Every line has the same columns, so they line up from one day to the next: the event over how it
+   went, the student over the class, who did it over the device. */
+@container desk (width >= 52rem) {
+  .pa-audit-line {
+    grid-template:
+      'time icon event subject actor' auto
+      'time icon result subject device' auto / 2.3rem 1.6rem minmax(0, 1.2fr) minmax(0, 1.45fr)
+      minmax(0, 1fr);
+  }
+
+  .pa-audit-line__actor:last-child {
+    grid-row: 1 / -1;
+  }
+
+  .pa-audit[data-record] .pa-audit-line {
+    grid-template:
+      'time icon event actor' auto
+      'time icon result device' auto / 2.3rem 1.6rem minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  /* A long list scrolls inside its card, as the tables of the desk. */
+  .pa-audit:not([data-record]) {
+    max-height: calc(100dvh - 9rem);
+    overflow: hidden auto;
+    scrollbar-color: color-mix(in oklab, var(--accent) 38%, var(--border)) transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+}
+
+/* On a phone: what and when, whom it was about, how it ended when there is more to say than that it
+   went well, and who did it when it was not the student. */
+@container desk (width < 52rem) {
+  .pa-audit-line {
+    grid-template:
+      'icon event time' auto
+      'icon subject subject' auto
+      'icon result result' auto
+      'icon actor actor' auto / 1.6rem minmax(0, 1fr) auto;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .pa-audit-line__event {
+    font-size: 0.85rem;
+    line-height: 1.25rem;
+  }
+
+  .pa-audit-line > small {
+    font-size: 0.75rem;
+    line-height: 1.15rem;
+  }
+
+  .pa-audit-line > .pa-audit-line__result[data-plain] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .pa-audit-line__actor {
+    color: var(--muted);
+    line-height: 1.15rem;
+  }
+
+  .pa-audit-line__actor[data-own],
+  .pa-audit:not([data-record]) .pa-audit-line__device {
+    display: none;
+  }
+
+  .pa-audit[data-record] :is(.pa-audit-line__actor, .pa-audit-line__device) {
+    grid-area: subject;
+  }
+
+  .pa-audit-line .desk-person {
+    gap: 0.4rem;
+  }
+
+  .pa-audit-line .desk-person > :is(.avatar, .desk-icon) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .pa-audit-line .desk-person__text {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+
+  .pa-audit-line .desk-person small {
+    flex: none;
+    font-size: 0.72rem;
+  }
+
+  /* What scrolls is the sheet, with its gap under the tabs (styles.css). */
+  .pa-audit:not([data-record]) .pa-audit-day > h4 {
+    top: -0.75rem;
+  }
+}
+
+/* Up to 900px it is the window, under the two bars of the shell.
+   shortcut: 2.7rem stands for the tabs' height; measure them if the tabs change. */
+@media (max-width: 900px) {
+  @container desk (width < 52rem) {
+    .pa-audit:not([data-record]) .pa-audit-day > h4 {
+      top: calc(var(--shell-top) + 2.7rem);
+    }
+  }
+}
+
+/* ---- The filters ---- */
+.pa-audit-event {
+  min-width: 0;
+  gap: 0.35rem;
+}
+
+.pa-audit-event > .label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pa-audit-event .select__trigger {
+  min-height: 1.95rem;
+  align-items: center;
+  padding-block: 0.2rem;
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  box-shadow: none;
+}
+
+.pa-audit-event .select__value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.2rem;
+}
+
+.pa-audit-dates {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pa-audit-dates > .pa-date-picker {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  align-items: center;
+}
+
+.pa-audit-dates .label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.pa-audit-dates .date-input-group {
+  height: 1.95rem;
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  box-shadow: none;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-audit-dates .date-input-group__input {
+  padding-block: 0;
+  font-size: inherit;
+}
+
+.pa-audit-dates > p {
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ---- Inside the record: one low line of filters over the same lines ---- */
+.pa-audit-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+/* On a phone it slides sideways. */
+.pa-audit-bar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pa-audit-bar > * {
+  flex: none;
+}
+
+.pa-audit-bar .label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.pa-audit-bar .tabs__tab {
+  height: 1.7rem;
+  padding-inline: 0.7rem;
+  font-size: 0.78rem;
+}
+
+.pa-audit-bar .tag {
+  height: 1.7rem;
+  font-size: 0.72rem;
+}
+
+.pa-audit-bar .tag svg {
+  display: none;
+}
+
+.pa-audit-bar > .button {
+  height: 1.95rem;
+  padding-inline: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.pa-audit-bar + .pa-audit-dates {
+  grid-template-columns: repeat(auto-fit, minmax(0, 17rem));
+  align-items: center;
+  column-gap: 0.9rem;
+}
+
+/* ---- One event in full ---- */
+.pa-audit-detail__head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pa-audit-detail__head > div {
+  min-width: 0;
+  margin-right: auto;
+}
+
+.pa-audit-detail__head p {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-audit-detail dl {
+  display: grid;
+  font-size: 0.82rem;
+}
+
+.pa-audit-detail dl > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 0.45rem;
+}
+
+.pa-audit-detail dl > div + div {
+  border-top: 1px solid var(--separator);
+}
+
+.pa-audit-detail dt {
+  color: var(--muted);
+}
+
+.pa-audit-detail dd {
+  display: grid;
+  min-height: 1.2rem;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.pa-audit-detail small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.pa-audit-detail__wait {
+  width: 7rem;
+  height: 0.75rem;
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-audit {
+    transition: none;
+  }
+}

@@ -42,8 +42,7 @@ Base publicada `dda837fddeb32d9eefd2b523975fd36fbd71e6dc` (PR #775); branch `tes
 | `e2e/quality.postgres.ts`: duas sessões cookie reais, ID/ano indevidos, mutação administrativa forjada e escopo de cursor | Pages/Worker/PostgreSQL descartável, identidade administrativa sintética; não é Entra |
 | Mesmo arquivo: regeneração de QR e revogação sobrevivem ao reinício compatível, segunda conta continua válida | Reutiliza harness #757; não é restauração de backup gerenciado |
 | Mesmo arquivo: 12 leituras HTTP sequenciais, todos os status contados, no-store, bytes e p95/p99 | Teto existente 256 KiB, p95 750 ms, p99 1500 ms; amostra local não é SLA produtivo |
-| `ui-quality/committed-qr.test.ts`: preparação até renderização concluir ou falhar, sem repetir rotação confirmada | Regressão do anúncio prematuro de cartão indisponível |
-| `ui-quality/qr-handoff.test.tsx`: diálogo acessível, sem QR bruto, URL revogada, descarte tardio e expiração | DOM sintético e renderer controlado; PNG/PDF reais continuam em `qr-print` |
+| `ui/credentials/student-credentials-v1.test.tsx`: uma reimpressão por versão da conta e só com a aba na tela, só o cartão completo, imagem privada retirada ao perder permissão ou sair da página, foto nova sem nova reimpressão | DOM sintético e desenho controlado; o cartão desenhado e o PDF são lidos de volta em `qr-print` |
 | `ui-quality/contrast.test.ts`: tokens reais de ação/risco, normal e hover, razão mínima 4,5:1 | Tokens restritos às superfícies Portal e diálogos; conferir também CSS computado no browser |
 | `ui-quality/session-entry.test.tsx`: espera neutra sem cabeçalho/perfil/notas; sessão 401/503 não consulta perfil; página somente após sessão e perfil válidos | Regressão do cabeçalho transitório antes do login; respostas adiadas, sem temporizadores artificiais |
 | `frontend-security/browser-boundary.test.ts`: build Vite real com import dinâmico e reexport, rejeitando servidor/Worker/Functions/PostgreSQL nos dois frontends e módulos ADM no aluno | Barreira no grafo de dependências; contrato público e apresentação ADM continuam permitidos na superfície correta |
@@ -69,7 +68,7 @@ Autoria #743–#756 concluída, testada e publicada; os handoffs das filhas cont
 | PIN do cadastro do Smecel, lido na hora; sem ele, nem cartão nem primeiro acesso | BN-DEC-132 | `auth/auth-service-v1.test.ts` e `runtime/migrations.postgres.ts`, senha/QR preservados |
 | AD-04 calendário/herança/data única/seis datas/efeito imediato | #751/#752 | limites de fuso/data e jobs #758/#759 |
 | Bloqueio/reset/regeneração/reprint/cookie/revogação | #749/#753/#756 | #758 sintético; legítimos #759 |
-| QR-only/QR+nome, cópia imagem, PDF/cancelamento | #755 | decode/render #755; impressão física #759 |
+| Cartão completo: baixar, copiar, imprimir e PDF da turma, com cancelamento | #755, BN-DEC-140 | `qr-print` lê de volta o QR do cartão e do PDF; `ui/credentials`; impressão física #759 |
 | Entra/API real/binding privado, IDOR/CSRF/Origin/Host/no-store | #757 | #758 sintético; Entra legítimo #759 |
 | Audit IP90d/metadados12m e saúde sem dado inventado | #756 | #758; detalhes reais delimitados #759 |
 | Conta da pessoa; ano que o Portal abre, `?year=`, espera pelo primeiro dia de aula; políticas e notas de cada ano | BN-DEC-132 | `auth/student-years-v1.test.ts`, `composition/school-years.test.ts`, `admin/accounts-by-year.test.ts`, `ui/shell/school-years-v1.test.tsx` |

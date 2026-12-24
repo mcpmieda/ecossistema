@@ -69,9 +69,8 @@ import {
   matchesAccountFiltersV1,
 } from './account-filters-v1';
 import './student-accounts-v1.css';
-import '../credentials/student-credentials-v1.css';
 
-interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots' | 'onQr'> {
+interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots'> {
   reader: PortalAdminReadClientV2;
   client: PortalAdminClientV1;
   scope: ScopeV1;
@@ -343,23 +342,6 @@ function restorableViewV1(view: {
   );
 }
 
-/** A ranking or anything that narrows the list: it needs the complete collection. */
-function narrowedViewV1(view: {
-  order: AccountOrderV1;
-  search: string;
-  states: ReadonlySet<string>;
-  blocks: ReadonlySet<string>;
-  classId: number | null;
-}) {
-  return (
-    view.order !== 'name' ||
-    view.classId !== null ||
-    view.search !== '' ||
-    view.states.size > 0 ||
-    view.blocks.size > 0
-  );
-}
-
 function sealErrorV1(seals: SealReadStateV1) {
   if (seals.state === 'error') return seals.error;
   if (seals.state === 'ready') return seals.refreshError;
@@ -401,7 +383,10 @@ function useOwnedSelectionV1(owner: string, eligible: ReadonlySet<string>) {
   return {
     selected: mine ? selection.keys : NO_SELECTION_V1,
     lapsed: mine && selection.lapsed,
-    setSelected: (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+    setSelected: useCallback(
+      (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+      [owner],
+    ),
   };
 }
 
@@ -468,7 +453,7 @@ function focusBackV1(trigger: HTMLElement | null, list: HTMLElement | null) {
 
 type AccountRowContextV1 = {
   /** The class's name in the list; null where the list is of one class and has the ticks. */
-  className: ((account: AdminAccountReadV2) => string) | null;
+  classNameOf: ((account: AdminAccountReadV2) => string) | null;
   open: (accountId: string, trigger: HTMLElement | null) => void;
 };
 
@@ -481,7 +466,7 @@ function accountRowV1(account: AccountRowV1, row: AccountRowContextV1) {
       className="desk-line"
       data-tone={account.blocked ? 'danger' : accountStateV1(account).tone}
     >
-      {row.className === null ? (
+      {row.classNameOf === null ? (
         <Table.Cell>
           <Checkbox slot="selection" aria-label="Selecionar para QR">
             <Checkbox.Content>
@@ -512,7 +497,7 @@ function accountRowV1(account: AccountRowV1, row: AccountRowContextV1) {
           <SealCountV1 count={account.seals} />
         </div>
       </Table.Cell>
-      {row.className ? <Table.Cell>{row.className(account)}</Table.Cell> : null}
+      {row.classNameOf ? <Table.Cell>{row.classNameOf(account)}</Table.Cell> : null}
       <Table.Cell>
         <AccessV1 account={account} />
       </Table.Cell>
@@ -574,7 +559,7 @@ function narrowedKeyV1(view: {
  */
 function useRankingSealsV1(
   seals: SealReadStateV1,
-  rankingActive: boolean,
+  active: boolean,
   sealAccountIds: readonly string[],
 ): { counts: SealCountsV1 | null; forget: () => void } {
   const lastSealCounts = useRef<{ accountIds: readonly string[]; counts: SealCountsV1 } | null>(
@@ -584,7 +569,7 @@ function useRankingSealsV1(
   const forget = useCallback(() => {
     lastSealCounts.current = null;
   }, []);
-  if (seals.state === 'ready' && rankingActive)
+  if (seals.state === 'ready' && active)
     lastSealCounts.current = { accountIds: sealAccountIds, counts: seals.counts };
   const ready = readySealCountsV1(seals);
   if (ready) return { counts: ready, forget };
@@ -610,10 +595,10 @@ function rowWindowStateV1(
   ordered: number,
   limit: number,
   read: { readonly more: boolean; readonly refreshing: boolean },
-  rankingActive: boolean,
+  active: boolean,
 ) {
   return {
-    moreRows: rankingActive && (ordered > limit || read.more),
+    moreRows: active && (ordered > limit || read.more),
     loadingRows: ordered <= limit && read.refreshing,
   };
 }
@@ -680,7 +665,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     props.restoreAccountFromHash ? panelHashAccountIdV1('aluno') : null,
   );
-  const rankingActive = useLiveRefreshScopeV1() && selectedId === null;
+  const active = useLiveRefreshScopeV1();
   useEffect(() => writePanelHashParamsV1({ aluno: selectedId }), [selectedId]);
   // The phone's back button closes the record (or reopens the one seen before).
   useHistoryStepV1(
@@ -733,7 +718,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     load,
     'accountId',
     undefined,
-    rankingActive,
+    active,
     ADMIN_ACCOUNTS_PAGE_SIZE_V2,
   );
   const reloadList = useRef(read.reloadNow);
@@ -762,24 +747,22 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       }),
     [classItems, props.search, props.states, props.blocks],
   );
-  // Rankings and anything that narrows the list need the complete collection; plain
-  // alphabetical browsing reads only visited pages.
+  // The first page shows at once and the others follow by themselves: the counts, the filters and
+  // the order are of the whole school.
   const { more, refreshing, loadMore } = read;
-  const wholeCollection = narrowedViewV1(props);
   useEffect(() => {
-    if (wholeCollection && !authorizationError && more && !refreshing && !read.refreshError)
-      loadMore();
-  }, [wholeCollection, authorizationError, more, refreshing, read.refreshError, loadMore]);
+    if (!authorizationError && more && !refreshing && !read.refreshError) loadMore();
+  }, [authorizationError, more, refreshing, read.refreshError, loadMore]);
   const sealAccountIds = useMemo(() => classItems.map((item) => item.accountId), [classItems]);
   const seals = useSealCountsV1(
     props.reader,
     academicYear,
     sealTargetV1(props.order, current !== null, sealAccountIds),
-    { active: rankingActive, revision: current?.scopeVersion, cache: props.sealCache },
+    { active, revision: current?.scopeVersion, cache: props.sealCache },
   );
   const { counts: sealCounts, forget: forgetSeals } = useRankingSealsV1(
     seals,
-    rankingActive,
+    active,
     sealAccountIds,
   );
   // The seal count travels inside each row: React Aria re-renders a row only when its item changes.
@@ -805,16 +788,16 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
         .join(','),
     [visibleItems],
   );
-  const listed = current !== null;
+  const answered = current !== null;
   useEffect(() => {
-    if (restorable && listed)
+    if (restorable && answered)
       writePanelFirstRowsV1(rowsView, firstRows ? firstRows.split(',') : []);
-  }, [restorable, listed, rowsView, firstRows]);
+  }, [restorable, answered, rowsView, firstRows]);
   const { moreRows, loadingRows } = rowWindowStateV1(
     orderedItems.length,
     visibleLimit,
     read,
-    rankingActive,
+    active,
   );
   const loadRows = () => {
     if (orderedItems.length > visibleLimit) showMoreRows();
@@ -824,18 +807,22 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     }
   };
   const qrClass = classScopeOfV1(scope);
-  const panel = usePanelScopeV1();
-  const row: AccountRowContextV1 = {
-    className: qrClass
-      ? null
-      : (account) =>
-          panel?.classes.find((item) => item.id === account.classId)?.label ??
-          (account.classLabel || 'Sem turma'),
-    open: (accountId, trigger) => {
-      selectedTrigger.current = trigger;
-      setSelectedId(accountId);
-    },
-  };
+  const ofClass = qrClass !== null;
+  const classes = usePanelScopeV1()?.classes;
+  const row = useMemo<AccountRowContextV1>(
+    () => ({
+      classNameOf: ofClass
+        ? null
+        : (account) =>
+            classes?.find((item) => item.id === account.classId)?.label ??
+            (account.classLabel || 'Sem turma'),
+      open: (accountId, trigger) => {
+        selectedTrigger.current = trigger;
+        setSelectedId(accountId);
+      },
+    }),
+    [ofClass, classes],
+  );
   const eligibleQr = useMemo(
     () =>
       new Set(
@@ -849,6 +836,15 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     lapsed: selectionLapsed,
     setSelected: setSelectedQr,
   } = useOwnedSelectionV1(selectionOwner, eligibleQr);
+  // With a search or a filter and nothing ticked, the bulk operations act on what is listed, as the
+  // PDF does, never on the rest of the class.
+  const listed =
+    selectedQr.size === 0 &&
+    (props.search !== '' || props.states.size > 0 || props.blocks.size > 0);
+  const bulkAccounts = useMemo(
+    () => (listed ? new Set(orderedItems.map((account) => account.accountId)) : selectedQr),
+    [listed, selectedQr, orderedItems],
+  );
   const disabledRows = useMemo(
     () =>
       visibleItems
@@ -909,16 +905,86 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const liveFailed = liveReadFailedV1(read.refreshError, props.order, sealError);
   const lost = authorizationError !== null || protectedFailure;
   const empty = current !== null && visibleItems.length === 0;
-  const end = (
-    <ContinuousEndV1
-      // Observed again after each growth: a tall screen may still show the end.
-      key={visibleLimit}
-      more={moreRows}
-      busy={loadingRows}
-      failed={Boolean(read.refreshError)}
-      loadMore={loadRows}
-      retry={read.reload}
-    />
+  const latest = useRef({ loadRows, retry: read.reload });
+  latest.current = { loadRows, retry: read.reload };
+  const readFailed = Boolean(read.refreshError);
+  const end = useMemo(
+    () => (
+      <ContinuousEndV1
+        // Observed again after each growth: a tall screen may still show the end.
+        key={visibleLimit}
+        more={moreRows}
+        busy={loadingRows}
+        failed={readFailed}
+        loadMore={() => latest.current.loadRows()}
+        retry={() => latest.current.retry()}
+      />
+    ),
+    [visibleLimit, moreRows, loadingRows, readFailed],
+  );
+  // Drawn again only when what it shows changes: opening or closing a record, or a read that brings
+  // nothing new, leaves every row as it is.
+  const table = useMemo(
+    () => (
+      // Rows are kept per account; a class swaps its column for the selection's, so its table is
+      // another.
+      <Table key={ofClass ? 'class' : 'all'}>
+        <Table.ScrollContainer
+          className="desk-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Tabela de contas"
+        >
+          <Table.Content
+            aria-label="Contas do Portal"
+            selectionMode={ofClass ? 'multiple' : 'none'}
+            selectedKeys={selectedQr}
+            disabledBehavior="selection"
+            disabledKeys={disabledRows}
+            onSelectionChange={(keys) => setSelectedQr(qrSelectionV1(keys, eligibleQr))}
+            onRowAction={(key) =>
+              row.open(String(key), document.activeElement as HTMLElement | null)
+            }
+          >
+            <Table.Header>
+              {ofClass ? (
+                <Table.Column
+                  id="selection"
+                  className="pa-account-pick"
+                  aria-label="Selecionar alunos para QR"
+                >
+                  <Checkbox slot="selection" aria-label="Selecionar alunos disponíveis">
+                    <Checkbox.Content>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                    </Checkbox.Content>
+                  </Checkbox>
+                </Table.Column>
+              ) : null}
+              <Table.Column isRowHeader>Aluno</Table.Column>
+              {ofClass ? null : <Table.Column>Turma</Table.Column>}
+              <Table.Column>Acesso</Table.Column>
+              <Table.Column className="desk-extra">
+                <Tooltip>
+                  <Tooltip.Trigger>Último acesso</Tooltip.Trigger>
+                  <Tooltip.Content>
+                    Último acesso bem-sucedido nos registros dos últimos 12 meses. Horário de
+                    Brasília.
+                  </Tooltip.Content>
+                </Tooltip>
+              </Table.Column>
+              <Table.Column className="desk-extra">Sessões ativas</Table.Column>
+            </Table.Header>
+            <Table.Body items={visibleItems} dependencies={[row]}>
+              {(account) => accountRowV1(account, row)}
+            </Table.Body>
+          </Table.Content>
+          {end}
+        </Table.ScrollContainer>
+      </Table>
+    ),
+    [ofClass, selectedQr, disabledRows, eligibleQr, setSelectedQr, visibleItems, row, end],
   );
   return (
     <>
@@ -949,8 +1015,9 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
                 scope={qrClass}
                 scopeLabel={props.listLabel}
                 canWrite={props.canWrite}
-                selected={selectedQr}
-                selectionLapsed={selectionLapsed}
+                selected={bulkAccounts}
+                listed={listed}
+                selectionLapsed={selectionLapsed || (listed && bulkAccounts.size === 0)}
                 onAuthorizationLost={onBulkAuthorizationLost}
                 onCommitted={onChanged}
               />
@@ -982,65 +1049,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
             </DeskEmptyV1>
           ) : null}
           {empty ? end : null}
-          {current && !empty ? (
-            // Rows are kept per account; a class swaps its column for the selection's, so its
-            // table is another.
-            <Table key={qrClass ? 'class' : 'all'}>
-              <Table.ScrollContainer
-                className="desk-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Tabela de contas"
-              >
-                <Table.Content
-                  aria-label="Contas do Portal"
-                  selectionMode={qrClass ? 'multiple' : 'none'}
-                  selectedKeys={selectedQr}
-                  disabledBehavior="selection"
-                  disabledKeys={disabledRows}
-                  onSelectionChange={(keys) => setSelectedQr(qrSelectionV1(keys, eligibleQr))}
-                  onRowAction={(key) =>
-                    row.open(String(key), document.activeElement as HTMLElement | null)
-                  }
-                >
-                  <Table.Header>
-                    {qrClass ? (
-                      <Table.Column
-                        id="selection"
-                        className="pa-account-pick"
-                        aria-label="Selecionar alunos para QR"
-                      >
-                        <Checkbox slot="selection" aria-label="Selecionar alunos disponíveis">
-                          <Checkbox.Content>
-                            <Checkbox.Control>
-                              <Checkbox.Indicator />
-                            </Checkbox.Control>
-                          </Checkbox.Content>
-                        </Checkbox>
-                      </Table.Column>
-                    ) : null}
-                    <Table.Column isRowHeader>Aluno</Table.Column>
-                    {qrClass ? null : <Table.Column>Turma</Table.Column>}
-                    <Table.Column>Acesso</Table.Column>
-                    <Table.Column className="desk-extra">
-                      <Tooltip>
-                        <Tooltip.Trigger>Último acesso</Tooltip.Trigger>
-                        <Tooltip.Content>
-                          Último acesso bem-sucedido nos registros dos últimos 12 meses. Horário de
-                          Brasília.
-                        </Tooltip.Content>
-                      </Tooltip>
-                    </Table.Column>
-                    <Table.Column className="desk-extra">Sessões ativas</Table.Column>
-                  </Table.Header>
-                  <Table.Body items={visibleItems}>
-                    {(account) => accountRowV1(account, row)}
-                  </Table.Body>
-                </Table.Content>
-                {end}
-              </Table.ScrollContainer>
-            </Table>
-          ) : null}
+          {current && !empty ? table : null}
         </div>
       </DeskCardV1>
       {selectedId && !lost && (
@@ -1058,7 +1067,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
           onChanged={onChanged}
           onAuthorizationLost={onAuthorizationLost}
           slots={props.slots}
-          onQr={props.onQr}
         />
       )}
     </>

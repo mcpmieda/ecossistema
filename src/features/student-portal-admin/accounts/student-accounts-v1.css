@@ -15,138 +15,6 @@
   display: grid;
   gap: 0.6rem;
 }
-.pa-account-identity {
-  display: flex;
-  gap: 0.65rem;
-  align-items: center;
-  min-width: 0;
-}
-.pa-account-identity div {
-  min-width: 0;
-}
-.pa-account-identity strong {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.pa-account-identity span {
-  display: block;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-/* The actions are a fieldset (a named group); without the browser's frame. */
-fieldset.pa-account-actions {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.pa-account-tags,
-.pa-account-actions {
-  display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.pa-account-detail {
-  min-width: 0;
-}
-.pa-account-detail h3 {
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-.pa-account-detail .card__content {
-  display: grid;
-  gap: 0.65rem;
-}
-.pa-account-facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-.pa-account-facts dt {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.pa-account-facts dd {
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-.pa-account-notice {
-  padding: 0.85rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
-  display: grid;
-  gap: 0.65rem;
-}
-.pa-account-slot {
-  min-width: 0;
-  border: 0;
-  padding-top: 0.5rem;
-}
-.pa-account-dialog {
-  max-height: 85dvh;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-}
-.pa-account-dialog p + p {
-  margin-top: 0.8rem;
-}
-.pa-account-dialog button {
-  white-space: normal;
-  min-height: 2.75rem;
-  min-width: 7rem;
-  flex: 1 1 7rem;
-  overflow-wrap: normal;
-}
-.pa-account-dialog [data-slot='alert-dialog-footer'] {
-  flex-wrap: wrap;
-}
-.pa-student-drawer {
-  width: min(58rem, 94vw);
-  max-width: 100vw;
-}
-.pa-student-drawer .pa-account-detail {
-  box-shadow: none;
-  border: 0;
-  /* Narrower margins in the record. */
-  padding: 0.5rem;
-}
-/* Only the record's own header shows the large photo; rows inside its tabs keep small avatars. */
-.pa-student-drawer .pa-account-identity--detail .pa-student-avatar {
-  width: 5rem;
-  height: 5rem;
-}
-/* An implicit auto column grows to the tab strip's min-content and clips the drawer on phones. */
-.pa-student-drawer .pa-account-detail > .card__content {
-  grid-template-columns: minmax(0, 1fr);
-}
-.pa-student-drawer .pa-account-detail > .card__content > * {
-  min-width: 0;
-}
-.pa-student-drawer .pa-account-detail .card__header {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.pa-student-drawer .pa-settings-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (max-width: 640px) {
-  .pa-account-actions button {
-    flex: 1 1 auto;
-    min-width: 0;
-    white-space: normal;
-  }
-  .pa-student-drawer {
-    width: 100vw;
-  }
-  .pa-student-drawer .pa-settings-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pa-account-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 /* Full-screen bulk dialog: the count, the consequence and the typed confirmation get the focus. */
 .pa-bulk-dialog__body {
@@ -191,63 +59,16 @@ fieldset.pa-account-actions {
   margin-inline: auto;
 }
 /* Selos brilhantes: gold, as on the Portal. */
-.pa-account-profile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-.pa-record-seals,
 .pa-seal-count {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 0.3rem;
-  color: var(--warning);
-  font-variant-numeric: tabular-nums;
-}
-.pa-record-seals {
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, #eab308 16%, transparent);
-  font-size: 0.875rem;
-}
-.pa-record-seals--none {
-  color: var(--muted);
-  background: var(--surface-secondary);
-}
-.pa-seal-count {
-  flex: none;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: color-mix(in srgb, #eab308 16%, transparent);
+  color: var(--warning);
   font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
   font-weight: 650;
-}
-/* "Redefinir senha" in the record: HeroUI's success colour on the primary button. */
-.pa-account-actions .pa-action-success {
-  background: var(--success);
-  color: var(--success-foreground);
-}
-.pa-account-actions .pa-action-success:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--success) 88%, var(--foreground));
-}
-/* Narrower margins in the record, on the computer and on phones. */
-.drawer__dialog.pa-student-drawer {
-  padding: 0.75rem;
-}
-@media (max-width: 640px) {
-  .drawer__dialog.pa-student-drawer {
-    padding: 0.5rem;
-  }
-  .pa-student-drawer .drawer__body .pa-account-detail {
-    padding: 0.25rem;
-  }
-  /* Phones: the body and the card add no side margin of their own. */
-  .pa-student-drawer .drawer__body {
-    padding-inline: 0.25rem;
-  }
-  .pa-student-drawer .drawer__body .pa-account-detail > .card__content {
-    padding-inline: 0;
-  }
 }

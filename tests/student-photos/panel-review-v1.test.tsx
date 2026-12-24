@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPhotoPanelV1 } from '../../src/features/student-photos/student-photo-panel-v1';
 import { PhotoAdminClientErrorV1 } from '../../src/features/student-photos/admin-client-v1';
-import { readPhotoCatalogV1 } from '../../src/features/student-photos/catalog-client-v1';
+import {
+  readCurrentPhotoV1,
+  readPhotoCatalogV1,
+} from '../../src/features/student-photos/catalog-client-v1';
 import { photoCatalogStateV1 } from '../../shared/student-photos/catalog-v1';
 const spies = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock('../../src/features/student-photos/catalog-client-v1', () => ({
@@ -49,6 +52,11 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
+/** "Editar foto" holds everything that can be done with the photo there is (24/12/2026). */
+async function choose(user: ReturnType<typeof userEvent.setup>, action: string) {
+  await user.click(await screen.findByRole('button', { name: 'Editar foto' }));
+  await user.click(await screen.findByRole('menuitem', { name: action }));
+}
 it('keeps a forbidden initial read neutral instead of claiming an edit failed', async () => {
   vi.mocked(readPhotoCatalogV1).mockRejectedValueOnce(new PhotoAdminClientErrorV1('forbidden'));
   render(<StudentPhotoPanelV1 subject={subject} />);
@@ -70,7 +78,7 @@ it('uses the imported revision for direct removal', async () => {
     cleanupPending: false,
   }));
   render(<StudentPhotoPanelV1 subject={subject} />);
-  await user.click(await screen.findByRole('button', { name: 'Remover' }));
+  await choose(user, 'Remover');
   await user.click(screen.getByRole('button', { name: 'Remover foto' }));
   await waitFor(() => expect(spies.save).toHaveBeenCalledOnce());
   expect(vi.mocked(readPhotoCatalogV1).mock.calls[1]?.[2]).toBe(true);
@@ -81,6 +89,35 @@ it('uses the imported revision for direct removal', async () => {
   expect(spies.save.mock.calls[0]?.[2]).toBeNull();
   await waitFor(() => expect(screen.queryByText('Processando foto…')).toBeNull());
   expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+  expect(screen.getByText('Foto removida.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Adicionar foto' })).toBeTruthy();
+});
+it('offers one button, with replace, adjust and remove inside', async () => {
+  const user = userEvent.setup();
+  vi.mocked(readPhotoCatalogV1).mockResolvedValue(catalog());
+  render(<StudentPhotoPanelV1 subject={subject} />);
+  const edit = await screen.findByRole('button', { name: 'Editar foto' });
+  expect(screen.getAllByRole('button')).toEqual([edit]);
+  await user.click(edit);
+  expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent?.trim())).toEqual([
+    'Trocar foto',
+    'Ajustar',
+    'Remover',
+  ]);
+  await user.click(screen.getByRole('menuitem', { name: 'Ajustar' }));
+  // Straight to the framing of the photo there is: nothing to choose or to send yet.
+  expect(await screen.findByRole('dialog', { name: 'Editar foto do aluno' })).toBeTruthy();
+  expect(readCurrentPhotoV1).toHaveBeenCalledOnce();
+  expect(spies.save).not.toHaveBeenCalled();
+});
+it('waits for an unfinished change before offering another', async () => {
+  vi.mocked(readPhotoCatalogV1).mockResolvedValue(
+    catalog({ pendingRequest: uid, pendingKind: 'replace', pendingStage: 'prepared' }),
+  );
+  render(<StudentPhotoPanelV1 subject={subject} />);
+  const edit = await screen.findByRole<HTMLButtonElement>('button', { name: 'Editar foto' });
+  expect(edit.disabled).toBe(true);
+  expect(screen.getByRole('button', { name: 'Concluir operação' })).toBeTruthy();
 });
 it('opens the file picker directly for a student without a photo, then the editor with the choice', async () => {
   const user = userEvent.setup();
@@ -104,7 +141,7 @@ it('goes straight to the picker when replacing an existing photo, then saves aft
   vi.mocked(readPhotoCatalogV1).mockResolvedValue(catalog());
   const click = vi.spyOn(HTMLInputElement.prototype, 'click');
   render(<StudentPhotoPanelV1 subject={subject} />);
-  await user.click(await screen.findByRole('button', { name: 'Trocar foto' }));
+  await choose(user, 'Trocar foto');
   expect(click).toHaveBeenCalledOnce();
   expect(screen.queryByRole('dialog', { name: 'Editar foto do aluno' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Confirmar foto final' })).toBeNull();

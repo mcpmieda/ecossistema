@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Button, Modal } from '@heroui/react';
-import { Pencil, Trash2, RotateCw } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Dropdown, Label, Modal } from '@heroui/react';
+import { ChevronDown, Crop, ImageUp, Pencil, RotateCw, Trash2 } from 'lucide-react';
 import type {
   PhotoAdminSubjectV1,
   PhotoByteImagesV1,
@@ -22,7 +22,6 @@ import {
   recoverPhotoWriteV1,
   announcePhotoChangeV1,
 } from './catalog-client-v1';
-import { LinkedStudentPhotoAvatarV1 } from './linked-student-photo-avatar-v1';
 import type { PhotoDraftV1 } from './browser-v1';
 import './student-photo-panel-v1.css';
 
@@ -33,11 +32,6 @@ interface Confirmation {
   command: PhotoWriteCommandV1;
   approval: PhotoPreviewApprovalV1 | null;
   source: PhotoByteImagesV1;
-}
-interface StudentPhotoPanelPropsV1 {
-  subject: PhotoAdminSubjectV1;
-  canWrite?: boolean;
-  showAvatar?: boolean;
 }
 function dispose(value: Confirmation | null) {
   if (value) clearPhotoBytesV1(value.source);
@@ -58,6 +52,44 @@ function messageFor(error: unknown, kind: 'replace' | 'avatar') {
       return 'A foto mudou ou existe uma operação pendente. Atualize os dados antes de continuar.';
   }
   return 'A foto não foi salva. A anterior continua valendo.';
+}
+
+const PHOTO_ACTIONS_V1 = [
+  { id: 'replace', label: 'Trocar foto', icon: ImageUp },
+  { id: 'avatar', label: 'Ajustar', icon: Crop },
+  { id: 'remove', label: 'Remover', icon: Trash2 },
+] as const;
+type PhotoActionV1 = (typeof PHOTO_ACTIONS_V1)[number]['id'];
+
+/** What can be done with the photo there is, in one button (decision of 24/12/2026). */
+function EditPhotoV1({
+  isDisabled,
+  onAction,
+}: Readonly<{ isDisabled: boolean; onAction: (action: PhotoActionV1) => void }>) {
+  return (
+    <Dropdown>
+      <Button size="sm" variant="secondary" isDisabled={isDisabled}>
+        <Pencil aria-hidden="true" />
+        Editar foto
+        <ChevronDown aria-hidden="true" />
+      </Button>
+      <Dropdown.Popover placement="bottom start" className="student-photo-menu">
+        <Dropdown.Menu aria-label="Editar foto" onAction={(key) => onAction(key as PhotoActionV1)}>
+          {PHOTO_ACTIONS_V1.map(({ id, label, icon: Icon }) => (
+            <Dropdown.Item
+              key={id}
+              id={id}
+              textValue={label}
+              variant={id === 'remove' ? 'danger' : 'default'}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <Label>{label}</Label>
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
 }
 
 /** Removing a photo asks first; closing it while nothing runs cancels. */
@@ -110,20 +142,12 @@ function RemovePhotoModalV1({
   );
 }
 
-/** Shared controls for real administrative sheets; changing student discards the entire local draft. */
-export function StudentPhotoPanelV1(props: Readonly<StudentPhotoPanelPropsV1>) {
-  return (
-    <PhotoPanelSessionV1
-      key={photoSubjectKeyV1(props.subject) + ':' + (props.canWrite !== false)}
-      {...props}
-    />
-  );
+type StudentPhotoPanelPropsV1 = Readonly<{ subject: PhotoAdminSubjectV1 }>;
+/** The photo's button in a record that may change it. Another student discards the whole draft. */
+export function StudentPhotoPanelV1({ subject }: StudentPhotoPanelPropsV1) {
+  return <PhotoPanelSessionV1 key={photoSubjectKeyV1(subject)} subject={subject} />;
 }
-function PhotoPanelSessionV1({
-  subject,
-  canWrite: allowedByParent = true,
-  showAvatar = true,
-}: Readonly<StudentPhotoPanelPropsV1>) {
+function PhotoPanelSessionV1({ subject }: StudentPhotoPanelPropsV1) {
   const [catalog, setCatalog] = useState<PhotoCatalogStateV1>();
   const [canWrite, setCanWrite] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -149,7 +173,7 @@ function PhotoPanelSessionV1({
     const result = await readPhotoCatalogV1(subject, signal, open);
     signal.throwIfAborted();
     setCatalog(result.catalog);
-    setCanWrite(result.canWrite && allowedByParent);
+    setCanWrite(result.canWrite);
     return result.catalog;
   }
   /** Once the server answered a write, a failed re-read is a read failure, never "not saved". */
@@ -170,7 +194,7 @@ function PhotoPanelSessionV1({
       .then((result) => {
         if (controller.signal.aborted) return;
         setCatalog(result.catalog);
-        setCanWrite(result.canWrite && allowedByParent);
+        setCanWrite(result.canWrite);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -187,7 +211,7 @@ function PhotoPanelSessionV1({
       ownedConfirmation.current = null;
     };
     // The keyed parent fixes the subject for the lifetime of this session.
-  }, [subjectKey, allowedByParent]);
+  }, [subjectKey]);
 
   async function run(operation: (signal: AbortSignal) => Promise<void>) {
     if (working.current) return;
@@ -324,11 +348,9 @@ function PhotoPanelSessionV1({
     const current = await reread(signal);
     if (!current) return;
     announcePhotoChangeV1(subject, current);
-    setMessage(
-      result.cleanupPending
-        ? 'Foto salva. Há uma finalização pendente; use “Concluir operação”.'
-        : 'Foto atualizada.',
-    );
+    if (result.cleanupPending)
+      setMessage('Foto salva. Há uma finalização pendente; use “Concluir operação”.');
+    else setMessage(value.command.kind === 'remove' ? 'Foto removida.' : 'Foto atualizada.');
   }
   function remove() {
     void run(async (signal) => {
@@ -369,95 +391,70 @@ function PhotoPanelSessionV1({
     });
   }
 
+  const blocked = busy || Boolean(catalog?.pendingRequest);
+  // Straight to the explorer or gallery, with or without a current photo.
+  const pick = () => picker.current?.click();
+  function act(action: PhotoActionV1) {
+    if (action === 'replace') pick();
+    else if (action === 'avatar') openEditor('avatar');
+    else {
+      discard();
+      setRemoving(true);
+    }
+  }
+  let edit: ReactNode = null;
+  if (canWrite)
+    edit = catalog?.hasPortrait ? (
+      <EditPhotoV1 isDisabled={blocked} onAction={act} />
+    ) : (
+      <Button size="sm" variant="secondary" isDisabled={blocked} onPress={pick}>
+        <ImageUp aria-hidden="true" />
+        Adicionar foto
+      </Button>
+    );
   return (
     <section className="student-photo-panel" aria-label="Foto do aluno">
-      <div className="student-photo-panel__identity">
-        {showAvatar ? (
-          <LinkedStudentPhotoAvatarV1
-            subject={subject}
-            studentUid={catalog?.studentUid}
-            revision={catalog?.revision}
-            size="lg"
-          />
-        ) : null}
-        <div className="student-photo-panel__actions">
-          {canWrite ? (
-            <>
-              {/* Straight to the explorer or gallery, with or without a current photo. */}
-              <Button
-                size="sm"
-                variant="secondary"
-                isDisabled={busy || !!catalog?.pendingRequest}
-                onPress={() => picker.current?.click()}
-              >
-                <Pencil size={15} aria-hidden="true" />{' '}
-                {catalog?.hasPortrait ? 'Trocar foto' : 'Adicionar foto'}
-              </Button>
-              <input
-                ref={picker}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                hidden
-                aria-hidden="true"
-                tabIndex={-1}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (file) openWithFile(file);
-                }}
-              />
-              {catalog?.hasPortrait ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="tertiary"
-                    isDisabled={busy || !!catalog.pendingRequest}
-                    onPress={() => openEditor('avatar')}
-                  >
-                    Ajustar avatar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="tertiary"
-                    isDisabled={busy || !!catalog.pendingRequest}
-                    onPress={() => {
-                      discard();
-                      setRemoving(true);
-                    }}
-                  >
-                    <Trash2 size={15} aria-hidden="true" /> Remover
-                  </Button>
-                </>
-              ) : null}
-            </>
-          ) : null}
-          {canWrite && catalog?.pendingRequest ? (
-            <Button size="sm" isDisabled={busy} onPress={recover}>
-              <RotateCw size={15} aria-hidden="true" /> Concluir operação
-            </Button>
-          ) : null}
-          {readFailed ? (
-            <Button
-              size="sm"
-              variant="tertiary"
-              isDisabled={busy}
-              onPress={() =>
-                void run(async (signal) => {
-                  const current = await reread(signal);
-                  // A write whose re-read failed was never announced to the other views.
-                  if (current && current.revision !== catalog?.revision)
-                    announcePhotoChangeV1(subject, current);
-                })
-              }
-            >
-              <RotateCw size={15} aria-hidden="true" /> Tentar de novo
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      {edit}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) openWithFile(file);
+        }}
+      />
+      {canWrite && catalog?.pendingRequest ? (
+        <Button size="sm" isDisabled={busy} onPress={recover}>
+          <RotateCw aria-hidden="true" />
+          Concluir operação
+        </Button>
+      ) : null}
+      {readFailed ? (
+        <Button
+          size="sm"
+          variant="tertiary"
+          isDisabled={busy}
+          onPress={() =>
+            void run(async (signal) => {
+              const current = await reread(signal);
+              // A write whose re-read failed was never announced to the other views.
+              if (current && current.revision !== catalog?.revision)
+                announcePhotoChangeV1(subject, current);
+            })
+          }
+        >
+          <RotateCw aria-hidden="true" />
+          Tentar de novo
+        </Button>
+      ) : null}
       {busy ? <output aria-live="polite">Processando foto…</output> : null}
       {message ? (
-        <p className="student-photo-panel__message">
+        <p>
           <output className="contents">{message}</output>
         </p>
       ) : null}

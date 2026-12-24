@@ -2,7 +2,7 @@
 
 ## Uso
 
-As fichas administrativas e de desempenho usam o mesmo painel. Conta (antes do primeiro cartão, o código da pessoa, que será o da conta) e matrícula/ano são resolvidas para o `studentUid`; nomes não são chave de associação. O editor gera WebP 3×4 com fundo e avatar 1×1, com prévia e confirmação explícita. Ajustar apenas o avatar recorta e codifica só o avatar e preserva a principal. No iPhone, no iPad e no Safari do Mac o navegador não gera WebP pelo canvas; o editor avisa antes do recorte e não troca de codificador (decisão D18 da auditoria de 25/11/2026). Salvar e remover mantêm revisão, recibo idempotente e recuperação de operação pendente.
+A ficha do aluno, no Painel do Aluno, tem um botão só, "Editar foto", com Trocar foto, Ajustar e Remover (BN-DEC-140); sem foto, "Adicionar foto" abre direto a escolha do arquivo. Conta (antes do primeiro cartão, o código da pessoa, que será o da conta) e matrícula/ano são resolvidas para o `studentUid`; nomes não são chave de associação. O editor gera WebP 3×4 com fundo e avatar 1×1, com prévia e confirmação explícita. Ajustar recorta e codifica só o avatar e preserva a principal. No iPhone, no iPad e no Safari do Mac o navegador não gera WebP pelo canvas; o editor avisa antes do recorte e não troca de codificador (decisão D18 da auditoria de 25/11/2026). Salvar e remover mantêm revisão, recibo idempotente e recuperação de operação pendente.
 
 O aluno recebe sua foto pela rota da própria origem. A leitura confere sessão, vínculo, `accessEnabled`, aprovação e revisão no PostgreSQL antes de buscar o objeto privado. Falha da foto não encerra a sessão nem bloqueia notas. Sem foto, o Portal não mostra retrato; a interface administrativa usa o círculo de cor estável.
 

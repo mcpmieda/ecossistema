@@ -5,21 +5,17 @@ import {
 import { PortalClientErrorV1, isPortalRetryableV1 } from '../../student-portal/shared/transport-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { validatePrintCardsV1, type PrintCardV1, type QrArtifactV1 } from './qr-values-v1';
-import { copyQrImageV1, createQrDownloadsV1, pngDataUrlV1 } from './qr-browser-v1';
+import { copyQrImageV1, createQrDownloadsV1 } from './qr-browser-v1';
 
-export type QrCommandV1 = Extract<
-  AdminCommandV1,
-  { operation: 'qr-issue' | 'qr-reprint' | 'qr-batch' }
->;
+export type QrCommandV1 = Extract<AdminCommandV1, { operation: 'qr-reprint' | 'qr-batch' }>;
 export type QrOperationStateV1 =
   | { state: 'idle' | 'expired' }
   | { state: 'requesting'; count: number }
   | { state: 'rendering'; completed: number; total: number }
   | {
       state: 'ready';
-      format: 'pdf' | 'png';
-      count: number;
-      pages: number;
+      /** The version of the accounts these cards were read at. */
+      version: number;
       copy: 'none' | 'pending' | 'copied' | 'download-required';
       downloadFailed: boolean;
     }
@@ -30,19 +26,16 @@ export type QrOperationStateV1 =
       retryable: boolean;
       retryAt: number;
     };
-export type QrRendererV1 = (
-  cards: PrintCardV1[],
-  format: 'pdf' | 'png',
+/** Draws the cards. It is called when the request leaves, so what does not depend on the answer
+ * (the portraits, the art) is already on its way; what it returns draws the cards that came. The
+ * signal ends both. */
+export type QrDrawingV1 = (
   signal: AbortSignal,
+) => (
+  cards: PrintCardV1[],
   progress: (completed: number, total: number) => void,
 ) => Promise<QrArtifactV1>;
-const defaultRenderer: QrRendererV1 = async (cards, format, signal, progress) => {
-  const render = await import('./qr-artifacts-v1');
-  signal.throwIfAborted();
-  return format === 'pdf'
-    ? render.renderQrPdfV1(cards, signal, progress)
-    : render.renderQrPngV1(cards[0]!.qr, signal);
-};
+
 function orderedCardsV1(received: PrintCardV1[], captured: QrCommandV1, responseVersion: number) {
   const ids = captured.operation === 'qr-batch' ? captured.accountIds : [captured.accountId];
   const mode = captured.operation === 'qr-batch' ? captured.mode : 'qr-only';
@@ -59,17 +52,6 @@ function orderedCardsV1(received: PrintCardV1[], captured: QrCommandV1, response
   return ids.map((id) => byId.get(id.toLowerCase())!);
 }
 
-function artifactValidV1(artifact: QrArtifactV1, format: 'pdf' | 'png', expectedCount: number) {
-  const expectedType = format === 'pdf' ? 'application/pdf' : 'image/png';
-  return (
-    artifact.format === format &&
-    artifact.count === expectedCount &&
-    artifact.blob.size > 0 &&
-    artifact.blob.type === expectedType
-  );
-}
-
-/** Credentials/blobs never enter React state, errors, URLs or persistent storage. */
 /** How many cards a command asks for. */
 const commandSizeV1 = (command: QrCommandV1) =>
   command.operation === 'qr-batch' ? command.accountIds.length : 1;
@@ -83,18 +65,15 @@ function receivedCardsV1(cards: unknown): PrintCardV1[] {
   }
 }
 
+/** Credentials/blobs never enter React state, errors, URLs or persistent storage. */
 export function createQrOperationV1({
   client,
   publish,
-  canWrite,
-  render = defaultRenderer,
   now = Date.now,
   onAuthorizationLost,
 }: Readonly<{
   client: PortalAdminClientV1;
   publish: (state: QrOperationStateV1) => void;
-  canWrite: boolean;
-  render?: QrRendererV1;
   now?: () => number;
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
 }>) {
@@ -103,10 +82,9 @@ export function createQrOperationV1({
   let active: AbortController | undefined;
   let prepared: ReturnType<PortalAdminClientV1['prepareCommand']> | undefined;
   let command: QrCommandV1 | undefined;
-  let format: 'pdf' | 'png' = 'pdf';
-  let cards: PrintCardV1[] | undefined;
+  let draw: QrDrawingV1 | undefined;
+  let answer: { cards: PrintCardV1[]; version: number } | undefined;
   let artifact: QrArtifactV1 | undefined;
-  let previewUrl: string | undefined;
   let startedAt = 0;
   const downloads = createQrDownloadsV1();
 
@@ -118,9 +96,7 @@ export function createQrOperationV1({
   function clear(next: 'idle' | 'expired' = 'idle') {
     generation++;
     active?.abort();
-    active = undefined;
-    previewUrl = undefined;
-    prepared = command = cards = artifact = undefined;
+    active = prepared = command = draw = answer = artifact = undefined;
     downloads.clear();
     emit({ state: next });
   }
@@ -129,46 +105,27 @@ export function createQrOperationV1({
     const captured = command!;
     emit({ state: 'requesting', count: commandSizeV1(captured) });
     const response = await prepared!.execute(controller.signal);
-    if (current !== generation || controller.signal.aborted) return false;
+    if (current !== generation) return;
     if (response.state !== 'qr') throw new PortalClientErrorV1('invalid-response');
-    cards = orderedCardsV1(receivedCardsV1(response.cards), captured, response.version);
+    answer = {
+      cards: orderedCardsV1(receivedCardsV1(response.cards), captured, response.version),
+      version: response.version,
+    };
     prepared = command = undefined;
-    return true;
   }
 
-  async function renderCards(current: number, controller: AbortController) {
-    const currentCards = cards!;
-    emit({ state: 'rendering', completed: 0, total: currentCards.length });
-    const result = await render(currentCards, format, controller.signal, (completed, total) => {
-      if (current === generation && !controller.signal.aborted)
-        emit({ state: 'rendering', completed, total });
+  async function drawCards(finish: ReturnType<QrDrawingV1>, current: number) {
+    const { cards, version } = answer!;
+    emit({ state: 'rendering', completed: 0, total: cards.length });
+    const drawn = await finish(cards, (completed, total) => {
+      if (current === generation) emit({ state: 'rendering', completed, total });
     });
-    if (current !== generation || controller.signal.aborted) return;
-    if (!artifactValidV1(result, format, currentCards.length))
-      throw new Error('artifact-unavailable');
-    const preview = format === 'png' ? await pngDataUrlV1(result.blob) : undefined;
-    if (current !== generation || controller.signal.aborted) return;
-
-    artifact = result;
-    previewUrl = preview;
-    cards = undefined;
-    emit({
-      state: 'ready',
-      format,
-      count: result.count,
-      pages: result.pages,
-      copy: 'none',
-      downloadFailed: false,
-    });
+    if (current !== generation) return;
+    artifact = drawn;
+    emit({ state: 'ready', version, copy: 'none', downloadFailed: false });
   }
 
-  function handleFailure(
-    error: unknown,
-    stage: 'request' | 'render',
-    current: number,
-    controller: AbortController,
-  ) {
-    if (current !== generation || controller.signal.aborted) return;
+  function handleFailure(error: unknown, stage: 'request' | 'render') {
     const failure =
       error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('unavailable');
     if (failure.state === 'unauthenticated' || failure.state === 'forbidden') {
@@ -178,9 +135,7 @@ export function createQrOperationV1({
       return;
     }
     const retryable = stage === 'render' || isPortalRetryableV1(failure);
-    if (!retryable) {
-      prepared = command = cards = undefined;
-    }
+    if (!retryable) prepared = command = undefined;
     emit({
       state: 'error',
       stage,
@@ -191,7 +146,7 @@ export function createQrOperationV1({
   }
 
   async function run() {
-    if (active || (!prepared && !cards) || (state.state === 'error' && now() < state.retryAt))
+    if (active || (!prepared && !answer) || (state.state === 'error' && now() < state.retryAt))
       return;
     if (prepared && now() - startedAt >= 23 * 3_600_000) {
       clear('expired');
@@ -201,38 +156,37 @@ export function createQrOperationV1({
     const current = ++generation;
     const controller = new AbortController();
     active = controller;
-    let stage: 'request' | 'render' = prepared ? 'request' : 'render';
     try {
-      if (prepared) {
-        if (!(await requestCards(current, controller))) return;
-        stage = 'render';
-      }
-      await renderCards(current, controller);
+      const finish = draw!(controller.signal);
+      if (prepared) await requestCards(current, controller);
+      if (current === generation) await drawCards(finish, current);
     } catch (error) {
-      handleFailure(error, stage, current, controller);
+      if (current === generation) handleFailure(error, answer ? 'render' : 'request');
     } finally {
-      if (current === generation) active = undefined;
+      // Whatever was started ahead ends with the run it was started for.
+      controller.abort();
+      if (active === controller) active = undefined;
     }
   }
 
   return {
-    async submit(input: QrCommandV1, requestedFormat: 'pdf' | 'png') {
-      if (!canWrite || active || prepared || cards || artifact) return;
+    async submit(input: QrCommandV1, drawing: QrDrawingV1) {
+      if (active || prepared || answer) return;
       const parsed = adminCommandV1.safeParse(input);
-      if (
-        !parsed.success ||
-        !['qr-issue', 'qr-reprint', 'qr-batch'].includes(parsed.data.operation) ||
-        (requestedFormat === 'png' && input.operation === 'qr-batch') ||
-        (requestedFormat === 'pdf' && input.operation !== 'qr-batch')
-      )
-        throw new PortalClientErrorV1('invalid-request');
+      if (!parsed.success) throw new PortalClientErrorV1('invalid-request');
       command = parsed.data as QrCommandV1;
-      format = requestedFormat;
+      draw = drawing;
       prepared = client.prepareCommand(command);
       startedAt = now();
       await run();
     },
     retry: run,
+    /** What the cards are drawn with changed (the portrait): the same cards, drawn again. */
+    async redraw() {
+      active?.abort();
+      active = undefined;
+      await run();
+    },
     async copy() {
       if (!artifact || state.state !== 'ready' || state.copy === 'pending') return;
       const current = generation;
@@ -241,15 +195,9 @@ export function createQrOperationV1({
       const result = await copyQrImageV1(artifact);
       if (current === generation) emit({ ...ready, copy: result });
     },
-    imageUrl() {
-      if (!artifact || state.state !== 'ready' || artifact.format !== 'png') return null;
-      return previewUrl ?? null;
-    },
-    imageBlob() {
-      if (!artifact || state.state !== 'ready' || artifact.format !== 'png') return null;
-      return artifact.blob;
-    },
-    download(filename?: string) {
+    /** The card on screen. While it is drawn again, the one before stays. */
+    imageUrl: () => artifact?.imageUrl ?? null,
+    download(filename: string) {
       if (!artifact || state.state !== 'ready') return;
       try {
         downloads.download(artifact, filename);

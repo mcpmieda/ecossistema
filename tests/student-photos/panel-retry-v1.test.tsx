@@ -89,7 +89,7 @@ it('falha ao abrir: aviso calmo e "Tentar de novo", que some quando a releitura 
   expect(screen.queryByText(/não foi salva/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull());
-  expect(await screen.findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Editar foto' })).toBeTruthy();
 });
 
 async function saveFailing(error: PhotoAdminClientErrorV1) {
@@ -99,7 +99,8 @@ async function saveFailing(error: PhotoAdminClientErrorV1) {
   spies.save.mockRejectedValueOnce(error);
   const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
   const { container } = render(<StudentPhotoPanelV1 subject={subject} />);
-  await user.click(await screen.findByRole('button', { name: 'Trocar foto' }));
+  await user.click(await screen.findByRole('button', { name: 'Editar foto' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Trocar foto' }));
   await user.upload(
     container.querySelector<HTMLInputElement>('input[type="file"]')!,
     new File(['synthetic'], 'aluno.png', { type: 'image/png' }),
@@ -142,7 +143,8 @@ it('salvou, mas a releitura falhou: o editor não reabre e o aviso é de leitura
   }));
   const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
   const { container } = render(<StudentPhotoPanelV1 subject={subject} />);
-  await user.click(await screen.findByRole('button', { name: 'Trocar foto' }));
+  await user.click(await screen.findByRole('button', { name: 'Editar foto' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Trocar foto' }));
   await user.upload(
     container.querySelector<HTMLInputElement>('input[type="file"]')!,
     new File(['synthetic'], 'aluno.png', { type: 'image/png' }),

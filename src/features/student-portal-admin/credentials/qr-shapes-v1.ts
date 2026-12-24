@@ -1,5 +1,5 @@
 /** QR geometry only. No URLs, labels, logos or credentials are embedded as metadata. */
-type QrShapeV1 = {
+export type QrShapeV1 = {
   x: number;
   y: number;
   width: number;
@@ -92,36 +92,6 @@ export function qrShapePathV1(shape: QrShapeV1): string {
     'Z'
   );
 }
-export function paintQrShapeV1(
-  context: CanvasRenderingContext2D,
-  shape: QrShapeV1,
-  scale: number,
-): void {
-  const x = shape.x * scale,
-    y = shape.y * scale,
-    w = shape.width * scale,
-    h = shape.height * scale;
-  const [a, b, c, d] = shape.radii.map((radius) => radius * scale) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  context.beginPath();
-  context.moveTo(x + a, y);
-  context.lineTo(x + w - b, y);
-  context.quadraticCurveTo(x + w, y, x + w, y + b);
-  context.lineTo(x + w, y + h - c);
-  context.quadraticCurveTo(x + w, y + h, x + w - c, y + h);
-  context.lineTo(x + d, y + h);
-  context.quadraticCurveTo(x, y + h, x, y + h - d);
-  context.lineTo(x, y + a);
-  context.quadraticCurveTo(x, y, x + a, y);
-  context.closePath();
-  context.fillStyle = shape.dark ? '#000000' : '#ffffff';
-  context.fill();
-}
-
 /** Dark single modules touching in a row become one shape: their shared corners are square, so
  * the outline is unchanged while PDF path operators drop by more than half.
  */
@@ -151,12 +121,20 @@ function mergedRowsV1(shapes: QrShapeV1[]): QrShapeV1[] {
   }
   return merged;
 }
-export function qrLayerPathsV1(matrix: Matrix, quiet = 4): { path: string; dark: boolean }[] {
-  const groups: { parts: string[]; dark: boolean }[] = [];
+/** The QR in the order it is painted: each layer is one colour over the ones before. */
+export function qrLayersV1(matrix: Matrix, quiet = 4): { dark: boolean; shapes: QrShapeV1[] }[] {
+  const layers: { dark: boolean; shapes: QrShapeV1[] }[] = [];
   for (const shape of mergedRowsV1(qrShapesV1(matrix, quiet))) {
-    const prior = groups.at(-1);
-    if (prior?.dark === shape.dark) prior.parts.push(qrShapePathV1(shape));
-    else groups.push({ dark: shape.dark, parts: [qrShapePathV1(shape)] });
+    const prior = layers.at(-1);
+    if (prior?.dark === shape.dark) prior.shapes.push(shape);
+    else layers.push({ dark: shape.dark, shapes: [shape] });
   }
-  return groups.map(({ parts, dark }) => ({ path: parts.join(''), dark }));
+  return layers;
+}
+/** Each layer as one SVG path, so that no seam shows between its modules. */
+export function qrLayerPathsV1(matrix: Matrix, quiet = 4): { path: string; dark: boolean }[] {
+  return qrLayersV1(matrix, quiet).map(({ dark, shapes }) => ({
+    path: shapes.map(qrShapePathV1).join(''),
+    dark,
+  }));
 }

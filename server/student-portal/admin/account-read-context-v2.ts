@@ -80,6 +80,9 @@ export async function accountReadContextV2(
 ) {
   const student = rowV2.parse(row);
   const eligibility = eligibilityStateOfV1(student.status, student.class_id === null);
+  // The Portal of before opened an account for everybody: without a card, it is as good as none.
+  const state =
+    row.auth_state === 'pending-activation' && row.qr_issued !== true ? null : row.auth_state;
   let policy: ReturnType<typeof resolvePolicyValuesRowsV1> | null = null;
   let access: z.infer<typeof adminAccountReadV2>['access'] = {
     state: 'unresolved',
@@ -101,7 +104,7 @@ export async function accountReadContextV2(
       source: policy.settings.sources.accessEnabled,
       settingsVersion: policy.settings.version,
       accessPermitted:
-        row.auth_state !== null &&
+        state !== null &&
         eligibility === 'eligible' &&
         row.blocked === false &&
         sessionExpiryV1(policy.enforcedValue, now, false) !== null,
@@ -113,9 +116,7 @@ export async function accountReadContextV2(
     name: row.name,
     classLabel: row.class_name,
     classId: student.class_id,
-    // The Portal of before opened an account for everybody: without a card, it is as good as none.
-    state:
-      row.auth_state === 'pending-activation' && row.qr_issued !== true ? null : row.auth_state,
+    state,
     eligibility,
     blocked: row.blocked,
     version: Number(row.account_version),

@@ -4,7 +4,7 @@ import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useAccountsReadV1 } from './accounts-read-v1';
 
-/** The record's birth year, the PIN of the first access: one line under the name (no tab). */
+/** The record's birth year, the PIN of the first access: beside the class, under the name. */
 export function RecordBirthV1({
   client,
   scope,
@@ -19,13 +19,13 @@ export function RecordBirthV1({
         signal,
       );
       if (result.state !== 'birth-year') throw new PortalClientErrorV1('invalid-response');
-      return result.year ?? 'aguardando Relatório';
+      return result.year ? `Nascimento ${result.year}` : 'Nascimento: aguardando Relatório';
     },
     [client, scope],
   );
   const { state } = useAccountsReadV1(load);
-  let birth = '…';
+  let birth = 'Nascimento …';
   if (state.state === 'ready') birth = state.data;
-  else if (state.state === 'error') birth = 'indisponível';
-  return <span className="pa-record-birth">Nascimento: {birth}</span>;
+  else if (state.state === 'error') birth = 'Nascimento indisponível';
+  return <span>{birth}</span>;
 }

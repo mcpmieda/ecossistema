@@ -1,15 +1,12 @@
 import { z } from 'zod';
 import { printCardV1 } from '../../../../shared/student-portal-contracts/admin-v1';
+
 export type PrintCardV1 = z.infer<typeof printCardV1>;
-export type PrintModeV1 = PrintCardV1['mode'];
+/** What was drawn: the file a person keeps, made when asked for, and one card's image on screen. */
+export type QrArtifactV1 = { file: () => Blob; imageUrl?: string };
 const printCardsV1 = z.array(printCardV1).min(1).max(100);
-export type QrArtifactV1 = { blob: Blob; format: 'pdf' | 'png'; count: number; pages: number };
-export const PRINT_MODES_V1: Record<PrintModeV1, string> = {
-  'qr-only': 'Somente QR',
-  'qr-name': 'QR + nome',
-};
 export class QrArtifactErrorV1 extends Error {
-  constructor(readonly kind: 'invalid-cards' | 'render-unavailable' | 'text-does-not-fit') {
+  constructor(readonly kind: 'invalid-cards' | 'render-unavailable') {
     super('portal-qr-artifact-' + kind);
   }
 }

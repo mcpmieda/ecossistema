@@ -140,8 +140,9 @@ it.each([false, true])(
       );
     });
     render(<ReconciliationSurfaceV1 fetcher={fetcher} />, { wrapper: SchoolYearV1 });
-    const source = await screen.findByLabelText('Fonte do nome exibido');
-    expect(source.hasAttribute('disabled')).toBe(!canWrite);
+    const source = await screen.findByRole('tablist', { name: 'Fonte do nome exibido' });
+    for (const choice of within(source).getAllByRole('tab'))
+      expect(choice.getAttribute('aria-disabled') === 'true').toBe(!canWrite);
     expect(screen.getByRole('region', { name: 'Conciliação' })).toBeTruthy();
     expect(await screen.findByText('1 pendência carregada')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Acessos e QR' })).toBeNull();

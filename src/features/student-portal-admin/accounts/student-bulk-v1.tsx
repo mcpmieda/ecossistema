@@ -201,13 +201,13 @@ function BulkActionsV1({
           Parar próximos itens
         </Button>
       ) : null}
+      {state.phase === 'paused' || state.phase === 'unknown' ? (
+        <Button variant="secondary" onPress={() => controller?.finish()}>
+          Encerrar lote sem executar pendentes
+        </Button>
+      ) : null}
       {state.phase === 'paused' ? (
-        <>
-          <Button variant="secondary" onPress={() => controller?.finish()}>
-            Encerrar lote sem executar pendentes
-          </Button>
-          <Button onPress={() => void controller?.run()}>Continuar itens pendentes</Button>
-        </>
+        <Button onPress={() => void controller?.run()}>Continuar itens pendentes</Button>
       ) : null}
       {state.phase === 'unknown' ? (
         <Button isDisabled={!retryReady} onPress={() => void controller?.run()}>
@@ -256,8 +256,8 @@ function BulkErrorV1({ error }: Readonly<{ error: BulkStateV1['error'] }>) {
 }
 
 /** Bulk writes open in a full-screen dialog: counts instead of a name list, a typed confirmation
- * and a progress bar. With rows selected in the table only those accounts are written; with none
- * selected the whole class is.
+ * and a progress bar. Only the rows selected in the table are written; with none selected, what
+ * the search and the filters left in the list, else the whole class.
  */
 export function StudentBulkV1({
   client,
@@ -265,6 +265,7 @@ export function StudentBulkV1({
   scopeLabel,
   canWrite,
   selected,
+  listed = false,
   selectionLapsed = false,
   onAuthorizationLost,
   onCommitted,
@@ -274,7 +275,10 @@ export function StudentBulkV1({
   scopeLabel: string;
   canWrite: boolean;
   selected?: ReadonlySet<string>;
-  /** The ticks all lost eligibility: a new selection is needed, never the whole class. */
+  /** Nothing is ticked: `selected` is what the search or the filters left in the list. */
+  listed?: boolean;
+  /** Nothing left to act on, by the ticks that all lost eligibility or by the filters: never the
+   * whole class. */
   selectionLapsed?: boolean;
   /** With how many accounts a run had already written, when access ended in the middle of it. */
   onAuthorizationLost: (error: PortalClientErrorV1, interrupted?: BulkInterruptedV1) => void;
@@ -285,7 +289,7 @@ export function StudentBulkV1({
   const [state, setState] = useState<BulkStateV1>({ phase: 'idle', items: [], total: 0 });
   const [confirmation, setConfirmation] = useState('');
   // The dialog names the target fixed by the preview, not a selection a re-read may clear.
-  const [onlySelected, setOnlySelected] = useState(false);
+  const [target, setTarget] = useState('');
   const callback = useRef(onAuthorizationLost);
   callback.current = onAuthorizationLost;
   const controller = useRef<ReturnType<typeof createStudentBulkControllerV1> | null>(null);
@@ -316,6 +320,9 @@ export function StudentBulkV1({
   useDraftNavigationGuardV1(locked);
   const selection = selected?.size ?? 0;
   const unselected = selection === 0 && selectionLapsed;
+  let summary = 'Turma inteira';
+  if (listed) summary = `Lista filtrada · ${selection}`;
+  else if (selection || unselected) summary = selectedCountLabelV1(selection);
   const targets = state.targets ?? 0;
   const { skipped, completed, failed, unclear, processed, percent } = bulkCountsV1(state, targets);
   const required = actions[action].toUpperCase();
@@ -324,7 +331,8 @@ export function StudentBulkV1({
     if (!canWrite || locked || unselected) return;
     setAction(next);
     setConfirmation('');
-    setOnlySelected(selection > 0);
+    if (listed) setTarget('Somente a lista filtrada');
+    else setTarget(selection ? 'Somente selecionados' : 'Turma inteira');
     void controller.current?.preview(
       { contractVersion: 1, operation: 'bulk-preview', scope, action: next },
       selected,
@@ -338,8 +346,7 @@ export function StudentBulkV1({
     <section data-phase={state.phase} aria-label="Operações em massa">
       <DeskGroupV1 label="Operações em massa">
         <p className="text-xs text-muted">
-          {scopeLabel} ·{' '}
-          {selection || unselected ? selectedCountLabelV1(selection) : 'Turma inteira'}
+          {scopeLabel} · {summary}
         </p>
         <div className="desk-buttons">
           {(Object.keys(actions) as BulkActionV1[]).map((key) => {
@@ -377,16 +384,14 @@ export function StudentBulkV1({
                   <Chip variant="soft" color="accent">
                     {scopeLabel}
                   </Chip>
-                  <Chip variant="soft">
-                    {onlySelected ? 'Somente selecionados' : 'Turma inteira'}
-                  </Chip>
+                  <Chip variant="soft">{target}</Chip>
                 </div>
                 {state.phase === 'loading' ? <BulkLoadingV1 total={state.total} /> : null}
                 {state.phase === 'review' ? (
                   <BulkReviewV1
                     action={action}
                     targets={targets}
-                    skipped={skipped}
+                    skipped={skipped + (state.absent ?? 0)}
                     required={required}
                     confirmation={confirmation}
                     onConfirmationChange={setConfirmation}

@@ -1,5 +1,7 @@
+import './account-detail-v1.css';
 import { useState } from 'react';
 import { AlertDialog, Button } from '@heroui/react';
+import { Trash2 } from 'lucide-react';
 
 /** "Excluir aluno lançado por engano": shown only for a student with no data anywhere (the server
  * checks it again, and that nobody used the Portal account, before removing). */
@@ -11,17 +13,18 @@ export function RemoveStudentV1({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="danger" isDisabled={disabled} onPress={() => setOpen(true)}>
+      <Button size="sm" variant="danger-soft" isDisabled={disabled} onPress={() => setOpen(true)}>
+        <Trash2 size={14} aria-hidden="true" />
         Excluir aluno lançado por engano
       </Button>
       <AlertDialog.Backdrop isOpen={open} isDismissable={false} onOpenChange={setOpen}>
         <AlertDialog.Container size="md" placement="center">
-          <AlertDialog.Dialog>
+          <AlertDialog.Dialog className="pa-account-dialog">
             <AlertDialog.Header>
               <AlertDialog.Heading>Excluir aluno lançado por engano</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p className="break-words font-medium">{name}</p>
+              <strong>{name}</strong>
               <p>
                 Apaga o aluno, a posição na turma e a conta do Portal nunca usada. Não pode ser
                 desfeito.

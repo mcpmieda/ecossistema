@@ -1,0 +1,249 @@
+/* Who is on the Portal now, at the top of the panel; inside the record, one quiet line. */
+.pa-presence {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding: 0.5rem 0.55rem 0.5rem 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--desk-tone) 18%, transparent);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--desk-tone) 6%, var(--surface));
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.pa-presence > * {
+  grid-row: 1 / span 2;
+}
+
+.pa-presence__dot {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--desk-tone);
+}
+
+/* Someone is connected: one slow ring at a time leaves the dot. */
+.pa-presence[data-tone='success'] .pa-presence__dot::after {
+  position: absolute;
+  border-radius: inherit;
+  background: inherit;
+  animation: pa-presence-ring 2.8s ease-out infinite;
+  content: '';
+  inset: 0;
+}
+
+@keyframes pa-presence-ring {
+  from {
+    opacity: 0.45;
+  }
+
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+.pa-presence__count {
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.pa-presence > span:not(.pa-presence__dot) {
+  grid-row: 1;
+  line-height: 1.1rem;
+}
+
+.pa-presence > small {
+  min-height: 0.9rem;
+  grid-row: 2;
+  grid-column: 3;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 0.9rem;
+}
+
+.pa-presence [data-reading] {
+  animation: spin 900ms linear infinite;
+}
+
+/* The name of a line opens the record: a button with no look of its own. */
+.pa-sessions .pa-student-name.button {
+  display: flex;
+  height: auto;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+}
+
+/* A date with what it means under it; only the reason of an end takes the colour of the line. */
+.pa-session-when {
+  display: grid;
+  line-height: 1rem;
+}
+
+.pa-sessions small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 0.85rem;
+}
+
+.pa-sessions .desk-line[data-tone] :is(.pa-session-why, .pa-session-brief) {
+  color: color-mix(in oklab, var(--desk-tone) 82%, var(--foreground));
+}
+
+.pa-sessions .pa-session-end {
+  width: 1%;
+  text-align: right;
+}
+
+.pa-session-end > .button {
+  height: 1.6rem;
+  padding-inline: 0.65rem;
+  font-size: 0.72rem;
+}
+
+@media (hover: hover) {
+  .pa-session-end > .button:hover:enabled {
+    background: var(--danger-soft);
+    color: var(--danger-soft-foreground);
+  }
+}
+
+@container desk (width >= 52rem) {
+  .pa-session-brief {
+    display: none;
+  }
+
+  /* A long name gives way, never the dates. */
+  .pa-session-when {
+    white-space: nowrap;
+  }
+}
+
+/* On a phone the class carries the end of the session, and the dates have no column. */
+@container desk (width < 52rem) {
+  .pa-sessions .table__column::after {
+    content: none;
+  }
+
+  .pa-sessions small {
+    font-size: 0.72rem;
+    line-height: 1rem;
+  }
+
+  .pa-session-end > .button {
+    height: 2rem;
+  }
+}
+
+.pa-sessions-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--success);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ---- Inside the record: one low line of choices over the same lines ---- */
+.pa-sessions-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.pa-sessions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+}
+
+.pa-sessions-bar .tabs__tab {
+  height: 1.7rem;
+  gap: 0.35rem;
+  padding-inline: 0.7rem;
+  font-size: 0.78rem;
+}
+
+.pa-sessions-bar .tabs__tab > svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+
+/* As large as the words beside it, it sits on their line. */
+.pa-sessions-bar .desk-choice__count {
+  font-size: inherit;
+}
+
+.pa-sessions-bar > .button {
+  height: 1.95rem;
+  margin-left: auto;
+  padding-inline: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.pa-sessions-bar > .pa-presence {
+  display: flex;
+  min-height: 1.95rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.pa-sessions-bar > .pa-presence > .button {
+  width: 1.7rem;
+  height: 1.7rem;
+  --button-bg: transparent;
+}
+
+@container desk (width < 38rem) {
+  .pa-sessions-bar > .pa-presence {
+    order: 1;
+  }
+
+  .pa-sessions-bar > :is(output, p) {
+    order: 2;
+  }
+}
+
+/* ---- The confirmation ---- */
+.pa-sessions-review + [data-slot='alert-dialog-footer'] {
+  flex-wrap: wrap;
+}
+
+.pa-sessions-review {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pa-sessions-review > strong {
+  color: var(--foreground);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pa-sessions-review > output {
+  display: flex;
+  min-height: 1.25rem;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-presence .pa-presence__dot::after,
+  .pa-presence [data-reading] {
+    animation: none;
+  }
+}

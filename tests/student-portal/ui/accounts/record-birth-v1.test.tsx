@@ -16,7 +16,7 @@ it('mostra o ano de nascimento lido do cadastro do aluno, no ano escolhido', asy
   const fetcher = read(async () =>
     accountJsonV1({ ...ACCOUNT_META_V1, state: 'birth-year', year: '2015' }),
   );
-  await screen.findByText('Nascimento: 2015');
+  await screen.findByText('Nascimento 2015');
   expect(JSON.parse(String(fetcher.mock.calls[0]?.[1].body))).toMatchObject({
     operation: 'birth-year',
     scope,
@@ -28,5 +28,5 @@ it('sem o cadastro do Smecel espera o Relatório; com falha de rede diz indispon
   expect(await screen.findByText('Nascimento: aguardando Relatório')).toBeTruthy();
   cleanup();
   read(() => Promise.reject(new TypeError('offline')));
-  expect(await screen.findByText('Nascimento: indisponível')).toBeTruthy();
+  expect(await screen.findByText('Nascimento indisponível')).toBeTruthy();
 });

@@ -5,15 +5,17 @@ import {
   decodeQrPixelsV1,
   sharpenQrPixelsV1,
 } from '../../../src/features/student-portal/auth/qr-pixels-v1';
-import { qrMatrixV1 } from '../../../src/features/student-portal-admin/credentials/qr-artifacts-v1';
-import { qrLayerPathsV1 } from '../../../src/features/student-portal-admin/credentials/qr-shapes-v1';
+import { cardQrV1 } from '../../../src/features/student-portal-admin/credentials/qr-access-card-render-v1';
+import { qrShapePathV1 } from '../../../src/features/student-portal-admin/credentials/qr-shapes-v1';
 
 /** The printed card's QR as an SVG, drawn with the same shapes as the card. */
 function qrSvgV1(value: string): string {
-  const matrix = qrMatrixV1(value);
-  const size = matrix.size + 8;
-  const paths = qrLayerPathsV1(matrix)
-    .map((shape) => `<path d="${shape.path}" fill="${shape.dark ? 'black' : 'white'}"/>`)
+  const { size, layers } = cardQrV1(value);
+  const paths = layers
+    .map(
+      ({ dark, shapes }) =>
+        `<path d="${shapes.map(qrShapePathV1).join('')}" fill="${dark ? 'black' : 'white'}"/>`,
+    )
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size * 8}" height="${size * 8}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="white"/>${paths}</svg>`;
 }

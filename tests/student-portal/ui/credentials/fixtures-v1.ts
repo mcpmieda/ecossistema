@@ -13,7 +13,11 @@ import {
   createPortalAdminReadClientV2,
   type AccountsReadPageV2,
 } from '../../../../src/features/student-portal-admin/accounts/accounts-client-v2';
-import type { QrRendererV1 } from '../../../../src/features/student-portal-admin/credentials/qr-operation-v1';
+import type {
+  QrAccessCardInputV1,
+  renderQrAccessCardV1,
+} from '../../../../src/features/student-portal-admin/credentials/qr-access-card-render-v1';
+import type { QrDrawingV1 } from '../../../../src/features/student-portal-admin/credentials/qr-operation-v1';
 import { qrPrintIdV1, qrPrintUrlV1 } from '../../qr-print/fixtures-v1';
 
 export const QR_CLASS_V1 = { kind: 'class', academicYear: 2026, classId: 755001 } as const;
@@ -23,16 +27,29 @@ export const qrJsonV1 = (value: unknown, status = 200, headers: Record<string, s
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
   });
-export const syntheticQrRendererV1: QrRendererV1 = async (cards, format, signal, progress) => {
+/** A card drawn without a canvas: its image says whose card it is and the QR it already has. */
+export const cardImageV1 = (name: string, qr = '') =>
+  'data:image/jpeg;base64,' + btoa(`${name}|${qr}`);
+export async function drawnCardV1({
+  name,
+  photo,
+}: QrAccessCardInputV1): ReturnType<typeof renderQrAccessCardV1> {
+  await photo;
+  return {
+    imageUrl: () => cardImageV1(name),
+    withQr: (qr) => ({
+      imageUrl: cardImageV1(name, qr),
+      file: () => new Blob(['SYNTHETIC CARD'], { type: 'image/png' }),
+    }),
+  };
+}
+/** The cards without painting them: a file with no card in it, and an image for the screen. */
+export const syntheticQrDrawingV1: QrDrawingV1 = (signal) => async (cards, progress) => {
   signal.throwIfAborted();
   progress(cards.length, cards.length);
   return {
-    blob: new Blob(['SYNTHETIC ARTIFACT'], {
-      type: format === 'pdf' ? 'application/pdf' : 'image/png',
-    }),
-    format,
-    count: cards.length,
-    pages: Math.ceil(cards.length / 6),
+    imageUrl: 'data:image/jpeg;base64,U1lOVEhFVElD',
+    file: () => new Blob(['SYNTHETIC ARTIFACT'], { type: 'application/pdf' }),
   };
 };
 export function qrMockV1(
@@ -158,14 +175,14 @@ export function qrMockV1(
     setScopeVersion: (value: number) => {
       scopeVersion = value;
     },
+    /** The class list (tela Alunos) over these accounts. */
     props: {
       client,
       reader,
-      scope: { kind: 'account', academicYear: 2026, accountId: qrPrintIdV1(1) } as const,
+      scope: QR_CLASS_V1,
       identityKey: 'synthetic-operator',
       canWrite: true,
       scopeLabel: 'SYNTHETIC CLASS 6A',
-      renderArtifact: syntheticQrRendererV1,
     },
   };
 }

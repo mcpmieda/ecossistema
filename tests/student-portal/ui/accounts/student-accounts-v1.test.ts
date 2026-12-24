@@ -26,25 +26,16 @@ import {
   ACCOUNT_META_V1,
   ACCOUNT_CLASS_V1,
 } from './fixtures-v1';
-import { QR_CLASS_V1, QR_META_V1, qrJsonV1, qrMockV1 } from '../credentials/fixtures-v1';
+import { QR_META_V1, qrJsonV1, qrMockV1 } from '../credentials/fixtures-v1';
+import { qrPrintUrlV1 } from '../../qr-print/fixtures-v1';
 
-// The class list's PDF of cards, without painting them: the synthetic artifact of the QR tests.
-vi.mock(
-  '../../../../src/features/student-portal-admin/credentials/qr-access-card-pdf-v1',
-  async (original) => {
-    const { syntheticQrRendererV1 } = await import('../credentials/fixtures-v1');
-    return {
-      ...(await original<object>()),
-      prepareQrCardArtV1: () => async () => new Blob(),
-      renderQrAccessCardsPdfV1: (
-        cards: Parameters<typeof syntheticQrRendererV1>[0],
-        _year: number,
-        signal: AbortSignal,
-        progress: (completed: number, total: number) => void,
-      ) => syntheticQrRendererV1(cards, 'pdf', signal, progress),
-    };
-  },
-);
+// The class list's PDF of cards, without painting them.
+vi.mock('../../../../src/features/student-portal-admin/credentials/qr-access-card-pdf-v1', () => ({
+  prepareQrCardArtV1: () => async () => new Blob(),
+  renderQrAccessCardsPdfV1: async () => ({
+    file: () => new Blob(['SYNTHETIC PDF'], { type: 'application/pdf' }),
+  }),
+}));
 function setupAccountsDomV1() {}
 // The record's QR code tab holds "Mudar QR" (10/11/2026): a minimal tab with the same action.
 const QR_SLOTS_V1 = {
@@ -179,7 +170,7 @@ describe('account list and detail', () => {
     expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(1);
     expect(mock.writes).toHaveLength(0);
   });
-  it('loads 400 accounts per request without speculative pages or seal reads', async () => {
+  it('loads 400 accounts per request, the whole school by itself and no seal', async () => {
     const observer = controlledContinuousObserverV1();
     const mock = accountsMockV1({ count: 405 });
     render(createElement(StudentAccountsV1, mock.props));
@@ -191,8 +182,10 @@ describe('account list and detail', () => {
     await waitFor(() => expect(row('060')).not.toBeNull());
     const first = row('001');
     expect(row('061')).toBeNull();
-    expect(mock.queries).toHaveLength(1);
     expect(mock.queries[0]?.page.limit).toBe(400);
+    // The other page follows by itself, so the count is of the whole school.
+    expect(await screen.findAllByText('405')).not.toHaveLength(0);
+    expect(mock.queries).toHaveLength(2);
     await waitFor(() => expect(observer.isObserving()).toBe(true));
     expect(screen.queryByText('Próxima página')).toBeNull();
     const scroll = screen.getByRole('region', { name: /Tabela de contas/ });
@@ -203,11 +196,8 @@ describe('account list and detail', () => {
     await waitFor(() => expect(observer.isObserving()).toBe(true));
     await act(async () => observer.intersect());
     await waitFor(() => expect(row('400')).not.toBeNull());
-    await waitFor(() => expect(observer.isObserving()).toBe(true));
-    expect(row('405')).toBeNull();
-    expect(mock.queries).toHaveLength(1);
-    await act(async () => observer.intersect());
     await waitFor(() => expect(row('405')).not.toBeNull());
+    expect(mock.queries).toHaveLength(2);
     expect(row('001')).toBe(first);
     expect(scroll.scrollTop).toBe(137);
     expect(mock.queries.some((query) => query.page.cursor)).toBe(true);
@@ -243,7 +233,7 @@ describe('account list and detail', () => {
       await within(drawer).findByRole('button', { name: 'Bloquear acesso' });
       expect(drawer.closest('[data-placement="right"]')).toBeTruthy();
       expect(within(drawer).getByText('SYNTHETIC ACCOUNT 001')).toBeTruthy();
-      expect(document.activeElement?.textContent).toBe('Ficha do aluno');
+      expect(document.activeElement?.textContent).toBe('SYNTHETIC ACCOUNT 001');
       expect(screen.queryByText('Próxima página')).toBeNull();
       fireEvent.click(within(drawer).getByRole('button', { name: 'Fechar ficha' }));
       await waitFor(() => expect(drawer.isConnected).toBe(false));
@@ -352,7 +342,7 @@ describe('account list and detail', () => {
     expect(mock.writes[0]).toMatchObject({ operation: 'password-reset', expectedVersion: 12 });
     await waitFor(() =>
       expect(
-        within(screen.getByLabelText('Ficha da conta')).getByText('Redefinição pendente'),
+        within(screen.getByLabelText('Ficha do aluno')).getByText('Redefinição pendente'),
       ).toBeTruthy(),
     );
   });
@@ -375,9 +365,8 @@ describe('account list and detail', () => {
     expect(mock.writes[0]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
   });
   it('keeps account reset distinct from QR regeneration and never renders the credential', async () => {
-    const mock = accountsMockV1(),
-      onQr = vi.fn();
-    render(createElement(StudentAccountsV1, { ...mock.props, onQr, slots: QR_SLOTS_V1 }));
+    const mock = accountsMockV1();
+    render(createElement(StudentAccountsV1, { ...mock.props, slots: QR_SLOTS_V1 }));
     const user = userEvent.setup();
     await user.click(await ready());
     await detail();
@@ -389,7 +378,8 @@ describe('account list and detail', () => {
     await user.click(await screen.findByRole('button', { name: 'Mudar QR' }));
     expect(within(screen.getByRole('alertdialog')).getByText(/Preserva a senha/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Confirmar ação' }));
-    await waitFor(() => expect(onQr).toHaveBeenCalledOnce());
+    // The new QR is the tab's to show: the record only tells where it is.
+    await screen.findByText(/O novo está na aba QR code/);
     expect(document.body.innerHTML).not.toContain(SYNTHETIC_QR_V1);
     expect(mock.writes[0]?.operation).toBe('qr-regenerate');
   });
@@ -697,7 +687,7 @@ describe('account list and detail', () => {
     expect(new Set(mock.bodies).size).toBe(1);
   });
 });
-it('confirms a complete reset and tells the operator to reprint the current QR', async () => {
+it('confirms a complete reset and tells the operator where the new card is', async () => {
   const mock = accountsMockV1();
   render(createElement(StudentAccountsV1, mock.props));
   const user = userEvent.setup();
@@ -707,7 +697,7 @@ it('confirms a complete reset and tells the operator to reprint the current QR',
   await user.click(screen.getByRole('button', { name: 'Confirmar ação' }));
   await screen.findByText(/Conta redefinida: o QR anterior/);
   expect(mock.writes[0]?.operation).toBe('account-reset');
-  expect(screen.getByText(/Reimprima o QR atual/)).toBeTruthy();
+  expect(screen.getByText(/O cartão novo está na aba QR code/)).toBeTruthy();
 });
 
 describe('PDF of QR from the class list', () => {
@@ -724,8 +714,7 @@ describe('PDF of QR from the class list', () => {
     Reflect.deleteProperty(URL, 'revokeObjectURL');
   });
   const renderClassV1 = (mock: ReturnType<typeof qrMockV1>) => {
-    const { renderArtifact: _real, ...props } = mock.props;
-    render(createElement(StudentAccountsV1, { ...props, scope: QR_CLASS_V1 }));
+    render(createElement(StudentAccountsV1, mock.props));
     return screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC PRINT 001' });
   };
   const pdf = () => screen.getByRole('button', { name: 'Baixar PDF' });
@@ -734,10 +723,23 @@ describe('PDF of QR from the class list', () => {
 
   it('keeps the ticks and the ready PDF when the list is read again with a new version', async () => {
     const mock = qrMockV1({
-      // The batch issued credentials: the list read after it carries a new school version.
-      query: () => {
-        if (mock.writes.length) mock.setScopeVersion(756);
-        return undefined;
+      // The batch issued credentials: it answers, and the list read after it carries, a new version.
+      write: (command) => {
+        if (command.operation !== 'qr-batch') return undefined;
+        mock.setScopeVersion(756);
+        return Promise.resolve(
+          qrJsonV1({
+            ...QR_META_V1,
+            state: 'qr',
+            version: 756,
+            cards: command.accountIds.map((accountId) => ({
+              accountId,
+              mode: 'qr-name',
+              name: 'SYNTHETIC PRINT 001',
+              qr: qrPrintUrlV1(1),
+            })),
+          }),
+        );
       },
     });
     await renderClassV1(mock);
@@ -752,6 +754,18 @@ describe('PDF of QR from the class list', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Baixar PDF pronto' }));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
     expect(mock.writes).toHaveLength(1);
+  });
+  it('takes the ready PDF away when a card of the school changed after it', async () => {
+    const mock = qrMockV1();
+    await renderClassV1(mock);
+    fireEvent.click(pdf());
+    await screen.findByRole('button', { name: 'Baixar PDF pronto' });
+    mock.setScopeVersion(756);
+    const now = Date.now;
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + 10_000);
+    act(() => void window.dispatchEvent(new Event('focus')));
+    expect(await screen.findByRole('button', { name: 'Baixar PDF' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Baixar PDF pronto' })).toBeNull();
   });
   it('drops a tick that lost eligibility from the table, the QR and the bulk operations alike', async () => {
     const mock = qrMockV1();

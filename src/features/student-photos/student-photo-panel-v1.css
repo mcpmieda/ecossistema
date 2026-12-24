@@ -1,36 +1,49 @@
+/* The photo's button and what it has to say: one low row, its place kept while they are read. */
 .student-photo-panel {
-  display: grid;
-  gap: 0.65rem;
-  min-width: 0;
-  padding-block: 0.65rem;
-}
-.student-photo-panel__identity {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-width: 0;
-}
-.student-photo-panel__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.25rem 0.5rem;
   min-width: 0;
+  min-height: 1.65rem;
 }
-.student-photo-panel__actions button {
-  gap: 0.4rem;
+
+.student-photo-panel .button {
+  height: 1.65rem;
+  min-height: 0;
+  gap: 0.3rem;
+  padding-inline: 0.6rem;
+  font-size: 0.72rem;
 }
-.student-photo-panel__message {
+
+.student-photo-panel .button svg {
+  width: 0.8rem;
+  height: 0.8rem;
   margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
-@media (max-width: 420px) {
-  .student-photo-panel__identity {
-    align-items: flex-start;
-  }
-  .student-photo-panel__actions {
-    gap: 0.3rem;
+
+.student-photo-panel :is(output, p) {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+/* Its menu, in the page's own layer: as compact as the button, but not for a finger. */
+.student-photo-menu {
+  min-width: 9.5rem;
+}
+
+.student-photo-menu [data-slot='label'] {
+  font-size: 0.82rem;
+}
+
+.student-photo-menu .menu-item--danger svg {
+  color: var(--danger);
+}
+
+@media (pointer: fine) {
+  .student-photo-menu .menu-item {
+    min-height: 0;
+    padding-block: 0.3rem;
   }
 }

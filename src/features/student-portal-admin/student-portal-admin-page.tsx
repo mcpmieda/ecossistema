@@ -35,12 +35,12 @@ import {
   panelCanWriteV1,
   usePanelClientsV1,
 } from './shared/portal-admin-gate-v1';
-import { useAccountQrHandoffV1 } from './shared/qr-handoff-v1';
 import type {
   createPortalAdminReadClientV2,
   createPortalClassCatalogV2,
 } from './accounts/accounts-client-v2';
 import { AccountDetailV1, type AccountSlotsV1 } from './accounts/account-detail-v1';
+import { accountManageableV1 } from './accounts/accounts-values-v1';
 import { PortalClientErrorV1, type PortalFetchV1 } from '../student-portal/shared/transport-v1';
 import { AccountOpenContextV1 } from './shared/account-open-v1';
 import './shared/admin-page-v1.css';
@@ -121,17 +121,18 @@ type PanelCommonV1 = {
   onAuthorizationLost: (error: PortalClientErrorV1) => void;
 };
 
-/** The student record's own areas (birth year, card, sessions, closing, audit, settings), opened inside it. */
+/** The student record's own areas (card, sessions, closing, audit, settings), opened inside it. */
 function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
   return {
     credentials: (context) => (
       <StudentCredentialsV1
-        {...common}
-        refreshKey={context.account.version}
-        scope={context.scope}
-        scopeLabel={context.account.name}
+        client={common.client}
+        account={context.account}
         canWrite={context.canWrite}
+        readOnly={!common.canWrite}
         regenerateQr={context.regenerateQr}
+        onReload={context.refresh}
+        onAuthorizationLost={common.onAuthorizationLost}
       />
     ),
     sessions: (context) => (
@@ -140,6 +141,8 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         scope={context.scope}
         scopeLabel={context.account.name}
         canWrite={context.canWrite}
+        refreshKey={context.revision}
+        onCommitted={context.refresh}
       />
     ),
     closing: (context) => (
@@ -150,12 +153,7 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
       />
     ),
     audit: (context) => (
-      <StudentAuditV1
-        {...common}
-        scope={context.scope}
-        scopeLabel={context.account.name}
-        canWrite={context.canWrite}
-      />
+      <StudentAuditV1 {...common} scope={context.scope} refreshKey={context.revision} />
     ),
     settings: (context) => (
       <StudentPoliciesV1
@@ -163,7 +161,8 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         reader={common.reader}
         scope={context.scope}
         scopeLabel={context.account.name}
-        canWrite={context.canWrite}
+        // Not the record's own: an action being saved must not drop what was typed here.
+        canWrite={common.canWrite && accountManageableV1(context.account)}
         onCommitted={context.refresh}
       />
     ),
@@ -229,7 +228,6 @@ function sectionContentV1({
   year,
   common,
   slots,
-  onQr,
   accountsView,
   selectedShift,
   onShiftChange,
@@ -240,7 +238,6 @@ function sectionContentV1({
   year: number;
   common: PanelCommonV1;
   slots: ReturnType<typeof accountSlotsV1>;
-  onQr: ReturnType<typeof useAccountQrHandoffV1>['accept'];
   accountsView: AccountsViewV1;
   selectedShift: ShiftKeyV1 | null;
   onShiftChange: (shift: ShiftKeyV1 | null) => void;
@@ -250,7 +247,7 @@ function sectionContentV1({
   const school: ScopeV1 = { kind: 'school', academicYear: year };
   switch (section) {
     case 'accounts':
-      return <StudentAccountsV1 {...common} view={accountsView} slots={slots} onQr={onQr} />;
+      return <StudentAccountsV1 {...common} view={accountsView} slots={slots} />;
     case 'sessions':
       // Sessions are read for the whole school only.
       return <StudentSessionsV1 {...common} scope={school} scopeLabel="Toda a escola" />;
@@ -332,7 +329,6 @@ function PortalWorkspace({
     row: CustomizationRowV1;
     area: CustomizationAreaV1;
   } | null>(null);
-  const qr = useAccountQrHandoffV1();
   const [openedAccount, setOpenedAccount] = useState<{ id: string; parentScope: ScopeV1 } | null>(
     () =>
       initialPanel.accountId === null
@@ -352,11 +348,10 @@ function PortalWorkspace({
       if (next !== 'accounts') setAccountsView({});
       setOpenedAccount(null);
       setCustomizationTarget(null);
-      qr.clear();
     };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
-  }, [qr.clear]);
+  }, []);
   const clients = usePanelClientsV1(year, onLost, fetcher);
   const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
   // A class restored from the address takes its label from the catalog, or is dropped if gone.
@@ -398,7 +393,6 @@ function PortalWorkspace({
                   : { kind: 'class', academicYear: year, classId: restored.turma },
             },
       );
-      qr.clear();
     },
     (value) => {
       if (value === null || typeof value !== 'object') return null;
@@ -439,7 +433,6 @@ function PortalWorkspace({
     setSelectedClass(classItems.find((item) => item.id === classId) ?? null);
     setCustomizationTarget(null);
     setOpenedAccount(null);
-    qr.clear();
   };
   const openCustomization = useCallback((row: CustomizationRowV1, area: CustomizationAreaV1) => {
     if (allowDraftNavigationV1()) setCustomizationTarget({ row, area });
@@ -462,7 +455,6 @@ function PortalWorkspace({
     year,
     common,
     slots,
-    onQr: qr.accept,
     accountsView,
     selectedShift,
     onShiftChange: (shift) => choose(shift, null),
@@ -511,7 +503,6 @@ function PortalWorkspace({
                 onClose={closeCustomization}
                 onChanged={customizationChanged}
                 onAuthorizationLost={onLost}
-                onQr={qr.accept}
               />
             </Suspense>
           ) : null}
@@ -523,16 +514,11 @@ function PortalWorkspace({
               client={clients.client}
               canWrite={common.canWrite}
               slots={slots}
-              onQr={qr.accept}
               onChanged={customizationChanged}
               onAuthorizationLost={onLost}
-              onClose={() => {
-                setOpenedAccount(null);
-                qr.clear();
-              }}
+              onClose={() => setOpenedAccount(null)}
             />
           )}
-          {qr.dialog}
         </section>
       </PanelScopeContextV1.Provider>
     </AccountOpenContextV1.Provider>

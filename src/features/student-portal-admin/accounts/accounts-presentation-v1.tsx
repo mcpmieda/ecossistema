@@ -1,55 +1,7 @@
-import type { ReactNode } from 'react';
-import { Button, Chip } from '@heroui/react';
-import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
+import './account-detail-v1.css';
+import { Button } from '@heroui/react';
 import type { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import { StudentAvatarV1 } from '../shared/student-avatar-v1';
-import { accountStateV1 } from './account-filters-v1';
 
-const CHIP_COLORS_V1 = {
-  success: 'success',
-  warning: 'warning',
-  accent: 'accent',
-  neutral: 'default',
-} as const;
-
-export function AccountIdentityV1({
-  account,
-  detail = false,
-  birth,
-}: Readonly<{ account: AdminAccountReadV2; detail?: boolean; birth?: ReactNode }>) {
-  const name = account.name || 'Nome indisponível';
-  return (
-    <div
-      className={detail ? 'pa-account-identity pa-account-identity--detail' : 'pa-account-identity'}
-    >
-      <StudentAvatarV1
-        academicYear={account.link.academicYear}
-        id={account.accountId}
-        detail={detail}
-      />
-      <div>
-        <strong>{name}</strong>
-        {birth}
-        <span>{account.classLabel || `Sem turma em ${account.link.academicYear}`}</span>
-      </div>
-    </div>
-  );
-}
-export function AccountStatusV1({ account }: Readonly<{ account: AdminAccountReadV2 }>) {
-  const { label, tone } = accountStateV1(account);
-  return (
-    <div className="pa-account-tags">
-      <Chip size="sm" color={CHIP_COLORS_V1[tone]} variant="soft">
-        {label}
-      </Chip>
-      {account.blocked && (
-        <Chip size="sm" color="danger" variant="soft">
-          Bloqueado
-        </Chip>
-      )}
-    </div>
-  );
-}
 export function AccountsErrorV1({
   error,
   onReload,

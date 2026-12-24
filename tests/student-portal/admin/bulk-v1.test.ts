@@ -59,7 +59,9 @@ describe('bulk administration #1102 with fictitious disposable data', () => {
     await pg.exec(`INSERT INTO gradebook.aluno(id,ano,nome) SELECT n,2026,'SYNTHETIC BULK '||n FROM generate_series(920001,920149) n;
       INSERT INTO gradebook.vinculo(ano,turma_id,numero,aluno_id) SELECT 2026,910001,n-920000+2,n FROM generate_series(920001,920149) n;
       INSERT INTO student_portal.account(id,student_uid,auth_state)
-        SELECT gen_random_uuid(),student_uid,'pending-activation' FROM gradebook.aluno;`);
+        SELECT gen_random_uuid(),student_uid,'pending-activation' FROM gradebook.aluno;
+      INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state)
+        SELECT rpad(replace(id::text,'-',''),43,'A'),id,1,'active' FROM student_portal.account;`);
     const run = async <R extends Record<string, unknown>>(
       target: Pick<PGlite, 'query'>,
       statement: string,
@@ -122,6 +124,28 @@ describe('bulk administration #1102 with fictitious disposable data', () => {
     });
     expect(empty.totalCount).toBe(0);
     expect(empty.items).toEqual([]);
+  });
+
+  it('leaves out who the list shows without a card: no card in force and never a first access', async () => {
+    const [noCard, used] = (await service.preview(context, query)).items.map(
+      (item) => item.accountId,
+    );
+    try {
+      await pg.query(
+        "UPDATE student_portal.qr_credential SET state='revoked',revoked_at=now() WHERE account_id=ANY($1::uuid[])",
+        [[noCard, used]],
+      );
+      await pg.query("UPDATE student_portal.account SET auth_state='reset-required' WHERE id=$1", [
+        used,
+      ]);
+      const listed = await service.preview(context, query);
+      expect(listed.totalCount).toBe(150);
+      expect(listed.items.map((item) => item.accountId)).not.toContain(noCard);
+      expect(listed.items.map((item) => item.accountId)).toContain(used);
+    } finally {
+      await pg.exec(`UPDATE student_portal.qr_credential SET state='active',revoked_at=NULL;
+        UPDATE student_portal.account SET auth_state='pending-activation';`);
+    }
   });
 
   it('marks accounts that the individual operation cannot execute without weakening its guard', async () => {

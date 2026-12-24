@@ -24,9 +24,10 @@ export async function readClassOptionsV1(catalog: PortalClassCatalogV2, signal: 
   throw new PortalClientErrorV1('unavailable');
 }
 
+const NO_CLASSES_V1: ClassCatalogPageV2['items'] = [];
 /** The class tabs: the catalog's read state and its items (none until it is ready). */
 export function useClassOptionsV1(catalog: PortalClassCatalogV2) {
   const load = useCallback((signal: AbortSignal) => readClassOptionsV1(catalog, signal), [catalog]);
   const read = useAccountsReadV1(load);
-  return { read, items: read.state.state === 'ready' ? read.state.data : [] };
+  return { read, items: read.state.state === 'ready' ? read.state.data : NO_CLASSES_V1 };
 }

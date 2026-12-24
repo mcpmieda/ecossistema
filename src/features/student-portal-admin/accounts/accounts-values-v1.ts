@@ -52,16 +52,6 @@ const accountEnrolledV1 = (account: AdminAccountReadV2) =>
 /** With an account to act on: it is born with the first card. */
 export const accountManageableV1 = (account: AdminAccountReadV2) =>
   account.state !== null && accountEnrolledV1(account);
-export function firstAccessLabelV1(account: AdminAccountReadV2) {
-  return {
-    ready: 'Pronto para o primeiro acesso',
-    'birth-missing': 'Falta o ano de nascimento',
-    'qr-missing': 'Emita o QR de acesso',
-    'not-required': account.firstAccess.qrIssued
-      ? 'Conta ativa com QR'
-      : 'Conta ativa sem QR válido',
-  }[account.firstAccess.state];
-}
 /** Who can get a card now; the first one opens the account. */
 export const accountCredentialPreparableV1 = (account: AdminAccountReadV2) =>
   accountEnrolledV1(account) && account.firstAccess.state !== 'birth-missing';

@@ -55,7 +55,7 @@ Fontes: PORTAL_DO_ALUNO_ESPECIFICACAO_CANONICA_v3.0 e PORTAL_DO_ALUNO_ADENDO_CAN
 - Excluir um ano leva o que o Portal tem dele e, de quem só existe nele, a conta. Conta não impede; nota, de 2026 em diante, e livro emprestado a quem só existe no ano impedem ([SCHOOL_YEARS](../gradebook/SCHOOL_YEARS.md)). Nenhuma exclusão real em teste.
 - Excluir contas, em Políticas, alcança só quem não está matriculado no ano em curso nem em outro depois dele, e só com a Conciliação sem alunos para conferir. Notas, foto e livros ficam; a auditoria guarda o nome.
 - QR no formato URL mesma origem/rota, credencial e HMAC no fragmento para evitar access-log; client futuro extrai localmente e faz POST. Assinatura/chaves nunca no browser. Credencial aleatória32 bytes e HMAC-SHA256 com chave versionada; sal/sessão/desafio aleatórios independentes. Não reimprimir com chave perdida nem aceitar assinatura ausente. QR é entregue só na operação privada de impressão autorizada, nunca lista/auditoria/token em texto no PDF.
-- Dois modos PDF: QR-only e QR+nome default. Do aluno, o cartão traz só nome e foto, sem a turma, porque vale por vários anos. Backend entrega DTO limitado; câmera/fallback/imagemlocal/PDF/impressão física são P2. Sem enviar foto ao servidor só para detectar QR; sem analytics terceiros, persistência de notas em storage/browser cache ou service worker. No-store nos dados protegidos.
+- Um cartão só, o completo, na ficha, na impressão e no PDF da turma (BN-DEC-140). Do aluno, ele traz só nome e foto, sem a turma, porque vale por vários anos. Backend entrega DTO limitado; câmera/fallback/imagemlocal/PDF/impressão física são P2. Sem enviar foto ao servidor só para detectar QR; sem analytics terceiros, persistência de notas em storage/browser cache ou service worker. No-store nos dados protegidos.
 - IP bruto máximo90 dias, metadados12 meses; entradas no Portal (sessões) apagadas 5 meses após o login quando já revogadas ou vencidas (decisão D06 de 29/11/2026); lista mascarada, detalhe autenticado só dentro da retenção. Sem nota/nome/nascimento/PIN/senha/QR/URL-token em logs/screenshots/fixtures públicas. Métricas técnicas sanitizadas. Cleanup bounded/retry não substitui verificação de expiração.
 - Mutações destrutivas só PG sintético descartável. Backup gerenciado/RPO/RTO pós-entrega; rollback de código/schema aditivo, integridade, chaves e prevenção de reativação após restore são obrigações P1.
 
@@ -105,7 +105,7 @@ As linhas abaixo preservam a decisão de origem para rastreabilidade, não reint
 | D-038 | QR usa credentialId aleatório, versão e assinatura HMAC; PostgreSQL guarda metadados; Secrets guarda chaves; payload completo não persiste em claro. | Mantida; aplicar requisitos vigentes acima. |
 | D-039 | Reimpressão reconstrói o mesmo QR atual a partir de credentialId/keyVersion/assinatura. | Mantida; aplicar requisitos vigentes acima. |
 | D-040 | Regenerar QR troca apenas a chave; não redefine senha, primeiro acesso, identidade ou histórico. | Mantida; aplicar requisitos vigentes acima. |
-| D-041 | Copiar QR copia somente a imagem do QR, sem nome, turma, escola ou instruções. | Mantida; aplicar requisitos vigentes acima. |
+| D-041 | Copiar QR copia somente a imagem do QR, sem nome, turma, escola ou instruções. | Substituída BN-DEC-140: copia o cartão completo. |
 | D-042 | PIN = ano de nascimento, 4 dígitos; usado no primeiro acesso e após redefinir senha/conta. | Mantida; aplicar requisitos vigentes acima. |
 | D-043 | PIN e senha pertencem à conta e não são vinculados a um QR específico. | Mantida; aplicar requisitos vigentes acima. |
 | D-044 | Primeiro acesso: QR + PIN → criar senha numérica de 6 dígitos → confirmar → conta ativa. | Mantida; aplicar requisitos vigentes acima. |
@@ -117,7 +117,7 @@ As linhas abaixo preservam a decisão de origem para rastreabilidade, não reint
 | D-050 | Prazo de sessão é configurável e não ultrapassa fim oficial do ano letivo para estados elegíveis; datas oficiais vêm do Banco. | Complementada/substituída AD-04…07: calendário e risco configuráveis, final condicionado; o fim do ano só limita a sessão onde o acesso segue a janela do calendário. |
 | D-051 | Transferido/desistente/falecido e estados equivalentes encerram sessões conforme mapa de Situações do aluno. | Substituída BN-DEC-132: a matrícula é lida a cada pedido e recusa quem saiu; a sessão não é revogada no banco. |
 | D-052 | Mudança interna de turma preserva conta/histórico; mapear “estava em / foi para”. | Mantida; aplicar requisitos vigentes acima. |
-| D-053 | QR em massa: opções Somente QR / QR+nome / QR+nome+turma; padrão QR+nome+turma. | Substituída BN-DEC-132: Somente QR / QR+nome, sem a turma; padrão QR+nome. |
+| D-053 | QR em massa: opções Somente QR / QR+nome / QR+nome+turma; padrão QR+nome+turma. | Substituída BN-DEC-140: só o cartão completo, com nome e foto. |
 | D-054 | PDF pode baixar diretamente quando pronto; preview não é obrigatório. | Mantida; aplicar requisitos vigentes acima. |
 | D-055 | Leitor QR aceita câmera e imagem local; encontra QR dentro de imagem maior; câmera traseira preferencial com troca frontal. | Mantida; aplicar requisitos vigentes acima. |
 | D-056 | Aluno nunca consulta planilha diretamente; Portal consome resultados oficiais resolvidos pelo Banco. | Mantida; aplicar requisitos vigentes acima. |

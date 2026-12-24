@@ -122,7 +122,7 @@ describe('the class list and the first cards', () => {
     // Who has no birth year could not get in with the card, so nobody of that batch gets one.
     expect(await batch([continues, noBirth], scopeVersion)).toMatchObject({ state: 'conflict' });
     expect((await pg.query('SELECT id FROM student_portal.account')).rows).toEqual([]);
-    expect(await batch([left], scopeVersion)).toMatchObject({ state: 'forbidden' });
+    expect(await batch([left], scopeVersion)).toMatchObject({ state: 'conflict' });
 
     const printed = await batch([continues, finished, failed], scopeVersion);
     expect(printed).toMatchObject({
