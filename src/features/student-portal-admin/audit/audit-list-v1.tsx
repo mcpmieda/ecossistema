@@ -12,7 +12,7 @@ import {
   auditSubjectV1,
   type AuditEventV1,
 } from './audit-events-v1';
-import { auditDeviceV1, auditReasonLineV1 } from './audit-reasons-v1';
+import { auditChangeV1, auditDeviceV1, auditReasonLineV1 } from './audit-reasons-v1';
 
 /** The events under the line of their school day, in the order they came. */
 function daysOfV1(events: readonly AuditEventV1[]) {
@@ -99,7 +99,7 @@ const AuditLineV1 = memo(function AuditLineV1({
   const result = AUDIT_RESULTS_V1[event.result];
   // Only what went wrong colours its line.
   const wrong = event.result === 'success' ? undefined : result.tone;
-  const reason = auditReasonLineV1(event.detail);
+  const reason = auditReasonLineV1(event.detail) ?? auditChangeV1(event.detail);
   const device = auditDeviceV1(event.detail?.device);
   const actor = auditActorV1(event);
   return (

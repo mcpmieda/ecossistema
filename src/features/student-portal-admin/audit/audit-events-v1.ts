@@ -21,7 +21,10 @@ import {
   UserX,
   type LucideIcon,
 } from 'lucide-react';
-import type { AdminResponseV1 } from '../../../../shared/student-portal-contracts/admin-v1';
+import {
+  AUDIT_DECISIONS_V1,
+  type AdminResponseV1,
+} from '../../../../shared/student-portal-contracts/admin-v1';
 import { SHIFT_LABELS_V1 } from '../../../../shared/student-portal-contracts/core-v1';
 import type { DeskToneV1 } from '../../../shared/ui/desk-v1';
 
@@ -70,14 +73,9 @@ export function auditActorV1({ actorId, accountId, scope, entities }: AuditEvent
   return { own, name: own ? 'Próprio aluno' : (entities?.actorName ?? 'Não registrado') };
 }
 
-/** What the school decides for everybody of a scope. Any other event is about one student, even
- * one recorded with none: a block that failed because the account was gone. */
-const DECISIONS_V1: ReadonlySet<AuditEventV1['kind']> = new Set([
-  'settings-changed',
-  'published',
-  'unpublished',
-  'links-closed',
-]);
+/** Any other event is about one student, even one recorded with none: a block that failed because
+ * the account was gone. */
+const DECISIONS_V1: ReadonlySet<AuditEventV1['kind']> = new Set(AUDIT_DECISIONS_V1);
 
 /** Whom it is about: one student or everybody of the school, of a shift or of a class. */
 export function auditSubjectV1({ kind, scope, entities }: AuditEventV1) {

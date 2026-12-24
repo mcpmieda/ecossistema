@@ -107,6 +107,7 @@ function useAuditEventsV1(
               contractVersion: 1,
               operation: 'audit',
               includeEntities: true,
+              includeChanges: true,
               scope,
               page: { limit: 100, ...(cursor ? { cursor } : {}) },
               ...(JSON.parse(asked) as ReturnType<typeof auditQueryV1>),

@@ -14,22 +14,17 @@ export function DateInputV1({
   value,
   onChange,
   disabled,
-  endOfDay = false,
 }: Readonly<{
   label: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
-  /** An upper bound picked from the calendar covers the whole chosen day. */
-  endOfDay?: boolean;
 }>) {
   const [isOpen, setOpen] = useState(false);
   const placeholder = useMemo(() => {
     const date = today(SCHOOL_TIME_ZONE_V1);
-    return endOfDay
-      ? new CalendarDateTime(date.year, date.month, date.day, 23, 59, 0)
-      : new CalendarDateTime(date.year, date.month, date.day, 0, 0, 0);
-  }, [endOfDay]);
+    return new CalendarDateTime(date.year, date.month, date.day, 0, 0, 0);
+  }, []);
   let parsed: CalendarDateTime | null = null;
   try {
     parsed = value ? parseDateTime(value) : null;

@@ -4,9 +4,9 @@ import {
   auditKindV1,
   type AdminQueryV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
+import { DayFieldV1 } from '../../../shared/ui/day-field-v1';
 import { DeskChoiceV1, DeskGroupV1, type DeskChoiceItemV1 } from '../../../shared/ui/desk-v1';
 import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
-import { DateInputV1 } from '../settings/settings-editors-v1';
 import { calendarInstantV1 } from '../settings/settings-values-v1';
 import { daysFromV1 } from './audit-days-v1';
 import { AUDIT_EVENTS_V1, AUDIT_RESULTS_V1 } from './audit-events-v1';
@@ -23,7 +23,7 @@ const DAYS_BEFORE_V1 = { today: 0, week: 6, month: 29 };
 
 interface AuditFiltersV1 {
   period: (typeof PERIODS_V1)[number]['id'];
-  /** Desde and Até, as typed: they count only while the period is `dates`. */
+  /** The days Desde and Até, both included: they count only while the period is `dates`. */
   from: string;
   until: string;
   event?: AdminQueryV1['event'];
@@ -34,22 +34,23 @@ export const NO_AUDIT_FILTERS_V1: AuditFiltersV1 = { period: 'all', from: '', un
 export const countAuditFiltersV1 = ({ period, event, result }: AuditFiltersV1) =>
   [period !== 'all', event, result].filter(Boolean).length;
 
+/** The day the period begins; empty when it has no beginning. */
 function startOfV1({ period, from }: AuditFiltersV1, today: string) {
   if (period === 'dates') return from;
-  return period === 'all' ? '' : `${daysFromV1(today, -DAYS_BEFORE_V1[period])}T00:00:00`;
+  return period === 'all' ? '' : daysFromV1(today, -DAYS_BEFORE_V1[period]);
 }
 
 /** What the server is asked for; null while the dates make no interval. */
 export function auditQueryV1(filters: AuditFiltersV1, today: string) {
   const { period, until, event, result } = filters;
   try {
-    const start = calendarInstantV1(startOfV1(filters, today));
-    const end = calendarInstantV1(period === 'dates' ? until : '');
+    const first = startOfV1(filters, today);
+    const start = calendarInstantV1(first && `${first}T00:00:00`);
+    const end = calendarInstantV1(period === 'dates' && until ? `${until}T23:59:59` : '');
     if (start && end && Date.parse(start) > Date.parse(end)) return null;
     return {
       ...(start ? { from: start } : {}),
-      // The field stops at the minute: "Até 14:30" still includes an event at 14:30:40.
-      ...(end ? { until: new Date(Date.parse(end) + 59_999).toISOString() } : {}),
+      ...(end ? { until: new Date(Date.parse(end) + 999).toISOString() } : {}),
       ...(event ? { event } : {}),
       ...(result ? { result } : {}),
     };
@@ -92,18 +93,17 @@ export function AuditFilterFieldsV1({
   const dates =
     filters.period === 'dates' ? (
       <div className="pa-audit-dates">
-        <DateInputV1
+        <DayFieldV1
+          className="pa-date-picker"
           label="Desde"
           value={filters.from}
           onChange={(from) => onChange({ ...filters, from }, true)}
-          disabled={false}
         />
-        <DateInputV1
+        <DayFieldV1
+          className="pa-date-picker"
           label="Até"
           value={filters.until}
           onChange={(until) => onChange({ ...filters, until }, true)}
-          disabled={false}
-          endOfDay
         />
         {invalid ? <p role="alert">Confira a ordem das datas.</p> : null}
       </div>

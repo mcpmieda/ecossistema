@@ -104,6 +104,7 @@ export function createAuditDetailV1(
           contractVersion: 1,
           operation: 'audit-detail',
           includeEntities: true,
+          includeChanges: true,
           includeReadContext: true,
           scope,
           eventId,

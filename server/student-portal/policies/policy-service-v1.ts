@@ -4,6 +4,7 @@ import { sha256HexV1 } from '../../../shared/sha256-hex-v1';
 import {
   adminCommandV1,
   type AdminCommandV1,
+  type AuditDetailV1,
 } from '../../../shared/student-portal-contracts/admin-v1';
 import {
   policyScopeV1,
@@ -376,6 +377,8 @@ async function clearScheduleV1(
   return true;
 }
 
+type ChangedFieldV1 = NonNullable<AuditDetailV1['changed']>[number];
+
 async function applySettingsSetV1(
   tx: StudentPortalPostgresQueryV1,
   scope: PolicyScopeV1,
@@ -385,13 +388,13 @@ async function applySettingsSetV1(
   previousCalendar: unknown,
   now: Date,
 ) {
-  let changed = false;
+  const changed: ChangedFieldV1[] = [];
   for (const field of FIELDS) {
     if (!(field in command.value)) continue;
     const value = commandValueV1(command, field);
     const previous = stored.find((row) => row.field_key === field);
     if (field === 'accessSchedule' && value === null) {
-      if (await clearScheduleV1(tx, scope, previous, command)) changed = true;
+      if (await clearScheduleV1(tx, scope, previous, command)) changed.push({ field });
       continue;
     }
     if (storedMatchesV1(previous, value, scope)) continue;
@@ -400,7 +403,7 @@ async function applySettingsSetV1(
     if (!command.acknowledgeImmediateEffect && immediate)
       throw new Error('student-portal-policy-immediate-confirmation-required');
     await writeField(tx, scope, field, value, nextEpoch);
-    changed = true;
+    changed.push(typeof value === 'boolean' ? { field, on: value } : { field });
   }
   return changed;
 }
@@ -410,7 +413,7 @@ async function applySettingsInheritV1(
   scope: PolicyScopeV1,
   command: SettingsInheritCommandV1,
 ) {
-  let changed = false;
+  const changed: ChangedFieldV1[] = [];
   const keys = new Set(command.keys);
   // The switch and its schedules go back together, whichever one a page still open asks for.
   if (keys.has('accessEnabled') || keys.has('accessSchedule'))
@@ -420,7 +423,7 @@ async function applySettingsInheritV1(
       'DELETE FROM student_portal.setting WHERE scope_key=$1 AND field_key=$2 RETURNING field_key',
       [policyScopeKeyV1(scope), field],
     );
-    changed ||= deleted.length > 0;
+    if (deleted.length) changed.push({ field });
   }
   return changed;
 }
@@ -461,7 +464,7 @@ type PolicyMutationV1 = {
   requestDigest: string;
   now: Date;
   version: number;
-  changed: boolean;
+  changed: ChangedFieldV1[];
 };
 
 async function savePolicyMutationV1(
@@ -469,7 +472,7 @@ async function savePolicyMutationV1(
   { actor, scope, command, receiptActor, requestDigest, now, version, changed }: PolicyMutationV1,
 ) {
   const operationId = crypto.randomUUID();
-  if (changed)
+  if (changed.length)
     await persistence.appendAudit({
       eventId: crypto.randomUUID(),
       at: now.toISOString(),
@@ -481,6 +484,10 @@ async function savePolicyMutationV1(
       requestId: command.idempotencyKey,
       version,
       maskedIp: null,
+      detail: {
+        changed,
+        ...(command.operation === 'settings-inherit' ? { inherited: true as const } : {}),
+      },
     });
   await persistence.saveIdempotency({
     key: command.idempotencyKey,
@@ -590,7 +597,7 @@ export class PolicyServiceV1 implements EffectivePolicyPortV1 {
       before.settings.value.calendar,
       now,
     );
-    if (changed) await advancePolicyEpochV1(tx, scope, nextEpoch);
+    if (changed.length) await advancePolicyEpochV1(tx, scope, nextEpoch);
 
     const after = await this.readSnapshotInTransaction(tx, scope);
     return savePolicyMutationV1(persistence, {

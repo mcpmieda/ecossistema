@@ -212,3 +212,10 @@ Encontrado ao conferir o Portal contra o banco ("procure por todo portal [...] a
 ## Auditoria só com eventos (24/12/2026, decisão do responsável)
 
 A aba "Notas publicadas" saiu da Auditoria do Painel do Aluno: a página é só de eventos. A situação de cada trimestre, quantos alunos têm as notas, o que eles veem agora e as diferenças da turma ficam em Políticas › Notas, também para quem só consulta.
+
+**No mesmo dia**, a Auditoria passou a dizer mais (sugestões aprovadas pelo responsável):
+
+- Cada publicação guarda o trimestre, e cada mudança em Políticas guarda quais opções mudaram e, nas de ligar e desligar, como ficaram; "Voltou ao padrão" quando a opção deixou de ter valor próprio. Fica em `audit_event.detail_json`, sem migration. Os eventos de antes não dizem.
+- A turma mostra também o que foi decidido para a escola toda e para o turno dela. O que é de um aluno só continua na turma dele.
+- "Datas" pede só o dia: "Desde" e "Até" valem o dia inteiro.
+- O detalhe novo só vai à página que o pede (`includeChanges`): uma aberta antes da publicação recusaria o campo.

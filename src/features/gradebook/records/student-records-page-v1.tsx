@@ -47,7 +47,7 @@ import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
 import { RecordPrintV1 } from '../shared/record-print-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
-import { ReferenceDateFieldV1 } from './reference-date-v1';
+import { DayFieldV1 } from '../../../shared/ui/day-field-v1';
 import { useStudentRecordsV1 } from './use-student-records-v1';
 import {
   askSealsV1,
@@ -630,7 +630,12 @@ function ReportListV1({
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
-    <div className="records-reports">
+    <div
+      className="records-reports"
+      // On trial since 24/12/2026, for the owner to compare on a phone: open the site with
+      // "?boletim=rapido" before the "#". It becomes the rule or leaves with their answer.
+      data-trial={window.location.search.includes('boletim=rapido') || undefined}
+    >
       {sheets.slice(0, placed).map((sheet, index) => (
         <ListedReportV1
           key={sheetKeyV1(sheet)}
@@ -1401,7 +1406,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
             />
           ) : (
             <div className="records-sheet-tools">
-              <ReferenceDateFieldV1 value={referenceDate} onChange={setReferenceDate} />
+              <DayFieldV1
+                label="Data de referência"
+                className="records-reference-date"
+                value={referenceDate}
+                onChange={setReferenceDate}
+              />
             </div>
           )}
           {state.selected === null ? null : (
