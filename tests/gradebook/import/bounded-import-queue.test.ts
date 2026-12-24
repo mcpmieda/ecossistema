@@ -1044,6 +1044,26 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:2']?.state).toBe('completed');
   });
 
+  it('leaves no progress behind when nothing was recognised or the reading failed', async () => {
+    const report = (progress: (value: object) => void) =>
+      progress({ stage: 'preparing', current: 1, total: 1, fileName: 'sintetico-0.xlsb' });
+    mocks.read.mockImplementationOnce(async (_files, _xlsx, progress) => {
+      report(progress);
+      return recognized([]);
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(flow.error).toBe('Nenhuma planilha pôde ser reconhecida.');
+    expect(flow.loading).toBe(false);
+    expect(flow.progress).toBeNull();
+    mocks.read.mockImplementationOnce(async (_files, _xlsx, progress) => {
+      report(progress);
+      throw new Error('synthetic unreadable batch');
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(flow.error).toBe('synthetic unreadable batch');
+    expect(flow.progress).toBeNull();
+  });
+
   it('prevents two same-tick selections from starting concurrent imports', async () => {
     await act(async () => {
       await Promise.all([flow.handleFiles(files(3)), flow.handleFiles(files(3))]);

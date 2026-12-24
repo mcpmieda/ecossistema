@@ -58,7 +58,7 @@
   padding: 0.2rem;
 }
 
-.pa-policy-menu .tabs__tab {
+:where(.pa-policy-menu) .tabs__tab {
   height: 1.85rem;
   gap: 0.4rem;
   font-size: 0.78rem;
@@ -112,7 +112,8 @@
 }
 
 /* ---- A policy as a band in the colour of what it does now ---- */
-.pa-state {
+.pa-state,
+.desk-card.pa-state {
   --pa-tint: 13%;
   display: grid;
   gap: 0.6rem;
@@ -646,12 +647,8 @@
 }
 
 /* On a phone an owner takes the whole line, each of its differences under it; the default is told
-   on opening it. Names wrap: who has a rule, or loses the account, is never cut. */
+   on opening it. */
 @container desk (width < 52rem) {
-  :is(.pa-customized, .pa-removable) .desk-person strong {
-    white-space: normal;
-  }
-
   .pa-customized :is(.table__content, .table__body) {
     display: block;
   }

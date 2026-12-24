@@ -89,7 +89,7 @@
   line-height: 1rem;
 }
 
-.pa-sessions small {
+.pa-session-when > small {
   color: var(--muted);
   font-size: 0.66rem;
   line-height: 0.85rem;
@@ -134,9 +134,17 @@
     content: none;
   }
 
-  .pa-sessions small {
+  .pa-sessions .desk-person small {
     font-size: 0.72rem;
     line-height: 1rem;
+  }
+
+  .pa-session-brief {
+    white-space: nowrap;
+  }
+
+  .pa-sessions .pa-session-end {
+    padding-left: 0;
   }
 
   .pa-session-end > .button {

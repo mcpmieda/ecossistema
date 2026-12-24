@@ -123,6 +123,9 @@ async function openRecordV1() {
   return { user, record, confirm };
 }
 
+/** The filters show counts too: this is the one of the list. */
+const listedV1 = (count: string) => screen.findByText(count, { selector: '.desk-count' });
+
 describe('bulk operations act on what is listed', () => {
   const renderClassV1 = (mock: Mock) =>
     render(
@@ -139,9 +142,9 @@ describe('bulk operations act on what is listed', () => {
     });
     const user = userEvent.setup();
     renderClassV1(mock);
-    await screen.findByText('30');
+    await listedV1('30');
     await user.type(screen.getByRole('searchbox', { name: 'Buscar aluno' }), 'ACCOUNT 00');
-    await screen.findByText('9');
+    await listedV1('9');
     const bulk = within(screen.getByRole('region', { name: 'Operações em massa' }));
     expect(bulk.getByText('SYNTHETIC CLASS A · Lista filtrada · 9')).toBeTruthy();
     await user.click(bulk.getByRole('button', { name: 'Bloquear acesso' }));
@@ -162,7 +165,7 @@ describe('bulk operations act on what is listed', () => {
       });
     const user = userEvent.setup();
     renderClassV1(mock);
-    await screen.findByText('10');
+    await listedV1('10');
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar alunos disponíveis' }));
     const bulk = within(screen.getByRole('region', { name: 'Operações em massa' }));
     await user.click(bulk.getByRole('button', { name: 'Mudar QR' }));

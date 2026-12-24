@@ -1,0 +1,581 @@
+/* The steps, in the order the import uses them. */
+.import-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+
+.desk-panel .import-step.button {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.desk-panel .import-step[data-done] {
+  background: color-mix(in oklab, var(--success) 14%, transparent);
+  color: color-mix(in oklab, var(--success) 78%, var(--foreground));
+}
+
+/* The one the import is waiting for: a light sweep and a nudging icon. */
+.desk-panel .import-step[data-call] {
+  position: relative;
+  overflow: hidden;
+}
+
+.import-step[data-call]::after {
+  position: absolute;
+  inset: 0;
+  animation: import-sweep 1.9s ease-in-out infinite;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, white 38%, transparent) 50%,
+    transparent 70%
+  );
+  content: '';
+  pointer-events: none;
+  transform: translateX(-100%);
+}
+
+.import-step[data-call] svg {
+  animation: import-nudge 1.9s ease-in-out infinite;
+}
+
+@keyframes import-sweep {
+  0%,
+  35% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes import-nudge {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+
+  75% {
+    transform: translateY(-3px);
+  }
+}
+
+.import-steps-start {
+  display: contents;
+}
+
+/* The batch in one bar: its progress while it runs and, in the same place, how it ended. */
+.import-batch {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.import-batch__stage {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-batch__stage > strong {
+  font-weight: 600;
+}
+
+.import-batch__stage > span {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.import-batch__bar .progress-bar__track {
+  height: 0.4rem;
+  border-radius: 999px;
+}
+
+.import-batch__file {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-batch__parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.import-batch__parts > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--desk-tone) 11%, transparent);
+  color: color-mix(in oklab, var(--desk-tone) 78%, var(--foreground));
+  font-size: 0.72rem;
+}
+
+.import-batch__parts > li[data-none] {
+  background: color-mix(in oklab, var(--default) 55%, transparent);
+  color: var(--muted);
+}
+
+.import-batch__parts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One low line of what happened, with its way out. */
+.import-notice.alert {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--desk-tone) 26%, transparent);
+  background: color-mix(in oklab, var(--desk-tone) 7%, var(--surface));
+  box-shadow: none;
+}
+
+.import-notice .alert__content {
+  height: auto;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.import-notice .alert__title {
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.import-notice .alert__description {
+  color: var(--foreground);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.import-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.import-notice .alert__content:focus-visible {
+  outline: none;
+}
+
+/* It stays clear of the bars at the top of a narrow page when it takes the focus. */
+@container desk (width < 52rem) {
+  .import-notice .alert__content {
+    scroll-margin-block: 7rem 1rem;
+  }
+}
+
+/* What a line is about and what is said of it, never cut: a long name takes another line. */
+/* Lines that are filled in: their fields and buttons are as low as the line. */
+.import-form .table__cell {
+  padding-block: 0.25rem;
+}
+
+.import-select {
+  min-width: 0;
+  max-width: 100%;
+  height: 1.7rem;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 0.78rem;
+}
+
+.import-select:disabled {
+  opacity: 0.6;
+}
+
+.import-select--wide {
+  width: 100%;
+}
+
+.import-form .button {
+  height: 1.7rem;
+  min-height: 0;
+  padding-inline: 0.7rem;
+  font-size: 0.74rem;
+}
+
+/* On a grey or tinted ground the library's box has no edge of its own. */
+.import-declare .checkbox__control {
+  border: 1.5px solid color-mix(in oklab, var(--foreground) 32%, transparent);
+  box-shadow: none;
+}
+
+.import-declare[data-selected='true'] .checkbox__control {
+  border-color: transparent;
+}
+
+.import-declare .checkbox__content {
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.import-form__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem 0.75rem;
+}
+
+:is(.import-form__end, .import-notice__actions) > .button {
+  height: 1.95rem;
+  min-height: 0;
+  gap: 0.4rem;
+  padding-inline: 0.85rem;
+  font-size: 0.78rem;
+}
+
+/* The pairs of a movement: the choice again in full, where the field cuts a long name. */
+.import-pairs {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.import-pairs .table__content {
+  table-layout: fixed;
+}
+
+.import-pairs__chosen {
+  display: block;
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+/* The report ready to go in. */
+.import-prepared {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--default) 45%, transparent);
+  font-size: 0.8rem;
+}
+
+.import-prepared__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 0.75rem;
+}
+
+.import-prepared__head > output {
+  font-weight: 600;
+}
+
+.import-prepared__head > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.import-prepared > ul {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+/* The files of the batch. */
+.import-files .desk-person > .desk-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.import-files small > span {
+  display: block;
+}
+
+.import-files .table__cell {
+  padding-block: 0.25rem;
+}
+
+.import-files__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.35rem;
+}
+
+.import-files__result > .desk-value {
+  white-space: nowrap;
+}
+
+/* What the Auditoria has to show about the file, as low as the result beside it. */
+.import-audit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.45rem;
+  background: color-mix(in oklab, var(--warning) 16%, transparent);
+  color: color-mix(in oklab, var(--warning) 45%, var(--foreground));
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.05rem;
+}
+
+.import-audit > svg {
+  flex: none;
+}
+
+.import-audit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Where an import starts: one even tile for each file, with a drawing of what it has inside. */
+.import-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.import-start > li {
+  display: grid;
+}
+
+.import-tile {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-content: start;
+  gap: 0.25rem 0.85rem;
+  padding: 0.6rem;
+  border: var(--desk-line);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    transform 180ms var(--platform-ease),
+    border-color 180ms var(--platform-ease);
+}
+
+.import-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.import-tile:active {
+  transform: scale(0.985);
+}
+
+.import-tile__art {
+  width: 100%;
+  height: 100%;
+  grid-row: 1 / 4;
+  border-radius: calc(var(--radius-3xl) - 0.45rem);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--accent) 16%, var(--surface)),
+    color-mix(in oklab, var(--accent) 5%, var(--surface))
+  );
+}
+
+.import-tile__art > g {
+  transition: transform 260ms var(--platform-ease);
+}
+
+.import-tile__art [data-look='sheet'] {
+  fill: var(--surface);
+  stroke: color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.import-tile__art [data-look='title'] {
+  fill: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.import-tile__art [data-look='text'] {
+  fill: color-mix(in oklab, var(--foreground) 24%, transparent);
+}
+
+.import-tile__art [data-look='quiet'] {
+  fill: color-mix(in oklab, var(--foreground) 11%, transparent);
+}
+
+.import-tile__art :is([data-look='face'], [data-look='photo']) {
+  fill: color-mix(in oklab, var(--accent) 38%, transparent);
+}
+
+.import-tile__art [data-look='mark'] {
+  fill: color-mix(in oklab, var(--accent) 20%, transparent);
+}
+
+.import-tile__art [data-look='success'] {
+  fill: color-mix(in oklab, var(--success) 38%, transparent);
+}
+
+.import-tile__art [data-look='warning'] {
+  fill: color-mix(in oklab, var(--warning) 48%, transparent);
+}
+
+.import-tile__art [data-look='danger'] {
+  fill: color-mix(in oklab, var(--danger) 38%, transparent);
+}
+
+.import-tile__name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.import-tile__name > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.import-tile__name > strong {
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.import-tile__name > .desk-icon {
+  margin-left: auto;
+  transition:
+    background-color 180ms var(--platform-ease),
+    color 180ms var(--platform-ease);
+}
+
+.import-tile__file {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.import-tile__brings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.import-tile__brings > span {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--default) 70%, transparent);
+  font-size: 0.68rem;
+  font-weight: 550;
+}
+
+@media (hover: hover) {
+  .import-audit:hover {
+    background: color-mix(in oklab, var(--warning) 26%, transparent);
+  }
+
+  .import-tile:hover {
+    border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    transform: translateY(-2px);
+  }
+
+  .import-tile:hover .import-tile__art > g {
+    transform: translateY(-6px);
+  }
+
+  .import-tile:hover .desk-icon {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+/* With less room the name of the file comes first: its icon already says the type, and the name whose
+   it is. */
+@container desk (width < 72rem) {
+  .import-files__wide {
+    display: none;
+  }
+}
+
+@container desk (width >= 40rem) {
+  .import-start {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .import-tile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    padding: 0.6rem 0.6rem 0.85rem;
+  }
+
+  .import-tile__art {
+    height: 8.5rem;
+    margin-bottom: 0.4rem;
+    grid-row: auto;
+  }
+
+  .import-tile > :not(.import-tile__art) {
+    margin-inline: 0.35rem;
+  }
+
+  .import-tile__brings {
+    margin-top: 0.35rem;
+  }
+}
+
+@container desk (width < 52rem) {
+  /* The file's name takes what the result leaves; the tint and the words say what the icon does. */
+  .import-files .table__content {
+    table-layout: fixed;
+  }
+
+  .import-files .table__column:last-child {
+    width: 10rem;
+  }
+
+  .import-files .desk-person > .desk-icon {
+    display: none;
+  }
+
+  .import-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .desk-panel .import-step.button {
+    justify-content: center;
+    padding-inline: 0.4rem;
+  }
+
+  .import-step__sent {
+    display: none;
+  }
+
+  /* The tiles under the panel are the same buttons. */
+  .import-steps-start {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-step[data-call]::after,
+  .import-step[data-call] svg {
+    animation: none;
+  }
+
+  .import-tile,
+  .import-tile__art > g,
+  .import-tile__name > .desk-icon {
+    transition: none;
+  }
+}

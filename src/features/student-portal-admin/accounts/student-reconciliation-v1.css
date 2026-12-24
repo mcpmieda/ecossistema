@@ -1,0 +1,267 @@
+/* The records of a person, one under the other with their data in the same columns: the eye goes
+   down them. */
+.person-records {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.person-records > h4 {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.person-records > .person-records {
+  padding-top: 0.3rem;
+}
+
+.person-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--desk-tone) 18%, transparent);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--desk-tone) 5%, var(--surface));
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.person-record__who {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.person-record__who > strong {
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* What is done with the record stays beside its name, whatever the name's length. */
+.person-record__who:has(> .button) {
+  flex-wrap: nowrap;
+}
+
+.person-record__who > .button {
+  margin-left: auto;
+}
+
+.person-record dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.75rem;
+}
+
+.person-record dl > :last-child {
+  grid-column: 1 / -1;
+}
+
+.person-record dt {
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 0.95rem;
+}
+
+/* The pill of a compared value starts before the column, so that every value lines up. */
+.person-record dd {
+  margin-inline-start: -0.45rem;
+}
+
+.person-record dd > .desk-value {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.person-record dd > .desk-value:not([data-tone]) {
+  color: var(--foreground);
+}
+
+.person-record__mark {
+  color: var(--desk-tone);
+}
+
+.person-record__sign {
+  display: inline;
+  margin-inline-start: 0.35rem;
+  vertical-align: -0.12em;
+}
+
+.person-record__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.person-record__actions > p {
+  min-width: 0;
+  flex: 1 1 14rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+:is(.person-record__actions, .person-record__who) > .button {
+  height: 1.8rem;
+  min-height: 0;
+  gap: 0.35rem;
+  padding-inline: 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* The open row: the way back, who it is and the state on one line. */
+.reconciliation-head > h3 {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-confirm {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--desk-tone) 45%, transparent);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--desk-tone) 9%, var(--surface));
+  font-size: 0.78rem;
+}
+
+.reconciliation-confirm > div:first-child {
+  min-width: 0;
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-confirm h4 {
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+/* A folded card is as low as its name. */
+.reconciliation-fold.desk-card {
+  gap: 0;
+}
+
+.reconciliation-fold .disclosure__trigger {
+  width: 100%;
+  border-radius: var(--radius-2xl);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.reconciliation-fold .disclosure__body {
+  padding: 0.65rem 0 0;
+}
+
+.reconciliation-history {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.reconciliation-history > li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.reconciliation-history time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Why the next page did not come, beside what asks for it again: nothing below or above moves. */
+.reconciliation-more {
+  display: flex;
+  min-height: 2.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.reconciliation-more > .import-notice {
+  flex: 1 1 16rem;
+}
+
+/* On a narrow page the deadline is under the name, not in a column of its own. */
+.reconciliation-until {
+  display: block;
+}
+
+.reconciliation-until > .desk-value {
+  text-align: left;
+}
+
+/* As high as the choice that takes its place. */
+.reconciliation-choice {
+  height: 2.35rem;
+  border-radius: var(--radius-3xl);
+}
+
+/* No higher than the name of the card beside it: this count comes seconds after the page, and the
+   list must not move under the finger then. */
+.reconciliation-later.button {
+  height: 1.9rem;
+  min-height: 0;
+  gap: 0.35rem;
+  padding-inline: 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* What takes the focus stays clear of the bars at the top of a narrow page. */
+@container desk (width < 52rem) {
+  .reconciliation-head > h3,
+  .reconciliation-confirm {
+    scroll-margin-block: 7rem 1rem;
+  }
+
+  /* An open row has the page to itself: the report, which is about them all, would stand under it. */
+  .reconciliation:has(.reconciliation-head) .desk__under {
+    display: none;
+  }
+
+  /* Back in the list, the row that was open comes with who is after it. */
+  .desk-open[id^='reconciliation-row-'] {
+    scroll-margin-block: 7rem 40vh;
+  }
+}
+
+@container desk (width >= 40rem) {
+  .person-record dl {
+    grid-template-columns: 8rem 9rem minmax(0, 1fr);
+  }
+
+  .person-record dl > :last-child {
+    grid-column: auto;
+  }
+}
+
+@container desk (width >= 52rem) {
+  /* The list leaves room for "Carregar mais", which stays in sight under it. */
+  .desk-card:has(> .reconciliation-more) .desk-scroll {
+    max-height: calc(100dvh - 12.2rem);
+  }
+
+  .reconciliation-class {
+    white-space: nowrap;
+  }
+
+  .reconciliation-until,
+  .reconciliation-thumb.button {
+    display: none;
+  }
+}

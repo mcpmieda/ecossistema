@@ -515,11 +515,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .sync-line .desk-person :is(strong, small) {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-
   .sync-table .table__column:nth-child(1) {
     width: auto;
   }

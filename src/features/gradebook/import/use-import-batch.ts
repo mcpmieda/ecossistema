@@ -756,6 +756,13 @@ export function useImportBatch() {
     }
   }
 
+  /** Nothing runs any more; of the progress stays only that it was all done. */
+  function endBatch() {
+    setProgress((current) => (current?.stage === 'completed' ? current : null));
+    setLoading(false);
+    inFlight.current = false;
+  }
+
   async function handleFiles(files: FileList | readonly File[]) {
     if (inFlight.current) return;
     const selected = Array.from(files);
@@ -810,10 +817,7 @@ export function useImportBatch() {
       if (isCurrent(observation))
         setError(failureMessage(cause, 'Não foi possível concluir a importação.'));
     } finally {
-      if (isCurrent(observation)) {
-        setLoading(false);
-        inFlight.current = false;
-      }
+      if (isCurrent(observation)) endBatch();
     }
   }
 
@@ -858,10 +862,7 @@ export function useImportBatch() {
       if (isCurrent(observation))
         setError(failureMessage(cause, 'Não foi possível retomar as importações pendentes.'));
     } finally {
-      if (isCurrent(observation)) {
-        setLoading(false);
-        inFlight.current = false;
-      }
+      if (isCurrent(observation)) endBatch();
     }
   }
 

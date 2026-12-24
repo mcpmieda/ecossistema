@@ -113,7 +113,7 @@
   line-height: 1rem;
 }
 
-.pa-audit-line small {
+.pa-audit-line > small {
   color: var(--muted);
   font-size: 0.66rem;
   font-weight: 500;
@@ -313,7 +313,7 @@ button.pa-audit-line__event:focus-visible::after {
   line-height: 1.2;
 }
 
-.pa-audit-event .select__trigger {
+:where(.pa-audit-event) .select__trigger {
   min-height: 1.95rem;
   align-items: center;
   padding-block: 0.2rem;

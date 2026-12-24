@@ -26,11 +26,6 @@
   white-space: nowrap;
 }
 
-/* Under a name, a code is never cut short. */
-.desk-person strong:has(> .lib-code) {
-  overflow: visible;
-}
-
 .lib-label {
   color: var(--muted);
   font-size: 0.72rem;

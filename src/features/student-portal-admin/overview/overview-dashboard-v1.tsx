@@ -74,7 +74,7 @@ export function OverviewDashboardV1({
           <DeskStatV1
             icon={UserRoundCheck}
             tone="success"
-            label="Podem entrar agora"
+            label="Podem entrar"
             value={figure(counts?.accessPermitted)}
             note={counts ? `de ${numberV1(total)}` : undefined}
           />

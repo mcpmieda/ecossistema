@@ -11,9 +11,9 @@
   margin: 0;
 }
 
-/* The class is never cut short: the bar gives its room. */
-.lib-classes .desk-person strong {
-  overflow: visible;
+/* The class keeps one line: the bar gives its room. */
+.lib-classes .desk-person__text {
+  white-space: nowrap;
 }
 
 .lib-class-share {

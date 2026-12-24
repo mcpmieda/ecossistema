@@ -1,13 +1,23 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentReportImportV1 } from '../../src/features/gradebook/import/student-report-import-v1';
 import { loadSheetJs } from '../../src/features/gradebook/import/sheetjs-loader';
 import { STUDENT_REPORT_HEADERS_V1 } from '../../src/features/gradebook/import/student-report-reader-v1';
 import { PortalClientErrorV1 } from '../../src/features/student-portal/shared/transport-v1';
+import { publishBancoYearV1 } from '../../src/platform/banco-year-v1';
 import {
   GradebookYearContext,
   type GradebookYearContextValue,
 } from '../../src/platform/gradebook-year-context';
+import { useReconciliationPendingCountV1 } from '../../src/platform/reconciliation-pending-v1';
 import type {
   SheetJs,
   Workbook,
@@ -401,6 +411,8 @@ describe('relatório de 2027: é a lista de alunos', () => {
               operationId: preparedBatchId,
             }
           );
+        if (input.operation === 'pending-count')
+          return { contractVersion: 1, state: 'ready', operation: 'pending-count', pending: 4 };
         throw new Error(`Unexpected ${input.operation}`);
       },
     );
@@ -451,6 +463,17 @@ describe('relatório de 2027: é a lista de alunos', () => {
     expect(await screen.findByText('Relatório aplicado.')).toBeTruthy();
     expect(client.request.mock.calls.every(([input]) => input.academicYear === 2027)).toBe(true);
     expect(refreshYears.mock.calls).toEqual([[2027]]);
+  });
+
+  it('ao aplicar, o número da Conciliação acompanha na hora', async () => {
+    publishBancoYearV1(2027);
+    const count = renderHook(() => useReconciliationPendingCountV1());
+    render(<StudentReportImportV1 file={file2027()} client={clientOf2027({})} onClose={vi.fn()} />);
+    const apply = await screen.findByRole('button', { name: 'Aplicar relatório' });
+    expect(count.result.current).toBeNull();
+    fireEvent.click(apply);
+    await waitFor(() => expect(count.result.current).toBe(4));
+    publishBancoYearV1(null);
   });
 
   it('sem o ano criado, diz onde criar e não prepara nada', async () => {

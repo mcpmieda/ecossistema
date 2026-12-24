@@ -346,8 +346,8 @@ function SessionsTableV1({
                           name={name}
                           note={
                             <>
-                              {row.classLabel || 'Turma indisponível'}
-                              <span className="pa-session-brief"> · {briefEndV1(row, today)}</span>
+                              {row.classLabel || 'Turma indisponível'}{' '}
+                              <span className="pa-session-brief">· {briefEndV1(row, today)}</span>
                             </>
                           }
                         />
