@@ -1,135 +1,263 @@
 import * as XLSX from 'xlsx';
+import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
+import {
+  CONDITION_LABELS,
+  statusLabel,
+  type Condition,
+  type Kind,
+  type Status,
+} from '../../shared/library/library';
 import { zipFilesV1 } from '../gradebook/onedrive-sync/links/zip-package-v1';
 import type {
   GradebookPostgresDatabaseV1,
   GradebookPostgresReadPortV1,
 } from '../gradebook/persistence/postgres/postgres-database-v1';
+import { PLACES, STUDENTS } from '../library/db';
+import {
+  groupedV1,
+  restoreSqlV1,
+  tableCopiesV1,
+  tableFileV1,
+  type TableCopyV1,
+  type TablePartV1,
+} from './table-copy-v1';
 
-/**
- * The school's data in one zip (BN-DEC-137): a workbook of marks per class, for people, and
- * every table of the Banco and of the Biblioteca, with the script that puts them back in an empty
- * database. The photos, the attendance (the Coletor reads it again in the Smecel) and the students'
- * cards and passwords stay out.
+/*
+ * What the school's copy has (BN-DEC-137 and 138): workbooks for people, and every table with the
+ * script that puts them back in an empty database. The photos go apart (photos-backup-v1.ts). The
+ * students' cards and passwords stay out, and so does what the system makes again by itself.
  */
-export function schoolBackupV1(
+type FileV1 = readonly [name: string, content: Uint8Array];
+const encoder = new TextEncoder();
+
+/** A zip of files read as the database was at one instant. */
+const snapshotZipV1 = (
+  database: GradebookPostgresDatabaseV1,
+  files: (db: GradebookPostgresReadPortV1) => AsyncIterable<FileV1>,
+): Promise<Uint8Array> =>
+  database.transaction(async (db) => {
+    await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+    return zipFilesV1(files(db));
+  });
+
+/** The Banco, the Biblioteca, what each person sees and may do in the Centro and where each photo is;
+ * and `portalTables`, which only the Portal reads. */
+export const schoolBackupV1 = (
   database: GradebookPostgresDatabaseV1,
   day: string,
+  portalTables: () => Promise<readonly TableCopyV1[]>,
+): Promise<Uint8Array> =>
+  snapshotZipV1(database, async function* (db) {
+    const years = await db.query<{ year: number }>(
+      'SELECT ano AS year FROM gradebook.ano_letivo ORDER BY 1 DESC',
+      [],
+    );
+    // A workbook per class: one with the whole year does not fit in the Worker's 128 MB (measured).
+    for (const { year } of years) {
+      const rows = await marksV1(db, year);
+      for (const [name, students] of groupedV1(rows, (row) => row.class_name))
+        yield [`Notas ${year}/${name}.xlsx`, marksWorkbookV1(name, students)];
+      yield [`Notas ${year}/Conselho.xlsx`, await councilWorkbookV1(db, year)];
+    }
+    yield ['Biblioteca.xlsx', await libraryWorkbookV1(db)];
+    yield ['LEIA-ME.txt', encoder.encode(readmeV1(day))];
+    yield* tableFilesV1(
+      [ownTablesV1(db, SCHOOL_TABLES_V1), await portalTables()],
+      'gradebook.aluno',
+      AFTER_SCHOOL_V1,
+    );
+  });
+
+/** The frequency, the timetable and the occurrences: heavy, and the Coletor reads the year again in
+ * the Smecel, so once a week.
+ * shortcut: every year goes whole each time (46 MB read in 2026), from a Supabase that lets 5 GB a
+ * month out for free; leave the closed years out of most weeks when it passes 200 MB. */
+export const attendanceBackupV1 = (
+  database: GradebookPostgresDatabaseV1,
+  day: string,
+): Promise<Uint8Array> =>
+  snapshotZipV1(database, async function* (db) {
+    yield ['LEIA-ME.txt', encoder.encode(attendanceReadmeV1(day))];
+    yield* tableFilesV1([ownTablesV1(db, "n.nspname='attendance'")], 'attendance.batch_v2');
+  });
+
+/** Without what is not the school's to keep for years, the trail of who changed each access (it has its
+ * own term); without a photo being saved at the moment; the Portal gives its own table of the photos. */
+const SCHOOL_TABLES_V1 = `n.nspname IN ('gradebook','library','admin_preferences')
+  OR n.nspname='admin_access' AND c.relname NOT IN ('area_grant_change_v1','group_change_v1')
+  OR n.nspname='student_photos' AND c.relname NOT IN ('portal_delivery_v1','write_payload_v1')`;
+
+const AFTER_SCHOOL_V1 = [
+  // Without the card and the password, which are not here, every student starts again.
+  "UPDATE student_portal.account SET auth_state='pending-activation';",
+  // What the Portal keeps of each year to let the Centro write in it, and to prepare the marks.
+  'DO $$ DECLARE v_year smallint; BEGIN PERFORM pg_advisory_xact_lock_shared(613,0); FOR v_year IN SELECT ano FROM gradebook.ano_letivo ORDER BY 1 LOOP PERFORM pg_advisory_xact_lock(613,v_year); PERFORM student_portal.ensure_year_coordination_v1(v_year); INSERT INTO student_portal.publication_control_v2(academic_year,enabled) SELECT v_year,true WHERE v_year>=2026 ON CONFLICT DO NOTHING; END LOOP; END $$;',
+];
+
+const ownTablesV1 = (db: GradebookPostgresReadPortV1, condition: string) =>
+  tableCopiesV1((sql) => db.query(sql, []), condition);
+
+async function* tableFilesV1(
+  sources: readonly (AsyncIterable<TableCopyV1> | Iterable<TableCopyV1>)[],
+  emptyTable: string,
+  after?: readonly string[],
+): AsyncGenerator<FileV1> {
+  const parts: TablePartV1[] = [];
+  for (const source of sources)
+    for await (const { csv, ...part } of source) {
+      parts.push(part);
+      yield [`tabelas/${tableFileV1(part)}`, encoder.encode(csv)];
+    }
+  yield ['tabelas/voltar.sql', encoder.encode(restoreSqlV1(parts, emptyTable, after))];
+}
+
+type SheetV1 = readonly (readonly (string | number | null | undefined)[])[];
+/** A workbook with these sheets, each one with its header in the first row. */
+function workbookV1(sheets: Readonly<Record<string, SheetV1>>): Uint8Array {
+  const book = XLSX.utils.book_new();
+  for (const [name, rows] of Object.entries(sheets)) {
+    const sheet = XLSX.utils.aoa_to_sheet(rows as (string | number | null)[][]);
+    sheet['!autofilter'] = { ref: sheet['!ref']! };
+    sheet['!cols'] = rows[0]!.map((_, column) => ({
+      wch: Math.min(
+        40,
+        rows.reduce((widest, row) => Math.max(widest, String(row[column] ?? '').length + 2), 0),
+      ),
+    }));
+    XLSX.utils.book_append_sheet(book, sheet, name);
+  }
+  return new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+}
+
+const DECISIONS_V1: Readonly<Record<number, string>> = {
+  1: 'Aprovado',
+  2: 'Reprovado',
+  3: 'Reprovado por falta',
+  4: 'Não compareceu (N/C)',
+};
+/** Every student of the year: what the previous year's Conselho said, the votes and the decision. */
+async function councilWorkbookV1(
+  db: GradebookPostgresReadPortV1,
+  year: number,
 ): Promise<Uint8Array> {
-  return database.transaction(async (db) => {
-    // Everything as it was at the same instant.
-    await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-    return zipFilesV1(filesV1(db, day));
+  const rows = await db.query<{
+    class_name: string;
+    number: number;
+    student: string;
+    previous: string;
+    votes_for: number | null;
+    votes_against: number | null;
+    decision: number | null;
+    decided_at: string | null;
+  }>(
+    `SELECT t.codigo AS class_name,v.numero AS number,COALESCE(p.name,a.nome) AS student,
+      CASE WHEN pc.approved THEN 'Aprovado' WHEN NOT pc.approved THEN 'Não aprovado' ELSE '' END AS previous,
+      w.favoraveis AS votes_for,w.contrarios AS votes_against,d.decisao AS decision,
+      to_char(d.registrado_em AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}','DD/MM/YYYY HH24:MI') AS decided_at
+    FROM gradebook.vinculo v JOIN gradebook.turma t ON t.id=v.turma_id
+    JOIN gradebook.aluno a ON a.id=v.aluno_id
+    LEFT JOIN gradebook.student_presentation_v1 p ON p.student_id=a.id AND p.academic_year=a.ano
+    LEFT JOIN gradebook.previous_council_v1 pc ON pc.student_id=a.id
+    LEFT JOIN gradebook.conselho_votacao w ON w.aluno_id=a.id
+    LEFT JOIN gradebook.conselho_decisao d ON d.aluno_id=a.id
+    WHERE v.ano=$1 AND v.situacao IS DISTINCT FROM 6 ORDER BY t.codigo,v.numero`,
+    [year],
+  );
+  return workbookV1({
+    Conselho: [
+      [
+        'Turma',
+        'Nº',
+        'Aluno',
+        'Conselho anterior',
+        'Votos a favor',
+        'Votos contra',
+        'Decisão',
+        'Registrada em',
+      ],
+      ...rows.map((row) => [
+        row.class_name,
+        row.number,
+        row.student,
+        row.previous,
+        row.votes_for,
+        row.votes_against,
+        row.decision === null ? '' : (DECISIONS_V1[row.decision] ?? ''),
+        row.decided_at,
+      ]),
+    ],
   });
 }
 
-async function* filesV1(
-  db: GradebookPostgresReadPortV1,
-  day: string,
-): AsyncGenerator<readonly [string, Uint8Array]> {
-  const encoder = new TextEncoder();
-  const years = await db.query<{ year: number }>(
-    'SELECT ano AS year FROM gradebook.ano_letivo ORDER BY 1 DESC',
+/** Every book, copy by copy, and every loan. */
+async function libraryWorkbookV1(db: GradebookPostgresReadPortV1): Promise<Uint8Array> {
+  const books = await db.query<{
+    code: string | null;
+    kind: Kind;
+    title: string;
+    authors: string;
+    subject: string | null;
+    grade: number | null;
+    status: Status | null;
+    condition: Condition | null;
+    place: string | null;
+  }>(
+    `WITH ${PLACES}
+    SELECT c.code,t.kind,t.name AS title,array_to_string(t.authors,', ') AS authors,s.name AS subject,
+      t.grade,c.status,c.condition,p.path AS place
+    FROM library.title t LEFT JOIN library.copy c ON c.title_id=t.id
+    LEFT JOIN library.subject s ON s.id=t.subject_id
+    LEFT JOIN places p ON p.id=COALESCE(c.place_id,t.place_id) ORDER BY c.code,t.name`,
     [],
   );
-  // A workbook per class: one with the whole year does not fit in the Worker's 128 MB (measured).
-  for (const { year } of years) {
-    const rows = await marksV1(db, year);
-    for (const [name, students] of groupedV1(rows, (row) => row.class_name))
-      yield [`Notas ${year}/${name}.xlsx`, marksWorkbookV1(name, students)];
-  }
-  yield ['LEIA-ME.txt', encoder.encode(readmeV1(day))];
-  const tables = await tablesV1(db);
-  for (const table of tables)
-    yield [`tabelas/${table.name}.csv`, encoder.encode(await tableCsvV1(db, table))];
-  yield ['tabelas/voltar.sql', encoder.encode(restoreSqlV1(tables))];
-}
-
-/** The rows by key, in the order they came. */
-function groupedV1<Key, Row>(rows: readonly Row[], keyOf: (row: Row) => Key): Map<Key, Row[]> {
-  const groups = new Map<Key, Row[]>();
-  for (const row of rows) {
-    const group = groups.get(keyOf(row));
-    if (group) group.push(row);
-    else groups.set(keyOf(row), [row]);
-  }
-  return groups;
-}
-
-interface TableV1 {
-  readonly name: string;
-  readonly columns: readonly { name: string; plain: boolean; identity: boolean }[];
-}
-
-/** Read from the catalog: a table created later enters by itself. */
-async function tablesV1(db: GradebookPostgresReadPortV1): Promise<TableV1[]> {
-  const rows = await db.query<{ relation: string; name: string; plain: number; identity: number }>(
-    `SELECT n.nspname||'.'||c.relname AS relation,a.attname AS name,
-      t.typcategory IN ('N','B','D') AS plain,a.attidentity<>'' AS identity
-    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-    JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND a.attgenerated=''
-    JOIN pg_type t ON t.oid=a.atttypid
-    WHERE c.relkind='r' AND (n.nspname IN ('gradebook','library')
-      OR n.nspname='student_portal' AND c.relname='school_calendar_v1')
-    ORDER BY 1,a.attnum`,
+  const loans = await db.query<Record<string, string | null>>(
+    `WITH ${STUDENTS}
+    SELECT c.code,t.name AS title,COALESCE(l.teacher_name,st.name) AS reader,
+      CASE WHEN l.teacher_name IS NULL THEN st.class_name ELSE 'Professor' END AS class_name,
+      to_char(l.out_on,'DD/MM/YYYY') AS out_on,to_char(l.due_on,'DD/MM/YYYY') AS due_on,
+      to_char(l.returned_on,'DD/MM/YYYY') AS returned_on,l.note
+    FROM library.loan l JOIN library.copy c ON c.id=l.copy_id JOIN library.title t ON t.id=c.title_id
+    LEFT JOIN students st ON st.uid=l.student_uid ORDER BY l.out_on,l.id`,
     [],
   );
-  const tables = groupedV1(rows, (row) => row.relation);
-  return Array.from(tables, ([name, columns]) => ({
-    name,
-    columns: columns.map((column) => ({
-      name: column.name,
-      plain: Boolean(column.plain),
-      identity: Boolean(column.identity),
-    })),
-  }));
+  return workbookV1({
+    Livros: [
+      ['Código', 'Livro', 'Autores', 'Matéria', 'Ano', 'Situação', 'Estado', 'Lugar'],
+      ...books.map((book) => [
+        book.code,
+        book.title,
+        book.authors,
+        book.subject,
+        book.grade,
+        book.status && statusLabel(book.status, book.kind),
+        book.condition && CONDITION_LABELS[book.condition],
+        book.place,
+      ]),
+    ],
+    Empréstimos: [
+      [
+        'Código',
+        'Livro',
+        'Com quem',
+        'Turma',
+        'Saiu em',
+        'Devolver até',
+        'Devolvido em',
+        'Observação',
+      ],
+      ...loans.map((loan) => [
+        loan.code,
+        loan.title,
+        loan.reader,
+        loan.class_name,
+        loan.out_on,
+        loan.due_on,
+        loan.returned_on,
+        loan.note,
+      ]),
+    ],
+  });
 }
-
-/** The table as COPY reads it: `;` between cells, every text in quotes, an empty cell for NULL. The
- * mark at the start and the `;` make Excel in Portuguese open it in columns, accents included. */
-async function tableCsvV1(db: GradebookPostgresReadPortV1, table: TableV1): Promise<string> {
-  const cells = table.columns.map(({ name, plain }) =>
-    plain
-      ? `coalesce("${name}"::text,'')`
-      : `coalesce('"'||replace("${name}"::text,'"','""')||'"','')`,
-  );
-  const line = cells.join("||';'||");
-  const [row] = await db.query<{ lines: string | null }>(
-    `SELECT string_agg(line,chr(13)||chr(10) ORDER BY line COLLATE "C") AS lines
-    FROM (SELECT ${line} AS line FROM ${table.name}) rows`,
-    [],
-  );
-  const header = table.columns.map((column) => column.name).join(';');
-  return [`\uFEFF${header}`, ...(row?.lines ? [row.lines] : []), ''].join('\r\n');
-}
-
-function loadSqlV1({ name, columns }: TableV1): string {
-  const list = columns.map((column) => `"${column.name}"`).join(',');
-  return String.raw`\copy ${name} (${list}) FROM '${name}.csv' WITH (FORMAT csv, HEADER true, DELIMITER ';')`;
-}
-
-const restoreSqlV1 = (tables: readonly TableV1[]): string =>
-  [
-    '-- Devolve esta cópia a um banco vazio que já tem a estrutura do sistema. Ver LEIA-ME.txt.',
-    String.raw`\encoding UTF8`,
-    'BEGIN;',
-    "DO $$ BEGIN IF EXISTS (SELECT 1 FROM gradebook.aluno) THEN RAISE EXCEPTION 'Este banco já tem alunos: use um banco vazio.'; END IF; END $$;",
-    'SET LOCAL session_replication_role=replica;',
-    ...tables.map((table) => `DELETE FROM ${table.name};`),
-    ...tables.map(loadSqlV1),
-    ...tables.flatMap((table) =>
-      table.columns
-        .filter((column) => column.identity)
-        .map(
-          ({ name }) =>
-            `SELECT setval(pg_get_serial_sequence('${table.name}','${name}'),max("${name}")) FROM ${table.name} HAVING count(*)>0;`,
-        ),
-    ),
-    // What the Portal keeps of each year to let the Centro write in it, and to prepare the marks.
-    'DO $$ DECLARE v_year smallint; BEGIN PERFORM pg_advisory_xact_lock_shared(613,0); FOR v_year IN SELECT ano FROM gradebook.ano_letivo ORDER BY 1 LOOP PERFORM pg_advisory_xact_lock(613,v_year); PERFORM student_portal.ensure_year_coordination_v1(v_year); INSERT INTO student_portal.publication_control_v2(academic_year,enabled) SELECT v_year,true WHERE v_year>=2026 ON CONFLICT DO NOTHING; END LOOP; END $$;',
-    'COMMIT;',
-    'ANALYZE;',
-    '',
-  ].join('\n');
 
 interface MarksRowV1 extends Record<string, unknown> {
   readonly class_name: string;
@@ -210,50 +338,62 @@ function marksWorkbookV1(name: string, rows: readonly MarksRowV1[]): Uint8Array 
   ];
   const points = (value: number | null | undefined) =>
     typeof value === 'number' ? value / 1000 : null;
-  const sheet = XLSX.utils.aoa_to_sheet([
-    header,
-    ...lines.map(({ row, marks, totals }) => [
-      row.number,
-      row.student,
-      row.status === null ? '' : (STATUS_V1[row.status] ?? ''),
-      row.subject,
-      row.teacher,
-      ...TERMS_V1.flatMap((term, index) => [
-        ...slots[index]!.map((slot) => {
-          const mark = marks[`${term}:${slot}`];
-          return mark === null ? 'Não fez' : points(mark);
+  return workbookV1({
+    [name]: [
+      header,
+      ...lines.map(({ row, marks, totals }) => [
+        row.number,
+        row.student,
+        row.status === null ? '' : (STATUS_V1[row.status] ?? ''),
+        row.subject,
+        row.teacher,
+        ...TERMS_V1.flatMap((term, index) => [
+          ...slots[index]!.map((slot) => {
+            const mark = marks[`${term}:${slot}`];
+            return mark === null ? 'Não fez' : points(mark);
+          }),
+          points(totals.terms[index]),
+        ]),
+        ...TERMS_V1.map((_, index) => {
+          if ((totals.absent ?? 0) & (1 << index)) return 'N/C';
+          if ((totals.regiment ?? 0) & (1 << index)) return 'R/R';
+          return points(totals.recoveries[index]);
         }),
-        points(totals.terms[index]),
+        points(totals.year),
       ]),
-      ...TERMS_V1.map((_, index) => {
-        if ((totals.absent ?? 0) & (1 << index)) return 'N/C';
-        if ((totals.regiment ?? 0) & (1 << index)) return 'R/R';
-        return points(totals.recoveries[index]);
-      }),
-      points(totals.year),
-    ]),
-  ]);
-  sheet['!autofilter'] = { ref: sheet['!ref']! };
-  sheet['!cols'] = header.map((title, index) => ({ wch: index === 1 ? 40 : title.length + 2 }));
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, name);
-  return new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+    ],
+  });
 }
 
+const dateV1 = (day: string) => day.split('-').reverse().join('/');
+const RESTORE_README_V1 = [
+  'PARA RECUPERAR O BANCO (para quem cuida do sistema)',
+  '1. Num PostgreSQL vazio, aplique as migrations do repositório ecossistema, na ordem de',
+  '   tests/support/school-database-v1.ts.',
+  '2. Na pasta "tabelas": psql "<endereço do banco>" -v ON_ERROR_STOP=1 -f voltar.sql',
+  '3. Siga docs/infra/BACKUP.md, no repositório.',
+  '',
+];
 const readmeV1 = (day: string): string =>
   [
-    `CÓPIA DE SEGURANÇA DAS NOTAS, ${day.split('-').reverse().join('/')}`,
+    `CÓPIA DE SEGURANÇA DO ECOSSISTEMA, ${dateV1(day)}`,
     '',
     'PARA LER',
-    'Nas pastas "Notas", cada turma é um arquivo do Excel, e cada linha é um aluno numa matéria.',
+    'Pastas "Notas": cada turma é um arquivo do Excel, e cada linha é um aluno numa matéria.',
+    '"Conselho", nas mesmas pastas: o conselho anterior, os votos e a decisão de cada aluno.',
+    '"Biblioteca": os livros e os empréstimos.',
     '',
-    'PARA RECUPERAR O BANCO (para quem cuida do sistema)',
-    '1. Num PostgreSQL vazio, aplique as migrations do repositório ecossistema, na ordem de',
-    '   tests/support/school-database-v1.ts.',
-    '2. Na pasta "tabelas": psql "<endereço do banco>" -v ON_ERROR_STOP=1 -f voltar.sql',
-    '3. Siga docs/infra/BACKUP.md, no repositório.',
-    '',
+    ...RESTORE_README_V1,
     'NÃO ESTÁ AQUI',
-    'Fotos, senhas e cartões dos alunos, frequência e ocorrências (o Coletor lê de novo no Smecel).',
+    'As fotos (pasta "fotos") e a frequência (pasta "frequencia"), que ficam ao lado desta.',
+    'As senhas e os cartões dos alunos: numa recuperação, eles recebem cartão novo.',
     '',
+  ].join('\r\n');
+const attendanceReadmeV1 = (day: string): string =>
+  [
+    `CÓPIA DE SEGURANÇA DA FREQUÊNCIA, DO HORÁRIO E DAS OCORRÊNCIAS, ${dateV1(day)}`,
+    '',
+    'Volta depois da cópia do banco (pasta "banco"), no mesmo banco.',
+    '',
+    ...RESTORE_README_V1,
   ].join('\r\n');

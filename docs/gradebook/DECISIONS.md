@@ -3283,3 +3283,36 @@ uma cópia real é do responsável.
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration. O Worker `notas-onedrive-sync` ganha o binding
 `COPIA` (R2).
+
+## BN-DEC-138 - A cópia leva tudo o que é essencial, com as fotos
+
+**Data:** 23/12/2026. **Origem:** responsável, horas depois da BN-DEC-137: "você pode incluir mais
+informações no backup e pensando bem seria interessante sim fazer o backup das fotos já que tem muitas e
+além disso tem as fotos dos livros e os registros. Perder isso seria uma perca enorme. Votos de conselho,
+alunos do Conselho anterior, etc. [...] crie um pacote de backup de toda informação essencial do banco/
+ecossistema e faça esse fluxo de backup para o r2".
+
+**Decisão.**
+
+- **Entram** todas as tabelas do Banco, da Biblioteca, da Frequência, das fotos e das preferências, os
+  acessos ao Centro e, do Portal, as contas, as Políticas, o calendário e o horário das aulas. Para ler, um
+  Excel com os votos e o conselho anterior e outro com os livros e os empréstimos.
+- **As fotos** dos alunos e dos livros vão uma a uma, as novas em até uma hora. A apagada no sistema sai da
+  cópia entre 30 e 60 dias depois.
+- **A frequência** vai uma vez por semana: é a parte pesada, e o Coletor relê o ano no Smecel. Todo dia, ela
+  sozinha gastaria mais de um quarto do que o Supabase gratuito deixa sair.
+- **Ficam de fora** as senhas e os cartões dos alunos (na recuperação, cartão novo na mesma conta) e os
+  registros que têm prazo próprio para sair do sistema.
+- **A trava de 1 GB** vale para o bucket inteiro, fotos incluídas.
+- **Quem lê o quê.** As fotos e as tabelas do Portal são lidas pelo Portal, que já tem a chave e o papel, e
+  entregues ao Worker da cópia por dentro da Cloudflare. Nenhuma permissão nova no banco e nenhum segredo
+  novo; o Portal não alcança o bucket da cópia.
+
+**Substitui.** Da BN-DEC-137, "Fotos, frequência, contas [...] e Políticas ficam de fora" e a trava só das
+cópias diárias.
+
+**Limites.** Cada ano a mais aumenta a cópia semanal: quando ela ler mais de 200 MB, tirar dela os anos
+encerrados. O ensaio com uma cópia real é do responsável.
+
+**Contratos alterados (BN-DEC-051):** nenhum HTTP. O entrypoint interno `PortalSchedulerEntrypoint` ganha
+`backupTables` e `backupPhotos`, ligados só ao `notas-onedrive-sync`. Sem migration.

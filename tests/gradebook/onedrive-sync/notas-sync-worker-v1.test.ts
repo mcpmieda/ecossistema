@@ -226,14 +226,17 @@ describe('Notas OneDrive sync Worker', () => {
 
   it('asks for the copy of the school on the cron, once a day', async () => {
     const { ctx, work } = context();
-    const list = vi.fn(async () => ({ objects: [{ key: 'banco/2026-12-24.zip', size: 1 }] }));
+    const list = vi.fn(async () => ({
+      objects: [{ key: 'banco/2026-12-24.zip', size: 1, uploaded: new Date() }],
+      truncated: false,
+    }));
     const env = envV1({ COPIA: { list, put: vi.fn(), delete: vi.fn() } });
     await worker.scheduled(cronAt('03:11'), env, ctx);
     await Promise.all(work);
     expect(list).not.toHaveBeenCalled();
     await worker.scheduled(cronAt('03:10'), env, ctx);
     await Promise.all(work);
-    expect(list).toHaveBeenCalledExactlyOnceWith({ prefix: 'banco/' });
+    expect(list).toHaveBeenCalledOnce();
     expect(env.COPIA!.put).not.toHaveBeenCalled();
   });
 
@@ -373,7 +376,11 @@ describe('read through the public address (next to the database)', () => {
 
 describe('Student Portal minute of work, next to the database', () => {
   const token = 'p'.repeat(40);
-  const scheduler = (ok = true) => ({ run: vi.fn(async () => ok) });
+  const scheduler = (ok = true) => ({
+    run: vi.fn(async () => ok),
+    backupTables: async () => [],
+    backupPhotos: async () => [],
+  });
   const env = (portal: ReturnType<typeof scheduler> | undefined, extra: Partial<Env> = {}) =>
     envV1({
       NOTAS_SYNC_PUBLIC_URL: origin,

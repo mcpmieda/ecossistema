@@ -46,7 +46,11 @@ import type {
 } from '../../server/gradebook/onedrive-sync/sync-rules-v1';
 import { prepareTeacherWorkbookV1 } from '../../server/gradebook/onedrive-sync/teacher-workbook-preparation-v1';
 import { WriteQueueDeadlineErrorV1 } from '../../server/gradebook/onedrive-sync/write-prepared-v1';
-import { runBackupV1, type BackupBucketV1 } from '../../server/backup/run-backup-v1';
+import {
+  runBackupV1,
+  type BackupBucketV1,
+  type PortalBackupBindingV1,
+} from '../../server/backup/run-backup-v1';
 import { createGradebookPostgresDatabaseV1 } from '../../server/gradebook/persistence/postgres/postgres-database-v1';
 
 export { NotasSyncCoordinatorV1 };
@@ -56,8 +60,8 @@ export { NotasSyncCoordinatorV1 };
  * writes what changed, through the same import, Auditoria and persistence as the browser.
  *
  * - `POST /graph/notificacoes`: Graph change notifications; a valid one wakes the coordinator.
- * - cron (every minute): safety-net delta, nightly full check and webhook renewal; and, once a day
- *   from 3h10 on, the copy of the school's data to R2 (`COPIA`, see runBackupV1).
+ * - cron (every minute): safety-net delta, nightly full check and webhook renewal; and, from 3h on,
+ *   the copy of the school's data and photos to R2 (`COPIA`, see runBackupV1).
  * - `NotasSyncAdminV1.handle`: the admin panel, reached only through the Pages service binding
  *   after the admin session is checked there. No public route operates the sync.
  * - `POST /ler` (Bearer `NOTAS_SYNC_READ_TOKEN`): one read, requested by the coordinator through
@@ -73,7 +77,7 @@ export interface NotasSyncEnvV1 extends Omit<SyncCoordinatorEnvV1, 'SELF'> {
   PROD_DB?: { readonly connectionString: string };
   COPIA?: BackupBucketV1;
   PORTAL_SERVICE?: PortalAdminServiceBindingV1;
-  PORTAL_SCHEDULER?: {
+  PORTAL_SCHEDULER?: PortalBackupBindingV1 & {
     run(scheduledTime: number): Promise<boolean>;
     pollWindow?(day: string): Promise<SchoolDayWindowV1 | null>;
   };

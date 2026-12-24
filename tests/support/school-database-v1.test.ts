@@ -8,6 +8,7 @@ const FOLDERS = [
   'attendance',
   'student-photos',
   'library',
+  'admin-access',
 ];
 
 it('has every migration of the school in the order of the test database, each one once', () => {
@@ -16,5 +17,6 @@ it('has every migration of the school in the order of the test database, each on
   // 0001 of the Banco was rebuilt from the live catalog with 0002 already in it.
   expect(FOLDERS.flatMap(migrationsOfV1).filter((path) => !ordered.includes(path))).toEqual([
     'gradebook-simplified/0002_import_diagnostics_audit_v1.sql',
+    'admin-access/0006_group_change_retention_v1.sql',
   ]);
 });

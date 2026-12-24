@@ -1,26 +1,41 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BACKUP_LIMIT_BYTES_V1,
   expiredBackupsV1,
+  keepPhotosV1,
   runBackupV1,
+  type BackupEnvV1,
 } from '../../server/backup/run-backup-v1';
+import { attendanceBackupV1, schoolBackupV1 } from '../../server/backup/school-backup-v1';
+import { backupPhotosV1 } from '../../server/student-portal/composition/backup-v1';
+
+vi.mock('../../server/backup/school-backup-v1', () => ({
+  schoolBackupV1: vi.fn(),
+  attendanceBackupV1: vi.fn(),
+}));
+vi.mock('../../server/gradebook/persistence/postgres/postgres-database-v1', () => ({
+  prodDbConnectionStringV1: () => 'postgres://synthetic',
+  createGradebookPostgresDatabaseV1: async () => ({ close: async () => undefined }),
+}));
 
 const DAY = 86_400_000;
 const days = (from: string, count: number) =>
   Array.from({ length: count }, (_, index) =>
     new Date(Date.parse(from) + index * DAY).toISOString().slice(0, 10),
   );
+// America/Bahia is UTC-3.
+const at = (day: string, time: string) => Date.parse(`${day}T${time}:00-03:00`);
 
-/** The bucket night after night: today's copy goes in, the expired ones leave. */
-function nights(from: string, count: number, size: number) {
+/** The folder night after night: today's copy goes in, the expired ones leave. */
+function nights(from: string, count: number, size: number, otherBytes = 0) {
   let copies: { key: string; size: number }[] = [];
   let most = 0;
   for (const day of days(from, count)) {
     copies.push({ key: `banco/${day}.zip`, size });
-    const expired = expiredBackupsV1(copies, day);
+    const expired = expiredBackupsV1(copies, day, otherBytes);
     copies = copies.filter(({ key }) => !expired.includes(key));
-    most = Math.max(most, copies.length * size);
+    most = Math.max(most, copies.length * size + otherBytes);
   }
   return { days: copies.map(({ key }) => key.slice(6, 16)), most };
 }
@@ -50,72 +65,209 @@ describe('which copies stay', () => {
     expect(most).toBeLessThan(100_000_000);
   });
 
-  it('never passes the limit: the oldest leave first and the last one always stays', () => {
+  it('never passes the limit, photos included: the oldest leave first, the last one stays', () => {
     const { days: kept, most } = nights('2026-12-24', 120, 90_000_000);
     expect(most).toBeLessThanOrEqual(BACKUP_LIMIT_BYTES_V1);
     expect(kept).toEqual(days('2027-04-12', 11));
+    expect(nights('2026-12-24', 120, 90_000_000, 500_000_000).days).toEqual(days('2027-04-18', 5));
     expect(nights('2026-12-24', 5, BACKUP_LIMIT_BYTES_V1 + 1).days).toEqual(['2026-12-28']);
   });
 });
 
-describe('the nightly run', () => {
-  // America/Bahia is UTC-3.
-  const at = (day: string, time: string) => Date.parse(`${day}T${time}:00-03:00`);
-  function setup(stored: string[] = []) {
-    const objects = stored.map((day) => ({ key: `banco/${day}.zip`, size: 1_500_000 }));
-    const calls: string[] = [];
-    const env = {
-      COPIA: {
-        list: vi.fn(async () => ({ objects: [...objects] })),
-        put: vi.fn(async (key: string, value: Uint8Array) => {
-          calls.push(`put ${key}`);
-          objects.push({ key, size: value.length });
-        }),
-        delete: vi.fn(async (keys: string[]) => void calls.push(`delete ${keys.join()}`)),
-      },
-      ALERT_EMAIL: {
-        send: vi.fn(async (_: { subject: string; text: string }) => undefined),
-      },
-    };
-    const copy = vi.fn(async () => new Uint8Array(1_500_000));
-    return { env, calls, copy };
-  }
+/** The bucket, in pages of two as if it were large; `now` is when what arrives is stored. */
+function setup(keys: Readonly<Record<string, string>> = {}) {
+  const objects = new Map(
+    Object.entries(keys).map(([key, day]) => [
+      key,
+      { key, size: 1_500_000, uploaded: new Date(at(day, '03:10')) },
+    ]),
+  );
+  const calls: string[] = [];
+  let now = 0;
+  const env = {
+    COPIA: {
+      list: vi.fn(async ({ cursor = '0' }: { cursor?: string }) => {
+        const from = Number(cursor);
+        const rest = [...objects.values()].slice(from, from + 2);
+        const truncated = from + 2 < objects.size;
+        return { objects: rest, truncated, ...(truncated ? { cursor: String(from + 2) } : {}) };
+      }),
+      put: vi.fn(async (key: string, value: Uint8Array) => {
+        calls.push(`put ${key}`);
+        objects.set(key, { key, size: value.length, uploaded: new Date(now) });
+      }),
+      delete: vi.fn(async (gone: string[]) => {
+        calls.push(`delete ${gone.join()}`);
+        for (const key of gone) objects.delete(key);
+      }),
+    },
+    PORTAL_SCHEDULER: {
+      backupTables: vi.fn(async () => []),
+      backupPhotos: vi.fn(async (paths: readonly string[]) =>
+        paths.map((path): Uint8Array | null => new TextEncoder().encode(path)),
+      ),
+    },
+    ALERT_EMAIL: { send: vi.fn(async (_: { subject: string; text: string }) => undefined) },
+  } satisfies BackupEnvV1;
+  const run = (time: number) => runBackupV1(env, (now = time));
+  return { env, calls, objects, run, clock: (time: number) => (now = time) };
+}
+const school = vi.mocked(schoolBackupV1);
+const attendance = vi.mocked(attendanceBackupV1);
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
 
-  it('makes one copy a day, from 3h10 on, and deletes only after storing', async () => {
-    const { env, calls, copy } = setup(['2026-10-15', '2026-10-31', '2026-12-23']);
+describe('the nightly run', () => {
+  it('copies the school once a day, from 3h10 on, and deletes only after storing', async () => {
+    const { env, calls, run } = setup({
+      'banco/2026-10-15.zip': '2026-10-15',
+      'banco/2026-10-31.zip': '2026-10-31',
+      'frequencia/2026-10-01.zip': '2026-10-01',
+      'banco/2026-12-23.zip': '2026-12-23',
+    });
+    school.mockResolvedValue(new Uint8Array(9));
     for (const time of ['00:10', '02:10', '03:00', '03:09', '03:11'])
-      expect(await runBackupV1(env, at('2026-12-24', time), copy)).toBe('not-now');
+      expect(await run(at('2026-12-24', time))).toBe('not-now');
     expect(env.COPIA.list).not.toHaveBeenCalled();
-    expect(await runBackupV1(env, at('2026-12-24', '03:10'), copy)).toBe('copied');
-    expect(await runBackupV1(env, at('2026-12-24', '04:10'), copy)).toBe('done');
-    expect(copy).toHaveBeenCalledExactlyOnceWith(env, '2026-12-24');
+    expect(await run(at('2026-12-24', '03:10'))).toBe('copied');
+    expect(await run(at('2026-12-24', '04:10'))).toBe('done');
+    expect(school).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      '2026-12-24',
+      expect.any(Function),
+    );
+    // What only the Portal reads comes from the Portal.
+    await school.mock.calls[0]![2]();
+    expect(env.PORTAL_SCHEDULER.backupTables).toHaveBeenCalledOnce();
     expect(calls).toEqual(['put banco/2026-12-24.zip', 'delete banco/2026-10-15.zip']);
     expect(env.ALERT_EMAIL.send).not.toHaveBeenCalled();
   });
 
-  it('tries again every hour, tells the school at 8h10 and touches no earlier copy', async () => {
-    const { env, calls, copy } = setup(['2026-12-23']);
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    copy.mockRejectedValue(new Error('database away'));
-    for (const hour of ['03', '04', '05', '06', '07'])
-      expect(await runBackupV1(env, at('2026-12-24', `${hour}:10`), copy)).toBe('failed');
-    expect(env.ALERT_EMAIL.send).not.toHaveBeenCalled();
-    expect(await runBackupV1(env, at('2026-12-24', '08:10'), copy)).toBe('failed');
-    expect(env.ALERT_EMAIL.send).toHaveBeenCalledOnce();
-    expect(env.ALERT_EMAIL.send.mock.calls[0]![0].subject).toContain('não foi feita');
-    copy.mockResolvedValue(new Uint8Array(1));
-    expect(await runBackupV1(env, at('2026-12-24', '09:10'), copy)).toBe('copied');
-    expect(calls).toEqual(['put banco/2026-12-24.zip']);
-    // Without the binding it is a failure too, never a silence.
-    expect(await runBackupV1({}, at('2026-12-24', '10:10'), copy)).toBe('failed');
-    log.mockRestore();
+  it('copies the attendance once a week', async () => {
+    const { calls, run } = setup({ 'banco/2026-12-24.zip': '2026-12-24' });
+    attendance.mockResolvedValue(new Uint8Array(9));
+    for (const day of days('2026-12-24', 15)) await run(at(day, '03:20'));
+    expect(calls).toEqual(
+      ['2026-12-24', '2026-12-31', '2027-01-07'].map((day) => `put frequencia/${day}.zip`),
+    );
   });
 
-  it('once a month tells how many copies there are and how much of the free space they use', async () => {
-    const { env, copy } = setup(days('2026-12-24', 8));
-    await runBackupV1(env, at('2027-01-01', '03:10'), copy);
+  it('tries again every hour, tells the school once a day and touches no earlier copy', async () => {
+    const { env, calls, run } = setup({ 'banco/2026-12-23.zip': '2026-12-23' });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    school.mockRejectedValue(new Error('database away'));
+    for (const hour of ['03', '04', '05', '06', '07'])
+      expect(await run(at('2026-12-24', `${hour}:10`))).toBe('failed');
+    expect(env.ALERT_EMAIL.send).not.toHaveBeenCalled();
+    expect(await run(at('2026-12-24', '08:10'))).toBe('failed');
+    expect(env.ALERT_EMAIL.send).toHaveBeenCalledOnce();
+    expect(env.ALERT_EMAIL.send.mock.calls[0]![0].subject).toBe(
+      'Aviso do sistema: a cópia de segurança das notas e dos cadastros não foi feita',
+    );
+    school.mockResolvedValue(new Uint8Array(1));
+    expect(await run(at('2026-12-24', '09:10'))).toBe('copied');
+    expect(calls).toEqual(['put banco/2026-12-24.zip']);
+    // Without the bindings it is a failure too, never a silence.
+    for (const minute of ['10', '20', '30'])
+      expect(await runBackupV1({}, at('2026-12-24', `10:${minute}`))).toBe('failed');
+  });
+
+  it('once a month tells what is stored and how much of the free space it uses', async () => {
+    const { env, run } = setup({
+      ...Object.fromEntries(days('2026-12-24', 8).map((day) => [`banco/${day}.zip`, day])),
+      'frequencia/2026-12-31.zip': '2026-12-31',
+      'fotos/library-photos/t1/a.webp': '2026-12-31',
+      'fotos/student-photos/legacy/b.webp': '2026-12-31',
+    });
+    school.mockResolvedValue(new Uint8Array(1_500_000));
+    await run(at('2027-01-01', '03:10'));
     const { subject, text } = env.ALERT_EMAIL.send.mock.calls[0]![0];
-    expect(subject).toBe('Cópia de segurança das notas em dia');
-    expect(text).toContain('Cloudflare: 9. Espaço usado: 13,5 MB, dos 10.000 MB');
+    expect(subject).toBe('Cópia de segurança em dia');
+    expect(text).toContain('uma por dia: 9\n');
+    expect(text).toContain('uma por semana: 1\n');
+    expect(text).toContain('livros: 2\n');
+    expect(text).toContain('Espaço usado: 18 MB, dos 10.000 MB');
+  });
+});
+
+describe('the photos', () => {
+  const START = at('2026-12-24', '03:30');
+  const paths = (count: number) =>
+    Array.from({ length: count }, (_, index) => `student-photos/legacy/${index}.webp`);
+
+  it('copies each one, a part each hour, and then only the new ones', async () => {
+    const { env, calls, clock } = setup();
+    let shown = paths(230);
+    const hour = (index: number) =>
+      keepPhotosV1(env, clock(START + index * 3_600_000), async () => shown);
+    expect([await hour(0), await hour(1), await hour(2)]).toEqual(['copied', 'copied', 'done']);
+    expect(calls).toHaveLength(230);
+    expect(new Set(calls).size).toBe(230);
+    expect(
+      Math.max(...env.PORTAL_SCHEDULER.backupPhotos.mock.calls.map(([part]) => part.length)),
+    ).toBe(25);
+    shown = [...shown, 'library-photos/t1/new.webp'];
+    expect(await hour(3)).toBe('copied');
+    expect(calls.slice(230)).toEqual(['put fotos/library-photos/t1/new.webp']);
+  });
+
+  it('one deleted from the system stays for 30 to 60 days; the others never leave', async () => {
+    const { env, calls, clock } = setup();
+    const gone = 'student-photos/legacy/gone.webp';
+    let shown = [...paths(3), gone];
+    for (let day = 0; day < 400; day += 1) {
+      if (day === 45) shown = paths(3);
+      await keepPhotosV1(env, clock(START + day * DAY), async () => shown);
+      const kept = calls.filter((call) => call === `delete fotos/${gone}`).length === 0;
+      if (day < 45 + 30) expect(kept).toBe(true);
+      if (day > 45 + 61) expect(kept).toBe(false);
+    }
+    expect(calls.filter((call) => call.startsWith('delete'))).toEqual([`delete fotos/${gone}`]);
+  });
+
+  it('one the storage does not give holds back none of the others and is a failure', async () => {
+    const { env, calls, clock } = setup();
+    env.PORTAL_SCHEDULER.backupPhotos.mockImplementation(async (asked) =>
+      asked.map((path) => (path.endsWith('/0.webp') ? null : new Uint8Array(1))),
+    );
+    const run = (hour: number) =>
+      keepPhotosV1(env, clock(START + hour * 3_600_000), async () => paths(230));
+    await expect(run(0)).rejects.toThrow('photos-unread-1');
+    await expect(run(1)).rejects.toThrow('photos-unread-1');
+    expect(calls).toHaveLength(229);
+  });
+
+  it('are read by the Portal with its key, only from the two buckets', async () => {
+    const env = { PHOTO_STORAGE_SERVICE_KEY: 'k'.repeat(40) } as never;
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      asked.push(url);
+      expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer ${'k'.repeat(40)}`);
+      if (url.endsWith('/away.webp')) throw new Error('network');
+      return url.endsWith('/none.webp')
+        ? new Response('{}', { status: 400 })
+        : new Response(new Uint8Array([1, 2]));
+    });
+    expect(
+      await backupPhotosV1(env, [
+        'student-photos/write/a-1/b/portrait-c.webp',
+        'library-photos/t1/none.webp',
+        'library-photos/t1/away.webp',
+      ]),
+    ).toEqual([new Uint8Array([1, 2]), null, null]);
+    expect(asked[0]).toMatch(/\/authenticated\/student-photos\/write\/a-1\/b\/portrait-c\.webp$/u);
+    for (const paths of [
+      ['other/a.webp'],
+      ['student-photos/../library-photos/a.webp'],
+      ['student-photos//a.webp'],
+      ['student-photos/a.webp?x'],
+      Array.from({ length: 26 }, () => 'student-photos/a.webp'),
+      'student-photos/a.webp',
+    ])
+      await expect(backupPhotosV1(env, paths)).rejects.toThrow('backup-photos-invalid');
+    await expect(backupPhotosV1({} as never, [])).rejects.toThrow('backup-photos-invalid');
+    expect(asked).toHaveLength(3);
   });
 });
