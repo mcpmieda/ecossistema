@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Input, Label, Modal, ProgressBar, TextField } from '@heroui/react';
+import { KeyRound, LockKeyhole, QrCode, RotateCcw } from 'lucide-react';
+import { DeskGroupV1 } from '../../../shared/ui/desk-v1';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
 import type { BulkPreviewQueryV1 } from '../../../../shared/student-portal-contracts/bulk-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
@@ -16,6 +18,12 @@ const actions = {
   'password-reset': 'Redefinir senhas',
   'account-reset': 'Resetar contas',
   block: 'Bloquear acesso',
+} as const;
+const actionIcons = {
+  'qr-regenerate': QrCode,
+  'password-reset': KeyRound,
+  'account-reset': RotateCcw,
+  block: LockKeyhole,
 } as const;
 const consequences = {
   'account-reset':
@@ -326,30 +334,29 @@ export function StudentBulkV1({
     else controller.current?.close();
   };
   return (
-    <section
-      className="pa-account-bulk-section"
-      data-phase={state.phase}
-      aria-label="Operações em massa"
-    >
-      <h3>Operações em massa</h3>
-      <div className="pa-account-bulk-content">
-        <p>
+    <section data-phase={state.phase} aria-label="Operações em massa">
+      <DeskGroupV1 label="Operações em massa">
+        <p className="text-xs text-muted">
           {scopeLabel} · {selection || unselected ? `${selection} selecionados` : 'Turma inteira'}
         </p>
-        <div className="flex flex-wrap gap-2" aria-label="Operação em massa">
-          {Object.entries(actions).map(([key, label]) => (
-            <Button
-              key={key}
-              size="sm"
-              variant="secondary"
-              isDisabled={!canWrite || locked || unselected}
-              onPress={() => start(key as BulkPreviewQueryV1['action'])}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="desk-buttons">
+          {(Object.keys(actions) as BulkActionV1[]).map((key) => {
+            const Icon = actionIcons[key];
+            return (
+              <Button
+                key={key}
+                size="sm"
+                variant="secondary"
+                isDisabled={!canWrite || locked || unselected}
+                onPress={() => start(key)}
+              >
+                <Icon size={15} aria-hidden />
+                {actions[key]}
+              </Button>
+            );
+          })}
         </div>
-      </div>
+      </DeskGroupV1>
       {state.phase === 'idle' ? null : (
         <Modal.Backdrop
           isOpen

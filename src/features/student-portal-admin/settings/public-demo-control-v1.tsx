@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@heroui/react';
-import './public-demo-control-v1.css';
+import { Switch, buttonVariants } from '@heroui/react';
+import { ExternalLink, Presentation } from 'lucide-react';
 import {
   PUBLIC_DEMO_ADMIN_PATH_V1,
   PUBLIC_DEMO_URL_V1,
   publicDemoStateSchemaV1,
   type PublicDemoStateV1,
 } from '../../../../shared/public-demo-control-v1';
+import { DeskCardV1 } from '../../../shared/ui/desk-v1';
 
 async function request(path: string, body: unknown, signal?: AbortSignal) {
   const response = await fetch(path, {
@@ -23,9 +24,9 @@ async function request(path: string, body: unknown, signal?: AbortSignal) {
   return { status: response.status, value: (await response.json()) as unknown };
 }
 
-const enabledText = (enabled: boolean) => (enabled ? 'Ativada' : 'Desativada');
-
-export function PublicDemoControlV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
+/** The public demonstration's switch: it shows the state the server confirmed, never the one
+ * just asked for. */
+function PublicDemoSwitchV1({ canWrite }: Readonly<{ canWrite: boolean }>) {
   const [state, setState] = useState<PublicDemoStateV1 | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('Consultando estado…');
@@ -57,9 +58,7 @@ export function PublicDemoControlV1({ canWrite }: Readonly<{ canWrite: boolean }
         throw new Error('invalid');
       setState(publicDemoStateSchemaV1.parse(result.state));
       setMessage(
-        result.ok
-          ? 'Estado confirmado.'
-          : 'O estado mudou em outra sessão. Confira antes de tentar novamente.',
+        result.ok ? '' : 'O estado mudou em outra sessão. Confira antes de tentar novamente.',
       );
     } catch {
       setState(null);
@@ -69,25 +68,53 @@ export function PublicDemoControlV1({ canWrite }: Readonly<{ canWrite: boolean }
     }
   }
   return (
-    <section className="pa-public-demo" aria-label="Demonstração pública">
-      <h2>Demonstração pública</h2>
-      <p>Estado confirmado: {state ? enabledText(state.enabled) : 'Indisponível'}</p>
-      <Button
-        variant="secondary"
+    <>
+      <Switch
+        size="sm"
+        isSelected={state?.enabled ?? false}
         isDisabled={!canWrite || !state || busy}
-        onPress={() => void change()}
+        onChange={() => void change()}
       >
-        {state?.enabled ? 'Desativar demonstração' : 'Ativar demonstração'}
-      </Button>
-      <p>
-        <output className="contents">{message}</output>
-      </p>
-      {state?.enabled && (
-        <a href={PUBLIC_DEMO_URL_V1} target="_blank" rel="noreferrer noopener">
-          Abrir demonstração
-        </a>
-      )}
-      <p>Desativar bloqueia novos acessos. Conteúdo já baixado não pode ser recolhido.</p>
-    </section>
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          Aberta ao público
+        </Switch.Content>
+      </Switch>
+      {message ? (
+        <p className="text-xs text-muted">
+          <output className="contents">{message}</output>
+        </p>
+      ) : null}
+      {state?.enabled ? <PublicDemoLinkV1 /> : null}
+    </>
+  );
+}
+
+function PublicDemoLinkV1() {
+  return (
+    <a
+      className={buttonVariants({ size: 'sm', variant: 'secondary' })}
+      href={PUBLIC_DEMO_URL_V1}
+      target="_blank"
+      rel="noreferrer noopener"
+    >
+      <ExternalLink size={15} aria-hidden />
+      Abrir como aluno
+    </a>
+  );
+}
+
+/** The demonstration in the Visão geral. The switch that opens it is the Secretaria's
+ * (#1530 A4); the others have its link. */
+export function PublicDemoControlV1({
+  canWrite,
+  controls,
+}: Readonly<{ canWrite: boolean; controls: boolean }>) {
+  return (
+    <DeskCardV1 icon={Presentation} title="Demonstração do Portal">
+      {controls ? <PublicDemoSwitchV1 canWrite={canWrite} /> : <PublicDemoLinkV1 />}
+    </DeskCardV1>
   );
 }

@@ -1,33 +1,40 @@
-import { OverviewDashboardV1 } from './overview-dashboard-v1';
-import { OverviewClassesV1, type ClassLabelV1 } from './overview-classes-v1';
-import { InfoV1 } from '../shared/info-v1';
+import { useCallback, type ReactNode } from 'react';
+import { Button, Chip } from '@heroui/react';
+import { Activity, LayoutDashboard } from 'lucide-react';
+import { DeskCardV1, DeskV1 } from '../../../shared/ui/desk-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { useCallback } from 'react';
-import { Button, Card, Chip } from '@heroui/react';
+import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
+import { PortalPanelV1, usePanelScopeV1 } from '../shared/panel-scope-v1';
+import {
+  OverviewDashboardV1,
+  type AccountsViewV1,
+  type OverviewCountsV1,
+} from './overview-dashboard-v1';
+import { OverviewClassesV1, ZERO_COUNTS_V1 } from './overview-classes-v1';
 import {
   operationDateV1,
   authorizationLostV1,
   useOperationalReadV1,
   type OperationsPropsV1,
 } from './operations-values-v1';
-import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import './student-operations-v1.css';
+import './student-overview-v1.css';
+
 const healthLabels = {
   normal: 'Operando normalmente',
   attention: 'Atenção',
   intervention: 'Intervenção necessária',
 } as const;
-function healthColor(health: string) {
-  if (health === 'normal') return 'success';
-  return health === 'attention' ? 'warning' : 'danger';
-}
+const healthColors = { normal: 'success', attention: 'warning', intervention: 'danger' } as const;
 
-/** The Visão geral reads the whole school, every class at once.
- * classLabels is null while the class catalog loads or after it failed: no table then. */
+/** The Visão geral reads the whole school, every class at once: choosing a class only changes
+ * whose numbers are shown. */
 type OverviewPropsV1 = Omit<OperationsPropsV1, 'scope' | 'scopeLabel'> & {
   academicYear: number;
-  classLabels?: readonly ClassLabelV1[] | null;
+  /** The Portal's public demonstration, under the panel. */
+  demo?: ReactNode;
+  onOpenAccounts?: (view: AccountsViewV1) => void;
+  onOpenSessions?: () => void;
 };
 
 export function StudentOverviewV1(props: Readonly<OverviewPropsV1>) {
@@ -63,8 +70,27 @@ async function fallbackHealthV1(
   return health;
 }
 
+/** The service's own state, apart from what each student may do. */
+function HealthV1({ health }: Readonly<{ health: keyof typeof healthLabels | null }>) {
+  if (!health) return <p role="alert">Saúde indisponível.</p>;
+  return (
+    <>
+      <Chip variant="soft" color={healthColors[health]}>
+        <span className="pa-overview-pulse" aria-hidden="true" />
+        {healthLabels[health]}
+      </Chip>
+      {health === 'attention' ? (
+        <p>Há trabalho pendente além da janela esperada. Confira de novo após o processamento.</p>
+      ) : null}
+      {health === 'intervention' ? <p>A operação requer investigação administrativa.</p> : null}
+    </>
+  );
+}
+
 function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
   const { academicYear } = props;
+  const panel = usePanelScopeV1();
+  const classId = panel?.scope.kind === 'class' ? panel.scope.classId : null;
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
@@ -87,91 +113,77 @@ function OverviewBodyV1(props: Readonly<OverviewPropsV1>) {
     [props.reader, props.client, academicYear],
   );
   const read = useOperationalReadV1(load, props.onAuthorizationLost);
+  const reading = read.state.state === 'loading' || read.state.state === 'idle';
   const data = read.state.state === 'ready' ? read.state.data : null;
+  const overview = data?.overview ?? null;
+  let counts: OverviewCountsV1 | null = overview?.counts ?? null;
+  if (overview && classId !== null)
+    counts = overview.classes.find((row) => row.classId === classId)?.counts ?? ZERO_COUNTS_V1;
   return (
-    <Card className="pa-operations-card pa-overview">
-      <Card.Content>
-        {read.state.state === 'loading' && (
-          <>
-            <p className="sr-only">
-              <output className="contents">Consultando operação…</output>
-            </p>
-            <div className="pa-overview-skeleton" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, index) => (
-                <span key={index} />
-              ))}
-            </div>
-          </>
-        )}
-        {read.state.state === 'error' && (
-          <AccountsErrorV1
-            error={read.state.error}
-            canReload={read.canReload}
-            onReload={read.reload}
-          />
-        )}
-        {data && (
-          <>
-            <section className="pa-overview-hero pa-rise" aria-label="Funcionamento">
-              <div className="pa-overview-hero-main">
-                <p className="pa-overview-scope">Escola · {academicYear}</p>
-                <div className="pa-overview-health">
-                  <h3>Funcionamento</h3>
-                  {data.health ? (
-                    <Chip variant="soft" color={healthColor(data.health)}>
-                      <span className="pa-overview-pulse" aria-hidden="true" />
-                      {healthLabels[data.health]}
-                    </Chip>
-                  ) : null}
-                  <InfoV1 label="Sobre o funcionamento">
-                    Situação do serviço e das tarefas automáticas, independente das permissões de
-                    cada aluno.
-                  </InfoV1>
-                </div>
-                {!data.health && <p role="alert">Saúde indisponível.</p>}
-                {data.health === 'attention' && (
-                  <p>
-                    Há trabalho pendente além da janela esperada. Confira novamente após o
-                    processamento.
-                  </p>
+    <DeskV1
+      panel={
+        <PortalPanelV1
+          icon={LayoutDashboard}
+          title="Visão geral"
+          academicYear={academicYear}
+          classes
+        />
+      }
+      under={
+        <>
+          {data || reading ? (
+            <DeskCardV1 icon={Activity} title="Funcionamento" reading={reading}>
+              <div className="pa-overview-health">
+                {data ? (
+                  <HealthV1 health={data.health} />
+                ) : (
+                  <output className="text-muted">Consultando operação…</output>
                 )}
-                {data.health === 'intervention' && (
+                {overview ? (
                   <p>
-                    A operação requer investigação administrativa. A liberação de acesso depende das
-                    verificações próprias.
+                    Consultado em <time>{operationDateV1(overview.observedAt)}</time>
                   </p>
-                )}
-              </div>
-              <div className="pa-overview-hero-side">
+                ) : null}
                 <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
-                {data.overview && (
-                  <p className="pa-operations-muted">
-                    Resumo consultado em {operationDateV1(data.overview.observedAt)}.
-                  </p>
-                )}
               </div>
-            </section>
-            {data.overview ? (
-              <>
-                <OverviewDashboardV1 counts={data.overview.counts} />
-                {data.overview.counts.accounts === 0 ? (
-                  <p>Nenhum aluno em {academicYear}.</p>
-                ) : null}
-                {data.overview.classes.length > 0 && props.classLabels ? (
-                  <OverviewClassesV1 classes={data.overview.classes} labels={props.classLabels} />
-                ) : null}
-              </>
-            ) : (
-              <div role="alert" className="pa-account-notice">
-                <p>Resumo indisponível.</p>
-                <Button variant="secondary" isDisabled={!read.canReload} onPress={read.reload}>
-                  Consultar novamente
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </Card.Content>
-    </Card>
+            </DeskCardV1>
+          ) : null}
+          {props.demo}
+        </>
+      }
+    >
+      {read.state.state === 'error' ? (
+        <AccountsErrorV1
+          error={read.state.error}
+          canReload={read.canReload}
+          onReload={read.reload}
+        />
+      ) : null}
+      {overview || reading ? (
+        <OverviewDashboardV1
+          counts={counts}
+          reading={reading}
+          onOpenAccounts={props.onOpenAccounts}
+          onOpenSessions={props.onOpenSessions}
+        />
+      ) : null}
+      {overview?.counts.accounts === 0 ? <p>Nenhum aluno em {academicYear}.</p> : null}
+      {overview && overview.classes.length > 0 && panel?.classes.length ? (
+        <OverviewClassesV1
+          classes={overview.classes}
+          labels={panel.classes}
+          selectedId={classId}
+          onChoose={panel.chooseClass}
+        />
+      ) : null}
+      {data && !overview ? (
+        <div role="alert" className="pa-account-notice">
+          <p>Resumo indisponível.</p>
+          <Button variant="secondary" isDisabled={!read.canReload} onPress={read.reload}>
+            Consultar novamente
+          </Button>
+        </div>
+      ) : null}
+    </DeskV1>
   );
 }

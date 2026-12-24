@@ -6,22 +6,6 @@
   gap: 0.75rem;
   container-type: inline-size;
 }
-.pa-admin-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-.pa-admin-page > header h1 {
-  font-size: clamp(1.4rem, 2.2vw, 2rem);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-.pa-admin-content {
-  min-width: 0;
-  display: grid;
-  gap: 0.55rem;
-}
 .pa-qr-handoff {
   min-width: 0;
   width: min(32rem, calc(100vw - 2rem));
@@ -89,16 +73,6 @@
   display: grid;
   min-width: 0;
   gap: 1rem;
-}
-.pa-account-filter-tags {
-  min-width: 0;
-}
-.pa-account-filter-tags .tag-group__list {
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.pa-account-filter-tags .tag {
-  gap: 0.3rem;
 }
 .pa-student-drawer .pa-policies {
   min-width: 0;
@@ -176,20 +150,5 @@
   }
   .pa-student-drawer .pa-account-actions > button {
     flex: 1 1 calc(50% - 0.3rem);
-  }
-  .pa-account-list-card > .card__content {
-    padding: 0.5rem;
-  }
-  /* Phones: the accounts list keeps name and situation; the rest opens in the record. */
-  .pa-admin-page .pa-account-table table {
-    min-width: 0;
-  }
-  .pa-admin-page .pa-account-table th:nth-last-child(-n + 3),
-  .pa-admin-page .pa-account-table td:nth-last-child(-n + 3) {
-    display: none;
-  }
-  .pa-admin-page .pa-account-table th:first-child:not([data-key='selection']),
-  .pa-admin-page .pa-account-table th[data-key='selection'] + th {
-    min-width: 0;
   }
 }

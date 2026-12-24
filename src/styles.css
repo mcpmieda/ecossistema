@@ -645,27 +645,6 @@ body {
 .shell-main--service {
   padding: 0.6rem 0.75rem 1rem;
 }
-/* The tabs of the top bar replace the area tabs. */
-.platform-shell--v2 .pa-area-tabs {
-  display: none;
-}
-/* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
-   technology only. */
-.platform-shell--v2 .pa-admin-header > h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.platform-shell--v2 .pa-admin-header {
-  justify-content: flex-end;
-}
-
 /* The side column: the open area is a white pill; the icon of the open area takes the accent
    colour, and the group names are small and quiet. It never scrolls sideways. */
 .shell-aside {

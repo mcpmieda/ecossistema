@@ -44,7 +44,7 @@ import {
 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import '../shared/class-buttons-v1.css';
-import { ReadingTraceV1 } from '../shared/reading-trace-v1';
+import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
 import { RecordPrintV1 } from '../shared/record-print-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';

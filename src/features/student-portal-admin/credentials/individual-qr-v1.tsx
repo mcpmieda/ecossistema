@@ -374,7 +374,7 @@ export function IndividualQrV1(props: Readonly<StudentCredentialsPropsV1>) {
                       <output className="contents">Cartão sem foto cadastrada.</output>
                     </p>
                   )}
-                  <div className="pa-credentials-actions">
+                  <div className="pa-individual-qr-actions">
                     <Button onPress={downloadCard}>Baixar cartão</Button>
                     <Button
                       variant="secondary"

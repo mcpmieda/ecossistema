@@ -2,7 +2,7 @@
  * overflow controls, and override the tab's w-full (not just its flex basis).
  * Limit these rules to horizontal workspace navigation, including nested lists. */
 :is(
-  .pa-admin-page .tabs,
+  .pa-admin-page .tabs:not(.desk-choice),
   .performance-workspace .tabs,
   .school-class-tabs
 )[data-orientation='horizontal'] {
@@ -10,7 +10,7 @@
   max-width: 100%;
 }
 :is(
-    .pa-admin-page .tabs,
+    .pa-admin-page .tabs:not(.desk-choice),
     .performance-workspace .tabs,
     .school-class-tabs
   )[data-orientation='horizontal']
@@ -22,7 +22,7 @@
   overflow: visible;
 }
 :is(
-    .pa-admin-page .tabs,
+    .pa-admin-page .tabs:not(.desk-choice),
     .performance-workspace .tabs,
     .school-class-tabs
   )[data-orientation='horizontal']
@@ -32,7 +32,7 @@
   max-width: 100%;
 }
 :is(
-    .pa-admin-page .tabs,
+    .pa-admin-page .tabs:not(.desk-choice),
     .performance-workspace .tabs,
     .school-class-tabs
   )[data-orientation='horizontal']
@@ -44,7 +44,7 @@
   justify-content: flex-start;
 }
 :is(
-    .pa-admin-page .tabs,
+    .pa-admin-page .tabs:not(.desk-choice),
     .performance-workspace .tabs,
     .school-class-tabs
   )[data-orientation='horizontal']

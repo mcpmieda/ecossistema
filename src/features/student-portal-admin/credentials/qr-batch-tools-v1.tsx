@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, Input, Label, Radio, RadioGroup, TextField } from '@heroui/react';
+import { Button, Checkbox, Input, Label, TextField } from '@heroui/react';
+import { Download } from 'lucide-react';
+import { DeskChoiceV1, DeskGroupV1 } from '../../../shared/ui/desk-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
@@ -20,6 +22,14 @@ const batchFailureText = (state: string) =>
 
 const selectionCountLabelV1 = (wholeList: boolean, count: number) =>
   wholeList ? `Lista inteira · ${count}` : `${count} selecionados`;
+const LAYOUTS_V1 = [
+  { id: 'card', label: 'Cartão completo' },
+  { id: 'compact', label: 'QR compacto' },
+] as const satisfies readonly { id: QrBatchLayoutV1; label: string }[];
+const MODES_V1 = (Object.entries(PRINT_MODES_V1) as [PrintModeV1, string][]).map(([id, label]) => ({
+  id,
+  label,
+}));
 
 /** The compact QR: what it carries, and an optional instruction below it. */
 function QrCompactOptionsV1({
@@ -41,24 +51,13 @@ function QrCompactOptionsV1({
 }>) {
   return (
     <>
-      <RadioGroup
+      <DeskChoiceV1
+        label="Conteúdo do QR"
+        items={MODES_V1}
         value={mode}
-        onChange={(value) => onMode(value as PrintModeV1)}
-        orientation="horizontal"
-        isDisabled={disabled}
-      >
-        <Label>Conteúdo do QR</Label>
-        {(Object.entries(PRINT_MODES_V1) as [PrintModeV1, string][]).map(([value, text]) => (
-          <Radio key={value} value={value}>
-            <Radio.Content>
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              <span>{text}</span>
-            </Radio.Content>
-          </Radio>
-        ))}
-      </RadioGroup>
+        onChange={onMode}
+        disabled={disabled}
+      />
       <Checkbox isSelected={withInstruction} onChange={onWithInstruction} isDisabled={disabled}>
         <Checkbox.Content>
           <Checkbox.Control>
@@ -261,6 +260,7 @@ export function QrBatchToolsV1({
     (account) =>
       (wholeList || selected.has(account.accountId)) && accountCredentialPreparableV1(account),
   );
+  const locked = !canWrite || working || unresolved;
   const requestMode = layout === 'card' ? 'qr-name' : mode;
   const selectionKey = JSON.stringify([
     chosen.map((account) => account.accountId).sort((left, right) => left.localeCompare(right)),
@@ -308,71 +308,58 @@ export function QrBatchToolsV1({
     );
   }
   return (
-    <div className="pa-qr-batch-tools" aria-label="Opções do PDF de QR">
-      <RadioGroup
-        value={layout}
-        onChange={(value) => setLayout(value as QrBatchLayoutV1)}
-        orientation="horizontal"
-        isDisabled={!canWrite || working || unresolved}
-      >
-        <Label>Formato do PDF</Label>
-        {(
-          [
-            ['card', 'Cartão completo · 9,35 × 5,9 cm'],
-            ['compact', 'QR compacto'],
-          ] as const
-        ).map(([value, text]) => (
-          <Radio key={value} value={value}>
-            <Radio.Content>
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              <span>{text}</span>
-            </Radio.Content>
-          </Radio>
-        ))}
-      </RadioGroup>
-      {layout === 'compact' ? (
-        <QrCompactOptionsV1
-          mode={mode}
-          onMode={setMode}
-          withInstruction={withInstruction}
-          onWithInstruction={setWithInstruction}
-          instruction={instruction}
-          onInstruction={setInstruction}
-          disabled={!canWrite || working || unresolved}
+    <section aria-label="QR code">
+      <DeskGroupV1 label="PDF de QR code">
+        <DeskChoiceV1
+          label="Formato do PDF"
+          items={LAYOUTS_V1}
+          value={layout}
+          onChange={setLayout}
+          disabled={locked}
         />
-      ) : null}
-      <div className="pa-credentials-actions">
-        <span>
-          <output className="contents">{selectionCountLabelV1(wholeList, chosen.length)}</output>
-        </span>
-        <Button
-          size="sm"
-          isDisabled={
-            !canWrite ||
-            (!readyForSelection && (working || unresolved || pendingBirth || !chosen.length))
-          }
-          onPress={
-            readyForSelection ? () => operation.download(capture.current.filename) : generate
-          }
-        >
-          {readyForSelection ? 'Baixar PDF pronto' : 'Baixar PDF'}
-        </Button>
-        {state.state === 'ready' ? (
-          <Button size="sm" variant="secondary" onPress={() => operation.clear()}>
-            Preparar outro PDF
-          </Button>
+        {layout === 'compact' ? (
+          <QrCompactOptionsV1
+            mode={mode}
+            onMode={setMode}
+            withInstruction={withInstruction}
+            onWithInstruction={setWithInstruction}
+            instruction={instruction}
+            onInstruction={setInstruction}
+            disabled={locked}
+          />
         ) : null}
-      </div>
-      <QrBatchStatusV1
-        state={state}
-        onRetry={() => void operation.retry()}
-        onReload={() => {
-          operation.clear();
-          callbacks.current.onCommitted();
-        }}
-      />
-    </div>
+        <div className="desk-actions">
+          <Button
+            size="sm"
+            isDisabled={
+              !canWrite ||
+              (!readyForSelection && (working || unresolved || pendingBirth || !chosen.length))
+            }
+            onPress={
+              readyForSelection ? () => operation.download(capture.current.filename) : generate
+            }
+          >
+            <Download size={15} aria-hidden />
+            {readyForSelection ? 'Baixar PDF pronto' : 'Baixar PDF'}
+          </Button>
+          <output className="text-xs text-muted">
+            {selectionCountLabelV1(wholeList, chosen.length)}
+          </output>
+          {state.state === 'ready' ? (
+            <Button size="sm" variant="secondary" onPress={() => operation.clear()}>
+              Preparar outro PDF
+            </Button>
+          ) : null}
+        </div>
+        <QrBatchStatusV1
+          state={state}
+          onRetry={() => void operation.retry()}
+          onReload={() => {
+            operation.clear();
+            callbacks.current.onCommitted();
+          }}
+        />
+      </DeskGroupV1>
+    </section>
   );
 }

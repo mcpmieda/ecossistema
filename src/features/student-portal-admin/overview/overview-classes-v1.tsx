@@ -1,11 +1,14 @@
-import { Chip, Table } from '@heroui/react';
+import { Table } from '@heroui/react';
+import { School } from 'lucide-react';
 import type { AdminReadResponseV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
+import { DeskCardV1, DeskSplitV1, DeskValueV1, type DeskToneV1 } from '../../../shared/ui/desk-v1';
+import { accountStateCountsV1 } from './overview-dashboard-v1';
 
 type OverviewV2 = Extract<AdminReadResponseV2, { state: 'overview' }>;
 type ClassRowV1 = OverviewV2['classes'][number];
 export type ClassLabelV1 = Readonly<{ id: number; label: string }>;
 
-const ZERO_COUNTS_V1: ClassRowV1['counts'] = {
+export const ZERO_COUNTS_V1: ClassRowV1['counts'] = {
   accounts: 0,
   withoutCard: 0,
   active: 0,
@@ -18,86 +21,104 @@ const ZERO_COUNTS_V1: ClassRowV1['counts'] = {
 };
 const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
-/** Every class with its label, in school order. */
+/** Every class with its label, in school order; at the end, who has an account and no class. */
 export function overviewClassRowsV1(
   classes: readonly ClassRowV1[],
   labels: readonly ClassLabelV1[],
 ) {
   const counts = new Map(classes.map((row) => [row.classId, row.counts]));
   // A class in the catalog with no student still shows, with zeros.
-  return labels
+  const rows: { id: number | null; label: string; counts: ClassRowV1['counts'] }[] = labels
     .map(({ id, label }) => ({ id, label, counts: counts.get(id) ?? ZERO_COUNTS_V1 }))
     .sort((a, b) => collator.compare(a.label, b.label));
+  const apart = counts.get(null);
+  if (apart?.accounts) rows.push({ id: null, label: 'Sem turma', counts: apart });
+  return rows;
 }
 
 const columns = [
   ['accounts', 'Alunos'],
+  ['active', 'Ativas'],
+  ['pendingActivation', '1º acesso'],
+  ['resetRequired', 'Redefinir'],
   ['withoutCard', 'Sem cartão'],
-  ['active', 'Contas ativas'],
-  ['pendingActivation', '1º acesso pendente'],
-  ['resetRequired', 'Senha a redefinir'],
   ['blocked', 'Bloqueadas'],
-  ['validSessions', 'Sessões ativas'],
+  ['validSessions', 'Sessões'],
 ] as const;
 /** Numbers that ask for the school's attention get a colour; the rest stay plain. */
-const attention: Partial<Record<(typeof columns)[number][0], 'warning' | 'danger'>> = {
+const attention: Partial<Record<(typeof columns)[number][0], DeskToneV1>> = {
   withoutCard: 'warning',
   pendingActivation: 'warning',
   resetRequired: 'warning',
   blocked: 'danger',
 };
 
-/** All classes read in the same school summary: no tabs, one request. */
+/** All classes read in the same school summary; the line chosen is the class of the numbers
+ * above. */
 export function OverviewClassesV1({
   classes,
   labels,
-}: Readonly<{ classes: readonly ClassRowV1[]; labels: readonly ClassLabelV1[] }>) {
+  selectedId,
+  onChoose,
+}: Readonly<{
+  classes: readonly ClassRowV1[];
+  labels: readonly ClassLabelV1[];
+  selectedId: number | null;
+  onChoose?: (id: number | null) => void;
+}>) {
+  const rows = overviewClassRowsV1(classes, labels);
   return (
-    <section className="pa-overview-classes pa-rise" aria-labelledby="pa-overview-classes-title">
-      <h3 id="pa-overview-classes-title">Por turma</h3>
+    <DeskCardV1 icon={School} title="Por turma" count={labels.length}>
       <Table>
-        <Table.ScrollContainer className="max-w-full overflow-x-auto">
-          <Table.Content aria-label="Totais por turma" className="min-w-[640px]">
+        <Table.ScrollContainer className="pa-overview-classes">
+          <Table.Content
+            aria-label="Totais por turma"
+            onRowAction={(key) => {
+              const id = rows.find((row) => String(row.id) === String(key))?.id ?? null;
+              if (id !== null) onChoose?.(id === selectedId ? null : id);
+            }}
+          >
             <Table.Header>
               <Table.Column id="class" isRowHeader>
                 Turma
               </Table.Column>
+              <Table.Column id="split">Contas</Table.Column>
               {columns.map(([key, label]) => (
-                <Table.Column key={key} id={key} className="text-end">
+                <Table.Column key={key} id={key} className="text-center">
                   {label}
                 </Table.Column>
               ))}
             </Table.Header>
-            <Table.Body
-              items={overviewClassRowsV1(classes, labels)}
-              renderEmptyState={() => 'Nenhuma turma com alunos.'}
-            >
-              {(row) => (
-                <Table.Row id={row.id}>
+            <Table.Body>
+              {rows.map((row) => (
+                <Table.Row
+                  key={row.id}
+                  id={String(row.id)}
+                  className="desk-line"
+                  data-tone={row.id !== null && row.id === selectedId ? 'accent' : undefined}
+                >
                   <Table.Cell>
-                    <span className="font-semibold">{row.label}</span>
+                    <strong>{row.label}</strong>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <DeskSplitV1 parts={accountStateCountsV1(row.counts)} />
                   </Table.Cell>
                   {columns.map(([key]) => {
                     const value = row.counts[key];
-                    const color = value > 0 ? attention[key] : undefined;
                     return (
-                      <Table.Cell key={key} className="text-end tabular-nums">
-                        {color ? (
-                          <Chip size="sm" variant="soft" color={color}>
-                            {value.toLocaleString('pt-BR')}
-                          </Chip>
-                        ) : (
-                          value.toLocaleString('pt-BR')
-                        )}
+                      <Table.Cell key={key} className="text-center">
+                        <DeskValueV1 tone={value > 0 ? attention[key] : undefined}>
+                          {value.toLocaleString('pt-BR')}
+                        </DeskValueV1>
                       </Table.Cell>
                     );
                   })}
                 </Table.Row>
-              )}
+              ))}
             </Table.Body>
           </Table.Content>
         </Table.ScrollContainer>
       </Table>
-    </section>
+    </DeskCardV1>
   );
 }

@@ -5,6 +5,8 @@ interface FilterTagOptionV1 {
   readonly id: string;
   readonly label: string;
   readonly icon?: ReactNode;
+  /** How many it finds, at the end of the tag. */
+  readonly count?: number;
 }
 
 /** One group of filter tags, the same in every module. Empty selection means unrestricted
@@ -49,6 +51,9 @@ export function FilterTagsV1({
           <Tag key={item.id} id={item.id} textValue={item.label}>
             {item.icon}
             <span>{item.label}</span>
+            {item.count === undefined ? null : (
+              <span className="filter-tags-v1__count">{item.count}</span>
+            )}
           </Tag>
         ))}
       </TagGroup.List>

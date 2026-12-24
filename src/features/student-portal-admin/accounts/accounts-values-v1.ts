@@ -52,14 +52,6 @@ const accountEnrolledV1 = (account: AdminAccountReadV2) =>
 /** With an account to act on: it is born with the first card. */
 export const accountManageableV1 = (account: AdminAccountReadV2) =>
   account.state !== null && accountEnrolledV1(account);
-export function accountStateLabelV1(account: AdminAccountReadV2) {
-  if (account.state === null) return 'Sem cartão';
-  return {
-    active: 'Ativa',
-    'pending-activation': 'Primeiro acesso',
-    'reset-required': 'Redefinição pendente',
-  }[account.state];
-}
 export function firstAccessLabelV1(account: AdminAccountReadV2) {
   return {
     ready: 'Pronto para o primeiro acesso',

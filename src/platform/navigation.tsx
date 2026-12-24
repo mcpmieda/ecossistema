@@ -68,7 +68,6 @@ const PORTAL_SECTION_ICONS_V2: Record<string, LucideIcon> = {
   policies: SlidersHorizontal,
   sessions: MonitorSmartphone,
   audit: ShieldCheck,
-  settings: Settings2,
 };
 const NOTES_SECTION_ICONS_V2: Record<string, LucideIcon> = {
   [defaultNotesSectionId]: Upload,
@@ -109,14 +108,12 @@ function importPendingLabelV1(audit: number | null, reconciliation: number | nul
 }
 export function serviceSectionsV2(route: PlatformRoute): ServiceSectionV2[] {
   if (route === 'painel-do-aluno')
-    return studentPortalSections
-      .filter((section) => section.id !== 'credentials')
-      .map((section) => ({
-        id: section.id,
-        label: section.label,
-        href: studentPortalHref(section.id),
-        icon: PORTAL_SECTION_ICONS_V2[section.id] ?? Circle,
-      }));
+    return studentPortalSections.map((section) => ({
+      id: section.id,
+      label: section.label,
+      href: studentPortalHref(section.id),
+      icon: PORTAL_SECTION_ICONS_V2[section.id] ?? Circle,
+    }));
   if (route === 'banco-de-notas')
     return notesSections
       .filter((section) => !IMPORT_AREA_SECTIONS_V1.has(section.id))
@@ -151,10 +148,7 @@ export function serviceSectionFromHashV2(route: PlatformRoute, hash: string): st
   // The platform's SharePoint Auditoria was retired: Saúde is the only section.
   if (route === 'operacao') return 'health';
   if (route === 'biblioteca') return librarySectionFromHash(hash);
-  if (route === 'painel-do-aluno') {
-    const section = portalSectionFromHash(hash);
-    return section === 'credentials' ? 'accounts' : section;
-  }
+  if (route === 'painel-do-aluno') return portalSectionFromHash(hash);
   const requested = new URLSearchParams(hash.split('?')[1] ?? '').get('area');
   return notesSections.some((section) => section.id === requested)
     ? (requested as string)

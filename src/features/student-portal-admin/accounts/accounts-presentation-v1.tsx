@@ -3,12 +3,13 @@ import { Button, Chip } from '@heroui/react';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import type { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { StudentAvatarV1 } from '../shared/student-avatar-v1';
-import { accountStateLabelV1 } from './accounts-values-v1';
+import { accountStateV1 } from './account-filters-v1';
 
-const STATE_COLORS_V1 = {
-  active: 'success',
-  'pending-activation': 'warning',
-  'reset-required': 'warning',
+const CHIP_COLORS_V1 = {
+  success: 'success',
+  warning: 'warning',
+  accent: 'accent',
+  neutral: 'default',
 } as const;
 
 export function AccountIdentityV1({
@@ -35,14 +36,11 @@ export function AccountIdentityV1({
   );
 }
 export function AccountStatusV1({ account }: Readonly<{ account: AdminAccountReadV2 }>) {
+  const { label, tone } = accountStateV1(account);
   return (
     <div className="pa-account-tags">
-      <Chip
-        size="sm"
-        color={account.state === null ? 'default' : STATE_COLORS_V1[account.state]}
-        variant="soft"
-      >
-        {accountStateLabelV1(account)}
+      <Chip size="sm" color={CHIP_COLORS_V1[tone]} variant="soft">
+        {label}
       </Chip>
       {account.blocked && (
         <Chip size="sm" color="danger" variant="soft">

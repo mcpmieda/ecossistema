@@ -1,0 +1,70 @@
+/* Visão geral: the ring of the accounts beside where each one stands. */
+.pa-overview-accounts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.pa-overview-health {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pa-overview-health p,
+.pa-overview-health output {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.pa-overview-pulse {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: pa-overview-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pa-overview-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* The class keeps its place as the table slides on a phone. */
+.pa-overview-classes .table__content {
+  min-width: 42rem;
+}
+
+.pa-overview-classes :is(th, td):first-child {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  white-space: nowrap;
+}
+
+.pa-overview-classes :is(th, td):nth-child(2) {
+  width: 24%;
+  min-width: 8rem;
+}
+
+@container desk (width < 30rem) {
+  .pa-overview-accounts {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .pa-overview-accounts > .desk-stats {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-overview-pulse {
+    animation: none;
+  }
+}

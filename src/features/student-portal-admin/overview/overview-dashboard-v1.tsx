@@ -1,133 +1,104 @@
-import { Card, Chip, Meter } from '@heroui/react';
-import {
-  Users,
-  UserCheck,
-  Clock3,
-  ShieldAlert,
-  KeyRound,
-  Activity,
-  CheckCircle2,
-  IdCard,
-  QrCode,
-} from 'lucide-react';
+import { DoorOpen, IdCard, MonitorSmartphone, ShieldAlert, UserRoundCheck } from 'lucide-react';
 import type { AdminReadResponseV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
-import { InfoV1 } from '../shared/info-v1';
-type Counts = Extract<AdminReadResponseV2, { state: 'overview' }>['counts'];
-const stats = [
-  ['accounts', 'Alunos', 'accent', Users, null],
-  [
-    'active',
-    'Contas ativas',
-    'success',
-    UserCheck,
-    'Contas que concluíram o primeiro acesso. Um bloqueio ou calendário fechado ainda pode impedir a entrada.',
-  ],
-  ['pendingActivation', 'Primeiro acesso pendente', 'warning', Clock3, null],
-  [
-    'validSessions',
-    'Sessões ativas',
-    'accent',
-    Activity,
-    'Acessos válidos neste momento. Um aluno pode ter mais de uma sessão.',
-  ],
-  [
-    'blocked',
-    'Contas bloqueadas',
-    'danger',
-    ShieldAlert,
-    'Contas com bloqueio administrativo. Não inclui bloqueio temporário por tentativas incorretas.',
-  ],
-  ['resetRequired', 'Senha a redefinir', 'warning', KeyRound, null],
-] as const;
-/** Only existing server counts. No synthetic trends, prediction or overlapping pie slices. */
-export function OverviewDashboardV1({ counts }: Readonly<{ counts: Counts }>) {
+import { DeskCardV1, DeskRingV1, DeskStatV1, DeskStatsV1 } from '../../../shared/ui/desk-v1';
+import { ACCOUNT_STATES_V1 } from '../accounts/account-filters-v1';
+
+export type OverviewCountsV1 = Extract<AdminReadResponseV2, { state: 'overview' }>['counts'];
+/** What the Alunos area opens filtered by, when its number here is chosen. */
+export type AccountsViewV1 = Readonly<{ state?: string; block?: string }>;
+
+const STATE_COUNTS_V1 = {
+  active: 'active',
+  'pending-activation': 'pendingActivation',
+  'reset-required': 'resetRequired',
+  'no-card': 'withoutCard',
+} as const satisfies Record<(typeof ACCOUNT_STATES_V1)[number]['id'], keyof OverviewCountsV1>;
+/** How many accounts are in each state; together they are every student. */
+export const accountStateCountsV1 = (counts: OverviewCountsV1 | null) =>
+  ACCOUNT_STATES_V1.map((state) => ({ ...state, value: counts?.[STATE_COUNTS_V1[state.id]] ?? 0 }));
+
+const PERCENT_V1 = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
+const shareOfV1 = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+const numberV1 = (value: number) => value.toLocaleString('pt-BR');
+
+/** The accounts of the school or of one class: only the server's own counts, no trend and no
+ * estimate. `counts` is null while they are read: the numbers change in place. */
+export function OverviewDashboardV1({
+  counts,
+  reading,
+  onOpenAccounts,
+  onOpenSessions,
+}: Readonly<{
+  counts: OverviewCountsV1 | null;
+  reading: boolean;
+  onOpenAccounts?: (view: AccountsViewV1) => void;
+  onOpenSessions?: () => void;
+}>) {
+  const total = counts?.accounts ?? 0;
+  const figure = (value: number | undefined) => (value === undefined ? '—' : numberV1(value));
+  const open = (view: AccountsViewV1) => onOpenAccounts && (() => onOpenAccounts(view));
+  const states = accountStateCountsV1(counts);
   return (
-    <div className="pa-dashboard">
-      {/* A list, not dt/dd: the cards and their help buttons cannot sit inside a valid dl. */}
-      <ul className="pa-dashboard-stats">
-        {stats.map(([key, label, tone, Icon, help]) => (
-          <li key={key}>
-            <Card className={`pa-stat pa-stat--${tone} pa-rise`}>
-              <Card.Content>
-                <div className="pa-stat-top">
-                  <span className="pa-stat-label">{label}</span>
-                  {help ? <InfoV1 label={`Sobre ${label}`}>{help}</InfoV1> : null}
-                </div>
-                <div className="pa-stat-value">
-                  <strong className="pa-stat-number">{counts[key].toLocaleString('pt-BR')}</strong>
-                  <span className="pa-stat-icon">
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                </div>
-              </Card.Content>
-            </Card>
-          </li>
-        ))}
-      </ul>
-      <div className="pa-dashboard-bottom">
-        <Card className="pa-rise">
-          <Card.Header className="flex-row justify-between items-center">
-            <h3>Acesso ao Portal</h3>
-            <InfoV1 label="Sobre o acesso ao Portal">
-              Acesso ativado é a configuração. Permitido agora considera também cadastro, bloqueio e
-              calendário. Os grupos não devem ser somados.
-            </InfoV1>
-          </Card.Header>
-          <Card.Content>
-            <div className="pa-dashboard-bar-row">
-              <CheckCircle2 size={17} />
-              <span>Acesso ativado</span>
-              <strong>{counts.accessEnabled}</strong>
-            </div>
-            <Meter
-              aria-label="Acesso ativado"
-              color="accent"
-              minValue={0}
-              maxValue={Math.max(1, counts.accounts)}
-              value={counts.accessEnabled}
-            >
-              <Meter.Track>
-                <Meter.Fill />
-              </Meter.Track>
-            </Meter>
-            <div className="pa-dashboard-bar-row">
-              <UserCheck size={17} />
-              <span>Permitido agora</span>
-              <strong>{counts.accessPermitted}</strong>
-            </div>
-            <Meter
-              aria-label="Acesso permitido agora"
-              color="success"
-              minValue={0}
-              maxValue={Math.max(1, counts.accounts)}
-              value={counts.accessPermitted}
-            >
-              <Meter.Track>
-                <Meter.Fill />
-              </Meter.Track>
-            </Meter>
-          </Card.Content>
-        </Card>
-        <Card className="pa-rise">
-          <Card.Header className="flex-row justify-between items-center">
-            <h3>Cartão de acesso</h3>
-          </Card.Header>
-          <Card.Content>
-            <div className="pa-dashboard-bar-row">
-              <IdCard size={17} />
-              <span>Com cartão</span>
-              <strong>{counts.accounts - counts.withoutCard}</strong>
-            </div>
-            <div className="pa-dashboard-bar-row">
-              <QrCode size={17} />
-              <span>Sem cartão</span>
-              <Chip size="sm" variant="soft" color={counts.withoutCard ? 'warning' : 'success'}>
-                {counts.withoutCard}
-              </Chip>
-            </div>
-          </Card.Content>
-        </Card>
+    <>
+      <DeskCardV1
+        icon={IdCard}
+        title="Contas dos alunos"
+        count={counts ? numberV1(total) : null}
+        reading={reading}
+      >
+        <div className="pa-overview-accounts">
+          <DeskRingV1 parts={states}>
+            <strong>
+              {counts && total > 0 ? PERCENT_V1.format(shareOfV1(counts.active, total)) : '—'}
+            </strong>
+            <span>ativadas</span>
+          </DeskRingV1>
+          <DeskStatsV1 label="Situação das contas">
+            {states.map(({ id, label, tone, icon, value }) => (
+              <DeskStatV1
+                key={id}
+                icon={icon}
+                tone={tone}
+                label={label}
+                value={figure(counts ? value : undefined)}
+                note={counts ? PERCENT_V1.format(shareOfV1(value, total)) : undefined}
+                share={shareOfV1(value, total)}
+                onOpen={open({ state: id })}
+              />
+            ))}
+          </DeskStatsV1>
+        </div>
+      </DeskCardV1>
+      <div className="pa-overview-now">
+        <DeskStatsV1 label="Acesso ao Portal">
+          <DeskStatV1
+            icon={UserRoundCheck}
+            tone="success"
+            label="Podem entrar agora"
+            value={figure(counts?.accessPermitted)}
+            note={counts ? `de ${numberV1(total)}` : undefined}
+          />
+          <DeskStatV1
+            icon={DoorOpen}
+            label="Acesso ativado"
+            value={figure(counts?.accessEnabled)}
+            note={counts ? `de ${numberV1(total)}` : undefined}
+          />
+          <DeskStatV1
+            icon={MonitorSmartphone}
+            label="Sessões ativas"
+            value={figure(counts?.validSessions)}
+            onOpen={onOpenSessions}
+          />
+          <DeskStatV1
+            icon={ShieldAlert}
+            tone="danger"
+            label="Bloqueadas"
+            value={figure(counts?.blocked)}
+            onOpen={open({ block: 'blocked' })}
+          />
+        </DeskStatsV1>
       </div>
-    </div>
+    </>
   );
 }

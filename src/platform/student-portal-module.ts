@@ -5,12 +5,7 @@ export const studentPortalSections = [
   {
     id: 'accounts',
     label: 'Alunos',
-    description: 'Pesquisar alunos, abrir fichas e gerenciar acesso.',
-  },
-  {
-    id: 'credentials',
-    label: 'QR code',
-    description: 'QR de acesso e PDF por turma.',
+    description: 'Pesquisar alunos, abrir fichas, gerar QR code e gerenciar acesso.',
   },
   {
     id: 'policies',
@@ -23,11 +18,6 @@ export const studentPortalSections = [
     description: 'Ver acessos ativos e histórico.',
   },
   { id: 'audit', label: 'Auditoria', description: 'Consultar eventos e detalhes autorizados.' },
-  {
-    id: 'settings',
-    label: 'Configurações',
-    description: 'Operações gerais da escola.',
-  },
 ] as const;
 export type StudentPortalSection = (typeof studentPortalSections)[number]['id'];
 export function portalSectionFromHash(hash: string): StudentPortalSection {

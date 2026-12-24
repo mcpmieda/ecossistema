@@ -2,7 +2,7 @@ import './year-summary-v1.css';
 import { useId } from 'react';
 import { Button } from '@heroui/react';
 import { ArrowLeftRight, CircleCheck, CircleX, Clock3, GraduationCap } from 'lucide-react';
-import { ReadingTraceV1 } from './reading-trace-v1';
+import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
 import {
   countYearV1,
   useYearSituationsV1,

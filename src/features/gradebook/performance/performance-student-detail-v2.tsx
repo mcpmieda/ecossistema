@@ -21,7 +21,7 @@ import type {
 import { GranularStatusV1 } from '../../../shared/grades/granular-status-v1';
 import { specialStudentV1 } from '../../../gradebook-domain/calculations/simplified/resolve-simplified-academic-engine-v1';
 import { resolveStudentMarkPresentationV1 } from '../../../gradebook-domain/calculations/simplified/resolve-student-mark-presentation-v1';
-import { ReadingTraceV1 } from '../shared/reading-trace-v1';
+import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
 import {
   CouncilTotalMarkV2,
   GradeMark,

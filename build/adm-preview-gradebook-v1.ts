@@ -150,6 +150,83 @@ const SEED = `
   SET session_replication_role=origin;
 `;
 
+/** The Biblioteca: a kit of seven textbooks for each series, delivered whole, in part or not at all
+ * depending on the class, and a small literary collection with loans on time, late and returned.
+ * Every title and author is invented. */
+const LIBRARY_SEED = `
+  INSERT INTO library.place (name) VALUES ('BIBLIOTECA'),('SALA DE LEITURA');
+  INSERT INTO library.place (parent_id,name)
+    SELECT id,'ESTANTE '||n FROM library.place, generate_series(1,4) n WHERE name='BIBLIOTECA' ORDER BY n;
+  INSERT INTO library.place (parent_id,name)
+    SELECT id,'PRATELEIRA '||n FROM library.place, generate_series(1,3) n WHERE name LIKE 'ESTANTE%'
+    ORDER BY id,n;
+  INSERT INTO library.subject (name,code) VALUES ('PORTUGUÊS','POR'),('MATEMÁTICA','MAT'),
+    ('CIÊNCIAS','CIE'),('HISTÓRIA','HIS'),('GEOGRAFIA','GEO'),('INGLÊS','ING'),('ARTE','ART');
+  INSERT INTO library.title (kind,name,authors,publisher,year,subject_id,grade,cycle_start,cycle_end,place_id)
+    SELECT 'did','TRILHAS DE EXEMPLO: '||s.name,ARRAY['AUTORA INVENTADA'],'EDITORA DE EXEMPLO',2023,
+      s.id,g,2024,2027,p.id
+    FROM generate_series(6,9) g CROSS JOIN library.subject s
+    JOIN library.place p ON p.name='ESTANTE '||(g-5) ORDER BY g,s.id;
+  -- A cycle that is over, still in the shelves.
+  INSERT INTO library.title (kind,name,authors,publisher,year,subject_id,grade,cycle_start,cycle_end)
+    SELECT 'did','CADERNO ANTIGO DE EXEMPLO',ARRAY['AUTOR INVENTADO'],'EDITORA DE EXEMPLO',2019,id,6,2020,2023
+    FROM library.subject WHERE code='MAT';
+  CREATE TEMP TABLE reader AS
+    SELECT a.student_uid,t.codigo,t.etapa,v.numero,
+      row_number() OVER (PARTITION BY t.etapa ORDER BY t.codigo,v.numero)::int AS seq
+    FROM gradebook.vinculo v JOIN gradebook.turma t ON t.id=v.turma_id
+    JOIN gradebook.aluno a ON a.id=v.aluno_id WHERE v.situacao IS NULL;
+  INSERT INTO library.copy (title_id,prefix,seq,condition,label_printed_on)
+    SELECT t.id,s.code||t.grade,n,(ARRAY['otimo','bom','bom','regular'])[n%4+1],
+      CASE WHEN n%23<>0 THEN date '2026-02-02' END
+    FROM library.title t JOIN library.subject s ON s.id=t.subject_id
+    CROSS JOIN LATERAL generate_series(1,(SELECT max(seq)+6 FROM reader WHERE etapa=t.grade)) n
+    WHERE t.cycle_end>2026 ORDER BY t.id,n;
+  INSERT INTO library.copy (title_id,prefix,seq,condition)
+    SELECT t.id,'MAT6',900+n,'ruim' FROM library.title t, generate_series(1,12) n WHERE t.cycle_end=2023;
+  -- 6A, 7A and 8A have the kit but for three students; 6B and 9A have half of it; 7B gave it back.
+  INSERT INTO library.loan (copy_id,student_uid,out_on,returned_on,return_condition,out_by,in_by)
+    SELECT c.id,r.student_uid,date '2026-02-09'+r.numero%5,
+      CASE WHEN r.codigo='7B' THEN date '2026-12-14' END,
+      CASE WHEN r.codigo='7B' THEN 'bom' END,'SECRETARIA DE EXEMPLO',
+      CASE WHEN r.codigo='7B' THEN 'SECRETARIA DE EXEMPLO' END
+    FROM reader r JOIN library.subject s ON true
+    JOIN library.copy c ON c.prefix=s.code||r.etapa AND c.seq=r.seq
+    WHERE r.codigo IN ('6A','6B','7A','7B','8A','9A') AND r.numero<>12
+      AND NOT (r.numero IN (5,17) AND s.code IN ('ART','ING','GEO'))
+      AND NOT (r.codigo IN ('6B','9A') AND s.code IN ('HIS','GEO','ING','ART'));
+  -- Loans of the literary books: some late, most given back.
+  INSERT INTO library.title (kind,name,authors,publisher,year,place_id)
+    SELECT 'lit',
+      (ARRAY['O MAPA','A CASA','O RELÓGIO','A PONTE','O JARDIM','A CARTA','O FAROL','A ILHA'])[(n-1)/6+1]
+      ||' '||(ARRAY['DO VENTO','DAS PEDRAS','DE PAPEL','SEM PORTAS','DO AVESSO','DA CHUVA'])[(n-1)%6+1],
+      ARRAY[(ARRAY['DORA','CAETANA','IVO','BENTO','LINA'])[n%5+1]||' '||
+        (ARRAY['VENTURA','MONTEMOR','SALGADO','PESTANA'])[n%4+1]],
+      'EDITORA DE EXEMPLO',2000+n%24,p.id
+    FROM generate_series(1,48) n JOIN LATERAL (
+      SELECT id FROM library.place WHERE name LIKE 'PRATELEIRA%' ORDER BY id OFFSET n%12 LIMIT 1) p ON true
+    ORDER BY n;
+  INSERT INTO library.copy (title_id,prefix,seq,condition,label_printed_on)
+    SELECT id,'LIT',row_number() OVER (ORDER BY id,n),(ARRAY['otimo','bom','regular'])[id%3+1],
+      CASE WHEN id%7<>0 THEN date '2026-03-02' END
+    FROM library.title CROSS JOIN LATERAL generate_series(1,id%3+1) n WHERE kind='lit';
+  INSERT INTO library.loan (copy_id,student_uid,out_on,due_on,returned_on,return_condition,out_by,in_by)
+    SELECT c.id,r.student_uid,current_date-(10+r.seq%25),current_date-(10+r.seq%25)+15,
+      CASE WHEN c.seq%3=0 THEN current_date-(r.seq%8) END,CASE WHEN c.seq%3=0 THEN 'bom' END,
+      'SECRETARIA DE EXEMPLO',CASE WHEN c.seq%3=0 THEN 'SECRETARIA DE EXEMPLO' END
+    FROM library.copy c JOIN reader r ON r.etapa=6+c.seq%4 AND r.seq=c.seq WHERE c.prefix='LIT' AND c.seq%2=1;
+  INSERT INTO library.loan (copy_id,teacher_oid,teacher_name,out_on,due_on,out_by)
+    SELECT id,'22222222-2222-4222-8222-222222222222','HELENA DUARTE',current_date-5,current_date+25,
+      'SECRETARIA DE EXEMPLO' FROM library.copy WHERE code='LIT-00002';
+  UPDATE library.copy c SET status='emprestado' FROM library.loan l
+    WHERE l.copy_id=c.id AND l.returned_on IS NULL;
+  -- One lost by who has it, one nobody finds.
+  UPDATE library.copy SET status='perdido' WHERE code IN ('MAT6-0008','LIT-00007');
+  UPDATE library.copy SET status='sumiu' WHERE code IN ('POR9-0070','LIT-00004');
+  INSERT INTO library.counter (prefix,last) SELECT prefix,max(seq) FROM library.copy GROUP BY prefix;
+  DROP TABLE reader;
+`;
+
 type LoadV1 = <Module>(file: string) => Promise<Module>;
 type Handler = (
   request: Request,
@@ -177,7 +254,7 @@ const SERVED =
 /** One folder per schema and seed: a change in a migration or in the seed starts a new database
  * instead of reading one built for another schema. */
 function storeKey(): string {
-  const hash = createHash('sha256').update(SEED);
+  const hash = createHash('sha256').update(SEED).update(LIBRARY_SEED);
   hash.update(readFileSync(path.join(ROOT, SCHOOL)));
   for (const file of readdirSync(MIGRATIONS, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.sql'))
@@ -190,6 +267,7 @@ function storeKey(): string {
 async function buildDatabase(pg: PGlite, school: SchoolV1): Promise<void> {
   await school.installSchoolSchemaV1(pg);
   await pg.exec(SEED);
+  await pg.exec(LIBRARY_SEED);
   // The seed chose its own ids: move each counter past them, or a Relação imported in the preview
   // would be given an id the seed already took.
   await pg.exec(`DO $$ DECLARE c record; BEGIN

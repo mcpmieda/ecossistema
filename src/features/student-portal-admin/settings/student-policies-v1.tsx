@@ -1,4 +1,5 @@
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import {
   StudentSettingsV1,
@@ -7,14 +8,15 @@ import {
 } from './student-settings-v1';
 import { PersonalizedPublicationV1 } from '../publication/personalized-publication-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
-import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
+import { SHIFT_LABELS_V1, type ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { PolicyScopeV1 } from './policy-scope-v1';
-import { PolicyShiftsContextV1, useShiftsReadV1 } from './policy-scope-tabs-v1';
+import { PolicyScopeChoiceV1, useShiftsReadV1, type ShiftV1 } from './policy-scope-choice-v1';
 import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
+import { PortalPanelV1, usePanelScopeV1 } from '../shared/panel-scope-v1';
+import { DeskV1 } from '../../../shared/ui/desk-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { settingsScopeLabelV1 } from './settings-values-v1';
 
-type ShiftV1 = 'MATUTINO' | 'VESPERTINO' | 'NOTURNO';
 type ShiftNoticePropsV1 = {
   reader: PortalAdminReadClientV2;
   academicYear: number;
@@ -38,7 +40,7 @@ function ShiftNoticeTextV1({ data }: Readonly<{ data: ShiftSummaryV1 | null }>) 
     </>
   );
 }
-/** Outside the scope tabs (the customization drawer): the shift read here. */
+/** In the customization drawer: the shift read here. */
 function ShiftNoticeReadV1({ reader, academicYear, shift }: Readonly<ShiftNoticePropsV1>) {
   const read = useShiftsReadV1(reader, academicYear);
   if (read.state.state === 'error')
@@ -52,15 +54,6 @@ function ShiftNoticeReadV1({ reader, academicYear, shift }: Readonly<ShiftNotice
         data={shiftOfV1(read.state.state === 'ready' ? read.state.data : null, shift)}
       />
     </>
-  );
-}
-/** Under the scope tabs, the shift they read (they show its failures and refresh it). */
-function ShiftNoticeV1(props: Readonly<ShiftNoticePropsV1>) {
-  const shared = useContext(PolicyShiftsContextV1);
-  return shared === undefined ? (
-    <ShiftNoticeReadV1 {...props} />
-  ) : (
-    <ShiftNoticeTextV1 data={shiftOfV1(shared.items, props.shift)} />
   );
 }
 /** The publication list of a class or the school, with the Notas tab's slots placed in it. */
@@ -81,35 +74,45 @@ function personalizedPublicationV1(
   );
 }
 
-export function StudentPoliciesV1(
-  props: StudentSettingsPropsV1 & { reader: PortalAdminReadClientV2 },
-) {
-  const shifts = useContext(PolicyShiftsContextV1);
+type PoliciesPropsV1 = StudentSettingsPropsV1 & { reader: PortalAdminReadClientV2 };
+
+/** The policies of one scope: in a student's record, in the drawer of a customization and in the
+ * Políticas area. */
+export function StudentPoliciesV1({
+  shifts,
+  ...props
+}: PoliciesPropsV1 & {
+  /** The shifts the area already read, for the notice of the shift; null while reading. */
+  shifts?: { readonly items: readonly ShiftSummaryV1[] | null; readonly reloadNow: () => void };
+}) {
   const [revision, setRevision] = useState(0);
   const { onCommitted } = props;
   // The ADM has no automatic reads: a saved rule can suspend or free class rules, so the shifts
-  // are read again now (the tabs' read, or the drawer's notice remounted).
+  // are read again now (the area's read, or the drawer's notice remounted).
   const committed = useCallback(() => {
     if (shifts) shifts.reloadNow();
     else setRevision((value) => value + 1);
     onCommitted?.();
   }, [shifts, onCommitted]);
   const scope = props.scope;
+  let note;
+  if (scope.kind === 'shift')
+    note = shifts ? (
+      <ShiftNoticeTextV1 data={shiftOfV1(shifts.items, scope.shift)} />
+    ) : (
+      <ShiftNoticeReadV1
+        key={revision}
+        reader={props.reader}
+        academicYear={scope.academicYear}
+        shift={scope.shift}
+      />
+    );
   return (
     <section className="pa-policies" aria-label="Políticas do Portal">
       <PolicyScopeV1
         scope={scope}
         label={props.scopeLabel ?? settingsScopeLabelV1(scope)}
-        note={
-          scope.kind === 'shift' ? (
-            <ShiftNoticeV1
-              key={revision}
-              reader={props.reader}
-              academicYear={scope.academicYear}
-              shift={scope.shift}
-            />
-          ) : undefined
-        }
+        note={note}
       />
       <StudentSettingsV1
         {...props}
@@ -117,5 +120,69 @@ export function StudentPoliciesV1(
         publication={scope.kind === 'shift' ? undefined : personalizedPublicationV1(props, scope)}
       />
     </section>
+  );
+}
+
+/** The Políticas area: who they are for is chosen in the panel; shifts exist only here. */
+export function PoliciesAreaV1({
+  selectedShift,
+  onShiftChange,
+  ...props
+}: Omit<PoliciesPropsV1, 'scope' | 'scopeLabel'> & {
+  selectedShift: ShiftV1 | null;
+  onShiftChange: (shift: ShiftV1 | null) => void;
+}) {
+  const panel = usePanelScopeV1()!;
+  const { academicYear } = panel.scope;
+  const read = useShiftsReadV1(props.reader, academicYear);
+  const items = read.state.state === 'ready' ? read.state.data : null;
+  const unavailableSelection = useRef<ShiftV1 | null>(null);
+  useEffect(() => {
+    if (read.state.state !== 'ready' || read.state.refreshError) return;
+    if (!selectedShift || read.state.data.some((item) => item.shift === selectedShift)) {
+      unavailableSelection.current = null;
+      return;
+    }
+    if (unavailableSelection.current === selectedShift) return;
+    unavailableSelection.current = selectedShift;
+    // The page applies the unsaved-draft guard before changing scope.
+    onShiftChange(null);
+  }, [read.state, selectedShift, onShiftChange]);
+  return (
+    <DeskV1
+      panel={
+        <PortalPanelV1
+          icon={ShieldCheck}
+          title="Políticas"
+          academicYear={academicYear}
+          about={selectedShift ? `Turno ${SHIFT_LABELS_V1[selectedShift]}` : panel.label}
+        >
+          <PolicyScopeChoiceV1
+            shifts={items ?? []}
+            selectedShift={selectedShift}
+            onShiftChange={(shift) => {
+              // Its notice counts the classes as they are now (a drawer may have changed them).
+              read.reload();
+              onShiftChange(shift);
+            }}
+          />
+        </PortalPanelV1>
+      }
+    >
+      {read.state.state === 'error' ? (
+        <AccountsErrorV1
+          error={read.state.error}
+          canReload={read.canReload}
+          onReload={read.reload}
+        />
+      ) : null}
+      <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
+      <StudentPoliciesV1
+        {...props}
+        scope={selectedShift ? { kind: 'shift', academicYear, shift: selectedShift } : panel.scope}
+        scopeLabel={selectedShift ? undefined : panel.label}
+        shifts={{ items, reloadNow: read.reloadNow }}
+      />
+    </DeskV1>
   );
 }
