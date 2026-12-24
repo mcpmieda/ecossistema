@@ -1205,5 +1205,14 @@ function schoolStateV2(
     return { text: `Esperando o primeiro dia de aula de ${data.academicYear}`, tone: 'neutral' };
   if (data.reading === 'button')
     return { text: 'Ano encerrado: só pelo botão do Coletor', tone: 'neutral' };
+  if (data.late) {
+    const last = data.collections.map((item) => item.observedAt).sort((a, b) => a.localeCompare(b));
+    return {
+      text: last.length
+        ? `Coleta atrasada. Última: ${time(last.at(-1)!, data.academicYear)}`
+        : 'Coleta atrasada',
+      tone: 'warning',
+    };
+  }
   return { text: 'Coleta escolar liberada', tone: 'success' };
 }

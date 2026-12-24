@@ -18,6 +18,7 @@ const status = z
     academicYear: z.number().int(),
     serverTime: timestamp,
     reading: z.enum(['closed', 'agenda', 'button']),
+    late: z.boolean().optional(),
     settings: z
       .object({
         revision,
@@ -158,7 +159,9 @@ export function createFrequencyAdminClientV2(
     });
   return {
     async status(signal, academicYear) {
-      const parsed = status.safeParse(await send({ operation: 'status', academicYear }, signal));
+      const parsed = status.safeParse(
+        await send({ operation: 'status', academicYear, includeLate: true }, signal),
+      );
       if (!parsed.success) throw new FrequencyClientErrorV2('unavailable');
       return parsed.data;
     },

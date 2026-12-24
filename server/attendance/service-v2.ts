@@ -37,6 +37,7 @@ import {
   frequencyReadingV1,
   SCHOOL_DAYS_REQUIRED_V1,
   schoolCalendarDaysV1,
+  schoolDaysOfV1,
   schoolYearSpanOfV1,
   studentListReadV1,
 } from '../../shared/student-portal-contracts/school-calendar-v1';
@@ -46,7 +47,7 @@ import { resolveReconciledSourcesV2 } from '../student-identity/reconciliation/r
 import { lockYearResetSharedV1 } from '../student-portal/integration/year-reset/proof-v1';
 import { lockResetWriterV1 } from '../student-portal/integration/year-reset/writer-v1';
 import { recordFrequencyResetWriteV2 } from '../student-portal/integration/year-reset/frequency-writer-v2';
-import { onlineSecondsV2 } from './agenda-quiet-v2';
+import { collectionLateV2, onlineSecondsV2 } from './agenda-quiet-v2';
 import { FREQUENCY_FAILURE_RETENTION_DAYS_V2, insertFrequencyFailureV2 } from './failure-log-v2';
 import { schoolYearStartedSqlV1 } from '../gradebook/application/school-year-v1';
 import type {
@@ -86,6 +87,7 @@ type IncomingOccurrence = {
   recordKey: string;
   changed: boolean;
 };
+type StatusRequest = Extract<FrequencyRequestV2, { operation: 'status' }>;
 type Mutation = Exclude<FrequencyRequestV2, { operation: 'status' | 'receipt' }>;
 /** `years`: the ones the operation writes in (yearsWrittenV2). */
 type Context = { tx: Tx; row: Row; actor: FrequencyActorV2; years: readonly number[] };
@@ -614,7 +616,12 @@ async function adminDiagnostics(tx: Tx, year: number) {
     failures: failures.map(failureView),
   };
 }
-async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<FrequencyStatusV2> {
+async function status(
+  tx: Tx,
+  row: Row,
+  actor: FrequencyActorV2,
+  { includeLate }: StatusRequest,
+): Promise<FrequencyStatusV2> {
   const year = Number(row.academic_year);
   const classes = await tx.query<Row>(
     `SELECT DISTINCT t.id AS class_id,c.label AS source_class_label,t.turno,COALESCE(s.revision,0) AS revision
@@ -682,6 +689,15 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
       : { conflicts: [], unresolved: [], failures: [] };
   const live = truth(row.live);
   const paused = truth(row.paused);
+  const late = () =>
+    !paused &&
+    reading === 'agenda' &&
+    schoolDaysOfV1(days).includes(text(calendars[0]!.today)) &&
+    collectionLateV2(
+      schedule,
+      Math.max(0, ...collected.map((c) => Date.parse(iso(c.observed_at)))),
+      Date.parse(iso(row.server_time)),
+    );
   // Only the Coletor reads the report's state here; the ADM sees the left-out rows in the Conciliação.
   const [report] =
     actor.mode === 'device'
@@ -710,6 +726,7 @@ async function status(tx: Tx, row: Row, actor: FrequencyActorV2): Promise<Freque
           years: readings.map(({ days: _days, ...item }) => item),
         }
       : {}),
+    ...(includeLate ? { late: late() } : {}),
     lease: live
       ? {
           deviceId: text(row.lease_device),
@@ -2203,7 +2220,8 @@ function authorizeOperation(input: FrequencyRequestV2, actor: FrequencyActorV2) 
  * FOR UPDATE. Its one write that a reset must see, a device showing up for the first time, takes
  * the year's lock first, before the device lock, in the same order as every writer.
  */
-async function statusRead(tx: Tx, year: number, actor: FrequencyActorV2) {
+async function statusRead(tx: Tx, input: StatusRequest, actor: FrequencyActorV2) {
+  const year = input.academicYear;
   const [seen] = await tx.query<Row>(
     `SELECT EXISTS(SELECT 1 FROM attendance.school_state_v2 WHERE academic_year=$1) AS present,
       ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM attendance.device_status_v2 WHERE academic_year=$1 AND device_id=$2::uuid)) AS known`,
@@ -2212,14 +2230,15 @@ async function statusRead(tx: Tx, year: number, actor: FrequencyActorV2) {
   if (!truth(seen?.known) || !truth(seen?.present)) {
     await lockResetWriterV1(tx, year);
     await lockDevice(tx, actor);
-    return statusOperation(tx, await school(tx, year, actor.tenantId), actor, year);
+    return statusOperation(tx, await school(tx, year, actor.tenantId), actor, input);
   }
   await lockYearResetSharedV1(tx);
   await lockDevice(tx, actor);
   const [row] = await tx.query<Row>(SCHOOL_SQL_V2, [year]);
-  return statusOperation(tx, schoolOf(row, actor.tenantId), actor, year);
+  return statusOperation(tx, schoolOf(row, actor.tenantId), actor, input);
 }
-async function statusOperation(tx: Tx, row: Row, actor: FrequencyActorV2, year: number) {
+async function statusOperation(tx: Tx, row: Row, actor: FrequencyActorV2, input: StatusRequest) {
+  const year = input.academicYear;
   if (actor.mode === 'device') {
     const [operational] = (
       await tx.executeNative<Row>(
@@ -2231,7 +2250,7 @@ async function statusOperation(tx: Tx, row: Row, actor: FrequencyActorV2, year: 
   }
   // The device row is already locked for this transaction (lockDevice before the read): checking
   // it again here only repeated the same query.
-  return status(tx, row, actor);
+  return status(tx, row, actor, input);
 }
 async function priorReceipt(
   tx: Tx,
@@ -2318,7 +2337,7 @@ async function runOperation(
   actor: FrequencyActorV2,
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
 ): Promise<Row | FrequencyStatusV2> {
-  if (input.operation === 'status') return statusRead(tx, input.academicYear, actor);
+  if (input.operation === 'status') return statusRead(tx, input, actor);
   const years = await yearsWrittenV2(tx, input);
   let row: Row;
   if (UNLEASED.has(input.operation)) row = await lockUnleased(tx, input.academicYear, actor);

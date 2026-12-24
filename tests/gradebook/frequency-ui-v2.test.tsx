@@ -732,3 +732,30 @@ it('with a single computer there is nothing to choose', async () => {
   await screen.findByText('Líder');
   expect(screen.queryByRole('tablist', { name: 'Quem envia a frequência' })).toBeNull();
 });
+
+it('says that the collection is late and when the last one was, unless the school paused it', async () => {
+  const value = { ...fixture(), late: true };
+  const collection = {
+    classId: 1,
+    observedAt: '2026-10-14T10:32:00Z',
+    receivedAt: '2026-10-14T10:32:05Z',
+    resolvedRecords: 1,
+    unresolvedRecords: 0,
+    conflicts: 0,
+  };
+  const shown = async (data: FrequencyStatusV2) => {
+    cleanup();
+    const client = { status: vi.fn(async () => data), mutate: vi.fn() } as FrequencyAdminClientV2;
+    render(<FrequencyV2 year={2026} client={client} />);
+    await screen.findByRole('button', { name: /coleta escolar/u });
+    return document.querySelector('.frequency-state')!.textContent;
+  };
+  expect(await shown({ ...value, collections: [collection] })).toBe(
+    'Coleta atrasada. Última: 14/10, 07:32',
+  );
+  expect(await shown(value)).toBe('Coleta atrasada');
+  expect(await shown({ ...value, late: false })).toBe('Coleta escolar liberada');
+  expect(await shown({ ...value, settings: { ...value.settings, paused: true } })).toBe(
+    'Coleta escolar pausada',
+  );
+});

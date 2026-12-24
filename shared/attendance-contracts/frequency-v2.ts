@@ -254,7 +254,14 @@ const incident = z
 const mutation = { ...read, requestId: uid };
 const fenced = { ...mutation, fencingToken: revision };
 export const frequencyRequestV2 = z.discriminatedUnion('operation', [
-  z.object({ operation: z.literal('status'), ...read }).strict(),
+  z
+    .object({
+      operation: z.literal('status'),
+      ...read,
+      /** Asks for `late`: an older open page refuses a field it does not know. */
+      includeLate: z.literal(true).optional(),
+    })
+    .strict(),
   z.object({ operation: z.literal('receipt'), ...mutation }).strict(),
   z
     .object({
@@ -611,6 +618,9 @@ export type FrequencyStatusV2 = {
   lease: { deviceId: string; expiresAt: string; fencingToken: number } | null;
   classes: FrequencyClassV2[];
   devices: FrequencyDeviceV2[];
+  /** A collection of today's agenda passed over an hour ago and nothing was read since; only on a
+   * school day, and only when asked for (owner decision 24/12/2026). */
+  late?: boolean;
   collections: {
     classId: number;
     observedAt: string;

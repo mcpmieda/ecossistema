@@ -113,6 +113,8 @@ A agenda é compartilhada pela escola/ano, com timezone e as 14 regras semanais 
 
 ## Conferência e recuperação da agenda
 
+**Coleta atrasada** (decisão do responsável em 24/12/2026): em dia letivo do calendário marcado no ADM, o estado da Frequência diz "Coleta atrasada" e quando foi a última quando um horário de hoje da agenda passou há mais de 1 hora e nenhuma turma foi lida depois dele. Coleta pausada, ano que não é lido pela agenda, dia sem aula e agenda sem horário não avisam. O servidor calcula (`collectionLateV2`) e só manda `late` a quem pede com `includeLate`.
+
 No Banco, **Importação > Frequência > Agenda de coleta** mostra a revisão escolar, o fuso e os sete dias. Expanda um dia para conferir as coletas e a rechecagem de cada turno, incluindo horários guardados em turnos desativados. A contagem do dia considera apenas momentos ativos e conta horários comuns aos dois turnos uma vez. Agenda ausente, coletas automáticas desativadas e pausa escolar são estados diferentes; a pausa é indicada no cabeçalho.
 
 **Consultado às** registra o término da consulta no relógio deste navegador, não a hora de edição no servidor. Durante a atualização, a revisão anterior aguarda confirmação; uma consulta que falha retira a agenda e sua confirmação da tela. **Atualizar agenda** e **Atualizar frequência** consultam o mesmo status, sem salvar configuração. Sair da aba cancela a leitura e retira os dados; voltar exige nova consulta.

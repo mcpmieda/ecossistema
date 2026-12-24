@@ -1474,6 +1474,48 @@ describe('frequency V2 private PostgreSQL service', () => {
     // The ADM's own page reads its status with a closed shape: the day goes to the Coletor alone.
     expect(await status()).not.toHaveProperty('lastSchoolDay');
   });
+  it('the ADM is told of a late collection on a school day only, and only when it asks', async () => {
+    const late = async () =>
+      (
+        (await service.execute(
+          { operation: 'status', academicYear: 2026, includeLate: true },
+          admin,
+        )) as FrequencyStatusV2
+      ).late;
+    // Every day at 00:00: over an hour late all day but in its first hour.
+    const rules = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
+      ['matutino', 'vespertino'].map((shift) => ({
+        weekday,
+        shift,
+        enabled: true,
+        times: ['00:00'],
+        recheck: null,
+      })),
+    );
+    await pg.query(
+      'UPDATE attendance.school_state_v2 SET schedule_json=$1::jsonb WHERE academic_year=2026',
+      [JSON.stringify({ timezone: 'America/Bahia', rules })],
+    );
+    const [now] = (
+      await pg.query<{ today: string; hour: number }>(
+        `SELECT (clock_timestamp() AT TIME ZONE 'America/Bahia')::date::text AS today,
+          extract(hour FROM clock_timestamp() AT TIME ZONE 'America/Bahia')::integer AS hour`,
+      )
+    ).rows;
+    const calendar = (kind: string) =>
+      pg.query(
+        `INSERT INTO student_portal.school_calendar_v1 VALUES(2026,$1::jsonb)
+         ON CONFLICT(academic_year) DO UPDATE SET days_json=EXCLUDED.days_json`,
+        [JSON.stringify([{ date: now!.today, kind }])],
+      );
+    expect(await late()).toBe(false);
+    await calendar('evento-letivo');
+    const schoolDay = new Date(`${now!.today}T12:00:00Z`).getUTCDay() !== 0;
+    expect(await late()).toBe(schoolDay && now!.hour >= 1);
+    expect(await status()).not.toHaveProperty('late');
+    await calendar('feriado');
+    expect(await late()).toBe(false);
+  });
   it('the unchanged classes of a run move freshness in one message, without resolving a student', async () => {
     const input = collection();
     await service.execute(input, actor);
