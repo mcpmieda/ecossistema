@@ -219,14 +219,28 @@ describe('Notas OneDrive sync Worker', () => {
     expect(graph.graphFolderChildrenV1).toHaveBeenCalledWith(expect.anything(), 'd', null);
   });
 
+  const cronAt = (time: string) =>
+    ({
+      scheduledTime: Date.parse(`2026-12-24T${time}:00-03:00`),
+    }) as ScheduledController;
+
+  it('asks for the copy of the school on the cron, once a day', async () => {
+    const { ctx, work } = context();
+    const list = vi.fn(async () => ({ objects: [{ key: 'banco/2026-12-24.zip', size: 1 }] }));
+    const env = envV1({ COPIA: { list, put: vi.fn(), delete: vi.fn() } });
+    await worker.scheduled(cronAt('03:11'), env, ctx);
+    await Promise.all(work);
+    expect(list).not.toHaveBeenCalled();
+    await worker.scheduled(cronAt('03:10'), env, ctx);
+    await Promise.all(work);
+    expect(list).toHaveBeenCalledExactlyOnceWith({ prefix: 'banco/' });
+    expect(env.COPIA!.put).not.toHaveBeenCalled();
+  });
+
   it('runs the coordinator tick on the cron', async () => {
     const { stub, namespace } = coordinatorMock();
     const { ctx, work } = context();
-    await worker.scheduled(
-      {} as ScheduledController,
-      envV1({ NOTAS_SYNC: namespace as never }),
-      ctx,
-    );
+    await worker.scheduled(cronAt('03:11'), envV1({ NOTAS_SYNC: namespace as never }), ctx);
     await Promise.all(work);
     expect(stub.tick).toHaveBeenCalledOnce();
   });
@@ -236,7 +250,7 @@ describe('Notas OneDrive sync Worker', () => {
     const { ctx, work } = context();
     const version = { id: 'v2', tag: '', timestamp: '2026-11-14T16:00:00Z' };
     await worker.scheduled(
-      {} as ScheduledController,
+      cronAt('03:11'),
       envV1({ NOTAS_SYNC: namespace as never, CF_VERSION_METADATA: version }),
       ctx,
     );

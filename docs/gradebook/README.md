@@ -27,4 +27,4 @@ Fluxo: issue/contrato → branch → revisão → `npm run verify`/CI do head fi
 
 Em ano novo, criar o ano em Configurações e importar primeiro o relatório de alunos do Smecel (até 2026, a Relação, que cria o ano). Diante de escrita parcial, divergência material, schema inesperado, exposição de dado ou autoridade ambígua: interromper a operação do recorte afetado, registrar de forma sanitizada (horário, ano, área, SHA publicado), preservar as planilhas sem alterá-las e conferir CI/deploy, autenticação e estado atual antes de repetir uma escrita. Não corrigir nota, situação, voto ou resultado direto por SQL; repetir só operações idempotentes, e conflito de revisão exige recarregar. Reverter código não restaura dados.
 
-Backup/restore gerenciado, RPO e RTO não existem: o responsável adiou essa garantia, e perda destrutiva do banco pode não ser recuperável. Essa lacuna deve ser reaberta antes de prometer continuidade institucional.
+Uma cópia das notas e da Biblioteca por noite, fora do Supabase, com a volta provada ([Cópia de segurança](../infra/BACKUP.md), BN-DEC-137): perde-se no máximo um dia. Não há RTO, e fotos, contas do Portal e frequência não estão nela.
