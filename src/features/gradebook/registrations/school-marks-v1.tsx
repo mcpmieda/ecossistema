@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Modal, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Check } from 'lucide-react';
 import type {
@@ -16,17 +17,23 @@ export function SchoolMarksV1({
   students,
   writing,
   onMark,
-  onRetry,
   onClose,
 }: Readonly<{
   name: string;
   students: readonly RegistrationsStudentV1[];
   writing: boolean;
-  onMark: (studentId: number, mark: SchoolMarkV1 | null) => void;
-  /** Asks again for the mark that could not be saved, when there is one. */
-  onRetry: (() => void) | null;
+  /** Whether it was saved. */
+  onMark: (studentId: number, mark: SchoolMarkV1 | null) => Promise<boolean>;
   onClose: () => void;
 }>) {
+  /** What could not be saved, to ask for again as it was. */
+  const [unsaved, setUnsaved] = useState<{ studentId: number; mark: SchoolMarkV1 | null } | null>(
+    null,
+  );
+  const press = async (studentId: number, mark: SchoolMarkV1 | null) => {
+    setUnsaved(null);
+    if (!(await onMark(studentId, mark))) setUnsaved({ studentId, mark });
+  };
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
       <Modal.Container size="md" placement="center" scroll="inside">
@@ -37,7 +44,12 @@ export function SchoolMarksV1({
             <p className="text-sm text-muted">{name}</p>
           </Modal.Header>
           <Modal.Body>
-            {onRetry ? <RetryV1 message="Não foi possível salvar." onRetry={onRetry} /> : null}
+            {unsaved ? (
+              <RetryV1
+                message="Não foi possível salvar."
+                onRetry={() => void press(unsaved.studentId, unsaved.mark)}
+              />
+            ) : null}
             <div className="registrations-sheet__head">
               <span>Aluno</span>
               {MARKS_V1.map((mark) => (
@@ -65,7 +77,10 @@ export function SchoolMarksV1({
                     selectionMode="single"
                     selectedKeys={student.mark ? [String(student.mark)] : []}
                     onSelectionChange={(keys) =>
-                      onMark(student.id, MARKS_V1.find((mark) => keys.has(String(mark))) ?? null)
+                      void press(
+                        student.id,
+                        MARKS_V1.find((mark) => keys.has(String(mark))) ?? null,
+                      )
                     }
                   >
                     {MARKS_V1.map((mark) => (

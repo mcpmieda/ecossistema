@@ -78,7 +78,6 @@ function openClassV1(
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
 type UnsavedV1 = { readonly studentId: number | null; readonly value: ValueV1 };
-type UnsavedMarkV1 = { readonly studentId: number; readonly mark: SchoolMarkV1 | null };
 
 /** The two marks, in the order of their columns. */
 const MARKS_V1 = [
@@ -439,7 +438,6 @@ function RegistrationsV1({
   const [asking, setAsking] = useState<{ value: boolean; count: number } | null>(null);
   const [reorganizing, setReorganizing] = useState(false);
   const [marking, setMarking] = useState(false);
-  const [unsavedMark, setUnsavedMark] = useState<UnsavedMarkV1 | null>(null);
   const [paper, setPaper] = useState<RollV1 | 'reading' | 'failed' | null>(null);
   // The newest reading wins (a class chosen while the list still loads); a refresh waits for the
   // writes still on their way.
@@ -623,10 +621,7 @@ function RegistrationsV1({
 
   /** "Não reprova", Assistido or neither, on one student; the class reads again as the server left
    * it, since the previous Conselho is no longer asked about who is marked. */
-  const saveMark = async (studentId: number, mark: SchoolMarkV1 | null) => {
-    if (!roster || writing) return;
-    const id = roster.classId;
-    setUnsavedMark(null);
+  const saveMark = async (studentId: number, mark: SchoolMarkV1 | null): Promise<boolean> => {
     setWriting(true);
     saving.current += 1;
     const response = await requestRegistrationsV1({
@@ -639,11 +634,9 @@ function RegistrationsV1({
     saving.current -= 1;
     setWriting(false);
     if (response.state === 'not-authorized') onAuthorizationLost();
-    if (response.state !== 'ready' || response.operation !== 'mark') {
-      setUnsavedMark({ studentId, mark });
-      return;
-    }
-    readBack(id, response.students);
+    if (response.state !== 'ready' || response.operation !== 'mark') return false;
+    readBack(response.classId, response.students);
+    return true;
   };
 
   /** Every student in one mark; pressed with the whole class already in it, the marks made by hand
@@ -773,14 +766,8 @@ function RegistrationsV1({
           name={open.item.name}
           students={open.students}
           writing={writing}
-          onMark={(studentId, mark) => void saveMark(studentId, mark)}
-          onRetry={
-            unsavedMark ? () => void saveMark(unsavedMark.studentId, unsavedMark.mark) : null
-          }
-          onClose={() => {
-            setMarking(false);
-            setUnsavedMark(null);
-          }}
+          onMark={saveMark}
+          onClose={() => setMarking(false)}
         />
       ) : null}
       {roll ? (
