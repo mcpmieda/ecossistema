@@ -293,6 +293,28 @@ it('a capa que não subiu: tentar de novo leva também o que foi corrigido, e n�
   expect(school.requests()).toEqual(['PUT titles/9', 'DELETE photos/7']);
 });
 
+it('a matéria e a série do didático ficam presas só depois de uma etiqueta impressa', async () => {
+  const copy = { id: 1, code: 'MAT7-0001', labelPrinted: false } as TitleDetail['copyList'][number];
+  const drawn = (labelPrinted: boolean) => (
+    <LibraryContext.Provider value={context}>
+      <TitleForm
+        kind="did"
+        title={saved({ kind: 'did', grade: 7, copyList: [{ ...copy, labelPrinted }] })}
+        onClose={() => undefined}
+        onSaved={() => undefined}
+      />
+    </LibraryContext.Provider>
+  );
+  const view = render(drawn(false));
+  const off = () =>
+    [/Matéria/u, /Série/u].map(
+      (name) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled,
+    );
+  expect(off()).toEqual([false, false]);
+  view.rerender(drawn(true));
+  expect(off()).toEqual([true, true]);
+});
+
 it('o ISBN que a busca não acha fica no campo', async () => {
   school.forced['isbn/9788573269888'] = [404, { message: 'ISBN não encontrado.' }];
   form();

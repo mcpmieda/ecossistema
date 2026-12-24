@@ -882,6 +882,55 @@ describe('Biblioteca', () => {
       made = [];
     });
 
+    describe('matéria ou série cadastrada errada', () => {
+      const correct = (id: number, grade: number, status = 200) =>
+        json<{ message?: string }>(
+          call(`titles/${id}`, {
+            method: 'PUT',
+            body: {
+              kind: 'did',
+              name: `Ciências ${grade}º ano`,
+              subjectId,
+              grade,
+              cycleStart: 2026,
+              cycleEnd: 2029,
+            },
+          }),
+          status,
+        );
+
+      it('sem etiqueta nem empréstimo, cada exemplar ganha um código novo, que ninguém usou', async () => {
+        const right = await textbook(8, 2026, 2029, { quantity: 2 });
+        const wrong = await textbook(9, 2026, 2029, { quantity: 3 });
+        await correct(wrong.id, 8);
+        const { grade, copyList } = await titleOf(wrong.id);
+        const last = Number(right.codes.at(-1)!.split('-')[1]);
+        expect(grade).toBe(8);
+        expect(copyList.map((copy) => copy.code)).toEqual(
+          [1, 2, 3].map((n) => `CIE8-${String(last + n).padStart(4, '0')}`),
+        );
+        // The old codes are not given again.
+        const next = await textbook(9, 2026, 2029);
+        expect(wrong.codes).not.toContain(next.codes[0]);
+      });
+
+      it('com uma etiqueta impressa, ou um exemplar que já saiu, não muda nada', async () => {
+        const labelled = await textbook(8, 2026, 2029, { quantity: 2 });
+        const [copy] = (await titleOf(labelled.id)).copyList;
+        await json(call('copies/labels', { body: { copyIds: [copy!.id], printed: true } }));
+        const lent = await textbook(7, 2026, 2029);
+        await json(lend(1, lent.codes[0]!));
+        await giveBack(lent.codes[0]!, { condition: 'bom' });
+        for (const [title, grade] of [
+          [labelled, 9],
+          [lent, 9],
+        ] as const) {
+          expect((await correct(title.id, grade, 409)).message).toContain('não mudam mais');
+          expect((await titleOf(title.id)).copyList.map((item) => item.code)).toEqual(title.codes);
+        }
+      });
+    });
+
     describe('entrega', () => {
       it('pergunta tudo de uma vez e só entrega com cada resposta', async () => {
         const [sixth] = (await textbook(6, 2026, 2029)).codes;

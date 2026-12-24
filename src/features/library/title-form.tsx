@@ -209,6 +209,8 @@ export function TitleForm({
   const [savedId, setSavedId] = useState<number | null>(null);
   const [question, confirm] = useConfirm();
   const lit = kind === 'lit';
+  /** The labels already carry the subject and the grade. */
+  const coded = title?.copyList.some((copy) => copy.labelPrinted) ?? false;
   const subject = lists.subjects.find((item) => item.id === draft.subjectId);
   /** As the lists will show it while it has no photo. */
   const book: Omit<OpenedTitle, 'id'> = {
@@ -241,14 +243,14 @@ export function TitleForm({
   const autoName = useRef('');
   useEffect(() => {
     // A textbook is named after its subject and grade unless the librarian wrote another name.
-    if (lit || title || !subject || !draft.grade) return;
+    if (lit || !subject || !draft.grade) return;
     const name = `${subject.name} ${gradeName(draft.grade)}`;
     const previous = autoName.current;
     autoName.current = name;
     setDraft((current) =>
       current.name && current.name !== previous ? current : { ...current, name },
     );
-  }, [lit, title, subject, draft.grade]);
+  }, [lit, subject, draft.grade]);
 
   /** The saved cover, when it is only that: the photo of a copy's state is never deleted here. As
    * it was when the form opened: once the new one is up, the book read again already shows it. */
@@ -471,13 +473,12 @@ export function TitleForm({
                     create="Cadastrar matéria"
                     onCreate={() => setNewSubject(true)}
                     className="lib-form__wide"
-                    // The labels already carry them.
-                    isDisabled={Boolean(title)}
+                    isDisabled={coded}
                   />
                   <Choice
                     label="Série"
                     items={lists.grades.map((grade) => ({ id: grade, name: gradeName(grade) }))}
-                    isDisabled={Boolean(title)}
+                    isDisabled={coded}
                     value={draft.grade}
                     onChange={(value) => set({ grade: value ? Number(value) : null })}
                   />

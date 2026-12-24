@@ -298,13 +298,8 @@ function checkKind(input: TitleData) {
     throw new Refusal(400, 'O ano de fim do ciclo vem antes do início.');
 }
 
-/** New copies with the next codes of their prefix; codes are never given twice. */
-async function addCopies(
-  db: Tx,
-  titleId: number,
-  quantity: number,
-  conditions: Partial<Record<string, number>> = {},
-) {
+/** The next codes of the book's prefix for so many copies; a code is never given twice. */
+async function nextCodes(db: Tx, titleId: number, quantity: number) {
   const title = await one<{ prefix: string; kind: Kind }>(
     db,
     `SELECT CASE WHEN t.kind = 'lit' THEN 'LIT' ELSE s.code || t.grade END AS prefix, t.kind
@@ -318,7 +313,16 @@ async function addCopies(
      ON CONFLICT (prefix) DO UPDATE SET last = library.counter.last + excluded.last RETURNING last`,
     [title.prefix, quantity],
   );
-  const first = Number(counter!.last) - quantity + 1;
+  return { ...title, first: Number(counter!.last) - quantity + 1 };
+}
+
+async function addCopies(
+  db: Tx,
+  titleId: number,
+  quantity: number,
+  conditions: Partial<Record<string, number>> = {},
+) {
+  const { kind, prefix, first } = await nextCodes(db, titleId, quantity);
   // Literary copies start as BOM, except the ones given another state; textbooks start without one.
   const states = Object.entries(conditions).flatMap(([state, count]) =>
     Array.from({ length: count ?? 0 }, () => state),
@@ -327,7 +331,7 @@ async function addCopies(
     throw new Refusal(400, 'Há mais exemplares nos estados do que na quantidade.');
   const list = Array.from(
     { length: quantity },
-    (_, index) => states[index] ?? (title.kind === 'lit' ? 'bom' : null),
+    (_, index) => states[index] ?? (kind === 'lit' ? 'bom' : null),
   );
   const made = await rows<{ code: string }>(
     db,
@@ -335,7 +339,7 @@ async function addCopies(
      SELECT $1, $2, $3 + n - 1, (ARRAY(SELECT jsonb_array_elements_text($4::jsonb)))[n]
      FROM generate_series(1, $5::int) n
      RETURNING code`,
-    [titleId, title.prefix, first, jsonParam(list), quantity],
+    [titleId, prefix, first, jsonParam(list), quantity],
   );
   return made
     .map((row) => text(row.code))
@@ -398,6 +402,37 @@ export async function createTitle(db: Db, input: TitleData): Promise<number> {
   });
 }
 
+/** Another subject or grade gives every copy a new code: only while the old ones are written nowhere,
+ * neither in a label nor in a loan (owner decision 24/12/2026). */
+async function recode(db: Tx, id: number, input: TitleData) {
+  await lockCopies(db, 'c.title_id = $1', id);
+  const copies = await one<{ total: number; used: number }>(
+    db,
+    `SELECT count(*)::int AS total, count(*) FILTER (WHERE c.label_printed_on IS NOT NULL
+       OR EXISTS (SELECT 1 FROM library.loan l WHERE l.copy_id = c.id))::int AS used
+     FROM library.copy c WHERE c.title_id = $1`,
+    [id],
+  );
+  if (copies!.used)
+    throw new Refusal(
+      409,
+      'A matéria e a série não mudam mais: já há exemplar com etiqueta ou que foi emprestado.',
+    );
+  await db.executeNative('UPDATE library.title SET subject_id = $2, grade = $3 WHERE id = $1', [
+    id,
+    input.subjectId!,
+    input.grade!,
+  ]);
+  if (!copies!.total) return;
+  const { prefix, first } = await nextCodes(db, id, copies!.total);
+  await db.executeNative(
+    `UPDATE library.copy c SET prefix = $2, seq = $3::int + n.place - 1
+     FROM (SELECT id, row_number() OVER (ORDER BY seq)::int AS place FROM library.copy WHERE title_id = $1) n
+     WHERE c.id = n.id`,
+    [id, prefix, first],
+  );
+}
+
 export async function updateTitle(db: Db, id: number, input: TitleData): Promise<void> {
   checkKind(input);
   await db.transaction(async (tx) => {
@@ -407,12 +442,12 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
       [id],
     );
     if (!current) throw new Refusal(404, 'Este livro não existe mais.');
-    if (
-      current.kind !== input.kind ||
-      (input.kind === 'did' &&
-        (Number(current.subject_id) !== input.subjectId || Number(current.grade) !== input.grade))
-    )
-      throw new Refusal(409, 'A matéria e a série não mudam depois que as etiquetas existem.');
+    if (current.kind !== input.kind)
+      throw new Refusal(409, 'Um livro didático não vira literário, nem o contrário.');
+    const recoded =
+      input.kind === 'did' &&
+      (Number(current.subject_id) !== input.subjectId || Number(current.grade) !== input.grade);
+    if (recoded) await recode(tx, id, input);
     await tx.executeNative(
       `UPDATE library.title SET name = $2, authors = ARRAY(SELECT jsonb_array_elements_text($3::jsonb)),
          publisher = $4, year = $5, volume = $6, isbn = $7, cycle_start = $8, cycle_end = $9
