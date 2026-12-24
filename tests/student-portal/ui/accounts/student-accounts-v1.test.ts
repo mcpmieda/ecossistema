@@ -132,7 +132,7 @@ describe('account list and detail', () => {
     expect(screen.getAllByRole('grid', { name: 'Contas do Portal' })).toHaveLength(1);
     const user = userEvent.setup();
     await user.click(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })[0]!);
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     await user.type(screen.getByRole('searchbox', { name: 'Buscar aluno' }), '002');
     await screen.findByText('SYNTHETIC ACCOUNT 002');
     expect(await screen.findByText(/^Lista inteira · \d+$/)).toBeTruthy();
@@ -528,7 +528,7 @@ describe('account list and detail', () => {
     await userEvent
       .setup()
       .click(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })[0]!);
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     view.rerender(createElement(StudentAccountsV1, classProps(753002, 'SYNTHETIC OTHER CLASS')));
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC ACCOUNT 003' });
     await waitFor(() =>
@@ -556,7 +556,7 @@ describe('account list and detail', () => {
     await ready();
     const user = userEvent.setup();
     await user.click(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })[0]!);
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     await user.click(
       within(screen.getByRole('grid', { name: 'Situação' })).getByRole('row', {
         name: /^Primeiro acesso/u,
@@ -742,13 +742,13 @@ describe('PDF of QR from the class list', () => {
     });
     await renderClassV1(mock);
     await tick();
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     fireEvent.click(pdf());
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toHaveLength(2),
     );
-    expect(await screen.findByText('1 selecionados')).toBeTruthy();
+    expect(await screen.findByText('1 selecionado')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Baixar PDF pronto' }));
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
     expect(mock.writes).toHaveLength(1);
@@ -781,8 +781,8 @@ describe('PDF of QR from the class list', () => {
     expect(bulk().getByText(/· 2 selecionados$/)).toBeTruthy();
     await reread(0);
     expect(boxes().map((box) => box.checked)).toEqual([false, true, false]);
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
-    expect(bulk().getByText(/· 1 selecionados$/)).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
+    expect(bulk().getByText(/· 1 selecionado$/)).toBeTruthy();
     // With every tick gone, neither tool turns into the whole class: a new selection is needed.
     await reread(1);
     expect(boxes().every((box) => !box.checked)).toBe(true);
@@ -793,7 +793,7 @@ describe('PDF of QR from the class list', () => {
       true,
     );
     await user.click(boxes()[2]!);
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     expect(bulk().getByRole('button', { name: 'Bloquear acesso' }).hasAttribute('disabled')).toBe(
       false,
     );

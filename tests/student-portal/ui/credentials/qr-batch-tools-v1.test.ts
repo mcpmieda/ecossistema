@@ -56,7 +56,7 @@ describe('PDF of QR for the class list', () => {
   it('generates and downloads in one explicit action, using the accounts version', async () => {
     const mock = qrMockV1();
     render(toolsV1(mock, { selected: firstOnly() }));
-    expect(screen.getByText('1 selecionados')).toBeTruthy();
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Cartão completo', selected: true })).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Somente QR' })).toBeNull();
     fireEvent.click(pdf());

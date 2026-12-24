@@ -40,8 +40,17 @@
   min-width: 0;
 }
 
+/* Narrow, the panel comes first, then the content, then the card that goes under the panel. */
 .desk__side {
-  min-width: 0;
+  display: contents;
+}
+
+.desk__main {
+  order: 1;
+}
+
+.desk__under {
+  order: 2;
 }
 
 .desk-icon {
@@ -109,6 +118,14 @@
   flex: none;
   align-items: center;
   gap: 0.35rem;
+}
+
+.desk-more {
+  display: contents;
+}
+
+.desk-more__arrow {
+  transition: rotate 160ms var(--platform-ease);
 }
 
 .desk-group {
@@ -729,6 +746,14 @@
     flex: 1 0 auto;
   }
 
+  .desk-more:not([data-open]) {
+    display: none;
+  }
+
+  .desk-more__button[aria-expanded='true'] .desk-more__arrow {
+    rotate: 180deg;
+  }
+
   .desk .table__cell {
     height: 2.75rem;
   }
@@ -743,11 +768,11 @@
 @container desk (width >= 52rem) {
   .desk__body {
     grid-template-columns: minmax(0, 1fr) 17rem;
-    grid-template-rows: auto 1fr;
   }
 
   .desk__main {
-    grid-row: 1 / -1;
+    order: 0;
+    grid-row: 1;
     grid-column: 1;
   }
 
@@ -756,11 +781,14 @@
   .desk__side {
     position: sticky;
     top: 0;
+    display: grid;
     grid-column: 2;
+    gap: 0.75rem;
+    min-width: 0;
   }
 
-  .desk__under {
-    grid-column: 2;
+  .desk-panel .desk-more__button.button {
+    display: none;
   }
 
   .desk-panel {
@@ -832,6 +860,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .desk-more__arrow,
   .desk-stat > button,
   .desk-bar > span,
   .desk-split > span,

@@ -5,7 +5,10 @@ import { DeskChoiceV1, DeskGroupV1 } from '../../../shared/ui/desk-v1';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import type { AdminAccountReadV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
-import { accountCredentialPreparableV1 } from '../accounts/accounts-values-v1';
+import {
+  accountCredentialPreparableV1,
+  selectedCountLabelV1,
+} from '../accounts/accounts-values-v1';
 import { createQrOperationV1, type QrOperationStateV1, type QrRendererV1 } from './qr-operation-v1';
 import { PRINT_MODES_V1, type PrintModeV1 } from './qr-values-v1';
 import { qrFilenameV1 } from './qr-filename-v1';
@@ -21,7 +24,7 @@ const batchFailureText = (state: string) =>
     : 'Não foi possível confirmar o resultado. Não gere outra solicitação sem revisar.';
 
 const selectionCountLabelV1 = (wholeList: boolean, count: number) =>
-  wholeList ? `Lista inteira · ${count}` : `${count} selecionados`;
+  wholeList ? `Lista inteira · ${count}` : selectedCountLabelV1(count);
 const LAYOUTS_V1 = [
   { id: 'card', label: 'Cartão completo' },
   { id: 'compact', label: 'QR compacto' },

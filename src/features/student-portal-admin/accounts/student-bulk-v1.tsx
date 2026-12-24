@@ -7,6 +7,7 @@ import type { BulkPreviewQueryV1 } from '../../../../shared/student-portal-contr
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import type { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { selectedCountLabelV1 } from './accounts-values-v1';
 import {
   createStudentBulkControllerV1,
   type BulkInterruptedV1,
@@ -337,7 +338,8 @@ export function StudentBulkV1({
     <section data-phase={state.phase} aria-label="Operações em massa">
       <DeskGroupV1 label="Operações em massa">
         <p className="text-xs text-muted">
-          {scopeLabel} · {selection || unselected ? `${selection} selecionados` : 'Turma inteira'}
+          {scopeLabel} ·{' '}
+          {selection || unselected ? selectedCountLabelV1(selection) : 'Turma inteira'}
         </p>
         <div className="desk-buttons">
           {(Object.keys(actions) as BulkActionV1[]).map((key) => {

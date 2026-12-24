@@ -1,7 +1,8 @@
 import './desk-v1.css';
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { Button } from '@heroui/react/button';
 import { Tabs } from '@heroui/react/tabs';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { ReadingTraceV1 } from './reading-trace-v1';
 
 /** What a colour says on every desk: never the colour alone, always with its word or icon. */
@@ -23,9 +24,11 @@ export function DeskV1({
   return (
     <div className="desk">
       <div className="desk__body">
-        <div className="desk__side">{panel}</div>
+        <div className="desk__side">
+          {panel}
+          {under ? <div className="desk__under">{under}</div> : null}
+        </div>
         <div className="desk__main">{children}</div>
-        {under ? <div className="desk__under">{under}</div> : null}
       </div>
     </div>
   );
@@ -60,6 +63,42 @@ export function DeskPanelV1({
       </header>
       {children}
     </aside>
+  );
+}
+
+/** The panel's groups a phone keeps folded behind one button, so the list starts on the first
+ * screen; a wide page always shows them. */
+export function DeskMoreV1({
+  label,
+  active = 0,
+  children,
+}: Readonly<{
+  label: string;
+  /** How many of the folded choices are narrowing the page now. */
+  active?: number;
+  children: ReactNode;
+}>) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        className="desk-more__button"
+        size="sm"
+        variant="tertiary"
+        aria-expanded={open}
+        aria-controls={id}
+        onPress={() => setOpen(!open)}
+      >
+        <SlidersHorizontal size={14} aria-hidden />
+        {label}
+        {active > 0 ? <span className="desk-count">{active}</span> : null}
+        <ChevronDown className="desk-more__arrow" size={14} aria-hidden />
+      </Button>
+      <div id={id} className="desk-more" data-open={open || undefined}>
+        {children}
+      </div>
+    </>
   );
 }
 

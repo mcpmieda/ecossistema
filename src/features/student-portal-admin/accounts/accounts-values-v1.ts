@@ -98,6 +98,9 @@ export function accountPageMatchesV1(page: AccountsReadPageV2, scope: ScopeV1) {
     throw new PortalClientErrorV1('invalid-response');
   return page;
 }
+/** How many lines are ticked. */
+export const selectedCountLabelV1 = (count: number) =>
+  count === 1 ? '1 selecionado' : `${count} selecionados`;
 export function lastAuthenticationLabelV1(at: string | null) {
   return at === null ? 'Nenhum em 12 meses' : schoolShortDateTimeTextV1(at);
 }

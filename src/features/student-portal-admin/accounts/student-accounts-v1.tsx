@@ -44,6 +44,7 @@ import {
   DeskEmptyV1,
   DeskGroupV1,
   DeskLinesSkeletonV1,
+  DeskMoreV1,
   DeskPersonV1,
   DeskV1,
   DeskValueV1,
@@ -190,33 +191,38 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
             </SearchField>
           }
         >
-          <DeskGroupV1 columns={1}>
-            <FilterTagsV1
-              label="Situação"
-              selected={states}
-              onChange={(value) => {
-                if (allowDraftNavigationV1()) setStates(value);
-              }}
-              options={accountStateOptionsV1(counts)}
-            />
-            <FilterTagsV1
-              label="Bloqueio"
-              selected={blocks}
-              onChange={(value) => {
-                if (allowDraftNavigationV1()) setBlocks(value);
-              }}
-              options={accountBlockOptionsV1(counts)}
-            />
-          </DeskGroupV1>
-          <DeskGroupV1 label="Classificar por" columns={3}>
-            <DeskChoiceV1
-              label="Classificar por"
-              items={ACCOUNT_ORDERS_V1}
-              value={order}
-              onChange={setOrder}
-            />
-          </DeskGroupV1>
-          {classId === null ? null : <div ref={setToolsMount} className="pa-account-tools" />}
+          <DeskMoreV1
+            label={classId === null ? 'Filtros e ordem' : 'Filtros, QR e ações'}
+            active={states.size + blocks.size}
+          >
+            <DeskGroupV1 columns={1}>
+              <FilterTagsV1
+                label="Situação"
+                selected={states}
+                onChange={(value) => {
+                  if (allowDraftNavigationV1()) setStates(value);
+                }}
+                options={accountStateOptionsV1(counts)}
+              />
+              <FilterTagsV1
+                label="Bloqueio"
+                selected={blocks}
+                onChange={(value) => {
+                  if (allowDraftNavigationV1()) setBlocks(value);
+                }}
+                options={accountBlockOptionsV1(counts)}
+              />
+            </DeskGroupV1>
+            <DeskGroupV1 label="Classificar por" columns={3}>
+              <DeskChoiceV1
+                label="Classificar por"
+                items={ACCOUNT_ORDERS_V1}
+                value={order}
+                onChange={setOrder}
+              />
+            </DeskGroupV1>
+            {classId === null ? null : <div ref={setToolsMount} className="pa-account-tools" />}
+          </DeskMoreV1>
         </PortalPanelV1>
       }
     >
