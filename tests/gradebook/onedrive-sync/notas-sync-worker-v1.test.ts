@@ -376,7 +376,11 @@ describe('read through the public address (next to the database)', () => {
 
 describe('Student Portal minute of work, next to the database', () => {
   const token = 'p'.repeat(40);
-  const scheduler = (ok = true) => ({ run: vi.fn(async () => ok) });
+  const scheduler = (ok = true) => ({
+    run: vi.fn(async () => ok),
+    backupTables: async () => [],
+    backupPhotos: async () => [],
+  });
   const env = (portal: ReturnType<typeof scheduler> | undefined, extra: Partial<Env> = {}) =>
     envV1({
       NOTAS_SYNC_PUBLIC_URL: origin,
