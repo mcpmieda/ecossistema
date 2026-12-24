@@ -8,7 +8,7 @@ import type {
   GradebookRelationMovementReviewV9,
 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
 import { DeskCardV1, DeskPersonV1 } from '../../../shared/ui/desk-v1';
-import { ImportNoticeV1 } from './import-notice-v1';
+import { FormTableV2, ImportNoticeV1 } from './import-notice-v1';
 
 type ReviewGroupV9 = GradebookRelationMovementReviewV9['groups'][number];
 type SelectedPairsV9 = Readonly<Record<string, string>>;
@@ -43,65 +43,58 @@ function MovementGroupV9({
           Saídas e entradas em quantidade diferente. Corrija a Relação e reenvie.
         </ImportNoticeV1>
       )}
-      <div className="table-root table-root--primary import-form">
-        <table className="table__content" aria-label={`Movimentações da ${from} para a ${to}`}>
-          <thead className="table__header">
-            <tr>
-              <th className="table__column">Saiu da {from}</th>
-              <th className="table__column">Entrou na {to}</th>
-            </tr>
-          </thead>
-          <tbody className="table__body">
-            {group.origins.map((origin) => {
-              const originKey = positionKey(origin);
-              const chosen = group.destinations.find(
-                (destination) => positionKey(destination) === selected[originKey],
-              );
-              const taken = new Set(
-                group.origins
-                  .filter((item) => positionKey(item) !== originKey)
-                  .map((item) => selected[positionKey(item)]),
-              );
-              return (
-                <tr
-                  key={originKey}
-                  className="table__row desk-line"
-                  data-tone={chosen ? 'success' : 'warning'}
+      <FormTableV2
+        label={`Movimentações da ${from} para a ${to}`}
+        columns={[`Saiu da ${from}`, `Entrou na ${to}`]}
+      >
+        {group.origins.map((origin) => {
+          const originKey = positionKey(origin);
+          const chosen = group.destinations.find(
+            (destination) => positionKey(destination) === selected[originKey],
+          );
+          const taken = new Set(
+            group.origins
+              .filter((item) => positionKey(item) !== originKey)
+              .map((item) => selected[positionKey(item)]),
+          );
+          return (
+            <tr
+              key={originKey}
+              className="table__row desk-line"
+              data-tone={chosen ? 'success' : 'warning'}
+            >
+              <td className="table__cell desk-line__lead">
+                <DeskPersonV1
+                  name={origin.name}
+                  note={`FOI PARA · ${origin.classCode} · nº ${origin.number}`}
+                />
+              </td>
+              <td className="table__cell">
+                <select
+                  aria-label={`Destino para ${origin.name}, ${origin.classCode} nº ${origin.number}`}
+                  className="import-select import-select--wide"
+                  value={selected[originKey] ?? ''}
+                  onChange={(event) => onSelect(originKey, event.target.value)}
                 >
-                  <td className="table__cell desk-line__lead">
-                    <DeskPersonV1
-                      name={origin.name}
-                      note={`FOI PARA · ${origin.classCode} · nº ${origin.number}`}
-                    />
-                  </td>
-                  <td className="table__cell">
-                    <select
-                      aria-label={`Destino para ${origin.name}, ${origin.classCode} nº ${origin.number}`}
-                      className="import-select import-select--wide"
-                      value={selected[originKey] ?? ''}
-                      onChange={(event) => onSelect(originKey, event.target.value)}
+                  <option value="">Escolha o destino</option>
+                  {group.destinations.map((destination) => (
+                    <option
+                      key={positionKey(destination)}
+                      value={positionKey(destination)}
+                      disabled={taken.has(positionKey(destination))}
                     >
-                      <option value="">Escolha o destino</option>
-                      {group.destinations.map((destination) => (
-                        <option
-                          key={positionKey(destination)}
-                          value={positionKey(destination)}
-                          disabled={taken.has(positionKey(destination))}
-                        >
-                          {positionLabel(destination)}
-                        </option>
-                      ))}
-                    </select>
-                    <span aria-live="polite" className="import-pairs__chosen">
-                      {chosen ? positionLabel(chosen) : null}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                      {positionLabel(destination)}
+                    </option>
+                  ))}
+                </select>
+                <span aria-live="polite" className="import-pairs__chosen">
+                  {chosen ? positionLabel(chosen) : null}
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </FormTableV2>
     </fieldset>
   );
 }

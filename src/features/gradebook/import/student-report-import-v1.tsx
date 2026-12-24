@@ -1,6 +1,6 @@
 import './import-panel-v1.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button, Checkbox, CloseButton, Table } from '@heroui/react';
+import { Button, Checkbox, CloseButton } from '@heroui/react';
 import { FileUser } from 'lucide-react';
 import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import {
@@ -31,6 +31,7 @@ import {
   DeskLinesSkeletonV1,
   DeskPersonV1,
   DeskSplitV1,
+  DeskTableV1,
   DeskValueV1,
 } from '../../../shared/ui/desk-v1';
 import { ImportNoticeV1 } from './import-notice-v1';
@@ -72,40 +73,26 @@ export function ReportValidationErrorsV1({
       <ImportNoticeV1 tone="danger" title="Relatório não importado.">
         Corrija no Smecel e reenvie.
       </ImportNoticeV1>
-      <Table>
-        <Table.ScrollContainer
-          className="desk-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Tabela de linhas recusadas"
-        >
-          <Table.Content aria-label="Linhas recusadas do relatório">
-            <Table.Header>
-              <Table.Column isRowHeader>Aluno</Table.Column>
-              <Table.Column>Relatório</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {errors.map((error) => (
-                <Table.Row
-                  key={`${error.sourceRow}:${error.field}`}
-                  className="desk-line"
-                  data-tone="danger"
-                >
-                  <Table.Cell className="desk-line__lead">
-                    <DeskPersonV1
-                      name={`${error.name} — ${error.classLabel}`}
-                      note={error.reason}
-                    />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <DeskValueV1 tone="danger">{`Linha ${error.sourceRow}`}</DeskValueV1>
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DeskTableV1
+        label="Linhas recusadas do relatório"
+        region="Tabela de linhas recusadas"
+        columns={['Aluno', 'Relatório']}
+      >
+        {errors.map((error) => (
+          <tr
+            key={`${error.sourceRow}:${error.field}`}
+            className="table__row desk-line"
+            data-tone="danger"
+          >
+            <th scope="row" className="table__cell desk-line__lead">
+              <DeskPersonV1 name={`${error.name} — ${error.classLabel}`} note={error.reason} />
+            </th>
+            <td className="table__cell">
+              <DeskValueV1 tone="danger">{`Linha ${error.sourceRow}`}</DeskValueV1>
+            </td>
+          </tr>
+        ))}
+      </DeskTableV1>
     </>
   );
 }

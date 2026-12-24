@@ -130,7 +130,7 @@ export function ReportCandidatesV1({
     <>
       {candidates.length > 0 ? (
         <div className="person-records">
-          <h4>Pode ser</h4>
+          <h4 className="desk-group__label">Pode ser</h4>
           <ul className="person-records">
             {candidates.map((candidate) => (
               <li key={candidate.studentUid}>

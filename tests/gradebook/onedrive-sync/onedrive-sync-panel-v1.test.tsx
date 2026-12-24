@@ -162,6 +162,16 @@ it('students held by the Relação stay on the line when the next save changes n
   expect(screen.getByText('2 aluno(s) retido(s) — ver Auditoria')).toBeTruthy();
 });
 
+it('a workbook that failed counts as a failure even with a class held for another one', async () => {
+  await renderWorkbooks([
+    { name: 'SINTETICO A.xlsb', state: 'pending', lastOutcome: 'failed', heldOffers: 1 },
+    { name: 'SINTETICO B.xlsb', state: 'idle', lastOutcome: 'applied', heldOffers: 1 },
+  ]);
+  expect(screen.getByRole('button', { name: /^Falhou ?1$/u })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Com pendência ?1$/u })).toBeTruthy();
+  expect(screen.getAllByText('Turma/disciplina de outra planilha — ver Histórico')).toHaveLength(2);
+});
+
 it('a tile keeps on the list only the workbooks it counts; another tap brings all back', async () => {
   await renderWorkbooks([
     { name: 'SINTETICO A.xlsb', state: 'idle', lastOutcome: 'applied' },

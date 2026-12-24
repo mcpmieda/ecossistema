@@ -100,14 +100,14 @@ afterEach(() => {
 it('shows one line per workbook and only a link to the Auditoria for its problems', () => {
   render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
   const [, ...rows] = within(
-    screen.getByRole('grid', { name: 'Planilhas importadas' }),
+    screen.getByRole('table', { name: 'Planilhas importadas' }),
   ).getAllByRole('row');
   expect(rows).toHaveLength(4);
   expect(rows[0]?.textContent).toContain('novas.xlsb');
   expect(rows[0]?.textContent).toContain('Notas novas (12)');
   expect(rows[0]?.textContent).not.toContain('Auditoria');
   // Of whom and of which classes the workbook is, each class once.
-  expect(within(rows[0]!).getByRole('gridcell', { name: '7A · 7B' })).toBeTruthy();
+  expect(within(rows[0]!).getByRole('cell', { name: '7A · 7B' })).toBeTruthy();
   expect(within(rows[0]!).getByText('DOCENTE SINTÉTICO')).toBeTruthy();
   expect(rows[1]?.textContent).toContain('Sem mudança');
   // Only what the Auditoria keeps is counted: the technical warning is not.

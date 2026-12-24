@@ -290,12 +290,13 @@ function StateCard({
   );
 }
 
-/** One problem: a line per finding under the spreadsheet it is in. The roles stay said because a
- * narrow page lays the lines out as a grid. */
+/** One problem: a line per finding under the spreadsheet it is in. */
 function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
   const [shown, setShown] = useState(ROWS_STEP);
-  const columns = COLUMNS.filter(({ cell }) => problem.items.some((item) => cell(item)));
+  const columns = COLUMNS.filter(({ cell }) => problem.items.some((item) => Boolean(cell(item))));
   const { tone, icon } = severity(problem.blocking);
+  // What scrolls is reached by the keyboard too.
+  const scroller = { tabIndex: 0, 'aria-label': `Rolagem: ${problem.label}` };
   let room = shown;
   return (
     <div className="audit-view">
@@ -307,17 +308,12 @@ function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
         note={problem.hint}
       >
         <div className="table-root table-root--primary">
-          <div
-            className="table__scroll-container desk-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label={`Rolagem: ${problem.label}`}
-          >
-            <table role="table" className="table__content audit-table" aria-label={problem.label}>
-              <thead role="rowgroup" className="table__header">
-                <tr role="row">
+          <section className="table__scroll-container desk-scroll" {...scroller}>
+            <table className="table__content audit-table" aria-label={problem.label}>
+              <thead className="table__header">
+                <tr>
                   {columns.map(({ id, label }) => (
-                    <th key={id} role="columnheader" scope="col" className="table__column">
+                    <th key={id} scope="col" className="table__column">
                       {id === 'value' ? (problem.found ?? label) : label}
                     </th>
                   ))}
@@ -327,9 +323,9 @@ function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
                 const lines = items.slice(0, room);
                 room -= lines.length;
                 return lines.length === 0 ? null : (
-                  <tbody key={fileName} role="rowgroup" className="table__body">
-                    <tr role="row" className="audit-file">
-                      <th role="rowheader" scope="rowgroup" colSpan={columns.length}>
+                  <tbody key={fileName} className="table__body">
+                    <tr className="audit-file">
+                      <th scope="rowgroup" colSpan={columns.length}>
                         <span>
                           <FileSpreadsheet size={14} aria-hidden="true" />
                           <span title={fileName}>{teacher(fileName)}</span>
@@ -340,14 +336,12 @@ function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
                     {lines.map((item) => (
                       <tr
                         key={item.id}
-                        role="row"
                         className="table__row desk-line"
                         data-tone={severity(isBlocking(item)).tone}
                       >
                         {columns.map(({ id, cell }, index) => (
                           <td
                             key={id}
-                            role="cell"
                             className={`table__cell${columns[index - 1]?.id === 'class' ? ' desk-line__lead' : ''}`}
                             data-cell={id}
                             style={{ gridArea: id }}
@@ -372,7 +366,7 @@ function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
                 </Button>
               </div>
             ) : null}
-          </div>
+          </section>
         </div>
       </DeskCardV1>
     </div>
@@ -380,6 +374,24 @@ function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
 }
 
 const aborted = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
+
+/** Every problem of the year, a page after the other, or why it could not be read. By id: an import
+ * that lands between two pages moves findings onto the next one. */
+async function readFindings(academicYear: number, signal: AbortSignal) {
+  const all = new Map<number, Finding>();
+  let offset: number | null = 0;
+  for (let page = 0; offset !== null && page < MAX_PAGES; page += 1) {
+    const response = await listGradebookImportDiagnosticsAuditV1(
+      { academicYear, limit: PAGE_SIZE, offset },
+      signal,
+    );
+    signal.throwIfAborted();
+    if (response.state !== 'ready') return response.state;
+    for (const item of response.items) all.set(item.id, item);
+    offset = response.nextOffset;
+  }
+  return { items: [...all.values()], truncated: offset !== null };
+}
 
 /**
  * The current problems of the year's spreadsheets, one problem at a time. Read only: the teacher
@@ -410,30 +422,17 @@ export function RelationalCurrentAuditPageV2() {
         return false;
       };
       try {
-        // By id: an import that lands between two pages moves findings onto the next one.
-        const all = new Map<number, Finding>();
-        let offset: number | null = 0;
-        let pages = 0;
-        while (offset !== null && pages < MAX_PAGES) {
-          const response = await listGradebookImportDiagnosticsAuditV1(
-            { academicYear: year, limit: PAGE_SIZE, offset },
-            controller.signal,
-          );
-          if (controller.signal.aborted) return;
-          if (response.state === 'not-authorized') {
-            setItems([]);
-            setState('not-authorized');
-            return false;
-          }
-          if (response.state !== 'ready') return fail();
-          for (const item of response.items) all.set(item.id, item);
-          offset = response.nextOffset;
-          pages += 1;
+        const read = await readFindings(year, controller.signal);
+        if (read === 'not-authorized') {
+          setItems([]);
+          setState('not-authorized');
+          return false;
         }
-        setItems([...all.values()]);
-        setTruncated(offset !== null);
-        if (offset === null) publishAuditPendingV1(year, all.size);
-        setState(all.size === 0 ? 'empty' : 'ready');
+        if (typeof read === 'string') return fail();
+        setItems(read.items);
+        setTruncated(read.truncated);
+        if (!read.truncated) publishAuditPendingV1(year, read.items.length);
+        setState(read.items.length === 0 ? 'empty' : 'ready');
         setStale(false);
         return true;
       } catch (cause) {
@@ -483,7 +482,7 @@ export function RelationalCurrentAuditPageV2() {
                   {...look}
                   tone={count ? look.tone : 'neutral'}
                   value={listed ? count : '–'}
-                  share={count && count / shown.length}
+                  share={count ? count / shown.length : 0}
                 />
               ))}
             </ul>

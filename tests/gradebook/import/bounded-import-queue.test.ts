@@ -298,7 +298,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: movementReview,
-      cancelled: false,
     });
     expect(flow.persistence['file:1']).toEqual({ state: 'recognized' });
     expect(flow.pendingPersistenceCount).toBe(2);
@@ -335,7 +334,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: null,
-      cancelled: true,
+      message: 'Conferência cancelada.',
     });
     const fresh = { ...movementReview, digest: 'b'.repeat(64) };
     mocks.persist.mockResolvedValueOnce(reviewReply(fresh));
@@ -344,7 +343,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: fresh,
-      cancelled: false,
     });
     expect(mocks.persist).toHaveBeenCalledTimes(2);
   });
@@ -364,7 +362,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: null,
-      cancelled: false,
+      message: 'Conferência obsoleta. Confira novamente antes de aplicar a Relação.',
     });
     expect(mocks.audit).not.toHaveBeenCalled();
     await act(async () => flow.confirmMovementReview('file:0', movementConfirmation));

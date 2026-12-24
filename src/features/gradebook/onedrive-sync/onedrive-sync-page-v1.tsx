@@ -125,7 +125,11 @@ function notesSituationV1(file: FileV1): SituationV1 {
     file.heldOffers ? 'Turma/disciplina de outra planilha — ver Histórico' : null,
   ].filter(Boolean);
   if (held.length === 0) return situation;
-  return { ...situation, tone: 'warning', tile: 'attention', warning: held.join(' · ') };
+  const warning = held.join(' · ');
+  // A failure is counted as one, whatever else of the workbook waits for someone.
+  return situation.tile === 'failed'
+    ? { ...situation, warning }
+    : { ...situation, tone: 'warning', tile: 'attention', warning };
 }
 
 const LINK_OUTCOMES_V1: Record<NonNullable<LinkFileV1['lastOutcome']>, SituationV1> = {
@@ -480,7 +484,7 @@ const CHOICES_V1 = {
     tiles: [
       { id: 'done', label: 'Lançado', tone: 'success', icon: CircleCheck },
       { id: 'same', label: 'Sem mudança', tone: 'neutral', icon: Equal },
-      { id: 'attention', label: 'Ver Auditoria', tone: 'warning', icon: ShieldAlert },
+      { id: 'attention', label: 'Com pendência', tone: 'warning', icon: ShieldAlert },
       ...SHARED_TILES_V1,
     ],
   },
@@ -536,7 +540,44 @@ function CommandButtonV1({
   );
 }
 
-/** On, paused or off, with its switch, what arrived last and, when it fails, the failure. */
+/** On, paused or off, with its switch, and what arrived last. */
+function SyncNowV1({
+  choice,
+  view: { on, switchable, state, last },
+  commands,
+}: Readonly<{ choice: ChoiceTextsV1; view: ViewV1; commands: CommandsV1 }>) {
+  return (
+    <>
+      <div className="sync-state__head">
+        <strong>
+          <span className="sync-pulse" data-live={state.tone === 'success' || undefined} />
+          {state.label}
+        </strong>
+        <CommandButtonV1
+          request={{ action: on ? choice.off : choice.on }}
+          commands={commands}
+          variant={on ? 'danger-soft' : 'primary'}
+          isDisabled={!switchable}
+        >
+          <Power aria-hidden="true" />
+          {on ? 'Desligar' : 'Ligar'}
+        </CommandButtonV1>
+      </div>
+      {last ? (
+        <p>
+          <small>{last.label}</small>
+          {last.name ? <strong title={last.name}>{last.name}</strong> : null}
+          <span>{last.text}</span>
+        </p>
+      ) : null}
+      {state.note ? (
+        <p data-tone={state.tone === 'danger' ? 'danger' : 'warning'}>{state.note}</p>
+      ) : null}
+    </>
+  );
+}
+
+/** How the choice stands now and, when a command or a reading fails, the failure. */
 function SyncStateV1({
   choice,
   view,
@@ -553,36 +594,7 @@ function SyncStateV1({
       <section className="sync-state" aria-label={`Situação: ${choice.name}`} aria-busy={!view}>
         {view ? (
           <>
-            <div className="sync-state__head">
-              <strong>
-                <span
-                  className="sync-pulse"
-                  data-live={view.state.tone === 'success' || undefined}
-                />
-                {view.state.label}
-              </strong>
-              <CommandButtonV1
-                request={{ action: view.on ? choice.off : choice.on }}
-                commands={commands}
-                variant={view.on ? 'danger-soft' : 'primary'}
-                isDisabled={!view.switchable}
-              >
-                <Power aria-hidden="true" />
-                {view.on ? 'Desligar' : 'Ligar'}
-              </CommandButtonV1>
-            </div>
-            {view.last ? (
-              <p>
-                <small>{view.last.label}</small>
-                {view.last.name ? <strong title={view.last.name}>{view.last.name}</strong> : null}
-                <span>{view.last.text}</span>
-              </p>
-            ) : null}
-            {view.state.note ? (
-              <p data-tone={view.state.tone === 'danger' ? 'danger' : 'warning'}>
-                {view.state.note}
-              </p>
-            ) : null}
+            <SyncNowV1 choice={choice} view={view} commands={commands} />
             {failure ? (
               <p data-tone="danger" role="alert">
                 {failure}
@@ -707,7 +719,7 @@ function TilesV1({
   onChoose: (tile: TileIdV1 | null) => void;
 }>) {
   return (
-    <ul className="desk-stats sync-tiles" aria-label="Planilhas por situação">
+    <ul className="desk-stats sync-tiles desk-strip" aria-label="Planilhas por situação">
       {tiles.map(({ id, ...look }) => {
         const count = lines?.filter((line) => line.tile === id).length ?? 0;
         const pressed = chosen === id;
@@ -1229,6 +1241,65 @@ function useStatusRefreshV1(
   }, [answered, apply, isActive, loaded]);
 }
 
+/** How the choice stands, its commands and what it reads. */
+function SyncPanelV1({
+  choice,
+  status,
+  view,
+  failure,
+  commands,
+  canAdd,
+  onAdd,
+}: Readonly<{
+  choice: ChoiceTextsV1;
+  status: OneDriveSyncStatusV1 | null;
+  view: ViewV1 | null;
+  failure: string | null;
+  commands: CommandsV1;
+  canAdd: boolean;
+  onAdd: () => void;
+}>) {
+  return (
+    <>
+      <SyncStateV1 choice={choice} view={view} failure={failure} commands={commands} />
+      <div className="desk-buttons sync-actions">
+        <CommandButtonV1
+          request={{ action: choice.checkAll }}
+          commands={commands}
+          variant="secondary"
+          isDisabled={!view?.on}
+        >
+          <RefreshCcw aria-hidden="true" />
+          Conferir tudo
+        </CommandButtonV1>
+        {choice.pauses ? (
+          <CommandButtonV1
+            request={{ action: view?.paused ? 'resume' : 'pause' }}
+            commands={commands}
+            variant="secondary"
+            isDisabled={!view?.on}
+          >
+            {view?.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+            {view?.paused ? 'Retomar' : 'Pausar'}
+          </CommandButtonV1>
+        ) : null}
+      </div>
+      <DeskMoreV1 label={choice.chosen} active={view?.chosen.length}>
+        <ChosenItemsV1
+          choice={choice}
+          items={view?.chosen ?? null}
+          canAdd={canAdd}
+          onAdd={onAdd}
+          commands={commands}
+        />
+        {choice.pauses && status ? (
+          <ParallelV1 now={status.settings.maxParallel} most={status.parallelCeiling} />
+        ) : null}
+      </DeskMoreV1>
+    </>
+  );
+}
+
 export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } = {}) {
   const year = useGradebookYear()?.year ?? null;
   const [choiceId, setChoiceId] = useState<ChoiceV1>('notes');
@@ -1297,49 +1368,16 @@ export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } =
             })}
           />
           {failure && !view ? null : (
-            <>
-              <SyncStateV1
-                choice={choice}
-                view={view}
-                // The window that adds a source shows its own.
-                failure={adding ? null : failure}
-                commands={commands}
-              />
-              <div className="desk-buttons sync-actions">
-                <CommandButtonV1
-                  request={{ action: choice.checkAll }}
-                  commands={commands}
-                  variant="secondary"
-                  isDisabled={!view?.on}
-                >
-                  <RefreshCcw aria-hidden="true" />
-                  Conferir tudo
-                </CommandButtonV1>
-                {choice.pauses ? (
-                  <CommandButtonV1
-                    request={{ action: view?.paused ? 'resume' : 'pause' }}
-                    commands={commands}
-                    variant="secondary"
-                    isDisabled={!view?.on}
-                  >
-                    {view?.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                    {view?.paused ? 'Retomar' : 'Pausar'}
-                  </CommandButtonV1>
-                ) : null}
-              </div>
-              <DeskMoreV1 label={choice.chosen} active={view?.chosen.length}>
-                <ChosenItemsV1
-                  choice={choice}
-                  items={view && view.chosen}
-                  canAdd={canAdd}
-                  onAdd={() => setAdding(true)}
-                  commands={commands}
-                />
-                {choiceId === 'notes' && status ? (
-                  <ParallelV1 now={status.settings.maxParallel} most={status.parallelCeiling} />
-                ) : null}
-              </DeskMoreV1>
-            </>
+            <SyncPanelV1
+              choice={choice}
+              status={status}
+              view={view}
+              // The window that adds a source shows its own.
+              failure={adding ? null : failure}
+              commands={commands}
+              canAdd={canAdd}
+              onAdd={() => setAdding(true)}
+            />
           )}
         </DeskPanelV1>
       }
@@ -1354,7 +1392,7 @@ export function OneDriveSyncPageV1({ isActive = true }: { isActive?: boolean } =
         <WorkbooksV1
           key={choiceId}
           choice={choice}
-          lines={view && view.lines}
+          lines={view?.lines ?? null}
           commands={commands}
         />
       )}

@@ -469,6 +469,31 @@ it('requires device confirmation and an explicit conflict decision/reason', asyn
   });
 });
 
+it('keeps the decision being written while another tab of the browser is looked at', async () => {
+  const client = {
+    status: vi.fn(async () => fixture()),
+    mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
+  };
+  render(<FrequencyV2 year={2026} client={client} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Conferir conflito' }));
+  await user.type(screen.getByLabelText('Motivo da decisão'), 'Conferindo no Smecel');
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  for (const state of ['hidden', 'visible'] as const) {
+    visibility.mockReturnValue(state);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByLabelText<HTMLInputElement>('Motivo da decisão').value).toBe(
+      'Conferindo no Smecel',
+    );
+  }
+  // Back on the page, the list is read again.
+  await waitFor(() => expect(client.status).toHaveBeenCalledTimes(2));
+  expect(screen.getByLabelText<HTMLInputElement>('Motivo da decisão').value).toBe(
+    'Conferindo no Smecel',
+  );
+  visibility.mockRestore();
+});
+
 it.each(['not-authorized', 'unavailable', 'revision-conflict'])(
   'clears sensitive results after %s and never treats an error as current data',
   async (state) => {
@@ -595,7 +620,7 @@ it('lists unrecognized Smecel students and the failure trail with the actions th
   expect(within(unresolved).getByText('ALUNA NOVA INVENTADA')).toBeTruthy();
   const unknown = within(unresolved).getByRole('row', { name: /ALUNA NOVA INVENTADA/ });
   expect(within(unknown).getByText(/Não está no Relatório/)).toBeTruthy();
-  expect(within(unknown).getByRole('gridcell', { name: '2' })).toBeTruthy();
+  expect(within(unknown).getByRole('cell', { name: '2' })).toBeTruthy();
   expect(within(unresolved).getByText(/Conferir na Conciliação/)).toBeTruthy();
   expect(
     within(unresolved).getByRole('link', { name: 'Abrir Conciliação' }).getAttribute('href'),
@@ -610,6 +635,32 @@ it('lists unrecognized Smecel students and the failure trail with the actions th
   expect(within(failures).getByText(/3 vezes desde/)).toBeTruthy();
   expect(within(failures).getByText(/COMPUTADOR INVENTADO · TURMA INVENTADA/)).toBeTruthy();
   expect(within(failures).getByText('Smecel desconectado')).toBeTruthy();
+});
+
+it('lists every student not recognized, one with two enrollments in the class included', async () => {
+  const value = fixture();
+  const student = (name: string) => ({
+    classId: value.classes[0]!.classId,
+    classLabel: 'TURMA INVENTADA',
+    name,
+    reason: 'not_found' as const,
+    marks: 1,
+    observedAt: '2026-10-14T12:00:00Z',
+  });
+  const names = ['ALUNA REPETIDA', 'ALUNO DO MEIO', 'ALUNA REPETIDA', 'ALUNO DO FIM'];
+  value.unresolved = names.map(student);
+  render(
+    <FrequencyV2
+      year={2026}
+      client={{ status: async () => structuredClone(value), mutate: async () => {} }}
+    />,
+  );
+  const list = await screen.findByRole('table', { name: 'Alunos não reconhecidos' });
+  expect(
+    within(list)
+      .getAllByRole('rowheader')
+      .map((cell) => cell.querySelector('strong')?.textContent),
+  ).toEqual(names);
 });
 
 it('with two computers the ADM picks the one that sends the frequency, and can undo it', async () => {
@@ -666,11 +717,18 @@ it('with two computers the ADM picks the one that sends the frequency, and can u
 });
 
 it('with a single computer there is nothing to choose', async () => {
+  let answer: (value: FrequencyStatusV2) => void = () => {};
   const client = {
-    status: vi.fn(async () => fixture()),
+    status: vi.fn(() => new Promise<FrequencyStatusV2>((resolve) => (answer = resolve))),
     mutate: vi.fn<FrequencyAdminClientV2['mutate']>(async () => {}),
   };
   render(<FrequencyV2 year={2026} client={client} />);
+  // The first reading: who sends has its place kept, with nothing to press yet.
+  expect(await screen.findByText('Consultando…')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Qualquer computador' }).getAttribute('aria-disabled'),
+  ).toBe('true');
+  await act(async () => answer(fixture()));
   await screen.findByText('Líder');
   expect(screen.queryByRole('tablist', { name: 'Quem envia a frequência' })).toBeNull();
 });

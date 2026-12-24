@@ -1,9 +1,8 @@
 import './frequency-panel-v2.css';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Accordion } from '@heroui/react/accordion';
 import { Button } from '@heroui/react/button';
-import { Table } from '@heroui/react/table';
 import {
   CalendarCheck,
   CalendarClock,
@@ -39,11 +38,12 @@ import {
   DeskPersonV1,
   DeskStatV1,
   DeskStatsV1,
+  DeskTableV1,
   DeskValueV1,
   type DeskToneV1,
 } from '../../../shared/ui/desk-v1';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
-import { ImportNoticeV1 } from './import-notice-v1';
+import { FormTableV2, ImportNoticeV1 } from './import-notice-v1';
 import {
   createFrequencyAdminClientV2,
   type FrequencyAdminClientV2,
@@ -161,31 +161,6 @@ const marks: Record<'X' | 'J' | 'remove', { readonly label: string; readonly ton
   J: { label: 'Justificada (J)', tone: 'warning' },
   remove: { label: 'Remoção', tone: 'neutral' },
 };
-
-/** A plain table with the library's look, for lines that open a form of their own: the library's
- * takes the keys a field needs. */
-function FormTableV2({
-  label,
-  columns,
-  children,
-}: Readonly<{ label: string; columns: readonly string[]; children: ReactNode }>) {
-  return (
-    <div className="table-root table-root--primary import-form">
-      <table className="table__content" aria-label={label}>
-        <thead className="table__header">
-          <tr>
-            {columns.map((column) => (
-              <th key={column} className="table__column">
-                {column === 'Ações' ? <span className="sr-only">{column}</span> : column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="table__body">{children}</tbody>
-      </table>
-    </div>
-  );
-}
 
 function DeviceActionV2({
   label,
@@ -640,7 +615,7 @@ function ScheduleDayV2({
         <Accordion.Body>
           <div className="frequency-shifts">
             {rules.map((rule) => (
-              <div key={rule.shift} role="group" aria-label={`${name} · ${shiftLabel(rule.shift)}`}>
+              <fieldset key={rule.shift} aria-label={`${name} · ${shiftLabel(rule.shift)}`}>
                 <p>
                   <strong>{shiftLabel(rule.shift)}</strong>
                   <DeskValueV1 tone={rule.enabled ? 'success' : 'neutral'}>
@@ -652,7 +627,7 @@ function ScheduleDayV2({
                   {[...rule.times].sort((a, b) => a.localeCompare(b)).join(', ') || 'Nenhuma'}
                 </p>
                 <p>Rechecagem: {rule.recheck ?? 'Não definida'}</p>
-              </div>
+              </fieldset>
             ))}
             {repeated.length > 0 ? <p>Nos dois turnos: {repeated.join(', ')}.</p> : null}
           </div>
@@ -775,7 +750,7 @@ function classStateV2(collection: ReturnType<LatestV2['get']>) {
       tone: 'warning',
       text: unresolvedRecords === 1 ? '1 não reconhecido' : `${unresolvedRecords} não reconhecidos`,
     } as const;
-  return { tone: 'success', text: 'Coletada' } as const;
+  return { tone: 'accent', text: 'Coletada' } as const;
 }
 
 const countOf = (count: number | undefined, tone: DeskToneV1) => (
@@ -802,60 +777,55 @@ function ClassCollectionsV2({
           Nenhuma turma disponível. Importe a lista de alunos e confira as turmas.
         </DeskEmptyV1>
       ) : (
-        <Table>
-          <Table.ScrollContainer
-            className="desk-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label="Tabela de coletas"
-          >
-            <Table.Content aria-label="Últimas coletas por turma">
-              <Table.Header>
-                <Table.Column isRowHeader>Turma</Table.Column>
-                <Table.Column>Coletado em</Table.Column>
-                <Table.Column className="desk-extra">Conciliados</Table.Column>
-                <Table.Column className="desk-extra">Não reconhecidos</Table.Column>
-                <Table.Column className="desk-extra">Conflitos</Table.Column>
-              </Table.Header>
-              <Table.Body>
-                {classes.map((item) => {
-                  const collection = latest.get(item.classId);
-                  const { tone, text } = classStateV2(collection);
-                  const id = `${item.classId}:${item.sourceClassLabel}`;
-                  return (
-                    <Table.Row key={id} id={id} className="desk-line" data-tone={tone}>
-                      <Table.Cell className="desk-line__lead">
-                        <DeskPersonV1
-                          name={item.sourceClassLabel}
-                          note={`${shiftLabel(item.shift)} · ${text}`}
-                        />
-                      </Table.Cell>
-                      <Table.Cell className="frequency-when">
-                        {collection ? (
-                          <DeskPersonV1
-                            name={time(collection.observedAt, academicYear)}
-                            note={`Sincronizado ${timeUnder(collection.receivedAt, collection.observedAt, academicYear)}`}
-                          />
-                        ) : (
-                          '—'
-                        )}
-                      </Table.Cell>
-                      <Table.Cell className="desk-extra">
-                        {countOf(collection?.resolvedRecords, 'success')}
-                      </Table.Cell>
-                      <Table.Cell className="desk-extra">
-                        {countOf(collection?.unresolvedRecords, 'warning')}
-                      </Table.Cell>
-                      <Table.Cell className="desk-extra">
-                        {countOf(collection?.conflicts, 'danger')}
-                      </Table.Cell>
-                    </Table.Row>
-                  );
-                })}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
+        <DeskTableV1
+          label="Últimas coletas por turma"
+          region="Tabela de coletas"
+          columns={[
+            'Turma',
+            'Coletado em',
+            ['Conciliados', 'desk-extra'],
+            ['Não reconhecidos', 'desk-extra'],
+            ['Conflitos', 'desk-extra'],
+          ]}
+        >
+          {classes.map((item) => {
+            const collection = latest.get(item.classId);
+            const { tone, text } = classStateV2(collection);
+            return (
+              <tr
+                key={`${item.classId}:${item.sourceClassLabel}`}
+                className="table__row desk-line"
+                data-tone={tone}
+              >
+                <th scope="row" className="table__cell desk-line__lead">
+                  <DeskPersonV1
+                    name={item.sourceClassLabel}
+                    note={`${shiftLabel(item.shift)} · ${text}`}
+                  />
+                </th>
+                <td className="table__cell frequency-when">
+                  {collection ? (
+                    <DeskPersonV1
+                      name={time(collection.observedAt, academicYear)}
+                      note={`Sincronizado ${timeUnder(collection.receivedAt, collection.observedAt, academicYear)}`}
+                    />
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td className="table__cell desk-extra">
+                  {countOf(collection?.resolvedRecords, 'success')}
+                </td>
+                <td className="table__cell desk-extra">
+                  {countOf(collection?.unresolvedRecords, 'warning')}
+                </td>
+                <td className="table__cell desk-extra">
+                  {countOf(collection?.conflicts, 'danger')}
+                </td>
+              </tr>
+            );
+          })}
+        </DeskTableV1>
       )}
     </DeskCardV1>
   );
@@ -889,45 +859,33 @@ function UnresolvedStudentsV2({
         </>
       }
     >
-      <Table>
-        <Table.ScrollContainer
-          className="desk-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Tabela de alunos não reconhecidos"
-        >
-          <Table.Content aria-label="Alunos não reconhecidos">
-            <Table.Header>
-              <Table.Column isRowHeader>Aluno</Table.Column>
-              <Table.Column>Turma</Table.Column>
-              <Table.Column>Faltas aguardando</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {unresolved.map((item) => {
-                const id = `${item.classId}:${item.name}:${item.reason}`;
-                return (
-                  <Table.Row key={id} id={id} className="desk-line" data-tone="warning">
-                    <Table.Cell className="desk-line__lead">
-                      <DeskPersonV1
-                        name={item.name}
-                        note={
-                          item.reason === 'not_found'
-                            ? 'Não está no Relatório'
-                            : 'Conferir na Conciliação'
-                        }
-                      />
-                    </Table.Cell>
-                    <Table.Cell>{item.classLabel}</Table.Cell>
-                    <Table.Cell>
-                      <DeskValueV1 tone="warning">{item.marks}</DeskValueV1>
-                    </Table.Cell>
-                  </Table.Row>
-                );
-              })}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DeskTableV1
+        label="Alunos não reconhecidos"
+        region="Tabela de alunos não reconhecidos"
+        columns={['Aluno', 'Turma', 'Faltas aguardando']}
+      >
+        {unresolved.map((item, index) => (
+          // The same name twice in a class is two lines: two enrollments of one student.
+          <tr
+            key={`${item.classId}:${item.name}:${index}`}
+            className="table__row desk-line"
+            data-tone="warning"
+          >
+            <th scope="row" className="table__cell desk-line__lead">
+              <DeskPersonV1
+                name={item.name}
+                note={
+                  item.reason === 'not_found' ? 'Não está no Relatório' : 'Conferir na Conciliação'
+                }
+              />
+            </th>
+            <td className="table__cell">{item.classLabel}</td>
+            <td className="table__cell">
+              <DeskValueV1 tone="warning">{item.marks}</DeskValueV1>
+            </td>
+          </tr>
+        ))}
+      </DeskTableV1>
       <p className="desk-card__note">
         As faltas destes alunos só chegam ao Portal depois da conciliação.
       </p>
@@ -948,53 +906,45 @@ function FailureTrailV2({ data }: Readonly<{ data: FrequencyStatusV2 }>) {
       title="Falhas dos últimos 7 dias"
       count={data.failures.length}
     >
-      <Table>
-        <Table.ScrollContainer
-          className="desk-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Tabela de falhas"
-        >
-          <Table.Content aria-label="Falhas dos últimos 7 dias">
-            <Table.Header>
-              <Table.Column isRowHeader>Falha</Table.Column>
-              <Table.Column>Quando</Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {data.failures.map((failure) => {
-                const id = `${failure.lastAt}:${failure.code}:${failure.detail}:${failure.deviceId ?? ''}`;
-                const last = time(failure.lastAt, data.academicYear);
-                const where = [
-                  origins[failure.origin],
-                  operations[failure.operation] ?? failure.operation,
-                  deviceName(failure.deviceId),
-                  className(failure.classId),
-                ].filter(Boolean);
-                return (
-                  <Table.Row key={id} id={id} className="desk-line" data-tone="danger">
-                    <Table.Cell className="desk-line__lead">
-                      <DeskPersonV1
-                        name={failureCodes[failure.code] ?? failure.code}
-                        note={failureDetails[failure.detail] ?? failure.detail}
-                      />
-                    </Table.Cell>
-                    <Table.Cell>
-                      <DeskPersonV1
-                        name={
-                          failure.occurrences > 1
-                            ? `${last} · ${failure.occurrences} vezes desde ${time(failure.firstAt, data.academicYear)}`
-                            : last
-                        }
-                        note={where.join(' · ')}
-                      />
-                    </Table.Cell>
-                  </Table.Row>
-                );
-              })}
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <DeskTableV1
+        label="Falhas dos últimos 7 dias"
+        region="Tabela de falhas"
+        columns={['Falha', 'Quando']}
+      >
+        {data.failures.map((failure, index) => {
+          const last = time(failure.lastAt, data.academicYear);
+          const where = [
+            origins[failure.origin],
+            operations[failure.operation] ?? failure.operation,
+            deviceName(failure.deviceId),
+            className(failure.classId),
+          ].filter(Boolean);
+          return (
+            <tr
+              key={`${failure.lastAt}:${failure.code}:${index}`}
+              className="table__row desk-line"
+              data-tone="danger"
+            >
+              <th scope="row" className="table__cell desk-line__lead">
+                <DeskPersonV1
+                  name={failureCodes[failure.code] ?? failure.code}
+                  note={failureDetails[failure.detail] ?? failure.detail}
+                />
+              </th>
+              <td className="table__cell">
+                <DeskPersonV1
+                  name={
+                    failure.occurrences > 1
+                      ? `${last} · ${failure.occurrences} vezes desde ${time(failure.firstAt, data.academicYear)}`
+                      : last
+                  }
+                  note={where.join(' · ')}
+                />
+              </td>
+            </tr>
+          );
+        })}
+      </DeskTableV1>
     </DeskCardV1>
   );
 }
@@ -1005,15 +955,14 @@ function FrequencyNumbersV2({
   latest,
 }: Readonly<{ data: FrequencyStatusV2; latest: LatestV2 }>) {
   const collected = data.classes.filter((item) => latest.has(item.classId)).length;
-  const share = data.classes.length > 0 ? collected / data.classes.length : 0;
   return (
     <DeskStatsV1 label="Resumo da frequência">
       <DeskStatV1
         icon={CalendarCheck}
-        tone={share === 1 ? 'success' : 'accent'}
+        // Of the year, however old the last one is: a count, not an all clear.
+        tone="accent"
         label="Turmas coletadas"
         value={`${collected}/${data.classes.length}`}
-        share={share}
       />
       <DeskStatV1
         icon={UserRoundX}
@@ -1077,7 +1026,7 @@ function FrequencyControlsV2({
   refresh: () => void;
   mutate: Mutate;
 }>) {
-  const { text, tone } = schoolStateV2(data);
+  const { text, tone } = schoolStateV2(data, reading);
   const devices = data ? authorizedV2(data) : [];
   const preferred = data ? preferredV2(data) : undefined;
   return (
@@ -1101,7 +1050,7 @@ function FrequencyControlsV2({
         </div>
         {message ? <output className="frequency-message">{message}</output> : null}
       </DeskGroupV1>
-      {data && (devices.length >= 2 || preferred) ? (
+      {reading || devices.length >= 2 || preferred ? (
         <DeskGroupV1 label="Quem envia a frequência" look="pills">
           <DeskChoiceV1
             label="Quem envia a frequência"
@@ -1114,14 +1063,15 @@ function FrequencyControlsV2({
               })),
             ]}
             value={preferred?.deviceId ?? ANY_DEVICE_V2}
-            disabled={busy}
-            onChange={(id) =>
-              void mutate({
-                operation: 'set-preferred-device',
-                deviceId: id === ANY_DEVICE_V2 ? null : id,
-                expectedRevision: data.settings.revision,
-              })
-            }
+            disabled={busy || !data}
+            onChange={(id) => {
+              if (data)
+                void mutate({
+                  operation: 'set-preferred-device',
+                  deviceId: id === ANY_DEVICE_V2 ? null : id,
+                  expectedRevision: data.settings.revision,
+                });
+            }}
           />
         </DeskGroupV1>
       ) : null}
@@ -1146,7 +1096,7 @@ export function FrequencyPanelV2({
 }>) {
   const read = useCallback((signal: AbortSignal) => client.status(signal, year), [client, year]);
   const { data, readAt, pending, error, refresh, perform } = useFrequencyReadV2(read, active);
-  const latest = useMemo(() => latestCollectionsV2(data?.collections ?? []), [data]);
+  const latest = latestCollectionsV2(data?.collections ?? []);
   const [message, setMessage] = useState('');
   // It reads again by itself: only what someone asked for shows, and what is asked meanwhile waits.
   const [busy, setBusy] = useState(false);
@@ -1240,11 +1190,14 @@ export function FrequencyPanelV2({
   );
 }
 
-function schoolStateV2(data: FrequencyStatusV2 | null): {
+function schoolStateV2(
+  data: FrequencyStatusV2 | null,
+  reading: boolean,
+): {
   readonly text: string;
   readonly tone: DeskToneV1;
 } {
-  if (!data) return { text: 'Sem status disponível', tone: 'neutral' };
+  if (!data) return { text: reading ? 'Consultando…' : 'Sem status disponível', tone: 'neutral' };
   if (data.settings.paused) return { text: 'Coleta escolar pausada', tone: 'warning' };
   if (data.reading === 'closed')
     return { text: `Esperando o primeiro dia de aula de ${data.academicYear}`, tone: 'neutral' };

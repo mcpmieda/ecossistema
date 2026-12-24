@@ -814,7 +814,7 @@ describe('Relatório e aba Alunos', () => {
     render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: longName }));
     expect((await screen.findAllByText(longName)).length).toBeGreaterThan(0);
-    expect(screen.getByText(`${longSourceName} — 7A`)).toBeTruthy();
+    expect(await screen.findByText(`${longSourceName} — 7A`)).toBeTruthy();
     expect(screen.getByText(`${longSourceName} B — 7B`)).toBeTruthy();
     // Compared with the Relação, whose name is another, and the second with the data in use.
     expect(screen.getAllByText('Nome diferente')).toHaveLength(2);
@@ -1104,6 +1104,44 @@ describe('Conciliação: leituras e gravações', () => {
     expect(screen.queryByText('Resposta não confirmada. Tente novamente.')).toBeNull();
     // "Atualizar" and a committed decision read the catalog again.
     expect(count(request, 'catalog')).toBe(2);
+  });
+
+  it('an unconfirmed decision can still be repeated after another student is opened', async () => {
+    let lost = true;
+    const sent: ReconciliationRequestV1[] = [];
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog') return catalogResponse;
+        if (input.operation === 'list') return listResponse;
+        if (input.operation === 'detail')
+          return {
+            ...ready,
+            operation: 'detail',
+            selectedObservationId: null,
+            sources: [],
+            candidates: [],
+            history: [],
+          };
+        if (!('idempotencyKey' in input)) throw new Error('Leitura fora do teste');
+        sent.push(structuredClone(input));
+        if (lost) throw new Error('Resposta perdida');
+        return { contractVersion: 1, state: 'committed', context, operationId: batchId };
+      },
+    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Relação' }));
+    await screen.findByRole('button', { name: 'Repetir mesma solicitação' });
+    fireEvent.click(screen.getByRole('button', { name: 'SYNTHETIC PENDING PERSON' }));
+    await screen.findByRole('button', { name: 'Voltar aos alunos' });
+    // The screen waits for that decision: without its button there would be no way out.
+    expect(screen.getByRole('alert').textContent).toBe('Resposta não confirmada. Tente novamente.');
+    lost = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir mesma solicitação' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Repetir mesma solicitação' })).toBeNull(),
+    );
   });
 
   it('says a transport failure in words, and a failed list keeps the class links', async () => {

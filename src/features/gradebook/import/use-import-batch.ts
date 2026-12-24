@@ -42,7 +42,6 @@ export type ImportPersistenceStateV9 =
       readonly state: 'movement-review';
       readonly review: GradebookRelationMovementReviewV9 | null;
       readonly message: string;
-      readonly cancelled: boolean;
     }
   | {
       readonly state: 'failed' | 'confirmation-required';
@@ -556,7 +555,6 @@ export function useImportBatch() {
         [result.id]: {
           state: 'movement-review',
           review,
-          cancelled: false,
           message: review
             ? response.reason
             : `${response.reason} Confira novamente antes de aplicar a Relação.`,
@@ -876,7 +874,6 @@ export function useImportBatch() {
       [resultId]: {
         state: 'movement-review',
         review: null,
-        cancelled: true,
         message: 'Conferência cancelada.',
       },
     }));

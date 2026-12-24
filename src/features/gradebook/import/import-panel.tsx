@@ -1,6 +1,6 @@
 import './import-panel-v1.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ProgressBar, Table } from '@heroui/react';
+import { Button, ProgressBar } from '@heroui/react';
 import {
   CalendarCheck,
   CalendarX,
@@ -37,6 +37,7 @@ import {
   DeskPanelV1,
   DeskPersonV1,
   DeskSplitV1,
+  DeskTableV1,
   DeskV1,
   DeskValueV1,
   type DeskChoiceItemV1,
@@ -576,7 +577,7 @@ function ImportControlsV1({ flow }: Readonly<{ flow: WorkbookFlowV1 }>) {
   else if (!loading && pendingPersistenceCount > 0) stopped = 'Lote pausado';
   return (
     <>
-      <div className={starting ? 'import-steps-start' : 'contents'}>
+      <div className={starting ? 'contents import-steps-start' : 'contents'}>
         <DeskGroupV1 label="Selecionar arquivos">
           <div className="import-steps">
             {IMPORT_KINDS_V1.map((kind) => (
@@ -713,62 +714,56 @@ function ImportFilesV1({
   onAgain,
 }: Readonly<{ rows: readonly ImportRowV1[]; busy: boolean; onAgain: () => void }>) {
   return (
-    <Table className="import-files">
-      <Table.ScrollContainer
-        className="desk-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Tabela de arquivos"
+    <div className="import-files">
+      <DeskTableV1
+        label="Planilhas importadas"
+        region="Tabela de arquivos"
+        columns={[
+          'Arquivo',
+          ['Tipo', 'import-files__wide'],
+          ['Turmas', 'desk-extra'],
+          ['Professor', 'import-files__wide'],
+          'Resultado',
+        ]}
       >
-        <Table.Content aria-label="Planilhas importadas">
-          <Table.Header>
-            <Table.Column isRowHeader>Arquivo</Table.Column>
-            <Table.Column className="import-files__wide">Tipo</Table.Column>
-            <Table.Column className="desk-extra">Turmas</Table.Column>
-            <Table.Column className="import-files__wide">Professor</Table.Column>
-            <Table.Column>Resultado</Table.Column>
-          </Table.Header>
-          <Table.Body items={rows} dependencies={[busy]}>
-            {(row) => {
-              const { icon: Icon, label } = row.kind ? ROW_KINDS_V1[row.kind] : UNREAD_KIND_V1;
-              return (
-                <Table.Row key={row.id} id={row.id} className="desk-line" data-tone={row.tone}>
-                  <Table.Cell className="desk-line__lead">
-                    <DeskPersonV1
-                      photo={
-                        <span className="desk-icon" data-tone={row.tone} aria-hidden="true">
-                          <Icon size={15} />
-                        </span>
-                      }
-                      name={row.fileName}
-                      note={row.notes.map((note) => (
-                        <span key={note}>{note}</span>
-                      ))}
-                    />
-                  </Table.Cell>
-                  <Table.Cell className="import-files__wide">{label}</Table.Cell>
-                  <Table.Cell className="desk-extra">{row.classes || '—'}</Table.Cell>
-                  <Table.Cell className="import-files__wide">
-                    {row.teacher ? <DeskPersonV1 name={row.teacher} note={row.disciplines} /> : '—'}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="import-files__result">
-                      <DeskValueV1 tone={row.resultTone}>{row.result}</DeskValueV1>
-                      <AuditLinkV1 problems={row.problems} failed={row.auditFailed} />
-                      {row.again ? (
-                        <Button size="sm" variant="secondary" isDisabled={busy} onPress={onAgain}>
-                          Conferir novamente
-                        </Button>
-                      ) : null}
-                    </div>
-                  </Table.Cell>
-                </Table.Row>
-              );
-            }}
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
+        {rows.map((row) => {
+          const { icon: Icon, label } = row.kind ? ROW_KINDS_V1[row.kind] : UNREAD_KIND_V1;
+          return (
+            <tr key={row.id} className="table__row desk-line" data-tone={row.tone}>
+              <th scope="row" className="table__cell desk-line__lead">
+                <DeskPersonV1
+                  photo={
+                    <span className="desk-icon" data-tone={row.tone} aria-hidden="true">
+                      <Icon size={15} />
+                    </span>
+                  }
+                  name={row.fileName}
+                  note={row.notes.map((note) => (
+                    <span key={note}>{note}</span>
+                  ))}
+                />
+              </th>
+              <td className="table__cell import-files__wide">{label}</td>
+              <td className="table__cell desk-extra">{row.classes || '—'}</td>
+              <td className="table__cell import-files__wide">
+                {row.teacher ? <DeskPersonV1 name={row.teacher} note={row.disciplines} /> : '—'}
+              </td>
+              <td className="table__cell">
+                <div className="import-files__result">
+                  <DeskValueV1 tone={row.resultTone}>{row.result}</DeskValueV1>
+                  <AuditLinkV1 problems={row.problems} failed={row.auditFailed} />
+                  {row.again ? (
+                    <Button size="sm" variant="secondary" isDisabled={busy} onPress={onAgain}>
+                      Conferir novamente
+                    </Button>
+                  ) : null}
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </DeskTableV1>
+    </div>
   );
 }
 

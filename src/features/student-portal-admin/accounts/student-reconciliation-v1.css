@@ -7,13 +7,6 @@
   min-width: 0;
 }
 
-.person-records > h4 {
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 .person-records > .person-records {
   padding-top: 0.3rem;
 }
@@ -117,7 +110,7 @@
 }
 
 /* The open row: the way back, who it is and the state on one line. */
-.reconciliation-head > h3 {
+.desk-card__head.reconciliation-head > h3 {
   min-width: 0;
   font-size: 1rem;
   font-weight: 650;

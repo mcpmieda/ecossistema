@@ -388,7 +388,6 @@ const FOUND_WORDS_V1 = {
   none: 'Nenhum aluno encontrado.',
 };
 
-/** The card of the list, with as many rows as were asked for so far. */
 /** Who waits in the years after this one, and the way there. */
 function LaterYearsV1() {
   const scope = useGradebookYear();
@@ -409,6 +408,7 @@ function LaterYearsV1() {
   ));
 }
 
+/** The card of the list, with as many rows as were asked for so far. */
 function PendingRowsV1({
   year,
   list,
@@ -542,6 +542,10 @@ interface DecisionV1 {
   readonly request: ReconciliationRequestV1;
   readonly item: ReconciliationListItemV1 | null;
 }
+const UNCONFIRMED_V1 = {
+  tone: 'danger',
+  text: 'Resposta não confirmada. Tente novamente.',
+} as const;
 
 /** The Conciliação of one school year. */
 export function StudentReconciliationV1({
@@ -589,6 +593,9 @@ export function StudentReconciliationV1({
     opened?.item.kind === 'external' && !opened.item.sourceId ? opened.item.batchId : null;
   const opening = opened !== null && !opened.detail && waitingBatch === null;
   const locked = decision !== null;
+  const unconfirmed = locked && !deciding;
+  // A decision not confirmed holds the screen: what repeats it stays, whoever is opened meanwhile.
+  const notice = unconfirmed ? UNCONFIRMED_V1 : feedback;
   const working = reading || opening || deciding;
   const listed = list !== null || readError !== '';
   useEffect(() => {
@@ -738,9 +745,7 @@ export function StudentReconciliationV1({
       (result.operation === 'prepare' || result.operation === 'activate-pending')
     ) {
       // Only in the row it was taken in: another may be open by now.
-      setOpened((current) =>
-        current && current.item === item ? { ...current, prepared: result } : current,
-      );
+      setOpened((current) => (current?.item === item ? { ...current, prepared: result } : current));
       return;
     }
     if (result.state === 'conflict' || result.state === 'expired') {
@@ -760,8 +765,7 @@ export function StudentReconciliationV1({
       setDecision(null);
       settle(result, next);
     } catch {
-      if (!signal?.aborted)
-        setFeedback({ tone: 'danger', text: 'Resposta não confirmada. Tente novamente.' });
+      // Not confirmed: it stays as the decision, which `notice` offers to repeat.
     } finally {
       if (!signal?.aborted) setDeciding(false);
     }
@@ -962,7 +966,7 @@ export function StudentReconciliationV1({
             }
           >
             {canWrite ? null : (
-              <Chip size="sm" variant="soft" className="justify-self-start">
+              <Chip size="sm" variant="soft">
                 Somente leitura
               </Chip>
             )}
@@ -985,12 +989,12 @@ export function StudentReconciliationV1({
         }
       >
         {working ? <output className="sr-only">Carregando…</output> : null}
-        {feedback ? (
+        {notice ? (
           <FeedbackV1
-            key={feedback.text}
-            {...feedback}
+            key={notice.text}
+            {...notice}
             waiting={working}
-            repeat={decision && (() => void decide(decision))}
+            repeat={unconfirmed ? () => void decide(decision) : null}
           />
         ) : null}
         {opened ? openedRow(opened) : null}
@@ -1290,7 +1294,7 @@ function ReconciliationDetailV1({
   return (
     <>
       <div className="person-records">
-        <h4>No Smecel</h4>
+        <h4 className="desk-group__label">No Smecel</h4>
         {detail.sources.map((source) => {
           const linked = selected.kind === 'external' ? candidate(source.studentUid) : undefined;
           const compared = reportIsRoster && !source.studentUid && !source.smecelOnly;

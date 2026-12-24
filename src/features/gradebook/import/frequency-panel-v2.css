@@ -22,7 +22,7 @@
 }
 
 .frequency-message {
-  color: color-mix(in oklab, var(--success) 78%, var(--foreground));
+  color: color-mix(in oklab, var(--success) 55%, var(--foreground));
   font-size: 0.74rem;
   font-weight: 550;
 }
@@ -60,12 +60,19 @@
   flex-wrap: wrap;
 }
 
+/* On a phone they go one under the other: the name keeps its words whole. */
+@container desk (width < 30rem) {
+  .frequency-actions--wrap {
+    width: min-content;
+  }
+}
+
 /* A day and an hour never give their room to the name beside them. */
 .frequency-when .desk-person__text {
   white-space: nowrap;
 }
 
-.frequency-actions .button--icon-only {
+.frequency-actions .button.button--icon-only {
   width: 1.7rem;
   min-width: 0;
   padding: 0;
@@ -103,6 +110,13 @@
   color: var(--foreground);
   font-size: 0.8rem;
   font-weight: 400;
+}
+
+/* An iPhone zooms in on a field whose text is smaller than this. */
+@media (pointer: coarse) {
+  .frequency-form :is(input, textarea) {
+    font-size: 1rem;
+  }
 }
 
 /* ---- The agenda: each day a line with a stroke at each collection ---- */
@@ -184,13 +198,14 @@
   line-height: 1.45;
 }
 
-.frequency-shifts > div {
+.frequency-shifts > fieldset {
+  min-width: 0;
   padding: 0.5rem 0.6rem;
   border-radius: var(--radius-2xl);
   background: color-mix(in oklab, var(--default) 45%, transparent);
 }
 
-.frequency-shifts > div > p:first-child {
+.frequency-shifts > fieldset > p:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;

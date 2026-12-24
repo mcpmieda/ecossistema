@@ -13,7 +13,7 @@
 
 .desk-panel .import-step[data-done] {
   background: color-mix(in oklab, var(--success) 14%, transparent);
-  color: color-mix(in oklab, var(--success) 78%, var(--foreground));
+  color: color-mix(in oklab, var(--success) 55%, var(--foreground));
 }
 
 /* The one the import is waiting for: a light sweep and a nudging icon. */
@@ -64,10 +64,6 @@
   }
 }
 
-.import-steps-start {
-  display: contents;
-}
-
 /* The batch in one bar: its progress while it runs and, in the same place, how it ended. */
 .import-batch {
   display: grid;
@@ -89,7 +85,7 @@
 }
 
 .import-batch__stage > span {
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
   font-weight: 650;
 }
 
@@ -120,7 +116,7 @@
   padding: 0.3rem 0.55rem;
   border-radius: 0.6rem;
   background: color-mix(in oklab, var(--desk-tone) 11%, transparent);
-  color: color-mix(in oklab, var(--desk-tone) 78%, var(--foreground));
+  color: var(--desk-ink);
   font-size: 0.72rem;
 }
 
@@ -178,9 +174,8 @@
   }
 }
 
-/* What a line is about and what is said of it, never cut: a long name takes another line. */
 /* Lines that are filled in: their fields and buttons are as low as the line. */
-.import-form .table__cell {
+:is(.import-form, .import-files) .table__cell {
   padding-block: 0.25rem;
 }
 
@@ -204,6 +199,13 @@
   width: 100%;
 }
 
+/* An iPhone zooms in on a field whose text is smaller than this. */
+@media (pointer: coarse) {
+  .import-select {
+    font-size: 1rem;
+  }
+}
+
 .import-form .button {
   height: 1.7rem;
   min-height: 0;
@@ -211,14 +213,23 @@
   font-size: 0.74rem;
 }
 
-/* On a grey or tinted ground the library's box has no edge of its own. */
-.import-declare .checkbox__control {
-  border: 1.5px solid color-mix(in oklab, var(--foreground) 32%, transparent);
-  box-shadow: none;
+/* A choice and, beside it, what can be done with it. */
+.import-form__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
 }
 
-.import-declare[data-selected='true'] .checkbox__control {
-  border-color: transparent;
+/* On a phone it goes under the choice, and while out of sight it takes no room. */
+@container desk (width < 30rem) {
+  .import-form__choice {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .import-form__choice > .invisible {
+    display: none;
+  }
 }
 
 .import-declare .checkbox__content {
@@ -307,10 +318,6 @@
   display: block;
 }
 
-.import-files .table__cell {
-  padding-block: 0.25rem;
-}
-
 .import-files__result {
   display: flex;
   flex-wrap: wrap;
@@ -318,7 +325,8 @@
   gap: 0.25rem 0.35rem;
 }
 
-.import-files__result > .desk-value {
+/* How it ended is one line; what is said beside it may take two. */
+.import-files__result > .desk-value:first-child {
   white-space: nowrap;
 }
 
@@ -340,7 +348,7 @@
   flex: none;
 }
 
-.import-audit:focus-visible {
+:is(.import-audit, .import-tile):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -371,11 +379,6 @@
   transition:
     transform 180ms var(--platform-ease),
     border-color 180ms var(--platform-ease);
-}
-
-.import-tile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .import-tile:active {

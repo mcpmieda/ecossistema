@@ -33,3 +33,28 @@ export function ImportNoticeV1({
     </Alert>
   );
 }
+
+/** A plain table with the library's look, for lines with fields or a form of their own: the
+ * library's takes the keys a field needs. The heading of the buttons ("Ações") is only heard. */
+export function FormTableV2({
+  label,
+  columns,
+  children,
+}: Readonly<{ label: string; columns: readonly string[]; children: ReactNode }>) {
+  return (
+    <div className="table-root table-root--primary import-form">
+      <table className="table__content" aria-label={label}>
+        <thead className="table__header">
+          <tr>
+            {columns.map((column) => (
+              <th key={column} className="table__column">
+                {column.startsWith('Aç') ? <span className="sr-only">{column}</span> : column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="table__body">{children}</tbody>
+      </table>
+    </div>
+  );
+}
