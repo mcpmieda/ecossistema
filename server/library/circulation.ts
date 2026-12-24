@@ -1,133 +1,247 @@
-import { CONDITION_LABELS, isWorse, type Condition } from '../../shared/library/library';
-import { intArray, jsonParam, one, Refusal, rows, STUDENTS, today, type Db, type Tx } from './db';
+import type { z } from 'zod';
+import {
+  codeFromScan,
+  CONDITION_LABELS,
+  isWorse,
+  type Condition,
+  type inventoryInput,
+  type Kind,
+  type lendInput,
+  type Lent,
+  type OpenLoan,
+  type Question,
+  type renewInput,
+  type returnInput,
+  type Status,
+  type statusInput,
+} from '../../shared/library/library';
+import type { RuntimeEnv } from '../env';
+import { unknownCode } from './catalog';
+import {
+  intArray,
+  jsonParam,
+  lockCopies,
+  one,
+  READER_IN_FULL,
+  Refusal,
+  rows,
+  STUDENTS,
+  text,
+  textArray,
+  today,
+  YEAR,
+  type Db,
+} from './db';
+import { LOAN_READER, loanReaders, type Borrower } from './people';
 
-type Borrower = {
-  studentUid: string | null;
-  teacherOid: string | null;
-  teacherName: string | null;
-};
+/** The copies of the loans in `$1`, for lockCopies. */
+const OF_LOANS = 'c.id IN (SELECT copy_id FROM library.loan WHERE id = ANY($1::int[]))';
+const CLOSE = 'UPDATE library.loan SET returned_on = $2, in_by = $3 WHERE id = ANY($1::int[])';
+/** The loan's note with another sentence after it, once: a request sent again adds nothing. */
+const noteWith = (param: string) =>
+  `CASE WHEN ${param}::text IS NULL OR strpos(l.note, ${param}) > 0 THEN l.note
+    ELSE left(concat_ws(' · ', l.note, ${param}), 300) END`;
 
-type Locked = {
+/** A copy to lend, who has it, and another copy of its book open with the same reader. */
+type Asked = {
   id: number;
   code: string;
-  kind: 'lit' | 'did';
-  status: string;
-  condition: Condition | null;
+  status: Status;
+  title_id: number;
+  title: string;
+  kind: Kind;
+  grade: number;
+  cycle_start: number;
+  cycle_end: number;
+  year: number;
   loan_id: number | null;
   same: number;
-  holder: string | null;
+  holder: string;
+  other: string | null;
+  other_status: Status | null;
 };
 
-/**
- * Locks the copies, always in the same order, and only then reads who has each one: read together
- * with the lock, a loan that changed while it was awaited would show as it was before.
- */
-async function lockCopies(db: Tx, ids: number[], borrower?: Borrower): Promise<Locked[]> {
-  await db.executeNative(
-    'SELECT 1 FROM library.copy WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
-    [intArray(ids)],
-  );
-  return rows<Locked>(
-    db,
-    `WITH ${STUDENTS}
-     SELECT c.id, c.code, t.kind, c.status, c.condition, l.id AS loan_id,
-       (l.student_uid IS NOT DISTINCT FROM $2::uuid AND l.teacher_oid IS NOT DISTINCT FROM $3::uuid)::int AS same,
-       coalesce(s.name || coalesce(' (' || s.class_name || ')', ''), l.teacher_name || ' (PROFESSOR)') AS holder
-     FROM library.copy c JOIN library.title t ON t.id = c.title_id
-     LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
-     LEFT JOIN students s ON s.uid = l.student_uid
-     WHERE c.id = ANY($1::int[]) ORDER BY c.id`,
-    [intArray(ids), borrower?.studentUid ?? null, borrower?.teacherOid ?? null],
-  );
+/** What the librarian confirms before a delivery; nothing of a book already with this reader. */
+function doubts(copies: Asked[], { name, grade }: Borrower): Question[] {
+  const given = new Map<number, string>();
+  return copies.flatMap((copy) => {
+    const { code } = copy;
+    const has = copy.other_status === 'emprestado' ? copy.other : given.get(copy.title_id);
+    given.set(copy.title_id, code);
+    if (copy.same) return [];
+    const list: Question[] = [];
+    if (copy.loan_id !== null)
+      list.push({
+        key: `holder:${copy.loan_id}`,
+        title: `Este livro ${copy.status === 'perdido' ? 'está como PERDIDO' : 'ainda está'} com outra pessoa`,
+        name: copy.holder,
+        detail: `${code}: marcar como devolvido e entregar para o novo leitor?`,
+      });
+    if (copy.kind === 'lit') return list;
+    if (grade !== null && grade !== copy.grade)
+      list.push({
+        key: `grade:${code}`,
+        title: `${code} é do ${copy.grade}º ano`,
+        name: null,
+        detail: `${name} está no ${grade}º ano.`,
+      });
+    else if (copy.year < copy.cycle_start || copy.year > copy.cycle_end)
+      list.push({
+        key: `cycle:${code}`,
+        title: `${code} é do ciclo ${copy.cycle_start}–${copy.cycle_end}`,
+        name: null,
+        detail: `O ciclo não é o de ${copy.year}.`,
+      });
+    if (has)
+      list.push({
+        key: `same:${code}`,
+        title: `${name} já tem este livro`,
+        name: null,
+        detail: has,
+      });
+    else if (copy.other)
+      list.push({
+        key: `same:${code}`,
+        title: `${name} perdeu este livro`,
+        name: null,
+        detail: `${copy.other} está como PERDIDO.`,
+      });
+    return list;
+  });
 }
 
-const closeLoan = (db: Tx, loanId: number, actor: string) =>
-  db.executeNative('UPDATE library.loan SET returned_on = $2, in_by = $3 WHERE id = $1', [
-    loanId,
-    today(),
-    actor,
-  ]);
-
 /**
- * Lends literary books (with a due date) or delivers textbooks (for the year). A copy still with
- * someone else is refused with that person's name, unless the librarian confirmed: then it is
- * returned first. A copy that had "sumiu" is evidently back.
+ * Lends literary books (with a due date) or delivers textbooks (for the year). Every doubt is asked
+ * at once and nothing is lent until all are confirmed; a copy of someone else is then returned
+ * first. A copy that had "sumiu" is evidently back, and one lost by this very reader too.
  */
-type LendInput = {
-  copyIds: number[];
-  dueOn?: string | null;
-  note?: string;
-  replace?: boolean;
-  /** The state of a copy that has none yet, seen when it goes out. */
-  condition?: Condition | null;
-};
-
-/** The refusals before a loan: missing books, textbooks to a teacher, the date, someone else's book. */
-function checkLend(copies: Locked[], input: LendInput, borrower: Borrower) {
-  if (copies.length !== input.copyIds.length)
-    throw new Refusal(404, 'Algum livro não existe mais. Atualize a tela.');
-  if (borrower.teacherOid && copies.some((copy) => copy.kind === 'did'))
-    throw new Refusal(400, 'Livro didático é entregue só a alunos.');
-  if (copies.some((copy) => copy.kind === 'lit') && !input.dueOn)
-    throw new Refusal(400, 'Informe a data de devolução.');
-  if (input.dueOn && input.dueOn < today())
-    throw new Refusal(400, 'A data de devolução já passou.');
-  const busy = copies.filter((copy) => copy.loan_id !== null && copy.same !== 1);
-  if (busy.length && !input.replace)
-    throw new Refusal(409, 'Livro ainda com outra pessoa.', {
-      holders: busy.map((copy) => ({ code: copy.code, name: copy.holder })),
-    });
-}
-
 export async function lend(
   db: Db,
-  input: LendInput,
+  input: Omit<z.output<typeof lendInput>, 'person'>,
   borrower: Borrower,
   actor: string,
-): Promise<void> {
-  if (borrower.teacherOid && !borrower.teacherName)
-    throw new Refusal(404, 'Professor não encontrado.');
-  await db.transaction(async (tx) => {
-    const copies = await lockCopies(tx, input.copyIds, borrower);
-    checkLend(copies, input, borrower);
-    for (const copy of copies) {
-      if (input.condition)
-        await tx.executeNative(
-          'UPDATE library.copy SET condition = $2 WHERE id = $1 AND condition IS NULL',
-          [copy.id, input.condition],
-        );
-      if (copy.same === 1 && copy.loan_id !== null) {
-        // Already with this reader: the new date holds, and a lost copy is with the reader again.
-        await tx.executeNative(
-          'UPDATE library.loan SET due_on = coalesce($2, due_on) WHERE id = $1',
-          [copy.loan_id, copy.kind === 'lit' ? input.dueOn! : null],
-        );
-        await tx.executeNative(
-          "UPDATE library.copy SET status = 'emprestado' WHERE id = $1 AND status = 'perdido'",
-          [copy.id],
-        );
-        continue;
-      }
-      if (copy.loan_id !== null) await closeLoan(tx, Number(copy.loan_id), actor);
+): Promise<{ loans: Lent[] }> {
+  const codes = [
+    ...new Set(
+      input.codes.map((typed) => {
+        const code = codeFromScan(typed);
+        if (!code) throw unknownCode(typed);
+        return code;
+      }),
+    ),
+  ];
+  const { person, name } = borrower;
+  const student = person.type === 'student' ? person.id : null;
+  const teacher = person.type === 'teacher' ? person.id : null;
+  const due = input.dueOn ?? null;
+  const note = input.note || null;
+  return db.transaction(async (tx) => {
+    await lockCopies(tx, 'c.code = ANY($1::text[])', textArray(codes));
+    const copies = await rows<Asked>(
+      tx,
+      `WITH ${STUDENTS}
+       SELECT c.id, c.code, c.status, t.id AS title_id, t.name AS title, t.kind, t.grade, t.cycle_start,
+         t.cycle_end, ${YEAR} AS year, l.id AS loan_id, ${READER_IN_FULL} AS holder,
+         (l.student_uid = $2::uuid OR l.teacher_oid = $3::uuid)::int AS same,
+         o.code AS other, o.status AS other_status
+       FROM library.copy c JOIN library.title t ON t.id = c.title_id
+       LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
+       LEFT JOIN students s ON s.uid = l.student_uid
+       LEFT JOIN LATERAL (
+         SELECT x.code, x.status FROM library.loan ol JOIN library.copy x ON x.id = ol.copy_id
+         WHERE ol.student_uid = $2::uuid AND ol.returned_on IS NULL AND x.title_id = t.id AND x.id <> c.id
+         ORDER BY x.status, x.seq LIMIT 1
+       ) o ON true
+       WHERE c.code = ANY($1::text[]) ORDER BY array_position($1::text[], c.code)`,
+      [textArray(codes), student, teacher],
+    );
+    const known = new Set(copies.map((copy) => copy.code));
+    const unknown = codes.find((code) => !known.has(code));
+    if (unknown) throw unknownCode(unknown);
+    if (teacher && copies.some((copy) => copy.kind === 'did'))
+      throw new Refusal(400, 'Livro didático é entregue só a alunos.');
+    const undated = due ? undefined : copies.find((copy) => copy.kind === 'lit');
+    if (undated)
+      throw new Refusal(400, `${undated.code} é literário: informe a data de devolução.`);
+    if (due && due < today()) throw new Refusal(400, 'A data de devolução já passou.');
+    const confirmed = new Set(input.confirmed);
+    const questions = doubts(copies, borrower).filter(({ key }) => !confirmed.has(key));
+    if (questions.length) throw new Refusal(409, 'Confira antes de entregar.', { questions });
+
+    const loans = new Map<number, number>();
+    const taken: number[] = [];
+    for (const copy of copies)
+      if (copy.same) loans.set(copy.id, copy.loan_id!);
+      else if (copy.loan_id !== null) taken.push(copy.loan_id);
+    // Already with this reader: the new date holds, and the new note goes after the old one.
+    if (loans.size)
       await tx.executeNative(
-        `INSERT INTO library.loan (copy_id, student_uid, teacher_oid, teacher_name, out_on, due_on, note, out_by)
-         VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6, $7, $8)`,
-        [
-          copy.id,
-          borrower.studentUid,
-          borrower.teacherOid,
-          borrower.teacherName,
-          today(),
-          copy.kind === 'lit' ? input.dueOn! : null,
-          input.note || null,
-          actor,
-        ],
+        `UPDATE library.loan l SET note = ${noteWith('$3')},
+           due_on = CASE WHEN l.due_on IS NOT NULL THEN $2::date END WHERE l.id = ANY($1::int[])`,
+        [intArray([...loans.values()]), due, note],
       );
-      await tx.executeNative("UPDATE library.copy SET status = 'emprestado' WHERE id = $1", [
-        copy.id,
-      ]);
-    }
+    if (taken.length) await tx.executeNative(CLOSE, [intArray(taken), today(), actor]);
+    const made = await rows<{ id: number; copy_id: number }>(
+      tx,
+      `INSERT INTO library.loan (copy_id, student_uid, teacher_oid, teacher_name, out_on, due_on, note, out_by)
+       SELECT c.id, $2::uuid, $3::uuid, $4::text, $5::date, CASE WHEN t.kind = 'lit' THEN $6::date END,
+         $7::text, $8::text
+       FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE c.id = ANY($1::int[])
+       ORDER BY array_position($1::int[], c.id) RETURNING id, copy_id`,
+      [
+        intArray(copies.filter((copy) => !copy.same).map((copy) => copy.id)),
+        student,
+        teacher,
+        teacher && name,
+        today(),
+        due,
+        note,
+        actor,
+      ],
+    );
+    for (const loan of made) loans.set(loan.copy_id, loan.id);
+    await tx.executeNative(
+      `UPDATE library.copy SET status = 'emprestado', condition = coalesce(condition, $2)
+       WHERE id = ANY($1::int[])`,
+      [intArray(copies.map((copy) => copy.id)), input.condition ?? null],
+    );
+    return {
+      loans: copies.map((copy) => ({
+        loanId: loans.get(copy.id)!,
+        code: copy.code,
+        kind: copy.kind,
+        titleId: copy.title_id,
+        title: copy.title,
+      })),
+    };
   });
+}
+
+/** Every open literary loan, by due date. */
+export async function openLoans(db: Db, env: RuntimeEnv): Promise<OpenLoan[]> {
+  const found = await rows(
+    db,
+    `WITH ${STUDENTS} SELECT ${LOAN_READER}, l.id AS loan_id, c.id AS copy_id, c.code, t.id AS title_id,
+       t.name AS title, c.status, l.out_on::text AS out_on, l.due_on::text AS due_on,
+       (l.due_on < $1 AND c.status = 'emprestado')::int AS overdue
+     FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
+     LEFT JOIN students s ON s.uid = l.student_uid
+     WHERE l.returned_on IS NULL AND t.kind = 'lit' ORDER BY l.due_on, l.id`,
+    [today()],
+  );
+  const readers = await loanReaders(env, found);
+  return found.map((row, at) => ({
+    loanId: Number(row.loan_id),
+    copyId: Number(row.copy_id),
+    code: text(row.code),
+    titleId: Number(row.title_id),
+    title: text(row.title),
+    status: row.status as Status,
+    reader: readers[at]!,
+    outOn: text(row.out_on),
+    dueOn: (row.due_on as string | null) ?? null,
+    overdue: row.overdue === 1,
+  }));
 }
 
 /**
@@ -138,66 +252,104 @@ export async function lend(
  */
 export async function giveBack(
   db: Db,
-  input: { loanIds: number[]; condition?: Condition | null; note?: string },
+  input: z.output<typeof returnInput>,
   actor: string,
 ): Promise<{ loanIds: number[] }> {
   return db.transaction(async (tx) => {
-    const lent = await rows<{ copy_id: number }>(
+    await lockCopies(tx, OF_LOANS, intArray(input.loanIds));
+    const loans = await rows<{ id: number; condition: Condition | null }>(
       tx,
-      'SELECT copy_id FROM library.loan WHERE id = ANY($1::int[])',
+      `SELECT l.id, c.condition FROM library.loan l JOIN library.copy c ON c.id = l.copy_id
+       WHERE l.id = ANY($1::int[]) AND l.returned_on IS NULL AND c.status <> 'perdido' ORDER BY c.id`,
       [intArray(input.loanIds)],
     );
-    const copyIds = lent.map((loan) => loan.copy_id);
-    const copies = (await lockCopies(tx, copyIds)).filter(
-      (copy) =>
-        copy.loan_id !== null && input.loanIds.includes(copy.loan_id) && copy.status !== 'perdido',
-    );
     const condition = input.condition ?? null;
-    if (!input.note && copies.some((copy) => isWorse(copy.condition, condition)))
+    if (!input.note && loans.some((loan) => isWorse(loan.condition, condition)))
       throw new Refusal(
         400,
         `O livro voltou pior (${condition ? CONDITION_LABELS[condition] : ''}). Conte em poucas palavras o que aconteceu.`,
         { needsNote: true },
       );
-    for (const copy of copies) {
-      await tx.executeNative(
-        // The sentence goes after the note written when the book went out.
-        `UPDATE library.loan SET returned_on = $2, return_condition = $3, in_by = $4,
-           note = CASE WHEN $5::text IS NULL THEN note WHEN note IS NULL THEN $5
-             ELSE left(note || ' · ' || $5, 300) END WHERE id = $1`,
-        // No state given: the copy came back as it was, and the history says so.
-        [copy.loan_id, today(), condition ?? copy.condition, actor, input.note || null],
-      );
-      await tx.executeNative(
-        "UPDATE library.copy SET status = 'disponivel', condition = coalesce($2, condition) WHERE id = $1",
-        [copy.id, condition],
-      );
-    }
-    return { loanIds: copies.map((copy) => Number(copy.loan_id)) };
+    const loanIds = loans.map((loan) => loan.id);
+    await tx.executeNative(
+      // No state given: the copy came back as it was, and the history says so.
+      `WITH back AS (
+         UPDATE library.loan l SET returned_on = $2, in_by = $3, note = ${noteWith('$5')},
+           return_condition = coalesce($4, c.condition)
+         FROM library.copy c WHERE c.id = l.copy_id AND l.id = ANY($1::int[]) RETURNING l.copy_id
+       )
+       UPDATE library.copy SET status = 'disponivel', condition = coalesce($4, condition)
+       WHERE id IN (SELECT copy_id FROM back)`,
+      [intArray(loanIds), today(), actor, condition, input.note || null],
+    );
+    return { loanIds };
   });
 }
 
-export async function renew(db: Db, loanId: number, dueOn: string): Promise<void> {
-  if (dueOn < today()) throw new Refusal(400, 'A nova data já passou.');
-  const result = await db.executeNative(
-    'UPDATE library.loan SET due_on = $2 WHERE id = $1 AND returned_on IS NULL AND due_on IS NOT NULL',
-    [loanId, dueOn],
-  );
-  if (result.changes !== 1) throw new Refusal(409, 'Este empréstimo já foi encerrado.');
+/** Gives open literary loans a new due date; returns the ones renewed. */
+export async function renew(
+  db: Db,
+  input: z.output<typeof renewInput>,
+): Promise<{ loanIds: number[] }> {
+  if (input.dueOn < today()) throw new Refusal(400, 'A nova data já passou.');
+  return db.transaction(async (tx) => {
+    await lockCopies(tx, OF_LOANS, intArray(input.loanIds));
+    const renewed = await rows<{ id: number }>(
+      tx,
+      `UPDATE library.loan SET due_on = $2
+       WHERE id = ANY($1::int[]) AND returned_on IS NULL AND due_on IS NOT NULL RETURNING id`,
+      [intArray(input.loanIds), input.dueOn],
+    );
+    return { loanIds: renewed.map((loan) => loan.id) };
+  });
 }
 
-/** A loan registered by mistake disappears and the copy is back on the shelf, as before it. */
-export async function deleteLoan(db: Db, loanId: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    const loan = await one<{ copy_id: number }>(
+/**
+ * A loan registered by mistake disappears and the book is back as before it: on the shelf or, when
+ * the loan took it from somebody, with that person. `previous` is the librarian's answer to that:
+ * the loan to open again, 0 for the shelf, null while it was not asked.
+ */
+export async function deleteLoan(
+  db: Db,
+  loanId: number,
+  previous: number | null,
+): Promise<{ reopened: boolean }> {
+  return db.transaction(async (tx) => {
+    await lockCopies(tx, OF_LOANS, intArray([loanId]));
+    const loan = await one<{ copy_id: number; before: number | null; name: string }>(
       tx,
-      'DELETE FROM library.loan WHERE id = $1 AND returned_on IS NULL RETURNING copy_id',
+      // Taken from somebody: the copy's last loan to end did it on the day this one went out, and
+      // by the same person.
+      `WITH ${STUDENTS}
+       SELECT m.copy_id, l.id AS before, ${READER_IN_FULL} AS name
+       FROM library.loan m LEFT JOIN LATERAL (
+         SELECT * FROM library.loan e WHERE e.copy_id = m.copy_id AND e.returned_on IS NOT NULL
+         ORDER BY e.returned_on DESC, e.id DESC LIMIT 1
+       ) l ON l.returned_on = m.out_on AND l.in_by = m.out_by
+       LEFT JOIN students s ON s.uid = l.student_uid
+       WHERE m.id = $1 AND m.returned_on IS NULL`,
       [loanId],
     );
     if (!loan) throw new Refusal(409, 'Só um empréstimo ainda aberto pode ser excluído.');
-    await tx.executeNative("UPDATE library.copy SET status = 'disponivel' WHERE id = $1", [
+    const { before, name } = loan;
+    if (before !== null && previous !== 0 && previous !== before)
+      throw new Refusal(409, `Antes deste empréstimo o livro estava com ${name}.`, {
+        previous: { loanId: before, name },
+      });
+    const reopened = before !== null && previous === before;
+    // Before the other is opened: a copy has one open loan at most.
+    await tx.executeNative('DELETE FROM library.loan WHERE id = $1', [loanId]);
+    if (reopened)
+      await tx.executeNative(
+        `UPDATE library.loan SET returned_on = NULL, in_by = NULL, return_condition = NULL
+         WHERE id = $1`,
+        [before],
+      );
+    await tx.executeNative('UPDATE library.copy SET status = $2 WHERE id = $1', [
       loan.copy_id,
+      reopened ? 'emprestado' : 'disponivel',
     ]);
+    return { reopened };
   });
 }
 
@@ -207,29 +359,31 @@ export async function deleteLoan(db: Db, loanId: number): Promise<void> {
  */
 export async function setStatus(
   db: Db,
-  input: { copyIds: number[]; status: 'perdido' | 'sumiu' | 'found' },
+  { copyIds, status, loanIds }: z.output<typeof statusInput>,
   actor: string,
 ): Promise<number> {
   return db.transaction(async (tx) => {
-    const copies = await lockCopies(tx, input.copyIds);
-    let changed = 0;
-    for (const copy of copies) {
-      const open = copy.loan_id !== null;
-      if (input.status === 'perdido' && open) {
-        await tx.executeNative("UPDATE library.copy SET status = 'perdido' WHERE id = $1", [
-          copy.id,
-        ]);
-      } else if (input.status === 'sumiu' && !open) {
-        await tx.executeNative("UPDATE library.copy SET status = 'sumiu' WHERE id = $1", [copy.id]);
-      } else if (input.status === 'found' && ['perdido', 'sumiu'].includes(copy.status)) {
-        if (open) await closeLoan(tx, Number(copy.loan_id), actor);
-        await tx.executeNative("UPDATE library.copy SET status = 'disponivel' WHERE id = $1", [
-          copy.id,
-        ]);
-      } else continue;
-      changed += 1;
-    }
-    return changed;
+    await lockCopies(tx, 'c.id = ANY($1::int[])', intArray(copyIds));
+    const copies = await rows<{ id: number; status: Status; loan_id: number | null }>(
+      tx,
+      `SELECT c.id, c.status, l.id AS loan_id FROM library.copy c
+       LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
+       WHERE c.id = ANY($1::int[])`,
+      [intArray(copyIds)],
+    );
+    const changed = copies.filter((copy) => {
+      if (copy.loan_id !== null && loanIds && !loanIds.includes(copy.loan_id)) return false;
+      if (status === 'found') return copy.status === 'perdido' || copy.status === 'sumiu';
+      return (status === 'perdido') === (copy.loan_id !== null);
+    });
+    const open = changed.flatMap((copy) => copy.loan_id ?? []);
+    if (status === 'found' && open.length)
+      await tx.executeNative(CLOSE, [intArray(open), today(), actor]);
+    await tx.executeNative('UPDATE library.copy SET status = $2 WHERE id = ANY($1::int[])', [
+      intArray(changed.map((copy) => copy.id)),
+      status === 'found' ? 'disponivel' : status,
+    ]);
+    return changed.length;
   });
 }
 
@@ -239,9 +393,14 @@ export async function setStatus(
  */
 export async function applyInventory(
   db: Db,
-  input: { found: { id: number; condition: Condition | null }[]; missing: number[] },
+  input: z.output<typeof inventoryInput>,
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    await lockCopies(
+      tx,
+      'c.id = ANY($1::int[])',
+      intArray([...input.found.map((copy) => copy.id), ...input.missing]),
+    );
     if (input.found.length)
       await tx.executeNative(
         `UPDATE library.copy c SET condition = coalesce(f.condition, c.condition),

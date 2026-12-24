@@ -14,7 +14,8 @@ O que não estiver aqui não será construído.
 - Os dados ficam no **PostgreSQL**, como o resto do sistema.
 - As fotos ficam no armazenamento privado que as fotos dos alunos já usam, **reduzidas em WebP**.
 - O acesso é controlado por **uma área só, "Biblioteca"**. Quem tem a área faz tudo, inclusive os cadastros de apoio: matérias, siglas, séries, kits e locais. (Gêneros foram retirados em 03/12/2026, a pedido do responsável.)
-- A **busca** fica dentro da Biblioteca. Ela encontra título, autor, código ("mat42", "42"), aluno e professor.
+- A **busca** fica dentro da Biblioteca, uma só, no painel de cada seção, com o leitor de códigos ao lado. Ela encontra título, autor, matéria, código ("mat42", "42"), aluno e professor.
+- **Seções** (redesenho de 24/12/2026): Início, Literário (Livros e Emprestados), Didáticos (Turmas e Livros), Inventário, Relatórios e Cadastros. Não há seção de leitores: a busca abre a ficha de cada um, e quem está com livro aparece em Emprestados e nas turmas.
 
 ## 2. Pessoas
 
@@ -117,7 +118,8 @@ O que não estiver aqui não será construído.
 
 ### 5.5 Lista do acervo
 
-- A lista alterna entre **cartões** com a capa e **tabela**.
+- A lista alterna entre a **estante de capas** e a **lista** em linhas. Na estante, o cartão do livro traz a foto (ou o desenho de um livro, quando não há foto), o título, o autor e quantos estão na estante (decisão do responsável de 24/12/2026). Nas linhas, na busca e na página do livro, quem não tem foto aparece com uma capa feita do título, ou da sigla da matéria e da série no didático.
+- Os filtros dizem quantos livros há em cada situação, sem precisar escolher para saber.
 - **Ações em massa:** mudar local, imprimir etiquetas e excluir. A exclusão segue o bloqueio da seção 4.
 
 ## 6. Empréstimos (literário)
@@ -129,13 +131,13 @@ O que não estiver aqui não será construído.
 - **Devolver:**
   - você escaneia o livro, o sistema mostra quem o pegou, e você confirma;
   - também dá para devolver vários livros da mesma pessoa de uma vez;
-  - vale só para o empréstimo que está na tela: se, nesse meio-tempo, o livro foi para outra pessoa, o empréstimo dela continua.
+  - vale só para o empréstimo que está na tela: se, nesse meio-tempo, o livro foi para outra pessoa, o empréstimo dela continua. PERDIDO e "Encontrado / reposto" seguem a mesma regra.
 - **Livro que voltou pior:**
   - o sistema pede uma frase curta, e o registro cita quem pegou e o estado em que o livro voltou;
   - se o estado for RUIM, sugere tirar uma foto, sem obrigar.
 - **Excluir empréstimo:**
   - serve só para lançamento errado, um por vez;
-  - não deixa registro, e o livro volta a ficar como estava;
+  - não deixa registro, e o livro volta a ficar como estava. Se ele tinha sido tirado de outro leitor no mesmo lançamento, o sistema pergunta se volta para esse leitor;
   - um empréstimo já devolvido não pode ser excluído.
 - **Ficha do leitor:** mostra os livros em mãos, os atrasos e o histórico. Literários e didáticos aparecem separados.
 - **Sem reserva de livro.**
@@ -156,13 +158,14 @@ O que não estiver aqui não será construído.
   - Também dá para entregar a um aluno sozinho, a qualquer momento.
   - A entrega usa as turmas do ano da Biblioteca. Elas aparecem assim que a lista de alunos é aplicada, mesmo em janeiro, antes das aulas, para separar os livros de cada turma.
 - **Livro que ainda está com outro aluno:** o sistema pergunta, com o nome do aluno anterior em destaque, se deve marcá-lo como devolvido e entregar ao novo.
-- **Avisos grandes e curtos**, que deixam continuar:
+- **Avisos grandes e curtos**, todos numa pergunta só, que deixam continuar:
   - livro de outra série;
-  - aluno que já tem um exemplar do mesmo título.
+  - livro de um ciclo que não é o do ano;
+  - aluno que já tem um exemplar do mesmo título, ou que o perdeu.
 
 ### 7.3 Devolução
 
-- Para devolver, basta **marcar como devolvido**, sem escanear. Também dá para escanear.
+- Para devolver, basta **marcar como devolvido**, um livro, um aluno ou a turma inteira, sem escanear. Também dá para escanear: a câmera marca os livros, e a devolução é confirmada no fim.
 - Vale para o fim do ano, para transferência e para desistência, sem precisar informar o motivo.
 - O sistema guarda o dono anterior, com nome e turma.
 - **Devolução por turma no fim do ano:** você escolhe a turma, vê quem ainda tem livro e marca os devolvidos.
@@ -176,7 +179,7 @@ O que não estiver aqui não será construído.
 ### 7.4 Ciclo
 
 - **Prorrogar:** basta mudar o ano de fim. Não fica histórico.
-- **Ciclo vencido:** aparece em "Precisa de atenção".
+- **Ciclo vencido:** aparece em "Para fazer", na tela inicial.
 - **Excluir o título no fim do ciclo:** só é possível sem exemplares entregues ou perdidos com pendência. A exclusão apaga tudo.
 
 ## 8. Inventário
@@ -191,24 +194,23 @@ O que não estiver aqui não será construído.
 
 ### 9.1 Tela inicial
 
-- **Resumo:** literário e didático aparecem separados.
-- **Precisa de atenção:**
+- **Resumo:** literário e didático aparecem separados, cada um com o que está na estante (ou na escola), com os leitores, sumido e perdido.
+- **Para fazer**, cada item abrindo a lista já filtrada:
   - empréstimos atrasados;
-  - livros que sumiram;
-  - ciclos vencidos;
+  - exemplares sem etiqueta;
   - livros sem foto;
   - livros sem local;
-  - exemplares sem etiqueta.
+  - ciclos vencidos.
 - **Saíram ou estão sem turma, com livro:** uma seção própria com os alunos que saíram da escola, os que estão sem turma no ano da Biblioteca e os professores que saíram do grupo PROFESSORES. Cada linha diz qual é o caso. Se o aluno voltar à escola, a pendência continua.
 
 ### 9.2 Relatórios
 
 Os relatórios são **compactos, em linhas**:
 
-- acervo por local e situação;
+- acervo por local, com o que está na estante, emprestado, sumido e perdido;
 - empréstimos ativos, atrasados e por período;
 - livros mais emprestados e leitores que mais leem;
-- didáticos por turma (as do ano da Biblioteca) e por título, com entregues e pendentes;
+- didáticos por turma (as do ano da Biblioteca) e por título, com entregues, perdidos e o que falta;
 - livros perdidos.
 
 A exportação é em **Excel e PDF**.
@@ -217,7 +219,7 @@ A exportação é em **Excel e PDF**.
 
 - Feita para quem é leigo: as informações já aparecem na tela, sem precisar entrar em muitas seções.
 - **Celular e computador bem feitos**: a operadora usa o celular, e o computador não pode parecer uma adaptação da versão de celular.
-- **Compacta**, sem ficar embolada: menos espaço vazio do que o padrão do HeroUI, mas ainda bonita, usando os próprios componentes do HeroUI v3.
+- **Compacta**, sem ficar embolada: menos espaço vazio do que o padrão do HeroUI, mas ainda bonita, usando os próprios componentes do HeroUI v3. Segue o desenho do Desempenho: o conteúdo à esquerda e um painel só à direita, que no celular fica no topo (24/12/2026).
 - Avisos grandes e curtos, sem textão.
 - Nenhum texto explicativo desnecessário nas telas.
 

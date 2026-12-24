@@ -1,0 +1,165 @@
+/* Inventário: the lines to tick, and how far the check went. */
+.lib-check {
+  display: grid;
+}
+
+.lib-check__row {
+  display: flex;
+  min-width: 0;
+  min-height: 2.6rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.lib-check__row + .lib-check__row {
+  border-top: 1px solid var(--separator);
+}
+
+.lib-check__row > .checkbox {
+  min-width: 0;
+  flex: 1;
+}
+
+/* A tap anywhere on the line ticks it. */
+.lib-check__row .checkbox__content {
+  width: 100%;
+}
+
+.lib-check__row[data-found] {
+  background: linear-gradient(
+    to right,
+    color-mix(in oklab, var(--success) 13%, transparent),
+    transparent 60%
+  );
+}
+
+/* With a reader: no box to tick, and the name in line with the others. */
+.lib-check__row[data-out] {
+  padding-left: 2.25rem;
+  opacity: 0.7;
+}
+
+.lib-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.lib-progress .desk-ring {
+  width: 4.25rem;
+  flex: none;
+}
+
+.lib-progress .desk-ring__middle > strong {
+  font-size: 0.85rem;
+}
+
+/* What is still to be found is the empty part of the ring. */
+.lib-progress .desk-ring circle[data-tone='neutral'] {
+  stroke: none;
+}
+
+.lib-progress p > strong {
+  color: var(--foreground);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The four states on one line. */
+.lib-states {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.desk-panel .lib-states > .button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+  font-size: 0.68rem;
+}
+
+@container desk (width < 34rem) {
+  .lib-check__row:not([data-out]) {
+    display: grid;
+    padding-block: 0.4rem;
+  }
+
+  .lib-check__row > .toggle-button-group {
+    margin-left: 1.6rem;
+  }
+}
+
+/* ---- Relatórios: a row is one line; a phone slides the table sideways ---- */
+.lib-report .table__cell {
+  overflow: hidden;
+  max-width: 24rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Cadastros ---- */
+.lib-office {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.lib-entry-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-secondary);
+}
+
+.lib-entry-form > :is(.textfield, .select):not(.lib-number) {
+  min-width: 0;
+  flex: 1 1 8rem;
+}
+
+.lib-entry-form > :is(.alert, .lib-label) {
+  flex: 1 1 100%;
+}
+
+/* A line being edited: the form takes the whole of it. */
+.lib-entries li > .lib-entry-form {
+  flex: 1;
+  margin-block: 0.25rem;
+}
+
+.lib-entries li {
+  display: flex;
+  min-height: 2.1rem;
+  align-items: center;
+  gap: 0.15rem;
+  padding-left: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.lib-entries li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.lib-entries li > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.lib-entries .lib-code {
+  margin-right: 0.35rem;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .lib-entries li:hover {
+    background: var(--surface-secondary);
+  }
+}

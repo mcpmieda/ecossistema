@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 /** A refusal or failure of the Biblioteca's API, with the message the server wrote for people. */
 export class LibraryError extends Error {
@@ -58,14 +58,14 @@ export const errorText = (error: unknown) =>
 
 /** What a search box finds, asked a moment after the typing stops; an older answer never wins. */
 export function useSearch<T>(path: string | null) {
-  const [state, setState] = useState<{ path: string; data: T | null } | null>(null);
+  const [state, setState] = useState<{ path: string; data?: T; error?: string } | null>(null);
   useEffect(() => {
     if (path === null) return;
     let live = true;
     const timer = window.setTimeout(() => {
       api<T>(path).then(
         (data) => live && setState({ path, data }),
-        () => live && setState({ path, data: null }),
+        (error: unknown) => live && setState({ path, error: errorText(error) }),
       );
     }, 250);
     return () => {
@@ -74,56 +74,65 @@ export function useSearch<T>(path: string | null) {
     };
   }, [path]);
   return {
-    data: path === null ? null : (state?.data ?? null),
+    /** The last answer, also while the next one is on its way. */
+    data: path === null ? undefined : state?.data,
+    error: path === null ? undefined : state?.error,
     /** The answer is for what is typed now. */
     current: path !== null && state?.path === path,
   };
 }
 
-/** Reads a path (null: nothing yet) and reads it again when `version` changes. `keep`: a list
- * whose other filter or class is read keeps the one before on screen, `held`, until it arrives. */
+/** What the lists read while the Biblioteca is open, by address: going back to one shows it at
+ * once, and it is read again in silence. */
+export const ReadingsContext = createContext<Map<string, unknown> | null>(null);
+
+/**
+ * Reads a path (null: nothing yet) and reads it again when `version` changes: what is on screen
+ * stays until the new answer, and also when it fails. `keep`: a list, shown at once from what was
+ * read before; while another class or period is read for the first time, the one before stays on
+ * screen, `held`, until it arrives.
+ */
 export function useLoad<T>(path: string | null, version = 0, keep = false) {
-  const [state, setState] = useState<{
+  const readings = useContext(ReadingsContext);
+  const [answer, setAnswer] = useState<{
+    /** The address asked, and what it answered. */
     path: string | null;
     data?: T;
-    /** The address the data shown came from. */
-    from?: string | null;
     error?: string;
-    loading: boolean;
-  }>({ path, loading: path !== null });
-  const [again, setAgain] = useState(0);
+  }>({ path: null });
   useEffect(() => {
-    if (path === null) return setState({ path, loading: false });
+    if (path === null) return;
     let live = true;
-    // A refresh of the same address keeps what is shown; another address starts empty, unless the
-    // list keeps the one before until its own arrives.
-    setState((current) => {
-      const kept = current.from === path || keep;
-      return {
-        path,
-        data: kept ? current.data : undefined,
-        from: kept ? current.from : undefined,
-        loading: true,
-      };
-    });
     api<T>(path).then(
-      (data) => live && setState({ path, data, from: path, loading: false }),
-      (error: unknown) => live && setState({ path, error: errorText(error), loading: false }),
+      (data) => {
+        if (keep) readings?.set(path, data);
+        if (live) setAnswer({ path, data });
+      },
+      (error: unknown) =>
+        live &&
+        setAnswer((before) => ({
+          path,
+          data: before.path === path ? before.data : undefined,
+          error: errorText(error),
+        })),
     );
     return () => {
       live = false;
     };
-  }, [path, version, again]);
-  const reload = useCallback(() => setAgain((value) => value + 1), []);
-  // Never the data of another address while the new one loads, but for a list that keeps it:
-  // then it is held, shown as placeholders and not to be acted on.
-  const held = keep && path !== null && state.data !== undefined && state.from !== path;
-  const data = state.from === path || held ? state.data : undefined;
-  return {
-    data,
-    held,
-    error: state.path === path ? state.error : undefined,
-    loading: state.loading || state.path !== path,
-    reload,
-  };
+  }, [path, version, keep, readings]);
+  /** What an action has just changed, put in place without reading everything again. */
+  const change = useCallback(
+    (next: (data: T) => T) =>
+      setAnswer((now) => (now.data === undefined ? now : { ...now, data: next(now.data) })),
+    [],
+  );
+  const mine = path !== null && answer.path === path;
+  const before = keep && path !== null ? (readings?.get(path) as T | undefined) : undefined;
+  const read = (mine ? answer.data : undefined) ?? before;
+  // Not to be acted on: it is of another address.
+  const held = keep && path !== null && !mine && read === undefined && answer.data !== undefined;
+  const error = mine ? answer.error : undefined;
+  const data = held ? answer.data : read;
+  const loading = path !== null && data === undefined && !error;
+  return { data, held, error, loading, change };
 }

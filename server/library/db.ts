@@ -71,6 +71,17 @@ export const jsonParam = (value: unknown) => postgresJsonTextV1(JSON.stringify(v
 
 /** An int[] parameter: `= ANY($1::int[])`. */
 export const intArray = (values: readonly number[]) => `{${values.map(Math.trunc).join(',')}}`;
+/** A text[] parameter: an array's elements take the quotes and escapes of JSON. */
+export const textArray = (values: readonly string[]) =>
+  `{${values.map((value) => JSON.stringify(value)).join(',')}}`;
+
+/**
+ * Every action locks its copies first, always in this order, and only a later statement reads who
+ * has each one: read together with the lock, a loan that changed while it was awaited would show as
+ * it was before.
+ */
+export const lockCopies = (db: Tx, where: string, value: Param) =>
+  db.executeNative(`SELECT 1 FROM library.copy c WHERE ${where} ORDER BY c.id FOR UPDATE`, [value]);
 
 /** Today at the school, as YYYY-MM-DD. */
 export const today = () => schoolIsoDateV1();
@@ -84,6 +95,10 @@ export const foldText = (value: string) =>
     .replaceAll(/\p{Diacritic}/gu, '')
     .toUpperCase()
     .trim();
+/** The words typed in a search: each one is somewhere in the text ("ana lima": ANA MARIA DE LIMA). */
+export const words = (typed: string) => foldText(typed).split(/\s+/u);
+/** The same in SQL, for a folded text: `LIKE ALL($1::text[])`. */
+export const likeWords = (typed: string) => textArray(words(typed).map((word) => `%${word}%`));
 
 /** The Biblioteca's year: the newest one with classes, from the day its list of students is applied. */
 export const YEAR = '(SELECT max(ano) FROM gradebook.turma)';
@@ -107,6 +122,12 @@ export const STUDENTS = `students AS (
   LEFT JOIN gradebook.turma t ON t.id = v.turma_id
   ORDER BY a.student_uid, t.id IS NULL, a.ano DESC
 )`;
+
+/** Who has or had a loan `l` joined to `students s`: the name, the class, "ANA LIMA (7º ANO A)". */
+export const READER = "coalesce(s.name, l.teacher_name, 'SEM CADASTRO NA RELAÇÃO')";
+export const READER_GROUP =
+  "CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END";
+export const READER_IN_FULL = `${READER} || coalesce(' (' || ${READER_GROUP} || ')', '')`;
 
 /** Every place with its full path: BIBLIOTECA > ESTANTE 3. */
 export const PLACES = `places AS (

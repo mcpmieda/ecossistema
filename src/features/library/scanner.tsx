@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Modal, TextField } from '@heroui/react';
 import { codeFromScan } from '../../../shared/library/library';
 import { createCameraLeaseV1, createQrCameraDecoderV1 } from '../student-portal/auth/qr-media-v1';
+import { errorText } from './api';
+import { canAutoFocus } from './ui';
 
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
 type DetectorClass = (new (options: { formats: string[] }) => Detector) & {
@@ -38,9 +40,21 @@ export async function readsBarcodes(): Promise<boolean> {
   return formats?.includes('ean_13') ?? false;
 }
 
+/** The ISBN in what was read or typed; the older ones, of ten, may end in X. */
+export const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
+
+/** What the last code did, under the camera. */
+export type ScanNote = { tone: 'success' | 'warning' | 'danger'; text: string };
+/** Short for a book that went through; a longer one, twice, for a refusal. */
+const VIBRATIONS = { success: 60, warning: [90, 60, 90], danger: [90, 60, 90] };
+/** A label still in front of the camera is the same reading, not another one. */
+const SAME_LABEL_MS = 2500;
+
 /**
  * The camera, reading one code after another until closed (or only one, with `single`). Labels are
- * QR codes; `barcode` reads a book's ISBN instead. A code can also be typed. Nothing leaves the phone.
+ * QR codes; `barcode` reads a book's ISBN instead. A code can also be typed, by hand or by a USB
+ * reader. Each code waits for the answer (and the question) of the one before. Nothing leaves the
+ * phone.
  */
 export function Scanner({
   open,
@@ -49,62 +63,89 @@ export function Scanner({
   barcode = false,
   single = false,
   title = 'Ler código',
-  status,
   children,
 }: Readonly<{
   open: boolean;
   onClose: () => void;
-  onCode: (code: string) => void;
+  /** What to do with a code, and what to say of it; a failure thrown here is said by itself. */
+  onCode: (code: string) => ScanNote | void | Promise<ScanNote | void>;
   barcode?: boolean;
   single?: boolean;
   title?: string;
-  /** The last result, shown under the camera (e.g. "MAT7-0042 entregue"). */
-  status?: string | null;
   /** Controls shown under the camera (e.g. the student being served). */
   children?: ReactNode;
 }>) {
   const video = useRef<HTMLVideoElement>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [live, setLive] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState<'opening' | 'live' | 'none'>('opening');
   const [typed, setTyped] = useState('');
-  const handler = useRef(onCode);
-  handler.current = onCode;
-  const close = useRef(onClose);
-  close.current = onClose;
+  const [note, setNote] = useState<ScanNote | null>(null);
+  const [busy, setBusy] = useState(false);
+  const line = useRef<Promise<void>>(Promise.resolve());
+
+  const read = (code: string): Promise<void> => {
+    if (single) {
+      navigator.vibrate?.(VIBRATIONS.success);
+      onClose();
+      void onCode(code);
+      return Promise.resolve();
+    }
+    // One at a time, in the order read, each for whoever was being served when it was read.
+    line.current = line.current.then(async () => {
+      setBusy(true);
+      let said: ScanNote | void;
+      try {
+        said = await onCode(code);
+      } catch (error) {
+        said = { tone: 'danger', text: `${code}: ${errorText(error)}` };
+      }
+      setBusy(false);
+      setNote(said ?? null);
+      if (said) navigator.vibrate?.(VIBRATIONS[said.tone]);
+    });
+    return line.current;
+  };
+  const reader = useRef(read);
+  reader.current = read;
 
   useEffect(() => {
     if (!open) return;
-    const camera = createCameraLeaseV1(navigator.mediaDevices);
+    const lease = createCameraLeaseV1(navigator.mediaDevices);
     const decode = createQrCameraDecoderV1();
     const abort = new AbortController();
-    let last = { value: '', at: 0 };
+    /** Every label in sight, and when it was last seen. */
+    const seen = new Map<string, number>();
     let timer = 0;
-    const accept = (raw: string) => {
-      const value = barcode ? raw.replaceAll(/\D/gu, '') : codeFromScan(raw);
-      if (!value) return false;
+    const accept = async (raw: string) => {
+      const value = barcode ? isbnDigits(raw) : codeFromScan(raw);
+      if (!value) return;
       const now = Date.now();
-      if (value === last.value && now - last.at < 2500) return false;
-      last = { value, at: now };
-      navigator.vibrate?.(60);
-      handler.current(value);
-      if (single) close.current();
-      return true;
+      const same = now - (seen.get(value) ?? 0) < SAME_LABEL_MS;
+      seen.set(value, now);
+      if (same) return;
+      await reader.current(value);
+      seen.set(value, Date.now());
     };
     const start = async () => {
-      setProblem(null);
-      const stream = await camera.open('environment');
+      setNote(null);
+      setTyped('');
+      setCamera('opening');
+      const stream = await lease.open('environment');
       if (abort.signal.aborted) return;
       if (!stream || !video.current) throw new Error('camera-unavailable');
       video.current.srcObject = stream;
       await video.current.play();
-      setLive(true);
+      setCamera('live');
       // Close up, the phone may open its wide (0.6) lens, which does not focus: as in the Portal's
       // reader, a 1.5 zoom moves to the main lens and the label is read from where it focuses.
-      void (barcode ? zoomForBarcode(stream) : camera.zoomForDistance());
+      void (barcode ? zoomForBarcode(stream) : lease.zoomForDistance());
       const Native = NativeDetector();
       const native = Native ? new Native({ formats: [barcode ? 'ean_13' : 'qr_code'] }) : null;
       if (barcode && !native) {
-        setProblem('Este aparelho não lê código de barras. Digite o ISBN.');
+        setNote({
+          tone: 'warning',
+          text: 'Este aparelho não lê código de barras. Digite o ISBN.',
+        });
         return;
       }
       const canvas = document.createElement('canvas');
@@ -114,7 +155,7 @@ export function Scanner({
         if (abort.signal.aborted || !player || !context) return;
         try {
           if (native) {
-            for (const code of await native.detect(player)) if (accept(code.rawValue)) break;
+            for (const code of await native.detect(player)) await accept(code.rawValue);
           } else if (player.videoWidth) {
             const side = Math.min(player.videoWidth, player.videoHeight, 1024);
             canvas.width = canvas.height = side;
@@ -130,7 +171,7 @@ export function Scanner({
               side,
             );
             for (const code of await decode(context.getImageData(0, 0, side, side), abort.signal))
-              if (accept(code)) break;
+              await accept(code);
           }
         } catch {
           // A frame that fails is skipped; the next one is read.
@@ -140,27 +181,44 @@ export function Scanner({
       void tick();
     };
     start().catch(() => {
-      if (!abort.signal.aborted)
-        setProblem('Não foi possível abrir a câmera. Permita a câmera ou digite o código.');
+      if (abort.signal.aborted) return;
+      setCamera('none');
+      setNote({
+        tone: 'warning',
+        text: 'Não foi possível abrir a câmera. Permita a câmera ou digite o código.',
+      });
     });
     return () => {
       abort.abort();
-      setLive(false);
       window.clearTimeout(timer);
-      camera.stop();
+      lease.stop();
       decode.dispose();
     };
   }, [open, barcode, single]);
 
+  // A USB reader types: wherever the focus is in this window, the code goes to its field.
+  useEffect(() => {
+    if (!open) return;
+    const toField = (event: KeyboardEvent) => {
+      const at = event.target;
+      if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey) return;
+      if (!(at instanceof Element) || at.closest('input, [role="listbox"]')) return;
+      if (at === document.body || field.current?.closest('[role="dialog"]')?.contains(at))
+        field.current?.focus();
+    };
+    document.addEventListener('keydown', toField, true);
+    return () => document.removeEventListener('keydown', toField, true);
+  }, [open]);
+
   const sendTyped = () => {
-    const value = barcode ? typed.replaceAll(/\D/gu, '') : codeFromScan(typed);
+    const value = barcode ? isbnDigits(typed) : codeFromScan(typed);
     if (!value)
-      return setProblem(
-        barcode ? 'Digite os números do ISBN.' : 'Código inválido. Ex.: lit42 ou mat742',
-      );
+      return setNote({
+        tone: 'danger',
+        text: barcode ? 'Digite os números do ISBN.' : 'Código inválido. Ex.: lit42 ou mat742',
+      });
     setTyped('');
-    onCode(value);
-    if (single) onClose();
+    void read(value);
   };
 
   return (
@@ -171,13 +229,17 @@ export function Scanner({
           <Modal.Header>
             <Modal.Heading>{title}</Modal.Heading>
           </Modal.Header>
-          <Modal.Body className="grid gap-2">
-            <video ref={video} className="lib-scanner__video" muted playsInline hidden={!live} />
+          <Modal.Body className="lib-scanner__body">
+            {/* The picture and its line keep their place from the start: nothing under them moves. */}
+            <div className="lib-scanner__view" data-busy={busy || undefined}>
+              <video ref={video} muted playsInline hidden={camera === 'none'} />
+              <output className="lib-scanner__note" data-tone={note?.tone}>
+                {note?.text}
+              </output>
+            </div>
             {children}
-            {status && <p className="lib-scanner__status">{status}</p>}
-            {problem && <p className="text-sm text-danger">{problem}</p>}
             <form
-              className="flex items-end gap-2"
+              className="lib-inline"
               onSubmit={(event) => {
                 event.preventDefault();
                 sendTyped();
@@ -189,7 +251,11 @@ export function Scanner({
                 onChange={setTyped}
                 aria-label="Digitar código"
               >
-                <Input placeholder={barcode ? 'ISBN' : 'Digite o código, ex.: lit42 ou mat742'} />
+                <Input
+                  ref={field}
+                  autoFocus={canAutoFocus()}
+                  placeholder={barcode ? 'ISBN' : 'Digite o código, ex.: lit42 ou mat742'}
+                />
               </TextField>
               <Button type="submit" variant="secondary">
                 OK

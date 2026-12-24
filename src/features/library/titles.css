@@ -1,0 +1,310 @@
+/* The books: the cards of the shelf, and the page of one of them. */
+.lib-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, calc(50% - 0.25rem)), 1fr));
+  gap: 0.5rem;
+}
+
+.lib-book {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.lib-book[data-selected] {
+  outline: 2px solid var(--accent);
+}
+
+.lib-book > button {
+  display: grid;
+  width: 100%;
+  min-height: 100%;
+  align-content: start;
+  gap: 0.2rem;
+  padding-bottom: 0.4rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lib-book > button:focus-visible {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.lib-book > button > :not(img, .lib-book__blank) {
+  margin-inline: 0.5rem;
+}
+
+.lib-book :is(img, .lib-book__blank) {
+  width: 100%;
+  background: var(--surface-secondary);
+}
+
+.lib-book img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+
+.lib-book__blank {
+  display: grid;
+  aspect-ratio: 3 / 2;
+  place-items: center;
+  color: var(--muted);
+}
+
+.lib-book__blank svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.lib-book strong {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.lib-book small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.lib-book .chip {
+  justify-self: start;
+}
+
+.lib-book__pick {
+  position: absolute;
+  z-index: 1;
+  top: 0.35rem;
+  left: 0.35rem;
+  border-radius: 0.4rem;
+  background: var(--background);
+}
+
+/* ---- The page of a book ---- */
+.lib-copies__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.lib-copies__range > .textfield {
+  width: 9rem;
+}
+
+.lib-copies__set {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  gap: 0.35rem 0.6rem;
+}
+
+.lib-chip-button {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.lib-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.4rem;
+}
+
+/* Who has the copy, under its state where it has no column. */
+.lib-status > .lib-narrow {
+  overflow: hidden;
+  max-width: 10.5rem;
+  flex: 1 0 100%;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lib-status small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+/* ---- The form of a book: its cover at the left, as the lists show it, and the fields ---- */
+.lib-form.modal__dialog {
+  width: min(46rem, calc(100vw - 1rem));
+  max-width: 100%;
+}
+
+.lib-form__body {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.lib-form__cover,
+.lib-form__photo,
+.lib-form__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.lib-form__photo {
+  gap: 0.25rem;
+}
+
+.lib-form__shown {
+  position: relative;
+}
+
+.lib-form__shown > button:first-child {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+
+.lib-form__shown > button:first-child > svg {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+
+.lib-form__shown > .button {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  border-radius: 999px;
+}
+
+.lib-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.lib-form__row > .select:not(.lib-form__wide) {
+  width: 7.5rem;
+}
+
+.lib-form__wide {
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+
+.lib-form__reading {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.lib-form__copies {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.lib-form__good {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
+
+.lib-form__good output {
+  display: flex;
+  height: 2.25rem;
+  align-items: center;
+  padding-inline: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--surface-secondary);
+  color: var(--muted);
+}
+
+.lib-cover-big {
+  width: 100%;
+  max-height: 75vh;
+  border-radius: 0.5rem;
+  object-fit: contain;
+}
+
+@media (max-width: 640px) {
+  .lib-form__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lib-form__cover {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .lib-form__photo {
+    align-content: start;
+    justify-items: start;
+  }
+
+  .lib-form__copies {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .lib-form__copies > :first-child:not(:last-child) {
+    grid-column: 1 / -1;
+    width: 7rem;
+  }
+}
+
+/* ---- Cutting a cover: one finger moves the photo, two zoom and turn it ---- */
+.lib-crop {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 16rem);
+  aspect-ratio: 3 / 4;
+  margin-inline: auto;
+  border-radius: 0.5rem;
+  background: var(--surface-secondary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.lib-crop img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lib-zoom {
+  display: grid;
+  width: min(100%, 16rem);
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline: auto;
+}
+
+.lib-zoom .slider__track {
+  height: 0.375rem;
+  border-inline-width: 0.625rem;
+}
+
+.lib-zoom .slider__thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+}
+
+.lib-zoom .slider__thumb::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}

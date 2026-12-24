@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import {
-  codeFromScan,
+  CONDITION_LABELS,
   copiesInput,
   inventoryInput,
+  ISBN,
   lendInput,
   nameInput,
   person,
+  renewInput,
   returnInput,
-  STATUSES,
+  statusInput,
   titleInput,
+  type SearchResult,
 } from '../../shared/library/library';
 import { capabilitiesForSession, requireCapability } from '../auth/capabilities';
 import { AuthorizationError } from '../auth/roles';
@@ -25,7 +28,7 @@ import {
 } from '../http/security';
 import * as catalog from './catalog';
 import * as circulation from './circulation';
-import { one, Refusal, withDb, type Db } from './db';
+import { Refusal, withDb, type Db } from './db';
 import * as people from './people';
 import * as photos from './photos';
 import { overview, report } from './reports';
@@ -56,51 +59,21 @@ const listName = (context: Context) => {
   return name;
 };
 
-/** Who borrows: a student of any year, with a class or not, or a member of the PROFESSORES group. */
-async function borrower(context: Context, ref: z.output<typeof person>) {
-  if (ref.type === 'student') {
-    // A lasting identity alone is not enough: some year must have the student.
-    const known = await one(
-      context.db,
-      'SELECT 1 FROM gradebook.aluno WHERE student_uid = $1::uuid LIMIT 1',
-      [ref.id],
-    );
-    if (!known) throw new Refusal(404, 'Aluno não encontrado.');
-    return { studentUid: ref.id, teacherOid: null, teacherName: null };
-  }
-  const teacher = (await people.teachers(context.env))?.find((item) => item.id === ref.id);
-  return { studentUid: null, teacherOid: ref.id, teacherName: teacher?.name ?? null };
-}
-
 const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^overview$/u, (c) => overview(c.db, c.env)],
   [
     'GET',
     /^search$/u,
-    async (c) => {
-      const code = codeFromScan(query(c, 'q'));
-      return {
-        titles: query(c, 'q').trim()
-          ? (await catalog.listTitles(c.db, { q: query(c, 'q') })).slice(0, 20)
-          : [],
-        people: await people.searchPeople(c.db, c.env, query(c, 'q')),
-        copy: code ? ((await catalog.copyRows(c.db, 'c.code = $1', [code]))[0] ?? null) : null,
-      };
+    async (c): Promise<SearchResult> => {
+      const [copy, titles, found] = await Promise.all([
+        catalog.searchCopy(c.db, query(c, 'q')),
+        catalog.searchTitles(c.db, query(c, 'q')),
+        people.searchPeople(c.db, c.env, query(c, 'q'), false),
+      ]);
+      return { copy, ...titles, people: found };
     },
   ],
-  [
-    'GET',
-    /^titles$/u,
-    (c) =>
-      catalog.listTitles(c.db, {
-        kind: query(c, 'kind') === 'did' ? 'did' : 'lit',
-        q: query(c, 'q').trim() || undefined,
-        place: numberQuery(c, 'place'),
-        status: (STATUSES as readonly string[]).includes(query(c, 'status'))
-          ? query(c, 'status')
-          : undefined,
-      }),
-  ],
+  ['GET', /^titles$/u, (c) => catalog.listTitles(c.db, query(c, 'kind') === 'did' ? 'did' : 'lit')],
   ['GET', /^titles\/(\d+)$/u, (c) => catalog.getTitle(c.db, idParam(c))],
   [
     'POST',
@@ -140,19 +113,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   [
     'POST',
     /^labels$/u,
-    async (c) => ({
-      copies: await catalog.labelCopies(
-        c.db,
-        await c.body(
-          z
-            .object({
-              titleIds: z.array(z.number().int().positive()).max(1000).optional(),
-              copyIds: z.array(z.number().int().positive()).max(5000).optional(),
-            })
-            .strict(),
-        ),
-      ),
-    }),
+    async (c) => ({ codes: await catalog.labelCodes(c.db, (await c.body(ids)).titleIds) }),
   ],
   [
     'POST',
@@ -192,18 +153,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     'POST',
     /^copies\/status$/u,
     async (c) => ({
-      changed: await circulation.setStatus(
-        c.db,
-        await c.body(
-          z
-            .object({
-              copyIds: z.array(z.number().int().positive()).min(1).max(1000),
-              status: z.enum(['perdido', 'sumiu', 'found']),
-            })
-            .strict(),
-        ),
-        c.actor,
-      ),
+      changed: await circulation.setStatus(c.db, await c.body(statusInput), c.actor),
     }),
   ],
   ['GET', /^inventory$/u, (c) => catalog.inventoryCopies(c.db, numberQuery(c, 'place') ?? null)],
@@ -216,8 +166,8 @@ const ROUTES: [string, RegExp, Handler][] = [
     'POST',
     /^lend$/u,
     async (c) => {
-      const input = await c.body(lendInput);
-      return circulation.lend(c.db, input, await borrower(c, input.person), c.actor);
+      const { person: ref, ...input } = await c.body(lendInput);
+      return circulation.lend(c.db, input, await people.borrower(c.db, c.env, ref), c.actor);
     },
   ],
   [
@@ -225,19 +175,21 @@ const ROUTES: [string, RegExp, Handler][] = [
     /^return$/u,
     async (c) => circulation.giveBack(c.db, await c.body(returnInput), c.actor),
   ],
+  ['GET', /^loans$/u, (c) => circulation.openLoans(c.db, c.env)],
+  ['POST', /^loans\/renew$/u, async (c) => circulation.renew(c.db, await c.body(renewInput))],
   [
-    'POST',
-    /^loans\/(\d+)\/renew$/u,
-    async (c) =>
-      circulation.renew(
-        c.db,
-        idParam(c),
-        (await c.body(z.object({ dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u) }).strict()))
-          .dueOn,
-      ),
+    'DELETE',
+    /^loans\/(\d+)$/u,
+    (c) => {
+      const previous = query(c, 'previous');
+      return circulation.deleteLoan(c.db, idParam(c), previous ? Number(previous) : null);
+    },
   ],
-  ['DELETE', /^loans\/(\d+)$/u, (c) => circulation.deleteLoan(c.db, idParam(c))],
-  ['GET', /^people$/u, (c) => people.searchPeople(c.db, c.env, query(c, 'q'))],
+  [
+    'GET',
+    /^people$/u,
+    (c) => people.searchPeople(c.db, c.env, query(c, 'q'), query(c, 'only') === 'students'),
+  ],
   [
     'GET',
     /^people\/(student|teacher)\/([0-9a-f-]{36})$/u,
@@ -296,7 +248,7 @@ const ROUTES: [string, RegExp, Handler][] = [
     /^cover$/u,
     async (c) => {
       const isbn = query(c, 'isbn').toUpperCase();
-      if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
+      if (!ISBN.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
       const cover = await photos.findCover(isbn);
       if (!cover) throw new Refusal(404, 'Capa não encontrada. Tire uma foto da capa.');
       return { cover };
@@ -309,6 +261,23 @@ const ROUTES: [string, RegExp, Handler][] = [
       report(c.db, c.params[0]!, query(c, 'from') || '1900-01-01', query(c, 'to') || '2999-12-31'),
   ],
 ];
+
+/** What the page calls the fields people type in, to say which one was refused. */
+const fieldNames = (path: string): Record<PropertyKey, string> => ({
+  ...CONDITION_LABELS,
+  name: path.startsWith('titles') ? 'Título' : 'Nome',
+  authors: 'Autor',
+  publisher: 'Editora',
+  year: 'Ano',
+  volume: 'Volume',
+  isbn: 'ISBN',
+  cycleStart: 'Início do ciclo',
+  cycleEnd: 'Fim do ciclo',
+  quantity: 'Quantidade',
+  total: 'Novo total',
+  number: 'Ano',
+  dueOn: 'Prazo',
+});
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value ?? { ok: true }), {
@@ -347,8 +316,13 @@ export async function serveLibrary(request: Request, env: RuntimeEnv): Promise<R
         params: pattern.exec(path)!.slice(1),
         body: async (schema) => {
           const parsed = schema.safeParse(await readBoundedJson(request, 256 * 1024));
-          if (!parsed.success) throw new Refusal(400, 'Dados inválidos. Confira o formulário.');
-          return parsed.data;
+          if (parsed.success) return parsed.data;
+          const names = fieldNames(path);
+          const field = parsed.error.issues[0]!.path.map((key) => names[key]).find(Boolean);
+          throw new Refusal(
+            400,
+            field ? `Confira o campo ${field}.` : 'Dados inválidos. Confira o formulário.',
+          );
         },
       }),
     );
@@ -361,6 +335,15 @@ export async function serveLibrary(request: Request, env: RuntimeEnv): Promise<R
       return json({ message: 'Sem acesso à Biblioteca.' }, 403);
     if (error instanceof HttpError && error.status < 500)
       return json({ message: error.message }, error.status);
+    // Another person deleted it between the choice and the save.
+    if ((error as { code?: string }).code === '23503')
+      return json(
+        {
+          message:
+            'O local, a matéria, a série ou o livro escolhido não existe mais. Atualize a tela.',
+        },
+        409,
+      );
     console.error(
       JSON.stringify({
         event: 'library_request_failed',

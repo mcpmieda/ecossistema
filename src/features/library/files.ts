@@ -1,3 +1,4 @@
+import { LABEL_URL } from '../../../shared/library/library';
 import { scalarTextV1 } from '../../../shared/scalar-text-v1';
 import { api, LibraryError } from './api';
 
@@ -67,7 +68,6 @@ export async function printLabels(codes: string[]): Promise<void> {
     import('pdf-lib'),
     import('qrcode'),
   ]);
-  const { LABEL_URL } = await import('../../../shared/library/library');
   const labels = codes.flatMap((code) => (code.startsWith('LIT-') ? [code] : [code, code]));
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -127,15 +127,44 @@ export async function printLabels(codes: string[]): Promise<void> {
 
 export type Table = { title: string; rows: Record<string, string | number | null>[] };
 
+const DAY_MS = 86_400_000;
+/** The day 0 of Excel's count, in the days since 1970. */
+const EXCEL_EPOCH = 25_569;
+
 export async function toExcel(table: Table): Promise<void> {
   const XLSX = await import('xlsx');
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(table.rows), 'Relatório');
+  const sheet = XLSX.utils.json_to_sheet(table.rows);
+  for (const cell of Object.values(sheet) as { t?: string; v?: unknown; z?: string }[]) {
+    const date = cell.t === 's' ? /^(\d{2})\/(\d{2})\/(\d{4})$/u.exec(scalarTextV1(cell.v)) : null;
+    if (!date) continue;
+    // A real date, to sort and filter by; counted in UTC, no time zone moves the day.
+    cell.t = 'n';
+    cell.v = Date.UTC(+date[3]!, +date[2]! - 1, +date[1]!) / DAY_MS + EXCEL_EPOCH;
+    cell.z = 'dd/mm/yyyy';
+  }
+  XLSX.utils.book_append_sheet(book, sheet, 'Relatório');
   download(
     XLSX.write(book, { type: 'array', bookType: 'xlsx' }),
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     `${table.title}.xlsx`,
   );
+}
+
+/** Each column as wide as its content; when they do not all fit, the widest share what is left. */
+export function columnWidths(natural: readonly number[], room: number): number[] {
+  let left = room;
+  let open = natural.length;
+  let most = Infinity;
+  for (const width of [...natural].sort((x, y) => x - y)) {
+    if (width > left / open) {
+      most = left / open;
+      break;
+    }
+    left -= width;
+    open -= 1;
+  }
+  return natural.map((width) => Math.min(width, most));
 }
 
 /** A compact PDF table: one line per row, columns sized by their content. */
@@ -145,33 +174,38 @@ export async function toPdf(table: Table): Promise<void> {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const columns = Object.keys(table.rows[0] ?? {});
+  const known = new Set(font.getCharacterSet());
+  // An accent typed apart joins its letter; what the font does not have becomes a "?".
   const text = (value: unknown) =>
-    value === null || value === undefined ? '' : scalarTextV1(value);
+    [...(value === null || value === undefined ? '' : scalarTextV1(value)).normalize('NFC')]
+      .map((char) => (known.has(char.codePointAt(0)!) ? char : '?'))
+      .join('');
   const size = 8;
-  const widths = columns.map((column) =>
-    Math.min(
-      220,
-      Math.max(
-        bold.widthOfTextAtSize(column, size),
-        ...table.rows.map((row) => font.widthOfTextAtSize(text(row[column]), size)),
-      ) + 8,
+  const natural = columns.map((column) =>
+    table.rows.reduce(
+      (most, row) => Math.max(most, font.widthOfTextAtSize(text(row[column]), size) + 8),
+      bold.widthOfTextAtSize(text(column), size) + 8,
     ),
   );
-  const landscape = widths.reduce((sum, width) => sum + width, 0) > 520;
+  const margin = 28;
+  const landscape = natural.reduce((sum, width) => sum + width, 0) > 595 - 2 * margin;
   const [width, height] = landscape ? [842, 595] : [595, 842];
+  const widths = columnWidths(natural, width - 2 * margin);
   const clip = (value: string, max: number) => {
+    const fits = (part: string) => font.widthOfTextAtSize(part, size) <= max - 6;
+    if (fits(value)) return value;
     let out = value;
-    while (out && font.widthOfTextAtSize(out, size) > max - 6) out = out.slice(0, -1);
-    return out;
+    while (out && !fits(out + '…')) out = out.slice(0, -1);
+    return out.trimEnd() + '…';
   };
   let page = pdf.addPage([width, height]);
   let y = height - 36;
   const header = () => {
-    page.drawText(table.title, { x: 28, y, size: 11, font: bold });
+    page.drawText(text(table.title), { x: margin, y, size: 11, font: bold });
     y -= 18;
-    let x = 28;
+    let x = margin;
     columns.forEach((column, index) => {
-      page.drawText(clip(column, widths[index]!), { x, y, size, font: bold });
+      page.drawText(clip(text(column), widths[index]!), { x, y, size, font: bold });
       x += widths[index]!;
     });
     y -= 12;
@@ -183,7 +217,7 @@ export async function toPdf(table: Table): Promise<void> {
       y = height - 36;
       header();
     }
-    let x = 28;
+    let x = margin;
     columns.forEach((column, index) => {
       page.drawText(clip(text(row[column]), widths[index]!), {
         x,

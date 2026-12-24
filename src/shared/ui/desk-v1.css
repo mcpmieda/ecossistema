@@ -236,6 +236,7 @@
 .desk-panel .filter-tags-v1 .tag {
   min-width: 0;
   height: 1.7rem;
+  padding-inline: 0.4rem;
   font-size: 0.72rem;
 }
 
@@ -252,7 +253,6 @@
 .desk-panel .filter-tags-v1 .filter-tags-v1__count {
   flex: none;
   margin-left: auto;
-  padding-left: 0.25rem;
   font-variant-numeric: tabular-nums;
   opacity: 0.75;
 }

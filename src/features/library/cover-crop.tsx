@@ -112,12 +112,12 @@ export function CoverCrop({
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && onCancel()}>
       <Modal.Container size="sm" placement="center">
-        <Modal.Dialog aria-label="Cortar a capa" className="lib-form">
+        <Modal.Dialog aria-label="Cortar a capa" className="lib-dialog">
           <Modal.CloseTrigger aria-label="Fechar" />
           <Modal.Header>
             <Modal.Heading>Cortar a capa</Modal.Heading>
           </Modal.Header>
-          <Modal.Body className="grid gap-2">
+          <Modal.Body className="lib-stack">
             <div
               ref={frame}
               className="lib-crop"
@@ -142,7 +142,7 @@ export function CoverCrop({
                 />
               )}
             </div>
-            <p className="text-center text-xs text-muted">
+            <p className="lib-label text-center">
               Arraste a foto; com dois dedos, aproxime ou gire.
             </p>
             <div className="lib-zoom">
