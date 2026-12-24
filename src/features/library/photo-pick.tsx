@@ -3,10 +3,7 @@ import { Button } from '@heroui/react';
 import { Camera, ImagePlus } from 'lucide-react';
 
 /** "Tirar foto" opens the phone's camera; "Galeria" picks a picture already there. */
-export function PhotoPick({
-  onPick,
-  label = 'Tirar foto',
-}: Readonly<{ onPick: (file: File) => void; label?: string }>) {
+export function PhotoPick({ onPick }: Readonly<{ onPick: (file: File) => void }>) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const take = (event: ChangeEvent<HTMLInputElement>) => {
@@ -26,7 +23,7 @@ export function PhotoPick({
       />
       <input ref={gallery} hidden type="file" accept="image/*" onChange={take} />
       <Button size="sm" variant="secondary" onPress={() => camera.current?.click()}>
-        <Camera className="size-4" /> {label}
+        <Camera className="size-4" /> Tirar foto
       </Button>
       <Button size="sm" variant="ghost" onPress={() => gallery.current?.click()}>
         <ImagePlus className="size-4" /> Galeria

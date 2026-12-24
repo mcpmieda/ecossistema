@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useLoad } from '../../src/features/library/api';
+import { ReadingsContext, useLoad } from '../../src/features/library/api';
 
 /** Each address answers when the test says so. */
 let pending: Map<string, (value: unknown) => void>;
@@ -62,4 +62,66 @@ it('never shows another address without keep', async () => {
   view.rerender({ path: 'copies/2' });
   expect(view.result.current.data).toBeUndefined();
   expect(view.result.current.held).toBe(false);
+});
+
+it('asks again when an action changed the list while its answer was on the way', async () => {
+  const view = renderHook(({ version }) => useLoad<string[]>('classes/1', version, true), {
+    initialProps: { version: 0 },
+  });
+  await answer('classes/1', ['falta']);
+  await waitFor(() => expect(view.result.current.data).toEqual(['falta']));
+  pending.clear();
+  view.rerender({ version: 1 });
+  await waitFor(() => expect(pending.has('classes/1')).toBe(true));
+  act(() => view.result.current.change(() => ['entregue']));
+  const late = pending.get('classes/1')!;
+  pending.clear();
+  // Asked before the delivery, this answer would take it off the screen.
+  await act(async () => late(['falta']));
+  expect(view.result.current.data).toEqual(['entregue']);
+  await answer('classes/1', ['entregue', 'e lido de novo']);
+  await waitFor(() => expect(view.result.current.data).toEqual(['entregue', 'e lido de novo']));
+});
+
+it('says there was no connection when the answer was cut on its way', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[{"id":1},{"i', { status: 200 })));
+  const view = renderHook(() => useLoad<string[]>('classes', 0, true));
+  await waitFor(() => expect(view.result.current.error).toMatch(/^Sem conexão/u));
+  expect(view.result.current.data).toBeUndefined();
+});
+
+it('changes the list shown from memory when its new reading failed', async () => {
+  const readings = new Map<string, unknown>([['classes/1', ['A']]]);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+  const view = renderHook(() => useLoad<string[]>('classes/1', 0, true), {
+    wrapper: ({ children }) => (
+      <ReadingsContext.Provider value={readings}>{children}</ReadingsContext.Provider>
+    ),
+  });
+  await waitFor(() => expect(view.result.current.error).toMatch(/^Sem conexão/u));
+  expect(view.result.current.data).toEqual(['A']);
+  act(() => view.result.current.change((data) => [...data, 'B']));
+  expect(view.result.current.data).toEqual(['A', 'B']);
+});
+
+it('changes the list shown from memory while it is being read again', async () => {
+  const readings = new Map<string, unknown>([['classes/1', ['A']]]);
+  const view = renderHook(() => useLoad<string[]>('classes/1', 0, true), {
+    wrapper: ({ children }) => (
+      <ReadingsContext.Provider value={readings}>{children}</ReadingsContext.Provider>
+    ),
+  });
+  act(() => view.result.current.change((data) => [...data, 'B']));
+  expect(view.result.current.data).toEqual(['A', 'B']);
+});
+
+it('with nothing chosen in between, the next one has no list before it', async () => {
+  const view = renderHook(({ path }) => useLoad<string[]>(path, 0, true), {
+    initialProps: { path: 'classes/1' as string | null },
+  });
+  await answer('classes/1', ['A']);
+  await waitFor(() => expect(view.result.current.data).toEqual(['A']));
+  view.rerender({ path: null });
+  view.rerender({ path: 'classes/2' });
+  expect(view.result.current).toMatchObject({ data: undefined, held: false, loading: true });
 });

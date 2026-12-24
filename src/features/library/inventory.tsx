@@ -1,6 +1,6 @@
 import './office.css';
 import { memo, useCallback, useState } from 'react';
-import { Button, Checkbox } from '@heroui/react';
+import { Button } from '@heroui/react';
 import { CircleHelp, ClipboardCheck, RotateCcw, ScanLine } from 'lucide-react';
 import {
   CONDITION_LABELS,
@@ -14,16 +14,16 @@ import {
   DeskEmptyV1,
   DeskGroupV1,
   DeskLinesSkeletonV1,
-  DeskPersonV1,
   DeskRingV1,
 } from '../../shared/ui/desk-v1';
 import { api, useLoad } from './api';
 import { Choices, Section } from './find';
 import { Scanner, type ScanNote } from './scanner';
-import { useRows } from './table';
+import { Tick, useRows } from './table';
 import {
   Choice,
   ConditionPicker,
+  CopyLine,
   Done,
   plural,
   Problem,
@@ -62,9 +62,7 @@ const CheckRow = memo(function CheckRow({
   mark?: Mark;
   onMark: (id: number, patch: Partial<Mark>) => void;
 }>) {
-  const name = (
-    <DeskPersonV1 name={item.title} note={<span className="lib-code">{item.code}</span>} />
-  );
+  const name = <CopyLine title={item.title} code={item.code} />;
   // Known to be missing: the chip says it until the book turns up.
   const missing = item.status === 'sumiu' && !mark?.found;
   if (item.out)
@@ -76,18 +74,13 @@ const CheckRow = memo(function CheckRow({
     );
   return (
     <li className="lib-check__row" data-found={mark?.found || undefined}>
-      <Checkbox
+      <Tick
         aria-label={`Achei ${item.code}`}
         isSelected={mark?.found ?? false}
         onChange={(found) => onMark(item.id, { found })}
       >
-        <Checkbox.Content>
-          <Checkbox.Control>
-            <Checkbox.Indicator />
-          </Checkbox.Control>
-          {name}
-        </Checkbox.Content>
-      </Checkbox>
+        {name}
+      </Tick>
       {missing && <StatusChip status="sumiu" kind="lit" />}
       <ConditionPicker
         label={`Estado de ${item.code}`}
@@ -110,7 +103,7 @@ function CheckRows({
   const { drawn, more } = useRows(items);
   if (!items.length) return <DeskEmptyV1 icon={ClipboardCheck}>Nenhum livro.</DeskEmptyV1>;
   return (
-    <ul className="lib-check">
+    <ul>
       {drawn.map((item) => (
         <CheckRow key={item.id} item={item} mark={marks[item.id]} onMark={onMark} />
       ))}
@@ -133,7 +126,9 @@ function Missing({
 }>) {
   // None at first: a check left halfway would mark the whole shelf.
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
-  const all = items.length > 0 && chosen.size === items.length;
+  // One that left the list meanwhile is no longer marked.
+  const marked = items.filter((item) => chosen.has(item.id));
+  const all = items.length > 0 && marked.length === items.length;
   const { drawn, more } = useRows(items);
   return (
     <DeskCardV1
@@ -155,10 +150,10 @@ function Missing({
       }
     >
       {items.length > 0 && (
-        <ul className="lib-check">
+        <ul>
           {drawn.map((item) => (
             <li key={item.id} className="lib-check__row">
-              <Checkbox
+              <Tick
                 isSelected={chosen.has(item.id)}
                 onChange={(on) =>
                   setChosen((before) => {
@@ -169,28 +164,24 @@ function Missing({
                   })
                 }
               >
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <DeskPersonV1
-                    name={item.title}
-                    note={<span className="lib-code">{item.code}</span>}
-                  />
-                </Checkbox.Content>
-              </Checkbox>
+                <CopyLine title={item.title} code={item.code} />
+              </Tick>
             </li>
           ))}
           {more && <li>{more}</li>}
         </ul>
       )}
-      <div className="lib-float">
-        {items.length > 0 && <strong>{plural(chosen.size, 'marcado', 'marcados')}</strong>}
+      <div className="desk-float">
+        {items.length > 0 && <strong>{plural(marked.length, 'marcado', 'marcados')}</strong>}
         <div className="desk-actions">
           <Button variant="ghost" onPress={onBack}>
             Voltar à conferência
           </Button>
-          <Button variant="primary" isPending={busy} onPress={() => onSave([...chosen])}>
+          <Button
+            variant="primary"
+            isPending={busy}
+            onPress={() => onSave(marked.map((item) => item.id))}
+          >
             Salvar inventário
           </Button>
         </div>
@@ -199,8 +190,15 @@ function Missing({
   );
 }
 
-/** The check of one place: books found by camera or by ticking, and how many are still to find. */
-function Check({ place, items }: Readonly<{ place: string; items: readonly InventoryRow[] }>) {
+const NONE: readonly InventoryRow[] = [];
+
+/** The check of one place: books found by camera or by ticking, and how many are still to find. Its
+ * controls are in place while the books are read: nothing jumps when they come. */
+function Check({
+  place,
+  books,
+}: Readonly<{ place: string; books: readonly InventoryRow[] | undefined }>) {
+  const items = books ?? NONE;
   const [marks, setMarks] = useState(() => readDraft(place));
   const [show, setShow] = useState<Show>('todos');
   const [scanning, setScanning] = useState(false);
@@ -277,6 +275,10 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
     const gone = plural(missingIds.length, 'livro', 'livros');
     if (missingIds.length && !(await confirm(`Marcar ${gone} como SUMIU?`, undefined, 'Marcar')))
       return;
+    const counted = [
+      plural(found.length, 'achado', 'achados'),
+      missingIds.length > 0 && plural(missingIds.length, 'sumiu', 'sumiram'),
+    ];
     const saved = await action.run(
       () =>
         api('inventory', {
@@ -289,7 +291,7 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
             missing: missingIds,
           },
         }),
-      `Inventário salvo: ${plural(found.length, 'achado', 'achados')}${missingIds.length ? `, ${plural(missingIds.length, 'sumiu', 'sumiram')}` : ''}.`,
+      `Inventário salvo: ${counted.filter(Boolean).join(', ')}.`,
     );
     if (!saved) return;
     update(() => ({}));
@@ -306,12 +308,16 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
                 { id: 'missing', label: 'Faltam', tone: 'neutral', value: missing.length },
               ]}
             >
-              <strong>{expected ? Math.floor((found.length / expected) * 100) : 0}%</strong>
+              <strong>
+                {books ? `${Math.floor((found.length / Math.max(expected, 1)) * 100)}%` : '—'}
+              </strong>
             </DeskRingV1>
-            <p>
-              <strong>{found.length.toLocaleString('pt-BR')}</strong> de{' '}
-              {plural(expected, 'livro', 'livros')}
-            </p>
+            {books && (
+              <p>
+                <strong>{found.length.toLocaleString('pt-BR')}</strong> de{' '}
+                {plural(expected, 'livro', 'livros')}
+              </p>
+            )}
           </div>
           <Button
             variant="primary"
@@ -355,30 +361,29 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
               <Button
                 variant="primary"
                 fullWidth
-                isDisabled={!found.length}
+                isDisabled={!expected}
                 onPress={() => setEnding(true)}
               >
                 <ClipboardCheck className="size-4" /> Concluir
               </Button>
-              {Object.keys(marks).length > 0 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  fullWidth
-                  onPress={async () => {
-                    if (
-                      await confirm(
-                        'Apagar esta conferência?',
-                        `${plural(found.length, 'livro achado', 'livros achados')} até aqui.`,
-                        'Apagar',
-                      )
+              <Button
+                size="sm"
+                variant="ghost"
+                fullWidth
+                isDisabled={!books || Object.keys(marks).length === 0}
+                onPress={async () => {
+                  if (
+                    await confirm(
+                      'Apagar esta conferência?',
+                      `${plural(found.length, 'livro achado', 'livros achados')} até aqui.`,
+                      'Apagar',
                     )
-                      update(() => ({}));
-                  }}
-                >
-                  <RotateCcw className="size-4" /> Recomeçar
-                </Button>
-              )}
+                  )
+                    update(() => ({}));
+                }}
+              >
+                <RotateCcw className="size-4" /> Recomeçar
+              </Button>
             </DeskGroupV1>
           </>
         )}
@@ -393,8 +398,17 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
           onBack={() => setEnding(false)}
         />
       ) : (
-        <DeskCardV1 icon={ClipboardCheck} title="Livros do local" count={shown.length}>
-          <CheckRows key={show} items={shown} marks={marks} onMark={mark} />
+        <DeskCardV1
+          icon={ClipboardCheck}
+          title="Livros do local"
+          count={books && shown.length}
+          reading={!books}
+        >
+          {books ? (
+            <CheckRows key={show} items={shown} marks={marks} onMark={mark} />
+          ) : (
+            <DeskLinesSkeletonV1 lines={12} />
+          )}
         </DeskCardV1>
       )}
       <Scanner
@@ -412,12 +426,14 @@ function Check({ place, items }: Readonly<{ place: string; items: readonly Inven
 export function InventorySection() {
   const { lists, version } = useLibrary();
   const [place, setPlace] = useState<string | null>(null);
-  const { data, error, loading, held } = useLoad<InventoryRow[]>(
+  const { data, error, held } = useLoad<InventoryRow[]>(
     `inventory${place ? '?place=' + place : ''}`,
     version,
     true,
   );
   const key = place ?? 'all';
+  // Never the books of the place before: a mark would go to the wrong check.
+  const books = held ? undefined : data;
   return (
     <Section
       icon={ClipboardCheck}
@@ -436,9 +452,7 @@ export function InventorySection() {
       }
     >
       <Problem message={error} retry />
-      {/* Never the books of the place before: a mark would go to the wrong check. */}
-      {(loading || held) && <DeskLinesSkeletonV1 lines={12} />}
-      {data && !held && <Check key={key} place={key} items={data} />}
+      {(books || !error) && <Check key={key} place={key} books={books} />}
     </Section>
   );
 }

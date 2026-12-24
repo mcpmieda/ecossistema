@@ -4,22 +4,6 @@
   min-width: 0;
 }
 
-.lib-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.lib-main[hidden] {
-  display: none;
-}
-
-/* The choices of a part of the section are groups of the panel like the others. */
-.lib-slot {
-  display: contents;
-}
-
 .lib-code {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.95em;
@@ -32,13 +16,17 @@
 }
 
 /* White on white, a field needs a line round it. */
-:is(.lib-panel, .lib-form, .lib-dialog, .lib-scanner) :is(.input, .textarea, .select__trigger) {
+:is(.lib-panel, .lib-form, .lib-dialog, .lib-scanner) {
+  --field-shadow: 0 0 0 0 transparent inset;
+}
+
+:is(.lib-panel, .lib-form, .lib-dialog, .lib-scanner)
+  :is(.input, .textarea, .select__trigger, .search-field__group) {
   border: 1px solid var(--border);
-  box-shadow: none;
 }
 
 .lib-link {
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
   font-weight: 600;
   text-align: left;
 }
@@ -67,10 +55,6 @@
   gap: 0.6rem;
 }
 
-.lib-stack[hidden] {
-  display: none;
-}
-
 .lib-field {
   display: grid;
   justify-items: start;
@@ -89,6 +73,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
+}
+
+.lib-due input[type='date'] {
+  padding-inline: 0.5rem;
 }
 
 .lib-chosen {
@@ -182,7 +170,7 @@
 
 .lib-photos span {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 3rem;
   color: var(--muted);
   font-size: 0.7rem;
 }
@@ -193,9 +181,15 @@
   gap: 0.4rem;
 }
 
-.lib-find .search-field {
+.lib-find :is(.search-field, .search-field__input) {
   width: 100%;
   min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* Nothing to clear yet: the whole box says what can be typed. */
+.lib-find [data-empty] .search-field__clear-button {
+  display: none;
 }
 
 .desk-panel .lib-find > .button {
@@ -209,12 +203,28 @@
   }
 }
 
+.lib-held {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+  transition: opacity 160ms var(--platform-ease);
+}
+
+.lib-held[data-held] {
+  opacity: 0.45;
+}
+
 .lib-hits {
   display: grid;
   gap: 1px;
   overflow: hidden;
   border-radius: var(--radius-2xl);
   background: var(--separator);
+}
+
+.lib-hits .lib-cover {
+  margin-inline: 0.2rem;
 }
 
 .lib-hits--scroll {
@@ -308,7 +318,7 @@
   font-size: 0.75rem;
 }
 
-.lib-cover--made[data-size='page'] :is(b, em) {
+.lib-cover--made[data-size='page'] b {
   font-size: 1rem;
 }
 
@@ -373,49 +383,21 @@
   font-size: 0.82rem;
 }
 
-/* The bar of the marked rows: at the foot of what is on screen, over the list. */
-.lib-float {
-  position: sticky;
-  z-index: 5;
-  bottom: 0.6rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.6rem;
-  padding: 0.5rem 0.6rem 0.5rem 0.85rem;
-  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
-  border-radius: var(--radius-3xl);
-  background: var(--overlay, var(--background));
-  box-shadow: 0 8px 26px rgb(0 0 0 / 0.14);
-  font-size: 0.82rem;
-}
-
-.lib-float > strong {
-  margin-right: auto;
-  font-variant-numeric: tabular-nums;
-}
-
 /* As tall as the buttons beside it. */
-.lib-float .select__trigger {
+.desk-float .select__trigger {
   height: 2rem;
   min-height: 0;
   align-items: center;
   padding-block: 0;
 }
 
+@media (max-width: 767px) {
+  .desk-float .select__trigger {
+    height: 2.25rem;
+  }
+}
+
 /* What another class, place or period is about to replace. */
-.lib-held {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  min-width: 0;
-  transition: opacity 160ms var(--platform-ease);
-}
-
-.lib-held[data-held] {
-  opacity: 0.45;
-}
-
 .lib-table__pick {
   width: 2.25rem;
 }
@@ -450,8 +432,15 @@
     white-space: normal;
   }
 
-  .lib-float > :is(.button--primary, .desk-actions) {
+  .lib .desk-float > :is(.button--primary, .desk-actions) {
     flex: 1 0 100%;
+  }
+}
+
+/* The last line of a list ends above the bar of the marked ones. */
+@container desk (width >= 52rem) {
+  .lib .desk__main:has(> .desk-float) .desk-scroll {
+    max-height: calc(100dvh - 13rem);
   }
 }
 
@@ -462,7 +451,7 @@
 
 /* A choice list's last item registers a new one. */
 .lib-choice__create {
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
   font-weight: 500;
 }
 
@@ -501,7 +490,7 @@
 
 .lib-panel .drawer__header {
   flex-direction: row;
-  align-items: center;
+  align-items: start;
   gap: 0.65rem;
   padding: 0 2rem 0.75rem 0;
   border-bottom: 1px solid var(--separator);
@@ -511,6 +500,7 @@
   display: grid;
   min-width: 0;
   gap: 0.2rem;
+  padding-top: 0.2rem;
 }
 
 .lib-panel__title .drawer__heading {
@@ -555,12 +545,6 @@
   width: min(30rem, calc(100vw - 1rem));
 }
 
-.lib-scanner__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.6rem;
-}
-
 .lib-scanner__view {
   display: grid;
   overflow: hidden;
@@ -575,10 +559,6 @@
   background: #000;
   object-fit: cover;
   transition: opacity 160ms var(--platform-ease);
-}
-
-.lib-scanner__view > video[hidden] {
-  display: none;
 }
 
 .lib-scanner__view[data-busy] > video {
@@ -600,17 +580,17 @@
 
 .lib-scanner__note[data-tone='success'] {
   background: color-mix(in oklab, var(--success) 18%, var(--surface));
-  color: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  color: color-mix(in oklab, var(--success) 55%, var(--foreground));
 }
 
 .lib-scanner__note[data-tone='warning'] {
   background: color-mix(in oklab, var(--warning) 20%, var(--surface));
-  color: color-mix(in oklab, var(--warning) 60%, var(--foreground));
+  color: color-mix(in oklab, var(--warning) 55%, var(--foreground));
 }
 
 .lib-scanner__note[data-tone='danger'] {
   background: color-mix(in oklab, var(--danger) 14%, var(--surface));
-  color: color-mix(in oklab, var(--danger) 80%, var(--foreground));
+  color: color-mix(in oklab, var(--danger) 55%, var(--foreground));
 }
 
 /* ---- Início ---- */
@@ -661,7 +641,7 @@
 
 .lib-todo svg {
   flex: none;
-  color: var(--warning);
+  color: var(--desk-tone);
 }
 
 .lib-todo span {

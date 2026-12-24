@@ -20,13 +20,15 @@ import {
   CONDITIONS,
   statusLabel,
   type Condition,
+  type CopyDetail,
   type Kind,
   type Named,
-  type PersonRef,
   type Reader,
   type Status,
+  type TitleRow,
 } from '../../../shared/library/library';
 import { schoolIsoDateV1 } from '../../../shared/locale-format-v1';
+import { DeskPersonV1 } from '../../shared/ui/desk-v1';
 import { errorText, LibraryError } from './api';
 import { printLabels } from './files';
 
@@ -34,14 +36,18 @@ type Lists = { places: Named[]; subjects: Named[]; grades: number[] };
 /** Before the lists are read (or when they could not be): not the same as nothing registered. */
 export const NO_LISTS: Lists = { places: [], subjects: [], grades: [] };
 
+/** What a list already shows of a book or of a reader: their panel opens with it in place. */
+export type OpenedTitle = CopyDetail['title'];
+export type OpenedReader = Pick<Reader, 'person' | 'name' | 'group' | 'photo'>;
+
 /** What every part of the Biblioteca reaches: the detail panels, the lists and the refresh. */
 export type LibraryContextValue = {
   version: number;
   /** Books or loans changed: what is on screen is read again, in silence. */
   changed: () => void;
   openCopy: (code: string) => void;
-  openTitle: (id: number) => void;
-  openReader: (person: PersonRef) => void;
+  openTitle: (title: OpenedTitle) => void;
+  openReader: (reader: OpenedReader) => void;
   /** Back to the panel this one was opened from; null in the first one. */
   back: (() => void) | null;
   lists: Lists;
@@ -58,6 +64,10 @@ export function useLibrary(): LibraryContextValue {
 export const formatDate = (iso: string | null) =>
   iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—';
 export const todayIso = () => schoolIsoDateV1();
+/** What tells a textbook from the others of its collection: "MAT7 · ciclo 2024–2027". */
+export const textbookFacts = (
+  title: Pick<TitleRow, 'subject' | 'grade' | 'cycleStart' | 'cycleEnd'>,
+) => `${title.subject}${title.grade} · ciclo ${title.cycleStart}–${title.cycleEnd}`;
 /** "1 livro", "3 livros", "1.240 livros". */
 export const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`;
@@ -181,6 +191,11 @@ export function StatusChip({ status, kind }: Readonly<{ status: Status; kind: Ki
     </Chip>
   );
 }
+
+/** A copy in a line: the book and, under it, the code of its label. */
+export const CopyLine = ({ title, code }: Readonly<{ title: string; code: string }>) => (
+  <DeskPersonV1 name={title} note={<span className="lib-code">{code}</span>} />
+);
 
 /** Beside the name of a reader who left the school or has no class; nothing for the others. */
 export function AwayChip({ reader }: Readonly<{ reader: Reader }>) {

@@ -5,17 +5,10 @@ import {
   CONDITION_LABELS,
   type CopyDetail,
   type HistoryRow,
-  type PersonRef,
   type ReaderDetail,
 } from '../../../shared/library/library';
-import {
-  DeskCardV1,
-  DeskEmptyV1,
-  DeskLinesSkeletonV1,
-  DeskPersonV1,
-  DeskValueV1,
-} from '../../shared/ui/desk-v1';
-import { api, useLoad } from './api';
+import { DeskCardV1, DeskEmptyV1, DeskLinesSkeletonV1, DeskValueV1 } from '../../shared/ui/desk-v1';
+import { api, CAMERA_MS, useLoad } from './api';
 import { LendBox, LoanBar } from './circulation';
 import { DueDate } from './loans';
 import { ReaderPhoto } from './person';
@@ -23,6 +16,7 @@ import { Scanner, type ScanNote } from './scanner';
 import { DataTable, type Column } from './table';
 import {
   AwayChip,
+  CopyLine,
   Done,
   formatDate,
   Panel,
@@ -31,6 +25,7 @@ import {
   StatusChip,
   useAction,
   useLibrary,
+  type OpenedReader,
 } from './ui';
 
 /** Books gathered by camera or typed code, lent together. */
@@ -39,7 +34,7 @@ function LendBooks({ reader }: Readonly<{ reader: ReaderDetail }>) {
   const [scanning, setScanning] = useState(false);
   const { done, report } = useAction();
   const add = async (code: string): Promise<ScanNote> => {
-    const copy = await api<CopyDetail>('copies/' + encodeURIComponent(code));
+    const copy = await api<CopyDetail>('copies/' + encodeURIComponent(code), { within: CAMERA_MS });
     if (copy.title.kind === 'did' && reader.person.type === 'teacher')
       return { tone: 'danger', text: 'Didático é só para aluno.' };
     if (copy.holder?.person.id === reader.person.id)
@@ -65,10 +60,7 @@ function LendBooks({ reader }: Readonly<{ reader: ReaderDetail }>) {
           <ul className="lib-lines">
             {books.map((book) => (
               <li key={book.id}>
-                <DeskPersonV1
-                  name={book.title.name}
-                  note={<span className="lib-code">{book.code}</span>}
-                />
+                <CopyLine title={book.title.name} code={book.code} />
                 <Button
                   isIconOnly
                   size="sm"
@@ -103,15 +95,17 @@ function LendBooks({ reader }: Readonly<{ reader: ReaderDetail }>) {
   );
 }
 
-const HISTORY_COLUMNS: Column<HistoryRow>[] = [
+/** The first columns of both lists. */
+const BOOK: Column<HistoryRow>[] = [
   {
     id: 'title',
     label: 'Livro',
-    render: (row) => (
-      <DeskPersonV1 name={row.title} note={<span className="lib-code">{row.code}</span>} />
-    ),
+    render: (row) => <CopyLine title={row.title} code={row.code} />,
   },
   { id: 'out', label: 'Saída', className: 'desk-extra', render: (row) => formatDate(row.outOn) },
+];
+const HISTORY_COLUMNS: Column<HistoryRow>[] = [
+  ...BOOK,
   { id: 'back', label: 'Volta', render: (row) => formatDate(row.returnedOn) },
   {
     id: 'state',
@@ -122,16 +116,6 @@ const HISTORY_COLUMNS: Column<HistoryRow>[] = [
 ];
 
 type OpenRow = ReaderDetail['open'][number];
-const OPEN_COLUMNS: Column<OpenRow>[] = [
-  {
-    id: 'title',
-    label: 'Livro',
-    render: (row) => (
-      <DeskPersonV1 name={row.title} note={<span className="lib-code">{row.code}</span>} />
-    ),
-  },
-  { id: 'out', label: 'Saída', className: 'desk-extra', render: (row) => formatDate(row.outOn) },
-];
 const DUE: Column<OpenRow> = {
   id: 'due',
   label: 'Prazo',
@@ -150,15 +134,21 @@ const STATUS: Column<OpenRow> = {
 
 /** A reader's page: books with them now (literary and textbooks apart), lending and history. */
 export function ReaderDrawer({
-  person,
+  reader,
   onClose,
-}: Readonly<{ person: PersonRef; onClose: () => void }>) {
+}: Readonly<{ reader: OpenedReader; onClose: () => void }>) {
+  const { person } = reader;
   const { version, openCopy } = useLibrary();
   const { data, error } = useLoad<ReaderDetail>(`people/${person.type}/${person.id}`, version);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   if (!data)
     return (
-      <Panel title="Leitor" onClose={onClose}>
+      <Panel
+        lead={<ReaderPhoto reader={reader} size="lg" />}
+        title={reader.name}
+        note={reader.group}
+        onClose={onClose}
+      >
         {error ? <Problem message={error} retry /> : <DeskLinesSkeletonV1 lines={8} />}
       </Panel>
     );
@@ -180,7 +170,7 @@ export function ReaderDrawer({
             selected={selected}
             onSelect={setSelected}
             onOpen={(row) => openCopy(row.code)}
-            columns={[...OPEN_COLUMNS, literary ? DUE : STATUS]}
+            columns={[...BOOK, literary ? DUE : STATUS]}
           />
         </DeskCardV1>
       )

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { InventoryRow, Status } from '../../shared/library/library';
@@ -39,12 +39,12 @@ afterEach(() => {
   localStorage.clear();
   vi.unstubAllGlobals();
 });
-const open = async () => {
-  render(<LibraryPage section="inventario" />);
-  await screen.findByRole('heading', { name: 'Livros do local' });
-};
 const book = (id: number) => screen.getByRole('checkbox', { name: `Achei LIT-0000${id}` });
 const done = () => document.querySelector('.lib-progress p')?.textContent;
+const open = async () => {
+  render(<LibraryPage section="inventario" />);
+  await waitFor(() => expect(done()).toBeTruthy());
+};
 const state = (id: number) =>
   within(screen.getByRole('radiogroup', { name: `Estado de LIT-0000${id}` }))
     .getAllByRole('radio')
@@ -59,6 +59,35 @@ it('conta só o que pode estar na estante: nem o emprestado, nem o que já tinha
   // The one that had disappeared turned up.
   await userEvent.click(book(5));
   expect(done()).toBe('2 de 3 livros');
+});
+
+it('enquanto os livros são lidos, os controles já estão no lugar, parados', async () => {
+  let answer: (value?: unknown) => void = () => undefined;
+  school.waits.inventory = new Promise((resolve) => (answer = resolve));
+  render(<LibraryPage section="inventario" />);
+  const off = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled;
+  await screen.findByRole('button', { name: 'Concluir' });
+  expect(['Conferir com a câmera', 'Concluir', 'Recomeçar'].map(off)).toEqual([true, true, true]);
+  answer();
+  await waitFor(() => expect(done()).toBe('0 de 2 livros'));
+  expect(['Conferir com a câmera', 'Concluir'].map(off)).toEqual([false, false]);
+  // Nothing was checked yet: there is nothing to start over.
+  expect(off('Recomeçar')).toBe(true);
+  await userEvent.click(book(1));
+  expect(off('Recomeçar')).toBe(false);
+});
+
+it('com uma conferência já começada, "Recomeçar" também espera os livros', async () => {
+  const saved = { 1: { found: true, condition: null } };
+  localStorage.setItem('library-inventory:all', JSON.stringify(saved));
+  let answer: (value?: unknown) => void = () => undefined;
+  school.waits.inventory = new Promise((resolve) => (answer = resolve));
+  render(<LibraryPage section="inventario" />);
+  const restart = await screen.findByRole<HTMLButtonElement>('button', { name: 'Recomeçar' });
+  expect(restart.disabled).toBe(true);
+  answer();
+  await waitFor(() => expect(done()).toBe('1 de 2 livros'));
+  expect(restart.disabled).toBe(false);
 });
 
 it('na hora de concluir, nada vem marcado como SUMIU', async () => {
@@ -89,6 +118,23 @@ it('marcar como SUMIU diz quantos antes', async () => {
   expect(school.asked.find(({ method }) => method === 'POST')?.body).toEqual({
     found: [{ id: 1, condition: null }],
     missing: [2],
+  });
+});
+
+it('o marcado que outra pessoa achou nesse meio tempo sai da conta', async () => {
+  await open();
+  await press('Concluir');
+  await press('Marcar todos');
+  school.forced.inventory = [200, [item(1), item(2, 'emprestado', true)]];
+  await act(async () => void window.dispatchEvent(new Event('focus')));
+  await waitFor(() => expect(screen.queryByText('LIT-00002')).toBeNull());
+  expect(screen.getByText('1 marcado')).toBeTruthy();
+  await press('Salvar inventário');
+  await press('Marcar');
+  await waitFor(() => expect(said()).toBe('Inventário salvo: 0 achados, 1 sumiu.'));
+  expect(school.asked.find(({ method }) => method === 'POST')?.body).toEqual({
+    found: [],
+    missing: [1],
   });
 });
 
@@ -136,4 +182,13 @@ it('a conferência continua de onde parou, e recomeçar diz quantos livros somem
   await waitFor(() => expect(question()).toContain('1 livro achado até aqui.'));
   await press('Apagar');
   await waitFor(() => expect(done()).toBe('0 de 2 livros'));
+});
+
+it('o local vazio também se conclui: nenhum livro achado', async () => {
+  await open();
+  await press('Concluir');
+  await screen.findByRole('heading', { name: 'Não achados' });
+  await press('Marcar todos');
+  await press('Salvar inventário');
+  await waitFor(() => expect(question()).toContain('Marcar 2 livros como SUMIU?'));
 });

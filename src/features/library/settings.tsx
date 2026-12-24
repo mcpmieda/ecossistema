@@ -8,7 +8,8 @@ import { api } from './api';
 import { Section } from './find';
 import { Choice, Field, NO_LISTS, Problem, useAction, useConfirm, useLibrary } from './ui';
 
-type Entry = { id: number; name: string; code?: string; depth?: number };
+/** `path`: the whole name of a place, which tells two shelves of the same name apart. */
+type Entry = { id: number; name: string; code?: string; depth?: number; path?: string };
 
 /** One of the supporting lists: its entries, and the form of the one being added or edited. */
 function ListCard<T extends Entry>({
@@ -113,7 +114,7 @@ function ListCard<T extends Entry>({
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label={`Editar ${item.name}`}
+                    aria-label={`Editar ${item.path ?? item.name}`}
                     onPress={() => start(item)}
                   >
                     <Pencil className="size-4" />
@@ -123,9 +124,9 @@ function ListCard<T extends Entry>({
                   isIconOnly
                   size="sm"
                   variant="ghost"
-                  aria-label={`Apagar ${item.name}`}
+                  aria-label={`Apagar ${item.path ?? item.name}`}
                   onPress={async () => {
-                    if (await confirm(`Apagar ${item.name}?`, undefined, 'Excluir'))
+                    if (await confirm(`Apagar ${item.path ?? item.name}?`, undefined, 'Excluir'))
                       await send(() => api(`lists/${path}/${item.id}`, { method: 'DELETE' }));
                   }}
                 >
@@ -202,7 +203,7 @@ function PlacesCard() {
   const [editing, setEditing] = useState<Place | null>(null);
   const [name, setName] = useState('');
   const [parent, setParent] = useState<string | null>(null);
-  // Each by its own name, under the one it is in: the list comes in the order of the whole paths.
+  // Each by its own name, under the one it is in: that is the order they come in.
   const places: Place[] = lists.places.map((item) => {
     const parts = item.name.split(' > ');
     return { ...item, path: item.name, name: parts.at(-1)!, depth: parts.length - 1 };

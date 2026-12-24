@@ -17,6 +17,7 @@ import {
   type Lent,
   type OpenLoan,
   type Overview,
+  type PeopleFound,
   type Question,
   type Reader,
   type ReaderDetail,
@@ -439,6 +440,13 @@ describe('Biblioteca', () => {
       400,
     );
     await json(call('lists/places', { body: { name: 'Sala > Estante 2' } }), 400);
+    // Each place right after the one it is in, whatever the names around it.
+    await json(call('lists/places', { body: { name: 'Sala 2' } }));
+    const other = (await places()).find((place) => place.name === 'SALA 2')!;
+    await json(call('lists/places', { body: { name: 'Estante', parentId: other.id } }));
+    expect(
+      (await places()).map((place) => place.name).filter((name) => name.startsWith('SALA')),
+    ).toEqual(['SALA', 'SALA > ESTANTE', 'SALA 2', 'SALA 2 > ESTANTE']);
   });
 
   it('pergunta o estado ao emprestar; ao mesmo leitor de novo, vale o prazo novo e ficam as anotações', async () => {
@@ -767,7 +775,7 @@ describe('Biblioteca', () => {
 
   it('a turma diz o ano e a linha de cada aluno, para a foto', async () => {
     const turma = await json<ClassDetail>(call('classes/2'));
-    expect([turma.year, turma.code]).toEqual([2026, '7A']);
+    expect(turma.year).toBe(2026);
     expect(turma.students.map((student) => [student.number, student.photo])).toEqual([
       [1, { year: 2026, studentId: 1 }],
       [2, { year: 2026, studentId: 2 }],
@@ -917,12 +925,9 @@ describe('Biblioteca', () => {
         ]);
         expect((await copyOf(old!)).status).toBe('disponivel');
         const { loans } = await json<{ loans: Lent[] }>(lend(3, codes, { confirmed: keys(asked) }));
-        expect(loans.map((loan) => [loan.code, loan.kind, loan.title])).toEqual([
-          [sixth, 'did', 'CIÊNCIAS 6º ANO'],
-          [old, 'did', 'CIÊNCIAS 7º ANO'],
-          [hers, 'did', 'CIÊNCIAS 7º ANO'],
-          [mine, 'did', 'CIÊNCIAS 7º ANO'],
-        ]);
+        expect(loans.map((loan) => [loan.code, loan.titleId])).toEqual(
+          await Promise.all(codes.map(async (code) => [code, (await copyOf(code)).title.id])),
+        );
         expect(await Promise.all(codes.map(loanId))).toEqual(loans.map((loan) => loan.loanId));
         expect((await copyOf(hers!)).history[0]!.name).toBe('ANA LIMA (7º ANO A)');
         // They are all with him by now: nothing to ask, and the loans are the same.
@@ -1135,7 +1140,7 @@ describe('Biblioteca', () => {
     describe('grupo PROFESSORES', () => {
       const nair = { id: UID(8), name: 'Nair de Abreu Prado' };
       const names = async (path: string) =>
-        (await json<Reader[]>(call(`people?q=${path}`))).map((item) => item.name);
+        (await json<PeopleFound>(call(`people?q=${path}`))).people.map((item) => item.name);
       const lendToNair = (code: string) =>
         call('lend', { body: { person: { type: 'teacher', id: nair.id }, codes: [code], ...due } });
       afterEach(() => {
@@ -1213,7 +1218,13 @@ describe('Biblioteca', () => {
         expect(await found('edf')).toEqual([moves.id]);
         for (const q of ['misterio verde', 'scliar moacyr', novel.codes[0]!])
           expect(await found(q), q).toEqual([novel.id]);
-        expect(await search('  ')).toEqual({ copy: null, titles: [], more: 0, people: [] });
+        expect(await search('  ')).toEqual({
+          copy: null,
+          titles: [],
+          more: 0,
+          people: [],
+          morePeople: 0,
+        });
         const { copy } = await search(LABEL_URL + novel.codes[0]!);
         expect([copy?.code, copy?.title, copy?.kind]).toEqual([
           novel.codes[0],
@@ -1227,6 +1238,13 @@ describe('Biblioteca', () => {
         made.push(...rows.map((row) => row.id));
         const many = await search('colecao azul');
         expect([many.titles.length, many.more]).toEqual([20, 2]);
+        // Of a number, all of them: the list of textbooks narrows itself by it.
+        await pg.query(
+          `INSERT INTO library.copy (title_id, prefix, seq)
+           SELECT id, 'AZ' || id, 9017 FROM library.title WHERE name LIKE 'COLEÇÃO AZUL %'`,
+        );
+        const numbered = await search('9017');
+        expect([numbered.titles.length, numbered.more]).toEqual([22, 0]);
       });
 
       it('o texto colado com os acentos separados é guardado e achado como o digitado', async () => {
@@ -1721,12 +1739,37 @@ describe('Biblioteca', () => {
       });
 
       it('a busca traz primeiro quem tem turma no ano', async () => {
-        const people = await json<Reader[]>(call('people?q=costa'));
+        const { people } = await json<PeopleFound>(call('people?q=costa'));
         expect(people.map((item) => item.name)).toEqual([
           'BRUNO COSTA',
           'ÍRIS COSTA',
           'FABI COSTA',
         ]);
+      });
+
+      it('a busca diz quantos leitores não couberam: alunos e professores', async () => {
+        await pg.exec(`
+          INSERT INTO gradebook.student_identity
+            SELECT ('00000000-0000-4000-8000-0000000009' || lpad(n::text, 2, '0'))::uuid
+            FROM generate_series(1, 22) n;
+          INSERT INTO gradebook.aluno
+            SELECT 900 + n, 2027, 'ZILDA ' || n,
+              ('00000000-0000-4000-8000-0000000009' || lpad(n::text, 2, '0'))::uuid
+            FROM generate_series(1, 22) n;`);
+        newGroup(
+          Array.from({ length: 12 }, (_, n) => ({ id: UID(700 + n), name: `Zilda P ${n}` })),
+        );
+        const found = async (path: string) => {
+          const { people, morePeople } = await json<PeopleFound>(call(path));
+          return [people.length, morePeople];
+        };
+        expect(await found('people?q=zilda')).toEqual([30, 4]);
+        expect(await found('people?q=zilda&only=students')).toEqual([20, 2]);
+        expect(await found('search?q=zilda')).toEqual([30, 4]);
+        expect(await found('people?q=costa&only=students')).toEqual([3, 0]);
+        newGroup([]);
+        await pg.exec(`DELETE FROM gradebook.aluno WHERE id > 900;
+          DELETE FROM gradebook.student_identity WHERE id::text LIKE '%-0000000009__'`);
       });
 
       it('a turma nova já recebe os livros; a de 2026 só devolve, até o último didático da série dela', async () => {

@@ -8,12 +8,13 @@ import { TitleList } from './titles';
 
 type View = 'livros' | 'emprestados';
 /** What the Início opens here that is a loan, not a book. */
-const LOANS = ['emprestados', 'atrasados'];
+const LOANS = new Set(['emprestados', 'atrasados']);
 
 /** Literário: the books and who has them. */
 export function LiterarySection() {
-  const only = libraryOnlyFromHash(window.location.hash);
-  const [view, setView] = useState<View>(only && LOANS.includes(only) ? 'emprestados' : 'livros');
+  // What a number of the Início asked for: only of the first list drawn.
+  const [only, setOnly] = useState(() => libraryOnlyFromHash(window.location.hash));
+  const [view, setView] = useState<View>(only && LOANS.has(only) ? 'emprestados' : 'livros');
   return (
     <Section
       icon={BookOpen}
@@ -25,7 +26,10 @@ export function LiterarySection() {
           strong
           label="Literário"
           value={view}
-          onChange={setView}
+          onChange={(next) => {
+            setView(next);
+            setOnly(null);
+          }}
           items={[
             { id: 'livros', label: 'Livros', icon: <BookOpen aria-hidden /> },
             { id: 'emprestados', label: 'Emprestados', icon: <BookUp aria-hidden /> },
@@ -33,7 +37,7 @@ export function LiterarySection() {
         />
       }
     >
-      {view === 'livros' ? <TitleList kind="lit" /> : <LoanList />}
+      {view === 'livros' ? <TitleList kind="lit" only={only} /> : <LoanList only={only} />}
     </Section>
   );
 }

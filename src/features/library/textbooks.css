@@ -41,7 +41,7 @@
 .lib-class .table__column small {
   display: block;
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -91,7 +91,7 @@
   padding: 0 0.35rem;
   border-radius: 0.5rem;
   background: color-mix(in oklab, var(--desk-tone, var(--muted)) 15%, transparent);
-  color: color-mix(in oklab, var(--desk-tone, var(--muted)) 72%, var(--foreground));
+  color: var(--desk-ink);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -108,7 +108,7 @@ button.lib-pill {
 .lib-pill--none {
   display: inline-block;
   background: none;
-  color: color-mix(in oklab, var(--muted) 55%, transparent);
+  color: var(--muted);
   line-height: 1.45rem;
 }
 
@@ -131,17 +131,17 @@ button.lib-pill {
   .lib-pill--missing:hover {
     border-color: var(--accent);
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-soft-foreground);
   }
 }
 
-.lib-pill[role='checkbox'] {
+.lib-pill[aria-pressed] {
   border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
   background: var(--surface);
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
 }
 
-.lib-pill[aria-checked='true'] {
+.lib-pill[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-foreground);
@@ -156,14 +156,7 @@ button.lib-pill {
 }
 
 .lib-serving__photo {
-  align-self: end;
   padding-bottom: 0.15rem;
-}
-
-.lib-serving .select__value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .lib-serving > ul {
@@ -187,7 +180,7 @@ button.lib-pill {
   --state: var(--success);
   border: 1px solid transparent;
   background: color-mix(in oklab, var(--state) 16%, transparent);
-  color: color-mix(in oklab, var(--state) 75%, var(--foreground));
+  color: color-mix(in oklab, var(--state) 55%, var(--foreground));
 }
 
 .lib-serving li[data-state='perdido'] {

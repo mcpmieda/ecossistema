@@ -78,8 +78,9 @@ export function ReportsSection() {
     const timer = window.setTimeout(() => setAsked({ from, to }), 400);
     return () => window.clearTimeout(timer);
   }, [valid, from, to]);
+  const days = dated ? `?from=${asked.from}&to=${asked.to}` : '';
   const { data, error, loading, held } = useLoad<ReportRow[]>(
-    `reports/${report}${dated ? `?from=${asked.from}&to=${asked.to}` : ''}`,
+    `reports/${report}${days}`,
     version,
     true,
   );
@@ -183,7 +184,12 @@ export function ReportsSection() {
                 label: key,
                 render: (row) => {
                   const value = row[key] ?? '—';
-                  if (typeof value !== 'number') return value;
+                  if (typeof value !== 'number')
+                    return (
+                      <span className={key === 'Código' ? 'lib-code' : 'lib-report__text'}>
+                        {value}
+                      </span>
+                    );
                   return (
                     <DeskValueV1 tone={value > 0 ? TONES[key] : undefined}>
                       {value.toLocaleString('pt-BR')}

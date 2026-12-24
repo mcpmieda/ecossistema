@@ -104,6 +104,10 @@
   gap: 0.35rem 0.6rem;
 }
 
+.lib-copies__set .toggle-button {
+  padding-inline: 0.6rem;
+}
+
 .lib-chip-button {
   height: auto;
   min-width: 0;
@@ -120,12 +124,9 @@
 
 /* Who has the copy, under its state where it has no column. */
 .lib-status > .lib-narrow {
-  overflow: hidden;
-  max-width: 10.5rem;
+  max-width: 8.75rem;
   flex: 1 0 100%;
   color: var(--foreground);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .lib-status small {

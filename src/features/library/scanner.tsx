@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Modal, TextField } from '@heroui/react';
-import { codeFromScan } from '../../../shared/library/library';
+import { codeFromScan, isbnDigits } from '../../../shared/library/library';
 import { createCameraLeaseV1, createQrCameraDecoderV1 } from '../student-portal/auth/qr-media-v1';
-import { errorText } from './api';
+import { errorText, unanswered } from './api';
 import { canAutoFocus } from './ui';
 
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
@@ -40,11 +40,13 @@ export async function readsBarcodes(): Promise<boolean> {
   return formats?.includes('ean_13') ?? false;
 }
 
-/** The ISBN in what was read or typed; the older ones, of ten, may end in X. */
-export const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
-
 /** What the last code did, under the camera. */
-export type ScanNote = { tone: 'success' | 'warning' | 'danger'; text: string };
+export type ScanNote = {
+  tone: 'success' | 'warning' | 'danger';
+  text: string;
+  /** It did not get there: the label is read again while it stays in view. */
+  again?: boolean;
+};
 /** Short for a book that went through; a longer one, twice, for a refusal. */
 const VIBRATIONS = { success: 60, warning: [90, 60, 90], danger: [90, 60, 90] };
 /** A label still in front of the camera is the same reading, not another one. */
@@ -81,14 +83,13 @@ export function Scanner({
   const [typed, setTyped] = useState('');
   const [note, setNote] = useState<ScanNote | null>(null);
   const [busy, setBusy] = useState(false);
-  const line = useRef<Promise<void>>(Promise.resolve());
+  const line = useRef<Promise<ScanNote | void>>(Promise.resolve());
 
-  const read = (code: string): Promise<void> => {
+  const read = (code: string): Promise<ScanNote | void> => {
     if (single) {
       navigator.vibrate?.(VIBRATIONS.success);
       onClose();
-      void onCode(code);
-      return Promise.resolve();
+      return Promise.resolve(onCode(code));
     }
     // One at a time, in the order read, each for whoever was being served when it was read.
     line.current = line.current.then(async () => {
@@ -97,11 +98,12 @@ export function Scanner({
       try {
         said = await onCode(code);
       } catch (error) {
-        said = { tone: 'danger', text: `${code}: ${errorText(error)}` };
+        said = { tone: 'danger', text: `${code}: ${errorText(error)}`, again: unanswered(error) };
       }
       setBusy(false);
       setNote(said ?? null);
       if (said) navigator.vibrate?.(VIBRATIONS[said.tone]);
+      return said;
     });
     return line.current;
   };
@@ -113,18 +115,26 @@ export function Scanner({
     const lease = createCameraLeaseV1(navigator.mediaDevices);
     const decode = createQrCameraDecoderV1();
     const abort = new AbortController();
-    /** Every label in sight, and when it was last seen. */
-    const seen = new Map<string, number>();
+    /** Every label: when it was last in sight and, of one that failed, when and by which reading. */
+    const seen = new Map<string, { at: number; failed?: { at: number; read: typeof read } }>();
     let timer = 0;
     const accept = async (raw: string) => {
       const value = barcode ? isbnDigits(raw) : codeFromScan(raw);
-      if (!value) return;
+      if (!value || abort.signal.aborted) return;
+      const last = seen.get(value);
       const now = Date.now();
-      const same = now - (seen.get(value) ?? 0) < SAME_LABEL_MS;
-      seen.set(value, now);
-      if (same) return;
-      await reader.current(value);
-      seen.set(value, Date.now());
+      const still = last !== undefined && now - last.at < SAME_LABEL_MS;
+      if (last) last.at = now;
+      if (still && !(last.failed && now - last.failed.at >= SAME_LABEL_MS)) return;
+      // Never out of sight: it is still of whoever was being served when it was first read.
+      const by = (still && last.failed?.read) || reader.current;
+      const said = await by(value);
+      const at = Date.now();
+      // Not looked at while this one waited: that is not leaving the picture.
+      for (const other of seen.values()) other.at += at - now;
+      seen.set(value, { at, failed: said?.again ? { at, read: by } : undefined });
+      // Only one is wanted: the other labels of this picture are not read.
+      if (single) abort.abort();
     };
     const start = async () => {
       setNote(null);
@@ -229,7 +239,7 @@ export function Scanner({
           <Modal.Header>
             <Modal.Heading>{title}</Modal.Heading>
           </Modal.Header>
-          <Modal.Body className="lib-scanner__body">
+          <Modal.Body className="lib-stack">
             {/* The picture and its line keep their place from the start: nothing under them moves. */}
             <div className="lib-scanner__view" data-busy={busy || undefined}>
               <video ref={video} muted playsInline hidden={camera === 'none'} />
@@ -254,7 +264,7 @@ export function Scanner({
                 <Input
                   ref={field}
                   autoFocus={canAutoFocus()}
-                  placeholder={barcode ? 'ISBN' : 'Digite o código, ex.: lit42 ou mat742'}
+                  placeholder={barcode ? 'ISBN' : 'Código, ex.: lit42'}
                 />
               </TextField>
               <Button type="submit" variant="secondary">

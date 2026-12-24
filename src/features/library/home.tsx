@@ -15,7 +15,7 @@ import {
   UserMinus,
   Warehouse,
 } from 'lucide-react';
-import type { Overview, Reader } from '../../../shared/library/library';
+import type { Overview } from '../../../shared/library/library';
 import {
   DeskCardV1,
   DeskGroupV1,
@@ -23,7 +23,6 @@ import {
   DeskRingV1,
   DeskStatsV1,
   DeskStatV1,
-  type DeskPartV1,
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
 import { useLoad } from './api';
@@ -93,7 +92,7 @@ const textbooks = (did: Overview['did'] | undefined): Part[] => [
     icon: Warehouse,
     tone: 'success',
     value: did?.available ?? 0,
-    to: ['didaticos', 'livros'],
+    to: ['didaticos', 'disponivel'],
   },
   {
     id: 'missing',
@@ -144,7 +143,7 @@ function Collection({
       reading={!data}
     >
       <div className="lib-collection">
-        <DeskRingV1 parts={parts satisfies DeskPartV1[]}>
+        <DeskRingV1 parts={parts}>
           <strong>{data ? PERCENT.format(share(main.value)) : '—'}</strong>
           <span>{leadLabel}</span>
         </DeskRingV1>
@@ -172,6 +171,7 @@ const pending = ({ lit, did }: Overview) =>
   [
     {
       label: 'Empréstimos atrasados',
+      tone: 'danger',
       icon: Clock,
       count: lit.overdue,
       to: ['literario', 'atrasados'] as Part['to'],
@@ -208,8 +208,6 @@ const pending = ({ lit, did }: Overview) =>
     },
   ].filter((item) => item.count > 0);
 
-type Away = Reader & { books: string[] };
-
 /** Início: the collections at a glance, what is to be done and who is away with a book. */
 export function HomeSection() {
   const { version, openReader } = useLibrary();
@@ -228,9 +226,9 @@ export function HomeSection() {
         (todo ? todo.length > 0 : !error) && (
           <DeskGroupV1 label="Para fazer">
             {todo ? (
-              <ul className="lib-todo">
+              <ul className="lib-todo desk-strip">
                 {todo.map((item) => (
-                  <li key={item.label}>
+                  <li key={item.label} data-tone={item.tone ?? 'warning'}>
                     <button type="button" onClick={() => go(item.to)}>
                       <item.icon size={15} aria-hidden="true" />
                       <span>{item.label}</span>
@@ -272,12 +270,12 @@ export function HomeSection() {
           title="Com livro, sem turma ou fora da escola"
           count={data.away.length}
         >
-          <DataTable<Away>
+          <DataTable
             label="Leitores com livro, sem turma ou fora da escola"
             rows={data.away}
             rowKey={({ person }) => person.type + person.id}
             tone={(reader) => (reader.left ? 'danger' : 'warning')}
-            onOpen={(reader) => openReader(reader.person)}
+            onOpen={openReader}
             columns={[
               { id: 'reader', label: 'Leitor', render: (reader) => <ReaderLine reader={reader} /> },
               {

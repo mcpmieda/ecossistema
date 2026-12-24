@@ -38,13 +38,24 @@ import {
 
 /** Whoever had the copy before the loan being undone. */
 type Previous = { loanId: number; name: string };
+/** The photo of a return already saved, kept until it is sent. */
+type Pending = { loanId: number; file: File };
+
+/** Someone else gave the book back meanwhile. */
+const ENDED = 'Nada mudou: este empréstimo já terminou.';
 
 /** Who has the copy, and what can be done about it. */
 function HolderCard({
   copy,
   holder,
   action,
-}: Readonly<{ copy: CopyDetail; holder: Holder; action: ReturnType<typeof useAction> }>) {
+  onPhoto,
+}: Readonly<{
+  copy: CopyDetail;
+  holder: Holder;
+  action: ReturnType<typeof useAction>;
+  onPhoto: (photo: Pending) => void;
+}>) {
   const { openReader } = useLibrary();
   const [mode, setMode] = useState<'return' | 'renew' | null>(null);
   const [previous, setPrevious] = useState<Previous | null>(null);
@@ -57,15 +68,14 @@ function HolderCard({
         api<{ changed: number }>('copies/status', {
           body: { copyIds: [copy.id], status, loanIds: [holder.loanId] },
         }),
-      ({ changed }) => (changed ? result : 'Nada mudou: o livro já está com outra pessoa.'),
+      ({ changed }) => (changed ? result : ENDED),
     );
   /** Without `to`, the server says first whether the book was with someone else before. */
   const undo = async (to?: number) => {
     const done = await action.run(async () => {
       try {
-        await api(`loans/${holder.loanId}${to === undefined ? '' : `?previous=${to}`}`, {
-          method: 'DELETE',
-        });
+        const loan = `loans/${holder.loanId}`;
+        await api(to === undefined ? loan : `${loan}?previous=${to}`, { method: 'DELETE' });
         return null;
       } catch (error) {
         const before =
@@ -91,7 +101,7 @@ function HolderCard({
     >
       <ul className="lib-hits">
         <li>
-          <button type="button" onClick={() => openReader(holder.person)}>
+          <button type="button" onClick={() => openReader(holder)}>
             <DeskPersonV1
               photo={<ReaderPhoto reader={holder} />}
               name={holder.name}
@@ -113,10 +123,14 @@ function HolderCard({
             Antes, este livro estava com <strong>{previous.name}</strong>.
           </p>
           <div className="desk-actions">
-            <Button variant="primary" onPress={() => void undo(previous.loanId)}>
+            <Button
+              variant="primary"
+              isPending={action.busy}
+              onPress={() => void undo(previous.loanId)}
+            >
               Volta para essa pessoa
             </Button>
-            <Button variant="secondary" onPress={() => void undo(0)}>
+            <Button variant="secondary" isPending={action.busy} onPress={() => void undo(0)}>
               Fica na estante
             </Button>
             <Button variant="ghost" onPress={() => setPrevious(null)}>
@@ -170,22 +184,25 @@ function HolderCard({
           </Button>
         </div>
       )}
-      {!previous && mode === 'return' && (
+      {!previous && !lost && mode === 'return' && (
         <ReturnBox
           loanIds={[holder.loanId]}
           before={copy.condition}
-          titleId={copy.title.id}
-          onDone={(returned) => action.report(returned ? 'Devolvido.' : 'Já estava devolvido.')}
+          withPhoto
+          onDone={([loanId], file) => {
+            if (loanId && file) onPhoto({ loanId, file });
+            else action.report(loanId ? 'Devolvido.' : 'Já estava devolvido.');
+          }}
           onCancel={() => setMode(null)}
         />
       )}
-      {!previous && mode === 'renew' && (
+      {!previous && !lost && mode === 'renew' && (
         <RenewBox
           loanIds={[holder.loanId]}
           action={action}
-          onDone={(dueOn) => {
+          onDone={(dueOn, renewed) => {
             setMode(null);
-            action.report(`Renovado até ${formatDate(dueOn)}.`);
+            action.report(renewed ? `Renovado até ${formatDate(dueOn)}.` : ENDED);
           }}
           onCancel={() => setMode(null)}
         />
@@ -200,22 +217,35 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
   const { version, openTitle } = useLibrary();
   const { data, error } = useLoad<CopyDetail>('copies/' + encodeURIComponent(code), version);
   const action = useAction();
+  const [pending, setPending] = useState<Pending | null>(null);
   const [dialog, confirm] = useConfirm();
   if (!data)
     return (
-      <Panel title={<span className="lib-code">{code}</span>} onClose={onClose}>
+      <Panel
+        lead={<span className="lib-cover" data-size="page" />}
+        title={<span className="lib-code">{code}</span>}
+        onClose={onClose}
+      >
         {error ? <Problem message={error} retry /> : <DeskLinesSkeletonV1 lines={6} />}
       </Panel>
     );
   const { title, holder } = data;
   const lit = title.kind === 'lit';
+  const sendPhoto = async (photo: Pending) => {
+    setPending(photo);
+    const sent = await action.run(
+      () => uploadPhoto(photo.file, title.id, { loanId: photo.loanId }),
+      'Devolvido.',
+    );
+    if (sent) setPending(null);
+  };
   return (
     <Panel
       lead={<Cover title={title} size="page" />}
       title={<span className="lib-code">{data.code}</span>}
       note={
         <>
-          <button type="button" className="lib-link" onClick={() => openTitle(title.id)}>
+          <button type="button" className="lib-link" onClick={() => openTitle(title)}>
             {title.name}
           </button>
           <StatusChip status={data.status} kind={title.kind} />
@@ -238,7 +268,35 @@ export function CopyDrawer({ code, onClose }: Readonly<{ code: string; onClose: 
       <Problem message={error} retry />
       <Problem message={action.problem} />
       <Done message={action.done} />
-      {holder && <HolderCard key={holder.loanId} copy={data} holder={holder} action={action} />}
+      {pending && (
+        <DeskCardV1
+          icon={Camera}
+          tone="warning"
+          title={action.busy ? 'Devolvido; enviando a foto…' : 'Devolvido; falta enviar a foto'}
+        >
+          <div className="desk-actions">
+            <Button
+              variant="primary"
+              isPending={action.busy}
+              onPress={() => void sendPhoto(pending)}
+            >
+              Enviar a foto de novo
+            </Button>
+            <Button variant="ghost" isDisabled={action.busy} onPress={() => setPending(null)}>
+              Seguir sem a foto
+            </Button>
+          </div>
+        </DeskCardV1>
+      )}
+      {holder && (
+        <HolderCard
+          key={holder.loanId}
+          copy={data}
+          holder={holder}
+          action={action}
+          onPhoto={(photo) => void sendPhoto(photo)}
+        />
+      )}
       {!holder && data.status === 'sumiu' && (
         <DeskCardV1 icon={SearchX} tone="warning" title="Este livro sumiu">
           <Button

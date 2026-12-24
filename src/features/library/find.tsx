@@ -20,7 +20,7 @@ import {
 import { useSearch } from './api';
 import { Cover } from './cover';
 import { ReaderLine } from './person';
-import { plural, Problem, StatusChip, useLibrary } from './ui';
+import { plural, Problem, StatusChip, textbookFacts, useLibrary } from './ui';
 
 type Find = {
   text: string;
@@ -39,16 +39,29 @@ const FindContext = createContext<Find>({
 });
 /** What is typed in the search of the section: a list narrows itself by it. */
 export const useFindText = () => useContext(FindContext).text.trim();
+/** The books found for it: also by what a list does not have, the number of a copy. */
+export function useFoundTitles() {
+  const { found, current } = useContext(FindContext);
+  return current ? found?.titles : undefined;
+}
+/** The number of a copy is still being searched: a list with nothing of it cannot say so yet. Of
+ * words, it knows by itself. */
+export function useFinding() {
+  const { text, current } = useContext(FindContext);
+  return text.trim().length > 1 && /\d/u.test(text) && !current;
+}
 
 /** The one search of the Biblioteca, for the section open now: another one starts empty. */
 export function FindProvider({
   scan,
   children,
 }: Readonly<{ scan: () => void; children: ReactNode }>) {
+  const { version } = useLibrary();
   const [text, setText] = useState('');
   const query = text.trim();
   const { data, error, current } = useSearch<SearchResult>(
     query.length < 2 ? null : 'search?q=' + encodeURIComponent(query),
+    version,
   );
   const value = useMemo<Find>(
     () => ({ text, setText, found: data, error, current, scan }),
@@ -69,8 +82,8 @@ function FindBox() {
       openCopy(code);
       setText('');
     } else if (ready && ready.titles.length + ready.people.length === 1) {
-      if (ready.titles[0]) openTitle(ready.titles[0].id);
-      else openReader(ready.people[0]!.person);
+      if (ready.titles[0]) openTitle(ready.titles[0]);
+      else openReader(ready.people[0]!);
     }
   };
   return (
@@ -84,10 +97,10 @@ function FindBox() {
         <SearchField.Group>
           <SearchField.SearchIcon />
           <SearchField.Input placeholder="Livro, código ou leitor" />
-          <SearchField.ClearButton />
+          <SearchField.ClearButton aria-label="Limpar busca" />
         </SearchField.Group>
       </SearchField>
-      <Button variant="primary" onPress={scan}>
+      <Button variant="secondary" onPress={scan}>
         <ScanLine className="size-4" /> Ler código
       </Button>
     </div>
@@ -103,7 +116,7 @@ const shelf = (title: TitleRow) => (
 const bookNote = (title: TitleRow) =>
   title.kind === 'lit'
     ? title.authors.join(', ') || 'Literário'
-    : `Didático · ciclo ${title.cycleStart}–${title.cycleEnd}`;
+    : `Didático · ${textbookFacts(title)}`;
 
 /** What the search found, each opening its own page. `except`: the books already in the list
  * under it are left out, and nothing else found shows nothing. */
@@ -114,7 +127,13 @@ function Found({ except }: Readonly<{ except?: Kind }>) {
   const people = found?.people ?? [];
   const copy = found?.copy;
   const count = titles.length + people.length + (copy ? 1 : 0);
-  if (except && !count) return null;
+  const more = [
+    found?.more && plural(found.more, 'livro', 'livros'),
+    found?.morePeople && plural(found.morePeople, 'leitor', 'leitores'),
+  ]
+    .filter(Boolean)
+    .join(' e ');
+  if (except && !count && !error) return null;
   return (
     <DeskCardV1
       icon={Search}
@@ -147,14 +166,14 @@ function Found({ except }: Readonly<{ except?: Kind }>) {
           )}
           {people.map((reader) => (
             <li key={reader.person.type + reader.person.id}>
-              <button type="button" onClick={() => openReader(reader.person)}>
+              <button type="button" onClick={() => openReader(reader)}>
                 <ReaderLine reader={reader} />
               </button>
             </li>
           ))}
           {titles.map((title) => (
             <li key={title.id}>
-              <button type="button" onClick={() => openTitle(title.id)}>
+              <button type="button" onClick={() => openTitle(title)}>
                 <DeskPersonV1
                   photo={<Cover title={title} />}
                   name={title.name}
@@ -166,9 +185,7 @@ function Found({ except }: Readonly<{ except?: Kind }>) {
           ))}
         </ul>
       )}
-      {found && found.more > 0 && (
-        <p className="lib-more-found">e mais {plural(found.more, 'livro', 'livros')}</p>
-      )}
+      {more && <p className="lib-more-found">e mais {more}</p>}
     </DeskCardV1>
   );
 }
@@ -204,19 +221,23 @@ export function Section({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const finding = useFindText().length > 1;
   const own = useContext(FindContext).found?.copy ? undefined : list;
+  // Hidden, not taken out: what was being done is there when the search is cleared. The section's
+  // choices go with it: they would change nothing on screen.
+  const replaced = finding && !own;
   return (
     <DeskV1
       panel={
         <DeskPanelV1 icon={icon} title={title} note={note}>
           <FindBox />
-          {choices}
-          <div ref={setSlot} className="lib-slot" />
+          <div className="contents" hidden={replaced}>
+            {choices}
+            <div ref={setSlot} className="contents" />
+          </div>
         </DeskPanelV1>
       }
     >
       {finding && <Found except={own} />}
-      {/* Kept while hidden: what was being done is there when the search is cleared. */}
-      <div className="lib-main" hidden={finding && !own}>
+      <div className="contents" hidden={replaced}>
         <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>
       </div>
     </DeskV1>

@@ -6,7 +6,6 @@ import {
   DeskGroupV1,
   DeskLinesSkeletonV1,
   DeskMoreV1,
-  DeskPersonV1,
   DeskValueV1,
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
@@ -15,9 +14,8 @@ import { useLoad } from './api';
 import { LoanBar } from './circulation';
 import { Choices } from './find';
 import { ReaderLine } from './person';
-import { libraryOnlyFromHash } from './sections';
 import { DataTable } from './table';
-import { formatDate, plural, Problem, todayIso, useLibrary } from './ui';
+import { CopyLine, formatDate, plural, Problem, todayIso, useLibrary } from './ui';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Whole days from one date to the other. */
@@ -58,22 +56,30 @@ const countBy = <Key,>(loans: readonly OpenLoan[], key: (loan: OpenLoan) => Key)
   return counts;
 };
 
-/** Every literary book out: the late ones first, narrowed by class. */
-export function LoanList() {
+/** What each number of the Início counts here: a lost book is another number. */
+const COUNTED: Partial<Record<string, State[]>> = {
+  emprestados: ['atrasado', 'no-prazo'],
+  atrasados: ['atrasado'],
+};
+
+/** Every literary book out: the late ones first, narrowed by class. `only`: the number of the
+ * Início it was opened by. */
+export function LoanList({ only }: Readonly<{ only: string | null }>) {
   const { version, openCopy } = useLibrary();
   const { data, error, loading } = useLoad<OpenLoan[]>('loans', version, true);
-  const [states, setStates] = useState<ReadonlySet<string>>(
-    () => new Set(libraryOnlyFromHash(window.location.hash) === 'atrasados' ? ['atrasado'] : []),
-  );
+  const [states, setStates] = useState<ReadonlySet<string>>(() => new Set(COUNTED[only ?? '']));
   const [groups, setGroups] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const view = useMemo(() => {
     const all = data ?? [];
     const inState = all.filter((loan) => !states.size || states.has(stateOf(loan)));
     const inGroup = all.filter((loan) => !groups.size || groups.has(groupOf(loan)));
+    const byGroup = countBy(inState, groupOf);
+    // One chosen is never out of sight, even with no loan in the other choice.
+    for (const group of groups) if (!byGroup.has(group)) byGroup.set(group, 0);
     return {
       states: countBy(inGroup, stateOf),
-      groups: [...countBy(inState, groupOf)].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')),
+      groups: [...byGroup].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')),
       // By due date, as they come; the late ones, then the ones on time, then the lost ones.
       rows: STATES.flatMap(({ id }) =>
         inGroup.filter((loan) => stateOf(loan) === id && (!states.size || states.has(id))),
@@ -137,12 +143,7 @@ export function LoanList() {
                 id: 'title',
                 label: 'Livro',
                 className: 'lib-wide',
-                render: (loan) => (
-                  <DeskPersonV1
-                    name={loan.title}
-                    note={<span className="lib-code">{loan.code}</span>}
-                  />
-                ),
+                render: (loan) => <CopyLine title={loan.title} code={loan.code} />,
               },
               {
                 id: 'out',

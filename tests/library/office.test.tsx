@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { columnWidths, toExcel, toPdf } from '../../src/features/library/files';
 import { LibraryPage } from '../../src/features/library/library-page';
-import { choose, LibrarySchool, pause, press } from './library-school';
+import { choose, LibrarySchool, pause, press, question } from './library-school';
 
 vi.mock('../../src/features/student-photos/linked-student-photo-avatar-v1', async (original) => ({
   ...(await original<object>()),
@@ -121,7 +121,7 @@ it('Cadastros: um local muda na própria linha, e não cabe dentro de si mesmo',
   expect(field.value).toBe('SALA DE LEITURA');
   // In the place of its own line, with the others around it.
   expect(screen.queryByRole('button', { name: 'Editar SALA DE LEITURA' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Editar ESTANTE 1' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Editar SALA DE LEITURA > ESTANTE 1' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: /Dentro de$/u }));
   const inside = (await screen.findAllByRole('option')).map((option) => option.textContent);
   expect(inside).toEqual(['Nenhum', 'DEPÓSITO']);
@@ -132,6 +132,13 @@ it('Cadastros: um local muda na própria linha, e não cabe dentro de si mesmo',
   );
   // The lists of the whole Biblioteca are read again.
   await waitFor(() => expect(school.sent('lists')).toHaveLength(2));
+});
+
+it('Cadastros: apagar diz de qual sala é a estante', async () => {
+  school.forced.lists = [200, lists];
+  render(<LibraryPage section="cadastros" />);
+  await press('Apagar SALA DE LEITURA > ESTANTE 1');
+  await waitFor(() => expect(question()).toContain('Apagar SALA DE LEITURA > ESTANTE 1?'));
 });
 
 it('Cadastros: a recusa do servidor fica no formulário', async () => {

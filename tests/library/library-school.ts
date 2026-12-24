@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import {
@@ -16,6 +16,7 @@ import {
   type TitleDetail,
   type TitleRow,
 } from '../../shared/library/library';
+import type { LibraryContextValue } from '../../src/features/library/ui';
 
 /*
  * An invented school behind the Biblioteca's screens: it answers what the server answers
@@ -101,6 +102,18 @@ export const NOTHING: Overview = {
     noLabel: 0,
   },
   away: [],
+};
+
+/** A part of the Biblioteca alone, without the page around it. */
+export const context: LibraryContextValue = {
+  version: 0,
+  changed: () => undefined,
+  openCopy: () => undefined,
+  openTitle: () => undefined,
+  openReader: () => undefined,
+  back: null,
+  lists: { places: [], subjects: [], grades: [] },
+  listsChanged: () => undefined,
 };
 
 type Asked = { method: string; path: string; body: unknown };
@@ -242,7 +255,6 @@ export class LibrarySchool {
 
   private classDetail({ row, kit, students }: ClassKit): ClassDetail {
     return {
-      code: row.code,
       grade: row.grade,
       year: row.year,
       returnOnly: row.returnOnly,
@@ -282,7 +294,6 @@ export class LibrarySchool {
         loanId: item.loanId,
         copyId: item.id,
         code: item.code,
-        titleId: item.titleId,
         title: this.title(item.titleId).name,
         status: item.status,
         reader: this.person(item.holder!),
@@ -339,14 +350,7 @@ export class LibrarySchool {
           if (item.holder !== to) item.loanId = this.nextLoan++;
           Object.assign(item, { holder: to, status: 'emprestado' });
           if ('dueOn' in body) item.dueOn = body.dueOn as string | null;
-          const title = this.title(item.titleId);
-          return {
-            loanId: item.loanId,
-            code: item.code,
-            kind: title.kind,
-            titleId: title.id,
-            title: title.name,
-          };
+          return { loanId: item.loanId, code: item.code, titleId: item.titleId };
         }),
       },
     ];
@@ -357,6 +361,11 @@ export class LibrarySchool {
     const asked = new URLSearchParams(query);
     const words = (asked.get('q') ?? '').toUpperCase().split(' ').filter(Boolean);
     const named = (text: string) => words.length > 0 && words.every((word) => text.includes(word));
+    /** Of the book with a copy of the number asked for. */
+    const numbered = (id: number) =>
+      this.copies.some(
+        (item) => item.titleId === id && String(Number(item.code.split('-')[1])) === words.join(),
+      );
     const [area, second, third] = route.split('/');
     const loanIds = (body as { loanIds?: number[] } | undefined)?.loanIds;
     const open = () =>
@@ -379,13 +388,15 @@ export class LibrarySchool {
                 kind: this.title(copy.titleId).kind,
               }
             : null,
-          titles: this.titles.filter(({ name }) => named(name)),
+          titles: this.titles.filter(({ id, name }) => named(name) || numbered(id)),
           more: 0,
           people: this.people.filter(({ name }) => named(name)),
+          morePeople: 0,
         },
       ];
     }
-    if (route === 'people') return [200, this.people.filter(({ name }) => named(name))];
+    if (route === 'people')
+      return [200, { people: this.people.filter(({ name }) => named(name)), morePeople: 0 }];
     if (area === 'people') {
       const person = this.people.find((item) => item.person.id === third);
       return person ? [200, this.readerDetail(person)] : [404, {}];
@@ -401,9 +412,7 @@ export class LibrarySchool {
     if (route === 'loans/renew') {
       const renewed = open();
       for (const item of renewed) item.dueOn = (body as { dueOn: string }).dueOn;
-      return renewed.length
-        ? [200, { loanIds: renewed.map((item) => item.loanId) }]
-        : [409, { message: 'Este empréstimo já foi encerrado.' }];
+      return [200, { loanIds: renewed.map((item) => item.loanId) }];
     }
     if (route === 'return') {
       const ended = open().map((item) => item.loanId);
@@ -451,7 +460,11 @@ export class LibrarySchool {
       const method = init?.method ?? 'GET';
       const body = (typeof init?.body === 'string' ? JSON.parse(init.body) : undefined) as never;
       this.asked.push({ method, path, body });
-      await this.waits[path];
+      const gone = init?.signal;
+      await Promise.race([
+        this.waits[path],
+        new Promise((_, refuse) => gone?.addEventListener('abort', () => refuse(gone.reason))),
+      ]);
       const [status, value] =
         this.forced[`${method} ${path}`] ?? this.forced[path] ?? this.answer(method, path, body);
       if (status === 0) throw new TypeError('Failed to fetch');
@@ -507,7 +520,3 @@ export const said = () => document.querySelector('.lib-toast')?.textContent ?? n
 export const noted = () => document.querySelector('.lib-scanner__note')?.textContent ?? null;
 export const question = () => screen.queryByRole('alertdialog')?.textContent ?? null;
 export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-export const until = (check: () => boolean) =>
-  waitFor(() => {
-    if (!check()) throw new Error('not yet');
-  });

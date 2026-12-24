@@ -1,6 +1,6 @@
 import './titles.css';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { Button, Checkbox, Chip } from '@heroui/react';
+import { Button, Chip } from '@heroui/react';
 import {
   BookMarked,
   BookOpen,
@@ -35,11 +35,20 @@ import { readSessionViewV1, writeSessionViewV1 } from '../../shared/ui/session-v
 import { api, useLoad } from './api';
 import { Cover } from './cover';
 import { photoUrl, printLabels } from './files';
-import { Choices, useFindText } from './find';
-import { libraryOnlyFromHash } from './sections';
-import { DataTable, useRows } from './table';
+import { Choices, useFinding, useFindText, useFoundTitles } from './find';
+import { DataTable, Tick, useRows } from './table';
 import { TitleForm } from './title-form';
-import { Choice, Done, fold, plural, Problem, useAction, useConfirm, useLibrary } from './ui';
+import {
+  Choice,
+  Done,
+  fold,
+  plural,
+  Problem,
+  textbookFacts,
+  useAction,
+  useConfirm,
+  useLibrary,
+} from './ui';
 
 type Filter = {
   id: string;
@@ -94,15 +103,6 @@ const attention = (title: TitleRow) =>
   ]
     .filter(Boolean)
     .join(' · ');
-const codeOf = (title: TitleRow) => `${title.subject}${title.grade}`;
-
-function Stock({ title }: Readonly<{ title: TitleRow }>) {
-  return (
-    <DeskValueV1 tone={title.available ? 'success' : 'warning'}>
-      {title.available}/{title.copies}
-    </DeskValueV1>
-  );
-}
 
 /** The card of a book, as the school knows it: the cover on top, the title, the author and how many
  * are on the shelf (owner's choice, 24/12/2026). Memoized: marking a book, or the next ones coming
@@ -116,23 +116,17 @@ const ShelfBook = memo(function ShelfBook({
   title: TitleRow;
   selected: boolean;
   onToggle: (id: number) => void;
-  onOpen: (id: number) => void;
+  onOpen: (title: TitleRow) => void;
 }>) {
   return (
     <li className="lib-book" data-selected={selected || undefined}>
-      <Checkbox
+      <Tick
         className="lib-book__pick"
         aria-label={`Selecionar ${title.name}`}
         isSelected={selected}
         onChange={() => onToggle(title.id)}
-      >
-        <Checkbox.Content>
-          <Checkbox.Control>
-            <Checkbox.Indicator />
-          </Checkbox.Control>
-        </Checkbox.Content>
-      </Checkbox>
-      <button type="button" onClick={() => onOpen(title.id)}>
+      />
+      <button type="button" onClick={() => onOpen(title)}>
         {title.coverId ? (
           <img src={photoUrl(title.coverId)} alt="" loading="lazy" decoding="async" />
         ) : (
@@ -159,7 +153,7 @@ function Shelf({
   rows: readonly TitleRow[];
   selected: ReadonlySet<string>;
   onToggle: (id: number) => void;
-  onOpen: (id: number) => void;
+  onOpen: (title: TitleRow) => void;
 }>) {
   const { drawn, more } = useRows(rows);
   if (!rows.length) return <DeskEmptyV1 icon={SearchX}>Nenhum livro.</DeskEmptyV1>;
@@ -182,15 +176,14 @@ function Shelf({
 }
 
 /** The books of one collection, read once and narrowed here: search, filters with how many each
- * finds, covers or lines, and the actions over the ones marked. */
-export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
+ * finds, covers or lines, and the actions over the ones marked. `only`: the filter it opens with. */
+export function TitleList({ kind, only }: Readonly<{ kind: Kind; only: string | null }>) {
   const { version, lists, openTitle } = useLibrary();
   const literary = kind === 'lit';
   const { data, error, loading } = useLoad<TitleRow[]>(`titles?kind=${kind}`, version, true);
-  const [states, setStates] = useState<ReadonlySet<string>>(() => {
-    const only = libraryOnlyFromHash(window.location.hash);
-    return new Set(FILTERS[kind].some(({ id }) => id === only) ? [only!] : []);
-  });
+  const [states, setStates] = useState<ReadonlySet<string>>(
+    () => new Set(FILTERS[kind].map(({ id }) => id).filter((id) => id === only)),
+  );
   const [grades, setGrades] = useState<ReadonlySet<string>>(new Set());
   const [place, setPlace] = useState<string | null>(null);
   const [shelf, setShelf] = useView();
@@ -201,6 +194,8 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
   const covers = literary && shelf === 'capas';
   // Typing stays quick however long the list: it is narrowed right after the letters.
   const text = useDeferredValue(useFindText());
+  const found = useFoundTitles();
+  const finding = useFinding();
 
   /** Each book with everything it can be found by. */
   const books = useMemo(() => {
@@ -213,7 +208,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
           ...title.authors,
           title.isbn,
           title.subject,
-          title.subject && codeOf(title),
+          title.subject && `${title.subject}${title.grade}`,
           title.subject && subjects.get(title.subject),
         ].join(' '),
       ),
@@ -229,10 +224,11 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
   }, [place, lists.places]);
   const { rows, counts, gradeCounts } = useMemo(() => {
     const words = fold(text).split(/\s+/u).filter(Boolean);
-    const found = books
+    const byCode = new Set(found?.map(({ id }) => id));
+    const near = books
       .filter(
         ({ title, words: all }) =>
-          words.every((word) => all.includes(word)) &&
+          (words.every((word) => all.includes(word)) || byCode.has(title.id)) &&
           (!inside || title.placeIds.some((id) => inside.has(id))),
       )
       .map(({ title }) => title);
@@ -240,22 +236,23 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
     const inState = (title: TitleRow) =>
       !states.size || FILTERS[kind].some(({ id, has }) => states.has(id) && has(title));
     return {
-      rows: found.filter((title) => inGrade(title) && inState(title)),
+      rows: near.filter((title) => inGrade(title) && inState(title)),
       // Each option counts what the other choices leave.
       counts: new Map(
         FILTERS[kind].map(({ id, has }) => [
           id,
-          found.filter((title) => inGrade(title) && has(title)).length,
+          near.filter((title) => inGrade(title) && has(title)).length,
         ]),
       ),
       gradeCounts: new Map(
         lists.grades.map((grade) => [
           grade,
-          found.filter((title) => title.grade === grade && inState(title)).length,
+          near.filter((title) => title.grade === grade && inState(title)).length,
         ]),
       ),
     };
-  }, [books, text, inside, grades, states, kind, lists.grades]);
+  }, [books, text, found, inside, grades, states, kind, lists.grades]);
+  const reading = loading || (finding && !rows.length);
   const marked = rows.filter((title) => selected.has(String(title.id)));
   const ids = marked.map((title) => title.id);
   const count = plural(ids.length, 'livro', 'livros');
@@ -361,21 +358,21 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
       <DeskCardV1
         icon={literary ? BookOpen : BookMarked}
         title="Livros"
-        count={data && rows.length}
-        reading={loading}
+        count={data && !reading ? rows.length : null}
+        reading={reading}
       >
-        {loading && <DeskLinesSkeletonV1 lines={10} />}
-        {data && covers && (
+        {reading && <DeskLinesSkeletonV1 lines={10} />}
+        {data && !reading && covers && (
           <Shelf rows={rows} selected={selected} onToggle={toggle} onOpen={openTitle} />
         )}
-        {data && !covers && (
+        {data && !reading && !covers && (
           <DataTable
             label="Livros"
             rows={rows}
             rowKey={(title) => title.id}
             selected={selected}
             onSelect={setSelected}
-            onOpen={(title) => openTitle(title.id)}
+            onOpen={openTitle}
             empty="Nenhum livro."
             columns={[
               {
@@ -385,11 +382,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
                   <DeskPersonV1
                     photo={<Cover title={title} />}
                     name={title.name}
-                    note={
-                      literary
-                        ? title.authors.join(', ')
-                        : `Ciclo ${title.cycleStart}–${title.cycleEnd}`
-                    }
+                    note={literary ? title.authors.join(', ') : textbookFacts(title)}
                   />
                 ),
               },
@@ -422,7 +415,11 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
               {
                 id: 'stock',
                 label: literary ? 'Na estante' : 'Na escola',
-                render: (title) => <Stock title={title} />,
+                render: (title) => (
+                  <DeskValueV1 tone={title.available ? 'success' : 'warning'}>
+                    {title.available}/{title.copies}
+                  </DeskValueV1>
+                ),
               },
             ]}
           />
@@ -431,7 +428,7 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
       <Done message={action.done} />
       {ids.length === 0 && <Problem message={action.problem} />}
       {ids.length > 0 && (
-        <div className="lib-float">
+        <div className="desk-float">
           <strong>{plural(ids.length, 'marcado', 'marcados')}</strong>
           <Problem message={action.problem} />
           <div className="desk-actions">
@@ -484,9 +481,9 @@ export function TitleList({ kind }: Readonly<{ kind: Kind }>) {
         <TitleForm
           kind={kind}
           onClose={() => setCreating(false)}
-          onSaved={(id) => {
+          onSaved={(title) => {
             setCreating(false);
-            openTitle(id);
+            openTitle(title);
           }}
         />
       )}

@@ -1,6 +1,6 @@
 import './textbooks.css';
 import { memo, useCallback, useRef, useState } from 'react';
-import { Button, Checkbox } from '@heroui/react';
+import { Button } from '@heroui/react';
 import {
   BookCheck,
   BookMarked,
@@ -25,13 +25,13 @@ import {
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
 import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../../shared/ui/session-view-v1';
-import { api, errorText, useLoad } from './api';
+import { api, errorText, useLoad, unanswered } from './api';
 import { useLend } from './circulation';
 import { Choices, Section } from './find';
 import { ReaderPhoto } from './person';
 import { Scanner, type ScanNote } from './scanner';
 import { libraryOnlyFromHash } from './sections';
-import { DataTable } from './table';
+import { DataTable, Tick } from './table';
 import { TitleList } from './titles';
 import {
   Choice,
@@ -50,10 +50,9 @@ type Mode = 'entregar' | 'devolver';
 
 /** Didáticos: delivery and return by class, and the textbooks themselves. */
 export function TextbooksSection() {
-  // A number of the Início opens the books it counts.
-  const [view, setView] = useState<View>(() =>
-    libraryOnlyFromHash(window.location.hash) ? 'livros' : 'turmas',
-  );
+  // A number of the Início opens the books it counts: only of the first list drawn.
+  const [only, setOnly] = useState(() => libraryOnlyFromHash(window.location.hash));
+  const [view, setView] = useState<View>(only ? 'livros' : 'turmas');
   const [mode, setMode] = useState<Mode>('entregar');
   return (
     <Section
@@ -66,7 +65,10 @@ export function TextbooksSection() {
           strong
           label="Didáticos"
           value={view}
-          onChange={setView}
+          onChange={(next) => {
+            setView(next);
+            setOnly(null);
+          }}
           items={[
             { id: 'turmas', label: 'Turmas', icon: <UsersRound aria-hidden /> },
             { id: 'livros', label: 'Livros', icon: <BookMarked aria-hidden /> },
@@ -74,7 +76,11 @@ export function TextbooksSection() {
         />
       }
     >
-      {view === 'livros' ? <TitleList kind="did" /> : <ClassWork mode={mode} onMode={setMode} />}
+      {view === 'livros' ? (
+        <TitleList kind="did" only={only} />
+      ) : (
+        <ClassWork mode={mode} onMode={setMode} />
+      )}
     </Section>
   );
 }
@@ -96,8 +102,10 @@ function ClassWork({ mode, onMode }: Readonly<{ mode: Mode; onMode: (mode: Mode)
   const shown = last.current ?? row;
   // A class of the year before only gives its books back.
   const returning = shown?.returnOnly || mode === 'devolver';
-  // Here, not in the class: its answer is said even when another one was already opened.
+  // Here, not in the class: an answer, or a question about a book, comes even when another one was
+  // already opened.
   const action = useAction();
+  const { lend, dialog } = useLend();
   const choose = (id: number | null) => {
     setChosen(id);
     writeSessionViewV1(CLASS_VIEW, id, false);
@@ -125,18 +133,21 @@ function ClassWork({ mode, onMode }: Readonly<{ mode: Mode; onMode: (mode: Mode)
       {row && shown && detail.data && (
         <Held held={detail.held}>
           <ClassCard
-            // Marks, the camera and the student being served are of one class and one kind of work.
-            key={`${shown.id} ${returning}`}
+            // Marks, the camera and the student being served are of one class, which begins again
+            // when the list of the new year leaves it only to give back.
+            key={`${shown.id} ${shown.returnOnly}`}
             row={shown}
             data={detail.data}
             returning={returning}
             action={action}
+            lend={lend}
             onLent={(student, loans) => detail.change((now) => withLoans(now, student, loans))}
           />
         </Held>
       )}
       {row && detail.loading && <DeskLinesSkeletonV1 lines={14} />}
       {!row && <AllClasses classes={classes.data} onOpen={choose} />}
+      {dialog}
     </>
   );
 }
@@ -295,6 +306,15 @@ const stateOf = (student: Student | null, title: Kit[number]) => {
 const missingOf = (kit: Kit, student: Student) =>
   kit.filter((title) => stateOf(student, title) === 'falta');
 
+/** Who the camera serves next: the first one after this student, going round the class, still
+ * without a book. */
+function nextOf(kit: Kit, active: readonly Student[], student: Student | null) {
+  const at = student ? active.indexOf(student) : -1;
+  return [...active.slice(at + 1), ...active.slice(0, Math.max(at, 0))].find(
+    (item) => missingOf(kit, item).length > 0,
+  );
+}
+
 /** What is said under a student's name, and the line's colour: what is still to be delivered, or
  * to come back. */
 function standing(
@@ -316,9 +336,90 @@ function standing(
     return { tone: lost ? 'danger' : 'accent', text: say(books, lostText) };
   const missing = missingOf(kit, student).length;
   if (!missing && !lost) return { tone: 'success', text: 'Completo' };
-  if (missing === kit.length && !lost) return { text: 'Sem livros' };
+  if (!student.books.length) return { text: 'Sem livros' };
   return { tone: lost ? 'danger' : 'warning', text: say(missing > 0 && left(missing), lostText) };
 }
+
+/** With the camera: the student being served, what of the kit is already with them and who comes
+ * next. */
+function Serving({
+  kit,
+  active,
+  student,
+  next,
+  onServe,
+}: Readonly<{
+  kit: Kit;
+  active: readonly Student[];
+  student: Student | null;
+  next: Student | undefined;
+  onServe: (id: string | null) => void;
+}>) {
+  return (
+    <div className="lib-serving">
+      <span className="lib-serving__photo">{student && <ReaderPhoto reader={student} />}</span>
+      <Choice
+        label="Aluno"
+        items={active.map((item) => ({ id: item.person.id, name: `${item.number}. ${item.name}` }))}
+        value={student?.person.id ?? null}
+        onChange={onServe}
+      />
+      <Button
+        variant={student && !missingOf(kit, student).length ? 'primary' : 'secondary'}
+        isDisabled={!next}
+        onPress={() => next && onServe(next.person.id)}
+      >
+        Próximo <StepForward className="size-4" />
+      </Button>
+      <ul aria-label="Kit do aluno">
+        {kit.map((title) => {
+          const state = stateOf(student, title);
+          return (
+            <li key={title.id} data-state={state}>
+              {title.subject}
+              <span className="sr-only"> {state}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Over the end of the list: how many books are marked to come back, and the button that takes
+ * them. */
+function ReturnBar({
+  marked,
+  all,
+  busy,
+  onMarkAll,
+  onReturn,
+}: Readonly<{
+  marked: number;
+  all: boolean;
+  busy: boolean;
+  onMarkAll: (on: boolean) => void;
+  onReturn: () => void;
+}>) {
+  return (
+    <div className="desk-float">
+      <strong>{plural(marked, 'marcado', 'marcados')}</strong>
+      <Button size="sm" variant="ghost" onPress={() => onMarkAll(!all)}>
+        {all ? 'Desmarcar todos' : 'Marcar todos'}
+      </Button>
+      <Button size="sm" variant="primary" isDisabled={!marked} isPending={busy} onPress={onReturn}>
+        <BookCheck className="size-4" /> Devolver marcados
+      </Button>
+    </div>
+  );
+}
+
+const Nobody = ({ returning }: Readonly<{ returning: boolean }>) =>
+  returning ? (
+    <DeskEmptyV1 icon={CircleCheck}>Todos os livros voltaram.</DeskEmptyV1>
+  ) : (
+    <DeskEmptyV1 icon={UserX}>Nenhum aluno na turma.</DeskEmptyV1>
+  );
 
 /** One class: who has each book of its kit, the delivery with the camera and the return. */
 function ClassCard({
@@ -326,18 +427,22 @@ function ClassCard({
   data,
   returning,
   action,
+  lend,
   onLent,
 }: Readonly<{
   row: ClassRow;
   data: ClassDetail;
   returning: boolean;
   action: ReturnType<typeof useAction>;
+  lend: ReturnType<typeof useLend>['lend'];
   onLent: (student: Student, loans: readonly Lent[]) => void;
 }>) {
   const { changed, openCopy, openReader } = useLibrary();
-  const { lend, dialog: question } = useLend();
   const [dialog, confirm] = useConfirm();
   const [camera, setCamera] = useState(false);
+  /** A book's answer may come with the camera already closed. */
+  const reading = useRef(camera);
+  reading.current = camera;
   const [serving, setServing] = useState<string | null>(null);
   const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
   const { kit } = data;
@@ -347,27 +452,29 @@ function ClassCard({
 
   // Delivery: the student being served, and the next one still without a book.
   const student = active.find((item) => item.person.id === serving) ?? null;
-  const at = student ? active.indexOf(student) : -1;
-  const next = [...active.slice(at + 1), ...active.slice(0, Math.max(at, 0))].find(
-    (item) => missingOf(kit, item).length > 0,
-  );
+  const next = nextOf(kit, active, student);
+  // Opened again, the camera goes on with the same student while a book is missing.
+  const first = student && missingOf(kit, student).length ? student : (next ?? active[0]);
   const serve = useCallback((id: string | undefined) => {
     setServing(id ?? null);
     setCamera(true);
   }, []);
   const deliver = async (code: string): Promise<ScanNote> => {
     if (!student) return { tone: 'warning', text: 'Escolha o aluno primeiro.' };
+    if (code.startsWith('LIT-'))
+      return { tone: 'warning', text: `${code} é literário: use Emprestar.` };
     try {
       const loans = await lend({ person: student.person, codes: [code] });
       action.refuse(null);
       if (!loans) return { tone: 'warning', text: `${code} não foi entregue.` };
       onLent(student, loans);
+      if (!reading.current) changed();
       return { tone: 'success', text: `${code} → ${student.name}` };
     } catch (error) {
       const text = `${code}: ${errorText(error)}`;
       // On the page too: the camera may be closed before the answer.
       action.refuse(text);
-      return { tone: 'danger', text };
+      return { tone: 'danger', text, again: unanswered(error) };
     }
   };
 
@@ -444,7 +551,7 @@ function ClassCard({
             size="sm"
             variant="primary"
             isDisabled={!total}
-            onPress={() => serve((next ?? active[0])?.person.id)}
+            onPress={() => serve(first?.person.id)}
           >
             <ScanLine className="size-4" /> Entregar com a câmera
           </Button>
@@ -458,9 +565,7 @@ function ClassCard({
         </Warning>
       )}
       {students.length === 0 ? (
-        <DeskEmptyV1 icon={returning ? CircleCheck : UserX}>
-          {returning ? 'Todos os livros voltaram.' : 'Nenhum aluno na turma.'}
-        </DeskEmptyV1>
+        <Nobody returning={returning} />
       ) : (
         <div className="table-root table-root--primary lib-class">
           <div className="table__scroll-container desk-scroll">
@@ -474,7 +579,9 @@ function ClassCard({
                     <th key={title.id} className="table__column" scope="col" title={title.name}>
                       {title.subject}
                       <small>
-                        {active.filter((item) => stateOf(item, title) !== 'falta').length}
+                        {returning
+                          ? open.filter((book) => book.titleId === title.id).length
+                          : active.filter((item) => stateOf(item, title) !== 'falta').length}
                       </small>
                     </th>
                   ))}
@@ -495,7 +602,7 @@ function ClassCard({
                     returning={returning}
                     // One text, so a mark redraws only the line it is on.
                     marks={item.books
-                      .filter((book) => marked.has(book.loanId))
+                      .filter((book) => withStudent(book) && marked.has(book.loanId))
                       .map((book) => book.loanId)
                       .join()}
                     onMark={mark}
@@ -510,27 +617,13 @@ function ClassCard({
         </div>
       )}
       {returning && open.length > 0 && (
-        <div className="lib-float">
-          <strong>{plural(back.length, 'marcado', 'marcados')}</strong>
-          <Button
-            size="sm"
-            variant="ghost"
-            onPress={() =>
-              setMarked(new Set(back.length < open.length ? open.map((book) => book.loanId) : []))
-            }
-          >
-            {back.length < open.length ? 'Marcar todos' : 'Desmarcar todos'}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isDisabled={!back.length}
-            isPending={action.busy}
-            onPress={() => void giveBack()}
-          >
-            <BookCheck className="size-4" /> Devolver marcados
-          </Button>
-        </div>
+        <ReturnBar
+          marked={back.length}
+          all={back.length === open.length}
+          busy={action.busy}
+          onMarkAll={(on) => setMarked(new Set(on ? open.map((book) => book.loanId) : []))}
+          onReturn={() => void giveBack()}
+        />
       )}
       <Scanner
         open={camera}
@@ -542,42 +635,10 @@ function ClassCard({
           if (!returning) changed();
         }}
       >
-        {returning ? null : (
-          <div className="lib-serving">
-            <span className="lib-serving__photo">
-              {student && <ReaderPhoto reader={student} />}
-            </span>
-            <Choice
-              label="Aluno"
-              items={active.map((item) => ({
-                id: item.person.id,
-                name: `${item.number}. ${item.name}`,
-              }))}
-              value={student?.person.id ?? null}
-              onChange={setServing}
-            />
-            <Button
-              variant={student && !missingOf(kit, student).length ? 'primary' : 'secondary'}
-              isDisabled={!next}
-              onPress={() => next && setServing(next.person.id)}
-            >
-              Próximo <StepForward className="size-4" />
-            </Button>
-            <ul aria-label="Kit do aluno">
-              {kit.map((title) => {
-                const state = stateOf(student, title);
-                return (
-                  <li key={title.id} data-state={state}>
-                    {title.subject}
-                    <span className="sr-only"> {state}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+        {!returning && (
+          <Serving kit={kit} active={active} student={student} next={next} onServe={setServing} />
         )}
       </Scanner>
-      {question}
       {dialog}
     </DeskCardV1>
   );
@@ -608,7 +669,7 @@ const StudentRow = memo(function StudentRow({
   onMark: (loanIds: readonly number[], on: boolean) => void;
   onServe: (id: string) => void;
   onCopy: (code: string) => void;
-  onReader: (person: Student['person']) => void;
+  onReader: (student: Student) => void;
 }>) {
   const { tone, text } = standing(kit, student, returning);
   const marked = new Set(marks ? marks.split(',').map(Number) : []);
@@ -621,8 +682,7 @@ const StudentRow = memo(function StudentRow({
         <button
           key={book.loanId}
           type="button"
-          role="checkbox"
-          aria-checked={marked.has(book.loanId)}
+          aria-pressed={marked.has(book.loanId)}
           aria-label={`Devolver ${book.code} de ${student.name}`}
           className="lib-pill"
           data-subject={subject}
@@ -666,23 +726,17 @@ const StudentRow = memo(function StudentRow({
       <th scope="row" className="table__cell desk-line__lead">
         <span className="lib-class__who">
           {returning ? (
-            <Checkbox
+            <Tick
               aria-label={`Devolver tudo de ${student.name}`}
               isDisabled={!open.length}
               isSelected={open.length > 0 && marked.size === open.length}
               isIndeterminate={marked.size > 0 && marked.size < open.length}
               onChange={(on) => onMark(open, on)}
-            >
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-              </Checkbox.Content>
-            </Checkbox>
+            />
           ) : (
             <span>{student.number}</span>
           )}
-          <Button className="desk-open" variant="ghost" onPress={() => onReader(student.person)}>
+          <Button className="desk-open" variant="ghost" onPress={() => onReader(student)}>
             <DeskPersonV1
               photo={<ReaderPhoto reader={student} />}
               name={student.name}

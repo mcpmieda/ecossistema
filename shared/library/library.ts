@@ -114,13 +114,15 @@ export function naturalName(name: string): string {
 
 /** An ISBN as it is kept: 10 characters (the last may be X) or 13 digits. */
 export const ISBN = /^(\d{9}[\dX]|\d{13})$/u;
+/** The ISBN in what was read or typed; the older ones, of ten, may end in X. */
+export const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
 
 /**
  * A typed ISBN in both its forms, the typed one first: 85-7326-988-X is also 9788573269888, the one
  * in the bar code. Empty when it is not an ISBN.
  */
 export function isbnForms(typed: string): string[] {
-  const isbn = typed.toUpperCase().replaceAll(/[^\dX]/gu, '');
+  const isbn = isbnDigits(typed);
   if (!ISBN.test(isbn)) return [];
   const short = isbn.length === 10;
   // Only the ones of 978 have a form of 10.
@@ -369,7 +371,6 @@ export type OpenLoan = {
   loanId: number;
   copyId: number;
   code: string;
-  titleId: number;
   title: string;
   status: Status;
   reader: Reader;
@@ -379,13 +380,17 @@ export type OpenLoan = {
 };
 /** A doubt the server asks before a delivery; sent back in `confirmed`, its key answers yes. */
 export type Question = { key: string; title: string; name: string | null; detail: string | null };
-export type Lent = { loanId: number; code: string; kind: Kind; titleId: number; title: string };
-export type SearchResult = {
+export type Lent = { loanId: number; code: string; titleId: number };
+export type PeopleFound = {
+  people: Reader[];
+  /** Readers found and not listed. */
+  morePeople: number;
+};
+export type SearchResult = PeopleFound & {
   copy: (CopyRow & { title: string; kind: Kind }) | null;
   titles: TitleRow[];
   /** Titles found and not listed. */
   more: number;
-  people: Reader[];
 };
 /** A copy a shelf check expects; out: with someone now. */
 export type InventoryRow = Pick<CopyRow, 'id' | 'code' | 'status' | 'condition'> & {
@@ -438,7 +443,7 @@ export type ClassRow = {
   /** Textbooks still to come back from the class. */
   open: number;
 };
-export type ClassDetail = Pick<ClassRow, 'code' | 'grade' | 'year' | 'returnOnly'> & {
+export type ClassDetail = Pick<ClassRow, 'grade' | 'year' | 'returnOnly'> & {
   kit: { id: number; name: string; subject: string }[];
   students: (Reader & {
     number: number;

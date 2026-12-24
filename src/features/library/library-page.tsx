@@ -1,6 +1,5 @@
 import './library.css';
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
-import type { PersonRef } from '../../../shared/library/library';
 import { api, errorText, ReadingsContext } from './api';
 import { CopyDrawer } from './copy-drawer';
 import { FindProvider } from './find';
@@ -14,9 +13,16 @@ import { librarySectionFromHash, type LibrarySection } from './sections';
 import { SettingsSection } from './settings';
 import { TextbooksSection } from './textbooks';
 import { TitleDrawer } from './title-drawer';
-import { LibraryContext, NO_LISTS, Problem, type LibraryContextValue } from './ui';
+import {
+  LibraryContext,
+  NO_LISTS,
+  Problem,
+  type LibraryContextValue,
+  type OpenedReader,
+  type OpenedTitle,
+} from './ui';
 
-type Panel = { copy: string } | { title: number } | { reader: PersonRef };
+type Panel = { copy: string } | { title: OpenedTitle } | { reader: OpenedReader };
 
 const VIEWS: Record<LibrarySection, ComponentType> = {
   inicio: HomeSection,
@@ -29,8 +35,8 @@ const VIEWS: Record<LibrarySection, ComponentType> = {
 
 function PanelView({ panel, onClose }: Readonly<{ panel: Panel; onClose: () => void }>) {
   if ('copy' in panel) return <CopyDrawer code={panel.copy} onClose={onClose} />;
-  if ('title' in panel) return <TitleDrawer id={panel.title} onClose={onClose} />;
-  return <ReaderDrawer person={panel.reader} onClose={onClose} />;
+  if ('title' in panel) return <TitleDrawer title={panel.title} onClose={onClose} />;
+  return <ReaderDrawer reader={panel.reader} onClose={onClose} />;
 }
 
 /** The Biblioteca: one search and one camera button in every section (spec §1, §10). */
@@ -44,9 +50,12 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
   const [listsProblem, setListsProblem] = useState<string | null>(null);
   // Panels open over each other: the arrow goes back to the one below, still as it was left; the
   // X closes them all.
-  const [panels, setPanels] = useState<Panel[]>([]);
+  const [panels, setPanels] = useState<(Panel & { depth: number })[]>([]);
   const [scanning, setScanning] = useState(false);
-  const open = useCallback((next: Panel) => setPanels((all) => [...all, next]), []);
+  const open = useCallback(
+    (next: Panel) => setPanels((all) => [...all, { ...next, depth: all.length }]),
+    [],
+  );
   const back = useCallback(() => setPanels((all) => all.slice(0, -1)), []);
   const scan = useCallback(() => setScanning(true), []);
   const changed = useCallback(() => setVersion((value) => value + 1), []);
@@ -82,8 +91,8 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
       lists,
       listsChanged,
       openCopy: (code) => open({ copy: code }),
-      openTitle: (id) => open({ title: id }),
-      openReader: (person) => open({ reader: person }),
+      openTitle: (title) => open({ title }),
+      openReader: (reader) => open({ reader }),
       back: null,
     }),
     [version, changed, lists, listsChanged, open],
@@ -106,8 +115,8 @@ export function LibraryPage({ section }: Readonly<{ section: string }>) {
           onCode={(code) => open({ copy: code })}
         />
       </LibraryContext.Provider>
-      {panels.map((panel, index) => (
-        <LibraryContext.Provider key={index} value={index ? stacked : context}>
+      {panels.map((panel) => (
+        <LibraryContext.Provider key={panel.depth} value={panel.depth ? stacked : context}>
           <PanelView panel={panel} onClose={() => setPanels([])} />
         </LibraryContext.Provider>
       ))}

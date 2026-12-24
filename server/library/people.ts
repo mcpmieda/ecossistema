@@ -3,6 +3,7 @@ import type {
   ClassRow,
   HistoryRow,
   Kind,
+  PeopleFound,
   PersonRef,
   Reader,
   ReaderDetail,
@@ -116,27 +117,28 @@ export async function searchPeople(
   env: RuntimeEnv,
   query: string,
   onlyStudents: boolean,
-): Promise<Reader[]> {
+): Promise<PeopleFound> {
   // No name has a digit: a code or an ISBN looks for no one.
-  if (foldText(query).length < 2 || /\d/u.test(query)) return [];
-  const [found, staff] = await Promise.all([
+  if (foldText(query).length < 2 || /\d/u.test(query)) return { people: [], morePeople: 0 };
+  const [found, group] = await Promise.all([
     rows(
       db,
       // Who has a class this year comes first: the list is cut.
-      `WITH ${STUDENTS} SELECT ${READER_COLUMNS} FROM students s
+      `WITH ${STUDENTS} SELECT ${READER_COLUMNS}, count(*) OVER ()::int AS found FROM students s
        WHERE ${fold('s.name')} LIKE ALL($1::text[])
        ORDER BY s.left_school, s.without_class_in IS NOT NULL, s.name, s.uid LIMIT 20`,
       [likeWords(query)],
     ),
     onlyStudents ? null : teachers(env),
   ]);
-  return [
+  const staff = (group ?? []).filter((member) =>
+    words(query).every((word) => foldText(member.name).includes(word)),
+  );
+  const people = [
     ...found.map(student),
-    ...(staff ?? [])
-      .filter((member) => words(query).every((word) => foldText(member.name).includes(word)))
-      .slice(0, 10)
-      .map((member) => teacher(member, false)),
+    ...staff.slice(0, 10).map((member) => teacher(member, false)),
   ];
+  return { people, morePeople: Number(found[0]?.found ?? 0) + staff.length - people.length };
 }
 
 /** Who takes a book; `grade`: of a student with a class in the Biblioteca's year. */
@@ -302,9 +304,9 @@ export async function classes(db: Db): Promise<ClassRow[]> {
  * covers its year (the grade's kit) and what each student has now.
  */
 export async function classDetail(db: Db, classId: number): Promise<ClassDetail> {
-  const info = await one<{ code: string; grade: number; year: number; return_only: number }>(
+  const info = await one<{ grade: number; year: number; return_only: number }>(
     db,
-    `SELECT codigo AS code, etapa AS grade, ano AS year, (ano < ${YEAR})::int AS return_only
+    `SELECT etapa AS grade, ano AS year, (ano < ${YEAR})::int AS return_only
      FROM gradebook.turma WHERE id = $1`,
     [classId],
   );
@@ -333,7 +335,6 @@ export async function classDetail(db: Db, classId: number): Promise<ClassDetail>
     ),
   ]);
   return {
-    code: text(info.code),
     grade: Number(info.grade),
     year: Number(info.year),
     returnOnly: info.return_only === 1,

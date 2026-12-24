@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Checkbox, Table } from '@heroui/react';
 import { SearchX } from 'lucide-react';
 import { DeskEmptyV1, type DeskToneV1 } from '../../shared/ui/desk-v1';
@@ -35,13 +35,18 @@ export type Column<T> = {
   className?: string;
 };
 
-function Tick({ label }: Readonly<{ label: string }>) {
+/** A box to tick and, beside it, what it is about. */
+export function Tick({
+  children,
+  ...box
+}: Readonly<Omit<ComponentProps<typeof Checkbox>, 'children'> & { children?: ReactNode }>) {
   return (
-    <Checkbox slot="selection" aria-label={label}>
+    <Checkbox {...box}>
       <Checkbox.Content>
         <Checkbox.Control>
           <Checkbox.Indicator />
         </Checkbox.Control>
+        {children}
       </Checkbox.Content>
     </Checkbox>
   );
@@ -98,7 +103,7 @@ export function DataTable<T>({
               ...(onSelect
                 ? [
                     <Table.Column key="pick" id="pick" className="lib-table__pick">
-                      <Tick label="Selecionar todos" />
+                      <Tick slot="selection" aria-label="Selecionar todos" />
                     </Table.Column>,
                   ]
                 : []),
@@ -121,7 +126,7 @@ export function DataTable<T>({
                   ...(onSelect
                     ? [
                         <Table.Cell key="pick">
-                          <Tick label="Selecionar" />
+                          <Tick slot="selection" aria-label="Selecionar" />
                         </Table.Cell>,
                       ]
                     : []),

@@ -70,7 +70,7 @@ const ROUTES: [string, RegExp, Handler][] = [
         catalog.searchTitles(c.db, query(c, 'q')),
         people.searchPeople(c.db, c.env, query(c, 'q'), false),
       ]);
-      return { copy, ...titles, people: found };
+      return { copy, ...titles, ...found };
     },
   ],
   ['GET', /^titles$/u, (c) => catalog.listTitles(c.db, query(c, 'kind') === 'did' ? 'did' : 'lit')],
@@ -289,6 +289,34 @@ const json = (value: unknown, status = 200) =>
     },
   });
 
+/** What the person reads when a request does not go through; the unexpected also goes to the log. */
+function refused(error: unknown, path: string): Response {
+  if (error instanceof Refusal)
+    return json({ message: error.message, ...error.extra }, error.status);
+  if (error instanceof AuthenticationError) return json({ message: 'Entre de novo.' }, 401);
+  if (error instanceof AuthorizationError)
+    return json({ message: 'Sem acesso à Biblioteca.' }, 403);
+  if (error instanceof HttpError && error.status < 500)
+    return json({ message: error.message }, error.status);
+  // Another person deleted it between the choice and the save.
+  if ((error as { code?: string }).code === '23503')
+    return json(
+      {
+        message:
+          'O local, a matéria, a série ou o livro escolhido não existe mais. Atualize a tela.',
+      },
+      409,
+    );
+  console.error(
+    JSON.stringify({
+      event: 'library_request_failed',
+      path: path.replaceAll(/\d+/gu, ':n').slice(0, 80),
+      error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+    }),
+  );
+  return json({ message: 'A Biblioteca não respondeu. Tente de novo em instantes.' }, 503);
+}
+
 /**
  * /api/library/*: the Biblioteca's API. Every route needs a signed-in person with the Biblioteca
  * area (the administrator has every area); writes also need the Centro's own origin.
@@ -328,29 +356,6 @@ export async function serveLibrary(request: Request, env: RuntimeEnv): Promise<R
     );
     return result instanceof Response ? result : json(result);
   } catch (error) {
-    if (error instanceof Refusal)
-      return json({ message: error.message, ...error.extra }, error.status);
-    if (error instanceof AuthenticationError) return json({ message: 'Entre de novo.' }, 401);
-    if (error instanceof AuthorizationError)
-      return json({ message: 'Sem acesso à Biblioteca.' }, 403);
-    if (error instanceof HttpError && error.status < 500)
-      return json({ message: error.message }, error.status);
-    // Another person deleted it between the choice and the save.
-    if ((error as { code?: string }).code === '23503')
-      return json(
-        {
-          message:
-            'O local, a matéria, a série ou o livro escolhido não existe mais. Atualize a tela.',
-        },
-        409,
-      );
-    console.error(
-      JSON.stringify({
-        event: 'library_request_failed',
-        path: path.replaceAll(/\d+/gu, ':n').slice(0, 80),
-        error: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
-      }),
-    );
-    return json({ message: 'A Biblioteca não respondeu. Tente de novo em instantes.' }, 503);
+    return refused(error, path);
   }
 }

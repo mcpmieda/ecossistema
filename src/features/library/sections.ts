@@ -15,5 +15,5 @@ export const librarySectionFromHash = (hash: string): LibrarySection =>
 
 /** `only`: the section opened already narrowed ("atrasados"), as a number of the Início does. */
 export const libraryHref = (section: LibrarySection, only?: string) =>
-  `#/biblioteca?area=${section}${only ? `&so=${only}` : ''}`;
+  `#/biblioteca?area=${section}` + (only ? `&so=${only}` : '');
 export const libraryOnlyFromHash = (hash: string) => query(hash).get('so');

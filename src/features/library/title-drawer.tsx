@@ -28,9 +28,11 @@ import {
   plural,
   Problem,
   StatusChip,
+  textbookFacts,
   useAction,
   useConfirm,
   useLibrary,
+  type OpenedTitle,
 } from './ui';
 
 type Action = ReturnType<typeof useAction>;
@@ -125,12 +127,8 @@ function LabelRange({ copies, action }: Readonly<{ copies: readonly CopyRow[]; a
     if (!codes.length) return action.refuse('Nenhum desses números é deste livro.');
     const mine = new Set(codes.map(codeNumber));
     const others = numbers.filter((number) => !mine.has(number));
-    const printed = await action.print(
-      codes,
-      others.length
-        ? `Fora deste livro: ${others.slice(0, 10).join(', ')}${others.length > 10 ? '…' : ''}.`
-        : undefined,
-    );
+    const some = others.slice(0, 10).join(', ') + (others.length > 10 ? '…' : '');
+    const printed = await action.print(codes, some ? `Fora deste livro: ${some}.` : undefined);
     if (printed) setRange('');
   };
   return (
@@ -180,7 +178,7 @@ function CopiesBar({
       const target = event.target as Element;
       if (
         target.closest('[role="dialog"]') === panel &&
-        !target.closest('.lib-float, [role="grid"], .desk-card__actions')
+        !target.closest('.desk-float, [role="grid"], .desk-card__actions')
       )
         clear.current();
     };
@@ -204,7 +202,7 @@ function CopiesBar({
     ? [first!.labelPrinted ? 'yes' : 'no']
     : [];
   return (
-    <div ref={box} className="lib-float lib-copies__bar">
+    <div ref={box} className="desk-float lib-copies__bar">
       <strong>{plural(copyIds.length, 'marcado', 'marcados')}</strong>
       <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar seleção" onPress={onClear}>
         <X className="size-4" />
@@ -372,9 +370,12 @@ function whereIs(copy: CopyRow): { name: string; note?: string } {
 }
 
 /** A book: its data, photos and every copy, with what can be done to them. */
-export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () => void }>) {
+export function TitleDrawer({
+  title,
+  onClose,
+}: Readonly<{ title: OpenedTitle; onClose: () => void }>) {
   const { version, openCopy } = useLibrary();
-  const { data, error, change } = useLoad<TitleDetail>(`titles/${id}`, version);
+  const { data, error, change } = useLoad<TitleDetail>(`titles/${title.id}`, version);
   const [editing, setEditing] = useState(false);
   const [states, setStates] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -382,7 +383,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const action = useAction();
   if (!data)
     return (
-      <Panel title="Livro" onClose={onClose}>
+      <Panel lead={<Cover title={title} size="page" />} title={title.name} onClose={onClose}>
         {error ? <Problem message={error} retry /> : <DeskLinesSkeletonV1 lines={10} />}
       </Panel>
     );
@@ -392,9 +393,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
   const unlabeled = data.copyList.filter(needsLabel);
   const others = data.photos.filter((photo) => !photo.cover);
   const facts = [
-    literary
-      ? data.authors.join(', ')
-      : `${data.subject}${data.grade} · ciclo ${data.cycleStart}–${data.cycleEnd}`,
+    literary ? data.authors.join(', ') : textbookFacts(data),
     data.publisher,
     data.year,
     data.volume && `vol. ${data.volume}`,
@@ -509,7 +508,7 @@ export function TitleDrawer({ id, onClose }: Readonly<{ id: number; onClose: () 
                   onPress={() => void toggleLabel(copy)}
                 >
                   <Chip size="sm" variant="soft" color={copy.labelPrinted ? 'success' : 'danger'}>
-                    <Tag size={12} aria-hidden />
+                    <Tag size={12} aria-hidden className="lib-narrow" />
                     <span className="lib-wide">
                       {copy.labelPrinted ? 'ETIQUETA' : 'SEM ETIQUETA'}
                     </span>

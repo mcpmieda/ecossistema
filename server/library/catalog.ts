@@ -100,7 +100,8 @@ export async function listTitles(db: Db, kind: Kind): Promise<TitleRow[]> {
   return (await rows(db, titlesSql('t.kind = $1'), [kind])).map(titleRow);
 }
 
-/** The first books with the text in the name, author or subject, of that ISBN or with that copy. */
+/** The first books with the text in the name, author or subject, of that ISBN or with that copy:
+ * of a number alone, all of them, as nearly every textbook has a copy 10. */
 export async function searchTitles(
   db: Db,
   query: string,
@@ -115,7 +116,7 @@ export async function searchTitles(
          SELECT x.title_id FROM library.copy x
          WHERE x.code = $4 OR x.prefix = $5 OR (x.prefix LIKE $6 AND x.seq = $7))`,
       ', count(*) OVER ()::int AS found',
-    )} LIMIT 20`,
+    )} LIMIT ${code?.seq ? 100 : 20}`,
     [
       likeWords(query),
       foldText(query),
@@ -570,7 +571,12 @@ export type Lists = { places: Named[]; subjects: Named[]; grades: number[] };
 
 export async function lists(db: Db): Promise<Lists> {
   const [places, subjects, grades] = await Promise.all([
-    rows(db, `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places ORDER BY path`),
+    // Each place right after the one it is in: as text, "SALA 2" comes before "SALA > ESTANTE 1".
+    rows(
+      db,
+      `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places
+       ORDER BY string_to_array(path, ' > ')`,
+    ),
     rows(db, 'SELECT id, name, code FROM library.subject ORDER BY name'),
     rows(db, 'SELECT number FROM library.grade ORDER BY number'),
   ]);

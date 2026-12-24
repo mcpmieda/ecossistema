@@ -1,8 +1,4 @@
 /* Inventário: the lines to tick, and how far the check went. */
-.lib-check {
-  display: grid;
-}
-
 .lib-check__row {
   display: flex;
   min-width: 0;
@@ -38,7 +34,11 @@
 /* With a reader: no box to tick, and the name in line with the others. */
 .lib-check__row[data-out] {
   padding-left: 2.25rem;
-  opacity: 0.7;
+}
+
+/* The book weighs more than its states. */
+.lib-check__row .toggle-button {
+  font-size: 0.72rem;
 }
 
 .lib-progress {
@@ -51,7 +51,6 @@
 
 .lib-progress .desk-ring {
   width: 4.25rem;
-  flex: none;
 }
 
 .lib-progress .desk-ring__middle > strong {
@@ -94,20 +93,34 @@
   }
 }
 
-/* ---- Relatórios: a row is one line; a phone slides the table sideways ---- */
-.lib-report .table__cell {
-  overflow: hidden;
-  max-width: 24rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* ---- Relatórios: up to nine columns beside the panel ---- */
+.lib-report :is(.table__cell, .table__column) {
+  padding-inline: 0.45rem;
+}
+
+/* A phone slides them: a class stays on one line, a long name on two. */
+@container desk (width < 52rem) {
+  .lib-report__text {
+    display: block;
+    width: max-content;
+    max-width: 9rem;
+  }
 }
 
 /* ---- Cadastros ---- */
+/* In two columns, the third list goes under the short one, beside the long. */
 .lib-office {
   display: grid;
+  grid-template-rows: auto 1fr;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   align-items: start;
   gap: 0.75rem;
+}
+
+@container desk (width >= 40rem) {
+  .lib-office > :nth-child(2) {
+    grid-row: span 2;
+  }
 }
 
 .lib-entry-form {
@@ -159,7 +172,7 @@
 }
 
 @media (hover: hover) {
-  .lib-entries li:hover {
+  .lib-entries li:not(:has(form)):hover {
     background: var(--surface-secondary);
   }
 }

@@ -6,6 +6,7 @@ import {
   CONDITIONS,
   gradeName,
   ISBN,
+  isbnDigits,
   type Condition,
   type Kind,
   type TitleDetail,
@@ -17,8 +18,8 @@ import { Cover } from './cover';
 import { CoverCrop } from './cover-crop';
 import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
 import { PhotoPick } from './photo-pick';
-import { isbnDigits, readsBarcodes, Scanner } from './scanner';
-import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
+import { readsBarcodes, Scanner } from './scanner';
+import { Choice, Field, Problem, useConfirm, useLibrary, type OpenedTitle } from './ui';
 
 /** A subject registered without leaving the book: its name and the code its labels carry. */
 function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }>) {
@@ -182,7 +183,7 @@ export function TitleForm({
   kind: Kind;
   title?: TitleDetail;
   onClose: () => void;
-  onSaved: (id: number) => void;
+  onSaved: (title: OpenedTitle) => void;
 }>) {
   const { lists, changed } = useLibrary();
   /** As it was opened, or as it was last saved. */
@@ -209,6 +210,14 @@ export function TitleForm({
   const [question, confirm] = useConfirm();
   const lit = kind === 'lit';
   const subject = lists.subjects.find((item) => item.id === draft.subjectId);
+  /** As the lists will show it while it has no photo. */
+  const book: Omit<OpenedTitle, 'id'> = {
+    kind: subject && draft.grade ? kind : 'lit',
+    name: draft.name,
+    subject: subject?.code ?? null,
+    grade: draft.grade,
+    coverId: null,
+  };
   const edited = dropCover || cover !== null || JSON.stringify(draft) !== JSON.stringify(kept);
   useDraftNavigationGuardV1(edited);
   /** Closing by a tap outside, Escape or the phone's back does not lose what was filled in. */
@@ -335,7 +344,7 @@ export function TitleForm({
       volume: draft.volume,
       isbn: isbnDigits(draft.isbn) || null,
       // Only when changed here: the book may have been moved since this form opened.
-      ...(title && draft.placeId === title.placeId ? {} : { placeId: draft.placeId }),
+      ...(title && draft.placeId === kept.placeId ? {} : { placeId: draft.placeId }),
       ...(lit
         ? {}
         : {
@@ -361,7 +370,7 @@ export function TitleForm({
       const failed = await saveCover(id);
       changed();
       if (failed) setProblem('Livro salvo. ' + failed);
-      else onSaved(id);
+      else onSaved({ id, ...book });
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -407,17 +416,7 @@ export function TitleForm({
                   </>
                 )}
                 {!findingCover && !shownCover && (
-                  // As the lists will show it while it has no photo.
-                  <Cover
-                    size="full"
-                    title={{
-                      kind: subject && draft.grade ? kind : 'lit',
-                      name: draft.name || 'Capa',
-                      subject: subject?.code ?? null,
-                      grade: draft.grade,
-                      coverId: null,
-                    }}
-                  />
+                  <Cover size="full" title={{ ...book, name: draft.name || 'Capa' }} />
                 )}
               </div>
               <div className="lib-form__photo">
@@ -634,7 +633,11 @@ export function TitleForm({
               Cancelar
             </Button>
             {savedId !== null && (
-              <Button variant="ghost" isDisabled={busy} onPress={() => onSaved(savedId)}>
+              <Button
+                variant="ghost"
+                isDisabled={busy}
+                onPress={() => onSaved({ id: savedId, ...book })}
+              >
                 Deixar assim
               </Button>
             )}

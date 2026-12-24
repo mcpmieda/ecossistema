@@ -48,7 +48,6 @@ type Asked = {
   code: string;
   status: Status;
   title_id: number;
-  title: string;
   kind: Kind;
   grade: number;
   cycle_start: number;
@@ -110,6 +109,34 @@ function doubts(copies: Asked[], { name, grade }: Borrower): Question[] {
   });
 }
 
+/** The codes read or typed, each once. */
+const codesOf = (typed: readonly string[]) => [
+  ...new Set(
+    typed.map((value) => {
+      const code = codeFromScan(value);
+      if (!code) throw unknownCode(value);
+      return code;
+    }),
+  ),
+];
+
+/** What is refused outright: no answer of the librarian's would make it right. */
+function refuseWrong(
+  codes: readonly string[],
+  copies: readonly Asked[],
+  teacher: string | null,
+  due: string | null,
+) {
+  const known = new Set(copies.map((copy) => copy.code));
+  const unknown = codes.find((code) => !known.has(code));
+  if (unknown) throw unknownCode(unknown);
+  if (teacher && copies.some((copy) => copy.kind === 'did'))
+    throw new Refusal(400, 'Livro didático é entregue só a alunos.');
+  const undated = due ? undefined : copies.find((copy) => copy.kind === 'lit');
+  if (undated) throw new Refusal(400, `${undated.code} é literário: informe a data de devolução.`);
+  if (due && due < today()) throw new Refusal(400, 'A data de devolução já passou.');
+}
+
 /**
  * Lends literary books (with a due date) or delivers textbooks (for the year). Every doubt is asked
  * at once and nothing is lent until all are confirmed; a copy of someone else is then returned
@@ -121,15 +148,7 @@ export async function lend(
   borrower: Borrower,
   actor: string,
 ): Promise<{ loans: Lent[] }> {
-  const codes = [
-    ...new Set(
-      input.codes.map((typed) => {
-        const code = codeFromScan(typed);
-        if (!code) throw unknownCode(typed);
-        return code;
-      }),
-    ),
-  ];
+  const codes = codesOf(input.codes);
   const { person, name } = borrower;
   const student = person.type === 'student' ? person.id : null;
   const teacher = person.type === 'teacher' ? person.id : null;
@@ -140,7 +159,7 @@ export async function lend(
     const copies = await rows<Asked>(
       tx,
       `WITH ${STUDENTS}
-       SELECT c.id, c.code, c.status, t.id AS title_id, t.name AS title, t.kind, t.grade, t.cycle_start,
+       SELECT c.id, c.code, c.status, t.id AS title_id, t.kind, t.grade, t.cycle_start,
          t.cycle_end, ${YEAR} AS year, l.id AS loan_id, ${READER_IN_FULL} AS holder,
          (l.student_uid = $2::uuid OR l.teacher_oid = $3::uuid)::int AS same,
          o.code AS other, o.status AS other_status
@@ -155,15 +174,7 @@ export async function lend(
        WHERE c.code = ANY($1::text[]) ORDER BY array_position($1::text[], c.code)`,
       [textArray(codes), student, teacher],
     );
-    const known = new Set(copies.map((copy) => copy.code));
-    const unknown = codes.find((code) => !known.has(code));
-    if (unknown) throw unknownCode(unknown);
-    if (teacher && copies.some((copy) => copy.kind === 'did'))
-      throw new Refusal(400, 'Livro didático é entregue só a alunos.');
-    const undated = due ? undefined : copies.find((copy) => copy.kind === 'lit');
-    if (undated)
-      throw new Refusal(400, `${undated.code} é literário: informe a data de devolução.`);
-    if (due && due < today()) throw new Refusal(400, 'A data de devolução já passou.');
+    refuseWrong(codes, copies, teacher, due);
     const confirmed = new Set(input.confirmed);
     const questions = doubts(copies, borrower).filter(({ key }) => !confirmed.has(key));
     if (questions.length) throw new Refusal(409, 'Confira antes de entregar.', { questions });
@@ -209,9 +220,7 @@ export async function lend(
       loans: copies.map((copy) => ({
         loanId: loans.get(copy.id)!,
         code: copy.code,
-        kind: copy.kind,
         titleId: copy.title_id,
-        title: copy.title,
       })),
     };
   });
@@ -221,8 +230,8 @@ export async function lend(
 export async function openLoans(db: Db, env: RuntimeEnv): Promise<OpenLoan[]> {
   const found = await rows(
     db,
-    `WITH ${STUDENTS} SELECT ${LOAN_READER}, l.id AS loan_id, c.id AS copy_id, c.code, t.id AS title_id,
-       t.name AS title, c.status, l.out_on::text AS out_on, l.due_on::text AS due_on,
+    `WITH ${STUDENTS} SELECT ${LOAN_READER}, l.id AS loan_id, c.id AS copy_id, c.code, t.name AS title,
+       c.status, l.out_on::text AS out_on, l.due_on::text AS due_on,
        (l.due_on < $1 AND c.status = 'emprestado')::int AS overdue
      FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
      LEFT JOIN students s ON s.uid = l.student_uid
@@ -234,7 +243,6 @@ export async function openLoans(db: Db, env: RuntimeEnv): Promise<OpenLoan[]> {
     loanId: Number(row.loan_id),
     copyId: Number(row.copy_id),
     code: text(row.code),
-    titleId: Number(row.title_id),
     title: text(row.title),
     status: row.status as Status,
     reader: readers[at]!,

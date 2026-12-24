@@ -6,10 +6,11 @@ import type { TitleDetail } from '../../shared/library/library';
 import { LibraryPage } from '../../src/features/library/library-page';
 import { Scanner } from '../../src/features/library/scanner';
 import { TitleForm } from '../../src/features/library/title-form';
-import { LibraryContext, type LibraryContextValue } from '../../src/features/library/ui';
+import { LibraryContext } from '../../src/features/library/ui';
 import {
   bookRow,
   choose,
+  context,
   LibrarySchool,
   line,
   pause,
@@ -67,8 +68,8 @@ const openBook = async () => {
 it('a lista distingue os dois ciclos do mesmo livro', async () => {
   await openBooks();
   expect(new Set(names()).size).toBe(3);
-  expect(names()[0]).toContain('Ciclo 2024–2027');
-  expect(names()[1]).toContain('Ciclo 2020–2023');
+  expect(names()[0]).toContain('MAT7 · ciclo 2024–2027');
+  expect(names()[1]).toContain('MAT7 · ciclo 2020–2023');
 });
 
 it('a busca filtra a lista sem pedi-la de novo a cada letra, com ou sem acento', async () => {
@@ -88,7 +89,7 @@ it('filtra por situação, com quantos livros cada uma tem', async () => {
   expect(expired.textContent).toBe('Ciclo vencido1');
   await userEvent.click(expired);
   await waitFor(() => expect(names()).toHaveLength(1));
-  expect(names()[0]).toContain('Ciclo 2020–2023');
+  expect(names()[0]).toContain('ciclo 2020–2023');
 });
 
 it('o número do Início abre só os livros que ele conta', async () => {
@@ -96,6 +97,57 @@ it('o número do Início abre só os livros que ele conta', async () => {
   render(<LibraryPage section="didaticos" />);
   await waitFor(() => expect(names()).toHaveLength(1));
   expect(names()[0]).toContain('1 sumiu');
+});
+
+it('o filtro que veio do Início, depois de limpo, não volta', async () => {
+  window.location.hash = '#/biblioteca?area=didaticos&so=sumiu';
+  render(<LibraryPage section="didaticos" />);
+  await waitFor(() => expect(names()).toHaveLength(1));
+  await userEvent.click(await screen.findByRole('row', { name: /^Sumiram/u }));
+  await waitFor(() => expect(names()).toHaveLength(3));
+  await choose('Turmas');
+  await choose('Livros');
+  await waitFor(() => expect(names()).toHaveLength(3));
+});
+
+it('a lista acha o livro pelo número do exemplar', async () => {
+  await openBooks();
+  await userEvent.type(
+    screen.getByRole('searchbox', { name: 'Buscar livro, código ou leitor' }),
+    '900',
+  );
+  await waitFor(() => expect(names()).toHaveLength(1));
+  await waitFor(() => expect(names()[0]).toContain('ciclo 2020–2023'));
+});
+
+it('enquanto a busca não responde, a lista não diz que não há livro', async () => {
+  await openBooks();
+  let answer!: () => void;
+  school.waits['search?q=900'] = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await userEvent.type(
+    screen.getByRole('searchbox', { name: 'Buscar livro, código ou leitor' }),
+    '900',
+  );
+  await waitFor(() => expect(names()).toHaveLength(0));
+  expect(screen.queryByText('Nenhum livro.')).toBeNull();
+  answer();
+  await waitFor(() => expect(names()).toHaveLength(1));
+});
+
+it('a sigla e a série aparecem também no livro com capa, na lista e na busca', async () => {
+  for (const title of school.titles) title.coverId = 5;
+  await openBooks();
+  expect(names()[2]).toContain('HIS8 · ciclo');
+  cleanup();
+  render(<LibraryPage section="inicio" />);
+  await userEvent.type(
+    await screen.findByRole('searchbox', { name: 'Buscar livro, código ou leitor' }),
+    'história',
+  );
+  school.forced = {};
+  expect((await line('HISTÓRIA 8º ANO')).textContent).toContain('Didático · HIS8 · ciclo');
 });
 
 it('"Sumiu" diz quantos mudaram de verdade', async () => {
@@ -139,16 +191,6 @@ it('excluir exemplares de um didático pede para digitar EXCLUIR', async () => {
   await waitFor(() => expect(school.requests()).toContain('POST copies/delete'));
 });
 
-const context: LibraryContextValue = {
-  version: 0,
-  changed: () => undefined,
-  openCopy: () => undefined,
-  openTitle: () => undefined,
-  openReader: () => undefined,
-  back: null,
-  lists: { places: [], subjects: [], grades: [] },
-  listsChanged: () => undefined,
-};
 /** The book as it was saved. */
 const saved = (more: Partial<TitleDetail> = {}): TitleDetail => ({
   ...bookRow(9, 'lit', 'O CORTIÇO', { authors: ['ALUÍSIO AZEVEDO'] }),
@@ -204,6 +246,25 @@ it('o local só vai no pedido quando foi mudado aqui', async () => {
   expect(school.sent('titles/9')[0]).not.toHaveProperty('placeId');
 });
 
+it('o livro que mudou de local enquanto o formulário estava aberto fica no local novo', async () => {
+  school.forced['PUT titles/9'] = [200, { ok: true }];
+  const drawn = (placeId: number) => (
+    <LibraryContext.Provider value={context}>
+      <TitleForm
+        kind="lit"
+        title={saved({ placeId })}
+        onClose={() => undefined}
+        onSaved={() => undefined}
+      />
+    </LibraryContext.Provider>
+  );
+  const view = render(drawn(1));
+  view.rerender(drawn(2));
+  await press('Salvar');
+  await waitFor(() => expect(school.sent('titles/9')).toHaveLength(1));
+  expect(school.sent('titles/9')[0]).not.toHaveProperty('placeId');
+});
+
 it('a capa que não subiu: tentar de novo leva também o que foi corrigido, e não apaga a nova', async () => {
   school.forced['PUT titles/9'] = [200, { ok: true }];
   school.forced['DELETE photos/7'] = [200, { ok: true }];
@@ -227,7 +288,7 @@ it('a capa que não subiu: tentar de novo leva também o que foi corrigido, e n�
   school.forced['DELETE photos/7'] = [200, { ok: true }];
   school.asked = [];
   await press('Tentar de novo');
-  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(9));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 9 })));
   // The cover already up is not sent twice, and only the old one is taken out.
   expect(school.requests()).toEqual(['PUT titles/9', 'DELETE photos/7']);
 });
