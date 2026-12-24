@@ -30,6 +30,8 @@ import {
   readSchoolDayWindowV1,
   type SchoolDayWindowV1,
 } from '../../server/student-portal/composition/poll-window-v1';
+import { backupPhotosV1, backupTablesV1 } from '../../server/student-portal/composition/backup-v1';
+import type { TableCopyV1 } from '../../server/backup/table-copy-v1';
 import { portalDatabaseV1 } from '../../server/student-portal/composition/database-v1';
 import type { PortalCompositionEnvV1 } from '../../server/student-portal/composition/config-v1';
 import { allowPortalLiveDrainV1 } from '../../server/student-portal/composition/live-drain-v1';
@@ -139,7 +141,7 @@ export class PortalAdminEntrypoint extends WorkerEntrypoint<
 /**
  * The minute's work, asked by the notas-onedrive-sync Worker from a request placed in São Paulo
  * (next to the database): a cron runs wherever Cloudflare starts it and placement does not apply.
- * Bound only to that Worker; it carries no data in or out.
+ * Bound only to that Worker, which also gets here what it copies of the Portal every night.
  */
 export class PortalSchedulerEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
   async run(scheduledTime: unknown): Promise<boolean> {
@@ -152,6 +154,15 @@ export class PortalSchedulerEntrypoint extends WorkerEntrypoint<PortalEnvV1> {
   async pollWindow(day: unknown): Promise<SchoolDayWindowV1 | null> {
     if (typeof day !== 'string') return null;
     return readSchoolDayWindowV1(this.env, day).catch(() => null);
+  }
+
+  /** The Portal's tables and the files of the photos, for the school's copy in R2. */
+  backupTables(): Promise<TableCopyV1[]> {
+    return backupTablesV1(this.env);
+  }
+
+  backupPhotos(paths: unknown): Promise<(Uint8Array | null)[]> {
+    return backupPhotosV1(this.env, paths);
   }
 }
 

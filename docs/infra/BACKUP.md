@@ -1,36 +1,51 @@
-# Cópia de segurança das notas
+# Cópia de segurança do Ecossistema
 
-Decisão: BN-DEC-137. Código: `server/backup/`, chamado pelo relógio do Worker `notas-onedrive-sync`.
+Decisões: BN-DEC-137 e BN-DEC-138. Código: `server/backup/`, chamado a cada minuto pelo relógio do Worker `notas-onedrive-sync`, e `server/student-portal/composition/backup-v1.ts`, a parte que só o Portal alcança.
 
-Toda madrugada, às 3h10, o sistema guarda um arquivo `banco/AAAA-MM-DD.zip` no R2 da Cloudflare, no bucket privado `ecossistema-copia`. Fica fora do Supabase, que no plano gratuito não tem cópia nenhuma.
+Tudo o que é essencial fica também no R2 da Cloudflare, no bucket privado `ecossistema-copia`, fora do Supabase, que no plano gratuito não tem cópia nenhuma. Se uma parte falha, o sistema tenta de novo a cada hora, das 3h às 23h.
 
-## O que tem no arquivo
+| Pasta | O que tem | Quando |
+|---|---|---|
+| `banco/AAAA-MM-DD.zip` | Notas, Conselho, cadastros, Biblioteca, contas, Políticas, calendário, horário das aulas, acessos ao Centro e papel timbrado | Todo dia, às 3h10 |
+| `frequencia/AAAA-MM-DD.zip` | Frequência, horário e ocorrências lidos no Smecel | Uma vez por semana, às 3h20 |
+| `fotos/student-photos/…` e `fotos/library-photos/…` | Cada foto dos alunos e dos livros, uma vez, com o mesmo endereço do armazenamento | De hora em hora, só as novas |
 
-- **`Notas AAAA/6A.xlsx`**, para ler: um arquivo do Excel por turma, uma linha por aluno e matéria, com cada avaliação como foi lançada e os totais que a planilha trouxe. Nada é calculado ali.
-- **`tabelas/`**, para recuperar: todas as tabelas de `gradebook` e `library` e o calendário escolar, em CSV, e o `voltar.sql`. Uma tabela criada depois entra sozinha.
+## O que tem em cada arquivo
 
-**Não tem** fotos (pedido do responsável), frequência e ocorrências (o Coletor lê de novo no Smecel), contas, cartões e senhas dos alunos (a escola emite de novo) nem as Políticas do Portal.
+- **Para ler:** `Notas AAAA/6A.xlsx`, um Excel por turma, com cada avaliação como foi lançada e os totais que a planilha trouxe; `Notas AAAA/Conselho.xlsx`, com o conselho anterior, os votos e a decisão de cada aluno; `Biblioteca.xlsx`, com os livros e os empréstimos. Nada é calculado ali.
+- **Para recuperar:** `tabelas/`, cada tabela em CSV (as grandes, em partes de 50 mil linhas), e o `voltar.sql`. As tabelas vêm do catálogo do banco: uma nova entra sozinha. As do Portal são uma lista (`PORTAL_TABLES_V1`), e um teste acusa a tabela nova que ficou de fora sem explicação.
+
+**Não tem:**
+
+- as senhas e os cartões dos alunos: numa recuperação, as contas voltam e a escola emite cartão novo;
+- as sessões e os registros de quem mudou o quê (Auditoria do Painel, histórico de acessos), que têm prazo próprio para sair do sistema;
+- o que o sistema refaz sozinho: as publicações do Portal e o histórico de saúde;
+- a autorização dos computadores do Coletor, que se faz de novo em cada um.
 
 ## O que fica guardado
 
-Os últimos 30 dias, a última cópia de cada um dos últimos 12 meses e a última de cada um dos últimos 5 anos. Com o tamanho de hoje (perto de 2 MB por noite), são menos de 100 MB.
+De `banco` e de `frequencia`: as dos últimos 30 dias, a última de cada um dos últimos 12 meses e a última de cada um dos últimos 5 anos. Uma foto apagada no sistema sai da cópia entre 30 e 60 dias depois: cada foto é copiada de novo a cada 30 dias, e a que ninguém mais mostra se reconhece pela idade.
 
-O R2 é gratuito até 10 GB por mês. A cópia para em **1 GB** (`BACKUP_LIMIT_BYTES_V1`): passou disso, as mais antigas saem antes do prazo. Cada noite lê uns 10 MB do Supabase, cujo plano gratuito deixa sair 5 GB por mês.
+O R2 é gratuito até 10 GB por mês. Com o tamanho de hoje (2 MB por noite, 5 MB por semana e 26 MB de fotos), são menos de 300 MB. O bucket inteiro para em **1 GB** (`BACKUP_LIMIT_BYTES_V1`): passou disso, as cópias mais antigas saem antes do prazo.
+
+O Supabase gratuito deixa sair 5 GB por mês. As cópias leem uns 0,7 GB: 15 MB por noite, 46 MB por semana e 26 MB de fotos por mês.
 
 ## Avisos, por e-mail da secretaria
 
-- Se até as 8h10 a cópia do dia não foi feita. O sistema tenta a cada hora.
-- No dia 1º, quantas cópias há e quanto espaço usam.
+- Às 8h, o que não foi copiado até ali.
+- No dia 1º, quantas cópias e fotos há e quanto espaço usam.
 
 ## Abrir uma cópia
 
 Painel da Cloudflare › R2 › `ecossistema-copia` › `banco` › o dia › Download. É dado de aluno: baixe só em computador da escola e apague depois.
 
-## Recuperar o banco
+## Recuperar tudo
 
-1. Num PostgreSQL vazio (projeto novo no Supabase), aplique as migrations do repositório na ordem de `tests/support/school-database-v1.ts`.
-2. Descompacte o arquivo e, dentro de `tabelas`: `psql "<endereço do banco>" -v ON_ERROR_STOP=1 -f voltar.sql`. Roda numa transação só e recusa um banco que já tem alunos.
-3. Aponte os Hyperdrives `PROD_DB`, `PORTAL_DB` e o do Coletor para o banco novo, com as senhas novas dos três usuários.
-4. No Centro: salvar as Políticas e o horário das aulas de cada ano e emitir os cartões de novo. Abrir a aba Frequência do ano; o Coletor relê o Smecel.
+1. **Estrutura.** Num PostgreSQL vazio (projeto novo no Supabase), aplique as migrations do repositório na ordem de `tests/support/school-database-v1.ts` e depois as de `admin-access/0006`, `admin-session`, `collector` e `observability`, que usam o `pg_cron` do Supabase e não estão no ensaio daqui.
+2. **Banco.** Descompacte a cópia de `banco` e, dentro de `tabelas`: `psql "<endereço do banco>" -v ON_ERROR_STOP=1 -f voltar.sql`. Roda numa transação só e recusa um banco que já tem alunos.
+3. **Frequência.** O mesmo, com a cópia mais nova de `frequencia`, depois da do banco.
+4. **Fotos.** Crie o bucket privado `student-photos` (o `library-photos` nasce com as migrations) e copie as duas pastas de `fotos` para os buckets de mesmo nome. O R2 e o Supabase falam S3: `rclone copy r2:ecossistema-copia/fotos/student-photos supabase:student-photos`.
+5. **Ligações.** Aponte os Hyperdrives `PROD_DB`, `PORTAL_DB` e o do Coletor para o banco novo, com as senhas novas dos três usuários, e troque `PHOTO_STORAGE_SERVICE_KEY` e o endereço do projeto no código.
+6. **Escola.** Emitir os cartões, autorizar de novo os computadores do Coletor e publicar o Portal. O Coletor relê o que faltar da frequência.
 
-**Provado em 24/12/2026** com uma escola inventada do tamanho da real: a cópia feita no motor da Cloudflare voltou com o `psql` a um PostgreSQL 17 vazio em menos de 1 segundo, todas as tabelas idênticas, e o Centro mostrou as mesmas notas. **Falta** o ensaio com uma cópia real, no computador do responsável: dado real não vai ao CI nem ao repositório.
+**Provado em 24/12/2026** com uma escola inventada, com mais dados que a real: as cópias feitas no motor da Cloudflare voltaram com o `psql` a um PostgreSQL 17 vazio em 3 segundos, com as 75 tabelas idênticas e as contas à espera do cartão novo; e o Centro mostrou as mesmas notas. **Falta** o ensaio com uma cópia real, no computador do responsável: dado real não vai ao CI nem ao repositório.

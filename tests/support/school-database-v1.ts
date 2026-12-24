@@ -35,6 +35,9 @@ const ORDER = [
   ['attendance', '0001', '0036'],
   ['student-photos', '0001', '0007'],
   ['library', '0001', '9999'],
+  // Without 0006, which only schedules a cleanup in pg_cron: the test database has none.
+  ['admin-access', '0001', '0005'],
+  ['admin-access', '0007', '9999'],
   ['admin-preferences', '0001', '9999'],
   ['gradebook-simplified', '0034', '0035'],
   ['student-portal', '0053', '0056'],
