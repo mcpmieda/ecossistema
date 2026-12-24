@@ -988,7 +988,11 @@ it('reads the classes again when it was their reading that failed', async () => 
   );
   vi.stubGlobal('fetch', fetcher);
   page();
+  const classes = screen.getByRole('group', { name: 'Turma' });
+  // What is under the classes waits for them unseen, but not once they did not come.
+  expect(classes.dataset.waiting).toBe('true');
   const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
+  expect(classes.dataset.waiting).toBeUndefined();
   failing = false;
   fireEvent.click(retry);
   expect(await screen.findByRole('button', { name: '6A' })).toBeTruthy();

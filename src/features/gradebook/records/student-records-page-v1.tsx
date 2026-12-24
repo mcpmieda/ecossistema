@@ -188,19 +188,18 @@ const StudentRowV1 = memo(function StudentRowV1({
  * Cadastros' classes (class-buttons-v1). */
 function ClassChipsV1({
   classes,
+  waiting,
   selected,
   onSelect,
 }: Readonly<{
   classes: readonly { id: number; label: string }[] | null;
+  /** On their way: what is under them waits unseen. */
+  waiting: boolean;
   selected: number | 'all' | null;
   onSelect: (choice: number | 'all') => void;
 }>) {
   return (
-    <fieldset
-      className="records-classes"
-      aria-label="Turma"
-      data-waiting={classes === null || undefined}
-    >
+    <fieldset className="records-classes" aria-label="Turma" data-waiting={waiting || undefined}>
       {classes?.length ? (
         <button
           type="button"
@@ -1440,7 +1439,12 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
               </Tabs.List>
             </Tabs.ListContainer>
           </Tabs>
-          <ClassChipsV1 classes={state.classes} selected={state.selected} onSelect={selectClass} />
+          <ClassChipsV1
+            classes={state.classes}
+            waiting={state.classes === null && !state.failure}
+            selected={state.selected}
+            onSelect={selectClass}
+          />
           <div className="records-side__tools">
             <SituationsV1
               counts={counts}
