@@ -8,9 +8,9 @@ import {
   accountEnrolmentLabelV1,
   accountManageableV1,
   accountPageMatchesV1,
-  accountStateLabelV1,
   lastAuthenticationLabelV1,
 } from '../../../../src/features/student-portal-admin/accounts/accounts-values-v1';
+import { accountStateV1 } from '../../../../src/features/student-portal-admin/accounts/account-filters-v1';
 describe('account presentation decisions', () => {
   it('tells who studies this year, who left and who has no class; only the first may be managed', () => {
     const account = accountFixtureV1();
@@ -28,7 +28,7 @@ describe('account presentation decisions', () => {
       state: null,
       firstAccess: { state: 'qr-missing' as const, qrIssued: false, recoveryReady: true },
     };
-    expect(accountStateLabelV1(student)).toBe('Sem cartão');
+    expect(accountStateV1(student).label).toBe('Sem cartão');
     expect(accountManageableV1(student)).toBe(false);
     expect(accountCredentialPreparableV1(student)).toBe(true);
     const birthMissing = { state: 'birth-missing' as const, qrIssued: false, recoveryReady: false };

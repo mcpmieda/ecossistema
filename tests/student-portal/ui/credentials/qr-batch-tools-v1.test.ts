@@ -57,8 +57,8 @@ describe('PDF of QR for the class list', () => {
     const mock = qrMockV1();
     render(toolsV1(mock, { selected: firstOnly() }));
     expect(screen.getByText('1 selecionados')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Cartão completo · 9,35 × 5,9 cm' })).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: 'Somente QR' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Cartão completo', selected: true })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Somente QR' })).toBeNull();
     fireEvent.click(pdf());
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     expect(mock.writes).toHaveLength(1);
@@ -94,8 +94,8 @@ describe('PDF of QR for the class list', () => {
     async (mode, label) => {
       const mock = qrMockV1();
       render(toolsV1(mock, { selected: firstOnly() }));
-      fireEvent.click(screen.getByRole('radio', { name: 'QR compacto' }));
-      fireEvent.click(screen.getByRole('radio', { name: label }));
+      fireEvent.click(screen.getByRole('tab', { name: 'QR compacto' }));
+      fireEvent.click(screen.getByRole('tab', { name: label }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Adicionar instrução ao cartão' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Instrução abaixo do QR' }), {
         target: { value: 'INSTRUCAO SINTETICA LOCAL' },
@@ -111,13 +111,13 @@ describe('PDF of QR for the class list', () => {
     const timers = vi.spyOn(globalThis, 'setTimeout');
     const mock = qrMockV1();
     render(toolsV1(mock, { selected: firstOnly() }));
-    fireEvent.click(screen.getByRole('radio', { name: 'QR compacto' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'QR + nome' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'QR compacto' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'QR + nome' }));
     fireEvent.click(pdf());
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
     expect(timers.mock.calls.some((call) => call[1] === 5 * 60_000)).toBe(false);
     expect(screen.getByRole('button', { name: 'Baixar PDF pronto' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Somente QR' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Somente QR' }));
     fireEvent.click(pdf());
     await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2));
     expect(mock.writes.map((entry) => entry.operation === 'qr-batch' && entry.mode)).toEqual([

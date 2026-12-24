@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  AccountFilterTagsV1,
-  ACCOUNT_STATE_OPTIONS_V1,
+  accountStateOptionsV1,
+  countAccountFiltersV1,
   matchesAccountFiltersV1,
 } from '../../../../src/features/student-portal-admin/accounts/account-filters-v1';
+import { FilterTagsV1 } from '../../../../src/shared/ui/filter-tags-v1';
 import { StudentAccountsV1 } from '../../../../src/features/student-portal-admin/accounts/student-accounts-v1';
 import type { AccountSlotContextV1 } from '../../../../src/features/student-portal-admin/accounts/account-detail-v1';
 import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
@@ -102,7 +103,7 @@ describe('account list and detail', () => {
     const mock = accountsMockV1();
     const view = render(createElement(StudentAccountsV1, { ...mock.props, canWrite: false }));
     await ready();
-    expect(screen.queryByRole('heading', { name: 'Operações em massa' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Operações em massa' })).toBeNull();
     // The panel's class tabs choose the class (10/11/2026: the list has no tabs of its own).
     view.rerender(
       createElement(StudentAccountsV1, {
@@ -112,13 +113,11 @@ describe('account list and detail', () => {
         scopeLabel: 'SYNTHETIC CLASS A',
       }),
     );
-    expect(await screen.findByRole('heading', { name: 'Operações em massa' })).toBeTruthy();
-    const controls = document.querySelector('.pa-account-controls-card');
-    expect(controls?.contains(screen.getByRole('searchbox', { name: 'Buscar aluno' }))).toBe(true);
-    expect(controls?.contains(screen.getByRole('region', { name: 'QR code' }))).toBe(true);
-    expect(controls?.contains(screen.getByRole('heading', { name: 'Operações em massa' }))).toBe(
-      true,
-    );
+    // Every control is in the one panel, the class's tools included.
+    const controls = within(screen.getByRole('complementary', { name: 'Controles de Alunos' }));
+    expect(await controls.findByRole('region', { name: 'Operações em massa' })).toBeTruthy();
+    expect(controls.getByRole('searchbox', { name: 'Buscar aluno' })).toBeTruthy();
+    expect(controls.getByRole('region', { name: 'QR code' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Preparar prévia' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Mudar QR' }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -159,7 +158,8 @@ describe('account list and detail', () => {
     expect(
       within(screen.getByRole('region', { name: /Tabela de contas/ })).getByText('Sem cartão'),
     ).toBeTruthy();
-    expect(screen.getAllByText('Nenhum em 12 meses')).toHaveLength(3);
+    // Nobody entered in the last 12 months: a dash in every line.
+    expect(screen.getAllByText('—')).toHaveLength(3);
     const inClass = (classId: number, scopeLabel: string) =>
       createElement(StudentAccountsV1, {
         ...mock.props,
@@ -172,7 +172,7 @@ describe('account list and detail', () => {
     expect(mock.queries.filter((query) => query.operation === 'accounts-read')).toEqual([
       expect.objectContaining({ scope: { kind: 'school', academicYear: 2026 } }),
     ]);
-    expect(await screen.findByRole('heading', { name: 'Operações em massa' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Operações em massa' })).toBeTruthy();
     view.rerender(inClass(753001, 'SYNTHETIC CLASS A'));
     await ready();
     expect(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })).toHaveLength(3);
@@ -227,7 +227,8 @@ describe('account list and detail', () => {
         document.querySelector<HTMLButtonElement>(`button[aria-label="Abrir ficha de ${name}"]`);
       await waitFor(() => expect(button('SYNTHETIC ACCOUNT 001')).not.toBeNull());
       firstName = within(button('SYNTHETIC ACCOUNT 001')!).getByText('SYNTHETIC ACCOUNT 001');
-      await screen.findByText('105 alunos');
+      // The list's own count, beside its title.
+      await waitFor(() => expect(document.querySelector('.desk-count')?.textContent).toBe('105'));
       await waitFor(() => expect(button('SYNTHETIC ACCOUNT 105')).not.toBeNull());
       lastName = within(button('SYNTHETIC ACCOUNT 105')!).getByText('SYNTHETIC ACCOUNT 105');
     }, 30_000);
@@ -475,13 +476,13 @@ describe('account list and detail', () => {
     const user = userEvent.setup();
     await user.click(
       within(screen.getByRole('grid', { name: 'Situação' })).getByRole('row', {
-        name: 'Primeiro acesso',
+        name: /^Primeiro acesso/u,
       }),
     );
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC ACCOUNT 002' });
     await user.click(
       within(screen.getByRole('grid', { name: 'Bloqueio' })).getByRole('row', {
-        name: 'Bloqueadas',
+        name: /^Bloqueadas/u,
       }),
     );
     await screen.findByRole('button', { name: 'Abrir ficha de SYNTHETIC ACCOUNT 002' });
@@ -497,12 +498,12 @@ describe('account list and detail', () => {
     expect(reads[0]).not.toHaveProperty('blocked');
     await user.click(
       within(screen.getByRole('grid', { name: 'Bloqueio' })).getByRole('row', {
-        name: 'Sem bloqueio',
+        name: /^Sem bloqueio/u,
       }),
     );
     await user.click(
       within(screen.getByRole('grid', { name: 'Bloqueio' })).getByRole('row', {
-        name: 'Bloqueadas',
+        name: /^Bloqueadas/u,
       }),
     );
     await waitFor(() => expect(screen.getByText('Nenhum aluno encontrado.')).toBeTruthy());
@@ -520,7 +521,7 @@ describe('account list and detail', () => {
       scopeLabel,
     });
     view.rerender(createElement(StudentAccountsV1, classProps(753001, 'SYNTHETIC CLASS A')));
-    expect(await screen.findByRole('heading', { name: 'Operações em massa' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Operações em massa' })).toBeTruthy();
     await waitFor(() =>
       expect(screen.getAllByRole('checkbox', { name: /^Selecionar para QR/ })).toHaveLength(2),
     );
@@ -558,7 +559,7 @@ describe('account list and detail', () => {
     expect(screen.getByText('1 selecionados')).toBeTruthy();
     await user.click(
       within(screen.getByRole('grid', { name: 'Situação' })).getByRole('row', {
-        name: 'Primeiro acesso',
+        name: /^Primeiro acesso/u,
       }),
     );
     expect(await screen.findByText(/^Lista inteira · \d+$/)).toBeTruthy();
@@ -837,14 +838,30 @@ it('combines alternatives within a filter and intersects the two filter groups',
     true,
   );
 });
+it('says how many accounts each filter finds, once the whole list is known', () => {
+  const [first, second, third] = accountsMockV1().accounts;
+  const counts = countAccountFiltersV1([
+    first!,
+    { ...second!, state: 'pending-activation', blocked: true },
+    { ...third!, state: null },
+  ]);
+  expect(accountStateOptionsV1(counts).map(({ label, count }) => [label, count])).toEqual([
+    ['Ativa', 1],
+    ['Primeiro acesso', 1],
+    ['Redefinição pendente', 0],
+    ['Sem cartão', 1],
+  ]);
+  // Before that, no number: a part of the list would read as the whole.
+  expect(accountStateOptionsV1(null).every(({ count }) => count === undefined)).toBe(true);
+});
 it('renders genuine multi-select tags and supports independent toggles', () => {
   function Tags() {
     const [keys, setKeys] = useState(new Set<string>());
-    return createElement(AccountFilterTagsV1, {
+    return createElement(FilterTagsV1, {
       label: 'Situação',
       selected: keys,
       onChange: setKeys,
-      options: ACCOUNT_STATE_OPTIONS_V1,
+      options: accountStateOptionsV1(null),
     });
   }
   render(createElement(Tags));
