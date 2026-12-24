@@ -106,9 +106,6 @@ export async function qrBatchV1(
     const replay = receipt !== null && Date.parse(receipt.expiresAt) > now.getTime();
     if (replay && receipt.requestDigest !== digest)
       throw new Error('student-portal-batch-idempotency-conflict');
-    const expected = replay ? receipt.version : command.expectedVersion;
-    if ((await accountsScopeVersionV1(tx, command.academicYear)) !== expected)
-      throw new Error('student-portal-batch-version-conflict');
     await openAccountsV1(tx, command.academicYear, command.accountIds);
     // Same immutable UUID lock order as the persistence port, with one round trip for the whole bounded batch.
     await tx.unsafe(
@@ -126,7 +123,7 @@ export async function qrBatchV1(
       [command.academicYear, command.classId, JSON.stringify(command.accountIds)],
     );
     if (rows.length !== command.accountIds.length)
-      throw new Error('student-portal-batch-forbidden');
+      throw new Error('student-portal-batch-roster-conflict');
     if (rows.some(recoveryUnavailableV1)) throw new Error('student-portal-batch-recovery-conflict');
     if (rows.some((row) => regenerationRequiredV1(row, replay)))
       throw new Error('student-portal-batch-regeneration-required');

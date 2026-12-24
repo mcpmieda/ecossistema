@@ -5,12 +5,12 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Button, Card, Chip, Label, ListBox, Modal, Select, Spinner } from '@heroui/react';
+import { Button, Modal } from '@heroui/react';
+import { CalendarDays, CalendarRange, Clock, NotebookPen, type LucideIcon } from 'lucide-react';
 import { GRADE_LABELS_V1 } from './grades-agenda-v1';
-import { PolicyLayoutV1, type PolicyCategoryV1 } from './policy-layout-v1';
+import { PolicyLayoutV1, type PolicyCategoryV1, type PolicyFieldV1 } from './policy-layout-v1';
 import { SchoolCalendarEditorV1 } from './school-calendar-editor-v1';
 import { SchoolBellsEditorV1 } from './school-bells-editor-v1';
 import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
@@ -24,34 +24,41 @@ import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import { CustomizedSettingsV1 } from './customized-settings-v1';
 import type { OpenCustomizationV1 } from './customization-values-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
-import { SettingsEditorV1, SettingsValueSummaryV1 } from './settings-editors-v1';
-import { parseSettingsDraftV1, settingsDraftV1, type CardFieldV1 } from './settings-draft-v1';
+import { SettingsValueSummaryV1 } from './settings-editors-v1';
+import { SecurityCardV1 } from './security-duration-v1';
+import { PolicyOptionV1, PolicySectionV1 } from './policy-options-v1';
+import { DockLineV1, PolicyFailureV1, PolicyRowsV1, SettingsDockV1 } from './policy-parts-v1';
 import { createSettingsMutationV1, type CommandMutationStateV1 } from './settings-mutation-v1';
 import {
   SETTINGS_LABELS_V1,
-  PERIODS_V1,
-  booleanLabelsV1,
   changedPastDatesV1,
   calendarChangeLabelV1,
-  ownsSettingV1,
   settingsScopeKeyV1,
   settingsScopeLabelV1,
   type SettingsFieldV1,
+  type singleSettingV1,
 } from './settings-values-v1';
 import { useDraftNavigationGuardV1 } from '../../../shared/forms/draft-navigation-v1';
-import { AccessPlanCardV1, AccessPlanSummaryV1, accessPlanOfSettingsV1 } from './access-plan-v1';
+import {
+  AccessPlanCardV1,
+  AccessPlanSummaryV1,
+  accessPlanOfSettingsV1,
+  schoolClosedV1,
+} from './access-plan-v1';
 import {
   FinalResultCardV1,
   GradeShowV1,
-  GradeStatusChipV1,
-  GradesIntroV1,
+  GradesHelpV1,
   GradesScopeNoteV1,
-  type GradeReviewIntentV1,
+  TrimestersHelpV1,
+  gradeSeenV1,
 } from './grades-tab-v1';
-import { publicationPartialV1, type PublicationItemV1 } from '../publication/publication-values-v1';
+import type { StudentPublicationPropsV1 } from '../publication/student-publication-v1';
 import { accessOpenAtV1 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
+import { DeskCardV1 } from '../../../shared/ui/desk-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import { useReadAgainV1 } from '../shared/continuous-read-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import './student-settings-v1.css';
 
@@ -60,56 +67,38 @@ type ReviewIntentV1 =
   | {
       field: SettingsFieldV1;
       inherit: false;
-      value: ReturnType<typeof parseSettingsDraftV1>;
+      value: ReturnType<typeof singleSettingV1>;
       /** A plain-language confirmation instead of the raw value (Aba Notas agendas). */
       presentation?: { title: string; body: ReactNode };
+      draftKey?: string;
     };
-type ReviewV1 = ReviewIntentV1 & { expectedVersion: number; draftKey?: string };
-/** What the Notas tab adds to each publication period card. */
-export type PublicationSlotsV1 = {
-  periodStatus: (item: PublicationItemV1) => ReactNode;
-  periodExtra: (item: PublicationItemV1) => ReactNode;
-};
+type ReviewV1 = ReviewIntentV1 & { expectedVersion: number };
+/** What the Notas tab adds to each trimester of the publication. */
+export type PublicationSlotsV1 = Pick<
+  StudentPublicationPropsV1,
+  'autoUpdate' | 'periodStatus' | 'periodExtra'
+>;
 export interface StudentSettingsPropsV1 {
-  readonly publication?: ReactNode | ((slots: PublicationSlotsV1) => ReactNode);
+  /** The trimesters of the Notas tab; a shift has none of its own. */
+  readonly publication?: (slots: PublicationSlotsV1) => ReactNode;
   readonly client: PortalAdminClientV1;
   readonly reader?: PortalAdminReadClientV2;
   readonly scope: PolicyScopeV1;
   readonly canWrite: boolean;
   readonly scopeLabel?: string;
+  /** One line about this scope, above its options (what a shift suspends). */
+  readonly note?: ReactNode;
+  /** Changes when the account did (an action of the record): the version to save over moved. */
+  readonly refreshKey?: number;
   readonly onCommitted?: () => void;
   readonly onOpenCustomization?: OpenCustomizationV1;
   /** Excluir contas, for the whole school. */
   readonly removals?: ReactNode;
   /** The tab shown first. */
   readonly initialCategory?: PolicyCategoryV1;
-}
-const fieldHelp: Partial<Record<SettingsFieldV1, string>> = {
-  showPartials: 'O aluno vê a nota de cada avaliação e atividade, além da nota do trimestre.',
-  autoUpdate:
-    'Quando o Banco tiver notas mais novas de um período já publicado, elas são publicadas sem precisar clicar. A primeira publicação de cada período continua manual.',
-  showTermClosing: 'Exibe uma orientação por disciplina, com as frases aprovadas pela escola.',
-  termClosingConclusive:
-    'Escolha entre a conclusão do trimestre encerrado e a orientação durante o trimestre.',
-  showFrequency:
-    'Mostra ao aluno a frequência do mês. Desativada, a seção some do Portal e a consulta é recusada.',
-  showSchedule:
-    'Mostra ao aluno a grade semanal da turma, como está no Smecel. Desativada, a aba some do Portal e a consulta é recusada.',
-  showIncidents:
-    'Mostra à família as ocorrências do aluno no Smecel, com a descrição completa, para confirmar a ciência. Desativada, a aba some do Portal.',
-  risk: 'A sessão curta não pode exceder a persistente; a verificação deve começar antes do bloqueio.',
-};
-
-function sourceBadgeV1(
-  settings: EffectiveSettingsV1,
-  field: SettingsFieldV1,
-  owns: boolean,
-  sourceLabel: string,
-) {
-  if (owns) return settings.scope.kind === 'school' ? 'Padrão da escola' : 'Definido aqui';
-  return settings.sources[field].kind === 'school'
-    ? 'Padrão da escola'
-    : 'Padrão de ' + sourceLabel;
+  /** Where the list of subjects stands when not above them: the page's panel (null until it is
+   * there). */
+  readonly listTarget?: Element | null;
 }
 
 function loadErrorLabelV1(error: PortalClientErrorV1) {
@@ -131,246 +120,6 @@ function sourceLabelV1(source: PolicyScopeV1, fixedScope: PolicyScopeV1, label: 
   return settingsScopeLabelV1(source);
 }
 
-/** The field's title (the security card is titled by its tab), source and help. */
-function FieldHeadingV1({
-  field,
-  settings,
-  owns,
-  sourceLabel,
-}: Readonly<{
-  field: SettingsFieldV1;
-  settings: EffectiveSettingsV1;
-  owns: boolean;
-  sourceLabel: string;
-}>) {
-  return (
-    <div className="pa-settings-card-heading">
-      {field !== 'risk' ? (
-        <h3>
-          {field === 'termClosingConclusive' ? 'Tipo de orientação' : SETTINGS_LABELS_V1[field]}
-        </h3>
-      ) : null}
-      {settings.scope.kind !== 'school' ? (
-        <Chip size="sm" variant="soft">
-          {sourceBadgeV1(settings, field, owns, sourceLabel)}
-        </Chip>
-      ) : null}
-      <p className="pa-settings-field-help">{fieldHelp[field]}</p>
-    </div>
-  );
-}
-
-/** A yes/no option as a menu, with "use default" outside the school. */
-function BooleanSettingSelectV1({
-  field,
-  settings,
-  owns,
-  value,
-  disabled,
-  review,
-}: Readonly<{
-  field: SettingsFieldV1;
-  settings: EffectiveSettingsV1;
-  owns: boolean;
-  value: unknown;
-  disabled: boolean;
-  review: (review: ReviewIntentV1) => void;
-}>) {
-  const sourceDraft = value;
-  const [onLabel, offLabel] = booleanLabelsV1(field);
-  const defaultLabel = sourceDraft ? onLabel : offLabel;
-  const selectedKey = !owns && settings.scope.kind !== 'school' ? 'inherit' : String(sourceDraft);
-  return (
-    <Select
-      selectedKey={selectedKey}
-      isDisabled={disabled}
-      onSelectionChange={(key) => {
-        if (key === selectedKey) return;
-        if (key === 'inherit') review({ field, inherit: true });
-        else if (key === 'true' || key === 'false')
-          review({
-            field,
-            inherit: false,
-            value: parseSettingsDraftV1(field, key === 'true'),
-          });
-      }}
-    >
-      <Label className="sr-only">{SETTINGS_LABELS_V1[field]}</Label>
-      <Select.Trigger>
-        <Select.Value />
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          {settings.scope.kind !== 'school' ? (
-            <ListBox.Item id="inherit" textValue="Usar padrão">
-              {owns ? 'Usar padrão' : `Padrão · ${defaultLabel}`}
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          ) : null}
-          <ListBox.Item id="true" textValue={onLabel}>
-            {onLabel}
-            <ListBox.ItemIndicator />
-          </ListBox.Item>
-          <ListBox.Item id="false" textValue={offLabel}>
-            {offLabel}
-            <ListBox.ItemIndicator />
-          </ListBox.Item>
-        </ListBox>
-      </Select.Popover>
-    </Select>
-  );
-}
-
-/** Save or customize, and "use default" where this level owns the value. */
-function FieldActionsV1({
-  field,
-  settings,
-  owns,
-  dirty,
-  boolean,
-  disabled,
-  prepare,
-  review,
-}: Readonly<{
-  field: SettingsFieldV1;
-  settings: EffectiveSettingsV1;
-  owns: boolean;
-  dirty: boolean;
-  boolean: boolean;
-  disabled: boolean;
-  prepare: () => void;
-  review: (review: ReviewIntentV1) => void;
-}>) {
-  return (
-    <Card.Footer className="pa-settings-actions">
-      {!boolean ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={disabled || (owns && !dirty)}
-          onPress={prepare}
-          aria-label={`Revisar ${SETTINGS_LABELS_V1[field]}`}
-        >
-          {owns ? 'Salvar' : 'Personalizar'}
-        </Button>
-      ) : null}
-      {settings.scope.kind !== 'school' && owns && !boolean ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          isDisabled={disabled}
-          onPress={() => review({ field, inherit: true })}
-          aria-label={`Usar padrão de ${SETTINGS_LABELS_V1[field]}`}
-        >
-          Usar padrão
-        </Button>
-      ) : null}
-    </Card.Footer>
-  );
-}
-
-function FieldCardV1({
-  field,
-  settings,
-  disabled,
-  canWrite,
-  sourceLabel,
-  review,
-  onDirtyChange,
-}: Readonly<{
-  field: CardFieldV1;
-  settings: EffectiveSettingsV1;
-  disabled: boolean;
-  canWrite: boolean;
-  sourceLabel: string;
-  review: (review: ReviewIntentV1) => void;
-  onDirtyChange: (key: string, dirty: boolean) => void;
-}>) {
-  const sourceDraft = useMemo(() => settingsDraftV1(field, settings.value), [field, settings]);
-  const sourceKey = JSON.stringify(sourceDraft);
-  const [draft, setDraft] = useState(sourceDraft);
-  const precedingSource = useRef(sourceKey);
-  const [error, setError] = useState<string | null>(null);
-  const dirty = JSON.stringify(draft) !== sourceKey;
-  useEffect(() => {
-    const wasDirty = JSON.stringify(draft) !== precedingSource.current;
-    precedingSource.current = sourceKey;
-    if (!wasDirty) setDraft(sourceDraft);
-  }, [sourceDraft, sourceKey]);
-  useEffect(() => {
-    onDirtyChange(field, dirty);
-    return () => onDirtyChange(field, false);
-  }, [dirty, field, onDirtyChange]);
-  const owns = ownsSettingV1(settings, field);
-  const boolean = typeof sourceDraft === 'boolean';
-  // A yes/no option as a menu: on a class or shift, or the orientation type on the school.
-  const asSelect =
-    canWrite && boolean && (settings.scope.kind !== 'school' || field === 'termClosingConclusive');
-  function prepare() {
-    try {
-      const value = parseSettingsDraftV1(field, draft);
-      setError(null);
-      review({ field, inherit: false, value });
-    } catch {
-      setError('Confira os valores, os limites e a ordem das datas antes de salvar.');
-    }
-  }
-  return (
-    <Card
-      className={`pa-settings-card pa-settings-card--${field}${boolean ? ' pa-settings-card--boolean' : ''}`}
-    >
-      <Card.Header>
-        <FieldHeadingV1 field={field} settings={settings} owns={owns} sourceLabel={sourceLabel} />
-      </Card.Header>
-      <Card.Content>
-        {asSelect ? (
-          <BooleanSettingSelectV1
-            field={field}
-            settings={settings}
-            owns={owns}
-            value={sourceDraft}
-            disabled={disabled}
-            review={review}
-          />
-        ) : null}
-        {canWrite && !asSelect ? (
-          <SettingsEditorV1
-            field={field}
-            value={boolean ? sourceDraft : draft}
-            disabled={disabled}
-            onChange={(value) => {
-              if (boolean) {
-                review({ field, inherit: false, value: parseSettingsDraftV1(field, value) });
-                return;
-              }
-              setDraft(value);
-              setError(null);
-            }}
-          />
-        ) : null}
-        {canWrite ? null : <SettingsValueSummaryV1 field={field} value={settings.value[field]} />}
-        {error ? (
-          <p className="pa-settings-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </Card.Content>
-      {canWrite ? (
-        <FieldActionsV1
-          field={field}
-          settings={settings}
-          owns={owns}
-          dirty={dirty}
-          boolean={boolean}
-          disabled={disabled}
-          prepare={prepare}
-          review={review}
-        />
-      ) : null}
-    </Card>
-  );
-}
 /** What the review changes: back to the default, the given presentation, the access plan or the
  * new value. */
 function ReviewChangeV1({
@@ -401,6 +150,7 @@ function ReviewChangeV1({
           }}
           now={Date.now()}
           wasOpen={accessOpenAtV1(accessPlanOfSettingsV1(settings).plan, Date.now())}
+          schoolClosed={schoolClosedV1(settings, Date.now())}
         />
       </>
     );
@@ -481,7 +231,152 @@ function ReviewDialogV1({
     </Modal.Backdrop>
   );
 }
-function SettingsMutationFeedbackV1({
+/** The options of one scope, once read: the card of each subject and the Notas tab. */
+function settingsOptionsV1({
+  data,
+  scope,
+  canWrite,
+  disabled,
+  versionOf,
+  sourceLabel,
+  publication,
+  onReview,
+  onDirtyChange,
+}: Readonly<{
+  data: EffectiveSettingsV1;
+  scope: PolicyScopeV1;
+  canWrite: boolean;
+  disabled: boolean;
+  /** Counts the times a draft was let go: its editor starts again from what is saved. */
+  versionOf: (draft: string) => string;
+  sourceLabel: (scope: PolicyScopeV1) => string;
+  publication: StudentSettingsPropsV1['publication'];
+  onReview: (review: ReviewV1) => void;
+  onDirtyChange: (key: string, dirty: boolean) => void;
+}>) {
+  const byShift = (field: SettingsFieldV1) => controlledByShiftV1(scope, data, field);
+  const review = (intent: ReviewIntentV1) => onReview({ ...intent, expectedVersion: data.version });
+  const option = (field: SettingsFieldV1) => ({
+    settings: data,
+    canWrite,
+    disabled: disabled || byShift(field),
+    sourceLabel: sourceLabel(data.sources[field]),
+    review,
+  });
+  const field = (name: PolicyFieldV1, icon: LucideIcon) => {
+    // The switch and its schedules are one unit, edited together.
+    if (name === 'accessEnabled')
+      return (
+        <AccessPlanCardV1
+          key={versionOf(name)}
+          {...option(name)}
+          disabled={disabled || byShift(name) || byShift('accessSchedule')}
+          onDirtyChange={onDirtyChange}
+        />
+      );
+    if (name === 'risk')
+      return (
+        <SecurityCardV1 key={versionOf(name)} {...option(name)} onDirtyChange={onDirtyChange} />
+      );
+    return (
+      <PolicySectionV1 {...option(name)} field={name} icon={icon}>
+        {name === 'showTermClosing' ? (
+          <PolicyOptionV1 {...option('termClosingConclusive')} field="termClosingConclusive" />
+        ) : null}
+      </PolicySectionV1>
+    );
+  };
+  const agenda = { settings: data, canWrite, disabled: disabled || byShift('calendar'), review };
+  const show = (
+    period: 'T1' | 'T2' | 'T3',
+    place: Readonly<{ title: string } | { unpublished: boolean }>,
+  ) => (
+    <GradeShowV1
+      key={versionOf('grades:' + period)}
+      {...agenda}
+      {...place}
+      gradeKey={period}
+      onDirtyChange={onDirtyChange}
+    />
+  );
+  const periods = () => {
+    // A shift has no publication of its own, only when each trimester is shown.
+    if (scope.kind === 'shift')
+      return (
+        <DeskCardV1 icon={CalendarRange} title="Trimestres" note={<TrimestersHelpV1 />}>
+          {(['T1', 'T2', 'T3'] as const).map((period) =>
+            show(period, { title: GRADE_LABELS_V1[period] }),
+          )}
+        </DeskCardV1>
+      );
+    return publication?.({
+      autoUpdate: data.value.autoUpdate,
+      periodStatus: (item, now) => gradeSeenV1(data, item, now),
+      periodExtra: (item) =>
+        item.period === 'T1' || item.period === 'T2' || item.period === 'T3'
+          ? show(item.period, { unpublished: item.publishedRevision === null })
+          : null,
+    });
+  };
+  const grades = (
+    <>
+      <DeskCardV1 icon={NotebookPen} title="Notas" note={<GradesHelpV1 />}>
+        <GradesScopeNoteV1
+          settings={data}
+          sourceLabel={sourceLabel(data.sources.calendar)}
+          canWrite={canWrite}
+          disabled={agenda.disabled}
+          onInherit={() => review({ field: 'calendar', inherit: true })}
+        />
+        <PolicyRowsV1>
+          <PolicyOptionV1 {...option('showPartials')} field="showPartials" />
+          <PolicyOptionV1 {...option('autoUpdate')} field="autoUpdate" />
+        </PolicyRowsV1>
+      </DeskCardV1>
+      {periods()}
+      <FinalResultCardV1
+        key={versionOf('grades:final')}
+        {...agenda}
+        onDirtyChange={onDirtyChange}
+      />
+    </>
+  );
+  return { field, grades };
+}
+
+const controlledByShiftV1 = (
+  scope: PolicyScopeV1,
+  data: EffectiveSettingsV1,
+  field: SettingsFieldV1,
+) => scope.kind === 'class' && data.sources[field].kind === 'shift';
+
+/** What a shift decides for this class now; nothing until it is read. */
+function ShiftControlNoteV1({
+  scope,
+  data,
+}: Readonly<{ scope: PolicyScopeV1; data: EffectiveSettingsV1 | null }>) {
+  const fields = (Object.keys(SETTINGS_LABELS_V1) as SettingsFieldV1[]).filter(
+    (field) => data && controlledByShiftV1(scope, data, field),
+  );
+  if (fields.length === 0) return null;
+  return (
+    <SettingsNoteV1>
+      Controlado pelo turno: {fields.map((field) => SETTINGS_LABELS_V1[field]).join(', ')}. As
+      regras da turma foram preservadas.
+    </SettingsNoteV1>
+  );
+}
+
+function SettingsNoteV1({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <div className="pa-note" data-tone="warning" role="note">
+      <Clock size={15} aria-hidden="true" />
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function MutationErrorV1({
   mutation,
   canWrite,
   retry,
@@ -495,315 +390,75 @@ function SettingsMutationFeedbackV1({
   const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
   if (mutation.state !== 'error') return null;
   return (
-    <div className="pa-settings-error" role="alert">
-      <p>{mutationErrorLabelV1(mutation.error)}</p>
-      {mutation.retryable && canWrite ? (
-        <Button size="sm" variant="secondary" isDisabled={!retryReady} onPress={retry}>
-          Tentar novamente
-        </Button>
-      ) : null}
-      <Button size="sm" variant="ghost" onPress={reload}>
-        Recarregar
-      </Button>
-    </div>
+    <DockLineV1
+      failed
+      actions={
+        <>
+          {mutation.retryable && canWrite ? (
+            <Button size="sm" variant="secondary" isDisabled={!retryReady} onPress={retry}>
+              Tentar novamente
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onPress={reload}>
+            Recarregar
+          </Button>
+        </>
+      }
+    >
+      {mutationErrorLabelV1(mutation.error)}
+    </DockLineV1>
   );
 }
 
-/** The school's own calendar and bell editors on the policies page, open for editing or not. */
-function schoolEditorsV1(
-  client: PortalAdminClientV1,
-  canWrite: boolean,
-  calendar: Omit<ComponentProps<typeof SchoolCalendarEditorV1>, 'client' | 'canWrite'>,
-) {
-  return {
-    calendar: (editing: boolean) => (
-      <SchoolCalendarEditorV1 client={client} canWrite={canWrite && editing} {...calendar} />
-    ),
-    bells: (editing: boolean) => (
-      <SchoolBellsEditorV1 client={client} canWrite={canWrite && editing} year={calendar.year} />
-    ),
-  };
-}
+/** Calendário, which only the school has: its days and dates, and the time of each lesson. */
+const schoolTabV1 = (
+  { canWrite, ...editor }: { client: PortalAdminClientV1; canWrite: boolean; year: number },
+  onSaved: () => void,
+) => ({
+  schoolCalendar: (editing: boolean) => (
+    <DeskCardV1 icon={CalendarDays} title="Calendário escolar" note={editor.year}>
+      <SchoolCalendarEditorV1 {...editor} canWrite={canWrite && editing} onSaved={onSaved} />
+    </DeskCardV1>
+  ),
+  schoolBells: (editing: boolean) => (
+    <DeskCardV1 icon={Clock} title="Horário de cada aula">
+      <SchoolBellsEditorV1 {...editor} canWrite={canWrite && editing} />
+    </DeskCardV1>
+  ),
+});
 
-/** Each trimester's status chip and its show/hide card, placed by the publication list. */
-function publicationSlotsV1({
-  data,
-  discardVersion,
-  fieldVersions,
-  canWrite,
-  disabled,
-  onReview,
-  onDirtyChange,
-}: {
-  data: EffectiveSettingsV1;
-  discardVersion: number;
-  fieldVersions: Partial<Record<string, number>>;
-  canWrite: boolean;
-  disabled: boolean;
-  onReview: (review: ReviewV1) => void;
-  onDirtyChange: (key: string, dirty: boolean) => void;
-}): PublicationSlotsV1 {
-  return {
-    periodStatus: (item) => (
-      <GradeStatusChipV1
-        settings={data}
-        period={item.period}
-        state={item.state}
-        partial={publicationPartialV1(item)}
-      />
-    ),
-    periodExtra: (item) =>
-      item.period.startsWith('REC') ? null : (
-        <GradeShowV1
-          key={`${discardVersion}:${item.period}:${fieldVersions['grades:' + item.period] ?? 0}`}
-          settings={data}
-          gradeKey={item.period}
-          canWrite={canWrite}
-          disabled={disabled}
-          review={(intent: GradeReviewIntentV1) =>
-            onReview({ ...intent, expectedVersion: data.version })
-          }
-          onDirtyChange={onDirtyChange}
-        />
-      ),
-  };
-}
-
-function SettingsReadyV1({
-  publication,
-  fieldVersions,
-  data,
-  mutation,
-  client,
-  reader,
-  fixedScope,
-  canWrite,
-  busy,
-  review,
-  label,
-  discardVersion,
-  sourceLabel,
-  onDirtyChange,
-  onReview,
-  onRetry,
-  onReload,
-  onRefresh,
-  onOpenCustomization,
-  removals,
-  initialCategory,
-  onReviewClose,
-  onReviewConfirm,
+/** In the dock: what is on screen may be old, or a change could not even be sent. */
+function DockNoticesV1({
+  load,
+  unchecked,
+  unprepared,
+  onCheck,
 }: Readonly<{
-  publication?: StudentSettingsPropsV1['publication'];
-  fieldVersions: Partial<Record<string, number>>;
-  data: EffectiveSettingsV1;
-  mutation: CommandMutationStateV1;
-  client: PortalAdminClientV1;
-  reader?: PortalAdminReadClientV2;
-  fixedScope: PolicyScopeV1;
-  canWrite: boolean;
-  busy: boolean;
-  review: ReviewV1 | null;
-  label: string;
-  discardVersion: number;
-  sourceLabel: (scope: PolicyScopeV1) => string;
-  onDirtyChange: (key: string, dirty: boolean) => void;
-  onReview: (review: ReviewV1) => void;
-  onRetry: () => void;
-  onReload: () => void;
-  /** Reads the settings again, keeping what is being edited (the school calendar saved its dates). */
-  onRefresh: () => void;
-  onOpenCustomization?: OpenCustomizationV1;
-  removals?: ReactNode;
-  initialCategory?: PolicyCategoryV1;
-  onReviewClose: () => void;
-  onReviewConfirm: () => void;
+  load: PortalLoadStateV1<EffectiveSettingsV1>;
+  /** A change was saved and is not on screen yet. */
+  unchecked: boolean;
+  unprepared: boolean;
+  onCheck: () => void;
 }>) {
-  const fieldDisabled = busy || mutation.state === 'error' || review !== null;
-  const controlledByShift = (field: SettingsFieldV1) =>
-    fixedScope.kind === 'class' && data.sources[field].kind === 'shift';
-  const suspendedFields = (Object.keys(SETTINGS_LABELS_V1) as SettingsFieldV1[]).filter(
-    controlledByShift,
-  );
-  const accessDisabled =
-    fieldDisabled || controlledByShift('accessEnabled') || controlledByShift('accessSchedule');
-  const gradesDisabled = fieldDisabled || controlledByShift('calendar');
-  const renderField = (field: CardFieldV1) => {
-    // The switch and its schedules are one unit, edited on their own card.
-    if (field === 'accessEnabled')
-      return (
-        <AccessPlanCardV1
-          key={`${discardVersion}:${field}:${fieldVersions[field] ?? 0}`}
-          settings={data}
-          canWrite={canWrite}
-          disabled={accessDisabled}
-          sourceLabel={sourceLabel(data.sources[field])}
-          review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
-          onDirtyChange={onDirtyChange}
-        />
-      );
-    return (
-      <FieldCardV1
-        key={`${discardVersion}:${field}:${fieldVersions[field] ?? 0}`}
-        field={field}
-        settings={data}
-        canWrite={canWrite}
-        disabled={fieldDisabled || controlledByShift(field)}
-        sourceLabel={sourceLabel(data.sources[field])}
-        review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
-        onDirtyChange={onDirtyChange}
-      />
-    );
-  };
-  // A shift edits each trimester here; a class or the school reads them with the publication.
-  const gradeCards = (): ReactNode => {
-    if (fixedScope.kind === 'shift')
-      return PERIODS_V1.filter((period) => !period.startsWith('REC')).map((period) => (
-        <Card key={period} className="pa-settings-card pa-grade-card">
-          <Card.Header>
-            <h3>{GRADE_LABELS_V1[period]}</h3>
-          </Card.Header>
-          <Card.Content>
-            <GradeShowV1
-              key={`${discardVersion}:${period}:${fieldVersions['grades:' + period] ?? 0}`}
-              settings={data}
-              gradeKey={period}
-              canWrite={canWrite}
-              disabled={gradesDisabled}
-              review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
-              onDirtyChange={onDirtyChange}
-            />
-          </Card.Content>
-        </Card>
-      ));
-    if (typeof publication !== 'function') return publication;
-    return publication(
-      publicationSlotsV1({
-        data,
-        discardVersion,
-        fieldVersions,
-        canWrite,
-        disabled: gradesDisabled,
-        onReview,
-        onDirtyChange,
-      }),
-    );
-  };
-  const customizations =
-    reader &&
-    onOpenCustomization &&
-    fixedScope.kind !== 'account' &&
-    fixedScope.kind !== 'shift' ? (
-      <CustomizedSettingsV1
-        key={settingsScopeKeyV1(fixedScope)}
-        reader={reader}
-        client={client}
-        scope={fixedScope}
-        canWrite={canWrite}
-        onOpen={onOpenCustomization}
-      />
-    ) : null;
-  const schoolEditors =
-    fixedScope.kind === 'school'
-      ? schoolEditorsV1(client, canWrite, {
-          year: fixedScope.academicYear,
-          onSaved: onRefresh,
-        })
-      : undefined;
   return (
     <>
-      <SettingsMutationFeedbackV1
-        mutation={mutation}
-        canWrite={canWrite}
-        retry={onRetry}
-        reload={onReload}
-      />
-      {suspendedFields.length ? (
-        <p className="pa-settings-hint" role="note">
-          Controlado pelo turno:{' '}
-          {suspendedFields.map((field) => SETTINGS_LABELS_V1[field]).join(', ')}. As regras da turma
-          foram preservadas.
-        </p>
+      {load.state === 'ready' && load.refreshError ? (
+        <div className="pa-dock__line">
+          <LiveReadNoticeV1 failed />
+          {unchecked ? (
+            <Button size="sm" variant="secondary" onPress={onCheck}>
+              Conferir alteração salva
+            </Button>
+          ) : null}
+        </div>
       ) : null}
-      <PolicyLayoutV1
-        initialCategory={initialCategory}
-        customizations={customizations}
-        removals={removals}
-        calendarEditable={canWrite && fixedScope.kind === 'school'}
-        schoolCalendar={schoolEditors?.calendar}
-        schoolBells={schoolEditors?.bells}
-        field={renderField}
-        shift={fixedScope.kind === 'shift'}
-        grades={
-          <>
-            <GradesIntroV1 />
-            <GradesScopeNoteV1
-              settings={data}
-              sourceLabel={sourceLabel(data.sources.calendar)}
-              canWrite={canWrite}
-              disabled={gradesDisabled}
-              onInherit={() =>
-                onReview({ field: 'calendar', inherit: true, expectedVersion: data.version })
-              }
-            />
-            {gradeCards()}
-            <FinalResultCardV1
-              key={`${discardVersion}:final:${fieldVersions['grades:final'] ?? 0}`}
-              settings={data}
-              canWrite={canWrite}
-              disabled={gradesDisabled}
-              review={(intent) => onReview({ ...intent, expectedVersion: data.version })}
-              onDirtyChange={onDirtyChange}
-            />
-            <section className="pa-grades-options" aria-labelledby="pa-grades-options-title">
-              <h3 id="pa-grades-options-title">Opções</h3>
-              {renderField('showPartials')}
-              {renderField('autoUpdate')}
-            </section>
-          </>
-        }
-        disabled={busy || review !== null}
-      />
-      {review && canWrite ? (
-        <ReviewDialogV1
-          review={review}
-          settings={data}
-          scopeLabel={label}
-          disabled={busy}
-          close={onReviewClose}
-          confirm={onReviewConfirm}
-        />
+      {unprepared ? (
+        <DockLineV1 failed>
+          Não foi possível preparar a alteração. Recarregue e revise os valores.
+        </DockLineV1>
       ) : null}
     </>
   );
-}
-
-function SettingsLoadV1({
-  load,
-  reload,
-  children,
-}: Readonly<{
-  load: PortalLoadStateV1<EffectiveSettingsV1>;
-  reload: () => void;
-  children: ReactNode;
-}>) {
-  if (load.state === 'idle' || load.state === 'loading')
-    return (
-      <output className="pa-settings-loading">
-        <Spinner size="sm" />
-        Carregando configurações
-      </output>
-    );
-  if (load.state === 'error')
-    return (
-      <div role="alert" className="pa-settings-error">
-        <p>{loadErrorLabelV1(load.error)}</p>
-        <Button size="sm" variant="secondary" onPress={reload}>
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  return <>{children}</>;
 }
 
 function SettingsScopeV1({
@@ -813,12 +468,18 @@ function SettingsScopeV1({
   scope,
   canWrite,
   scopeLabel,
+  note,
+  refreshKey,
   onCommitted,
   onOpenCustomization,
   removals,
-  initialCategory,
+  listTarget,
+  category,
   onSettled,
-}: StudentSettingsPropsV1 & { readonly onSettled?: () => void }) {
+}: Omit<StudentSettingsPropsV1, 'initialCategory'> & {
+  readonly category: readonly [string, (category: string) => void];
+  readonly onSettled?: () => void;
+}) {
   const [fixedScope] = useState(() => ({ ...scope }));
   const [load, setLoad] = useState<PortalLoadStateV1<EffectiveSettingsV1>>({ state: 'idle' });
   // Read (or failed): a scope shown in the place of the one before can take its place.
@@ -828,7 +489,8 @@ function SettingsScopeV1({
   }, [settled, onSettled]);
   const [mutation, setMutation] = useState<CommandMutationStateV1>({ state: 'idle' });
   const [review, setReview] = useState<ReviewV1 | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [unprepared, setUnprepared] = useState(false);
   const [discardVersion, setDiscardVersion] = useState(0);
   const [fieldVersions, setFieldVersions] = useState<Partial<Record<string, number>>>({});
   const submittedField = useRef<string | null>(null);
@@ -839,6 +501,10 @@ function SettingsScopeV1({
     version: number;
   } | null>(null);
   const [dirtyFields, setDirtyFields] = useState<Set<string>>(() => new Set());
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [drafts, setDrafts] = useState<HTMLElement | null>(null);
+  const show = category[1];
+  const dock = useMemo(() => ({ bar, drafts, show }), [bar, drafts, show]);
   const request = useMemo(() => createLatestPortalRequestV1<EffectiveSettingsV1>(setLoad), []);
   const writer = useMemo(() => createSettingsMutationV1(client, setMutation), [client]);
   const label = scopeLabel ?? settingsScopeLabelV1(fixedScope);
@@ -847,7 +513,15 @@ function SettingsScopeV1({
       request.run(
         async (signal) => {
           const result = await client.query(
-            { contractVersion: 1, operation: 'settings', scope: fixedScope, page: { limit: 50 } },
+            {
+              contractVersion: 1,
+              operation: 'settings',
+              scope: fixedScope,
+              // For the school, the very request of the calendar's editor: after it saves, both read
+              // at once and share one answer.
+              page: { limit: 1 },
+              includeSchoolAccess: fixedScope.kind === 'school' ? undefined : true,
+            },
             signal,
           );
           if (
@@ -875,10 +549,10 @@ function SettingsScopeV1({
     if (mutation.error.state === 'unauthenticated' || mutation.error.state === 'forbidden') {
       request.clear();
       setLoad({ state: 'error', error: mutation.error });
-    } else if (submittedVersion.current !== null) {
+    } else if (mutation.retryable) {
       // A save whose answer was lost may have happened: read again before locking the page.
       void reload(true, true);
-    }
+    } else submittedVersion.current = null; // Refused: whatever is read next, it was not saved.
   }, [mutation, request, reload]);
   useEffect(() => {
     const sent = submittedVersion.current;
@@ -895,7 +569,7 @@ function SettingsScopeV1({
     submittedVersion.current = null;
     const field = submittedField.current;
     if (field) setPendingReset({ field, version: load.data.version });
-    setNotice('Salvo.');
+    setSaved(true);
     writer.clear();
     onCommitted?.();
   }, [load, mutation, onCommitted, writer]);
@@ -905,7 +579,7 @@ function SettingsScopeV1({
     const field = submittedField.current;
     if (field) setPendingReset({ field, version: mutation.version });
     setReview(null);
-    setNotice('Salvo.');
+    setSaved(true);
     writer.clear();
     void reload(true);
     onCommitted?.();
@@ -925,7 +599,7 @@ function SettingsScopeV1({
     submittedField.current = null;
   }, [load, pendingReset]);
   useDraftNavigationGuardV1(dirtyFields.size > 0 || mutation.state === 'pending');
-  const busy = mutation.state === 'pending';
+  const saving = mutation.state === 'pending';
   const onDirtyChange = useCallback((field: string, dirty: boolean) => {
     setDirtyFields((previous) => {
       if (previous.has(field) === dirty) return previous;
@@ -935,16 +609,25 @@ function SettingsScopeV1({
       return next;
     });
   }, []);
+  // The editors start again from what is on screen and are locked until the read just asked for;
+  // nothing leaves the page meanwhile.
   const discardAndReload = useCallback(() => {
     writer.clear();
     setReview(null);
-    setNotice(null);
+    setSaved(false);
+    setUnprepared(false);
     setDiscardVersion((value) => value + 1);
     setPendingReset(null);
     submittedField.current = null;
     setDirtyFields(new Set());
-    void reload(false);
+    void reload(true);
   }, [reload, writer]);
+  /** The version to save over moved elsewhere. A change whose answer was lost stays unknown: a
+   * newer version read now would call it saved. */
+  const readAgain = () => {
+    if (mutation.state === 'idle') void reload(true, true);
+  };
+  useReadAgainV1(refreshKey, readAgain);
   // An automatic read leaves the editors enabled and redraws them only for changed settings.
   useLiveRefreshV1(() => reload(true, true), {
     canRefresh: () =>
@@ -955,9 +638,10 @@ function SettingsScopeV1({
       mutation.state === 'idle',
   });
   async function confirm() {
-    if (!canWrite || busy || !review || load.state !== 'ready') return;
+    if (!canWrite || saving || !review || load.state !== 'ready') return;
     // A new change: the "Salvo." of the previous one no longer applies.
-    setNotice(null);
+    setSaved(false);
+    setUnprepared(false);
     const common = {
       contractVersion: 1 as const,
       scope: fixedScope,
@@ -965,7 +649,7 @@ function SettingsScopeV1({
       idempotencyKey: crypto.randomUUID(),
     };
     try {
-      submittedField.current = review.draftKey ?? review.field;
+      submittedField.current = (review.inherit ? null : review.draftKey) ?? review.field;
       submittedVersion.current = review.expectedVersion;
       await writer.submit(
         review.inherit
@@ -986,65 +670,124 @@ function SettingsScopeV1({
             },
       );
     } catch {
-      setNotice('Não foi possível preparar a alteração. Recarregue e revise os valores.');
+      setUnprepared(true);
     }
   }
-  const sourceLabel = (source: PolicyScopeV1) => sourceLabelV1(source, fixedScope, label);
+  const data = load.state === 'ready' ? load.data : null;
+  const failed = load.state === 'error' ? load.error : null;
+  // Without a session or the permission, nothing read before stays either.
+  const refused = failed?.state === 'unauthenticated' || failed?.state === 'forbidden';
+  const busy =
+    saving || pendingReset !== null || (load.state === 'ready' && Boolean(load.refreshing));
+  const options = data
+    ? settingsOptionsV1({
+        data,
+        scope: fixedScope,
+        canWrite,
+        disabled: busy || mutation.state === 'error' || review !== null,
+        versionOf: (draft) => `${discardVersion}:${draft}:${fieldVersions[draft] ?? 0}`,
+        sourceLabel: (source) => sourceLabelV1(source, fixedScope, label),
+        publication,
+        onReview: setReview,
+        onDirtyChange,
+      })
+    : null;
+  const school = fixedScope.kind === 'school' && !refused;
   return (
-    <section className="pa-settings pa-settings--policies" aria-label="Configurações do Aluno">
-      <header className="pa-settings-heading">
-        <LiveReadNoticeV1 failed={load.state === 'ready' && Boolean(load.refreshError)} />
-        {pendingReset && load.state === 'ready' && load.refreshError ? (
-          <Button size="sm" variant="secondary" onPress={() => void reload(true)}>
-            Conferir alteração salva
-          </Button>
-        ) : null}
-        {dirtyFields.size > 0 ? (
-          <Button size="sm" variant="outline" isDisabled={busy} onPress={discardAndReload}>
-            Desfazer edições
-          </Button>
-        ) : null}
-      </header>
-      {notice ? <output>{notice}</output> : null}
-      <SettingsLoadV1 load={load} reload={() => void reload(false)}>
-        {load.state === 'ready' ? (
-          <SettingsReadyV1
-            publication={publication}
-            fieldVersions={fieldVersions}
-            data={load.data}
+    <section className="pa-settings" aria-label="Configurações do Aluno">
+      {note ? <SettingsNoteV1>{note}</SettingsNoteV1> : null}
+      <ShiftControlNoteV1 scope={fixedScope} data={data} />
+      <SettingsDockV1.Provider value={dock}>
+        <PolicyLayoutV1
+          category={category}
+          listTarget={listTarget}
+          field={options?.field ?? null}
+          grades={options?.grades}
+          failure={
+            failed ? (
+              <PolicyFailureV1 onRetry={() => void reload(false)}>
+                {loadErrorLabelV1(failed)}
+              </PolicyFailureV1>
+            ) : null
+          }
+          disabled={busy || review !== null}
+          customizations={
+            reader &&
+            onOpenCustomization &&
+            !refused &&
+            (fixedScope.kind === 'school' || fixedScope.kind === 'class') ? (
+              <CustomizedSettingsV1
+                reader={reader}
+                client={client}
+                scope={fixedScope}
+                canWrite={canWrite}
+                onOpen={onOpenCustomization}
+                onCommitted={() => {
+                  readAgain();
+                  onCommitted?.();
+                }}
+              />
+            ) : null
+          }
+          removals={refused ? null : removals}
+          calendarEditable={canWrite && school}
+          {...(school
+            ? // It saved its dates: read again, keeping what is being edited.
+              schoolTabV1({ client, canWrite, year: fixedScope.academicYear }, () => {
+                void reload(true);
+              })
+            : null)}
+        />
+      </SettingsDockV1.Provider>
+      <div ref={setBar} className="pa-dock">
+        <DockNoticesV1
+          load={load}
+          unchecked={pendingReset !== null}
+          unprepared={unprepared}
+          onCheck={() => void reload(true)}
+        />
+        {data ? (
+          <MutationErrorV1
             mutation={mutation}
-            client={client}
-            reader={reader}
-            fixedScope={fixedScope}
             canWrite={canWrite}
-            busy={busy || pendingReset !== null || Boolean(load.refreshing)}
-            review={review}
-            label={label}
-            discardVersion={discardVersion}
-            sourceLabel={sourceLabel}
-            onDirtyChange={onDirtyChange}
-            onReview={setReview}
-            onRetry={() => void writer.retry()}
-            onReload={discardAndReload}
-            onRefresh={() => void reload(true)}
-            onOpenCustomization={onOpenCustomization}
-            removals={removals}
-            initialCategory={initialCategory}
-            onReviewClose={() => setReview(null)}
-            onReviewConfirm={() => void confirm()}
+            retry={() => void writer.retry()}
+            reload={discardAndReload}
           />
         ) : null}
-      </SettingsLoadV1>
+        <div className="pa-dock__line" hidden={dirtyFields.size === 0}>
+          <strong>Não salvo</strong>
+          <Button size="sm" variant="ghost" isDisabled={saving} onPress={discardAndReload}>
+            Desfazer edições
+          </Button>
+          <span ref={setDrafts} className="pa-dock__drafts" />
+        </div>
+        {saved ? <output className="pa-dock__done">Salvo.</output> : null}
+      </div>
+      {review && data && canWrite ? (
+        <ReviewDialogV1
+          review={review}
+          settings={data}
+          scopeLabel={label}
+          disabled={busy}
+          close={() => setReview(null)}
+          confirm={() => void confirm()}
+        />
+      ) : null}
     </section>
   );
 }
 /** Each scope has its own instance (its data, drafts and previews never pass to another). Another
  * scope chosen is read out of sight while the one before stays on screen, locked and with its data
- * as placeholders; once read, it takes its place: nothing goes away meanwhile. */
-export function StudentSettingsV1(props: StudentSettingsPropsV1) {
+ * as placeholders; once read, it takes its place: nothing goes away meanwhile. The subject on
+ * screen passes from one to the other, and the list of subjects is the new one's from the start. */
+export function StudentSettingsV1({
+  initialCategory = 'access',
+  ...props
+}: StudentSettingsPropsV1) {
+  const [category, setCategory] = useState<string>(initialCategory);
   const key = settingsScopeKeyV1(props.scope) + ':' + props.canWrite;
   const last = useRef({ key, props });
-  const [kept, setKept] = useState<{ key: string; props: StudentSettingsPropsV1 } | null>(null);
+  const [kept, setKept] = useState<{ key: string; props: typeof props } | null>(null);
   // The scope drawn so far stays while the new one is read (the first one kept, when the choice
   // changes again before it is read); back to the scope kept, it is simply that one again.
   if (last.current.key !== key && kept === null) setKept(last.current);
@@ -1069,7 +812,12 @@ export function StudentSettingsV1(props: StudentSettingsPropsV1) {
             inert={before}
             aria-hidden={place === 'pa-settings-next' || undefined}
           >
-            <SettingsScopeV1 {...item.props} onSettled={before ? undefined : settle} />
+            <SettingsScopeV1
+              {...item.props}
+              category={[category, setCategory]}
+              listTarget={before && item.props.listTarget ? null : item.props.listTarget}
+              onSettled={before ? undefined : settle}
+            />
           </div>
         );
       })}

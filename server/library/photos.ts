@@ -1,7 +1,7 @@
 import type { RuntimeEnv } from '../env';
 import { HttpError } from '../http/security';
-import { naturalName, upper } from '../../shared/library/library';
-import { one, Refusal, rows, today, type Db } from './db';
+import { ISBN, naturalName, upper } from '../../shared/library/library';
+import { one, Refusal, rows, today, type Db, type Tx } from './db';
 
 /** Book photos: WebP files in the private bucket library-photos, with the photos' own key. */
 const STORAGE = 'https://knzzyqgafdkwzjmdrfea.supabase.co/storage/v1/object/library-photos';
@@ -17,6 +17,17 @@ const isWebp = (bytes: Uint8Array) =>
   bytes.length > 12 &&
   new TextDecoder().decode(bytes.subarray(0, 4)) === 'RIFF' &&
   new TextDecoder().decode(bytes.subarray(8, 12)) === 'WEBP';
+
+/**
+ * Another cover comes: the old one leaves first, since the unique index is checked row by row. With
+ * the book locked, of two covers chosen at the same moment the last one stays and none is refused.
+ */
+async function dropCover(tx: Tx, titleId: number): Promise<void> {
+  await tx.executeNative('SELECT 1 FROM library.title WHERE id = $1 FOR UPDATE', [titleId]);
+  await tx.executeNative('UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover', [
+    titleId,
+  ]);
+}
 
 /**
  * Stores a photo of a title: the cover, a copy's state (copyId) or one taken at a return (loanId,
@@ -55,11 +66,7 @@ export async function addPhoto(
   if (!upload.ok) throw new HttpError(502, 'Photo storage failed');
   try {
     return await db.transaction(async (tx) => {
-      if (input.cover)
-        await tx.executeNative(
-          'UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover',
-          [input.titleId],
-        );
+      if (input.cover) await dropCover(tx, input.titleId);
       const created = await one<{ id: number }>(
         tx,
         `INSERT INTO library.photo (title_id, loan_id, copy_id, cover, path, taken_on)
@@ -85,10 +92,7 @@ export async function setCover(db: Db, id: number): Promise<void> {
       [id],
     );
     if (!photo) throw new Refusal(404, 'Esta foto não existe mais.');
-    // Two steps: the unique cover index is checked row by row, so the old cover goes first.
-    await tx.executeNative('UPDATE library.photo SET cover = false WHERE title_id = $1 AND cover', [
-      photo.title_id,
-    ]);
+    await dropCover(tx, photo.title_id);
     await tx.executeNative('UPDATE library.photo SET cover = true WHERE id = $1', [id]);
   });
 }
@@ -157,31 +161,29 @@ export async function photoResponse(db: Db, env: RuntimeEnv, id: number): Promis
  * the ISBN leaves the school). The cover comes as a data URL so the page turns it into WebP.
  */
 export async function isbnLookup(isbn: string) {
-  if (!/^(\d{9}[\dX]|\d{13})$/u.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
+  if (!ISBN.test(isbn)) throw new Refusal(400, 'ISBN inválido.');
   // Asked at once, not one after the other: the wait is the slower of the two. It never throws.
   const openLibrary = findCover(isbn);
   const response = await fetch(`https://brasilapi.com.br/api/isbn/v1/${isbn}`, {
     signal: AbortSignal.timeout(8000),
-  });
-  if (response.status === 404) {
-    await response.body?.cancel();
+  }).catch(() => null);
+  if (!response?.ok) await response?.body?.cancel();
+  if (response?.status === 404)
     throw new Refusal(
       404,
       'Este ISBN não está nas bases de livros. Preencha à mão e tire a foto da capa.',
     );
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Refusal(502, 'A busca pelo ISBN não respondeu. Tente de novo ou preencha à mão.');
-  }
-  const book = (await response.json()) as {
+  // The time limit covers the body too: one cut short is no answer.
+  const book = (response?.ok ? await response.json().catch(() => null) : null) as {
     title?: string;
     subtitle?: string | null;
     authors?: string[];
     publisher?: string | null;
     year?: number | null;
     cover_url?: string | null;
-  };
+  } | null;
+  if (!book)
+    throw new Refusal(502, 'A busca pelo ISBN não respondeu. Tente de novo ou preencha à mão.');
   // shortcut: the publishers' register lists the translators after the author with no mark, so
   // only the first name is taken; a co-author is added by hand in the form.
   const author = book.authors?.[0] ? naturalName(upper(book.authors[0])) || undefined : undefined;

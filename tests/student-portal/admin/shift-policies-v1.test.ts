@@ -105,28 +105,32 @@ const selectedRevision = async () =>
     (row) => row.period === 'T1',
   )!.target_revision;
 
-it('normalizes current Relação shifts and keeps the view and the pin private', async () => {
+async function readShifts() {
   const result = await customizationApiV1(sql).query(readContextV2(), {
     contractVersion: 2,
     operation: 'shifts-read',
     scope: SCHOOL,
     page: { limit: 100 },
   });
-  expect(result).toMatchObject({
-    state: 'shifts-read',
-    items: [
-      {
-        shift: 'MATUTINO',
-        ownFields: [],
-        classes: [{ classId: 746001, label: 'R746-001', ownFields: [] }],
-      },
-      {
-        shift: 'VESPERTINO',
-        ownFields: [],
-        classes: [{ classId: 746002, label: 'R746-002', ownFields: [] }],
-      },
-    ],
-  });
+  if (result.state !== 'shifts-read') throw new Error(`Unexpected shifts state: ${result.state}`);
+  return result.items;
+}
+/** The two shifts with classes, none of them with an option of its own. */
+const PLAIN_SHIFTS = [
+  {
+    shift: 'MATUTINO',
+    ownFields: [],
+    classes: [{ classId: 746001, label: 'R746-001', ownFields: [] }],
+  },
+  {
+    shift: 'VESPERTINO',
+    ownFields: [],
+    classes: [{ classId: 746002, label: 'R746-002', ownFields: [] }],
+  },
+];
+
+it('normalizes current Relação shifts and keeps the view and the pin private', async () => {
+  expect(await readShifts()).toEqual(PLAIN_SHIFTS);
   expect(
     (
       await sql.unsafe('SELECT shift FROM student_portal.academic_class_v1 WHERE class_id=746003')
@@ -273,8 +277,8 @@ it('rejects new settings for absent shifts but permits removing an old shift ove
 
 it('paginates shift owners and lists schedules without a school schedule, hiding suspended class choices', async () => {
   await set(CLASS, { showPartials: true });
-  await set(MORNING, { showPartials: false, accessSchedule: [] });
-  await set(AFTERNOON, { accessSchedule: [] });
+  await set(MORNING, { showPartials: false, accessEnabled: false, accessSchedule: [] });
+  await set(AFTERNOON, { accessEnabled: false, accessSchedule: [] });
   let page = await inventory();
   const items = [...page.items];
   while (page.nextCursor) {
@@ -290,6 +294,22 @@ it('paginates shift owners and lists schedules without a school schedule, hiding
     scope: CLASS,
     value: { showPartials: true },
   });
+});
+
+it('lists a schedule only while the switch of its own owner is there: alone, it does not act', async () => {
+  await set(CLASS, { accessEnabled: false, accessSchedule: [] });
+  await set(AFTERNOON, { accessEnabled: false, accessSchedule: [] });
+  await set(ACCOUNT, { showPartials: true, accessEnabled: false, accessSchedule: [] });
+  // What a version before this one left behind when only the switch went back to the school.
+  await sql.unsafe(
+    "DELETE FROM student_portal.setting WHERE field_key='accessEnabled' AND scope_kind<>'school'",
+  );
+  const { items, nextCursor } = await inventory();
+  expect(items.map((item) => [item.scope, item.value])).toEqual([
+    [ACCOUNT, { showPartials: true }],
+  ]);
+  expect(nextCursor).toBeNull();
+  expect(await readShifts()).toEqual(PLAIN_SHIFTS);
 });
 
 it('freezes a published edition when shift auto-update is OFF despite school and class ON', async () => {

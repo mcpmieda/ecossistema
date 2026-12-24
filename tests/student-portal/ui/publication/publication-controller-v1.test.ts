@@ -29,7 +29,7 @@ function setup(
   scope: ScopeV1 = PUBLICATION_ACCOUNT_V1,
   options: {
     write?: (command: AdminCommandV1) => Promise<Response>;
-    query?: (query: AdminQueryV1) => Promise<Response> | undefined;
+    query?: () => Promise<Response> | undefined;
     maxChecks?: number;
     now?: () => number;
   } = {},
@@ -43,13 +43,7 @@ function setup(
       if (path.endsWith('/query')) {
         const input: AdminQueryV1 = JSON.parse(String(init.body));
         queries.push(input);
-        const override = options.query?.(input);
-        if (override) return override;
-        return json(
-          input.operation === 'publication'
-            ? publicationResponseV1(fixture)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: fixture.settings },
-        );
+        return options.query?.() ?? json(publicationResponseV1(fixture));
       }
       writes.push(String(init.body));
       return options.write
@@ -119,7 +113,8 @@ describe('publication command and bounded observation', () => {
     await mock.controller.submit(mock.command());
     await vi.advanceTimersByTimeAsync(5000);
     expect(mock.state().mutation).toMatchObject({ observation: 'unconfirmed', checks: 3 });
-    expect(mock.queries.filter((query) => query.operation === 'publication')).toHaveLength(4);
+    // The publication alone: what else the page shows comes with the settings it already read.
+    expect(mock.queries.map((query) => query.operation)).toEqual(Array(4).fill('publication'));
     expect(mock.writes).toHaveLength(1);
     mock.controller.reset();
   });
@@ -216,8 +211,8 @@ describe('publication command and bounded observation', () => {
       fail = true;
     const mock = setup(undefined, {
       now: () => now,
-      query: (query) =>
-        fail && query.operation === 'publication'
+      query: () =>
+        fail
           ? Promise.resolve(
               json({ ...PUBLICATION_META_V1, state: 'rate-limited' }, 429, { 'Retry-After': '3' }),
             )

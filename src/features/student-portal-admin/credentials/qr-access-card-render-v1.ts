@@ -1,5 +1,8 @@
+import QRCode from 'qrcode';
+import { qrUrlV1 } from '../../../../shared/student-portal-contracts/auth-v1';
 import { SCHOOL_CARD_NAME_LINES_V1 } from '../../../shared/brand/school-name-v1';
-import { canvasBlobSyncV1 } from './canvas-encode-v1';
+import { canvasBlobSyncV1, canvasDataUrlV1 } from './canvas-encode-v1';
+import { qrLayersV1, qrShapePathV1 } from './qr-shapes-v1';
 import { QrArtifactErrorV1, type QrArtifactV1 } from './qr-values-v1';
 
 const crestUrl = new URL('./assets/school-crest.png', import.meta.url).href;
@@ -7,9 +10,11 @@ const emblemUrl = new URL('./assets/school-emblem-outline.png', import.meta.url)
 const WIDTH = 856;
 const HEIGHT = 540;
 const SCALE = 2;
+const SCREEN_JPEG_QUALITY = 0.92;
 /** Batch print art: vector QR is drawn by the PDF, so the bitmap only needs text/photo detail. */
 const PRINT_SCALE = 1.5;
 const PRINT_JPEG_QUALITY = 0.9;
+const QUIET_MODULES = 4;
 /** Card art geometry in its own 856 × 540 units; the QR box includes its quiet zone. */
 export const QR_ACCESS_CARD_ART_V1 = {
   width: WIDTH,
@@ -22,8 +27,14 @@ type ArtRegionV1 = { x: number; y: number; width: number; height: number };
 const FULL_CARD: ArtRegionV1 = { x: 0, y: 0, width: WIDTH, height: HEIGHT };
 
 /** The card lasts for all the student's years in the school, so it never has a class. */
-export type QrAccessCardInputV1 = { qr: Blob; photo?: Blob; name: string };
-export type QrAccessCardPrintInputV1 = Omit<QrAccessCardInputV1, 'qr'>;
+export type QrAccessCardInputV1 = { name: string; photo?: Blob | Promise<Blob | undefined> };
+
+/** The QR of a card, in the units of its modules and with its quiet zone. */
+export function cardQrV1(qr: string) {
+  if (!qrUrlV1.safeParse(qr).success) throw new QrArtifactErrorV1('invalid-cards');
+  const matrix = QRCode.create(qr, { errorCorrectionLevel: 'M' }).modules;
+  return { size: matrix.size + 2 * QUIET_MODULES, layers: qrLayersV1(matrix, QUIET_MODULES) };
+}
 
 let cardAssets: Promise<[HTMLImageElement, HTMLImageElement]> | undefined;
 // Crest and emblem are static bundle assets; decode them once per page, not once per card.
@@ -46,6 +57,15 @@ function imageFromUrl(url: string): Promise<HTMLImageElement> {
   });
 }
 
+function canvasV1(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(height);
+  const context = canvas.getContext('2d');
+  if (!context) throw new QrArtifactErrorV1('render-unavailable');
+  return { canvas, context };
+}
+
 const staticLayers = new Map<number, Promise<HTMLCanvasElement>>();
 // The shared layer is painted once per scale and page; a batch then paints only student content.
 function staticLayerV1(scale: number): Promise<HTMLCanvasElement> {
@@ -59,11 +79,7 @@ function staticLayerV1(scale: number): Promise<HTMLCanvasElement> {
           document.fonts?.load(`${font} Inter`).catch(() => []),
         ),
       );
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(WIDTH * scale);
-      canvas.height = Math.round(HEIGHT * scale);
-      const context = canvas.getContext('2d');
-      if (!context) throw new QrArtifactErrorV1('render-unavailable');
+      const { canvas, context } = canvasV1(WIDTH * scale, HEIGHT * scale);
       context.scale(scale, scale);
       paintStaticLayer(context, crest, emblem);
       return canvas;
@@ -313,97 +329,99 @@ function paintStaticLayer(
   context.restore();
 }
 
-/** Per-student content; it never overlaps the header, so it can go over the cached layer. */
-function paintStudent(
-  context: CanvasRenderingContext2D,
-  qr: ImageBitmap | undefined,
-  input: QrAccessCardPrintInputV1,
-  photo?: ImageBitmap,
+/** The QR over the art's white box, each layer in one fill: no seam shows between its modules. */
+function paintQr(context: CanvasRenderingContext2D, qr: string) {
+  const { size, layers } = cardQrV1(qr);
+  const box = QR_ACCESS_CARD_ART_V1.qr;
+  context.save();
+  context.translate(box.x, box.y);
+  context.scale(box.size / size, box.size / size);
+  for (const { dark, shapes } of layers) {
+    context.fillStyle = dark ? '#000000' : '#ffffff';
+    context.fill(new Path2D(shapes.map(qrShapePathV1).join('')));
+  }
+  context.restore();
+}
+
+/** A portrait that cannot be decoded leaves the card as one without a portrait. */
+async function portraitV1(photo: QrAccessCardInputV1['photo']) {
+  const blob = await photo;
+  return blob && createImageBitmap(blob).catch(() => undefined);
+}
+
+/** The card, or one region of it: the shared layer and, over it, the portrait and the name, which
+ * never touch the header. `opaque`: on white, for a JPEG has no transparency for the corners. */
+async function paintCard(
+  student: QrAccessCardInputV1 | undefined,
+  signal: AbortSignal,
+  scale: number,
+  { region = FULL_CARD, opaque = false }: { region?: ArtRegionV1; opaque?: boolean } = {},
 ) {
-  paintPhoto(context, photo);
-  paintName(context, input.name);
-  if (qr) {
-    const box = QR_ACCESS_CARD_ART_V1.qr;
-    context.imageSmoothingEnabled = false;
-    context.drawImage(qr, box.x, box.y, box.size, box.size);
-    context.imageSmoothingEnabled = true;
+  signal.throwIfAborted();
+  const [layer, photo] = await Promise.all([staticLayerV1(scale), portraitV1(student?.photo)]);
+  try {
+    signal.throwIfAborted();
+    const { canvas, context } = canvasV1(region.width * scale, region.height * scale);
+    const { width, height } = canvas;
+    if (opaque) {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+    }
+    const [left, top] = [Math.round(region.x * scale), Math.round(region.y * scale)];
+    context.drawImage(layer, left, top, width, height, 0, 0, width, height);
+    context.scale(scale, scale);
+    context.translate(-region.x, -region.y);
+    if (student) {
+      paintPhoto(context, photo);
+      paintName(context, student.name);
+    }
+    return { canvas, context };
+  } finally {
+    photo?.close();
   }
 }
 
-async function renderCardBlobV1(
-  input: (QrAccessCardPrintInputV1 & { qr?: Blob }) | undefined,
+/** What the screen shows: JPEG, three times faster to encode than PNG, with the corners white. */
+function screenImage(card: HTMLCanvasElement) {
+  const { canvas, context } = canvasV1(card.width, card.height);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(card, 0, 0);
+  return canvasDataUrlV1(canvas, 'image/jpeg', SCREEN_JPEG_QUALITY);
+}
+
+/** One card for the screen, drawn while its QR is still on its way and finished when it comes. The
+ * PNG a person keeps is made only when asked for. */
+export async function renderQrAccessCardV1(input: QrAccessCardInputV1, signal: AbortSignal) {
+  const { canvas, context } = await paintCard(input, signal, SCALE);
+  return {
+    imageUrl: () => screenImage(canvas),
+    withQr(qr: string): QrArtifactV1 {
+      paintQr(context, qr);
+      return { imageUrl: screenImage(canvas), file: () => canvasBlobSyncV1(canvas, 'image/png') };
+    },
+  };
+}
+
+async function printedArt(
+  student: QrAccessCardInputV1 | undefined,
   signal: AbortSignal,
-  scale: number,
-  type: 'image/png' | 'image/jpeg',
-  region: ArtRegionV1 = FULL_CARD,
+  region?: ArtRegionV1,
 ): Promise<Blob> {
-  signal.throwIfAborted();
-  if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined')
-    throw new QrArtifactErrorV1('render-unavailable');
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(region.width * scale);
-  canvas.height = Math.round(region.height * scale);
-  const context = canvas.getContext('2d');
-  if (!context) throw new QrArtifactErrorV1('render-unavailable');
-  let qr: ImageBitmap | undefined;
-  let photo: ImageBitmap | undefined;
+  const { canvas } = await paintCard(student, signal, PRINT_SCALE, { region, opaque: true });
   try {
-    const [layer, qrImage, photoImage] = await Promise.all([
-      staticLayerV1(scale),
-      input?.qr ? createImageBitmap(input.qr) : Promise.resolve(undefined),
-      input?.photo ? createImageBitmap(input.photo) : Promise.resolve(undefined),
-    ]);
-    qr = qrImage;
-    photo = photoImage;
-    signal.throwIfAborted();
-    // JPEG has no alpha: the rounded corners must match the white paper, not turn black.
-    if (type === 'image/jpeg') {
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-    }
-    const [left, top] = [Math.round(region.x * scale), Math.round(region.y * scale)];
-    context.drawImage(
-      layer,
-      left,
-      top,
-      canvas.width,
-      canvas.height,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
-    context.scale(scale, scale);
-    context.translate(-region.x, -region.y);
-    if (input) paintStudent(context, qr, input, photo);
-    return canvasBlobSyncV1(canvas, type, type === 'image/jpeg' ? PRINT_JPEG_QUALITY : undefined);
+    return canvasBlobSyncV1(canvas, 'image/jpeg', PRINT_JPEG_QUALITY);
   } finally {
-    qr?.close();
-    photo?.close();
     canvas.width = canvas.height = 1;
   }
 }
 
-/** Generates a local PNG from the current QR and the school's served portrait. */
-export async function renderQrAccessCardV1(
-  input: QrAccessCardInputV1,
-  signal: AbortSignal,
-): Promise<QrArtifactV1> {
-  const blob = await renderCardBlobV1(input, signal, SCALE, 'image/png');
-  return { blob, format: 'png', count: 1, pages: 1 };
-}
-
 /** The part shared by every card (no student data), as JPEG, embedded once per batch PDF. */
-export function renderQrAccessCardBackgroundV1(signal: AbortSignal): Promise<Blob> {
-  return renderCardBlobV1(undefined, signal, PRINT_SCALE, 'image/jpeg');
-}
+export const renderQrAccessCardBackgroundV1 = (signal: AbortSignal) =>
+  printedArt(undefined, signal);
 
 /** Only the student band (portrait and name) as JPEG; the PDF lays it over the shared background and
  * draws the QR as vector.
  */
-export function renderQrAccessCardPrintV1(
-  input: QrAccessCardPrintInputV1,
-  signal: AbortSignal,
-): Promise<Blob> {
-  return renderCardBlobV1(input, signal, PRINT_SCALE, 'image/jpeg', QR_ACCESS_CARD_ART_V1.student);
-}
+export const renderQrAccessCardPrintV1 = (input: QrAccessCardInputV1, signal: AbortSignal) =>
+  printedArt(input, signal, QR_ACCESS_CARD_ART_V1.student);

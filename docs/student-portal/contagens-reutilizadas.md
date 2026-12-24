@@ -12,16 +12,18 @@ notas, não quais são as notas. Nenhuma data segura um selo (`schoolSealCountV1
 - O cliente solicita explicitamente até 400 contas selecionadas na lista por chamada.
   As consultas antigas por conta e turma continuam disponíveis. A navegação da lista
   permanece em páginas de 400; classificações globais precisam ler todas as páginas.
-- O servidor autentica o administrador e verifica conta, vínculo, turma e relógio
-  dentro do mesmo snapshot somente leitura. O total guardado não concede acesso.
+- O servidor autentica o administrador e, numa consulta só, confere conta, vínculo e
+  turma e lê o total guardado junto com a edição mais nova de cada aluno. O total
+  guardado não concede acesso.
 - A chave de cada aluno é só dele: a conta, o aluno do ano, a turma, a edição mais nova
   e a versão da regra (`school-seals:3`). Nota de outro aluno, política, data ou
   liberação não mudam o total guardado.
-- Um acerto não carrega edições nem reconstrói o Self: uma consulta lê os totais junto
-  com a edição mais nova de cada aluno. Uma ausência ou chave divergente conta de novo
-  a partir dessa edição. `null` continua diferente de zero; quem ainda não tem cartão
-  não tem conta e fica com `null`. A escrita derivada ocorre depois do snapshot e sua
-  falha não impede a resposta calculada.
+- Um acerto não carrega edições nem reconstrói o Self. Uma ausência ou chave divergente
+  conta de novo a partir da edição mais nova. O total contado só é guardado quando essa
+  edição é a que a consulta viu: se outra entrou no meio, ele aparece na tela e fica para
+  a próxima leitura ou para o trabalho do minuto. `null` continua diferente de zero; quem
+  ainda não tem cartão não tem conta e fica com `null`. A falha ao guardar não impede a
+  resposta calculada.
 - A tabela privada usa RLS e acesso restrito ao papel da aplicação. Mantém uma linha
   por conta e ano letivo, removida em cascata com a conta. Não armazena nomes, notas
   ou boletins.

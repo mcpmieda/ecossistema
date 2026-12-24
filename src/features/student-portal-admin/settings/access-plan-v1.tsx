@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Chip, Label, Switch } from '@heroui/react';
+import { Button } from '@heroui/react';
 import { CalendarClock, DoorClosed, DoorOpen } from 'lucide-react';
 import {
   settingsOverrideV1,
@@ -9,11 +9,14 @@ import {
   accessOpenAtV1,
   accessPlanOfV1,
   anticipateAccessV1,
-  nextAccessChangeV1,
+  combineAccessPlansV1,
   type AccessEventV1,
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
+import { DeskCardV1, type DeskToneV1 } from '../../../shared/ui/desk-v1';
+import { InfoV1 } from '../shared/info-v1';
 import { ownsSettingV1, scopeSubjectV1, settingsScopeKeyV1 } from './settings-values-v1';
+import { DraftSaveV1, PolicyStateV1, PolicySwitchV1, SettingOriginV1 } from './policy-parts-v1';
 import {
   ScheduleEditorV1,
   parseScheduleRowsV1,
@@ -43,7 +46,10 @@ export function accessPlanOfSettingsV1(settings: EffectiveSettingsV1): {
   return { plan: accessPlanOfV1(own), fromCalendar: own.accessSchedule === null };
 }
 
-const accessWhenV1 = scheduleWhenV1;
+/** Whether the school lets nobody in now, whatever this class, shift or student says. */
+export const schoolClosedV1 = ({ schoolAccess }: EffectiveSettingsV1, now: number) =>
+  schoolAccess !== undefined && !accessOpenAtV1(schoolAccess, now);
+
 export type PlanWordsV1 = {
   openNow: string;
   closedNow: string;
@@ -61,39 +67,41 @@ const ACCESS_WORDS_V1: PlanWordsV1 = {
   becameClosed: 'Ninguém mais poderá entrar, e quem estiver conectado sai do Portal agora.',
 };
 
-/** Plain-language reading of a plan, used on the card and in the confirmation. */
+/** Plain-language reading of a plan, in the confirmation. */
 export function AccessPlanSummaryV1({
   plan,
   now,
   wasOpen,
+  schoolClosed = false,
   words = ACCESS_WORDS_V1,
 }: Readonly<{
   plan: AccessPlanV1;
   now: number;
   /** The state before this change, to say what happens to students right away. */
-  wasOpen?: boolean;
+  wasOpen: boolean;
+  schoolClosed?: boolean;
   words?: PlanWordsV1;
 }>) {
   const open = accessOpenAtV1(plan, now);
+  const held = open && schoolClosed;
   const upcoming = plan.schedule.filter((event) => Date.parse(event.at) > now);
+  let consequence: string | null = null;
+  if (held) consequence = 'A escola está fechada: os alunos só entram quando ela abrir.';
+  else if (open !== wasOpen) consequence = open ? words.becameOpen : words.becameClosed;
+  let state = open ? words.openNow : words.closedNow;
+  if (held) state = 'Aberto aqui.';
   return (
     <div className="pa-access-summary">
-      {wasOpen === false && open ? (
-        <p className="pa-access-consequence">{words.becameOpen}</p>
-      ) : null}
-      {wasOpen === true && !open ? (
-        <p className="pa-access-consequence">{words.becameClosed}</p>
-      ) : null}
+      {consequence ? <p className="pa-access-consequence">{consequence}</p> : null}
       <p>
-        <strong>{open ? words.openNow : words.closedNow}</strong>{' '}
-        {upcoming.length ? 'Depois disso:' : 'Nenhuma mudança agendada.'}
+        <strong>{state}</strong> {upcoming.length ? 'Depois disso:' : 'Nenhuma mudança agendada.'}
       </p>
       {upcoming.length ? (
         <ul>
           {upcoming.map((event) => (
             <li key={event.at}>
               <strong>{event.action === 'open' ? words.open : words.close}</strong> em{' '}
-              {accessWhenV1(event.at)}
+              {scheduleWhenV1(event.at)}
             </li>
           ))}
         </ul>
@@ -102,119 +110,116 @@ export function AccessPlanSummaryV1({
   );
 }
 
-/** Who sets this level's access: here, the school, or the class or shift above. */
-function accessOriginV1(owns: boolean, settings: EffectiveSettingsV1, sourceLabel: string) {
-  if (owns) return 'Definido aqui';
-  return settings.sources.accessEnabled.kind === 'school'
-    ? 'Padrão da escola'
-    : 'Padrão de ' + sourceLabel;
+/** The state now and each change of it still ahead; an Abrir with it already open is none. */
+export function planStepsV1(plan: AccessPlanV1, now: number) {
+  const steps: { at: string | null; open: boolean }[] = [
+    { at: null, open: accessOpenAtV1(plan, now) },
+  ];
+  for (const event of plan.schedule) {
+    const open = accessOpenAtV1(plan, Date.parse(event.at));
+    if (Date.parse(event.at) > now && open !== steps.at(-1)!.open)
+      steps.push({ at: event.at, open });
+  }
+  return steps;
 }
 
-/** The Portal open or closed now, when it changes by itself, and the switch. */
-function AccessStatusV1({
-  openNow,
-  school,
-  scopeKind,
-  nextChange,
-  canWrite,
-  disabled,
-  onToggle,
+/** The agenda as a line in the colour of each state, from now on. Nothing ahead: no line. */
+export function PlanTimelineV1({
+  steps,
+  words,
 }: Readonly<{
-  openNow: boolean;
-  school: boolean;
-  scopeKind: EffectiveSettingsV1['scope']['kind'];
-  nextChange: number | null;
-  canWrite: boolean;
-  disabled: boolean;
-  onToggle: (open: boolean) => void;
+  steps: ReturnType<typeof planStepsV1>;
+  /** Each state now, and what brings it later. */
+  words: { open: string; closed: string; opens: string; closes: string };
 }>) {
-  const steadyText = openNow ? 'Fica aberto até alguém fechar.' : 'Fica fechado até alguém abrir.';
+  if (steps.length < 2) return null;
   return (
-    <output className={'pa-access-status pa-access-status--' + (openNow ? 'open' : 'closed')}>
-      {openNow ? (
-        <DoorOpen size={22} aria-hidden="true" />
-      ) : (
-        <DoorClosed size={22} aria-hidden="true" />
-      )}
-      <div>
-        <p className="pa-access-status-title">
-          {openNow ? 'O Portal está aberto agora' : 'O Portal está fechado agora'}
-          {school ? '' : ` para ${scopeSubjectV1(scopeKind).toLowerCase()}`}
-        </p>
-        <p className="pa-access-status-next">
-          {nextChange === null ? (
-            steadyText
-          ) : (
-            <>
-              <CalendarClock size={14} aria-hidden="true" />
-              {openNow ? 'Fecha' : 'Abre'} sozinho em{' '}
-              {accessWhenV1(new Date(nextChange).toISOString())}
-            </>
-          )}
-        </p>
-      </div>
-      {canWrite ? (
-        <Switch
-          className="pa-access-switch"
-          aria-label="Portal aberto agora"
-          isSelected={openNow}
-          isDisabled={disabled}
-          onChange={onToggle}
-        >
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <Label>{openNow ? 'Aberto' : 'Fechado'}</Label>
-          </Switch.Content>
-        </Switch>
-      ) : null}
-    </output>
+    <ol className="pa-timeline" aria-label="Próximas mudanças">
+      {steps.map(({ at, open }) => {
+        const [opened, shut] =
+          at === null ? [words.open, words.closed] : [words.opens, words.closes];
+        return (
+          <li key={at ?? 'now'} data-tone={open ? 'success' : 'danger'}>
+            <strong>{open ? opened : shut}</strong>
+            <small>{at === null ? 'agora' : scheduleWhenV1(at)}</small>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-/** Save (or customize) the schedule while there is something to save, and go back to the default. */
-function AccessScheduleActionsV1({
+function AccessHelpV1({ scope }: Readonly<{ scope: EffectiveSettingsV1['scope'] }>) {
+  return (
+    <InfoV1 title="Como funciona">
+      <ul className="grid list-disc gap-1.5 pl-4">
+        <li>
+          O Portal segue a agenda: antes de um <strong>Abrir</strong>, fica fechado; antes de um{' '}
+          <strong>Fechar</strong>, aberto. Vale assim que você salvar.
+        </li>
+        <li>
+          Exemplo: com o Portal aberto, agendar “Abrir às 10:00” fecha agora e abre às 10:00. Com
+          ele fechado, agendar “Fechar às 18:00” abre agora e fecha às 18:00.
+        </li>
+        <li>Depois do último agendamento, fica como ele deixou, até alguém usar a chave.</li>
+        <li>Usar a chave antecipa o próximo agendamento; os seguintes continuam valendo.</li>
+        <li>
+          Fechado com uma abertura agendada, os alunos veem a contagem regressiva na tela de
+          entrada.
+        </li>
+        <li>No horário de Fechar, quem estiver conectado sai do Portal.</li>
+        <li>
+          {scope.kind === 'school'
+            ? 'Turmas e alunos podem ter a própria chave e os próprios agendamentos, mas só entram quando a escola também estiver aberta.'
+            : `A escola prevalece: ${scopeSubjectV1(scope.kind).toLowerCase()} só entra enquanto a escola também estiver aberta.`}
+        </li>
+        <li>Horários de Brasília.</li>
+      </ul>
+    </InfoV1>
+  );
+}
+
+/** What goes with the state: the lock of unsaved schedules, the school closed over this level, or
+ * how long it lasts, unless the agenda's line shows it. */
+function accessNoteV1(openNow: boolean, dirty: boolean, held: boolean, scheduled: boolean) {
+  if (dirty) return 'Salve ou desfaça os agendamentos antes de usar a chave.';
+  if (held) return 'Aberto aqui, mas a escola está fechada.';
+  if (scheduled) return null;
+  return openNow ? 'até alguém fechar' : 'até alguém abrir';
+}
+
+/** What the agenda offers: to save what was changed or, untouched, to take the dates that still
+ * come from the Calendário as its own. */
+function AgendaActionV1({
+  dirty,
   owns,
-  school,
-  showSave,
+  legacy,
   disabled,
   onSave,
-  onInherit,
 }: Readonly<{
+  dirty: boolean;
   owns: boolean;
-  school: boolean;
-  showSave: boolean;
+  legacy: boolean;
   disabled: boolean;
   onSave: () => void;
-  onInherit: () => void;
 }>) {
+  if (dirty)
+    return (
+      <DraftSaveV1
+        name="Entrada no Portal"
+        category="access"
+        label={owns ? 'Salvar agendamentos' : 'Personalizar Entrada no Portal'}
+        disabled={disabled}
+        onSave={onSave}
+      >
+        {owns ? 'Salvar' : 'Personalizar'}
+      </DraftSaveV1>
+    );
+  if (!legacy) return null;
   return (
-    <>
-      {/* Saving shows only while there is something to save. */}
-      {showSave ? (
-        <Button
-          size="sm"
-          variant={owns ? 'primary' : 'secondary'}
-          isDisabled={disabled}
-          aria-label={owns ? 'Salvar agendamentos' : 'Personalizar Entrada no Portal'}
-          onPress={onSave}
-        >
-          {owns ? 'Salvar agendamentos' : 'Personalizar'}
-        </Button>
-      ) : null}
-      {!school && owns ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          isDisabled={disabled}
-          aria-label="Usar padrão de Entrada no Portal"
-          onPress={onInherit}
-        >
-          Usar padrão
-        </Button>
-      ) : null}
-    </>
+    <Button size="sm" isDisabled={disabled} onPress={onSave}>
+      Salvar agendamentos
+    </Button>
   );
 }
 
@@ -249,9 +254,14 @@ export function AccessPlanCardV1({
     return () => onDirtyChange('accessEnabled', false);
   }, [dirty, onDirtyChange]);
 
-  const openNow = accessOpenAtV1(plan, now);
-  // The next real change (an Abrir while already open changes nothing).
-  const nextChange = nextAccessChangeV1(plan, now, !openNow);
+  // Where the switch of this level is and what its students meet: nobody passes a closed school.
+  const on = accessOpenAtV1(plan, now);
+  const { schoolAccess } = settings;
+  const steps = planStepsV1(schoolAccess ? combineAccessPlansV1(plan, schoolAccess) : plan, now);
+  const openNow = steps[0]!.open;
+  const held = on && !openNow;
+  let tone: DeskToneV1 = openNow ? 'success' : 'danger';
+  if (held) tone = 'warning';
   const submit = (enabled: boolean, schedule: AccessEventV1[]) =>
     review({
       field: 'accessEnabled',
@@ -268,44 +278,58 @@ export function AccessPlanCardV1({
       setError(error_ instanceof Error ? error_.message : 'Confira os agendamentos.');
     }
   };
-
-  const origin = accessOriginV1(owns, settings, sourceLabel);
+  const legacy = fromCalendar && owns && saved.schedule.length > 0;
   return (
-    <Card className="pa-settings-card pa-settings-card--access">
-      <Card.Header>
-        <div className="pa-settings-card-heading">
-          {/* The policies page already titles the section at school level. */}
-          <h3 className={school ? 'sr-only' : undefined}>Entrada no Portal</h3>
-          {!school ? (
-            <Chip size="sm" variant="soft">
-              {origin}
-            </Chip>
-          ) : null}
-        </div>
-      </Card.Header>
-      <Card.Content className="pa-access">
-        <AccessStatusV1
-          openNow={openNow}
-          school={school}
-          scopeKind={settings.scope.kind}
-          nextChange={nextChange}
-          canWrite={canWrite}
-          disabled={disabled || dirty}
-          onToggle={(value) => {
-            const anticipated = anticipateAccessV1(plan, Date.now(), value);
-            submit(anticipated.enabled, [...anticipated.schedule]);
-          }}
+    <>
+      <PolicyStateV1
+        strong
+        icon={openNow ? DoorOpen : DoorClosed}
+        tone={tone}
+        title="Entrada no Portal"
+        state={
+          (openNow ? 'Aberto agora' : 'Fechado agora') +
+          (school ? '' : ` para ${scopeSubjectV1(settings.scope.kind).toLowerCase()}`)
+        }
+        note={accessNoteV1(openNow, canWrite && dirty, held, steps.length > 1)}
+        origin={
+          <SettingOriginV1 settings={settings} field="accessEnabled" sourceLabel={sourceLabel} />
+        }
+        info={<AccessHelpV1 scope={settings.scope} />}
+        actions={
+          canWrite && owns && !school ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              isDisabled={disabled}
+              aria-label="Usar padrão de Entrada no Portal"
+              onPress={() => review({ field: 'accessEnabled', inherit: true })}
+            >
+              Usar padrão
+            </Button>
+          ) : null
+        }
+        control={
+          canWrite ? (
+            <PolicySwitchV1
+              large
+              label="Portal aberto agora"
+              on={on}
+              disabled={disabled || dirty}
+              onChange={(value) => {
+                const anticipated = anticipateAccessV1(plan, Date.now(), value);
+                submit(anticipated.enabled, [...anticipated.schedule]);
+              }}
+            />
+          ) : null
+        }
+      >
+        <PlanTimelineV1
+          steps={steps}
+          words={{ open: 'Aberto', closed: 'Fechado', opens: 'Abre', closes: 'Fecha' }}
         />
-        {canWrite && dirty ? (
-          <p className="pa-settings-hint">
-            Salve ou desfaça os agendamentos antes de usar a chave.
-          </p>
-        ) : null}
-
-        <section aria-labelledby="pa-access-schedule-title">
-          <h4 id="pa-access-schedule-title" className="pa-access-schedule-title">
-            Agendamentos
-          </h4>
+      </PolicyStateV1>
+      {canWrite ? (
+        <DeskCardV1 icon={CalendarClock} title="Agendamentos" count={rows.length || null}>
           <ScheduleEditorV1
             rows={rows}
             onRowsChange={(next) => {
@@ -318,13 +342,12 @@ export function AccessPlanCardV1({
               noEffect:
                 'Sem efeito: a ação seguinte é igual, então o Portal só muda no horário dela.',
             }}
-            openNow={openNow}
-            canWrite={canWrite}
+            openNow={on}
             disabled={disabled}
             error={error}
             empty="Nenhum agendamento. O Portal fica como a chave estiver."
             notice={
-              fromCalendar && owns && saved.schedule.length ? (
+              legacy ? (
                 <p className="pa-settings-hint">
                   Estes horários vieram de “Quando o aluno pode entrar”, do Calendário. Ao salvar,
                   eles passam a valer daqui.
@@ -332,56 +355,17 @@ export function AccessPlanCardV1({
               ) : null
             }
             actions={
-              <AccessScheduleActionsV1
+              <AgendaActionV1
+                dirty={dirty}
                 owns={owns}
-                school={school}
-                showSave={!owns || dirty || (fromCalendar && saved.schedule.length > 0)}
+                legacy={legacy}
                 disabled={disabled}
                 onSave={saveSchedule}
-                onInherit={() => review({ field: 'accessEnabled', inherit: true })}
               />
             }
           />
-        </section>
-
-        <div className="pa-access-help">
-          <p className="pa-access-help-title">Como funciona</p>
-          <ul>
-            <li>
-              O Portal segue a agenda. Antes de um <strong>Abrir</strong>, ele fica fechado; antes
-              de um <strong>Fechar</strong>, fica aberto. Isso vale assim que você salvar.
-            </li>
-            <li>
-              Exemplo: com o Portal aberto, agendar “Abrir às 10:00” fecha agora e abre às 10:00.
-              Com ele fechado, agendar “Fechar às 18:00” abre agora e fecha às 18:00.
-            </li>
-            <li>
-              Depois do último agendamento, o Portal fica como ele deixou, até alguém usar a chave.
-            </li>
-            <li>
-              A chave mostra o estado agora. Usá-la antecipa o próximo agendamento, e os seguintes
-              continuam valendo.
-            </li>
-            <li>
-              Enquanto o Portal estiver fechado com uma abertura agendada, os alunos veem a contagem
-              regressiva na tela de entrada.
-            </li>
-            <li>No horário de Fechar, quem estiver conectado sai do Portal.</li>
-            {school ? (
-              <li>
-                Turmas e alunos podem ter a própria chave e os próprios agendamentos, mas só entram
-                quando a escola também estiver aberta.
-              </li>
-            ) : (
-              <li>
-                A escola prevalece: {scopeSubjectV1(settings.scope.kind).toLowerCase()} só entra
-                enquanto a escola também estiver aberta.
-              </li>
-            )}
-            <li>Horários de Brasília.</li>
-          </ul>
-        </div>
-      </Card.Content>
-    </Card>
+        </DeskCardV1>
+      ) : null}
+    </>
   );
 }

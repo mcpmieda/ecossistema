@@ -7,11 +7,12 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { Button, Card, Checkbox, SearchField, Table } from '@heroui/react';
+import { createPortal, flushSync } from 'react-dom';
+import { Button, Checkbox, SearchField, Table } from '@heroui/react';
 import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
-import { ArrowDownAZ, Clock, Star } from 'lucide-react';
+import { ArrowDownAZ, Clock, QrCode, SearchX, Star, UsersRound, X } from 'lucide-react';
 import {
   sealLabelV1,
   useSealCountsV1,
@@ -37,16 +38,30 @@ import type { BulkInterruptedV1 } from './student-bulk-controller-v1';
 import { allowDraftNavigationV1 } from '../../../shared/forms/draft-navigation-v1';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import { useContinuousReadV1, ContinuousEndV1 } from '../shared/continuous-read-v1';
-import { AccountIdentityV1, AccountStatusV1, AccountsErrorV1 } from './accounts-presentation-v1';
+import { AccountsErrorV1 } from './accounts-presentation-v1';
 import {
   accountCredentialPreparableV1,
-  firstAccessLabelV1,
   accountPageMatchesV1,
   lastAuthenticationLabelV1,
+  selectedCountLabelV1,
 } from './accounts-values-v1';
 import { QrBatchToolsV1 } from '../credentials/qr-batch-tools-v1';
 import { primePhotoMemoryV1 } from '../../student-photos/photo-memory-v1';
-import { studentAvatarPhotoV1 } from '../shared/student-avatar-v1';
+import { StudentAvatarV1, studentAvatarPhotoV1 } from '../shared/student-avatar-v1';
+import { PortalPanelV1, usePanelScopeV1 } from '../shared/panel-scope-v1';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskEmptyV1,
+  DeskGroupV1,
+  DeskLinesSkeletonV1,
+  DeskMoreV1,
+  DeskPersonV1,
+  DeskV1,
+  DeskValueV1,
+  type DeskChoiceItemV1,
+} from '../../../shared/ui/desk-v1';
+import { FilterTagsV1 } from '../../../shared/ui/filter-tags-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import {
@@ -56,30 +71,46 @@ import {
   writePanelHashParamsV1,
 } from '../shared/panel-hash-v1';
 
+import type { AccountsViewV1 } from '../overview/overview-dashboard-v1';
 import {
-  AccountFilterTagsV1,
-  ACCOUNT_STATE_OPTIONS_V1,
-  ACCOUNT_BLOCK_OPTIONS_V1,
+  accountBlockOptionsV1,
+  accountStateOptionsV1,
+  accountStateV1,
+  countAccountFiltersV1,
   matchesAccountFiltersV1,
 } from './account-filters-v1';
 import './student-accounts-v1.css';
-import '../credentials/student-credentials-v1.css';
 
-interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots' | 'onQr'> {
+interface StudentAccountsPropsV1 extends Pick<AccountDetailPropsV1, 'slots'> {
   reader: PortalAdminReadClientV2;
   client: PortalAdminClientV1;
   scope: ScopeV1;
   canWrite: boolean;
   identityKey: string;
   scopeLabel?: string;
+  /** What the list opens filtered by. */
+  view?: AccountsViewV1;
 }
 /** A class is a view of the school collection: changing class keeps what was already read. */
 const readScopeV1 = (scope: ScopeV1): ScopeV1 =>
   scope.kind === 'class' ? { kind: 'school', academicYear: scope.academicYear } : scope;
 /** The account's access right now, as the table says it. */
-function accessText(access: { state: string; accessPermitted?: boolean }) {
-  if (access.state !== 'resolved') return 'Indisponível';
-  return access.accessPermitted ? 'Permitido' : 'Fechado';
+function AccessV1({ account }: Readonly<{ account: AdminAccountReadV2 }>) {
+  if (account.blocked) return <DeskValueV1 tone="danger">Bloqueado</DeskValueV1>;
+  if (account.access.state !== 'resolved') return <DeskValueV1>Indisponível</DeskValueV1>;
+  return account.access.accessPermitted ? (
+    <DeskValueV1 tone="success">Permitido</DeskValueV1>
+  ) : (
+    <DeskValueV1 tone="neutral">Fechado</DeskValueV1>
+  );
+}
+/** What the account is now and, before the first access, what is missing for it. */
+function standingV1(account: AdminAccountReadV2) {
+  const { label } = accountStateV1(account);
+  if (account.firstAccess.state === 'birth-missing') return `${label} · falta o ano de nascimento`;
+  return account.state !== null && account.firstAccess.state === 'qr-missing'
+    ? `${label} · falta emitir o QR`
+    : label;
 }
 
 export function StudentAccountsV1(props: Readonly<StudentAccountsPropsV1>) {
@@ -105,21 +136,27 @@ export function StudentAccountsV1(props: Readonly<StudentAccountsPropsV1>) {
 }
 /** Classificação da lista. */
 type AccountOrderV1 = 'name' | 'seals' | 'last-access';
-const ACCOUNT_ORDERS_V1: readonly { id: AccountOrderV1; label: string; icon: ReactNode }[] = [
-  { id: 'name', label: 'Nome (A–Z)', icon: <ArrowDownAZ size={13} aria-hidden /> },
-  { id: 'seals', label: 'Selos Brilhante', icon: <Star size={13} aria-hidden /> },
-  { id: 'last-access', label: 'Último acesso', icon: <Clock size={13} aria-hidden /> },
-];
+const ACCOUNT_ORDERS_V1 = [
+  { id: 'name', label: 'Nome', icon: <ArrowDownAZ aria-hidden /> },
+  { id: 'seals', label: 'Selos', icon: <Star aria-hidden /> },
+  { id: 'last-access', label: 'Acesso', icon: <Clock aria-hidden /> },
+] as const satisfies readonly DeskChoiceItemV1<AccountOrderV1>[];
 type AccountsBodyPropsV1 = StudentAccountsPropsV1 & { restoreAccountFromHash: boolean };
+const filterOfV1 = (id: string | undefined) => new Set(id ? [id] : []);
 function AccountsBodyV1(props: AccountsBodyPropsV1) {
   const sealCache = useSealCountsCacheV1(props.reader);
   const [name, setName] = useState('');
   const [order, setOrder] = useState<AccountOrderV1>('name');
-  const orderKeys = useMemo(() => new Set<string>([order]), [order]);
-  const [states, setStates] = useState<Set<string>>(() => new Set());
-  const [blocks, setBlocks] = useState<Set<string>>(() => new Set());
-  const [qrMount, setQrMount] = useState<HTMLDivElement | null>(null);
-  const [bulkMount, setBulkMount] = useState<HTMLDivElement | null>(null);
+  const [states, setStates] = useState(() => filterOfV1(props.view?.state));
+  const [blocks, setBlocks] = useState(() => filterOfV1(props.view?.block));
+  // How many accounts each filter finds, once the whole list is read.
+  const [counts, setCounts] = useState<ReturnType<typeof countAccountFiltersV1> | null>(null);
+  const [toolsMount, setToolsMount] = useState<HTMLDivElement | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const showTools = useCallback(() => {
+    flushSync(() => setToolsOpen(true));
+    toolsMount?.focus();
+  }, [toolsMount]);
   // The controls answer the click at once; the list follows without blocking them.
   const listOrder = useDeferredValue(order);
   const listStates = useDeferredValue(states);
@@ -131,7 +168,6 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
   const listClassLabel = useDeferredValue(
     props.scope.kind === 'class' ? props.scopeLabel : undefined,
   );
-  const classSelected = classId !== null;
   // One read brings the school; class, search, Situação and Bloqueio narrow what is already in
   // memory, so each of them answers without a request.
   const readKey = settingsScopeKeyV1(readScopeV1(props.scope));
@@ -145,15 +181,17 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
     }),
     [readScope],
   );
+  const { academicYear } = props.scope;
   return (
-    <section className="pa-accounts" aria-label={`Alunos de ${props.scope.academicYear}`}>
-      <Card
-        className={`pa-account-controls-card${classSelected ? ' pa-account-controls-card--class' : ''}`}
-      >
-        <Card.Content className="pa-account-controls">
-          <div className="pa-account-filters">
+    <DeskV1
+      panel={
+        <PortalPanelV1
+          icon={UsersRound}
+          title="Alunos"
+          academicYear={academicYear}
+          classes
+          lead={
             <SearchField
-              className="pa-account-search min-w-48"
               aria-label="Buscar aluno"
               value={name}
               onChange={(value) => {
@@ -166,42 +204,47 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
                 <SearchField.ClearButton aria-label="Limpar busca" />
               </SearchField.Group>
             </SearchField>
-            <AccountFilterTagsV1
-              single
-              label="Classificar por"
-              selected={orderKeys}
-              onChange={(value) => {
-                const next = ACCOUNT_ORDERS_V1.find((item) => value.has(item.id));
-                if (next) setOrder(next.id);
-              }}
-              options={ACCOUNT_ORDERS_V1}
-            />
-            <fieldset className="min-w-auto pa-account-filter-row" aria-label="Filtros">
-              <span className="pa-account-rail" aria-hidden>
-                Filtros
-              </span>
-              <AccountFilterTagsV1
+          }
+        >
+          <DeskMoreV1
+            label={classId === null ? 'Filtros e ordem' : 'Filtros, QR e ações'}
+            active={states.size + blocks.size}
+            open={toolsOpen}
+            onOpenChange={setToolsOpen}
+          >
+            <DeskGroupV1 columns={1}>
+              <FilterTagsV1
                 label="Situação"
                 selected={states}
                 onChange={(value) => {
                   if (allowDraftNavigationV1()) setStates(value);
                 }}
-                options={ACCOUNT_STATE_OPTIONS_V1}
+                options={accountStateOptionsV1(counts)}
               />
-              <AccountFilterTagsV1
+              <FilterTagsV1
                 label="Bloqueio"
                 selected={blocks}
                 onChange={(value) => {
                   if (allowDraftNavigationV1()) setBlocks(value);
                 }}
-                options={ACCOUNT_BLOCK_OPTIONS_V1}
+                options={accountBlockOptionsV1(counts)}
               />
-            </fieldset>
-          </div>
-          {classSelected && <div ref={setQrMount} className="pa-account-qr-mount" />}
-          {classSelected && <div ref={setBulkMount} className="pa-account-bulk-mount" />}
-        </Card.Content>
-      </Card>
+            </DeskGroupV1>
+            <DeskGroupV1 label="Classificar por" columns={3}>
+              <DeskChoiceV1
+                label="Classificar por"
+                items={ACCOUNT_ORDERS_V1}
+                value={order}
+                onChange={setOrder}
+              />
+            </DeskGroupV1>
+            {classId === null ? null : (
+              <div ref={setToolsMount} className="pa-account-tools" tabIndex={-1} />
+            )}
+          </DeskMoreV1>
+        </PortalPanelV1>
+      }
+    >
       <AccountsResultsV1
         key={JSON.stringify(query)}
         {...props}
@@ -212,13 +255,14 @@ function AccountsBodyV1(props: AccountsBodyPropsV1) {
         blocks={listBlocks}
         search={listSearch}
         classId={listClassId}
-        qrMount={qrMount}
-        bulkMount={bulkMount}
-        bulkScopeLabel={
+        toolsMount={toolsMount}
+        onTools={showTools}
+        onCounts={setCounts}
+        listLabel={
           listClassLabel ?? props.scopeLabel ?? (listClassId === null ? 'Escola' : 'Turma')
         }
       />
-    </section>
+    </DeskV1>
   );
 }
 function orderAccountsV1<
@@ -241,7 +285,7 @@ function orderAccountsV1<
 function SealCountV1({ count }: Readonly<{ count: number | null | undefined }>) {
   if (count === undefined || count === null) return null;
   return (
-    <span className="pa-seal-count" aria-label={sealLabelV1(count)}>
+    <span className="pa-seal-count" role="img" aria-label={sealLabelV1(count)}>
       <Star size={12} fill="currentColor" aria-hidden="true" />
       {count}
     </span>
@@ -319,40 +363,21 @@ function restorableViewV1(view: {
   );
 }
 
-/** A ranking or anything that narrows the list: it needs the complete collection. */
-function narrowedViewV1(view: {
-  order: AccountOrderV1;
-  search: string;
-  states: ReadonlySet<string>;
-  blocks: ReadonlySet<string>;
-  classId: number | null;
-}) {
-  return (
-    view.order !== 'name' ||
-    view.classId !== null ||
-    view.search !== '' ||
-    view.states.size > 0 ||
-    view.blocks.size > 0
-  );
-}
-
 function sealErrorV1(seals: SealReadStateV1) {
   if (seals.state === 'error') return seals.error;
   if (seals.state === 'ready') return seals.refreshError;
   return undefined;
 }
 
-/** "N alunos", with what is still being read; just "Alunos" before the first page. */
-function listCountV1(
+/** What is still on its way for the list on screen. */
+function listNoteV1(
   current: { nextCursor: string | null } | null,
-  count: number,
   order: AccountOrderV1,
   sealsState: SealReadStateV1['state'],
 ) {
-  if (!current) return 'Alunos';
-  const loadingNote = current.nextCursor ? ' · lista em carregamento' : '';
-  const sealsNote = order === 'seals' && sealsState === 'loading' ? ' · contando selos' : '';
-  return `${count} ${count === 1 ? 'aluno' : 'alunos'}${loadingNote}${sealsNote}`;
+  if (!current) return null;
+  if (current.nextCursor) return 'Lista em carregamento';
+  return order === 'seals' && sealsState === 'loading' ? 'Contando selos' : null;
 }
 
 function liveReadFailedV1(
@@ -379,7 +404,10 @@ function useOwnedSelectionV1(owner: string, eligible: ReadonlySet<string>) {
   return {
     selected: mine ? selection.keys : NO_SELECTION_V1,
     lapsed: mine && selection.lapsed,
-    setSelected: (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+    setSelected: useCallback(
+      (keys: Set<string>) => setSelection({ owner, keys, lapsed: false }),
+      [owner],
+    ),
   };
 }
 
@@ -405,20 +433,19 @@ function AccountsReadNoticesV1({
   canReload: boolean;
   onReload: () => void;
 }>) {
+  if (authorizationError || readState.state === 'error')
+    return (
+      <AccountsErrorV1
+        error={accountsErrorV1(authorizationError, readState)}
+        canReload={canReload}
+        onReload={onReload}
+      />
+    );
+  if (readState.state === 'ready') return null;
   return (
     <>
-      {(readState.state === 'idle' || readState.state === 'loading') && (
-        <p>
-          <output className="contents">Consultando contas…</output>
-        </p>
-      )}
-      {(authorizationError || readState.state === 'error') && (
-        <AccountsErrorV1
-          error={accountsErrorV1(authorizationError, readState)}
-          canReload={canReload}
-          onReload={onReload}
-        />
-      )}
+      <output className="sr-only">Consultando contas…</output>
+      <DeskLinesSkeletonV1 lines={12} />
     </>
   );
 }
@@ -445,76 +472,22 @@ function focusBackV1(trigger: HTMLElement | null, list: HTMLElement | null) {
   (trigger?.isConnected ? trigger : list)?.focus();
 }
 
-/** The QR tools of the chosen class, or what is missing for them. */
-function AccountsQrSectionV1({
-  qrClass,
-  current,
-  client,
-  accounts,
-  selected,
-  selectionLapsed,
-  label,
-  canWrite,
-  pendingBirth,
-  onCommitted,
-  onAuthorizationLost,
-}: Readonly<{
-  qrClass: Extract<ScopeV1, { kind: 'class' }> | null;
-  current: { scopeVersion: number; nextCursor: string | null } | null;
-  client: PortalAdminClientV1;
-  accounts: Parameters<typeof QrBatchToolsV1>[0]['accounts'];
-  selected: Set<string>;
-  selectionLapsed: boolean;
-  label: string;
-  canWrite: boolean;
-  pendingBirth: boolean;
-  onCommitted: () => void;
-  onAuthorizationLost: (error: PortalClientErrorV1) => void;
-}>) {
-  return (
-    <section className="pa-account-qr-panel" aria-label="QR code">
-      <h2>QR code</h2>
-      {qrClass && current ? (
-        <QrBatchToolsV1
-          key={qrClass.classId}
-          client={client}
-          accounts={accounts}
-          selected={selected}
-          academicYear={qrClass.academicYear}
-          classId={qrClass.classId}
-          scopeVersion={current.scopeVersion}
-          label={label}
-          canWrite={canWrite}
-          pendingBirth={pendingBirth}
-          // Ticks that all lost eligibility ask for a new selection, as a partial list does.
-          hasMore={Boolean(current.nextCursor) || selectionLapsed}
-          onCommitted={onCommitted}
-          onAuthorizationLost={onAuthorizationLost}
-        />
-      ) : (
-        <p className="text-sm text-muted">
-          {qrClass ? 'Carregando opções de QR…' : 'Selecione uma turma para gerar PDF.'}
-        </p>
-      )}
-    </section>
-  );
-}
-
 type AccountRowContextV1 = {
-  selectedId: string | null;
-  selectable: boolean;
-  open: (accountId: string, trigger: HTMLElement) => void;
+  /** The class's name in the list; null where the list is of one class and has the ticks. */
+  classNameOf: ((account: AdminAccountReadV2) => string) | null;
+  open: (accountId: string, trigger: HTMLElement | null) => void;
 };
 
-/** One account in the table; a class adds the selection cell. */
+/** One account in the table; a class has the selection cell in place of its own name. */
 function accountRowV1(account: AccountRowV1, row: AccountRowContextV1) {
   return (
     <Table.Row
       id={account.accountId}
       key={account.accountId}
-      className={row.selectedId === account.accountId ? 'pa-account-selected' : undefined}
+      className="desk-line"
+      data-tone={account.blocked ? 'danger' : accountStateV1(account).tone}
     >
-      {row.selectable ? (
+      {row.classNameOf === null ? (
         <Table.Cell>
           <Checkbox slot="selection" aria-label="Selecionar para QR">
             <Checkbox.Content>
@@ -525,27 +498,42 @@ function accountRowV1(account: AccountRowV1, row: AccountRowContextV1) {
           </Checkbox>
         </Table.Cell>
       ) : null}
-      <Table.Cell>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="pa-student-name"
-          aria-label={'Abrir ficha de ' + (account.name || 'conta sem nome')}
-          onPress={(event) => row.open(account.accountId, event.target as HTMLElement)}
-        >
-          <AccountIdentityV1 account={account} />
-        </Button>
+      <Table.Cell className="desk-line__lead">
+        <div className="pa-account-lead">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="desk-open"
+            aria-label={'Abrir ficha de ' + (account.name || 'conta sem nome')}
+            onPress={(event) => row.open(account.accountId, event.target as HTMLElement)}
+          >
+            <DeskPersonV1
+              photo={
+                <StudentAvatarV1 academicYear={account.link.academicYear} id={account.accountId} />
+              }
+              name={account.name || 'Nome indisponível'}
+              note={standingV1(account)}
+            />
+          </Button>
+          <SealCountV1 count={account.seals} />
+        </div>
       </Table.Cell>
+      {row.classNameOf ? <Table.Cell>{row.classNameOf(account)}</Table.Cell> : null}
       <Table.Cell>
-        <AccountStatusV1 account={account} />
-        <SealCountV1 count={account.seals} />
-        {account.state !== 'active' && (
-          <span className="text-xs text-muted">{firstAccessLabelV1(account)}</span>
+        <AccessV1 account={account} />
+      </Table.Cell>
+      <Table.Cell className="desk-extra">
+        {account.lastAuthenticationAt === null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          lastAuthenticationLabelV1(account.lastAuthenticationAt)
         )}
       </Table.Cell>
-      <Table.Cell>{accessText(account.access)}</Table.Cell>
-      <Table.Cell>{lastAuthenticationLabelV1(account.lastAuthenticationAt)}</Table.Cell>
-      <Table.Cell>{account.validSessionCount}</Table.Cell>
+      <Table.Cell className="desk-extra">
+        <DeskValueV1 tone={account.validSessionCount > 0 ? 'accent' : undefined}>
+          {account.validSessionCount}
+        </DeskValueV1>
+      </Table.Cell>
     </Table.Row>
   );
 }
@@ -566,14 +554,6 @@ function BulkInterruptedNoticeV1({ interrupted }: Readonly<{ interrupted: BulkIn
       {written === 1
         ? `1 de ${targets} contas já foi alterada.`
         : `${written} de ${targets} contas já foram alteradas.`}
-    </p>
-  );
-}
-
-function NoAccountsNoticeV1() {
-  return (
-    <p>
-      <output className="contents">Nenhum aluno encontrado.</output>
     </p>
   );
 }
@@ -600,7 +580,7 @@ function narrowedKeyV1(view: {
  */
 function useRankingSealsV1(
   seals: SealReadStateV1,
-  rankingActive: boolean,
+  active: boolean,
   sealAccountIds: readonly string[],
 ): { counts: SealCountsV1 | null; forget: () => void } {
   const lastSealCounts = useRef<{ accountIds: readonly string[]; counts: SealCountsV1 } | null>(
@@ -610,7 +590,7 @@ function useRankingSealsV1(
   const forget = useCallback(() => {
     lastSealCounts.current = null;
   }, []);
-  if (seals.state === 'ready' && rankingActive)
+  if (seals.state === 'ready' && active)
     lastSealCounts.current = { accountIds: sealAccountIds, counts: seals.counts };
   const ready = readySealCountsV1(seals);
   if (ready) return { counts: ready, forget };
@@ -619,11 +599,6 @@ function useRankingSealsV1(
     seals.state === 'loading' && kept?.accountIds === sealAccountIds ? kept.counts : null;
   return { counts, forget };
 }
-
-const ACCOUNT_TABLE_CLASS_V1 = {
-  class: 'pa-account-table pa-account-table--selectable',
-  all: 'pa-account-table',
-} as const;
 
 /** Asks for the avatars before the rows mount, so both appear together. */
 function primeAvatarPhotosV1(academicYear: number, accountIds: readonly string[]) {
@@ -641,10 +616,10 @@ function rowWindowStateV1(
   ordered: number,
   limit: number,
   read: { readonly more: boolean; readonly refreshing: boolean },
-  rankingActive: boolean,
+  active: boolean,
 ) {
   return {
-    moreRows: rankingActive && (ordered > limit || read.more),
+    moreRows: active && (ordered > limit || read.more),
     loadingRows: ordered <= limit && read.refreshing,
   };
 }
@@ -679,6 +654,56 @@ function resultsScopeV1(scope: ScopeV1, classId: number | null): ScopeV1 {
     : scope;
 }
 
+/** The table or, in its place, why there is nothing to list. */
+function AccountsListV1({
+  rows,
+  complete,
+  table,
+  end,
+  control,
+}: Readonly<{
+  /** Null while nothing was read. */
+  rows: number | null;
+  /** Nothing more to read: an empty list is an answer. */
+  complete: boolean;
+  table: ReactNode;
+  end: ReactNode;
+  control: Ref<HTMLDivElement>;
+}>) {
+  return (
+    <div className="pa-accounts" tabIndex={-1} ref={control}>
+      {rows === 0 && complete ? (
+        <DeskEmptyV1 icon={SearchX}>
+          <output className="contents">Nenhum aluno encontrado.</output>
+        </DeskEmptyV1>
+      ) : null}
+      {rows === 0 ? end : null}
+      {rows ? table : null}
+    </div>
+  );
+}
+
+/** The ticked students over the list, where the operations are folded away from it. */
+function MarkedBarV1({
+  count,
+  onTools,
+  onClear,
+}: Readonly<{ count: number; onTools: () => void; onClear: () => void }>) {
+  if (count === 0) return null;
+  return (
+    <div className="desk-float pa-accounts-marked">
+      <strong>{selectedCountLabelV1(count)}</strong>
+      <Button size="sm" onPress={onTools}>
+        <QrCode size={15} aria-hidden />
+        QR e ações
+      </Button>
+      <Button isIconOnly size="sm" variant="ghost" aria-label="Limpar seleção" onPress={onClear}>
+        <X size={16} aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
 const AccountsResultsV1 = memo(function AccountsResultsV1(
   props: AccountsBodyPropsV1 & {
     query: AdminReadQueryV2;
@@ -688,9 +713,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     blocks: Set<string>;
     search: string;
     classId: number | null;
-    qrMount: HTMLDivElement | null;
-    bulkMount: HTMLDivElement | null;
-    bulkScopeLabel: string;
+    /** Where the class's QR and bulk operations go, in the panel. */
+    toolsMount: HTMLDivElement | null;
+    /** Brings them into view: a phone keeps them folded over the list. */
+    onTools: () => void;
+    onCounts: (counts: ReturnType<typeof countAccountFiltersV1> | null) => void;
+    listLabel: string;
   },
 ) {
   const [rowWindow] = useState(rowWindowV1);
@@ -710,7 +738,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     props.restoreAccountFromHash ? panelHashAccountIdV1('aluno') : null,
   );
-  const rankingActive = useLiveRefreshScopeV1() && selectedId === null;
+  const active = useLiveRefreshScopeV1();
   useEffect(() => writePanelHashParamsV1({ aluno: selectedId }), [selectedId]);
   // The phone's back button closes the record (or reopens the one seen before).
   useHistoryStepV1(
@@ -763,7 +791,7 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     load,
     'accountId',
     undefined,
-    rankingActive,
+    active,
     ADMIN_ACCOUNTS_PAGE_SIZE_V2,
   );
   const reloadList = useRef(read.reloadNow);
@@ -777,6 +805,12 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     () => inClassV1(current?.items ?? [], props.classId),
     [current?.items, props.classId],
   );
+  const { onCounts } = props;
+  const wholeList = current?.nextCursor === null;
+  useEffect(
+    () => onCounts(wholeList ? countAccountFiltersV1(classItems) : null),
+    [onCounts, wholeList, classItems],
+  );
   const filteredItems = useMemo(
     () =>
       narrowAccountsV1(classItems, {
@@ -786,24 +820,22 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
       }),
     [classItems, props.search, props.states, props.blocks],
   );
-  // Rankings and anything that narrows the list need the complete collection; plain
-  // alphabetical browsing reads only visited pages.
+  // The first page shows at once and the others follow by themselves: the counts, the filters and
+  // the order are of the whole school.
   const { more, refreshing, loadMore } = read;
-  const wholeCollection = narrowedViewV1(props);
   useEffect(() => {
-    if (wholeCollection && !authorizationError && more && !refreshing && !read.refreshError)
-      loadMore();
-  }, [wholeCollection, authorizationError, more, refreshing, read.refreshError, loadMore]);
+    if (!authorizationError && more && !refreshing && !read.refreshError) loadMore();
+  }, [authorizationError, more, refreshing, read.refreshError, loadMore]);
   const sealAccountIds = useMemo(() => classItems.map((item) => item.accountId), [classItems]);
   const seals = useSealCountsV1(
     props.reader,
     academicYear,
     sealTargetV1(props.order, current !== null, sealAccountIds),
-    { active: rankingActive, revision: current?.scopeVersion, cache: props.sealCache },
+    { active, revision: current?.scopeVersion, cache: props.sealCache },
   );
   const { counts: sealCounts, forget: forgetSeals } = useRankingSealsV1(
     seals,
-    rankingActive,
+    active,
     sealAccountIds,
   );
   // The seal count travels inside each row: React Aria re-renders a row only when its item changes.
@@ -829,16 +861,16 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
         .join(','),
     [visibleItems],
   );
-  const listed = current !== null;
+  const answered = current !== null;
   useEffect(() => {
-    if (restorable && listed)
+    if (restorable && answered)
       writePanelFirstRowsV1(rowsView, firstRows ? firstRows.split(',') : []);
-  }, [restorable, listed, rowsView, firstRows]);
+  }, [restorable, answered, rowsView, firstRows]);
   const { moreRows, loadingRows } = rowWindowStateV1(
     orderedItems.length,
     visibleLimit,
     read,
-    rankingActive,
+    active,
   );
   const loadRows = () => {
     if (orderedItems.length > visibleLimit) showMoreRows();
@@ -848,15 +880,22 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     }
   };
   const qrClass = classScopeOfV1(scope);
-  const tableKind = qrClass ? 'class' : 'all';
-  const row: AccountRowContextV1 = {
-    selectedId,
-    selectable: qrClass !== null,
-    open: (accountId, trigger) => {
-      selectedTrigger.current = trigger;
-      setSelectedId(accountId);
-    },
-  };
+  const ofClass = qrClass !== null;
+  const classes = usePanelScopeV1()?.classes;
+  const row = useMemo<AccountRowContextV1>(
+    () => ({
+      classNameOf: ofClass
+        ? null
+        : (account) =>
+            classes?.find((item) => item.id === account.classId)?.label ??
+            (account.classLabel || 'Sem turma'),
+      open: (accountId, trigger) => {
+        selectedTrigger.current = trigger;
+        setSelectedId(accountId);
+      },
+    }),
+    [ofClass, classes],
+  );
   const eligibleQr = useMemo(
     () =>
       new Set(
@@ -870,6 +909,16 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     lapsed: selectionLapsed,
     setSelected: setSelectedQr,
   } = useOwnedSelectionV1(selectionOwner, eligibleQr);
+  // With a search or a filter and nothing ticked, the bulk operations act on what is listed, as the
+  // PDF does, never on the rest of the class. Ticks that all left the list ask for new ones.
+  const listed =
+    selectedQr.size === 0 &&
+    !selectionLapsed &&
+    (props.search !== '' || props.states.size > 0 || props.blocks.size > 0);
+  const bulkAccounts = useMemo(
+    () => (listed ? new Set(orderedItems.map((account) => account.accountId)) : selectedQr),
+    [listed, selectedQr, orderedItems],
+  );
   const disabledRows = useMemo(
     () =>
       visibleItems
@@ -927,136 +976,167 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
     read.clear();
     read.reload();
   };
-  const listCount = listCountV1(current, orderedItems.length, props.order, seals.state);
   const liveFailed = liveReadFailedV1(read.refreshError, props.order, sealError);
+  const lost = authorizationError !== null || protectedFailure;
+  const latest = useRef({ loadRows, retry: read.reload });
+  latest.current = { loadRows, retry: read.reload };
+  const readFailed = Boolean(read.refreshError);
+  const end = useMemo(
+    () => (
+      <ContinuousEndV1
+        // Observed again after each growth: a tall screen may still show the end.
+        key={visibleLimit}
+        more={moreRows}
+        busy={loadingRows}
+        failed={readFailed}
+        loadMore={() => latest.current.loadRows()}
+        retry={() => latest.current.retry()}
+      />
+    ),
+    [visibleLimit, moreRows, loadingRows, readFailed],
+  );
+  // Drawn again only when what it shows changes: opening or closing a record, or a read that brings
+  // nothing new, leaves every row as it is.
+  const table = useMemo(
+    () => (
+      // Rows are kept per account; a class swaps its column for the selection's, so its table is
+      // another.
+      <Table key={ofClass ? 'class' : 'all'}>
+        <Table.ScrollContainer
+          className="desk-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Tabela de contas"
+        >
+          <Table.Content
+            aria-label="Contas do Portal"
+            selectionMode={ofClass ? 'multiple' : 'none'}
+            selectedKeys={selectedQr}
+            disabledBehavior="selection"
+            disabledKeys={disabledRows}
+            onSelectionChange={(keys) => setSelectedQr(qrSelectionV1(keys, eligibleQr))}
+            onRowAction={(key) =>
+              row.open(String(key), document.activeElement as HTMLElement | null)
+            }
+          >
+            <Table.Header>
+              {ofClass ? (
+                <Table.Column
+                  id="selection"
+                  className="pa-account-pick"
+                  aria-label="Selecionar alunos para QR"
+                >
+                  <Checkbox
+                    slot="selection"
+                    aria-label="Selecionar alunos disponíveis"
+                    isDisabled={!props.canWrite}
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                    </Checkbox.Content>
+                  </Checkbox>
+                </Table.Column>
+              ) : null}
+              <Table.Column isRowHeader>Aluno</Table.Column>
+              {ofClass ? null : <Table.Column>Turma</Table.Column>}
+              <Table.Column>Acesso</Table.Column>
+              <Table.Column className="desk-extra">
+                <Tooltip>
+                  <Tooltip.Trigger>Último acesso</Tooltip.Trigger>
+                  <Tooltip.Content>
+                    Último acesso bem-sucedido nos registros dos últimos 12 meses. Horário de
+                    Brasília.
+                  </Tooltip.Content>
+                </Tooltip>
+              </Table.Column>
+              <Table.Column className="desk-extra">Sessões ativas</Table.Column>
+            </Table.Header>
+            <Table.Body items={visibleItems} dependencies={[row]}>
+              {(account) => accountRowV1(account, row)}
+            </Table.Body>
+          </Table.Content>
+          {end}
+        </Table.ScrollContainer>
+      </Table>
+    ),
+    [ofClass, selectedQr, disabledRows, eligibleQr, setSelectedQr, visibleItems, row, end],
+  );
   return (
     <>
-      {props.qrMount &&
-        createPortal(
-          <AccountsQrSectionV1
-            qrClass={qrClass}
-            current={current}
-            client={props.client}
-            accounts={orderedItems}
-            selected={selectedQr}
-            selectionLapsed={selectionLapsed}
-            label={props.bulkScopeLabel}
-            canWrite={props.canWrite && !authorizationError && !protectedFailure}
-            pendingBirth={Boolean(read.refreshing || read.refreshError)}
-            onCommitted={onQrCommitted}
-            onAuthorizationLost={onAuthorizationLost}
-          />,
-          props.qrMount,
-        )}
-      {props.bulkMount &&
-        !authorizationError &&
-        !protectedFailure &&
-        scope.kind === 'class' &&
-        createPortal(
-          <StudentBulkV1
-            key={scope.classId}
-            client={props.client}
-            scope={scope}
-            scopeLabel={props.bulkScopeLabel}
-            canWrite={props.canWrite}
-            selected={selectedQr}
-            selectionLapsed={selectionLapsed}
-            onAuthorizationLost={onBulkAuthorizationLost}
-            onCommitted={onChanged}
-          />,
-          props.bulkMount,
-        )}
-      <Card className="pa-account-list-card">
-        <Card.Content>
-          <div className="pa-account-page-controls" tabIndex={-1} ref={listControl}>
-            <p>
-              <output className="contents">{listCount}</output>
-            </p>
-            <LiveReadNoticeV1 failed={liveFailed} />
-          </div>
-
-          <AccountsReadNoticesV1
-            readState={read.state}
-            authorizationError={authorizationError}
-            canReload={read.canReload}
-            onReload={reload}
-          />
-          {authorizationError && bulkInterrupted ? (
-            <BulkInterruptedNoticeV1 interrupted={bulkInterrupted} />
-          ) : null}
-          {current && visibleItems.length === 0 && !current.nextCursor && <NoAccountsNoticeV1 />}
-          {current && visibleItems.length > 0 && (
-            // Rows are kept per account; a class adds the selection column, so its table is another.
-            <Table key={tableKind} className={ACCOUNT_TABLE_CLASS_V1[tableKind]}>
-              <Table.ScrollContainer
-                className="pa-account-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Tabela de contas, role horizontalmente para todas as colunas"
-              >
-                <Table.Content
-                  aria-label="Contas do Portal"
-                  selectionMode={qrClass ? 'multiple' : 'none'}
-                  selectedKeys={selectedQr}
-                  disabledBehavior="selection"
-                  disabledKeys={disabledRows}
-                  onSelectionChange={(keys) => setSelectedQr(qrSelectionV1(keys, eligibleQr))}
-                >
-                  <Table.Header>
-                    {qrClass ? (
-                      <Table.Column id="selection" aria-label="Selecionar alunos para QR">
-                        <Checkbox slot="selection" aria-label="Selecionar alunos disponíveis">
-                          <Checkbox.Content>
-                            <Checkbox.Control>
-                              <Checkbox.Indicator />
-                            </Checkbox.Control>
-                          </Checkbox.Content>
-                        </Checkbox>
-                      </Table.Column>
-                    ) : null}
-                    <Table.Column isRowHeader>Aluno e turma</Table.Column>
-                    <Table.Column>Situação</Table.Column>
-                    <Table.Column>Acesso</Table.Column>
-                    <Table.Column>
-                      <Tooltip>
-                        <Tooltip.Trigger>Último acesso</Tooltip.Trigger>
-                        <Tooltip.Content>
-                          Último acesso bem-sucedido nos registros dos últimos 12 meses. Horário de
-                          Brasília.
-                        </Tooltip.Content>
-                      </Tooltip>
-                    </Table.Column>
-                    <Table.Column>Sessões ativas</Table.Column>
-                  </Table.Header>
-                  {/* Cached rows render again only for the opened record's highlight. */}
-                  <Table.Body items={visibleItems} dependencies={[selectedId]}>
-                    {(account) => accountRowV1(account, row)}
-                  </Table.Body>
-                </Table.Content>
-                {/* Observed again after each growth: a tall screen may still show the end. */}
-                <ContinuousEndV1
-                  key={visibleLimit}
-                  more={moreRows}
-                  busy={loadingRows}
-                  failed={Boolean(read.refreshError)}
-                  loadMore={loadRows}
-                  retry={read.reload}
+      {props.toolsMount && !lost && qrClass
+        ? createPortal(
+            <>
+              {current ? (
+                <QrBatchToolsV1
+                  key={qrClass.classId}
+                  client={props.client}
+                  accounts={orderedItems}
+                  selected={selectedQr}
+                  academicYear={qrClass.academicYear}
+                  classId={qrClass.classId}
+                  scopeVersion={current.scopeVersion}
+                  label={props.listLabel}
+                  canWrite={props.canWrite}
+                  pendingBirth={Boolean(read.refreshing || read.refreshError)}
+                  // Ticks that all lost eligibility ask for a new selection, as a partial list does.
+                  hasMore={Boolean(current.nextCursor) || selectionLapsed}
+                  onCommitted={onQrCommitted}
+                  onAuthorizationLost={onAuthorizationLost}
                 />
-              </Table.ScrollContainer>
-            </Table>
-          )}
-          {current && !visibleItems.length && (
-            <ContinuousEndV1
-              more={moreRows}
-              busy={loadingRows}
-              failed={Boolean(read.refreshError)}
-              loadMore={loadRows}
-              retry={read.reload}
-            />
-          )}
-        </Card.Content>
-      </Card>
-      {selectedId && !protectedFailure && !authorizationError && (
+              ) : null}
+              <StudentBulkV1
+                key={'bulk-' + qrClass.classId}
+                client={props.client}
+                scope={qrClass}
+                scopeLabel={props.listLabel}
+                canWrite={props.canWrite}
+                selected={bulkAccounts}
+                listed={listed}
+                selectionLapsed={selectionLapsed || (listed && bulkAccounts.size === 0)}
+                onAuthorizationLost={onBulkAuthorizationLost}
+                onCommitted={onChanged}
+              />
+            </>,
+            props.toolsMount,
+          )
+        : null}
+      <DeskCardV1
+        icon={UsersRound}
+        title={qrClass ? props.listLabel : 'Todas as turmas'}
+        count={current ? orderedItems.length : null}
+        note={listNoteV1(current, props.order, seals.state)}
+        actions={<LiveReadNoticeV1 failed={liveFailed} />}
+        reading={!lost && ['idle', 'loading'].includes(read.state.state)}
+      >
+        <AccountsReadNoticesV1
+          readState={read.state}
+          authorizationError={authorizationError}
+          canReload={read.canReload}
+          onReload={reload}
+        />
+        {authorizationError && bulkInterrupted ? (
+          <BulkInterruptedNoticeV1 interrupted={bulkInterrupted} />
+        ) : null}
+        <AccountsListV1
+          rows={current ? visibleItems.length : null}
+          complete={!current?.nextCursor}
+          table={table}
+          end={end}
+          control={listControl}
+        />
+      </DeskCardV1>
+      <MarkedBarV1
+        count={selectedQr.size}
+        onTools={props.onTools}
+        onClear={() => {
+          setSelectedQr(NO_SELECTION_V1);
+          // The button leaves with the bar.
+          listControl.current?.focus({ preventScroll: true });
+        }}
+      />
+      {selectedId && !lost && (
         <AccountDetailV1
           accountId={selectedId}
           parentScope={scope}
@@ -1071,7 +1151,6 @@ const AccountsResultsV1 = memo(function AccountsResultsV1(
           onChanged={onChanged}
           onAuthorizationLost={onAuthorizationLost}
           slots={props.slots}
-          onQr={props.onQr}
         />
       )}
     </>

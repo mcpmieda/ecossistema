@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button, Modal } from '@heroui/react';
+import { Button, Label, Modal, Radio, RadioGroup } from '@heroui/react';
+import { ArrowRight } from 'lucide-react';
 import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import type { CustomizationResetChoiceV1 } from './customization-values-v1';
@@ -99,34 +100,50 @@ export function CustomizationResetV1({
               </p>
             ) : null}
             {!denied && choices.length > 1 ? (
-              <fieldset disabled={busy || failure !== null} className="grid gap-2">
-                <legend className="mb-2">Escolha qual personalização desfazer</legend>
+              <RadioGroup
+                variant="secondary"
+                value={selected}
+                isDisabled={busy || failure !== null}
+                onChange={setSelected}
+              >
+                <Label>Escolha qual personalização desfazer</Label>
                 {choices.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="customization-reset-choice"
-                      value={item.id}
-                      checked={selected === item.id}
-                      onChange={() => setSelected(item.id)}
-                    />
-                    {item.label}
-                  </label>
+                  <Radio key={item.id} value={item.id}>
+                    <Radio.Content>
+                      <Radio.Control>
+                        <Radio.Indicator />
+                      </Radio.Control>
+                      <Label>{item.label}</Label>
+                    </Radio.Content>
+                  </Radio>
                 ))}
-              </fieldset>
+              </RadioGroup>
             ) : null}
             {!denied && choice ? (
-              <div className="grid gap-2 rounded-xl border border-separator p-3 text-sm">
-                <strong>{choice.label}</strong>
-                <div>
-                  <span className="text-muted">Personalização atual: </span>
-                  {choice.current}
-                </div>
-                <div>
-                  <span className="text-muted">Após voltar ao padrão: </span>
-                  {choice.inherited}
-                </div>
-              </div>
+              <table className="pa-changes" aria-label={choice.label}>
+                <thead>
+                  <tr>
+                    <td />
+                    <th scope="col">Agora</th>
+                    <td />
+                    <th scope="col">Depois</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {choice.changes.map((change) => (
+                    <tr key={change.policy}>
+                      <th scope="row">{change.policy}</th>
+                      <td>{change.own}</td>
+                      <td>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </td>
+                      <td>
+                        <strong>{change.inherited}</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : null}
             {!denied ? (
               <p className="text-sm text-muted">

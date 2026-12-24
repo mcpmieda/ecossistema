@@ -52,6 +52,17 @@ describe('Visão geral por turma (10/11/2026)', () => {
     ]);
   });
 
+  it('conta de aluno sem turma aparece no fim, para as linhas somarem o total da escola', () => {
+    const labels = [{ id: 1, label: '7º ANO A' }];
+    const loose = { ...item(1), classId: null } as unknown as Item;
+    const rows = overviewClassRowsV1(overviewClassesV2([loose, item(1)]), labels);
+    expect(rows.map((row) => [row.id, row.label, row.counts.accounts])).toEqual([
+      [1, '7º ANO A', 1],
+      [null, 'Sem turma', 1],
+    ]);
+    expect(overviewClassRowsV1(overviewClassesV2([item(1)]), labels)).toHaveLength(1);
+  });
+
   it('turma do cadastro sem alunos aparece com zero', () => {
     const rows = overviewClassRowsV1(overviewClassesV2([item(1)]), [
       { id: 1, label: '7º ANO A' },

@@ -628,10 +628,12 @@ describe('diagnostic HTTP integration with synthetic identity and real SQL trans
       try {
         result = await request('GET', undefined, 'https://school.test', query);
         expect(nativeQuery).toHaveBeenCalledExactlyOnceWith(
-          expect.stringContaining(
-            query.includes('ano=') ? 'WHERE x.ano = $1' : 'LIMIT $1 OFFSET $2',
+          expect.stringMatching(
+            query.includes('ano=')
+              ? /WHERE x\.ano = 2090\b.*LIMIT 2 OFFSET 0$/su
+              : /LIMIT 2 OFFSET 0$/u,
           ),
-          query.includes('ano=') ? [2090, 2, 0] : [2, 0],
+          [],
         );
       } finally {
         nativeQuery.mockRestore();

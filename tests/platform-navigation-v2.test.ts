@@ -15,11 +15,12 @@ describe('shell navigation of 07/10/2026', () => {
     expect(serviceSectionFromHashV2('painel-do-aluno', '#/painel-do-aluno?area=sessions')).toBe(
       'sessions',
     );
-    // Existing QR addresses keep their Portal context.
-    expect(serviceSectionFromHashV2('painel-do-aluno', '#/painel-do-aluno?area=credentials')).toBe(
-      'accounts',
-    );
     expect(serviceSectionFromHashV2('painel-do-aluno', '#/painel-do-aluno')).toBe('overview');
+    // Areas that are gone open the first one: the demonstration's switch is in the Visão geral.
+    for (const area of ['credentials', 'settings'])
+      expect(serviceSectionFromHashV2('painel-do-aluno', `#/painel-do-aluno?area=${area}`)).toBe(
+        'overview',
+      );
     expect(serviceSectionFromHashV2('banco-de-notas', '#/banco-de-notas?area=council')).toBe(
       'council',
     );

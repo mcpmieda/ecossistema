@@ -150,22 +150,6 @@ body {
   animation: route-reveal 240ms var(--platform-ease) both;
 }
 
-.stagger-item {
-  animation: stagger-reveal 280ms var(--platform-ease) both;
-}
-
-.stagger-item:nth-child(2) {
-  animation-delay: 40ms;
-}
-
-.stagger-item:nth-child(3) {
-  animation-delay: 80ms;
-}
-
-.stagger-item:nth-child(4) {
-  animation-delay: 120ms;
-}
-
 .profile-menu-identity[data-disabled='true'] {
   opacity: 1;
 }
@@ -235,20 +219,8 @@ body {
   }
 }
 
-@keyframes stagger-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .route-stage,
-  .stagger-item {
+  .route-stage {
     animation: none !important; /* NOSONAR reduced motion wins over every motion rule */
   }
 }
@@ -334,9 +306,7 @@ body {
   --drawer-exit-duration: 100ms;
 }
 .route-stage:has(.pa-admin-page),
-.route-stage:has(.performance-workspace),
-.pa-admin-page .stagger-item,
-.gradebook-workspace .stagger-item {
+.route-stage:has(.performance-workspace) {
   animation-duration: 120ms;
   animation-delay: 0ms;
 }
@@ -346,62 +316,7 @@ body {
     --drawer-exit-duration: 0ms;
   }
   .route-stage:has(.pa-admin-page),
-  .route-stage:has(.performance-workspace),
-  .pa-admin-page .stagger-item,
-  .gradebook-workspace .stagger-item {
-    animation: none;
-  }
-}
-
-/* Import steps: green once sent in this tab; the step the import is waiting for is the primary
-   button with a light sweep and a nudging icon. */
-.button.import-step--done {
-  color: var(--success-foreground);
-  background: var(--success);
-}
-.button.import-step--call {
-  position: relative;
-  overflow: hidden;
-}
-.button.import-step--call::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in oklab, white 38%, transparent) 50%,
-    transparent 70%
-  );
-  transform: translateX(-100%);
-  animation: import-step-sweep 1.9s ease-in-out infinite;
-  pointer-events: none;
-}
-.button.import-step--call svg {
-  animation: import-step-nudge 1.9s ease-in-out infinite;
-}
-@keyframes import-step-sweep {
-  0%,
-  35% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-@keyframes import-step-nudge {
-  0%,
-  55%,
-  100% {
-    transform: translateY(0);
-  }
-  75% {
-    transform: translateY(-3px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .button.import-step--call::after,
-  .button.import-step--call svg {
+  .route-stage:has(.performance-workspace) {
     animation: none;
   }
 }
@@ -645,27 +560,6 @@ body {
 .shell-main--service {
   padding: 0.6rem 0.75rem 1rem;
 }
-/* The tabs of the top bar replace the area tabs. */
-.platform-shell--v2 .pa-area-tabs {
-  display: none;
-}
-/* The top bar names the open area, so the Painel do Aluno keeps its title for assistive
-   technology only. */
-.platform-shell--v2 .pa-admin-header > h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.platform-shell--v2 .pa-admin-header {
-  justify-content: flex-end;
-}
-
 /* The side column: the open area is a white pill; the icon of the open area takes the accent
    colour, and the group names are small and quiet. It never scrolls sideways. */
 .shell-aside {
@@ -1273,25 +1167,4 @@ body {
 }
 .table__cell .button:not(:active, [data-pressed='true']) {
   transform: none;
-}
-
-/* Import result: the file's problems live in the Auditoria; the row only links to it. */
-.import-audit-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 1.5rem;
-  padding: 0 0.6rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--warning) 16%, transparent);
-  color: var(--foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.import-audit-link:hover {
-  background: color-mix(in oklab, var(--warning) 26%, transparent);
-}
-.import-audit-link:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }

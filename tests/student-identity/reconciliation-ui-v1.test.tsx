@@ -123,9 +123,15 @@ describe('Relatório e aba Alunos', () => {
     expect(screen.getAllByRole('columnheader').map((column) => column.textContent)).toEqual([
       'Aluno',
       'Turma',
-      'Conciliação',
       'Prazo',
     ]);
+    // The state is told with the name: it is read along with the button that opens the row.
+    expect(
+      screen.getByRole('button', {
+        name: 'Pessoa Sem Conta',
+        description: 'Sem registro Smecel',
+      }),
+    ).toBeTruthy();
     expect(request.mock.calls.some(([input]) => input.operation === 'detail')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Pessoa Sem Conta' }));
     await waitFor(() =>
@@ -808,12 +814,11 @@ describe('Relatório e aba Alunos', () => {
     render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
     fireEvent.click(await screen.findByRole('button', { name: longName }));
     expect((await screen.findAllByText(longName)).length).toBeGreaterThan(0);
-    expect(
-      screen.getByText((_, element) => element?.textContent === `${longSourceName} — 7A`),
-    ).toBeTruthy();
-    expect(
-      screen.getByText((_, element) => element?.textContent === `${longSourceName} B — 7B`),
-    ).toBeTruthy();
+    expect(await screen.findByText(`${longSourceName} — 7A`)).toBeTruthy();
+    expect(screen.getByText(`${longSourceName} B — 7B`)).toBeTruthy();
+    // Compared with the Relação, whose name is another, and the second with the data in use.
+    expect(screen.getAllByText('Nome diferente')).toHaveLength(2);
+    expect(screen.getByText('22/03/2013', { selector: '[data-tone="success"]' })).toBeTruthy();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Usar estes dados' }))[1]!);
     await waitFor(() =>
       expect(
@@ -1081,9 +1086,7 @@ describe('Conciliação: leituras e gravações', () => {
       <StudentReconciliationV1 client={client} year={2026} classId={classId} canWrite />
     );
     const { rerender } = render(view(null));
-    fireEvent.change(await screen.findByLabelText('Fonte do nome exibido'), {
-      target: { value: 'relation' },
-    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Relação' }));
     await waitFor(() => expect(decisionSignal).toBeDefined());
     rerender(view(7));
     await waitFor(() => expect(count(request, 'list')).toBe(2));
@@ -1101,6 +1104,44 @@ describe('Conciliação: leituras e gravações', () => {
     expect(screen.queryByText('Resposta não confirmada. Tente novamente.')).toBeNull();
     // "Atualizar" and a committed decision read the catalog again.
     expect(count(request, 'catalog')).toBe(2);
+  });
+
+  it('an unconfirmed decision can still be repeated after another student is opened', async () => {
+    let lost = true;
+    const sent: ReconciliationRequestV1[] = [];
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog') return catalogResponse;
+        if (input.operation === 'list') return listResponse;
+        if (input.operation === 'detail')
+          return {
+            ...ready,
+            operation: 'detail',
+            selectedObservationId: null,
+            sources: [],
+            candidates: [],
+            history: [],
+          };
+        if (!('idempotencyKey' in input)) throw new Error('Leitura fora do teste');
+        sent.push(structuredClone(input));
+        if (lost) throw new Error('Resposta perdida');
+        return { contractVersion: 1, state: 'committed', context, operationId: batchId };
+      },
+    );
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Relação' }));
+    await screen.findByRole('button', { name: 'Repetir mesma solicitação' });
+    fireEvent.click(screen.getByRole('button', { name: 'SYNTHETIC PENDING PERSON' }));
+    await screen.findByRole('button', { name: 'Voltar aos alunos' });
+    // The screen waits for that decision: without its button there would be no way out.
+    expect(screen.getByRole('alert').textContent).toBe('Resposta não confirmada. Tente novamente.');
+    lost = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir mesma solicitação' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Repetir mesma solicitação' })).toBeNull(),
+    );
   });
 
   it('says a transport failure in words, and a failed list keeps the class links', async () => {
@@ -1125,5 +1166,110 @@ describe('Conciliação: leituras e gravações', () => {
     expect(await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' })).toBeTruthy();
     expect(screen.getByText('Ligações de turmas')).toBeTruthy();
     expect(count(request, 'catalog')).toBe(1);
+  });
+
+  it('a row that waits for its classes says when they could not be read, and reads them again', async () => {
+    const waiting: ReconciliationResponseV1 = {
+      ...ready,
+      operation: 'list',
+      nextCursor: null,
+      items: [
+        {
+          kind: 'external',
+          id: `${batchId}:2`,
+          sourceId: null,
+          batchId,
+          name: 'SYNTHETIC WAITING ROW',
+          classLabel: '7A',
+          reason: 'awaiting_relation',
+          expiresAt: '2099-01-01T00:00:00Z',
+          warning: false,
+          sourceRow: 2,
+        },
+      ],
+    };
+    const pendingClass = {
+      id: `pending:${batchId}:0`,
+      label: 'SYNTHETIC WAITING CLASS',
+      shift: 'MATUTINO',
+      stageLabel: '7º Ano',
+      classId: 7,
+      reviewRequired: false,
+    };
+    let failCatalog = true;
+    const request = vi.fn(async (input: ReconciliationRequestV1) => {
+      if (input.operation === 'catalog') {
+        if (failCatalog) throw new PortalClientErrorV1('network-error');
+        return { ...catalogResponse, reportClasses: [pendingClass] } as ReconciliationResponseV1;
+      }
+      if (input.operation === 'activate-pending')
+        return { ...prepare, operation: 'activate-pending' as const };
+      if (input.operation === 'automatic-report')
+        return { ...ready, operation: 'automatic-report' as const, report: null };
+      return waiting;
+    });
+    render(<StudentReconciliationV1 client={{ request }} year={2026} classId={null} canWrite />);
+    fireEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC WAITING ROW' }));
+    const again = await screen.findByRole('button', { name: 'Tentar novamente' });
+    expect(screen.getByRole('status').textContent).toBe('Ligações de turmas indisponíveis.');
+    failCatalog = false;
+    fireEvent.click(again);
+    expect(await screen.findByText('Aguardando confirmação das turmas.')).toBeTruthy();
+    expect(screen.getByText('SYNTHETIC WAITING CLASS')).toBeTruthy();
+    // The row stayed open meanwhile, and the list was not read again for it.
+    expect(count(request, 'list')).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar turmas e preparar' }));
+    expect(await screen.findByText('Relatório de 2026 preparado — 1 registros.')).toBeTruthy();
+  });
+
+  it('a prepared decision never shows in another row opened meanwhile', async () => {
+    const decision = deferredV1<ReconciliationResponseV1>();
+    const other = { ...pendingPerson, studentUid: uid2, name: 'SYNTHETIC OTHER PERSON' };
+    const request = vi.fn(
+      async (input: ReconciliationRequestV1): Promise<ReconciliationResponseV1> => {
+        if (input.operation === 'catalog') return catalogResponse;
+        if (input.operation === 'list')
+          return { ...listResponse, items: [pendingPerson, other] } as ReconciliationResponseV1;
+        if (input.operation === 'select-observation') return decision.promise;
+        return {
+          ...ready,
+          operation: 'detail',
+          selectedObservationId: null,
+          sources: [
+            {
+              id: sourceId,
+              observationId: batchId,
+              name: 'SYNTHETIC SOURCE',
+              classLabel: '7A',
+              birthDate: '2013-03-22',
+              filiation1: null,
+              inep: null,
+              studentUid: uid,
+              version: 1,
+              decisionId: null,
+              reviewRequired: false,
+            },
+          ],
+          candidates: [],
+          history: [],
+        };
+      },
+    );
+    const client = { request };
+    const view = (classId: number | null) => (
+      <StudentReconciliationV1 client={client} year={2026} classId={classId} canWrite />
+    );
+    const { rerender } = render(view(null));
+    fireEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC PENDING PERSON' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar estes dados' }));
+    // Another class closes the row with its decision still on the way; another row is opened.
+    rerender(view(7));
+    await waitFor(() => expect(count(request, 'list')).toBe(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'SYNTHETIC OTHER PERSON' }));
+    await screen.findByRole('heading', { name: 'SYNTHETIC OTHER PERSON' });
+    await screen.findByText('SYNTHETIC SOURCE — 7A');
+    await act(async () => decision.resolve(prepare));
+    expect(screen.queryByText(/preparad[ao]/)).toBeNull();
+    expect(screen.getByText('SYNTHETIC SOURCE — 7A')).toBeTruthy();
   });
 });

@@ -1,151 +1,90 @@
 import { awayLabel, type Overview, type ReportRow } from '../../shared/library/library';
 import type { RuntimeEnv } from '../env';
 import {
-  one,
   PLACES,
+  READER,
+  READER_GROUP,
   Refusal,
   rows,
   STUDENTS,
-  today,
   text,
+  today,
   YEAR,
   type Db,
   type Param,
-  type Row,
 } from './db';
-import { NEEDS_LABEL } from './catalog';
-import { student, teacher, teachers } from './people';
+import { copiesIn, NEEDS_LABEL, NO_PLACE } from './catalog';
+import { KIT, LOAN_READER, loanReaders } from './people';
 
-const ITEMS = 8;
-
-/** The start page: totals, what needs attention and who left or has no class, with books. */
+/** The start page: the counts of each collection and who left or has no class, with books. */
 export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
-  const day = today();
-  const [lit, did, overdue, missing, expired, noPhoto, noPlace, noLabel, open, staff] =
-    await Promise.all([
-      one(
-        db,
-        `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'lit') AS titles,
-         count(*)::int AS copies, count(*) FILTER (WHERE c.status = 'disponivel')::int AS available,
-         count(*) FILTER (WHERE c.status = 'emprestado')::int AS out,
-         count(*) FILTER (WHERE c.status = 'sumiu')::int AS missing,
-         count(*) FILTER (WHERE c.status = 'perdido')::int AS lost,
-         (SELECT count(*)::int FROM library.loan l JOIN library.copy x ON x.id = l.copy_id
-          WHERE l.returned_on IS NULL AND l.due_on < $1 AND x.status = 'emprestado') AS overdue
-       FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE t.kind = 'lit'`,
-        [day],
-      ),
-      one(
-        db,
-        `SELECT (SELECT count(*)::int FROM library.title WHERE kind = 'did') AS titles,
-         count(*)::int AS copies, count(*) FILTER (WHERE c.status = 'emprestado')::int AS delivered,
-         count(*) FILTER (WHERE c.status = 'perdido')::int AS lost
-       FROM library.copy c JOIN library.title t ON t.id = c.title_id WHERE t.kind = 'did'`,
-      ),
-      rows(
-        db,
-        `WITH ${STUDENTS} SELECT c.code, c.code || ' · ' || t.name || ' · ' || coalesce(s.name, l.teacher_name) AS item
+  const titlesWith = (condition: string) => `count(DISTINCT t.id) FILTER (WHERE ${condition})::int`;
+  const [counts, loans] = await Promise.all([
+    rows(
+      db,
+      `SELECT t.kind, count(DISTINCT t.id)::int AS titles, count(c.id)::int AS copies,
+         ${copiesIn('disponivel')} AS available, ${copiesIn('emprestado')} AS out,
+         ${copiesIn('sumiu')} AS missing, ${copiesIn('perdido')} AS lost,
+         count(l.id) FILTER (WHERE c.status = 'emprestado')::int AS overdue,
+         count(*) FILTER (WHERE ${NEEDS_LABEL})::int AS no_label,
+         ${titlesWith('ph.id IS NULL')} AS no_photo,
+         ${titlesWith(NO_PLACE)} AS no_place,
+         ${titlesWith(`t.cycle_end < ${YEAR}`)} AS expired
+       FROM library.title t LEFT JOIN library.copy c ON c.title_id = t.id
+       LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL AND l.due_on < $1
+       LEFT JOIN library.photo ph ON ph.title_id = t.id AND ph.cover
+       GROUP BY t.kind`,
+      [today()],
+    ),
+    rows(
+      db,
+      `WITH ${STUDENTS} SELECT ${LOAN_READER}, c.code || ' · ' || t.name AS book
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
-       WHERE l.returned_on IS NULL AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
-        [day],
-      ),
-      rows(
-        db,
-        `SELECT c.code, c.code || ' · ' || t.name AS item FROM library.copy c JOIN library.title t ON t.id = c.title_id
-       WHERE c.status = 'sumiu' ORDER BY c.prefix, c.seq`,
-      ),
-      rows(
-        db,
-        `SELECT t.id AS title_id, t.name || ' (até ' || t.cycle_end || ')' AS item FROM library.title t
-       WHERE t.kind = 'did' AND t.cycle_end < $1 ORDER BY t.name`,
-        [Number(day.slice(0, 4))],
-      ),
-      rows(
-        db,
-        `SELECT t.id AS title_id, t.name AS item FROM library.title t WHERE t.kind = 'lit'
-       AND NOT EXISTS (SELECT 1 FROM library.photo p WHERE p.title_id = t.id) ORDER BY t.name`,
-      ),
-      rows(
-        db,
-        "SELECT id AS title_id, name AS item FROM library.title WHERE kind = 'lit' AND place_id IS NULL ORDER BY name",
-      ),
-      // One line per book, which opens it with its copies still to label.
-      rows(
-        db,
-        `SELECT t.id AS title_id, t.name || ' (' || count(*) || ')' AS item, count(*)::int AS copies
-       FROM library.copy c JOIN library.title t ON t.id = c.title_id
-       WHERE ${NEEDS_LABEL} GROUP BY t.id, t.name ORDER BY t.name`,
-      ),
-      rows(
-        db,
-        `WITH ${STUDENTS}
-       SELECT l.student_uid::text AS uid, l.teacher_oid::text AS oid, coalesce(s.name, l.teacher_name, 'SEM CADASTRO NA RELAÇÃO') AS name,
-         s.class_name, s.left_school::int AS left_school,
-         -- The student's year was deleted: no class either, and the books still show.
-         CASE WHEN s.uid IS NULL THEN ${YEAR} ELSE s.without_class_in END AS without_class_in,
-         c.code || ' · ' || t.name AS book
-       FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
-       LEFT JOIN students s ON s.uid = l.student_uid
-       WHERE l.returned_on IS NULL ORDER BY 3`,
-      ),
-      teachers(env),
-    ]);
-  const inGroup = new Set((staff ?? []).map((member) => member.id));
+       WHERE l.returned_on IS NULL AND (l.teacher_oid IS NOT NULL OR s.uid IS NULL OR s.left_school
+         OR s.without_class_in IS NOT NULL)
+       ORDER BY name, c.prefix, c.seq`,
+      [],
+    ),
+  ]);
+  const readers = await loanReaders(env, loans);
   const away = new Map<string, Overview['away'][number]>();
-  for (const row of open) {
-    // A group that could not be read calls no teacher gone; an empty group that was read does.
-    const reader = row.oid
-      ? teacher(
-          { id: text(row.oid), name: text(row.name) },
-          staff !== null && !inGroup.has(text(row.oid)),
-        )
-      : student(row);
+  for (const [at, reader] of readers.entries()) {
     if (!awayLabel(reader)) continue;
     const entry = away.get(reader.person.id) ?? { ...reader, books: [] };
-    entry.books.push(text(row.book));
+    entry.books.push(text(loans[at]!.book));
     away.set(reader.person.id, entry);
   }
-  const attention = (key: string, label: string, list: Row[], count = list.length) => ({
-    key,
-    label,
-    count,
-    items: list.slice(0, ITEMS).map((row) => ({
-      label: text(row.item),
-      ...(row.code ? { code: text(row.code) } : { titleId: Number(row.title_id) }),
-    })),
-    more: Math.max(0, list.length - ITEMS),
-  });
-  const number = (value: unknown) => Number(value ?? 0);
+  // A collection still empty has no row.
+  const of = (kind: string) => {
+    const row = counts.find((item) => item.kind === kind);
+    return (name: string) => Number(row?.[name] ?? 0);
+  };
+  const lit = of('lit');
+  const did = of('did');
   return {
     lit: {
-      titles: number(lit?.titles),
-      copies: number(lit?.copies),
-      available: number(lit?.available),
-      out: number(lit?.out),
-      overdue: number(lit?.overdue),
-      missing: number(lit?.missing),
-      lost: number(lit?.lost),
+      titles: lit('titles'),
+      copies: lit('copies'),
+      available: lit('available'),
+      out: lit('out'),
+      overdue: lit('overdue'),
+      missing: lit('missing'),
+      lost: lit('lost'),
+      noPhoto: lit('no_photo'),
+      noPlace: lit('no_place'),
+      noLabel: lit('no_label'),
     },
     did: {
-      titles: number(did?.titles),
-      copies: number(did?.copies),
-      delivered: number(did?.delivered),
-      lost: number(did?.lost),
+      titles: did('titles'),
+      copies: did('copies'),
+      available: did('available'),
+      delivered: did('out'),
+      missing: did('missing'),
+      lost: did('lost'),
+      expired: did('expired'),
+      noLabel: did('no_label'),
     },
-    attention: [
-      attention('overdue', 'Empréstimos atrasados', overdue),
-      attention('missing', 'Livros que sumiram', missing),
-      attention('cycle', 'Ciclos de didáticos vencidos', expired),
-      attention('photo', 'Livros sem foto', noPhoto),
-      attention('place', 'Livros sem local', noPlace),
-      attention(
-        'label',
-        'Exemplares sem etiqueta',
-        noLabel,
-        noLabel.reduce((sum, row) => sum + Number(row.copies), 0),
-      ),
-    ].filter((item) => item.count > 0),
     away: [...away.values()],
   };
 }
@@ -154,49 +93,35 @@ export async function overview(db: Db, env: RuntimeEnv): Promise<Overview> {
 const loanRows = (
   returned = false,
 ) => `WITH ${STUDENTS} SELECT c.code AS "Código", t.name AS "Livro",
-  coalesce(s.name, l.teacher_name) AS "Leitor",
-  CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS "Turma",
+  ${READER} AS "Leitor", ${READER_GROUP} AS "Turma",
   to_char(l.out_on, 'DD/MM/YYYY') AS "Saída", to_char(l.due_on, 'DD/MM/YYYY') AS "Prazo"
   ${returned ? `, to_char(l.returned_on, 'DD/MM/YYYY') AS "Devolução"` : ''}
   FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
   LEFT JOIN students s ON s.uid = l.student_uid`;
 
-const STOCK = (label: string, group: string, join: string) => `SELECT ${group} AS "${label}",
-  count(DISTINCT t.id)::int AS "Livros", count(c.id)::int AS "Exemplares",
-  count(c.id) FILTER (WHERE c.status = 'disponivel')::int AS "Disponíveis",
-  count(c.id) FILTER (WHERE c.status = 'emprestado')::int AS "Emprestados"
-  FROM library.title t LEFT JOIN library.copy c ON c.title_id = t.id ${join}
-  WHERE t.kind = 'lit' GROUP BY 1 ORDER BY 1`;
+/** A literary loan still with its reader: a lost book is only in the report of the lost ones. */
+const OUT = "l.returned_on IS NULL AND t.kind = 'lit' AND c.status = 'emprestado'";
 
 /** Each report as compact rows; `from`/`to` bound the period reports. */
 const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> = {
   local: () => [
-    `WITH ${PLACES} ` +
-      STOCK(
-        'Local',
-        "coalesce(p.path, 'SEM LOCAL')",
-        // A copy kept in a place of its own counts there.
-        'LEFT JOIN places p ON p.id = coalesce(c.place_id, t.place_id)',
-      ),
+    // A copy kept in a place of its own counts there.
+    `WITH ${PLACES} SELECT coalesce(p.path, 'SEM LOCAL') AS "Local",
+       count(DISTINCT t.id)::int AS "Livros", count(c.id)::int AS "Exemplares",
+       ${copiesIn('disponivel')} AS "Disponíveis", ${copiesIn('emprestado')} AS "Emprestados",
+       ${copiesIn('sumiu')} AS "Sumiram", ${copiesIn('perdido')} AS "Perdidos"
+     FROM library.title t LEFT JOIN library.copy c ON c.title_id = t.id
+     LEFT JOIN places p ON p.id = coalesce(c.place_id, t.place_id)
+     WHERE t.kind = 'lit' GROUP BY 1 ORDER BY 1`,
     [],
   ],
-  situacao: () => [
-    `SELECT CASE c.status WHEN 'disponivel' THEN 'DISPONÍVEL' WHEN 'emprestado' THEN
-       CASE t.kind WHEN 'lit' THEN 'EMPRESTADO' ELSE 'ENTREGUE' END WHEN 'sumiu' THEN 'SUMIU' ELSE 'PERDIDO' END AS "Situação",
-       CASE t.kind WHEN 'lit' THEN 'LITERÁRIO' ELSE 'DIDÁTICO' END AS "Tipo", count(*)::int AS "Exemplares"
-     FROM library.copy c JOIN library.title t ON t.id = c.title_id GROUP BY 1, 2 ORDER BY 2, 1`,
-    [],
-  ],
-  ativos: () => [
-    `${loanRows()} WHERE l.returned_on IS NULL AND t.kind = 'lit' ORDER BY l.due_on`,
-    [],
-  ],
+  ativos: () => [`${loanRows()} WHERE ${OUT} ORDER BY l.due_on, l.id`, []],
   atrasados: () => [
-    `${loanRows()} WHERE l.returned_on IS NULL AND t.kind = 'lit' AND l.due_on < $1 AND c.status = 'emprestado' ORDER BY l.due_on`,
+    `${loanRows()} WHERE ${OUT} AND l.due_on < $1 ORDER BY l.due_on, l.id`,
     [today()],
   ],
   periodo: (from, to) => [
-    `${loanRows(true)} WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2 ORDER BY l.out_on`,
+    `${loanRows(true)} WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2 ORDER BY l.out_on, l.id`,
     [from, to],
   ],
   'mais-emprestados': (from, to) => [
@@ -206,47 +131,43 @@ const REPORTS: Record<string, (from: string, to: string) => [string, Param[]]> =
     [from, to],
   ],
   leitores: (from, to) => [
-    `WITH ${STUDENTS} SELECT coalesce(s.name, l.teacher_name) AS "Leitor",
-       CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS "Turma",
+    // By person, never by name: two students can share one, and a teacher's can change.
+    `WITH ${STUDENTS} SELECT (array_agg(${READER} ORDER BY l.id DESC))[1] AS "Leitor",
+       max(${READER_GROUP}) AS "Turma",
        count(*)::int AS "Empréstimos"
      FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
      LEFT JOIN students s ON s.uid = l.student_uid
-     WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2 GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 30`,
+     WHERE t.kind = 'lit' AND l.out_on BETWEEN $1 AND $2
+     GROUP BY l.student_uid, l.teacher_oid ORDER BY 3 DESC, 1, 2 LIMIT 30`,
     [from, to],
   ],
   'didaticos-turma': () => [
-    `WITH ${STUDENTS}, kit AS (
-       SELECT st.class_id, st.class_name, st.uid, t.id AS title_id
-       FROM students st JOIN library.title t ON t.kind = 'did' AND t.grade = st.grade
-         AND ${YEAR} BETWEEN t.cycle_start AND t.cycle_end
-       WHERE NOT st.left_school AND st.year = ${YEAR}
-     )
-     SELECT k.class_name AS "Turma", count(DISTINCT k.uid)::int AS "Alunos",
+    `WITH ${STUDENTS}, ${KIT}
+     SELECT class_name AS "Turma", count(DISTINCT uid)::int AS "Alunos",
        count(*)::int AS "Livros previstos",
-       count(*) FILTER (WHERE k.delivered)::int AS "Entregues",
-       count(*) FILTER (WHERE NOT k.delivered)::int AS "Faltam"
-     FROM (
-       -- One row per student and kit book, however many copies of it the student has.
-       SELECT kit.*, EXISTS (
-         SELECT 1 FROM library.loan l JOIN library.copy c ON c.id = l.copy_id
-         WHERE l.student_uid = kit.uid AND l.returned_on IS NULL AND c.title_id = kit.title_id
-       ) AS delivered FROM kit
-     ) k
-     GROUP BY k.class_name ORDER BY 1`,
+       count(*) FILTER (WHERE status = 'emprestado')::int AS "Entregues",
+       count(*) FILTER (WHERE status = 'perdido')::int AS "Perdidos",
+       count(*) FILTER (WHERE status IS NULL)::int AS "Faltam"
+     FROM kit GROUP BY class_id, class_name, grade ORDER BY grade, class_name`,
     [],
   ],
   'didaticos-titulo': () => [
-    `SELECT s.code || t.grade AS "Sigla", t.name AS "Livro", t.cycle_start || '–' || t.cycle_end AS "Ciclo",
-       count(c.id)::int AS "Exemplares",
-       count(c.id) FILTER (WHERE c.status = 'emprestado')::int AS "Entregues",
-       count(c.id) FILTER (WHERE c.status = 'disponivel')::int AS "Na escola",
-       count(c.id) FILTER (WHERE c.status = 'perdido')::int AS "Perdidos"
+    // Faltam, as by class: the students of its kit still to receive it; none in a closed cycle.
+    `WITH ${STUDENTS}, ${KIT}
+     SELECT s.code || t.grade AS "Sigla", t.name AS "Livro", t.cycle_start || '–' || t.cycle_end AS "Ciclo",
+       count(c.id)::int AS "Exemplares", ${copiesIn('emprestado')} AS "Entregues",
+       ${copiesIn('disponivel')} AS "Na escola", ${copiesIn('sumiu')} AS "Sumiram",
+       ${copiesIn('perdido')} AS "Perdidos", coalesce(k.missing, 0) AS "Faltam"
      FROM library.title t JOIN library.subject s ON s.id = t.subject_id LEFT JOIN library.copy c ON c.title_id = t.id
-     WHERE t.kind = 'did' GROUP BY t.id, s.code ORDER BY t.grade, s.code`,
+     LEFT JOIN (
+       SELECT title_id, count(*)::int AS missing FROM kit WHERE status IS NULL GROUP BY title_id
+     ) k ON k.title_id = t.id
+     WHERE t.kind = 'did' GROUP BY t.id, s.code, k.missing
+     ORDER BY t.grade, s.code, t.cycle_end DESC, t.cycle_start DESC, t.name, t.id`,
     [],
   ],
   perdidos: () => [
-    `${loanRows()} WHERE l.returned_on IS NULL AND c.status = 'perdido' ORDER BY t.name`,
+    `${loanRows()} WHERE l.returned_on IS NULL AND c.status = 'perdido' ORDER BY t.name, l.id`,
     [],
   ],
 };

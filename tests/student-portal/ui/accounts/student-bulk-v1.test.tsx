@@ -161,6 +161,24 @@ describe('bulk preview and execution', () => {
     expect(s.state().phase).toBe('done');
     s.controller.dispose();
   });
+  it('can be closed when the answer never comes, without asking for the rest', async () => {
+    const bodies: string[] = [];
+    const s = setup(async (_path, init) => {
+      const body = JSON.parse(init.body as string);
+      if (body.operation === 'bulk-preview') return opJsonV1(preview([1, 2]));
+      bodies.push(init.body as string);
+      throw new Error('synthetic network loss');
+    });
+    await s.controller.preview(query);
+    await s.controller.run();
+    expect(s.state().phase).toBe('unknown');
+    const asked = bodies.length;
+    s.controller.finish();
+    expect(s.state().phase).toBe('done');
+    await s.controller.run();
+    expect(bodies).toHaveLength(asked);
+    s.controller.dispose();
+  });
   it('runs a bounded batch in parallel; cancel stops unstarted items and resume reuses the same commands', async () => {
     const release: (() => void)[] = [];
     const bodies: string[] = [];

@@ -748,6 +748,14 @@ describe('auth with real schema, policies and scrypt', () => {
     expect(await auth.challenge({ contractVersion: 1, qr: revoked }, id())).toMatchObject({
       state: 'unauthenticated',
     });
+    // The answer says nothing about it; the Auditoria tells the school the card is the old one.
+    expect(
+      (
+        await pg.query(
+          "SELECT account_id,detail_json->>'step' AS step FROM student_portal.audit_event WHERE detail_json->>'reason'='card-replaced'",
+        )
+      ).rows,
+    ).toEqual([{ account_id: accountId, step: 'card' }]);
     expect(await sessions.read(signed.token, id(), undefined, true)).toBeNull();
     const school = await policy.read(SCHOOL);
     await policy.mutate(ACTOR, {

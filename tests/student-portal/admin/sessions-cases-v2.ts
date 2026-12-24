@@ -39,6 +39,9 @@ export function sessionsCasesV2(
       [account.accountId, count],
     );
   }
+  /** The validity of each seeded session, by its number. */
+  const validities = ({ items }: Awaited<ReturnType<typeof read>>) =>
+    Object.fromEntries(items.map((s) => [Number(s.sessionId.slice(-12)), s.validity]));
   async function enable() {
     const defaults = await new PolicyServiceV1(get().admin).read(READ_SCHOOL_V2);
     await get().admin.unsafe(
@@ -91,7 +94,10 @@ export function sessionsCasesV2(
       const first = await api.query(readContextV2(), input);
       expect(first.state).toBe('sessions-read');
       if (first.state !== 'sessions-read') throw new Error('read failed');
-      expect(first.items).toEqual([]);
+      // Newest first: the 20 that still count come at once, not after the 600 the policy ended.
+      expect(first.items).toHaveLength(20);
+      expect(first.items.every((s) => s.validity === 'valid')).toBe(true);
+      expect(new Set(first.items.map((s) => s.sessionId)).size).toBe(20);
       expect(first.nextCursor).not.toBeNull();
       const second = await api.query(readContextV2(), {
         ...input,
@@ -99,8 +105,7 @@ export function sessionsCasesV2(
       });
       expect(second.state).toBe('sessions-read');
       if (second.state !== 'sessions-read') throw new Error('read failed');
-      expect(second.items).toHaveLength(20);
-      expect(second.items.every((s) => s.validity === 'valid')).toBe(true);
+      expect(second.items).toEqual([]);
       expect(second.nextCursor).toBeNull();
       expect(
         (
@@ -116,7 +121,6 @@ export function sessionsCasesV2(
       if (history.state !== 'sessions-read') throw new Error('read failed');
       expect(history.items).toHaveLength(100);
       expect(history.items.every((s) => s.validity === 'expired')).toBe(true);
-      expect(new Set(second.items.map((s) => s.sessionId)).size).toBe(20);
     });
     it('uses the server clock, current duration/year cap, revocation, security and block policy', async () => {
       await enable();
@@ -127,18 +131,17 @@ export function sessionsCasesV2(
         revoked_at=CASE WHEN right(id::text,1)='4' THEN now() ELSE NULL END,
         expires_at=CASE WHEN right(id::text,1)='5' THEN now()-interval '1 second' ELSE expires_at END`);
       const response = await read(account);
-      expect(response.items.map((s) => s.validity)).toEqual([
-        'valid',
-        'expired',
-        'unavailable',
-        'revoked',
-        'expired',
-      ]);
+      expect(validities(response)).toEqual({
+        1: 'valid',
+        2: 'expired',
+        3: 'unavailable',
+        4: 'revoked',
+        5: 'expired',
+      });
       // An expired session is not revocable: the revocation leaves it as it is.
       expect(response.revocableCount).toBe(3);
-      expect(Date.parse(response.items[0]!.effectiveExpiresAt!)).toBeLessThan(
-        Date.parse(response.items[0]!.expiresAt),
-      );
+      const valid = response.items.find((s) => s.validity === 'valid')!;
+      expect(Date.parse(valid.effectiveExpiresAt!)).toBeLessThan(Date.parse(valid.expiresAt));
       const summary = await readApiV2(get().sql).query(readContextV2(), {
         ...query(account),
         operation: 'accounts-read',
@@ -159,22 +162,22 @@ export function sessionsCasesV2(
         },
       );
       expect(revoked.state).toBe('committed');
-      expect((await read(account)).items.map((s) => s.validity)).toEqual([
-        'revoked',
-        'revoked',
-        'revoked',
-        'revoked',
-        'expired',
-      ]);
+      expect(validities(await read(account))).toEqual({
+        1: 'revoked',
+        2: 'revoked',
+        3: 'revoked',
+        4: 'revoked',
+        5: 'expired',
+      });
       await get().admin.unsafe('UPDATE student_portal.session SET revoked_at=NULL');
       await get().admin.unsafe('UPDATE student_portal.account SET blocked=true WHERE id=$1::uuid', [
         account.accountId,
       ]);
-      expect((await read(account)).items[0]!.validity).toBe('unavailable');
+      expect(validities(await read(account))[1]).toBe('unavailable');
       await get().admin.unsafe(
         "UPDATE student_portal.setting SET value_json=jsonb_set(value_json,'{yearEndsAt}',to_jsonb(to_char(statement_timestamp()-interval '1 second','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'))) WHERE scope_key='school:2026' AND field_key='calendar'",
       );
-      expect((await read(account)).items[0]!.validity).toBe('expired');
+      expect(validities(await read(account))[1]).toBe('expired');
     });
     it('counts the sessions of an assistido student that the class revocation also ends', async () => {
       await seed(1);

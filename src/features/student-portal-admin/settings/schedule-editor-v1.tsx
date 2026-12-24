@@ -1,6 +1,6 @@
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button, Label, ListBox, Select } from '@heroui/react';
+import { Button, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   ACCESS_SCHEDULE_INPUT_MAX_V1,
@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
 import { DateInputV1 } from './settings-editors-v1';
 import { calendarInputV1, calendarInstantV1 } from './settings-values-v1';
+import './schedule-editor-v1.css';
 
 /*
  * The agenda editor shared by Acesso (Abrir/Fechar), Notas and Resultado anual (Mostrar/Ocultar):
@@ -122,7 +123,6 @@ export function ScheduleEditorV1({
   onRowsChange,
   labels,
   openNow,
-  canWrite,
   disabled,
   error,
   empty,
@@ -134,7 +134,6 @@ export function ScheduleEditorV1({
   labels: ScheduleLabelsV1;
   /** The state now, so a first new row proposes the change that makes sense. */
   openNow: boolean;
-  canWrite: boolean;
   disabled: boolean;
   error: string | null;
   empty: string;
@@ -146,100 +145,73 @@ export function ScheduleEditorV1({
   const update = (id: number, patch: Partial<ScheduleRowV1>) =>
     onRowsChange(rows.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   return (
-    <div className="pa-access-schedule">
+    <div className="pa-agenda">
       {notice}
-      {rows.length === 0 ? (
-        <p className="pa-settings-hint">{empty}</p>
-      ) : (
-        <ol className="pa-access-rows">
+      {rows.length ? (
+        <ol className="pa-agenda__rows">
           {rows.map((row, index) => (
-            <li key={row.id} className="pa-access-row">
-              <Select
-                className="pa-access-action"
-                selectedKey={row.action}
-                isDisabled={disabled || !canWrite}
-                onSelectionChange={(key) => {
-                  if (key === 'open' || key === 'close') update(row.id, { action: key });
-                }}
+            <li
+              key={row.id}
+              data-action={row.action}
+              data-idle={redundant.has(row.id) || undefined}
+            >
+              <ToggleButtonGroup
+                aria-label={`Ação ${index + 1}`}
+                size="sm"
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={[row.action]}
+                isDisabled={disabled}
+                onSelectionChange={([action]) =>
+                  update(row.id, { action: action as ScheduleRowV1['action'] })
+                }
               >
-                <Label>Ação {index + 1}</Label>
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    <ListBox.Item id="open" textValue={labels.open}>
-                      {labels.open}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                    <ListBox.Item id="close" textValue={labels.close}>
-                      {labels.close}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                <ToggleButton id="open">{labels.open}</ToggleButton>
+                <ToggleButton id="close">{labels.close}</ToggleButton>
+              </ToggleButtonGroup>
               <DateInputV1
-                label="Em"
+                label={`Data do agendamento ${index + 1}`}
                 value={row.at}
-                disabled={disabled || !canWrite}
+                disabled={disabled}
                 onChange={(at) => update(row.id, { at })}
               />
-              {redundant.has(row.id) ? (
-                <p className="pa-settings-hint pa-access-row-note">{labels.noEffect}</p>
-              ) : null}
-              {canWrite ? (
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="ghost"
-                  className="pa-access-remove"
-                  aria-label={`Remover agendamento ${index + 1}`}
-                  isDisabled={disabled}
-                  onPress={() => onRowsChange(rows.filter((item) => item.id !== row.id))}
-                >
-                  <Trash2 size={16} aria-hidden="true" />
-                </Button>
-              ) : null}
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label={`Remover agendamento ${index + 1}`}
+                isDisabled={disabled}
+                onPress={() => onRowsChange(rows.filter((item) => item.id !== row.id))}
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+              {redundant.has(row.id) ? <p>{labels.noEffect}</p> : null}
             </li>
           ))}
         </ol>
-      )}
+      ) : null}
       {error ? (
-        <p className="pa-settings-error" role="alert">
+        <p className="pa-agenda__error" role="alert">
           {error}
         </p>
       ) : null}
-      {canWrite ? (
-        <div className="pa-settings-actions pa-access-actions">
-          <Button
-            size="sm"
-            variant="tertiary"
-            isDisabled={disabled || rows.length >= ACCESS_SCHEDULE_INPUT_MAX_V1}
-            onPress={() => {
-              const last = rows.at(-1);
-              let action: 'close' | 'open';
-              if (last) {
-                if (last.action === 'open') {
-                  action = 'close';
-                } else {
-                  action = 'open';
-                }
-              } else if (openNow) {
-                action = 'close';
-              } else {
-                action = 'open';
-              }
-              onRowsChange([...rows, { id: nextRowId++, at: '', action }]);
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Novo agendamento
-          </Button>
-          {actions}
-        </div>
-      ) : null}
+      <div className="pa-agenda__foot">
+        {rows.length ? null : <p>{empty}</p>}
+        <Button
+          size="sm"
+          variant="tertiary"
+          isDisabled={disabled || rows.length >= ACCESS_SCHEDULE_INPUT_MAX_V1}
+          onPress={() => {
+            // The opposite of the last one or, being the first, of the state now.
+            const open = rows.length ? rows.at(-1)!.action === 'open' : openNow;
+            onRowsChange([...rows, { id: nextRowId++, at: '', action: open ? 'close' : 'open' }]);
+          }}
+        >
+          <Plus aria-hidden="true" />
+          Novo agendamento
+        </Button>
+        {actions}
+      </div>
     </div>
   );
 }

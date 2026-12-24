@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Button } from '@heroui/react';
+import { CalendarX, ListChecks, Users } from 'lucide-react';
 import { useGradebookYear } from '../../platform/gradebook-year-context';
-import {
-  reconciliationPendingLabelV1,
-  useLaterPendingV1,
-} from '../../platform/reconciliation-pending-v1';
 import { allowDraftNavigationV1 } from '../../shared/forms/draft-navigation-v1';
-import { ClassTabsV1 } from '../../shared/ui/class-tabs-v1';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskEmptyV1,
+  DeskGroupV1,
+  DeskPanelV1,
+  DeskV1,
+} from '../../shared/ui/desk-v1';
 import type { PortalClientErrorV1, PortalFetchV1 } from '../student-portal/shared/transport-v1';
 import { AccountsErrorV1 } from './accounts/accounts-presentation-v1';
 import { useClassOptionsV1 } from './accounts/class-filter-v1';
@@ -22,7 +25,7 @@ import './shared/admin-page-v1.css';
 
 /**
  * The Conciliação, a tab of the Importação: the Portal's session, the classes and the pending rows
- * of the Banco's year.
+ * of the Banco's year. Another year starts it again: neither its classes nor its rows are the same.
  */
 export function ReconciliationSurfaceV1({
   fetcher,
@@ -33,13 +36,24 @@ export function ReconciliationSurfaceV1({
   if (scope?.year === null && (scope.loading || scope.failure)) return null;
   const first = reconciliationYearV1(null);
   if (scope?.year != null && scope.year < first)
-    return <p>A Conciliação começa em {first}. Escolha outro ano no topo.</p>;
+    return (
+      <DeskV1
+        panel={<DeskPanelV1 icon={Users} title="Conciliação" note={`Escola · ${scope.year}`} />}
+      >
+        <DeskCardV1 icon={ListChecks} title="Pendências">
+          <DeskEmptyV1 icon={CalendarX}>
+            A Conciliação começa em {first}. Escolha outro ano no topo.
+          </DeskEmptyV1>
+        </DeskCardV1>
+      </DeskV1>
+    );
+  const year = reconciliationYearV1(scope?.year ?? null);
   return (
     <PortalAdminGateV1 title="Conciliação" fetcher={fetcher} onLogin={onLogin}>
       {(identity, onLost) => (
         <ReconciliationWorkspaceV1
-          key={identity.identityKey + ':' + identity.capabilities.join(',')}
-          year={reconciliationYearV1(scope?.year ?? null)}
+          key={`${year}:${identity.identityKey}:${identity.capabilities.join(',')}`}
+          year={year}
           identity={identity}
           onLost={onLost}
           fetcher={fetcher}
@@ -61,20 +75,17 @@ function ReconciliationWorkspaceV1({
   fetcher?: PortalFetchV1;
 }>) {
   const clients = usePanelClientsV1(year, onLost, fetcher);
-  const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
+  const { read: classRead, items: classItems, waiting } = useClassOptionsV1(clients.catalog);
   const [classId, setClassId] = useState<number | null>(null);
-  const scope = useGradebookYear();
-  const later = useLaterPendingV1();
-  const canWrite = panelCanWriteV1(identity);
   return (
     <section className="pa-admin-page">
-      <ClassTabsV1
-        items={classItems}
-        selectedId={classId}
-        allLabel="Todas as turmas"
-        onChange={(id) => {
-          if (allowDraftNavigationV1()) setClassId(id);
-        }}
+      <h1 className="sr-only">Conciliação</h1>
+      <StudentReconciliationV1
+        client={clients.reconciliation}
+        year={year}
+        classId={classId}
+        about={classItems.find((item) => item.id === classId)?.label}
+        canWrite={panelCanWriteV1(identity)}
       >
         {classRead.state.state === 'error' ? (
           <AccountsErrorV1
@@ -82,29 +93,22 @@ function ReconciliationWorkspaceV1({
             canReload={classRead.canReload}
             onReload={classRead.reload}
           />
-        ) : null}
-        {!canWrite && (
-          <p className="text-xs text-muted">
-            <output className="contents">Somente leitura</output>
-          </p>
+        ) : (
+          <DeskGroupV1 columns={4} look="pills" waiting={waiting}>
+            <DeskChoiceV1
+              label="Turmas"
+              items={[
+                { id: 'all', label: 'Todas as turmas', wide: 'line' },
+                ...classItems.map((item) => ({ id: String(item.id), label: item.label })),
+              ]}
+              value={classId === null ? 'all' : String(classId)}
+              onChange={(id) => {
+                if (allowDraftNavigationV1()) setClassId(id === 'all' ? null : Number(id));
+              }}
+            />
+          </DeskGroupV1>
         )}
-        {later.map(({ academicYear, pending }) => (
-          <div key={academicYear} className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-            <p>
-              {reconciliationPendingLabelV1(pending)} para conferir em {academicYear}
-            </p>
-            <Button size="sm" variant="secondary" onPress={() => scope?.selectYear(academicYear)}>
-              Abrir {academicYear}
-            </Button>
-          </div>
-        ))}
-        <StudentReconciliationV1
-          client={clients.reconciliation}
-          year={year}
-          classId={classId}
-          canWrite={canWrite}
-        />
-      </ClassTabsV1>
+      </StudentReconciliationV1>
     </section>
   );
 }

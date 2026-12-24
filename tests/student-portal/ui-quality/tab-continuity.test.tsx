@@ -37,58 +37,51 @@ const identity = (key = 'synthetic-tab-session', canWrite = false) => ({
   ],
 });
 
-it.each(['accounts', 'credentials'])(
-  'opens the full original student experience directly through %s without reconciliation reads',
-  async (area) => {
-    window.history.replaceState(null, '', '/#/painel-do-aluno?area=' + area);
-    const mock = operationsMockV1();
-    const fetcher = vi.fn(async (path: string, init: RequestInit) => {
-      if (path === '/api/me') return opJsonV1(identity('synthetic-original-' + area, true));
-      if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
-      if (path === '/api/student-reconciliation/v1')
-        throw new Error('Alunos must not read reconciliation');
-      const input = JSON.parse(String(init.body));
-      return opJsonV1(
-        input.contractVersion === 2
-          ? await mock.reader.query(input)
-          : await mock.client.query(input),
-      );
-    });
-    render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
-    const user = userEvent.setup();
-    const open = await screen.findByRole('button', {
-      name: 'Abrir ficha de SYNTHETIC OP STUDENT 1',
-    });
-    expect(screen.getByRole('grid', { name: 'Contas do Portal' })).toBeTruthy();
-    expect(screen.getByLabelText('Buscar aluno')).toBeTruthy();
-    expect(screen.getByText('Nome (A–Z)')).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Exibição de alunos' })).toBeNull();
-    await user.click(open);
-    const drawer = await screen.findByRole('dialog', { name: 'Ficha do aluno' });
-    const tabs = await within(drawer).findByRole('tablist', { name: 'Dados do aluno' });
-    await within(tabs).findByRole('tab', { name: 'QR code' });
-    expect(
-      within(tabs)
-        .getAllByRole('tab')
-        .map((tab) => tab.textContent),
-    ).toEqual(['QR code', 'Sessões', 'Relatório de notas', 'Auditoria', 'Políticas']);
-    // Opening a record never shows the QR by itself: that read is a recorded reprint.
-    expect(within(tabs).getByRole('tab', { name: 'Sessões' }).getAttribute('aria-selected')).toBe(
-      'true',
+it('opens the full original student experience directly without reconciliation reads', async () => {
+  window.history.replaceState(null, '', '/#/painel-do-aluno?area=accounts');
+  const mock = operationsMockV1();
+  const fetcher = vi.fn(async (path: string, init: RequestInit) => {
+    if (path === '/api/me') return opJsonV1(identity('synthetic-original', true));
+    if (path === CLASS_CATALOG_PATH_V1) return opJsonV1(classCatalogV1());
+    if (path === '/api/student-reconciliation/v1')
+      throw new Error('Alunos must not read reconciliation');
+    const input = JSON.parse(String(init.body));
+    return opJsonV1(
+      input.contractVersion === 2 ? await mock.reader.query(input) : await mock.client.query(input),
     );
-    expect(await within(drawer).findByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
-    await user.click(within(drawer).getByRole('button', { name: 'Fechar ficha' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Ficha do aluno' })).toBeNull(),
-    );
-    expect(document.activeElement).toBe(open);
-    expect(mock.writes).toHaveLength(0);
-    expect(fetcher.mock.calls.some(([path]) => path === '/api/student-reconciliation/v1')).toBe(
-      false,
-    );
-  },
-  20_000,
-);
+  });
+  render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
+  const user = userEvent.setup();
+  const open = await screen.findByRole('button', {
+    name: 'Abrir ficha de SYNTHETIC OP STUDENT 1',
+  });
+  expect(screen.getByRole('grid', { name: 'Contas do Portal' })).toBeTruthy();
+  expect(screen.getByLabelText('Buscar aluno')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Nome', selected: true })).toBeTruthy();
+  expect(screen.queryByRole('group', { name: 'Exibição de alunos' })).toBeNull();
+  await user.click(open);
+  const drawer = await screen.findByRole('dialog', { name: 'Ficha do aluno' });
+  const tabs = await within(drawer).findByRole('tablist', { name: 'Dados do aluno' });
+  await within(tabs).findByRole('tab', { name: 'QR code' });
+  expect(
+    within(tabs)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent),
+  ).toEqual(['QR code', 'Sessões', 'Relatório de notas', 'Auditoria', 'Políticas']);
+  // Opening a record never shows the QR by itself: that read is a recorded reprint.
+  expect(within(tabs).getByRole('tab', { name: 'Sessões' }).getAttribute('aria-selected')).toBe(
+    'true',
+  );
+  expect(await within(drawer).findByRole('button', { name: 'Bloquear acesso' })).toBeTruthy();
+  await user.click(within(drawer).getByRole('button', { name: 'Fechar ficha' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ficha do aluno' })).toBeNull());
+  // The drawer gives the focus back a moment after it leaves.
+  await waitFor(() => expect(document.activeElement).toBe(open));
+  expect(mock.writes).toHaveLength(0);
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/student-reconciliation/v1')).toBe(
+    false,
+  );
+}, 20_000);
 
 it.each([false, true])(
   'opens the Conciliação of the Importação with existing write permission %s and pending records only',
@@ -148,11 +141,11 @@ it.each([false, true])(
       );
     });
     render(<ReconciliationSurfaceV1 fetcher={fetcher} />, { wrapper: SchoolYearV1 });
-    const source = await screen.findByLabelText('Fonte do nome exibido');
-    expect(source.hasAttribute('disabled')).toBe(!canWrite);
+    const source = await screen.findByRole('tablist', { name: 'Fonte do nome exibido' });
+    for (const choice of within(source).getAllByRole('tab'))
+      expect(choice.getAttribute('aria-disabled') === 'true').toBe(!canWrite);
     expect(screen.getByRole('region', { name: 'Conciliação' })).toBeTruthy();
     expect(await screen.findByText('1 pendência carregada')).toBeTruthy();
-    expect(screen.queryByRole('tablist', { name: 'Áreas do Painel do Aluno' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Acessos e QR' })).toBeNull();
     await userEvent
       .setup()

@@ -178,11 +178,16 @@ export class PortalAdminApiV1 implements PortalAdminEntrypointV1 {
           .items,
       });
     }
-    if (query.operation === 'settings')
+    if (query.operation === 'settings') {
+      const { settings, schoolAccess } = await new PolicyServiceV1(this.sql).readSnapshot(
+        query.scope,
+      );
+      const told = query.includeSchoolAccess && query.scope.kind !== 'school';
       return adminResponseV1.parse({
         ...base,
-        settings: await new PolicyServiceV1(this.sql).read(query.scope),
+        settings: told ? { ...settings, schoolAccess } : settings,
       });
+    }
     if (query.operation === 'health')
       return this.sql.begin(async (tx) =>
         adminResponseV1.parse({

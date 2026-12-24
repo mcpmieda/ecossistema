@@ -5,8 +5,6 @@ import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import type { PortalAdminReadClientV2 } from '../accounts/accounts-client-v2';
 import { useAccountsReadV1 } from '../accounts/accounts-read-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import { usePanelScopeV1 } from '../shared/panel-scope-v1';
-import { settingsScopeLabelV1 } from '../settings/settings-values-v1';
 
 export interface OperationsPropsV1 {
   client: PortalAdminClientV1;
@@ -16,16 +14,15 @@ export interface OperationsPropsV1 {
   canWrite: boolean;
   scopeLabel?: string;
   onAuthorizationLost?: (error: PortalClientErrorV1) => void;
+  /** Inside a student record: grows after each change of the record, which this area reads again. */
+  refreshKey?: number;
+  /** Inside a student record: this area changed something the record shows. */
+  onCommitted?: () => void;
 }
 export const operationDateV1 = (value: string | null) =>
   value === null ? 'Não disponível' : schoolShortDateMediumTimeTextV1(value);
 export const authorizationLostV1 = (error: PortalClientErrorV1) =>
   error.state === 'unauthenticated' || error.state === 'forbidden';
-/** The Painel do Aluno chooses the class (tabs on top); a view names the scope it is given. */
-export function useOperationsLabelV1(props: Pick<OperationsPropsV1, 'scope' | 'scopeLabel'>) {
-  const managed = usePanelScopeV1();
-  return props.scopeLabel ?? managed?.label ?? settingsScopeLabelV1(props.scope);
-}
 export function useOperationalReadV1<T>(
   load: (signal: AbortSignal) => Promise<T>,
   onAuthorizationLost?: OperationsPropsV1['onAuthorizationLost'],

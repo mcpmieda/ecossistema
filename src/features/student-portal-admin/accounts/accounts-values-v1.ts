@@ -52,24 +52,6 @@ const accountEnrolledV1 = (account: AdminAccountReadV2) =>
 /** With an account to act on: it is born with the first card. */
 export const accountManageableV1 = (account: AdminAccountReadV2) =>
   account.state !== null && accountEnrolledV1(account);
-export function accountStateLabelV1(account: AdminAccountReadV2) {
-  if (account.state === null) return 'Sem cartão';
-  return {
-    active: 'Ativa',
-    'pending-activation': 'Primeiro acesso',
-    'reset-required': 'Redefinição pendente',
-  }[account.state];
-}
-export function firstAccessLabelV1(account: AdminAccountReadV2) {
-  return {
-    ready: 'Pronto para o primeiro acesso',
-    'birth-missing': 'Falta o ano de nascimento',
-    'qr-missing': 'Emita o QR de acesso',
-    'not-required': account.firstAccess.qrIssued
-      ? 'Conta ativa com QR'
-      : 'Conta ativa sem QR válido',
-  }[account.firstAccess.state];
-}
 /** Who can get a card now; the first one opens the account. */
 export const accountCredentialPreparableV1 = (account: AdminAccountReadV2) =>
   accountEnrolledV1(account) && account.firstAccess.state !== 'birth-missing';
@@ -106,6 +88,9 @@ export function accountPageMatchesV1(page: AccountsReadPageV2, scope: ScopeV1) {
     throw new PortalClientErrorV1('invalid-response');
   return page;
 }
+/** How many lines are ticked. */
+export const selectedCountLabelV1 = (count: number) =>
+  count === 1 ? '1 selecionado' : `${count} selecionados`;
 export function lastAuthenticationLabelV1(at: string | null) {
   return at === null ? 'Nenhum em 12 meses' : schoolShortDateTimeTextV1(at);
 }

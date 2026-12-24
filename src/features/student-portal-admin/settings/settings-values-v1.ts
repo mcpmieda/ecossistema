@@ -37,7 +37,6 @@ export function scopeSubjectV1(kind: PolicyScopeV1['kind']) {
   return 'Este aluno';
 }
 export const PERIODS_V1 = ['T1', 'T2', 'T3', 'REC1', 'REC2', 'REC3'] as const;
-export type CalendarPeriodV1 = (typeof PERIODS_V1)[number];
 /** "1º trimestre", "Recuperação 1". */
 export const periodLabelV1 = (period: string) =>
   period.startsWith('REC') ? `Recuperação ${period.slice(3)}` : `${period.slice(1)}º trimestre`;

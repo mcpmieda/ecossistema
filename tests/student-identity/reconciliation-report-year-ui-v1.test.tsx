@@ -14,7 +14,11 @@ import {
 } from '../../src/platform/gradebook-year-context';
 import { publishBancoYearV1 } from '../../src/platform/banco-year-v1';
 import { useReconciliationPendingReaderV1 } from '../../src/platform/reconciliation-pending-v1';
-import { opJsonV1 } from '../student-portal/ui/overview/fixtures-v1';
+import {
+  CLASS_CATALOG_PATH_V1,
+  classCatalogV1,
+  opJsonV1,
+} from '../student-portal/ui/overview/fixtures-v1';
 
 type DetailV1 = Extract<ReconciliationResponseV1, { operation: 'detail' }>;
 type SourceV1 = DetailV1['sources'][number];
@@ -335,12 +339,96 @@ describe('o ano da aba Conciliação', () => {
     render(<SideColumn />);
     const selectYear = vi.fn();
     await years(scope(2026, { selectYear }));
-    expect(
-      await screen.findByText('3 para conferir em 2027', undefined, { timeout: 5_000 }),
-    ).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir 2027' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: '3 para conferir em 2027' }, { timeout: 5_000 }),
+    );
     expect(selectYear).toHaveBeenCalledExactlyOnceWith(YEAR);
     publishBancoYearV1(null);
+  });
+
+  it.each([200, 503])(
+    'o que fica abaixo das turmas espera por elas, venham ou não (%s)',
+    async (status) => {
+      let answer!: (response: Response) => void;
+      const classes = new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+      const fetcher = vi.fn(async (path: string) => {
+        if (path === '/api/me')
+          return opJsonV1({
+            authenticated: true,
+            identityKey: `synthetic-classes-${status}`,
+            expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+            capabilities: ['area.painel-do-aluno'],
+          });
+        return path === CLASS_CATALOG_PATH_V1 ? classes : new Response(null, { status: 503 });
+      });
+      render(
+        <GradebookYearContext.Provider value={scope(2026)}>
+          <ReconciliationSurfaceV1 fetcher={fetcher} />
+        </GradebookYearContext.Provider>,
+      );
+      const area = await screen.findByRole('region', { name: 'Conciliação' });
+      const waiting = () => area.querySelector('.desk-group[data-waiting="true"]');
+      expect(waiting()).toBeTruthy();
+      answer(status === 200 ? opJsonV1(classCatalogV1()) : new Response(null, { status }));
+      await waitFor(() => expect(waiting()).toBeNull());
+    },
+  );
+
+  it('outro ano começa sem a turma nem as ligações do anterior', async () => {
+    const lists: Extract<ReconciliationRequestV1, { operation: 'list' }>[] = [];
+    const fetcher = vi.fn(async (path: string, init: RequestInit) => {
+      if (path === '/api/me')
+        return opJsonV1({
+          authenticated: true,
+          identityKey: 'synthetic-year-change',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          capabilities: ['area.painel-do-aluno'],
+        });
+      const input = JSON.parse(String(init.body));
+      if (path === CLASS_CATALOG_PATH_V1) {
+        const catalog = classCatalogV1(input.year, `SYNTHETIC CLASS OF ${input.year}`);
+        return opJsonV1({ ...catalog, context: { ...catalog.context, year: input.year } });
+      }
+      if (input.operation === 'catalog')
+        return opJsonV1({
+          ...ready,
+          operation: 'catalog',
+          classes: [{ id: 2026, label: '7A', stage: 7 }],
+          reportClasses: [
+            {
+              id: 'synthetic-report-class',
+              label: 'SYNTHETIC REPORT CLASS',
+              shift: 'MATUTINO',
+              stageLabel: '7º Ano',
+              classId: 2026,
+              reviewRequired: false,
+            },
+          ],
+        });
+      if (input.operation !== 'list') return opJsonV1({ ...ready, ...input, report: null });
+      lists.push(input);
+      return opJsonV1({ ...ready, operation: 'list', items: [], nextCursor: null });
+    });
+    const view = (year: number) => (
+      <GradebookYearContext.Provider value={scope(year)}>
+        <ReconciliationSurfaceV1 fetcher={fetcher} />
+      </GradebookYearContext.Provider>
+    );
+    const { rerender } = render(view(2026));
+    await userEvent.click(await screen.findByRole('tab', { name: 'SYNTHETIC CLASS OF 2026' }));
+    await waitFor(() => expect(lists.at(-1)?.classId).toBe(2026));
+    expect(await screen.findByRole('button', { name: /^Ligações de turmas/ })).toBeTruthy();
+    rerender(view(YEAR));
+    expect(await screen.findByRole('tab', { name: 'SYNTHETIC CLASS OF 2027' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Todas as turmas' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: /^Ligações de turmas/ })).toBeNull();
+    const read = lists.filter(({ academicYear }) => academicYear === YEAR);
+    expect(read.length).toBeGreaterThan(0);
+    expect(read.every(({ classId }) => classId === null)).toBe(true);
   });
 
   it.each([

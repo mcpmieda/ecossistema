@@ -1,14 +1,12 @@
 import { PDFDocument, PrintScaling, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { PhotoAdminClientErrorV1 } from '../../student-photos/admin-client-v1';
-import { readCurrentPhotoV1 } from '../../student-photos/catalog-client-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
 import {
   QR_ACCESS_CARD_ART_V1,
+  cardQrV1,
   renderQrAccessCardBackgroundV1,
   renderQrAccessCardPrintV1,
 } from './qr-access-card-render-v1';
-import { QR_LAYOUT_V1, qrMatrixV1 } from './qr-artifacts-v1';
-import { qrLayerPathsV1 } from './qr-shapes-v1';
+import { QR_CARD_PHOTO_READS_V1, readQrCardPhotoV1 } from './qr-card-photo-v1';
+import type { QrShapeV1 } from './qr-shapes-v1';
 import { QrArtifactErrorV1, validatePrintCardsV1, type QrArtifactV1 } from './qr-values-v1';
 
 const ptPerMm = 72 / 25.4;
@@ -16,8 +14,8 @@ const ptPerMm = 72 / 25.4;
  * each other, so one knife stroke separates two neighbours. No cut guide is printed.
  */
 export const QR_ACCESS_CARD_PDF_LAYOUT_V1 = {
-  pageWidth: QR_LAYOUT_V1.pageWidth,
-  pageHeight: QR_LAYOUT_V1.pageHeight,
+  pageWidth: 595.28,
+  pageHeight: 841.89,
   cardWidth: ((59 * QR_ACCESS_CARD_ART_V1.width) / QR_ACCESS_CARD_ART_V1.height) * ptPerMm,
   cardHeight: 59 * ptPerMm,
   columns: 2,
@@ -26,33 +24,11 @@ export const QR_ACCESS_CARD_PDF_LAYOUT_V1 = {
 } as const;
 // Production serves photos over HTTP/2: a whole class downloads in about one round trip.
 const PHOTO_CONCURRENCY = 32;
-const PHOTO_RETRY_DELAYS_MS = [400, 1_200] as const;
 
-type CardPdfDependenciesV1 = {
-  readPhoto: typeof readCurrentPhotoV1;
-  renderCard: typeof renderQrAccessCardPrintV1;
-  renderBackground: typeof renderQrAccessCardBackgroundV1;
-  wait: (milliseconds: number, signal: AbortSignal) => Promise<void>;
-};
-const waitV1 = (milliseconds: number, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    signal.throwIfAborted();
-    const timer = setTimeout(done, milliseconds);
-    function done() {
-      signal.removeEventListener('abort', abort);
-      resolve();
-    }
-    function abort() {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }
-    signal.addEventListener('abort', abort, { once: true });
-  });
-const defaultDependencies: CardPdfDependenciesV1 = {
-  readPhoto: readCurrentPhotoV1,
-  renderCard: renderQrAccessCardPrintV1,
-  renderBackground: renderQrAccessCardBackgroundV1,
-  wait: waitV1,
+const defaultDependencies = { ...QR_CARD_PHOTO_READS_V1, renderCard: renderQrAccessCardPrintV1 };
+type CardArtDependenciesV1 = typeof defaultDependencies & {
+  /** A portrait did not load, and its card goes without it. */
+  photoFailed?: () => void;
 };
 
 /** Grid origin (PDF coordinates, bottom-left) centred on the page, away from printer margins. */
@@ -72,30 +48,14 @@ export function qrAccessCardSlotV1(slot: number) {
 
 /** A missing or unreadable portrait still prints; only lost access stops. */
 async function readPhotoOrNoneV1(
-  dependencies: CardPdfDependenciesV1,
+  dependencies: CardArtDependenciesV1,
   accountId: string,
   academicYear: number,
   signal: AbortSignal,
 ): Promise<Blob | undefined> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await dependencies.readPhoto(
-        { source: 'portal', academicYear, accountIds: [accountId] },
-        null,
-        signal,
-      );
-    } catch (error) {
-      signal.throwIfAborted();
-      if (
-        error instanceof PhotoAdminClientErrorV1 &&
-        (error.code === 'unauthenticated' || error.code === 'forbidden')
-      )
-        throw new PortalClientErrorV1(error.code);
-      const delay = PHOTO_RETRY_DELAYS_MS[attempt];
-      if (delay === undefined) return undefined;
-      await dependencies.wait(delay, signal);
-    }
-  }
+  const photo = await readQrCardPhotoV1(accountId, academicYear, signal, dependencies);
+  if (photo === 'unavailable') dependencies.photoFailed?.();
+  return photo instanceof Blob ? photo : undefined;
 }
 
 type QrCardPhotoSourceV1 = (accountId: string) => Promise<Blob | undefined>;
@@ -107,7 +67,7 @@ export function prefetchQrCardPhotosV1(
   accountIds: readonly string[],
   academicYear: number,
   signal: AbortSignal,
-  dependencies: CardPdfDependenciesV1 = defaultDependencies,
+  dependencies: CardArtDependenciesV1 = defaultDependencies,
 ): QrCardPhotoSourceV1 {
   type Entry = {
     accountId: string;
@@ -149,7 +109,7 @@ export function prefetchQrCardPhotosV1(
 }
 
 export type QrCardIdentityV1 = { accountId: string; name: string };
-export type QrCardArtSourceV1 = (card: QrCardIdentityV1) => Promise<Blob>;
+type QrCardArtSourceV1 = (card: QrCardIdentityV1) => Promise<Blob>;
 
 /** Paints card art (portrait and name; the QR is vector) as portraits arrive, so the batch
  * can start at click time, while the server is still issuing the credentials.
@@ -158,25 +118,19 @@ export function prepareQrCardArtV1(
   identities: readonly QrCardIdentityV1[],
   academicYear: number,
   signal: AbortSignal,
-  dependencies: CardPdfDependenciesV1 = defaultDependencies,
+  own: Partial<CardArtDependenciesV1> = {},
 ): QrCardArtSourceV1 {
+  const dependencies = { ...defaultDependencies, ...own };
   const photoFor = prefetchQrCardPhotosV1(
     identities.map((card) => card.accountId),
     academicYear,
     signal,
     dependencies,
   );
-  const paint = async (card: QrCardIdentityV1) => {
-    const photo = await photoFor(card.accountId);
+  const paint = async ({ accountId, name }: QrCardIdentityV1) => {
+    const photo = await photoFor(accountId);
     signal.throwIfAborted();
-    const { name } = card;
-    try {
-      return await dependencies.renderCard({ name, photo }, signal);
-    } catch (error) {
-      signal.throwIfAborted();
-      if (!photo) throw error;
-      return dependencies.renderCard({ name }, signal); // Undecodable portrait.
-    }
+    return dependencies.renderCard({ name, photo }, signal);
   };
   const painted = new Map<string, QrCardIdentityV1 & { art: Promise<Blob> }>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -221,18 +175,60 @@ function drawCalibrationV1(page: PDFPage, font: PDFFont) {
   });
 }
 
+const numberV1 = (value: number) => String(Math.round(value * 1000) / 1000);
+/** The outline of a shape in PDF operators, in modules and with y growing downwards. A PDF has no
+ * quadratic curve: the same corner as a cubic one has its handles at a third of the radius. */
+function shapeOperatorsV1({ x, y, width, height, radii: [a, b, c, d] }: QrShapeV1): string {
+  const right = x + width;
+  const bottom = y + height;
+  const to = (...points: number[]) => points.map(numberV1).join(' ');
+  const corner = (radius: number, ...points: number[]) => (radius ? `${to(...points)} c\n` : '');
+  return (
+    `${to(x + a, y)} m\n${to(right - b, y)} l\n` +
+    corner(b, right - b / 3, y, right, y + b / 3, right, y + b) +
+    `${to(right, bottom - c)} l\n` +
+    corner(c, right, bottom - c / 3, right - c / 3, bottom, right - c, bottom) +
+    `${to(x + d, bottom)} l\n` +
+    corner(d, x + d / 3, bottom, x, bottom - d / 3, x, bottom - d) +
+    `${to(x, y + a)} l\n` +
+    corner(a, x, y + a / 3, x + a / 3, y, x + a, y) +
+    'h\n'
+  );
+}
+/** Vector QR over the art's white QR box: crisp modules at any printer resolution. The card's
+ * bottom-left corner is at (x, y). */
+function qrOperatorsV1(qr: string, x: number, y: number, unit: number): string {
+  const box = QR_ACCESS_CARD_ART_V1.qr;
+  const { size, layers } = cardQrV1(qr);
+  const scale = (box.size * unit) / size;
+  const left = x + box.x * unit;
+  const top = y + (QR_ACCESS_CARD_ART_V1.height - box.y) * unit;
+  return (
+    `q\n${scale} 0 0 ${-scale} ${left} ${top} cm\n1 g\n0 0 ${size} ${size} re\nf\n` +
+    layers
+      .map(({ dark, shapes }) => `${dark ? 0 : 1} g\n${shapes.map(shapeOperatorsV1).join('')}f\n`)
+      .join('') +
+    'Q\n'
+  );
+}
+/** Adds operators to a page. The browser compresses them, off the page's own thread. */
+async function addOperatorsV1(pdf: PDFDocument, page: PDFPage, operators: string) {
+  const compressed = new Blob([operators]).stream().pipeThrough(new CompressionStream('deflate'));
+  const contents = new Uint8Array(await new Response(compressed).arrayBuffer());
+  page.node.addContentStream(
+    pdf.context.register(pdf.context.stream(contents, { Filter: 'FlateDecode' })),
+  );
+}
+
 /** Print complete cards only after an explicit batch request; private images stay in memory. */
 export async function renderQrAccessCardsPdfV1(
   input: unknown,
-  academicYear: number,
+  artFor: QrCardArtSourceV1,
   signal: AbortSignal,
   progress: (completed: number, total: number) => void = () => {},
-  dependencies: CardPdfDependenciesV1 = defaultDependencies,
-  prepared?: QrCardArtSourceV1,
+  renderBackground = renderQrAccessCardBackgroundV1,
 ): Promise<QrArtifactV1> {
   signal.throwIfAborted();
-  if (!Number.isInteger(academicYear) || academicYear < 1900 || academicYear > 9999)
-    throw new QrArtifactErrorV1('invalid-cards');
   const cards = validatePrintCardsV1(input).map((card) => {
     if (card.mode !== 'qr-name') throw new QrArtifactErrorV1('invalid-cards');
     return card;
@@ -248,82 +244,44 @@ export async function renderQrAccessCardsPdfV1(
   const perPage = layout.columns * layout.rows;
   const unit = layout.cardHeight / art.height; // Same scale on both axes: original proportion.
   // One shared background image for every card; each card adds only its student band.
-  const background = pdf.embedJpg(
-    await (await dependencies.renderBackground(signal)).arrayBuffer(),
-  );
+  const background = pdf.embedJpg(await (await renderBackground(signal)).arrayBuffer());
   background.catch(() => {}); // Awaited by the first card; a stopped batch must not leak it.
-  const quiet = QR_LAYOUT_V1.quietModules;
 
-  // Art is painted ahead (portraits in parallel) while earlier cards are embedded.
-  const artController = new AbortController();
-  const stopArt = () => artController.abort(signal.reason);
-  signal.addEventListener('abort', stopArt, { once: true });
-  const artFor =
-    prepared ?? prepareQrCardArtV1(cards, academicYear, artController.signal, dependencies);
-
-  let page: PDFPage | undefined;
-  try {
-    progress(0, cards.length);
-    for (const [index, card] of cards.entries()) {
-      signal.throwIfAborted();
-      if (index % perPage === 0) {
-        page = pdf.addPage([layout.pageWidth, layout.pageHeight]);
-        drawCalibrationV1(page, font);
-      }
-      const artBlob = await artFor(card);
-      signal.throwIfAborted();
-      const image = await pdf.embedJpg(await artBlob.arrayBuffer());
-      signal.throwIfAborted();
-
-      const { x, y } = qrAccessCardSlotV1(index % perPage);
-      page!.drawImage(await background, {
-        x,
-        y,
-        width: layout.cardWidth,
-        height: layout.cardHeight,
-      });
-      const band = art.student;
-      page!.drawImage(image, {
-        x: x + band.x * unit,
-        y: y + layout.cardHeight - (band.y + band.height) * unit,
-        width: band.width * unit,
-        height: band.height * unit,
-      });
-
-      // Vector QR over the art's white QR box: crisp modules at any printer resolution.
-      const matrix = qrMatrixV1(card.qr);
-      const qrSize = art.qr.size * unit;
-      const qrX = x + art.qr.x * unit;
-      const qrTop = y + layout.cardHeight - art.qr.y * unit;
-      page!.drawRectangle({
-        x: qrX,
-        y: qrTop - qrSize,
-        width: qrSize,
-        height: qrSize,
-        color: rgb(1, 1, 1),
-      });
-      // SVG coordinates increase downwards; pdf-lib's path operator applies the matching Y flip.
-      for (const shape of qrLayerPathsV1(matrix, quiet))
-        page!.drawSvgPath(shape.path, {
-          x: qrX,
-          y: qrTop,
-          scale: qrSize / (matrix.size + 2 * quiet),
-          color: shape.dark ? rgb(0, 0, 0) : rgb(1, 1, 1),
-          borderWidth: 0,
-        });
-      progress(index + 1, cards.length);
+  const sheets: { page: PDFPage; qr: string }[] = [];
+  progress(0, cards.length);
+  for (const [index, card] of cards.entries()) {
+    signal.throwIfAborted();
+    if (index % perPage === 0) {
+      sheets.push({ page: pdf.addPage([layout.pageWidth, layout.pageHeight]), qr: '' });
+      drawCalibrationV1(sheets.at(-1)!.page, font);
     }
-  } finally {
-    signal.removeEventListener('abort', stopArt);
-    artController.abort();
+    const sheet = sheets.at(-1)!;
+    const artBlob = await artFor(card);
+    signal.throwIfAborted();
+    const image = await pdf.embedJpg(await artBlob.arrayBuffer());
+    signal.throwIfAborted();
+
+    const { x, y } = qrAccessCardSlotV1(index % perPage);
+    sheet.page.drawImage(await background, {
+      x,
+      y,
+      width: layout.cardWidth,
+      height: layout.cardHeight,
+    });
+    const band = art.student;
+    sheet.page.drawImage(image, {
+      x: x + band.x * unit,
+      y: y + layout.cardHeight - (band.y + band.height) * unit,
+      width: band.width * unit,
+      height: band.height * unit,
+    });
+    sheet.qr += qrOperatorsV1(card.qr, x, y, unit);
+    progress(index + 1, cards.length);
   }
+  await Promise.all(sheets.map(({ page, qr }) => addOperatorsV1(pdf, page, qr)));
   signal.throwIfAborted();
-  const bytes = await pdf.save({ objectsPerTick: 30 });
+  const bytes = await pdf.save();
   signal.throwIfAborted();
-  return {
-    blob: new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
-    format: 'pdf',
-    count: cards.length,
-    pages: pdf.getPageCount(),
-  };
+  const file = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+  return { file: () => file };
 }

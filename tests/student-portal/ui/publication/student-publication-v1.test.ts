@@ -9,8 +9,13 @@ import type {
 import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { StudentPublicationV1 } from '../../../../src/features/student-portal-admin/publication/student-publication-v1';
-import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
-import { PUBLICATION_META_V1, publicationFixtureV1, publicationResponseV1 } from './fixtures-v1';
+import { SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1, settingsFixtureV1 } from '../settings/fixtures-v1';
+import {
+  PUBLICATION_META_V1,
+  publicationFixtureV1,
+  publicationResponseV1,
+  publicationSlotsV1,
+} from './fixtures-v1';
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -27,14 +32,7 @@ function setup(options: { write?: (command: AdminCommandV1) => Promise<Response>
     bodies: string[] = [];
   const client = createPortalAdminClientV1({
     fetch: async (path, init) => {
-      if (path.endsWith('/query')) {
-        const input: AdminQueryV1 = JSON.parse(String(init.body));
-        return json(
-          input.operation === 'publication'
-            ? publicationResponseV1(fixture)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: fixture.settings },
-        );
-      }
+      if (path.endsWith('/query')) return json(publicationResponseV1(fixture));
       const command: AdminCommandV1 = JSON.parse(String(init.body));
       writes.push(command);
       bodies.push(String(init.body));
@@ -63,10 +61,12 @@ function setup(options: { write?: (command: AdminCommandV1) => Promise<Response>
       scope: SETTINGS_CLASS_V1,
       canWrite: true,
       scopeLabel: 'Turma sintética · 2026',
+      ...publicationSlotsV1(fixture.settings),
     },
   };
 }
 const ready = () => screen.findByRole('heading', { name: '1º trimestre' });
+const card = (name: string) => within(screen.getByRole('region', { name }));
 /** The 3º trimestre published and equal to the Banco. */
 function publishedThird(fixture: ReturnType<typeof publicationFixtureV1>) {
   Object.assign(
@@ -79,10 +79,8 @@ function publishedThird(fixture: ReturnType<typeof publicationFixtureV1>) {
   );
 }
 describe('publication interface', () => {
-  it('renders the trimesters, never a recovery, and read-only policy without actions for no-data', async () => {
+  it('renders the trimesters, never a recovery, each with its Mostrar step and nothing for no-data', async () => {
     const mock = setup();
-    mock.fixture.settings.value.autoUpdate = true;
-    mock.fixture.settings.value.showPartials = true;
     render(createElement(StudentPublicationV1, mock.props));
     await ready();
     for (const period of ['T1', 'T2', 'T3'])
@@ -90,14 +88,14 @@ describe('publication interface', () => {
     // A recovery is not published: it goes with the Resultado anual (BN-DEC-088).
     for (const recovery of ['1', '2', '3'])
       expect(screen.queryByRole('heading', { name: `Recuperação ${recovery}` })).toBeNull();
-    expect(screen.getByText('Ligada')).toBeTruthy();
-    expect(screen.getByText('Finais e parciais')).toBeTruthy();
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Publicar T3' })).toBeNull();
-    expect(screen.getByText('Oculto')).toBeTruthy(); // Resultado anual without an agenda or date.
+    for (const period of ['T1', 'T2'])
+      expect(card(`${period.slice(1)}º trimestre`).getByText(`Mostrar ${period}`)).toBeTruthy();
+    expect(card('3º trimestre').getByText('Sem notas no Banco ainda')).toBeTruthy();
+    expect(card('3º trimestre').queryByText('Mostrar T3')).toBeNull();
+    expect(card('3º trimestre').queryByRole('button')).toBeNull();
     expect(mock.writes).toHaveLength(0);
   });
-  it('outside the aba Notas, shows what students see by the agenda the server applies', async () => {
+  it('shows what students see by the agenda the server applies', async () => {
     const mock = setup();
     const hidden = { enabled: false, schedule: [] };
     mock.fixture.settings.value.calendar.disclosure = {
@@ -111,22 +109,13 @@ describe('publication interface', () => {
         REC3: hidden,
       },
     };
-    mock.fixture.settings.value.calendar.finalAgenda = { enabled: true, schedule: [] };
-    mock.fixture.settings.value.showFinalResult = false;
     render(createElement(StudentPublicationV1, { ...mock.props, canWrite: false }));
     await ready();
-    const card = (name: string) =>
-      within(screen.getByRole('heading', { name }).closest('.pa-publication-card') as HTMLElement);
     expect(card('2º trimestre').getByText('Os alunos veem agora')).toBeTruthy();
     expect(card('1º trimestre').getByText('Ainda não publicadas')).toBeTruthy();
-    expect(screen.getByText('Visível agora')).toBeTruthy();
-    expect(screen.queryByText('Sem data definida')).toBeNull();
-    expect(screen.queryByText('Incluído')).toBeNull();
   });
   it('hides manual refresh while auto-update is on and shows it only for a pending manual revision', async () => {
-    const automatic = setup();
-    automatic.fixture.settings.value.autoUpdate = true;
-    render(createElement(StudentPublicationV1, automatic.props));
+    render(createElement(StudentPublicationV1, { ...setup().props, autoUpdate: true }));
     await ready();
     expect(
       screen.getByRole('button', { name: 'Publicar as notas novas de 1º trimestre' }),
@@ -138,17 +127,13 @@ describe('publication interface', () => {
     cleanup();
 
     const manual = setup();
-    manual.fixture.settings.value.autoUpdate = false;
     publishedThird(manual.fixture);
-    render(createElement(StudentPublicationV1, manual.props));
+    render(createElement(StudentPublicationV1, { ...manual.props, autoUpdate: false }));
     await ready();
     expect(
       screen.getByRole('button', { name: 'Publicar as notas novas de 2º trimestre' }),
     ).toBeTruthy();
-    const published = screen
-      .getByRole('heading', { name: '3º trimestre' })
-      .closest('.pa-publication-card')!;
-    expect(within(published as HTMLElement).queryByText('Publicar as notas novas')).toBeNull();
+    expect(card('3º trimestre').queryByText('Publicar as notas novas')).toBeNull();
   });
 
   it('reviews only the chosen period and does not equate command acceptance with materialization', async () => {
@@ -173,10 +158,7 @@ describe('publication interface', () => {
       targetDataVersion: 'synthetic:2026:revision:2',
     });
     await ready();
-    const card = screen
-      .getByRole('heading', { name: '1º trimestre' })
-      .closest('.pa-publication-card')!;
-    expect(within(card as HTMLElement).getByText('Pronta para publicar')).toBeTruthy();
+    expect(card('1º trimestre').getByText('Pronta para publicar')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Parar acompanhamento' }));
     await screen.findByText(
       'Acompanhamento parado. Isso não cancela a decisão aceita nem o processamento no servidor.',
@@ -246,7 +228,7 @@ describe('publication interface', () => {
     ).toBeTruthy();
     expect(mock.writes).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Confirmar retirada' }));
-    await screen.findByText('Publicação retirada para este grupo.');
+    await screen.findByText('publicação retirada para este grupo.');
     expect(mock.writes[0]).toMatchObject({
       operation: 'unpublish',
       period: 'T2',
@@ -254,10 +236,8 @@ describe('publication interface', () => {
       confirmed: true,
     });
     expect(mock.writes[0]).not.toHaveProperty('targetDataVersion');
-    const remaining = (await screen.findByRole('heading', { name: '3º trimestre' })).closest(
-      '.pa-publication-card',
-    )!;
-    expect(within(remaining as HTMLElement).getByText('Publicada')).toBeTruthy();
+    await ready();
+    expect(card('3º trimestre').getByText('Publicada')).toBeTruthy();
   });
   it('discards an open decision before painting a changed write capability', async () => {
     const user = userEvent.setup(),
@@ -279,32 +259,39 @@ describe('publication interface', () => {
     let finish!: (response: Response) => void;
     const fixture = publicationFixtureV1(),
       school = publicationFixtureV1(SETTINGS_SCHOOL_V1);
+    publishedThird(school);
+    const slots = publicationSlotsV1(fixture.settings);
     const client = createPortalAdminClientV1({
       fetch: async (_path, init) => {
         const input: AdminQueryV1 = JSON.parse(String(init.body));
-        if (input.scope.kind === 'class' && input.operation === 'publication')
+        if (input.scope.kind === 'class')
           return new Promise<Response>((done) => {
             finish = done;
           });
-        const data = input.scope.kind === 'class' ? fixture : school;
-        return json(
-          input.operation === 'publication'
-            ? publicationResponseV1(data)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: data.settings },
-        );
+        return json(publicationResponseV1(school));
       },
     });
     const view = render(
-      createElement(StudentPublicationV1, { client, scope: SETTINGS_CLASS_V1, canWrite: true }),
+      createElement(StudentPublicationV1, {
+        client,
+        scope: SETTINGS_CLASS_V1,
+        canWrite: true,
+        ...slots,
+      }),
     );
     expect(screen.queryByRole('heading', { name: '1º trimestre' })).toBeNull();
     view.rerender(
-      createElement(StudentPublicationV1, { client, scope: SETTINGS_SCHOOL_V1, canWrite: true }),
+      createElement(StudentPublicationV1, {
+        client,
+        scope: SETTINGS_SCHOOL_V1,
+        canWrite: true,
+        ...slots,
+      }),
     );
     await ready();
     await act(async () => finish(json(publicationResponseV1(fixture))));
-    expect(screen.getByText('Escola · 2026')).toBeTruthy();
-    expect(screen.queryByText('Turma 900001 · 2026')).toBeNull();
+    // Only the school has the 3º trimestre published.
+    expect(card('3º trimestre').getByText('Publicada')).toBeTruthy();
   });
   it('retries the same uncertain decision outside the modal under StrictMode', async () => {
     const user = userEvent.setup();
@@ -338,7 +325,7 @@ describe('publication interface', () => {
       fixture = publicationFixtureV1();
     let limited = false;
     const client = createPortalAdminClientV1({
-      fetch: async (path, init) => {
+      fetch: async (path) => {
         if (!path.endsWith('/query')) {
           limited = true;
           return json({
@@ -357,16 +344,16 @@ describe('publication interface', () => {
               'Retry-After': '1',
             },
           });
-        const input: AdminQueryV1 = JSON.parse(String(init.body));
-        return json(
-          input.operation === 'publication'
-            ? publicationResponseV1(fixture)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: fixture.settings },
-        );
+        return json(publicationResponseV1(fixture));
       },
     });
     render(
-      createElement(StudentPublicationV1, { client, scope: SETTINGS_CLASS_V1, canWrite: true }),
+      createElement(StudentPublicationV1, {
+        client,
+        scope: SETTINGS_CLASS_V1,
+        canWrite: true,
+        ...publicationSlotsV1(fixture.settings),
+      }),
     );
     await ready();
     await user.click(
@@ -385,7 +372,12 @@ describe('publication interface', () => {
       fetch: async () => json({ ...PUBLICATION_META_V1, state: 'unavailable' }, 503),
     });
     render(
-      createElement(StudentPublicationV1, { client, scope: SETTINGS_CLASS_V1, canWrite: true }),
+      createElement(StudentPublicationV1, {
+        client,
+        scope: SETTINGS_CLASS_V1,
+        canWrite: true,
+        ...publicationSlotsV1(settingsFixtureV1()),
+      }),
     );
     await screen.findByText('Consulta indisponível. Tente novamente.');
     expect(screen.queryByRole('heading', { name: '1º trimestre' })).toBeNull();

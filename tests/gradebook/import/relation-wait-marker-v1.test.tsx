@@ -10,7 +10,7 @@ const { answer, results } = vi.hoisted(() => ({
     {
       id: 'w',
       manifest: { fileName: 'notas-sinteticas.xlsb', sha256: 'a'.repeat(64) },
-      summary: { fileName: 'notas-sinteticas.xlsb' },
+      summary: { fileName: 'notas-sinteticas.xlsb', teacherName: null, gradeSheets: [] },
     },
   ],
 }));

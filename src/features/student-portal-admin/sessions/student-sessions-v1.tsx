@@ -1,605 +1,422 @@
-import { StudentNameV1 } from '../shared/account-open-v1';
-import { StudentPresenceV1 } from './student-presence-v1';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertDialog, Button, Card, Chip, Table } from '@heroui/react';
-import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
-import type { AdminReadResponseV2 } from '../../../../shared/student-portal-contracts/admin-read-v2';
+import './student-sessions-v1.css';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Button, Table } from '@heroui/react';
+import { CircleCheck, History, MonitorSmartphone } from 'lucide-react';
+import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
-import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
-import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
-import {
-  operationDateV1,
-  authorizationLostV1,
-  useOperationsLabelV1,
-  type OperationsPropsV1,
-} from '../overview/operations-values-v1';
-import '../overview/student-operations-v1.css';
-import { useContinuousReadV1, ContinuousEndV1 } from '../shared/continuous-read-v1';
-import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
-import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import { StudentAvatarV1 } from '../shared/student-avatar-v1';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
-import { LiveRefreshScopeV1 } from '../../../shared/live-data/live-refresh-scope-v1';
 import {
-  createSessionMutationV1,
-  type RevokeCommandV1,
-  type SessionMutationStateV1,
-} from './session-mutation-v1';
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskEmptyV1,
+  DeskGroupV1,
+  DeskLinesSkeletonV1,
+  DeskPersonV1,
+  DeskV1,
+} from '../../../shared/ui/desk-v1';
+import { Tooltip } from '../../../shared/ui/tap-tooltip-v1';
+import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
+import { AccountsErrorV1 } from '../accounts/accounts-presentation-v1';
+import { instantTextV1, useSchoolDayV1 } from '../audit/audit-days-v1';
+import type { OperationsPropsV1 } from '../overview/operations-values-v1';
+import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
+import { StudentNameV1 } from '../shared/account-open-v1';
+import { ContinuousEndV1, useContinuousReadV1, useReadAgainV1 } from '../shared/continuous-read-v1';
+import { PortalPanelV1 } from '../shared/panel-scope-v1';
+import { StudentAvatarV1 } from '../shared/student-avatar-v1';
+import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
+import {
+  SessionRevocationV1,
+  type RevocationTargetV1,
+  type SessionRowV2,
+  type SessionsPageV2,
+} from './session-revocation-v1';
+import { StudentPresenceV1 } from './student-presence-v1';
 
-type SessionsPageV2 = Extract<AdminReadResponseV2, { state: 'sessions-read' }>;
-type SessionRowV2 = SessionsPageV2['items'][number];
-
-/** The fresh read before a revocation: this exact scope, only this student, and something left
- * to revoke. */
-function assertFreshSessionsV1(
-  fresh: AdminReadResponseV2,
-  scope: ScopeV1,
-): asserts fresh is SessionsPageV2 {
-  if (
-    fresh.state !== 'sessions-read' ||
-    settingsScopeKeyV1(fresh.scope) !== settingsScopeKeyV1(scope)
-  )
-    throw new PortalClientErrorV1('invalid-response');
-  if (scope.kind === 'account' && fresh.items.some((s) => s.accountId !== scope.accountId))
-    throw new PortalClientErrorV1('conflict');
-  if (fresh.revocableCount === 0) throw new PortalClientErrorV1('conflict');
-}
-const labels = {
-  valid: 'Ativa',
+type SessionsViewV1 = 'active' | 'history';
+const VIEWS_V1 = {
+  active: {
+    label: 'Ativas',
+    icon: <MonitorSmartphone />,
+    title: 'Sessões ativas',
+    end: 'Válida até',
+    empty: 'Nenhuma sessão ativa.',
+  },
+  history: {
+    label: 'Histórico',
+    icon: <History />,
+    title: 'Histórico de sessões',
+    end: 'Fim',
+    empty: 'Nenhuma sessão no histórico.',
+  },
+} as const;
+/** Why a session of the history is over. */
+const ENDED_V1 = {
+  valid: null,
   expired: 'Expirou',
   revoked: 'Encerrada',
   unavailable: 'Sem acesso',
-} as const;
-const retryText = (retryable: boolean) =>
-  retryable
-    ? 'Não foi possível confirmar a resposta. Retomar repete somente a mesma solicitação.'
-    : 'A solicitação não pôde ser concluída.';
-const emptyText = (active: boolean) =>
-  active ? 'Nenhuma sessão ativa.' : 'Nenhuma sessão no histórico.';
-function validityColor(validity: string) {
-  if (validity === 'valid') return 'success';
-  return validity === 'unavailable' ? 'warning' : 'default';
+};
+
+/** How many are here, "+" while the server still has others; null while nothing says it yet. */
+function countV1(page: SessionsPageV2 | null) {
+  if (!page || (page.nextCursor && !page.items.length)) return null;
+  return page.nextCursor ? `${page.items.length}+` : page.items.length;
 }
 
 export function StudentSessionsV1(props: Readonly<OperationsPropsV1>) {
-  const label = useOperationsLabelV1(props);
-  return (
-    <SessionsBodyV1
-      key={props.identityKey + settingsScopeKeyV1(props.scope) + props.canWrite}
-      {...props}
-      scopeLabel={label}
-    />
-  );
+  return <SessionsBodyV1 key={props.identityKey + settingsScopeKeyV1(props.scope)} {...props} />;
 }
-function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
-  const parentScope = props.scope;
-  const [revision, setRevision] = useState(0);
-  const [mutation, setMutation] = useState<SessionMutationStateV1>({ state: 'idle' });
-  const [preparing, setPreparing] = useState(false);
-  const [prepareError, setPrepareError] = useState<PortalClientErrorV1 | null>(null);
-  const [prepareRetryAt, setPrepareRetryAt] = useState(0);
-  const [review, setReview] = useState<{
-    command: RevokeCommandV1;
-    label: string;
-    count: number;
-    at: string;
-  } | null>(null);
-  const pendingReview = useRef<AbortController | null>(null);
-  const returnFocus = useRef<Element | null>(null);
-  const scopeKey = settingsScopeKeyV1(props.scope);
+
+/** One of the two lists. The one out of sight keeps what it read and is not refreshed. */
+function useSessionsV1(
+  { reader, scope, onAuthorizationLost }: OperationsPropsV1,
+  view: SessionsViewV1,
+  shown: boolean,
+) {
+  const scopeKey = settingsScopeKeyV1(scope);
   const load = useCallback(
     async (cursor: string | undefined, signal: AbortSignal) => {
-      const data = await props.reader.query(
+      const data = await reader.query(
         {
           contractVersion: 2,
           operation: 'sessions-read',
-          sessionView: 'active',
-          scope: props.scope,
+          sessionView: view,
+          scope,
           page: { limit: 100, ...(cursor ? { cursor } : {}) },
         },
         signal,
       );
       if (
         data.state !== 'sessions-read' ||
-        data.sessionView !== 'active' ||
-        data.items.some((item) => item.validity !== 'valid') ||
+        data.sessionView !== view ||
         settingsScopeKeyV1(data.scope) !== scopeKey ||
-        new Set(data.items.map((s) => s.sessionId)).size !== data.items.length ||
-        (parentScope.kind === 'account' &&
-          data.items.some((s) => s.accountId !== parentScope.accountId.toLowerCase()))
+        data.items.some((item) => (item.validity === 'valid') !== (view === 'active')) ||
+        new Set(data.items.map((item) => item.sessionId)).size !== data.items.length ||
+        (scope.kind === 'account' &&
+          data.items.some((item) => item.accountId !== scope.accountId.toLowerCase()))
       )
         throw new PortalClientErrorV1('invalid-response');
       return data;
     },
-    [props.reader, scopeKey, revision],
+    [reader, scopeKey, view],
   );
-  const read = useContinuousReadV1(load, 'sessionId', props.onAuthorizationLost);
-  const operation = useMemo(
-    () => createSessionMutationV1(props.client, props.canWrite, setMutation),
-    [props.client, props.canWrite],
-  );
-  useEffect(
-    () => () => {
-      operation.clear();
-      pendingReview.current?.abort();
-    },
-    [operation],
-  );
-  useEffect(() => {
-    if (mutation.state === 'committed') {
-      read.clear();
-      setRevision((v) => v + 1);
-    }
-    if (mutation.state === 'error' && authorizationLostV1(mutation.error))
-      props.onAuthorizationLost?.(mutation.error);
-  }, [mutation]);
-  const prepareReady = useRetryReadyV1(prepareRetryAt);
-  const retryReady = useRetryReadyV1(mutation.state === 'error' ? mutation.retryAt : 0);
-  const data = read.state.state === 'ready' ? read.state.data : null;
-  const busy =
-    !prepareReady ||
-    preparing ||
-    !!review ||
-    mutation.state === 'pending' ||
-    (mutation.state === 'error' && mutation.retryable);
-  function cancelReview() {
-    pendingReview.current?.abort();
-    pendingReview.current = null;
-    setPreparing(false);
-    setReview(null);
-    requestAnimationFrame(() => {
-      if (returnFocus.current instanceof HTMLElement) returnFocus.current.focus();
-    });
-  }
-  async function prepare(scope: ScopeV1, label: string, sessionId?: string) {
-    if (!props.canWrite || busy || scope.kind === 'school') return;
-    returnFocus.current = document.activeElement;
-    const controller = new AbortController();
-    pendingReview.current?.abort();
-    pendingReview.current = controller;
-    setPreparing(true);
-    setPrepareError(null);
-    operation.clear();
-    try {
-      const fresh = await props.reader.query(
-        { contractVersion: 2, operation: 'sessions-read', scope, page: { limit: 100 } },
-        controller.signal,
-      );
-      controller.signal.throwIfAborted();
-      assertFreshSessionsV1(fresh, scope);
-      setReview({
-        label,
-        count: sessionId ? 1 : fresh.revocableCount,
-        at: fresh.observedAt,
-        command: {
-          contractVersion: 1,
-          operation: 'sessions-revoke',
-          scope,
-          ...(sessionId ? { sessionId } : {}),
-          expectedVersion: fresh.version,
-          idempotencyKey: crypto.randomUUID(),
-          confirmed: true,
-        },
-      });
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const failure =
-        error instanceof PortalClientErrorV1 ? error : new PortalClientErrorV1('network-error');
-      if (authorizationLostV1(failure)) props.onAuthorizationLost?.(failure);
-      else setPrepareError(failure);
-      setPrepareRetryAt(Date.now() + (failure.retryAfterSeconds ?? 0) * 1000);
-    } finally {
-      if (pendingReview.current === controller) {
-        pendingReview.current = null;
-        setPreparing(false);
-      }
-    }
-  }
-  function revokeSession(row: SessionRowV2) {
-    void prepare(
-      { kind: 'account', academicYear: props.scope.academicYear, accountId: row.accountId },
-      'Sessão de ' + (row.name || 'aluno selecionado'),
-      row.sessionId,
-    );
-  }
-  return (
-    <Card className="pa-operations-card pa-flat">
-      <Card.Header>
-        <div className="pa-operations-header">
-          <div>
-            <p className="text-xs text-muted">{props.scopeLabel}</p>
-          </div>
-          <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
-        </div>
-      </Card.Header>
-      <Card.Content>
-        <StudentPresenceV1 {...props} />
-        {read.state.state === 'loading' && (
-          <p>
-            <output className="contents">Consultando sessões…</output>
-          </p>
-        )}
-        {read.state.state === 'error' && (
-          <AccountsErrorV1
-            error={read.state.error}
-            canReload={!busy && read.canReload}
-            onReload={read.reload}
-          />
-        )}
-        {prepareError && (
-          <AccountsErrorV1
-            error={prepareError}
-            canReload={prepareReady}
-            onReload={() => {
-              setPrepareError(null);
-              read.reload();
-            }}
-          />
-        )}
-        {preparing && (
-          <output className="block">
-            Conferindo acessos…{' '}
-            <Button variant="secondary" onPress={cancelReview}>
-              Cancelar
-            </Button>
-          </output>
-        )}
-        {mutation.state === 'pending' && (
-          <p>
-            <output className="contents">Encerrando sessões…</output>
-          </p>
-        )}
-        {mutation.state === 'committed' && (
-          <p>
-            <output className="contents">Sessões encerradas.</output>
-          </p>
-        )}
-        {mutation.state === 'expired' && (
-          <p role="alert">
-            O prazo de retomada terminou. Consulte o estado antes de uma nova decisão.
-          </p>
-        )}
-        {mutation.state === 'error' && (
-          <div role="alert">
-            <p>
-              {mutation.error.state === 'conflict'
-                ? 'O estado mudou. Consulte novamente antes de confirmar.'
-                : retryText(mutation.retryable)}
-            </p>
-            <div className="pa-operations-actions">
-              {mutation.retryable && (
-                <Button isDisabled={!retryReady} onPress={() => void operation.retry()}>
-                  Retomar encerramento
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                isDisabled={!retryReady}
-                onPress={() => {
-                  operation.clear();
-                  read.reload();
-                }}
-              >
-                Consultar novamente
-              </Button>
-            </div>
-          </div>
-        )}
-        {data && (
-          <>
-            {props.scope.kind === 'account' && (
-              <Button
-                variant="danger"
-                isDisabled={!props.canWrite || busy || data.revocableCount === 0}
-                onPress={() =>
-                  void prepare(props.scope, 'Todas as sessões da conta ' + props.scopeLabel)
-                }
-              >
-                Encerrar todas do aluno
-              </Button>
-            )}
-            {/* A student's record says by itself why it cannot be changed. */}
-            {!props.canWrite && props.scope.kind !== 'account' && (
-              <p className="text-xs text-muted">Somente leitura</p>
-            )}
-            <SessionFeedV1
-              title="Sessões ativas"
-              data={data}
-              busy={busy}
-              canWrite={props.canWrite}
-              scope={props.scope}
-              onRevoke={revokeSession}
-              end={
-                <ContinuousEndV1
-                  more={read.more}
-                  busy={busy || read.refreshing}
-                  failed={Boolean(read.refreshError)}
-                  loadMore={read.loadMore}
-                  retry={read.reload}
-                />
-              }
-            />
-          </>
-        )}
-        <VisibleSessionHistoryV1 {...props} revision={revision} busy={busy} />
-        {review && (
-          <AlertDialog.Backdrop
-            isOpen
-            isDismissable={false}
-            isKeyboardDismissDisabled={false}
-            onOpenChange={(open) => {
-              if (!open) cancelReview();
-            }}
-          >
-            <AlertDialog.Container>
-              <AlertDialog.Dialog className="pa-operations-dialog">
-                <AlertDialog.Header>
-                  <AlertDialog.Heading>Confirmar encerramento de sessões</AlertDialog.Heading>
-                </AlertDialog.Header>
-                <AlertDialog.Body>
-                  <p>{review.label}</p>
-                  <p>
-                    {review.count} sessão(ões) na consulta de {operationDateV1(review.at)}.
-                  </p>
-                  <p>
-                    {review.command.sessionId
-                      ? 'A ação abrange somente a sessão selecionada.'
-                      : 'A ação abrange todas as sessões existentes neste escopo no momento da confirmação no servidor, inclusive expiradas.'}
-                  </p>
-                  <p>
-                    Senha e QR permanecem. Um novo login permitido pode criar outra sessão depois.
-                  </p>
-                </AlertDialog.Body>
-                <AlertDialog.Footer>
-                  <Button autoFocus variant="secondary" onPress={cancelReview}>
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    onPress={() => {
-                      const captured = review.command;
-                      setReview(null);
-                      read.clear();
-                      void operation.submit(captured);
-                    }}
-                  >
-                    Encerrar sessões
-                  </Button>
-                </AlertDialog.Footer>
-              </AlertDialog.Dialog>
-            </AlertDialog.Container>
-          </AlertDialog.Backdrop>
-        )}
-      </Card.Content>
-    </Card>
-  );
+  const read = useContinuousReadV1(load, 'sessionId', onAuthorizationLost, shown);
+  return { ...read, data: read.state.state === 'ready' ? read.state.data : null };
 }
 
-function VisibleSessionHistoryV1(
-  props: OperationsPropsV1 & {
-    revision: number;
-    busy: boolean;
-  },
-) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [visitedRevision, setVisitedRevision] = useState<number | null>(null);
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      setVisible(entries.some((entry) => entry.isIntersecting));
-    });
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    if (visible) setVisitedRevision(props.revision);
-  }, [visible, props.revision]);
-  const mounted = visible || visitedRevision === props.revision;
-  return (
-    <div ref={ref} className="pa-session-history">
-      {mounted ? (
-        <LiveRefreshScopeV1 active={visible}>
-          <SessionHistoryV1 key={props.revision} {...props} />
-        </LiveRefreshScopeV1>
-      ) : (
-        <h3>Histórico de sessões</h3>
-      )}
-    </div>
+/** The sessions of the school, on a page of their own, or those of one student inside the
+ * record: there with no panel, no card and no name. */
+function SessionsBodyV1(props: Readonly<OperationsPropsV1>) {
+  const { scope, canWrite } = props;
+  const [view, setView] = useState<SessionsViewV1>('active');
+  const [target, setTarget] = useState<RevocationTargetV1 | null>(null);
+  const [ended, setEnded] = useState<string | null>(null);
+  const [waitUntil, setWaitUntil] = useState(0);
+  const canEnd = useRetryReadyV1(waitUntil) && canWrite;
+  const active = useSessionsV1(props, 'active', view === 'active');
+  const history = useSessionsV1(props, 'history', view === 'history');
+  const read = view === 'active' ? active : history;
+  const { title, empty } = VIEWS_V1[view];
+  const reading = ['idle', 'loading'].includes(read.state.state);
+  const rows = read.data?.items ?? [];
+  const ask = (next: RevocationTargetV1) => {
+    setEnded(null);
+    setTarget(next);
+  };
+  const refresh = () => {
+    active.reloadNow();
+    history.reloadNow();
+  };
+  useReadAgainV1(props.refreshKey, refresh);
+  const end = (
+    <ContinuousEndV1
+      more={read.more}
+      busy={read.refreshing}
+      failed={Boolean(read.refreshError)}
+      loadMore={read.loadMore}
+      retry={read.reload}
+    />
   );
-}
-
-function SessionHistoryV1(
-  props: OperationsPropsV1 & {
-    busy: boolean;
-  },
-) {
-  const scope = props.scope;
-  const scopeKey = settingsScopeKeyV1(props.scope);
-  const load = useCallback(
-    async (cursor: string | undefined, signal: AbortSignal) => {
-      const result = await props.reader.query(
-        {
-          contractVersion: 2,
-          operation: 'sessions-read',
-          sessionView: 'history',
-          scope: props.scope,
-          page: { limit: 100, ...(cursor ? { cursor } : {}) },
-        },
-        signal,
-      );
-      if (
-        result.state !== 'sessions-read' ||
-        result.sessionView !== 'history' ||
-        settingsScopeKeyV1(result.scope) !== scopeKey ||
-        result.items.some((item) => item.validity === 'valid') ||
-        (scope.kind === 'account' &&
-          result.items.some((item) => item.accountId !== scope.accountId.toLowerCase()))
-      )
-        throw new PortalClientErrorV1('invalid-response');
-      return result;
-    },
-    [props.reader, scopeKey],
+  const presence = (
+    <StudentPresenceV1
+      {...props}
+      onRefresh={() => {
+        active.reload();
+        history.reload();
+      }}
+    />
   );
-  const read = useContinuousReadV1(load, 'sessionId', props.onAuthorizationLost);
-  const data = read.state.state === 'ready' ? read.state.data : null;
-  return (
+  const choice = (
+    <DeskChoiceV1
+      label="Sessões"
+      items={(['active', 'history'] as const).map((id) => ({
+        id,
+        label: VIEWS_V1[id].label,
+        icon: VIEWS_V1[id].icon,
+        count: countV1((id === 'active' ? active : history).data) ?? '–',
+      }))}
+      value={view}
+      onChange={(next) => {
+        setEnded(null);
+        setView(next);
+      }}
+    />
+  );
+  const notices = (
     <>
-      {read.state.state === 'loading' ? (
-        <p>
-          <output className="contents">Carregando histórico…</output>
-        </p>
+      {ended ? (
+        <output className="pa-sessions-done">
+          <CircleCheck size={14} aria-hidden="true" />
+          {ended}
+        </output>
       ) : null}
+      <LiveReadNoticeV1 failed={Boolean(read.refreshError)} />
+    </>
+  );
+  const list = (
+    <>
       {read.state.state === 'error' ? (
         <AccountsErrorV1
           error={read.state.error}
-          canReload={!props.busy && read.canReload}
+          canReload={read.canReload}
           onReload={read.reload}
         />
       ) : null}
-      {data ? (
-        <SessionFeedV1
-          title="Histórico de sessões"
-          data={data}
-          busy={props.busy}
-          canWrite={props.canWrite}
-          scope={props.scope}
-          end={
-            <ContinuousEndV1
-              more={read.more}
-              busy={props.busy || read.refreshing}
-              failed={Boolean(read.refreshError)}
-              loadMore={read.loadMore}
-              retry={read.reload}
-            />
-          }
+      {reading ? (
+        <>
+          <output className="sr-only">Consultando sessões…</output>
+          <DeskLinesSkeletonV1 lines={scope.kind === 'account' ? 3 : 12} />
+        </>
+      ) : null}
+      {read.data && !rows.length ? (
+        <>
+          <DeskEmptyV1 icon={MonitorSmartphone}>
+            <output className="contents">
+              {read.data.nextCursor ? 'Carregando registros…' : empty}
+            </output>
+          </DeskEmptyV1>
+          {end}
+        </>
+      ) : null}
+      {rows.length ? (
+        <SessionsTableV1
+          key={view}
+          view={view}
+          rows={rows}
+          scope={scope}
+          canEnd={canEnd}
+          onEnd={ask}
+          end={end}
         />
       ) : null}
     </>
   );
+  const revocation = target ? (
+    <SessionRevocationV1
+      client={props.client}
+      reader={props.reader}
+      canWrite={canWrite}
+      target={target}
+      onAuthorizationLost={props.onAuthorizationLost}
+      onWait={setWaitUntil}
+      onClose={(failed) => {
+        setTarget(null);
+        if (failed) refresh();
+      }}
+      onEnded={() => {
+        setTarget(null);
+        setEnded(target.session ? 'Sessão encerrada.' : 'Sessões encerradas.');
+        (props.onCommitted ?? refresh)();
+      }}
+    />
+  ) : null;
+
+  if (scope.kind === 'account')
+    return (
+      <div className="desk">
+        <section className="pa-sessions-record" aria-label={title}>
+          <div className="pa-sessions-bar">
+            {choice}
+            {presence}
+            {notices}
+            <Button
+              size="sm"
+              variant="danger-soft"
+              isDisabled={!canEnd || !active.data?.revocableCount}
+              onPress={() => ask({ scope, name: props.scopeLabel ?? 'Aluno selecionado' })}
+            >
+              Encerrar todas
+            </Button>
+          </div>
+          {list}
+        </section>
+        {revocation}
+      </div>
+    );
+  return (
+    <DeskV1
+      panel={
+        <PortalPanelV1 icon={MonitorSmartphone} title="Sessões" academicYear={scope.academicYear}>
+          {presence}
+          <DeskGroupV1>{choice}</DeskGroupV1>
+        </PortalPanelV1>
+      }
+    >
+      <DeskCardV1
+        icon={view === 'active' ? MonitorSmartphone : History}
+        title={title}
+        count={countV1(read.data)}
+        actions={notices}
+        reading={reading}
+      >
+        {list}
+      </DeskCardV1>
+      {revocation}
+    </DeskV1>
+  );
 }
 
-function SessionFeedV1({
-  title,
-  data,
-  busy,
-  canWrite,
+function SessionsTableV1({
+  view,
+  rows,
   scope,
-  onRevoke,
+  canEnd,
+  onEnd,
   end,
 }: Readonly<{
-  title: string;
-  data: SessionsPageV2;
-  busy: boolean;
-  canWrite: boolean;
+  view: SessionsViewV1;
+  rows: SessionRowV2[];
   scope: ScopeV1;
-  /** Only the active sessions: the history never has a session to revoke. */
-  onRevoke?: (row: SessionRowV2) => void;
-  end: React.ReactNode;
+  canEnd: boolean;
+  onEnd: (target: RevocationTargetV1) => void;
+  end: ReactNode;
 }>) {
-  const active = data.sessionView === 'active';
+  const today = useSchoolDayV1();
+  const record = scope.kind === 'account';
+  // Inside the record there is no name to put the dates under on a phone.
+  const dates = record ? undefined : 'desk-extra';
+  const { title, end: endLabel } = VIEWS_V1[view];
+  const region = record
+    ? {}
+    : { className: 'desk-scroll', tabIndex: 0, role: 'region', 'aria-label': `Rolagem: ${title}` };
   return (
-    <section className="pa-session-feed" aria-label={title}>
-      <div className="pa-operations-header">
-        <h3>{title}</h3>
-        <Chip size="sm" color={active ? 'success' : 'default'} variant="soft">
-          <Chip.Label>{data.items.length} sessões</Chip.Label>
-        </Chip>
-      </div>
-      {!data.items.length ? (
-        <p className="text-sm text-muted">
-          {data.nextCursor ? 'Carregando registros…' : emptyText(active)}
-        </p>
-      ) : (
-        <Table variant="secondary">
-          <Table.ScrollContainer
-            className="pa-operations-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label={`Rolagem: ${title}`}
-          >
-            <Table.Content aria-label={title}>
-              <Table.Header>
-                <Table.Column id="student" isRowHeader>
-                  Aluno
-                </Table.Column>
-                <Table.Column id="state">Situação</Table.Column>
-                <Table.Column id="created">Início</Table.Column>
-                <Table.Column id="end">
-                  {active ? 'Válida até' : 'Encerramento / validade'}
-                </Table.Column>
-                <Table.Column id="action">
-                  <span className="sr-only">Encerrar</span>
-                </Table.Column>
-              </Table.Header>
-              <Table.Body>
-                {data.items.map((row) => (
-                  <Table.Row key={row.sessionId} id={row.sessionId}>
+    <Table className="pa-sessions">
+      <Table.ScrollContainer {...region}>
+        <Table.Content aria-label={title}>
+          <Table.Header>
+            {record ? null : <Table.Column isRowHeader>Aluno</Table.Column>}
+            <Table.Column isRowHeader={record} className={dates}>
+              Início
+            </Table.Column>
+            <Table.Column className={dates}>{endLabel}</Table.Column>
+            {view === 'active' ? (
+              <Table.Column className="pa-session-end">
+                <span className="sr-only">Encerrar</span>
+              </Table.Column>
+            ) : null}
+          </Table.Header>
+          <Table.Body items={rows} dependencies={[canEnd, today]}>
+            {(row) => {
+              const name = row.name || 'Nome indisponível';
+              const started = instantTextV1(row.createdAt, today);
+              const target: RevocationTargetV1 = {
+                scope: {
+                  kind: 'account',
+                  academicYear: scope.academicYear,
+                  accountId: row.accountId,
+                },
+                name,
+                session: row,
+              };
+              return (
+                <Table.Row
+                  id={row.sessionId}
+                  key={row.sessionId}
+                  className="desk-line"
+                  data-tone={row.validity === 'unavailable' ? 'warning' : undefined}
+                >
+                  {record ? null : (
                     <Table.Cell>
-                      <div className="pa-account-identity">
-                        <StudentAvatarV1 academicYear={scope.academicYear} id={row.accountId} />
-                        <div>
-                          <StudentNameV1
-                            accountId={row.accountId}
-                            name={row.name || 'Nome indisponível'}
-                            parentScope={scope}
-                          >
-                            <strong>{row.name || 'Nome indisponível'}</strong>
-                          </StudentNameV1>
-                          {scope.kind === 'school' ? (
-                            <span>{row.classLabel || 'Turma indisponível'}</span>
-                          ) : null}
-                        </div>
-                      </div>
+                      <StudentNameV1 accountId={row.accountId} name={name} parentScope={scope}>
+                        <DeskPersonV1
+                          photo={
+                            <StudentAvatarV1 academicYear={scope.academicYear} id={row.accountId} />
+                          }
+                          name={name}
+                          note={
+                            <>
+                              {row.classLabel || 'Turma indisponível'}{' '}
+                              <span className="pa-session-brief">· {briefEndV1(row, today)}</span>
+                            </>
+                          }
+                        />
+                      </StudentNameV1>
                     </Table.Cell>
-                    <Table.Cell>
-                      <Tooltip>
-                        <Tooltip.Trigger>
-                          <Chip size="sm" color={validityColor(row.validity)} variant="soft">
-                            <Chip.Label>{labels[row.validity]}</Chip.Label>
-                          </Chip>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>
-                          {row.persistent ? 'Manter conectado' : 'Acesso temporário'}
-                        </Tooltip.Content>
-                      </Tooltip>
+                  )}
+                  <Table.Cell className={dates}>
+                    <span className="pa-session-when">
+                      {started}
+                      <small>{row.persistent ? 'Manter conectado' : 'Acesso temporário'}</small>
+                    </span>
+                  </Table.Cell>
+                  <Table.Cell className={dates}>
+                    <SessionEndV1 row={row} today={today} />
+                  </Table.Cell>
+                  {view === 'active' ? (
+                    <Table.Cell className="pa-session-end">
+                      <Button
+                        size="sm"
+                        variant="tertiary"
+                        isDisabled={!canEnd}
+                        aria-label={`Encerrar sessão de ${record ? started.toLowerCase() : name}`}
+                        onPress={() => onEnd(target)}
+                      >
+                        Encerrar
+                      </Button>
                     </Table.Cell>
-                    <Table.Cell>{operationDateV1(row.createdAt)}</Table.Cell>
-                    <Table.Cell>
-                      <Tooltip>
-                        <Tooltip.Trigger>
-                          {operationDateV1(row.revokedAt ?? row.effectiveExpiresAt)}
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>
-                          Validade original: {operationDateV1(row.expiresAt)}
-                        </Tooltip.Content>
-                      </Tooltip>
-                    </Table.Cell>
-                    <Table.Cell>
-                      {row.validity === 'valid' && onRevoke ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          isDisabled={!canWrite || busy}
-                          aria-label={`Encerrar sessão de ${row.name || 'aluno'}`}
-                          onPress={() => onRevoke(row)}
-                        >
-                          Encerrar
-                        </Button>
-                      ) : null}
-                    </Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table.Content>
-            {end}
-          </Table.ScrollContainer>
-        </Table>
-      )}
-      {!data.items.length ? end : null}
-    </section>
+                  ) : null}
+                </Table.Row>
+              );
+            }}
+          </Table.Body>
+        </Table.Content>
+        {end}
+      </Table.ScrollContainer>
+    </Table>
+  );
+}
+
+const endAtV1 = (row: SessionRowV2) => row.revokedAt ?? row.effectiveExpiresAt;
+
+/** On a phone, beside the class: "até 23/01, 09:16", "encerrada ontem, 18:20". */
+function briefEndV1(row: SessionRowV2, today: string) {
+  const at = endAtV1(row);
+  const when = at && instantTextV1(at, today);
+  const ended = ENDED_V1[row.validity];
+  return (ended ? [ended, when] : ['até', when?.replace(/\/\d{4}/u, '')])
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+/** When a session ends or ended, and why; at a touch, how long it was given at first. */
+function SessionEndV1({ row, today }: Readonly<{ row: SessionRowV2; today: string }>) {
+  const at = endAtV1(row);
+  const reason = ENDED_V1[row.validity];
+  const when = (
+    <span className="pa-session-when">
+      {at && instantTextV1(at, today)}
+      {reason ? <small className="pa-session-why">{reason}</small> : null}
+    </span>
+  );
+  if (at === row.expiresAt) return when;
+  return (
+    <Tooltip>
+      <Tooltip.Trigger>{when}</Tooltip.Trigger>
+      <Tooltip.Content>
+        Validade original: {schoolShortDateTimeTextV1(row.expiresAt)}
+      </Tooltip.Content>
+    </Tooltip>
   );
 }

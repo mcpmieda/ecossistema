@@ -37,6 +37,8 @@ const CROWDED_YEAR = 2024;
 const OVERSIZED_YEAR = 2023;
 let pg: PGlite;
 let database: GradebookPostgresDatabaseV1;
+/** How many values went apart from each statement sent to the database. */
+const boundV1: number[] = [];
 
 beforeAll(async () => {
   pg = new PGlite();
@@ -114,6 +116,7 @@ beforeAll(async () => {
       return pg.transaction(async (tx) =>
         operation({
           async unsafe(sql, values = []) {
+            boundV1.push(values.length);
             const result = await tx.query<Record<string, unknown>>(sql, [...values]);
             return Object.assign(result.rows, { count: result.affectedRows ?? result.rows.length });
           },
@@ -1714,6 +1717,10 @@ describe('student records (Ficha)', () => {
     // Nothing of the marks, the enrolment form or the attendance goes with it.
     expect(JSON.stringify(read)).not.toMatch(/MATEMATICA|RUA SINTETICA|birthDate|lessons/u);
     expect(await ask(10, 2025)).toEqual({ contractVersion: 1, state: 'not-found' });
+    // The snapshot, the stamp and six readings, one round trip each: a value apart costs one more.
+    boundV1.length = 0;
+    await ask(10);
+    expect(boundV1).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(await service.roster({ contractVersion: 1, year: 2026, classId: 10 })).toEqual({
       contractVersion: 1,
       state: 'invalid-request',

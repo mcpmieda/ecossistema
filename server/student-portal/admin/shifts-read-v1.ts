@@ -5,6 +5,7 @@ import {
 import { SHIFTS_V1 } from '../../../shared/student-portal-contracts/core-v1';
 import { POLICY_FIELDS_V1 } from '../../../shared/student-portal-contracts/policy-v1';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import { actingSettingSqlV1 } from '../policies/policy-service-v1';
 
 /**
  * Turnos: the shifts that have classes in the year, each with the options it sets itself and its classes with
@@ -25,7 +26,7 @@ export async function readShiftsV1(
     ), own AS (
       SELECT st.scope_key,st.field_key FROM student_portal.setting st
       WHERE st.academic_year=$1 AND st.scope_kind IN ('class','shift')
-        AND st.source_scope_json->>'kind'=st.scope_kind
+        AND st.source_scope_json->>'kind'=st.scope_kind AND ${actingSettingSqlV1('st')}
     ) SELECT cl.shift,cl.class_id,cl.label,
       COALESCE((SELECT jsonb_agg(o.field_key ORDER BY o.field_key) FROM own o
         WHERE o.scope_key='class:'||$1::integer||':'||cl.class_id),'[]'::jsonb) AS class_fields,

@@ -298,7 +298,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: movementReview,
-      cancelled: false,
     });
     expect(flow.persistence['file:1']).toEqual({ state: 'recognized' });
     expect(flow.pendingPersistenceCount).toBe(2);
@@ -335,7 +334,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: null,
-      cancelled: true,
+      message: 'Conferência cancelada.',
     });
     const fresh = { ...movementReview, digest: 'b'.repeat(64) };
     mocks.persist.mockResolvedValueOnce(reviewReply(fresh));
@@ -344,7 +343,6 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: fresh,
-      cancelled: false,
     });
     expect(mocks.persist).toHaveBeenCalledTimes(2);
   });
@@ -364,7 +362,7 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(flow.persistence['file:0']).toMatchObject({
       state: 'movement-review',
       review: null,
-      cancelled: false,
+      message: 'Conferência obsoleta. Confira novamente antes de aplicar a Relação.',
     });
     expect(mocks.audit).not.toHaveBeenCalled();
     await act(async () => flow.confirmMovementReview('file:0', movementConfirmation));
@@ -1042,6 +1040,26 @@ describe('Bounded per-file canonical queue (V9)', () => {
     expect(mocks.persist).toHaveBeenCalledTimes(2);
     expect(flow.persistence['file:1']?.state).toBe('failed');
     expect(flow.persistence['file:2']?.state).toBe('completed');
+  });
+
+  it('leaves no progress behind when nothing was recognised or the reading failed', async () => {
+    const report = (progress: (value: object) => void) =>
+      progress({ stage: 'preparing', current: 1, total: 1, fileName: 'sintetico-0.xlsb' });
+    mocks.read.mockImplementationOnce(async (_files, _xlsx, progress) => {
+      report(progress);
+      return recognized([]);
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(flow.error).toBe('Nenhuma planilha pôde ser reconhecida.');
+    expect(flow.loading).toBe(false);
+    expect(flow.progress).toBeNull();
+    mocks.read.mockImplementationOnce(async (_files, _xlsx, progress) => {
+      report(progress);
+      throw new Error('synthetic unreadable batch');
+    });
+    await act(async () => flow.handleFiles(files(1)));
+    expect(flow.error).toBe('synthetic unreadable batch');
+    expect(flow.progress).toBeNull();
   });
 
   it('prevents two same-tick selections from starting concurrent imports', async () => {

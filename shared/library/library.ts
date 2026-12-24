@@ -33,11 +33,10 @@ const plain = (value: string) => value.toUpperCase().replaceAll(/\s/gu, '');
 /**
  * The copy code in a scanned QR (the label's link, /l/MAT7-0042) or typed in any short way:
  * "lit42" is LIT-00042; "mat742" and "mat7-42" are MAT7-0042 (the first digit is the grade).
- * Null when it is not a code.
+ * Null when it is not a code. A USB reader set to an American keyboard types the link's "/" as ";".
  */
 export function codeFromScan(value: string): string | null {
-  const text = plain(value);
-  const match = /^([A-Z]{2,5})(\d*)(?:-(\d+))?$/u.exec(text.slice(text.lastIndexOf('/') + 1));
+  const match = /(?:^|[/;])([A-Z]{2,5})(\d*)(?:-(\d+))?$/u.exec(plain(value));
   if (!match) return null;
   const [, letters = '', head = '', tail] = match;
   const lit = letters === 'LIT';
@@ -100,14 +99,44 @@ export function codeSearch(
   };
 }
 
-/** Short typed fields are kept in capitals (title, author, publisher, place). */
+/**
+ * Short typed fields are kept in capitals (title, author, publisher, place). Text pasted from a PDF
+ * or a Mac may bring each accent apart from its letter, and no search would find it.
+ */
 export const upper = (value: string): string =>
-  value.trim().replaceAll(/\s+/gu, ' ').toLocaleUpperCase('pt-BR');
+  value.normalize('NFC').trim().replaceAll(/\s+/gu, ' ').toLocaleUpperCase('pt-BR');
 
 /** "LOBATO, MONTEIRO" (the publishers' register) becomes "MONTEIRO LOBATO", as people write it. */
 export function naturalName(name: string): string {
   const parts = name.split(',').map((part) => part.trim());
   return parts.length === 2 && parts[0] && parts[1] ? `${parts[1]} ${parts[0]}` : name;
+}
+
+/** An ISBN as it is kept: 10 characters (the last may be X) or 13 digits. */
+export const ISBN = /^(\d{9}[\dX]|\d{13})$/u;
+/** The ISBN in what was read or typed; the older ones, of ten, may end in X. */
+export const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
+
+/**
+ * A typed ISBN in both its forms, the typed one first: 85-7326-988-X is also 9788573269888, the one
+ * in the bar code. Empty when it is not an ISBN.
+ */
+export function isbnForms(typed: string): string[] {
+  const isbn = isbnDigits(typed);
+  if (!ISBN.test(isbn)) return [];
+  const short = isbn.length === 10;
+  // Only the ones of 978 have a form of 10.
+  if (!short && !isbn.startsWith('978')) return [isbn];
+  // The nine digits both forms share: the last character is each form's own check.
+  const core = short ? isbn.slice(0, 9) : isbn.slice(3, 12);
+  const check = (digits: string, weight: (at: number) => number, modulus: number) =>
+    [...digits].reduce((sum, digit, at) => sum + Number(digit) * weight(at), 0) % modulus;
+  if (short) {
+    const long = '978' + core;
+    return [isbn, `${long}${check(long, (at) => (at % 2 ? 7 : 9), 10)}`];
+  }
+  const last = check(core, (at) => at + 1, 11);
+  return [isbn, `${core}${last === 10 ? 'X' : last}`];
 }
 
 const shortText = (max: number) => z.string().trim().min(1).max(max).transform(upper);
@@ -120,7 +149,7 @@ const optionalShort = (max: number) =>
     .nullable()
     .optional();
 const id = z.number().int().positive();
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const isoDate = z.iso.date();
 const condition = z.enum(CONDITIONS);
 
 export const titleInput = z
@@ -131,11 +160,7 @@ export const titleInput = z
     publisher: optionalShort(120),
     year: z.number().int().min(1500).max(2100).nullable().optional(),
     volume: optionalShort(20),
-    isbn: z
-      .string()
-      .regex(/^(\d{9}[\dX]|\d{13})$/u)
-      .nullable()
-      .optional(),
+    isbn: z.string().regex(ISBN).nullable().optional(),
     placeId: id.nullable().optional(),
     subjectId: id.nullable().optional(),
     grade: z.number().int().min(1).max(12).nullable().optional(),
@@ -159,13 +184,14 @@ export type PersonRef = z.infer<typeof person>;
 export const lendInput = z
   .object({
     person,
-    copyIds: z.array(id).min(1).max(30),
+    /** As scanned or typed: codeFromScan reads them. */
+    codes: z.array(z.string().max(100)).min(1).max(1000),
     dueOn: isoDate.nullable().optional(),
     note: z.string().trim().max(300).optional(),
-    /** Confirmed: a copy still with someone is returned first and handed over. */
-    replace: z.boolean().optional(),
     /** The state of a copy that has none yet. */
     condition: condition.nullable().optional(),
+    /** The keys of the questions already answered yes: up to three for each copy. */
+    confirmed: z.array(z.string().max(100)).max(3000).optional(),
   })
   .strict();
 export const returnInput = z
@@ -174,6 +200,17 @@ export const returnInput = z
     loanIds: z.array(id).min(1).max(1000),
     condition: condition.nullable().optional(),
     note: z.string().trim().max(300).optional(),
+  })
+  .strict();
+export const renewInput = z
+  .object({ loanIds: z.array(id).min(1).max(1000), dueOn: isoDate })
+  .strict();
+export const statusInput = z
+  .object({
+    copyIds: z.array(id).min(1).max(1000),
+    status: z.enum(['perdido', 'sumiu', 'found']),
+    /** The open loans the screen showed: a copy in another one by now is left alone. */
+    loanIds: z.array(id).max(1000).optional(),
   })
   .strict();
 export const copiesInput = z
@@ -203,14 +240,16 @@ export type CopyRow = {
   /** The copy's label was printed (and the owner said it came out right) or marked by hand. */
   labelPrinted: boolean;
 };
-/** A copy whose label is still to print: none yet, and the book is not lost with a reader. */
+/** A copy whose label is still to print: none yet, and the book is neither lost nor missing. */
 export const needsLabel = (copy: Pick<CopyRow, 'labelPrinted' | 'status'>): boolean =>
-  !copy.labelPrinted && copy.status !== 'perdido';
+  !copy.labelPrinted && copy.status !== 'perdido' && copy.status !== 'sumiu';
 export type Holder = {
   loanId: number;
   person: PersonRef;
   name: string;
   group: string | null;
+  /** The student's row of the newest year, which has the photo; null for a teacher. */
+  photo: Reader['photo'];
   outOn: string;
   dueOn: string | null;
 };
@@ -219,22 +258,35 @@ export type TitleRow = {
   kind: Kind;
   name: string;
   authors: string[];
+  isbn: string | null;
+  /** The code on the labels: "MAT". */
   subject: string | null;
   grade: number | null;
+  cycleStart: number | null;
+  cycleEnd: number | null;
+  /** The title's own place, with its full path. */
   place: string | null;
+  /** Where its copies are now: a copy's own place, else the title's. */
+  placeIds: number[];
   copies: number;
   available: number;
+  out: number;
+  missing: number;
+  lost: number;
+  /** Copies that still need a label (needsLabel). */
+  unlabeled: number;
+  /** A literary title with some copy that has no place, its own nor the title's. */
+  placeless: boolean;
+  /** A textbook whose cycle ended before the Biblioteca's year. */
+  expired: boolean;
   coverId: number | null;
 };
 export type TitleDetail = TitleRow & {
   publisher: string | null;
   year: number | null;
   volume: string | null;
-  isbn: string | null;
   placeId: number | null;
   subjectId: number | null;
-  cycleStart: number | null;
-  cycleEnd: number | null;
   copyList: CopyRow[];
   /** code: the copy whose state or return the photo shows. */
   photos: { id: number; cover: boolean; fromReturn: boolean; code: string | null }[];
@@ -288,7 +340,7 @@ export function coverCrop(size: { width: number; height: number }, view: CoverVi
 export const gradeName = (grade: number) => `${grade}º ANO`;
 
 export type CopyDetail = CopyRow & {
-  title: { id: number; kind: Kind; name: string };
+  title: Pick<TitleRow, 'id' | 'kind' | 'name' | 'subject' | 'grade' | 'coverId'>;
   history: HistoryRow[];
   /** The copy's state photos and the ones taken at its returns, newest first. */
   photos: { id: number; fromReturn: boolean; takenOn: string }[];
@@ -302,6 +354,8 @@ export type Reader = {
   left: boolean;
   /** The Biblioteca's year, for a student who did not leave and has no class in it. */
   withoutClassIn: number | null;
+  /** The student's row of the newest year, which has the photo; null for a teacher. */
+  photo: { year: number; studentId: number } | null;
 };
 /** What is said of a reader who is away from the classes; null of the others. */
 export function awayLabel(reader: Pick<Reader, 'left' | 'withoutClassIn'>): string | null {
@@ -309,12 +363,42 @@ export function awayLabel(reader: Pick<Reader, 'left' | 'withoutClassIn'>): stri
   return reader.withoutClassIn === null ? null : `sem turma em ${reader.withoutClassIn}`;
 }
 export type ReaderDetail = Reader & {
-  /** A student's photo, by the row the Biblioteca has the student in (server/library/db.ts). */
-  photo?: { year: number; studentId: number };
-  open: (HistoryRow & { copyId: number; loanId: number; status: Status })[];
+  open: (HistoryRow & { copyId: number; status: Status })[];
   history: HistoryRow[];
 };
+/** An open literary loan; overdue: past the date, and the book is not lost. */
+export type OpenLoan = {
+  loanId: number;
+  copyId: number;
+  code: string;
+  title: string;
+  status: Status;
+  reader: Reader;
+  outOn: string;
+  dueOn: string | null;
+  overdue: boolean;
+};
+/** A doubt the server asks before a delivery; sent back in `confirmed`, its key answers yes. */
+export type Question = { key: string; title: string; name: string | null; detail: string | null };
+export type Lent = { loanId: number; code: string; titleId: number };
+export type PeopleFound = {
+  people: Reader[];
+  /** Readers found and not listed. */
+  morePeople: number;
+};
+export type SearchResult = PeopleFound & {
+  copy: (CopyRow & { title: string; kind: Kind }) | null;
+  titles: TitleRow[];
+  /** Titles found and not listed. */
+  more: number;
+};
+/** A copy a shelf check expects; out: with someone now. */
+export type InventoryRow = Pick<CopyRow, 'id' | 'code' | 'status' | 'condition'> & {
+  title: string;
+  out: boolean;
+};
 export type Overview = {
+  /** noPhoto and noPlace count titles (one with a copy that has no place); noLabel, copies. */
   lit: {
     titles: number;
     copies: number;
@@ -323,31 +407,45 @@ export type Overview = {
     overdue: number;
     missing: number;
     lost: number;
+    noPhoto: number;
+    noPlace: number;
+    noLabel: number;
   };
-  did: { titles: number; copies: number; delivered: number; lost: number };
-  attention: {
-    key: string;
-    label: string;
-    count: number;
-    /** A copy opens by its code; a book by its id. */
-    items: { label: string; code?: string; titleId?: number }[];
-    /** Lines not shown (a line can stand for several copies of one book). */
-    more: number;
-  }[];
+  /** expired counts titles; noLabel, copies. */
+  did: {
+    titles: number;
+    copies: number;
+    available: number;
+    delivered: number;
+    missing: number;
+    lost: number;
+    expired: number;
+    noLabel: number;
+  };
   /** Who left or has no class, with books. */
   away: (Reader & { books: string[] })[];
 };
 export type Named = { id: number; name: string; code?: string; parentId?: number | null };
-export type ClassRow = { id: number; name: string; grade: number };
-export type ClassDetail = {
+export type ClassRow = {
+  id: number;
+  /** "6º ANO A", or "6º ANO A de 2026". */
+  name: string;
+  /** "6A". */
+  code: string;
   grade: number;
-  /** The class's year: with studentId it finds the student's photo. */
   year: number;
   /** A class of a year before the Biblioteca's: it only gives its books back. */
   returnOnly: boolean;
+  /** The kit's books for every student who did not leave, and the ones still to deliver: a lost one
+   * was delivered. */
+  expected: number;
+  missing: number;
+  /** Textbooks still to come back from the class. */
+  open: number;
+};
+export type ClassDetail = Pick<ClassRow, 'grade' | 'year' | 'returnOnly'> & {
   kit: { id: number; name: string; subject: string }[];
   students: (Reader & {
-    studentId: number;
     number: number;
     books: { titleId: number; loanId: number; code: string; status: Status }[];
   })[];

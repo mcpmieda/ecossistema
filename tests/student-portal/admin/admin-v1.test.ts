@@ -576,7 +576,7 @@ describe('private administrative API with real persistence', () => {
   it('rejects another class or duplicate ids and rolls back the entire QR batch when the receipt cannot commit', async () => {
     const snapshot = await accountsRead();
     const input = batchCommand(snapshot.scopeVersion);
-    expect((await api.command(context(), { ...input, classId: 910002 })).state).toBe('forbidden');
+    expect((await api.command(context(), { ...input, classId: 910002 })).state).toBe('conflict');
     expect(
       (
         await api.command(context(), {
@@ -591,8 +591,15 @@ describe('private administrative API with real persistence', () => {
     expect([await rowCount('account'), await rowCount('qr_credential')]).toEqual([0, 0]);
     expect((await accountsRead()).scopeVersion).toBe(snapshot.scopeVersion);
     state(await api.command(context(), input), 'qr');
-    await api.command(context(), await accountCommand('qr-regenerate', { confirmed: true }));
-    expect((await api.command(context(), input)).state).toBe('conflict');
+    const changed = state(
+      await api.command(context(), await accountCommand('qr-regenerate', { confirmed: true })),
+      'qr',
+    );
+    // The repetition prints the card that opens the Portal now, never the replaced one.
+    const repeated = state(await api.command(context(), input), 'qr');
+    expect(repeated.cards.find((card) => card.accountId === accounts[0]!.id)?.qr).toBe(
+      changed.cards[0]!.qr,
+    );
   });
 
   it('tells the PIN of a first access, and none while the registration has to be checked', async () => {

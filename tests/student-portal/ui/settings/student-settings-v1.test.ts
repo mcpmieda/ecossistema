@@ -1,5 +1,5 @@
 import { createElement, StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudentSettingsV1 } from '../../../../src/features/student-portal-admin/settings/student-settings-v1';
@@ -129,6 +129,40 @@ describe('administrative settings UI', () => {
     await ready();
     expect(screen.queryByRole('button', { name: /Usar padrão/u })).toBeNull();
   });
+  it('says that nobody enters while the school is closed, whatever the class says', async () => {
+    const open = settingsFixtureV1(SETTINGS_CLASS_V1);
+    open.value.accessEnabled = true;
+    open.value.accessSchedule = [];
+    open.sources.accessEnabled = open.sources.accessSchedule = SETTINGS_CLASS_V1;
+    open.schoolAccess = { enabled: false, schedule: [] };
+    const user = userEvent.setup(),
+      mock = setup(open);
+    const view = render(createElement(StudentSettingsV1, mock.props));
+    const access = within(await screen.findByRole('region', { name: 'Entrada no Portal' }));
+    expect(access.getByText('Fechado agora para esta turma')).toBeTruthy();
+    expect(access.getByText('Aberto aqui, mas a escola está fechada.')).toBeTruthy();
+    // The switch stays as the class saved it.
+    const portal = access.getByRole('switch', { name: 'Portal aberto agora' }) as HTMLInputElement;
+    expect(portal.checked).toBe(true);
+    expect(mock.queries[0]).toMatchObject({ scope: SETTINGS_CLASS_V1, includeSchoolAccess: true });
+    // Opening a class then promises nothing either.
+    const closed = structuredClone(open);
+    closed.value.accessEnabled = false;
+    const other = setup(closed);
+    view.rerender(createElement(StudentSettingsV1, { ...other.props, key: 'closed' }));
+    await ready();
+    await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      dialog.getByText('A escola está fechada: os alunos só entram quando ela abrir.'),
+    ).toBeTruthy();
+    expect(dialog.queryByText('Os alunos poderão entrar assim que você confirmar.')).toBeNull();
+    // The school itself has nothing above it to ask about.
+    const school = setup(settingsFixtureV1());
+    view.rerender(createElement(StudentSettingsV1, { ...school.props, key: 'school' }));
+    await vi.waitFor(() => expect(school.queries).toHaveLength(1));
+    expect(school.queries[0]).not.toHaveProperty('includeSchoolAccess');
+  });
   it('rejects risk-limit errors without dispatching a command', async () => {
     const user = userEvent.setup(),
       mock = setup();
@@ -144,9 +178,16 @@ describe('administrative settings UI', () => {
     expect(mock.writes).toHaveLength(0);
   });
   it('exposes a conflict outside the modal and requires explicit reload rather than overwriting the version', async () => {
+    const changed = settingsFixtureV1(SETTINGS_CLASS_V1);
+    changed.version = 8;
     const user = userEvent.setup(),
-      mock = setup(undefined, async () => json({ ...base, state: 'conflict' }, 409));
-    render(createElement(StudentSettingsV1, mock.props));
+      onCommitted = vi.fn(),
+      mock = setup(undefined, async () => {
+        // Another person saved first: every read from now on brings the newer version.
+        mock.current(changed);
+        return json({ ...base, state: 'conflict' }, 409);
+      });
+    render(createElement(StudentSettingsV1, { ...mock.props, onCommitted }));
     await ready();
     await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));
     await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
@@ -158,16 +199,91 @@ describe('administrative settings UI', () => {
     expect(
       (screen.getByRole('switch', { name: 'Portal aberto agora' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    const next = settingsFixtureV1(SETTINGS_CLASS_V1);
-    next.version = 8;
-    mock.current(next);
     await user.click(screen.getByRole('button', { name: 'Recarregar' }));
-    await ready();
+    await vi.waitFor(() =>
+      expect(
+        (screen.getByRole('switch', { name: 'Portal aberto agora' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
     await user.click(screen.getByRole('switch', { name: 'Portal aberto agora' }));
     await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
     await vi.waitFor(() => expect(mock.writes).toHaveLength(2));
     expect(mock.writes.map((command) => command.expectedVersion)).toEqual([7, 8]);
     expect(mock.writes[0]!.idempotencyKey).not.toBe(mock.writes[1]!.idempotencyKey);
+    expect(onCommitted).not.toHaveBeenCalled();
+  });
+  it('never takes a refused save as saved, not even by a read that answers after the refusal', async () => {
+    const settings = settingsFixtureV1(SETTINGS_CLASS_V1);
+    const reads: ((answer: Response) => void)[] = [];
+    const onCommitted = vi.fn();
+    const client = createPortalAdminClientV1({
+      fetch: (path) => {
+        if (!path.endsWith('/query'))
+          return Promise.resolve(json({ ...base, state: 'conflict' }, 409));
+        return new Promise<Response>((resolve) => reads.push(resolve));
+      },
+    });
+    const answer = async (version: number) => {
+      await waitFor(() => expect(reads).not.toHaveLength(0));
+      await act(async () => {
+        for (const read of reads.splice(0))
+          read(json({ ...base, state: 'settings', settings: { ...settings, version } }));
+      });
+    };
+    render(
+      createElement(StudentSettingsV1, {
+        client,
+        scope: SETTINGS_CLASS_V1,
+        canWrite: true,
+        onCommitted,
+      }),
+    );
+    await answer(7);
+    await ready();
+    // The window comes back: the page reads again, in silence, while a limit is changed.
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(reads).toHaveLength(1));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Segurança' }));
+    const field = () =>
+      screen.getByRole('spinbutton', { name: 'Pedir verificação após' }) as HTMLInputElement;
+    fireEvent.change(field(), { target: { value: '4' } });
+    await user.click(screen.getByRole('button', { name: 'Revisar Segurança do acesso' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
+    await screen.findByText(
+      'A configuração mudou em outra operação. Recarregue e revise antes de salvar novamente.',
+    );
+    // What another person saved is what the server has now.
+    await answer(8);
+    expect(screen.queryByText('Salvo.')).toBeNull();
+    expect(field().value).toBe('4');
+    expect(screen.getByRole('button', { name: 'Desfazer edições' })).toBeTruthy();
+    expect(onCommitted).not.toHaveBeenCalled();
+  });
+  it('takes a save whose answer was lost as saved when the server shows it', async () => {
+    const saved = settingsFixtureV1(SETTINGS_CLASS_V1);
+    saved.version = 8;
+    saved.value.risk.challengeAfter = 4;
+    saved.sources.risk = SETTINGS_CLASS_V1;
+    const user = userEvent.setup(),
+      onCommitted = vi.fn(),
+      mock = setup(undefined, async () => {
+        mock.current(saved);
+        throw new TypeError('Synthetic connection failure');
+      });
+    render(createElement(StudentSettingsV1, { ...mock.props, onCommitted }));
+    await ready();
+    await user.click(screen.getByRole('tab', { name: 'Segurança' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Pedir verificação após' }), {
+      target: { value: '4' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Revisar Segurança do acesso' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
+    await screen.findByText('Salvo.');
+    await screen.findByText('Definido aqui');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desfazer edições' })).toBeNull();
+    expect(onCommitted).toHaveBeenCalledTimes(1);
   });
   it('clears the previous "Salvo." when the next change fails', async () => {
     let calls = 0;
@@ -226,8 +342,9 @@ describe('administrative settings UI', () => {
       resolve(json({ ...base, state: 'settings', settings: settingsFixtureV1(SETTINGS_CLASS_V1) }));
     });
     // The school's own access help, and no class origin.
-    expect(screen.getByText(/Turmas e alunos podem ter a própria chave/u)).toBeTruthy();
     expect(screen.queryByText('Padrão da escola')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Como funciona' }));
+    expect(screen.getByText(/Turmas e alunos podem ter a própria chave/u)).toBeTruthy();
   });
   it('keeps the scope before on screen, locked, while another scope is read', async () => {
     let resolve!: (value: Response) => void;

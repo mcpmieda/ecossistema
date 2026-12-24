@@ -1,0 +1,1040 @@
+/* The desk: a working page laid out as the Desempenho. Its content at the left; every choice in one
+   card at the right that stays in sight as the page goes down. Narrow, the card comes first and
+   each of its groups is one line that slides sideways. */
+.desk {
+  --desk-line: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  min-width: 0;
+  container: desk / inline-size;
+}
+
+/* `--desk-ink`: the tone for words, dark enough to be read small, also over its own tint. */
+.desk [data-tone] {
+  --desk-tone: var(--accent);
+  --desk-ink: color-mix(in oklab, var(--desk-tone) 55%, var(--foreground));
+}
+.desk [data-tone='success'] {
+  --desk-tone: var(--success);
+}
+.desk [data-tone='warning'] {
+  --desk-tone: var(--warning);
+}
+.desk [data-tone='danger'] {
+  --desk-tone: var(--danger);
+}
+.desk [data-tone='neutral'] {
+  --desk-tone: var(--muted);
+}
+
+.desk__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.desk__main,
+.desk__under {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Narrow, the panel comes first, then the content, then the card that goes under the panel. */
+.desk__side {
+  display: contents;
+}
+
+.desk__main {
+  order: 1;
+}
+
+.desk__under {
+  order: 2;
+}
+
+.desk-icon {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--desk-tone, var(--accent)) 13%, transparent);
+  color: var(--desk-tone, var(--accent));
+}
+
+/* ---- The card of the choices ---- */
+.desk-panel {
+  --field-shadow: 0 0 0 0 transparent inset;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: var(--desk-line);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+}
+
+.desk-panel__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.desk-panel__head > .desk-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.desk-panel__title {
+  min-width: 0;
+  margin-right: auto;
+}
+
+.desk-panel__title h2 {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-panel__title p {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-panel__action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.desk-more {
+  display: contents;
+}
+
+.desk-more__arrow {
+  transition: rotate 160ms var(--platform-ease);
+}
+
+.desk-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.desk-group__label,
+.desk-panel .filter-tags-v1 > .label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* A box of even columns; the chosen tab is a pill that slides. */
+.desk-panel .tabs {
+  min-width: 0;
+  max-width: 100%;
+  gap: 0;
+}
+
+.desk-panel .tabs__tab {
+  min-width: 0;
+  height: 1.85rem;
+  gap: 0.35rem;
+  padding-inline: 0.7rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.desk-panel .tabs__tab > svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+
+.desk-panel .tabs__tab[data-selected='true'] {
+  font-weight: 650;
+}
+
+.desk-choice__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desk-choice__count {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.desk-choice[data-strong] .tabs__tab[data-selected='true'],
+.desk-choice[data-strong] .tabs__tab[data-selected='true'] .desk-choice__count {
+  color: var(--accent-foreground);
+}
+
+.desk-choice[data-strong] .tabs__indicator {
+  background: var(--accent);
+}
+
+/* A strip slides to the one just tapped; drawn anew, it starts on it. */
+@media (prefers-reduced-motion: no-preference) {
+  .desk .tabs__list-container:focus-within > .tabs__list-container__scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+/* The classes: round, the chosen one in the accent's tint, with no box around them. */
+.desk-group[data-look='pills'] :is(.tabs__list-container, .tabs__list) {
+  background: transparent;
+}
+
+.desk-group[data-look='pills'] .tabs__list {
+  gap: 0.15rem;
+  padding: 0.1rem;
+}
+
+.desk-group[data-look='pills'] .tabs__tab {
+  border-radius: 999px;
+}
+
+.desk-group[data-look='pills'] .tabs__tab[data-selected='true'] {
+  color: var(--accent-soft-foreground);
+}
+
+.desk-group[data-look='pills'] .tabs__indicator {
+  border-radius: 999px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .desk-group[data-look='pills'] .tabs__tab:hover {
+    outline: 1.5px solid color-mix(in oklab, var(--accent) 75%, transparent);
+    outline-offset: 1px;
+    opacity: 1;
+  }
+}
+
+/* Filters: the shared tags, each with how many it finds. */
+.desk-panel .filter-tags-v1 {
+  gap: 0.35rem;
+}
+
+.desk-panel .filter-tags-v1 .tag {
+  min-width: 0;
+  height: 1.7rem;
+  padding-inline: 0.4rem;
+  font-size: 0.72rem;
+}
+
+.desk-panel .filter-tags-v1 .tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-panel .filter-tags-v1 .filter-tags-v1__count {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* Buttons and fields as low as the rest of the card, the fields with a line round them: white on
+   white they would not be seen. An area's own rule for its buttons wins, whichever file comes
+   first. */
+.desk-panel .button:where(:not(.button--icon-only)) {
+  height: 1.95rem;
+  min-height: 0;
+  gap: 0.4rem;
+  padding-inline: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.desk-panel :is(.search-field__group, .select__trigger, .input) {
+  min-height: 2.1rem;
+  height: 2.1rem;
+  border: var(--desk-line);
+  font-size: 0.8rem;
+}
+
+.desk-panel .select__trigger {
+  align-items: center;
+  padding-block: 0;
+}
+
+/* An empty box to tick is as white as its line. */
+.desk .checkbox__control {
+  border: 1px solid color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.desk .checkbox:is([data-selected='true'], [data-indeterminate='true']) .checkbox__control {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* A box alone is small to look at, not to hit. */
+.desk .checkbox__content:has(> .checkbox__control:last-child)::after {
+  position: absolute;
+  inset: -0.45rem;
+  content: '';
+}
+
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.desk-actions > .button {
+  flex: 1 1 auto;
+}
+
+.desk-actions > output {
+  flex: 1 1 auto;
+  align-self: center;
+  text-align: center;
+}
+
+/* Several actions of one weight, two by two. */
+.desk-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.desk-panel .desk-buttons > .button {
+  width: 100%;
+  min-width: 0;
+  gap: 0.3rem;
+  padding-inline: 0.3rem;
+  font-size: 0.72rem;
+}
+
+/* ---- The white cards of the content ---- */
+.desk-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.75rem 0.85rem 0.85rem;
+  border: var(--desk-line);
+  border-radius: var(--radius-3xl);
+  background: var(--surface);
+}
+
+.desk-card__head {
+  display: flex;
+  min-width: 0;
+  min-height: 1.9rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+}
+
+/* A long title breaks beside its icon, never falls under it. */
+.desk-card__head h3 {
+  max-width: calc(100% - 2.45rem);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.desk-count {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--default);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.desk-card__note {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.desk-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+/* ---- The page's numbers ---- */
+.desk-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.desk-stat {
+  display: grid;
+  min-width: 0;
+}
+
+/* A label of two lines leaves the numbers of its neighbours on one level. */
+.desk-stat > * {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 1fr;
+  gap: 0.15rem;
+  padding: 0.6rem 0.7rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--desk-tone) 16%, transparent);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--desk-tone) 5%, var(--surface));
+  text-align: left;
+}
+
+.desk-stat > button {
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--platform-ease),
+    border-color 140ms var(--platform-ease),
+    opacity 140ms var(--platform-ease);
+}
+
+.desk-stat > button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  .desk-stat > button:hover:enabled {
+    background: color-mix(in oklab, var(--desk-tone) 11%, var(--surface));
+  }
+}
+
+.desk-stat > button[aria-pressed='true'] {
+  border-color: var(--desk-tone);
+  background: color-mix(in oklab, var(--desk-tone) 15%, var(--surface));
+}
+
+.desk-stat > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.desk-stat__label {
+  display: flex;
+  min-width: 0;
+  min-height: 1.15rem;
+  align-items: center;
+  align-self: start;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 0.95rem;
+}
+
+.desk-stat__label > svg {
+  flex: none;
+  color: var(--desk-tone);
+}
+
+.desk-stat__figures {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-stat__figures > strong {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.desk-stat__figures > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Parts of a whole: a thin bar, a split bar, a ring ---- */
+.desk-bar {
+  display: block;
+  height: 3px;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--desk-tone, var(--accent)) 14%, transparent);
+}
+
+.desk-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--desk-tone, var(--accent));
+  transition: inline-size 500ms var(--platform-ease);
+}
+
+.desk-split {
+  display: flex;
+  min-width: 0;
+  height: 0.4rem;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--border) 45%, transparent);
+}
+
+.desk-split > span {
+  flex-basis: 0;
+  background: var(--desk-tone);
+  transition: flex-grow 500ms var(--platform-ease);
+}
+
+.desk-ring {
+  position: relative;
+  width: 9rem;
+  flex: none;
+  aspect-ratio: 1;
+}
+
+.desk-ring > svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.desk-ring circle {
+  fill: none;
+  stroke: var(--desk-tone);
+  stroke-width: 4;
+  transition:
+    stroke-dasharray 500ms var(--platform-ease),
+    stroke-dashoffset 500ms var(--platform-ease);
+}
+
+.desk-ring .desk-ring__track {
+  stroke: color-mix(in oklab, var(--border) 45%, transparent);
+}
+
+.desk-ring__middle {
+  position: absolute;
+  display: grid;
+  inset: 1.1rem;
+  align-content: center;
+  justify-items: center;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.desk-ring__middle > strong {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.desk-ring__middle > span {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* ---- The dense table: HeroUI's grey frame with low lines ---- */
+:where(.desk) .table__column {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.72rem;
+}
+
+:where(.desk) .table__cell {
+  height: 2.1rem;
+  padding: 0.125rem 0.6rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+  vertical-align: middle;
+}
+
+/* The name that heads a line, in a table drawn plain. */
+.desk th.table__cell {
+  font-weight: inherit;
+  text-align: start;
+}
+
+.desk tr:first-child > th.table__cell {
+  border-start-start-radius: min(32px, var(--radius-2xl));
+}
+
+.desk tr:last-child > th.table__cell {
+  border-end-start-radius: min(32px, var(--radius-2xl));
+}
+
+.desk .table__scroll-container {
+  scrollbar-gutter: auto;
+}
+
+/* A long list scrolls inside its card, under its own header, and never pulls the page along. */
+.desk .desk-scroll {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  /* What the keyboard reaches never stops under the header. */
+  scroll-padding-top: 2rem;
+  scrollbar-gutter: stable;
+}
+
+.desk-scroll .table__header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+
+/* A line in the colour of what it means: clear behind the name, fading along it. Under the pointer
+   the whole line takes the same soft grey over its colour, and a stroke of the accent at its
+   start. */
+.desk-line {
+  --desk-line-tint: 0%;
+  --desk-line-shade: 0%;
+}
+
+.desk-line[data-tone] {
+  --desk-line-tint: 14%;
+}
+
+.desk-line > .table__cell {
+  background: color-mix(
+    in oklab,
+    var(--foreground) var(--desk-line-shade),
+    color-mix(
+      in oklab,
+      var(--desk-tone, var(--surface)) calc(var(--desk-line-tint) / 7),
+      var(--surface)
+    )
+  );
+}
+
+.desk-line > .table__cell:first-child,
+.desk-line > .desk-line__lead {
+  background: linear-gradient(
+    to right,
+    color-mix(
+      in oklab,
+      var(--foreground) var(--desk-line-shade),
+      color-mix(in oklab, var(--desk-tone, var(--surface)) var(--desk-line-tint), var(--surface))
+    ),
+    color-mix(
+      in oklab,
+      var(--foreground) var(--desk-line-shade),
+      color-mix(
+        in oklab,
+        var(--desk-tone, var(--surface)) calc(var(--desk-line-tint) / 7),
+        var(--surface)
+      )
+    )
+  );
+}
+
+/* A tick before the name: the colour starts under it and only fades along the name. */
+.desk-line > .table__cell:first-child:has(+ .desk-line__lead) {
+  background: color-mix(
+    in oklab,
+    var(--foreground) var(--desk-line-shade),
+    color-mix(in oklab, var(--desk-tone, var(--surface)) var(--desk-line-tint), var(--surface))
+  );
+}
+
+@media (hover: hover) {
+  .desk-line:hover {
+    --desk-line-shade: 4%;
+  }
+
+  .desk-line:hover > :first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .desk-line:hover .desk-person strong {
+    color: var(--accent-soft-foreground);
+  }
+}
+
+/* The name opens what the line is about: a button with no look of its own. */
+.desk-open.button {
+  display: flex;
+  min-width: 0;
+  height: auto;
+  flex: 1;
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+  font-weight: inherit;
+}
+
+.desk-person {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.desk-person > .avatar {
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: none;
+}
+
+/* A name is never cut: with little room it takes one more line, inside a button too. */
+.desk-person__text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.desk-person strong {
+  font-size: 0.78rem;
+  font-weight: 550;
+  line-height: 1rem;
+}
+
+.desk-person small {
+  color: var(--desk-ink, var(--muted));
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 0.85rem;
+}
+
+.desk-value {
+  display: inline-block;
+  min-width: 2.1rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.45rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.desk-value[data-tone] {
+  background: color-mix(in oklab, var(--desk-tone) 14%, transparent);
+  color: var(--desk-ink);
+}
+
+/* ---- What is marked, and what can be done with it: at the foot of what is on screen, over the
+   list ---- */
+.desk-float {
+  position: sticky;
+  z-index: 5;
+  bottom: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+  border-radius: var(--radius-3xl);
+  background: var(--overlay, var(--background));
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.14);
+  font-size: 0.82rem;
+}
+
+.desk-float > strong {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Nothing to show, and lines on their way ---- */
+.desk-empty {
+  display: flex;
+  min-height: 7rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.desk-lines-skeleton {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 0.25rem solid var(--surface-secondary);
+  border-top-width: 1.75rem;
+  border-radius: var(--radius-3xl);
+  background: var(--surface-secondary);
+}
+
+.desk-lines-skeleton > span {
+  height: 2.1rem;
+  background:
+    radial-gradient(circle closest-side, var(--surface-secondary) 96%, transparent) 0.75rem 50% /
+      1.8rem 1.8rem no-repeat,
+    linear-gradient(var(--surface-secondary) 0 0) 3.25rem 50% / 38% 0.7rem no-repeat,
+    linear-gradient(var(--surface-secondary) 0 0) 92% 50% / 14% 0.7rem no-repeat,
+    var(--surface);
+  animation: var(--animate-pulse);
+}
+
+/* A line that slides sideways fades where it goes on out of sight; one that fits has nothing to
+   slide, so nothing fades. */
+@supports (animation-timeline: scroll(x self)) {
+  .desk-strip,
+  .desk-panel
+    :is(
+      .filter-tags-v1 .tag-group__list,
+      .tabs__list-container__scroller[data-orientation='vertical']
+    ) {
+    animation: desk-strip-more linear both;
+    animation-timeline: scroll(x self);
+  }
+}
+
+@keyframes desk-strip-more {
+  0%,
+  92% {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  100% {
+    mask-image: none;
+  }
+}
+
+/* ---- Narrow: each group one line that slides sideways ---- */
+@container desk (width < 52rem) {
+  /* The one the keyboard reaches stops clear of the fades at the ends. */
+  .desk-panel .tabs__list-container__scroller {
+    scroll-padding-inline: 2.75rem;
+    scrollbar-width: none;
+  }
+
+  /* A strip that slides would cut the ring of the one focused. */
+  .desk-strip,
+  .desk-panel .tabs__list-container__scroller[data-orientation='horizontal'] {
+    margin: -0.25rem;
+    padding: 0.25rem;
+  }
+
+  .desk-panel .filter-tags-v1 .tag-group__list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .desk-panel :is(.tabs__tab, .filter-tags-v1 .tag) {
+    width: auto;
+    flex: 1 0 auto;
+  }
+
+  .desk-choice[data-orientation='vertical'] > .tabs__list-container {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .desk-panel .tabs__list-container__scroller[data-orientation='vertical'] {
+    overflow: auto hidden;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] {
+    flex-direction: row;
+  }
+
+  .desk-more:not([data-open]) {
+    display: none;
+  }
+
+  .desk-more__button[aria-expanded='true'] .desk-more__arrow {
+    rotate: 180deg;
+  }
+
+  /* Folded, it is the only sign that the list is narrowed. */
+  .desk-more__button .desk-count {
+    background: var(--accent-soft);
+    color: var(--accent-soft-foreground);
+  }
+
+  :where(.desk) .table__cell {
+    height: 2.75rem;
+  }
+
+  .desk .checkbox__content:has(> .checkbox__control:last-child)::after {
+    inset: -0.7rem;
+  }
+
+  /* What a phone leaves to the record of the line; the table ends, round, in the last column that
+     stays. */
+  .desk-extra {
+    display: none;
+  }
+
+  .desk .table__column:nth-last-child(1 of :not(.desk-extra))::after {
+    content: none;
+  }
+
+  .desk .table__row:first-child > .table__cell:nth-last-child(1 of :not(.desk-extra)) {
+    border-start-end-radius: var(--radius-2xl);
+  }
+
+  .desk .table__row:last-child > .table__cell:nth-last-child(1 of :not(.desk-extra)) {
+    border-end-end-radius: var(--radius-2xl);
+  }
+}
+
+/* An iPhone zooms in on a field whose text is smaller than this. */
+@media (pointer: coarse) {
+  .desk-panel .input {
+    font-size: 1rem;
+  }
+}
+
+/* ---- Wide: the card at the right, its groups apart by a line, their tabs in even columns ---- */
+@container desk (width >= 52rem) {
+  .desk__body {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+
+  .desk__main {
+    order: 0;
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  /* shortcut: 4.5rem stands for the bars above the sheet and a gap under it, as the Desempenho's
+     panel; measure them if the shell changes. */
+  .desk__side {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-column: 2;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .desk-panel .desk-more__button.button {
+    display: none;
+  }
+
+  .desk-panel {
+    max-height: calc(100dvh - 4.5rem);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .desk-panel > * {
+    flex: none;
+  }
+
+  .desk-panel .desk-group {
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--separator);
+  }
+
+  /* Choices still on their way will take lines of their own here: what is under them comes with
+     them, and nothing on screen is pushed down. */
+  .desk-group[data-waiting='true'] ~ *,
+  .desk__side:has(.desk-group[data-waiting='true']) > .desk__under {
+    display: none;
+  }
+
+  .desk-panel .tabs__list-container,
+  .desk-panel .tabs__list-container__scroller {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .desk-panel .tabs__list[data-orientation='horizontal'] {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(var(--desk-columns, 2), minmax(0, 1fr));
+    gap: 0.15rem;
+  }
+
+  .desk-panel .tabs__tab {
+    padding-inline: 0.25rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] {
+    width: 100%;
+    gap: 0.1rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] .tabs__tab {
+    justify-content: flex-start;
+    padding-inline: 0.55rem;
+  }
+
+  .desk-panel .tabs__list[data-orientation='vertical'] .desk-choice__count {
+    margin-left: auto;
+  }
+
+  .desk-panel .tabs__tab[data-wide='line'] {
+    grid-column: 1 / -1;
+    border: 1px solid var(--border);
+  }
+
+  .desk-panel .tabs__tab[data-wide='two'] {
+    grid-column: span 2;
+  }
+
+  .desk-panel .filter-tags-v1 .tag-group__list {
+    display: grid;
+    grid-template-columns: repeat(var(--desk-columns, 2), minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .desk-panel .filter-tags-v1 .tag {
+    justify-content: flex-start;
+  }
+
+  .desk-stats {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+
+  .desk-scroll {
+    max-height: calc(100dvh - 9rem);
+  }
+}
+
+@container desk (width >= 80rem) {
+  .desk__body {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-more__arrow,
+  .desk-stat > button,
+  .desk-bar > span,
+  .desk-split > span,
+  .desk-ring circle {
+    transition: none;
+  }
+
+  .desk-lines-skeleton > span {
+    animation: none;
+  }
+}

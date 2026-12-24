@@ -249,6 +249,7 @@ export const adminQueryV1 = z
     result: z.enum(['success', 'denied', 'failed']).optional(),
     includeReadContext: z.literal(true).optional(),
     includeEntities: z.literal(true).optional(),
+    includeSchoolAccess: z.literal(true).optional(),
     eventId: portalIdV1.optional(),
   })
   .strict()
@@ -276,6 +277,10 @@ export const adminQueryV1 = z
   .refine(
     (v) => !v.includeEntities || v.operation === 'audit' || v.operation === 'audit-detail',
     'Entities require audit',
+  )
+  .refine(
+    (v) => !v.includeSchoolAccess || v.operation === 'settings',
+    'School access requires settings',
   )
   .refine(
     (v) =>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
 import { useRetryReadyV1 } from '../shared/use-retry-ready-v1';
 import {
@@ -28,7 +29,11 @@ export function useAccountsReadV1<T>(
         deadline.current = error
           ? Date.now() + Math.max(5, error.retryAfterSeconds ?? 0) * 1000
           : 0;
-        setResult({ load, state: next });
+        const show = () => setResult({ load, state: next });
+        // A table takes two passes to be drawn: an answer comes in one go, or its table would show
+        // empty for a moment and pull up what is under it.
+        if (next.state === 'ready' && next.refreshing === undefined) flushSync(show);
+        else show();
       }),
     [load],
   );

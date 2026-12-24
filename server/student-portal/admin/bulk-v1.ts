@@ -133,10 +133,12 @@ export class BulkAdminV1 {
         created = parsed.data.created;
         expires = parsed.data.expires;
       }
-      // Who has no card yet has nothing to block, reset or replace.
+      // Who has no card yet ("Sem cartão" in the list) has nothing to block, reset or replace.
       const parameters = [query.scope.academicYear, query.scope.classId];
       const students = `FROM student_portal.student_year_v1 s JOIN student_portal.account a ON a.id=s.account_id
-        WHERE s.academic_year=$1 AND s.class_id=$2 AND ${ENROLLED_STUDENT_SQL_V1}`;
+        WHERE s.academic_year=$1 AND s.class_id=$2 AND ${ENROLLED_STUDENT_SQL_V1}
+          AND (a.auth_state<>'pending-activation' OR EXISTS(SELECT 1 FROM student_portal.qr_credential q
+            WHERE q.account_id=a.id AND q.state='active'))`;
       const count = await tx.unsafe(`SELECT count(*)::text AS total ${students}`, parameters);
       const rows = await tx.unsafe(
         `SELECT a.id,a.version::text,s.class_id,s.name,s.class_name AS class_label,a.auth_state,a.blocked,

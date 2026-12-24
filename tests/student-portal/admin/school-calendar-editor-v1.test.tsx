@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { allowDraftNavigationV1 } from '../../../src/shared/forms/draft-navigation-v1';
 import { SchoolCalendarEditorV1 } from '../../../src/features/student-portal-admin/settings/school-calendar-editor-v1';
@@ -53,6 +53,13 @@ const CalendarV1 = ({
   <SchoolCalendarEditorV1 {...props} year={year} />
 );
 
+/** The year read: before that, only its places are on screen. */
+const calendarReady = (year = 2026) =>
+  waitFor(() =>
+    expect(
+      screen.getByRole('region', { name: `Calendário escolar ${year}` }).getAttribute('aria-busy'),
+    ).toBe('false'),
+  );
 /** Marking a pending date or clearing one takes effect at once, like a date already reached. */
 const confirmImmediate = async () => {
   await screen.findByText(/Estas datas mudam no Portal/u);
@@ -71,15 +78,14 @@ afterEach(() => {
 
 it('shows each main date as its day, an end as its last day, and the missing ones as pending', async () => {
   render(<CalendarV1 client={clientOf().client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   expect(chip('Início das matrículas').textContent).toContain('20/12/2025');
   expect(chip('Fim do 1º trimestre').textContent).toContain('15/05');
   expect(chip('Fim do 2º trimestre').textContent).toContain('31/08');
   expect(chip('Início do 3º trimestre').textContent).toContain('01/09');
   expect(chip('Fim do ano letivo').textContent).toContain('22/12');
   expect(chip('Fim do 3º trimestre').textContent).toContain('Pendente');
-  expect(screen.getByText('Falta marcar 1 data')).toBeTruthy();
-  expect(screen.getByText('Fim do 3º trimestre.')).toBeTruthy();
+  expect(screen.getAllByText('Pendente')).toHaveLength(1);
   // The day shows it too.
   expect(day('15/05').getAttribute('aria-label')).toContain('Fim do 1º trimestre');
 });
@@ -89,12 +95,12 @@ it('marks a pending date on a click and saves only the dates that changed, keepi
   const { client, command } = clientOf();
   const onSaved = vi.fn();
   render(<CalendarV1 client={client} canWrite onSaved={onSaved} />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   fireEvent.click(chip('Fim do 3º trimestre'));
   expect(screen.getByText('Clique no dia de: Fim do 3º trimestre.')).toBeTruthy();
   fireEvent.pointerDown(day('15/12'));
   expect(chip('Fim do 3º trimestre').textContent).toContain('15/12');
-  expect(screen.queryByText(/Falta marcar/u)).toBeNull();
+  expect(screen.queryByText('Pendente')).toBeNull();
   // The click marked the date and painted nothing.
   expect(day('15/12').getAttribute('aria-label')).toBe('15/12: Dia letivo · Fim do 3º trimestre');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
@@ -111,13 +117,14 @@ it('marks a pending date on a click and saves only the dates that changed, keepi
 
 it('refuses to save main dates out of order, and a cleared one becomes pending', async () => {
   render(<CalendarV1 client={clientOf().client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   fireEvent.click(chip('Fim do 1º trimestre'));
   fireEvent.pointerDown(day('21/09'));
   expect(screen.getByText(/fora de ordem: confira Início do 2º trimestre/u)).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Salvar calendário' }) as HTMLButtonElement).disabled,
   ).toBe(true);
+  fireEvent.click(chip('Início do 2º trimestre'));
   fireEvent.click(screen.getByRole('button', { name: 'Apagar Início do 2º trimestre' }));
   expect(chip('Início do 2º trimestre').textContent).toContain('Pendente');
 });
@@ -135,7 +142,7 @@ it('saves the days once: when only the main dates fail, trying again sends just 
     return { state: 'committed', operationId: 'x', version: 2 };
   });
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   fireEvent.pointerDown(day('14/12'));
   fireEvent.click(chip('Fim do 3º trimestre'));
   fireEvent.pointerDown(day('15/12'));
@@ -152,6 +159,32 @@ it('saves the days once: when only the main dates fail, trying again sends just 
   ]);
 });
 
+it('reads again the calendar that another person saved first, and saves over it', async () => {
+  const { client, query, command } = clientOf();
+  command.mockRejectedValueOnce(new PortalClientErrorV1('conflict'));
+  render(<CalendarV1 client={client} canWrite />);
+  await calendarReady();
+  fireEvent.pointerDown(day('14/12'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await screen.findByText(/Outra pessoa alterou o calendário/u);
+  const theirs = calendar2026.days.map((each) =>
+    each.date === '2026-12-15' ? { date: each.date, kind: 'recesso' as const } : each,
+  );
+  query.mockImplementation(async (input: YearQueryV1) =>
+    input.operation === 'settings'
+      ? { state: 'settings', settings: { version: 7, value: { calendar } } }
+      : { state: 'school-calendar', calendar: { ...calendar2026, version: 2, days: theirs } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Recarregar' }));
+  await waitFor(() => expect(day('15/12').getAttribute('aria-label')).toBe('15/12: Recesso'));
+  expect(day('14/12').getAttribute('aria-label')).toBe('14/12: Dia letivo');
+  expect(screen.queryByText(/Outra pessoa alterou/u)).toBeNull();
+  fireEvent.pointerDown(day('14/12'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
+  await waitFor(() => expect(command).toHaveBeenCalledTimes(2));
+  expect(command.mock.calls[1]![0]).toMatchObject({ expectedVersion: 2 });
+});
+
 it('saves the main dates on the policy version read at save time', async () => {
   vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, query, command } = clientOf();
@@ -165,7 +198,7 @@ it('saves the main dates on the policy version read at save time', async () => {
         },
   );
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   fireEvent.click(chip('Fim do 3º trimestre'));
   fireEvent.pointerDown(day('15/12'));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
@@ -181,12 +214,12 @@ it('asks before changing a main date that already came', async () => {
   vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   fireEvent.click(chip('Fim do 1º trimestre'));
   fireEvent.pointerDown(day('14/05'));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
   await screen.findByText(/Estas datas mudam no Portal/u);
-  expect(screen.getByText('Fim do 1º trimestre.')).toBeTruthy();
+  expect(within(screen.getByRole('alertdialog')).getByText('Fim do 1º trimestre')).toBeTruthy();
   expect(command).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
@@ -217,17 +250,22 @@ it('lists two days of a break apart when a class day lies between them', async (
         },
   );
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
-  expect(screen.getByText('24/07 · Recesso')).toBeTruthy();
-  expect(screen.getByText('27/07 · Recesso')).toBeTruthy();
-  // An unmarked weekend still joins them.
-  expect(screen.getByText('07/08 a 10/08 · Recesso')).toBeTruthy();
+  await calendarReady();
+  const lines = screen.getByRole('region', { name: 'Feriados, recessos e eventos' });
+  expect(
+    within(lines)
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent),
+    // An unmarked weekend still joins them.
+  ).toEqual(['24/07Recesso', '27/07Recesso', '07 a 10/08Recesso']);
 });
 
 it('takes only the enrollment in December of the year before', async () => {
   render(<CalendarV1 client={clientOf().client} canWrite />);
-  await screen.findByText('Datas principais');
-  expect((day('15/12/2025') as HTMLButtonElement).disabled).toBe(true);
+  await calendarReady();
+  expect(screen.queryByRole('group', { name: 'Dezembro de 2025' })).toBeNull();
+  fireEvent.click(chip('Fim do ano letivo'));
+  expect(screen.queryByRole('group', { name: 'Dezembro de 2025' })).toBeNull();
   fireEvent.click(chip('Início das matrículas'));
   fireEvent.pointerDown(day('15/12/2025'));
   expect(chip('Início das matrículas').textContent).toContain('15/12/2025');
@@ -237,10 +275,13 @@ it('asks before clearing a main date still ahead: the Portal changes at once', a
   vi.setSystemTime('2026-11-03T12:00:00Z');
   const { client, command } = clientOf();
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
+  fireEvent.click(chip('Fim do ano letivo'));
   fireEvent.click(screen.getByRole('button', { name: 'Apagar Fim do ano letivo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar calendário' }));
-  await screen.findByText('Fim do ano letivo.');
+  expect(
+    within(await screen.findByRole('alertdialog')).getByText('Fim do ano letivo'),
+  ).toBeTruthy();
   expect(command).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar mesmo assim' }));
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
@@ -268,13 +309,13 @@ it('reads the calendar and the main dates at once', async () => {
   render(<CalendarV1 client={client} canWrite />);
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
   release();
-  await screen.findByText('Datas principais');
+  await calendarReady();
 });
 
 it('keeps an unsaved calendar from being left without asking', async () => {
   const { client } = clientOf();
   render(<CalendarV1 client={client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   expect(allowDraftNavigationV1()).toBe(true);
   fireEvent.pointerDown(day('14/12'));
   expect(allowDraftNavigationV1()).toBe(false);
@@ -294,9 +335,9 @@ it('opens a year just created unmarked, with its own main dates, and saves both'
       : { state: 'school-calendar', calendar: null },
   );
   render(<CalendarV1 client={client} canWrite year={2027} />);
-  await screen.findByText('Calendário escolar 2027');
+  await calendarReady(2027);
   expect(query.mock.calls.map(([input]) => input.scope.academicYear)).toEqual([2027, 2027]);
-  expect(screen.getByText('Faltam marcar 9 datas')).toBeTruthy();
+  expect(screen.getAllByText('Pendente')).toHaveLength(9);
   expect(screen.getByText('Faltam 200 para 200.')).toBeTruthy();
   // 29/02 only exists in a leap year.
   expect(screen.queryByRole('button', { name: /^29\/02/u })).toBeNull();
@@ -375,7 +416,7 @@ it('says that the Centro and the Portal go back when a year already begun is put
       : answer(input),
   );
   render(<CalendarV1 client={client} canWrite year={2027} />);
-  await screen.findByText('Datas principais');
+  await calendarReady(2027);
   // The first day goes to the end.
   fireEvent.pointerDown(day('01/02'));
   fireEvent.click(screen.getByRole('radio', { name: /^Dia letivo/u }));
@@ -388,7 +429,7 @@ it('says that the Centro and the Portal go back when a year already begun is put
 it('keeps the first school day once the classes began, unless the 200 days are marked', async () => {
   vi.setSystemTime('2026-11-03T12:00:00Z');
   render(<CalendarV1 client={clientOf().client} canWrite />);
-  await screen.findByText('Datas principais');
+  await calendarReady();
   const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar calendário' });
   fireEvent.pointerDown(day('14/12'));
   expect(save().disabled).toBe(false);

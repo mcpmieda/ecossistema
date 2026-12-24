@@ -3348,3 +3348,26 @@ já estiver na lista é marcado à mão.
 **Contratos alterados (BN-DEC-051):** `registrations-v1` ganha a operação `mark` e, para quem pede com
 `marked`, quem está marcado em `students` e `save-class`. `statusLabel` e `enrollment` mudam de texto.
 Migration `gradebook-simplified/0036`, antes do deploy.
+
+## BN-DEC-140 - Mesa compacta fora do Desempenho, só o cartão completo e "Editar foto"
+
+**Data:** 24/12/2026. **Origem:** responsável, ao pedir que a Importação, o Painel do Aluno e a Biblioteca
+fiquem "mais no estilo do desempenho. Compacto"; e, no mesmo dia: "deixa a geração do cartão completo qr code
+mais rápido e remova o qr code puro. Deixe só o completo"; "trocar foto vai se chamar editar foto. E quando
+clicar em editar, vai ter as opções de ajustar e remover".
+
+**Decisão.**
+
+- **Mesa compacta.** Importação, Painel do Aluno e Biblioteca seguem o desenho do Desempenho: o conteúdo à
+  esquerda e um painel só à direita (no celular, em cima) com todas as escolhas da página. As peças são as de
+  `src/shared/ui/desk-v1.tsx`. Nome de pessoa nunca é cortado: quebra em duas linhas.
+- **Telas que saíram.** No Painel do Aluno, "Notas publicadas" (a Auditoria é só de eventos) e "Configurações"
+  (a chave da demonstração do Portal fica na Visão geral). Na Biblioteca, "Leitores" (a busca abre a ficha de
+  cada um) e o relatório "Acervo por situação" (os números estão no Início).
+- **Só o cartão completo.** A aba QR code da ficha mostra, baixa, copia e imprime o cartão com nome, foto e
+  escudo. Saem o QR sozinho, a janela "Novo QR disponível" e, no PDF da turma, "QR compacto", "Somente QR",
+  "QR + nome" e a frase de instrução. "Mudar QR" troca o cartão na própria aba.
+- **Foto que não carrega não impede o cartão.** Ele sai sem ela, e a aba diz "A foto não carregou".
+- **"Editar foto"** reúne Trocar foto, Ajustar e Remover. Sem foto, o botão é "Adicionar foto".
+
+**Substitui.** D-041 e D-053 do Portal, e os dois modos de cartão da BN-DEC-132.

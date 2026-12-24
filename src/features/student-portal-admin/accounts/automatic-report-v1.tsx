@@ -1,17 +1,20 @@
 import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import './account-detail-v1.css';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Chip } from '@heroui/react';
+import { Button } from '@heroui/react';
+import { FileClock } from 'lucide-react';
 import type { AutomaticReportV1 } from '../../../../shared/student-identity/reconciliation-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
+import { DeskCardV1, DeskValueV1 } from '../../../shared/ui/desk-v1';
 import type { ReconciliationClientV1 } from '../shared/reconciliation-client-v1';
 
 const OUTCOME_V1: Record<
   AutomaticReportV1['outcome'],
-  { label: string; color: 'success' | 'warning' }
+  { label: string; tone: 'success' | 'warning' }
 > = {
-  applied: { label: 'Aplicado', color: 'success' },
-  awaiting_relation: { label: 'Aguardando', color: 'warning' },
-  review: { label: 'Nada aplicado', color: 'warning' },
+  applied: { label: 'Aplicado', tone: 'success' },
+  awaiting_relation: { label: 'Aguardando', tone: 'warning' },
+  review: { label: 'Nada aplicado', tone: 'warning' },
 };
 /** What the outcome means for the rows that were right: only `applied` has applied them. */
 const SUMMARY_V1: Record<AutomaticReportV1['outcome'], string> = {
@@ -62,75 +65,61 @@ export function AutomaticReportPanelV1({
     return () => controller.abort();
   }, [client, year, refresh, attempt]);
   const failure = failed ? (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="pa-account-notice">
       <p>
-        <output className="contents">Não foi possível ler o relatório automático.</output>
+        <output>Não foi possível ler o relatório automático.</output>
       </p>
-      <Button size="sm" variant="secondary" onPress={() => setAttempt((value) => value + 1)}>
+      <Button variant="secondary" onPress={() => setAttempt((value) => value + 1)}>
         Tentar novamente
       </Button>
     </div>
   ) : null;
   const settled =
     report?.outcome === 'applied' && !report.differences.length && !report.invalid.length;
-  if (!report || (settled && !isReportYearV1(year)))
-    return failure ? (
-      <Card aria-label="Relatório automático">
-        <Card.Content>{failure}</Card.Content>
-      </Card>
-    ) : null;
+  if (!report || (settled && !isReportYearV1(year))) return failure;
   const outcome = OUTCOME_V1[report.outcome];
   return (
-    <Card aria-label="Relatório automático">
-      <Card.Content className="space-y-3">
-        {failure}
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold">Relatório automático do Coletor</h3>
-          <Chip size="sm" variant="soft" color={outcome.color}>
-            {outcome.label}
-          </Chip>
-        </div>
-        <p className="text-sm text-muted">
-          Lido no Smecel em {schoolShortDateTimeTextV1(report.observedAt)} · {report.rows} linhas
-          {report.counts && !settled
-            ? ` · ${report.counts.linked} conciliadas · ${report.counts.pending} pendentes`
-            : ''}
-          {newStudentsV1(report)}.{settled ? '' : ` ${SUMMARY_V1[report.outcome]}`}
-        </p>
-        {report.differences.length ? (
-          <ul className="list-inside list-disc space-y-1 text-sm">
-            {report.differences.map((item) => (
-              <li key={item}>{item}</li>
+    <DeskCardV1
+      icon={FileClock}
+      tone={outcome.tone}
+      title="Relatório automático do Coletor"
+      note={<DeskValueV1 tone={outcome.tone}>{outcome.label}</DeskValueV1>}
+    >
+      {failure}
+      <p className="desk-card__note">
+        Lido no Smecel em {schoolShortDateTimeTextV1(report.observedAt)} · {report.rows} linhas
+        {report.counts && !settled
+          ? ` · ${report.counts.linked} conciliadas · ${report.counts.pending} pendentes`
+          : ''}
+        {newStudentsV1(report)}.{settled ? '' : ` ${SUMMARY_V1[report.outcome]}`}
+      </p>
+      {report.differences.length ? (
+        <ul className="list-disc space-y-0.5 pl-4 text-sm marker:text-muted">
+          {report.differences.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : null}
+      {report.invalid.length ? (
+        <div className="space-y-1 rounded-2xl bg-warning-soft px-3 py-2 text-sm">
+          <h4 className="font-semibold">
+            {report.invalid.length === 1
+              ? '1 linha não aplicada'
+              : `${report.invalid.length} linhas não aplicadas`}
+          </h4>
+          <ul className="space-y-0.5">
+            {report.invalid.map((item, index) => (
+              <li key={`${item.sourceRow}:${item.field}:${index}`} className="break-words">
+                <strong>
+                  {item.name} — {item.classLabel}
+                </strong>
+                : {item.reason} <small className="text-muted">Linha {item.sourceRow}</small>
+              </li>
             ))}
           </ul>
-        ) : null}
-        {report.invalid.length ? (
-          <Alert status="warning">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>
-                {report.invalid.length === 1
-                  ? '1 linha não aplicada'
-                  : `${report.invalid.length} linhas não aplicadas`}
-              </Alert.Title>
-              <ul className="my-2 space-y-1">
-                {report.invalid.map((item, index) => (
-                  <li key={`${item.sourceRow}:${item.field}:${index}`} className="break-words">
-                    <strong>
-                      {item.name} — {item.classLabel}
-                    </strong>
-                    : {item.reason}
-                    <span className="ml-2 text-xs text-muted">Linha {item.sourceRow}</span>
-                  </li>
-                ))}
-              </ul>
-              <Alert.Description>
-                Corrija no Smecel: a próxima leitura aplica sozinha.
-              </Alert.Description>
-            </Alert.Content>
-          </Alert>
-        ) : null}
-      </Card.Content>
-    </Card>
+          <p className="text-muted">Corrija no Smecel: a próxima leitura aplica sozinha.</p>
+        </div>
+      ) : null}
+    </DeskCardV1>
   );
 }

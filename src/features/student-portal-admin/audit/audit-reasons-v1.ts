@@ -7,7 +7,10 @@ type ReasonV1 = NonNullable<AuditDetailV1['reason']>;
  * where support needs it.
  */
 export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: string }> = {
-  'wrong-pin': { label: 'PIN incorreto', help: 'Conferir o PIN de 4 números do cartão de acesso.' },
+  'wrong-pin': {
+    label: 'Ano de nascimento incorreto',
+    help: 'Conferir o ano de nascimento na ficha do aluno.',
+  },
   'wrong-password': {
     label: 'Senha incorreta',
     help: 'Conferir a senha de 6 números criada no primeiro acesso. Se o aluno não lembrar, redefinir a senha.',
@@ -42,7 +45,7 @@ export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: str
   },
   'first-access-pending': {
     label: 'Primeiro acesso não concluído',
-    help: 'Ler o cartão e usar o PIN para criar a senha.',
+    help: 'Ler o cartão e digitar o ano de nascimento para criar a senha.',
   },
   'first-access-not-ready': {
     label: 'Primeiro acesso não preparado',
@@ -61,7 +64,7 @@ export const AUDIT_REASON_LABELS_V1: Record<ReasonV1, { label: string; help: str
 
 const STEP_LABELS_V1: Record<NonNullable<AuditDetailV1['step']>, string> = {
   card: 'Leitura do cartão',
-  pin: 'PIN',
+  pin: 'Ano de nascimento',
   password: 'Senha',
   create: 'Criação da senha',
 };
@@ -83,7 +86,7 @@ const BROWSER_LABELS_V1: Record<NonNullable<AuditDetailV1['device']>['browser'],
   other: 'outro navegador',
 };
 
-/** One short line for the events table: the reason and, when counted, the attempt. */
+/** One short line for the list of events: the reason and, when counted, the attempt. */
 export function auditReasonLineV1(detail: AuditDetailV1 | undefined): string | null {
   if (!detail?.reason) return null;
   const { label } = AUDIT_REASON_LABELS_V1[detail.reason];
@@ -95,6 +98,10 @@ export function auditReasonLineV1(detail: AuditDetailV1 | undefined): string | n
       : '';
   return label + counted;
 }
+
+/** The device it came from: "Android · Chrome". */
+export const auditDeviceV1 = (device: AuditDetailV1['device']) =>
+  device && `${PLATFORM_LABELS_V1[device.platform]} · ${BROWSER_LABELS_V1[device.browser]}`;
 
 /** Label/value pairs for the event detail, only for what the event recorded. */
 export function auditDetailRowsV1(
@@ -119,10 +126,7 @@ export function auditDetailRowsV1(
     rows.push({ label: 'Bloqueado até', value: formatDate(detail.blockedUntil) });
   if (detail.keepConnected !== undefined)
     rows.push({ label: 'Manter conectado', value: detail.keepConnected ? 'Sim' : 'Não' });
-  if (detail.device)
-    rows.push({
-      label: 'Aparelho',
-      value: `${PLATFORM_LABELS_V1[detail.device.platform]} · ${BROWSER_LABELS_V1[detail.device.browser]}`,
-    });
+  const device = auditDeviceV1(detail.device);
+  if (device) rows.push({ label: 'Aparelho', value: device });
   return rows;
 }

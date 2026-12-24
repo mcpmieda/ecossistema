@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NotesImportPanel } from '../../../src/features/gradebook/import/import-panel';
 
@@ -12,7 +12,16 @@ const { writes, result, flow } = vi.hoisted(() => ({
   result: (id: string) => ({
     id,
     manifest: { fileName: `${id}.xlsb`, sha256: 'a'.repeat(64) },
-    summary: { fileName: `${id}.xlsb` },
+    summary: {
+      fileName: `${id}.xlsb`,
+      teacherName: 'DOCENTE SINTÉTICO',
+      gradeSheets: ['7B', '7A', '7A'].map((className, index) => ({
+        name: `${className} ${index}`,
+        className,
+        discipline: 'Arte',
+        stage: 'trimester-1',
+      })),
+    },
   }),
 }));
 
@@ -90,11 +99,16 @@ afterEach(() => {
 
 it('shows one line per workbook and only a link to the Auditoria for its problems', () => {
   render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
-  const rows = Array.from(screen.getByRole('list', { name: 'Planilhas importadas' }).children);
+  const [, ...rows] = within(
+    screen.getByRole('table', { name: 'Planilhas importadas' }),
+  ).getAllByRole('row');
   expect(rows).toHaveLength(4);
   expect(rows[0]?.textContent).toContain('novas.xlsb');
   expect(rows[0]?.textContent).toContain('Notas novas (12)');
   expect(rows[0]?.textContent).not.toContain('Auditoria');
+  // Of whom and of which classes the workbook is, each class once.
+  expect(within(rows[0]!).getByRole('cell', { name: '7A · 7B' })).toBeTruthy();
+  expect(within(rows[0]!).getByText('DOCENTE SINTÉTICO')).toBeTruthy();
   expect(rows[1]?.textContent).toContain('Sem mudança');
   // Only what the Auditoria keeps is counted: the technical warning is not.
   expect(rows[1]?.textContent).toContain('1 problema · ver na Auditoria');
@@ -110,15 +124,31 @@ it('shows one line per workbook and only a link to the Auditoria for its problem
 });
 
 it.each([
-  ['preparing', 1, 2, 'Preparando e calculando SHA-256', '25%'],
-  ['preparing', 2, 2, 'Preparando e calculando SHA-256', '50%'],
+  ['preparing', 1, 2, 'Preparando', '25%'],
+  ['preparing', 2, 2, 'Preparando', '50%'],
   ['saving', 1, 2, 'Salvando no Banco', '75%'],
-  ['completed', 2, 2, 'Concluído', '100%'],
 ])('the bar spends half its length saving (%s %i/%i)', (stage, current, total, label, value) => {
   flow.progress = { stage, current, total, fileName: 'sintetica.xlsb' };
   render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
   expect(screen.getByText(label)).toBeTruthy();
   expect(screen.getByText(value)).toBeTruthy();
+  const bar = screen.getByRole('progressbar', { name: 'Progresso da importação' });
+  expect(bar.querySelector<HTMLElement>('[data-slot="progress-bar-fill"]')?.style.width).toBe(
+    value,
+  );
+});
+
+it('once done, the bar tells how each file ended', () => {
+  flow.progress = { stage: 'completed', current: 4, total: 4, fileName: 'sintetica.xlsb' };
+  render(<NotesImportPanel frequencyClient={{ status: vi.fn(), mutate: vi.fn() } as never} />);
+  expect(screen.getByText('Concluído')).toBeTruthy();
+  expect(screen.getByText('100%')).toBeTruthy();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  const panel = within(screen.getByRole('complementary', { name: /Importação manual/ }));
+  const ended = ['Lançadas', 'Com aviso', 'Falharam', 'Na fila'].map(
+    (label) => panel.getByText(label).closest('li')?.textContent,
+  );
+  expect(ended).toEqual(['Lançadas1', 'Com aviso2', 'Falharam1', 'Na fila0']);
 });
 
 it('opens the login in a new tab without opener when the session expires mid-batch', () => {

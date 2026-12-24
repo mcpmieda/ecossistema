@@ -1,5 +1,4 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentPortalAdminPage } from '../../../src/features/student-portal-admin/student-portal-admin-page';
 import {
@@ -8,6 +7,7 @@ import {
   opJsonV1,
   operationsMockV1,
 } from '../ui/overview/fixtures-v1';
+import { openPanelAreaV1 } from '../ui/open-area-v1';
 import { SchoolYearV1 } from '../ui/school-year-v1';
 
 afterEach(() => {
@@ -51,7 +51,7 @@ it('opens an area whose bundle arrived while idle without any loading state', as
   vi.stubGlobal('cancelIdleCallback', vi.fn());
   window.history.replaceState(null, '', '/#/painel-do-aluno');
   render(page(), { wrapper: SchoolYearV1 });
-  await screen.findByRole('tab', { name: 'Sessões' });
+  await screen.findByRole('complementary', { name: 'Controles de Visão geral' });
   expect(idle).toHaveBeenCalledTimes(1);
   // The preload asked for the same modules the areas use; let them settle.
   await act(async () => {
@@ -59,7 +59,7 @@ it('opens an area whose bundle arrived while idle without any loading state', as
     await Promise.resolve();
   });
   const watch = loadingStates();
-  await userEvent.setup().click(screen.getByRole('tab', { name: 'Sessões' }));
+  openPanelAreaV1('sessions');
   expect(await screen.findByRole('heading', { name: 'Sessões ativas' })).toBeTruthy();
   watch.stop();
   expect(watch.seen).toEqual([]);
@@ -68,6 +68,7 @@ it('opens an area whose bundle arrived while idle without any loading state', as
 it('still loads an area on demand where the browser offers no idle time', async () => {
   window.history.replaceState(null, '', '/#/painel-do-aluno');
   render(page(), { wrapper: SchoolYearV1 });
-  await userEvent.setup().click(await screen.findByRole('tab', { name: 'Sessões' }));
+  await screen.findByRole('complementary', { name: 'Controles de Visão geral' });
+  openPanelAreaV1('sessions');
   expect(await screen.findByRole('heading', { name: 'Sessões ativas' })).toBeTruthy();
 });

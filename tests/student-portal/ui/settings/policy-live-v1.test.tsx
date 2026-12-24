@@ -42,7 +42,7 @@ it('loads customizations only on the first visit to their tab and pauses them on
   await advance(0);
   await advance(62_000);
   expect(customizationRead).not.toHaveBeenCalled();
-  const trigger = screen.getByRole('tab', { name: 'Políticas personalizadas' });
+  const trigger = screen.getByRole('tab', { name: 'Personalizadas' });
   fireEvent.click(trigger);
   expect(customizationRead).toHaveBeenCalledTimes(1);
   windowReturns();
@@ -90,7 +90,7 @@ it('retains visited account slots but revalidates only the visible slot', async 
   expect(policies).toHaveBeenCalledTimes(2);
 });
 
-it('pauses the account list behind its drawer and refreshes it exactly once on return', async () => {
+it('reads the account list when the window returns, never because a record was closed', async () => {
   const mock = accountsMockV1({ count: 1 });
   render(<StudentAccountsV1 {...mock.props} />);
   await advance(0);
@@ -101,10 +101,10 @@ it('pauses the account list behind its drawer and refreshes it exactly once on r
   await advance(31_000);
   const recordReads = () => mock.queries.filter((query) => query.scope.kind === 'account').length;
   const opened = recordReads();
-  // The window comes back with the record open: the record reads again, the list behind does not.
+  // The window comes back with the record open: the record and the list behind read again.
   windowReturns();
   await advance(31_000);
-  expect(listReads()).toBe(1);
+  expect(listReads()).toBe(2);
   expect(recordReads()).toBeGreaterThan(opened);
   fireEvent.click(screen.getByRole('button', { name: 'Fechar ficha' }));
   await advance(1_500);

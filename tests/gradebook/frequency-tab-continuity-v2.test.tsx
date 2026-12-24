@@ -73,13 +73,13 @@ it('keeps the report draft and workbook importer mounted without triggering uplo
   const user = userEvent.setup();
   expect(client.status).not.toHaveBeenCalled();
   await user.upload(
-    screen.getByLabelText('Selecionar Relatório'),
+    screen.getByLabelText('Arquivo do Relatório'),
     new File(['invented workbook'], 'inventado.xlsx'),
   );
   await user.type(screen.getByLabelText('Rascunho do relatório'), 'seleção inventada não enviada');
   await user.click(screen.getByRole('tab', { name: 'Frequência' }));
   await screen.findByText('Nenhum computador registrado.');
-  await user.click(screen.getByRole('tab', { name: 'Planilhas e Relatório' }));
+  await user.click(screen.getByRole('tab', { name: 'Planilhas' }));
   expect((screen.getByLabelText('Rascunho do relatório') as HTMLInputElement).value).toBe(
     'seleção inventada não enviada',
   );

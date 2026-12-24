@@ -23,11 +23,13 @@ O estado operacional (configuração, status por arquivo, posição do *delta*, 
 
 O Worker começa **desligado**. Toda a operação fica no Centro de Administração, em **Banco de notas › Importação › OneDrive**, para quem tem a área Importação:
 
-1. **Fontes de leitura:** "Adicionar fonte" navega no OneDrive da secretaria e escolhe uma pasta inteira (com prévia: quantas planilhas, uma leitura de teste sem gravar e o teste do aviso da Graph) ou um arquivo só, como a Relação. Cada fonte fica ligada a um ano letivo e é guardada pelo ID da Graph (renomear não quebra nada). Todas as fontes são lidas do mesmo jeito; para um ano parar de ser lido, remova as fontes dele. Remover uma fonte não apaga notas.
-2. **Ligar, desligar, pausar, retomar e "Conferir tudo agora".**
-3. **Ajustes:** leituras ao mesmo tempo, ajustadas pela própria leitura (até 6).
-4. **Planilhas:** situação de cada arquivo, horários, tempo de leitura, tempo do salvamento ao lançamento e "Ler de novo".
-5. **Histórico de alterações:** quem mudou o quê e quando.
+1. **Fontes:** "Adicionar" navega no OneDrive da secretaria e escolhe uma pasta inteira (com prévia: quantas planilhas, uma leitura de teste sem gravar e o teste do aviso da Graph) ou um arquivo só, como a Relação. Cada fonte fica ligada a um ano letivo e é guardada pelo ID da Graph (renomear não quebra nada). Todas as fontes são lidas do mesmo jeito; para um ano parar de ser lido, remova as fontes dele. Remover uma fonte não apaga notas.
+2. **Ligar, desligar, pausar, retomar e "Conferir tudo".**
+3. **Leituras ao mesmo tempo:** ajustadas pela própria leitura (até 6).
+4. **Planilhas:** situação de cada arquivo, horários, tempo do salvamento ao lançamento e "Ler de novo". Os números do alto contam as planilhas por situação; tocar num deles deixa na lista só as daquela situação.
+5. **Histórico:** quem mudou o quê e quando.
+
+A escolha **Notas | Vínculos** troca o que o painel e a lista mostram: a leitura das notas (acima) ou a atualização dos vínculos entre planilhas (seção própria, abaixo).
 
 O Pages confere a sessão e a área Importação e chama o Worker pela ligação `NOTAS_SYNC_SERVICE` (entrada `NotasSyncAdminV1`). O Worker não tem nenhuma rota pública de operação; a única rota pública recebe os avisos da Graph.
 
@@ -140,7 +142,7 @@ Fórmulas, macros, proteção, formato e o resto do pacote não mudam. As partes
 - Por isso a gravação do Worker não faz a leitura automática reler uma planilha de professor cujas notas já tinham sido lidas na versão sobrescrita; o salvamento do recálculo, ao abrir, é lido normalmente.
 - A gravação que recalculou células (seção abaixo) é lida como qualquer salvamento.
 
-**Painel.** Banco de notas › Importação › OneDrive › **Vínculos entre planilhas**:
+**Painel.** Banco de notas › Importação › OneDrive › **Vínculos**:
 - ligar e desligar;
 - escolher pastas ou planilhas de destino;
 - "Conferir tudo";
@@ -220,7 +222,7 @@ Ao atualizar um vínculo, o Worker recalcula também as fórmulas que dependem d
 - **Célula que só repete o vínculo e foi salva errada (BN-DEC-096):** uma fórmula que é apenas uma célula da origem (`=[1]Folha!A1`) e tem outro valor salvo recebe o valor da cópia do vínculo que está no próprio arquivo, e o que depende dela é recalculado com a mesma prova. Cada fórmula é vista por si: outra que repete a mesma célula e foi salva certa não muda nem fica de lado. Isso é conferido na atualização que relê todos os vínculos (conferência das 03:00, "Conferir tudo") e 1 min depois de uma leitura que reteve aluno pelo nome. Sem diferença, nada é gravado.
 - Funções calculadas: `SOMA`, `MÉDIA`, `MÍNIMO`, `MÁXIMO`, `CONT.NÚM`, `CONT.VALORES`, `CONTAR.VAZIO`, `E`, `OU`, `NÃO`, `SE`, `SEERRO`, `SENÃO.DISP`, `SES`, `É.CÉL.VAZIA` e demais `É…`, `INT`, `ABS`, `MOD`, `ARRED`, `ARREDONDAR.PARA.CIMA`, `ARREDONDAR.PARA.BAIXO`, `NÚM.CARACT`, `ARRUMAR`, `MAIÚSCULA`, `MINÚSCULA`, `ESQUERDA`, `DIREITA`, `EXT.TEXTO`, `CONCATENAR`, `&`, `CONT.SE`, `CONT.SES`, `SOMASE`, `SOMASES`, `PROCV`, `CORRESP`, `ÍNDICE`, `MAIOR`, `MENOR`, `ESCOLHER`, `SOMARPRODUTO`, `LIN`, matrizes (`{=…}` e `A1#`) e nomes definidos. Texto e números seguem o Excel em português (vírgula decimal, `VERDADEIRO`/`FALSO`).
 
-**Painel.** Em **Vínculos entre planilhas** não há liga/desliga do recálculo (D10). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
+**Painel.** Em **Vínculos** não há liga/desliga do recálculo (D10). Em cada planilha aparece "N célula(s) recalculada(s)" e, quando algo ficou como estava, a linha "Recálculo: …" com o motivo principal e uma célula de exemplo. O mesmo texto vai para o Histórico.
 
 **Validação (19/11/2026), em cópias apagadas depois.**
 - Prova nas 18 planilhas dos professores: as 446.415 fórmulas que dependem dos vínculos, recalculadas com os valores atuais, deram todas o que o Excel salvou (nenhuma deixada de lado, nenhuma diferença).
@@ -257,4 +259,4 @@ Ao atualizar um vínculo, o Worker recalcula também as fórmulas que dependem d
 - Painel `src/features/gradebook/onedrive-sync/onedrive-sync-page-v1.tsx`: linhas por planilha e textos do Histórico. Prévia local em `src/adm-preview/onedrive-sync-preview-v1.ts`.
 - Testes: `tests/gradebook/onedrive-sync/recalc-v1.test.ts`, planilhas em `tests/gradebook/fixtures/recalc-excel-v1.ts` e casos novos em `onedrive-sync-links-page-v1.test.tsx` e `notas-sync-worker-v1.test.ts`.
 
-**Adoção (29/11/2026, D10).** O recálculo deixou de ser opcional: não há botão para desligar. Desligar os **Vínculos entre planilhas** continua parando a atualização inteira. Nada fica no banco.
+**Adoção (29/11/2026, D10).** O recálculo deixou de ser opcional: não há botão para desligar. Desligar os **Vínculos** continua parando a atualização inteira. Nada fica no banco.

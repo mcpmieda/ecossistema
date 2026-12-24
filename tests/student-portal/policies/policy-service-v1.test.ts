@@ -131,6 +131,25 @@ describe('durable inherited policy', () => {
     });
   });
 
+  it.each(['accessEnabled', 'accessSchedule'])(
+    'returns the switch and its schedules to the default together, asked only for %s',
+    async (field) => {
+      await initializePolicyDefaultsFixtureV1(sql);
+      await set(CLASS, { accessEnabled: true, accessSchedule: [], showPartials: true });
+      await service.mutate(ACTOR, {
+        contractVersion: 1,
+        operation: 'settings-inherit',
+        scope: CLASS,
+        keys: [field],
+        expectedVersion: (await service.read(CLASS)).version,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      expect(
+        await sql.unsafe("SELECT field_key FROM student_portal.setting WHERE scope_kind='class'"),
+      ).toEqual([{ field_key: 'showPartials' }]);
+    },
+  );
+
   it('reads account, current class and policy in one SQL snapshot and follows a move at once', async () => {
     await initializePolicyDefaultsFixtureV1(sql);
     await set(CLASS, { accessEnabled: true });

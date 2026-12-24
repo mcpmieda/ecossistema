@@ -2,17 +2,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   publicationCommandV1,
+  publicationItemsV1,
   publicationObservationV1,
-  publicationSnapshotV1,
 } from '../../../../src/features/student-portal-admin/publication/publication-values-v1';
 import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
-import { settingsFixtureV1, SETTINGS_CLASS_V1, SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
-import {
-  PUBLICATION_META_V1,
-  publicationFixtureV1,
-  publicationResponseV1,
-  PUBLICATION_ACCOUNT_V1,
-} from './fixtures-v1';
+import { SETTINGS_CLASS_V1 } from '../settings/fixtures-v1';
+import { publicationFixtureV1, publicationResponseV1, PUBLICATION_ACCOUNT_V1 } from './fixtures-v1';
 describe('publication decisions use only server revisions', () => {
   it('preserves the selected period and exact source/CAS revision', () => {
     const item = publicationFixtureV1().items[1]!;
@@ -43,30 +38,17 @@ describe('publication decisions use only server revisions', () => {
       publicationCommandV1(SETTINGS_CLASS_V1, items[0]!, 'unpublish', SYNTHETIC_ID_V1),
     ).toThrow();
   });
-  it('rejects missing/duplicate periods, mixed CAS and a policy from another scope', () => {
-    const fixture = publicationFixtureV1(),
-      policy = { ...PUBLICATION_META_V1, state: 'settings' as const, settings: fixture.settings };
+  it('rejects missing/duplicate periods and mixed CAS, and puts the periods in order', () => {
+    const fixture = publicationFixtureV1();
     for (const items of [
       fixture.items.slice(1),
       fixture.items.map((item, index) => (index === 1 ? fixture.items[0]! : item)),
       fixture.items.map((item, index) => ({ ...item, version: index === 1 ? 10 : 9 })),
     ])
-      expect(() =>
-        publicationSnapshotV1(
-          SETTINGS_CLASS_V1,
-          { ...PUBLICATION_META_V1, state: 'publication', items },
-          policy,
-        ),
-      ).toThrow();
-    expect(() =>
-      publicationSnapshotV1(SETTINGS_CLASS_V1, publicationResponseV1(fixture), {
-        ...policy,
-        settings: settingsFixtureV1(SETTINGS_SCHOOL_V1),
-      }),
-    ).toThrow();
+      expect(() => publicationItemsV1(publicationResponseV1({ items }))).toThrow();
     expect(
-      publicationSnapshotV1(SETTINGS_CLASS_V1, publicationResponseV1(fixture), policy),
-    ).toEqual(fixture);
+      publicationItemsV1(publicationResponseV1({ items: [...fixture.items].reverse() })),
+    ).toEqual(fixture.items);
   });
   it('never treats an aggregated matching revision as every profile materialized', () => {
     const fixture = publicationFixtureV1(),

@@ -259,6 +259,9 @@ export const effectiveSettingsV1 = z
         calendar: policyScopeV1,
       })
       .strict(),
+    /** The school's own access, which no class, shift or student passes: told with their settings
+     * when the page asks for it (an older open page refuses a field it does not know). */
+    schoolAccess: agendaPlanV1.optional(),
   })
   .strict();
 export type EffectiveSettingsV1 = z.infer<typeof effectiveSettingsV1>;

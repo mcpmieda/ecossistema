@@ -10,70 +10,39 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+const SCHOOL = { kind: 'school', academicYear: 2026 } as const;
 async function confirm() {
-  fireEvent.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Encerrar sessões',
-    }),
+  const button = within(await screen.findByRole('alertdialog')).getByRole<HTMLButtonElement>(
+    'button',
+    { name: /^Encerrar sess/ },
   );
+  // Only the fresh read lets it be confirmed.
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
 }
+const choose = (view: 'Ativas' | 'Histórico') =>
+  fireEvent.click(screen.getByRole('tab', { name: new RegExp(view) }));
 describe('administrative sessions interface', () => {
-  it('loads history only when visible, retains it while hidden and invalidates after revocation', async () => {
-    const observers = new Set<{
-      target: Element | null;
-      callback: IntersectionObserverCallback;
-    }>();
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        target: Element | null = null;
-        constructor(readonly callback: IntersectionObserverCallback) {
-          observers.add(this);
-        }
-        observe(target: Element) {
-          this.target = target;
-        }
-        unobserve() {
-          this.target = null;
-        }
-        disconnect() {
-          observers.delete(this);
-        }
-      },
-    );
-    const showHistory = (isIntersecting: boolean) => {
-      const observer = [...observers].find((item) => item.target?.matches('.pa-session-history'));
-      if (!observer?.target) throw new Error('Missing history visibility observer');
-      observer.callback(
-        [{ target: observer.target, isIntersecting } as IntersectionObserverEntry],
-        observer as unknown as IntersectionObserver,
-      );
-    };
+  it('counts both views, keeps each one in place and reads both again after a revocation', async () => {
     const mock = operationsMockV1();
-    const historyQueries = () =>
-      mock.queries.filter((q) => q.operation === 'sessions-read' && q.sessionView === 'history');
+    const reads = (view: 'active' | 'history') =>
+      mock.queries.filter((q) => q.operation === 'sessions-read' && q.sessionView === view).length;
     render(createElement(StudentSessionsV1, mock.props));
     await screen.findByRole('grid', { name: 'Sessões ativas' });
-    expect(screen.getByRole('heading', { name: 'Histórico de sessões' })).toBeTruthy();
-    expect(historyQueries()).toHaveLength(0);
-    await act(async () => showHistory(true));
-    await screen.findByRole('grid', { name: 'Histórico de sessões' });
-    expect(historyQueries()).toHaveLength(1);
-    await act(async () => showHistory(false));
-    expect(screen.getByRole('grid', { name: 'Histórico de sessões' })).toBeTruthy();
-    await act(async () => showHistory(true));
-    expect(historyQueries()).toHaveLength(1);
-    await act(async () => showHistory(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Encerrar todas do aluno' }));
+    expect(await screen.findByRole('tab', { name: /Ativas\s*1$/ })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: /Histórico\s*3$/ })).toBeTruthy();
+    choose('Histórico');
+    expect(await screen.findByRole('grid', { name: 'Histórico de sessões' })).toBeTruthy();
+    expect(screen.queryByRole('grid', { name: 'Sessões ativas' })).toBeNull();
+    choose('Ativas');
+    expect(await screen.findByRole('grid', { name: 'Sessões ativas' })).toBeTruthy();
+    expect(screen.queryByText('Consultando sessões…')).toBeNull();
+    expect([reads('active'), reads('history')]).toEqual([1, 1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar todas' }));
     await confirm();
     await screen.findByText('Sessões encerradas.');
-    await waitFor(() =>
-      expect(screen.queryByRole('grid', { name: 'Histórico de sessões' })).toBeNull(),
-    );
-    expect(historyQueries()).toHaveLength(1);
-    await act(async () => showHistory(true));
-    await screen.findByRole('grid', { name: 'Histórico de sessões' });
-    expect(historyQueries()).toHaveLength(2);
+    expect(await screen.findByText('Nenhuma sessão ativa.')).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: /Histórico\s*4$/ })).toBeTruthy();
     expect(mock.writes[0]).toMatchObject({ expectedVersion: 11, scope: OP_ACCOUNT_V1 });
   });
   it.each(['individual', 'account'] as const)(
@@ -82,18 +51,20 @@ describe('administrative sessions interface', () => {
       const mock = operationsMockV1();
       render(createElement(StudentSessionsV1, { ...mock.props, scope: OP_ACCOUNT_V1 }));
       await screen.findByRole('grid', { name: 'Sessões ativas' });
-      for (const label of ['Ativa', 'Expirou', 'Encerrada', 'Sem acesso'])
+      choose('Histórico');
+      for (const label of ['Expirou', 'Encerrada', 'Sem acesso'])
         expect(await screen.findByText(label)).toBeTruthy();
+      choose('Ativas');
       const button =
         mode === 'individual'
-          ? screen.getAllByRole('button', { name: /Encerrar sessão de/ })[0]!
-          : screen.getByRole('button', { name: 'Encerrar todas do aluno' });
+          ? (await screen.findAllByRole('button', { name: /Encerrar sessão de/ }))[0]!
+          : screen.getByRole('button', { name: 'Encerrar todas' });
       fireEvent.click(button);
       const dialog = await screen.findByRole('alertdialog');
       expect(mock.writes).toHaveLength(0);
       expect(within(dialog).getByText(/Senha e QR permanecem/)).toBeTruthy();
       await confirm();
-      await screen.findByText(/Sessões encerradas/);
+      await screen.findByText(mode === 'individual' ? 'Sessão encerrada.' : 'Sessões encerradas.');
       await screen.findByRole('region', { name: 'Sessões ativas' });
       expect(mock.writes[0]).toMatchObject({
         operation: 'sessions-revoke',
@@ -105,11 +76,82 @@ describe('administrative sessions interface', () => {
       expect(mock.sessions.filter((s) => !s.revokedAt)).toHaveLength(mode === 'individual' ? 2 : 0);
     },
   );
+  it('does not end again a session that ended after the list was read', async () => {
+    const mock = operationsMockV1();
+    render(createElement(StudentSessionsV1, { ...mock.props, scope: SCHOOL }));
+    const [button] = await screen.findAllByRole('button', { name: /Encerrar sessão de/ });
+    Object.assign(mock.sessions[0]!, {
+      revokedAt: new Date().toISOString(),
+      validity: 'revoked',
+    });
+    fireEvent.click(button!);
+    const dialog = await screen.findByRole('alertdialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('O estado mudou.');
+    expect(within(dialog).queryByRole('button', { name: /^Encerrar/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Consultar novamente' }));
+    expect(await screen.findByText('Nenhuma sessão ativa.')).toBeTruthy();
+    expect(mock.writes).toHaveLength(0);
+  });
+  it('keeps an unconfirmed answer in the dialog and repeats the same request', async () => {
+    let offline = true;
+    const mock = operationsMockV1({
+      write: () => (offline ? Promise.reject(new TypeError('synthetic offline')) : undefined),
+    });
+    render(createElement(StudentSessionsV1, mock.props));
+    fireEvent.click(await screen.findByRole('button', { name: 'Encerrar todas' }));
+    await confirm();
+    const dialog = screen.getByRole('alertdialog');
+    const again = await within(dialog).findByRole('button', { name: 'Retomar encerramento' });
+    await waitFor(() => expect((again as HTMLButtonElement).disabled).toBe(false));
+    offline = false;
+    fireEvent.click(again);
+    await screen.findByText('Sessões encerradas.');
+    expect(mock.bodies.length).toBeGreaterThan(1);
+    expect(new Set(mock.bodies).size).toBe(1);
+  });
+  it('reads who is connected and both lists again at one touch, with the list in sight', async () => {
+    let waiting = false;
+    const mock = operationsMockV1({
+      query: () => (waiting ? new Promise<Response>(() => {}) : undefined),
+    });
+    render(createElement(StudentSessionsV1, { ...mock.props, scope: SCHOOL }));
+    await screen.findByRole('grid', { name: 'Sessões ativas' });
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Atualizar conexões' });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    const before = mock.queries.length;
+    waiting = true;
+    fireEvent.click(button);
+    await waitFor(() => expect(mock.queries).toHaveLength(before + 3));
+    expect(
+      mock.queries
+        .slice(before)
+        .map((q) => (q.operation === 'sessions-read' ? q.sessionView : q.operation))
+        .sort(),
+    ).toEqual(['active', 'history', 'presence']);
+    expect(screen.getByRole('grid', { name: 'Sessões ativas' })).toBeTruthy();
+    expect(screen.queryByText('Consultando sessões…')).toBeNull();
+  });
+  it('lists the school in the order of the server, and one student with no panel and no name', async () => {
+    const mock = operationsMockV1({ count: 9 });
+    const view = render(createElement(StudentSessionsV1, { ...mock.props, scope: SCHOOL }));
+    const rows = within(await screen.findByRole('grid', { name: 'Sessões ativas' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.getAttribute('data-key'));
+    expect(rows).toEqual([0, 4, 8].map((n) => mock.sessions[n]!.sessionId));
+    expect(screen.getByRole('complementary', { name: 'Controles de Sessões' })).toBeTruthy();
+    expect(screen.getAllByText('SYNTHETIC OP STUDENT 1')).toHaveLength(3);
+    view.rerender(createElement(StudentSessionsV1, { ...mock.props, scope: OP_ACCOUNT_V1 }));
+    await screen.findByRole('grid', { name: 'Sessões ativas' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByText('SYNTHETIC OP STUDENT 1')).toBeNull();
+  });
   it('Escape cancels without mutation and restores focus', async () => {
     const user = userEvent.setup(),
       mock = operationsMockV1();
     render(createElement(StudentSessionsV1, mock.props));
-    const button = await screen.findByRole('button', { name: 'Encerrar todas do aluno' });
+    const button = await screen.findByRole('button', { name: 'Encerrar todas' });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     await user.click(button);
     await screen.findByRole('alertdialog');
     await user.keyboard('{Escape}');
@@ -130,7 +172,7 @@ describe('administrative sessions interface', () => {
     render(
       createElement(StudentSessionsV1, {
         ...mock.props,
-        scope: { kind: 'school', academicYear: 2026 },
+        scope: SCHOOL,
         onAuthorizationLost: lost,
       }),
     );
@@ -153,7 +195,7 @@ describe('administrative sessions interface', () => {
         null,
         createElement(StudentSessionsV1, {
           ...mock.props,
-          scope: { kind: 'school', academicYear: 2026 },
+          scope: SCHOOL,
           canWrite: false,
         }),
       ),
@@ -165,7 +207,9 @@ describe('administrative sessions interface', () => {
       Array.from(
         activeGrid.querySelectorAll<HTMLButtonElement>('button[aria-label^="Encerrar sessão de"]'),
       );
-    expect(screen.queryByText('Encerrar todas do aluno', { selector: 'button' })).toBeNull();
+    expect(screen.queryByText(/^Encerrar todas/, { selector: 'button' })).toBeNull();
+    // The panel of the Painel says it once.
+    expect(screen.queryByText('Somente leitura')).toBeNull();
     await waitFor(() => expect(revokeButtons()).toHaveLength(100));
     await waitFor(() => expect(observer.isObserving()).toBe(true));
     await act(async () => observer.intersect());

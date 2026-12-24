@@ -12,7 +12,8 @@ function readFailureV2(reason: unknown) {
   };
 }
 
-/** One request at a time; visibility/unmount fences every late completion. */
+/** One request at a time; visibility/unmount fences every late completion. A hidden page reads
+ * nothing and keeps what is on it, with what is being written there. */
 export function useFrequencyReadV2<T>(
   read: (signal: AbortSignal) => Promise<T>,
   enabled: boolean,
@@ -89,19 +90,20 @@ export function useFrequencyReadV2<T>(
   );
   useEffect(() => {
     const state = current.current;
-    const stop = () => {
+    const stop = (forget = true) => {
       state.active = false;
       state.generation += 1;
       state.controller?.abort();
       clearTimeout(state.timer);
       state.pending = false;
       setPending(false);
+      if (!forget) return;
       setData(null);
       setReadAt(null);
       setError(null);
     };
     const visibility = () => {
-      stop();
+      stop(!enabled);
       if (enabled && document.visibilityState !== 'hidden') {
         state.active = true;
         void run();

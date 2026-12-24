@@ -252,7 +252,6 @@ const SHEETS_V1 = createKeptReadsV1<StudentRecordsResponseV1, StudentRecordsRead
   read.state === 'ready' ? read : null,
 );
 const keyV1 = (year: number, classId: number) => `${year}:${classId}`;
-/** Nothing of the Ficha kept any more: the server refused a reading (the access was lost). */
 /** One of the report cards' readings of the Portal for these students, 200 at a time: what a
  * Portal that does not answer leaves out stays out. */
 export async function readForCardsV1<T>(
@@ -263,15 +262,18 @@ export async function readForCardsV1<T>(
 ) {
   const read = new Map<number, T>();
   for (let start = 0; start < ids.length; start += 200) {
-    const response = await fetch(path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      signal,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ contractVersion: 1, studentIds: ids.slice(start, start + 200) }),
-    });
-    for (const [id, value] of take(await response.json().catch(() => null))) read.set(id, value);
+    const body = await withPerformanceReadDeadlineV1(async (readSignal) => {
+      const response = await fetch(path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: readSignal,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ contractVersion: 1, studentIds: ids.slice(start, start + 200) }),
+      });
+      return response.json().catch(() => null) as Promise<unknown>;
+    }, signal);
+    for (const [id, value] of take(body)) read.set(id, value);
   }
   return read;
 }
@@ -310,23 +312,27 @@ export function askSealsV1(ids: readonly number[]): Promise<void> {
       !SEALS_V1.asked.has(id) &&
       now - (SEALS_V1.read.get(id)?.at ?? -Infinity) >= SEALS_FRESH_MS_V1,
   );
-  if (missing.length) {
-    const reading = readForCardsV1('/api/gradebook/report-card-seals', missing, (body) => {
-      const parsed = reportCardSealsResultV1.safeParse(body);
-      return parsed.success ? parsed.data.seals.map((item) => [item.studentId, item.seals]) : [];
-    })
+  // Each reading keeps its own answer as it comes; one that fails keeps nothing, so the next list or
+  // print asks for it again.
+  for (let start = 0; start < missing.length; start += 200) {
+    const part = missing.slice(start, start + 200);
+    const reading = readForCardsV1('/api/gradebook/report-card-seals', part, (body) =>
+      reportCardSealsResultV1
+        .parse(body)
+        .seals.map((item): [number, number] => [item.studentId, item.seals]),
+    )
       .then(
         (read) => {
           const at = Date.now();
-          for (const id of missing) SEALS_V1.read.set(id, { at, seals: read.get(id) ?? null });
+          for (const id of part) SEALS_V1.read.set(id, { at, seals: read.get(id) ?? null });
         },
         () => undefined,
       )
       .finally(() => {
-        for (const id of missing) SEALS_V1.asked.delete(id);
+        for (const id of part) SEALS_V1.asked.delete(id);
         noticeSealsV1();
       });
-    for (const id of missing) SEALS_V1.asked.set(id, reading);
+    for (const id of part) SEALS_V1.asked.set(id, reading);
   }
   const waiting = ids.flatMap((id) => {
     const asked = SEALS_V1.asked.get(id);
@@ -335,6 +341,7 @@ export function askSealsV1(ids: readonly number[]): Promise<void> {
   return Promise.all(waiting).then(() => undefined);
 }
 
+/** Nothing of the Ficha kept any more: the server refused a reading (the access was lost). */
 export function forgetStudentRecordsV1() {
   for (const store of [CLASSES_V1, ROSTERS_V1, SHEETS_V1]) store.forget();
   KNOWN_STAMPS_V1.clear();

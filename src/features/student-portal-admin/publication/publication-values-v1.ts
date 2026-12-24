@@ -2,20 +2,15 @@ import type {
   AdminCommandV1,
   AdminResponseV1,
 } from '../../../../shared/student-portal-contracts/admin-v1';
-import type { EffectiveSettingsV1 } from '../../../../shared/student-portal-contracts/policy-v1';
 import type { ScopeV1 } from '../../../../shared/student-portal-contracts/core-v1';
 import { PortalClientErrorV1 } from '../../student-portal/shared/transport-v1';
-import { PERIODS_V1, settingsScopeKeyV1 } from '../settings/settings-values-v1';
+import { PERIODS_V1 } from '../settings/settings-values-v1';
 
 export type PublicationItemV1 = Extract<AdminResponseV1, { state: 'publication' }>['items'][number];
 export type PublicationCommandV1 = Extract<
   AdminCommandV1,
   { operation: 'publish' | 'publish-update' | 'unpublish' }
 >;
-export interface PublicationSnapshotV1 {
-  items: PublicationItemV1[];
-  settings: EffectiveSettingsV1;
-}
 export const PUBLICATION_LABELS_V1 = {
   'no-data': 'Sem notas no Banco',
   available: 'Pronta para publicar',
@@ -32,24 +27,16 @@ export function publicationPartialV1(item: PublicationItemV1) {
     return null;
   return publishedCount < targetCount ? { published: publishedCount, total: targetCount } : null;
 }
-export function publicationSnapshotV1(
-  scope: ScopeV1,
-  publication: AdminResponseV1,
-  policy: AdminResponseV1,
-): PublicationSnapshotV1 {
+/** Every period once, in the year's order, all of the same version. */
+export function publicationItemsV1(publication: AdminResponseV1): PublicationItemV1[] {
   if (
     publication.state !== 'publication' ||
-    policy.state !== 'settings' ||
-    settingsScopeKeyV1(policy.settings.scope) !== settingsScopeKeyV1(scope) ||
     publication.items.length !== PERIODS_V1.length ||
     new Set(publication.items.map((item) => item.period)).size !== PERIODS_V1.length ||
     new Set(publication.items.map((item) => item.version)).size !== 1
   )
     throw new PortalClientErrorV1('invalid-response');
-  return {
-    items: PERIODS_V1.map((period) => publication.items.find((item) => item.period === period)!),
-    settings: policy.settings,
-  };
+  return PERIODS_V1.map((period) => publication.items.find((item) => item.period === period)!);
 }
 export function publicationCommandV1(
   scope: ScopeV1,

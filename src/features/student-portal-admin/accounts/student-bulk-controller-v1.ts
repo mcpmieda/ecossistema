@@ -21,6 +21,8 @@ export type BulkStateV1 = {
   total: number;
   /** Accounts the operation writes to: the whole class, or only the rows selected in the table. */
   targets?: number;
+  /** Selected accounts the preview does not bring: students with no card yet. */
+  absent?: number;
   error?: string;
   retryAt?: number;
 };
@@ -191,6 +193,7 @@ export function createStudentBulkControllerV1(
         items: chosen.map(({ item }) => item),
         total: chosen.length,
         targets: prepared.length,
+        absent: selected?.size ? selected.size - chosen.length : 0,
       });
     } catch (error) {
       if (controller.signal.aborted || disposed) return;
@@ -300,7 +303,7 @@ export function createStudentBulkControllerV1(
     preview,
     run,
     finish() {
-      if (state.phase === 'paused') {
+      if (state.phase === 'paused' || state.phase === 'unknown') {
         prepared = [];
         emit({ ...state, phase: 'done' });
       }

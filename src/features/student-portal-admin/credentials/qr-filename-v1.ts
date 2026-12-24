@@ -1,19 +1,25 @@
 import { trimEndCharsV1 } from '../../../../shared/trim-chars-v1';
 
-/** NFC, with C0 controls and DEL as spaces: file names and the labels printed on the cards. */
-export function replaceControlCharsV1(value: string) {
-  return Array.from(value.normalize('NFC'), (character) => {
+/** NFC, with control characters and what a file name cannot have as spaces, in capitals. */
+function fileLabelV1(label: string) {
+  const spaced = Array.from(label.normalize('NFC'), (character) => {
     const point = character.codePointAt(0)!;
     return point <= 31 || point === 127 ? ' ' : character;
-  }).join('');
-}
-
-export function qrFilenameV1(label: string | undefined, extension: 'pdf' | 'png') {
-  const normalized = replaceControlCharsV1(label ?? '');
-  const spaced = normalized
+  })
+    .join('')
     .replace(/[\\/:*?"<>|]/gu, ' ')
     .replace(/[_\s]+/gu, ' ')
     .trim();
-  const clean = trimEndCharsV1(spaced, '. ').slice(0, 100).trim();
-  return (clean ? `QR DO ${clean}` : 'QR DE ACESSO').toLocaleUpperCase('pt-BR') + '.' + extension;
+  return trimEndCharsV1(spaced, '. ').slice(0, 100).trim().toLocaleUpperCase('pt-BR');
+}
+
+/** The class's sheet of cards. */
+export function qrSheetFilenameV1(classLabel: string) {
+  const label = fileLabelV1(classLabel);
+  return (label ? `QR DO ${label}` : 'QR DE ACESSO') + '.pdf';
+}
+/** One student's card. */
+export function qrCardFilenameV1(name: string) {
+  const label = fileLabelV1(name);
+  return (label ? `CARTÃO DE ACESSO - ${label}` : 'CARTÃO DE ACESSO') + '.png';
 }

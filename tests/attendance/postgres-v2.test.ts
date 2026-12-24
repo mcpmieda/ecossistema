@@ -1408,10 +1408,12 @@ describe('frequency V2 private PostgreSQL service', () => {
               query: async <T extends Record<string, unknown>>(
                 sql: string,
                 parameters: Parameters<typeof db.query>[1],
-              ) =>
-                sql.startsWith('SELECT (clock_timestamp()')
-                  ? ([{ today }] as unknown as T[])
-                  : db.query<T>(sql, parameters),
+              ) => {
+                const rows = await db.query<T>(sql, parameters);
+                return sql.startsWith('SELECT (clock_timestamp()')
+                  ? rows.map((row) => ({ ...row, today }))
+                  : rows;
+              },
             },
             year,
             classId,

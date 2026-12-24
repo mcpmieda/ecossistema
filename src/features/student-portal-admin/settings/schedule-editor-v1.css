@@ -1,0 +1,172 @@
+/* Agendamentos: the actions still ahead, one under the other along a line, each with its date and
+   hour. Its place may be a card, a band or a window: nothing here depends on it. */
+.pa-agenda {
+  --field-shadow: 0 0 0 0 transparent inset;
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.1rem;
+  container: pa-agenda / inline-size;
+}
+
+.pa-agenda__rows > li {
+  --agenda-tone: var(--success);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  padding: 0.25rem 0 0.25rem 1.6rem;
+}
+
+.pa-agenda__rows > li[data-action='close'] {
+  --agenda-tone: var(--danger);
+}
+
+/* It changes nothing: the next one does the same. */
+.pa-agenda__rows > li[data-idle] {
+  --agenda-tone: var(--muted);
+}
+
+/* The moment, in the colour of what it does, and the line on to the next one. */
+.pa-agenda__rows > li::before,
+.pa-agenda__rows > li:not(:last-child)::after {
+  position: absolute;
+  border-radius: 999px;
+  content: '';
+}
+
+.pa-agenda__rows > li::before {
+  top: 0.9rem;
+  left: 0.25rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--agenda-tone);
+  box-shadow: 0 0 0 0.2rem color-mix(in oklab, var(--agenda-tone) 22%, transparent);
+}
+
+.pa-agenda__rows > li::after {
+  top: 1.95rem;
+  bottom: -0.5rem;
+  left: 0.5rem;
+  width: 0.15rem;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+
+.pa-agenda .toggle-button {
+  height: 1.95rem;
+  padding-inline: 0.8rem;
+  font-size: 0.78rem;
+}
+
+.pa-agenda .toggle-button[data-selected='true'] {
+  background: color-mix(in oklab, var(--agenda-tone) 16%, var(--surface));
+  color: color-mix(in oklab, var(--agenda-tone) 55%, var(--foreground));
+  font-weight: 650;
+}
+
+/* Its place in the list already says which one it is. */
+.pa-agenda .pa-date-picker > .label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* One width with or without the date, so the fields and the remove buttons line up. */
+.pa-agenda .date-input-group {
+  width: 14rem;
+  height: 1.95rem;
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-agenda .date-input-group__input {
+  padding-block: 0;
+  font-size: inherit;
+}
+
+.pa-agenda li > .button {
+  width: 1.95rem;
+  min-width: 0;
+  height: 1.95rem;
+  color: var(--muted);
+}
+
+.pa-agenda .button > svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.pa-agenda li > p {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.pa-agenda__error {
+  color: color-mix(in oklab, var(--danger) 55%, var(--foreground));
+  font-weight: 600;
+}
+
+.pa-agenda__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.pa-agenda__foot > p {
+  color: var(--muted);
+}
+
+/* The action and its remove button on one line, the date under them, all of one width. */
+@container pa-agenda (width < 34rem) {
+  .pa-agenda__rows > li > .toggle-button-group {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .pa-agenda .toggle-button {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 0.3rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .pa-agenda .pa-date-picker {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .pa-agenda .date-input-group {
+    width: 100%;
+  }
+
+  .pa-agenda li > p {
+    order: 2;
+  }
+}
+
+/* A finger needs higher controls; with a smaller text an iPhone zooms in on the field. */
+@media (pointer: coarse) {
+  .pa-agenda :is(.toggle-button, .date-input-group, .button) {
+    height: 2.25rem;
+  }
+
+  .pa-agenda .date-input-group {
+    font-size: 1rem;
+  }
+
+  .pa-agenda__rows > li::before {
+    top: 1.05rem;
+  }
+
+  .pa-agenda__rows > li::after {
+    top: 2.1rem;
+    bottom: -0.65rem;
+  }
+}

@@ -1,3 +1,5 @@
+import './account-detail-v1.css';
+import { useState } from 'react';
 import { AlertDialog, Button } from '@heroui/react';
 import type { AccountMutationStateV1 } from './account-mutation-v1';
 import {
@@ -24,6 +26,11 @@ export function AccountReviewDialogV1({
   onCancel: () => void;
   onConfirm: (command: AccountCommandV1) => void;
 }>) {
+  // What it asked stays written until the dialog has left the screen.
+  const [last, setLast] = useState(review);
+  if (review && review !== last) setLast(review);
+  if (!last) return null;
+  const { label, description } = ACCOUNT_ACTIONS_V1[last.action];
   return (
     <AlertDialog.Backdrop
       isOpen={review !== null}
@@ -36,13 +43,11 @@ export function AccountReviewDialogV1({
       <AlertDialog.Container size="md" placement="center">
         <AlertDialog.Dialog className="pa-account-dialog">
           <AlertDialog.Header>
-            <AlertDialog.Heading>
-              {review ? ACCOUNT_ACTIONS_V1[review.action].label : 'Revisar ação'}
-            </AlertDialog.Heading>
+            <AlertDialog.Heading>{label}</AlertDialog.Heading>
           </AlertDialog.Header>
           <AlertDialog.Body>
-            <p>{review?.name}</p>
-            <p>{review && ACCOUNT_ACTIONS_V1[review.action].description}</p>
+            <strong>{last.name}</strong>
+            <p>{description}</p>
           </AlertDialog.Body>
           <AlertDialog.Footer>
             <Button autoFocus variant="secondary" isDisabled={pending} onPress={onCancel}>

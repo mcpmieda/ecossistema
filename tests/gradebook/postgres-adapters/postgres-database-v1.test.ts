@@ -6,6 +6,7 @@ import {
   type GradebookPostgresSqlV1,
 } from '../../../server/gradebook/persistence/postgres/postgres-database-v1';
 import { lazyGradebookDatabaseV1 } from '../../../server/gradebook/persistence/postgres/lazy-gradebook-database-v1';
+import { createGradebookPostgresParametersV1 } from '../../../server/gradebook/persistence/postgres/postgres-parameters-v1';
 import { postgresJsonTextV1 } from '../../../server/gradebook/persistence/postgres/postgres-values-v1';
 
 type Row = Record<string, unknown>;
@@ -136,6 +137,21 @@ describe('gradebook native PostgreSQL database adapter', () => {
         parameters: ["'; DROP TABLE gradebook.example; --", null],
       },
     ]);
+  });
+
+  it('writes a whole number in the SQL and binds every other value', () => {
+    const query = createGradebookPostgresParametersV1();
+    const values = [2026, 0, "6A' OR 1=1 --", 1.5, -1, null, Number.MAX_SAFE_INTEGER + 1];
+    expect(values.map((value) => query.param(value))).toEqual([
+      '2026',
+      '0',
+      '$1',
+      '$2',
+      '$3',
+      '$4',
+      '$5',
+    ]);
+    expect(query.values).toEqual(values.slice(2));
   });
 
   it('sends explicitly marked serialized JSON as text OID 25 without rewriting SQL', async () => {

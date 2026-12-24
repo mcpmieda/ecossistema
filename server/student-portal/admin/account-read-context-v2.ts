@@ -8,14 +8,36 @@ import {
 import { accessGateV1, sessionExpiryV1 } from '../policies/calendar-v1';
 import { accountScopeV1 } from '../auth/transaction-v1';
 import { adminInstantV1 } from './common-v1';
+import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
 
-/** The stored rules that reach a student: the school's, the class's, the shift's and their own; over
- * `student_year_v1 s`. */
-export const STUDENT_SETTINGS_SQL_V1 = `COALESCE((SELECT jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field_key',p.field_key,
-      'value_json',p.value_json,'source_scope_json',p.source_scope_json,'version',p.version))
-      FROM student_portal.setting p WHERE p.scope_key IN ('school:'||s.academic_year,
-        'class:'||s.academic_year||':'||s.class_id,'shift:'||s.academic_year||':'||s.shift,
-        'account:'||s.academic_year||':'||s.account_id)),'[]'::jsonb)`;
+const RULE_SQL_V1 = `jsonb_agg(jsonb_build_object('scope_key',p.scope_key,'field_key',p.field_key,
+      'value_json',p.value_json,'source_scope_json',p.source_scope_json,'version',p.version))`;
+/** A student's own stored rules, over `student_year_v1 s`; the shared ones come from
+ * `readSharedRulesV1`. */
+const STUDENT_SETTINGS_SQL_V1 = `COALESCE((SELECT ${RULE_SQL_V1} FROM student_portal.setting p
+      WHERE p.scope_key='account:'||s.academic_year||':'||s.account_id),'[]'::jsonb)`;
+
+/** The rules of the school, the classes and the shifts of a year, read once; the answer completes a
+ * student's row with those that reach it. */
+export async function readSharedRulesV1(tx: StudentPortalPostgresQueryV1, academicYear: number) {
+  const scopes = await tx.unsafe(
+    `SELECT p.scope_key,${RULE_SQL_V1} AS rules FROM student_portal.setting p
+      WHERE p.academic_year=$1 AND p.scope_kind<>'account' GROUP BY p.scope_key`,
+    [academicYear],
+  );
+  const rules = new Map(scopes.map((row) => [row.scope_key, row.rules as unknown[]]));
+  return (row: Record<string, unknown>) => ({
+    ...row,
+    settings_rows: [
+      ...[
+        `school:${academicYear}`,
+        `class:${academicYear}:${String(row.class_id)}`,
+        `shift:${academicYear}:${String(row.shift)}`,
+      ].flatMap((key) => rules.get(key) ?? []),
+      ...(row.settings_rows as unknown[]),
+    ],
+  });
+}
 
 /** Shared bounded account/policy snapshot; never a second academic rule. The birth is one scalar
  * subquery, evaluated only for the rows the page's LIMIT keeps. */
@@ -58,6 +80,9 @@ export async function accountReadContextV2(
 ) {
   const student = rowV2.parse(row);
   const eligibility = eligibilityStateOfV1(student.status, student.class_id === null);
+  // The Portal of before opened an account for everybody: without a card, it is as good as none.
+  const state =
+    row.auth_state === 'pending-activation' && row.qr_issued !== true ? null : row.auth_state;
   let policy: ReturnType<typeof resolvePolicyValuesRowsV1> | null = null;
   let access: z.infer<typeof adminAccountReadV2>['access'] = {
     state: 'unresolved',
@@ -79,7 +104,7 @@ export async function accountReadContextV2(
       source: policy.settings.sources.accessEnabled,
       settingsVersion: policy.settings.version,
       accessPermitted:
-        row.auth_state !== null &&
+        state !== null &&
         eligibility === 'eligible' &&
         row.blocked === false &&
         sessionExpiryV1(policy.enforcedValue, now, false) !== null,
@@ -91,9 +116,7 @@ export async function accountReadContextV2(
     name: row.name,
     classLabel: row.class_name,
     classId: student.class_id,
-    // The Portal of before opened an account for everybody: without a card, it is as good as none.
-    state:
-      row.auth_state === 'pending-activation' && row.qr_issued !== true ? null : row.auth_state,
+    state,
     eligibility,
     blocked: row.blocked,
     version: Number(row.account_version),

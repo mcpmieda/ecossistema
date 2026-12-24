@@ -140,6 +140,18 @@ export function useContinuousReadV1<P extends CursorPage>(
   };
 }
 
+/** Inside a record: what it changed (`refreshKey` grew) is read again with nothing on screen saying
+ * so, at once in the tab in sight and in the others when they are opened. */
+export function useReadAgainV1(refreshKey: number | undefined, again: () => void) {
+  const visible = useLiveRefreshScopeV1();
+  const read = useRef(refreshKey);
+  useEffect(() => {
+    if (!visible || read.current === refreshKey) return;
+    read.current = refreshKey;
+    again();
+  });
+}
+
 export function ContinuousEndV1({
   more,
   busy,

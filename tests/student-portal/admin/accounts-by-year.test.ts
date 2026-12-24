@@ -122,7 +122,7 @@ describe('the class list and the first cards', () => {
     // Who has no birth year could not get in with the card, so nobody of that batch gets one.
     expect(await batch([continues, noBirth], scopeVersion)).toMatchObject({ state: 'conflict' });
     expect((await pg.query('SELECT id FROM student_portal.account')).rows).toEqual([]);
-    expect(await batch([left], scopeVersion)).toMatchObject({ state: 'forbidden' });
+    expect(await batch([left], scopeVersion)).toMatchObject({ state: 'conflict' });
 
     const printed = await batch([continues, finished, failed], scopeVersion);
     expect(printed).toMatchObject({
@@ -234,6 +234,20 @@ describe('the class list and the first cards', () => {
     expect(await blocked(2026)).toMatchObject({ state: 'forbidden' });
     expect(await blocked(2027)).toMatchObject({ state: 'committed' });
     expect((await accounts(2026)).items[0]).toMatchObject({ accountId: continues, blocked: true });
+    // The block is of the person: the record of any year tells it, a class's Auditoria only of its own.
+    const told = async (scope: object) => {
+      const read = await query({
+        contractVersion: 1,
+        operation: 'audit',
+        includeEntities: true,
+        scope: { academicYear: 2026, ...scope },
+      });
+      if (read.state !== 'audit') throw new Error(read.state);
+      return read.items.filter((event) => event.kind === 'blocked' && event.result === 'success')
+        .length;
+    };
+    expect(await told({ kind: 'account', accountId: continues })).toBe(1);
+    expect(await told({ kind: 'class', classId: 2026 })).toBe(0);
   });
 });
 

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Surface } from '@heroui/react';
-import { schoolDateTimeTextV1 } from '../../../../shared/locale-format-v1';
+import './import-panel-v1.css';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Button, Checkbox, CloseButton } from '@heroui/react';
+import { FileUser } from 'lucide-react';
+import { schoolShortDateTimeTextV1 } from '../../../../shared/locale-format-v1';
 import {
   FIRST_RECONCILIATION_YEAR_V1,
   type ReconciliationResponseV1,
@@ -14,6 +16,7 @@ import {
 } from '../../../../shared/student-identity/reconciliation-normalization-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
+import { recountReconciliationPendingV1 } from '../../../platform/reconciliation-pending-v1';
 import {
   createReconciliationClientV1,
   reconciliationApplyV1,
@@ -23,6 +26,16 @@ import {
   type PreparedReconciliationV1,
   type ReconciliationClientV1,
 } from '../../student-portal-admin/shared/reconciliation-client-v1';
+import {
+  DeskCardV1,
+  DeskLinesSkeletonV1,
+  DeskPersonV1,
+  DeskSplitV1,
+  DeskTableV1,
+  DeskValueV1,
+} from '../../../shared/ui/desk-v1';
+import { ImportNoticeV1 } from './import-notice-v1';
+import { ReportClassLinksV1 } from './report-class-links-v1';
 import { loadSheetJs } from './sheetjs-loader';
 import { readStudentReportV1, type ReadStudentReportV1 } from './student-report-reader-v1';
 
@@ -49,29 +62,67 @@ async function readCatalogV1(
   return result;
 }
 
+/** The lines the Smecel has to correct before the report goes in. */
 export function ReportValidationErrorsV1({
   errors,
 }: Readonly<{
   errors: readonly ReconciliationValidationErrorV1[];
 }>) {
   return (
-    <Alert status="danger">
-      <Alert.Content>
-        <Alert.Title>Relatório não importado.</Alert.Title>
-        <ul className="my-3 space-y-2">
-          {errors.map((error, index) => (
-            <li key={`${error.sourceRow}:${error.field}:${index}`} className="break-words">
-              <strong>
-                {error.name} — {error.classLabel}
-              </strong>
-              : {error.reason}
-              <span className="ml-2 text-xs text-muted">Linha {error.sourceRow}</span>
-            </li>
-          ))}
-        </ul>
-        <p>Corrija no Smecel e reenvie.</p>
-      </Alert.Content>
-    </Alert>
+    <>
+      <ImportNoticeV1 tone="danger" title="Relatório não importado.">
+        Corrija no Smecel e reenvie.
+      </ImportNoticeV1>
+      <DeskTableV1
+        label="Linhas recusadas do relatório"
+        region="Tabela de linhas recusadas"
+        columns={['Aluno', 'Relatório']}
+      >
+        {errors.map((error) => (
+          <tr
+            key={`${error.sourceRow}:${error.field}`}
+            className="table__row desk-line"
+            data-tone="danger"
+          >
+            <th scope="row" className="table__cell desk-line__lead">
+              <DeskPersonV1 name={`${error.name} — ${error.classLabel}`} note={error.reason} />
+            </th>
+            <td className="table__cell">
+              <DeskValueV1 tone="danger">{`Linha ${error.sourceRow}`}</DeskValueV1>
+            </td>
+          </tr>
+        ))}
+      </DeskTableV1>
+    </>
+  );
+}
+
+/** A tick before what the person declares. */
+function DeclareV1({
+  selected,
+  disabled,
+  onChange,
+  children,
+}: Readonly<{
+  selected: boolean;
+  disabled: boolean;
+  onChange: (selected: boolean) => void;
+  children: ReactNode;
+}>) {
+  return (
+    <Checkbox
+      className="import-declare"
+      isSelected={selected}
+      isDisabled={disabled}
+      onChange={onChange}
+    >
+      <Checkbox.Content>
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+        <span>{children}</span>
+      </Checkbox.Content>
+    </Checkbox>
   );
 }
 
@@ -135,54 +186,64 @@ export function PreparedReportV1({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  const { linked, newStudents = 0, pending } = prepared.counts;
+  const differences = prepared.differences.length > 0;
   return (
-    <Surface
-      variant="secondary"
-      className="mt-4 space-y-4 rounded-2xl p-4"
+    <section
+      className="import-prepared"
       aria-label={decision ? 'Conferência da decisão' : 'Conferência do relatório'}
     >
-      <output className="block">
-        {preparedTitleV1(year, awaiting, decision)} — {prepared.counts.rows} registros.
-      </output>
-      <p className="text-sm">{countsTextV1(prepared.counts)}</p>
-      <p className="text-sm">Prazo: {schoolDateTimeTextV1(prepared.expiresAt)}</p>
-      {prepared.differences.length > 0 ? (
-        <ul className="list-inside list-disc space-y-1 text-sm">
+      <div className="import-prepared__head">
+        <output>
+          {preparedTitleV1(year, awaiting, decision)} — {prepared.counts.rows} registros.
+        </output>
+        <span>Prazo: {schoolShortDateTimeTextV1(prepared.expiresAt)}</span>
+      </div>
+      <DeskSplitV1
+        parts={(
+          [
+            { id: 'linked', label: 'Reconhecidos', tone: 'success', value: linked },
+            { id: 'new', label: 'Novos', tone: 'accent', value: newStudents },
+            { id: 'pending', label: 'Para conferir', tone: 'warning', value: pending },
+          ] as const
+        ).filter((part) => part.value > 0)}
+      />
+      <p>{countsTextV1(prepared.counts)}</p>
+      {differences ? (
+        <ul>
           {prepared.differences.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
       ) : null}
-      {!awaiting && prepared.differences.length > 0 ? (
-        <Checkbox
-          isSelected={confirmed}
-          isDisabled={busy || request.current !== null}
-          onChange={setConfirmed}
-        >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <span>{decision ? 'Conferi as alterações' : 'Conferi as alterações do relatório'}</span>
-          </Checkbox.Content>
-        </Checkbox>
+      {error ? <ImportNoticeV1 tone="danger">{error}</ImportNoticeV1> : null}
+      {expired ? (
+        <ImportNoticeV1 tone="danger">Prazo encerrado. Prepare novamente.</ImportNoticeV1>
       ) : null}
-      {error ? <p role="alert">{error}</p> : null}
-      {expired ? <p role="alert">Prazo encerrado. Prepare novamente.</p> : null}
-      {!awaiting ? (
-        <Button
-          isPending={busy}
-          isDisabled={expired || (!confirmed && prepared.differences.length > 0)}
-          onPress={() => void apply()}
-        >
-          {applyLabelV1(busy, decision)}
-        </Button>
+      {awaiting ? (
+        <p>Envie a Relação e confirme as turmas na aba Conciliação antes do prazo.</p>
       ) : (
-        <p className="text-sm">
-          Envie a Relação e confirme as turmas na aba Conciliação antes do prazo.
-        </p>
+        <div className="import-form__end">
+          {differences ? (
+            <DeclareV1
+              selected={confirmed}
+              disabled={busy || request.current !== null}
+              onChange={setConfirmed}
+            >
+              {decision ? 'Conferi as alterações' : 'Conferi as alterações do relatório'}
+            </DeclareV1>
+          ) : null}
+          <Button
+            size="sm"
+            isPending={busy}
+            isDisabled={expired || (!confirmed && differences)}
+            onPress={() => void apply()}
+          >
+            {applyLabelV1(busy, decision)}
+          </Button>
+        </div>
       )}
-    </Surface>
+    </section>
   );
 }
 
@@ -331,89 +392,63 @@ export function StudentReportImportV1({
       if (!controller.current?.signal.aborted) setBusy(false);
     }
   }
-  const updateLink = (index: number, change: Partial<ReportClassLinkV1>) =>
+  const updateLink = (key: string, change: Partial<ReportClassLinkV1>) =>
     setLinks((previous) =>
-      previous.map((item, at) => (at === index ? { ...item, ...change } : item)),
+      previous.map((item, at) =>
+        data?.report.classes[at]?.key === key ? { ...item, ...change } : item,
+      ),
     );
-  function classLinks(current: ReportDataV1) {
+  function classLinks(report: ReadStudentReportV1, catalog: CatalogV1) {
+    const { relationAvailable } = catalog.context;
     return (
-      <>
-        <fieldset className="min-w-0 space-y-3" aria-label="Ligação de turmas">
-          {links.map((link, index) => (
-            <div
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-default p-3"
-              key={current.report.classes[index]!.key}
-            >
-              <strong className="min-w-44 flex-1 break-words">{link.classLabel}</strong>
-              {current.catalog.context.relationAvailable ? (
-                <label className="flex flex-col gap-1 text-sm">
-                  <span>Turma da Relação</span>
-                  <select
-                    className="rounded-lg border border-default bg-surface p-2"
-                    aria-label={`Turma da Relação para ${link.classLabel}`}
-                    value={link.gradebookClassId ?? ''}
-                    disabled={busy}
-                    onChange={(event) =>
-                      updateLink(index, {
-                        gradebookClassId: event.target.value ? Number(event.target.value) : null,
-                        confirmRegular: false,
-                      })
-                    }
+      <ReportClassLinksV1
+        label="Ligação de turmas"
+        classes={catalog.classes}
+        disabled={busy || !relationAvailable}
+        onChange={(key, gradebookClassId) =>
+          updateLink(key, { gradebookClassId, confirmRegular: false })
+        }
+        lines={links.map((link, index) => {
+          const { key, classification } = report.classes[index]!;
+          const suggestion = link.gradebookClassId === null ? suggestions[index] : null;
+          return {
+            id: key,
+            label: link.classLabel,
+            classId: link.gradebookClassId,
+            state: relationAvailable
+              ? undefined
+              : ({ tone: 'neutral', text: 'Aguardando Relação' } as const),
+            action: (
+              <>
+                {suggestion ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isDisabled={busy}
+                    onPress={() => updateLink(key, { gradebookClassId: suggestion.id })}
                   >
-                    <option value="">Sem ligação</option>
-                    {current.catalog.classes.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <span className="text-sm">Aguardando Relação</span>
-              )}
-              {suggestions[index] && link.gradebookClassId === null ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={busy}
-                  onPress={() => updateLink(index, { gradebookClassId: suggestions[index]!.id })}
-                >
-                  Ligar a {suggestions[index]!.label}
-                </Button>
-              ) : null}
-              {current.report.classes[index]!.classification.kind === 'unknown' ? (
-                <Checkbox
-                  isSelected={link.confirmRegular}
-                  isDisabled={busy || link.gradebookClassId === null}
-                  onChange={(value) => updateLink(index, { confirmRegular: value })}
-                >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <span>Confirmo turma regular</span>
-                  </Checkbox.Content>
-                </Checkbox>
-              ) : null}
-            </div>
-          ))}
-        </fieldset>
-        {current.report.sourceYear === null ? (
-          <Checkbox isSelected={confirmYear} isDisabled={busy} onChange={setConfirmYear}>
-            <Checkbox.Content>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              <span>Confirmo o ano de 2026</span>
-            </Checkbox.Content>
-          </Checkbox>
-        ) : null}
-      </>
+                    Ligar a {suggestion.label}
+                  </Button>
+                ) : null}
+                {classification.kind === 'unknown' ? (
+                  <DeclareV1
+                    selected={link.confirmRegular}
+                    disabled={busy || link.gradebookClassId === null}
+                    onChange={(confirmRegular) => updateLink(key, { confirmRegular })}
+                  >
+                    Confirmo turma regular
+                  </DeclareV1>
+                ) : null}
+              </>
+            ),
+          };
+        })}
+      />
     );
   }
   function content() {
-    if (done) return <output className="block">Relatório aplicado.</output>;
-    if (!data) return null;
+    if (done) return <ImportNoticeV1 tone="success">Relatório aplicado.</ImportNoticeV1>;
+    if (!data) return busy ? <DeskLinesSkeletonV1 lines={6} /> : null;
     const { report, year } = data;
     const reportIsRoster = isReportYearV1(year);
     if (prepared)
@@ -426,41 +461,47 @@ export function StudentReportImportV1({
           onCommitted={() => {
             setPrepared(null);
             setDone(true);
+            void recountReconciliationPendingV1(client);
             // The Centro goes to the year of the list, where what is left to confer is.
             if (reportIsRoster) void schoolYear?.refreshYears(year);
           }}
           onStale={() => void refreshCatalog(year)}
         />
       );
-    if (reportIsRoster && busy) return null;
+    if (reportIsRoster && busy) return <DeskLinesSkeletonV1 lines={6} />;
     return (
       <>
-        {reportIsRoster ? null : classLinks(data)}
-        <Button
-          isPending={busy}
-          isDisabled={report.sourceYear === null && !confirmYear}
-          onPress={() => void prepare(data, links)}
-        >
-          Preparar relatório
-        </Button>
+        {reportIsRoster ? null : classLinks(data.report, data.catalog)}
+        <div className="import-form__end">
+          {report.sourceYear === null ? (
+            <DeclareV1 selected={confirmYear} disabled={busy} onChange={setConfirmYear}>
+              Confirmo o ano de {year}
+            </DeclareV1>
+          ) : null}
+          <Button
+            size="sm"
+            isPending={busy}
+            isDisabled={report.sourceYear === null && !confirmYear}
+            onPress={() => void prepare(data, links)}
+          >
+            Preparar relatório
+          </Button>
+        </div>
       </>
     );
   }
+  const read = data ? `${data.year} · ${data.report.rows.length} registros` : file.name;
   return (
-    <section
-      className="mt-6 space-y-4 border-t border-default pt-5"
-      aria-label="Relatório de alunos"
+    <DeskCardV1
+      icon={FileUser}
+      title="Relatório de alunos"
+      note={<output>{busy ? 'Lendo e preparando relatório…' : read}</output>}
+      reading={busy}
+      actions={<CloseButton aria-label="Fechar" isDisabled={busy} onPress={onClose} />}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">Relatório</h3>
-        <Button variant="ghost" size="sm" isDisabled={busy} onPress={onClose}>
-          Fechar
-        </Button>
-      </div>
-      {busy ? <output className="block">Lendo e preparando relatório…</output> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <ImportNoticeV1 tone="danger">{error}</ImportNoticeV1> : null}
       {errors.length ? <ReportValidationErrorsV1 errors={errors} /> : null}
       {content()}
-    </section>
+    </DeskCardV1>
   );
 }

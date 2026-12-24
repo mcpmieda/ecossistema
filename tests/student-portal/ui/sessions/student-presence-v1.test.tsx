@@ -55,7 +55,11 @@ it('discards a late response after scope/identity change', async () => {
   const mock = operationsMockV1({ query });
   const view = render(<StudentPresenceV1 {...mock.props} scope={OP_CLASS_V1} />);
   view.rerender(
-    <StudentPresenceV1 {...mock.props} identityKey="synthetic-second" scope={OP_ACCOUNT_V1} />,
+    <StudentPresenceV1
+      {...mock.props}
+      identityKey="synthetic-second"
+      scope={{ kind: 'school', academicYear: 2026 }}
+    />,
   );
   expect(await screen.findByText('1')).toBeTruthy();
   await act(async () => {
@@ -71,7 +75,13 @@ it('removes counts on denial and notifies the authorization boundary', async () 
     .mockImplementation(async () => opJsonV1({ ...OP_META_V1, state: 'forbidden' }, 403));
   const mock = operationsMockV1({ query }),
     onAuthorizationLost = vi.fn();
-  render(<StudentPresenceV1 {...mock.props} onAuthorizationLost={onAuthorizationLost} />);
+  render(
+    <StudentPresenceV1
+      {...mock.props}
+      scope={OP_CLASS_V1}
+      onAuthorizationLost={onAuthorizationLost}
+    />,
+  );
   expect(await screen.findByText('3')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar conexões' }));
   await screen.findByText('Não foi possível consultar as conexões.');
@@ -80,4 +90,30 @@ it('removes counts on denial and notifies the authorization boundary', async () 
   expect(
     (screen.getByRole('button', { name: 'Atualizar conexões' }) as HTMLButtonElement).disabled,
   ).toBe(true);
+});
+it('keeps the number while it reads again, and says in words whether one student is there', async () => {
+  let resolve!: (response: Response) => void;
+  const query = vi
+    .fn()
+    .mockImplementationOnce(async () => presence(3))
+    .mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    )
+    .mockImplementationOnce(async () => presence(1))
+    .mockImplementation(async () => presence(0));
+  const mock = operationsMockV1({ query });
+  const view = render(<StudentPresenceV1 {...mock.props} scope={OP_CLASS_V1} />);
+  expect(await screen.findByText('3')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar conexões' }));
+  expect(screen.getByText('3')).toBeTruthy();
+  await act(async () => resolve(presence(5)));
+  expect(await screen.findByText('5')).toBeTruthy();
+  view.rerender(<StudentPresenceV1 {...mock.props} scope={OP_ACCOUNT_V1} />);
+  expect(await screen.findByText('Conectado agora')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar conexões' }));
+  expect(await screen.findByText('Desconectado')).toBeTruthy();
+  expect(screen.queryByLabelText('Quantidade de alunos conectados')).toBeNull();
 });

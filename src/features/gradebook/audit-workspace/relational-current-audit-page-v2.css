@@ -1,0 +1,304 @@
+/* Auditoria: what the desk does not have. */
+
+/* A problem comes in with a short step. Its own width, not the page's, says how its lines are laid
+   out. */
+.audit-view {
+  min-width: 0;
+  animation: route-reveal 200ms var(--platform-ease);
+  container: audit / inline-size;
+}
+
+/* ---- The panel: how many of each, and the problems one under the other ---- */
+.desk-stats.audit-sum {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.audit-sum .desk-stat__label {
+  gap: 0.3rem;
+  font-size: 0.74rem;
+}
+
+.audit-sum > .desk-stat > div {
+  padding-inline: 0.55rem;
+}
+
+.audit-problems .tabs__tab > svg {
+  color: var(--desk-tone);
+}
+
+/* As tall as one line of the problems: nothing under it moves when they come. */
+.audit-problems__wait {
+  height: 2.35rem;
+  border-radius: calc(var(--radius) * 2.5);
+}
+
+@container desk (width >= 52rem) {
+  /* The warnings, apart from what was not launched. */
+  .audit-problems .tabs__tab:has([data-tone='danger']) + .tabs__tab:has([data-tone='warning']) {
+    margin-top: 0.6rem;
+  }
+
+  .audit-problems
+    .tabs__tab:has([data-tone='danger'])
+    + .tabs__tab:has([data-tone='warning'])::before {
+    position: absolute;
+    top: -0.38rem;
+    border-top: 1px solid var(--separator);
+    content: '';
+    inset-inline: 0.5rem;
+  }
+}
+
+.audit-tip {
+  padding-inline: 0.75rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* ---- The lines, each spreadsheet a white block under its name ---- */
+.audit-table .table__column {
+  height: 1.75rem;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
+.audit-file {
+  position: sticky;
+  z-index: 1;
+  top: 1.75rem;
+}
+
+.audit-file > th {
+  height: 2rem;
+  padding: 0.15rem 0.6rem 0;
+  background: var(--surface-secondary);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-align: start;
+}
+
+.audit-file > th > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.audit-file svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.audit-file .desk-count {
+  background: var(--surface);
+}
+
+.audit-table .table__row:nth-child(2) > :first-child {
+  border-start-start-radius: var(--radius-2xl);
+}
+
+.audit-table .table__row:nth-child(2) > :last-child {
+  border-start-end-radius: var(--radius-2xl);
+}
+
+.audit-table [data-cell='class'] {
+  font-weight: 650;
+}
+
+.audit-table :is([data-cell='class'], [data-cell='term'], [data-cell='cell']) {
+  width: 1%;
+}
+
+.audit-table
+  :is([data-cell='class'], [data-cell='subject'], [data-cell='term'], [data-cell='cell']) {
+  white-space: nowrap;
+}
+
+.audit-table small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 0.9rem;
+}
+
+/* A short value stays in the middle of its pill; a long text starts at its left. */
+.audit-table .desk-value {
+  display: inline-grid;
+  max-width: 26rem;
+  justify-content: center;
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
+.audit-table [data-cell='cell'] .desk-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.audit-more {
+  display: grid;
+  padding: 0.5rem;
+  place-items: center;
+}
+
+/* Little room: a finding is a block, with what was found and its cell at the end. A part it does
+   not have leaves no hole: its line takes no height. */
+@container audit (width < 54rem) {
+  .audit-table,
+  .audit-table > tbody,
+  .audit-file,
+  .audit-file > th {
+    display: block;
+  }
+
+  .desk-scroll .audit-table > .table__header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .audit-file {
+    top: 0;
+  }
+
+  .audit-file > th {
+    height: auto;
+    padding-block: 0.5rem 0.4rem;
+  }
+
+  .audit-table .desk-line {
+    display: grid;
+    height: auto;
+    align-items: baseline;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--separator) 60%, transparent);
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--desk-tone) 14%, var(--surface)),
+      color-mix(in oklab, var(--desk-tone) 2%, var(--surface)) 45%
+    );
+    column-gap: 0.3rem;
+    grid-template:
+      'class student student student value cell'
+      'class subject term where value cell' / auto auto auto minmax(0, 1fr) fit-content(50%) auto;
+    line-height: 1.05rem;
+  }
+
+  .audit-table .desk-line:nth-child(2) {
+    border-start-start-radius: var(--radius-2xl);
+    border-start-end-radius: var(--radius-2xl);
+  }
+
+  .audit-table .desk-line:last-child {
+    border-bottom: 0;
+    border-end-start-radius: var(--radius-2xl);
+    border-end-end-radius: var(--radius-2xl);
+  }
+
+  .audit-table .table__row.desk-line > .table__cell[data-cell] {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 0.76rem;
+    line-height: inherit;
+  }
+
+  .audit-table [data-cell='class'] {
+    min-width: 1.9rem;
+    align-self: center;
+  }
+
+  .audit-table [data-cell='student'] {
+    font-weight: 600;
+  }
+
+  .audit-table :is([data-cell='subject'], [data-cell='term']) {
+    color: var(--muted);
+  }
+
+  .audit-table [data-cell='subject'] + [data-cell='term']::before,
+  .audit-table [data-cell='term'] ~ [data-cell='where']:not(:empty)::before {
+    margin-right: 0.3rem;
+    color: var(--muted);
+    content: '·';
+  }
+
+  .audit-table :is([data-cell='value'], [data-cell='cell']) {
+    align-self: center;
+    justify-self: end;
+  }
+
+  .audit-table [data-cell='cell'] {
+    min-width: 5rem;
+    text-align: end;
+  }
+}
+
+@container audit (width < 32rem) {
+  .audit-table .desk-line {
+    grid-template:
+      'class student student value'
+      'class subject term value'
+      'class where where cell' / auto auto minmax(0, 1fr) fit-content(50%);
+  }
+
+  .audit-table [data-cell='term'] ~ [data-cell='where']:not(:empty)::before {
+    content: none;
+  }
+
+  .audit-table [data-cell='cell'] {
+    margin-top: 0.15rem;
+  }
+}
+
+/* ---- Nothing to list: the sign of it in two soft rings ---- */
+.desk-card.audit-state {
+  min-height: 20rem;
+  gap: 0.25rem;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.audit-state > span {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  margin: 1.75rem;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--desk-tone) 16%, var(--surface));
+  box-shadow:
+    0 0 0 0.75rem color-mix(in oklab, var(--desk-tone) 8%, var(--surface)),
+    0 0 0 1.6rem color-mix(in oklab, var(--desk-tone) 4%, var(--surface));
+  color: var(--desk-tone);
+}
+
+.audit-state > h3 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.audit-state > p {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.audit-state > .button {
+  margin-top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-view {
+    animation: none;
+  }
+}

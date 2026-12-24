@@ -3,99 +3,61 @@ import type { PortalAdminClientV1 } from '../shared/admin-client-v1';
 import { PortalClientErrorV1, portalFailureV1 } from '../../student-portal/shared/transport-v1';
 import type { AccountCommandV1 } from './accounts-values-v1';
 
-export type AccountQrResultV1 = Extract<AdminResponseV1, { state: 'qr' }>;
 export type AccountMutationStateV1 =
   | { state: 'idle' | 'pending' }
-  | {
-      state: 'committed';
-      version: number;
-      operation?: AccountCommandV1['operation'];
-      artifact: 'none' | 'preparing' | 'offered' | 'unavailable';
-    }
+  | { state: 'committed'; version: number; operation: AccountCommandV1['operation'] }
   | { state: 'error'; error: PortalClientErrorV1; retryable: boolean; retryAt: number };
 
-/** A committed write, or exactly this account's new card for a QR regeneration. */
+/** A committed write or, for a new QR, exactly the one of this account. */
 function expectedResultV1(
-  result: { state: string; cards?: readonly { accountId: string }[] },
-  operation: AccountCommandV1['operation'] | undefined,
+  result: AdminResponseV1,
+  operation: AccountCommandV1['operation'],
   accountId: string,
-): result is AccountQrResultV1 | Extract<AdminResponseV1, { state: 'committed' }> {
-  if (result.state !== 'committed' && result.state !== 'qr') return false;
-  if (operation === 'qr-regenerate')
-    return (
-      result.state === 'qr' &&
-      result.cards?.length === 1 &&
-      result.cards[0]?.accountId === accountId
-    );
-  return result.state === 'committed';
+): result is Extract<AdminResponseV1, { state: 'committed' | 'qr' }> {
+  if (operation !== 'qr-regenerate') return result.state === 'committed';
+  return (
+    result.state === 'qr' && result.cards.length === 1 && result.cards[0]!.accountId === accountId
+  );
 }
 
-/** Credentials exist only in the handoff callback, never in generic presentation state. */
+/** One access action at a time. The QR a change brings is never kept here: the QR code tab reads
+ * the one the student has now. */
 export function createAccountMutationV1(
   client: PortalAdminClientV1,
   accountId: string,
   publish: (state: AccountMutationStateV1) => void,
-  onQr?: (result: AccountQrResultV1, signal: AbortSignal) => void | Promise<void>,
   now = Date.now,
 ) {
   let generation = 0,
     pending = false,
     retryAt = 0;
   let active: AbortController | undefined;
-  let prepared: ReturnType<PortalAdminClientV1['prepareCommand']> | undefined;
-  let operation: AccountCommandV1['operation'] | undefined;
-  /** The new card goes to the handoff (the PDF); the rotation itself is never retried. */
-  async function handOffQr(
-    result: AccountQrResultV1,
-    accept: NonNullable<typeof onQr>,
-    committed: Extract<AccountMutationStateV1, { state: 'committed' }>,
-    current: number,
-    controller: AbortController,
-  ) {
-    publish({ ...committed, artifact: 'preparing' });
-    try {
-      await accept(result, controller.signal);
-      if (current === generation && !controller.signal.aborted)
-        publish({ ...committed, artifact: 'offered' });
-    } catch {
-      // The server already committed. Reprinting is separate; never retry the rotation.
-      if (current === generation && !controller.signal.aborted) publish(committed);
-    }
-  }
+  let prepared:
+    | (ReturnType<PortalAdminClientV1['prepareCommand']> & {
+        operation: AccountCommandV1['operation'];
+      })
+    | undefined;
   async function run() {
     if (pending || !prepared || now() < retryAt) return;
-    const command = prepared,
-      completedOperation = operation,
+    const { execute, operation } = prepared,
       current = ++generation,
       controller = new AbortController();
     active = controller;
     pending = true;
     publish({ state: 'pending' });
     try {
-      const result = await command.execute(controller.signal);
+      const result = await execute(controller.signal);
       if (current !== generation || controller.signal.aborted) return;
       if (!expectedResultV1(result, operation, accountId))
         throw new PortalClientErrorV1('invalid-response');
       prepared = undefined;
-      operation = undefined;
-      const committed = {
-        state: 'committed' as const,
-        version: result.version,
-        operation: completedOperation,
-        artifact: result.state === 'qr' ? ('unavailable' as const) : ('none' as const),
-      };
-      if (result.state === 'qr' && onQr)
-        await handOffQr(result, onQr, committed, current, controller);
-      else publish(committed);
+      publish({ state: 'committed', version: result.version, operation });
     } catch (error) {
       if (current !== generation || controller.signal.aborted) return;
       const failed = portalFailureV1(error, now());
       const { failure, retryable } = failed;
       retryAt = failed.retryAt;
-      if (!retryable) {
-        prepared = undefined;
-        operation = undefined;
-      }
+      if (!retryable) prepared = undefined;
       publish({ state: 'error', error: failure, retryable, retryAt });
     } finally {
       if (current === generation) {
@@ -112,8 +74,7 @@ export function createAccountMutationV1(
         !['block', 'password-reset', 'account-reset', 'qr-regenerate'].includes(command.operation)
       )
         throw new PortalClientErrorV1('invalid-request');
-      prepared = client.prepareCommand(command);
-      operation = command.operation;
+      prepared = { ...client.prepareCommand(command), operation: command.operation };
       retryAt = 0;
       await run();
     },
@@ -121,9 +82,7 @@ export function createAccountMutationV1(
     clear() {
       generation++;
       active?.abort();
-      active = undefined;
-      prepared = undefined;
-      operation = undefined;
+      active = prepared = undefined;
       pending = false;
       retryAt = 0;
       publish({ state: 'idle' });

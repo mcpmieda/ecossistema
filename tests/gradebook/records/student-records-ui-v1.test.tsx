@@ -792,6 +792,42 @@ it('reads, with every report card on screen, the classes whose cards come near i
   expect(askedV1(fetcher, 'sheets', 12)).toBe(1);
 }, 30_000);
 
+it('draws first the report cards on screen when their class is read, and the rest of it right after', async () => {
+  window.sessionStorage.setItem('ecossistema-view-v1:records-kind', JSON.stringify('report'));
+  window.sessionStorage.setItem(
+    'ecossistema-view-v1:records-report',
+    JSON.stringify({ mono: false, upTo: 3, printedOn: '', all: true }),
+  );
+  const many: ReadyV1 = {
+    ...RECORDS,
+    students: Array.from({ length: 20 }, (_, index) =>
+      student(index + 1, `ALUNO SINTETICO ${index + 1}`, 'APROVADO DIRETO', 70000),
+    ),
+  };
+  const gate = gateV1();
+  vi.stubGlobal(
+    'fetch',
+    serverV1({
+      sheets: [many],
+      before: async ({ operation = 'sheets' }) =>
+        operation === 'sheets' ? gate.closed : undefined,
+    }),
+  );
+  page();
+  await waitFor(() => expect(document.querySelectorAll('.records-reports__item')).toHaveLength(20));
+  const cards = () => document.querySelectorAll('.report-card').length;
+  const drawn = [cards()];
+  const observer = new MutationObserver(() => {
+    if (cards() !== drawn.at(-1)) drawn.push(cards());
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  gate.open();
+  await waitFor(() => expect(cards()).toBe(20));
+  observer.disconnect();
+  // Three cards fit on this screen.
+  expect(drawn).toEqual([0, 3, 20]);
+});
+
 it('tells the family in the Boletim what the Portal does while the Conselho has not voted', async () => {
   window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', '10');
   const waiting = {
@@ -806,6 +842,30 @@ it('tells the family in the Boletim what the Portal does while the Conselho has 
   fireEvent.click(screen.getByRole('tab', { name: 'Boletim' }));
   const card = await screen.findByRole('article', { name: 'Boletim de ALUNO SINTETICO UM' });
   expect(card.querySelector('.report-card__situation strong')?.textContent).toBe('EM RECUPERAÇÃO');
+});
+
+it('shows the selos of a report card once the Portal counts them, their place kept till then', async () => {
+  const school = serverV1();
+  const gate = gateV1();
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (!String(url).endsWith('/report-card-seals')) return school(url, init);
+    await gate.closed;
+    const { studentIds } = JSON.parse(String(init?.body)) as { studentIds: number[] };
+    const seals = studentIds.map((studentId) => ({ studentId, seals: studentId + 4 }));
+    return Response.json({ contractVersion: 1, state: 'ready', seals });
+  });
+  page();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Boletim' }));
+  // The card is read and shown without waiting for the count: the line is there, unseen.
+  const line = await waitFor(() => {
+    const found = document.querySelector('.records-preview .report-card__seals');
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(line.getAttribute('aria-hidden')).toBe('true');
+  gate.open();
+  await waitFor(() => expect(line.textContent).toBe('5 selos Brilhante'));
+  expect(line.getAttribute('aria-hidden')).toBe('false');
 });
 
 it('marks with the dot, in the Boletim, who did not do some assessment', async () => {
@@ -928,7 +988,11 @@ it('reads the classes again when it was their reading that failed', async () => 
   );
   vi.stubGlobal('fetch', fetcher);
   page();
+  const classes = screen.getByRole('group', { name: 'Turma' });
+  // What is under the classes waits for them unseen, but not once they did not come.
+  expect(classes.dataset.waiting).toBe('true');
   const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
+  expect(classes.dataset.waiting).toBeUndefined();
   failing = false;
   fireEvent.click(retry);
   expect(await screen.findByRole('button', { name: '6A' })).toBeTruthy();

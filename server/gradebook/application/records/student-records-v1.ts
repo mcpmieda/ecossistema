@@ -36,6 +36,7 @@ import {
   type GradebookPostgresTransactionalPortV1,
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
+import { createGradebookPostgresParametersV1 as parameters } from '../../persistence/postgres/postgres-parameters-v1';
 import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts/student-status-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
@@ -175,14 +176,15 @@ async function readProfilesV1(
   year: number,
   classId: number,
 ): Promise<Map<number, ProfileV1 & { readonly enrollment: string }>> {
+  const query = parameters();
   const rows = await db.query<Row>(
     `SELECT a.id,o.birth_date::text AS birth_date,o.filiation1,o.enrollment_hash
     FROM gradebook.vinculo v JOIN gradebook.aluno a ON a.id=v.aluno_id
     JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
     JOIN gradebook.student_source_observation_v1 o
       ON o.academic_year=p.academic_year AND o.id=p.observation_id
-    WHERE v.ano=$1 AND v.turma_id=$2 AND NOT p.review_required`,
-    [year, classId],
+    WHERE v.ano=${query.param(year)} AND v.turma_id=${query.param(classId)} AND NOT p.review_required`,
+    query.values,
   );
   return new Map(
     rows.map((row) => {
@@ -290,7 +292,7 @@ const FREQUENCY_TABLES_V1 = {
 /** The stamp of those tables (as STAMP_SQL_V1 counts them, with its shortcut) and the school's
  * today, which the attendance also depends on (today never counts). */
 const FREQUENCY_STAMP_SQL_V1 = `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text AS stamp,
-  (clock_timestamp() AT TIME ZONE $1)::date::text AS today
+  (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today
   FROM pg_stat_user_tables WHERE ${Object.entries(FREQUENCY_TABLES_V1)
     .map(
       ([schema, tables]) => `(schemaname = '${schema}' AND relname IN ('${tables.join("','")}'))`,
@@ -323,10 +325,11 @@ export async function readKeptFrequencyV1(
   db: GradebookPostgresReadPortV1,
   year: number,
   classId: number,
-  terms: TermRangesV2,
+  dates: TermRangesV2 | Promise<TermRangesV2>,
   now: () => number = Date.now,
 ): Promise<FrequencyV1> {
-  const row = (await db.query<Row>(FREQUENCY_STAMP_SQL_V1, [SCHOOL_TIME_ZONE_V1]))[0];
+  const row = (await db.query<Row>(FREQUENCY_STAMP_SQL_V1, []))[0];
+  const terms = await dates;
   const stamp = stampOfV1(row?.stamp);
   const today = typeof row?.today === 'string' ? row.today : '';
   if (stamp === '0' || !today) return readFrequencyV1(db, year, classId, terms);
@@ -352,11 +355,12 @@ async function readFrequencyV1(
 ): Promise<FrequencyV1> {
   const years = new Map<number, StudentYearV2>();
   await takeAttendanceTurnV1(db);
+  const query = parameters();
   const students = await db.query<Row>(
     `SELECT a.id,a.student_uid::text AS student_uid FROM gradebook.vinculo v
     JOIN gradebook.aluno a ON a.id=v.aluno_id
-    WHERE v.ano=$1 AND v.turma_id=$2 AND a.student_uid IS NOT NULL`,
-    [year, classId],
+    WHERE v.ano=${query.param(year)} AND v.turma_id=${query.param(classId)} AND a.student_uid IS NOT NULL`,
+    query.values,
   );
   const read = await readStudentYearsV2(
     db,
@@ -447,10 +451,19 @@ const situationOfV1 = (row: MatrixRowV1): string =>
   calculatedAnnualLabelV2(row.calculatedAnnual) ??
   row.student.statusLabel.toUpperCase();
 
-const classGroupV1 = (base: Row) => ({
-  id: Number(base.id),
-  label: String(base.codigo),
-  name: String(base.nome),
+/** The class as the grades' reading gives it; its name is optional only for pages of before. */
+const classGroupV1 = ({
+  id,
+  label,
+  name = label,
+}: {
+  id: number;
+  label: string;
+  name?: string;
+}) => ({
+  id,
+  label,
+  name,
 });
 
 /** The class and its year's marks, in one read-only snapshot with the stamp taken before them. */
@@ -463,13 +476,6 @@ async function readGradesV1(
   await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
   // Before the data: whatever is written while it is read makes the next stamp differ.
   const stamps = await stampsV1(db);
-  const base = (
-    await db.query<Row>('SELECT id,codigo,nome FROM gradebook.turma WHERE ano=$1 AND id=$2', [
-      year,
-      classId,
-    ])
-  )[0];
-  if (!base) return 'not-found' as const;
   const performance = await readRelationalPerformanceV2(
     db,
     {
@@ -485,11 +491,11 @@ async function readGradesV1(
     collect ? { collect } : undefined,
   );
   if (performance.state !== 'ready')
-    return performance.state === 'scope-too-large'
-      ? ('scope-too-large' as const)
+    return performance.state === 'scope-too-large' || performance.state === 'not-found'
+      ? performance.state
       : ('unavailable' as const);
   if (performance.operation !== 'matrix') return 'unavailable' as const;
-  return { base, performance, stamps };
+  return { performance, stamps };
 }
 
 export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
@@ -500,8 +506,11 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
       const transactional = transactionalDatabaseV1(database);
       if (!transactional) return fail('unavailable');
       const { year, classId } = parsed.data;
+      const terms = apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
+        readTermRangesV2(db, year),
+      );
       // Three readings at once, each in its own transaction: the grades; the Smecel report and the
-      // enrolment form it points to; the terms' dates and the attendance that uses them.
+      // enrolment form it points to; the attendance, with the terms' dates.
       const [read, [profiles, forms], frequency] = await Promise.all([
         transactional.transaction(async (db) => {
           const projections = new Map<number, readonly PerformanceProjectionV2[]>();
@@ -526,19 +535,15 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
           );
           return [known, filled] as const;
         })(),
-        (async () => {
+        apartV1<FrequencyV1>(
+          transactional,
+          'frequency',
+          { schoolDays: null, years: new Map() },
           // The terms' dates are the Portal's: read apart, so that without them (or without the
-          // leave to read them) the attendance still goes out, with the terms' absences blank.
-          const terms = await apartV1<TermRangesV2>(transactional, 'terms', [], (db) =>
-            readTermRangesV2(db, year),
-          );
-          return apartV1<FrequencyV1>(
-            transactional,
-            'frequency',
-            { schoolDays: null, years: new Map() },
-            (db) => readKeptFrequencyV1(db, year, classId, terms),
-          );
-        })(),
+          // leave to read them) the attendance still goes out, with the terms' absences blank; and
+          // at the same time, so that it does not wait for them to begin.
+          (db) => readKeptFrequencyV1(db, year, classId, terms),
+        ),
       ]);
       if (typeof read === 'string') return fail(read);
       const minimum = read.performance.context.minimumApprovalMilli;
@@ -548,7 +553,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         year,
         stamp: read.stamps.stamp,
         ...(parsed.data.grades ? { grades: read.stamps.grades } : {}),
-        classGroup: classGroupV1(read.base),
+        classGroup: classGroupV1(read.performance.classGroup),
         // The least that passes a term: the year's minimum in proportion to the term's maximum.
         regime: ([1, 2, 3] as const).map((term) => ({
           maximumMilli: SIMPLIFIED_TERM_MAXIMUM_MILLI_V1[term],
@@ -613,7 +618,7 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         // Nothing of the attendance is in it: written all through a school day, it would read it
         // again for nothing.
         stamp: grades.stamps.grades,
-        classGroup: classGroupV1(grades.base),
+        classGroup: classGroupV1(grades.performance.classGroup),
         students: grades.performance.rows.map((row) => ({
           id: row.student.id,
           name: row.student.name,

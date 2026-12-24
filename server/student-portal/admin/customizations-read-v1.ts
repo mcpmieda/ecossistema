@@ -8,12 +8,14 @@ import {
 import { versionV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { AdminReadQueryV2 } from '../../../shared/student-portal-contracts/admin-read-v2';
 import type { StudentPortalPostgresQueryV1 } from '../persistence/postgres-persistence-v1';
+import { actingSettingSqlV1 } from '../policies/policy-service-v1';
 import {
   parentReleaseKeysV1,
   schoolReleaseKeysV1,
   releaseSelectionSqlV1,
 } from '../publication/release-selection-v1';
 import type { AdminCursorV1 } from './cursor-v1';
+import { studentNameOrderSqlV1 } from './queries-v1';
 
 /** Source-code aliases only. Values from a request always use bound parameters. */
 const source = (alias: string) => `CASE WHEN ${alias}.scope_key IS NULL THEN NULL
@@ -102,10 +104,11 @@ export async function readCustomizationsV1(
   ];
   if (query.scope.kind === 'class') where.push(`s.class_id=${bind(query.scope.classId)}`);
   if (query.scope.kind === 'account') where.push(`s.scope_key=${contextKey}`);
-  if (query.nameSearch !== undefined)
-    where.push(
-      `position(lower(${bind(query.nameSearch)}) in lower(s.label||' '||s.class_label))>0`,
-    );
+  if (query.nameSearch !== undefined) {
+    const typed = studentNameOrderSqlV1(bind(query.nameSearch) + '::text');
+    const owner = studentNameOrderSqlV1("s.label||' '||s.class_label");
+    where.push(`position((${typed}) in (${owner}))>0`);
+  }
   if (after) where.push(`s.scope_key COLLATE "C">${bind(after.id)} COLLATE "C"`);
   const limit = bind(query.page.limit + 1);
   // Turnos: an account's own choice, then its shift, then its class, then the school;
@@ -125,6 +128,7 @@ export async function readCustomizationsV1(
     `WITH own_settings AS (
     SELECT st.*,${normalizedOption('st')} AS normalized FROM student_portal.setting st
     WHERE st.academic_year=${year} AND st.source_scope_json=${source('st')}
+      AND ${actingSettingSqlV1('st')}
   ), classes AS (
     SELECT class_id,class_name AS name,shift FROM student_portal.academic_class_v1 WHERE academic_year=${year}
   ), accounts AS (

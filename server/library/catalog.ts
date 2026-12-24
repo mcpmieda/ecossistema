@@ -1,12 +1,16 @@
 import {
   codeFromScan,
   codeSearch,
+  isbnForms,
   titleInput,
   type CopyDetail,
   type CopyRow,
   type Holder,
+  type InventoryRow,
   type Kind,
   type Named,
+  type SearchResult,
+  type Status,
   type TitleDetail,
   type TitleRow,
 } from '../../shared/library/library';
@@ -16,156 +20,186 @@ import {
   foldText,
   intArray,
   jsonParam,
+  likeWords,
+  lockCopies,
   one,
   PLACES,
+  READER,
+  READER_GROUP,
+  READER_IN_FULL,
   Refusal,
   rows,
   STUDENTS,
   text,
+  textArray,
   today,
+  YEAR,
   type Db,
   type Tx,
   type Param,
   type Row,
 } from './db';
-import { HISTORY_COLUMNS, historyRow } from './people';
+import { HISTORY_COLUMNS, historyRow, photoOf } from './people';
 
 type TitleData = z.output<typeof titleInput>;
 
-// The production driver reads a text[] as its text form ("{A,B}"); as jsonb it arrives as a list.
-const TITLE_COLUMNS = `t.id, t.kind, t.name, to_jsonb(t.authors) AS authors, s.code AS subject, t.grade, pl.path AS place,
-  (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id) AS copies,
-  (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id AND c.status = 'disponivel') AS available,
-  (SELECT ph.id FROM library.photo ph WHERE ph.title_id = t.id AND ph.cover) AS cover_id`;
-const TITLE_FROM = `library.title t LEFT JOIN library.subject s ON s.id = t.subject_id
-  LEFT JOIN places pl ON pl.id = t.place_id`;
+/** How many of the copies `c` are in a status. */
+export const copiesIn = (status: Status) => `count(*) FILTER (WHERE c.status = '${status}')::int`;
+/** A copy whose label is still to print (as `needsLabel` in shared/library). */
+export const NEEDS_LABEL = "c.label_printed_on IS NULL AND c.status NOT IN ('perdido', 'sumiu')";
+/** A literary copy `c` with no place, its own nor its title's (`t`). */
+export const NO_PLACE =
+  "t.kind = 'lit' AND c.id IS NOT NULL AND coalesce(c.place_id, t.place_id) IS NULL";
 
+/**
+ * The books of `where`, their copies counted in one pass. In a complete order, the same at every
+ * read: textbooks by grade, subject and cycle (the newest first), then by name.
+ */
+const titlesSql = (where: string, more = '') => `WITH ${PLACES}
+  -- The production driver reads a text[] as its text form ("{A,B}"); as jsonb it arrives as a list.
+  SELECT t.id, t.kind, t.name, to_jsonb(t.authors) AS authors, t.isbn, s.code AS subject, t.grade,
+    t.cycle_start, t.cycle_end, (t.cycle_end < ${YEAR})::int AS expired, pl.path AS place,
+    jsonb_agg(DISTINCT coalesce(c.place_id, t.place_id))
+      FILTER (WHERE c.id IS NOT NULL AND coalesce(c.place_id, t.place_id) IS NOT NULL) AS place_ids,
+    count(c.id)::int AS copies, ${copiesIn('disponivel')} AS available,
+    ${copiesIn('emprestado')} AS out, ${copiesIn('sumiu')} AS missing, ${copiesIn('perdido')} AS lost,
+    count(*) FILTER (WHERE ${NEEDS_LABEL})::int AS unlabeled,
+    (count(*) FILTER (WHERE ${NO_PLACE}) > 0)::int AS placeless, ph.id AS cover_id${more}
+  FROM library.title t LEFT JOIN library.subject s ON s.id = t.subject_id
+  LEFT JOIN places pl ON pl.id = t.place_id
+  LEFT JOIN library.photo ph ON ph.title_id = t.id AND ph.cover
+  LEFT JOIN library.copy c ON c.title_id = t.id
+  WHERE ${where} GROUP BY t.id, s.code, pl.path, ph.id
+  ORDER BY t.grade NULLS FIRST, s.code, t.cycle_end DESC, t.cycle_start DESC, t.name, t.id`;
+
+const number = (value: unknown) => (value === null ? null : Number(value));
 const titleRow = (row: Row): TitleRow => ({
   id: Number(row.id),
   kind: row.kind as Kind,
   name: text(row.name),
   authors: (row.authors as string[] | null) ?? [],
+  isbn: (row.isbn as string | null) ?? null,
   subject: (row.subject as string | null) ?? null,
-  grade: row.grade === null ? null : Number(row.grade),
+  grade: number(row.grade),
+  cycleStart: number(row.cycle_start),
+  cycleEnd: number(row.cycle_end),
   place: (row.place as string | null) ?? null,
+  placeIds: (row.place_ids as number[] | null) ?? [],
   copies: Number(row.copies),
   available: Number(row.available),
-  coverId: row.cover_id === null ? null : Number(row.cover_id),
+  out: Number(row.out),
+  missing: Number(row.missing),
+  lost: Number(row.lost),
+  unlabeled: Number(row.unlabeled),
+  placeless: row.placeless === 1,
+  expired: row.expired === 1,
+  coverId: number(row.cover_id),
 });
 
-/** Title, author, ISBN or a copy code: the condition and its parameters from `next`. */
-function searchCondition(query: string, next: number): [string, Param[]] {
-  const clauses = [
-    `${fold('t.name')} LIKE $${next}`,
-    `${fold("array_to_string(t.authors, ' ')")} LIKE $${next}`,
-    `t.isbn = $${next + 1}`,
-  ];
-  const params: Param[] = [`%${foldText(query)}%`, query.replaceAll(/\D/gu, '')];
-  const copy: string[] = [];
-  const add = (sql: string, ...values: Param[]) =>
-    copy.push(
-      sql.replaceAll('?', () => {
-        params.push(values.shift()!);
-        return `$${next + params.length - 1}`;
-      }),
-    );
-  const code = codeSearch(query);
-  if (code?.code) add('c.code = ?', code.code);
-  if (code?.prefix) add('c.prefix = ?', code.prefix);
-  if (code?.seq) add('c.prefix LIKE ? AND c.seq = ?', code.letters + '%', code.seq);
-  if (copy.length)
-    clauses.push(
-      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND ((${copy.join(') OR (')})))`,
-    );
-  return [`(${clauses.join(' OR ')})`, params];
+export async function listTitles(db: Db, kind: Kind): Promise<TitleRow[]> {
+  return (await rows(db, titlesSql('t.kind = $1'), [kind])).map(titleRow);
 }
 
-export async function listTitles(
+/** The first books with the text in the name, author or subject, of that ISBN or with that copy:
+ * of a number alone, all of them, as nearly every textbook has a copy 10. */
+export async function searchTitles(
   db: Db,
-  filter: { kind?: Kind; q?: string; place?: number; status?: string },
-): Promise<TitleRow[]> {
-  const where = ["($1 = '' OR t.kind = $1)"];
-  const params: Param[] = [filter.kind ?? ''];
-  if (filter.q) {
-    const [clause, values] = searchCondition(filter.q, params.length + 1);
-    where.push(clause);
-    params.push(...values);
-  }
-  if (filter.place) {
-    params.push(filter.place);
-    where.push(`t.place_id = $${params.length}`);
-  }
-  if (filter.status) {
-    params.push(filter.status);
-    where.push(
-      `EXISTS (SELECT 1 FROM library.copy c WHERE c.title_id = t.id AND c.status = $${params.length})`,
-    );
-  }
+  query: string,
+): Promise<Pick<SearchResult, 'titles' | 'more'>> {
+  if (!query.trim()) return { titles: [], more: 0 };
+  const code = codeSearch(query);
   const found = await rows(
     db,
-    `WITH ${PLACES} SELECT ${TITLE_COLUMNS} FROM ${TITLE_FROM}
-     WHERE ${where.join(' AND ')} ORDER BY t.grade NULLS FIRST, s.code NULLS FIRST, t.name`,
-    params,
+    `${titlesSql(
+      `${fold('t.name')} LIKE ALL($1::text[]) OR ${fold("array_to_string(t.authors, ' ')")} LIKE ALL($1::text[])
+       OR ${fold('s.name')} LIKE ALL($1::text[]) OR s.code = $2 OR t.isbn = ANY($3::text[]) OR t.id IN (
+         SELECT x.title_id FROM library.copy x
+         WHERE x.code = $4 OR x.prefix = $5 OR (x.prefix LIKE $6 AND x.seq = $7))`,
+      ', count(*) OVER ()::int AS found',
+    )} LIMIT ${code?.seq ? 100 : 20}`,
+    [
+      likeWords(query),
+      foldText(query),
+      textArray(isbnForms(query)),
+      code?.code ?? null,
+      code?.prefix ?? null,
+      `${code?.letters ?? ''}%`,
+      code?.seq ?? null,
+    ],
   );
-  return found.map(titleRow);
+  return { titles: found.map(titleRow), more: Number(found[0]?.found ?? 0) - found.length };
 }
 
-/** Copies with their place and who has them now. */
-export async function copyRows(db: Db, where: string, params: Param[]): Promise<CopyRow[]> {
-  const found = await rows(
+/** Copies with their title, their place and who has them now. */
+const copyRows = (db: Db, where: string, value: Param) =>
+  rows(
     db,
     `WITH ${STUDENTS}, ${PLACES}
      SELECT c.id, c.code, c.status, c.condition, coalesce(cp.path, tp.path) AS place,
-       (c.label_printed_on IS NOT NULL)::int AS label_printed,
+       (c.label_printed_on IS NOT NULL)::int AS label_printed, t.id AS title_id, t.name AS title, t.kind,
+       su.code AS subject, t.grade, ph.id AS cover_id,
        l.id AS loan_id, l.student_uid::text AS student_uid, l.teacher_oid::text AS teacher_oid,
-       coalesce(s.name, l.teacher_name) AS holder, CASE WHEN l.teacher_oid IS NULL THEN s.class_name ELSE 'PROFESSOR' END AS holder_group,
+       ${READER} AS holder, ${READER_GROUP} AS holder_group, s.year, s.aluno_id,
        l.out_on::text AS out_on, l.due_on::text AS due_on
      FROM library.copy c JOIN library.title t ON t.id = c.title_id
+     LEFT JOIN library.subject su ON su.id = t.subject_id
+     LEFT JOIN library.photo ph ON ph.title_id = t.id AND ph.cover
      LEFT JOIN places cp ON cp.id = c.place_id LEFT JOIN places tp ON tp.id = t.place_id
      LEFT JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
      LEFT JOIN students s ON s.uid = l.student_uid
      WHERE ${where} ORDER BY c.prefix, c.seq`,
-    params,
+    [value],
   );
-  return found.map((row) => ({
-    id: Number(row.id),
-    code: text(row.code),
-    status: row.status as CopyRow['status'],
-    condition: (row.condition as CopyRow['condition']) ?? null,
-    place: (row.place as string | null) ?? null,
-    holder: holderOf(row),
-    labelPrinted: row.label_printed === 1,
-  }));
-}
+const copyRow = (row: Row): CopyRow => ({
+  id: Number(row.id),
+  code: text(row.code),
+  status: row.status as Status,
+  condition: (row.condition as CopyRow['condition']) ?? null,
+  place: (row.place as string | null) ?? null,
+  holder: holderOf(row),
+  labelPrinted: row.label_printed === 1,
+});
 
 const holderOf = (row: Row): Holder | null =>
-  row.loan_id === null || row.loan_id === undefined
+  row.loan_id === null
     ? null
     : {
         loanId: Number(row.loan_id),
         person: row.teacher_oid
           ? { type: 'teacher', id: text(row.teacher_oid) }
           : { type: 'student', id: text(row.student_uid) },
-        name: text(row.holder ?? 'SEM CADASTRO NA RELAÇÃO'),
+        name: text(row.holder),
         group: (row.holder_group as string | null) ?? null,
+        photo: photoOf(row),
         outOn: text(row.out_on),
         dueOn: (row.due_on as string | null) ?? null,
       };
 
+/** The copy a scanned or typed code names. */
+async function copyByCode(db: Db, typed: string): Promise<Row | undefined> {
+  const code = codeFromScan(typed);
+  return code ? (await copyRows(db, 'c.code = $1', code))[0] : undefined;
+}
+export const unknownCode = (typed: string) =>
+  new Refusal(
+    404,
+    `Nenhum livro com o código ${codeFromScan(typed) ?? typed.trim().toUpperCase()}.`,
+  );
+
+export async function searchCopy(db: Db, typed: string): Promise<SearchResult['copy']> {
+  const row = await copyByCode(db, typed);
+  return row ? { ...copyRow(row), title: text(row.title), kind: row.kind as Kind } : null;
+}
+
 /** A scanned or typed copy: its title, who has it and who had it. */
 export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
-  const code = codeFromScan(typed);
-  const [copy] = code ? await copyRows(db, 'c.code = $1', [code]) : [];
-  if (!copy) throw new Refusal(404, `Nenhum livro com o código ${code ?? typed.toUpperCase()}.`);
-  const [title, history, photos] = await Promise.all([
-    one(
-      db,
-      'SELECT t.id, t.kind, t.name FROM library.title t JOIN library.copy c ON c.title_id = t.id WHERE c.id = $1',
-      [copy.id],
-    ),
+  const row = await copyByCode(db, typed);
+  if (!row) throw unknownCode(typed);
+  const copy = copyRow(row);
+  const [history, photos] = await Promise.all([
     rows(
       db,
-      `WITH ${STUDENTS} SELECT ${HISTORY_COLUMNS}, coalesce(s.name, l.teacher_name) AS reader
+      `WITH ${STUDENTS} SELECT ${HISTORY_COLUMNS}, ${READER_IN_FULL} AS reader
        FROM library.loan l JOIN library.copy c ON c.id = l.copy_id JOIN library.title t ON t.id = c.title_id
        LEFT JOIN students s ON s.uid = l.student_uid
        WHERE c.id = $1 AND l.returned_on IS NOT NULL ORDER BY l.returned_on DESC, l.id DESC LIMIT 50`,
@@ -180,7 +214,14 @@ export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
   ]);
   return {
     ...copy,
-    title: { id: Number(title!.id), kind: title!.kind as Kind, name: String(title!.name) },
+    title: {
+      id: Number(row.title_id),
+      kind: row.kind as Kind,
+      name: text(row.title),
+      subject: (row.subject as string | null) ?? null,
+      grade: number(row.grade),
+      coverId: number(row.cover_id),
+    },
     history: history.map(historyRow),
     photos: photos.map((photo) => ({
       id: Number(photo.id),
@@ -191,7 +232,7 @@ export async function copyDetail(db: Db, typed: string): Promise<CopyDetail> {
 }
 
 /** The copies a shelf check expects: a place and the places inside it, or all literary books. */
-export async function inventoryCopies(db: Db, placeId: number | null) {
+export async function inventoryCopies(db: Db, placeId: number | null): Promise<InventoryRow[]> {
   const found = await rows(
     db,
     `WITH RECURSIVE inside AS (
@@ -202,14 +243,14 @@ export async function inventoryCopies(db: Db, placeId: number | null) {
        EXISTS (SELECT 1 FROM library.loan l WHERE l.copy_id = c.id AND l.returned_on IS NULL)::int AS out
      FROM library.copy c JOIN library.title t ON t.id = c.title_id
      WHERE t.kind = 'lit' AND ($1::int IS NULL OR coalesce(c.place_id, t.place_id) IN (SELECT id FROM inside))
-     ORDER BY t.name, c.seq`,
+     ORDER BY t.name, t.id, c.seq`,
     [placeId],
   );
   return found.map((row) => ({
     id: Number(row.id),
     code: text(row.code),
     title: text(row.title),
-    status: row.status as CopyRow['status'],
+    status: row.status as Status,
     condition: (row.condition as CopyRow['condition']) ?? null,
     out: row.out === 1,
   }));
@@ -218,14 +259,12 @@ export async function inventoryCopies(db: Db, placeId: number | null) {
 export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
   const row = await one(
     db,
-    `WITH ${PLACES} SELECT ${TITLE_COLUMNS}, t.publisher, t.year, t.volume, t.isbn, t.place_id,
-       t.subject_id, t.cycle_start, t.cycle_end
-     FROM ${TITLE_FROM} WHERE t.id = $1`,
+    titlesSql('t.id = $1', ', t.publisher, t.year, t.volume, t.place_id, t.subject_id'),
     [id],
   );
   if (!row) throw new Refusal(404, 'Este livro não existe mais.');
   const [copyList, photos] = await Promise.all([
-    copyRows(db, 'c.title_id = $1', [id]),
+    copyRows(db, 'c.title_id = $1', id),
     rows(
       db,
       `SELECT p.id, p.cover::int AS cover, (p.loan_id IS NOT NULL)::int AS from_return, c.code
@@ -234,18 +273,14 @@ export async function getTitle(db: Db, id: number): Promise<TitleDetail> {
       [id],
     ),
   ]);
-  const number = (value: unknown) => (value === null ? null : Number(value));
   return {
     ...titleRow(row),
     publisher: (row.publisher as string | null) ?? null,
     year: number(row.year),
     volume: (row.volume as string | null) ?? null,
-    isbn: (row.isbn as string | null) ?? null,
     placeId: number(row.place_id),
     subjectId: number(row.subject_id),
-    cycleStart: number(row.cycle_start),
-    cycleEnd: number(row.cycle_end),
-    copyList,
+    copyList: copyList.map(copyRow),
     photos: photos.map((photo) => ({
       id: Number(photo.id),
       cover: photo.cover === 1,
@@ -309,13 +344,25 @@ async function addCopies(
 
 export async function createTitle(db: Db, input: TitleData): Promise<number> {
   checkKind(input);
-  // A book that looks repeated (same title or ISBN) is warned about; confirmed, it is registered.
+  // A book that looks repeated is warned about; confirmed, it is registered. The same ISBN always
+  // does; the same name, in a textbook, only with the same subject, grade and a cycle in common.
   if (!input.confirmed) {
     const similar = await rows<{ name: string }>(
       db,
-      `SELECT name FROM library.title WHERE kind = $1 AND (${fold('name')} = $2 OR isbn = $3)
-       ORDER BY name LIMIT 3`,
-      [input.kind, foldText(input.name), input.isbn ?? ''],
+      `SELECT t.name || coalesce(' (' || s.code || t.grade || ' · ' || t.cycle_start || '–' || t.cycle_end || ')', '') AS name
+       FROM library.title t LEFT JOIN library.subject s ON s.id = t.subject_id
+       WHERE t.kind = $1 AND (t.isbn = ANY($2::text[]) OR (${fold('t.name')} = $3 AND (t.kind = 'lit'
+         OR (t.subject_id = $4 AND t.grade = $5 AND t.cycle_start <= $7 AND t.cycle_end >= $6))))
+       ORDER BY t.name, t.id LIMIT 3`,
+      [
+        input.kind,
+        textArray(isbnForms(input.isbn ?? '')),
+        foldText(input.name),
+        input.subjectId ?? null,
+        input.grade ?? null,
+        input.cycleStart ?? null,
+        input.cycleEnd ?? null,
+      ],
     );
     if (similar.length)
       throw new Refusal(409, 'Parece que este livro já está cadastrado.', {
@@ -368,7 +415,8 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
       throw new Refusal(409, 'A matéria e a série não mudam depois que as etiquetas existem.');
     await tx.executeNative(
       `UPDATE library.title SET name = $2, authors = ARRAY(SELECT jsonb_array_elements_text($3::jsonb)),
-         publisher = $4, year = $5, volume = $6, isbn = $7, place_id = $8, cycle_start = $9, cycle_end = $10
+         publisher = $4, year = $5, volume = $6, isbn = $7, cycle_start = $8, cycle_end = $9
+         ${input.placeId === undefined ? '' : ', place_id = $10'}
        WHERE id = $1`,
       [
         id,
@@ -378,9 +426,10 @@ export async function updateTitle(db: Db, id: number, input: TitleData): Promise
         input.year ?? null,
         input.volume ?? null,
         input.isbn ?? null,
-        input.placeId ?? null,
         input.kind === 'did' ? input.cycleStart! : null,
         input.kind === 'did' ? input.cycleEnd! : null,
+        // Left as it is when the form did not change it: another person may have moved the book.
+        ...(input.placeId === undefined ? [] : [input.placeId]),
       ],
     );
   });
@@ -393,15 +442,16 @@ export async function setCopyTotal(
   total: number,
 ): Promise<{ created: number; codes: string[] }> {
   return db.transaction(async (tx) => {
-    // The book is locked: the same total saved twice, or by two people, creates the copies once.
-    const row = await one<{ copies: number }>(
+    // The book is locked and only then its copies are counted: the same total saved twice, or by
+    // two people, creates them once.
+    const book = await one(tx, 'SELECT 1 FROM library.title WHERE id = $1 FOR UPDATE', [id]);
+    if (!book) throw new Refusal(404, 'Este livro não existe mais.');
+    const counted = await one<{ copies: number }>(
       tx,
-      `SELECT (SELECT count(*)::int FROM library.copy c WHERE c.title_id = t.id) AS copies
-       FROM library.title t WHERE t.id = $1 FOR UPDATE`,
+      'SELECT count(*)::int AS copies FROM library.copy WHERE title_id = $1',
       [id],
     );
-    if (!row) throw new Refusal(404, 'Este livro não existe mais.');
-    const created = total - Number(row.copies);
+    const created = total - counted!.copies;
     if (created < 0)
       throw new Refusal(409, 'Para diminuir, marque os exemplares que saem e exclua.');
     const codes = created > 0 ? await addCopies(tx, id, created) : [];
@@ -411,23 +461,25 @@ export async function setCopyTotal(
 
 /** Nothing out, lost or delivered may vanish: its reader would lose the pending item. */
 async function refuseOpenLoans(db: Tx, where: string, ids: number[]) {
-  // The copies are locked in the order lending locks them: no loan starts between this check and
-  // the delete, which would take it (and the reader's pending item) along.
-  await db.executeNative(
-    `SELECT c.id FROM library.copy c WHERE ${where} = ANY($1::int[]) ORDER BY c.id FOR UPDATE`,
-    [intArray(ids)],
-  );
-  const open = await rows<{ code: string }>(
+  // With the copies locked, no loan starts between this check and the delete, which would take it
+  // along.
+  await lockCopies(db, `${where} = ANY($1::int[])`, intArray(ids));
+  const open = await rows<{ code: string; total: number }>(
     db,
-    `SELECT c.code FROM library.copy c JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
-     WHERE ${where} = ANY($1::int[]) ORDER BY c.code LIMIT 5`,
+    `SELECT c.code, count(*) OVER ()::int AS total
+     FROM library.copy c JOIN library.loan l ON l.copy_id = c.id AND l.returned_on IS NULL
+     WHERE ${where} = ANY($1::int[]) ORDER BY c.prefix, c.seq LIMIT 5`,
     [intArray(ids)],
   );
-  if (open.length)
-    throw new Refusal(
-      409,
-      `Ainda estão com alguém: ${open.map((row) => row.code).join(', ')}. Devolva ou resolva antes de excluir.`,
-    );
+  if (!open.length) return;
+  const { total } = open[0]!;
+  const codes = open.map((row) => row.code).join(', ');
+  throw new Refusal(
+    409,
+    `${total} ${total === 1 ? 'exemplar ainda está' : 'exemplares ainda estão'} com alguém: ${codes}${
+      total > open.length ? ` e mais ${total - open.length}` : ''
+    }. Devolva ou resolva antes de excluir.`,
+  );
 }
 
 /** Deletes titles with their copies and history; returns the photo files to remove. */
@@ -464,16 +516,19 @@ export async function updateCopies(
   db: Db,
   input: { copyIds: number[]; placeId?: number | null; condition?: string },
 ): Promise<void> {
-  if (input.placeId !== undefined)
-    await db.executeNative('UPDATE library.copy SET place_id = $2 WHERE id = ANY($1::int[])', [
-      intArray(input.copyIds),
-      input.placeId,
-    ]);
-  if (input.condition)
-    await db.executeNative('UPDATE library.copy SET condition = $2 WHERE id = ANY($1::int[])', [
-      intArray(input.copyIds),
-      input.condition,
-    ]);
+  await db.transaction(async (tx) => {
+    await lockCopies(tx, 'c.id = ANY($1::int[])', intArray(input.copyIds));
+    if (input.placeId !== undefined)
+      await tx.executeNative('UPDATE library.copy SET place_id = $2 WHERE id = ANY($1::int[])', [
+        intArray(input.copyIds),
+        input.placeId,
+      ]);
+    if (input.condition)
+      await tx.executeNative('UPDATE library.copy SET condition = $2 WHERE id = ANY($1::int[])', [
+        intArray(input.copyIds),
+        input.condition,
+      ]);
+  });
 }
 
 /** Several titles at once: their place (null: none). */
@@ -487,25 +542,15 @@ export async function updateTitles(
   ]);
 }
 
-/** A copy whose label is still to print (as `needsLabel` in shared/library). */
-export const NEEDS_LABEL = "c.label_printed_on IS NULL AND c.status <> 'perdido'";
-
-/**
- * The copies to print: of the titles, only the ones still without a label; the copies given, all
- * (a reprint). With the ids, the labels that came out right are marked afterwards.
- */
-export async function labelCopies(
-  db: Db,
-  input: { titleIds?: number[]; copyIds?: number[] },
-): Promise<{ id: number; code: string }[]> {
-  const found = await rows<{ id: number; code: string }>(
+/** The codes of the titles' copies that still need a label. */
+export async function labelCodes(db: Db, titleIds: number[]): Promise<string[]> {
+  const found = await rows<{ code: string }>(
     db,
-    `SELECT c.id, c.code FROM library.copy c
-     WHERE (c.title_id = ANY($1::int[]) AND ${NEEDS_LABEL}) OR c.id = ANY($2::int[])
+    `SELECT c.code FROM library.copy c WHERE c.title_id = ANY($1::int[]) AND ${NEEDS_LABEL}
      ORDER BY c.prefix, c.seq`,
-    [intArray(input.titleIds ?? []), intArray(input.copyIds ?? [])],
+    [intArray(titleIds)],
   );
-  return found.map((row) => ({ id: Number(row.id), code: text(row.code) }));
+  return found.map((row) => row.code);
 }
 
 /** The labels came out right (or were marked by hand): printed today; or back to none. */
@@ -513,17 +558,25 @@ export async function setLabelPrinted(
   db: Db,
   input: { copyIds: number[]; printed: boolean },
 ): Promise<void> {
-  await db.executeNative(
-    'UPDATE library.copy SET label_printed_on = $2::date WHERE id = ANY($1::int[])',
-    [intArray(input.copyIds), input.printed ? today() : null],
-  );
+  await db.transaction(async (tx) => {
+    await lockCopies(tx, 'c.id = ANY($1::int[])', intArray(input.copyIds));
+    await tx.executeNative(
+      'UPDATE library.copy SET label_printed_on = $2::date WHERE id = ANY($1::int[])',
+      [intArray(input.copyIds), input.printed ? today() : null],
+    );
+  });
 }
 
 export type Lists = { places: Named[]; subjects: Named[]; grades: number[] };
 
 export async function lists(db: Db): Promise<Lists> {
   const [places, subjects, grades] = await Promise.all([
-    rows(db, `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places ORDER BY path`),
+    // Each place right after the one it is in: as text, "SALA 2" comes before "SALA > ESTANTE 1".
+    rows(
+      db,
+      `WITH ${PLACES} SELECT id, parent_id, path AS name FROM places
+       ORDER BY string_to_array(path, ' > ')`,
+    ),
     rows(db, 'SELECT id, name, code FROM library.subject ORDER BY name'),
     rows(db, 'SELECT number FROM library.grade ORDER BY number'),
   ]);

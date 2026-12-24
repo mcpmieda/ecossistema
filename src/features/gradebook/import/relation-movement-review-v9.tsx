@@ -1,13 +1,102 @@
+import './import-panel-v1.css';
 import { useState } from 'react';
-import { Alert, Button } from '@heroui/react';
+import { Button } from '@heroui/react';
+import { ArrowRightLeft } from 'lucide-react';
 import type {
   GradebookRelationMovementConfirmationV9,
   GradebookRelationMovementPositionV9,
   GradebookRelationMovementReviewV9,
 } from '../../../../shared/gradebook-contracts/imports/import-persistence-transport-v9';
+import { DeskCardV1, DeskPersonV1 } from '../../../shared/ui/desk-v1';
+import { FormTableV2, ImportNoticeV1 } from './import-notice-v1';
+
+type ReviewGroupV9 = GradebookRelationMovementReviewV9['groups'][number];
+type SelectedPairsV9 = Readonly<Record<string, string>>;
 
 function positionKey(position: GradebookRelationMovementPositionV9): string {
   return JSON.stringify([position.classCode, position.number]);
+}
+
+const positionLabel = (position: ReviewGroupV9['destinations'][number]) =>
+  `${position.name} · ${position.classCode} · nº ${position.number}`;
+
+/** The exits of one class, each with the entry of the other it is the same student of. */
+function MovementGroupV9({
+  group,
+  busy,
+  selected,
+  onSelect,
+}: Readonly<{
+  group: ReviewGroupV9;
+  busy: boolean;
+  selected: SelectedPairsV9;
+  onSelect: (origin: string, destination: string) => void;
+}>) {
+  const [from, to] = [group.origins[0]?.classCode, group.destinations[0]?.classCode];
+  return (
+    <fieldset disabled={busy} className="import-pairs">
+      <legend className="sr-only">
+        {from} → {to}
+      </legend>
+      {group.origins.length === group.destinations.length ? null : (
+        <ImportNoticeV1 tone="danger">
+          Saídas e entradas em quantidade diferente. Corrija a Relação e reenvie.
+        </ImportNoticeV1>
+      )}
+      <FormTableV2
+        label={`Movimentações da ${from} para a ${to}`}
+        columns={[`Saiu da ${from}`, `Entrou na ${to}`]}
+      >
+        {group.origins.map((origin) => {
+          const originKey = positionKey(origin);
+          const chosen = group.destinations.find(
+            (destination) => positionKey(destination) === selected[originKey],
+          );
+          const taken = new Set(
+            group.origins
+              .filter((item) => positionKey(item) !== originKey)
+              .map((item) => selected[positionKey(item)]),
+          );
+          return (
+            <tr
+              key={originKey}
+              className="table__row desk-line"
+              data-tone={chosen ? 'success' : 'warning'}
+            >
+              <td className="table__cell desk-line__lead">
+                <DeskPersonV1
+                  name={origin.name}
+                  note={`FOI PARA · ${origin.classCode} · nº ${origin.number}`}
+                />
+              </td>
+              <td className="table__cell">
+                <select
+                  aria-label={`Destino para ${origin.name}, ${origin.classCode} nº ${origin.number}`}
+                  className="import-select import-select--wide"
+                  value={selected[originKey] ?? ''}
+                  onChange={(event) => onSelect(originKey, event.target.value)}
+                >
+                  <option value="">Escolha o destino</option>
+                  {group.destinations.map((destination) => (
+                    <option
+                      key={positionKey(destination)}
+                      value={positionKey(destination)}
+                      disabled={taken.has(positionKey(destination))}
+                    >
+                      {positionLabel(destination)}
+                    </option>
+                  ))}
+                </select>
+                <span aria-live="polite" className="import-pairs__chosen">
+                  {chosen ? positionLabel(chosen) : null}
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </FormTableV2>
+    </fieldset>
+  );
 }
 
 export function RelationMovementReviewV9({
@@ -21,7 +110,7 @@ export function RelationMovementReviewV9({
   readonly onConfirm: (confirmation: GradebookRelationMovementConfirmationV9) => void;
   readonly onCancel: () => void;
 }) {
-  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<SelectedPairsV9>({});
   const pairs = review.groups.flatMap((group) =>
     group.origins.flatMap((origin) => {
       const destination = group.destinations.find(
@@ -49,94 +138,37 @@ export function RelationMovementReviewV9({
     });
 
   return (
-    <section aria-label="Conferência de movimentações" className="mt-5 space-y-4">
-      <Alert status="warning">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>Confira os pares de movimentação</Alert.Title>
-          <Alert.Description>
-            Escolha o destino de cada saída. A Relação inteira será aplicada após a confirmação.
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
+    <DeskCardV1
+      icon={ArrowRightLeft}
+      tone="warning"
+      title="Conferência de movimentações"
+      count={review.groups.reduce((total, group) => total + group.origins.length, 0)}
+      note="Escolha o destino de cada saída. A Relação inteira será aplicada após a confirmação."
+      reading={busy}
+    >
       {review.groups.map((group) => (
-        <fieldset
+        <MovementGroupV9
           key={group.origins.map(positionKey).join('|')}
-          disabled={busy}
-          className="space-y-3 rounded-xl border border-default p-3"
-        >
-          <legend className="px-1 text-sm font-semibold">
-            {group.origins[0]?.classCode} → {group.destinations[0]?.classCode}
-          </legend>
-          {group.origins.length === group.destinations.length ? null : (
-            <p role="alert" className="text-sm">
-              Saídas e entradas em quantidade diferente. Corrija a Relação e reenvie.
-            </p>
-          )}
-          {group.origins.map((origin) => {
-            const originKey = positionKey(origin);
-            const selectedDestination = group.destinations.find(
-              (destination) => positionKey(destination) === selected[originKey],
-            );
-            const taken = new Set(
-              group.origins
-                .filter((item) => positionKey(item) !== originKey)
-                .map((item) => selected[positionKey(item)]),
-            );
-            return (
-              <div key={originKey} className="grid gap-2 sm:grid-cols-2 sm:items-center">
-                <div className="min-w-0 text-sm">
-                  <p className="text-muted">
-                    FOI PARA · {origin.classCode} · nº {origin.number}
-                  </p>
-                  <strong className="break-words">{origin.name}</strong>
-                </div>
-                <label className="flex min-w-0 flex-col gap-1 text-sm">
-                  <span>ESTAVA NO</span>
-                  <select
-                    aria-label={`Destino para ${origin.name}, ${origin.classCode} nº ${origin.number}`}
-                    className="w-full rounded-lg border border-default bg-surface p-2"
-                    value={selected[originKey] ?? ''}
-                    onChange={(event) =>
-                      setSelected((current) => ({
-                        ...current,
-                        [originKey]: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Escolha o destino</option>
-                    {group.destinations.map((destination) => (
-                      <option
-                        key={positionKey(destination)}
-                        value={positionKey(destination)}
-                        disabled={taken.has(positionKey(destination))}
-                      >
-                        {destination.name} · {destination.classCode} · nº {destination.number}
-                      </option>
-                    ))}
-                  </select>
-                  <span aria-live="polite" className="break-words">
-                    {selectedDestination
-                      ? `${selectedDestination.name} · ${selectedDestination.classCode} · nº ${selectedDestination.number}`
-                      : null}
-                  </span>
-                </label>
-              </div>
-            );
-          })}
-        </fieldset>
+          group={group}
+          busy={busy}
+          selected={selected}
+          onSelect={(origin, destination) =>
+            setSelected((current) => ({ ...current, [origin]: destination }))
+          }
+        />
       ))}
-      <div className="flex flex-wrap gap-2">
+      <div className="import-form__end">
+        <Button size="sm" variant="secondary" isDisabled={busy} onPress={onCancel}>
+          Cancelar conferência
+        </Button>
         <Button
+          size="sm"
           isDisabled={busy || !complete}
           onPress={() => onConfirm({ digest: review.digest, pairs })}
         >
           Confirmar pares e aplicar Relação
         </Button>
-        <Button variant="secondary" isDisabled={busy} onPress={onCancel}>
-          Cancelar conferência
-        </Button>
       </div>
-    </section>
+    </DeskCardV1>
   );
 }

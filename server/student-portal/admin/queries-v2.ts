@@ -5,7 +5,11 @@ import { readShiftsV1 } from './shifts-read-v1';
 import { readSealsV1 } from './seals-read-v1';
 import type { SealCacheWriteV1 } from './seal-cache-v1';
 import { z } from 'zod';
-import { ADMIN_ACCOUNT_FIELDS_V2, accountReadContextV2 } from './account-read-context-v2';
+import {
+  ADMIN_ACCOUNT_FIELDS_V2,
+  accountReadContextV2,
+  readSharedRulesV1,
+} from './account-read-context-v2';
 import { readSessionsV2 } from './sessions-read-v2';
 import {
   ADMIN_OVERVIEW_ACCOUNT_LIMIT_V2,
@@ -90,12 +94,13 @@ async function readAccountsV2(
     ),
     accountsScopeVersionV1(tx, query.scope.academicYear),
     query.operation === 'overview' ? readAdminHealthV1(tx) : Promise.resolve(null),
+    readSharedRulesV1(tx, query.scope.academicYear),
   ] as const);
-  const [rows, scopeVersion, health] = await pending;
+  const [rows, scopeVersion, health, withRules] = await pending;
   if (query.operation === 'overview' && rows.length > limit)
     throw new Error('student-portal-admin-scope-unavailable');
   const selected = rows.slice(0, limit);
-  const { items, sessionPolicies } = await accountItemsV2(selected, now);
+  const { items, sessionPolicies } = await accountItemsV2(selected.map(withRules), now);
   if (sessionPolicies.length > 0) await countValidSessionsV2(tx, items, sessionPolicies, now);
   const base = {
     contractVersion: 2,

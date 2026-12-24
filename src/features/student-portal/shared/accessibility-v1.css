@@ -3,10 +3,10 @@
 :is(
   .pa-shell,
   .pa-admin-page,
+  .pa-student-drawer,
   .pa-account-dialog,
   .pa-operations-dialog,
-  .pa-qr-handoff,
-  [role='dialog']:has(.pa-settings-review, .pa-publication-review)
+  [role='dialog']:has(.pa-settings-review)
 ) {
   --accent: #0063b8;
   --accent-hover: #00549e;

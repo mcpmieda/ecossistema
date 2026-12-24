@@ -2,15 +2,17 @@ import { createElement } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import type {
-  AdminCommandV1,
-  AdminQueryV1,
-} from '../../../../shared/student-portal-contracts/admin-v1';
+import type { AdminCommandV1 } from '../../../../shared/student-portal-contracts/admin-v1';
 import { SYNTHETIC_ID_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { createPortalAdminClientV1 } from '../../../../src/features/student-portal-admin/shared/admin-client-v1';
 import { StudentPublicationV1 } from '../../../../src/features/student-portal-admin/publication/student-publication-v1';
 import { SETTINGS_SCHOOL_V1 } from '../settings/fixtures-v1';
-import { PUBLICATION_META_V1, publicationFixtureV1, publicationResponseV1 } from './fixtures-v1';
+import {
+  PUBLICATION_META_V1,
+  publicationFixtureV1,
+  publicationResponseV1,
+  publicationSlotsV1,
+} from './fixtures-v1';
 
 const json = (data: unknown) =>
   new Response(JSON.stringify(data), {
@@ -50,14 +52,7 @@ function setup(autoUpdate: boolean) {
   const writes: AdminCommandV1[] = [];
   const client = createPortalAdminClientV1({
     fetch: async (path, init) => {
-      if (path.endsWith('/query')) {
-        const input: AdminQueryV1 = JSON.parse(String(init.body));
-        return json(
-          input.operation === 'publication'
-            ? publicationResponseV1(fixture)
-            : { ...PUBLICATION_META_V1, state: 'settings', settings: fixture.settings },
-        );
-      }
+      if (path.endsWith('/query')) return json(publicationResponseV1(fixture));
       writes.push(JSON.parse(String(init.body)));
       return json({
         ...PUBLICATION_META_V1,
@@ -69,11 +64,16 @@ function setup(autoUpdate: boolean) {
   });
   return {
     writes,
-    props: { client, scope: SETTINGS_SCHOOL_V1, canWrite: true, scopeLabel: 'Escola · 2026' },
+    props: {
+      client,
+      scope: SETTINGS_SCHOOL_V1,
+      canWrite: true,
+      scopeLabel: 'Escola · 2026',
+      ...publicationSlotsV1(fixture.settings),
+    },
   };
 }
-const card = (name: string) =>
-  screen.getByRole('heading', { name }).closest('.pa-publication-card') as HTMLElement;
+const card = (name: string) => screen.getByRole('region', { name });
 
 it('A7: names a partial publication and offers to publish it for everyone', async () => {
   const user = userEvent.setup();
@@ -81,13 +81,14 @@ it('A7: names a partial publication and offers to publish it for everyone', asyn
   render(createElement(StudentPublicationV1, mock.props));
   await screen.findByRole('heading', { name: '1º trimestre' });
   const first = card('1º trimestre');
-  expect(within(first).getByText('Publicada para 3 de 40 alunos')).toBeTruthy();
+  expect(within(first).getByText('Publicada em parte')).toBeTruthy();
+  expect(within(first).getByText('para 3 de 40 alunos')).toBeTruthy();
   expect(within(first).queryByText('Publicada')).toBeNull();
   await user.click(
     within(first).getByRole('button', { name: 'Publicar para todos de 1º trimestre' }),
   );
   await user.click(screen.getByRole('button', { name: 'Confirmar publicação' }));
-  await screen.findByText('1º trimestre: solicitação aceita.');
+  await screen.findByText('publicação confirmada para este grupo.');
   expect(mock.writes[0]).toMatchObject({
     operation: 'publish',
     period: 'T1',

@@ -41,7 +41,7 @@ import { qrPathV1, roomLinkV1 } from './council-live-client-v1';
 import type { CouncilLiveV1 } from './use-council-live-v1';
 import { PersonFaceV1, RoomSceneV1 } from '../../../../council-live/phone/phone-room-v1';
 import { outcomeOf } from '../../../../council-live/phone/phone-views-v1';
-import { useTraceBoxV1 } from '../../shared/reading-trace-v1';
+import { useTraceBoxV1 } from '../../../../shared/ui/reading-trace-v1';
 
 /** The page, or the whole screen for the projector. */
 function useFullscreenV1() {

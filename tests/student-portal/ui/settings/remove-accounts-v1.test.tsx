@@ -114,7 +114,7 @@ describe('Políticas › Excluir contas', () => {
     expect(screen.getByText('Saiu da escola')).toBeTruthy();
     expect(screen.getByText('Sem turma em 2027')).toBeTruthy();
     expect(screen.getByText('7º ANO B · 2026')).toBeTruthy();
-    await user.click(screen.getByRole('checkbox', { name: 'Escolher SYNTHETIC GRADUATE 2' }));
+    await user.click(screen.getByRole('checkbox', { name: /^Escolher SYNTHETIC GRADUATE 2/u }));
     await confirm(user, '2 contas');
     expect(await screen.findByText('2 contas excluídas.')).toBeTruthy();
     expect(commands).toEqual([
@@ -164,7 +164,10 @@ describe('Políticas › Excluir contas', () => {
     const { readAgain } = open([1, 2, 3].map((n) => item(n, 'finished')));
     const user = userEvent.setup();
     await screen.findByRole('button', { name: 'Excluir 3 contas' });
-    await user.click(screen.getByRole('checkbox', { name: 'Escolher SYNTHETIC GRADUATE 2' }));
+    // The rows come a moment after the button.
+    await user.click(
+      await screen.findByRole('checkbox', { name: /^Escolher SYNTHETIC GRADUATE 2/u }),
+    );
     await readAgain();
     expect(screen.getByRole('button', { name: 'Excluir 2 contas' })).toBeTruthy();
   });

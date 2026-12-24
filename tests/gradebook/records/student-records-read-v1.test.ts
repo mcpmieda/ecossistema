@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createKeptReadsV1 } from '../../../src/shared/live-data/kept-reads-v1';
 import {
+  askSealsV1,
   forgetStudentRecordsV1,
   keptRosterV1,
   keptSheetsV1,
+  knownSealsV1,
   knownStampV1,
   readRosterV1,
   readSheetsV1,
@@ -40,6 +42,7 @@ const sheets = (stamp: string, name = 'ALUNO SINTETICO UM') => ({
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   forgetStudentRecordsV1();
 });
@@ -168,4 +171,62 @@ it('keeps the list the sheets brought over an older list that arrives after them
   late(Response.json(roster('EM RECUPERAÇÃO')));
   await ahead;
   expect(keptRosterV1(2026, 10)?.students[0]?.situation).toBe('APROVADO PELO CONSELHO');
+});
+
+/** The Portal's answer to one request for seals: 7 for each student it names. */
+const sealsAnswer = (init: RequestInit) => {
+  const { studentIds } = JSON.parse(String(init.body)) as { studentIds: number[] };
+  const seals = studentIds.map((studentId) => ({ studentId, seals: 7 }));
+  return Response.json({ contractVersion: 1, state: 'ready', seals });
+};
+
+it('asks again for the seals a refused reading did not bring, and keeps the ones it knew', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  let refused = true;
+  const request = vi.fn(async (_path: string, init: RequestInit) =>
+    refused
+      ? Response.json({ contractVersion: 1, state: 'unavailable' }, { status: 503 })
+      : sealsAnswer(init),
+  );
+  vi.stubGlobal('fetch', request);
+  await askSealsV1([1, 2]);
+  expect(knownSealsV1().size).toBe(0);
+  refused = false;
+  await askSealsV1([1, 2]);
+  expect(Object.fromEntries(knownSealsV1())).toEqual({ 1: 7, 2: 7 });
+  // Known this last minute: not asked for again. Older than that and refused: what was known stays.
+  await askSealsV1([1, 2]);
+  expect(request).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(Date.now() + 61_000);
+  refused = true;
+  await askSealsV1([1, 2]);
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(Object.fromEntries(knownSealsV1())).toEqual({ 1: 7, 2: 7 });
+});
+
+it('keeps the seals of the first 200 when the request for the others is lost', async () => {
+  const sizes: number[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    const { studentIds } = JSON.parse(String(init.body)) as { studentIds: number[] };
+    sizes.push(studentIds.length);
+    if (sizes.length === 2) throw new TypeError('network');
+    return sealsAnswer(init);
+  });
+  const school = Array.from({ length: 384 }, (_, index) => index + 1);
+  await askSealsV1(school);
+  expect(knownSealsV1().size).toBe(200);
+  await askSealsV1(school);
+  expect(knownSealsV1().size).toBe(384);
+  expect(sizes).toEqual([200, 184, 184]);
+});
+
+it('gives up a request for seals that never answers, so that a print waiting for it goes on', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
+  const done = vi.fn();
+  void askSealsV1([1]).then(done);
+  await vi.advanceTimersByTimeAsync(29_000);
+  expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_500);
+  expect(done).toHaveBeenCalledTimes(1);
 });

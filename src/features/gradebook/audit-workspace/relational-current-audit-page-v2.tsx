@@ -1,12 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Chip, Spinner, Surface, Tabs } from '@heroui/react';
-import { FileSpreadsheet, ShieldAlert } from 'lucide-react';
+import './relational-current-audit-page-v2.css';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Button, Skeleton } from '@heroui/react';
+import {
+  CircleX,
+  CloudOff,
+  FileSpreadsheet,
+  LockKeyhole,
+  ShieldAlert,
+  ShieldCheck,
+  TriangleAlert,
+} from 'lucide-react';
 import type { GradebookImportDiagnosticsAuditRecordV1 } from '../../../../shared/gradebook-contracts/imports/import-diagnostics-v1';
 import { comparePtBrNumericLabelsV1 } from '../../../../shared/gradebook-contracts/string-order-v1';
 import { PT_BR_COLLATOR_V1 } from '../../../../shared/locale-format-v1';
 import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { LiveReadNoticeV1 } from '../../../shared/live-data/live-read-notice-v1';
 import { useLiveRefreshV1 } from '../../../shared/live-data/use-live-refresh-v1';
+import {
+  DeskCardV1,
+  DeskChoiceV1,
+  DeskLinesSkeletonV1,
+  DeskPanelV1,
+  DeskStatV1,
+  DeskV1,
+  DeskValueV1,
+} from '../../../shared/ui/desk-v1';
 import { listGradebookImportDiagnosticsAuditV1 } from '../import/import-diagnostics-client-v1';
 import { publishAuditPendingV1 } from '../../../platform/audit-pending-v1';
 import { cellMeaningV1 } from './cell-meaning-v1';
@@ -14,14 +32,15 @@ import { cellMeaningV1 } from './cell-meaning-v1';
 type LoadState = 'loading' | 'ready' | 'empty' | 'not-authorized' | 'unavailable';
 type Finding = GradebookImportDiagnosticsAuditRecordV1;
 
-/** One page of the API; the screen reads every page so each tab shows its real count. */
+/** One page of the API; the screen reads every page so each problem shows its real count. */
 const PAGE_SIZE = 200;
 const MAX_PAGES = 25;
-/** Rows drawn per tab before "Mostrar mais". */
+/** Rows drawn per problem before "Mostrar mais". */
 const ROWS_STEP = 100;
 
-/** Tab name and the one line that says how the teacher fixes it. Unknown codes fall back to their message. */
-const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>> = {
+/** The problem's name, the one line that says how the teacher fixes it and, when it is not a
+ * cell's value, what was found. Unknown codes fall back to their message. */
+const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string, found?: string]>> = {
   'wrong-year': ['Ano errado', 'Planilha com outro ano em CONFIGURAÇÃO. Nada foi lançado.'],
   'header-mismatch': [
     'Cabeçalho trocado',
@@ -30,18 +49,22 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
   'student-name-mismatch': [
     'Aluno trocado',
     'O nome na planilha não bate com a lista de alunos. As notas do aluno não foram lançadas.',
+    'Nome na planilha',
   ],
   'offer-owned-elsewhere': [
     'Planilha repetida',
     'A turma/disciplina já vem de outra planilha da pasta e não foi lançada daqui. Apague ou tire da pasta a que não vale.',
+    'Já vem de',
   ],
   'class-move-review': [
     'Troca de turma a conferir',
     'A Relação tem troca de turma com dúvida e não foi lançada. Confirme os pares na importação manual da Relação.',
+    'Troca',
   ],
   'student-not-in-relation': [
     'Aluno fora da lista',
     'O aluno está na planilha, mas não na lista de alunos do sistema. As notas dele não foram lançadas.',
+    'Nome na planilha',
   ],
   'activity-without-description': [
     'Atividade sem descrição',
@@ -91,55 +114,109 @@ const PROBLEMS: Readonly<Record<string, readonly [label: string, hint: string]>>
   ],
 };
 
-function problem(code: string): readonly [string, string | null] {
-  return (Object.hasOwn(PROBLEMS, code) ? PROBLEMS[code] : undefined) ?? [code, null];
+const isBlocking = (item: Finding) => item.severity === 'blocking-error';
+/** How the desk tells a mark that was not launched from a warning. */
+const NOT_LAUNCHED = { tone: 'danger', icon: CircleX, label: 'Não lançado' } as const;
+const WARNING = { tone: 'warning', icon: TriangleAlert, label: 'Aviso' } as const;
+const severity = (blocking: boolean) => (blocking ? NOT_LAUNCHED : WARNING);
+
+function student(value: Finding): string | null {
+  return value.studentNumber === undefined
+    ? null
+    : `${value.studentNumber}. ${value.studentName ?? 'Aluno não identificado'}`;
 }
 
-function where(value: Finding): string {
-  const student =
-    value.studentNumber === undefined
-      ? null
-      : `${value.studentNumber}. ${value.studentName ?? 'Aluno não identificado'}`;
-  const meaning = value.fieldLabel ?? cellMeaningV1(value.code, value.cellAddress);
-  return [value.classCode, value.subject, value.period, student, meaning]
-    .filter(Boolean)
-    .join(' · ');
-}
+/** The field in words; a finding of no class is about the whole file. */
+const where = (value: Finding): string | null =>
+  value.fieldLabel ??
+  cellMeaningV1(value.code, value.cellAddress) ??
+  (value.classCode ? null : 'Planilha inteira');
 
-/** A finding about the file itself (no class or student): the tab and cell to look at, never a generic text. */
-function fileWideWhereV1(value: Finding): string {
-  if (!value.sheetName) return 'Planilha inteira';
-  return value.cellAddress
-    ? `Guia ${value.sheetName}, célula ${value.cellAddress}`
-    : `Guia ${value.sheetName}`;
-}
+/** A number keeps the point of the file's format; on screen it reads as in the spreadsheet. */
+const found = (text: string) => (/^-?\d+\.\d+$/u.test(text) ? text.replace('.', ',') : text);
+
+/** The table's columns, in reading order. A problem shows only the ones its findings fill. */
+const COLUMNS: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly cell: (value: Finding) => ReactNode;
+}[] = [
+  { id: 'class', label: 'Turma', cell: (value) => value.classCode },
+  { id: 'subject', label: 'Componente', cell: (value) => value.subject },
+  { id: 'term', label: 'Trimestre', cell: (value) => value.period },
+  { id: 'student', label: 'Aluno', cell: student },
+  {
+    id: 'where',
+    label: 'Onde',
+    cell: (value) => {
+      const place = where(value);
+      if (!value.cause) return place;
+      return (
+        <>
+          {place}
+          <small>{value.cause}</small>
+        </>
+      );
+    },
+  },
+  {
+    id: 'value',
+    label: 'Valor',
+    cell: (value) =>
+      value.foundValue ? (
+        <DeskValueV1 tone={severity(isBlocking(value)).tone}>{found(value.foundValue)}</DeskValueV1>
+      ) : null,
+  },
+  {
+    id: 'cell',
+    label: 'Célula',
+    cell: ({ sheetName, cellAddress }) =>
+      sheetName || cellAddress ? (
+        <DeskValueV1 tone="neutral">
+          {[sheetName, cellAddress].filter(Boolean).join('!')}
+        </DeskValueV1>
+      ) : null,
+  },
+];
 
 function teacher(fileName: string): string {
   return fileName.replace(/\.(xlsb|xlsx|xlsm|xls)$/iu, '');
 }
 
-interface ProblemTab {
+interface Problem {
   readonly code: string;
   readonly label: string;
   readonly hint: string | null;
+  /** The header of what was found. */
+  readonly found: string | undefined;
   readonly blocking: boolean;
   readonly items: readonly Finding[];
 }
 
-/** Blocking problems first, then the larger groups. */
-function groupByProblem(items: readonly Finding[]): readonly ProblemTab[] {
+/** The findings under each code or file, in the order they come. */
+function groupBy(items: readonly Finding[], key: 'code' | 'fileName') {
   const groups = new Map<string, Finding[]>();
   for (const item of items) {
-    const list = groups.get(item.code);
+    const list = groups.get(item[key]);
     if (list) list.push(item);
-    else groups.set(item.code, [item]);
+    else groups.set(item[key], [item]);
   }
-  return [...groups.entries()]
+  return [...groups];
+}
+
+/** Blocking problems first, then the larger groups. */
+function groupByProblem(items: readonly Finding[]): readonly Problem[] {
+  return groupBy(items, 'code')
     .map(([code, list]) => {
-      const [label, hint] = problem(code);
+      const [label, hint, foundLabel] = (Object.hasOwn(PROBLEMS, code) && PROBLEMS[code]) || [code];
       // Each place is built once, not twice per comparison.
       const sorted = list
-        .map((item) => ({ item, place: where(item) }))
+        .map((item) => ({
+          item,
+          place: [item.classCode, item.subject, item.period, student(item), where(item)]
+            .filter(Boolean)
+            .join(' · '),
+        }))
         .sort(
           (left, right) =>
             PT_BR_COLLATOR_V1.compare(left.item.fileName, right.item.fileName) ||
@@ -150,7 +227,8 @@ function groupByProblem(items: readonly Finding[]): readonly ProblemTab[] {
         code,
         label,
         hint: hint ?? list[0]?.message ?? null,
-        blocking: list.some((item) => item.severity === 'blocking-error'),
+        found: foundLabel,
+        blocking: list.some(isBlocking),
         items: sorted,
       };
     })
@@ -160,105 +238,163 @@ function groupByProblem(items: readonly Finding[]): readonly ProblemTab[] {
     );
 }
 
-function StateAlert({
+/** Nothing to list, and why: all is well, or it could not be read. */
+function StateCard({
   state,
   year,
-}: {
-  readonly state: 'empty' | 'not-authorized' | 'unavailable';
-  readonly year: number | null;
-}) {
-  const alerts = {
-    'not-authorized': [
-      'warning',
-      'Acesso não autorizado',
-      'Sua sessão não pode consultar a Auditoria.',
-    ],
-    unavailable: ['danger', 'Auditoria indisponível', 'Não foi possível ler os problemas agora.'],
-    empty: [
-      'success',
-      'Nenhum problema',
-      `As planilhas de ${year ?? 'este ano'} estão sem pendências.`,
-    ],
-  } as const;
-  const [status, title, text] = alerts[state];
+  onRetry,
+}: Readonly<{
+  state: 'empty' | 'not-authorized' | 'unavailable';
+  year: number | null;
+  onRetry: () => void;
+}>) {
+  const [tone, Icon, title, text] = (
+    {
+      'not-authorized': [
+        'warning',
+        LockKeyhole,
+        'Acesso não autorizado',
+        'Sua sessão não pode consultar a Auditoria.',
+      ],
+      unavailable: [
+        'danger',
+        CloudOff,
+        'Auditoria indisponível',
+        'Não foi possível ler os problemas agora.',
+      ],
+      empty: [
+        'success',
+        ShieldCheck,
+        'Nenhum problema nas planilhas',
+        `As planilhas de ${year ?? 'este ano'} estão sem pendências.`,
+      ],
+    } as const
+  )[state];
   return (
-    <Alert status={status}>
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{title}</Alert.Title>
-        <Alert.Description>{text}</Alert.Description>
-      </Alert.Content>
-    </Alert>
+    <div
+      className="desk-card audit-state"
+      data-tone={tone}
+      role={state === 'empty' ? undefined : 'alert'}
+    >
+      <span aria-hidden="true">
+        <Icon size={30} strokeWidth={1.75} />
+      </span>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {state === 'unavailable' ? (
+        <Button size="sm" variant="secondary" onPress={onRetry}>
+          Tentar novamente
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
-function ProblemList({ tab }: { readonly tab: ProblemTab }) {
+/** One problem: a line per finding under the spreadsheet it is in. */
+function ProblemCard({ problem }: Readonly<{ problem: Problem }>) {
   const [shown, setShown] = useState(ROWS_STEP);
-  const visible = tab.items.slice(0, shown);
-  let lastFile: string | null = null;
+  const columns = COLUMNS.filter(({ cell }) => problem.items.some((item) => Boolean(cell(item))));
+  const { tone, icon } = severity(problem.blocking);
+  // What scrolls is reached by the keyboard too.
+  const scroller = { tabIndex: 0, 'aria-label': `Rolagem: ${problem.label}` };
+  let room = shown;
   return (
-    <div className="grid gap-3">
-      {tab.hint && <p className="text-sm text-muted">{tab.hint}</p>}
-      <Surface variant="secondary" className="overflow-hidden rounded-2xl border border-border/60">
-        <ul className="divide-y divide-border/60">
-          {visible.map((item) => {
-            const header = item.fileName !== lastFile;
-            lastFile = item.fileName;
-            return (
-              <li key={item.id}>
-                {header && (
-                  <p className="flex items-center gap-2 bg-surface px-4 pb-1.5 pt-3 text-xs font-semibold text-muted">
-                    <FileSpreadsheet className="size-3.5 shrink-0" />
-                    <span className="truncate">{teacher(item.fileName)}</span>
-                  </p>
-                )}
-                <div className="flex items-start gap-3 px-4 py-2.5 text-sm">
-                  <span
-                    aria-hidden="true"
-                    className={`mt-1.5 size-2 shrink-0 rounded-full ${item.severity === 'blocking-error' ? 'bg-danger' : 'bg-warning'}`}
-                  />
-                  <span className="min-w-0 flex-1 break-words">
-                    {where(item) || fileWideWhereV1(item)}
-                    {item.cause && <span className="block text-xs text-muted">{item.cause}</span>}
-                  </span>
-                  {item.foundValue && (
-                    <span className="shrink-0 rounded-md bg-surface px-2 py-0.5 font-mono text-xs text-muted">
-                      {item.foundValue}
-                    </span>
-                  )}
-                  {item.cellAddress && (
-                    <span
-                      className="hidden shrink-0 text-xs text-muted sm:inline"
-                      title={item.sheetName ? `Guia ${item.sheetName}` : undefined}
-                    >
-                      {item.cellAddress}
-                    </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Surface>
-      {tab.items.length > shown && (
-        <div className="flex justify-center">
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => setShown((value) => value + ROWS_STEP)}
-          >
-            Mostrar mais ({tab.items.length - shown})
-          </Button>
+    <div className="audit-view">
+      <DeskCardV1
+        icon={icon}
+        tone={tone}
+        title={problem.label}
+        count={problem.items.length}
+        note={problem.hint}
+      >
+        <div className="table-root table-root--primary">
+          <section className="table__scroll-container desk-scroll" {...scroller}>
+            <table className="table__content audit-table" aria-label={problem.label}>
+              <thead className="table__header">
+                <tr>
+                  {columns.map(({ id, label }) => (
+                    <th key={id} scope="col" className="table__column">
+                      {id === 'value' ? (problem.found ?? label) : label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              {groupBy(problem.items, 'fileName').map(([fileName, items]) => {
+                const lines = items.slice(0, room);
+                room -= lines.length;
+                return lines.length === 0 ? null : (
+                  <tbody key={fileName} className="table__body">
+                    <tr className="audit-file">
+                      <th scope="rowgroup" colSpan={columns.length}>
+                        <span>
+                          <FileSpreadsheet size={14} aria-hidden="true" />
+                          <span title={fileName}>{teacher(fileName)}</span>
+                          <span className="desk-count">{items.length}</span>
+                        </span>
+                      </th>
+                    </tr>
+                    {lines.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="table__row desk-line"
+                        data-tone={severity(isBlocking(item)).tone}
+                      >
+                        {columns.map(({ id, cell }, index) => (
+                          <td
+                            key={id}
+                            className={`table__cell${columns[index - 1]?.id === 'class' ? ' desk-line__lead' : ''}`}
+                            data-cell={id}
+                            style={{ gridArea: id }}
+                          >
+                            {cell(item)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
+            </table>
+            {problem.items.length > shown ? (
+              <div className="audit-more">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => setShown((value) => value + ROWS_STEP)}
+                >
+                  Mostrar mais ({problem.items.length - shown})
+                </Button>
+              </div>
+            ) : null}
+          </section>
         </div>
-      )}
+      </DeskCardV1>
     </div>
   );
 }
 
 const aborted = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
 
+/** Every problem of the year, a page after the other, or why it could not be read. By id: an import
+ * that lands between two pages moves findings onto the next one. */
+async function readFindings(academicYear: number, signal: AbortSignal) {
+  const all = new Map<number, Finding>();
+  let offset: number | null = 0;
+  for (let page = 0; offset !== null && page < MAX_PAGES; page += 1) {
+    const response = await listGradebookImportDiagnosticsAuditV1(
+      { academicYear, limit: PAGE_SIZE, offset },
+      signal,
+    );
+    signal.throwIfAborted();
+    if (response.state !== 'ready') return response.state;
+    for (const item of response.items) all.set(item.id, item);
+    offset = response.nextOffset;
+  }
+  return { items: [...all.values()], truncated: offset !== null };
+}
+
 /**
- * The current problems of the year's spreadsheets, one tab per problem. Read only: the teacher
+ * The current problems of the year's spreadsheets, one problem at a time. Read only: the teacher
  * fixes the spreadsheet and the next import (automatic or manual) clears the problem.
  */
 export function RelationalCurrentAuditPageV2() {
@@ -286,29 +422,17 @@ export function RelationalCurrentAuditPageV2() {
         return false;
       };
       try {
-        const all: Finding[] = [];
-        let offset: number | null = 0;
-        let pages = 0;
-        while (offset !== null && pages < MAX_PAGES) {
-          const response = await listGradebookImportDiagnosticsAuditV1(
-            { academicYear: year, limit: PAGE_SIZE, offset },
-            controller.signal,
-          );
-          if (controller.signal.aborted) return;
-          if (response.state === 'not-authorized') {
-            setItems([]);
-            setState('not-authorized');
-            return false;
-          }
-          if (response.state !== 'ready') return fail();
-          all.push(...response.items);
-          offset = response.nextOffset;
-          pages += 1;
+        const read = await readFindings(year, controller.signal);
+        if (read === 'not-authorized') {
+          setItems([]);
+          setState('not-authorized');
+          return false;
         }
-        setItems(all);
-        setTruncated(offset !== null);
-        if (offset === null) publishAuditPendingV1(year, all.length);
-        setState(all.length === 0 ? 'empty' : 'ready');
+        if (typeof read === 'string') return fail();
+        setItems(read.items);
+        setTruncated(read.truncated);
+        if (!read.truncated) publishAuditPendingV1(year, read.items.length);
+        setState(read.items.length === 0 ? 'empty' : 'ready');
         setStale(false);
         return true;
       } catch (cause) {
@@ -328,96 +452,87 @@ export function RelationalCurrentAuditPageV2() {
     canRefresh: () => state !== 'loading',
   });
 
-  const tabs = useMemo(() => groupByProblem(items), [items]);
-  const active = tabs.find((tab) => tab.code === selected) ?? tabs[0] ?? null;
-  const blocking = items.filter((item) => item.severity === 'blocking-error').length;
+  const problems = useMemo(() => groupByProblem(items), [items]);
+  const active = problems.find(({ code }) => code === selected) ?? problems[0];
   const files = new Set(items.map((item) => item.fileName)).size;
+  const reading = state === 'loading';
+  const listed = state === 'ready' || state === 'empty';
+  // While another year is read, the findings of the last one are not its count.
+  const shown = listed ? items : [];
+  const blocking = shown.filter(isBlocking).length;
 
   return (
-    <div className="grid min-w-0 gap-5" aria-busy={state === 'loading'}>
-      <header className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-            <ShieldAlert className="size-4" /> Auditoria
-          </div>
-          <h2 className="mt-1 text-2xl font-semibold tracking-[-0.035em]">
-            Problemas nas planilhas
-          </h2>
-        </div>
-        {state === 'ready' && (
-          <>
-            <Chip size="lg" color="danger" variant="soft">
-              {blocking} não lançado(s)
-            </Chip>
-            {items.length > blocking && (
-              <Chip size="lg" color="warning" variant="soft">
-                {items.length - blocking} aviso(s)
-              </Chip>
-            )}
-            <Chip size="lg" variant="soft">
-              {files} planilha(s)
-            </Chip>
-          </>
-        )}
-        <Chip size="lg" variant="soft">
-          Ano letivo {year ?? '—'}
-        </Chip>
-      </header>
-
-      {state === 'loading' && (
-        <output className="flex min-h-32 items-center justify-center gap-2 text-sm text-muted">
-          <Spinner size="sm" /> Lendo problemas…
-        </output>
-      )}
-      {(state === 'empty' || state === 'not-authorized' || state === 'unavailable') && (
-        <StateAlert state={state} year={year} />
-      )}
-      <LiveReadNoticeV1 failed={stale} />
-
-      {state === 'ready' && active && (
-        <>
-          <Tabs
-            className="min-w-0"
-            selectedKey={active.code}
-            onSelectionChange={(key) => setSelected(String(key))}
-          >
-            <Tabs.ListContainer className="min-w-0">
-              <Tabs.List
-                aria-label="Tipos de problema"
-                className="h-auto w-full flex-wrap justify-start"
-              >
-                {tabs.map((tab) => (
-                  <Tabs.Tab
-                    key={tab.code}
-                    id={tab.code}
-                    className="w-auto gap-1.5 whitespace-nowrap"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`size-2 rounded-full ${tab.blocking ? 'bg-danger' : 'bg-warning'}`}
-                    />
-                    {tab.label}
-                    <span className="rounded-full bg-default px-1.5 text-xs font-semibold tabular-nums">
-                      {tab.items.length}
-                    </span>
-                    <Tabs.Indicator />
-                  </Tabs.Tab>
-                ))}
-              </Tabs.List>
-            </Tabs.ListContainer>
-            {tabs.map((tab) => (
-              <Tabs.Panel key={tab.code} id={tab.code} className="pt-4">
-                <ProblemList key={tab.code} tab={tab} />
-              </Tabs.Panel>
-            ))}
-          </Tabs>
-          <p className="text-xs text-muted">
+    <DeskV1
+      panel={
+        <DeskPanelV1
+          icon={ShieldAlert}
+          title="Auditoria"
+          note={[year ?? '—', state === 'ready' && `${files} planilha${files === 1 ? '' : 's'}`]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          {listed || reading ? (
+            <ul className="desk-stats audit-sum" aria-label="Problemas por gravidade">
+              {[
+                { ...NOT_LAUNCHED, count: blocking },
+                { ...WARNING, count: shown.length - blocking },
+              ].map(({ count, ...look }) => (
+                <DeskStatV1
+                  key={look.tone}
+                  {...look}
+                  tone={count ? look.tone : 'neutral'}
+                  value={listed ? count : '–'}
+                  share={count ? count / shown.length : 0}
+                />
+              ))}
+            </ul>
+          ) : null}
+          {reading ? (
+            <div className="desk-group">
+              <Skeleton className="audit-problems__wait" />
+            </div>
+          ) : null}
+          {state === 'ready' && active ? (
+            <div className="desk-group audit-problems">
+              <DeskChoiceV1
+                vertical
+                label="Tipos de problema"
+                value={active.code}
+                onChange={setSelected}
+                items={problems.map(({ code, label, blocking: held, items: findings }) => {
+                  const { tone, icon: Icon } = severity(held);
+                  return {
+                    id: code,
+                    label,
+                    icon: <Icon data-tone={tone} aria-hidden="true" />,
+                    count: findings.length,
+                  };
+                })}
+              />
+            </div>
+          ) : null}
+          <LiveReadNoticeV1 failed={stale && listed} />
+        </DeskPanelV1>
+      }
+      under={
+        state === 'ready' ? (
+          <p className="audit-tip">
             Corrija na planilha: a próxima importação tira o problema da lista.
             {truncated &&
               ` Mostrando os primeiros ${(PAGE_SIZE * MAX_PAGES).toLocaleString('pt-BR')} problemas.`}
           </p>
-        </>
+        ) : null
+      }
+    >
+      {reading ? (
+        <DeskCardV1 icon={ShieldAlert} title="Problemas nas planilhas" reading>
+          <DeskLinesSkeletonV1 />
+        </DeskCardV1>
+      ) : null}
+      {state === 'ready' && active ? <ProblemCard key={active.code} problem={active} /> : null}
+      {reading || state === 'ready' ? null : (
+        <StateCard state={state} year={year} onRetry={() => void load()} />
       )}
-    </div>
+    </DeskV1>
   );
 }

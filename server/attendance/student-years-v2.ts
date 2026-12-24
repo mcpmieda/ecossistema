@@ -9,6 +9,7 @@ import {
 import { schoolIsoDateV1 } from '../../shared/locale-format-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../shared/school-time-zone-v1';
 import type { GradebookPostgresReadPortV1 } from '../gradebook/persistence/postgres/postgres-database-v1';
+import { createGradebookPostgresParametersV1 as parameters } from '../gradebook/persistence/postgres/postgres-parameters-v1';
 import { portalFrequencyYearV2, type PortalFrequencyYearReadV2 } from './service-v2';
 
 type Row = Record<string, unknown>;
@@ -51,10 +52,11 @@ export async function readTermRangesV2(
   db: GradebookPostgresReadPortV1,
   year: number,
 ): Promise<TermRangesV2> {
+  const query = parameters();
   const rows = await db.query<Row>(
     `SELECT value_json FROM student_portal.setting
-     WHERE scope_kind='school' AND field_key='calendar' AND academic_year=$1`,
-    [year],
+     WHERE scope_kind='school' AND field_key='calendar' AND academic_year=${query.param(year)}`,
+    query.values,
   );
   // The database port gives a JSON column as text.
   const stored: unknown = rows[0]?.value_json;
@@ -110,19 +112,9 @@ const lessonsV2 = z
  * before its reading too (owner decision of 06/12/2026, BN-DEC-058): the Ficha does not follow the
  * grids the class had before. The Portal's rule (attendance 0020) is its own and stays.
  */
-async function readGridV2(
-  db: GradebookPostgresReadPortV1,
-  year: number,
-  classId: number,
-): Promise<GridV2> {
-  const rows = await db.query<Row>(
-    `SELECT lessons_json FROM attendance.schedule_version_v2
-     WHERE academic_year=$1 AND class_id=$2 ORDER BY observed_at DESC,received_at DESC LIMIT 1`,
-    [year, classId],
-  );
+function gridOfV2(stored: unknown): GridV2 {
   // The database port gives a JSON column as text. A grid that does not read as one names no
   // lesson; the rest of the attendance still goes out.
-  const stored: unknown = rows[0]?.lessons_json;
   const lessons = lessonsV2.safeParse(typeof stored === 'string' ? JSON.parse(stored) : stored);
   return new Map(
     (lessons.data ?? []).map((lesson) => [
@@ -270,23 +262,27 @@ export async function readStudentYearsV2(
   const years = new Map<string, StudentYearV2>();
   if (!studentUids.length) return { schoolDays: null, years };
   const students = JSON.stringify(studentUids);
-  const [origins, days, clock, calendar, grid] = [
+  const query = parameters();
+  const [origins, days, [school]] = [
     await db.query<Row>(ORIGINS_V2, [students, year]),
     await db.query<Row>(DAYS_V2, [students, year]),
-    // The school's today, in the school's own zone, as the Portal's reader takes it.
-    await db.query<Row>('SELECT (clock_timestamp() AT TIME ZONE $1)::date::text AS today', [
-      SCHOOL_TIME_ZONE_V1,
-    ]),
-    // A draft of the calendar (no first day in force) counts nothing.
+    // The school's today, in the school's own zone, as the Portal's reader takes it; its calendar (a
+    // draft, with no first day in force, counts nothing); and the class's timetable. One statement:
+    // each one costs its own round trips to the database.
     await db.query<Row>(
-      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1 AND starts_on IS NOT NULL',
-      [year],
+      `SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,
+        (SELECT days_json FROM student_portal.school_calendar_v1
+          WHERE academic_year=${query.param(year)} AND starts_on IS NOT NULL) AS days_json,
+        (SELECT lessons_json FROM attendance.schedule_version_v2
+          WHERE academic_year=${query.param(year)} AND class_id=${query.param(classId)}
+          ORDER BY observed_at DESC,received_at DESC LIMIT 1) AS lessons_json`,
+      query.values,
     ),
-    await readGridV2(db, year, classId),
   ];
+  const grid = gridOfV2(school!.lessons_json);
   // The school's calendar marked in the ADM: only its school days count, as in the Portal. The
   // database port gives a JSON column as text.
-  const stored: unknown = calendar[0]?.days_json;
+  const stored: unknown = school!.days_json;
   const marked: unknown = typeof stored === 'string' ? JSON.parse(stored) : stored;
   const schoolDays =
     marked == null ? undefined : new Set(schoolDaysOfV1(schoolCalendarDaysV1.parse(marked)));
@@ -296,7 +292,7 @@ export async function readStudentYearsV2(
     const read: PortalFrequencyYearReadV2 = {
       origins: ofStudent(origins, uid),
       days: ofStudent(days, uid),
-      today: String(clock[0]!.today),
+      today: String(school!.today),
       lastReadAt: null,
     };
     const summary = portalFrequencyYearV2(year, read, schoolDays);

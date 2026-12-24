@@ -5,6 +5,7 @@ import {
   type AccountMutationStateV1,
 } from '../../../../src/features/student-portal-admin/accounts/account-mutation-v1';
 import { accountCommandV1 } from '../../../../src/features/student-portal-admin/accounts/accounts-values-v1';
+import { SYNTHETIC_QR_V1 } from '../../fixtures/contracts-fixtures-v1';
 import { accountJsonV1, accountsMockV1, ACCOUNT_META_V1, accountIdV1 } from './fixtures-v1';
 
 describe('account command lifecycle', () => {
@@ -58,7 +59,6 @@ describe('account command lifecycle', () => {
       mock.props.client,
       mock.accounts[0]!.accountId,
       (state) => states.push(state),
-      undefined,
       () => now,
     );
     await writer.submit(accountCommandV1(mock.accounts[0]!, 'block'));
@@ -124,23 +124,30 @@ describe('account command lifecycle', () => {
     await next;
     expect(states.at(-1)).toMatchObject({ state: 'committed' });
   });
-  it('hands QR only to its private callback and treats artifact failure as already committed', async () => {
-    const mock = accountsMockV1(),
-      states: AccountMutationStateV1[] = [];
-    const onQr = vi.fn(async () => {
-      throw new Error('Synthetic artifact unavailable');
+  it.each([
+    ['saves a new QR without keeping it', 0, { state: 'committed', version: 10 }],
+    ['refuses the QR of another account', 1, { state: 'error' }],
+  ] as const)('%s', async (_case, owner, last) => {
+    const mock = accountsMockV1({
+      write: async () =>
+        accountJsonV1({
+          ...ACCOUNT_META_V1,
+          state: 'qr',
+          version: 10,
+          cards: [
+            { accountId: mock.accounts[owner]!.accountId, mode: 'qr-only', qr: SYNTHETIC_QR_V1 },
+          ],
+        }),
     });
+    const states: AccountMutationStateV1[] = [];
     const writer = createAccountMutationV1(
       mock.props.client,
       mock.accounts[0]!.accountId,
       (state) => states.push(state),
-      onQr,
     );
     await writer.submit(accountCommandV1(mock.accounts[0]!, 'qr-regenerate'));
-    expect(onQr).toHaveBeenCalledOnce();
-    expect(states.at(-1)).toMatchObject({ state: 'committed', artifact: 'unavailable' });
+    expect(states.at(-1)).toMatchObject(last);
     expect(JSON.stringify(states)).not.toContain('/access#');
-    await writer.retry();
     expect(mock.writes).toHaveLength(1);
   });
   it('rejects commands for another account and refuses protected failures without retry', async () => {

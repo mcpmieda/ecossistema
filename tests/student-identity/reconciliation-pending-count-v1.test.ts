@@ -2,7 +2,9 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { publishBancoYearV1 } from '../../src/platform/banco-year-v1';
+import type { ReconciliationResponseV1 } from '../../shared/student-identity/reconciliation-v1';
 import {
+  recountReconciliationPendingV1,
   useLaterPendingV1,
   useReconciliationPendingCountV1,
   useReconciliationPendingReaderV1,
@@ -85,4 +87,29 @@ it('counts too who waits in a later year, and says in which', async () => {
   reader.rerender({ visit: 'banco-de-notas:registrations' });
   await advance(3_000);
   expect([count.result.current, years.result.current]).toEqual([1, []]);
+});
+
+it('a count asked for after a decision never replaces the one of another year', async () => {
+  const answers: ((pending: number) => void)[] = [];
+  const client = {
+    request: () =>
+      new Promise<ReconciliationResponseV1>((resolve) => {
+        answers.push((pending) =>
+          resolve({ contractVersion: 1, state: 'ready', operation: 'pending-count', pending }),
+        );
+      }),
+  };
+  const count = renderHook(() => useReconciliationPendingCountV1());
+  const answer = (index: number, pending: number) => act(async () => answers[index]!(pending));
+  // Without a year open there is nothing to count.
+  await recountReconciliationPendingV1(client);
+  expect(answers).toHaveLength(0);
+  publishBancoYearV1(2026);
+  void recountReconciliationPendingV1(client);
+  await answer(0, 7);
+  expect(count.result.current).toBe(7);
+  void recountReconciliationPendingV1(client);
+  publishBancoYearV1(2027);
+  await answer(1, 9);
+  expect(count.result.current).toBe(7);
 });

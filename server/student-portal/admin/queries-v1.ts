@@ -32,19 +32,18 @@ function auditDetailOfV1(value: unknown) {
   return parsed.success && Object.keys(parsed.data).length ? { detail: parsed.data } : {};
 }
 
-/** The audit filters in bind order: the school year and 12 months, the scope (a class through the
- * event's own class or its student's), the chosen filters, and the page cursor. */
+/** The audit filters in bind order: 12 months, the scope (an account in every year, as its card,
+ * password and block are; a class through the event's own class or its student's), the chosen
+ * filters, and the page cursor. */
 function auditPredicatesV1(
   query: AdminQueryV1,
   after: Awaited<ReturnType<AdminCursorV1['read']>>,
   bind: (value: unknown) => string,
 ) {
-  const predicates: string[] = [
-    `e.scope_json->>'academicYear'=${bind(String(query.scope.academicYear))}`,
-    "e.occurred_at>statement_timestamp()-interval '12 months'",
-  ];
+  const predicates: string[] = ["e.occurred_at>statement_timestamp()-interval '12 months'"];
   if (query.scope.kind === 'account')
     predicates.push(`e.account_id=${bind(query.scope.accountId)}::uuid`);
+  else predicates.push(`e.scope_json->>'academicYear'=${bind(String(query.scope.academicYear))}`);
   if (query.scope.kind === 'class') {
     const classParam = bind(query.scope.classId);
     // With entities the event carries the student's class; otherwise it is found through the account.

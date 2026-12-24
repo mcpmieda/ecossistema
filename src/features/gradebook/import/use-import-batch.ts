@@ -42,7 +42,6 @@ export type ImportPersistenceStateV9 =
       readonly state: 'movement-review';
       readonly review: GradebookRelationMovementReviewV9 | null;
       readonly message: string;
-      readonly cancelled: boolean;
     }
   | {
       readonly state: 'failed' | 'confirmation-required';
@@ -556,7 +555,6 @@ export function useImportBatch() {
         [result.id]: {
           state: 'movement-review',
           review,
-          cancelled: false,
           message: review
             ? response.reason
             : `${response.reason} Confira novamente antes de aplicar a Relação.`,
@@ -756,6 +754,13 @@ export function useImportBatch() {
     }
   }
 
+  /** Nothing runs any more; of the progress stays only that it was all done. */
+  function endBatch() {
+    setProgress((current) => (current?.stage === 'completed' ? current : null));
+    setLoading(false);
+    inFlight.current = false;
+  }
+
   async function handleFiles(files: FileList | readonly File[]) {
     if (inFlight.current) return;
     const selected = Array.from(files);
@@ -810,10 +815,7 @@ export function useImportBatch() {
       if (isCurrent(observation))
         setError(failureMessage(cause, 'Não foi possível concluir a importação.'));
     } finally {
-      if (isCurrent(observation)) {
-        setLoading(false);
-        inFlight.current = false;
-      }
+      if (isCurrent(observation)) endBatch();
     }
   }
 
@@ -858,10 +860,7 @@ export function useImportBatch() {
       if (isCurrent(observation))
         setError(failureMessage(cause, 'Não foi possível retomar as importações pendentes.'));
     } finally {
-      if (isCurrent(observation)) {
-        setLoading(false);
-        inFlight.current = false;
-      }
+      if (isCurrent(observation)) endBatch();
     }
   }
 
@@ -875,7 +874,6 @@ export function useImportBatch() {
       [resultId]: {
         state: 'movement-review',
         review: null,
-        cancelled: true,
         message: 'Conferência cancelada.',
       },
     }));

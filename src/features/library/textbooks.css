@@ -1,0 +1,263 @@
+/* Didáticos por turma: the classes' pills and the students by the books of the kit. */
+
+/* How much of the kit was delivered, along the foot of each class. */
+.lib-class-bar {
+  position: absolute;
+  inset: auto 0.75rem 0.15rem;
+}
+
+.lib-class-bar > .desk-bar {
+  height: 2px;
+  margin: 0;
+}
+
+/* The class keeps one line: the bar gives its room. */
+.lib-classes .desk-person__text {
+  white-space: nowrap;
+}
+
+.lib-class-share {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.lib-class-share .desk-bar {
+  height: 0.35rem;
+  margin: 0;
+}
+
+.lib-class .table__column:not(:first-child) {
+  width: 3.7rem;
+  padding-inline: 0.2rem;
+  color: var(--foreground);
+  font-weight: 650;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.lib-class .table__column small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.lib-class .table__cell:not(:first-child) {
+  padding-inline: 0.15rem;
+  text-align: center;
+}
+
+/* The name takes what the books leave, and is cut short before pushing them out. */
+.lib-class .table__cell:first-child {
+  min-width: 12rem;
+  max-width: 0;
+  font-weight: inherit;
+}
+
+.lib-class__who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lib-class__who > span:first-child {
+  min-width: 1.1rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+.lib-class .desk-line[data-left] .desk-person {
+  opacity: 0.7;
+}
+
+.lib-class__books {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+/* A copy in the student's place for its book; what is missing is an empty place to be filled. */
+.lib-pill {
+  min-width: 2.75rem;
+  height: 1.45rem;
+  padding: 0 0.35rem;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--desk-tone, var(--muted)) 15%, transparent);
+  color: var(--desk-ink);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 140ms var(--platform-ease),
+    color 140ms var(--platform-ease);
+}
+
+button.lib-pill {
+  cursor: pointer;
+}
+
+.lib-pill--none {
+  display: inline-block;
+  background: none;
+  color: var(--muted);
+  line-height: 1.45rem;
+}
+
+.lib-pill--missing {
+  border: 1px dashed color-mix(in oklab, var(--muted) 45%, transparent);
+  background: none;
+  color: var(--muted);
+}
+
+.lib-pill:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  button.lib-pill:hover {
+    background: color-mix(in oklab, var(--desk-tone, var(--accent)) 26%, transparent);
+  }
+
+  .lib-pill--missing:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-soft-foreground);
+  }
+}
+
+.lib-pill[aria-pressed] {
+  border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+  background: var(--surface);
+  color: var(--accent-soft-foreground);
+}
+
+.lib-pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* ---- Under the camera: the student being served and what is still missing ---- */
+.lib-serving {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.lib-serving__photo {
+  padding-bottom: 0.15rem;
+}
+
+.lib-serving > ul {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.3rem;
+}
+
+.lib-serving li {
+  padding: 0.2rem 0.55rem;
+  border: 1px dashed color-mix(in oklab, var(--muted) 50%, transparent);
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  transition: background-color 200ms var(--platform-ease);
+}
+
+.lib-serving li:not([data-state='falta']) {
+  --state: var(--success);
+  border: 1px solid transparent;
+  background: color-mix(in oklab, var(--state) 16%, transparent);
+  color: color-mix(in oklab, var(--state) 55%, var(--foreground));
+}
+
+.lib-serving li[data-state='perdido'] {
+  --state: var(--danger);
+}
+
+/* Narrow, each student is a block: the name, then the books with their subjects. */
+@container desk (width < 52rem) {
+  .lib-class .table__header {
+    display: none;
+  }
+
+  .lib-class :is(.table__content, .table__body) {
+    display: block;
+  }
+
+  .lib-class .table__row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr));
+    gap: 0.35rem 0.3rem;
+    padding: 0.45rem 0.6rem 0.55rem;
+    background: color-mix(
+      in oklab,
+      var(--desk-tone, var(--surface)) calc(var(--desk-line-tint) / 3),
+      var(--surface)
+    );
+  }
+
+  .lib-class .table__row + .table__row {
+    border-top: 1px solid var(--separator);
+  }
+
+  .lib-class .table__row > .table__cell {
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .lib-class .table__cell:first-child {
+    max-width: none;
+  }
+
+  .lib-class .table__cell:is(:first-child, .lib-class__others) {
+    grid-column: 1 / -1;
+  }
+
+  /* A book the student never had takes no place; neither does an empty "Outros". */
+  .lib-class .table__cell:is(:has(.lib-pill--none), .lib-class__others:not(:has(.lib-pill))) {
+    display: none;
+  }
+
+  .lib-class__books {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .lib-class .lib-pill {
+    height: 1.9rem;
+  }
+
+  .lib-pill[data-subject] {
+    flex: 1;
+  }
+
+  .lib-pill[data-subject]::before {
+    margin-right: 0.3rem;
+    content: attr(data-subject);
+    font-size: 0.65rem;
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib-pill,
+  .lib-serving li {
+    transition: none;
+  }
+}

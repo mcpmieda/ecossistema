@@ -1,5 +1,4 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AreaErrorBoundaryV1 } from '../src/shared/ui/area-error-boundary-v1';
 import { PageContent } from '../src/platform/pages';
@@ -10,6 +9,7 @@ import {
   opJsonV1,
   operationsMockV1,
 } from './student-portal/ui/overview/fixtures-v1';
+import { openPanelAreaV1 } from './student-portal/ui/open-area-v1';
 import { SchoolYearV1 } from './student-portal/ui/school-year-v1';
 
 vi.mock('../src/platform/system-health-page-v1', () => ({
@@ -50,7 +50,7 @@ it('a failure in Saúde stays in its area, with a way to reload (A14)', async ()
   expect(screen.getByText('Menu do Centro')).toBeTruthy();
 });
 
-it('a failure in an area of the Painel keeps the Painel and its tabs (A14)', async () => {
+it('a failure in an area of the Painel stays there, and another area opens (A14)', async () => {
   const mock = operationsMockV1();
   const fetcher = vi.fn(async (path: string, init: RequestInit) => {
     if (path === '/api/me')
@@ -68,11 +68,14 @@ it('a failure in an area of the Painel keeps the Painel and its tabs (A14)', asy
   });
   window.history.replaceState(null, '', '/#/painel-do-aluno');
   render(<StudentPortalAdminPage fetcher={fetcher} />, { wrapper: SchoolYearV1 });
-  await userEvent.setup().click(await screen.findByRole('tab', { name: 'Sessões' }));
+  expect(await screen.findByText('Operando normalmente')).toBeTruthy();
+  openPanelAreaV1('sessions');
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Área do Painel indisponível');
-  expect(screen.getByRole('tab', { name: 'Sessões' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Recarregar' })).toBeTruthy();
+  openPanelAreaV1('audit');
+  expect(await screen.findByRole('heading', { name: 'Auditoria' })).toBeTruthy();
+  expect(screen.queryByText(/Área do Painel indisponível/)).toBeNull();
 });
 
 it('the whole Centro has a limit too: no white screen, a way to reload', () => {

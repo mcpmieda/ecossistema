@@ -22,6 +22,7 @@ import {
   opJsonV1,
 } from '../ui/overview/fixtures-v1';
 import { emptyReconciliationReadV1 } from '../ui/accounts/fixtures-v1';
+import { openPanelAreaV1 } from '../ui/open-area-v1';
 import { SchoolYearV1 } from '../ui/school-year-v1';
 
 const identity = (write = true, key = 'synthetic-757-session') => ({
@@ -275,15 +276,14 @@ it('mounts actual operational modules on the year chosen at the top, whatever th
   );
   expect(await screen.findByText('Somente leitura')).toBeTruthy();
   expect(await screen.findByText('Operando normalmente')).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole('tab', { name: 'Alunos' }));
+  openPanelAreaV1('accounts');
   expect(await screen.findByText('SYNTHETIC OP STUDENT 1')).toBeTruthy();
   expect(mock.queries.every((query) => query.scope.academicYear === 2026)).toBe(true);
   expect(mock.writes).toHaveLength(0);
   denied = true;
-  await userEvent.setup().click(screen.getByRole('tab', { name: 'Sessões' }));
+  openPanelAreaV1('sessions');
   expect(await screen.findByText('Acesso administrativo indisponível')).toBeTruthy();
   expect(screen.queryByText('SYNTHETIC OP STUDENT 1')).toBeNull();
-  expect(screen.queryByRole('navigation', { name: 'Áreas do Painel do Aluno' })).toBeNull();
   expect(
     calls.every((path) =>
       [
@@ -367,16 +367,16 @@ it('shares the last class tab across panel areas and resets it for another ident
   expect(
     screen.getByRole('tab', { name: 'SYNTHETIC OP CLASS' }).getAttribute('aria-selected'),
   ).toBe('true');
-  await user.click(screen.getByRole('tab', { name: 'Sessões' }));
+  openPanelAreaV1('sessions');
   await screen.findByRole('grid', { name: 'Sessões ativas' });
   // Sessions are read for the whole school; the class chosen elsewhere is kept for the return.
   expect(mock.queries.filter((q) => q.operation === 'sessions-read').at(-1)?.scope).toEqual({
     kind: 'school',
     academicYear: 2026,
   });
-  await user.click(screen.getByRole('tab', { name: 'Alunos' }));
+  openPanelAreaV1('accounts');
   expect(
-    screen.getByRole('tab', { name: 'SYNTHETIC OP CLASS' }).getAttribute('aria-selected'),
+    (await screen.findByRole('tab', { name: 'SYNTHETIC OP CLASS' })).getAttribute('aria-selected'),
   ).toBe('true');
   key = 'synthetic-other-819';
   await act(async () => window.dispatchEvent(new Event('focus')));

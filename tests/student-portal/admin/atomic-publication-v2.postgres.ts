@@ -303,14 +303,14 @@ it.each([200, 201, 300])(
     }
   },
 );
-it('counts class seals from every prepared mark with real SQL and app ACLs in four queries, whatever is published (owner decision 10/12/2026)', async () => {
+it('counts class seals from every prepared mark with real SQL and app ACLs in two queries, whatever is published (owner decision 10/12/2026)', async () => {
   await release();
   const second = readAccountIdV2(2);
   const canonical = async (accountId: string) => {
     const projection = await self(accountId);
     return projection?.state === 'ready' ? brilliantSealCountV1(projection.subjects) : null;
   };
-  // Accounts, contexts, stored totals with each newest edition, the editions of the misses.
+  // The stored totals with each newest edition, then the editions of the misses.
   const batch = () =>
     portal.begin(async (tx) => {
       await tx.unsafe('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -322,7 +322,7 @@ it('counts class seals from every prepared mark with real SQL and app ACLs in fo
         new Date(),
         [],
       );
-      expect(queries).toHaveLength(4);
+      expect(queries).toHaveLength(2);
       expect(queries.some((text) => /FOR UPDATE|INSERT|UPDATE student_portal/u.test(text))).toBe(
         false,
       );
@@ -435,7 +435,7 @@ it("reuses stored totals without edition payload SQL and recounts only a student
   }
   const storedRow = (
     await owner.unsafe(
-      'SELECT fingerprint,seals,computed_at,expires_at FROM student_portal.seal_count_cache_v1 WHERE account_id=$1::uuid',
+      'SELECT fingerprint,seals,computed_at FROM student_portal.seal_count_cache_v1 WHERE account_id=$1::uuid',
       [own],
     )
   )[0]!;
@@ -445,7 +445,6 @@ it("reuses stored totals without edition payload SQL and recounts only a student
     fingerprint: String(storedRow.fingerprint),
     seals: storedRow.seals === null ? null : Number(storedRow.seals),
     computedAt: new Date(storedRow.computed_at as string).toISOString(),
-    expiresAt: storedRow.expires_at ? new Date(storedRow.expires_at as string).toISOString() : null,
   };
   const before = (
     await owner.unsafe(

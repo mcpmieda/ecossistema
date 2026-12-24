@@ -1,7 +1,6 @@
 import { PanelScopeContextV1 } from './shared/panel-scope-v1';
 import { PublicDemoControlV1 } from './settings/public-demo-control-v1';
 import { AccountClosingPreviewV1 } from './accounts/account-closing-preview-v1';
-import { PortalScopeTabsV1 } from './settings/policy-scope-tabs-v1';
 import { useClassOptionsV1 } from './accounts/class-filter-v1';
 import { AccountsErrorV1 } from './accounts/accounts-presentation-v1';
 import {
@@ -13,7 +12,6 @@ import {
   type ContextType,
   type ReactNode,
 } from 'react';
-import { Button, Tabs } from '@heroui/react';
 import { allowDraftNavigationV1 } from '../../shared/forms/draft-navigation-v1';
 import { useHistoryStepV1 } from '../../shared/ui/history-step-v1';
 import { FIRST_PORTAL_YEAR_V1 } from '../../../shared/student-portal-contracts/core-v1';
@@ -21,15 +19,13 @@ import { useGradebookYear } from '../../platform/gradebook-year-context';
 import { GradebookYearFailureV1 } from '../../platform/gradebook-year-provider';
 import type { PolicyScopeV1, ScopeV1 } from '../../../shared/student-portal-contracts/core-v1';
 import type { CustomizationRowV1 } from '../../../shared/student-portal-contracts/customizations-v1';
-import { PUBLIC_DEMO_URL_V1 } from '../../../shared/public-demo-control-v1';
 import { notifyLiveChangeV1 } from '../../shared/live-data/live-refresh-v1';
-import type { CustomizationAreaV1 } from './settings/customization-values-v1';
 import {
   portalSectionFromHash,
   studentPortalHref,
-  studentPortalSections,
   type StudentPortalSection,
 } from '../../platform/student-portal-module';
+import type { AccountsViewV1 } from './overview/overview-dashboard-v1';
 import type { createPortalAdminClientV1 } from './shared/admin-client-v1';
 import type { ReconciliationClientV1 } from './shared/reconciliation-client-v1';
 import type { PortalAdminIdentityV1 } from './shared/admin-identity-v1';
@@ -38,12 +34,12 @@ import {
   panelCanWriteV1,
   usePanelClientsV1,
 } from './shared/portal-admin-gate-v1';
-import { useAccountQrHandoffV1 } from './shared/qr-handoff-v1';
 import type {
   createPortalAdminReadClientV2,
   createPortalClassCatalogV2,
 } from './accounts/accounts-client-v2';
 import { AccountDetailV1, type AccountSlotsV1 } from './accounts/account-detail-v1';
+import { accountManageableV1 } from './accounts/accounts-values-v1';
 import { PortalClientErrorV1, type PortalFetchV1 } from '../student-portal/shared/transport-v1';
 import { AccountOpenContextV1 } from './shared/account-open-v1';
 import './shared/admin-page-v1.css';
@@ -80,18 +76,17 @@ const StudentOverviewV1 = preloadedSectionV1(() =>
 const CustomizationTargetV1 = preloadedSectionV1(() =>
   import('./settings/customization-target-v1').then((module) => module.CustomizationTargetV1),
 );
+const PoliciesAreaV1 = preloadedSectionV1(() =>
+  import('./settings/student-policies-v1').then((module) => module.PoliciesAreaV1),
+);
 const StudentPoliciesV1 = preloadedSectionV1(() =>
   import('./settings/student-policies-v1').then((module) => module.StudentPoliciesV1),
-);
-const AuditWorkspaceV1 = preloadedSectionV1(() =>
-  import('./audit/audit-workspace-v1').then((module) => module.AuditWorkspaceV1),
 );
 const PANEL_SECTIONS_V1 = [
   StudentOverviewV1,
   StudentAccountsV1,
   StudentPoliciesV1,
   StudentSessionsV1,
-  AuditWorkspaceV1,
   StudentAuditV1,
   RemoveAccountsV1,
   StudentCredentialsV1,
@@ -101,11 +96,11 @@ const PANEL_SECTIONS_V1 = [
 // still being checked.
 if (typeof window !== 'undefined') {
   const opened = portalSectionFromHash(window.location.hash);
-  if (opened === 'accounts' || opened === 'credentials') StudentAccountsV1.preload();
+  if (opened === 'accounts') StudentAccountsV1.preload();
   else if (opened === 'sessions') StudentSessionsV1.preload();
-  else if (opened === 'audit') AuditWorkspaceV1.preload();
-  else if (opened === 'policies') StudentPoliciesV1.preload();
-  else if (opened !== 'settings') StudentOverviewV1.preload();
+  else if (opened === 'audit') StudentAuditV1.preload();
+  else if (opened === 'policies') PoliciesAreaV1.preload();
+  else StudentOverviewV1.preload();
 }
 const sectionFallback = (
   <output className="block py-6 text-sm text-muted">Carregando área do Painel…</output>
@@ -125,17 +120,18 @@ type PanelCommonV1 = {
   onAuthorizationLost: (error: PortalClientErrorV1) => void;
 };
 
-/** The student record's own areas (birth year, card, sessions, closing, audit, settings), opened inside it. */
+/** The student record's own areas (card, sessions, closing, audit, settings), opened inside it. */
 function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
   return {
     credentials: (context) => (
       <StudentCredentialsV1
-        {...common}
-        refreshKey={context.account.version}
-        scope={context.scope}
-        scopeLabel={context.account.name}
+        client={common.client}
+        account={context.account}
         canWrite={context.canWrite}
+        readOnly={!common.canWrite}
         regenerateQr={context.regenerateQr}
+        onReload={context.refresh}
+        onAuthorizationLost={common.onAuthorizationLost}
       />
     ),
     sessions: (context) => (
@@ -144,6 +140,8 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         scope={context.scope}
         scopeLabel={context.account.name}
         canWrite={context.canWrite}
+        refreshKey={context.revision}
+        onCommitted={context.refresh}
       />
     ),
     closing: (context) => (
@@ -154,12 +152,7 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
       />
     ),
     audit: (context) => (
-      <StudentAuditV1
-        {...common}
-        scope={context.scope}
-        scopeLabel={context.account.name}
-        canWrite={context.canWrite}
-      />
+      <StudentAuditV1 {...common} scope={context.scope} refreshKey={context.revision} />
     ),
     settings: (context) => (
       <StudentPoliciesV1
@@ -167,7 +160,10 @@ function accountSlotsV1(common: PanelCommonV1): AccountSlotsV1 {
         reader={common.reader}
         scope={context.scope}
         scopeLabel={context.account.name}
-        canWrite={context.canWrite}
+        // Not the record's own: an action being saved must not drop what was typed here.
+        canWrite={common.canWrite && accountManageableV1(context.account)}
+        refreshKey={context.revision}
+        initialCategory={context.initialSubject}
         onCommitted={context.refresh}
       />
     ),
@@ -233,44 +229,40 @@ function sectionContentV1({
   year,
   common,
   slots,
-  onQr,
+  accountsView,
   selectedShift,
+  onShiftChange,
   onOpenCustomization,
-  classLabels,
+  onOpenAccounts,
 }: {
-  /** The class catalog, or null while it loads or after it failed. */
-  classLabels: readonly { id: number; label: string }[] | null;
   section: StudentPortalSection;
   year: number;
   common: PanelCommonV1;
   slots: ReturnType<typeof accountSlotsV1>;
-  onQr: ReturnType<typeof useAccountQrHandoffV1>['accept'];
+  accountsView: AccountsViewV1;
   selectedShift: ShiftKeyV1 | null;
-  onOpenCustomization: (row: CustomizationRowV1, area: CustomizationAreaV1) => void;
+  onShiftChange: (shift: ShiftKeyV1 | null) => void;
+  onOpenCustomization: (row: CustomizationRowV1) => void;
+  onOpenAccounts: (view: AccountsViewV1) => void;
 }): ReactNode {
   const school: ScopeV1 = { kind: 'school', academicYear: year };
   switch (section) {
     case 'accounts':
-    case 'credentials':
-      return <StudentAccountsV1 key={section} {...common} slots={slots} onQr={onQr} />;
+      return <StudentAccountsV1 {...common} view={accountsView} slots={slots} />;
     case 'sessions':
       // Sessions are read for the whole school only.
       return <StudentSessionsV1 {...common} scope={school} scopeLabel="Toda a escola" />;
     case 'audit':
-      return <AuditWorkspaceV1 {...common} />;
+      return <StudentAuditV1 {...common} />;
     case 'policies':
       return (
-        <StudentPoliciesV1
+        <PoliciesAreaV1
           client={common.client}
           reader={common.reader}
-          scope={
-            selectedShift
-              ? { kind: 'shift', academicYear: year, shift: selectedShift }
-              : common.scope
-          }
-          scopeLabel={selectedShift ? undefined : common.scopeLabel}
-          onCommitted={customizationChanged}
           canWrite={common.canWrite}
+          selectedShift={selectedShift}
+          onShiftChange={onShiftChange}
+          onCommitted={customizationChanged}
           onOpenCustomization={onOpenCustomization}
           removals={
             common.scope.kind === 'school' && !selectedShift ? (
@@ -288,13 +280,24 @@ function sectionContentV1({
           }
         />
       );
-    case 'settings':
-      return common.platformSettings ? <PublicDemoControlV1 canWrite={common.canWrite} /> : null;
     default:
-      // Every class at once from the school summary: no class tabs.
-      return <StudentOverviewV1 {...common} academicYear={year} classLabels={classLabels} />;
+      // Every class at once from the school summary.
+      return (
+        <StudentOverviewV1
+          {...common}
+          academicYear={year}
+          demo={
+            <PublicDemoControlV1 canWrite={common.canWrite} controls={common.platformSettings} />
+          }
+          onOpenAccounts={onOpenAccounts}
+          onOpenSessions={() => goToV1('sessions')}
+        />
+      );
   }
 }
+const goToV1 = (section: StudentPortalSection) => {
+  if (allowDraftNavigationV1()) window.location.hash = studentPortalHref(section);
+};
 
 /** Keeps identity, scope and drafts mounted while section bundles are loaded on demand. */
 function PortalWorkspace({
@@ -321,11 +324,9 @@ function PortalWorkspace({
     initialPanel.classId === null ? null : { id: initialPanel.classId, label: '' },
   );
   const [selectedShift, setSelectedShift] = useState<ShiftKeyV1 | null>(initialPanel.shift);
-  const [customizationTarget, setCustomizationTarget] = useState<{
-    row: CustomizationRowV1;
-    area: CustomizationAreaV1;
-  } | null>(null);
-  const qr = useAccountQrHandoffV1();
+  // What Alunos opens filtered by when reached from a number of the Visão geral, and only then.
+  const [accountsView, setAccountsView] = useState<AccountsViewV1>({});
+  const [customizationTarget, setCustomizationTarget] = useState<CustomizationRowV1 | null>(null);
   const [openedAccount, setOpenedAccount] = useState<{ id: string; parentScope: ScopeV1 } | null>(
     () =>
       initialPanel.accountId === null
@@ -342,15 +343,15 @@ function PortalWorkspace({
     const change = () => {
       const next = portalSectionFromHash(window.location.hash);
       setSection(next);
+      if (next !== 'accounts') setAccountsView({});
       setOpenedAccount(null);
       setCustomizationTarget(null);
-      qr.clear();
     };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
-  }, [qr.clear]);
+  }, []);
   const clients = usePanelClientsV1(year, onLost, fetcher);
-  const { read: classRead, items: classItems } = useClassOptionsV1(clients.catalog);
+  const { read: classRead, items: classItems, waiting } = useClassOptionsV1(clients.catalog);
   // A class restored from the address takes its label from the catalog, or is dropped if gone.
   useEffect(() => {
     if (classRead.state.state !== 'ready' || !selectedClass || selectedClass.label) return;
@@ -390,7 +391,6 @@ function PortalWorkspace({
                   : { kind: 'class', academicYear: year, classId: restored.turma },
             },
       );
-      qr.clear();
     },
     (value) => {
       if (value === null || typeof value !== 'object') return null;
@@ -423,8 +423,30 @@ function PortalWorkspace({
     }),
     [clients, identity, onLost, panelScope],
   );
-  const openCustomization = useCallback((row: CustomizationRowV1, area: CustomizationAreaV1) => {
-    if (allowDraftNavigationV1()) setCustomizationTarget({ row, area });
+  // Another class or shift: a record open in the one before must not reopen in the next list.
+  const choose = useCallback(
+    (shift: ShiftKeyV1 | null, classId: number | null) => {
+      if (!allowDraftNavigationV1()) return;
+      writePanelHashParamsV1({ aluno: null });
+      setSelectedShift(shift);
+      setSelectedClass(classItems.find((item) => item.id === classId) ?? null);
+      setCustomizationTarget(null);
+      setOpenedAccount(null);
+    },
+    [classItems],
+  );
+  const panel = useMemo(
+    () => ({
+      ...panelScope,
+      canWrite: common.canWrite,
+      classes: classItems,
+      waiting,
+      chooseClass: (id: number | null) => choose(null, id),
+    }),
+    [panelScope, common.canWrite, classItems, waiting, choose],
+  );
+  const openCustomization = useCallback((row: CustomizationRowV1) => {
+    if (allowDraftNavigationV1()) setCustomizationTarget(row);
   }, []);
   const closeCustomization = () => {
     setCustomizationTarget(null);
@@ -444,120 +466,39 @@ function PortalWorkspace({
     year,
     common,
     slots,
-    onQr: qr.accept,
+    accountsView,
     selectedShift,
+    onShiftChange: (shift) => choose(shift, null),
     onOpenCustomization: openCustomization,
-    classLabels: classRead.state.state === 'ready' ? classRead.state.data : null,
+    onOpenAccounts: (view) => {
+      setAccountsView(view);
+      goToV1('accounts');
+    },
   });
-  // Credentials open inside the Alunos area.
-  const areaKey = section === 'credentials' ? 'accounts' : section;
-  // Sessions, settings and the overview read the whole school: no class tabs.
-  const plainArea = section === 'sessions' || section === 'settings' || section === 'overview';
-  const areaBody = (
-    <>
-      {(section === 'overview' || !plainArea) && classRead.state.state === 'error' ? (
-        <AccountsErrorV1
-          error={classRead.state.error}
-          canReload={classRead.canReload}
-          onReload={classRead.reload}
-        />
-      ) : null}
-      {!common.canWrite && (
-        <p className="text-xs text-muted">
-          <output className="contents">Somente leitura</output>
-        </p>
-      )}
-      <Suspense fallback={sectionFallback}>
-        <LiveRefreshScopeV1 active={!customizationTarget && !openedAccount}>
-          <div key={section}>
-            <AreaErrorBoundaryV1 label="Área do Painel">{content}</AreaErrorBoundaryV1>
-          </div>
-        </LiveRefreshScopeV1>
-      </Suspense>
-    </>
-  );
-  const scopedContent = plainArea ? (
-    areaBody
-  ) : (
-    <PortalScopeTabsV1
-      policies={section === 'policies'}
-      academicYear={year}
-      reader={clients.reader}
-      selectedShift={selectedShift}
-      onShiftChange={(shift) => {
-        if (!allowDraftNavigationV1()) return;
-        writePanelHashParamsV1({ aluno: null });
-        setSelectedShift(shift);
-        setSelectedClass(null);
-        setCustomizationTarget(null);
-        setOpenedAccount(null);
-        qr.clear();
-      }}
-      items={classItems}
-      selectedId={selectedClass?.id ?? null}
-      allLabel="Todas as turmas"
-      onChange={(id) => {
-        if (!allowDraftNavigationV1()) return;
-        // A record open in the previous class must not reopen in the next list.
-        writePanelHashParamsV1({ aluno: null });
-        setSelectedShift(null);
-        setSelectedClass(classItems.find((item) => item.id === id) ?? null);
-        setCustomizationTarget(null);
-        setOpenedAccount(null);
-        qr.clear();
-      }}
-    >
-      {areaBody}
-    </PortalScopeTabsV1>
-  );
   return (
     <AccountOpenContextV1.Provider value={openAccount}>
-      <PanelScopeContextV1.Provider value={panelScope}>
+      <PanelScopeContextV1.Provider value={panel}>
         <section className="pa-admin-page">
-          <header className="pa-admin-header">
-            <h1>Painel do Aluno</h1>
-            <Button
-              size="sm"
-              variant="secondary"
-              // The public demo, the one link for everybody.
-              onPress={() => window.open(PUBLIC_DEMO_URL_V1, '_blank', 'noopener,noreferrer')}
-            >
-              Visão do aluno (demo)
-            </Button>
-          </header>
-          <Tabs
-            selectedKey={areaKey}
-            onSelectionChange={(key) => {
-              const next = studentPortalSections.find((item) => item.id === key);
-              if (!next || !allowDraftNavigationV1()) return;
-              setCustomizationTarget(null);
-              setOpenedAccount(null);
-              if (section === next.id) qr.clear();
-              else window.location.hash = studentPortalHref(next.id);
-            }}
-          >
-            <Tabs.ListContainer className="pa-area-tabs max-w-full overflow-x-auto">
-              <Tabs.List aria-label="Áreas do Painel do Aluno">
-                {studentPortalSections
-                  .filter((item) => item.id !== 'credentials')
-                  .map((item) => (
-                    <Tabs.Tab key={item.id} id={item.id}>
-                      {item.label}
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
-                  ))}
-              </Tabs.List>
-            </Tabs.ListContainer>
-            <Tabs.Panel id={areaKey} className="pa-admin-content">
-              {scopedContent}
-            </Tabs.Panel>
-          </Tabs>
+          <h1 className="sr-only">Painel do Aluno</h1>
+          {section !== 'sessions' && classRead.state.state === 'error' ? (
+            <AccountsErrorV1
+              error={classRead.state.error}
+              canReload={classRead.canReload}
+              onReload={classRead.reload}
+            />
+          ) : null}
+          <Suspense fallback={sectionFallback}>
+            <LiveRefreshScopeV1 active={!customizationTarget && !openedAccount}>
+              <div key={section}>
+                <AreaErrorBoundaryV1 label="Área do Painel">{content}</AreaErrorBoundaryV1>
+              </div>
+            </LiveRefreshScopeV1>
+          </Suspense>
           {customizationTarget ? (
             <Suspense fallback={sectionFallback}>
               <CustomizationTargetV1
-                key={customizationTarget.row.id + ':' + customizationTarget.area}
-                row={customizationTarget.row}
-                area={customizationTarget.area}
+                key={customizationTarget.id}
+                row={customizationTarget}
                 client={clients.client}
                 reader={clients.reader}
                 canWrite={common.canWrite}
@@ -565,7 +506,6 @@ function PortalWorkspace({
                 onClose={closeCustomization}
                 onChanged={customizationChanged}
                 onAuthorizationLost={onLost}
-                onQr={qr.accept}
               />
             </Suspense>
           ) : null}
@@ -577,16 +517,11 @@ function PortalWorkspace({
               client={clients.client}
               canWrite={common.canWrite}
               slots={slots}
-              onQr={qr.accept}
               onChanged={customizationChanged}
               onAuthorizationLost={onLost}
-              onClose={() => {
-                setOpenedAccount(null);
-                qr.clear();
-              }}
+              onClose={() => setOpenedAccount(null)}
             />
           )}
-          {qr.dialog}
         </section>
       </PanelScopeContextV1.Provider>
     </AccountOpenContextV1.Provider>

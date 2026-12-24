@@ -8,10 +8,10 @@ import {
 import { PortalClientErrorV1, portalFailureV1 } from '../../student-portal/shared/transport-v1';
 import { settingsScopeKeyV1 } from '../settings/settings-values-v1';
 import {
+  publicationItemsV1,
   publicationObservationV1,
-  publicationSnapshotV1,
   type PublicationCommandV1,
-  type PublicationSnapshotV1,
+  type PublicationItemV1,
 } from './publication-values-v1';
 
 export const PUBLICATION_CHECKS_V1 = 7;
@@ -34,8 +34,8 @@ export type PublicationMutationV1 =
       retryAt: number;
     }
   | AcceptedV1;
-export interface PublicationViewV1 {
-  load: PortalLoadStateV1<PublicationSnapshotV1>;
+interface PublicationViewV1 {
+  load: PortalLoadStateV1<PublicationItemV1[]>;
   refreshing: boolean;
   readRetryAt: number;
   mutation: PublicationMutationV1;
@@ -68,7 +68,7 @@ export function createPublicationControllerV1(
   let prepared: ReturnType<PortalAdminClientV1['prepareCommand']> | undefined;
   let intended: PublicationCommandV1 | undefined;
   const emit = () => publish({ ...view });
-  const reader = createLatestPortalRequestV1<PublicationSnapshotV1>((next) => {
+  const reader = createLatestPortalRequestV1<PublicationItemV1[]>((next) => {
     const error = loadErrorV1(next);
     view = {
       ...view,
@@ -80,19 +80,13 @@ export function createPublicationControllerV1(
   });
   const read = async (keepVisible = false, silent = false) => {
     return reader.run(
-      async (signal) => {
-        const [publication, policy] = await Promise.all([
-          client.query(
+      async (signal) =>
+        publicationItemsV1(
+          await client.query(
             { contractVersion: 1, operation: 'publication', scope: ownScope, page: { limit: 50 } },
             signal,
           ),
-          client.query(
-            { contractVersion: 1, operation: 'settings', scope: ownScope, page: { limit: 50 } },
-            signal,
-          ),
-        ]);
-        return publicationSnapshotV1(ownScope, publication, policy);
-      },
+        ),
       { background: keepVisible, silent },
     );
   };
@@ -125,7 +119,7 @@ export function createPublicationControllerV1(
       }
       return;
     }
-    const observation = publicationObservationV1(ownScope, accepted.command, view.load.data.items);
+    const observation = publicationObservationV1(ownScope, accepted.command, view.load.data);
     view = {
       ...view,
       mutation: {

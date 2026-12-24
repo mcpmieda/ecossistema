@@ -1,13 +1,10 @@
 import { printCardV1 } from '../../../shared/student-portal-contracts/admin-v1';
-import type {
-  PrintCardV1,
-  PrintModeV1,
-} from '../../../src/features/student-portal-admin/credentials/qr-values-v1';
+import type { PrintCardV1 } from '../../../src/features/student-portal-admin/credentials/qr-values-v1';
 export const qrPrintIdV1 = (n: number) => '75500000-0000-4000-8000-' + String(n).padStart(12, '0');
 /** Invented, unsigned credential-shaped payloads: cannot authenticate real students. */
 export const qrPrintUrlV1 = (n: number) =>
   `https://aluno.escolaieda.com/access#v1.SYNTHETIC${String(n).padStart(34, '0')}.1.${'B'.repeat(43)}`;
-export function qrPrintCardsV1(count = 1, mode: PrintModeV1 = 'qr-name'): PrintCardV1[] {
+export function qrPrintCardsV1(count = 1, mode: PrintCardV1['mode'] = 'qr-name'): PrintCardV1[] {
   return Array.from({ length: count }, (_, index) =>
     printCardV1.parse({
       accountId: qrPrintIdV1(index + 1),

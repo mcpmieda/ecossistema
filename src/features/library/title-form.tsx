@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Skeleton } from '@heroui/react';
-import { Camera, ImagePlus, Plus, ScanBarcode, Search, Trash2, X, ZoomIn } from 'lucide-react';
+import { Plus, ScanBarcode, Search, Trash2, X, ZoomIn } from 'lucide-react';
 import {
   CONDITION_LABELS,
   CONDITIONS,
   gradeName,
+  ISBN,
+  isbnDigits,
   type Condition,
   type Kind,
   type TitleDetail,
   type TitleInput,
 } from '../../../shared/library/library';
+import { useDraftNavigationGuardV1 } from '../../shared/forms/draft-navigation-v1';
 import { api, errorText, LibraryError } from './api';
+import { Cover } from './cover';
 import { CoverCrop } from './cover-crop';
 import { dataUrlBlob, photoUrl, uploadPhoto } from './files';
+import { PhotoPick } from './photo-pick';
 import { readsBarcodes, Scanner } from './scanner';
-import { Choice, Field, Problem, useConfirm, useLibrary } from './ui';
+import { Choice, Field, Problem, useConfirm, useLibrary, type OpenedTitle } from './ui';
 
 /** A subject registered without leaving the book: its name and the code its labels carry. */
 function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }>) {
-  const { changed } = useLibrary();
+  const { listsChanged } = useLibrary();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -28,7 +33,7 @@ function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }
     setBusy(true);
     try {
       const { id } = await api<{ id: number }>('lists/subjects', { body: { name, code } });
-      changed();
+      listsChanged();
       onDone(id);
     } catch (error) {
       setProblem(errorText(error));
@@ -39,28 +44,30 @@ function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => !open && !busy && onDone(null)}>
       <Modal.Container size="sm" placement="center">
-        <Modal.Dialog aria-label="Nova matéria">
+        <Modal.Dialog aria-label="Nova matéria" className="lib-dialog">
           <Modal.CloseTrigger aria-label="Fechar" />
           <Modal.Header>
             <Modal.Heading>Nova matéria</Modal.Heading>
           </Modal.Header>
-          <Modal.Body className="grid gap-2">
+          <Modal.Body className="lib-stack">
             <form
-              className="lib-form__row"
+              className="lib-inline"
               onSubmit={(event) => {
                 event.preventDefault();
                 void save();
               }}
             >
-              <Field label="Nome" value={name} onChange={setName} className="flex-1" autoFocus />
+              <Field label="Nome" value={name} onChange={setName} autoFocus />
               <Field
                 label="Sigla"
                 value={code}
                 onChange={(value) => setCode(value.toUpperCase())}
-                className="lib-form__qty"
+                className="lib-number"
               />
+              {/* Enter saves from either field. */}
+              <button type="submit" hidden />
             </form>
-            <p className="text-xs text-muted">A sigla vai na etiqueta do didático: MAT7-0042.</p>
+            <p className="lib-label">A sigla vai na etiqueta do didático: MAT7-0042.</p>
             <Problem message={problem} />
           </Modal.Body>
           <Modal.Footer>
@@ -79,43 +86,6 @@ function NewSubject({ onDone }: Readonly<{ onDone: (id: number | null) => void }
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
-  );
-}
-
-/** The registered series, as choices. */
-export const gradeItems = (grades: readonly number[]) =>
-  grades.map((grade) => ({ id: grade, name: gradeName(grade) }));
-
-/** "Tirar foto" opens the phone's camera; "Galeria" picks a picture already there. */
-export function PhotoPick({
-  onPick,
-  label = 'foto',
-}: Readonly<{ onPick: (file: File) => void; label?: string }>) {
-  const camera = useRef<HTMLInputElement>(null);
-  const gallery = useRef<HTMLInputElement>(null);
-  const take = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    if (file) onPick(file);
-  };
-  return (
-    <span className="flex flex-wrap gap-1">
-      <input
-        ref={camera}
-        hidden
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={take}
-      />
-      <input ref={gallery} hidden type="file" accept="image/*" onChange={take} />
-      <Button size="sm" variant="secondary" onPress={() => camera.current?.click()}>
-        <Camera className="size-4" /> Tirar {label}
-      </Button>
-      <Button size="sm" variant="ghost" onPress={() => gallery.current?.click()}>
-        <ImagePlus className="size-4" /> Galeria
-      </Button>
-    </span>
   );
 }
 
@@ -162,18 +132,18 @@ const goodCount = (draft: Pick<Draft, 'quantity' | 'conditions'>) =>
   );
 
 /** A field while the ISBN is searched: its label and its box. */
-function FieldSkeleton({ className = '' }: Readonly<{ className?: string }>) {
+function FieldSkeleton({ className }: Readonly<{ className?: string }>) {
   return (
-    <div className={`grid gap-1 ${className}`}>
+    <div className={`lib-form__reading ${className ?? ''}`}>
       <Skeleton className="h-3 w-16 rounded" />
-      <Skeleton className="h-10 rounded-xl" />
+      <Skeleton className="h-9 rounded-xl" />
     </div>
   );
 }
 
 /**
- * Registers a book. One that looks repeated (same title or ISBN) is warned about with the books
- * found, and registered only if the librarian goes on (spec §5.4).
+ * Registers a book. One that looks repeated is warned about with the books found, and registered
+ * only if the librarian goes on (spec §5.4).
  */
 function useCreateTitle() {
   const [dialog, confirm] = useConfirm();
@@ -186,14 +156,14 @@ function useCreateTitle() {
       if (!similar) throw error;
       const yes = await confirm(
         'Parece repetido',
-        <div className="grid gap-1">
+        <ul className="lib-questions">
           {similar.map((name) => (
-            <p key={name} className="lib-big">
+            <li key={name}>
               <strong>{name}</strong>
-            </p>
+            </li>
           ))}
-          <p>Cadastrar mesmo assim?</p>
-        </div>,
+          <li>Cadastrar mesmo assim?</li>
+        </ul>,
         'Cadastrar',
       );
       if (!yes) return null;
@@ -203,7 +173,8 @@ function useCreateTitle() {
   return { create, dialog };
 }
 
-/** Registering or editing a book. Only the title is required (spec §5.1). */ export function TitleForm({
+/** Registering or editing a book. Only the title is required (spec §5.1). */
+export function TitleForm({
   kind,
   title,
   onClose,
@@ -212,10 +183,12 @@ function useCreateTitle() {
   kind: Kind;
   title?: TitleDetail;
   onClose: () => void;
-  onSaved: (id: number) => void;
+  onSaved: (title: OpenedTitle) => void;
 }>) {
   const { lists, changed } = useLibrary();
-  const [draft, setDraft] = useState(() => draftOf(title));
+  /** As it was opened, or as it was last saved. */
+  const [kept, setKept] = useState(() => draftOf(title));
+  const [draft, setDraft] = useState(kept);
   const [cover, setCover] = useState<Blob | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   // The saved cover taken out with the X; it goes only when the book is saved.
@@ -234,6 +207,27 @@ function useCreateTitle() {
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
   const creator = useCreateTitle();
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [question, confirm] = useConfirm();
+  const lit = kind === 'lit';
+  const subject = lists.subjects.find((item) => item.id === draft.subjectId);
+  /** As the lists will show it while it has no photo. */
+  const book: Omit<OpenedTitle, 'id'> = {
+    kind: subject && draft.grade ? kind : 'lit',
+    name: draft.name,
+    subject: subject?.code ?? null,
+    grade: draft.grade,
+    coverId: null,
+  };
+  const edited = dropCover || cover !== null || JSON.stringify(draft) !== JSON.stringify(kept);
+  useDraftNavigationGuardV1(edited);
+  /** Closing by a tap outside, Escape or the phone's back does not lose what was filled in. */
+  const leave = async () => {
+    if (
+      !busy &&
+      (!edited || (await confirm('Descartar o que foi preenchido?', undefined, 'Descartar')))
+    )
+      onClose();
+  };
 
   useEffect(() => {
     void readsBarcodes().then(setCanScan);
@@ -247,18 +241,25 @@ function useCreateTitle() {
   const autoName = useRef('');
   useEffect(() => {
     // A textbook is named after its subject and grade unless the librarian wrote another name.
-    if (kind !== 'did' || title) return;
-    const subject = lists.subjects.find((item) => item.id === draft.subjectId);
-    if (!subject || !draft.grade) return;
+    if (lit || title || !subject || !draft.grade) return;
     const name = `${subject.name} ${gradeName(draft.grade)}`;
     const previous = autoName.current;
     autoName.current = name;
     setDraft((current) =>
       current.name && current.name !== previous ? current : { ...current, name },
     );
-  }, [kind, title, draft.subjectId, draft.grade, lists.subjects]);
+  }, [lit, title, subject, draft.grade]);
 
-  const isbnDigits = (value: string) => value.toUpperCase().replaceAll(/[^\dX]/gu, '');
+  /** The saved cover, when it is only that: the photo of a copy's state is never deleted here. As
+   * it was when the form opened: once the new one is up, the book read again already shows it. */
+  const [ownCover] = useState(
+    () => title?.photos.find((photo) => photo.cover && photo.code === null)?.id ?? null,
+  );
+  const savedCover = dropCover ? null : (title?.coverId ?? null);
+  const shownCover = coverUrl ?? (savedCover ? photoUrl(savedCover) : null);
+  const hasCover = useRef(false);
+  hasCover.current = shownCover !== null || cropping !== null;
+
   // Each search has a number: one stopped (or replaced) by a newer one fills nothing when it ends.
   const search = useRef(0);
   const stopLookup = () => {
@@ -269,6 +270,8 @@ function useCreateTitle() {
     const run = ++search.current;
     setProblem(null);
     setLooking(true);
+    // Found or not, the number read stays in its field.
+    set({ isbn: isbnDigits(isbn) });
     try {
       const found = await api<{
         name: string;
@@ -279,13 +282,13 @@ function useCreateTitle() {
       }>('isbn/' + isbnDigits(isbn));
       if (run !== search.current) return;
       set({
-        isbn: isbnDigits(isbn),
         ...(found.name ? { name: found.name } : {}),
         ...(found.authors.length ? { authors: found.authors } : {}),
         ...(found.publisher ? { publisher: found.publisher } : {}),
         ...(found.year ? { year: String(found.year) } : {}),
       });
-      if (found.cover) setCover(dataUrlBlob(found.cover));
+      // Never over a photo already taken: "Buscar capa" is what changes one.
+      if (found.cover && !hasCover.current) setCover(dataUrlBlob(found.cover));
     } catch (error) {
       if (run === search.current) setProblem(errorText(error));
     } finally {
@@ -297,27 +300,31 @@ function useCreateTitle() {
     setProblem(null);
     setFindingCover(true);
     try {
-      const search = new URLSearchParams({ isbn: isbnDigits(draft.isbn) });
-      setCover(dataUrlBlob((await api<{ cover: string }>('cover?' + search.toString())).cover));
+      const asked = new URLSearchParams({ isbn: isbnDigits(draft.isbn) });
+      setCover(dataUrlBlob((await api<{ cover: string }>('cover?' + asked.toString())).cover));
     } catch (error) {
       setProblem(errorText(error));
     } finally {
       setFindingCover(false);
     }
   };
-  const savedCover = title?.coverId && !dropCover ? title.coverId : null;
-  const shownCover = coverUrl ?? (savedCover ? photoUrl(savedCover) : null);
-
-  /** The new cover goes up; the one replaced or taken out here goes for good (other photos stay). */
-  const saveCover = async (id: number) => {
-    if (cover) {
-      await uploadPhoto(cover, id, { cover: true });
-      // Sent: if the old cover fails to go, sending again does not send this one twice.
-      setCover(null);
-      setDropCover(true);
+  /** The cover already up: trying again does not send it twice. */
+  const sentCover = useRef<Blob | null>(null);
+  /** The new cover goes up; the one replaced or taken out here goes for good (other photos stay).
+   * The answer is what could not be done. */
+  const saveCover = async (id: number): Promise<string | null> => {
+    let failed = 'A capa não foi enviada';
+    try {
+      if (cover && sentCover.current !== cover) {
+        await uploadPhoto(cover, id, { cover: true });
+        sentCover.current = cover;
+      }
+      failed = 'A capa antiga não foi apagada';
+      if (ownCover && (cover || dropCover)) await api(`photos/${ownCover}`, { method: 'DELETE' });
+      return null;
+    } catch (error) {
+      return `${failed}: ${errorText(error)}`;
     }
-    if (title?.coverId && (cover || dropCover))
-      await api(`photos/${title.coverId}`, { method: 'DELETE' });
   };
 
   const save = async () => {
@@ -336,38 +343,34 @@ function useCreateTitle() {
       year: number(draft.year),
       volume: draft.volume,
       isbn: isbnDigits(draft.isbn) || null,
-      placeId: draft.placeId,
-      ...(kind === 'did'
-        ? {
+      // Only when changed here: the book may have been moved since this form opened.
+      ...(title && draft.placeId === kept.placeId ? {} : { placeId: draft.placeId }),
+      ...(lit
+        ? {}
+        : {
             subjectId: draft.subjectId,
             grade: draft.grade,
             cycleStart: number(draft.cycleStart),
             cycleEnd: number(draft.cycleEnd),
-          }
-        : {}),
-      ...(title ? {} : { quantity, conditions }),
+          }),
+      ...(title || savedId ? {} : { quantity, conditions }),
     };
     if (!input.name.trim()) return setProblem('Escreva o título do livro.');
     if (!title && (!Number.isInteger(quantity) || quantity < 1 || quantity > 500))
       return setProblem('A quantidade vai de 1 a 500.');
     setBusy(true);
     try {
-      // Book saved but cover not: only the cover is sent again, never a second book.
+      // Saved before, but not its cover: what was corrected since goes too, never a second book.
       let id = savedId ?? title?.id ?? null;
-      if (savedId === null) {
-        if (title) await api(`titles/${title.id}`, { method: 'PUT', body: input });
-        else id = await creator.create(input);
-      }
+      if (id === null) id = await creator.create(input);
+      else await api(`titles/${id}`, { method: 'PUT', body: input });
       if (id === null) return;
-      try {
-        await saveCover(id);
-      } catch (error) {
-        setSavedId(id);
-        changed();
-        return setProblem('Livro salvo. A capa não foi enviada: ' + errorText(error));
-      }
+      setSavedId(id);
+      setKept(draft);
+      const failed = await saveCover(id);
       changed();
-      onSaved(id);
+      if (failed) setProblem('Livro salvo. ' + failed);
+      else onSaved({ id, ...book });
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -375,11 +378,10 @@ function useCreateTitle() {
     }
   };
 
-  const lit = kind === 'lit';
   let heading = lit ? 'Novo livro literário' : 'Novo livro didático';
   if (title) heading = 'Editar livro';
   return (
-    <Modal.Backdrop isOpen onOpenChange={(open) => !open && !busy && onClose()}>
+    <Modal.Backdrop isOpen onOpenChange={(open) => !open && void leave()}>
       <Modal.Container size="lg" scroll="inside">
         <Modal.Dialog aria-label="Livro" className="lib-form">
           <Modal.CloseTrigger aria-label="Fechar" />
@@ -387,109 +389,145 @@ function useCreateTitle() {
             <Modal.Heading>{heading}</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="lib-form__body">
-            <div className="lib-form__row">
-              <Field
-                label="ISBN"
-                value={draft.isbn}
-                onChange={(isbn) => set({ isbn })}
-                className="lib-form__isbn"
-              />
-              {looking ? (
-                <Button size="sm" variant="secondary" onPress={stopLookup}>
-                  <X className="size-4" /> Parar
-                </Button>
-              ) : (
+            <div className="lib-form__cover">
+              <div className="lib-form__shown">
+                {findingCover && <Skeleton className="lib-cover" data-size="full" />}
+                {!findingCover && shownCover && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Ampliar a capa"
+                      onClick={() => setBigCover(true)}
+                    >
+                      <img src={shownCover} alt="Capa" className="lib-cover" data-size="full" />
+                      <ZoomIn aria-hidden />
+                    </button>
+                    {(cover || ownCover) && (
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="secondary"
+                        aria-label="Tirar a capa"
+                        onPress={() => (cover ? setCover(null) : setDropCover(true))}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    )}
+                  </>
+                )}
+                {!findingCover && !shownCover && (
+                  <Cover size="full" title={{ ...book, name: draft.name || 'Capa' }} />
+                )}
+              </div>
+              <div className="lib-form__photo">
+                <PhotoPick onPick={setCropping} />
                 <Button
                   size="sm"
-                  variant="secondary"
-                  isDisabled={!draft.isbn.trim() || busy}
-                  onPress={() => void lookup()}
+                  variant="ghost"
+                  isDisabled={findingCover || !ISBN.test(isbnDigits(draft.isbn))}
+                  onPress={() => void findCover()}
                 >
-                  <Search className="size-4" /> Buscar
+                  <Search className="size-4" /> Buscar capa
                 </Button>
-              )}
-              {canScan && (
-                <Button size="sm" variant="ghost" onPress={() => setBarcode(true)}>
-                  <ScanBarcode className="size-4" /> Código de barras
-                </Button>
-              )}
+              </div>
             </div>
-            {!lit && (
-              <div className="lib-form__row">
-                <Choice
-                  label="Matéria"
-                  items={lists.subjects.map((subject) => ({
-                    id: subject.id,
-                    name: `${subject.name} (${subject.code})`,
-                  }))}
-                  value={draft.subjectId}
-                  onChange={(value) => set({ subjectId: value ? Number(value) : null })}
-                  create="Cadastrar matéria"
-                  onCreate={() => setNewSubject(true)}
-                  className="lib-form__subject"
-                  // The labels already carry them.
-                  isDisabled={Boolean(title)}
-                />
-                <Choice
-                  label="Série"
-                  items={gradeItems(lists.grades)}
-                  isDisabled={Boolean(title)}
-                  value={draft.grade}
-                  onChange={(value) => set({ grade: value ? Number(value) : null })}
-                  className="lib-form__grade"
-                />
+            <div className="lib-form__fields">
+              <div className="lib-inline">
+                <Field label="ISBN" value={draft.isbn} onChange={(isbn) => set({ isbn })} />
+                {looking ? (
+                  <Button variant="secondary" onPress={stopLookup}>
+                    <X className="size-4" /> Parar
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    isDisabled={!ISBN.test(isbnDigits(draft.isbn)) || busy}
+                    onPress={() => void lookup()}
+                  >
+                    <Search className="size-4" /> Buscar
+                  </Button>
+                )}
+                {canScan && (
+                  <Button
+                    isIconOnly
+                    variant="secondary"
+                    aria-label="Ler código de barras"
+                    onPress={() => setBarcode(true)}
+                  >
+                    <ScanBarcode className="size-4" />
+                  </Button>
+                )}
               </div>
-            )}
-            {!lit && (
-              <div className="lib-form__row">
-                <Field
-                  label="Ciclo: início"
-                  type="number"
-                  value={draft.cycleStart}
-                  onChange={(cycleStart) => {
-                    set({ cycleStart });
-                    // A whole year typed: on to the end.
-                    if (/^\d{4}$/u.test(cycleStart)) {
-                      cycleEnd.current?.focus();
-                      cycleEnd.current?.select();
-                    }
-                  }}
-                  className="lib-form__year"
-                />
-                <Field
-                  label="fim"
-                  type="number"
-                  value={draft.cycleEnd}
-                  onChange={(value) => set({ cycleEnd: value })}
-                  inputRef={cycleEnd}
-                  className="lib-form__year"
-                />
-              </div>
-            )}
-            {looking && (
-              <output className="grid gap-2" aria-label="Buscando pelo ISBN">
-                <FieldSkeleton />
-                {lit && <FieldSkeleton />}
+              {!lit && (
                 <div className="lib-form__row">
-                  <FieldSkeleton className="flex-1" />
-                  <FieldSkeleton className="lib-form__year" />
+                  <Choice
+                    label="Matéria"
+                    items={lists.subjects.map((item) => ({
+                      id: item.id,
+                      name: `${item.name} (${item.code})`,
+                    }))}
+                    value={draft.subjectId}
+                    onChange={(value) => set({ subjectId: value ? Number(value) : null })}
+                    create="Cadastrar matéria"
+                    onCreate={() => setNewSubject(true)}
+                    className="lib-form__wide"
+                    // The labels already carry them.
+                    isDisabled={Boolean(title)}
+                  />
+                  <Choice
+                    label="Série"
+                    items={lists.grades.map((grade) => ({ id: grade, name: gradeName(grade) }))}
+                    isDisabled={Boolean(title)}
+                    value={draft.grade}
+                    onChange={(value) => set({ grade: value ? Number(value) : null })}
+                  />
+                  <Field
+                    label="Início do ciclo"
+                    type="number"
+                    value={draft.cycleStart}
+                    onChange={(cycleStart) => {
+                      set({ cycleStart });
+                      // A whole year typed: on to the end.
+                      if (/^\d{4}$/u.test(cycleStart)) {
+                        cycleEnd.current?.focus();
+                        cycleEnd.current?.select();
+                      }
+                    }}
+                    className="lib-number"
+                  />
+                  <Field
+                    label="Fim do ciclo"
+                    type="number"
+                    value={draft.cycleEnd}
+                    onChange={(value) => set({ cycleEnd: value })}
+                    inputRef={cycleEnd}
+                    className="lib-number"
+                  />
                 </div>
-              </output>
-            )}
-            {/* Kept mounted while hidden: what was typed stays, and the focus does not jump. */}
-            <div className={looking ? 'hidden' : 'contents'}>
-              <Field
-                label="Título"
-                value={draft.name}
-                onChange={(name) => set({ name })}
-                autoFocus={!title}
-              />
-              {lit && (
-                <div className="grid gap-1">
-                  {draft.authors.map((author, index) => (
+              )}
+              {looking && (
+                <output className="lib-stack" aria-label="Buscando pelo ISBN">
+                  <FieldSkeleton />
+                  {lit && <FieldSkeleton />}
+                  <div className="lib-form__row">
+                    <FieldSkeleton className="lib-form__wide" />
+                    <FieldSkeleton className="lib-number" />
+                  </div>
+                </output>
+              )}
+              {/* Kept mounted while hidden: what was typed stays, and the focus does not jump. */}
+              <div className="lib-stack" hidden={looking}>
+                <Field
+                  label="Título"
+                  value={draft.name}
+                  onChange={(name) => set({ name })}
+                  autoFocus={!title}
+                />
+                {lit &&
+                  draft.authors.map((author, index) => (
                     <div
                       key={index /* NOSONAR the list only grows or shrinks at the end */}
-                      className="lib-form__row"
+                      className="lib-inline"
                     >
                       <Field
                         label={index === 0 ? 'Autor' : `Autor ${index + 1}`}
@@ -499,12 +537,10 @@ function useCreateTitle() {
                             authors: draft.authors.map((item, at) => (at === index ? value : item)),
                           })
                         }
-                        className="flex-1"
                       />
                       {index > 0 && (
                         <Button
                           isIconOnly
-                          size="sm"
                           variant="ghost"
                           aria-label="Tirar autor"
                           onPress={() =>
@@ -514,133 +550,99 @@ function useCreateTitle() {
                           <Trash2 className="size-4" />
                         </Button>
                       )}
+                      {index === draft.authors.length - 1 && index < 9 && (
+                        <Button
+                          isIconOnly
+                          variant="ghost"
+                          aria-label="Outro autor"
+                          onPress={() => set({ authors: [...draft.authors, ''] })}
+                        >
+                          <Plus className="size-4" />
+                        </Button>
+                      )}
                     </div>
                   ))}
-                  {draft.authors.length < 10 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="justify-self-start"
-                      onPress={() => set({ authors: [...draft.authors, ''] })}
-                    >
-                      <Plus className="size-4" /> Outro autor
-                    </Button>
+                <div className="lib-form__row">
+                  <Field
+                    label="Editora"
+                    value={draft.publisher}
+                    onChange={(publisher) => set({ publisher })}
+                    className="lib-form__wide"
+                  />
+                  <Field
+                    label="Ano"
+                    type="number"
+                    value={draft.year}
+                    onChange={(year) => set({ year })}
+                    className="lib-number"
+                  />
+                  {lit && (
+                    <Field
+                      label="Volume"
+                      value={draft.volume}
+                      onChange={(volume) => set({ volume })}
+                      className="lib-number"
+                    />
                   )}
                 </div>
+              </div>
+              {lit && (
+                <Choice
+                  label="Local"
+                  items={lists.places}
+                  value={draft.placeId}
+                  empty="Sem local"
+                  onChange={(value) => set({ placeId: value ? Number(value) : null })}
+                />
               )}
-              <div className="lib-form__row">
-                <Field
-                  label="Editora"
-                  value={draft.publisher}
-                  onChange={(publisher) => set({ publisher })}
-                  className="flex-1"
-                />
-                <Field
-                  label="Ano"
-                  type="number"
-                  value={draft.year}
-                  onChange={(year) => set({ year })}
-                  className="lib-form__year"
-                />
-                {lit && (
+              {!title && savedId === null && (
+                <div className="lib-form__copies">
                   <Field
-                    label="Volume"
-                    value={draft.volume}
-                    onChange={(volume) => set({ volume })}
-                    className="lib-form__year"
+                    label="Quantidade"
+                    type="number"
+                    value={draft.quantity}
+                    onChange={(quantity) => set({ quantity })}
                   />
-                )}
-              </div>
-            </div>
-            {lit && (
-              <Choice
-                label="Local"
-                items={lists.places}
-                value={draft.placeId}
-                empty="Sem local"
-                onChange={(value) => set({ placeId: value ? Number(value) : null })}
-              />
-            )}
-            {!title && (
-              <div className="lib-form__copies">
-                <Field
-                  label="Quantidade"
-                  type="number"
-                  value={draft.quantity}
-                  onChange={(quantity) => set({ quantity })}
-                />
-                {lit &&
-                  CONDITIONS.map((condition) =>
-                    condition === 'bom' ? (
-                      // The copies not counted in the other states.
-                      <div key={condition} className="lib-form__good">
-                        <span className="lib-label">{CONDITION_LABELS.bom}</span>
-                        <output>{goodCount(draft)}</output>
-                      </div>
-                    ) : (
-                      <Field
-                        key={condition}
-                        label={CONDITION_LABELS[condition]}
-                        type="number"
-                        value={draft.conditions[condition] ?? ''}
-                        onChange={(value) =>
-                          set({ conditions: { ...draft.conditions, [condition]: value } })
-                        }
-                      />
-                    ),
-                  )}
-              </div>
-            )}
-            <div className="lib-form__cover">
-              {findingCover && <Skeleton className="lib-cover lib-cover--small" />}
-              {!findingCover && shownCover && (
-                <span className="lib-cover-pick">
-                  <button
-                    type="button"
-                    aria-label="Ampliar a capa"
-                    className="lib-cover-pick__open"
-                    onClick={() => setBigCover(true)}
-                  >
-                    <img src={shownCover} alt="Capa" className="lib-cover lib-cover--small" />
-                    <ZoomIn aria-hidden />
-                  </button>
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="secondary"
-                    aria-label="Tirar a capa"
-                    className="lib-cover-pick__drop"
-                    onPress={() => (cover ? setCover(null) : setDropCover(true))}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                </span>
+                  {lit &&
+                    CONDITIONS.map((condition) =>
+                      condition === 'bom' ? (
+                        // The copies not counted in the other states.
+                        <div key={condition} className="lib-form__good">
+                          <span className="lib-label">{CONDITION_LABELS.bom}</span>
+                          <output>{goodCount(draft)}</output>
+                        </div>
+                      ) : (
+                        <Field
+                          key={condition}
+                          label={CONDITION_LABELS[condition]}
+                          type="number"
+                          value={draft.conditions[condition] ?? ''}
+                          onChange={(value) =>
+                            set({ conditions: { ...draft.conditions, [condition]: value } })
+                          }
+                        />
+                      ),
+                    )}
+                </div>
               )}
-              <div className="lib-form__cover-actions">
-                <PhotoPick label="foto da capa" onPick={setCropping} />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  isDisabled={findingCover || !isbnDigits(draft.isbn)}
-                  onPress={() => void findCover()}
-                >
-                  <Search className="size-4" /> Buscar capa
-                </Button>
-              </div>
+              <Problem message={problem} />
             </div>
-            <Problem message={problem} />
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="secondary" isDisabled={busy} onPress={onClose}>
+            <Button variant="secondary" isDisabled={busy} onPress={() => void leave()}>
               Cancelar
             </Button>
             {savedId !== null && (
-              <Button variant="ghost" onPress={() => onSaved(savedId)}>
-                Seguir sem a capa
+              <Button
+                variant="ghost"
+                isDisabled={busy}
+                onPress={() => onSaved({ id: savedId, ...book })}
+              >
+                Deixar assim
               </Button>
             )}
             <Button variant="primary" isPending={busy} onPress={() => void save()}>
-              {savedId === null ? 'Salvar' : 'Enviar a capa de novo'}
+              {savedId === null ? 'Salvar' : 'Tentar de novo'}
             </Button>
           </Modal.Footer>
         </Modal.Dialog>
@@ -664,7 +666,7 @@ function useCreateTitle() {
       {bigCover && shownCover && (
         <Modal.Backdrop isOpen onOpenChange={(open) => !open && setBigCover(false)}>
           <Modal.Container size="sm" placement="center">
-            <Modal.Dialog aria-label="Capa">
+            <Modal.Dialog aria-label="Capa" className="lib-dialog">
               <Modal.CloseTrigger aria-label="Fechar" />
               <Modal.Header>
                 <Modal.Heading>Capa</Modal.Heading>
@@ -687,6 +689,7 @@ function useCreateTitle() {
         />
       )}
       {creator.dialog}
+      {question}
     </Modal.Backdrop>
   );
 }

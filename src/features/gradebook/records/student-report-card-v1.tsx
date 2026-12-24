@@ -1,5 +1,5 @@
 import './student-report-card-v1.css';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useSyncExternalStore } from 'react';
 import { Gavel } from 'lucide-react';
 import QRCode from 'qrcode';
 import { SCHOOL_NAME_V1 } from '../../../shared/brand/school-name-v1';
@@ -13,7 +13,7 @@ import {
   type CouncilGradeV3,
 } from '../council/council-marks-v3';
 import { AWAITING_COUNCIL_V2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import type { StudentSheetV1 } from './student-records-read-v1';
+import { knownSealsV1, subscribeSealsV1, type StudentSheetV1 } from './student-records-read-v1';
 import type { ReportCardNoticeSizeV1 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
@@ -117,8 +117,10 @@ function ReportQrV1({ value }: Readonly<{ value: string }>) {
 
 /** The selos brilhantes under the class. With none, the Portal's own "0 selos Brilhante", dimmed and
  * its star hollow. While the count is read, and for who the Portal has no count for, its line is
- * there unseen, so every card keeps the name in the same place and nothing moves when it comes. */
-function ReportSealsV1({ seals }: Readonly<{ seals: number | undefined }>) {
+ * there unseen, so every card keeps the name in the same place and nothing moves when it comes.
+ * Each pill reads its own count: one that comes draws the pill alone, not the card nor the page. */
+function ReportSealsV1({ studentId }: Readonly<{ studentId: number }>) {
+  const seals = useSyncExternalStore(subscribeSealsV1, () => knownSealsV1().get(studentId));
   const none = seals === undefined;
   return (
     <small
@@ -137,18 +139,15 @@ function ReportSealsV1({ seals }: Readonly<{ seals: number | undefined }>) {
 }
 
 /** One student's report card, a quarter of an A4 page: the same on screen and on paper. Every
- * measure follows the card's width. `qr` is the student's Portal login, given only to paper;
- * `seals`, the selos brilhantes the Portal counts for them. */
+ * measure follows the card's width. `qr` is the student's Portal login, given only to paper. */
 export const StudentReportCardV1 = memo(function StudentReportCardV1({
   sheet,
   options,
   qr,
-  seals,
 }: Readonly<{
   sheet: StudentSheetV1;
   options: ReportCardOptionsV1;
   qr?: string | null;
-  seals?: number;
 }>) {
   const { student, classGroup, year, regime } = sheet;
   const { components } = student;
@@ -194,7 +193,7 @@ export const StudentReportCardV1 = memo(function StudentReportCardV1({
             <div className="report-card__name">
               <strong data-long={student.name.length > 32 || undefined}>{student.name}</strong>
               <span>{classGroup.label}</span>
-              <ReportSealsV1 seals={seals} />
+              <ReportSealsV1 studentId={student.id} />
             </div>
           </div>
           {qr === null ? (

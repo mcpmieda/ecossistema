@@ -20,7 +20,7 @@ describe('audit refusal reason labels (#1207)', () => {
     expect(JSON.stringify(AUDIT_REASON_LABELS_V1)).not.toContain('Dados alterados');
   });
 
-  it('keeps the expired deadline label for a proven expiry at the PIN step', () => {
+  it('keeps the expired deadline label for a proven expiry at the birth year step', () => {
     expect(auditReasonLineV1({ reason: 'password-window-expired', step: 'pin' })).toBe(
       'Prazo para criar a senha esgotado',
     );
@@ -28,7 +28,14 @@ describe('audit refusal reason labels (#1207)', () => {
       auditDetailRowsV1({ reason: 'password-window-expired', step: 'pin' }, (value) => value),
     ).toContainEqual({
       label: 'Etapa',
-      value: 'PIN',
+      value: 'Ano de nascimento',
     });
+  });
+
+  it('speaks of the birth year the Portal asks for, never of a PIN the card does not have', () => {
+    expect(auditReasonLineV1({ reason: 'wrong-pin', failures: 3, blockAfter: 5 })).toBe(
+      'Ano de nascimento incorreto (3 de 5)',
+    );
+    expect(JSON.stringify(AUDIT_REASON_LABELS_V1)).not.toContain('PIN');
   });
 });
