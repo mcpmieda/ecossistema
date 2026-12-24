@@ -111,12 +111,12 @@ async function* tableFilesV1(
   yield ['tabelas/voltar.sql', encoder.encode(restoreSqlV1(parts, emptyTable, after))];
 }
 
-type SheetV1 = readonly (readonly unknown[])[];
+type SheetV1 = readonly (readonly (string | number | null | undefined)[])[];
 /** A workbook with these sheets, each one with its header in the first row. */
 function workbookV1(sheets: Readonly<Record<string, SheetV1>>): Uint8Array {
   const book = XLSX.utils.book_new();
   for (const [name, rows] of Object.entries(sheets)) {
-    const sheet = XLSX.utils.aoa_to_sheet(rows as unknown[][]);
+    const sheet = XLSX.utils.aoa_to_sheet(rows as (string | number | null)[][]);
     sheet['!autofilter'] = { ref: sheet['!ref']! };
     sheet['!cols'] = rows[0]!.map((_, column) => ({
       wch: Math.min(

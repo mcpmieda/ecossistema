@@ -62,10 +62,13 @@ export async function* tableCopiesV1(
       plain: Boolean(column.plain),
       identity: Boolean(column.identity),
     }));
-    for (let part = 1, rows = partRows; rows === partRows; part += 1) {
-      const lines = await linesV1(read, { name, columns }, partRows * (part - 1), partRows);
-      rows = lines.count;
-      if (part > 1 && rows === 0) break;
+    let part = 0;
+    let count = partRows;
+    while (count === partRows) {
+      const lines = await linesV1(read, { name, columns }, partRows * part, partRows);
+      count = lines.count;
+      part += 1;
+      if (part > 1 && count === 0) break;
       const header = columns.map((column) => column.name).join(';');
       const csv = [`\uFEFF${header}`, ...(lines.text ? [lines.text] : []), ''].join('\r\n');
       yield { name, columns, part, csv };
