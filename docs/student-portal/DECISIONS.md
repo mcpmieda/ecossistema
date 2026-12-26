@@ -222,4 +222,4 @@ A aba "Notas publicadas" saiu da Auditoria do Painel do Aluno: a página é só 
 
 ## Portal fechado sem frase (26/12/2026, decisão do responsável)
 
-O cartão "Portal fechado no momento" perde a frase embaixo do título. Com uma abertura do Portal ou uma liberação de notas agendada, mostra o relógio de contagem que já existia; sem agendamento, só o título.
+O cartão "Portal fechado no momento" perde a frase embaixo do título. Com uma abertura do Portal ou uma liberação de notas agendada, mostra o relógio de contagem que já existia; sem agendamento, só o título. O estilo do cartão passou para a folha de entrada: ficava com o da entrada por senha, que só é lido quando alguém pode entrar, e quem abria o Portal já fechado via o título miúdo e uma moldura a mais.
