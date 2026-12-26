@@ -1335,7 +1335,9 @@ describe('frequency V2 private PostgreSQL service', () => {
       ]);
       // The day chosen in Configurações is of its year alone.
       const until = (date: string) =>
-        pg.query('UPDATE gradebook.ano_letivo SET lista_alunos_ate=$1::date WHERE ano=2026', [date]);
+        pg.query('UPDATE gradebook.ano_letivo SET lista_alunos_ate=$1::date WHERE ano=2026', [
+          date,
+        ]);
       await until('2026-01-01');
       expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
       await until('2027-12-31');

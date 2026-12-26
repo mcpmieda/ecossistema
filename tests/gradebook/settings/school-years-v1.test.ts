@@ -197,7 +197,9 @@ describe('opening the next school year', () => {
     expect((await list()).next).toEqual({ year: 2028, opensOn: null, open: false, pending: 0 });
     // Until when the Coletor reads the list of students is of each year alone.
     const until = async () => (await list()).years.map((year) => year.listUntil);
-    expect(await run({ operation: 'save-list-until', year: 2026, listUntil: '2027-01-15' })).toEqual({
+    expect(
+      await run({ operation: 'save-list-until', year: 2026, listUntil: '2027-01-15' }),
+    ).toEqual({
       contractVersion: 1,
       state: 'ready',
       operation: 'save-list-until',
