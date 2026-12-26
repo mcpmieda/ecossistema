@@ -219,3 +219,7 @@ A aba "Notas publicadas" saiu da Auditoria do Painel do Aluno: a página é só 
 - A turma mostra também o que foi decidido para a escola toda e para o turno dela. O que é de um aluno só continua na turma dele.
 - "Datas" pede só o dia: "Desde" e "Até" valem o dia inteiro.
 - O detalhe novo só vai à página que o pede (`includeChanges`): uma aberta antes da publicação recusaria o campo.
+
+## Portal fechado sem frase (26/12/2026, decisão do responsável)
+
+O cartão "Portal fechado no momento" perde a frase embaixo do título. Com uma abertura do Portal ou uma liberação de notas agendada, mostra o relógio de contagem que já existia; sem agendamento, só o título.
