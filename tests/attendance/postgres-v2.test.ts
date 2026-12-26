@@ -1096,7 +1096,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       return { ...rest, academicYear: 2027, requestId: id(), ...fields };
     };
 
-    it('reads no diary, timetable nor occurrence before its classes begin, and every one from then on', async () => {
+    it('reads no diary nor occurrence before its classes begin, the timetable already, and every one from then on', async () => {
       await open2027(false);
       // The student report does not wait: the computer takes its turn all the same.
       const fencingToken = await lease2027();
@@ -1108,22 +1108,6 @@ describe('frequency V2 private PostgreSQL service', () => {
         [
           'classes-unchanged',
           { fencingToken, observedAt, classes: [{ classId: 201, contentHash }] },
-        ],
-        [
-          'schedule-collect',
-          {
-            fencingToken,
-            observedAt,
-            sourceVersion,
-            classes: [
-              {
-                classId: 201,
-                sourceClassId: '123',
-                sourceClassLabel: '7A',
-                lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
-              },
-            ],
-          },
         ],
         [
           'incident-collect',
@@ -1142,6 +1126,27 @@ describe('frequency V2 private PostgreSQL service', () => {
           status: 409,
           detail: 'year-not-started',
         });
+      // BN-DEC-145: the school makes the timetable before the classes begin.
+      const grid = {
+        fencingToken,
+        observedAt,
+        sourceVersion,
+        classes: [
+          {
+            classId: 201,
+            sourceClassId: '123',
+            sourceClassLabel: '7A',
+            lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
+          },
+        ],
+      };
+      await expect(in2027('schedule-collect', grid)).resolves.toMatchObject({
+        state: 'committed',
+        classes: [{ classId: 201, changed: true }],
+      });
+      await expect(
+        in2027('schedule-collect', { ...grid, fencingToken: fencingToken + 1 }),
+      ).rejects.toMatchObject({ code: 'lease-fenced' });
       expect((await status2027()).reading).toBe('closed');
       expect((await status()).reading).toBe('agenda');
       await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');

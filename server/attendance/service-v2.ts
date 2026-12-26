@@ -116,16 +116,16 @@ export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
   'heartbeat',
   'release',
 ]);
-/** The diary, the timetable and the occurrences: read only once the year's classes began. */
-const LESSONS = new Set([
-  'collect',
-  'collect-unchanged',
-  'classes-unchanged',
-  'schedule-collect',
-  'incident-collect',
-]);
+/** The diary and the occurrences: read only once the year's classes began. The timetable comes as soon
+ * as the year exists (BN-DEC-145). */
+const LESSONS = new Set(['collect', 'collect-unchanged', 'classes-unchanged', 'incident-collect']);
 /** Operations that write evidence under the live lease, as `collect` does. */
-const COLLECTING = new Set([...LESSONS, 'student-report-collect', 'student-report-unchanged']);
+const COLLECTING = new Set([
+  ...LESSONS,
+  'schedule-collect',
+  'student-report-collect',
+  'student-report-unchanged',
+]);
 const ADMIN_ONLY = new Set(['revoke-device', 'resolve-conflict', 'set-preferred-device']);
 /** What holds from the year asked on: one already opened, still to begin, would start with the old. */
 const FROM_YEAR_ON = new Set([

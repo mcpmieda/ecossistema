@@ -3447,3 +3447,29 @@ publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a 
   direita. É a mesma pilha da Ficha e do Boletim (`CardsBehindV1` e `.card-behind`, em `shared/card-pile-v1`).
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-145 - A grade de horários do ano novo é lida assim que ele é criado
+
+**Data:** 26/12/2026. **Origem:** responsável: o Coletor, "no ano seguinte, após criado, já confere no mesmo
+link da grade de horários, se o horário é o mesmo ou se mudou, de acordo com a agenda de leitura", e "confiar
+só em ano escrito não dá".
+
+**Conferido no Smecel em 26/12/2026,** só lendo: a página da grade mostra sempre o ano em que o Smecel está,
+mesmo com outro ano no endereço, e cada turma tem um código novo por ano.
+
+**Decisão.**
+
+- O Centro aceita a grade de um ano criado antes do primeiro dia de aula. Frequência e Ocorrências continuam
+  esperando esse dia.
+- Até lá o Coletor a confere junto com a lista de alunos daquele ano, na agenda dela, no máximo uma vez por
+  hora. Do primeiro dia de aula em diante, com a frequência, como antes.
+- O ano da grade é o das turmas que vêm nela, comparadas com a lista de turmas do ano; nunca o ano escrito na
+  página. Grade de outro ano é espera. Turma sem nenhuma aula é grade ainda não feita, e não é enviada.
+
+**Substitui.** Na BN-DEC-135, que o Horário só entra a partir do primeiro dia de aula.
+
+**Limites.** A turma precisa já estar no Centro, pela lista de alunos do ano. O Portal continua no ano anterior
+até as aulas começarem. O Coletor anterior segue lendo a grade só com a frequência.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2` não muda de forma; `schedule-collect` deixa de responder
+`year-closed` antes das aulas. Sem migration.

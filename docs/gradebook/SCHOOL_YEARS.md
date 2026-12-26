@@ -13,7 +13,7 @@ A rota exige origem oficial, administrador, corpo de até 2 KiB e `no-store`. S�
 
 ## Começar
 
-O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133) e abre a leitura da frequência, do horário e das ocorrências (BN-DEC-135). A Biblioteca não olha o calendário (BN-DEC-134).
+O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133) e abre a leitura da frequência e das ocorrências (BN-DEC-135); o horário das turmas é lido desde que o ano é criado (BN-DEC-145). A Biblioteca não olha o calendário (BN-DEC-134).
 
 ## Excluir
 
