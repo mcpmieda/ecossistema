@@ -1631,7 +1631,7 @@ describe('student records (Ficha)', () => {
     expect(transferred).toMatchObject({ situation: 'TRANSFERIDO', enrollment: null });
   });
 
-  it('puts the class a student was in, or "Não reprova", under the situation', async () => {
+  it('puts under the situation the class a student was in, and nothing for "Não reprova"', async () => {
     await pg.exec(`UPDATE gradebook.vinculo SET situacao=7,turma_relacionada_id=11 WHERE aluno_id=1;
       UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=2;`);
     try {
@@ -1639,7 +1639,7 @@ describe('student records (Ficha)', () => {
       if (response.state !== 'ready') throw new Error('records-unavailable');
       expect(response.students.map((student) => student.enrollment)).toEqual([
         'Estava no 6B',
-        'Não reprova',
+        null,
         null,
       ]);
     } finally {
@@ -1722,6 +1722,32 @@ describe('student records (Ficha)', () => {
     await ask(10);
     expect(boundV1).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(await service.roster({ contractVersion: 1, year: 2026, classId: 10 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
+  it('gives the rosters of every class in one reading, each as its own reading gives it', async () => {
+    const service = createStudentRecordsV1(database);
+    boundV1.length = 0;
+    const read = await service.rosters({ contractVersion: 1, year: 2026, operation: 'rosters' });
+    // The snapshot, the stamp and the year's readings, however many classes there are.
+    expect(boundV1.length).toBeLessThanOrEqual(9);
+    if (read.state !== 'rosters') throw new Error('rosters-unavailable');
+    expect(read.classes.length).toBeGreaterThan(1);
+    for (const { classGroup, students } of read.classes)
+      expect(
+        await service.roster({
+          contractVersion: 1,
+          year: 2026,
+          classId: classGroup.id,
+          operation: 'roster',
+        }),
+      ).toMatchObject({ state: 'roster', classGroup, students });
+    expect(await service.rosters({ contractVersion: 1, year: 2031, operation: 'rosters' })).toEqual(
+      { contractVersion: 1, state: 'not-found' },
+    );
+    expect(await service.rosters({ contractVersion: 1, year: 2026 })).toEqual({
       contractVersion: 1,
       state: 'invalid-request',
     });

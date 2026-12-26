@@ -89,8 +89,6 @@ const SCHOOL_TABLES_V1 = `n.nspname IN ('gradebook','library','admin_preferences
   OR n.nspname='student_photos' AND c.relname NOT IN ('portal_delivery_v1','write_payload_v1')`;
 
 const AFTER_SCHOOL_V1 = [
-  // Without the card and the password, which are not here, every student starts again.
-  "UPDATE student_portal.account SET auth_state='pending-activation';",
   // What the Portal keeps of each year to let the Centro write in it, and to prepare the marks.
   'DO $$ DECLARE v_year smallint; BEGIN PERFORM pg_advisory_xact_lock_shared(613,0); FOR v_year IN SELECT ano FROM gradebook.ano_letivo ORDER BY 1 LOOP PERFORM pg_advisory_xact_lock(613,v_year); PERFORM student_portal.ensure_year_coordination_v1(v_year); INSERT INTO student_portal.publication_control_v2(academic_year,enabled) SELECT v_year,true WHERE v_year>=2026 ON CONFLICT DO NOTHING; END LOOP; END $$;',
 ];
@@ -383,7 +381,7 @@ const readmeV1 = (day: string): string =>
     ...RESTORE_README_V1,
     'NÃO ESTÁ AQUI',
     'As fotos (pasta "fotos") e a frequência (pasta "frequencia"), que ficam ao lado desta.',
-    'As senhas e os cartões dos alunos: numa recuperação, eles recebem cartão novo.',
+    'As chaves que fazem valer os cartões e as senhas dos alunos: só a Cloudflare as tem.',
     '',
   ].join('\r\n');
 const attendanceReadmeV1 = (day: string): string =>

@@ -35,7 +35,7 @@ import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
 import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
-import { CardPileV1 } from '../shared/card-pile-v1';
+import { CardPileV1, CardsBehindV1 } from '../shared/card-pile-v1';
 import { ClassButtonsV1 } from '../shared/class-buttons-v1';
 import { createStampedMemoryV1, readThroughV1 } from '../performance/performance-memory-v1';
 import { requestRegistrationsV1 } from './registrations-client-v1';
@@ -70,10 +70,16 @@ function openClassV1(
   classes: readonly PreviousCouncilClassV1[] | null,
   roster: RosterV1 | null,
 ) {
-  const item = classes?.find(({ id }) => id === roster?.classId);
-  return item && roster
-    ? { key: `${year}:${item.id}`, item, students: roster.students }
-    : undefined;
+  if (!classes || !roster) return undefined;
+  const position = classes.findIndex(({ id }) => id === roster.classId);
+  const item = classes[position];
+  return item && { key: `${year}:${item.id}`, item, position, students: roster.students };
+}
+/** The class Cadastros opens on: the one on screen while someone in it still has no mark, else the
+ * first of the year with someone. With nobody left, it stays as it is. */
+function classToOpenV1(classes: readonly PreviousCouncilClassV1[], current: number | null) {
+  const pending = classes.filter((item) => item.registered < item.total);
+  return (pending.find((item) => item.id === current) ?? pending[0])?.id ?? current;
 }
 /** A write that did not go through, to send again as it was: one student's, or the whole class's
  * (no student). */
@@ -446,23 +452,62 @@ function RegistrationsV1({
   // The class chosen now, for a write that ends after another class was chosen.
   const chosen = useRef(classId);
   chosen.current = classId;
+  // Cadastros was just opened (or come back to): the class to open is chosen once, from the list as
+  // it is then; from there on the person chooses.
+  const opening = useRef(true);
   // What is on screen now: a reading leaves it as it is while the data has not changed, and the
   // answer of a write does not go over another press.
   const shown = useRef({ classes, roster });
   shown.current = { classes, roster };
 
+  const select = useCallback(
+    (id: number | null) => {
+      setClassId(id);
+      setUnsaved(null);
+      setPaper((current) => (current === 'failed' ? null : current));
+      if (id === null) setRoster(null);
+      // A class read before is on screen at once; the reading that follows checks it.
+      const kept = id === null ? undefined : KEPT_STUDENTS_V1.get(studentsKeyV1(year, id));
+      if (kept?.operation === 'students')
+        setRoster({ classId: kept.classId, students: kept.students });
+    },
+    [year],
+  );
   const load = useCallback(async () => {
     const ticket = ++sequence.current;
     const alive = () => ticket === sequence.current;
+    const refused = (answer: RegistrationsResponseV1 | 'current') =>
+      answer !== 'current' && answer.state === 'not-authorized';
     const list = await readThroughV1<ReadyV1, RegistrationsResponseV1>(
       KEPT_CLASSES_V1,
       { year, key: String(year), remembered: shown.current.classes !== null },
       alive,
       () => requestRegistrationsV1({ contractVersion: 1, operation: 'classes', year }),
     );
+    if (list === 'dropped') return;
+    if (refused(list)) {
+      onAuthorizationLost();
+      return;
+    }
+    if (list !== 'current' && (list.state !== 'ready' || list.operation !== 'classes')) {
+      setFailure(true);
+      return;
+    }
+    const known = list === 'current' ? (shown.current.classes ?? []) : list.classes;
+    if (list !== 'current') {
+      setClasses(list.classes);
+      setReorganizable(list.reorganizable);
+    }
+    const open = opening.current ? classToOpenV1(known, classId) : classId;
+    opening.current = false;
+    if (open !== classId) {
+      // Its students are read next, as with a class chosen.
+      select(open);
+      return;
+    }
     const read =
-      classId === null || list === 'dropped'
-        ? null
+      classId === null
+        ? 'current'
         : await readThroughV1<ReadyV1, RegistrationsResponseV1>(
             KEPT_STUDENTS_V1,
             {
@@ -480,45 +525,26 @@ function RegistrationsV1({
                 marked: true,
               }),
           );
-    if (list === 'dropped' || read === 'dropped' || !alive()) return;
-    const refused = (answer: typeof list | null) =>
-      typeof answer === 'object' && answer?.state === 'not-authorized';
-    if (refused(list) || refused(read)) {
+    if (read === 'dropped') return;
+    if (refused(read)) {
       onAuthorizationLost();
       return;
     }
-    if (list !== 'current' && (list.state !== 'ready' || list.operation !== 'classes')) {
-      setFailure(true);
-      return;
-    }
     setFailure(false);
-    if (list !== 'current') {
-      setClasses(list.classes);
-      setReorganizable(list.reorganizable);
-    }
-    if (read === null || read === 'current') return;
+    if (read === 'current') return;
     if (read.state === 'ready' && read.operation === 'students')
       setRoster({ classId: read.classId, students: read.students });
     else setFailure(true);
-  }, [year, classId, onAuthorizationLost]);
+  }, [year, classId, select, onAuthorizationLost]);
   useEffect(() => {
     if (isActive) void load();
+    else opening.current = true;
   }, [isActive, load]);
   useLiveRefreshV1(load, {
     enabled: isActive,
     canRefresh: () => saving.current === 0,
   });
 
-  const select = (id: number | null) => {
-    setClassId(id);
-    setUnsaved(null);
-    if (paper === 'failed') setPaper(null);
-    if (id === null) setRoster(null);
-    // A class read before is on screen at once; the reading that follows checks it.
-    const kept = id === null ? undefined : KEPT_STUDENTS_V1.get(studentsKeyV1(year, id));
-    if (kept?.operation === 'students')
-      setRoster({ classId: kept.classId, students: kept.students });
-  };
   /** What was kept of the class this page just wrote to, or of every one (null), is no longer what
    * the database has. */
   const wrote = (id: number | null) => {
@@ -722,20 +748,27 @@ function RegistrationsV1({
                     others do. */}
                 <CardPileV1 identity={open?.key ?? 'loading'}>
                   {open ? (
-                    <ClassCardV1
-                      item={open.item}
-                      students={open.students}
-                      year={year}
-                      held={open.item.id !== classId}
-                      writing={writing}
-                      printing={paper !== null && paper !== 'failed'}
-                      reorganizable={reorganizable}
-                      onMark={(studentId, value) => void save(studentId, value)}
-                      onMarkAll={markAll}
-                      onPrint={() => void print(open.item.id)}
-                      onReorganize={() => setReorganizing(true)}
-                      onSchoolMarks={() => setMarking(true)}
-                    />
+                    <>
+                      <CardsBehindV1
+                        position={open.position}
+                        count={classes?.length ?? 0}
+                        className="registrations-card__behind"
+                      />
+                      <ClassCardV1
+                        item={open.item}
+                        students={open.students}
+                        year={year}
+                        held={open.item.id !== classId}
+                        writing={writing}
+                        printing={paper !== null && paper !== 'failed'}
+                        reorganizable={reorganizable}
+                        onMark={(studentId, value) => void save(studentId, value)}
+                        onMarkAll={markAll}
+                        onPrint={() => void print(open.item.id)}
+                        onReorganize={() => setReorganizing(true)}
+                        onSchoolMarks={() => setMarking(true)}
+                      />
+                    </>
                   ) : null}
                 </CardPileV1>
               </div>

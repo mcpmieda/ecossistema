@@ -1,6 +1,6 @@
 /**
  * View state kept in the address: with no automatic reads the
- * administrator reloads by hand, so the chosen class or shift and an open student record come
+ * administrator reloads by hand, so the chosen class and an open student record come
  * back after a reload. Only identifiers of the ADM's own view; never a mark or a credential.
  */
 export function readPanelHashParamV1(key: string): string | null {
@@ -33,7 +33,7 @@ export function panelClassIdV1(value: unknown): number | null {
 }
 
 const PANEL_OWNER_KEY_V1 = 'pa-panel-owner-v1';
-const PANEL_KEYS_V1 = ['turma', 'turno', 'ficha', 'aluno'] as const;
+const PANEL_KEYS_V1 = ['turma', 'ficha', 'aluno'] as const;
 /** Short fingerprint only, so the per-tab marker never holds the identity key itself. */
 function fingerprintV1(value: string) {
   let hash = 5381;

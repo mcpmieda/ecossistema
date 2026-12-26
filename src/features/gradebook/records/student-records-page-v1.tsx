@@ -37,13 +37,12 @@ import {
   reportCardNoticeResponseSchemaV1,
   type ReportCardNoticeSizeV1,
 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
-import {
-  LinkedStudentPhotoAvatarV1,
-  useNearScreenV1,
-} from '../../student-photos/linked-student-photo-avatar-v1';
+import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { useNearScreenV1, useRowsV1 } from '../../../shared/ui/near-screen-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import '../shared/class-buttons-v1.css';
 import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
+import { CardsBehindV1 } from '../shared/card-pile-v1';
 import { RecordPrintV1 } from '../shared/record-print-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
@@ -85,20 +84,15 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   // Missed the recovery (N/C); failed for absence is the Conselho's, for who did not attend classes.
   ['Reprovado por N/C', ['REPROVADO POR NÃO COMPARECIMENTO']],
   ['Reprovado por falta', ['REPROVADO POR FALTA']],
+  // By the name the Desempenho gives it: who passes without the grades deciding it ('APROVADO' alone).
+  [STUDENT_STATUS_LABELS_V1[1], ['APROVADO']],
 ];
 const LEFT_SITUATIONS_V1 = new Set(SITUATIONS_V1.slice(0, 7).map(([group]) => group));
 const FIXED_SITUATIONS_V1 = new Set(SITUATIONS_V1.map(([group]) => group));
-const GROUP_OF_V1 = new Map([
-  ...SITUATIONS_V1.flatMap(([group, situations]) =>
-    situations.map((item) => [item, group] as const),
-  ),
-  // A rare one, by the name the Desempenho gives it: who passes without the grades deciding it
-  // ('APROVADO' alone).
-  ['APROVADO', STUDENT_STATUS_LABELS_V1[1]] as const,
-]);
+const GROUP_OF_V1 = new Map(
+  SITUATIONS_V1.flatMap(([group, situations]) => situations.map((item) => [item, group] as const)),
+);
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
-/** The sheets behind the one on top, on each side, while the list has them. */
-const DEPTHS_V1 = [2, 1] as const;
 const sheetKeyV1 = (sheet: StudentEntryV1) => `${sheet.classGroup.id}:${sheet.student.id}`;
 const plainV1 = (text: string) =>
   text
@@ -245,7 +239,7 @@ function FailureV1({
     </Alert>
   );
 }
-/** The students of one part of the list. */
+/** The students of one part of the list, drawn as it is scrolled: the whole school has hundreds. */
 function StudentRowsV1({
   sheets,
   current,
@@ -261,9 +255,10 @@ function StudentRowsV1({
   onOpen: (key: string) => void;
   onToggle: (key: string) => void;
 }>) {
+  const { drawn, more } = useRowsV1(sheets);
   return (
     <ul>
-      {sheets.map((sheet) => {
+      {drawn.map((sheet) => {
         const key = sheetKeyV1(sheet);
         return (
           <StudentRowV1
@@ -277,6 +272,7 @@ function StudentRowsV1({
           />
         );
       })}
+      {more && <li aria-hidden="true">{more}</li>}
     </ul>
   );
 }
@@ -549,21 +545,9 @@ function SheetPileV1({
         </div>
       </output>
     );
-  const sides = DEPTHS_V1.flatMap((depth) => [
-    position >= depth ? (['before', depth] as const) : null,
-    position + depth < sheets.length ? (['after', depth] as const) : null,
-  ]).filter((side) => side !== null);
   return (
     <div className="records-preview" data-kind={kind}>
-      {sides.map(([side, depth]) => (
-        <div
-          key={`${side}${depth}`}
-          className="records-deck__behind"
-          data-side={side}
-          data-depth={depth}
-          aria-hidden="true"
-        />
-      ))}
+      <CardsBehindV1 position={position} count={sheets.length} className="records-deck__behind" />
       <div key={sheetKeyV1(current)} className="records-preview__paper">
         {render(top)}
       </div>
@@ -626,16 +610,11 @@ function ReportListV1({
   onNear,
 }: Readonly<DrawnV1 & { onNear: (classId: number) => void }>) {
   const [eager] = useState(eagerReportsV1);
-  const placed = useDeferredValue(sheets.length, eager);
+  const placed = Math.max(useDeferredValue(sheets.length), eager);
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
-    <div
-      className="records-reports"
-      // On trial since 24/12/2026, for the owner to compare on a phone: open the site with
-      // "?boletim=rapido" before the "#". It becomes the rule or leaves with their answer.
-      data-trial={window.location.search.includes('boletim=rapido') || undefined}
-    >
+    <div className="records-reports">
       {sheets.slice(0, placed).map((sheet, index) => (
         <ListedReportV1
           key={sheetKeyV1(sheet)}
@@ -1278,7 +1257,6 @@ function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: nu
     // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
     reading: state.pending && onScreen === 0,
     asked,
-    share: state.share,
   };
 }
 
@@ -1327,7 +1305,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     ),
     kind === 'report',
   );
-  const { reading, asked, share } = loadingOfV1(state, sheets.length);
+  const { reading, asked } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
   // The sheets the page draws are read; with every report card on screen, as they come near it.
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
@@ -1430,7 +1408,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         </div>
 
         <div className="records-side">
-          <ReadingTraceV1 active={asked} share={share} />
+          <ReadingTraceV1 active={asked} share={null} />
           <Tabs
             className="records-kind"
             selectedKey={kind}

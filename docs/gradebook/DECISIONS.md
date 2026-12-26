@@ -3372,3 +3372,78 @@ clicar em editar, vai ter as opções de ajustar e remover".
 - **"Editar foto"** reúne Trocar foto, Ajustar e Remover. Sem foto, o botão é "Adicionar foto".
 
 **Substitui.** D-041 e D-053 do Portal, e os dois modos de cartão da BN-DEC-132.
+
+## BN-DEC-141 - Os cartões e as senhas dos alunos entram na cópia de segurança
+
+**Data:** 26/12/2026. **Origem:** responsável, ao perguntar em 24/12 se eles podiam ir na cópia "para não
+refazer os QR" e, em 26/12, ao liberar as correções.
+
+**Decisão.**
+
+- **Entram** `qr_credential` e `password_credential`, lidas pelo Portal, que já tinha a permissão. Numa
+  recuperação, o aluno entra com o mesmo cartão e a mesma senha.
+- **Ficam de fora as chaves** (`QR_HMAC_KEYS` e `PASSWORD_PEPPER`), que só existem na Cloudflare, e as
+  sessões. Quem tiver só o arquivo não monta um cartão nem confere uma senha.
+- **Se as chaves também se perderem,** cartão novo para todos: o comando está em `docs/infra/BACKUP.md`.
+
+**Substitui.** Da BN-DEC-138, "Ficam de fora as senhas e os cartões dos alunos".
+
+**Limites.** Um cartão trocado depois da última cópia volta a valer na recuperação, por no máximo um dia de
+diferença. Sem migration e sem contrato novo.
+
+## BN-DEC-142 - A Ficha de quem é "Não reprova" diz só "Aprovado"
+
+**Data:** 26/12/2026. **Origem:** responsável, à pergunta se a Ficha impressa devia mostrar "Não reprova"
+embaixo de "Aprovado": "pode tirar".
+
+**Decisão.** A Ficha, na tela e no papel, diz só "Aprovado", como a família lê no Portal. "Estava no 6B"
+continua embaixo da situação. No resto do Centro o nome "Não reprova" fica como está.
+
+**Substitui.** Da BN-DEC-139, "Não reprova" na Ficha impressa.
+
+**Contratos alterados (BN-DEC-051):** `student-records-v1` mantém `enrollment`, que passa a ser nulo para a
+situação 1. Sem migration.
+
+## BN-DEC-143 - Boletim e ficha: a lista da escola numa leitura só
+
+**Data:** 26/12/2026. **Origem:** responsável: "abrir a página, parece lento, no pc e celular, e a animação
+ainda treme".
+
+**Medido no site real,** abrindo em "Todas", com todos os boletins na tela: o primeiro boletim em 6,9 s. A
+página pedia as listas das 14 turmas uma a uma, e as fichas da primeira turma, que sozinhas levam cerca de
+1 s, esperaram 6 s ao lado delas. Cada lista que chegava redesenhava a página e a segurava por 0,1 a 0,5 s:
+a linha azul em volta do painel parava e pulava.
+
+**Decisão.**
+
+- Com mais de uma turma por ler (Todas, a busca ou a conferência na volta à janela), as listas vêm numa
+  leitura só (`rosters`), pela leitura do ano da BN-DEC-113. A turma que não vier nela é lida sozinha.
+- As fichas da primeira turma são pedidas junto com as listas, e não depois.
+- "Não reprova" tem lugar fixo entre as situações, apagado quando não há ninguém: antes, chegava depois e
+  empurrava a lista de alunos.
+- A linha azul só fecha se nenhuma leitura começar logo em seguida, e com várias turmas avança sem saltos.
+- Saber o que está perto da tela fica com o navegador (`scrollMargin`): antes, cada aluno e cada boletim
+  mediam a página inteira. Vale também para as fotos do resto do Centro.
+- A lista de alunos é desenhada conforme rola, 60 por vez, como na Biblioteca (`useRowsV1`).
+- O teste `?boletim=rapido` saiu: o responsável não viu diferença.
+
+**Contratos alterados (BN-DEC-051):** `student-records-v1` ganha a operação `rosters`; as outras não mudam. Sem
+migration.
+
+**Medido na prévia** (374 alunos inventados, programa sem otimização, que é várias vezes mais lento que o
+publicado): a maior travada ao abrir caiu de 4,0 s para 0,65 s. O ganho em produção está por medir, depois da
+publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a linha aparece, e não antes.
+
+## BN-DEC-144 - Cadastros abre na primeira turma com pendência, com as outras atrás
+
+**Data:** 26/12/2026. **Origem:** responsável, sobre a aba Cadastros: "aparecem cartões atrás igual da ficha";
+"quando abrir a guia, ela seleciona a primeira turma onde ainda tem pendência para lançar".
+
+**Decisão.**
+
+- Ao entrar na aba, abre a primeira turma com algum aluno sem marcação. Quem volta à aba no meio de uma turma
+  ainda pendente continua nela. Sem nenhuma pendência, a tela pede para escolher, como antes.
+- Atrás do cartão da turma ficam até duas turmas de cada lado, na ordem da lista: antes, à esquerda; depois, à
+  direita. É a mesma pilha da Ficha e do Boletim (`CardsBehindV1` e `.card-behind`, em `shared/card-pile-v1`).
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

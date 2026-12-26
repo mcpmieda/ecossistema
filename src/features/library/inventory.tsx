@@ -19,7 +19,8 @@ import {
 import { api, useLoad } from './api';
 import { Choices, Section } from './find';
 import { Scanner, type ScanNote } from './scanner';
-import { Tick, useRows } from './table';
+import { Tick } from './table';
+import { useRowsV1 } from '../../shared/ui/near-screen-v1';
 import {
   Choice,
   ConditionPicker,
@@ -100,7 +101,7 @@ function CheckRows({
   marks: Marks;
   onMark: (id: number, patch: Partial<Mark>) => void;
 }>) {
-  const { drawn, more } = useRows(items);
+  const { drawn, more } = useRowsV1(items);
   if (!items.length) return <DeskEmptyV1 icon={ClipboardCheck}>Nenhum livro.</DeskEmptyV1>;
   return (
     <ul>
@@ -129,7 +130,7 @@ function Missing({
   // One that left the list meanwhile is no longer marked.
   const marked = items.filter((item) => chosen.has(item.id));
   const all = items.length > 0 && marked.length === items.length;
-  const { drawn, more } = useRows(items);
+  const { drawn, more } = useRowsV1(items);
   return (
     <DeskCardV1
       icon={CircleHelp}

@@ -6,7 +6,7 @@ Tudo o que é essencial fica também no R2 da Cloudflare, no bucket privado `eco
 
 | Pasta | O que tem | Quando |
 |---|---|---|
-| `banco/AAAA-MM-DD.zip` | Notas, Conselho, cadastros, Biblioteca, contas, Políticas, calendário, horário das aulas, acessos ao Centro e papel timbrado | Todo dia, às 3h10 |
+| `banco/AAAA-MM-DD.zip` | Notas, Conselho, cadastros, Biblioteca, contas dos alunos com os cartões e as senhas, Políticas, calendário, horário das aulas, acessos ao Centro e papel timbrado | Todo dia, às 3h10 |
 | `frequencia/AAAA-MM-DD.zip` | Frequência, horário e ocorrências lidos no Smecel | Uma vez por semana, às 3h20 |
 | `fotos/student-photos/…` e `fotos/library-photos/…` | Cada foto dos alunos e dos livros, uma vez, com o mesmo endereço do armazenamento | De hora em hora, só as novas |
 
@@ -17,7 +17,7 @@ Tudo o que é essencial fica também no R2 da Cloudflare, no bucket privado `eco
 
 **Não tem:**
 
-- as senhas e os cartões dos alunos: numa recuperação, as contas voltam e a escola emite cartão novo;
+- as chaves dos cartões e das senhas dos alunos (`QR_HMAC_KEYS` e `PASSWORD_PEPPER`), que só existem na Cloudflare. Os cartões e as senhas estão na cópia, mas sem elas não servem para entrar nem mostram a senha de ninguém;
 - as sessões e os registros de quem mudou o quê (Auditoria do Painel, histórico de acessos), que têm prazo próprio para sair do sistema;
 - o que o sistema refaz sozinho: as publicações do Portal e o histórico de saúde;
 - a autorização dos computadores do Coletor, que se faz de novo em cada um.
@@ -46,6 +46,6 @@ Painel da Cloudflare › R2 › `ecossistema-copia` › `banco` › o dia › Do
 3. **Frequência.** O mesmo, com a cópia mais nova de `frequencia`, depois da do banco.
 4. **Fotos.** Crie o bucket privado `student-photos` (o `library-photos` nasce com as migrations) e copie as duas pastas de `fotos` para os buckets de mesmo nome. O R2 e o Supabase falam S3: `rclone copy r2:ecossistema-copia/fotos/student-photos supabase:student-photos`.
 5. **Ligações.** Aponte os Hyperdrives `PROD_DB`, `PORTAL_DB` e o do Coletor para o banco novo, com as senhas novas dos três usuários, e troque `PHOTO_STORAGE_SERVICE_KEY` e o endereço do projeto no código.
-6. **Escola.** Emitir os cartões, autorizar de novo os computadores do Coletor e publicar o Portal. O Coletor relê o que faltar da frequência.
+6. **Escola.** Autorizar de novo os computadores do Coletor e publicar o Portal. Os cartões e as senhas dos alunos continuam valendo; o que mudou depois da última cópia volta a ser como era nela, inclusive um cartão trocado. Só se as chaves da Cloudflare também se perderem: `UPDATE student_portal.account SET auth_state='pending-activation';` e cartão novo para todos. O Coletor relê o que faltar da frequência.
 
-**Provado em 24/12/2026** com uma escola inventada, com mais dados que a real: as cópias feitas no motor da Cloudflare voltaram com o `psql` a um PostgreSQL 17 vazio em 3 segundos, com as 75 tabelas idênticas e as contas à espera do cartão novo; e o Centro mostrou as mesmas notas. **Falta** o ensaio com uma cópia real, no computador do responsável: dado real não vai ao CI nem ao repositório.
+**Provado em 24/12/2026** com uma escola inventada, com mais dados que a real: as cópias feitas no motor da Cloudflare voltaram com o `psql` a um PostgreSQL 17 vazio em 3 segundos, com as 75 tabelas idênticas; e o Centro mostrou as mesmas notas. **Falta** o ensaio com uma cópia real, no computador do responsável: dado real não vai ao CI nem ao repositório.
