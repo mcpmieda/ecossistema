@@ -146,10 +146,10 @@ function useAwayV1(watching: boolean, onAway: () => void) {
  * (student-settings-v1.css): seen without being read. */
 function OnlyForV1({ who }: Readonly<{ who: string }>) {
   return (
-    <div className="pa-only-for" role="status">
+    <output className="pa-only-for">
       <Users size={18} aria-hidden="true" />
       <strong>Só {who}</strong>
-    </div>
+    </output>
   );
 }
 
