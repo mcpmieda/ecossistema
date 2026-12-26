@@ -8,6 +8,43 @@
   line-height: 1.45;
 }
 
+/* The policies of a class or a shift alone: framed, with whose they are on top, in sight all the way
+   down the page. */
+.desk__main:has(> .pa-only-for) {
+  border: 2px solid var(--warning);
+  border-radius: var(--radius-3xl);
+  padding: 0.6rem;
+  background: color-mix(in oklab, var(--warning) 9%, transparent);
+}
+
+.pa-only-for {
+  position: sticky;
+  z-index: 4;
+  top: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
+  border-radius: var(--radius-2xl);
+  background: var(--warning);
+  color: var(--warning-foreground);
+}
+
+/* On a phone the page itself goes down, under the site's top and the tabs (styles.css).
+   shortcut: 2.7rem stands for the tabs' height; measure them if the tabs change. */
+@media (max-width: 900px) {
+  .pa-only-for {
+    top: calc(var(--shell-top) + 2.7rem + 0.35rem);
+  }
+}
+
+.pa-only-for > strong {
+  min-width: 0;
+  flex: 1;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
 /* Another scope chosen: its policies are read out of sight while the scope before stays in its
    place, locked, with only its values as placeholders; the cards, titles and labels stay still.
    The wrappers add no box of their own. */

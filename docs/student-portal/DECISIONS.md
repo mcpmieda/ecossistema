@@ -223,3 +223,11 @@ A aba "Notas publicadas" saiu da Auditoria do Painel do Aluno: a página é só 
 ## Portal fechado sem frase (26/12/2026, decisão do responsável)
 
 O cartão "Portal fechado no momento" perde a frase embaixo do título. Com uma abertura do Portal ou uma liberação de notas agendada, mostra o relógio de contagem que já existia; sem agendamento, só o título. O estilo do cartão passou para a folha de entrada: ficava com o da entrada por senha, que só é lido quando alguém pode entrar, e quem abria o Portal já fechado via o título miúdo e uma moldura a mais.
+
+## Políticas começa sempre em "Toda a escola" (26/12/2026, decisão do responsável)
+
+Pedido: "não criar persistência quando sair e voltar a página, isso porque um colaborador pode esquecer e outro vir e fazer para uma turma o que poderia ser pra escola inteira"; "avisos de confirmação não funcionam porque eles não leem".
+
+- A turma ou o turno escolhido em Políticas é só de Políticas e não fica guardado: sair da área, recarregar ou voltar pelo botão do navegador começa em "Toda a escola". A turma escolhida em Alunos ou na Auditoria não vai mais para Políticas; nessas áreas ela continua guardada, como antes.
+- Cinco minutos sem ninguém mexer na página também voltam para "Toda a escola", a não ser que haja uma edição por salvar.
+- Com turma ou turno, as opções ficam numa moldura laranja, com "Só a turma 6A" sempre à vista e o botão "Toda a escola". Nenhuma confirmação nova.

@@ -212,13 +212,16 @@ export function StudentPortalAdminPage({
   );
 }
 type ShiftKeyV1 = Extract<PolicyScopeV1, { kind: 'shift' }>['shift'];
-const PANEL_SHIFTS_V1: readonly ShiftKeyV1[] = ['MATUTINO', 'VESPERTINO', 'NOTURNO'];
-/** Class, shift and a record opened outside the accounts list, restored after a reload. */
+type PanelClassV1 = { readonly id: number; readonly label: string };
+/** Who Políticas is for while it is on screen, apart from the class of the other areas. Kept nowhere:
+ * a rule for the school must not land on the class someone left chosen, so coming in, back or
+ * reloading always starts from the school (owner decision of 26/12/2026). */
+type PolicyTargetV1 = { readonly shift: ShiftKeyV1 | null; readonly group: PanelClassV1 | null };
+const WHOLE_SCHOOL_V1: PolicyTargetV1 = { shift: null, group: null };
+/** Class and a record opened outside the accounts list, restored after a reload. */
 function panelStateFromHashV1() {
-  const shift = readPanelHashParamV1('turno');
   return {
     classId: panelClassIdV1(Number(readPanelHashParamV1('turma'))),
-    shift: PANEL_SHIFTS_V1.find((item) => item === shift) ?? null,
     accountId: panelHashAccountIdV1('ficha'),
   };
 }
@@ -320,10 +323,10 @@ function PortalWorkspace({
     claimPanelHashV1(panelAuthority);
     return panelStateFromHashV1();
   }, [panelAuthority]);
-  const [selectedClass, setSelectedClass] = useState<{ id: number; label: string } | null>(() =>
+  const [selectedClass, setSelectedClass] = useState<PanelClassV1 | null>(() =>
     initialPanel.classId === null ? null : { id: initialPanel.classId, label: '' },
   );
-  const [selectedShift, setSelectedShift] = useState<ShiftKeyV1 | null>(initialPanel.shift);
+  const [policyTarget, setPolicyTarget] = useState(WHOLE_SCHOOL_V1);
   // What Alunos opens filtered by when reached from a number of the Visão geral, and only then.
   const [accountsView, setAccountsView] = useState<AccountsViewV1>({});
   const [customizationTarget, setCustomizationTarget] = useState<CustomizationRowV1 | null>(null);
@@ -343,6 +346,7 @@ function PortalWorkspace({
     const change = () => {
       const next = portalSectionFromHash(window.location.hash);
       setSection(next);
+      setPolicyTarget(WHOLE_SCHOOL_V1);
       if (next !== 'accounts') setAccountsView({});
       setOpenedAccount(null);
       setCustomizationTarget(null);
@@ -360,17 +364,15 @@ function PortalWorkspace({
   useEffect(() => {
     writePanelHashParamsV1({
       turma: selectedClass ? String(selectedClass.id) : null,
-      turno: selectedShift,
       ficha: openedAccount?.id ?? null,
     });
-  }, [section, selectedClass, selectedShift, openedAccount]);
-  // The phone's back button returns to the class, shift and record shown before.
+  }, [section, selectedClass, openedAccount]);
+  // The phone's back button returns to the class and record shown before.
   useHistoryStepV1(
     `panel-scope:${year}`,
-    { turma: selectedClass?.id ?? null, turno: selectedShift, ficha: openedAccount?.id ?? null },
+    { turma: selectedClass?.id ?? null, ficha: openedAccount?.id ?? null },
     (restored) => {
       if (!allowDraftNavigationV1()) return false;
-      setSelectedShift(restored.turno);
       setSelectedClass(
         restored.turma === null
           ? null
@@ -397,19 +399,17 @@ function PortalWorkspace({
       const stored = value as Record<string, unknown>;
       return {
         turma: panelClassIdV1(stored.turma),
-        turno: PANEL_SHIFTS_V1.find((item) => item === stored.turno) ?? null,
         ficha: panelAccountIdV1(stored.ficha),
       };
     },
   );
+  const group = section === 'policies' ? policyTarget.group : selectedClass;
   const panelScope = useMemo(
     () => ({
-      scope: selectedClass
-        ? { kind: 'class' as const, academicYear: year, classId: selectedClass.id }
-        : school,
-      label: selectedClass ? selectedClass.label || 'Turma' : 'Escola',
+      scope: group ? { kind: 'class' as const, academicYear: year, classId: group.id } : school,
+      label: group ? group.label || 'Turma' : 'Escola',
     }),
-    [school, year, selectedClass],
+    [school, year, group],
   );
   const common = useMemo<PanelCommonV1>(
     () => ({
@@ -428,12 +428,13 @@ function PortalWorkspace({
     (shift: ShiftKeyV1 | null, classId: number | null) => {
       if (!allowDraftNavigationV1()) return;
       writePanelHashParamsV1({ aluno: null });
-      setSelectedShift(shift);
-      setSelectedClass(classItems.find((item) => item.id === classId) ?? null);
+      const chosen = classItems.find((item) => item.id === classId) ?? null;
+      if (section === 'policies') setPolicyTarget({ shift, group: chosen });
+      else setSelectedClass(chosen);
       setCustomizationTarget(null);
       setOpenedAccount(null);
     },
-    [classItems],
+    [classItems, section],
   );
   const panel = useMemo(
     () => ({
@@ -467,7 +468,7 @@ function PortalWorkspace({
     common,
     slots,
     accountsView,
-    selectedShift,
+    selectedShift: policyTarget.shift,
     onShiftChange: (shift) => choose(shift, null),
     onOpenCustomization: openCustomization,
     onOpenAccounts: (view) => {

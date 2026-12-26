@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Button } from '@heroui/react';
+import { ShieldCheck, Users } from 'lucide-react';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import {
   StudentSettingsV1,
@@ -114,6 +115,48 @@ export function StudentPoliciesV1({
   );
 }
 
+/** Nobody at the page for this long: whoever comes next finds the school, not the class left there. */
+const AWAY_MS_V1 = 5 * 60_000;
+const PRESENCE_V1 = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
+/** Calls `onAway` once nobody has touched the page for AWAY_MS_V1, a computer asleep included. */
+function useAwayV1(watching: boolean, onAway: () => void) {
+  const away = useRef(onAway);
+  useEffect(() => {
+    away.current = onAway;
+  });
+  useEffect(() => {
+    if (!watching) return;
+    let seenAt = Date.now();
+    const check = () => {
+      if (Date.now() - seenAt >= AWAY_MS_V1) away.current();
+    };
+    const seen = () => {
+      check();
+      seenAt = Date.now();
+    };
+    const timer = window.setInterval(check, 15_000);
+    for (const event of PRESENCE_V1) window.addEventListener(event, seen, true);
+    return () => {
+      window.clearInterval(timer);
+      for (const event of PRESENCE_V1) window.removeEventListener(event, seen, true);
+    };
+  }, [watching]);
+}
+
+/** Over the policies of less than the whole school, always in sight and with a frame around them
+ * (student-settings-v1.css): seen without being read, and one press from the school. */
+function OnlyForV1({ who, onSchool }: Readonly<{ who: string; onSchool: () => void }>) {
+  return (
+    <div className="pa-only-for" role="status">
+      <Users size={18} aria-hidden="true" />
+      <strong>Só {who}</strong>
+      <Button size="sm" variant="secondary" onPress={onSchool}>
+        Toda a escola
+      </Button>
+    </div>
+  );
+}
+
 /** The Políticas area: who they are for is chosen in the panel; shifts exist only here. */
 export function PoliciesAreaV1({
   selectedShift,
@@ -128,6 +171,12 @@ export function PoliciesAreaV1({
   const { academicYear } = panel.scope;
   const read = useShiftsReadV1(props.reader, academicYear);
   const items = read.state.state === 'ready' ? read.state.data : null;
+  let who: string | null = null;
+  if (selectedShift) who = `o turno ${SHIFT_LABELS_V1[selectedShift]}`;
+  else if (panel.scope.kind === 'class') who = `a turma ${panel.label}`;
+  // The page keeps the class while there is something unsaved.
+  const backToSchool = () => panel.chooseClass(null);
+  useAwayV1(who !== null, backToSchool);
   const unavailableSelection = useRef<ShiftV1 | null>(null);
   useEffect(() => {
     if (read.state.state !== 'ready' || read.state.refreshError) return;
@@ -162,6 +211,7 @@ export function PoliciesAreaV1({
         </PortalPanelV1>
       }
     >
+      {who ? <OnlyForV1 who={who} onSchool={backToSchool} /> : null}
       {read.state.state === 'error' ? (
         <AccountsErrorV1
           error={read.state.error}
