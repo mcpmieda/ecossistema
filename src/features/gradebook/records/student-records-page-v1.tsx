@@ -42,6 +42,7 @@ import { useNearScreenV1, useRowsV1 } from '../../../shared/ui/near-screen-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import '../shared/class-buttons-v1.css';
 import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
+import { CardsBehindV1 } from '../shared/card-pile-v1';
 import { RecordPrintV1 } from '../shared/record-print-v1';
 import { StudentRecordSheetV1, situationLabelV1, situationToneV1 } from './student-record-sheet-v1';
 import { StudentReportCardV1, type ReportCardOptionsV1 } from './student-report-card-v1';
@@ -92,8 +93,6 @@ const GROUP_OF_V1 = new Map(
   SITUATIONS_V1.flatMap(([group, situations]) => situations.map((item) => [item, group] as const)),
 );
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
-/** The sheets behind the one on top, on each side, while the list has them. */
-const DEPTHS_V1 = [2, 1] as const;
 const sheetKeyV1 = (sheet: StudentEntryV1) => `${sheet.classGroup.id}:${sheet.student.id}`;
 const plainV1 = (text: string) =>
   text
@@ -546,21 +545,9 @@ function SheetPileV1({
         </div>
       </output>
     );
-  const sides = DEPTHS_V1.flatMap((depth) => [
-    position >= depth ? (['before', depth] as const) : null,
-    position + depth < sheets.length ? (['after', depth] as const) : null,
-  ]).filter((side) => side !== null);
   return (
     <div className="records-preview" data-kind={kind}>
-      {sides.map(([side, depth]) => (
-        <div
-          key={`${side}${depth}`}
-          className="records-deck__behind"
-          data-side={side}
-          data-depth={depth}
-          aria-hidden="true"
-        />
-      ))}
+      <CardsBehindV1 position={position} count={sheets.length} className="records-deck__behind" />
       <div key={sheetKeyV1(current)} className="records-preview__paper">
         {render(top)}
       </div>

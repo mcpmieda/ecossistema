@@ -3433,3 +3433,17 @@ migration.
 **Medido na prévia** (374 alunos inventados, programa sem otimização, que é várias vezes mais lento que o
 publicado): a maior travada ao abrir caiu de 4,0 s para 0,65 s. O ganho em produção está por medir, depois da
 publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a linha aparece, e não antes.
+
+## BN-DEC-144 - Cadastros abre na primeira turma com pendência, com as outras atrás
+
+**Data:** 26/12/2026. **Origem:** responsável, sobre a aba Cadastros: "aparecem cartões atrás igual da ficha";
+"quando abrir a guia, ela seleciona a primeira turma onde ainda tem pendência para lançar".
+
+**Decisão.**
+
+- Ao entrar na aba, abre a primeira turma com algum aluno sem marcação. Quem volta à aba no meio de uma turma
+  ainda pendente continua nela. Sem nenhuma pendência, a tela pede para escolher, como antes.
+- Atrás do cartão da turma ficam até duas turmas de cada lado, na ordem da lista: antes, à esquerda; depois, à
+  direita. É a mesma pilha da Ficha e do Boletim (`CardsBehindV1` e `.card-behind`, em `shared/card-pile-v1`).
+
+**Contratos alterados (BN-DEC-051):** nenhum. Sem migration.

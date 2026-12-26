@@ -307,7 +307,6 @@ it('opens the class as a card, with its counts beside the classes', async () => 
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
   await waitFor(() => expect(classButton('6C')).toBeTruthy());
-  expect(screen.getByText('Escolha uma turma para abrir os cadastros')).toBeTruthy();
   await user.click(classButton('6C'));
   const card = await screen.findByRole('article', { name: '6º ANO C' });
   expect(within(card).getByText('1 de 2 cadastrados')).toBeTruthy();
@@ -316,6 +315,34 @@ it('opens the class as a card, with its counts beside the classes', async () => 
   expect(screen.getByRole('group', { name: 'Resumo da turma' }).textContent).toBe(
     '2alunos0aprovados1não aprovado1sem cadastro',
   );
+});
+
+it('opens on the first class with someone still without a mark, and the others behind it', async () => {
+  marks = { ...marks, 1: true };
+  const user = userEvent.setup();
+  const view = render(<RegistrationsPageV1 />);
+  // 6A, 6B and 6C are done and 6D has nobody: 6E is the last of the five.
+  await screen.findByRole('article', { name: '6º ANO E' });
+  const behind = () =>
+    [
+      ...view.container.querySelectorAll<HTMLElement>(
+        ".card-pile:not([data-motion='leave']) > .registrations-card__behind",
+      ),
+    ].map(({ dataset }) => `${dataset.side} ${dataset.depth}`);
+  expect(behind()).toEqual(['before 2', 'before 1']);
+  // The class chosen stays open; come back to, a class that is done gives its place.
+  await user.click(classButton('6B'));
+  await screen.findByRole('article', { name: '6º ANO B' });
+  expect(behind()).toEqual(['after 2', 'before 1', 'after 1']);
+  view.rerender(<RegistrationsPageV1 isActive={false} />);
+  view.rerender(<RegistrationsPageV1 />);
+  await screen.findByRole('article', { name: '6º ANO E' });
+});
+
+it('asks for a class when nobody is left without a mark', async () => {
+  marks = { 1: true, 2: true, 3: false, 4: true, 6: true, 7: true, 8: false };
+  render(<RegistrationsPageV1 />);
+  expect(await screen.findByText('Escolha uma turma para abrir os cadastros')).toBeTruthy();
 });
 
 it('shows nothing in the place of the first class while it is read, and then the card', async () => {
@@ -373,8 +400,6 @@ it('turns a complete class yellow when a new student comes in', async () => {
 it('puts the mark back and offers to try again when it could not be saved', async () => {
   const user = userEvent.setup();
   render(<RegistrationsPageV1 />);
-  await waitFor(() => expect(classButton('6A')).toBeTruthy());
-  await user.click(classButton('6A'));
   const group = await screen.findByLabelText('Conselho anterior: ALUNO SINTETICO UM');
   failSave = true;
   await user.click(within(group).getByRole('radio', { name: 'Não aprovado no conselho anterior' }));
@@ -714,7 +739,9 @@ describe('"Não reprova" e Assistido', () => {
   const open = async (label: string) => {
     const user = userEvent.setup();
     render(<RegistrationsPageV1 />);
-    await user.click(await waitFor(() => classButton(label)));
+    const button = await waitFor(() => classButton(label));
+    // The first class with someone still without a mark is open already.
+    if (button.getAttribute('aria-pressed') !== 'true') await user.click(button);
     return user;
   };
   const row = (name: string) => screen.getByText(name).closest('li')!;

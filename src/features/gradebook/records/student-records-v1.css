@@ -346,13 +346,13 @@
 /* A report card is short: the cards behind it fan out further, so more of them shows. On the root,
    where the motion between students reads the same measures. */
 :root:has(.records-body[data-kind='report']) {
-  --records-behind-x: 3.6%;
-  --records-behind-turn: 2.3deg;
+  --card-behind-x: 3.6%;
+  --card-behind-turn: 2.3deg;
 }
 @media (max-width: 640px) {
   :root:has(.records-body[data-kind='report']) {
-    --records-behind-x: 2.4%;
-    --records-behind-turn: 1.6deg;
+    --card-behind-x: 2.4%;
+    --card-behind-turn: 1.6deg;
   }
 }
 .records-preview[data-kind='report'] > .records-deck__behind {
@@ -389,38 +389,24 @@
   grid-area: 1 / 1;
   view-transition-name: records-top;
 }
-/* Each sheet behind, the same page as the one on top (its look is the Ficha's or the Boletim's). */
-.records-deck__behind {
-  position: relative;
-  z-index: 1;
-  /* As round as the Conselho's cards. */
-  border-radius: var(--radius-3xl);
-  grid-area: 1 / 1;
-  /* A page is tall: turned from its middle, not its foot, its top corners stay close to it. */
-  transform-origin: 50% 50%;
-}
-/* Where a sheet behind sits, from the one on top; the motion between students reads it too. A
-   page is taller than the Conselho's card: it turns less, so its corners stay near it. */
+/* Where a sheet behind sits, from the one on top (shared/card-pile-v1.css); the motion between
+   students reads it too. */
 :root {
-  --records-behind-x: 2.5%;
-  --records-behind-turn: 1.6deg;
-  --records-behind-scale: 0.965;
+  --card-behind-x: 2.5%;
+  --card-behind-turn: 1.6deg;
+  --card-behind-scale: 0.965;
 }
 @media (max-width: 640px) {
   :root {
-    --records-behind-x: 1.5%;
-    --records-behind-turn: 1deg;
-    --records-behind-scale: 0.975;
+    --card-behind-x: 1.5%;
+    --card-behind-turn: 1deg;
+    --card-behind-scale: 0.975;
   }
 }
 .records-deck__behind[data-side='before'] {
-  transform: translateX(calc(-1 * var(--records-behind-x)))
-    rotate(calc(-1 * var(--records-behind-turn))) scale(var(--records-behind-scale));
   view-transition-name: records-before;
 }
 .records-deck__behind[data-side='after'] {
-  transform: translateX(var(--records-behind-x)) rotate(var(--records-behind-turn))
-    scale(var(--records-behind-scale));
   view-transition-name: records-after;
 }
 /* Folding, the face a card takes under the pile, over the plain sheet there, till it fades. */
@@ -431,19 +417,10 @@
   border-radius: inherit;
   pointer-events: none;
 }
-/* The second sheet on each side, under the first and fanned out a little further. It only stands
-   there: the page under the moving sheets shows it, so it costs no picture of its own. */
-.records-deck__behind[data-depth='2'] {
-  z-index: 0;
+/* The second sheet on each side only stands there: the page under the moving sheets shows it, so it
+   costs no picture of its own. */
+.records-deck__behind[data-side][data-depth='2'] {
   view-transition-name: none;
-}
-.records-deck__behind[data-depth='2'][data-side='before'] {
-  transform: translateX(calc(-1.7 * var(--records-behind-x)))
-    rotate(calc(-1.7 * var(--records-behind-turn))) scale(calc(var(--records-behind-scale) - 0.035));
-}
-.records-deck__behind[data-depth='2'][data-side='after'] {
-  transform: translateX(calc(1.7 * var(--records-behind-x)))
-    rotate(calc(1.7 * var(--records-behind-turn))) scale(calc(var(--records-behind-scale) - 0.035));
 }
 
 /* Another student, as the Conselho's pile: going down the list, the next sheet rises from the pile
@@ -498,17 +475,16 @@
   }
   to {
     opacity: 0;
-    transform: translateX(calc(var(--records-step, 1) * -1 * var(--records-behind-x)))
-      rotate(calc(var(--records-step, 1) * -1 * var(--records-behind-turn)))
-      scale(var(--records-behind-scale));
+    transform: translateX(calc(var(--records-step, 1) * -1 * var(--card-behind-x)))
+      rotate(calc(var(--records-step, 1) * -1 * var(--card-behind-turn)))
+      scale(var(--card-behind-scale));
   }
 }
 @keyframes records-from-pile {
   from {
     opacity: 0;
-    transform: translateX(calc(var(--records-step, 1) * var(--records-behind-x)))
-      rotate(calc(var(--records-step, 1) * var(--records-behind-turn)))
-      scale(var(--records-behind-scale));
+    transform: translateX(calc(var(--records-step, 1) * var(--card-behind-x)))
+      rotate(calc(var(--records-step, 1) * var(--card-behind-turn))) scale(var(--card-behind-scale));
   }
   10% {
     opacity: 1;
