@@ -444,11 +444,6 @@
   }
 }
 
-.lib-more {
-  display: block;
-  height: 1px;
-}
-
 /* A choice list's last item registers a new one. */
 .lib-choice__create {
   color: var(--accent-soft-foreground);

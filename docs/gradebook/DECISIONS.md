@@ -3422,8 +3422,14 @@ a linha azul em volta do painel parava e pulava.
 - "Não reprova" tem lugar fixo entre as situações, apagado quando não há ninguém: antes, chegava depois e
   empurrava a lista de alunos.
 - A linha azul só fecha se nenhuma leitura começar logo em seguida, e com várias turmas avança sem saltos.
-- Quem procura a área que rola mede uma vez por lista, e não uma vez por aluno.
+- Saber o que está perto da tela fica com o navegador (`scrollMargin`): antes, cada aluno e cada boletim
+  mediam a página inteira. Vale também para as fotos do resto do Centro.
+- A lista de alunos é desenhada conforme rola, 60 por vez, como na Biblioteca (`useRowsV1`).
 - O teste `?boletim=rapido` saiu: o responsável não viu diferença.
 
 **Contratos alterados (BN-DEC-051):** `student-records-v1` ganha a operação `rosters`; as outras não mudam. Sem
-migration. O ganho em produção está por medir, depois da publicação.
+migration.
+
+**Medido na prévia** (374 alunos inventados, programa sem otimização, que é várias vezes mais lento que o
+publicado): a maior travada ao abrir caiu de 4,0 s para 0,65 s. O ganho em produção está por medir, depois da
+publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a linha aparece, e não antes.

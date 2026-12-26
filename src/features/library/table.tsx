@@ -1,31 +1,8 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode } from 'react';
 import { Checkbox, Table } from '@heroui/react';
 import { SearchX } from 'lucide-react';
 import { DeskEmptyV1, type DeskToneV1 } from '../../shared/ui/desk-v1';
-import { useNearScreenV1 } from '../student-photos/linked-student-photo-avatar-v1';
-
-/** A list's rows are drawn as it is scrolled: the whole collection at once would hold the page. */
-const ROWS = 60;
-
-function MoreRows({ onNear }: Readonly<{ onNear: () => void }>) {
-  const [near, setNode] = useNearScreenV1(false);
-  useEffect(() => {
-    if (near) onNear();
-  }, [near]);
-  return <span ref={setNode} className="lib-more" aria-hidden="true" />;
-}
-
-/** The first rows of a list and, after them, what draws the next ones when it comes near. */
-export function useRows<T>(rows: readonly T[]) {
-  const [limit, setLimit] = useState(ROWS);
-  return {
-    drawn: rows.length > limit ? rows.slice(0, limit) : rows,
-    more:
-      rows.length > limit ? (
-        <MoreRows key={limit} onNear={() => setLimit((shown) => shown + ROWS)} />
-      ) : null,
-  };
-}
+import { useRowsV1 } from '../../shared/ui/near-screen-v1';
 
 export type Column<T> = {
   id: string;
@@ -80,7 +57,7 @@ export function DataTable<T>({
   onOpen?: (row: T) => void;
   empty?: string;
 }>) {
-  const { drawn, more } = useRows(rows);
+  const { drawn, more } = useRowsV1(rows);
   if (rows.length === 0) return <DeskEmptyV1 icon={SearchX}>{empty}</DeskEmptyV1>;
   const keyed = new Map(drawn.map((row, index) => [String(rowKey(row, index)), row]));
   return (

@@ -37,10 +37,8 @@ import {
   reportCardNoticeResponseSchemaV1,
   type ReportCardNoticeSizeV1,
 } from '../../../../shared/gradebook-contracts/records/report-card-notice-v1';
-import {
-  LinkedStudentPhotoAvatarV1,
-  useNearScreenV1,
-} from '../../student-photos/linked-student-photo-avatar-v1';
+import { LinkedStudentPhotoAvatarV1 } from '../../student-photos/linked-student-photo-avatar-v1';
+import { useNearScreenV1, useRowsV1 } from '../../../shared/ui/near-screen-v1';
 import '../../student-portal-admin/shared/student-avatar-v1.css';
 import '../shared/class-buttons-v1.css';
 import { ReadingTraceV1 } from '../../../shared/ui/reading-trace-v1';
@@ -242,7 +240,7 @@ function FailureV1({
     </Alert>
   );
 }
-/** The students of one part of the list. */
+/** The students of one part of the list, drawn as it is scrolled: the whole school has hundreds. */
 function StudentRowsV1({
   sheets,
   current,
@@ -258,9 +256,10 @@ function StudentRowsV1({
   onOpen: (key: string) => void;
   onToggle: (key: string) => void;
 }>) {
+  const { drawn, more } = useRowsV1(sheets);
   return (
     <ul>
-      {sheets.map((sheet) => {
+      {drawn.map((sheet) => {
         const key = sheetKeyV1(sheet);
         return (
           <StudentRowV1
@@ -274,6 +273,7 @@ function StudentRowsV1({
           />
         );
       })}
+      {more && <li aria-hidden="true">{more}</li>}
     </ul>
   );
 }
@@ -623,7 +623,7 @@ function ReportListV1({
   onNear,
 }: Readonly<DrawnV1 & { onNear: (classId: number) => void }>) {
   const [eager] = useState(eagerReportsV1);
-  const placed = useDeferredValue(sheets.length, eager);
+  const placed = Math.max(useDeferredValue(sheets.length), eager);
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
