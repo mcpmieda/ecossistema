@@ -101,8 +101,8 @@ const student = z
     /** The year's result in words, a Conselho decision in force before the calculated one. */
     situation: label,
     /** What the class roll says of the student besides the result, on a line under it: the class the
-     * student was in ("Estava no 6B") or "Não reprova"; null otherwise. A transfer, a death or a
-     * dropping out is the result itself. */
+     * student was in ("Estava no 6B"); null otherwise. A transfer, a death or a dropping out is the
+     * result itself. */
     enrollment: line,
     components: z
       .array(relationalCouncilComponentSchemaV3)

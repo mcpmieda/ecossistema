@@ -3390,3 +3390,16 @@ refazer os QR" e, em 26/12, ao liberar as correções.
 
 **Limites.** Um cartão trocado depois da última cópia volta a valer na recuperação, por no máximo um dia de
 diferença. Sem migration e sem contrato novo.
+
+## BN-DEC-142 - A Ficha de quem é "Não reprova" diz só "Aprovado"
+
+**Data:** 26/12/2026. **Origem:** responsável, à pergunta se a Ficha impressa devia mostrar "Não reprova"
+embaixo de "Aprovado": "pode tirar".
+
+**Decisão.** A Ficha, na tela e no papel, diz só "Aprovado", como a família lê no Portal. "Estava no 6B"
+continua embaixo da situação. No resto do Centro o nome "Não reprova" fica como está.
+
+**Substitui.** Da BN-DEC-139, "Não reprova" na Ficha impressa.
+
+**Contratos alterados (BN-DEC-051):** `student-records-v1` mantém `enrollment`, que passa a ser nulo para a
+situação 1. Sem migration.

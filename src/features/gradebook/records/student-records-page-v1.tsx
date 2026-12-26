@@ -630,12 +630,7 @@ function ReportListV1({
   if (!sheets.length)
     return waiting ? null : <p className="records-empty">Nenhum aluno com esses filtros.</p>;
   return (
-    <div
-      className="records-reports"
-      // On trial since 24/12/2026, for the owner to compare on a phone: open the site with
-      // "?boletim=rapido" before the "#". It becomes the rule or leaves with their answer.
-      data-trial={window.location.search.includes('boletim=rapido') || undefined}
-    >
+    <div className="records-reports">
       {sheets.slice(0, placed).map((sheet, index) => (
         <ListedReportV1
           key={sheetKeyV1(sheet)}

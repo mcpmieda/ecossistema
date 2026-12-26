@@ -1631,7 +1631,7 @@ describe('student records (Ficha)', () => {
     expect(transferred).toMatchObject({ situation: 'TRANSFERIDO', enrollment: null });
   });
 
-  it('puts the class a student was in, or "Não reprova", under the situation', async () => {
+  it('puts under the situation the class a student was in, and nothing for "Não reprova"', async () => {
     await pg.exec(`UPDATE gradebook.vinculo SET situacao=7,turma_relacionada_id=11 WHERE aluno_id=1;
       UPDATE gradebook.vinculo SET situacao=1 WHERE aluno_id=2;`);
     try {
@@ -1639,7 +1639,7 @@ describe('student records (Ficha)', () => {
       if (response.state !== 'ready') throw new Error('records-unavailable');
       expect(response.students.map((student) => student.enrollment)).toEqual([
         'Estava no 6B',
-        'Não reprova',
+        null,
         null,
       ]);
     } finally {

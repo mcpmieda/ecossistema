@@ -37,7 +37,6 @@ import {
   type GradebookPostgresWritePortV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { createGradebookPostgresParametersV1 as parameters } from '../../persistence/postgres/postgres-parameters-v1';
-import { STUDENT_STATUS_LABELS_V1 } from '../../../../shared/gradebook-contracts/student-status-v1';
 import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 
 type Row = Record<string, unknown>;
@@ -117,10 +116,9 @@ const words = (value: unknown): string | null =>
 const joined = (parts: readonly (string | null)[], separator: string): string | null =>
   parts.filter(Boolean).join(separator).slice(0, 500).trim() || null;
 
-/** The line under the situation: where the student was ("ESTAVA NO 6B" reads "Estava no 6B") or
- * "Não reprova", who passes without the grades deciding it. */
+/** The line under the situation: where the student was ("ESTAVA NO 6B" reads "Estava no 6B"). Who is
+ * "Não reprova" reads only "Aprovado", as the family does in the Portal (BN-DEC-142). */
 function enrollmentV1(status: number | null, label: string): string | null {
-  if (status === 1) return STUDENT_STATUS_LABELS_V1[1];
   // The database keeps the class of a move (vinculo_situacao_turma_relacionada_ck).
   return status === 7 ? label.replace(/^ESTAVA NO /u, 'Estava no ') : null;
 }

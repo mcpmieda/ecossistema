@@ -379,15 +379,6 @@
   border-radius: var(--radius-2xl);
   scroll-margin-block: 1rem;
 }
-/* The trial of the page: drawn six screens ahead, but laid out and painted only near the screen.
-   The sheet clips itself: clipped by its item, the browser would prepare none ahead. */
-.records-reports[data-trial] > .records-reports__item {
-  overflow: visible;
-}
-.records-reports[data-trial] > .records-reports__item > .report-page {
-  content-visibility: auto;
-  border-radius: inherit;
-}
 .records-preview__paper {
   position: relative;
   z-index: 3;
