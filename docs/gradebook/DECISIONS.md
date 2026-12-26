@@ -3473,3 +3473,27 @@ até as aulas começarem. O Coletor anterior segue lendo a grade só com a frequ
 
 **Contratos alterados (BN-DEC-051):** `frequency-v2` não muda de forma; `schedule-collect` deixa de responder
 `year-closed` antes das aulas. Sem migration.
+
+## BN-DEC-146 - Até quando o Coletor lê a lista de alunos é escolhido em Configurações
+
+**Data:** 26/12/2026. **Origem:** responsável: "não vamos deixar essa data fixa só no código. [...] O campo já vem
+preenchido 31 de dezembro do ano, se mudado, passa a valer o que colocou ali. Aí se for criado um ano novo,
+passa a valer 31 do ano novo até ser mudado manualmente".
+
+**Decisão.**
+
+- Em Configurações › Ano letivo, cada ano tem o seu campo, com 31 de dezembro dele. O dia salvo vale só para
+  aquele ano, ele incluído. O ano criado começa com o seu 31 de dezembro.
+- Dá para escolher um dia do próprio ano ou do seguinte: até aí o computador é informado de cada ano.
+- De 2027 em diante, enquanto a data não for mudada, a lista continua parando com a frequência, como na
+  BN-DEC-136: uma transferência pedida depois das aulas tiraria o resultado de quem já foi aprovado. O dia
+  escolhido pela escola passa por cima disso, e a tela avisa.
+
+**Substitui.** Na BN-DEC-136, o 31 de dezembro fixo.
+
+**Limites.** O Coletor obedece na próxima vez em que perguntar ao Centro. A aba do Centro aberta antes da
+publicação precisa ser recarregada.
+
+**Contratos alterados (BN-DEC-051):** `school-year-contract-v1` ganha a operação `save-list-until`, e cada ano da
+lista, `listUntil`; `school-calendar-v1` ganha `studentListEndV1` e `studentListEndFitsV1`, e `studentListReadV1`
+recebe o dia escolhido. **Migration:** `gradebook-simplified/0037`, a aplicar antes do deploy.

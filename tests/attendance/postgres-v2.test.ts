@@ -1333,6 +1333,13 @@ describe('frequency V2 private PostgreSQL service', () => {
         old,
         { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
       ]);
+      // The day chosen in Configurações is of its year alone.
+      const until = (date: string) =>
+        pg.query('UPDATE gradebook.ano_letivo SET lista_alunos_ate=$1::date WHERE ano=2026', [date]);
+      await until('2026-01-01');
+      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      await until('2027-12-31');
+      expect((await years())!.map((item) => item.report)).toEqual([now <= 2027, now <= 2027]);
       // A pause is of its year: the list of the other goes on.
       await execute('set-paused', { expectedRevision: 0, paused: true });
       expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);

@@ -91,4 +91,7 @@ export async function installReconciliationSchemaFixtureV1(
   await database.exec(
     readFileSync('migrations/gradebook-simplified/0036_school_mark_v1.sql', 'utf8'),
   );
+  await database.exec(
+    readFileSync('migrations/gradebook-simplified/0037_student_list_until_v1.sql', 'utf8'),
+  );
 }

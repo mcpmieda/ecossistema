@@ -246,7 +246,7 @@ describe('Pages ADM quota boundary', () => {
       );
     for (const operation of ['list', 'preview-removal'])
       expect(classifyAdminOperationV1(SCHOOL_YEAR_ROUTE_V1, 'POST', { operation })).toBe('read');
-    for (const operation of ['open', 'remove'])
+    for (const operation of ['open', 'save-list-until', 'remove'])
       expect(classifyAdminOperationV1(SCHOOL_YEAR_ROUTE_V1, 'POST', { operation })).toBe('write');
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'GET', {})).toBe('read');
     expect(classifyAdminOperationV1('/api/gradebook/import-diagnostics', 'POST', {})).toBe(

@@ -19,6 +19,7 @@ export function frequencySyntheticSetupSqlV2(): string[] {
   if (!portalReader) throw new Error('frequency-portal-reader-missing');
   return [
     readFileSync('migrations/gradebook-simplified/0001_current_schema.sql', 'utf8'),
+    readFileSync('migrations/gradebook-simplified/0037_student_list_until_v1.sql', 'utf8'),
     `CREATE ROLE gradebook_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
    CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE student_portal_app;
    CREATE TABLE gradebook.student_identity(id uuid PRIMARY KEY);

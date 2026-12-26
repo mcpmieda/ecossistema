@@ -167,18 +167,26 @@ export function frequencyReadingV1(
   const last = schoolYearSpanOfV1(days)?.lastDay;
   return last && today > nextWeekdayV1(last) ? 'button' : 'agenda';
 }
+/** The last day the Coletor reads the year's student list: the one chosen in Configurações, or its
+ * 31 December (BN-DEC-146). */
+export const studentListEndV1 = (year: number, chosen: string | null) => chosen ?? `${year}-12-31`;
+/** A day that can be chosen: of the year or of the next, the last one the Coletor is still told of it. */
+export const studentListEndFitsV1 = (year: number, day: string) =>
+  [year, year + 1].includes(Number(day.slice(0, 4)));
 /**
- * Whether the Coletor reads the year's student list today: up to its 31 December, so the next year's
- * begins beside it and then goes on alone (owner decision 23/12/2026). When the list is the school's
- * roster it stops with the diary: a transfer asked for after the classes would take the result of who
- * was approved.
+ * Whether the Coletor reads the year's student list today: up to its end (studentListEndV1), so the
+ * next year's begins beside it and then goes on alone (owner decision 23/12/2026). With no day chosen,
+ * a list that is the school's roster stops with the diary: a transfer asked for after the classes
+ * would take the result of who was approved.
  */
 export function studentListReadV1(
   year: number,
   reading: FrequencyReadingV1,
   today: string,
+  chosen: string | null,
 ): boolean {
-  return Number(today.slice(0, 4)) <= year && !(isReportYearV1(year) && reading === 'button');
+  if (today > studentListEndV1(year, chosen)) return false;
+  return chosen !== null || !(isReportYearV1(year) && reading === 'button');
 }
 export const dayAfterV1 = (date: string) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

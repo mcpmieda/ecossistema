@@ -191,10 +191,28 @@ describe('opening the next school year', () => {
     ).toEqual([{ bells_json: { synthetic: true }, version: expect.anything() }]);
     // Without a calendar the year has not begun: the one in course is still 2026.
     expect((await list()).years).toEqual([
-      { year: 2027, startsOn: null, lastDay: null, started: false },
+      { year: 2027, startsOn: null, lastDay: null, started: false, listUntil: null },
       expect.objectContaining({ year: 2026, started: true }),
     ]);
     expect((await list()).next).toEqual({ year: 2028, opensOn: null, open: false, pending: 0 });
+    // Until when the Coletor reads the list of students is of each year alone.
+    const until = async () => (await list()).years.map((year) => year.listUntil);
+    expect(await run({ operation: 'save-list-until', year: 2026, listUntil: '2027-01-15' })).toEqual({
+      contractVersion: 1,
+      state: 'ready',
+      operation: 'save-list-until',
+      year: 2026,
+      listUntil: '2027-01-15',
+    });
+    expect(await until()).toEqual([null, '2027-01-15']);
+    for (const listUntil of ['2025-12-31', '2028-01-01', '2027-02-30', ''])
+      expect(await run({ operation: 'save-list-until', year: 2026, listUntil })).toMatchObject({
+        state: 'invalid-request',
+      });
+    expect(
+      await run({ operation: 'save-list-until', year: 2028, listUntil: '2028-12-31' }),
+    ).toMatchObject({ state: 'not-found' });
+    expect(await until()).toEqual([null, '2027-01-15']);
     // Asked twice, it is opened once.
     expect(await run({ operation: 'open', year: 2027 })).toMatchObject({ state: 'not-yet' });
   });
