@@ -85,17 +85,14 @@ const SITUATIONS_V1: readonly (readonly [string, readonly string[]])[] = [
   // Missed the recovery (N/C); failed for absence is the Conselho's, for who did not attend classes.
   ['Reprovado por N/C', ['REPROVADO POR NÃO COMPARECIMENTO']],
   ['Reprovado por falta', ['REPROVADO POR FALTA']],
+  // By the name the Desempenho gives it: who passes without the grades deciding it ('APROVADO' alone).
+  [STUDENT_STATUS_LABELS_V1[1], ['APROVADO']],
 ];
 const LEFT_SITUATIONS_V1 = new Set(SITUATIONS_V1.slice(0, 7).map(([group]) => group));
 const FIXED_SITUATIONS_V1 = new Set(SITUATIONS_V1.map(([group]) => group));
-const GROUP_OF_V1 = new Map([
-  ...SITUATIONS_V1.flatMap(([group, situations]) =>
-    situations.map((item) => [item, group] as const),
-  ),
-  // A rare one, by the name the Desempenho gives it: who passes without the grades deciding it
-  // ('APROVADO' alone).
-  ['APROVADO', STUDENT_STATUS_LABELS_V1[1]] as const,
-]);
+const GROUP_OF_V1 = new Map(
+  SITUATIONS_V1.flatMap(([group, situations]) => situations.map((item) => [item, group] as const)),
+);
 const groupOfV1 = (situation: string) => GROUP_OF_V1.get(situation) ?? situationLabelV1(situation);
 /** The sheets behind the one on top, on each side, while the list has them. */
 const DEPTHS_V1 = [2, 1] as const;
@@ -1273,7 +1270,6 @@ function loadingOfV1(state: ReturnType<typeof useStudentRecordsV1>, onScreen: nu
     // Nothing on screen yet (the area just opened): the students' places wait as placeholders.
     reading: state.pending && onScreen === 0,
     asked,
-    share: state.share,
   };
 }
 
@@ -1322,7 +1318,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
     ),
     kind === 'report',
   );
-  const { reading, asked, share } = loadingOfV1(state, sheets.length);
+  const { reading, asked } = loadingOfV1(state, sheets.length);
   const position = current ? shown.indexOf(current) : -1;
   // The sheets the page draws are read; with every report card on screen, as they come near it.
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
@@ -1425,7 +1421,7 @@ export function StudentRecordsPageV1({ isActive = true }: { readonly isActive?: 
         </div>
 
         <div className="records-side">
-          <ReadingTraceV1 active={asked} share={share} />
+          <ReadingTraceV1 active={asked} share={null} />
           <Tabs
             className="records-kind"
             selectedKey={kind}

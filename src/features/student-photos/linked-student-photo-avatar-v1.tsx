@@ -33,14 +33,27 @@ export function LinkedStudentPhotoAvatarV1(props: Readonly<LinkedStudentPhotoAva
     <LinkedAvatarSessionV1 key={photoSubjectKeyV1(parsed.data)} {...props} subject={parsed.data} />
   );
 }
+/** The box of each element passed on the way, for the others watched in the same moment (a list puts
+ * hundreds on screen at once, and measuring for each one would lay the page out again and again);
+ * forgotten right after, for a list that grows may come to scroll. */
+const SCROLL_BOXES_V1 = new Map<Element, Element | null>();
+/** Allowed to scroll first: only then is it measured. */
+const scrollsV1 = (box: Element) =>
+  /auto|scroll/u.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight;
 /** The box an element scrolls in (one that does scroll, not one only allowed to), read as the
  * element is watched, when the page around it is laid out: `ahead` is counted from its edges, which
  * the screen's own do not reach when the page scrolls inside a part of it. */
 function scrollBoxV1(node: Element): Element | null {
-  for (let box = node.parentElement; box; box = box.parentElement)
-    if (box.scrollHeight > box.clientHeight && /auto|scroll/u.test(getComputedStyle(box).overflowY))
-      return box;
-  return null;
+  const passed: Element[] = [];
+  let box = node.parentElement;
+  while (box && !SCROLL_BOXES_V1.has(box) && !scrollsV1(box)) {
+    passed.push(box);
+    box = box.parentElement;
+  }
+  const found = box ? (SCROLL_BOXES_V1.get(box) ?? box) : null;
+  if (!SCROLL_BOXES_V1.size) queueMicrotask(() => SCROLL_BOXES_V1.clear());
+  for (const inside of passed) SCROLL_BOXES_V1.set(inside, found);
+  return found;
 }
 /** Whether the row is on, or about to enter, the screen: its photo downloads before the others
  * (and the Boletim's list draws a report card only then). What comes near is drawn without holding

@@ -6,10 +6,13 @@ import {
   studentRecordsResponseSchemaV1,
   studentRecordsRosterRequestSchemaV1,
   studentRecordsRosterResponseSchemaV1,
+  studentRecordsRostersRequestSchemaV1,
+  studentRecordsRostersResponseSchemaV1,
   studentRecordsStampRequestSchemaV1,
   type StudentIncidentsResponseV1,
   type StudentIncidentV1,
   type StudentRecordsRosterResponseV1,
+  type StudentRecordsRostersResponseV1,
   type StudentRecordsStampResponseV1,
   type StudentRecordV1,
   type StudentRecordsFailureV1,
@@ -17,7 +20,10 @@ import {
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import type { PerformanceProjectionV2 } from '../results/relational-performance-facts-v2';
 import { calculatedAnnualLabelV2 } from '../../../../shared/gradebook-contracts/performance/relational-performance-v2';
-import { readRelationalPerformanceV2 } from '../read-models/performance/relational-performance-v2';
+import {
+  readRelationalPerformanceV2,
+  readRelationalPerformanceYearV2,
+} from '../read-models/performance/relational-performance-v2';
 import { councilComponentsV3 } from '../council/relational-council-v3';
 import {
   readStudentYearsV2,
@@ -464,28 +470,35 @@ const classGroupV1 = ({
   name,
 });
 
-/** The class and its year's marks, in one read-only snapshot with the stamp taken before them. */
+/** One read-only snapshot, with the stamp taken before the data: whatever is written while it is
+ * read makes the next stamp differ. */
+async function snapshotStampsV1(db: GradebookPostgresWritePortV1): Promise<StampsV1> {
+  await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
+  return stampsV1(db);
+}
+/** The reading of the marks the Ficha and the rosters take their situations from. */
+const annualMatrixV1 = (year: number, classId: number) => ({
+  transportVersion: 2 as const,
+  operation: 'matrix' as const,
+  year,
+  classId,
+  period: 'annual' as const,
+  mode: 'regular' as const,
+  councilTotal: true as const,
+  statuses: [...ALL_STATUSES],
+});
+
+/** The class and its year's marks, in one snapshot with their stamp. */
 async function readGradesV1(
   db: GradebookPostgresWritePortV1,
   year: number,
   classId: number,
   collect?: (value: ReadonlyMap<number, readonly PerformanceProjectionV2[]>) => void,
 ) {
-  await db.executeNative('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', []);
-  // Before the data: whatever is written while it is read makes the next stamp differ.
-  const stamps = await stampsV1(db);
+  const stamps = await snapshotStampsV1(db);
   const performance = await readRelationalPerformanceV2(
     db,
-    {
-      transportVersion: 2,
-      operation: 'matrix',
-      year,
-      classId,
-      period: 'annual',
-      mode: 'regular',
-      councilTotal: true,
-      statuses: [...ALL_STATUSES],
-    },
+    annualMatrixV1(year, classId),
     collect ? { collect } : undefined,
   );
   if (performance.state !== 'ready')
@@ -495,6 +508,19 @@ async function readGradesV1(
   if (performance.operation !== 'matrix') return 'unavailable' as const;
   return { performance, stamps };
 }
+
+/** Who the students of a class are and their situations, from its marks. */
+const rosterOfV1 = (matrix: {
+  readonly classGroup: Parameters<typeof classGroupV1>[0];
+  readonly rows: readonly MatrixRowV1[];
+}) => ({
+  classGroup: classGroupV1(matrix.classGroup),
+  students: matrix.rows.map((row) => ({
+    id: row.student.id,
+    name: row.student.name,
+    situation: situationOfV1(row),
+  })),
+});
 
 export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
   return {
@@ -616,12 +642,34 @@ export function createStudentRecordsV1(database: GradebookPostgresWritePortV1) {
         // Nothing of the attendance is in it: written all through a school day, it would read it
         // again for nothing.
         stamp: grades.stamps.grades,
-        classGroup: classGroupV1(grades.performance.classGroup),
-        students: grades.performance.rows.map((row) => ({
-          id: row.student.id,
-          name: row.student.name,
-          situation: situationOfV1(row),
-        })),
+        ...rosterOfV1(grades.performance),
+      });
+    },
+    /** Every class's roster in one reading of the year, each as its own reading gives it: the list of
+     * the whole school, which class by class took a transaction for each one. */
+    async rosters(input: unknown): Promise<StudentRecordsRostersResponseV1> {
+      const parsed = studentRecordsRostersRequestSchemaV1.safeParse(input);
+      if (!parsed.success) return { contractVersion: 1, state: 'invalid-request' };
+      const transactional = transactionalDatabaseV1(database);
+      if (!transactional) return { contractVersion: 1, state: 'unavailable' };
+      const { year } = parsed.data;
+      return transactional.transaction(async (db) => {
+        const { grades: stamp } = await snapshotStampsV1(db);
+        const school = await readRelationalPerformanceYearV2(db, year);
+        if (typeof school === 'string') return { contractVersion: 1, state: school };
+        const classes = [];
+        for (const classId of school.classIds) {
+          const matrix = await school.matrix(annualMatrixV1(year, classId));
+          if (matrix.state === 'ready' && matrix.operation === 'matrix')
+            classes.push(rosterOfV1(matrix));
+        }
+        return studentRecordsRostersResponseSchemaV1.parse({
+          contractVersion: 1,
+          state: 'rosters',
+          year,
+          stamp,
+          classes,
+        });
       });
     },
     /** The disciplinary records, for the Conselho's phones: apart from the sheets, which never carry

@@ -1727,6 +1727,32 @@ describe('student records (Ficha)', () => {
     });
   });
 
+  it('gives the rosters of every class in one reading, each as its own reading gives it', async () => {
+    const service = createStudentRecordsV1(database);
+    boundV1.length = 0;
+    const read = await service.rosters({ contractVersion: 1, year: 2026, operation: 'rosters' });
+    // The snapshot, the stamp and the year's readings, however many classes there are.
+    expect(boundV1.length).toBeLessThanOrEqual(9);
+    if (read.state !== 'rosters') throw new Error('rosters-unavailable');
+    expect(read.classes.length).toBeGreaterThan(1);
+    for (const { classGroup, students } of read.classes)
+      expect(
+        await service.roster({
+          contractVersion: 1,
+          year: 2026,
+          classId: classGroup.id,
+          operation: 'roster',
+        }),
+      ).toMatchObject({ state: 'roster', classGroup, students });
+    expect(await service.rosters({ contractVersion: 1, year: 2031, operation: 'rosters' })).toEqual(
+      { contractVersion: 1, state: 'not-found' },
+    );
+    expect(await service.rosters({ contractVersion: 1, year: 2026 })).toEqual({
+      contractVersion: 1,
+      state: 'invalid-request',
+    });
+  });
+
   it('gives the sheets the totals the Conselho raised by approving the student, when asked', async () => {
     // Student 1 waits for the Conselho with a recovery that did not reach the minimum.
     await pg.exec(

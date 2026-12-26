@@ -39,7 +39,7 @@ const STATUS_V1: Record<StudentRecordsResponseV1['state'], number> = {
 };
 
 /** The readings asked for by name; without one, the sheets. */
-const READINGS_V1 = ['stamp', 'roster', 'incidents'] as const;
+const READINGS_V1 = ['stamp', 'roster', 'rosters', 'incidents'] as const;
 
 /** The Ficha's read: a class's students, for who may read Desempenho and the Conselho. */
 export async function handleStudentRecordsRequestV1(

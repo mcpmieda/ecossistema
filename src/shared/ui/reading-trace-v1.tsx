@@ -16,6 +16,8 @@ const TRACE_EASE_V1: Record<TracePhaseV1, string> = {
   close: 'stroke-dashoffset 400ms ease-in-out',
   fade: 'opacity 350ms ease',
 };
+/** Readings this close to each other are one for the eye: the line does not close and begin again. */
+const GRACE_MS_V1 = 150;
 /** The card's own measure, and its corner, for the line to follow its border (also the QR's
  * running line, in the Conselho's full screen). */
 export function useTraceBoxV1(svg: RefObject<SVGSVGElement | null>) {
@@ -54,18 +56,20 @@ export function ReadingTraceV1({
     const before = was.current;
     was.current = active;
     if (active) {
-      // Drawn from nothing: the line is laid at its start, and goes on from the next frame.
-      setPhase('start');
+      // Drawn from nothing: the line is laid at its start, and goes on from the next frame. One still
+      // on its way (another reading right after the last) only goes on.
+      setPhase((phase) => (phase === 'run' ? phase : 'start'));
       let frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => setPhase('run'));
       });
       return () => cancelAnimationFrame(frame);
     }
     if (!before) return;
-    setPhase('close');
-    const fade = window.setTimeout(() => setPhase('fade'), 450);
-    const idle = window.setTimeout(() => setPhase('idle'), 850);
+    const close = window.setTimeout(() => setPhase('close'), GRACE_MS_V1);
+    const fade = window.setTimeout(() => setPhase('fade'), GRACE_MS_V1 + 450);
+    const idle = window.setTimeout(() => setPhase('idle'), GRACE_MS_V1 + 850);
     return () => {
+      window.clearTimeout(close);
       window.clearTimeout(fade);
       window.clearTimeout(idle);
     };

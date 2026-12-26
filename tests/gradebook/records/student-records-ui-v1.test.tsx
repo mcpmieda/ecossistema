@@ -154,6 +154,17 @@ function serverV1({
         stamp: stamp(),
         grades: grades(),
       });
+    if (asked.operation === 'rosters')
+      return Response.json({
+        contractVersion: 1,
+        state: 'rosters',
+        year: 2026,
+        stamp: grades(),
+        classes: sheets.map((item) => ({
+          classGroup: item.classGroup,
+          students: item.students.map(({ id, name, situation }) => ({ id, name, situation })),
+        })),
+      });
     const read = sheets.find((item) => item.classGroup.id === asked.classId);
     if (!read) return Response.json({ contractVersion: 1, state: 'not-found' }, { status: 404 });
     if (asked.operation !== 'roster')
@@ -671,6 +682,45 @@ it('lists the whole school from the rosters and reads only the sheets it shows o
   expect(askedV1(fetcher, 'sheets', 10)).toBe(1);
 }, 30_000);
 
+it('opens on every class with one reading of the lists, the first class sheets asked for with it', async () => {
+  const lists = gateV1();
+  const third: ReadyV1 = {
+    ...RECORDS,
+    classGroup: { id: 12, label: '6C', name: '6º ANO C' },
+    students: [student(5, 'ALUNO SINTETICO CINCO', 'APROVADO DIRETO', 70000)],
+  };
+  const fetcher = serverV1({
+    sheets: [RECORDS, OTHER, third],
+    before: (asked) => (asked.operation === 'rosters' ? lists.closed : Promise.resolve(undefined)),
+  });
+  vi.stubGlobal('fetch', fetcher);
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', JSON.stringify('all'));
+  page();
+  // The first student is on screen before the lists of the school arrive.
+  await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO UM' });
+  expect(askedV1(fetcher, 'sheets')).toBe(1);
+  lists.open();
+  const list = screen.getByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(5));
+  expect(askedV1(fetcher, 'rosters')).toBe(1);
+  expect(askedV1(fetcher, 'roster')).toBe(0);
+}, 30_000);
+
+it('reads each class by itself when the lists of the year do not come', async () => {
+  const fetcher = serverV1({
+    sheets: [RECORDS, OTHER],
+    before: async (asked) =>
+      asked.operation === 'rosters'
+        ? Response.json({ contractVersion: 1, state: 'invalid-request' }, { status: 400 })
+        : undefined,
+  });
+  vi.stubGlobal('fetch', fetcher);
+  window.sessionStorage.setItem('ecossistema-view-v1:records-class:2026', JSON.stringify('all'));
+  page();
+  const list = await screen.findByRole('complementary', { name: 'Alunos' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(4));
+}, 30_000);
+
 it('prints students whose sheets are not in memory yet, reading their classes first', async () => {
   const fetcher = serverV1({ sheets: [RECORDS, OTHER] });
   vi.stubGlobal('fetch', fetcher);
@@ -709,7 +759,8 @@ it('finds the students of the other classes in a search, reading only the sheets
   expect(
     await screen.findByRole('article', { name: 'Ficha de ALUNO SINTETICO QUATRO' }),
   ).toBeTruthy();
-  expect(askedV1(fetcher, 'roster', 12)).toBe(1);
+  expect(askedV1(fetcher, 'rosters')).toBe(1);
+  expect(askedV1(fetcher, 'roster', 12)).toBe(0);
   expect(askedV1(fetcher, 'sheets', 12)).toBe(0);
 }, 30_000);
 

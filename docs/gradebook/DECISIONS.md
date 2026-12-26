@@ -3403,3 +3403,27 @@ continua embaixo da situação. No resto do Centro o nome "Não reprova" fica co
 
 **Contratos alterados (BN-DEC-051):** `student-records-v1` mantém `enrollment`, que passa a ser nulo para a
 situação 1. Sem migration.
+
+## BN-DEC-143 - Boletim e ficha: a lista da escola numa leitura só
+
+**Data:** 26/12/2026. **Origem:** responsável: "abrir a página, parece lento, no pc e celular, e a animação
+ainda treme".
+
+**Medido no site real,** abrindo em "Todas", com todos os boletins na tela: o primeiro boletim em 6,9 s. A
+página pedia as listas das 14 turmas uma a uma, e as fichas da primeira turma, que sozinhas levam cerca de
+1 s, esperaram 6 s ao lado delas. Cada lista que chegava redesenhava a página e a segurava por 0,1 a 0,5 s:
+a linha azul em volta do painel parava e pulava.
+
+**Decisão.**
+
+- Com mais de uma turma por ler (Todas, a busca ou a conferência na volta à janela), as listas vêm numa
+  leitura só (`rosters`), pela leitura do ano da BN-DEC-113. A turma que não vier nela é lida sozinha.
+- As fichas da primeira turma são pedidas junto com as listas, e não depois.
+- "Não reprova" tem lugar fixo entre as situações, apagado quando não há ninguém: antes, chegava depois e
+  empurrava a lista de alunos.
+- A linha azul só fecha se nenhuma leitura começar logo em seguida, e com várias turmas avança sem saltos.
+- Quem procura a área que rola mede uma vez por lista, e não uma vez por aluno.
+- O teste `?boletim=rapido` saiu: o responsável não viu diferença.
+
+**Contratos alterados (BN-DEC-051):** `student-records-v1` ganha a operação `rosters`; as outras não mudam. Sem
+migration. O ganho em produção está por medir, depois da publicação.

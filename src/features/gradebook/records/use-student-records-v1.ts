@@ -18,6 +18,7 @@ import {
   readRosterV1,
   readSheetsV1,
   readStampsV1,
+  readYearRostersV1,
   serialOfV1,
   sheetsAgeV1,
   trustedV1,
@@ -37,18 +38,21 @@ const choiceOfV1 = (value: unknown): ChoiceV1 | null =>
 const idsOfV1 = (key: string) => (key ? key.split(',').map(Number) : []);
 
 /** One of the two readings of a class: how many go together, how a good answer is known, what the
- * memory keeps of it and how it is asked for. */
+ * memory keeps of it, how it is asked for and, for the rosters, how the year's come in one reading
+ * (the classes it brought). */
 type ReadingV1 = {
   readonly together: number;
   readonly done: string;
   readonly kept: (year: number, classId: number) => { readonly stamp: string } | undefined;
   readonly read: (year: number, classId: number) => Promise<{ readonly state: string }>;
+  readonly readYear?: (year: number) => Promise<ReadonlySet<number>>;
 };
 const ROSTERS_V1: ReadingV1 = {
   together: ROSTERS_TOGETHER_V1,
   done: 'roster',
   kept: keptRosterV1,
   read: readRosterV1,
+  readYear: readYearRostersV1,
 };
 const SHEETS_V1: ReadingV1 = {
   together: SHEETS_TOGETHER_V1,
@@ -64,6 +68,18 @@ const stateOfV1 = (reading: Promise<{ readonly state: string }>) =>
   );
 const lackingV1 = (year: number | null, classIds: readonly number[], kind: ReadingV1) =>
   year === null ? [] : classIds.filter((id) => !kind.kept(year, id));
+
+/** More than one class to read: the year's in one reading, so that the list comes whole, drawn once,
+ * and the database answers once. Gives the classes still to be read by themselves. */
+async function readYearFirstV1(
+  year: number,
+  classIds: readonly number[],
+  kind: ReadingV1,
+): Promise<readonly number[]> {
+  if (classIds.length < 2 || !kind.readYear) return classIds;
+  const brought = await kind.readYear(year).catch(() => new Set<number>());
+  return classIds.filter((id) => !brought.has(id));
+}
 
 /** Draws again when what the page's memory keeps of the Ficha changes. */
 function useRecordsMemoryV1() {
@@ -131,15 +147,17 @@ function useMissingReadsV1(
     if (year === null) return;
     let stopped = false;
     setFailure(null);
-    void readTogetherV1(
-      lackingV1(year, classIds, kind),
-      kind.together,
-      async (id) => {
-        if (kind.kept(year, id)) return;
-        const state = await stateOfV1(kind.read(year, id));
-        if (!stopped && state !== kind.done) setFailure(state as StudentRecordsFailureV1);
-      },
-      () => stopped,
+    void readYearFirstV1(year, lackingV1(year, classIds, kind), kind).then((rest) =>
+      readTogetherV1(
+        rest,
+        kind.together,
+        async (id) => {
+          if (kind.kept(year, id)) return;
+          const state = await stateOfV1(kind.read(year, id));
+          if (!stopped && state !== kind.done) setFailure(state as StudentRecordsFailureV1);
+        },
+        () => stopped,
+      ),
     );
     return () => {
       stopped = true;
@@ -151,7 +169,7 @@ function useMissingReadsV1(
 /** Reads each class given; whether every reading ended as it should. */
 async function readAllV1(year: number, classIds: readonly number[], kind: ReadingV1) {
   let complete = true;
-  await readTogetherV1(classIds, kind.together, async (id) => {
+  await readTogetherV1(await readYearFirstV1(year, classIds, kind), kind.together, async (id) => {
     if ((await stateOfV1(kind.read(year, id))) !== kind.done) complete = false;
   });
   return complete;
@@ -227,16 +245,18 @@ function useOtherRostersV1(on: boolean, year: number | null, others: readonly nu
     if (!on || year === null) return;
     let stopped = false;
     setMissed(0);
-    void readTogetherV1(
-      lackingV1(year, others, ROSTERS_V1),
-      ROSTERS_TOGETHER_V1,
-      async (id) => {
-        // Brought meanwhile by its class's sheets: not read again in its turn.
-        if (keptRosterV1(year, id)) return;
-        const state = await stateOfV1(readRosterV1(year, id));
-        if (!stopped && state !== 'roster') setMissed((count) => count + 1);
-      },
-      () => stopped,
+    void readYearFirstV1(year, lackingV1(year, others, ROSTERS_V1), ROSTERS_V1).then((rest) =>
+      readTogetherV1(
+        rest,
+        ROSTERS_TOGETHER_V1,
+        async (id) => {
+          // Brought meanwhile by its class's sheets: not read again in its turn.
+          if (keptRosterV1(year, id)) return;
+          const state = await stateOfV1(readRosterV1(year, id));
+          if (!stopped && state !== 'roster') setMissed((count) => count + 1);
+        },
+        () => stopped,
+      ),
     );
     return () => {
       stopped = true;
@@ -301,10 +321,8 @@ export function useStudentRecordsV1(active: boolean, everywhere = false, seeking
     () => (classes ?? []).filter((item) => !wanted.includes(item.id)).map((item) => item.id),
     [classes, wanted],
   );
-  // A class chosen alone has its sheets read with its roster, before any student is on top.
-  const sheetsKey = [...new Set([...idsOfV1(needed), ...(wanted.length === 1 ? wanted : [])])].join(
-    ',',
-  );
+  // The first class has its sheets read with the rosters, before any student is on top.
+  const sheetsKey = [...new Set([...idsOfV1(needed), ...wanted.slice(0, 1)])].join(',');
   const sheetIds = useMemo(() => idsOfV1(sheetsKey), [sheetsKey]);
   // The rosters on screen: the classes chosen and, in a search, the others.
   const listed = useMemo(
@@ -367,8 +385,6 @@ export function useStudentRecordsV1(active: boolean, everywhere = false, seeking
     pending,
     /** Sheets the page asked for still to come. */
     reading,
-    /** The share of the classes on screen read so far; null with one class or all read. */
-    share: wanted.length > 1 && unread > 0 ? 1 - unread / wanted.length : null,
     failure,
     retry: () => setAttempt((count) => count + 1),
   };

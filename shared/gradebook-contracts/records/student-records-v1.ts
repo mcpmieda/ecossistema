@@ -152,6 +152,9 @@ export const studentRecordsRosterRequestSchemaV1 = z
   .object({ contractVersion: z.literal(1), year, classId: id, operation: z.literal('roster') })
   .strict();
 const classGroup = z.object({ id, label, name: label }).strict();
+const rosterStudents = z
+  .array(z.object({ id, name: label, situation: label }).strict())
+  .max(RELATIONAL_COUNCIL_LIMITS_V3.students);
 export const studentRecordsRosterResponseSchemaV1 = z.union([
   z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
   z
@@ -162,14 +165,33 @@ export const studentRecordsRosterResponseSchemaV1 = z.union([
       /** The gradebook's stamp (`grades`), taken before this reading. */
       stamp,
       classGroup,
-      students: z
-        .array(z.object({ id, name: label, situation: label }).strict())
-        .max(RELATIONAL_COUNCIL_LIMITS_V3.students),
+      students: rosterStudents,
     })
     .strict(),
 ]);
 export type StudentRecordsRosterResponseV1 = z.infer<typeof studentRecordsRosterResponseSchemaV1>;
 export type StudentRecordsRosterV1 = Extract<StudentRecordsRosterResponseV1, { state: 'roster' }>;
+/** The roster of every class of the year in one reading. A class that could not be answered is left
+ * out, and its own roster tells why. */
+export const studentRecordsRostersRequestSchemaV1 = z
+  .object({ contractVersion: z.literal(1), year, operation: z.literal('rosters') })
+  .strict();
+export const studentRecordsRostersResponseSchemaV1 = z.union([
+  z.object({ contractVersion: z.literal(1), state: failureState }).strict(),
+  z
+    .object({
+      contractVersion: z.literal(1),
+      state: z.literal('rosters'),
+      year,
+      /** As the roster's. */
+      stamp,
+      classes: z
+        .array(z.object({ classGroup, students: rosterStudents }).strict())
+        .max(RELATIONAL_COUNCIL_LIMITS_V3.classes),
+    })
+    .strict(),
+]);
+export type StudentRecordsRostersResponseV1 = z.infer<typeof studentRecordsRostersResponseSchemaV1>;
 /** The disciplinary records of a class's students (the Smecel's "Ocorrências"), newest first: what
  * the Conselho's phones show. Only who has some is in it. Personal data: never in a log.
  * `unlinked` asks also who of the class has records that cannot be known. */
