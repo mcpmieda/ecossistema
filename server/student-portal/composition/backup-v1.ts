@@ -4,12 +4,14 @@ import { portalDatabaseV1 } from './database-v1';
 
 /**
  * The part of the school's copy that only the Portal reaches (BN-DEC-138), asked by the
- * notas-onedrive-sync Worker: the accounts, the Políticas, the timetable, the calendar and the
- * photos' permissions. Cards, passwords, sessions, the audit and what the Portal prepares again from
- * the marks are not copied.
+ * notas-onedrive-sync Worker: the accounts with their cards and passwords, the Políticas, the
+ * timetable, the calendar and the photos' permissions. A card and a password are of no use without
+ * QR_HMAC_KEYS and PASSWORD_PEPPER, which only Cloudflare has. Sessions, the audit and what the Portal
+ * prepares again from the marks are not copied.
  */
 const PORTAL_TABLES_V1 = `n.nspname='student_portal'
-    AND c.relname IN ('account','setting','school_bells_v1','school_calendar_v1')
+    AND c.relname IN ('account','password_credential','qr_credential','setting',
+      'school_bells_v1','school_calendar_v1')
   OR n.nspname='student_photos' AND c.relname='portal_delivery_v1'`;
 
 export const backupTablesV1 = (env: PortalCompositionEnvV1): Promise<TableCopyV1[]> =>

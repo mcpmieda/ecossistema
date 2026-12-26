@@ -3372,3 +3372,21 @@ clicar em editar, vai ter as opções de ajustar e remover".
 - **"Editar foto"** reúne Trocar foto, Ajustar e Remover. Sem foto, o botão é "Adicionar foto".
 
 **Substitui.** D-041 e D-053 do Portal, e os dois modos de cartão da BN-DEC-132.
+
+## BN-DEC-141 - Os cartões e as senhas dos alunos entram na cópia de segurança
+
+**Data:** 26/12/2026. **Origem:** responsável, ao perguntar em 24/12 se eles podiam ir na cópia "para não
+refazer os QR" e, em 26/12, ao liberar as correções.
+
+**Decisão.**
+
+- **Entram** `qr_credential` e `password_credential`, lidas pelo Portal, que já tinha a permissão. Numa
+  recuperação, o aluno entra com o mesmo cartão e a mesma senha.
+- **Ficam de fora as chaves** (`QR_HMAC_KEYS` e `PASSWORD_PEPPER`), que só existem na Cloudflare, e as
+  sessões. Quem tiver só o arquivo não monta um cartão nem confere uma senha.
+- **Se as chaves também se perderem,** cartão novo para todos: o comando está em `docs/infra/BACKUP.md`.
+
+**Substitui.** Da BN-DEC-138, "Ficam de fora as senhas e os cartões dos alunos".
+
+**Limites.** Um cartão trocado depois da última cópia volta a valer na recuperação, por no máximo um dia de
+diferença. Sem migration e sem contrato novo.
