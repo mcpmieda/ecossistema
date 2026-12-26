@@ -115,7 +115,7 @@ function AreaV1({
         canWrite: true,
         classes: [{ id: 900001, label: 'Turma sintética A' }],
         waiting: false,
-        chooseClass: vi.fn(),
+        chooseClass: () => setShift(null),
       }}
     >
       <PoliciesAreaV1
@@ -263,9 +263,42 @@ it('chooses a shift in the Políticas of the full page, and reads none in the ot
   await user.click(await screen.findByRole('tab', { name: /Matutino/ }));
   await screen.findByText('Turno Matutino · 2026');
   expect(screen.getByRole('tab', { name: /Matutino/ }).getAttribute('aria-selected')).toBe('true');
+  // Whose they are stays in sight, and nowhere else: another area and back, it is the school again.
+  expect(screen.getByText('Só o turno Matutino')).toBeTruthy();
   expect(window.location.hash).toContain('area=policies');
-  expect(window.location.hash).toContain('turno=MATUTINO');
+  expect(window.location.hash).not.toContain('MATUTINO');
+  openPanelAreaV1('accounts');
+  await screen.findByRole('grid', { name: 'Contas do Portal' });
+  openPanelAreaV1('policies');
+  await screen.findByText('Escola · 2026');
+  expect(screen.queryByText('Só o turno Matutino')).toBeNull();
 }, 30_000);
+
+it('goes back to the school once nobody has been at the page for five minutes', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const onShiftChange = vi.fn(() => true);
+    const { client } = settingsClient(settingsFixtureV1());
+    render(
+      <AreaV1
+        client={client}
+        reader={readerOf().reader}
+        initialShift="MATUTINO"
+        onShiftChange={onShiftChange}
+      />,
+    );
+    await screen.findByText('Só o turno Matutino');
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    fireEvent.pointerMove(window);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(screen.getByText('Só o turno Matutino')).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(80_000);
+    await screen.findByText('Escola · 2026');
+    expect(screen.queryByText('Só o turno Matutino')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it('preserves unsaved access and grade agendas when saving another field', async () => {
   const user = userEvent.setup();

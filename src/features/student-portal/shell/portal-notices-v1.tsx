@@ -238,11 +238,12 @@ export function PortalClosedNoticeV1({ notices }: Readonly<{ notices: PortalNoti
           <Lock size={26} />
         </span>
         <Card.Title className="pa-auth-title">Portal fechado no momento</Card.Title>
-        <Card.Description>
-          O acesso às notas ainda não foi liberado pela escola. Não é preciso ler o cartão agora.
-        </Card.Description>
       </Card.Header>
-      <Card.Content>{countdown ? <PortalCountdownV1 {...countdown} /> : null}</Card.Content>
+      {countdown && (
+        <Card.Content>
+          <PortalCountdownV1 {...countdown} />
+        </Card.Content>
+      )}
     </Card>
   );
 }

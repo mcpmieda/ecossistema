@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import './card-pile-v1.css';
 
 /** Nothing moves: the person asked for less motion, or there is no screen to ask. */
@@ -21,6 +28,35 @@ export function pileBehindV1<T>(queue: readonly T[], position: number) {
     before: queue.slice(position - before, position).reverse(),
     after: queue.slice(position + 1, position + 1 + after),
   };
+}
+
+/** The places behind a tall card, the furthest first. */
+const BEHIND_V1 = [
+  { side: 'before', depth: 2 },
+  { side: 'after', depth: 2 },
+  { side: 'before', depth: 1 },
+  { side: 'after', depth: 1 },
+] as const;
+/** The plain cards behind a tall one, while the list has them: up to two of the ones before it at the
+ * left and two of the ones after it at the right. The furthest first; in a pile that changes whole
+ * they leave after the one on top and come in before it (`--i`). */
+export function CardsBehindV1({
+  position,
+  count,
+  className,
+}: Readonly<{ position: number; count: number; className: string }>) {
+  return BEHIND_V1.filter(({ side, depth }) =>
+    side === 'before' ? position >= depth : position + depth < count,
+  ).map(({ side, depth }) => (
+    <div
+      key={`${side}${depth}`}
+      className={`card-behind ${className}`}
+      data-side={side}
+      data-depth={depth}
+      style={{ '--i': depth } as CSSProperties}
+      aria-hidden="true"
+    />
+  ));
 }
 
 type CardV1 = { readonly node: ReactNode };

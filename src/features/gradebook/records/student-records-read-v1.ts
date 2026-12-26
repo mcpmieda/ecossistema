@@ -4,6 +4,7 @@ import {
   studentRecordsResponseMatchesV1,
   studentRecordsResponseSchemaV1,
   studentRecordsRosterResponseSchemaV1,
+  studentRecordsRostersResponseSchemaV1,
   studentRecordsStampResponseSchemaV1,
   type StudentIncidentV1,
   type StudentRecordV1,
@@ -11,6 +12,7 @@ import {
   type StudentRecordsReadyV1,
   type StudentRecordsResponseV1,
   type StudentRecordsRosterResponseV1,
+  type StudentRecordsRostersResponseV1,
   type StudentRecordsRosterV1,
 } from '../../../../shared/gradebook-contracts/records/student-records-v1';
 import { healthDeadlineV1 } from '../../../../shared/health-io-v1';
@@ -165,6 +167,16 @@ async function requestRosterV1(
     : UNAVAILABLE_V1;
 }
 
+async function requestRostersV1(year: number): Promise<StudentRecordsRostersResponseV1> {
+  const response = await postV1({ contractVersion: 1, year, operation: 'rosters' });
+  if (refusedV1(response)) return REFUSED_V1;
+  const parsed = studentRecordsRostersResponseSchemaV1.safeParse(
+    await response.json().catch(() => null),
+  );
+  const read = parsed.success ? parsed.data : UNAVAILABLE_V1;
+  return read.state !== 'rosters' || read.year === year ? read : UNAVAILABLE_V1;
+}
+
 /** The two stamps: the sheets' (`stamp`, every table they read) and the gradebook's alone
  * (`grades`, what the rosters and the Desempenho read, without the attendance). */
 export type StampsV1 = { readonly stamp: string; readonly grades: string };
@@ -247,6 +259,11 @@ const CLASSES_V1 = createKeptReadsV1<readonly RecordsClassV1[] | null, readonly 
 );
 const ROSTERS_V1 = createKeptReadsV1<StudentRecordsRosterResponseV1, StudentRecordsRosterV1>(
   (read) => (read.state === 'roster' ? read : null),
+);
+type YearRostersV1 = Extract<StudentRecordsRostersResponseV1, { state: 'rosters' }>;
+/** The rosters of a whole year as last read together; each one is kept with its class's. */
+const YEAR_ROSTERS_V1 = createKeptReadsV1<StudentRecordsRostersResponseV1, YearRostersV1>((read) =>
+  read.state === 'rosters' ? read : null,
 );
 const SHEETS_V1 = createKeptReadsV1<StudentRecordsResponseV1, StudentRecordsReadyV1>((read) =>
   read.state === 'ready' ? read : null,
@@ -343,7 +360,7 @@ export function askSealsV1(ids: readonly number[]): Promise<void> {
 
 /** Nothing of the Ficha kept any more: the server refused a reading (the access was lost). */
 export function forgetStudentRecordsV1() {
-  for (const store of [CLASSES_V1, ROSTERS_V1, SHEETS_V1]) store.forget();
+  for (const store of [CLASSES_V1, ROSTERS_V1, YEAR_ROSTERS_V1, SHEETS_V1]) store.forget();
   KNOWN_STAMPS_V1.clear();
   SEALS_V1.read.clear();
   noticeSealsV1();
@@ -378,6 +395,28 @@ export const readRosterV1 = (year: number, classId: number, again = false) =>
     () => markedV1(() => requestRosterV1(year, classId)),
     again,
   );
+
+/** Every class's roster of the year, in one reading; the classes it brought. One it did not bring (or
+ * all of them, when it failed) is read by itself. */
+export async function readYearRostersV1(year: number): Promise<ReadonlySet<number>> {
+  const key = String(year);
+  const read = await YEAR_ROSTERS_V1.read(key, () => markedV1(() => requestRostersV1(year)));
+  // Not kept: the access was lost meanwhile.
+  if (read.state !== 'rosters' || YEAR_ROSTERS_V1.get(key) !== read) return new Set();
+  const asked = READ_AT_V1.get(read);
+  for (const item of read.classes) {
+    const roster: StudentRecordsRosterV1 = {
+      contractVersion: 1,
+      state: 'roster',
+      year,
+      stamp: read.stamp,
+      ...item,
+    };
+    if (asked !== undefined) READ_AT_V1.set(roster, asked);
+    ROSTERS_V1.set(keyV1(year, item.classGroup.id), roster, readingTurnV1(read));
+  }
+  return new Set(read.classes.map((item) => item.classGroup.id));
+}
 
 let sheetsOnTheirWayV1 = 0;
 const sheetsWaitingV1: (() => void)[] = [];

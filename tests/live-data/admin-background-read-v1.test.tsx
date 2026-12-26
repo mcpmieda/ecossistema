@@ -142,6 +142,8 @@ it('Publicação: the return read keeps the period actions and hides the reading
     }),
   );
   await until(() => screen.queryByRole('heading', { name: '1º trimestre' }));
+  // The line of the first reading closes and fades.
+  await advance(1_200);
   const page = document.body.innerHTML;
   const disabled = disabledControls();
   answers.hold();

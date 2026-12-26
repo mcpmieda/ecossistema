@@ -22,6 +22,36 @@
   grid-area: 1 / 1;
 }
 
+/* Behind a tall card, fanned out: the ones before it at the left, the ones after it at the right, the
+   second of each side under the first and a little further out (the Ficha's and the Boletim's
+   students, the Cadastros' classes). Each page says how far (`--card-behind-*`) and how they look.
+   Turned from the middle, not the foot, the top corners stay close to the card. */
+.card-behind {
+  --card-behind-far: 1;
+  --card-behind-way: 1;
+
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius-3xl);
+  grid-area: 1 / 1;
+  transform: translateX(
+      calc(var(--card-behind-way) * var(--card-behind-far) * var(--card-behind-x))
+    )
+    rotate(calc(var(--card-behind-way) * var(--card-behind-far) * var(--card-behind-turn)))
+    scale(calc(var(--card-behind-scale) - (var(--card-behind-far) - 1) * 0.05));
+  transform-origin: 50% 50%;
+}
+
+.card-behind[data-side='before'] {
+  --card-behind-way: -1;
+}
+
+.card-behind[data-depth='2'] {
+  --card-behind-far: 1.7;
+
+  z-index: 0;
+}
+
 /* Another class: the cards fall to the left one after the other, the one on top first (`--i`),
    and go; the new class's are tossed in from the right the same way, the one on top last (`--n`:
    how many are behind it). Only transform and opacity move. */

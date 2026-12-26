@@ -77,6 +77,11 @@ it('falls back to the opening date when no release date is set', () => {
   expect(screen.getByText(/O Portal abre em 05\/10 às 07:00/u)).toBeTruthy();
 });
 
+it('says only that it is closed when nothing is scheduled', () => {
+  const { container } = render(<PortalClosedNoticeV1 notices={{ ...base, access: 'closed' }} />);
+  expect(container.textContent).toBe('Portal fechado no momento');
+});
+
 it('shows the release countdown only while the student has no grades', () => {
   vi.useFakeTimers({ now: Date.parse('2026-10-01T12:00:00-03:00') });
   const notices = { ...base, gradesReleaseAt: '2026-10-02T12:00:00-03:00' };

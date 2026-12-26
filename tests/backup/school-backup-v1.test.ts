@@ -88,6 +88,10 @@ beforeAll(async () => {
     INSERT INTO admin_preferences.school_letterhead_v1(id,image_jpeg,updated_by)
       VALUES (1,decode('ffd8ff00227b5c0d0a'||repeat('00',1200)||'ffd9','hex'),gen_random_uuid());
     INSERT INTO student_portal.account(id,student_uid,auth_state) VALUES ('${ACCOUNT}','${uid}','active');
+    INSERT INTO student_portal.qr_credential(credential_id,account_id,key_version,state,revoked_at)
+      VALUES (repeat('a',43),'${ACCOUNT}',1,'active',NULL),(repeat('b',43),'${ACCOUNT}',1,'revoked',now());
+    INSERT INTO student_portal.password_credential(account_id,password_verifier) VALUES ('${ACCOUNT}',
+      '{"algorithm":"x","parameters":{},"salt":"s","pepperVersion":1,"digest":"d"}');
     SET session_replication_role=origin;`);
   const portal = await backupTablesV1({} as never);
   const database = gradebookDatabaseV1(school);
@@ -117,12 +121,7 @@ describe('the copy of the school', () => {
     for (const table of [...tablesOf(copy), ...tablesOf(attendance)]) {
       const rows = async (database: PGlite) =>
         (await database.query(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY t::text`)).rows;
-      if (table === 'student_portal.account')
-        // Without the card and the password, the student starts again in the same account.
-        expect(await rows(restored)).toMatchObject([
-          { row: { id: ACCOUNT, auth_state: 'pending-activation' } },
-        ]);
-      else expect(await rows(restored), table).toEqual(await rows(school));
+      expect(await rows(restored), table).toEqual(await rows(school));
     }
     const { rows } = await restored.query<{ id: number }>(
       `INSERT INTO gradebook.disciplina(ano,nome) VALUES (2026,'ARTE') RETURNING id`,
@@ -196,11 +195,9 @@ describe('the copy of the school', () => {
       [
         // A photo on its way.
         'student_photos.write_payload_v1',
-        // Who entered, and by which card and password: a new card starts it again.
+        // Who entered.
         'student_portal.auth_attempt',
         'student_portal.auth_challenge',
-        'student_portal.password_credential',
-        'student_portal.qr_credential',
         'student_portal.session',
         // The trails of who changed what: each has its own term.
         'admin_access.area_grant_change_v1',

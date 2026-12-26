@@ -615,6 +615,7 @@ export async function readRelationalPerformanceYearV2(
   const studentsByClass = byClass(students);
   const offersByClass = byClass(offers);
   return {
+    classIds: classRows.map((row) => integer(row.id)),
     /** A class's matrix, as `readRelationalPerformanceV2` answers the same request. */
     matrix(
       request: Extract<PerformanceRequestV2, { operation: 'matrix' }>,

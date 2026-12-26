@@ -130,10 +130,21 @@ fieldset.registrations-summary {
   overflow-x: clip;
 }
 
+/* The other classes show behind the open one, as the students behind the Ficha: room for them at the
+   sides. */
 .registrations-deck {
+  --card-behind-x: 2.5%;
+  --card-behind-turn: 1.6deg;
+  --card-behind-scale: 0.965;
+
   position: relative;
   display: grid;
-  width: 100%;
+  width: calc(100% - 3.5rem);
+}
+
+.registrations-card__behind {
+  border: 1px solid var(--separator);
+  background: var(--surface);
 }
 
 .registrations-card {
@@ -145,6 +156,8 @@ fieldset.registrations-summary {
   --registrations-tone-soft: var(--warning-soft);
   --registrations-tone-soft-foreground: var(--warning-soft-foreground);
   position: relative;
+  /* Over the ones behind it. */
+  z-index: 2;
   /* Clipped to its corners without becoming a scroller: the head of the columns stays in sight
      while the page goes down the class. */
   overflow: clip;
@@ -509,6 +522,14 @@ fieldset.registrations-summary {
 
   .registrations-card__status {
     margin-left: 0;
+  }
+
+  .registrations-deck {
+    --card-behind-x: 1.5%;
+    --card-behind-turn: 0.6deg;
+    --card-behind-scale: 0.975;
+
+    width: calc(100% - 1.25rem);
   }
 
   .registrations-card {

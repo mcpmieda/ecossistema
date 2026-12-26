@@ -36,7 +36,8 @@ import { api, useLoad } from './api';
 import { Cover } from './cover';
 import { photoUrl, printLabels } from './files';
 import { Choices, useFinding, useFindText, useFoundTitles } from './find';
-import { DataTable, Tick, useRows } from './table';
+import { DataTable, Tick } from './table';
+import { useRowsV1 } from '../../shared/ui/near-screen-v1';
 import { TitleForm } from './title-form';
 import {
   Choice,
@@ -155,7 +156,7 @@ function Shelf({
   onToggle: (id: number) => void;
   onOpen: (title: TitleRow) => void;
 }>) {
-  const { drawn, more } = useRows(rows);
+  const { drawn, more } = useRowsV1(rows);
   if (!rows.length) return <DeskEmptyV1 icon={SearchX}>Nenhum livro.</DeskEmptyV1>;
   return (
     <>
