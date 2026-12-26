@@ -2,6 +2,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import * as XLSX from 'xlsx';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { photoPathsV1 } from '../../server/backup/run-backup-v1';
 import { attendanceBackupV1, schoolBackupV1 } from '../../server/backup/school-backup-v1';
 import { createRelationalPerformanceV2 } from '../../server/gradebook/application/read-models/performance/relational-performance-v2';
 import {
@@ -23,6 +24,7 @@ import {
   recordMarksV1,
   roleSqlV1,
   schoolDatabaseV1,
+  schoolDayV1,
   seedAttendanceV1,
   seedMarksV1,
   seedStudentV1,
@@ -256,6 +258,17 @@ describe('the copy of the school', () => {
         '1º tri: Total': 13,
       },
     ]);
+  });
+
+  it('knows the photos the system shows, and which were there before a day', async () => {
+    const database = gradebookDatabaseV1(school);
+    const all = [
+      'library-photos/t1/00000000-0000-4000-8000-000000000001.webp',
+      'student-photos/legacy/x.webp',
+    ];
+    expect(await photoPathsV1(database)).toEqual(all);
+    expect(await photoPathsV1(database, schoolDayV1(2))).toEqual(all);
+    expect(await photoPathsV1(database, schoolDayV1(-1))).toEqual([]);
   });
 
   it('opens in Excel with the votes of the Conselho, the previous one and the loans', async () => {

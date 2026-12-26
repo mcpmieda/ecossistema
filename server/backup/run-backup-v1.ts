@@ -111,17 +111,34 @@ async function withSchoolV1<T>(
 
 type ResultV1 = 'done' | 'copied';
 
-/** One zip in `folder` every so many days; only after it is stored does an old one leave. */
+interface FolderV1 {
+  readonly folder: string;
+  readonly everyDays: number;
+}
+const SCHOOL_V1: FolderV1 = { folder: 'banco/', everyDays: 1 };
+const ATTENDANCE_V1: FolderV1 = { folder: 'frequencia/', everyDays: 7 };
+
+/** The folder has the copy it should have today. */
+function currentV1(
+  stored: readonly StoredV1[],
+  today: string,
+  { folder, everyDays }: FolderV1,
+): boolean {
+  const due = new Date(Date.parse(today) - (everyDays - 1) * DAY_MS_V1).toISOString().slice(0, 10);
+  return stored.some(({ key }) => key.startsWith(folder) && dayOfV1(key) >= due);
+}
+
+/** One zip in the folder every so many days; only after it is stored does an old one leave. */
 async function keepFileV1(
   env: BackupEnvV1,
   today: string,
-  { folder, everyDays }: { readonly folder: string; readonly everyDays: number },
+  kept: FolderV1,
   copy: () => Promise<Uint8Array>,
 ): Promise<ResultV1> {
+  const { folder } = kept;
   const stored = await storedV1(env.COPIA!);
+  if (currentV1(stored, today, kept)) return 'done';
   const copies = stored.filter(({ key }) => key.startsWith(folder));
-  const due = new Date(Date.parse(today) - (everyDays - 1) * DAY_MS_V1).toISOString().slice(0, 10);
-  if (copies.some(({ key }) => dayOfV1(key) >= due)) return 'done';
   const bytes = await copy();
   const key = `${folder}${today}.zip`;
   await putV1(env.COPIA!, key, bytes);
@@ -144,17 +161,22 @@ const PHOTO_DAYS_V1 = 30;
 const PHOTOS_A_CALL_V1 = 25;
 const PHOTO_CALLS_V1 = 8;
 
+/** When each photo in `fotos/` was copied. */
+const photosCopiedAtV1 = (stored: readonly StoredV1[]) =>
+  new Map(
+    stored
+      .filter(({ key }) => key.startsWith(PHOTOS_V1))
+      .map(({ key, uploaded }) => [key, uploaded.getTime()]),
+  );
+
 /** What is missing or old in `fotos/`, a part each hour; and what left the system leaves too. */
 export async function keepPhotosV1(
   env: BackupEnvV1,
   now: number,
-  readPaths: (env: BackupEnvV1) => Promise<readonly string[]> = photoPathsV1,
+  readPaths: (env: BackupEnvV1) => Promise<readonly string[]> = (from) =>
+    withSchoolV1(from, (database) => photoPathsV1(database)),
 ): Promise<ResultV1> {
-  const copiedAt = new Map(
-    (await storedV1(env.COPIA!))
-      .filter(({ key }) => key.startsWith(PHOTOS_V1))
-      .map(({ key, uploaded }) => [key, uploaded.getTime()]),
-  );
+  const copiedAt = photosCopiedAtV1(await storedV1(env.COPIA!));
   const keys = (await readPaths(env)).map((path) => `${PHOTOS_V1}${path}`);
   const at = (key: string) => copiedAt.get(key) ?? 0;
   const due = keys
@@ -185,29 +207,54 @@ export async function keepPhotosV1(
   return due.length > 0 ? 'copied' : 'done';
 }
 
-/** The photos the system shows, as bucket and path in the storage. */
-const photoPathsV1 = (env: BackupEnvV1): Promise<readonly string[]> =>
-  withSchoolV1(env, async (database) => {
-    const rows = await database.query<{ path: string }>(
-      `SELECT 'student-photos/'||storage_path AS path FROM student_photos.asset_delivery_v1
-        WHERE storage_path IS NOT NULL
-      UNION SELECT 'library-photos/'||path FROM library.photo ORDER BY 1`,
-      [],
-    );
-    return rows.map(({ path }) => path);
-  });
+/** The photos the system shows, as bucket and path in the storage; with `before`, only the ones that
+ * were already there when that day began. */
+export async function photoPathsV1(
+  database: Pick<GradebookPostgresDatabaseV1, 'query'>,
+  before: string | null = null,
+): Promise<readonly string[]> {
+  const rows = await database.query<{ path: string }>(
+    `SELECT 'student-photos/'||storage_path AS path FROM student_photos.asset_delivery_v1
+      WHERE storage_path IS NOT NULL AND ($1::date IS NULL OR updated_at<$1::date)
+    UNION SELECT 'library-photos/'||path FROM library.photo
+      WHERE $1::date IS NULL OR taken_on<$1::date ORDER BY 1`,
+    [before],
+  );
+  return rows.map(({ path }) => path);
+}
+
+/** Every photo from before today is stored, and none is a day late to be copied again. */
+async function photosCurrentV1(
+  env: BackupEnvV1,
+  stored: readonly StoredV1[],
+  today: string,
+  now: number,
+): Promise<boolean> {
+  const copiedAt = photosCopiedAtV1(stored);
+  const paths = await withSchoolV1(env, (database) => photoPathsV1(database, today));
+  return paths.every(
+    (path) => now - (copiedAt.get(`${PHOTOS_V1}${path}`) ?? 0) <= (PHOTO_DAYS_V1 + 1) * DAY_MS_V1,
+  );
+}
 
 export interface BackupJobV1 {
-  /** In the notice of a failure: "a cópia de segurança ... não foi feita". */
+  /** In the notice of what is missing: "a cópia de segurança ...". */
   readonly of: string;
   run(env: BackupEnvV1, today: string, now: number): Promise<ResultV1>;
+  /** What the bucket has is what it should have by now. */
+  current(
+    env: BackupEnvV1,
+    stored: readonly StoredV1[],
+    today: string,
+    now: number,
+  ): Promise<boolean>;
 }
 /** By the minute of the hour, from 3h on: each in its own invocation, with its own memory and time. */
 const JOBS_V1: Readonly<Record<number, BackupJobV1>> = {
   10: {
     of: 'das notas e dos cadastros',
     run: async (env, today) => {
-      const result = await keepFileV1(env, today, { folder: 'banco/', everyDays: 1 }, () =>
+      const result = await keepFileV1(env, today, SCHOOL_V1, () =>
         withSchoolV1(env, (database) =>
           schoolBackupV1(database, today, () => env.PORTAL_SCHEDULER!.backupTables()),
         ),
@@ -215,26 +262,70 @@ const JOBS_V1: Readonly<Record<number, BackupJobV1>> = {
       if (result === 'copied' && today.endsWith('-01')) await monthlyNoticeV1(env);
       return result;
     },
+    current: async (_env, stored, today) => currentV1(stored, today, SCHOOL_V1),
   },
   20: {
     of: 'da frequência',
     run: (env, today) =>
-      keepFileV1(env, today, { folder: 'frequencia/', everyDays: 7 }, () =>
+      keepFileV1(env, today, ATTENDANCE_V1, () =>
         withSchoolV1(env, (database) => attendanceBackupV1(database, today)),
       ),
+    current: async (_env, stored, today) => currentV1(stored, today, ATTENDANCE_V1),
   },
-  30: { of: 'das fotos', run: (env, _today, now) => keepPhotosV1(env, now) },
+  30: {
+    of: 'das fotos',
+    run: (env, _today, now) => keepPhotosV1(env, now),
+    current: photosCurrentV1,
+  },
 };
+
+/**
+ * Once a day, after the tries of the night, asks the bucket what is missing, in an invocation of its
+ * own: a copy cut in the middle (memory or time) reports nothing. What cannot be checked is missing.
+ */
+const CHECK_V1 = { hour: 8, minute: 40 };
+async function noticeMissingV1(
+  env: BackupEnvV1,
+  today: string,
+  now: number,
+  jobs: readonly BackupJobV1[],
+): Promise<'checked' | 'missing'> {
+  const stored = env.COPIA ? await storedV1(env.COPIA).catch(() => null) : null;
+  const missing: string[] = [];
+  for (const job of jobs) {
+    const current =
+      stored !== null && (await job.current(env, stored, today, now).catch(() => false));
+    if (!current) missing.push(job.of);
+  }
+  if (missing.length === 0) return 'checked';
+  console.error(JSON.stringify({ event: 'school-backup-missing', of: missing }));
+  await sendAlertEmailV1(
+    env.ALERT_EMAIL,
+    'Aviso do sistema: a cópia de segurança não está em dia',
+    [
+      'Hoje, até as 8h40, o sistema não encontrou guardada a cópia de segurança:',
+      ...missing.map((of) => `- ${of}`),
+      '',
+      'Ele tenta de novo a cada hora, e o que já foi copiado continua guardado.',
+      '',
+      'Se este aviso chegar de novo amanhã, avise quem cuida do sistema.',
+    ].join('\n'),
+  );
+  return 'missing';
+}
 
 /** Asked by the cron every minute; what fails is tried again an hour later. */
 export async function runBackupV1(
   env: BackupEnvV1,
   scheduledTime: number,
   jobs = JOBS_V1,
-): Promise<ResultV1 | 'not-now' | 'failed'> {
+): Promise<ResultV1 | 'not-now' | 'failed' | 'checked' | 'missing'> {
   const { date, seconds } = schoolClockOfV1(scheduledTime);
   const hour = Math.floor(seconds / 3600);
-  const job = hour < 3 ? undefined : jobs[Math.floor(seconds / 60) % 60];
+  const minute = Math.floor(seconds / 60) % 60;
+  if (hour === CHECK_V1.hour && minute === CHECK_V1.minute)
+    return noticeMissingV1(env, date, scheduledTime, Object.values(jobs));
+  const job = hour < 3 ? undefined : jobs[minute];
   if (!job) return 'not-now';
   try {
     return await job.run(env, date, scheduledTime);
@@ -246,17 +337,6 @@ export async function runBackupV1(
         error: String(cause).slice(0, 200),
       }),
     );
-    // Hourly tries since 3h: told once a day, so a failure is never silent.
-    if (hour === 8)
-      await sendAlertEmailV1(
-        env.ALERT_EMAIL,
-        `Aviso do sistema: a cópia de segurança ${job.of} não foi feita`,
-        [
-          `Hoje, até as 8h, o sistema não conseguiu guardar a cópia de segurança ${job.of}. Ele tenta de novo a cada hora, e o que já foi copiado continua guardado.`,
-          '',
-          'Se este aviso chegar de novo amanhã, avise quem cuida do sistema.',
-        ].join('\n'),
-      );
     return 'failed';
   }
 }
