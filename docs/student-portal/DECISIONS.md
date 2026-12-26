@@ -230,4 +230,4 @@ Pedido: "não criar persistência quando sair e voltar a página, isso porque um
 
 - A turma ou o turno escolhido em Políticas é só de Políticas e não fica guardado: sair da área, recarregar ou voltar pelo botão do navegador começa em "Toda a escola". A turma escolhida em Alunos ou na Auditoria não vai mais para Políticas; nessas áreas ela continua guardada, como antes.
 - Cinco minutos sem ninguém mexer na página também voltam para "Toda a escola", a não ser que haja uma edição por salvar.
-- Com turma ou turno, as opções ficam numa moldura laranja, com "Só a turma 6A" sempre à vista e o botão "Toda a escola". Nenhuma confirmação nova.
+- Com turma ou turno, as opções ficam numa moldura laranja, com "Só a turma 6A" sempre à vista. Para voltar à escola, só o painel ao lado: um segundo botão na faixa confundia. Nenhuma confirmação nova.

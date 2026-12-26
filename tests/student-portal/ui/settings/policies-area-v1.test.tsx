@@ -179,16 +179,15 @@ it('shows who only reads the values, never a control they cannot use', async () 
   for (const role of ['switch', 'combobox', 'spinbutton', 'textbox'])
     expect(within(content).queryAllByRole(role)).toHaveLength(0);
   expect(content.querySelector(':disabled, [aria-disabled="true"], [data-disabled]')).toBeNull();
-  // Only the way back to the school and the round "i" of each card.
+  // Only the round "i" of each card.
   expect(
     new Set(
       within(content)
         .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+        .map((button) => button.getAttribute('aria-label')),
     ),
   ).toEqual(
     new Set([
-      'Toda a escola',
       'Como funciona',
       'O que cada opção faz',
       'Sobre o resultado anual',

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@heroui/react';
 import { ShieldCheck, Users } from 'lucide-react';
 import type { ShiftSummaryV1 } from '../../../../shared/student-portal-contracts/admin-read-v2';
 import {
@@ -144,15 +143,12 @@ function useAwayV1(watching: boolean, onAway: () => void) {
 }
 
 /** Over the policies of less than the whole school, always in sight and with a frame around them
- * (student-settings-v1.css): seen without being read, and one press from the school. */
-function OnlyForV1({ who, onSchool }: Readonly<{ who: string; onSchool: () => void }>) {
+ * (student-settings-v1.css): seen without being read. */
+function OnlyForV1({ who }: Readonly<{ who: string }>) {
   return (
     <div className="pa-only-for" role="status">
       <Users size={18} aria-hidden="true" />
       <strong>Só {who}</strong>
-      <Button size="sm" variant="secondary" onPress={onSchool}>
-        Toda a escola
-      </Button>
     </div>
   );
 }
@@ -175,8 +171,7 @@ export function PoliciesAreaV1({
   if (selectedShift) who = `o turno ${SHIFT_LABELS_V1[selectedShift]}`;
   else if (panel.scope.kind === 'class') who = `a turma ${panel.label}`;
   // The page keeps the class while there is something unsaved.
-  const backToSchool = () => panel.chooseClass(null);
-  useAwayV1(who !== null, backToSchool);
+  useAwayV1(who !== null, () => panel.chooseClass(null));
   const unavailableSelection = useRef<ShiftV1 | null>(null);
   useEffect(() => {
     if (read.state.state !== 'ready' || read.state.refreshError) return;
@@ -211,7 +206,7 @@ export function PoliciesAreaV1({
         </PortalPanelV1>
       }
     >
-      {who ? <OnlyForV1 who={who} onSchool={backToSchool} /> : null}
+      {who ? <OnlyForV1 who={who} /> : null}
       {read.state.state === 'error' ? (
         <AccountsErrorV1
           error={read.state.error}
