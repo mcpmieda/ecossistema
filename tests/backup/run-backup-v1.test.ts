@@ -10,13 +10,15 @@ import {
 import { attendanceBackupV1, schoolBackupV1 } from '../../server/backup/school-backup-v1';
 import { backupPhotosV1 } from '../../server/student-portal/composition/backup-v1';
 
+/** The photos in the database, asked by the check of 8h40. */
+const query = vi.hoisted(() => vi.fn());
 vi.mock('../../server/backup/school-backup-v1', () => ({
   schoolBackupV1: vi.fn(),
   attendanceBackupV1: vi.fn(),
 }));
 vi.mock('../../server/gradebook/persistence/postgres/postgres-database-v1', () => ({
   prodDbConnectionStringV1: () => 'postgres://synthetic',
-  createGradebookPostgresDatabaseV1: async () => ({ close: async () => undefined }),
+  createGradebookPostgresDatabaseV1: async () => ({ close: async () => undefined, query }),
 }));
 
 const DAY = 86_400_000;
@@ -154,24 +156,75 @@ describe('the nightly run', () => {
     );
   });
 
-  it('tries again every hour, tells the school once a day and touches no earlier copy', async () => {
+  it('tries again every hour and touches no earlier copy', async () => {
     const { env, calls, run } = setup({ 'banco/2026-12-23.zip': '2026-12-23' });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     school.mockRejectedValue(new Error('database away'));
-    for (const hour of ['03', '04', '05', '06', '07'])
+    for (const hour of ['03', '04', '05', '06', '07', '08'])
       expect(await run(at('2026-12-24', `${hour}:10`))).toBe('failed');
+    // The notice is of the check, which looks at what is stored.
     expect(env.ALERT_EMAIL.send).not.toHaveBeenCalled();
-    expect(await run(at('2026-12-24', '08:10'))).toBe('failed');
-    expect(env.ALERT_EMAIL.send).toHaveBeenCalledOnce();
-    expect(env.ALERT_EMAIL.send.mock.calls[0]![0].subject).toBe(
-      'Aviso do sistema: a cópia de segurança das notas e dos cadastros não foi feita',
-    );
     school.mockResolvedValue(new Uint8Array(1));
     expect(await run(at('2026-12-24', '09:10'))).toBe('copied');
     expect(calls).toEqual(['put banco/2026-12-24.zip']);
     // Without the bindings it is a failure too, never a silence.
     for (const minute of ['10', '20', '30'])
       expect(await runBackupV1({}, at('2026-12-24', `10:${minute}`))).toBe('failed');
+  });
+
+  describe('at 8h40, what is stored', () => {
+    const photo = 'student-photos/legacy/0.webp';
+    const upToDate = {
+      'banco/2026-12-24.zip': '2026-12-24',
+      'frequencia/2026-12-18.zip': '2026-12-18',
+      [`fotos/${photo}`]: '2026-11-24',
+    };
+    const check = async (keys: Readonly<Record<string, string>>) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { env, run } = setup(keys);
+      const result = await run(at('2026-12-24', '08:40'));
+      const sent = env.ALERT_EMAIL.send.mock.calls.map(([{ text }]) => text);
+      return { env, result, parts: sent.map((text) => text.match(/^- .+$/gmu)) };
+    };
+
+    it('says nothing when all of it is there', async () => {
+      query.mockResolvedValue([{ path: photo }]);
+      const { result, parts, env } = await check(upToDate);
+      expect([result, parts]).toEqual(['checked', []]);
+      expect(query).toHaveBeenCalledExactlyOnceWith(expect.any(String), ['2026-12-24']);
+      expect(env.COPIA.put).not.toHaveBeenCalled();
+    });
+
+    it('tells the school when a copy was cut in the middle, with no failure reported', async () => {
+      query.mockResolvedValue([{ path: photo }]);
+      const { 'banco/2026-12-24.zip': _cut, ...yesterday } = upToDate;
+      expect((await check({ ...yesterday, 'banco/2026-12-23.zip': '2026-12-23' })).parts).toEqual([
+        ['- das notas e dos cadastros'],
+      ]);
+    });
+
+    it('names in one notice each part that is missing or late', async () => {
+      query.mockResolvedValue([{ path: photo }, { path: 'library-photos/t1/new.webp' }]);
+      expect((await check(upToDate)).parts).toEqual([['- das fotos']]);
+      query.mockResolvedValue([{ path: photo }]);
+      expect(
+        (
+          await check({
+            'frequencia/2026-12-17.zip': '2026-12-17',
+            [`fotos/${photo}`]: '2026-11-22',
+          })
+        ).parts,
+      ).toEqual([['- das notas e dos cadastros', '- da frequência', '- das fotos']]);
+    });
+
+    it('takes what it cannot check as missing', async () => {
+      query.mockRejectedValue(new Error('database away'));
+      expect((await check(upToDate)).parts).toEqual([['- das fotos']]);
+      const { env } = setup();
+      const alone = { ALERT_EMAIL: env.ALERT_EMAIL };
+      expect(await runBackupV1(alone, at('2026-12-24', '08:40'))).toBe('missing');
+      expect(env.ALERT_EMAIL.send.mock.calls[0]![0].text.match(/^- /gmu)).toHaveLength(3);
+    });
   });
 
   it('once a month tells what is stored and how much of the free space it uses', async () => {

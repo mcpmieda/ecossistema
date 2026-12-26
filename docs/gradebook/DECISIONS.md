@@ -3270,8 +3270,9 @@ cloudflare?", "em um tipo de arquivo rápido e fácil de ler"; depois, "crie reg
 - **O quê:** um arquivo do Excel por turma, com as notas como foram lançadas, e todas as tabelas do Banco e
   da Biblioteca, com o script que as devolve a um banco vazio. Fotos, frequência, contas, cartões, senhas e
   Políticas ficam de fora.
-- **Quando:** todo dia às 3h10, com nova tentativa a cada hora. Sem cópia até as 8h10, a escola recebe um
-  e-mail; no dia 1º, outro diz quantas cópias há e quanto espaço usam.
+- **Quando:** todo dia às 3h10, com nova tentativa a cada hora. Sem cópia até as 8h40, a escola recebe um
+  e-mail, pelo que está guardado no R2 (acertado em 26/12/2026: a cópia cortada no meio não avisava);
+  no dia 1º, outro diz quantas cópias há e quanto espaço usam.
 - **Quanto fica:** 30 dias, mais a última de cada um dos últimos 12 meses e dos últimos 5 anos. Em 1 GB, um
   décimo do que o R2 dá de graça, as mais antigas saem antes do prazo.
 

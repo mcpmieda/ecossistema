@@ -32,7 +32,7 @@ O Supabase gratuito deixa sair 5 GB por mês. As cópias leem uns 0,7 GB: 15 MB 
 
 ## Avisos, por e-mail da secretaria
 
-- Às 8h, o que não foi copiado até ali.
+- Às 8h40, o que falta. O sistema olha o que está mesmo guardado no R2, e não se a cópia acusou erro: a que foi cortada no meio também aparece.
 - No dia 1º, quantas cópias e fotos há e quanto espaço usam.
 
 ## Abrir uma cópia
