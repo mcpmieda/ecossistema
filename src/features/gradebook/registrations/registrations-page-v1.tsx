@@ -462,6 +462,7 @@ function RegistrationsV1({
 
   const select = useCallback(
     (id: number | null) => {
+      opening.current = false;
       setClassId(id);
       setUnsaved(null);
       setPaper((current) => (current === 'failed' ? null : current));

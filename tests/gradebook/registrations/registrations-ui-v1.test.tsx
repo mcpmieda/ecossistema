@@ -339,6 +339,25 @@ it('opens on the first class with someone still without a mark, and the others b
   await screen.findByRole('article', { name: '6º ANO E' });
 });
 
+it('keeps the class pressed while the opening is still being checked', async () => {
+  const user = userEvent.setup();
+  const view = render(<RegistrationsPageV1 />);
+  await screen.findByRole('article', { name: '6º ANO A' });
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.mocked(requestRegistrationsV1).mockImplementation(async (request) => {
+    await held;
+    return answer(request);
+  });
+  view.rerender(<RegistrationsPageV1 isActive={false} />);
+  view.rerender(<RegistrationsPageV1 />);
+  // 6B has nobody without a mark: it is the person's choice all the same.
+  await user.click(classButton('6B'));
+  release();
+  await screen.findByRole('article', { name: '6º ANO B' });
+  expect(classButton('6B').getAttribute('aria-pressed')).toBe('true');
+});
+
 it('asks for a class when nobody is left without a mark', async () => {
   marks = { 1: true, 2: true, 3: false, 4: true, 6: true, 7: true, 8: false };
   render(<RegistrationsPageV1 />);

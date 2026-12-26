@@ -1,4 +1,4 @@
-.pa-closed-card .card__header.pa-auth-header {
+.pa-auth-card.pa-closed-card .card__header.pa-auth-header {
   display: grid;
   justify-items: center;
   gap: 0.55rem;

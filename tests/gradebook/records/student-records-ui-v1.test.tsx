@@ -265,6 +265,7 @@ it('opens on a class, filters by situation, keeps the batch and shows the sheet 
     'Reprovado pelo regimento0',
     'Reprovado por N/C0',
     'Reprovado por falta0',
+    'Não reprova0',
     'Limpar',
   ]);
   expect(chips.filter((item) => !item.hasAttribute('disabled')).map((item) => item.title)).toEqual([
@@ -520,7 +521,7 @@ it('reads the class on top again for the attendance alone only once its reading 
   expect(askedV1(fetcher, 'sheets', 10)).toBe(2);
   expect(askedV1(fetcher, 'sheets', 11)).toBe(1);
   // The lists, which do not read the attendance, are not read again either.
-  expect(askedV1(fetcher, 'roster')).toBe(2);
+  expect([askedV1(fetcher, 'rosters'), askedV1(fetcher, 'roster')]).toEqual([1, 0]);
 }, 30_000);
 
 it('reads every class drawn again when the marks changed', async () => {
@@ -537,7 +538,7 @@ it('reads the list of a class read again only with its sheets', async () => {
   let stamp = '1';
   const fetcher = serverV1({ sheets: [RECORDS, OTHER], stamp: () => stamp });
   await everySheetV1(fetcher);
-  const lists = () => [askedV1(fetcher, 'roster', 10), askedV1(fetcher, 'roster', 11)];
+  const lists = () => [askedV1(fetcher, 'rosters'), askedV1(fetcher, 'roster')];
   const before = lists();
   stamp = '2';
   await comesBackV1(fetcher, 2);
