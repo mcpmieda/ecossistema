@@ -1,5 +1,7 @@
 # Portal do Aluno — Parte 2
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+
 A Parte 1 (#701/#715) e as 18 entregas da Parte 2 (#743–#760, mãe #742) estão tecnicamente concluídas. A execução permaneceu sequencial e preservou CODEX/CHAT ONLINE nos títulos, conforme [PA-DEC-007](DECISIONS.md).
 
 **Estado:** o produto está publicado. Cada ano letivo, de 2026 em diante, tem o próprio calendário e as próprias políticas e liberações. A conta é da pessoa: nasce com o primeiro cartão e segue com ela de um ano para o outro ([BN-DEC-132](../gradebook/DECISIONS.md)). Quem abre, fecha e libera é a escola, em Painel do Aluno › Políticas.

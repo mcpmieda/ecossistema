@@ -1,5 +1,7 @@
 # Fotos do aluno — #1119
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+
 O [plano de integração](FINAL_INTEGRATION_V1.md) descreve a implementação atual. O bucket privado `student-photos` do Supabase Storage guarda os WebP; PostgreSQL guarda identidade, revisão, autorização de uso, metadados e recibos, sem manter cópia permanente dos pixels.
 
 O editor administrativo existente prepara principal 3×4 com fundo e avatar 1×1. O backend valida e grava objetos imutáveis, vinculados ao `studentUid`, em operações recuperáveis. O Portal serve a principal pela própria origem somente após a sessão e as políticas de acesso existentes serem validadas. A credencial do Storage permanece exclusiva dos backends.

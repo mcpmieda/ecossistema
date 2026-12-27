@@ -1,5 +1,7 @@
 # Migrations: revisão e aplicação explícitas
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../AGENTS.md): regras de código, testes no final e sugestões.
+
 Os arquivos SQL em `migrations/` são as fontes canônicas por módulo. A presença
 de um arquivo no Git não autoriza sua execução nem comprova aplicação remota.
 Consulte o README do módulo, a issue responsável e os respectivos preflights e

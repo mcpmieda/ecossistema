@@ -2,6 +2,14 @@
 
 Este repositório deve permanecer simples, funcional e rastreável. A prioridade é alterar somente o necessário para o Centro de Administração e para o Banco de Notas, reutilizando a estrutura existente e evitando camadas permanentes sem utilidade comprovada.
 
+## Comece por aqui
+
+Toda IA lê este arquivo inteiro ao abrir o repositório, antes da primeira alteração. O `CLAUDE.md` só o importa; os outros guias apontam para cá. Três regras valem em qualquer tarefa:
+
+1. **Código:** o menor código que resolve a tarefa inteira, escrito no lugar do antigo ([Código mínimo](#código-mínimo-escada-de-simplicidade)).
+2. **Testes:** construir primeiro; adaptar, rodar e conferir a fundo no final ([Testes no final](#testes-no-final)).
+3. **Sugestões:** propor algo melhor é obrigatório, e nenhuma regra se segue às cegas ([Iniciativa e franqueza](#iniciativa-e-franqueza)).
+
 ## Revisão automática
 
 CodeRabbit (`@coderabbitai review` quando a revisão acrescentar valor) e SonarQube Cloud (Quality Gate) revisam os PRs. Uma falha do Quality Gate deve ser resolvida antes do merge. Mesmo com o Quality Gate aprovado, confira no head final os apontamentos novos do Sonar na PR (`https://sonarcloud.io/api/issues/search?componentKeys=mcpmieda_ecossistema-escola&pullRequest=<número>&resolved=false`) e resolva cada um antes do merge, ou registre na PR por que não se aplica. Nenhum dos dois substitui o CI nem concede autoridade de merge, deploy, segurança, dados ou infraestrutura.
@@ -24,7 +32,7 @@ Existe um operador Cloudflare via GitHub Actions para diagnóstico sanitizado se
 - Foto de aluno no ADM aparece junto com a linha (BN-DEC-054): use sempre `LinkedStudentPhotoAvatarV1`, que guarda os avatares no navegador da pessoa conectada e só pergunta ao servidor se mudaram. Não crie outro carregamento de foto nem tire a limpeza ao sair.
 - Antes de integrar, confirme que a `main` não avançou depois do CI do seu PR. Se outro PR entrou (inclusive de outra sessão trabalhando em paralelo), traga a `main` para a sua branch e espere o CI verde de novo: o deploy de produção recusa qualquer árvore que os gates do PR não testaram ("Validated tree does not match production tree") e nada é publicado. Integre um PR por vez.
 - Nos apps do navegador (ADM e Portal), `canvas.toBlob`/`OffscreenCanvas.convertToBlob` em **PNG ou JPEG** entrega o resultado com ~1 s de atraso mesmo com a página ociosa (medido em 26/09/2026; WebP não é afetado). Em laços (lotes de cartões, páginas de PDF) isso vira dezenas de segundos: codifique com `canvas.toDataURL` síncrono, como em `src/features/student-portal-admin/credentials/canvas-encode-v1.ts`.
-- Durante o trabalho bastam testes direcionados ao escopo; `npm run verify`/CI no head final é obrigatório antes de declarar a entrega pronta. Registre o SHA e o ambiente da execução; CI não é teste manual de produção.
+- Testes só na etapa final ([Testes no final](#testes-no-final)); `npm run verify`/CI no head final é obrigatório antes de declarar a entrega pronta. Registre o SHA e o ambiente da execução; CI não é teste manual de produção.
 
 ## Entrega completa e validação real
 
@@ -37,9 +45,39 @@ Diretriz geral do responsável em **23/09/2026, 15:03 UTC**, registrada na #1128
 - Entregue o produto completo com roteiro curto e monitoramento existente suficiente. O responsável conduz o teste real e decide participantes, momento e ampliação. Não interromper o desenvolvimento à espera de testes de uso intermediários quando a entrega final ainda não estiver pronta.
 - Registre separadamente **implementação concluída/publicada** e **validação real pendente/concluída**. A validação real posterior não transforma uma implementação completa em versão parcial; sua ausência também não comprova homologação, capacidade de carga ou resultado funcional. Limitações materiais de segurança, acesso ou infraestrutura devem ser informadas, sem criar bloqueadores artificiais de piloto.
 
+## Testes no final
+
+Orientação do responsável em 27/12/2026, registrada na PR #1797. Substitui os testes direcionados durante o trabalho.
+
+**Durante o trabalho**, inclusive a cada ajuste pedido:
+
+- Não rode, não adapte e não escreva testes. Faça a mudança, confira os tipos se mexeu neles e veja o resultado na prévia.
+- Guarde cada passo na PR em rascunho, com `[skip ci]` na mensagem do commit. Nunca no título da PR: ele vai para o merge, e o deploy não roda.
+- Anote na PR o que ficou para o final.
+- Um teste isolado só cabe quando é o jeito mais rápido de achar um defeito.
+
+**No final**, quando o escopo estiver pronto ou o responsável pedir o merge, tudo de uma vez e mais a fundo:
+
+1. Traga a `main` e releia o diff inteiro como se fosse de outra pessoa: chamadores, casos de borda, erros, autorização, dados pessoais e velocidade.
+2. Apague o que sobrou das tentativas: código, CSS, testes e documentos sem uso.
+3. Adapte os testes cujo comportamento mudou de propósito. Teste que falha por defeito se resolve no código, nunca no teste.
+4. Escreva os testes da lógica nova e confirme que falham com o código antigo.
+5. Rode tipos, lint, formato e os testes das áreas tocadas. A bateria inteira roda no CI, no último commit, sem `[skip ci]`, com Sonar sem apontamento novo.
+6. Confira as telas mudadas na prévia, no computador e no celular, e cada migration num banco descartável.
+7. Atualize os documentos e diga o que não foi conferido.
+
+Nada é integrado, e nenhuma migration vai à produção, sem essa etapa.
+
 ## Iniciativa e franqueza
 
-Orientação do responsável em 11/12/2026, registrada na PR #1660. Vale para todo o Ecossistema e não substitui as regras acima: soma-se a elas.
+Orientação do responsável em 11/12/2026, registrada na PR #1660. Vale para todo o Ecossistema.
+
+**Não siga regra às cegas** (orientação do responsável em 27/12/2026, PR #1797). As regras deste repositório envelhecem: ferramentas, bibliotecas e o próprio sistema mudam.
+
+- Sugerir algo melhor é obrigatório. Toda entrega termina dizendo o que faria melhor, no código, no desenho ou nas próprias regras, com o motivo e o ganho. Se não achou nada, diga isso em uma linha; não invente sugestão.
+- **No jeito de trabalhar e de escrever código**, havendo caminho melhor que a regra, siga o melhor e registre na PR a regra deixada de lado, o motivo e o texto novo que propõe.
+- **Nas proteções e no que as pessoas veem**, aponte, sugira e espere o sim antes de sair da regra: segurança, autorização, dados reais, produção, custo, infraestrutura, cálculo acadêmico, gates de CI, integração, publicação, telas e decisões registradas (BN-DEC).
+- Regra velha, repetida ou contraditória: proponha corrigir ou apagar.
 
 **Vá além do pedido na conferência e nas sugestões.**
 
@@ -54,7 +92,7 @@ Orientação do responsável em 11/12/2026, registrada na PR #1660. Vale para to
 - Se algo incomodar ou parecer errado (um pedido, uma decisão antiga, o desenho de uma parte do sistema ou uma regra deste arquivo), diga ao responsável com franqueza, com o motivo e uma alternativa, mesmo que a regra mande o contrário. Cumprir a regra não dispensa de apontar.
 - Diga também o que não sabe, o que não conferiu e onde pode estar errado. Não suavize nem esconda um problema para a entrega parecer melhor.
 - Não há pressa. Pare quantas vezes for preciso para apontar algo.
-- Apontar não é desobedecer nem mudar por conta própria: a regra continua valendo até o responsável decidir.
+- Apontar não é mudar por conta própria: uma proteção continua valendo até o responsável decidir.
 
 ## Textos nas interfaces — todo o Ecossistema
 
@@ -106,19 +144,22 @@ Quando houver duas soluções válidas, escolha a que preserve os contratos ofic
 
 Adaptado das regras do Ponytail (`DietrichGebert/ponytail`, licença MIT). Vale para toda mudança, junto com as regras acima; não reduz o escopo aprovado nem a entrega completa.
 
-Antes de escrever código, entenda o problema e leia o código afetado. Depois pare no primeiro degrau que resolve:
+Antes de escrever código, entenda o problema, leia o código afetado e liste tudo o que a mudança alcança: chamadores, testes, fixtures, configuração, exports e o que pode quebrar para quem usa. Isso é o escopo; função a mais não é. Depois pare no primeiro degrau que resolve:
 
 1. Isso precisa existir? Sem pedido ou uso real, não escreva.
-2. Já existe neste repositório? Procure e reutilize contratos, componentes, serviços e utilitários antes de criar.
-3. A plataforma já faz? Biblioteca padrão, navegador, PostgreSQL, Cloudflare, HeroUI/React Aria.
+2. Já existe neste repositório? Procure e reutilize contratos, componentes, serviços e utilitários antes de criar, do jeito que o código em volta os usa.
+3. A plataforma já faz? Biblioteca padrão, navegador, PostgreSQL, Cloudflare, HeroUI/React Aria. O componente da casa vem antes do elemento nativo.
 4. Uma dependência já instalada faz? Não adicione dependência nova para o que cabe em poucas linhas.
-5. Cabe numa linha ou numa alteração pequena do código existente?
-6. Só então: o mínimo que resolve a tarefa inteira, com um teste pequeno quando houver lógica nova (ramo, laço, parser, cálculo acadêmico, segurança).
+5. Cabe numa linha ou numa alteração pequena do código existente? Linha que precisa ser decifrada não é curta.
+6. Só então: o mínimo que resolve a tarefa inteira, com um teste pequeno quando houver lógica nova (ramo, laço, parser, cálculo acadêmico, segurança), escrito na etapa final.
 
 - **Substituir, não sobrepor** (orientação do responsável em 09/12/2026, PR #1640): ao mudar uma tela, um componente ou um estilo, reescreva o código que existe no lugar dele. Não acrescente regras, `!important`, classes ou componentes por cima do que já existe para mudar o resultado; uma camada que desfaz outra é código antigo que devia ter saído. O que muda fica escrito uma vez só, como se fosse o original.
 - **Código limpo, original e rápido** (orientação do responsável em 17/12/2026): o que se entrega fica limpo e escrito como se fosse a primeira versão, rápido e otimizado, seguindo as boas práticas sem exagero: nomes claros, cada peça com uma função, nada duplicado, nenhuma leitura, cálculo ou renderização repetida sem necessidade. Otimize medindo antes e depois, no ambiente real quando der, e diga o ganho medido.
 - Apagar vence acrescentar. Ao substituir algo, remova a versão antiga e os chamadores, testes, CSS e documentos que só existiam por ela; não deixe `-v1` e `-v2` convivendo sem motivo registrado.
-- Nada de abstração, camada, opção, flag, configuração ou código "para depois" que ninguém pediu.
+- Nada de abstração, camada, opção, flag, configuração, conversão de formato ou código "para depois" que ninguém pediu.
+- Entre duas opções do mesmo tamanho, fique com a que acerta nos casos de borda. Quando código curto e resultado divergirem (especificação, dados, lentidão real), fique com o resultado e diga na PR.
+- Comentário só para o porquê que o código não mostra.
+- Código movido ou juntado mantém o tratamento de erro e a validação que tinha.
 - Nunca corte validação nas fronteiras de confiança, autorização no servidor, tratamento de erro que evita perda de dados, segurança, acessibilidade nem os gates de CI.
 - Em bug, procure todos os chamadores antes de editar e corrija a causa uma vez, no código compartilhado.
 - Atalho com limite conhecido leva comentário no código: `shortcut: <limite>, <quando melhorar>`.

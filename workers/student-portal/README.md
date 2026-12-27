@@ -1,5 +1,7 @@
 # Runtime do Portal do Aluno
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+
 Estado atual do código; o histórico da fundação (#705, #715) fica nas issues e no Git.
 
 ## Entrypoints (`index.ts`)

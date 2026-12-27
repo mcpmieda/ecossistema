@@ -1,5 +1,7 @@
 # Frequência V2 — #1289
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+
 A frequência de cada ano letivo, de 2026 em diante, atende todas as turmas regulares ligadas no núcleo de conciliação da #1269 (BN-DEC-135). O cadastro acadêmico, o `studentUid` e as decisões de identidade continuam sendo do núcleo central. Frequência não decide associações, não utiliza a posição da linha como identidade e não permite ao computador escolher um UID.
 
 A preparação privada do Supabase foi concluída em 15/10/2026, conforme o pedido de deixar a base pronta para receber frequência. `schema-v1.sql` é somente memória da candidata #1268, não deve ser aplicado; o serviço e os testes V1 com conciliação independente foram retirados.

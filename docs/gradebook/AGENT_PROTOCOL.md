@@ -2,7 +2,7 @@
 
 ## 1. Antes de começar
 
-1. Leia `AGENTS.md` e os documentos obrigatórios.
+1. Leia [`AGENTS.md`](../../AGENTS.md) inteiro e os documentos obrigatórios. Onde este protocolo divergir dele, vale o `AGENTS.md`.
 2. Confirme que a issue está `Pronta para iniciar` ou que as dependências citadas foram concluídas.
 3. Verifique a `main` atual e crie uma branch curta no formato:
 
@@ -36,6 +36,7 @@ Se algum campo essencial estiver ausente e impedir uma implementação segura, r
 ## 3. Durante o trabalho
 
 - Faça commits coerentes e pequenos.
+- Deixe os testes para a [etapa final](../../AGENTS.md#testes-no-final): adaptar, escrever, rodar e conferir a fundo, tudo de uma vez.
 - Não mova arquivos centrais junto com uma alteração funcional sem necessidade.
 - Não duplique tipos ou regras para evitar uma dependência legítima.
 - Use dados sintéticos/anonimizados em testes.
@@ -67,7 +68,8 @@ O PR deve:
 - referenciar a issue com `Closes #...` quando concluir todo o escopo;
 - listar apenas arquivos permitidos ou explicar a ampliação aprovada;
 - indicar contratos alterados;
-- registrar `npm run verify` e testes específicos;
+- registrar a etapa final: testes adaptados e novos, `npm run verify`/CI no head final e o que não foi conferido;
+- dizer o que faria melhor, inclusive nas regras ([Iniciativa e franqueza](../../AGENTS.md#iniciativa-e-franqueza));
 - explicar o que muda no site e como testar;
 - declarar explicitamente que não contém dados reais;
 - não pedir merge enquanto checks estiverem falhando.

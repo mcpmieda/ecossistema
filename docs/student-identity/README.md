@@ -1,5 +1,7 @@
 # Identidade compartilhada do aluno — #1114
 
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+
 A Conciliação dos alunos com o relatório do Smecel (#1269/#1276) está em [RECONCILIATION_V1.md](RECONCILIATION_V1.md).
 
 ## Estado de produção

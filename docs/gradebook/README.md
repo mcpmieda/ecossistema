@@ -21,7 +21,7 @@ Uma regra, um núcleo; fatos/referências separados dos derivados; nenhum result
 
 `imported-source` é a autoridade dos consumidores e `native-engine` é descritivo. O ano letivo é materializado pela Relação e, de 2027 em diante, criado em Configurações, antes do relatório de alunos do Smecel (BN-DEC-131 e BN-DEC-132); é escolhido num seletor global e abre no ano em curso; comparação só entre trimestres do mesmo ano. A reprovação pelo regimento é calculada (BN-DEC-068) e vai ao Conselho só para conhecimento; o texto R/R aparece só onde a planilha o tem (BN-DEC-081). `PAINEL DESEMPENHO` governa a experiência de Desempenho; do documento antigo `APENAS CONSELHO`, só Conselho permanece vigente.
 
-Fluxo: issue/contrato → branch → revisão → `npm run verify`/CI do head final → integração/deploy oficial → evidência sanitizada. **BN-DEC-023 dispensa nova confirmação por PR concluída**, não os gates nem autorizações próprias para dados/schema, infraestrutura ou autoridade acadêmica.
+Fluxo: issue/contrato → branch → implementação → [etapa final](../../AGENTS.md#testes-no-final), com revisão, testes e `npm run verify`/CI do head final → integração/deploy oficial → evidência sanitizada. **BN-DEC-023 dispensa nova confirmação por PR concluída**, não os gates nem autorizações próprias para dados/schema, infraestrutura ou autoridade acadêmica.
 
 ## Operação e incidente
 
