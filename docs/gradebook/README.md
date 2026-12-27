@@ -5,7 +5,7 @@ O Banco de Notas usa o mesmo shell, identidade, autorização e publicação do 
 ## Leitura obrigatória
 
 1. [`AGENTS.md`](../../AGENTS.md).
-2. [DECISIONS.md](DECISIONS.md): decisões BN-DEC-001 em diante e substituições expressas.
+2. [DECISIONS.md](DECISIONS.md): decisões BN-DEC-001 em diante, com as anteriores vinculadas e as substituições expressas, inclusive BN-DEC-022 e 023.
 3. A issue atribuída.
 4. [CONSUMER_MAP.md](CONSUMER_MAP.md), [CONTRACTS.md](CONTRACTS.md), [CONTRACT_VERSION_MAP.md](CONTRACT_VERSION_MAP.md), [SOURCE_CONTRACT.md](SOURCE_CONTRACT.md) e [TEST_MATRIX.md](TEST_MATRIX.md).
 
@@ -14,6 +14,22 @@ Referência técnica: [ARCHITECTURE.md](ARCHITECTURE.md), [ACADEMIC_CONTEXT.md](
 Runbooks em uso: [leitura automática das planilhas](NOTAS_ONEDRIVE_SYNC.md), [ano letivo: criar, começar e excluir](SCHOOL_YEARS.md), [validação com planilhas reais](REAL_DATA_VALIDATION.md) e [ACL das funções](FUNCTION_EXECUTE_1128.md) ([postflight da `0014`](POSTFLIGHT_0014.md)). As migrations e seu estado aplicado estão em [`migrations/gradebook-simplified/README.md`](../../migrations/gradebook-simplified/README.md).
 
 Relatórios de entrega, provas antigas e versões anteriores destes documentos ficam no histórico do Git, nas issues e nas PRs (BN-DEC-050); não são autorização operacional.
+
+## Regras obrigatórias
+
+- A documentação canônica desta pasta é a autoridade de cada issue `[BN]`.
+- HeroUI React v3 é o sistema visual. Domínio e motor não importam React nem HeroUI.
+- O cadastro mestre é a Relação do ano até 2026 e, de 2027 em diante, o relatório de alunos do Smecel (BN-DEC-131); planilhas dos professores são fonte de lançamentos. A reconstrução #613 e seus comentários finais governam o modelo relacional, não o antigo schema streams/versions.
+- Não exigir planilha técnica padronizada: o importador reconhece os arquivos reais. Ele está homologado (o serviço único reuniu as antigas camadas V10/V11 sobre o escritor `relational-import-writer.ts`) e não se troca pelos importadores retirados.
+- Interface, Desempenho, Conselho, Boletins e Relatórios não criam cálculo concorrente com o núcleo.
+- Persistência homologada, motor implementado e autoridade acadêmica aceita são estados diferentes. A #347 registra o aceite por consumidor e escopo; não há ativação nem reinterpretação histórica silenciosa.
+- Diagnósticos de importação guardam só problemas atuais (#629). Histórico acadêmico e decisões humanas ficam separados e preservados.
+- Não recrie tabelas antigas para fazer uma tela passar: registre e resolva a lacuna mínima de contrato ou persistência. Antes de retirar código `d1-*`, verifique rota, composição e SQL.
+- Contrato compartilhado muda no próprio PR, sem issue própria (BN-DEC-051), com o contrato e o motivo registrados. Nunca em silêncio.
+- Cada issue declara os caminhos permitidos. Fora deles, registre a necessidade e aguarde o ajuste de escopo.
+- Ao concluir, registre na issue: estado, commit, arquivos, contratos alterados, testes, pendências e próxima tarefa segura.
+
+A primeira decisão oficial permanece enquanto não houver substituição expressa. BN-DEC-022 consolida as substituições aprovadas na #613/#629 e o programa final, sem apagar BN-DEC-001 a 021; BN-DEC-023 troca só a confirmação individual de integração e publicação pela autorização contínua, condicionada aos gates.
 
 ## Invariantes
 

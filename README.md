@@ -31,7 +31,8 @@ Evitar ambientes paralelos e baterias sintéticas extensas que dupliquem trabalh
 Leia [`AGENTS.md`](AGENTS.md) inteiro antes da primeira alteração. Em resumo:
 
 - **[Código mínimo](AGENTS.md#código-mínimo-escada-de-simplicidade):** o menor código que resolve a tarefa inteira. A mudança reescreve o código antigo no lugar dele, sem camada por cima.
-- **[Testes no final](AGENTS.md#testes-no-final):** construir primeiro; adaptar os testes, rodar tudo e conferir a fundo antes de integrar.
+- **[Testes no final](AGENTS.md#testes-no-final):** construir primeiro; adaptar os testes, rodar tudo e conferir a fundo antes de integrar. Cálculo de notas e banco de dados são testados ao fim de cada parte.
+- **[Telas](docs/INTERFACES.md):** textos, alinhamento, carregamento, estilos e imagens.
 - **[Iniciativa e franqueza](AGENTS.md#iniciativa-e-franqueza):** sugerir algo melhor é obrigatório, e nenhuma regra se segue às cegas.
 
 ## Banco de Notas — programa final

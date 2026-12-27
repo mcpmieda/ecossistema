@@ -8,6 +8,8 @@ The operator lets the repository owner and their coding sessions inspect bounded
 
 It never accepts arbitrary shell, URL, HTTP method, account ID, resource ID or Cloudflare payload from an issue.
 
+Read this document before widening the flow: it stays read-only.
+
 ## Triggers
 
 On an issue created by the repository owner, the owner may add one of these exact comments:

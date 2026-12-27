@@ -97,7 +97,7 @@ export function CoverCrop({
     context.rotate((view.angle * Math.PI) / 180);
     context.translate(-crop.x, -crop.y);
     context.drawImage(image.bitmap, -image.bitmap.width / 2, -image.bitmap.height / 2);
-    // WebP comes at once (only PNG/JPEG encoding is delayed, AGENTS.md); the upload converts the rest.
+    // WebP comes at once (only PNG/JPEG encoding is delayed, docs/INTERFACES.md); the upload converts the rest.
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/webp', 0.9),
     );

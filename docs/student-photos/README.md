@@ -1,6 +1,6 @@
 # Fotos do aluno — #1119
 
-Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Para mostrar a foto numa tela, veja também [`INTERFACES.md`](../INTERFACES.md#foto-de-aluno-no-centro).
 
 O [plano de integração](FINAL_INTEGRATION_V1.md) descreve a implementação atual. O bucket privado `student-photos` do Supabase Storage guarda os WebP; PostgreSQL guarda identidade, revisão, autorização de uso, metadados e recibos, sem manter cópia permanente dos pixels.
 

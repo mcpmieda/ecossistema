@@ -36,7 +36,7 @@ Se algum campo essencial estiver ausente e impedir uma implementação segura, r
 ## 3. Durante o trabalho
 
 - Faça commits coerentes e pequenos.
-- Deixe os testes para a [etapa final](../../AGENTS.md#testes-no-final): adaptar, escrever, rodar e conferir a fundo, tudo de uma vez.
+- Deixe os testes para a [etapa final](../../AGENTS.md#testes-no-final): adaptar, escrever, rodar e conferir a fundo, tudo de uma vez. Cálculo acadêmico, migration e consulta que grava são a exceção: teste a parte ao terminá-la.
 - Não mova arquivos centrais junto com uma alteração funcional sem necessidade.
 - Não duplique tipos ou regras para evitar uma dependência legítima.
 - Use dados sintéticos/anonimizados em testes.

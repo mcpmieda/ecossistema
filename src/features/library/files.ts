@@ -13,7 +13,7 @@ export async function toWebp(source: Blob): Promise<Blob> {
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    // WebP comes at once (only PNG/JPEG encoding is delayed, AGENTS.md).
+    // WebP comes at once (only PNG/JPEG encoding is delayed, docs/INTERFACES.md).
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/webp', 0.8),
     );

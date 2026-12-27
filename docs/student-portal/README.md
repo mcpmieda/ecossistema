@@ -1,6 +1,6 @@
 # Portal do Aluno — Parte 2
 
-Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões.
+Antes de alterar algo aqui, leia o [`AGENTS.md`](../../AGENTS.md): regras de código, testes no final e sugestões. Nas telas, também o [`INTERFACES.md`](../INTERFACES.md).
 
 A Parte 1 (#701/#715) e as 18 entregas da Parte 2 (#743–#760, mãe #742) estão tecnicamente concluídas. A execução permaneceu sequencial e preservou CODEX/CHAT ONLINE nos títulos, conforme [PA-DEC-007](DECISIONS.md).
 

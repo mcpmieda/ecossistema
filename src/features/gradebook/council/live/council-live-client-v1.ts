@@ -329,7 +329,7 @@ export function liveCardV1(input: {
 }
 
 /** The student's photo as the Conselho shows it, made small for the phones (a JPEG of 160 px,
- * encoded at once: see AGENTS.md on `toBlob`); none while it has not arrived or when it is too
+ * encoded at once: see docs/INTERFACES.md on `toBlob`); none while it has not arrived or when it is too
  * heavy. The queue shows every student's photo, so it is usually there before the card is. */
 export function screenPhotoV1(studentId: number): string | null {
   const image = [
