@@ -14,6 +14,7 @@ import {
   type AccessPlanV1,
 } from '../../../../shared/student-portal-contracts/access-schedule-v1';
 import { DeskCardV1, type DeskToneV1 } from '../../../shared/ui/desk-v1';
+import { useGradebookYear } from '../../../platform/gradebook-year-context';
 import { InfoV1 } from '../shared/info-v1';
 import { ownsSettingV1, scopeSubjectV1, settingsScopeKeyV1 } from './settings-values-v1';
 import { DraftSaveV1, PolicyStateV1, PolicySwitchV1, SettingOriginV1 } from './policy-parts-v1';
@@ -58,14 +59,35 @@ export type PlanWordsV1 = {
   becameOpen: string;
   becameClosed: string;
 };
-const ACCESS_WORDS_V1: PlanWordsV1 = {
-  openNow: 'Aberto agora.',
-  closedNow: 'Fechado agora.',
+/** The year of a switch still to begin, which says nothing of the Portal now: that one follows the
+ * year in course. Null for any other year. */
+function useComingYearV1(year: number): number | null {
+  const current = useGradebookYear()?.currentYear ?? year;
+  return year > current ? year : null;
+}
+const whenV1 = (coming: number | null) => (coming === null ? 'agora' : `em ${coming}`);
+const accessWordsV1 = (coming: number | null): PlanWordsV1 => ({
+  openNow: `Aberto ${whenV1(coming)}.`,
+  closedNow: `Fechado ${whenV1(coming)}.`,
   open: 'Abrir',
   close: 'Fechar',
-  becameOpen: 'Os alunos poderão entrar assim que você confirmar.',
-  becameClosed: 'Ninguém mais poderá entrar, e quem estiver conectado sai do Portal agora.',
-};
+  becameOpen:
+    coming === null
+      ? 'Os alunos poderão entrar assim que você confirmar.'
+      : `Os alunos poderão entrar em ${coming}.`,
+  becameClosed:
+    coming === null
+      ? 'Ninguém mais poderá entrar, e quem estiver conectado sai do Portal agora.'
+      : `Ninguém poderá entrar em ${coming}.`,
+});
+
+/** The access of a level in the confirmation, in the words of its year. */
+export function AccessReviewSummaryV1({
+  year,
+  ...summary
+}: Readonly<{ year: number } & Omit<Parameters<typeof AccessPlanSummaryV1>[0], 'words'>>) {
+  return <AccessPlanSummaryV1 {...summary} words={accessWordsV1(useComingYearV1(year))} />;
+}
 
 /** Plain-language reading of a plan, in the confirmation. */
 export function AccessPlanSummaryV1({
@@ -73,14 +95,14 @@ export function AccessPlanSummaryV1({
   now,
   wasOpen,
   schoolClosed = false,
-  words = ACCESS_WORDS_V1,
+  words,
 }: Readonly<{
   plan: AccessPlanV1;
   now: number;
   /** The state before this change, to say what happens to students right away. */
   wasOpen: boolean;
   schoolClosed?: boolean;
-  words?: PlanWordsV1;
+  words: PlanWordsV1;
 }>) {
   const open = accessOpenAtV1(plan, now);
   const held = open && schoolClosed;
@@ -181,11 +203,18 @@ function AccessHelpV1({ scope }: Readonly<{ scope: EffectiveSettingsV1['scope'] 
 
 /** What goes with the state: the lock of unsaved schedules, the school closed over this level, or
  * how long it lasts, unless the agenda's line shows it. */
-function accessNoteV1(openNow: boolean, dirty: boolean, held: boolean, scheduled: boolean) {
+function accessNoteV1(
+  openNow: boolean,
+  dirty: boolean,
+  held: boolean,
+  scheduled: boolean,
+  coming: boolean,
+) {
   if (dirty) return 'Salve ou desfaça os agendamentos antes de usar a chave.';
   if (held) return 'Aberto aqui, mas a escola está fechada.';
   if (scheduled) return null;
-  return openNow ? 'até alguém fechar' : 'até alguém abrir';
+  if (!openNow) return 'até alguém abrir';
+  return coming ? 'a partir do primeiro dia de aula' : 'até alguém fechar';
 }
 
 /** What the agenda offers: to save what was changed or, untouched, to take the dates that still
@@ -243,6 +272,7 @@ export function AccessPlanCardV1({
   onDirtyChange: (field: 'accessEnabled', dirty: boolean) => void;
 }>) {
   const now = useScheduleClockV1();
+  const coming = useComingYearV1(settings.scope.academicYear);
   const school = settings.scope.kind === 'school';
   const owns = ownsSettingV1(settings, 'accessEnabled');
   const { plan, fromCalendar } = useMemo(() => accessPlanOfSettingsV1(settings), [settings]);
@@ -287,10 +317,10 @@ export function AccessPlanCardV1({
         tone={tone}
         title="Entrada no Portal"
         state={
-          (openNow ? 'Aberto agora' : 'Fechado agora') +
+          `${openNow ? 'Aberto' : 'Fechado'} ${whenV1(coming)}` +
           (school ? '' : ` para ${scopeSubjectV1(settings.scope.kind).toLowerCase()}`)
         }
-        note={accessNoteV1(openNow, canWrite && dirty, held, steps.length > 1)}
+        note={accessNoteV1(openNow, canWrite && dirty, held, steps.length > 1, coming !== null)}
         origin={
           <SettingOriginV1 settings={settings} field="accessEnabled" sourceLabel={sourceLabel} />
         }
@@ -312,7 +342,7 @@ export function AccessPlanCardV1({
           canWrite ? (
             <PolicySwitchV1
               large
-              label="Portal aberto agora"
+              label={`Portal aberto ${whenV1(coming)}`}
               on={on}
               disabled={disabled || dirty}
               onChange={(value) => {

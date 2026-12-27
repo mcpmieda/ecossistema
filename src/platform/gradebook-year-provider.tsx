@@ -46,6 +46,7 @@ export function GradebookYearProvider({
 }: Readonly<{ enabled?: boolean; children: ReactNode }>) {
   const [year, setYear] = useState<number | null>(null);
   const [years, setYears] = useState<readonly WorkspaceYearV2[]>([]);
+  const [currentYear, setCurrentYear] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [epoch, setEpoch] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export function GradebookYearProvider({
     yearRef.current = null;
     publishBancoYearV1(null);
     setYears([]);
+    setCurrentYear(null);
     setYear(null);
     setLoading(false);
     setFailure('A sessão não possui autorização. Entre novamente com uma conta autorizada.');
@@ -121,6 +123,7 @@ export function GradebookYearProvider({
       }
       setFailure(null);
       setYears(response.years);
+      setCurrentYear(response.currentYear);
       // An edit still open in another area keeps the tab in its year.
       const wanted = preferredYear !== undefined && allowDraftNavigationV1() ? preferredYear : null;
       const opening = openingYearV1(response, wanted, yearRef.current ?? keptYearV1());
@@ -139,6 +142,7 @@ export function GradebookYearProvider({
     () => ({
       year,
       years,
+      currentYear,
       loading,
       epoch,
       failure,
@@ -150,6 +154,7 @@ export function GradebookYearProvider({
     [
       year,
       years,
+      currentYear,
       loading,
       epoch,
       failure,
@@ -186,7 +191,7 @@ export function GradebookYearFailureV1() {
   );
 }
 
-const MISSING_LABELS_V1 = { calendar: 'Sem calendário', students: 'Sem alunos' } as const;
+const MISSING_LABELS_V1 = { calendar: 'Faltam dias', students: 'Sem alunos' } as const;
 
 /** The school year in use, in the top of the Centro: what one is seeing and its selector. */
 export function GradebookYearSelectV1() {

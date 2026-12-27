@@ -1648,10 +1648,12 @@ async function finishCollection(
   return { waiting: await collectionWaiting(tx) };
 }
 /** What the Centro shows beside the button, asked again every few seconds while someone waits: the
- * last request of each kind and whether a computer is there to answer it. */
+ * last request of each kind and whether a computer is there to answer it. One under way shows in every
+ * year; how it ended, only in the year it was asked in, which its receipt tells for eight days. */
 async function collectionRequests(
   tx: Tx,
   actor: FrequencyActorV2,
+  academicYear: number,
 ): Promise<FrequencyCollectionRequestsV2> {
   const requests = await tx.query<Row>(
     `SELECT r.kind,r.requested_at::text,r.finished_at::text,r.code,CASE
@@ -1659,8 +1661,11 @@ async function collectionRequests(
       WHEN ${COLLECTION_RUNNING_SQL_V2} THEN 'collecting'
       WHEN ${COLLECTION_WAITING_SQL_V2} THEN 'waiting'
       WHEN r.taken_at IS NOT NULL THEN 'failed' ELSE 'expired' END AS state
-    FROM attendance.collection_request_v2 r ORDER BY r.kind`,
-    [],
+    FROM attendance.collection_request_v2 r
+    WHERE ${COLLECTION_RUNNING_SQL_V2} OR ${COLLECTION_WAITING_SQL_V2}
+      OR EXISTS(SELECT 1 FROM attendance.receipt_v2 a WHERE a.academic_year=$1 AND a.request_id=r.id)
+    ORDER BY r.kind`,
+    [academicYear],
   );
   const [computers] = await tx.query<Row>(
     `SELECT count(*) FILTER(WHERE d.state<>'login-required')::integer AS ready,count(*)::integer AS online FROM (
@@ -2541,7 +2546,8 @@ async function runOperation(
   operation: (context: Context, input: Mutation) => Promise<Row> = mutate,
 ): Promise<Row | FrequencyStatusV2 | FrequencyCollectionRequestsV2> {
   if (input.operation === 'status') return statusRead(tx, input, actor);
-  if (input.operation === 'collection-requests') return collectionRequests(tx, actor);
+  if (input.operation === 'collection-requests')
+    return collectionRequests(tx, actor, input.academicYear);
   const years = await yearsWrittenV2(tx, input);
   let row: Row;
   if (UNLEASED.has(input.operation)) row = await lockUnleased(tx, input.academicYear, actor);

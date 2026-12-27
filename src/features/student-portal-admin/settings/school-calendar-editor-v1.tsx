@@ -247,10 +247,13 @@ type EditV1 = {
   readonly message: string | null;
 };
 
-/** The armed main date on a day; the next pending one is armed, so a new year is filled in one go. */
+/** The armed main date on a day; the next pending one after it is armed, so a new year is filled in
+ * one go and one skipped is not asked again. */
 function placedV1(edit: EditV1, armed: MarkerKeyV1, date: string, year: number): EditV1 {
   if (armed !== 'enrollmentStartsAt' && !date.startsWith(`${year}-`)) return edit;
-  const next = MARKERS.find(({ key }) => key !== armed && !edit.markers[key]);
+  const next = MARKERS.slice(MARKERS.findIndex(({ key }) => key === armed) + 1).find(
+    ({ key }) => !edit.markers[key],
+  );
   return {
     ...edit,
     markers: { ...edit.markers, [armed]: date },

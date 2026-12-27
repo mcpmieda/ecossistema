@@ -59,7 +59,7 @@ const COUNT_LABELS_V1 = [
   ['grades', 'Notas'],
   ['closures', 'Fechamentos'],
   ['council', 'Registros do Conselho'],
-  ['attendance', 'Registros de frequência'],
+  ['attendance', 'Registros do Coletor'],
 ] as const;
 
 function FailureV1({ state }: Readonly<{ state: SchoolYearFailureV1 | null }>) {
@@ -258,7 +258,7 @@ function periodTextV1({ year, startsOn, lastDay }: YearV1, current: number | nul
     return `${dayText(startsOn)} a ${dayText(lastDay)}`;
   if (startsOn)
     return startsOn > schoolIsoDateV1() ? `Começa em ${dayText(startsOn)}` : 'Sem alunos';
-  return current !== null && year < current ? '' : 'Sem calendário';
+  return current !== null && year < current ? '' : 'Calendário incompleto';
 }
 const waitingTextV1 = ({ year, opensOn }: NextYearV1) =>
   opensOn
@@ -416,8 +416,8 @@ function RemoveYearV1({
             {preview ? (
               <>
                 <p>
-                  Tudo de {year} sai do sistema e não há como desfazer. Quem também está em outro
-                  ano continua nele, com a conta e a foto.
+                  Tudo de {year} sai do sistema, com o calendário e as políticas, e não há como
+                  desfazer. Quem também está em outro ano continua nele, com a conta e a foto.
                 </p>
                 {counts.length > 0 ? (
                   <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">

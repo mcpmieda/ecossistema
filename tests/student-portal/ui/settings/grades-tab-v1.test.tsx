@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GradeShowV1 } from '../../../../src/features/student-portal-admin/settings/grades-tab-v1';
-import { AccessPlanCardV1 } from '../../../../src/features/student-portal-admin/settings/access-plan-v1';
+import {
+  AccessPlanCardV1,
+  AccessReviewSummaryV1,
+} from '../../../../src/features/student-portal-admin/settings/access-plan-v1';
+import { SchoolYearV1 } from '../school-year-v1';
 import { SETTINGS_CLASS_V1, settingsFixtureV1 } from './fixtures-v1';
 
 const SHOW = '2026-10-20T13:00:00.000Z'; // 10:00 in São Paulo
@@ -106,6 +110,37 @@ describe('Entrada no Portal schedule rows (same rows as the Notas tab)', () => {
       vi.advanceTimersByTime(7 * 60_000);
     });
     expect(screen.getAllByRole('button', { name: /Remover agendamento/ })).toHaveLength(1);
+  });
+
+  it('of a year still to begin, says nothing of the Portal now', () => {
+    const settings = settingsFixtureV1();
+    settings.scope = { kind: 'school', academicYear: 2027 };
+    settings.value.accessEnabled = true;
+    settings.value.accessSchedule = [];
+    const plan = { enabled: false, schedule: [] };
+    const card = (currentYear: number) => (
+      <SchoolYearV1 year={2027} currentYear={currentYear}>
+        <AccessPlanCardV1
+          settings={settings}
+          canWrite
+          disabled={false}
+          sourceLabel="Escola · 2027"
+          review={() => {}}
+          onDirtyChange={() => {}}
+        />
+        <AccessReviewSummaryV1 year={2027} plan={plan} now={Date.now()} wasOpen />
+      </SchoolYearV1>
+    );
+    const { rerender } = render(card(2026));
+    expect(screen.getByText('Aberto em 2027')).toBeTruthy();
+    expect(screen.getByText('a partir do primeiro dia de aula')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Portal aberto em 2027' })).toBeTruthy();
+    expect(screen.getByText('Ninguém poderá entrar em 2027.')).toBeTruthy();
+    expect(screen.queryByText(/agora/u)).toBeNull();
+    // Its classes began: the switch is the Portal now.
+    rerender(card(2027));
+    expect(screen.getByText('Aberto agora')).toBeTruthy();
+    expect(screen.getByText('até alguém fechar')).toBeTruthy();
   });
 
   it('shows the next changes on a line: a class only opens while the school is open too', () => {

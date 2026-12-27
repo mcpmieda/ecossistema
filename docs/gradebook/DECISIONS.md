@@ -3065,7 +3065,7 @@ decisões na PR #1779.
   é só do administrador: vale para quem tem acesso ao Centro (23/12/2026), pela área Painel do Aluno, onde
   ele fica.
 - **Um ano só no topo do Centro.** O seletor vale para o Banco, a Importação e o Painel do Aluno, avisa
-  "Sem calendário" ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
+  "Faltam dias" (calendário sem os 200 dias) ou "Sem alunos", e a aba guarda só o ano que a pessoa escolheu. O Centro abre no ano em
   curso, o mais novo cujas aulas já começaram; quem cria um ano passa para ele.
 - **A conta é da pessoa.** Segue com o aluno de um ano para o outro e nasce com o primeiro cartão. Sem
   cartão, o aluno aparece no Painel como "Sem cartão". O bloqueio, a senha e o cartão valem para todos os

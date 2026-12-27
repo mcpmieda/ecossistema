@@ -473,9 +473,9 @@ describe('frequency V2 private PostgreSQL service', () => {
     type Row = Record<string, unknown>;
     const ask = (kind = 'frequency', academicYear = 2026) =>
       execute('request-collection', { kind, academicYear }) as Promise<Row>;
-    const shown = async () =>
+    const shown = async (academicYear = 2026) =>
       (await service.execute(
-        { operation: 'collection-requests', academicYear: 2026 },
+        { operation: 'collection-requests', academicYear },
         admin,
       )) as FrequencyCollectionRequestsV2;
     const waiting = async (who: FrequencyActorV2) => (await status(who)).requests!;
@@ -508,6 +508,8 @@ describe('frequency V2 private PostgreSQL service', () => {
     await expect(take(next)).rejects.toMatchObject({ code: 'lease-busy' });
     expect(await waiting(next)).toEqual([]);
     expect((await shown()).requests[0]!.state).toBe('collecting');
+    // Under way it shows in every year.
+    expect((await shown(2027)).requests[0]!.state).toBe('collecting');
     // It found another computer collecting: whoever is free takes it.
     expect(await finish('LEASE_BUSY')).toMatchObject({ waiting: true });
     await take(actor);
@@ -516,6 +518,8 @@ describe('frequency V2 private PostgreSQL service', () => {
     expect((await shown()).requests[0]!.state).toBe('collecting');
     await finish('SOURCE_INVALID');
     expect((await shown()).requests[0]).toMatchObject({ state: 'failed', code: 'SOURCE_INVALID' });
+    // How it ended is of the year it was asked in.
+    expect((await shown(2027)).requests).toEqual([]);
 
     // Asked again, nobody came in 15 minutes: no computer reads it later, by surprise.
     await ask();

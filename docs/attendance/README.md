@@ -112,7 +112,7 @@ Todas as mutations retornam `{contractVersion:2,state:'committed',operation,requ
 
 A agenda é compartilhada pela escola/ano, com timezone e as 14 regras semanais de turno. O timezone serve ao agendamento do próprio Coletor; o "hoje" da escola (corte de datas da coleta, Portal e Horário) usa sempre o fuso fixo da escola (`SCHOOL_TIME_ZONE_V1`, auditoria BUG-054). `save-settings` e `set-paused` usam CAS da revisão escolar. A agenda define quando coletar; não prova dias letivos, quantidade de aulas ou elegibilidade acadêmica.
 
-**Coletar agora** (BN-DEC-148): `request-collection` e `collection-requests` são da sessão administrativa; `take-collection` e `finish-collection`, do computador. O status do Coletor traz `requests`, os pedidos que ninguém pegou, e `noticeTicket`, com que ele pergunta em `POST /api/frequency-collector/pending`, uma vez por minuto fora da agenda, se há pedido. Essa rota não abre o banco. Um pedido espera 15 minutos por um computador e, depois de pego, 20 minutos pelo fim da leitura.
+**Coletar agora** (BN-DEC-148): `request-collection` e `collection-requests` são da sessão administrativa; `take-collection` e `finish-collection`, do computador. O status do Coletor traz `requests`, os pedidos que ninguém pegou, e `noticeTicket`, com que ele pergunta em `POST /api/frequency-collector/pending`, uma vez por minuto fora da agenda, se há pedido. Essa rota não abre o banco. Um pedido espera 15 minutos por um computador e, depois de pego, 20 minutos pelo fim da leitura. Em andamento, ele aparece em qualquer ano; como terminou, só no ano em que foi pedido, por oito dias, o prazo do recibo.
 
 ## Conferência e recuperação da agenda
 

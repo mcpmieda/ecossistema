@@ -11,6 +11,7 @@ import {
 const context = (year = 2026): GradebookYearContextValue => ({
   year,
   years: [],
+  currentYear: 2026,
   loading: false,
   epoch: 1,
   failure: null,
