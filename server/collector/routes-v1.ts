@@ -19,6 +19,7 @@ import {
   type CollectorGrantBindingV1,
 } from './directory-v1';
 import { CollectorAccessErrorV1 } from './access-service-v1';
+import { handleCollectionNoticeRequestV1 } from './collection-notice-v1';
 import { verifyCollectorPairingV1 } from './pairing-proof-v1';
 import { collectorOpaqueHashV1 } from './pairing-store-v1';
 
@@ -540,6 +541,9 @@ export async function handleCollectorRequestV1(
     url.pathname === prefixPath('device-status')
   )
     return handleWithdrawalV1(request, url, env, dependencies);
+  // Before the runtime, which opens the database: this one is asked every minute.
+  if (url.pathname === prefixPath('pending'))
+    return foreignOrigin(request, env) ? denied() : handleCollectionNoticeRequestV1(request, env);
   const runtime = await createCollectorRuntimeV1(env, dependencies);
   if (!runtime)
     return json({ error: 'Collector access unavailable', code: 'ACCESS_NOT_CONFIGURED' }, 503);

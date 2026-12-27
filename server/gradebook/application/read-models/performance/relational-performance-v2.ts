@@ -343,7 +343,8 @@ const NO_MARKS_V2: PerformanceMarksV2 = { facts: new Map(), closings: new Map() 
 const marksKeyV2 = (studentId: number, offerId: number) => `${studentId}:${offerId}`;
 
 /** Every instrument, mark and closing of the bounded scope. A detail restricts SQL to its student,
- * not just its response. The closing is read on its own: joined to every instrument row it was
+ * not just its response. The marks of a student in a component come in one row: one row for each
+ * took twice the bytes, and this is the reading that brings the most from the database. The closing is read on its own: joined to every instrument row it was
  * about half of what a reading brought. Sorting is left to the grouping, where it costs nothing;
  * for a whole year the database had to sort on disk. */
 async function readMarksV2(
@@ -356,35 +357,38 @@ async function readMarksV2(
   const descriptionColumn = description(factsQuery);
   const rows = await all(
     db,
-    `SELECT v.aluno_id,o.id AS oferta_id,i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL AS observed,
-    ${descriptionColumn} AS descricao
+    `SELECT v.aluno_id,o.id AS oferta_id,
+    json_agg(json_build_array(i.trimestre,i.slot,i.maximo,n.valor,n.instrumento_id IS NOT NULL,${descriptionColumn})) AS facts_json
     FROM gradebook.vinculo v JOIN gradebook.oferta o ON o.ano=v.ano AND o.turma_id=v.turma_id
     JOIN gradebook.instrumento i ON i.oferta_id=o.id AND ${ACTIVE_INSTRUMENT_PREDICATE_V1}
     LEFT JOIN gradebook.nota n ON n.instrumento_id=i.id AND n.aluno_id=v.aluno_id
-    WHERE ${enrolmentFilterV2(factsQuery, scope)}`,
+    WHERE ${enrolmentFilterV2(factsQuery, scope)}
+    GROUP BY v.aluno_id,o.id`,
     factsQuery.values,
   );
   const facts = new Map<string, PerformanceFactV2[]>();
   for (const row of rows) {
-    const key = marksKeyV2(integer(row.aluno_id), integer(row.oferta_id));
-    const slot = integer(row.slot) as SimplifiedInstrumentSlotV1;
-    const group = facts.get(key) ?? [];
-    group.push({
-      term: integer(row.trimestre) as SimplifiedAcademicTermV1,
-      slot,
-      maximumMilli: nullable(row.maximo),
-      valueMilli: nullable(row.valor),
-      observed: row.observed === true || row.observed === 1,
-      label: assessmentLabelV1(
+    const marks = JSON.parse(String(row.facts_json)) as unknown[][];
+    const group = marks.map(([trimestre, slotValue, maximo, valor, observed, descricao]) => {
+      const term = integer(trimestre) as SimplifiedAcademicTermV1;
+      const slot = integer(slotValue) as SimplifiedInstrumentSlotV1;
+      return {
+        term,
         slot,
-        integer(row.trimestre),
-        assessmentNames,
-        typeof row.descricao === 'string' ? row.descricao : null,
-      ),
+        maximumMilli: nullable(maximo),
+        valueMilli: nullable(valor),
+        observed: observed === true,
+        label: assessmentLabelV1(
+          slot,
+          term,
+          assessmentNames,
+          typeof descricao === 'string' ? descricao : null,
+        ),
+      };
     });
-    facts.set(key, group);
+    group.sort((a, b) => a.term - b.term || a.slot - b.slot);
+    facts.set(marksKeyV2(integer(row.aluno_id), integer(row.oferta_id)), group);
   }
-  for (const group of facts.values()) group.sort((a, b) => a.term - b.term || a.slot - b.slot);
   const closingsQuery = parameters();
   const closings = await all(
     db,

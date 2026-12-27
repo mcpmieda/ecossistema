@@ -49,6 +49,7 @@ import {
   type FrequencyAdminClientV2,
   type FrequencyAdminCommandV2,
 } from './frequency-client-v2';
+import { frequencyErrorsV2, frequencyFailureCodesV2 } from './frequency-texts-v2';
 import { useFrequencyReadV2 } from '../../student-portal/frequency/use-frequency-read-v2';
 
 type Mutate = (input: FrequencyAdminCommandV2) => Promise<boolean>;
@@ -77,46 +78,6 @@ const deviceStates: Record<
   error: { label: 'Erro', tone: 'danger' },
   offline: { label: 'Offline', tone: 'neutral' },
   revoked: { label: 'Revogado', tone: 'danger' },
-};
-const errors: Record<string, string> = {
-  unauthenticated: 'Sessão expirada. Entre novamente.',
-  forbidden: 'Você não tem acesso à frequência.',
-  'not-authorized': 'Sessão expirada ou sem autorização. Entre novamente para conferir o acesso.',
-  'revision-conflict':
-    'Outra pessoa alterou estes dados. Atualize e confira antes de salvar novamente.',
-  unavailable: 'Frequência indisponível. Tente atualizar novamente.',
-  'invalid-request': 'Confira os campos antes de continuar.',
-  'lease-busy': 'Há uma coleta em andamento. Tente novamente depois.',
-  'lease-fenced': 'A coleta foi substituída. Atualize os dados.',
-  paused: 'A coleta escolar está pausada.',
-  'source-invalid': 'A fonte precisa de conferência.',
-  'identity-review': 'Há alunos aguardando conciliação.',
-};
-const failureCodes: Record<string, string> = {
-  ...errors,
-  unavailable: 'Serviço indisponível',
-  'source-invalid': 'Dados recusados',
-  'identity-review': 'Turma ou aluno sem conciliação',
-  'revision-conflict': 'Dados alterados por outra operação',
-  'lease-fenced': 'Coleta substituída',
-  'not-authorized': 'Acesso negado',
-  'invalid-request': 'Pedido inválido',
-  SOURCE_LOGIN_REQUIRED: 'Smecel desconectado',
-  SOURCE_CLASS_UNAVAILABLE: 'Turma ausente na lista do Smecel',
-  SOURCE_CLASS_AMBIGUOUS: 'Turma sem ligação no Centro',
-  CLASS_RECONCILIATION_REQUIRED: 'Turma sem ligação no Centro',
-  // Health checks of the nightly evidence pruning (migrations/attendance/0009).
-  EVIDENCE_WITHOUT_ORIGIN: 'Falta sem registro de origem',
-  EVIDENCE_UNPROVEN: 'Falta só em ficha sem aula',
-  CENTER_CLASSES_REQUIRED: 'Lista de alunos não importada',
-  NO_SELECTED_CLASSES: 'Nenhuma turma selecionada no computador',
-  PROTECTED_STORAGE_UNAVAILABLE: 'Proteção de dados do Windows indisponível',
-  PROTECTED_STORAGE_LIMIT: 'Fila de envio cheia',
-  LEASE_FENCED: 'Coleta substituída',
-  REVISION_CONFLICT: 'Lote pendente desatualizado',
-  SOURCE_INVALID: 'Diário recusado',
-  IDENTITY_REVIEW: 'Turma ou aluno sem conciliação',
-  UNAVAILABLE: 'Sem conexão com o Centro',
 };
 const failureDetails: Record<string, string> = {
   'class-not-linked': 'A turma do Smecel não está ligada a uma turma do Centro.',
@@ -929,7 +890,7 @@ function FailureTrailV2({ data }: Readonly<{ data: FrequencyStatusV2 }>) {
             >
               <th scope="row" className="table__cell desk-line__lead">
                 <DeskPersonV1
-                  name={failureCodes[failure.code] ?? failure.code}
+                  name={frequencyFailureCodesV2[failure.code] ?? failure.code}
                   note={failureDetails[failure.detail] ?? failure.detail}
                 />
               </th>
@@ -1185,7 +1146,9 @@ export function FrequencyPanelV2({
           )
         : null}
       {failure ? (
-        <ImportNoticeV1 tone="danger">{errors[failure] ?? errors.unavailable}</ImportNoticeV1>
+        <ImportNoticeV1 tone="danger">
+          {frequencyErrorsV2[failure] ?? frequencyErrorsV2.unavailable}
+        </ImportNoticeV1>
       ) : null}
       {content()}
     </>
@@ -1204,7 +1167,7 @@ function schoolStateV2(
   if (data.reading === 'closed')
     return { text: `Esperando o primeiro dia de aula de ${data.academicYear}`, tone: 'neutral' };
   if (data.reading === 'button')
-    return { text: 'Ano encerrado: só pelo botão do Coletor', tone: 'neutral' };
+    return { text: 'Ano encerrado: só pelo botão Coletar agora', tone: 'neutral' };
   if (data.late) {
     const last = data.collections.map((item) => item.observedAt).sort((a, b) => a.localeCompare(b));
     return {

@@ -191,6 +191,7 @@ const POLL_MS = 10_000;
 const NOTIFY_DEBOUNCE_MS = 5_000;
 /** A write turn not given back in this time is taken over (a reader that died mid-write). */
 const WRITE_TURN_MAX_MS = 45_000;
+const COLLECTION_NOTICE_MS_V1 = 15 * 60_000;
 
 const sleepV1 = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -829,6 +830,15 @@ export class NotasSyncCoordinatorV1 extends DurableObject<SyncCoordinatorEnvV1> 
   /** Every source by Graph id. */
   private sources(): Record<string, SourceV1> {
     return this.meta<Record<string, SourceV1>>('sources', {});
+  }
+
+  /** Whether a reading was asked of the Coletor. Kept only as long as a request waits for a
+   * computer (COLLECTION_WAIT_MINUTES_V2 in server/attendance/service-v2.ts). */
+  collectionNotice(): boolean {
+    return this.meta<number>('collectionNoticeUntil', 0) > Date.now();
+  }
+  setCollectionNotice(waiting: boolean): void {
+    this.setMeta('collectionNoticeUntil', waiting ? Date.now() + COLLECTION_NOTICE_MS_V1 : 0);
   }
 
   status(): SyncStatusV1 {

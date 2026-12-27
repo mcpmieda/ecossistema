@@ -26,6 +26,7 @@ import { ImportNoticeV1 } from './import-notice-v1';
 import { StudentReportImportV1 } from './student-report-import-v1';
 import { RelationMovementReviewV9 } from './relation-movement-review-v9';
 import { FrequencyPanelV2 } from './frequency-panel-v2';
+import { CollectNowV2 } from './collect-now-v2';
 import type { FrequencyAdminClientV2 } from './frequency-client-v2';
 import { useHistoryStepV1 } from '../../../shared/ui/history-step-v1';
 import {
@@ -984,6 +985,9 @@ export function NotesImportPanel({
               onChange={setChosen}
               strong
             />
+          ) : null}
+          {frequency && year !== null && year >= FIRST_PORTAL_YEAR_V1 ? (
+            <CollectNowV2 key={year} year={year} />
           ) : null}
           <div className="contents" hidden={collecting}>
             <ImportControlsV1 flow={flow} />

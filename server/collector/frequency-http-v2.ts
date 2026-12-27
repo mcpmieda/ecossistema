@@ -23,6 +23,7 @@ import type { GradebookPostgresDatabaseV1 } from '../gradebook/persistence/postg
 import { withOfficialGradebookDatabaseV1 } from '../gradebook/persistence/postgres/official-gradebook-database-v1';
 import { CollectorAccessErrorV1, type CollectorAccessServiceV1 } from './access-service-v1';
 import { collectStudentReportV2 } from '../attendance/student-report-v2';
+import { collectionNoticeTicketV1, setCollectionNoticeV1 } from './collection-notice-v1';
 
 const reply = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -88,13 +89,20 @@ async function execute(
   payload: FrequencyRequestV2,
   actor: FrequencyActorV2,
 ): Promise<Response> {
+  let waiting: unknown;
   const result = await withOfficialGradebookDatabaseV1(env, async (execution) => {
     const db = database(execution);
     try {
       // The automatic student report runs its Conciliação steps outside the school row's transaction.
       if (payload.operation === 'student-report-collect')
         return reply(await collectStudentReportV2(db, execution, payload, actor));
-      return reply(await createFrequencyServiceV2(db).execute(payload, actor));
+      const answer = await createFrequencyServiceV2(db).execute(payload, actor);
+      if ('waiting' in answer) waiting = answer.waiting;
+      return reply(
+        payload.operation === 'status' && actor.deviceId
+          ? { ...answer, noticeTicket: await collectionNoticeTicketV1(env, actor.deviceId) }
+          : answer,
+      );
     } catch (error) {
       const code = error instanceof FrequencyErrorV2 ? error.code : 'unavailable';
       if (!ROUTINE.has(code))
@@ -109,6 +117,8 @@ async function execute(
       throw error;
     }
   });
+  // Only after the transaction: a notice of a request that was rolled back would call for nothing.
+  if (typeof waiting === 'boolean') await setCollectionNoticeV1(env, waiting);
   return result ?? reply({ contractVersion: 2, state: 'unavailable' }, 503);
 }
 
