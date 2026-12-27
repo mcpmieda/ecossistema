@@ -1,0 +1,65 @@
+/* A phone draws no scrollbar of its own. */
+:root[data-framed] {
+  scrollbar-width: none;
+}
+.pv-bar {
+  position: fixed;
+  z-index: 60;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #17193f;
+  box-shadow: 0 12px 32px -8px rgb(23 25 63 / 0.5);
+  translate: -50%;
+}
+.pv-bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: #c9ccf0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.pv-bar button[aria-pressed='true'] {
+  background: #fff;
+  color: #17193f;
+}
+.pv-phone {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 56px;
+  background: rgb(23 25 63 / 0.55);
+  backdrop-filter: blur(10px);
+}
+.pv-phone iframe {
+  width: 396px;
+  height: min(820px, calc(100vh - 88px));
+  border: 9px solid #0c0d22;
+  border-radius: 48px;
+  background: #fff;
+}
+.pv-phone button {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+@media (max-width: 759px) {
+  .pv-bar {
+    display: none;
+  }
+}
