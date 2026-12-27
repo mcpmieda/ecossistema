@@ -1218,9 +1218,7 @@ describe('relational Council V3 lifecycle', () => {
         await service.execute(request('reason', { studentId: 1, reason: 'absence' })),
       ).toMatchObject({ state: 'ready', workspace: { summary: { absence: 1 } } });
       // The marks are the heavy part of a reading; one transaction for each write.
-      const marks = transactions
-        .flat()
-        .filter((sql) => sql.includes('AS facts_json'));
+      const marks = transactions.flat().filter((sql) => sql.includes('AS facts_json'));
       const ofTheStudent = marks.filter((sql) => sql.includes('AND v.aluno_id='));
       expect(transactions).toHaveLength(2);
       expect(ofTheStudent).toHaveLength(2);

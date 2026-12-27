@@ -3,7 +3,9 @@
  * thousands a day: 19 of its 23 KB. The database names each by the hash of its content and sends the
  * content only when Cloudflare's cache has no copy under that name, so a copy is never an old one.
  */
-const COPY_ADDRESS_V2 = 'https://attendance-content.invalid/';
+
+/** Only a name in the cache, under the site's own host as Cloudflare asks: no page answers there. */
+const COPY_ADDRESS_V2 = 'https://admin.escolaieda.com/api/attendance-content/';
 const COPY_SECONDS_V2 = 604_800;
 
 export async function contentCopyV2(
