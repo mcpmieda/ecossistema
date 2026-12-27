@@ -312,7 +312,7 @@ A comparação entre trimestres (casos `F12-649-004` a `-009`, `F2-646-009`) foi
 Serviço em `school-years-v1.test.ts`, HTTP em `school-year-http-v1.test.ts`, tela em `platform-school-years-setting-ui-v1.test.tsx` e conexões simultâneas em `migrations.postgres.ts`. Regras em [SCHOOL_YEARS.md](SCHOOL_YEARS.md).
 
 - `F15-688-001`: só o ano seguinte pode ser criado, e uma vez só, com o calendário do ano mais novo completo e a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo.
-- `F15-688-002`: o ano nasce de uma vez, com as regras e o horário das aulas do anterior e o Portal aberto sem mostrar nada; sem calendário, o ano em curso não muda.
+- `F15-688-002`: o ano nasce de uma vez, com as regras e o horário das aulas do anterior e o Portal aberto, com Frequência, Horário e Ocorrências e sem nota nenhuma; sem calendário, o ano em curso não muda.
 - `F15-688-003`: a prévia conta o que sai e dá o código e a frase `EXCLUIR <ano>`; outra pessoa, outra frase ou uma mudança no ano depois dela recusam sem apagar nada.
 - `F15-688-004`: ano de 2026 em diante com nota não se exclui, nem ano nenhum com livro emprestado a quem só existe nele, mesmo com a prévia já feita.
 - `F15-688-005`: a exclusão leva tudo do ano e, de quem só existe nele, conta e foto; os outros anos, as contas de quem continua e a marca que recusa uma lista preparada antes permanecem, e o ano pode ser criado de novo.

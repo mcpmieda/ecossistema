@@ -3497,3 +3497,16 @@ publicação precisa ser recarregada.
 **Contratos alterados (BN-DEC-051):** `school-year-contract-v1` ganha a operação `save-list-until`, e cada ano da
 lista, `listUntil`; `school-calendar-v1` ganha `studentListEndV1` e `studentListEndFitsV1`, e `studentListReadV1`
 recebe o dia escolhido. **Migration:** `gradebook-simplified/0037`, a aplicar antes do deploy.
+
+## BN-DEC-147 - O ano novo nasce com Frequência, Horário e Ocorrências ligados no Portal
+
+**Data:** 26/12/2026. **Origem:** responsável: "Frequência horário e ocorrências nascem ligados na criação do
+novo ano. Nova decisão".
+
+**Decisão.** Todo ano criado em Configurações nasce com as três opções ligadas em Políticas, seja como for que
+estejam no ano anterior. Períodos permitidos e Resultado anual continuam nascendo fechados. O ano que já existe
+não muda.
+
+**Substitui.** Nas BN-DEC-132 e 135, que as três nascem desligadas.
+
+**Contratos alterados (BN-DEC-051):** nenhum. **Migration:** `student-portal/0058`, antes de criar o próximo ano.

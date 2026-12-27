@@ -171,14 +171,15 @@ describe('opening the next school year', () => {
         )
       ).rows.map((row) => [row.field_key, row.value_json]),
     );
-    // Open from the start, showing nothing until the school releases it.
+    // Open from the start, with what the Coletor reads; the grades, only when the school releases them.
     expect(settings).toMatchObject({
       accessEnabled: true,
       autoUpdate: true,
       showPartials: true,
-      showFrequency: false,
-      showSchedule: false,
-      showIncidents: false,
+      showFrequency: true,
+      showSchedule: true,
+      showIncidents: true,
+      allowedPeriods: [],
       showFinalResult: false,
       calendar: { disclosure: { mode: 'agenda', periods: { T1: { enabled: false } } } },
     });
