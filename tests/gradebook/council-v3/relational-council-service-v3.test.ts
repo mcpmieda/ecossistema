@@ -844,7 +844,7 @@ describe('relational Council V3 lifecycle', () => {
   it('lists every class without a tally when the reading of the year breaks, and keeps the list', async () => {
     // The marks of the whole year, read at once, break.
     const failing = failingDatabase(
-      (sql) => sql.includes('AS observed') && !sql.includes('v.turma_id='),
+      (sql) => sql.includes('AS facts_json') && !sql.includes('v.turma_id='),
     );
     expect(await createRelationalCouncilV3(failing, ACTOR).execute(CLASSES)).toEqual({
       contractVersion: 3,
@@ -1220,7 +1220,7 @@ describe('relational Council V3 lifecycle', () => {
       // The marks are the heavy part of a reading; one transaction for each write.
       const marks = transactions
         .flat()
-        .filter((sql) => sql.includes('n.instrumento_id IS NOT NULL AS observed'));
+        .filter((sql) => sql.includes('AS facts_json'));
       const ofTheStudent = marks.filter((sql) => sql.includes('AND v.aluno_id='));
       expect(transactions).toHaveLength(2);
       expect(ofTheStudent).toHaveLength(2);

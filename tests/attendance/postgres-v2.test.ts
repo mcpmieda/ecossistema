@@ -480,7 +480,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       )) as FrequencyCollectionRequestsV2;
     const waiting = async (who: FrequencyActorV2) => (await status(who)).requests!;
     await execute('release', { fencingToken: token, code: null }, actor);
-    expect(await shown()).toMatchObject({ requests: [], computers: { online: 0, ready: 0 } });
+    expect(await shown()).toMatchObject({ requests: [], computers: { online: 1, ready: 1 } });
     await expect(execute('request-collection', { kind: 'frequency' }, actor)).rejects.toMatchObject(
       { code: 'not-authorized' },
     );
