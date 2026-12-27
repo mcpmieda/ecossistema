@@ -3448,6 +3448,69 @@ publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a 
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
 
+## BN-DEC-145 - A grade de horários do ano novo é lida assim que ele é criado
+
+**Data:** 26/12/2026. **Origem:** responsável: o Coletor, "no ano seguinte, após criado, já confere no mesmo
+link da grade de horários, se o horário é o mesmo ou se mudou, de acordo com a agenda de leitura", e "confiar
+só em ano escrito não dá".
+
+**Conferido no Smecel em 26/12/2026,** só lendo: a página da grade mostra sempre o ano em que o Smecel está,
+mesmo com outro ano no endereço, e cada turma tem um código novo por ano.
+
+**Decisão.**
+
+- O Centro aceita a grade de um ano criado antes do primeiro dia de aula. Frequência e Ocorrências continuam
+  esperando esse dia.
+- Até lá o Coletor a confere junto com a lista de alunos daquele ano, na agenda dela, no máximo uma vez por
+  hora. Do primeiro dia de aula em diante, com a frequência, como antes.
+- O ano da grade é o das turmas que vêm nela, comparadas com a lista de turmas do ano; nunca o ano escrito na
+  página. Grade de outro ano é espera. Turma sem nenhuma aula é grade ainda não feita, e não é enviada.
+
+**Substitui.** Na BN-DEC-135, que o Horário só entra a partir do primeiro dia de aula.
+
+**Limites.** A turma precisa já estar no Centro, pela lista de alunos do ano. O Portal continua no ano anterior
+até as aulas começarem. O Coletor anterior segue lendo a grade só com a frequência.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2` não muda de forma; `schedule-collect` deixa de responder
+`year-closed` antes das aulas. Sem migration.
+
+## BN-DEC-146 - Até quando o Coletor lê a lista de alunos é escolhido em Configurações
+
+**Data:** 26/12/2026. **Origem:** responsável: "não vamos deixar essa data fixa só no código. [...] O campo já vem
+preenchido 31 de dezembro do ano, se mudado, passa a valer o que colocou ali. Aí se for criado um ano novo,
+passa a valer 31 do ano novo até ser mudado manualmente".
+
+**Decisão.**
+
+- Em Configurações › Ano letivo, cada ano tem o seu campo, com 31 de dezembro dele. O dia salvo vale só para
+  aquele ano, ele incluído. O ano criado começa com o seu 31 de dezembro.
+- Dá para escolher um dia do próprio ano ou do seguinte: até aí o computador é informado de cada ano.
+- De 2027 em diante, enquanto a data não for mudada, a lista continua parando com a frequência, como na
+  BN-DEC-136: uma transferência pedida depois das aulas tiraria o resultado de quem já foi aprovado. O dia
+  escolhido pela escola passa por cima disso, e a tela avisa.
+
+**Substitui.** Na BN-DEC-136, o 31 de dezembro fixo.
+
+**Limites.** O Coletor obedece na próxima vez em que perguntar ao Centro. A aba do Centro aberta antes da
+publicação precisa ser recarregada.
+
+**Contratos alterados (BN-DEC-051):** `school-year-contract-v1` ganha a operação `save-list-until`, e cada ano da
+lista, `listUntil`; `school-calendar-v1` ganha `studentListEndV1` e `studentListEndFitsV1`, e `studentListReadV1`
+recebe o dia escolhido. **Migration:** `gradebook-simplified/0037`, a aplicar antes do deploy.
+
+## BN-DEC-147 - O ano novo nasce com Frequência, Horário e Ocorrências ligados no Portal
+
+**Data:** 26/12/2026. **Origem:** responsável: "Frequência horário e ocorrências nascem ligados na criação do
+novo ano. Nova decisão".
+
+**Decisão.** Todo ano criado em Configurações nasce com as três opções ligadas em Políticas, seja como for que
+estejam no ano anterior. Períodos permitidos e Resultado anual continuam nascendo fechados. O ano que já existe
+não muda.
+
+**Substitui.** Nas BN-DEC-132 e 135, que as três nascem desligadas.
+
+**Contratos alterados (BN-DEC-051):** nenhum. **Migration:** `student-portal/0058`, antes de criar o próximo ano.
+
 ## BN-DEC-148 - "Coletar agora" no Centro e leituras mais leves do banco
 
 **Data:** 26/12/2026. **Origem:** responsável: "quero colocar um botão que pede uma coleta de relatório, ou

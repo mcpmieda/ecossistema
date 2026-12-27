@@ -76,6 +76,7 @@ it.each([
   [answer({}, { online: 0, ready: 0 }), 'Nenhum computador com o Coletor aberto'],
   [answer({}, { online: 1, ready: 0 }), 'Smecel desconectado: entre pelo Coletor'],
   [answer({ state: 'expired' }), 'Nenhum computador respondeu'],
+  [answer({ state: 'failed' }), 'O computador não terminou a coleta'],
   [
     answer({ state: 'failed', code: 'SOURCE_LOGIN_REQUIRED', finishedAt: '2026-12-27T12:01:00Z' }),
     'Smecel desconectado',
@@ -84,6 +85,22 @@ it.each([
   page(state);
   await settle();
   expect(screen.getByText(text)).toBeTruthy();
+});
+
+it('gives the button back when the page stops hearing of the reading', async () => {
+  const client = page(answer({}));
+  await settle();
+  fireEvent.click(button('Frequência'));
+  // Still waiting: the button does not ask twice.
+  expect(client.request).not.toHaveBeenCalled();
+  client.read.mockRejectedValue(new FrequencyClientErrorV2('unavailable'));
+  await settle(30_000);
+  expect(screen.getByText('Esperando o computador')).toBeTruthy();
+  await settle(30_000);
+  expect(screen.queryByText('Esperando o computador')).toBeNull();
+  fireEvent.click(button('Frequência'));
+  await settle();
+  expect(client.request).toHaveBeenCalledOnce();
 });
 
 it('says why a request was refused and lets it be asked again', async () => {
@@ -101,23 +118,31 @@ it('says why a request was refused and lets it be asked again', async () => {
 
 it('reads the grades from the workbooks, without any computer', async () => {
   const client = page(answer(null));
-  const status = (...states: string[]) => ({
+  const status = (states: string[], lastOutcome = 'applied') => ({
     state: 'status',
     status: {
       settings: { enabled: true, paused: false },
-      files: states.map((state) => ({ state, removed: false })),
+      files: states.map((state) => ({ state, removed: false, lastOutcome })),
     },
   });
-  sync.request.mockResolvedValue(status('pending', 'pending'));
+  sync.request.mockResolvedValue(status(['pending', 'pending']));
   fireEvent.click(button('Notas'));
   await settle();
   expect(sync.request.mock.calls[0]![0]).toEqual({ action: 'read-all' });
   expect(screen.getByText('Lendo 0 de 2')).toBeTruthy();
-  sync.request.mockResolvedValue(status('idle', 'reading'));
+  sync.request.mockResolvedValue(status(['idle', 'reading']));
   await settle(5_000);
   expect(screen.getByText('Lendo 1 de 2')).toBeTruthy();
-  sync.request.mockResolvedValue(status('idle', 'idle'));
+  // One answer that did not come is not the end.
+  sync.request.mockResolvedValueOnce({ state: 'unavailable' });
+  sync.request.mockResolvedValue(status(['idle', 'idle']));
   await settle(5_000);
-  expect(screen.getByText(/^Concluída em/u)).toBeTruthy();
+  expect(screen.getByText('Lendo 1 de 2')).toBeTruthy();
+  await settle(5_000);
+  expect(screen.getByText(/^Concluída em [^.]+$/u)).toBeTruthy();
+  sync.request.mockResolvedValue(status(['idle', 'idle'], 'blocked'));
+  fireEvent.click(button('Notas'));
+  await settle();
+  expect(screen.getByText(/Com pendência no OneDrive: 2$/u)).toBeTruthy();
   expect(client.request).not.toHaveBeenCalled();
 });

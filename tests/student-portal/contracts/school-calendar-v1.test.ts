@@ -105,15 +105,22 @@ describe('school calendar (owner decision 22/10/2026)', () => {
 
   it("reads a year's student list until its 31 December, and the roster no longer than the diary", () => {
     // The two years beside each other, from when the next one is opened.
-    expect(studentListReadV1(2026, 'button', '2026-12-31')).toBe(true);
-    expect(studentListReadV1(2027, 'closed', '2026-12-31')).toBe(true);
+    expect(studentListReadV1(2026, 'button', '2026-12-31', null)).toBe(true);
+    expect(studentListReadV1(2027, 'closed', '2026-12-31', null)).toBe(true);
     // The year turned: only its own.
-    expect(studentListReadV1(2026, 'button', '2027-01-01')).toBe(false);
-    expect(studentListReadV1(2027, 'closed', '2027-01-01')).toBe(true);
-    expect(studentListReadV1(2027, 'agenda', '2027-12-17')).toBe(true);
+    expect(studentListReadV1(2026, 'button', '2027-01-01', null)).toBe(false);
+    expect(studentListReadV1(2027, 'closed', '2027-01-01', null)).toBe(true);
+    expect(studentListReadV1(2027, 'agenda', '2027-12-17', null)).toBe(true);
     // From 2027 on the list says each student's situation: after the classes it would change it.
-    expect(studentListReadV1(2027, 'button', '2027-12-18')).toBe(false);
-    expect(studentListReadV1(2028, 'closed', '2027-12-18')).toBe(true);
+    expect(studentListReadV1(2027, 'button', '2027-12-18', null)).toBe(false);
+    expect(studentListReadV1(2028, 'closed', '2027-12-18', null)).toBe(true);
+  });
+  it("reads a year's student list until the day the school chose, that one included", () => {
+    expect(studentListReadV1(2026, 'button', '2027-01-15', '2027-01-15')).toBe(true);
+    expect(studentListReadV1(2026, 'button', '2027-01-16', '2027-01-15')).toBe(false);
+    expect(studentListReadV1(2026, 'agenda', '2026-12-11', '2026-12-10')).toBe(false);
+    // A day chosen by the school goes past the end of the classes too.
+    expect(studentListReadV1(2027, 'button', '2027-12-20', '2027-12-20')).toBe(true);
   });
   it('refuses a day outside its year or marked twice', () => {
     const calendar = (academicYear: number, date: string) =>

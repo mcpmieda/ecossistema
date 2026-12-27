@@ -669,7 +669,7 @@ export type FrequencyCollectionRequestsV2 = {
   state: 'ready';
   requests: {
     kind: FrequencyCollectionKindV2;
-    /** `expired`: no computer took it in time, or the one that did went silent. */
+    /** `expired`: no computer took it in time. `failed` with no code: the one that did went silent. */
     state: 'waiting' | 'collecting' | 'done' | 'failed' | 'expired';
     requestedAt: string;
     finishedAt: string | null;

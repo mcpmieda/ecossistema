@@ -29,10 +29,6 @@
   overflow-wrap: anywhere;
 }
 
-.collect-now > output:empty {
-  display: none;
-}
-
 /* The one the import is waiting for: a light sweep and a nudging icon. */
 .desk-panel .import-step[data-call] {
   position: relative;

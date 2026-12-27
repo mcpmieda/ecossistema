@@ -15,6 +15,8 @@ import { frequencyErrorsV2, frequencyFailureCodesV2 } from './frequency-texts-v2
 
 /** While a reading was asked for and has not ended, the page asks how it goes. */
 const FOLLOW_MS_V2 = 5_000;
+/** Without an answer for a minute, the page says so and gives the button back. */
+const FOLLOW_FAILURES_V2 = 12;
 const defaultClient = createCollectionClientV2();
 
 type AnswerV2 = {
@@ -23,6 +25,8 @@ type AnswerV2 = {
   /** Asked for and still not over: its button waits. */
   readonly busy?: boolean;
 };
+const refusalOfV2 = (reason: unknown) =>
+  reason instanceof FrequencyClientErrorV2 ? reason.state : 'unavailable';
 const failed = (text: string): AnswerV2 => ({ text, tone: 'danger' });
 const ended = (at: string) => `Concluída em ${schoolShortDateTimeTextV1(at)}`;
 
@@ -47,7 +51,8 @@ function collectionAnswerV2(
     case 'done':
       return { text: ended(last.finishedAt!), tone: 'success' };
     case 'failed':
-      return failed(frequencyFailureCodesV2[last.code!] ?? 'A coleta falhou');
+      if (last.code === null) return failed('O computador não terminou a coleta');
+      return failed(frequencyFailureCodesV2[last.code] ?? 'A coleta falhou');
     case 'expired':
       return failed('Nenhum computador respondeu');
   }
@@ -87,10 +92,14 @@ function useCollectionsV2(client: CollectionClientV2, year: number) {
         failures.current = 0;
         if (!signal.aborted) setData(answer);
         return answer.requests.some(({ state }) => state === 'waiting' || state === 'collecting');
-      } catch {
-        // Away for a minute: whoever still wants it presses the button again.
+      } catch (reason) {
+        if (signal.aborted) return false;
         failures.current += 1;
-        return failures.current < 12;
+        const state = refusalOfV2(reason);
+        if (failures.current < FOLLOW_FAILURES_V2 && state === 'unavailable') return true;
+        setData(null);
+        setRefused({ frequency: state, report: state });
+        return false;
       }
     },
     [client, year],
@@ -103,8 +112,7 @@ function useCollectionsV2(client: CollectionClientV2, year: number) {
       failures.current = 0;
       again();
     } catch (reason) {
-      const state = reason instanceof FrequencyClientErrorV2 ? reason.state : 'unavailable';
-      setRefused((current) => ({ ...current, [kind]: state }));
+      setRefused((current) => ({ ...current, [kind]: refusalOfV2(reason) }));
     }
   };
   const answer = (kind: FrequencyCollectionKindV2) => {
@@ -116,26 +124,35 @@ function useCollectionsV2(client: CollectionClientV2, year: number) {
   return { ask, answer };
 }
 
-/** The workbooks still ahead in a reading of all of them; null once none is left. */
-function workbooksAheadV2(status: OneDriveSyncStatusV1): AnswerV2 | null {
+const SETTLED_V2: ReadonlySet<string | null> = new Set(['applied', 'no-changes', 'ignored']);
+/** How a reading of every workbook goes, and once none is left, the ones whose grades did not go in. */
+function workbooksAnswerV2(status: OneDriveSyncStatusV1): AnswerV2 {
   const files = status.files.filter((file) => !file.removed);
   const ahead = files.filter((file) => file.state !== 'idle').length;
-  return ahead === 0
-    ? null
-    : { text: `Lendo ${files.length - ahead} de ${files.length}`, tone: 'accent', busy: true };
+  if (ahead > 0)
+    return { text: `Lendo ${files.length - ahead} de ${files.length}`, tone: 'accent', busy: true };
+  const held = files.filter((file) => !SETTLED_V2.has(file.lastOutcome)).length;
+  const done = ended(new Date().toISOString());
+  return held === 0
+    ? { text: done, tone: 'success' }
+    : { text: `${done}. Com pendência no OneDrive: ${held}`, tone: 'warning' };
 }
 /** The grades come from the teachers' workbooks, read by the sync: no computer takes part. */
 function useGradesV2() {
   const [answer, setAnswer] = useState<AnswerV2 | null>(null);
+  const failures = useRef(0);
   const follow = useCallback(async (signal: AbortSignal) => {
     const reply = await requestOneDriveSyncV1({ action: 'status' }, signal);
     if (reply.state !== 'status') {
+      failures.current += 1;
+      if (failures.current < FOLLOW_FAILURES_V2) return true;
       setAnswer(failed('Leitura das planilhas sem resposta'));
       return false;
     }
-    const ahead = workbooksAheadV2(reply.status);
-    setAnswer(ahead ?? { text: ended(new Date().toISOString()), tone: 'success' });
-    return ahead !== null;
+    failures.current = 0;
+    const now = workbooksAnswerV2(reply.status);
+    setAnswer(now);
+    return now.busy === true;
   }, []);
   const again = useFollowV2(follow, false);
   const ask = async () => {
@@ -151,7 +168,10 @@ function useGradesV2() {
       );
     else if (!reply.status.settings.enabled || reply.status.settings.paused)
       setAnswer(failed('A leitura das planilhas está desligada no OneDrive'));
-    else again();
+    else {
+      failures.current = 0;
+      again();
+    }
   };
   return { ask, answer };
 }
@@ -177,7 +197,6 @@ function CollectButtonV2({
         className="import-step"
         aria-label={`Coletar ${name} agora`}
         isPending={busy}
-        isDisabled={busy}
         onPress={() => {
           setSending(true);
           void onPress().finally(() => setSending(false));

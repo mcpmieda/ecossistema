@@ -1167,7 +1167,7 @@ function schoolStateV2(
   if (data.reading === 'closed')
     return { text: `Esperando o primeiro dia de aula de ${data.academicYear}`, tone: 'neutral' };
   if (data.reading === 'button')
-    return { text: 'Ano encerrado: só pelo botão Coletar agora', tone: 'neutral' };
+    return { text: 'Ano encerrado: sem coleta pela agenda', tone: 'neutral' };
   if (data.late) {
     const last = data.collections.map((item) => item.observedAt).sort((a, b) => a.localeCompare(b));
     return {

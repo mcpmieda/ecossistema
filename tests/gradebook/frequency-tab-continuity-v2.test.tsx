@@ -117,9 +117,9 @@ it('reads and changes the frequência of the year at the top, never another', as
   // While the years are on their way there is none to read.
   expect(client.status).not.toHaveBeenCalled();
   view.rerender(page(2026));
-  expect(await screen.findByText('Ano encerrado: só pelo botão Coletar agora')).toBeTruthy();
+  expect(await screen.findByText('Ano encerrado: sem coleta pela agenda')).toBeTruthy();
   view.rerender(page(2027));
-  expect(screen.queryByText('Ano encerrado: só pelo botão Coletar agora')).toBeNull();
+  expect(screen.queryByText('Ano encerrado: sem coleta pela agenda')).toBeNull();
   expect(await screen.findByText('Esperando o primeiro dia de aula de 2027')).toBeTruthy();
   expect(client.status.mock.calls.map(([, year]) => year)).toEqual([2026, 2027]);
   await user.click(screen.getByRole('button', { name: 'Pausar coleta escolar' }));

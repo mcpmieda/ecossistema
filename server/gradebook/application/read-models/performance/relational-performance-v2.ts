@@ -345,8 +345,8 @@ const marksKeyV2 = (studentId: number, offerId: number) => `${studentId}:${offer
 /** Every instrument, mark and closing of the bounded scope. A detail restricts SQL to its student,
  * not just its response. The marks of a student in a component come in one row: one row for each
  * took twice the bytes, and this is the reading that brings the most from the database. The closing is read on its own: joined to every instrument row it was
- * about half of what a reading brought. Sorting is left to the grouping, where it costs nothing;
- * for a whole year the database had to sort on disk. */
+ * about half of what a reading brought. Sorting is left to this side, where it costs
+ * nothing. */
 async function readMarksV2(
   db: GradebookPostgresReadPortV1,
   scope: PerformanceScopeV2,

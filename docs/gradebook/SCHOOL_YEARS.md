@@ -2,18 +2,22 @@
 
 Decisão: BN-DEC-132. Tela: `src/platform/school-years-setting-v1.tsx`. Rota: `POST /api/gradebook/school-years`. Contrato: `shared/gradebook-contracts/settings/school-year-contract-v1.ts`. Serviço: `server/gradebook/application/settings/school-years-v1.ts` e, para excluir, `school-year-removal-v1.ts`.
 
-A rota exige origem oficial, administrador, corpo de até 2 KiB e `no-store`. São quatro operações: `list`, `open`, `preview-removal` e `remove`.
+A rota exige origem oficial, administrador, corpo de até 2 KiB e `no-store`. São cinco operações: `list`, `open`, `save-list-until`, `preview-removal` e `remove`.
 
 ## Criar
 
 - Só o ano seguinte ao mais novo, a partir do dia seguinte ao primeiro dia de semana depois do último dia letivo dele: é nesse dia de semana que a frequência é lida pela agenda pela última vez (BN-DEC-135). Sem o calendário completo do ano mais novo, não há data.
 - A tela avisa quantos alunos do ano mais novo ainda esperam conferência na Conciliação, porque quem não está ligado a um cadastro do Smecel entra como novo no ano seguinte. A lista automática do ano novo espera por eles (BN-DEC-136).
-- `student_portal.open_school_year_v1` faz tudo numa transação: as regras do Banco e o horário das aulas vêm do ano anterior; o Portal nasce aberto e sem mostrar nada (sem trimestre, resultado, Frequência, Horário nem Ocorrências); o calendário nasce vazio.
+- `student_portal.open_school_year_v1` faz tudo numa transação: as regras do Banco e o horário das aulas vêm do ano anterior; o Portal nasce aberto, com Frequência, Horário e Ocorrências ligados (BN-DEC-147) e sem trimestre nem resultado; o calendário nasce vazio.
 - Ano nenhum nasce por outro caminho, a não ser o de 2026 para trás, que a própria Relação ainda abre.
 
 ## Começar
 
-O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133) e abre a leitura da frequência, do horário e das ocorrências (BN-DEC-135). A Biblioteca não olha o calendário (BN-DEC-134).
+O ano começa no primeiro dia letivo do calendário completo (200 dias), pela data da escola (`student_portal.school_year_v1`). Até lá, e sem calendário, o Centro e o Portal continuam no anterior. Adiar esse dia depois de as aulas começarem devolve os dois ao ano anterior até o novo dia; o calendário avisa antes de salvar. É esse dia também que fixa a chamada (BN-DEC-133) e abre a leitura da frequência e das ocorrências (BN-DEC-135); o horário das turmas é lido desde que o ano é criado (BN-DEC-145). A Biblioteca não olha o calendário (BN-DEC-134).
+
+## Lista de alunos
+
+Cada ano tem o dia até quando o Coletor lê a lista de alunos dele: `gradebook.ano_letivo.lista_alunos_ate`, vazio para 31 de dezembro (BN-DEC-146).
 
 ## Excluir
 

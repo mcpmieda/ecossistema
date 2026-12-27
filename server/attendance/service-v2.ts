@@ -126,16 +126,16 @@ export const DEVICE_ONLY_OPERATIONS_V2: ReadonlySet<string> = new Set([
   'take-collection',
   'finish-collection',
 ]);
-/** The diary, the timetable and the occurrences: read only once the year's classes began. */
-const LESSONS = new Set([
-  'collect',
-  'collect-unchanged',
-  'classes-unchanged',
-  'schedule-collect',
-  'incident-collect',
-]);
+/** The diary and the occurrences: read only once the year's classes began. The timetable comes as soon
+ * as the year exists (BN-DEC-145). */
+const LESSONS = new Set(['collect', 'collect-unchanged', 'classes-unchanged', 'incident-collect']);
 /** Operations that write evidence under the live lease, as `collect` does. */
-const COLLECTING = new Set([...LESSONS, 'student-report-collect', 'student-report-unchanged']);
+const COLLECTING = new Set([
+  ...LESSONS,
+  'schedule-collect',
+  'student-report-collect',
+  'student-report-unchanged',
+]);
 const ADMIN_ONLY = new Set([
   'revoke-device',
   'resolve-conflict',
@@ -233,13 +233,12 @@ const SCHOOL_SQL_V2 = `SELECT academic_year,tenant_id,generation,revision,paused
 async function agendasOf(tx: Tx, row: Row) {
   const agenda = async (hash: unknown, column: 'schedule_json' | 'report_schedule_json') =>
     json<unknown>(
-      await contentCopyV2(textOrNull(hash), async () => {
-        const [read] = await tx.query<Row>(
-          `SELECT ${column} FROM attendance.school_state_v2 WHERE academic_year=$1`,
+      await contentCopyV2(textOrNull(hash), () =>
+        tx.query<Row>(
+          `SELECT ${column} AS content_json,md5(${column}::text) AS hash FROM attendance.school_state_v2 WHERE academic_year=$1`,
           [Number(row.academic_year)],
-        );
-        return read![column];
-      }),
+        ),
+      ),
     );
   return {
     schedule: (await agenda(row.schedule_hash, 'schedule_json')) as FrequencyScheduleV2 | null,
@@ -672,13 +671,12 @@ async function adminDiagnostics(tx: Tx, year: number) {
 }
 /** The days marked in a year's calendar, by the hash of their content (contentCopyV2). */
 async function calendarDays(tx: Tx, year: number, hash: unknown) {
-  const days = await contentCopyV2(textOrNull(hash ?? null), async () => {
-    const [read] = await tx.query<Row>(
-      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
+  const days = await contentCopyV2(textOrNull(hash ?? null), () =>
+    tx.query<Row>(
+      'SELECT days_json AS content_json,md5(days_json::text) AS hash FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
       [year],
-    );
-    return read!.days_json;
-  });
+    ),
+  );
   return schoolCalendarDaysV1.parse(json(days ?? []));
 }
 async function status(
@@ -700,12 +698,14 @@ async function status(
   // student report keeps its own. The Coletor is told the same of the years it may still work in: the
   // one before today's, until the next begins, and every later one.
   const calendars = await tx.query<Row>(
-    `SELECT now.today::text AS today,y.academic_year,y.started,md5(c.days_json::text) AS days_hash,COALESCE(s.paused,false) AS paused
+    `SELECT now.today::text AS today,y.academic_year,y.started,md5(c.days_json::text) AS days_hash,COALESCE(s.paused,false) AS paused,
+      a.lista_alunos_ate::text AS list_until
     FROM (SELECT (clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date AS today) now
     LEFT JOIN student_portal.school_year_v1 y ON y.academic_year=$1
       OR ($2::integer=1 AND y.academic_year>=greatest($3,extract(year FROM now.today)::integer-1))
     LEFT JOIN student_portal.school_calendar_v1 c ON c.academic_year=y.academic_year
     LEFT JOIN attendance.school_state_v2 s ON s.academic_year=y.academic_year
+    LEFT JOIN gradebook.ano_letivo a ON a.ano=y.academic_year
     ORDER BY y.academic_year`,
     [year, actor.mode === 'device' ? 1 : 0, FIRST_RECONCILIATION_YEAR_V1],
   );
@@ -716,7 +716,9 @@ async function status(
     const days = await calendarDays(tx, academicYear, calendar.days_hash);
     const reading = frequencyReadingV1(truth(calendar.started), days, today);
     // The pause is of its own year: the list of another one goes on.
-    const report = !truth(calendar.paused) && studentListReadV1(academicYear, reading, today);
+    const report =
+      !truth(calendar.paused) &&
+      studentListReadV1(academicYear, reading, today, textOrNull(calendar.list_until));
     readings.push({ academicYear, report, reading, days });
   }
   const { reading, days } = readings.find((item) => item.academicYear === year)!;
@@ -1579,7 +1581,8 @@ async function requestCollection(
   if (truth(row.paused)) fail('paused');
   const [year] = await tx.query<Row>(
     `SELECT ${SCHOOL_YEAR_SQL_V1}=$1 AS current,(clock_timestamp() AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}')::date::text AS today,
-      (SELECT md5(days_json::text) FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS days_hash`,
+      (SELECT md5(days_json::text) FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS days_hash,
+      (SELECT lista_alunos_ate::text FROM gradebook.ano_letivo WHERE ano=$1) AS list_until`,
     [input.academicYear],
   );
   const today = text(year!.today);
@@ -1591,6 +1594,7 @@ async function requestCollection(
           input.academicYear,
           frequencyReadingV1(truth(row.started), days, today),
           today,
+          textOrNull(year!.list_until),
         );
   if (!read) fail('year-closed', 409, 'collection-of-another-year');
   await tx.executeNative(
@@ -1653,7 +1657,8 @@ async function collectionRequests(
     `SELECT r.kind,r.requested_at::text,r.finished_at::text,r.code,CASE
       WHEN r.finished_at IS NOT NULL THEN CASE WHEN r.code IS NULL THEN 'done' ELSE 'failed' END
       WHEN ${COLLECTION_RUNNING_SQL_V2} THEN 'collecting'
-      WHEN ${COLLECTION_WAITING_SQL_V2} THEN 'waiting' ELSE 'expired' END AS state
+      WHEN ${COLLECTION_WAITING_SQL_V2} THEN 'waiting'
+      WHEN r.taken_at IS NOT NULL THEN 'failed' ELSE 'expired' END AS state
     FROM attendance.collection_request_v2 r ORDER BY r.kind`,
     [],
   );

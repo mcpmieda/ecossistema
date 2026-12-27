@@ -10,7 +10,7 @@ Responsável institucional: autoriza por escrito calendário, turmas/contas, per
 
 1. Com o ano criado em Configurações ([SCHOOL_YEARS](../gradebook/SCHOOL_YEARS.md)) e a lista de alunos aplicada, confirmar autorização institucional e o calendário completo (200 dias letivos). O primeiro deles começa o ano; até lá, o Portal segue no anterior.
 2. Confirmar `healthz=ok`, deploy esperado, filas sem atraso e ausência de lock/statement timeout recorrente.
-3. Conferir as políticas: o ano nasce com o acesso aberto e sem mostrar nada. Fechar os escopos que ainda não devem entrar.
+3. Conferir as políticas: o ano nasce com o acesso aberto, Frequência, Horário e Ocorrências ligados (BN-DEC-147) e nenhum trimestre nem resultado liberado. Fechar os escopos que ainda não devem entrar.
 4. Publicar somente os períodos aprovados.
 5. Emitir os cartões, que abrem as contas, e distribuir por canal privado; nunca por issue, log, captura ou repositório.
 6. Exercitar uma conta de verificação: entrada, leitura autorizada, saída e reentrada. Interromper a abertura se houver mistura de identidade, repetição de erro transitório ou redirecionamento indevido.

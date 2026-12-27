@@ -523,6 +523,11 @@ describe('frequency V2 private PostgreSQL service', () => {
       `UPDATE attendance.collection_request_v2 SET requested_at=clock_timestamp()-interval '16 minutes'`,
     );
     expect((await shown()).requests[0]!.state).toBe('expired');
+    // Taken, and never heard of again: it can be asked once more.
+    await pg.exec(
+      `UPDATE attendance.collection_request_v2 SET device_id='${actor.deviceId}',taken_at=clock_timestamp()-interval '21 minutes'`,
+    );
+    expect((await shown()).requests[0]).toMatchObject({ state: 'failed', code: null });
     expect(await waiting(actor)).toEqual([]);
 
     await execute('set-paused', { expectedRevision: 0, paused: true });
@@ -540,9 +545,7 @@ describe('frequency V2 private PostgreSQL service', () => {
     await pg.exec(
       `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json) VALUES(2026,'[]')`,
     );
-    const contents = () =>
-      brought!.filter(({ sql }) => /^SELECT (?:report_)?(?:schedule|days)_json FROM/u.test(sql))
-        .length;
+    const contents = () => brought!.filter(({ sql }) => / AS content_json,/u.test(sql)).length;
     const copies = new Map<string, Response>();
     vi.stubGlobal('caches', {
       default: {
@@ -1243,7 +1246,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       return { ...rest, academicYear: 2027, requestId: id(), ...fields };
     };
 
-    it('reads no diary, timetable nor occurrence before its classes begin, and every one from then on', async () => {
+    it('reads no diary nor occurrence before its classes begin, the timetable already, and every one from then on', async () => {
       await open2027(false);
       // The student report does not wait: the computer takes its turn all the same.
       const fencingToken = await lease2027();
@@ -1255,22 +1258,6 @@ describe('frequency V2 private PostgreSQL service', () => {
         [
           'classes-unchanged',
           { fencingToken, observedAt, classes: [{ classId: 201, contentHash }] },
-        ],
-        [
-          'schedule-collect',
-          {
-            fencingToken,
-            observedAt,
-            sourceVersion,
-            classes: [
-              {
-                classId: 201,
-                sourceClassId: '123',
-                sourceClassLabel: '7A',
-                lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
-              },
-            ],
-          },
         ],
         [
           'incident-collect',
@@ -1289,6 +1276,27 @@ describe('frequency V2 private PostgreSQL service', () => {
           status: 409,
           detail: 'year-not-started',
         });
+      // BN-DEC-145: the school makes the timetable before the classes begin.
+      const grid = {
+        fencingToken,
+        observedAt,
+        sourceVersion,
+        classes: [
+          {
+            classId: 201,
+            sourceClassId: '123',
+            sourceClassLabel: '7A',
+            lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
+          },
+        ],
+      };
+      await expect(in2027('schedule-collect', grid)).resolves.toMatchObject({
+        state: 'committed',
+        classes: [{ classId: 201, changed: true }],
+      });
+      await expect(
+        in2027('schedule-collect', { ...grid, fencingToken: fencingToken + 1 }),
+      ).rejects.toMatchObject({ code: 'lease-fenced' });
       expect((await status2027()).reading).toBe('closed');
       expect((await status()).reading).toBe('agenda');
       await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');
@@ -1475,6 +1483,15 @@ describe('frequency V2 private PostgreSQL service', () => {
         old,
         { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
       ]);
+      // The day chosen in Configurações is of its year alone.
+      const until = (date: string) =>
+        pg.query('UPDATE gradebook.ano_letivo SET lista_alunos_ate=$1::date WHERE ano=2026', [
+          date,
+        ]);
+      await until('2026-01-01');
+      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      await until('2027-12-31');
+      expect((await years())!.map((item) => item.report)).toEqual([now <= 2027, now <= 2027]);
       // A pause is of its year: the list of the other goes on.
       await execute('set-paused', { expectedRevision: 0, paused: true });
       expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
