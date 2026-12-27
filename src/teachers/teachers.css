@@ -554,7 +554,7 @@ body {
   width: 100%;
   order: 1;
   gap: 4px;
-  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(43px, 1fr));
 }
 .tp-where[data-subjects='true'] .tp-choices--classes .toggle-button {
   width: 100%;
