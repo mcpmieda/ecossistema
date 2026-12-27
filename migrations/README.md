@@ -4,7 +4,7 @@ Antes de alterar algo aqui, leia o [`AGENTS.md`](../AGENTS.md): regras de códig
 
 Os arquivos SQL em `migrations/` são as fontes canônicas por módulo. A presença
 de um arquivo no Git não autoriza sua execução nem comprova aplicação remota.
-Consulte o README do módulo, a issue responsável e os respectivos preflights e
+Consulte o README do módulo, a PR ou issue responsável e os respectivos preflights e
 postflights antes de planejar qualquer alteração no banco.
 
 Cabeçalhos como "Candidate only" ou "CANDIDATO NAO APLICADO" (por exemplo
@@ -68,7 +68,7 @@ um fluxo automático de migrations, confirmar a política efetiva no Dashboard.
    aprovação do código. Aplicar somente o SQL pendente revisado pelo mecanismo
    autorizado, na ordem de compatibilidade acordada. Este documento não autoriza
    nenhuma execução.
-4. Registrar na issue e no postflight o commit, hash do SQL, versão efetivamente
+4. Registrar na PR ou issue e no postflight o commit, hash do SQL, versão efetivamente
    registrada no ledger, verificações e limitações. Separar aplicação do schema,
    publicação do código e validação funcional.
 

@@ -1,6 +1,6 @@
-## Issue
+## Origem
 
-Closes #
+Pedido do responsável, com a data, ou issue (só quando o assunto durar mais de uma PR):
 
 ## Entrega
 

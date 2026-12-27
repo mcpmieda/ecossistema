@@ -82,7 +82,8 @@ Nada é integrado, e nenhuma migration vai à produção, sem essa etapa.
 
 ## Integrar e publicar
 
-- Uma branch curta, uma issue e um pull request por entrega. Uma fase grande pode ter entregas sequenciais; PR parcial não fecha a fase.
+- Uma branch curta e um pull request por entrega. Uma fase grande pode ter entregas sequenciais; PR parcial não fecha a fase.
+- **Issue só quando o assunto durar mais de uma PR** (responsável, 27/12/2026). Sem ela, o pedido, o escopo, as pendências e a conclusão ficam na própria PR.
 - Entrega concluída do escopo aprovado é integrada e publicada sem nova confirmação por PR (BN-DEC-023, #182, 10/09/2026), salvo quando o responsável pedir para esperar.
 - Sempre **merge commit**, com o SHA esperado e o workflow oficial de deploy; `squash` e `rebase` quebram a proveniência, que exige dois pais. Não contorne checks, conflitos ou bloqueadores nem habilite merge incondicional.
 - Integre um PR por vez. Se a `main` avançou depois do CI, traga-a para a branch e espere o CI verde de novo: o deploy recusa árvore que o CI não testou ("Validated tree does not match production tree").
