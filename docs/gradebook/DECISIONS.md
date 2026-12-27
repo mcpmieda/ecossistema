@@ -3447,3 +3447,30 @@ publicação. Num navegador antigo, sem `scrollMargin`, a foto carrega quando a 
   direita. É a mesma pilha da Ficha e do Boletim (`CardsBehindV1` e `.card-behind`, em `shared/card-pile-v1`).
 
 **Contratos alterados (BN-DEC-051):** nenhum. Sem migration.
+
+## BN-DEC-148 - "Coletar agora" no Centro e leituras mais leves do banco
+
+**Data:** 26/12/2026. **Origem:** responsável: "quero colocar um botão que pede uma coleta de relatório, ou
+frequência ou nota, ao coletor [...] sem precisar abrir o coletor", sem gastar o limite do banco ("para não
+ultrapassar nem gastar esse limite"), e "pode fazer essas mudanças que sugeriu".
+
+**Decisão.**
+
+- Em Importação, quem administra o Banco pede Relatório, Frequência ou Notas na hora. Relatório e Frequência
+  são lidos pelo primeiro computador com o Coletor aberto que puder; Notas vêm das planilhas do OneDrive, sem
+  computador nenhum.
+- O pedido é uma linha do banco (`attendance.collection_request_v2`), um por tipo, e vence em 15 minutos: um
+  computador ligado horas depois não coleta de surpresa. Com a coleta da escola pausada, é recusado.
+- O Coletor não é chamado: ele pergunta. Fora do horário da agenda, faz a cada minuto uma pergunta curta ("tem
+  pedido?"), respondida pela Cloudflare sem tocar o banco (`server/collector/collection-notice-v1.ts`, no
+  coordenador da leitura das notas). O status completo segue no ritmo de antes e também traz o pedido: se o aviso
+  falhar, a espera é a de antes, de até 9 minutos.
+- Um pedido é de um computador só, pelas regras da concessão: não enquanto outro coleta, e o preferido primeiro.
+- O banco passa a mandar só o que muda: a agenda e o calendário vão pelo hash do conteúdo, com cópia no cache da
+  Cloudflare (`content-copy-v2.ts`); a comparação de um diário novo com o anterior é feita no banco, que devolve
+  as diferenças; no Desempenho, as notas de um aluno num componente vêm numa linha.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2` ganha `request-collection`, `collection-requests`,
+`take-collection` e `finish-collection`, e o status do Coletor ganha `requests` e `noticeTicket`. Um Coletor de
+antes ignora os campos novos; um Coletor novo com o servidor de antes não pergunta nada. **Migration:**
+`attendance/0040`, a aplicar ANTES do deploy.

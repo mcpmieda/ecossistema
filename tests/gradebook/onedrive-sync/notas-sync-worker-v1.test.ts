@@ -496,6 +496,34 @@ function coordinatorV1() {
   return { coordinator, statements };
 }
 
+it('keeps the notice of "Coletar agora" only while a request can wait', () => {
+  const meta = new Map<string, unknown>();
+  const exec = (query: string, key: string, value: unknown) => {
+    if (query.startsWith('INSERT INTO meta')) meta.set(key, value);
+    return {
+      toArray: () =>
+        query.startsWith('SELECT value') && meta.has(key) ? [{ value: meta.get(key) }] : [],
+    };
+  };
+  const coordinator = new NotasSyncCoordinatorV1(
+    { storage: { sql: { exec } } } as unknown as DurableObjectState,
+    {} as ConstructorParameters<typeof NotasSyncCoordinatorV1>[1],
+  );
+  vi.useFakeTimers();
+  try {
+    expect(coordinator.collectionNotice()).toBe(false);
+    coordinator.setCollectionNotice(true);
+    expect(coordinator.collectionNotice()).toBe(true);
+    coordinator.setCollectionNotice(false);
+    expect(coordinator.collectionNotice()).toBe(false);
+    coordinator.setCollectionNotice(true);
+    vi.advanceTimersByTime(15 * 60_000);
+    expect(coordinator.collectionNotice()).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('database write line of the coordinator (issue #1426, 30)', () => {
   const line = () => coordinatorV1().coordinator;
 
