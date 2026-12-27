@@ -6,6 +6,7 @@ import {
   Card,
   Checkbox,
   Chip,
+  Description,
   Input,
   Label,
   Spinner,
@@ -18,6 +19,12 @@ import type {
   SchoolYearRequestV1,
   SchoolYearResponseV1,
 } from '../../shared/gradebook-contracts/settings/school-year-contract-v1';
+import { isReportYearV1 } from '../../shared/student-identity/report-year-v1';
+import { FIRST_RECONCILIATION_YEAR_V1 } from '../../shared/student-identity/reconciliation-v1';
+import {
+  studentListEndFitsV1,
+  studentListEndV1,
+} from '../../shared/student-portal-contracts/school-calendar-v1';
 import { useGradebookYear } from './gradebook-year-context';
 import { reconciliationPendingLabelV1 } from './reconciliation-pending-v1';
 import { requestSchoolYearV1 } from './school-year-client-v1';
@@ -164,6 +171,9 @@ export function SchoolYearsSettingV1() {
                   <Trash2 className="size-4" aria-hidden="true" />
                   Excluir
                 </Button>
+                {readsListV1(year.year) ? (
+                  <ListUntilV1 key={year.listUntil} year={year} onSaved={read} />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -192,6 +202,54 @@ export function SchoolYearsSettingV1() {
         />
       )}
     </Card>
+  );
+}
+
+/** Whether the Coletor may still read the year's student list, today or later. */
+const readsListV1 = (year: number) =>
+  year >= FIRST_RECONCILIATION_YEAR_V1 && year + 1 >= Number(schoolIsoDateV1().slice(0, 4));
+
+/** Until when the Coletor reads the year's student list: its 31 December until somebody changes it. */
+function ListUntilV1({
+  year: { year, listUntil },
+  onSaved,
+}: Readonly<{ year: YearV1; onSaved: () => Promise<unknown> }>) {
+  const saved = studentListEndV1(year, listUntil);
+  const [day, setDay] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<SchoolYearFailureV1 | null>(null);
+  const invalid = !studentListEndFitsV1(year, day);
+  async function save() {
+    setBusy(true);
+    setFailure(null);
+    const response = await requestSchoolYearV1({
+      contractVersion: 1,
+      operation: 'save-list-until',
+      year,
+      listUntil: day,
+    });
+    if (response.state === 'ready') await onSaved();
+    else setFailure(response.state);
+    setBusy(false);
+  }
+  return (
+    <div className="order-last grid basis-full gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <TextField type="date" value={day} onChange={setDay} isInvalid={invalid}>
+          <Label>Coletor lê a lista de alunos de {year} até</Label>
+          <Input min={`${year}-01-01`} max={`${year + 1}-12-31`} />
+          {isReportYearV1(year) && listUntil === null ? (
+            <Description>Se não mudar a data, para antes: quando as aulas terminam.</Description>
+          ) : null}
+        </TextField>
+        {day === saved ? null : (
+          <Button size="sm" isPending={busy} isDisabled={invalid} onPress={() => void save()}>
+            Salvar
+          </Button>
+        )}
+      </div>
+      <FailureV1 state={failure} />
+    </div>
   );
 }
 

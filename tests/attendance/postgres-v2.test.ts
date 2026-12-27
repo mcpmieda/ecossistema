@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import postgres from 'postgres';
-import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, beforeEach, afterAll, describe, it, expect, vi } from 'vitest';
 import {
   createFrequencyServiceV2,
   resetFrequencyYearV2,
@@ -20,6 +20,7 @@ import {
 import type {
   FrequencyCollectionV2,
   FrequencyActorV2,
+  FrequencyCollectionRequestsV2,
   FrequencyStatusV2,
   FrequencySummaryV2,
   FrequencyStudentReportV2,
@@ -52,6 +53,16 @@ const actor: FrequencyActorV2 = {
 };
 const next: FrequencyActorV2 = { ...actor, deviceId: '30000000-0000-4000-8000-000000000002' };
 const id = () => crypto.randomUUID();
+const SCHEDULE = {
+  timezone: 'America/Bahia',
+  rules: Array.from({ length: 14 }, (_, i) => ({
+    weekday: Math.floor(i / 2),
+    shift: i % 2 === 0 ? 'matutino' : 'vespertino',
+    enabled: false,
+    times: [],
+    recheck: null,
+  })),
+};
 interface TestPg {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
@@ -64,6 +75,8 @@ interface TestPg {
 let pg: TestPg;
 let nativeClient: ReturnType<typeof postgres> | undefined;
 let recorded: string[] | null = null;
+/** Each query and how many rows it brought. */
+let brought: { sql: string; rows: number }[] | null = null;
 let failMarks = false,
   expireAfterSource = false;
 let service: ReturnType<typeof createFrequencyServiceV2>;
@@ -163,6 +176,7 @@ beforeAll(async () => {
       }
       recorded?.push(sql);
       const r = await client.query<Record<string, unknown>>(sql, [...params]);
+      brought?.push({ sql, rows: r.rows.length });
       if (expireAfterSource && sql.includes('INSERT INTO attendance.source_row_v2')) {
         expireAfterSource = false;
         if (nativeClient) {
@@ -194,6 +208,7 @@ beforeEach(async () => {
   // the server keeps it by (readKeptFrequencyV1).
   forgetKeptFrequencyV1();
   recorded = null;
+  brought = null;
   failMarks = false;
   expireAfterSource = false;
   await pg.exec(FREQUENCY_SYNTHETIC_SEED_SQL_V2);
@@ -453,6 +468,141 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'paused',
     });
     await execute('set-paused', { expectedRevision: 1, paused: false });
+  });
+  it('"Coletar agora": asked by the ADM, taken by one computer, ended by it', async () => {
+    type Row = Record<string, unknown>;
+    const ask = (kind = 'frequency', academicYear = 2026) =>
+      execute('request-collection', { kind, academicYear }) as Promise<Row>;
+    const shown = async () =>
+      (await service.execute(
+        { operation: 'collection-requests', academicYear: 2026 },
+        admin,
+      )) as FrequencyCollectionRequestsV2;
+    const waiting = async (who: FrequencyActorV2) => (await status(who)).requests!;
+    await execute('release', { fencingToken: token, code: null }, actor);
+    expect(await shown()).toMatchObject({ requests: [], computers: { online: 1, ready: 1 } });
+    await expect(execute('request-collection', { kind: 'frequency' }, actor)).rejects.toMatchObject(
+      { code: 'not-authorized' },
+    );
+
+    expect(await ask()).toMatchObject({ waiting: true });
+    const [request] = await waiting(actor);
+    expect(request).toMatchObject({ kind: 'frequency' });
+    // Pressed twice: still one reading.
+    await ask();
+    expect(await waiting(next)).toEqual([request]);
+    expect(await shown()).toMatchObject({
+      requests: [{ kind: 'frequency', state: 'waiting', finishedAt: null, code: null }],
+      computers: { online: 2, ready: 2 },
+    });
+    const { collectionId } = request!;
+    const take = (who: FrequencyActorV2) => execute('take-collection', { collectionId }, who);
+    const finish = (code: string | null, who = actor) =>
+      execute('finish-collection', { collectionId, code }, who);
+
+    // While another computer collects, and once one took it, the others go on with their day.
+    const lease = (await execute('lease', { durationSeconds: 300 }, next)) as Row;
+    await expect(take(actor)).rejects.toMatchObject({ code: 'lease-busy' });
+    await execute('release', { fencingToken: Number(lease.fencingToken), code: null }, next);
+    expect(await take(actor)).toMatchObject({ waiting: false });
+    await expect(take(next)).rejects.toMatchObject({ code: 'lease-busy' });
+    expect(await waiting(next)).toEqual([]);
+    expect((await shown()).requests[0]!.state).toBe('collecting');
+    // It found another computer collecting: whoever is free takes it.
+    expect(await finish('LEASE_BUSY')).toMatchObject({ waiting: true });
+    await take(actor);
+    // Only the computer that took it ends it.
+    await finish('SOURCE_INVALID', next);
+    expect((await shown()).requests[0]!.state).toBe('collecting');
+    await finish('SOURCE_INVALID');
+    expect((await shown()).requests[0]).toMatchObject({ state: 'failed', code: 'SOURCE_INVALID' });
+
+    // Asked again, nobody came in 15 minutes: no computer reads it later, by surprise.
+    await ask();
+    await pg.exec(
+      `UPDATE attendance.collection_request_v2 SET requested_at=clock_timestamp()-interval '16 minutes'`,
+    );
+    expect((await shown()).requests[0]!.state).toBe('expired');
+    // Taken, and never heard of again: it can be asked once more.
+    await pg.exec(
+      `UPDATE attendance.collection_request_v2 SET device_id='${actor.deviceId}',taken_at=clock_timestamp()-interval '21 minutes'`,
+    );
+    expect((await shown()).requests[0]).toMatchObject({ state: 'failed', code: null });
+    expect(await waiting(actor)).toEqual([]);
+
+    await execute('set-paused', { expectedRevision: 0, paused: true });
+    await expect(ask('report')).rejects.toMatchObject({ code: 'paused' });
+    await execute('set-paused', { expectedRevision: 1, paused: false });
+    expect(await ask('report')).toMatchObject({ waiting: true });
+    // A year that is not the one in course has no diary to read now.
+    await pg.exec(
+      `INSERT INTO gradebook.ano_letivo VALUES(2027,60000,3);INSERT INTO student_portal.school_year_v1 VALUES(2027,true)`,
+    );
+    await expect(ask()).rejects.toMatchObject({ code: 'year-closed' });
+  });
+  it('the agendas and the calendar leave the database only when there is no copy of them', async () => {
+    await execute('save-settings', { expectedRevision: 0, schedule: SCHEDULE });
+    await pg.exec(
+      `INSERT INTO student_portal.school_calendar_v1(academic_year,days_json) VALUES(2026,'[]')`,
+    );
+    const contents = () => brought!.filter(({ sql }) => / AS content_json,/u.test(sql)).length;
+    const copies = new Map<string, Response>();
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (key: string) => copies.get(key)?.clone(),
+        put: async (key: string, value: Response) => void copies.set(key, value),
+      },
+    });
+    try {
+      brought = [];
+      const first = await status(actor);
+      expect(contents()).toBe(2);
+      brought = [];
+      const second = await status(actor);
+      expect(contents()).toBe(0);
+      expect(second.settings).toEqual(first.settings);
+      expect(second.settings.schedule).toEqual(SCHEDULE);
+      // Changed: another content, another name.
+      const changed = { ...SCHEDULE, timezone: 'America/Sao_Paulo' };
+      await execute('save-settings', { expectedRevision: 1, schedule: changed });
+      expect((await status(actor)).settings.schedule).toEqual(changed);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('a new diary brings back from the database only what changed in it', async () => {
+    const days = Array.from(
+      { length: 28 },
+      (_, day) => `2026-01-${String(day + 1).padStart(2, '0')}`,
+    );
+    const diary = (marks: FrequencyCollectionV2['marks'], version: string, revision: number) =>
+      service.execute(
+        collection({
+          expectedRevision: revision,
+          sourceVersion: `sha256:${version.repeat(64)}`,
+          observedAt: `2026-02-0${revision + 1}T12:00:00Z`,
+          coverage: days.map((date) => ({
+            recordKey: 'r1',
+            date,
+            slots: [1, 2, 3, 4, 5],
+            complete: true,
+          })),
+          marks,
+        }),
+        actor,
+      );
+    const all = days.map((date) => ({ recordKey: 'r1', date, slot: 1, mark: 'X' as const }));
+    await diary(all, 'a', 0);
+    brought = [];
+    await diary(all.slice(1), 'b', 1);
+    const rows = (part: string) =>
+      brought!.filter(({ sql }) => sql.includes(part)).map((q) => q.rows);
+    expect(rows('FROM kept p FULL JOIN')).toEqual([0]);
+    expect(rows('FROM prior p FULL JOIN')).toEqual([1]);
+    const { rows: left } = await pg.query<{ date: string }>(
+      `SELECT date::text FROM attendance.occurrence_v2 WHERE mark IS NULL`,
+    );
+    expect(left).toEqual([{ date: '2026-01-01' }]);
   });
   it('the preferred computer sends the frequency; a reserve waits, then covers for it', async () => {
     const lease = (who: FrequencyActorV2) => execute('lease', { durationSeconds: 300 }, who);
@@ -1096,7 +1246,7 @@ describe('frequency V2 private PostgreSQL service', () => {
       return { ...rest, academicYear: 2027, requestId: id(), ...fields };
     };
 
-    it('reads no diary, timetable nor occurrence before its classes begin, and every one from then on', async () => {
+    it('reads no diary nor occurrence before its classes begin, the timetable already, and every one from then on', async () => {
       await open2027(false);
       // The student report does not wait: the computer takes its turn all the same.
       const fencingToken = await lease2027();
@@ -1108,22 +1258,6 @@ describe('frequency V2 private PostgreSQL service', () => {
         [
           'classes-unchanged',
           { fencingToken, observedAt, classes: [{ classId: 201, contentHash }] },
-        ],
-        [
-          'schedule-collect',
-          {
-            fencingToken,
-            observedAt,
-            sourceVersion,
-            classes: [
-              {
-                classId: 201,
-                sourceClassId: '123',
-                sourceClassLabel: '7A',
-                lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
-              },
-            ],
-          },
         ],
         [
           'incident-collect',
@@ -1142,6 +1276,27 @@ describe('frequency V2 private PostgreSQL service', () => {
           status: 409,
           detail: 'year-not-started',
         });
+      // BN-DEC-145: the school makes the timetable before the classes begin.
+      const grid = {
+        fencingToken,
+        observedAt,
+        sourceVersion,
+        classes: [
+          {
+            classId: 201,
+            sourceClassId: '123',
+            sourceClassLabel: '7A',
+            lessons: [{ weekday: 1, slot: 1, subject: 'ARTE' }],
+          },
+        ],
+      };
+      await expect(in2027('schedule-collect', grid)).resolves.toMatchObject({
+        state: 'committed',
+        classes: [{ classId: 201, changed: true }],
+      });
+      await expect(
+        in2027('schedule-collect', { ...grid, fencingToken: fencingToken + 1 }),
+      ).rejects.toMatchObject({ code: 'lease-fenced' });
       expect((await status2027()).reading).toBe('closed');
       expect((await status()).reading).toBe('agenda');
       await pg.exec('UPDATE student_portal.school_year_v1 SET started=true');
@@ -1328,6 +1483,15 @@ describe('frequency V2 private PostgreSQL service', () => {
         old,
         { academicYear: 2027, report: now <= 2027, reading: 'agenda' },
       ]);
+      // The day chosen in Configurações is of its year alone.
+      const until = (date: string) =>
+        pg.query('UPDATE gradebook.ano_letivo SET lista_alunos_ate=$1::date WHERE ano=2026', [
+          date,
+        ]);
+      await until('2026-01-01');
+      expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);
+      await until('2027-12-31');
+      expect((await years())!.map((item) => item.report)).toEqual([now <= 2027, now <= 2027]);
       // A pause is of its year: the list of the other goes on.
       await execute('set-paused', { expectedRevision: 0, paused: true });
       expect((await years())!.map((item) => item.report)).toEqual([false, now <= 2027]);

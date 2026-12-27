@@ -3,6 +3,8 @@ import {
   frequencyReportScheduleV2,
   frequencyRequestV2,
   frequencyScheduleV2,
+  type FrequencyCollectionKindV2,
+  type FrequencyCollectionRequestsV2,
   type FrequencyRequestV2,
   type FrequencyStatusV2,
 } from '../../../../shared/attendance-contracts/frequency-v2';
@@ -147,16 +149,17 @@ export type FrequencyAdminClientV2 = {
   status(signal: AbortSignal, academicYear: number): Promise<FrequencyStatusV2>;
   mutate(input: FrequencyAdminMutationV2, signal: AbortSignal): Promise<void>;
 };
+const sender = (fetcher: typeof fetch) => (input: FrequencyRequestV2, signal?: AbortSignal) =>
+  frequencyJsonV2(fetcher, '/api/gradebook/frequency/v2', {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(frequencyRequestV2.parse(input)),
+  });
 export function createFrequencyAdminClientV2(
   fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
 ): FrequencyAdminClientV2 {
-  const send = (input: FrequencyRequestV2, signal: AbortSignal) =>
-    frequencyJsonV2(fetcher, '/api/gradebook/frequency/v2', {
-      method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(frequencyRequestV2.parse(input)),
-    });
+  const send = sender(fetcher);
   return {
     async status(signal, academicYear) {
       const parsed = status.safeParse(
@@ -169,6 +172,51 @@ export function createFrequencyAdminClientV2(
       const body = await send(input, signal);
       if (!committedSchema(input).safeParse(body).success)
         throw new FrequencyClientErrorV2('unavailable');
+    },
+  };
+}
+const collectionRequests = z
+  .object({
+    contractVersion: z.literal(2),
+    state: z.literal('ready'),
+    requests: z.array(
+      z
+        .object({
+          kind: z.enum(['frequency', 'report']),
+          state: z.enum(['waiting', 'collecting', 'done', 'failed', 'expired']),
+          requestedAt: timestamp,
+          finishedAt: timestamp.nullable(),
+          code: z.string().max(60).nullable(),
+        })
+        .strict(),
+    ),
+    computers: z.object({ online: revision, ready: revision }).strict(),
+  })
+  .strict();
+/** "Coletar agora": asks the Coletor for a reading, and how the last ones asked for stand. */
+export type CollectionClientV2 = {
+  read(academicYear: number, signal: AbortSignal): Promise<FrequencyCollectionRequestsV2>;
+  request(kind: FrequencyCollectionKindV2, academicYear: number): Promise<void>;
+};
+export function createCollectionClientV2(
+  fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
+): CollectionClientV2 {
+  const send = sender(fetcher);
+  return {
+    async read(academicYear, signal) {
+      const parsed = collectionRequests.safeParse(
+        await send({ operation: 'collection-requests', academicYear }, signal),
+      );
+      if (!parsed.success) throw new FrequencyClientErrorV2('unavailable');
+      return parsed.data;
+    },
+    async request(kind, academicYear) {
+      await send({
+        operation: 'request-collection',
+        academicYear,
+        requestId: crypto.randomUUID(),
+        kind,
+      });
     },
   };
 }

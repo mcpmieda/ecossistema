@@ -16,6 +16,19 @@
   color: color-mix(in oklab, var(--success) 55%, var(--foreground));
 }
 
+/* A reading asked for now and, under its button, how the last one stands. */
+.collect-now {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.collect-now > output {
+  padding-inline: 0.75rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
 /* The one the import is waiting for: a light sweep and a nudging icon. */
 .desk-panel .import-step[data-call] {
   position: relative;

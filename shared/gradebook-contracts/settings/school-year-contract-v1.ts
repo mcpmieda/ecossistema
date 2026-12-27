@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { studentListEndFitsV1 } from '../../student-portal-contracts/school-calendar-v1';
 import { gradebookAcademicYearSchemaV2 as year } from '../academic-year-v2';
 
-/** The school years in the Configurações of the Centro: the list, opening the next one and removing
- * one. */
+/** The school years in the Configurações of the Centro: the list, opening the next one, until when the
+ * Coletor reads the student list of one, and removing one. */
 export const SCHOOL_YEAR_CONTRACT_VERSION_V1 = 1 as const;
 export const SCHOOL_YEAR_ROUTE_V1 = '/api/gradebook/school-years';
 export const SCHOOL_YEAR_BODY_BYTES_V1 = 2_048;
@@ -50,6 +51,10 @@ const request = <Operation extends string>(operation: Operation) =>
 export const schoolYearRequestSchemaV1 = z.discriminatedUnion('operation', [
   request('list').strict(),
   request('open').extend({ year }).strict(),
+  request('save-list-until')
+    .extend({ year, listUntil: day })
+    .strict()
+    .refine((value) => studentListEndFitsV1(value.year, value.listUntil), 'Day of another year'),
   request('preview-removal').extend({ year }).strict(),
   request('remove')
     .extend({
@@ -82,6 +87,9 @@ const schoolYearV1 = z
     startsOn: day.nullable(),
     lastDay: day.nullable(),
     started: z.boolean(),
+    /** The last day the Coletor reads the year's student list; null for the default
+     * (studentListEndV1). */
+    listUntil: day.nullable(),
   })
   .strict();
 const nextYearV1 = z
@@ -113,6 +121,7 @@ export const schoolYearResponseSchemaV1 = z.union([
     .extend({ years: z.array(schoolYearV1).max(100), next: nextYearV1.nullable() })
     .strict(),
   ready('open').extend({ year }).strict(),
+  ready('save-list-until').extend({ year, listUntil: day }).strict(),
   ready('preview-removal')
     .extend({
       year,

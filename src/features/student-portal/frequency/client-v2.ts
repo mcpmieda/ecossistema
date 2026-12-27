@@ -28,6 +28,7 @@ const failureV2 = z
       'lease-busy',
       'lease-fenced',
       'paused',
+      'year-closed',
       'source-invalid',
       'identity-review',
     ]),

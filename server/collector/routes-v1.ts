@@ -19,6 +19,7 @@ import {
   type CollectorGrantBindingV1,
 } from './directory-v1';
 import { CollectorAccessErrorV1 } from './access-service-v1';
+import { handleCollectionNoticeRequestV1 } from './collection-notice-v1';
 import { verifyCollectorPairingV1 } from './pairing-proof-v1';
 import { collectorOpaqueHashV1 } from './pairing-store-v1';
 
@@ -516,6 +517,15 @@ async function runtimeRoute(
   return await pairingRequest(request, url, env, runtime);
 }
 
+const styleRoute = (request: Request) =>
+  request.method === 'GET'
+    ? new Response(style, {
+        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' },
+      })
+    : notAllowed();
+const pendingRoute = (request: Request, env: RuntimeEnv) =>
+  foreignOrigin(request, env) ? denied() : handleCollectionNoticeRequestV1(request, env);
+
 /** Pages-mounted orchestration. All credentials/SQL live on the server. */
 export async function handleCollectorRequestV1(
   request: Request,
@@ -529,12 +539,9 @@ export async function handleCollectorRequestV1(
   if (!collectorPath) return null;
   if (url.origin !== 'https://admin.escolaieda.com' || env.OFFICIAL_ORIGIN !== url.origin)
     return denied();
-  if (url.pathname === '/frequency-collector/style.css')
-    return request.method === 'GET'
-      ? new Response(style, {
-          headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' },
-        })
-      : notAllowed();
+  if (url.pathname === '/frequency-collector/style.css') return styleRoute(request);
+  // Before the runtime, which opens the database: this one is asked every minute.
+  if (url.pathname === prefixPath('pending')) return pendingRoute(request, env);
   if (
     url.pathname === '/frequency-collector/revoke' ||
     url.pathname === prefixPath('device-status')

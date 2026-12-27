@@ -139,3 +139,7 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 ## 0036 — "Não reprova" e Assistido marcados pela escola (23/12/2026)
 
 `0036_school_mark_v1.sql` (BN-DEC-139) acrescenta `gradebook.aluno.marca_escola` (1 "Não reprova", 2 Assistido), `marca_escola_por` e `marca_escola_em`, todas vazias. De 2027 em diante a chamada repete a marca em `vinculo.situacao`; o ano seguinte começa com as do anterior. **Aplicar antes** do deploy: a lista do Smecel e Cadastros leem as colunas.
+
+## 0037 — Até quando o Coletor lê a lista de alunos (26/12/2026)
+
+`0037_student_list_until_v1.sql` (BN-DEC-146) acrescenta `gradebook.ano_letivo.lista_alunos_ate`, vazia em todos os anos: vazia vale 31 de dezembro do ano. **Aplicar antes** do deploy: a situação enviada ao Coletor e Configurações leem a coluna.

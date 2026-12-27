@@ -367,6 +367,13 @@ export class NotasSyncAdminV1 extends WorkerEntrypoint<NotasSyncEnvV1> {
   async handle(actor: OneDriveSyncActorV1, input: unknown): Promise<OneDriveSyncResponseV1> {
     return handleAdminV1(this.env, actor, input);
   }
+  /** "Coletar agora" of the Coletor: see server/collector/collection-notice-v1.ts. */
+  async collectionNotice(): Promise<boolean> {
+    return coordinatorV1(this.env).collectionNotice();
+  }
+  async setCollectionNotice(waiting: boolean): Promise<void> {
+    await coordinatorV1(this.env).setCollectionNotice(waiting);
+  }
 }
 
 /** One read: the database writes take the coordinator's write turn, one file at a time. */

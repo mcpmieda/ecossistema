@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   SchoolYearRequestV1,
@@ -37,8 +37,14 @@ const COUNTS = {
   totalRows: 21,
 };
 const REVISION = 'a'.repeat(64);
-const y2026 = { year: 2026, startsOn: '2026-02-23', lastDay: '2026-12-15', started: true };
-const y2027 = { year: 2027, startsOn: null, lastDay: null, started: false };
+const y2026 = {
+  year: 2026,
+  startsOn: '2026-02-23',
+  lastDay: '2026-12-15',
+  started: true,
+  listUntil: null as string | null,
+};
+const y2027 = { year: 2027, startsOn: null, lastDay: null, started: false, listUntil: null };
 const listed = (
   years: Extract<SchoolYearResponseV1, { state: 'ready'; operation: 'list' }>['years'],
   next: Extract<SchoolYearResponseV1, { state: 'ready'; operation: 'list' }>['next'],
@@ -71,6 +77,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -91,6 +98,47 @@ describe('Configurações › Ano letivo', () => {
     open();
     expect(await screen.findByText('Para criar 2028, complete o calendário de 2027.')).toBeTruthy();
     expect(screen.getByText('Sem calendário')).toBeTruthy();
+  });
+
+  it('shows 31 December of each year until another day is saved, for that year alone', async () => {
+    vi.setSystemTime('2026-12-26T12:00:00Z');
+    let until: string | null = null;
+    answers = {
+      list: () =>
+        listed([y2027, { ...y2026, listUntil: until }], {
+          year: 2028,
+          opensOn: null,
+          open: false,
+          pending: 0,
+        }),
+      'save-list-until': () => {
+        until = '2027-01-15';
+        return {
+          contractVersion: 1,
+          state: 'ready',
+          operation: 'save-list-until',
+          year: 2026,
+          listUntil: until,
+        };
+      },
+    };
+    open();
+    const field = (year: number) =>
+      screen.getByLabelText<HTMLInputElement>(`Coletor lê a lista de alunos de ${year} até`);
+    await screen.findByText('Sem calendário');
+    expect([field(2026).value, field(2027).value]).toEqual(['2026-12-31', '2027-12-31']);
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    // Only the list that is the school's roster stops with the classes.
+    expect(screen.getAllByText(/quando as aulas terminam/u)).toHaveLength(1);
+    fireEvent.change(field(2026), { target: { value: '2062-01-15' } });
+    expect(screen.getByRole('button', { name: 'Salvar' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(field(2026), { target: { value: '2027-01-15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull());
+    expect(asked('save-list-until')).toEqual([
+      { contractVersion: 1, operation: 'save-list-until', year: 2026, listUntil: '2027-01-15' },
+    ]);
+    expect([field(2026).value, field(2027).value]).toEqual(['2027-01-15', '2027-12-31']);
   });
 
   it('creates the year after telling who is still to be checked, and takes the Centro to it', async () => {

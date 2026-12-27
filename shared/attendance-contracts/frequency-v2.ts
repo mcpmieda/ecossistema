@@ -252,6 +252,9 @@ const incident = z
   })
   .strict();
 const mutation = { ...read, requestId: uid };
+/** What "Coletar agora" asks the Coletor for. The grades do not pass through it. */
+const collectionKind = z.enum(['frequency', 'report']);
+export type FrequencyCollectionKindV2 = z.infer<typeof collectionKind>;
 const fenced = { ...mutation, fencingToken: revision };
 export const frequencyRequestV2 = z.discriminatedUnion('operation', [
   z
@@ -512,6 +515,26 @@ export const frequencyRequestV2 = z.discriminatedUnion('operation', [
       reason: z.string().trim().min(1).max(500),
     })
     .strict(),
+  /** "Coletar agora" of the Centro, ADM only: a reading before the agenda's next time. */
+  z
+    .object({ operation: z.literal('request-collection'), ...mutation, kind: collectionKind })
+    .strict(),
+  /** ADM only: how the last request of each kind stands (FrequencyCollectionRequestsV2). */
+  z.object({ operation: z.literal('collection-requests'), ...read }).strict(),
+  /** One computer takes a request of the status (`requests`); 'lease-busy' when it is not its turn. */
+  z.object({ operation: z.literal('take-collection'), ...mutation, collectionId: uid }).strict(),
+  /** How that reading ended: null went through, else the failure's code, as in a heartbeat. */
+  z
+    .object({
+      operation: z.literal('finish-collection'),
+      ...mutation,
+      collectionId: uid,
+      code: z
+        .string()
+        .regex(/^[A-Z_]{1,60}$/u)
+        .nullable(),
+    })
+    .strict(),
 ]);
 export type FrequencyRequestV2 = z.infer<typeof frequencyRequestV2>;
 export type FrequencyCollectionV2 = Extract<FrequencyRequestV2, { operation: 'collect' }>;
@@ -615,6 +638,12 @@ export type FrequencyStatusV2 = {
   /** The last automatic student report (attendance 0015), or null before the first one; sent only
    * to the Coletor (the ADM reads the left-out rows in the Conciliação). */
   studentReport?: FrequencyStudentReportStateV2 | null;
+  /** The readings the Centro asked for and no computer took yet, sent only to the Coletor; one from
+   * before this field ignores them. */
+  requests?: { collectionId: string; kind: FrequencyCollectionKindV2 }[];
+  /** What the Coletor shows to ask, without the database, whether a reading was asked for
+   * (server/collector/collection-notice-v1.ts); sent only to it. */
+  noticeTicket?: string;
   lease: { deviceId: string; expiresAt: string; fencingToken: number } | null;
   classes: FrequencyClassV2[];
   devices: FrequencyDeviceV2[];
@@ -633,6 +662,21 @@ export type FrequencyStatusV2 = {
   /** Administrator view only; empty for a collector device. */
   unresolved: FrequencyUnresolvedV2[];
   failures: FrequencyFailureEntryV2[];
+};
+/** The last request of each kind and the computers that could answer one. */
+export type FrequencyCollectionRequestsV2 = {
+  contractVersion: 2;
+  state: 'ready';
+  requests: {
+    kind: FrequencyCollectionKindV2;
+    /** `expired`: no computer took it in time. `failed` with no code: the one that did went silent. */
+    state: 'waiting' | 'collecting' | 'done' | 'failed' | 'expired';
+    requestedAt: string;
+    finishedAt: string | null;
+    code: string | null;
+  }[];
+  /** Coletores seen lately; `ready` leaves out the ones whose Smecel asks for a login. */
+  computers: { online: number; ready: number };
 };
 /** What the last automatic student report did; `notes` is what went to the Conciliação. */
 export type FrequencyStudentReportStateV2 = {

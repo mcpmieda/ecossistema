@@ -15,6 +15,41 @@ const incoming = (recordKey: string, mark: 'X' | 'J') => ({
   slot: 1,
   mark,
 });
+type HeldV2 = {
+  record_key: string;
+  student_uid: unknown;
+  date: string;
+  slot: number;
+  mark: string | null;
+};
+/** What the database answers of the marks it holds: the ones the collection does not repeat, and
+ * those of the collection it never had. */
+const differencesOf = (held: HeldV2[], values: readonly unknown[]) => {
+  const sources = JSON.parse(String(values[3])) as { recordKey: string; uid: string }[];
+  const marks = JSON.parse(String(values[4])) as {
+    recordKey: string;
+    date: string;
+    slot: number;
+    mark: string;
+  }[];
+  const markOf = (row: HeldV2) =>
+    marks.find((m) => m.recordKey === row.record_key && m.date === row.date && m.slot === row.slot);
+  return [
+    ...held
+      .filter((row) => row.mark !== (markOf(row)?.mark ?? null))
+      .map((row) => ({ ...row, fresh: false })),
+    ...marks
+      .filter((mark) => !held.some((row) => markOf(row) === mark))
+      .map((mark) => ({
+        record_key: mark.recordKey,
+        student_uid: sources.find((s) => s.recordKey === mark.recordKey)!.uid,
+        date: mark.date,
+        slot: mark.slot,
+        mark: null,
+        fresh: true,
+      })),
+  ];
+};
 describe('frequency multi-origin baseline', () => {
   it('compares each source to its own earlier mark, not a sibling origin', async () => {
     const historical = [
@@ -35,9 +70,9 @@ describe('frequency multi-origin baseline', () => {
     ];
     let sql = '';
     const tx = {
-      query: async (query: string) => {
+      query: async (query: string, values: readonly unknown[]) => {
         sql = query;
-        return historical;
+        return differencesOf(historical, values);
       },
     } as unknown as Arguments[0];
     const input = {
@@ -77,9 +112,11 @@ describe('marks of a day the diary no longer gives a record', () => {
   ) => {
     const queries: string[] = [];
     const tx = {
-      query: async (query: string) => {
+      query: async (query: string, values: readonly unknown[]) => {
         queries.push(query);
-        return queries.length === 1 ? historical : otherClass.map((value) => ({ uid: value }));
+        return queries.length === 1
+          ? differencesOf(historical, values)
+          : otherClass.map((value) => ({ uid: value }));
       },
     } as unknown as Arguments[0];
     const events = await collectionEvents(

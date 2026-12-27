@@ -10,6 +10,7 @@ import {
   handleCollectorFrequencyRequestV2,
   handleFrequencyAdminRequestV2,
 } from '../../server/collector/frequency-http-v2';
+import { handleCollectorRequestV1 } from '../../server/collector/routes-v1';
 import { FrequencyErrorV2 } from '../../server/attendance/service-v2';
 import {
   CollectorAccessErrorV1,
@@ -102,6 +103,74 @@ describe('frequency HTTP authority boundaries', () => {
       await frequencyPayloadHashV2({ ...payload, durationSeconds: 61 }),
     );
     expect(reply.headers.get('Cache-Control')).toContain('no-store');
+  });
+
+  it('turns the notice of "Coletar agora" on and off after the database, and never by a status', async () => {
+    const setCollectionNotice = vi.fn(async (_waiting: boolean) => {});
+    const env = { ...testEnv, NOTAS_SYNC_SERVICE: { setCollectionNotice } };
+    const Cookie = await cookie(['ADMINISTRADOR']);
+    const ask = () =>
+      handleFrequencyAdminRequestV2(
+        web(
+          { operation: 'request-collection', academicYear: 2026, requestId: id, kind: 'report' },
+          { Cookie },
+        ),
+        env,
+      );
+    mocks.execute.mockResolvedValueOnce({ contractVersion: 2, state: 'committed', waiting: true });
+    expect((await ask())?.status).toBe(200);
+    expect(setCollectionNotice.mock.calls).toEqual([[true]]);
+    // Refused by the database: nothing to call a computer for.
+    mocks.execute.mockRejectedValueOnce(new FrequencyErrorV2('paused', 409, 'synthetic'));
+    expect((await ask())?.status).toBe(409);
+    expect(setCollectionNotice).toHaveBeenCalledOnce();
+    mocks.execute.mockResolvedValueOnce({ contractVersion: 2, state: 'committed', waiting: false });
+    const take = { operation: 'take-collection', academicYear: 2026, requestId: id } as const;
+    const payload = { ...take, collectionId: id };
+    await handleCollectorFrequencyRequestV2(desktop({ proof, payload }), env, access());
+    expect(setCollectionNotice.mock.calls).toEqual([[true], [false]]);
+    // Without the notice the request stands: the next full status brings it.
+    mocks.execute.mockResolvedValueOnce({ contractVersion: 2, state: 'committed', waiting: true });
+    setCollectionNotice.mockRejectedValueOnce(new Error('synthetic'));
+    expect((await ask())?.status).toBe(200);
+    // Taking a request is the computer's, never the page's.
+    expect((await handleFrequencyAdminRequestV2(web(payload, { Cookie }), env))?.status).toBe(403);
+  });
+
+  it('answers the short question by the ticket of the last status, without the database', async () => {
+    const collectionNotice = vi.fn(async () => true);
+    const env = { ...testEnv, NOTAS_SYNC_SERVICE: { collectionNotice } };
+    const payload = { operation: 'status', academicYear: 2026 } as const;
+    const status = await handleCollectorFrequencyRequestV2(
+      desktop({ proof, payload }),
+      env,
+      access(),
+    );
+    const { noticeTicket: ticket } = (await status.json()) as { noticeTicket: string };
+    const pending = (body: unknown, from: RuntimeEnv = env) =>
+      handleCollectorRequestV1(post('/api/frequency-collector/pending', body), from);
+    expect(await (await pending({ ticket }))!.json()).toEqual({
+      contractVersion: 2,
+      state: 'ready',
+      pending: true,
+    });
+    expect((await pending({ ticket: 'inventado' }))!.status).toBe(403);
+    expect((await pending({}))!.status).toBe(400);
+    expect(collectionNotice).toHaveBeenCalledOnce();
+    // No answer from the coordinator: the Coletor goes on with its own times.
+    expect((await pending({ ticket }, testEnv))!.status).toBe(503);
+    vi.useFakeTimers({ now: Date.now() + 21 * 60_000 });
+    try {
+      expect((await pending({ ticket }))!.status).toBe(403);
+    } finally {
+      vi.useRealTimers();
+    }
+    // The page has no use for it.
+    const page = await handleFrequencyAdminRequestV2(
+      web(payload, { Cookie: await cookie(['ADMINISTRADOR']) }),
+      env,
+    );
+    expect(await page!.json()).not.toHaveProperty('noticeTicket');
   });
 
   it('tells of a year not read yet without a failure in the trail', async () => {

@@ -11,6 +11,7 @@ export type SealPurposeV1 =
   | 'collector-return'
   | 'collector-confirm'
   | 'collector-withdraw'
+  | 'collector-notice'
   | 'reconciliation-cursor'
   | 'portal-admin-cursor'
   | 'portal-bulk-proof'
