@@ -2,6 +2,7 @@ import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TeacherPortal } from '../portal';
+import { MANY } from '../sample-data';
 import './preview.css';
 
 /*
@@ -51,6 +52,19 @@ function Preview() {
               </button>
             );
           })}
+          {[6, 15].map((count) => (
+            <button
+              key={count}
+              type="button"
+              aria-pressed={MANY === (count === 15)}
+              onClick={() => {
+                history.replaceState(null, '', `?hora=${hour}&turmas=${count}#hoje`);
+                location.reload();
+              }}
+            >
+              {count} turmas
+            </button>
+          ))}
           <button type="button" aria-pressed={phone} onClick={() => setPhone(!phone)}>
             <Smartphone size={15} aria-hidden="true" />
             Celular
@@ -62,7 +76,7 @@ function Preview() {
           <iframe
             key={hour}
             title="Portal do Professor no celular"
-            src={`${location.pathname}?hora=${hour}${location.hash}`}
+            src={`${location.pathname}?hora=${hour}&turmas=${MANY ? 15 : 6}${location.hash}`}
           />
           <button type="button" aria-label="Fechar o celular" onClick={() => setPhone(false)}>
             <X size={18} />

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type { Go, Grades } from './portal';
 import {
   classOf,
-  CLASSES,
   clock,
   DAY_NAMES,
   going,
@@ -14,51 +13,35 @@ import {
   weeklyLessons,
   type MarkId,
   type SchoolClass,
+  type Term,
 } from './sample-data';
 import { SUBJECTS } from './subjects';
-import { ClassCard, MARK_CHOICES, TERM_CHOICES } from './today';
-import { ClassPhoto, Face, Picker, Ring } from './ui';
-
-function Filters<Key extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: Readonly<{
-  label: string;
-  options: readonly (readonly [Key, string])[];
-  value: Key;
-  onChange: (key: Key) => void;
-}>) {
-  return (
-    <div className="tp-filters" role="group" aria-label={label}>
-      {options.map(([key, name]) => (
-        <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
+import { ClassCard } from './today';
+import { Choices, ClassPhoto, ClosedTerm, Face, markOptions, Ring } from './ui';
 
 const SHIFTS = [
-  ['todas', 'Todas'],
-  ['matutino', 'Manhã'],
-  ['vespertino', 'Tarde'],
-] as const;
+  { id: 'todas', name: 'Todas' },
+  { id: 'matutino', name: 'Manhã' },
+  { id: 'vespertino', name: 'Tarde' },
+];
 
-export function Classes({ grades, go }: Readonly<{ grades: Grades; go: Go }>) {
-  const [shift, setShift] = useState<(typeof SHIFTS)[number][0]>('todas');
-  const shown = CLASSES.filter((group) => shift === 'todas' || group.shift === shift);
+export function Classes({
+  classes,
+  term,
+  grades,
+  go,
+}: Readonly<{ classes: SchoolClass[]; term: Term; grades: Grades; go: Go }>) {
+  const [shift, setShift] = useState('todas');
+  const shown = classes.filter((group) => shift === 'todas' || group.shift === shift);
   return (
     <div className="tp-page">
       <header className="tp-page__head">
         <h1>Turmas</h1>
-        <Filters label="Turno" options={SHIFTS} value={shift} onChange={setShift} />
+        <Choices label="Turno" options={SHIFTS} value={shift} onChange={setShift} />
       </header>
       <div className="tp-gallery">
         {shown.map((group) => (
-          <ClassCard key={group.id} group={group} grades={grades} go={go} />
+          <ClassCard key={group.id} group={group} term={term} grades={grades} go={go} />
         ))}
       </div>
     </div>
@@ -73,33 +56,36 @@ const nextLesson = (group: SchoolClass, now: number) => {
 };
 
 const PEOPLE = [
-  ['todos', 'Todos'],
-  ['abaixo', 'Abaixo de 60%'],
-  ['faltas', 'Com faltas'],
-] as const;
+  { id: 'todos', name: 'Todos' },
+  { id: 'abaixo', name: 'Abaixo de 60%' },
+  { id: 'faltas', name: 'Com faltas' },
+];
 
 export function ClassPage({
   id,
   now,
+  term,
   grades,
   go,
-  pick,
-  onPick,
+  mark,
+  onMarkId,
 }: Readonly<{
   id: string;
   now: number;
+  term: Term;
   grades: Grades;
   go: Go;
-  pick: { term: string; mark: MarkId };
-  onPick: (change: Partial<{ group: string; term: string; mark: MarkId }>) => void;
+  mark: MarkId;
+  onMarkId: (mark: MarkId) => void;
 }>) {
   const group = classOf(id);
   const students = grades[group.id]!;
-  const [people, setPeople] = useState<(typeof PEOPLE)[number][0]>('todos');
+  const [people, setPeople] = useState('todos');
   const shares = students.map((student) => going(student.marks)).filter((share) => share !== null);
   const average = shares.reduce((sum, share) => sum + share, 0) / (shares.length || 1);
   const above = shares.filter((share) => share >= 60).length;
-  const typed = students.filter((student) => student.marks[pick.mark] !== null).length;
+  const typed = students.filter((student) => student.marks[mark] !== null).length;
+  const weekly = weeklyLessons(group.id);
   const lesson = nextLesson(group, now);
   const live = lesson.weekday === TODAY.weekday && lesson.start <= now && now < lesson.end;
   const shown = students.filter((student) =>
@@ -125,7 +111,7 @@ export function ClassPage({
         <div className="tp-tile">
           <span>Alunos</span>
           <strong>{students.length}</strong>
-          <small>{weeklyLessons(group.id)} aulas por semana</small>
+          <small>{weekly === 1 ? '1 aula' : `${weekly} aulas`} por semana</small>
         </div>
         <div className="tp-tile">
           <span>{live ? 'Em aula' : 'Próxima aula'}</span>
@@ -134,12 +120,12 @@ export function ClassPage({
         </div>
         <div className="tp-tile">
           <span>Aproveitamento</span>
-          <strong>{Math.round(average)}%</strong>
+          <strong>{shares.length ? `${Math.round(average)}%` : '–'}</strong>
           <small>dos pontos lançados</small>
         </div>
         <div className="tp-tile">
           <span>Com 60% ou mais</span>
-          <strong>{above}</strong>
+          <strong>{shares.length ? above : '–'}</strong>
           <small>de {students.length} alunos</small>
         </div>
       </div>
@@ -148,7 +134,7 @@ export function ClassPage({
         <section>
           <header className="tp-win__head">
             <h2>Alunos</h2>
-            <Filters label="Mostrar" options={PEOPLE} value={people} onChange={setPeople} />
+            <Choices label="Mostrar" options={PEOPLE} value={people} onChange={setPeople} />
           </header>
           <ul className="tp-people">
             {shown.map((student) => {
@@ -160,16 +146,14 @@ export function ClassPage({
                     <p>
                       <strong>{student.name}</strong>
                       <span>
+                        {share === null ? null : <b data-low={share < 60}>{Math.round(share)}%</b>}
                         {student.absences === 0
-                          ? 'Sem faltas'
+                          ? 'sem faltas'
                           : student.absences === 1
                             ? '1 falta'
                             : `${student.absences} faltas`}
                       </span>
                     </p>
-                    {share === null ? null : (
-                      <small data-low={share < 60}>{Math.round(share)}%</small>
-                    )}
                   </button>
                 </li>
               );
@@ -178,36 +162,35 @@ export function ClassPage({
         </section>
 
         <aside className="tp-win tp-book">
-          <header>
-            <Ring value={typed} of={students.length} size={56}>
-              {typed}
-            </Ring>
-            <p>
-              <strong>
-                {typed === students.length
-                  ? 'Tudo lançado'
-                  : `Faltam ${students.length - typed} notas`}
-              </strong>
-              <span>{MARKS.find((mark) => mark.id === pick.mark)!.name}</span>
-            </p>
-          </header>
-          <div className="tp-book__box">
-            <Picker
-              label="Trimestre"
-              value={pick.term}
-              choices={TERM_CHOICES}
-              onChange={(term) => onPick({ term })}
-            />
-            <Picker
-              label="Avaliação"
-              value={pick.mark}
-              choices={MARK_CHOICES}
-              onChange={(mark) => onPick({ mark: mark as MarkId })}
-            />
-          </div>
-          <Button size="lg" fullWidth onPress={() => go(`notas/${group.id}`)}>
-            Lançar notas
-          </Button>
+          {term.week ? (
+            <>
+              <header>
+                <Ring value={typed} of={students.length} size={56}>
+                  {typed}
+                </Ring>
+                <p>
+                  <strong>
+                    {typed === students.length
+                      ? 'Tudo lançado'
+                      : `Faltam ${students.length - typed} notas`}
+                  </strong>
+                  <span>{MARKS.find(({ id }) => id === mark)!.name}</span>
+                </p>
+              </header>
+              <Choices
+                label="Avaliação"
+                className="tp-choices--even"
+                options={markOptions}
+                value={mark}
+                onChange={(next) => onMarkId(next as MarkId)}
+              />
+              <Button size="lg" fullWidth onPress={() => go(`notas/${group.id}`)}>
+                Lançar notas
+              </Button>
+            </>
+          ) : (
+            <ClosedTerm term={term} />
+          )}
         </aside>
       </div>
     </div>

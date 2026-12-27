@@ -24,6 +24,7 @@
   color: #c9ccf0;
   cursor: pointer;
   font-size: 13px;
+  white-space: nowrap;
 }
 .pv-bar button[aria-pressed='true'] {
   background: #fff;

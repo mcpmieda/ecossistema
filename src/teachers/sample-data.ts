@@ -8,7 +8,12 @@ import {
 } from '../../shared/student-portal-contracts/school-bells-v1';
 import type { SubjectId } from './subjects';
 
-export const TEACHER = { name: 'Helena Duarte', first: 'Helena', initials: 'HD' };
+/** Two invented teachers: six classes of three subjects, or (?turmas=15) two subjects in every one
+ * of the school's fifteen classes, the most a person here could have. */
+export const MANY = new URLSearchParams(location.search).get('turmas') === '15';
+export const TEACHER = MANY
+  ? { first: 'Marcos', initials: 'MV' }
+  : { first: 'Helena', initials: 'HD' };
 
 /** The marks of a trimester worth 30 points, as the school splits them. */
 export const MARKS = [
@@ -17,9 +22,6 @@ export const MARKS = [
   { id: 'simulado', name: 'Simulado', max: 5 },
 ] as const;
 export type MarkId = (typeof MARKS)[number]['id'];
-export const TERM_MAX = 30;
-export const TERM_MIN = 18;
-export const TERMS = ['1º trimestre', '2º trimestre', '3º trimestre'] as const;
 
 /** Nothing typed yet, "Não fez" or the grade itself. */
 export type Mark = number | 'NF' | null;
@@ -31,7 +33,7 @@ export type SchoolClass = {
   subject: SubjectId;
   shift: BellShiftV1;
   /** Which part of the subject's photo this class shows, so two of the same never look alike. */
-  crop: 0 | 1 | 2;
+  crop: number;
   students: Student[];
 };
 
@@ -51,14 +53,21 @@ const steady = (seed: number) => {
 };
 const half = (value: number) => Math.round(value * 2) / 2;
 
-function makeStudents(seed: number, count: number, typed: Record<MarkId, number>): Student[] {
+/** The same `seed` gives the same people; `salt` changes only their grades (another subject). */
+function makeStudents(
+  seed: number,
+  count: number,
+  typed: Record<MarkId, number>,
+  salt = 0,
+): Student[] {
   return Array.from({ length: count }, (_, index) => {
     const at = seed * 100 + index;
-    const level = 0.42 + steady(at) * 0.55;
+    const graded = at + salt * 5000;
+    const level = 0.42 + steady(graded) * 0.55;
     const mark = (id: MarkId, max: number, shift: number): Mark => {
       if (index >= Math.round(typed[id] * count)) return null;
-      if (steady(at + shift + 7) > 0.96) return 'NF';
-      return half(Math.min(1, Math.max(0.1, level + (steady(at + shift) - 0.5) * 0.3)) * max);
+      if (steady(graded + shift + 7) > 0.96) return 'NF';
+      return half(Math.min(1, Math.max(0.1, level + (steady(graded + shift) - 0.5) * 0.3)) * max);
     };
     return {
       id: `${seed}-${index}`,
@@ -77,30 +86,14 @@ function makeStudents(seed: number, count: number, typed: Record<MarkId, number>
   });
 }
 
-export const CLASSES: SchoolClass[] = [
+const SIX_CLASSES: SchoolClass[] = [
   {
-    id: 'geo-8b',
-    label: '8º B',
-    subject: 'geografia',
-    shift: 'matutino',
+    id: 'eti-6c',
+    label: '6º C',
+    subject: 'etica',
+    shift: 'vespertino',
     crop: 0,
-    students: makeStudents(1, 31, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
-  },
-  {
-    id: 'geo-8a',
-    label: '8º A',
-    subject: 'geografia',
-    shift: 'matutino',
-    crop: 1,
-    students: makeStudents(2, 30, { atividades: 1, avaliacao: 1, simulado: 0 }),
-  },
-  {
-    id: 'geo-9a',
-    label: '9º A',
-    subject: 'geografia',
-    shift: 'matutino',
-    crop: 2,
-    students: makeStudents(3, 28, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
+    students: makeStudents(6, 27, { atividades: 1, avaliacao: 1, simulado: 0 }),
   },
   {
     id: 'his-7c',
@@ -119,18 +112,57 @@ export const CLASSES: SchoolClass[] = [
     students: makeStudents(5, 30, { atividades: 1, avaliacao: 0, simulado: 0 }),
   },
   {
-    id: 'eti-6c',
-    label: '6º C',
-    subject: 'etica',
-    shift: 'vespertino',
+    id: 'geo-8a',
+    label: '8º A',
+    subject: 'geografia',
+    shift: 'matutino',
+    crop: 1,
+    students: makeStudents(2, 30, { atividades: 1, avaliacao: 1, simulado: 0 }),
+  },
+  {
+    id: 'geo-8b',
+    label: '8º B',
+    subject: 'geografia',
+    shift: 'matutino',
     crop: 0,
-    students: makeStudents(6, 27, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    students: makeStudents(1, 31, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
+  },
+  {
+    id: 'geo-9a',
+    label: '9º A',
+    subject: 'geografia',
+    shift: 'matutino',
+    crop: 2,
+    students: makeStudents(3, 28, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
   },
 ];
+/** 6º A to 9º C: A and B in the morning, C and D in the afternoon. */
+const LABELS = ['6º', '7º', '8º', '9º'].flatMap((year) =>
+  ['A', 'B', 'C', 'D'].map((letter) => `${year} ${letter}`),
+);
+const TYPED = [1, 0.8, 0.35, 0, 1, 0.55, 0];
+const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
+  LABELS.slice(0, 15).map((label, index) => ({
+    id: `${subject}-${label[0]}${label.at(-1)!.toLowerCase()}`,
+    label,
+    subject,
+    shift: 'AB'.includes(label.at(-1)!) ? 'matutino' : 'vespertino',
+    crop: index % 6,
+    students: makeStudents(
+      20 + index,
+      27 + ((index * 5) % 8),
+      { atividades: 1, avaliacao: TYPED[(index + salt * 3) % TYPED.length]!, simulado: 0 },
+      salt,
+    ),
+  }));
+export const CLASSES: SchoolClass[] = MANY
+  ? [...fifteen('ingles', 0), ...fifteen('computacao', 1)]
+  : SIX_CLASSES;
 export const classOf = (id: string) => CLASSES.find((item) => item.id === id) ?? CLASSES[0]!;
 
 /** The week's lessons: weekday (1 = Monday), shift, lesson number and class. */
-const WEEK: readonly (readonly [1 | 2 | 3 | 4 | 5, BellShiftV1, number, string])[] = [
+type WeekLesson = readonly [1 | 2 | 3 | 4 | 5, BellShiftV1, number, string];
+const SIX_WEEK: readonly WeekLesson[] = [
   [1, 'matutino', 1, 'geo-8a'],
   [1, 'matutino', 2, 'geo-8b'],
   [1, 'matutino', 4, 'geo-9a'],
@@ -165,7 +197,32 @@ export const DAY_NAMES = [
   'sexta-feira',
   'sábado',
 ];
-export const TERM = { name: TERMS[0], week: 9, weeks: 13, daysLeft: 31, closes: '14 de maio' };
+
+export type Term = {
+  name: string;
+  /** The points it is worth, and the least to pass. */
+  max: number;
+  min: number;
+  weeks: number;
+  /** The week it is in; none while it has not opened. */
+  week: number | null;
+  /** To the day the grades close, or to the day the trimester opens. */
+  days: number;
+  day: string;
+};
+export const TERMS: Term[] = [
+  { name: '1º trimestre', max: 30, min: 18, weeks: 13, week: 9, days: 31, day: '14 de maio' },
+  { name: '2º trimestre', max: 30, min: 18, weeks: 14, week: null, days: 34, day: '17 de maio' },
+  {
+    name: '3º trimestre',
+    max: 40,
+    min: 24,
+    weeks: 14,
+    week: null,
+    days: 148,
+    day: '8 de setembro',
+  },
+];
 
 export type Lesson = {
   id: string;
@@ -181,23 +238,45 @@ export const clock = (value: number) =>
   `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
 const bells = officialBells2026V1();
-export const LESSONS: Lesson[] = WEEK.map(([weekday, shift, slot, group]) => {
-  const bell = bells[shift][weekday].find((item) => item.kind === 'aula' && item.slot === slot)!;
-  return {
-    id: `${weekday}-${shift}-${slot}`,
-    weekday,
-    slot,
-    shift,
-    start: minutes(bell.start),
-    end: minutes(bell.end),
-    group: classOf(group),
-  };
-});
+/** Each of the fifteen classes with English twice and Computing once, filling both shifts. */
+const fullWeek = (): WeekLesson[] =>
+  (['matutino', 'vespertino'] as const).flatMap((shift) => {
+    const slots = ([1, 2, 3, 4, 5] as const).flatMap((weekday) =>
+      bells[shift][weekday].flatMap((bell) =>
+        bell.kind === 'aula' ? [[weekday, shift, bell.slot] as const] : [],
+      ),
+    );
+    return ['ingles', 'computacao', 'ingles']
+      .flatMap((subject) =>
+        CLASSES.filter((group) => group.subject === subject && group.shift === shift),
+      )
+      .map((group, index) => [...slots[index]!, group.id] as const);
+  });
+export const LESSONS: Lesson[] = (MANY ? fullWeek() : SIX_WEEK).map(
+  ([weekday, shift, slot, group]) => {
+    const bell = bells[shift][weekday].find((item) => item.kind === 'aula' && item.slot === slot)!;
+    return {
+      id: `${weekday}-${shift}-${slot}`,
+      weekday,
+      slot,
+      shift,
+      start: minutes(bell.start),
+      end: minutes(bell.end),
+      group: classOf(group),
+    };
+  },
+);
 export const lessonsOn = (weekday: number) => LESSONS.filter((item) => item.weekday === weekday);
 export const weeklyLessons = (id: string) => LESSONS.filter((item) => item.group.id === id).length;
 
 export const DEADLINES = [
-  { id: 'a', day: '16', month: 'abr', title: '1ª avaliação', detail: 'Lançar 8º B, 9º A e 7º D' },
+  {
+    id: 'a',
+    day: '16',
+    month: 'abr',
+    title: '1ª avaliação',
+    detail: MANY ? 'Inglês e Computação' : 'Lançar 8º B, 9º A e 7º D',
+  },
   { id: 'b', day: '28', month: 'abr', title: 'Simulado', detail: 'Todas as turmas' },
   {
     id: 'c',

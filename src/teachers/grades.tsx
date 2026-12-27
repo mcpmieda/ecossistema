@@ -6,23 +6,22 @@ import {
   classOf,
   decimal,
   MARKS,
-  TERM_MAX,
-  TERM_MIN,
   total,
   type Mark,
   type MarkId,
   type Student,
+  type Term,
 } from './sample-data';
 import { SUBJECTS } from './subjects';
-import { CLASS_CHOICES, MARK_CHOICES, TERM_CHOICES } from './today';
-import { Face, Picker, Ring } from './ui';
+import { Choices, ClosedTerm, Face, markOptions, Ring } from './ui';
 
-type Pick = { group: string; term: string; mark: MarkId };
 type PageProps = Readonly<{
-  pick: Pick;
+  id: string;
+  term: Term;
+  mark: MarkId;
   grades: Grades;
   go: Go;
-  onPick: (change: Partial<Pick>) => void;
+  onMarkId: (mark: MarkId) => void;
   onMark: (student: string, value: Mark) => void;
 }>;
 
@@ -128,37 +127,38 @@ function Spread({
   );
 }
 
-export function GradesDesk({ pick, grades, go, onPick, onMark }: PageProps) {
-  const group = classOf(pick.group);
+export function GradesDesk({ id, term, mark, grades, go, onMarkId, onMark }: PageProps) {
+  const group = classOf(id);
   const students = grades[group.id]!;
-  const chosen = MARKS.find((mark) => mark.id === pick.mark)!;
-  const typed = students.filter((student) => student.marks[pick.mark] !== null).length;
+  const chosen = MARKS.find((item) => item.id === mark)!;
+  const typed = students.filter((student) => student.marks[mark] !== null).length;
+  const head = (
+    <header className="tp-page__head">
+      <h1>
+        Notas <span>{group.label}</span>
+      </h1>
+      {term.week ? (
+        <Choices
+          label="Avaliação"
+          options={markOptions}
+          value={mark}
+          onChange={(next) => onMarkId(next as MarkId)}
+        />
+      ) : null}
+    </header>
+  );
+  if (!term.week)
+    return (
+      <div className="tp-page">
+        {head}
+        <section className="tp-win">
+          <ClosedTerm term={term} />
+        </section>
+      </div>
+    );
   return (
     <div className="tp-page tp-grades">
-      <header className="tp-page__head">
-        <h1>Notas</h1>
-        <div className="tp-search tp-search--plain" role="group" aria-label="O que lançar">
-          <Picker
-            label="Turma"
-            value={group.id}
-            choices={CLASS_CHOICES}
-            onChange={(id) => go(`notas/${id}`)}
-          />
-          <Picker
-            label="Trimestre"
-            value={pick.term}
-            choices={TERM_CHOICES}
-            onChange={(term) => onPick({ term })}
-          />
-          <Picker
-            label="Avaliação"
-            value={pick.mark}
-            choices={MARK_CHOICES}
-            onChange={(mark) => onPick({ mark: mark as MarkId })}
-          />
-        </div>
-      </header>
-
+      {head}
       <section className="tp-win tp-sheet">
         <table>
           <thead>
@@ -166,20 +166,18 @@ export function GradesDesk({ pick, grades, go, onPick, onMark }: PageProps) {
               <th scope="col">
                 {group.label}, {SUBJECTS[group.subject].name}
               </th>
-              {MARKS.map(({ id, name, max }) => (
-                <th key={id} scope="col" data-on={id === pick.mark}>
-                  <button type="button" onClick={() => onPick({ mark: id })}>
-                    {name}
-                    <small>{max.toLocaleString('pt-BR')}</small>
-                  </button>
+              {MARKS.map((item) => (
+                <th key={item.id} scope="col" data-on={item.id === mark}>
+                  {item.name}
+                  <small>{item.max.toLocaleString('pt-BR')}</small>
                 </th>
               ))}
               <th scope="col">
-                Total <small>{TERM_MAX}</small>
+                Total <small>{term.max}</small>
               </th>
             </tr>
           </thead>
-          <tbody key={`${group.id}-${pick.mark}`}>
+          <tbody key={`${group.id}-${mark}`}>
             {students.map((student) => {
               const sum = total(student.marks);
               return (
@@ -191,24 +189,24 @@ export function GradesDesk({ pick, grades, go, onPick, onMark }: PageProps) {
                       {student.name}
                     </button>
                   </th>
-                  {MARKS.map(({ id, max }) => (
-                    <td key={id} data-on={id === pick.mark}>
-                      {id === pick.mark ? (
+                  {MARKS.map((item) => (
+                    <td key={item.id} data-on={item.id === mark}>
+                      {item.id === mark ? (
                         <MarkField
                           student={student}
-                          mark={student.marks[id]}
-                          max={max}
+                          mark={student.marks[mark]}
+                          max={item.max}
                           onMark={onMark}
                         />
                       ) : (
-                        <span data-empty={student.marks[id] === null}>
-                          {written(student.marks[id]) || '–'}
+                        <span data-empty={student.marks[item.id] === null}>
+                          {written(student.marks[item.id]) || '–'}
                         </span>
                       )}
                     </td>
                   ))}
                   <td>
-                    <b data-ok={(sum ?? 0) >= TERM_MIN}>{sum === null ? '–' : decimal(sum)}</b>
+                    <b data-ok={(sum ?? 0) >= term.min}>{sum === null ? '–' : decimal(sum)}</b>
                   </td>
                 </tr>
               );
@@ -233,7 +231,7 @@ export function GradesDesk({ pick, grades, go, onPick, onMark }: PageProps) {
             <span>Cada nota é salva na hora.</span>
           </p>
         </section>
-        <Spread students={students} mark={pick.mark} max={chosen.max} />
+        <Spread students={students} mark={mark} max={chosen.max} />
         <section className="tp-keys">
           <p>
             <Kbd>Enter</Kbd> desce para o próximo
@@ -253,24 +251,24 @@ export function GradesDesk({ pick, grades, go, onPick, onMark }: PageProps) {
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'apagar'] as const;
 
 /** On the phone one student at a time, with a keypad under the thumb. */
-export function GradesPhone({ pick, grades, onPick, onMark }: PageProps) {
-  const group = classOf(pick.group);
+export function GradesPhone({ id, term, mark: chosen, grades, onMarkId, onMark }: PageProps) {
+  const group = classOf(id);
   const students = grades[group.id]!;
-  const { max } = MARKS.find((mark) => mark.id === pick.mark)!;
+  const { max } = MARKS.find((mark) => mark.id === chosen)!;
   const [listing, setListing] = useState(false);
   const firstOpen = () =>
     Math.max(
       0,
-      students.findIndex((student) => student.marks[pick.mark] === null),
+      students.findIndex((student) => student.marks[chosen] === null),
     );
   const [at, setAt] = useState(firstOpen);
   const [draft, setDraft] = useState<string | null>(null);
   const card = useRef<HTMLDivElement>(null);
 
   const student = students[at]!;
-  const mark = student.marks[pick.mark];
+  const mark = student.marks[chosen];
   const text = draft ?? written(mark);
-  const typed = students.filter((item) => item.marks[pick.mark] !== null).length;
+  const typed = students.filter((item) => item.marks[chosen] !== null).length;
   const invalid = draft !== null && read(draft, max) === undefined;
 
   const move = (to: number) => {
@@ -296,20 +294,24 @@ export function GradesPhone({ pick, grades, onPick, onMark }: PageProps) {
     if (value !== undefined) onMark(student.id, value);
   };
 
+  if (!term.week)
+    return (
+      <div className="tp-one">
+        <ClosedTerm term={term} />
+      </div>
+    );
   return (
     <div className="tp-one">
       <header>
         <Button isIconOnly variant="ghost" aria-label="Voltar" onPress={() => history.back()}>
           <ArrowLeft size={20} />
         </Button>
-        <Picker
-          label={`${group.label}, ${SUBJECTS[group.subject].name}`}
-          value={pick.mark}
-          choices={MARK_CHOICES}
-          onChange={(id) => {
-            setDraft(null);
-            onPick({ mark: id as MarkId });
-          }}
+        <Choices
+          label="Avaliação"
+          className="tp-choices--even"
+          options={markOptions}
+          value={chosen}
+          onChange={(next) => onMarkId(next as MarkId)}
         />
         <Button
           isIconOnly
@@ -341,8 +343,8 @@ export function GradesPhone({ pick, grades, onPick, onMark }: PageProps) {
               >
                 <Face name={item.name} tint={item.number} size="sm" />
                 <span>{item.name}</span>
-                <b data-empty={item.marks[pick.mark] === null}>
-                  {written(item.marks[pick.mark]) || 'Lançar'}
+                <b data-empty={item.marks[chosen] === null}>
+                  {written(item.marks[chosen]) || 'Lançar'}
                 </b>
               </button>
             </li>
@@ -351,19 +353,22 @@ export function GradesPhone({ pick, grades, onPick, onMark }: PageProps) {
       ) : (
         <>
           <div className="tp-one__card" ref={card}>
-            <Face name={student.name} tint={student.number} size="lg" />
-            <h1>{student.name}</h1>
-            <p>
-              Número {student.number},{' '}
-              {student.absences ? `${student.absences} faltas` : 'sem faltas'}
-            </p>
-            <output data-empty={!text} data-invalid={invalid} data-word={text === 'Não fez'}>
-              {text}
-            </output>
-            <small>
-              {invalid ? 'Passou do máximo: ' : 'Vale '}
-              {max.toLocaleString('pt-BR')}
-            </small>
+            <header>
+              <Face name={student.name} tint={student.number} size="lg" />
+              <div>
+                <h1>{student.name}</h1>
+                <p>Número {student.number}</p>
+              </div>
+            </header>
+            <div>
+              <output data-empty={!text} data-invalid={invalid} data-word={text === 'Não fez'}>
+                {text}
+              </output>
+              <small>
+                {invalid ? 'Passou do máximo: ' : 'Vale '}
+                {max.toLocaleString('pt-BR')}
+              </small>
+            </div>
           </div>
           <div className="tp-one__keys">
             {KEYS.map((key) => (

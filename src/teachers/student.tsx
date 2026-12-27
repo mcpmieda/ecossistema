@@ -4,16 +4,19 @@ import {
   decimal,
   going,
   MARKS,
-  TERM,
-  TERM_MAX,
   total,
   type SchoolClass,
   type Student,
+  type Term,
 } from './sample-data';
 import { SUBJECTS } from './subjects';
 import { Face } from './ui';
 
-function About({ group, student }: Readonly<{ group: SchoolClass; student: Student }>) {
+function About({
+  group,
+  student,
+  term,
+}: Readonly<{ group: SchoolClass; student: Student; term: Term }>) {
   const sum = total(student.marks);
   const share = going(student.marks);
   return (
@@ -25,7 +28,7 @@ function About({ group, student }: Readonly<{ group: SchoolClass; student: Stude
         </p>
         <p>
           <strong>{sum === null ? '–' : decimal(sum)}</strong>
-          <span>de {TERM_MAX}</span>
+          <span>de {term.max}</span>
         </p>
         <p>
           <strong>{student.absences}</strong>
@@ -33,7 +36,7 @@ function About({ group, student }: Readonly<{ group: SchoolClass; student: Stude
         </p>
       </div>
       <h3>
-        {TERM.name}, {SUBJECTS[group.subject].name}
+        {term.name}, {SUBJECTS[group.subject].name}
       </h3>
       <ul className="tp-about__marks">
         {MARKS.map(({ id, name, max }) => {
@@ -60,11 +63,13 @@ function About({ group, student }: Readonly<{ group: SchoolClass; student: Stude
 /** A student over the page: a window on the notebook, a sheet from the bottom on the phone. */
 export function StudentWindow({
   phone,
+  term,
   shown,
   onClose,
   go,
 }: Readonly<{
   phone: boolean;
+  term: Term;
   shown: { group: SchoolClass; student: Student } | null;
   onClose: () => void;
   go: Go;
@@ -100,7 +105,7 @@ export function StudentWindow({
           <Drawer.Handle />
           <Drawer.CloseTrigger aria-label="Fechar" />
           <Drawer.Header>{head}</Drawer.Header>
-          <Drawer.Body>{shown ? <About {...shown} /> : null}</Drawer.Body>
+          <Drawer.Body>{shown ? <About {...shown} term={term} /> : null}</Drawer.Body>
           <Drawer.Footer>{action}</Drawer.Footer>
         </Drawer.Dialog>
       </Drawer.Content>
@@ -111,7 +116,7 @@ export function StudentWindow({
         <Modal.Dialog className="tp-student">
           <Modal.CloseTrigger aria-label="Fechar" />
           <Modal.Header>{head}</Modal.Header>
-          <Modal.Body>{shown ? <About {...shown} /> : null}</Modal.Body>
+          <Modal.Body>{shown ? <About {...shown} term={term} /> : null}</Modal.Body>
           <Modal.Footer>{action}</Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>

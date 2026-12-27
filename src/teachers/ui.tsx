@@ -1,7 +1,7 @@
-import { Avatar, Button, Dropdown, Label } from '@heroui/react';
-import { ChevronDown } from 'lucide-react';
+import { Avatar, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import { CalendarClock } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { initials, type SchoolClass } from './sample-data';
+import { initials, MARKS, type SchoolClass, type Term } from './sample-data';
 import { SUBJECTS, subjectPhoto, subjectPhotoSmall, type SubjectId } from './subjects';
 
 export const toneOf = (subject: SubjectId) =>
@@ -12,7 +12,11 @@ export function ClassPhoto({
   group,
   large = false,
   className = '',
-}: Readonly<{ group: SchoolClass; large?: boolean; className?: string }>) {
+}: Readonly<{
+  group: Pick<SchoolClass, 'subject' | 'crop'>;
+  large?: boolean;
+  className?: string;
+}>) {
   return (
     <span
       className={`tp-photo ${className}`}
@@ -21,7 +25,7 @@ export function ClassPhoto({
       aria-hidden="true"
     >
       <img
-        src={large ? subjectPhoto(group.subject) : subjectPhotoSmall(group.subject)}
+        src={large || group.crop ? subjectPhoto(group.subject) : subjectPhotoSmall(group.subject)}
         alt=""
         draggable={false}
         decoding="async"
@@ -66,49 +70,52 @@ export function Ring({
   );
 }
 
-export type Choice = { id: string; label: string; detail?: string };
-
-/** One part of the search pill or of the booking box: what it is, what is chosen, and the menu. */
-export function Picker({
+/** Every choice in sight, one press away. */
+export function Choices({
   label,
+  options,
   value,
-  choices,
   onChange,
   className = '',
 }: Readonly<{
   label: string;
-  value: string;
-  choices: Choice[];
+  options: readonly { id: string; name: string; node?: ReactNode }[];
+  value: string | null;
   onChange: (id: string) => void;
   className?: string;
 }>) {
-  const chosen = choices.find((choice) => choice.id === value);
   return (
-    <Dropdown>
-      <Button variant="ghost" className={`tp-pick ${className}`}>
-        <span className="tp-pick__text">
-          <small>{label}</small>
-          <strong>{chosen?.label}</strong>
-        </span>
-        <ChevronDown className="tp-pick__arrow" aria-hidden="true" />
-      </Button>
-      <Dropdown.Popover placement="bottom start" className="tp-pick__menu">
-        <Dropdown.Menu
-          aria-label={label}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[value]}
-          onAction={(key) => onChange(String(key))}
-        >
-          {choices.map((choice) => (
-            <Dropdown.Item key={choice.id} id={choice.id} textValue={choice.label}>
-              <Dropdown.ItemIndicator />
-              <Label>{choice.label}</Label>
-              {choice.detail ? <span className="tp-pick__detail">{choice.detail}</span> : null}
-            </Dropdown.Item>
-          ))}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+    <ToggleButtonGroup
+      aria-label={label}
+      className={`tp-choices ${className}`}
+      isDetached
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={value === null ? [] : [value]}
+      onSelectionChange={(keys) => {
+        const [key] = keys;
+        if (key !== undefined && key !== value) onChange(String(key));
+      }}
+    >
+      {options.map(({ id, name, node }) => (
+        <ToggleButton key={id} id={id}>
+          {node ?? name}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+}
+export const markOptions = MARKS.map(({ id, name }) => ({ id, name }));
+
+/** What a trimester that has not opened shows in place of its grades. */
+export function ClosedTerm({ term }: Readonly<{ term: Term }>) {
+  return (
+    <p className="tp-closed">
+      <CalendarClock aria-hidden="true" />
+      <strong>
+        O {term.name} abre em {term.day}
+      </strong>
+      As notas dele podem ser lançadas a partir desse dia.
+    </p>
   );
 }

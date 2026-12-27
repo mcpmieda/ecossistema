@@ -1,35 +1,20 @@
 import { Button } from '@heroui/react';
-import { Check, ChevronLeft, ChevronRight, PencilLine } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef } from 'react';
 import { greetingAt } from './entrance';
 import type { Go, Grades } from './portal';
 import {
-  CLASSES,
   clock,
   DAY_NAMES,
   lessonsOn,
-  MARKS,
   TEACHER,
-  TERM,
-  TERMS,
   TODAY,
   type Lesson,
-  type MarkId,
+  type SchoolClass,
+  type Term,
 } from './sample-data';
 import { SUBJECTS, subjectPhoto } from './subjects';
-import { ClassPhoto, Face, Picker, Ring, toneOf, type Choice } from './ui';
-
-export const CLASS_CHOICES: Choice[] = CLASSES.map((group) => ({
-  id: group.id,
-  label: group.label,
-  detail: SUBJECTS[group.subject].name,
-}));
-export const TERM_CHOICES: Choice[] = TERMS.map((name) => ({ id: name, label: name }));
-export const MARK_CHOICES: Choice[] = MARKS.map(({ id, name, max }) => ({
-  id,
-  label: name,
-  detail: `vale ${max.toLocaleString('pt-BR')}`,
-}));
+import { ClassPhoto, ClosedTerm, Face, Ring, toneOf } from './ui';
 
 const left = (from: number, to: number) => {
   const minutes = Math.max(1, Math.ceil(to - from));
@@ -101,7 +86,7 @@ function DayWindow({ now, go }: Readonly<{ now: number; go: Go }>) {
   const state = (lesson: Lesson) =>
     over || now < lesson.start ? 'next' : now < lesson.end ? 'now' : 'done';
   return (
-    <section className="tp-win tp-day">
+    <section className="tp-win tp-day" data-many={lessons.length > 8}>
       <header className="tp-win__head">
         <h2>{over ? 'Amanhã' : 'Seu dia'}</h2>
         <p>{lessons.length} aulas</p>
@@ -124,38 +109,48 @@ function DayWindow({ now, go }: Readonly<{ now: number; go: Go }>) {
   );
 }
 
-/** The first mark each class still has open, the fullest first: finishing beats starting. */
-const pendingOf = (grades: Grades) =>
-  CLASSES.flatMap((group) => {
-    const students = grades[group.id]!;
-    const typed = students.filter((student) => student.marks.avaliacao !== null).length;
-    return typed < students.length ? [{ group, typed, count: students.length }] : [];
-  }).sort((a, b) => b.typed / b.count - a.typed / a.count);
+/** What each class still has open, the fullest first: finishing beats starting. */
+const pendingOf = (classes: SchoolClass[], grades: Grades) =>
+  classes
+    .flatMap((group) => {
+      const students = grades[group.id]!;
+      const typed = students.filter((student) => student.marks.avaliacao !== null).length;
+      return typed < students.length ? [{ group, typed, count: students.length }] : [];
+    })
+    .sort((a, b) => b.typed / b.count - a.typed / a.count);
 
-function PendingWindow({ grades, go }: Readonly<{ grades: Grades; go: Go }>) {
-  const pending = pendingOf(grades);
+function PendingWindow({
+  classes,
+  term,
+  grades,
+  go,
+}: Readonly<{ classes: SchoolClass[]; term: Term; grades: Grades; go: Go }>) {
+  const pending = pendingOf(classes, grades);
   return (
-    <section className="tp-win tp-pending">
+    // With many classes only the rings, side by side: all of them in the same window.
+    <section className="tp-win tp-pending" data-many={pending.length > 4}>
       <header className="tp-win__head">
         <h2>Falta lançar</h2>
-        <p>1ª avaliação</p>
+        {term.week ? <p>1ª avaliação</p> : null}
       </header>
-      {pending.length ? (
+      {!term.week ? (
+        <ClosedTerm term={term} />
+      ) : pending.length ? (
         <ul>
           {pending.map(({ group, typed, count }) => (
             <li key={group.id}>
               <button type="button" onClick={() => go(`notas/${group.id}`)}>
-                <Ring value={typed} of={count}>
+                <Ring value={typed} of={count} size={42}>
                   {count - typed}
                 </Ring>
                 <p>
-                  <strong>{group.label}</strong>
-                  <span>{SUBJECTS[group.subject].name}</span>
+                  <strong>
+                    {group.label} <em>{SUBJECTS[group.subject].name}</em>
+                  </strong>
+                  <span>
+                    {typed} de {count} lançadas
+                  </span>
                 </p>
-                <small>
-                  {typed} de {count}
-                </small>
-                <ChevronRight aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -167,52 +162,55 @@ function PendingWindow({ grades, go }: Readonly<{ grades: Grades; go: Go }>) {
   );
 }
 
-function TermWindow() {
+function TermWindow({ term }: Readonly<{ term: Term }>) {
+  const { week } = term;
+  const state = (at: number) => (!week || at > week ? 'next' : at === week ? 'now' : 'done');
   return (
     <section className="tp-win tp-term">
       <header className="tp-win__head">
-        <h2>{TERM.name}</h2>
-        <p>
-          Semana {TERM.week} de {TERM.weeks}
-        </p>
+        <h2>{term.name}</h2>
+        <p>{week ? `Semana ${week} de ${term.weeks}` : `${term.weeks} semanas`}</p>
       </header>
       <p className="tp-term__days">
-        <strong>{TERM.daysLeft}</strong> dias para fechar as notas
+        <strong>{term.days}</strong> {week ? 'dias para fechar as notas' : 'dias para começar'}
       </p>
       <div className="tp-term__weeks" aria-hidden="true">
-        {Array.from({ length: TERM.weeks }, (_, week) => (
-          <i
-            key={week}
-            data-state={week + 1 < TERM.week ? 'done' : week + 1 === TERM.week ? 'now' : 'next'}
-          />
+        {Array.from({ length: term.weeks }, (_, at) => (
+          <i key={at} data-state={state(at + 1)} />
         ))}
       </div>
-      <p className="tp-term__close">O lançamento fecha em {TERM.closes}.</p>
+      <p className="tp-term__close">
+        {week ? 'O lançamento fecha' : 'O trimestre abre'} em {term.day}.
+      </p>
     </section>
   );
 }
 
-function CareWindow({ go }: Readonly<{ go: Go }>) {
-  const care = CLASSES.flatMap((group) =>
-    group.students
-      .filter((student) => student.absences >= 5)
-      .map((student) => ({ group, student, why: `${student.absences} faltas no mês` })),
-  ).slice(0, 3);
+function CareWindow({ classes, go }: Readonly<{ classes: SchoolClass[]; go: Go }>) {
+  const care = classes
+    .flatMap((group) =>
+      group.students
+        .filter((student) => student.absences >= 5)
+        .map((student) => ({ group, student })),
+    )
+    .sort((a, b) => b.student.absences - a.student.absences)
+    .slice(0, 3);
   return (
     <section className="tp-win tp-care">
       <header className="tp-win__head">
         <h2>Vale uma conversa</h2>
       </header>
       <ul>
-        {care.map(({ group, student, why }) => (
+        {care.map(({ group, student }) => (
           <li key={student.id}>
             <button type="button" onClick={() => go(`aluno/${group.id}/${student.id}`)}>
               <Face name={student.name} tint={student.number} />
               <p>
                 <strong>{student.name}</strong>
-                <span>{why}</span>
+                <span>
+                  {group.label}, {student.absences} faltas no mês
+                </span>
               </p>
-              <small>{group.label}</small>
             </button>
           </li>
         ))}
@@ -223,16 +221,16 @@ function CareWindow({ go }: Readonly<{ go: Go }>) {
 
 export function Today({
   now,
+  classes,
+  term,
   grades,
   go,
-  pick,
-  onPick,
 }: Readonly<{
   now: number;
+  classes: SchoolClass[];
+  term: Term;
   grades: Grades;
   go: Go;
-  pick: { group: string; term: string; mark: MarkId };
-  onPick: (change: Partial<{ group: string; term: string; mark: MarkId }>) => void;
 }>) {
   const shelf = useRef<HTMLDivElement>(null);
   const slide = (way: number) =>
@@ -249,36 +247,11 @@ export function Today({
         </p>
       </header>
 
-      <div className="tp-search" role="group" aria-label="Lançar notas">
-        <Picker
-          label="Turma"
-          value={pick.group}
-          choices={CLASS_CHOICES}
-          onChange={(group) => onPick({ group })}
-        />
-        <Picker
-          label="Trimestre"
-          value={pick.term}
-          choices={TERM_CHOICES}
-          onChange={(term) => onPick({ term })}
-        />
-        <Picker
-          label="Avaliação"
-          value={pick.mark}
-          choices={MARK_CHOICES}
-          onChange={(mark) => onPick({ mark: mark as MarkId })}
-        />
-        <Button className="tp-search__go" onPress={() => go(`notas/${pick.group}`)}>
-          <PencilLine size={18} aria-hidden="true" />
-          Lançar notas
-        </Button>
-      </div>
-
       <LessonWindow now={now} go={go} />
       <DayWindow now={now} go={go} />
-      <PendingWindow grades={grades} go={go} />
-      <TermWindow />
-      <CareWindow go={go} />
+      <PendingWindow classes={classes} term={term} grades={grades} go={go} />
+      <TermWindow term={term} />
+      <CareWindow classes={classes} go={go} />
 
       <section className="tp-shelf">
         <header className="tp-win__head">
@@ -296,8 +269,8 @@ export function Today({
           </nav>
         </header>
         <div className="tp-shelf__row" ref={shelf}>
-          {CLASSES.map((group) => (
-            <ClassCard key={group.id} group={group} grades={grades} go={go} />
+          {classes.map((group) => (
+            <ClassCard key={group.id} group={group} term={term} grades={grades} go={go} />
           ))}
         </div>
       </section>
@@ -308,9 +281,10 @@ export function Today({
 /** A class as a listing: its photo, its name and what is still open in it. */
 export function ClassCard({
   group,
+  term,
   grades,
   go,
-}: Readonly<{ group: (typeof CLASSES)[number]; grades: Grades; go: Go }>) {
+}: Readonly<{ group: SchoolClass; term: Term; grades: Grades; go: Go }>) {
   const students = grades[group.id]!;
   const open = students.filter((student) => student.marks.avaliacao === null).length;
   return (
@@ -325,7 +299,7 @@ export function ClassCard({
       }}
     >
       <ClassPhoto group={group} />
-      {open ? (
+      {open && term.week ? (
         <span className="tp-card__tag">{open === 1 ? 'Falta 1 nota' : `Faltam ${open} notas`}</span>
       ) : null}
       <strong>{group.label}</strong>
