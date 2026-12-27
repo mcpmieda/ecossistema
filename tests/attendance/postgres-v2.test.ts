@@ -1742,6 +1742,63 @@ describe('frequency V2 private PostgreSQL service', () => {
       code: 'not-authorized',
     });
   });
+  it('the teachers of a class come with its grid and take the place of the last ones', async () => {
+    const lessons = [
+      { weekday: 1, slot: 1, subject: 'ARTE' },
+      { weekday: 1, slot: 2, subject: 'MATEMATICA' },
+    ];
+    const art = { subject: 'ARTE', sourceId: '900', name: 'PESSOA UM' };
+    const maths = { subject: 'MATEMATICA', sourceId: '901', name: 'PESSOA DOIS' };
+    let day = 10;
+    const send = async (teachers?: (typeof art)[], subjects = lessons) => {
+      const answer = (await service.execute(
+        {
+          operation: 'schedule-collect',
+          academicYear: 2026,
+          requestId: id(),
+          fencingToken: token,
+          sourceVersion: `sha256:${'d'.repeat(64)}`,
+          observedAt: `2026-01-${day++}T12:00:00Z`,
+          classes: [
+            {
+              classId: 101,
+              sourceClassId: '123',
+              sourceClassLabel: '6A',
+              lessons: subjects,
+              teachers,
+            },
+          ],
+        },
+        actor,
+      )) as { classes: { changed: boolean }[] };
+      return answer.classes[0]!.changed;
+    };
+    const kept = async () =>
+      (
+        await pg.query<{ teachers_json: unknown; versions: number }>(
+          `SELECT teachers_json,(SELECT count(*)::integer FROM attendance.schedule_version_v2) AS versions
+          FROM attendance.schedule_state_v2`,
+        )
+      ).rows[0];
+    // A Coletor from before them says nothing of the teachers.
+    expect(await send()).toBe(true);
+    expect(await kept()).toEqual({ teachers_json: null, versions: 1 });
+    // Another teacher is a change of the class, not another grid.
+    expect(await send([maths, art])).toBe(true);
+    expect(await kept()).toEqual({ teachers_json: [art, maths], versions: 1 });
+    expect(await send([art, maths])).toBe(false);
+    // Neither that Coletor nor a new grid sent by it takes the teachers away.
+    expect(await send(undefined, lessons.slice(1))).toBe(true);
+    expect(await kept()).toEqual({ teachers_json: [art, maths], versions: 2 });
+    // Two teachers of one subject stay; a subject left without one is not in the list.
+    const second = { ...maths, sourceId: '902', name: 'PESSOA TRES' };
+    expect(await send([second, maths])).toBe(true);
+    expect(await kept()).toMatchObject({ teachers_json: [maths, second] });
+    expect(await send([])).toBe(true);
+    expect(await kept()).toMatchObject({ teachers_json: [] });
+    await expect(send([art, art])).rejects.toMatchObject({ code: 'invalid-request' });
+    await expect(send([{ ...art, name: ' ' }])).rejects.toMatchObject({ code: 'invalid-request' });
+  });
   it('the weekly grid keeps one version per change and only freshness otherwise', async () => {
     const grid = (
       lessons: { weekday: number; slot: number; subject: string }[],

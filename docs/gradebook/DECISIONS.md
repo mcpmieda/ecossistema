@@ -3538,3 +3538,30 @@ ultrapassar nem gastar esse limite"), e "pode fazer essas mudanças que sugeriu"
 `take-collection` e `finish-collection`, e o status do Coletor ganha `requests` e `noticeTicket`. Um Coletor de
 antes ignora os campos novos; um Coletor novo com o servidor de antes não pergunta nada. **Migration:**
 `attendance/0040`, a aplicar ANTES do deploy.
+
+## BN-DEC-149 - O professor de cada matéria vem com a grade de horários
+
+**Data:** 27/12/2026. **Origem:** responsável: turmas e disciplinas de cada professor são definidas no Smecel e
+lidas pelo Coletor (22/12/2026, F3), e "quem pega é quem tem o nome igual no Smecel" (27/12/2026).
+
+**Conferido no Smecel em 27/12/2026,** só lendo: o professor está na própria página da grade, pelo código em cada
+aula e pelo nome embaixo da tabela. A página busca cada turma por código e ano, e já responde por 2027.
+
+**Decisão.**
+
+- O professor vai junto com a grade, na mesma leitura e no mesmo envio (`schedule-collect`): sem operação, tabela
+  nem agenda próprias. Vale para todo ano cuja grade é lida.
+- O Centro guarda só quem dá a matéria agora, com o código e o nome do Smecel. Trocar de professor não cria outra
+  versão do horário. Dois professores na mesma matéria são duas linhas; matéria sem professor fica fora da lista.
+- O Coletor pede a grade por turma e ano. A do ano novo é lida assim que a escola a publica, sem esperar o Smecel
+  virar o ano.
+- Ligar o professor do Smecel à conta dele, e o que ele pode lançar, é da etapa 5. Nenhuma tela mostra isto ainda.
+
+**Substitui.** Da BN-DEC-145, que a grade do ano novo depende de o Smecel já estar nele. Da decisão de 22/10/2026
+(`attendance/0010`), que o professor não é lido.
+
+**Limites.** O Coletor de antes não manda o professor, e o que já se sabe fica como está. O Coletor novo com o
+servidor de antes teria a grade recusada, sem parar a frequência: publica-se primeiro o Centro.
+
+**Contratos alterados (BN-DEC-051):** `frequency-v2`, em `schedule-collect`, ganha `teachers` por turma, opcional.
+**Migration:** `attendance/0041`, a aplicar ANTES do deploy.

@@ -44,7 +44,7 @@ const ORDER = [
   ['attendance', '0037'],
   ['student-photos', '0008'],
   ['student-portal', '0057'],
-  ['attendance', '0038', '0040'],
+  ['attendance', '0038', '0041'],
   ['gradebook-simplified', '0036', '0037'],
   ['student-portal', '0058'],
 ] as const;
