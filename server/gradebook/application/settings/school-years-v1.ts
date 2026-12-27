@@ -84,7 +84,7 @@ async function saveListUntilV1(
 ): Promise<SchoolYearResponseV1> {
   const contractVersion = SCHOOL_YEAR_CONTRACT_VERSION_V1;
   const { rows } = await tx.executeNative(
-    'UPDATE gradebook.ano_letivo SET lista_alunos_ate=$2::date WHERE ano=$1 AND ano>=$3 RETURNING ano',
+    'UPDATE gradebook.ano_letivo SET lista_alunos_ate=NULLIF($2::date,make_date(ano,12,31)) WHERE ano=$1 AND ano>=$3 RETURNING ano',
     [year, listUntil, FIRST_RECONCILIATION_YEAR_V1],
   );
   if (!rows.length) return { contractVersion, state: 'not-found' };

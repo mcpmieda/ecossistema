@@ -216,6 +216,9 @@ describe('opening the next school year', () => {
       await run({ operation: 'save-list-until', year: 2028, listUntil: '2028-12-31' }),
     ).toMatchObject({ state: 'not-found' });
     expect(await until()).toEqual([null, '2027-01-15']);
+    // Its own 31 December is the start again, not a day chosen (studentListReadV1).
+    await run({ operation: 'save-list-until', year: 2026, listUntil: '2026-12-31' });
+    expect(await until()).toEqual([null, null]);
     // Asked twice, it is opened once.
     expect(await run({ operation: 'open', year: 2027 })).toMatchObject({ state: 'not-yet' });
   });

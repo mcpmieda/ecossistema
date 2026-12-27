@@ -203,7 +203,7 @@ native('frequency V2 complete native migration stack', () => {
   afterAll(async () => {
     await owner?.end({ timeout: 2 });
   });
-  it('reads the year after only from the first school day of its calendar, and leaves nothing of it once removed', async () => {
+  it('reads the year after only from the first school day of its calendar, its timetable already, and leaves nothing of it once removed', async () => {
     const of2026 = async () => [
       ...(await exec('SELECT * FROM attendance.school_state_v2 WHERE academic_year=2026')),
     ];
@@ -243,7 +243,6 @@ native('frequency V2 complete native migration stack', () => {
           marks: [],
         },
       ],
-      ['schedule-collect', { ...capture, classes: [{ ...source, lessons: [] }] }],
       ['incident-collect', { ...capture, complete: true, students: [] }],
     ];
     const calendar = (startsOn: string | null) =>
@@ -259,6 +258,14 @@ native('frequency V2 complete native migration stack', () => {
           operation,
         ).rejects.toMatchObject({ code: 'year-closed', detail: 'year-not-started' });
     };
+    // BN-DEC-145: the school makes the timetable before the classes begin.
+    await expect(
+      in2027('schedule-collect', {
+        ...capture,
+        classes: [{ ...source, lessons: [] }],
+        requestId: crypto.randomUUID(),
+      }),
+    ).resolves.toMatchObject({ state: 'committed' });
     await refused();
     await calendar(null);
     await refused();

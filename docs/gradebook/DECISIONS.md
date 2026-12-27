@@ -3484,7 +3484,8 @@ passa a valer 31 do ano novo até ser mudado manualmente".
 
 - Em Configurações › Ano letivo, cada ano tem o seu campo, com 31 de dezembro dele. O dia salvo vale só para
   aquele ano, ele incluído. O ano criado começa com o seu 31 de dezembro.
-- Dá para escolher um dia do próprio ano ou do seguinte: até aí o computador é informado de cada ano.
+- Dá para escolher um dia do próprio ano ou do seguinte: até aí o computador é informado de cada ano. Voltar a
+  31 de dezembro do ano é voltar ao começo, com a parada da regra abaixo.
 - De 2027 em diante, enquanto a data não for mudada, a lista continua parando com a frequência, como na
   BN-DEC-136: uma transferência pedida depois das aulas tiraria o resultado de quem já foi aprovado. O dia
   escolhido pela escola passa por cima disso, e a tela avisa.

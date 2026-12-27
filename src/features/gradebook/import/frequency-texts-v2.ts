@@ -31,6 +31,7 @@ export const frequencyFailureCodesV2: Record<string, string> = {
   PAUSED: 'Coleta pausada',
   CANCELLED: 'Coleta interrompida no computador',
   YEAR_CLOSED: 'Ano fora de leitura',
+  SOURCE_OTHER_YEAR: 'Smecel ainda em outro ano',
   CLOCK_OUT_OF_SYNC: 'Relógio do computador errado',
   ACCESS_UNAVAILABLE: 'Sem conexão com o Centro',
   SOURCE_CLASS_UNAVAILABLE: 'Turma ausente na lista do Smecel',
