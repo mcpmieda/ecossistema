@@ -42,6 +42,8 @@ export type SchoolClass = {
   shift: BellShiftV1;
   /** Which part of the subject's photo this class shows, so two of the same never look alike. */
   crop: number;
+  /** The school's room it is in, once the Centro says so. */
+  room?: number;
   students: Student[];
 };
 
@@ -163,6 +165,18 @@ const LABELS = ['6', '7', '8', '9'].flatMap((year) =>
   ['A', 'B', 'C', 'D'].map((letter) => year + letter),
 );
 const TYPED = [1, 0.8, 0.35, 0, 1, 0.55, 0];
+/** The Centro will say which room each class is in. Until then only 6A's is settled; the others are
+ * here to compare the rooms. */
+const ROOMS: Record<string, number> = {
+  '6A': 3,
+  '6B': 5,
+  '6C': 4,
+  '6D': 1,
+  '7A': 6,
+  '7C': 2,
+  '7D': 7,
+  '8B': 8,
+};
 const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
   LABELS.slice(0, 15).map((label, index) => ({
     id: `${subject}-${label.toLowerCase()}`,
@@ -170,6 +184,7 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
     subject,
     shift: 'AB'.includes(label.at(-1)!) ? 'matutino' : 'vespertino',
     crop: index % 6,
+    room: ROOMS[label],
     students: makeStudents(
       20 + index,
       22 + ((index * 5) % 14),

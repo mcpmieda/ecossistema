@@ -395,6 +395,7 @@ function ClassroomPage({
           <div className="tr-about">
             <strong>{SUBJECTS[group.subject].name}</strong>
             <p data-now={when.now}>{when.text}</p>
+            {group.room ? <p>Sala {group.room}</p> : null}
           </div>
           {term.week ? (
             <div className="tr-lenses">

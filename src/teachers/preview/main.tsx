@@ -1,6 +1,7 @@
 import { Moon, Smartphone, Sun, Sunset, X } from 'lucide-react';
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ROOM_VIEW } from '../home/plans';
 import { MANY } from '../sample-data';
 import './preview.css';
 
@@ -15,6 +16,13 @@ const HOURS = {
   noite: ['Noite', 19 * 60 + 40, Moon],
 } as const;
 type Hour = keyof typeof HOURS;
+/** From where the real rooms are seen, as the address calls it. */
+const ROOM_VIEWS = [
+  ['door', 'porta', 'Da porta'],
+  ['back', 'fundo', 'Do fundo'],
+  ['corner', 'diagonal', 'Diagonal'],
+  ['above', 'cima', 'De cima'],
+] as const;
 
 const framed = window.self !== window.top;
 document.documentElement.toggleAttribute('data-framed', framed);
@@ -29,10 +37,11 @@ const Portal = lazy(async () =>
     : { default: (await import('../home/portal')).HomePortal },
 );
 
-const addressOf = (hour: Hour, { many = MANY, before = BEFORE } = {}) =>
-  `?hora=${hour}&turmas=${many ? 15 : 6}${before ? '&desenho=anterior' : ''}`;
-const visit = (address: string) => {
-  history.replaceState(null, '', `${address}#hoje`);
+const inUse = ROOM_VIEWS.find(([view]) => view === ROOM_VIEW)![1];
+const addressOf = (hour: Hour, { many = MANY, before = BEFORE, view = inUse as string } = {}) =>
+  `?hora=${hour}&turmas=${many ? 15 : 6}&vista=${view}${before ? '&desenho=anterior' : ''}`;
+const visit = (address: string, page = '#hoje') => {
+  history.replaceState(null, '', `${address}${page}`);
   location.reload();
 };
 
@@ -90,6 +99,16 @@ function Preview() {
               onClick={() => visit(addressOf(hour, { many: count === 15 }))}
             >
               {count} turmas
+            </button>
+          ))}
+          {ROOM_VIEWS.map(([view, address, name]) => (
+            <button
+              key={view}
+              type="button"
+              aria-pressed={view === ROOM_VIEW}
+              onClick={() => visit(addressOf(hour, { view: address }), '#sala')}
+            >
+              {name}
             </button>
           ))}
           <button type="button" aria-pressed={phone} onClick={() => setPhone(!phone)}>
