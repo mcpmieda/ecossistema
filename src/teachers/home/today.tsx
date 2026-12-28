@@ -1,9 +1,6 @@
 import { Button } from '@heroui/react';
 import { Check, Plus } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import morning from '../assets/escola-manha.webp';
-import night from '../assets/escola-noite.webp';
-import afternoon from '../assets/escola-tarde.webp';
 import { greetingAt, lightAt } from '../entrance';
 import type { Grades } from '../portal';
 import {
@@ -20,6 +17,9 @@ import {
 import { SUBJECTS, subjectObjects } from '../subjects';
 import { Face } from '../ui';
 import mug from './assets/caneca.webp';
+import morning from './assets/escola-manha.webp';
+import night from './assets/escola-noite.webp';
+import afternoon from './assets/escola-tarde.webp';
 import { drawFacts, factsOf } from './facts';
 import { LiveTile } from './live-tile';
 import { LitRoom, Stage, type Act, type Scene } from './stage';
