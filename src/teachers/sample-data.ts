@@ -108,7 +108,7 @@ const withNewcomer = (students: Student[], first: string) =>
 const SIX_CLASSES: SchoolClass[] = [
   {
     id: 'eti-6c',
-    label: '6º C',
+    label: '6C',
     subject: 'etica',
     shift: 'vespertino',
     crop: 0,
@@ -116,7 +116,7 @@ const SIX_CLASSES: SchoolClass[] = [
   },
   {
     id: 'his-7c',
-    label: '7º C',
+    label: '7C',
     subject: 'historia',
     shift: 'vespertino',
     crop: 0,
@@ -124,7 +124,7 @@ const SIX_CLASSES: SchoolClass[] = [
   },
   {
     id: 'his-7d',
-    label: '7º D',
+    label: '7D',
     subject: 'historia',
     shift: 'vespertino',
     crop: 1,
@@ -132,7 +132,7 @@ const SIX_CLASSES: SchoolClass[] = [
   },
   {
     id: 'geo-8a',
-    label: '8º A',
+    label: '8A',
     subject: 'geografia',
     shift: 'matutino',
     crop: 1,
@@ -140,7 +140,7 @@ const SIX_CLASSES: SchoolClass[] = [
   },
   {
     id: 'geo-8b',
-    label: '8º B',
+    label: '8B',
     subject: 'geografia',
     shift: 'matutino',
     crop: 0,
@@ -151,21 +151,21 @@ const SIX_CLASSES: SchoolClass[] = [
   },
   {
     id: 'geo-9a',
-    label: '9º A',
+    label: '9A',
     subject: 'geografia',
     shift: 'matutino',
     crop: 2,
     students: makeStudents(3, 35, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
   },
 ];
-/** 6º A to 9º C: A and B in the morning, C and D in the afternoon. */
-const LABELS = ['6º', '7º', '8º', '9º'].flatMap((year) =>
-  ['A', 'B', 'C', 'D'].map((letter) => `${year} ${letter}`),
+/** 6A to 9C: A and B in the morning, C and D in the afternoon. */
+const LABELS = ['6', '7', '8', '9'].flatMap((year) =>
+  ['A', 'B', 'C', 'D'].map((letter) => year + letter),
 );
 const TYPED = [1, 0.8, 0.35, 0, 1, 0.55, 0];
 const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
   LABELS.slice(0, 15).map((label, index) => ({
-    id: `${subject}-${label[0]}${label.at(-1)!.toLowerCase()}`,
+    id: `${subject}-${label.toLowerCase()}`,
     label,
     subject,
     shift: 'AB'.includes(label.at(-1)!) ? 'matutino' : 'vespertino',
@@ -297,7 +297,7 @@ export const DEADLINES = [
     day: '16',
     month: 'abr',
     title: '1ª avaliação',
-    detail: MANY ? 'Inglês e Computação' : 'Lançar 8º B, 9º A e 7º D',
+    detail: MANY ? 'Inglês e Computação' : 'Lançar 8B, 9A e 7D',
   },
   { id: 'b', day: '28', month: 'abr', title: 'Simulado', detail: 'Todas as turmas' },
   {

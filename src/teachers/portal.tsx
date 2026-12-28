@@ -149,7 +149,7 @@ export function TeacherPortal({ now }: Readonly<{ now: number }>) {
     Object.fromEntries(CLASSES.map((group) => [group.id, group.students])),
   );
   const [group, setGroup] = useState(
-    (CLASSES.find((item) => item.label === '8º B') ?? CLASSES[0]!).id,
+    (CLASSES.find((item) => item.label === '8B') ?? CLASSES[0]!).id,
   );
   const [termAt, setTermAt] = useState('0');
   const [mark, setMark] = useState<MarkId>('avaliacao');

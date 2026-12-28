@@ -27,6 +27,7 @@
   display: grid;
   overflow: hidden;
   padding: 50px 24px var(--foot);
+  column-gap: 26px;
   grid-area: 1 / 1;
   grid-template-columns: minmax(0, 1fr) 272px;
   /* Out of sight but already drawn: hidden, its pictures would be read only when it comes in, and
@@ -70,26 +71,27 @@
     radial-gradient(48% 80% at 46% 60%, #e0485a, transparent),
     linear-gradient(#7c1424, #b52639 60%, #6d1120);
 }
-.th-scene[data-scene='trimestre'] {
+.th-scene[data-scene='escola'] {
   background:
     radial-gradient(46% 64% at 54% 90%, #d8ebff, transparent),
     linear-gradient(#2a62c8, #6aa8f0 72%, #4c8fe0);
 }
-.th-stage[data-light='tarde'] .th-scene[data-scene='trimestre'] {
+.th-stage[data-light='tarde'] .th-scene[data-scene='escola'] {
   background:
     radial-gradient(56% 70% at 46% 86%, #ffd9a0, transparent),
     linear-gradient(#3b3f94, #c9718a 66%, #e59a72);
 }
-.th-stage[data-light='noite'] .th-scene[data-scene='trimestre'] {
+.th-stage[data-light='noite'] .th-scene[data-scene='escola'] {
   background:
     radial-gradient(50% 60% at 46% 82%, #3d3a8a, transparent), linear-gradient(#080a2b, #1a1f63);
 }
 
-/* The letters stand at the back, the object before them. */
+/* The object at the left and, behind it, the letters at the right. */
 .th-set {
   position: relative;
   display: flex;
   min-width: 0;
+  flex-direction: row-reverse;
   align-items: flex-end;
   container-type: size;
   justify-content: safe center;
@@ -103,7 +105,6 @@
   letter-spacing: -0.06em;
   line-height: 0.72;
   white-space: nowrap;
-  word-spacing: -0.1em;
   translate: calc(var(--x) * 22px) calc(var(--y) * 12px);
   transition: translate 0.5s ease-out;
 }
@@ -115,7 +116,7 @@
   min-width: 0;
   height: 101cqh;
   flex: 0 1 auto;
-  margin: 0 0 1cqh calc(var(--lap) * -1);
+  margin: 0 calc(var(--lap) * -1) 1cqh 0;
   object-fit: contain;
   object-position: 50% 100%;
   rotate: y calc(var(--x) * 7deg);
@@ -163,13 +164,17 @@
     transform: translateY(26%);
   }
 }
-.th-scene[data-scene='trimestre'] .th-object {
+.th-scene[data-scene='escola'] .th-object {
   --lap: 11cqh;
 }
 
-/* The room, with the lights going down. */
+/* The room, with the lights going down. The number stands beside it: 28px is how much the two come
+   closer when the pointer is at the far left. */
+.th-scene[data-scene='ajuda'] .th-big {
+  font-size: min(84cqh, 42cqw / var(--ems));
+}
 .th-room {
-  --lap: 9cqh;
+  --lap: calc(-28px - 3cqh);
 
   position: relative;
   height: auto;
@@ -316,10 +321,11 @@
 
 .th-hello {
   z-index: 2;
+  width: 272px;
   margin: 60px 24px 0;
   align-self: start;
   grid-area: 1 / 1;
-  justify-self: start;
+  justify-self: end;
   pointer-events: none;
 }
 .th-hello h1 {
@@ -374,6 +380,17 @@
   font-size: 11px;
   line-height: 1.2;
   opacity: 0.9;
+  white-space: nowrap;
+}
+/* A new number and its name, when the school has something else to tell. */
+.th-acts :is(strong, span) {
+  animation: th-swap 0.5s ease;
+}
+@keyframes th-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 /* Round the scene on stage, the time it still has; none while the mouse or the keyboard is there, and
    it starts over when they leave. */
@@ -502,6 +519,16 @@
   pointer-events: none;
 }
 
+/* In a short window, the greeting and the words closer together. */
+@media (min-width: 760px) and (max-height: 680px) {
+  .th-hello {
+    margin-top: 52px;
+  }
+  .th-info {
+    gap: 6px;
+    padding-bottom: 66px;
+  }
+}
 @media (max-width: 759px) {
   .tr {
     --foot: 108px;
@@ -525,6 +552,10 @@
     font-size: min(60cqh, 92cqw / var(--ems));
     inset-inline: 0;
     text-align: center;
+  }
+  .th-scene[data-scene='ajuda'] .th-big {
+    top: 0;
+    font-size: min(44cqh, 92cqw / var(--ems));
   }
   .th-object {
     position: absolute;
@@ -556,7 +587,9 @@
     padding-inline: 14px;
   }
   .th-hello {
+    width: auto;
     margin: 96px 16px 0;
+    justify-self: start;
   }
   .th-hello h1 {
     font-size: 18px;

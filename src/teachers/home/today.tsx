@@ -7,9 +7,9 @@ import afternoon from '../assets/escola-tarde.webp';
 import { greetingAt, lightAt } from '../entrance';
 import type { Grades } from '../portal';
 import {
+  CLASSES,
   clock,
   DAY_NAMES,
-  DEADLINES,
   lessonsOn,
   TEACHER,
   TODAY,
@@ -21,6 +21,7 @@ import {
 import { SUBJECTS, subjectObjects } from '../subjects';
 import { ClosedTerm, Face } from '../ui';
 import mug from './assets/caneca.webp';
+import { drawFacts, factsOf } from './facts';
 import { LiveTile } from './live-tile';
 import { LitRoom, Stage, type Act, type Scene } from './stage';
 import {
@@ -138,8 +139,8 @@ function DayLine({
 }
 
 const FIRST_REMINDERS = [
-  { id: 1, text: 'Levar os mapas para o 8º A', done: false },
-  { id: 2, text: 'Corrigir a redação do 7º D', done: true },
+  { id: 1, text: 'Levar os mapas para o 8A', done: false },
+  { id: 2, text: 'Corrigir a redação do 7D', done: true },
 ];
 /** The teacher's own notes. Kept only while the page is open: nothing is stored in the browser. */
 function Reminders() {
@@ -251,19 +252,18 @@ function NeedsYou({
   term,
   pending,
   grades,
-  classes,
   onGrades,
   onStudent,
 }: Readonly<{
   term: Term;
   pending: Pending[];
   grades: Grades;
-  classes: SchoolClass[];
   onGrades: (id: string) => void;
   onStudent: (group: string, student: string) => void;
 }>) {
-  const [absentee] = classes
-    .flatMap((group) => grades[group.id]!.map((student) => ({ group, student })))
+  const [absentee] = CLASSES.flatMap((group) =>
+    grades[group.id]!.map((student) => ({ group, student })),
+  )
     .filter(({ student }) => student.absences >= 6)
     .sort((a, b) => b.student.absences - a.student.absences);
   const total = pending.reduce((sum, { count }) => sum + count, 0);
@@ -352,41 +352,6 @@ function HelpFaces({
   );
 }
 
-/** How far the trimester is: its weeks, one by one, and the next deadline. */
-function TermWords({ term, onWeek }: Readonly<{ term: Term; onWeek: () => void }>) {
-  const [deadline] = DEADLINES;
-  return (
-    <>
-      <h2>{`dias para ${term.week ? 'fechar' : 'abrir'} o ${term.name}`}</h2>
-      {term.week ? (
-        <>
-          <span className="th-weeks" aria-hidden="true">
-            {Array.from({ length: term.weeks }, (_, week) => (
-              <i key={week} data-past={week < term.week!} />
-            ))}
-          </span>
-          <p>
-            Semana {term.week} de {term.weeks}, até {term.day}
-          </p>
-        </>
-      ) : (
-        <p>Em {term.day}</p>
-      )}
-      {deadline && term.week ? (
-        <p>
-          <strong>
-            {deadline.day} de {deadline.month}
-          </strong>{' '}
-          {deadline.title}
-        </p>
-      ) : null}
-      <Button size="sm" onPress={onWeek}>
-        Ver a semana
-      </Button>
-    </>
-  );
-}
-
 /** The page the teacher opens on: the lesson of now on stage, the day on its line and, under them,
  * what waits for the teacher and the classes. */
 export function Today({
@@ -405,8 +370,9 @@ export function Today({
   now: number;
   grades: Grades;
   term: Term;
+  /** Those in the tiles: all of them or, for whoever has the same class in more than one subject, the
+   * ones of the subject chosen in `subjects`. */
   classes: SchoolClass[];
-  /** The choice of subject, for whoever has the same class in more than one. */
   subjects?: ReactNode;
   /** On a phone, whose top bar has no room for it. */
   finder: ReactNode;
@@ -420,6 +386,7 @@ export function Today({
   /** The lesson the teacher put on stage, and the one it took the place of; without one, the lesson
    * of now or the next. */
   const [{ chosen, before }, setOnStage] = useState<{ chosen?: string; before?: Lesson }>({});
+  const [order] = useState(drawFacts);
   const lessons = lessonsOn(TODAY.weekday);
   const current = lessons.find(({ start, end }) => start <= now && now < end);
   const lesson =
@@ -429,16 +396,28 @@ export function Today({
     lessonsOn(TODAY.weekday + 1)[0]!;
   const light = lightAt(now);
   const pending: Pending[] = term.week
-    ? classes
-        .map((item) => ({
-          group: item,
-          count: withoutMark(grades[item.id]!, 'avaliacao'),
-          of: grades[item.id]!.length,
-        }))
+    ? CLASSES.map((item) => ({
+        group: item,
+        count: withoutMark(grades[item.id]!, 'avaliacao'),
+        of: grades[item.id]!.length,
+      }))
         .filter(({ count }) => count)
         .sort((a, b) => a.count - b.count)
     : [];
 
+  const facts = factsOf({
+    order,
+    grades,
+    term,
+    onClassroom,
+    onGrades,
+    onStudent,
+    onWeek,
+  }).map((fact): Scene => ({
+    ...fact,
+    look: 'escola',
+    picture: <img className="th-object" src={SCHOOLS[light]} alt="" />,
+  }));
   const actOf = (shown: Lesson): Act => {
     const { group } = shown;
     const students = grades[group.id]!;
@@ -450,6 +429,7 @@ export function Today({
     const scenes: Scene[] = [
       {
         id: 'aula',
+        look: 'aula',
         big: group.label,
         name: tag.toLowerCase(),
         picture: (
@@ -478,6 +458,7 @@ export function Today({
         ? [
             {
               id: 'ajuda',
+              look: 'ajuda',
               big: String(needHelp.length),
               name: 'em alerta',
               picture: <LitRoom students={students} term={term} />,
@@ -493,15 +474,8 @@ export function Today({
             } satisfies Scene,
           ]
         : []),
-      {
-        id: 'trimestre',
-        big: String(term.days),
-        name: term.days === 1 ? 'dia' : 'dias',
-        picture: <img className="th-object" src={SCHOOLS[light]} alt="" />,
-        children: <TermWords term={term} onWeek={onWeek} />,
-      },
     ];
-    return { id: `${shown.id} ${term.name}`, scenes };
+    return { id: `${shown.id} ${term.name}`, scenes, facts };
   };
   return (
     <>
@@ -534,7 +508,6 @@ export function Today({
           term={term}
           pending={pending}
           grades={grades}
-          classes={classes}
           onGrades={onGrades}
           onStudent={onStudent}
         />

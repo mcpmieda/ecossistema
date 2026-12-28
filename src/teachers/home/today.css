@@ -90,7 +90,7 @@
   padding-inline: 12px;
 }
 
-/* The classes: posters whose objects step out of the frame, turning like cubes. */
+/* The classes: boxes whose objects step out of the lid. */
 .th-classes > div {
   display: grid;
   gap: 22px 10px;
@@ -101,22 +101,60 @@
   position: relative;
   height: 76px;
   container-type: size;
-  perspective: 620px;
+  perspective: 480px;
 }
+/* Its shadow on the page: almost all under it, until it draws back to turn. */
+.th-live::before {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow: 0 5px 12px 3px rgb(22 28 98 / 0.36);
+  content: '';
+  inset: 9px 9px 6px;
+}
+/* The sides of a box as deep as it is tall. */
 .th-face {
   position: absolute;
   inset: 0;
+  border-radius: 14px;
   backface-visibility: hidden;
-  transform: translateZ(-50cqh) rotateX(-90deg) translateZ(50cqh);
-}
-.th-face:is([data-state='in'], [data-state='out']) {
-  transition: transform 0.8s cubic-bezier(0.6, 0, 0.2, 1);
+  transform: rotateX(-90deg) translateZ(50cqh);
+  translate: 0 0 -50cqh;
 }
 .th-face[data-state='in'] {
-  transform: translateZ(-50cqh) translateZ(50cqh);
+  transform: rotateX(0deg) translateZ(50cqh);
+}
+/* It draws back to turn, rolls up and settles with its own weight. The light comes from above: the
+   side that arrives leaves the dark, and the one that goes catches it. */
+.th-live:has([data-state='out']) .th-face[data-state='in'] {
+  animation: th-roll-in 1s ease-in-out both;
 }
 .th-face[data-state='out'] {
-  transform: translateZ(-50cqh) rotateX(90deg) translateZ(50cqh);
+  animation: th-roll-out 1s ease-in-out both;
+}
+@keyframes th-roll-in {
+  from {
+    filter: brightness(0.3);
+    transform: rotateX(-90deg) translateZ(50cqh);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.2, 1.3);
+  }
+  50% {
+    border-radius: 3px;
+    translate: 0 0 -130cqh;
+  }
+}
+@keyframes th-roll-out {
+  from {
+    transform: rotateX(0deg) translateZ(50cqh);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.2, 1.3);
+  }
+  50% {
+    border-radius: 3px;
+    translate: 0 0 -130cqh;
+  }
+  to {
+    filter: brightness(1.6);
+    transform: rotateX(90deg) translateZ(50cqh);
+  }
 }
 .th-poster,
 .th-count {
@@ -125,7 +163,7 @@
   display: grid;
   align-content: end;
   padding: 8px 11px;
-  border-radius: 14px;
+  border-radius: inherit;
   background: linear-gradient(150deg, var(--wall-light), var(--navy));
   color: #fff;
   text-align: left;
@@ -138,8 +176,15 @@
   height: 126%;
   object-fit: contain;
   object-position: 100% 100%;
-  transition: transform 0.35s var(--ease);
+  transition:
+    transform 0.35s var(--ease),
+    scale 0.5s 0.8s cubic-bezier(0.3, 1.6, 0.5, 1);
   transform-origin: 70% 100%;
+}
+/* The object goes into the box before it turns and steps out once it stops. */
+.th-face:not([data-state='in']) img {
+  scale: 0.7;
+  transition: scale 0.25s ease-in;
 }
 .th-live:hover .th-poster img {
   transform: scale(1.1) rotate(-2deg);
@@ -152,7 +197,6 @@
   font-weight: 800;
   letter-spacing: -0.06em;
   line-height: 1;
-  word-spacing: -0.08em;
 }
 .th-poster span {
   max-width: 58%;
@@ -194,6 +238,17 @@
   font-size: 12px;
   grid-column: 1 / -1;
   opacity: 0.86;
+}
+/* In a narrow one, the class goes beside the number and what is missing under them. */
+@container (max-width: 120px) {
+  .th-count b {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .th-count small {
+    font-weight: 700;
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
 }
 .th-classes > header .tp-choices {
   margin-left: auto;
@@ -278,7 +333,7 @@
     height: 48px;
   }
   /* All of the subject chosen above them. */
-  .th-work[data-many='true'] :is(.th-poster img, .th-poster span, .th-count small) {
+  .th-work[data-many='true'] :is(.th-poster img, .th-poster span) {
     display: none;
   }
   .th-work[data-many='true'] .th-poster strong {

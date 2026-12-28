@@ -25,7 +25,6 @@
   letter-spacing: -0.06em;
   line-height: 0.74;
   white-space: nowrap;
-  word-spacing: -0.1em;
   animation: th-rise 0.7s var(--ease) both;
 }
 
@@ -747,7 +746,7 @@
   position: absolute;
   top: 12px;
   right: 20px;
-  width: 54%;
+  left: 510px;
   gap: 6px;
   margin: 0;
   grid-template-columns: 1.2fr 0.9fr 1.1fr;
@@ -807,11 +806,18 @@
   }
 }
 
-/* On a tablet the panel goes under the room. */
+/* On a tablet the panel goes under the room, and the deadlines under the letters. */
 @media (min-width: 760px) and (max-width: 1000px) {
   .tr-hero {
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
+  }
+  .tr .tp-agenda {
+    padding-top: 100px;
+  }
+  .tr .tp-deadlines {
+    position: static;
+    margin-bottom: 8px;
   }
 }
 @media (max-width: 1180px) and (min-width: 760px) {
@@ -1010,7 +1016,6 @@
   }
   .tr .tp-deadlines {
     position: static;
-    width: auto;
     padding-bottom: 8px;
     margin: 0 -12px;
     grid-template-columns: none;

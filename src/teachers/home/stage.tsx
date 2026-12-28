@@ -7,7 +7,9 @@ import { standingOf } from './standing';
 
 /** A few giant letters behind an object, and at the side what they mean. */
 export type Scene = {
-  id: 'aula' | 'ajuda' | 'trimestre';
+  id: string;
+  /** Its colours, one for each place on stage. */
+  look: 'aula' | 'ajuda' | 'escola';
   big: string;
   /** Under the letters, on the button that brings the scene in. */
   name: string;
@@ -15,16 +17,17 @@ export type Scene = {
   children: ReactNode;
 };
 
-/** The scenes of one lesson. */
-export type Act = { id: string; scenes: Scene[] };
+/** The scenes of one lesson. The facts share the last place: each time the school comes in, it tells
+ * the next one. */
+export type Act = { id: string; scenes: Scene[]; facts: Scene[] };
 
-/** How wide the letters are, in ems of their own size: a class has a narrow "º" and a space. */
-const emsOf = (text: string) =>
-  Array.from(text).reduce((sum, letter) => {
-    if (letter === ' ') return sum + 0.16;
-    return sum + (letter === 'º' ? 0.42 : 0.62);
-  }, 0);
+/** How wide each giant letter is, in ems of its own size. */
+const LETTER_EMS = 0.65;
 const keyOf = (act: string, scene: string) => `${act}/${scene}`;
+const keyed = ({ id: act, scenes, facts }: Act) =>
+  [...scenes, ...facts].map((scene) => ({ ...scene, key: keyOf(act, scene.id) }));
+/** What is in each place once some of the facts have been told. */
+const placesOf = ({ scenes, facts }: Act, told: number) => [...scenes, facts[told % facts.length]!];
 /** A finger cannot rest over the stage to hold it: there, what the teacher chooses stays. */
 const FINGER = matchMedia('(hover: none)');
 /** On stage, leaving it or waiting. */
@@ -56,31 +59,36 @@ export function Stage({
     act: act.id,
     scene: first.id,
     left: '',
+    told: 0,
     still: chosen && FINGER.matches,
   });
-  const { scene: shown, left, still } = onStage;
+  const { scene: shown, left, told, still } = onStage;
+  const places = placesOf(act, told);
+  const at = places.findIndex(({ id }) => id === shown);
+  /** Once the fact on stage leaves, its place already has the next one. */
+  const toldThen = act.scenes.some(({ id }) => id === shown) ? told : told + 1;
   // Another lesson opens on its first scene.
   if (onStage.act !== act.id)
     setOnStage({
       act: act.id,
       scene: first.id,
       left: keyOf(onStage.act, shown),
+      told: toldThen,
       still: chosen && FINGER.matches,
     });
-  const show = (scene: Scene['id'], still: boolean) =>
+  const show = (place: number, still: boolean) => {
+    const scene = placesOf(act, toldThen)[place]!.id;
     setOnStage({
       act: act.id,
       scene,
       left: scene === shown ? left : keyOf(act.id, shown),
+      told: toldThen,
       still,
     });
-  const at = act.scenes.findIndex(({ id }) => id === shown);
-  const played = [
-    ...(past && past.id !== act.id ? past.scenes : [])
-      .map((scene) => ({ ...scene, key: keyOf(past!.id, scene.id) }))
-      .filter(({ key }) => key === left),
-    ...act.scenes.map((scene) => ({ ...scene, key: keyOf(act.id, scene.id) })),
-  ];
+  };
+  const played = [...(past && past.id !== act.id ? keyed(past) : []), ...keyed(act)].filter(
+    ({ key }) => key === left || places.some(({ id }) => key === keyOf(act.id, id)),
+  );
   const follow = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse') return;
     const { style } = event.currentTarget;
@@ -90,18 +98,18 @@ export function Stage({
   };
   return (
     <section className="th-stage" data-light={light} onPointerMove={follow}>
-      {played.map(({ key, id, big, picture, children: words }) => (
+      {played.map(({ key, look, big, picture, children: words }) => (
         <div
           key={key}
           className="th-scene"
-          data-scene={id}
+          data-scene={look}
           data-state={stateOf(key, keyOf(act.id, shown), left)}
           inert={key !== keyOf(act.id, shown)}
         >
           <div
             className="th-set"
             aria-hidden="true"
-            style={{ '--ems': emsOf(big) } as CSSProperties}
+            style={{ '--ems': big.length * LETTER_EMS } as CSSProperties}
           >
             <b className="th-big">{big}</b>
             {picture}
@@ -111,23 +119,23 @@ export function Stage({
       ))}
       <header className="th-hello">{children}</header>
       <nav className="th-acts" aria-label="Em cena">
-        {act.scenes.map(({ id, big, name }) => (
+        {places.map(({ look, big, name }, place) => (
           <button
-            key={id}
+            key={look}
             type="button"
-            aria-pressed={id === shown}
-            onClick={() => show(id, FINGER.matches)}
+            aria-pressed={place === at}
+            onClick={() => show(place, FINGER.matches)}
           >
-            <strong>{big}</strong>
-            <span>{name}</span>
-            {id === shown && !still ? (
-              <svg aria-hidden="true">
+            <strong key={big}>{big}</strong>
+            <span key={name}>{name}</span>
+            {place === at && !still ? (
+              <svg key={keyOf(act.id, shown)} aria-hidden="true">
                 <rect
                   width="100%"
                   height="100%"
                   rx="11"
                   pathLength="100"
-                  onAnimationEnd={() => show(act.scenes[(at + 1) % act.scenes.length]!.id, false)}
+                  onAnimationEnd={() => show((at + 1) % places.length, false)}
                 />
               </svg>
             ) : null}
