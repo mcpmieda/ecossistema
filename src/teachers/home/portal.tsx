@@ -659,6 +659,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <div className="tp-app tr" data-typing={typing} style={toneOf(group.subject)}>
       {phone ? null : (
         <aside className="th-rail" aria-label="Páginas">
+          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={34} height={34} />
           <nav>
             <Tabs tab={tab} />
           </nav>
@@ -677,7 +678,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {typing ? null : (
           <div className="tp-top__row">
             <button type="button" className="tp-brand" onClick={() => go('hoje')}>
-              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={28} height={28} />
+              {phone ? <img src={SCHOOL_LOGO_SRC_V1} alt="" width={28} height={28} /> : null}
               {phone ? 'Portal do Professor' : title}
             </button>
             {phone ? null : finder}
