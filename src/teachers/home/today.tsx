@@ -197,7 +197,7 @@ function QuickMarks({
       }
     >
       <div className="th-quick__student" ref={box} onKeyDownCapture={keyDown}>
-        <Face name={student.name} tint={student.number} />
+        <Face name={student.name} tint={student.number} size="sm" />
         <p key={student.id}>
           <strong>{student.name}</strong>
           <span>vale {short(FIRST_TEST.max)}</span>
@@ -551,7 +551,7 @@ function NeedsYou({
           ))}
           {absentee ? (
             <li>
-              <Face name={absentee.student.name} tint={absentee.student.number} />
+              <Face name={absentee.student.name} tint={absentee.student.number} size="sm" />
               <p>
                 <strong>{absentee.student.name}</strong>
                 <span>
@@ -807,16 +807,16 @@ export function Today({
           </h1>
           <p className="th-hello__summary">{summaryOf(now, term, pending)}</p>
           <nav aria-label="Atalhos">
-            <Button onPress={() => onClassroom(next.group.id)}>
-              <Armchair size={16} aria-hidden="true" />
+            <Button size="sm" onPress={() => onClassroom(next.group.id)}>
+              <Armchair size={15} aria-hidden="true" />
               Abrir a sala
             </Button>
-            <Button variant="secondary" onPress={() => onGrades(gradesOf)}>
-              <Table2 size={16} aria-hidden="true" />
+            <Button size="sm" variant="secondary" onPress={() => onGrades(gradesOf)}>
+              <Table2 size={15} aria-hidden="true" />
               Lançar notas
             </Button>
-            <Button variant="secondary" onPress={onWeek}>
-              <CalendarDays size={16} aria-hidden="true" />
+            <Button size="sm" variant="secondary" onPress={onWeek}>
+              <CalendarDays size={15} aria-hidden="true" />
               Ver a semana
             </Button>
           </nav>

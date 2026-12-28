@@ -197,7 +197,13 @@ export function Classroom({
       <div
         className="tr-stage"
         ref={stage}
-        style={{ aspectRatio: `${view.width} / ${view.height}`, '--scale': scale } as CSSProperties}
+        style={
+          {
+            aspectRatio: `${view.width} / ${view.height}`,
+            '--scale': scale,
+            '--ratio': view.width / view.height,
+          } as CSSProperties
+        }
       >
         <img className="tr-picture" src={view.light} alt="" draggable={false} />
         <img

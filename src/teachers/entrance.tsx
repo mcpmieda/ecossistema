@@ -52,7 +52,7 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
 
       <section className="tp-door__window">
         <header>
-          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={48} height={48} />
+          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={40} height={40} />
           <p>
             <strong>Portal do Professor</strong>
             <span>{SCHOOL_NAME_V1}</span>

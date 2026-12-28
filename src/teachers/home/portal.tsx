@@ -196,7 +196,7 @@ function Notices() {
   return (
     <Popover>
       <Button isIconOnly variant="ghost" className="tp-bell" aria-label="Avisos da escola">
-        <Bell size={20} />
+        <Bell size={18} />
         <i aria-hidden="true" />
       </Button>
       <Popover.Content placement="bottom end">
@@ -695,7 +695,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {typing ? null : (
           <div className="tp-top__row">
             <button type="button" className="tp-brand" onClick={() => go('hoje')}>
-              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={38} height={38} />
+              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={30} height={30} />
               {phone ? 'Portal do Professor' : title}
             </button>
             {phone ? null : finder}

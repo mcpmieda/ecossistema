@@ -1,9 +1,6 @@
 /* The Mapa de Sala: the seats over the picture of the room, and the students over the seats. */
-/* The whole room in sight on a laptop, as long as the names can be read. */
 .tm-stage {
-  --face: clamp(26px, 38px * var(--scale), 36px);
-  max-width: max(700px, (100svh - 300px) * var(--ratio));
-  margin-inline: auto;
+  --face: clamp(24px, 34px * var(--scale), 32px);
 }
 .tm-actions {
   display: flex;
@@ -95,7 +92,7 @@
   border-radius: 99px;
   background: rgb(18 20 52 / 0.86);
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 550;
   line-height: 1.35;
   white-space: nowrap;
@@ -161,7 +158,6 @@
   }
   .tm-stage {
     --face: 28px;
-    max-width: none;
   }
   .tm-students li > span + span {
     max-width: 56px;
