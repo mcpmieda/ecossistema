@@ -327,6 +327,7 @@ function ClassTile({
       label={`${group.label}, ${SUBJECTS[group.subject].name}: ${missing || 'nenhuma'} por lançar, ${needHelp} precisam de ajuda`}
       every={every}
       delay={delay}
+      rests
       onOpen={(face) => {
         if (face === 'notas') onGrades(group.id);
         else onClassroom(group.id, face === 'ajuda' ? 'ajuda' : 'todos');
@@ -657,7 +658,7 @@ export function Today({
               now={current?.group.id === item.id}
               small={many}
               every={TURN_MS * classes.length}
-              delay={TURN_MS * index}
+              delay={TURN_MS * (index + 1)}
               onClassroom={onClassroom}
               onGrades={onGrades}
             />

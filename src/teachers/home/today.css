@@ -40,7 +40,7 @@
   font-size: 14px;
 }
 
-/* The menu: one bar in the school's blue, the page in sight with its icon on white. */
+/* The menu: one white bar, with the school's blue only on the page in sight. */
 .th-rail {
   position: fixed;
   z-index: 25;
@@ -50,7 +50,8 @@
   flex-direction: column;
   align-items: center;
   padding: 9px 0 12px;
-  background: linear-gradient(var(--accent), var(--navy));
+  background: var(--paper);
+  box-shadow: 1px 0 #e1e5f0;
 }
 .th-rail nav {
   display: grid;
@@ -62,7 +63,7 @@
   width: 64px;
   justify-items: center;
   gap: 3px;
-  color: rgb(255 255 255 / 0.78);
+  color: var(--quiet);
   font-size: 11px;
   font-weight: 500;
   line-height: 1.1;
@@ -78,20 +79,19 @@
     color 0.2s;
 }
 .th-rail button:is(:hover, [aria-current]) {
-  color: #fff;
+  color: var(--accent);
 }
 .th-rail button:hover svg {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--mist);
 }
 .th-rail button[aria-current] {
   font-weight: 600;
 }
 .th-rail button[aria-current] svg {
-  background: #fff;
-  color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
 .th-rail :focus-visible {
-  outline-color: #fff;
   outline-offset: -2px;
 }
 .th-rail nav button > i {
@@ -104,7 +104,7 @@
   margin-top: auto;
 }
 .th-rail > div .avatar__fallback {
-  background: #fff;
+  background: var(--mist);
   color: var(--accent);
 }
 
