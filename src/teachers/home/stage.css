@@ -402,29 +402,33 @@
   }
 }
 /* Round the scene on stage, the time it still has; none while the mouse or the keyboard is there, and
-   it starts over when they leave. */
-.th-acts svg {
+   it starts over when they leave. The room's choices have the same. */
+.th-time {
+  --out: -1px;
+
   position: absolute;
+  z-index: 1;
   overflow: visible;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  border-radius: 11px;
+  width: calc(100% + 2 * var(--out));
+  height: calc(100% + 2 * var(--out));
   fill: none;
-  inset: 1px;
+  inset: calc(-1 * var(--out));
+  pointer-events: none;
   stroke: #fff;
   stroke-dasharray: 100;
   stroke-linecap: round;
   stroke-width: 2px;
 }
-.th-acts rect {
+.th-time rect {
   animation: th-timer 9s linear both;
+  rx: 11px;
 }
 @media (hover: hover) {
-  .th-stage:hover .th-acts svg {
+  .th-stage:hover .th-time {
     display: none;
   }
 }
-.th-stage:has(:focus-visible) .th-acts svg {
+:is(.th-stage, .tr-hero):has(:focus-visible) .th-time {
   display: none;
 }
 @keyframes th-timer {
@@ -626,7 +630,7 @@
     animation: none !important;
     transition: none !important;
   }
-  .th-acts svg {
+  .th-time {
     display: none;
   }
 }

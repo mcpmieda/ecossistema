@@ -60,7 +60,8 @@ import { ClassPanel, StudentPanel, type SetMark } from './panels';
 import { useSeating } from './seating';
 import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
-import { averageShare, markItems, standingOf, withoutMark, type Lens } from './standing';
+import { averageShare, FINGER, markItems, standingOf, withoutMark, type Lens } from './standing';
+import { TimeLeft } from './time-left';
 import { Today } from './today';
 import './home.css';
 
@@ -328,7 +329,8 @@ type ClassPageProps = Readonly<{
   studentPanel: ReactNode;
 }>;
 
-/** The class in its room, with how it is, or the open student, at the side. */
+/** The class in its room, with how it is, or the open student, at the side. The ways of seeing it take
+ * turns, except the ones with nobody to show, until a student is opened or a finger touches it. */
 function ClassroomPage({
   group,
   students,
@@ -348,6 +350,12 @@ function ClassroomPage({
     lens: Lens;
     onLens: (lens: Lens) => void;
   }>) {
+  const [still, setStill] = useState(FINGER.matches && lens !== 'todos');
+  const turns = LENSES.filter(({ id }) => {
+    if (id === 'ajuda') return students.some((student) => standingOf(student, term).needsHelp);
+    return id !== 'falta' || withoutMark(students, mark);
+  });
+  const next = turns[(turns.findIndex(({ id }) => id === lens) + 1) % turns.length]!.id;
   let side = studentPanel;
   if (!term.week)
     side = (
@@ -373,7 +381,12 @@ function ClassroomPage({
       />
     );
   return (
-    <section className="tr-hero desk">
+    <section
+      className="tr-hero desk"
+      onPointerDown={(event) => {
+        if (event.pointerType !== 'mouse') setStill(true);
+      }}
+    >
       <div className="tr-scene">
         <header>
           <h1 key={group.id} className="tr-letters">
@@ -388,7 +401,11 @@ function ClassroomPage({
               <DeskChoiceV1
                 label="Ver na sala"
                 strong
-                items={LENSES}
+                items={LENSES.map((item) =>
+                  item.id === lens && !still && !studentId
+                    ? { ...item, icon: <TimeLeft key={group.id} onEnd={() => onLens(next)} /> }
+                    : item,
+                )}
                 value={lens}
                 onChange={onLens}
               />

@@ -3,7 +3,8 @@ import roomDark from './assets/sala-computador-escura.webp';
 import roomLight from './assets/sala-computador.webp';
 import { SEATS } from './seats';
 import type { Student, Term } from '../sample-data';
-import { standingOf } from './standing';
+import { FINGER, standingOf } from './standing';
+import { TimeLeft } from './time-left';
 
 /** A few giant letters behind an object, and at the side what they mean. */
 export type Scene = {
@@ -28,8 +29,6 @@ const keyed = ({ id: act, scenes, facts }: Act) =>
   [...scenes, ...facts].map((scene) => ({ ...scene, key: keyOf(act, scene.id) }));
 /** What is in each place once some of the facts have been told. */
 const placesOf = ({ scenes, facts }: Act, told: number) => [...scenes, facts[told % facts.length]!];
-/** A finger cannot rest over the stage to hold it: there, what the teacher chooses stays. */
-const FINGER = matchMedia('(hover: none)');
 /** On stage, leaving it or waiting. */
 const stateOf = (key: string, shown: string, left: string) => {
   if (key === shown) return 'in';
@@ -129,15 +128,10 @@ export function Stage({
             <strong key={big}>{big}</strong>
             <span key={name}>{name}</span>
             {place === at && !still ? (
-              <svg key={keyOf(act.id, shown)} aria-hidden="true">
-                <rect
-                  width="100%"
-                  height="100%"
-                  rx="11"
-                  pathLength="100"
-                  onAnimationEnd={() => show((at + 1) % places.length, false)}
-                />
-              </svg>
+              <TimeLeft
+                key={keyOf(act.id, shown)}
+                onEnd={() => show((at + 1) % places.length, false)}
+              />
             ) : null}
           </button>
         ))}

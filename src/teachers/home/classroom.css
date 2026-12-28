@@ -236,6 +236,18 @@
 .tr-lenses .desk-choice[data-strong] .tabs__indicator {
   background: #fff;
 }
+.tr-lenses .th-time {
+  --out: 3px;
+}
+.tr-lenses .th-time rect {
+  rx: 17px;
+}
+/* It waits while the mouse is where the teacher works: on the room or on the panel. */
+@media (hover: hover) {
+  .tr-hero:has(:is(.tr-room, .tr-side):hover) .th-time {
+    display: none;
+  }
+}
 .tr-side {
   min-width: 0;
 }
@@ -911,6 +923,9 @@
   .tr-lenses .tabs__tab {
     height: 38px;
     padding-inline: 10px;
+  }
+  .tr-lenses .th-time rect {
+    rx: 22px;
   }
   .tr-room {
     margin: 0 -12px;
