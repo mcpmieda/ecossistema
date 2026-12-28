@@ -345,7 +345,7 @@ function ClassTile({
           ),
         },
         ...(missing ? [count('notas', missing, small ? 'sem nota' : 'por lançar')] : []),
-        ...(needHelp ? [count('ajuda', needHelp, small ? 'em alerta' : 'precisam de ajuda')] : []),
+        ...(needHelp ? [count('ajuda', needHelp, 'em alerta')] : []),
       ]}
     />
   );

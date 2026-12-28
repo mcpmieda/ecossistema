@@ -1,11 +1,11 @@
 /* The classroom in 3D, the class buttons in photos and the grade sheet. */
 .tr .tp-top {
-  padding: 0 16px 8px;
+  padding: 0 16px 8px 8px;
 }
 .tr > main {
   max-width: none;
   margin: 0;
-  padding: 4px 16px 80px;
+  padding: 4px 16px 80px 8px;
 }
 .tr .tp-where {
   align-items: stretch;

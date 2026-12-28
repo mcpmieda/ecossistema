@@ -8,6 +8,7 @@
 .tr {
   --crimson: #b0232a;
   --navy: #1c2160;
+  --blue-tile: linear-gradient(155deg, #3f47b4, var(--navy));
   /* Around the classroom and over the photos. */
   --stage: radial-gradient(75% 65% at 50% 45%, #4a56b8, transparent 78%), #262d7c;
   --veil: linear-gradient(0deg, rgb(22 26 82 / 0.94) 6%, rgb(22 26 82 / 0.42) 48%, transparent 82%);
@@ -40,59 +41,54 @@
   font-size: 14px;
 }
 
-/* The menu: one white bar, with the school's blue only on the page in sight. */
+/* The menu: one more window of the page, as far from the others as they are from each other. */
 .th-rail {
   position: fixed;
   z-index: 25;
-  inset: 0 auto 0 0;
+  inset: 8px auto 8px 8px;
   display: flex;
-  width: 64px;
+  width: 62px;
   flex-direction: column;
   align-items: center;
-  padding: 9px 0 12px;
+  padding: 8px 0 5px;
+  border-radius: 16px;
   background: var(--paper);
-  box-shadow: 1px 0 #e1e5f0;
+  box-shadow: var(--soft);
 }
 .th-rail nav {
   display: grid;
-  gap: 12px;
-  margin-top: 20px;
+  gap: 4px;
+  margin-top: 12px;
 }
 .th-rail button {
   display: grid;
-  width: 64px;
+  width: 52px;
+  height: 48px;
+  align-content: center;
   justify-items: center;
   gap: 3px;
+  border-radius: 12px;
   color: var(--quiet);
   font-size: 11px;
   font-weight: 500;
   line-height: 1.1;
   text-align: center;
-}
-.th-rail button svg {
-  width: 40px;
-  height: 25px;
-  padding: 4px 0;
-  border-radius: 99px;
   transition:
     background-color 0.2s,
     color 0.2s;
 }
-.th-rail button:is(:hover, [aria-current]) {
+.th-rail button svg {
+  width: 17px;
+  height: 17px;
+}
+.th-rail button:hover {
+  background: var(--mist);
   color: var(--accent);
 }
-.th-rail button:hover svg {
-  background: var(--mist);
-}
 .th-rail button[aria-current] {
-  font-weight: 600;
-}
-.th-rail button[aria-current] svg {
-  background: var(--accent);
+  background: var(--blue-tile);
   color: #fff;
-}
-.th-rail :focus-visible {
-  outline-offset: -2px;
+  font-weight: 600;
 }
 .th-rail nav button > i {
   display: none;
@@ -100,7 +96,7 @@
 .th-rail > div {
   display: grid;
   justify-items: center;
-  gap: 10px;
+  gap: 4px;
   margin-top: auto;
 }
 .th-rail > div .avatar__fallback {
@@ -426,7 +422,7 @@
 }
 .th-term {
   grid-area: term;
-  background: linear-gradient(155deg, #3f47b4, var(--navy));
+  background: var(--blue-tile);
 }
 .th-score {
   display: flex;
@@ -754,7 +750,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 9px 10px;
-  background: linear-gradient(160deg, #3f47b4, var(--navy));
+  background: var(--blue-tile);
 }
 .th-count[data-alert='true'] {
   background: #fde9eb;
@@ -967,7 +963,7 @@
 
 @media (min-width: 760px) {
   .tr {
-    padding-left: 64px;
+    padding-left: 70px;
   }
   .tr-drawer {
     width: 360px;
