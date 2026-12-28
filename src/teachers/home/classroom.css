@@ -183,6 +183,7 @@
   padding: 20px 22px 0 26px;
 }
 .tr-scene h1 {
+  white-space: nowrap;
   font-size: clamp(38px, 4vw, 58px);
   font-weight: 650;
   letter-spacing: -0.05em;
@@ -831,7 +832,6 @@
   }
   .tr-scene h1 {
     font-size: 32px;
-    white-space: nowrap;
   }
   .tr-scene > header > div > p {
     margin: 0;

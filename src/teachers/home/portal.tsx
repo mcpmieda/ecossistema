@@ -7,6 +7,7 @@ import {
   CircleCheck,
   Gauge,
   House,
+  LayoutGrid,
   ListOrdered,
   LogOut,
   PencilLine,
@@ -58,6 +59,8 @@ import { Choices, ClassPhoto, ClosedTerm, toneOf } from '../ui';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
+import { useSeating } from './seating';
+import { SeatingMap } from './seating-map';
 import { Sheet } from './sheet';
 import { averageShare, markItems, standingOf, withoutMark, type Lens } from './standing';
 import { Today } from './today';
@@ -66,6 +69,7 @@ import './home.css';
 const TABS = [
   ['hoje', 'Hoje', House],
   ['sala', 'Sala', Armchair],
+  ['mapa', 'Mapa de Sala', LayoutGrid],
   ['notas', 'Notas', Table2],
   ['semana', 'Semana', CalendarDays],
 ] as const;
@@ -527,11 +531,12 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     (student, id, value) => setMarkIn(classId, student, id, value),
     [classId, setMarkIn],
   );
+  const group = classOf(classId);
+  const seating = useSeating(group, group.students);
   if (!tab) return <Entrance now={now} onEnter={() => go('hoje')} />;
 
   const term = TERMS[Number(termAt)]!;
   const shown = term.week ? grades : NOT_OPEN;
-  const group = classOf(classId);
   const students = shown[group.id]!;
   const classes = BY_SUBJECT ? CLASSES.filter(({ subject }) => subject === group.subject) : CLASSES;
   const current = lessonAt(now).current?.group.id;
@@ -634,6 +639,10 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         onUndo={undo}
       />
     );
+  else if (tab === 'mapa')
+    page = (
+      <SeatingMap key={group.label} group={group} students={students} phone={phone} {...seating} />
+    );
   // The week's lessons open the class's room.
   else if (tab === 'semana')
     page = <Agenda now={now} go={(to) => openClassroom(to.split('/')[1]!)} />;
@@ -715,7 +724,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
                 />
               </>
             )}
-            {phone ? termChoices : null}
+            {phone && tab !== 'mapa' ? termChoices : null}
           </div>
         )}
       </header>

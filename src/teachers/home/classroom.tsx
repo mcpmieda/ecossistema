@@ -1,8 +1,8 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { MarkId, SchoolClass, Student, Term } from '../sample-data';
-import { SUBJECTS, subjectPhoto } from '../subjects';
+import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
 import roomDesk from './assets/sala-computador.webp';
 import roomDeskDark from './assets/sala-computador-escura.webp';
@@ -10,7 +10,8 @@ import roomPhone from './assets/sala-celular.webp';
 import roomPhoneDark from './assets/sala-celular-escura.webp';
 import ruler from './assets/regua.webp';
 import rulerPhone from './assets/regua-celular.webp';
-import { SEATS, type Point } from './seats';
+import { RoomScreen, useStage } from './room';
+import { SEATS } from './seats';
 import {
   firstName,
   MARK_NAMES,
@@ -48,28 +49,8 @@ const VIEWS = {
     floor: 82,
   },
 } as const;
-/** The screen's content is laid out this wide and then fitted to its corners in the picture. */
-const SCREEN_WIDTH = 1000;
 const RULER_POINTS = 30;
 
-/** The projection that takes a w by h rectangle to four corners: the photo on the room's screen. */
-function projection(
-  w: number,
-  h: number,
-  [a, b, c, d]: readonly [Point, Point, Point, Point],
-): string {
-  const [dx1, dy1] = [b[0] - c[0], b[1] - c[1]];
-  const [dx2, dy2] = [d[0] - c[0], d[1] - c[1]];
-  const [dx3, dy3] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
-  const area = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / area;
-  const k = (dx1 * dy3 - dx3 * dy1) / area;
-  const across = [b[0] - a[0] + g * b[0], b[1] - a[1] + g * b[1], 0, g].map((v) => v / w);
-  const down = [d[0] - a[0] + k * d[0], d[1] - a[1] + k * d[1], 0, k].map((v) => v / h);
-  return `matrix3d(${[...across, ...down, 0, 0, 1, 0, a[0], a[1], 0, 1]
-    .map((value) => Number(value.toFixed(8)))
-    .join(',')})`;
-}
 /** Where a number of points is along the ruler's picture, which has a margin at both ends. */
 const rulerX = (points: number) => 1.613 + 96.774 * Math.min(1, Math.max(0, points / RULER_POINTS));
 
@@ -171,19 +152,9 @@ export function Classroom({
   drawAsked: number;
 }>) {
   const view = VIEWS[phone ? 'phone' : 'desk'];
-  const stage = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(phone ? 0.38 : 0.9);
+  const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   const { spotlight, draw } = useDraw(students, onStudent);
-  useLayoutEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const measure = () => element.clientWidth && setScale(element.clientWidth / SCREEN_WIDTH);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, []);
   useEffect(() => {
     if (!drawAsked) return;
     const start = window.setTimeout(draw, 500);
@@ -212,11 +183,6 @@ export function Classroom({
     return [String(enough), `de ${students.length} com ${term.min} ou mais`];
   };
   const [headline, detail] = screen();
-  const screenHeight = Math.round(SCREEN_WIDTH * view.screenRatio);
-  /** The picture's own %, in px of the frame the screen is laid out in. */
-  const inFrame = ([x, y]: Point): Point => [x * 10, (y * 10 * view.height) / view.width];
-  const [a, b, c, d] = view.screen;
-  const corners = [inFrame(a), inFrame(b), inFrame(c), inFrame(d)] as const;
   const [across, down] = view.spot;
   const holes = litSeats
     .map(
@@ -242,22 +208,7 @@ export function Classroom({
           data-on={dark}
           style={{ maskImage: holes || undefined }}
         />
-        <div className="tr-frame" aria-hidden="true">
-          <div
-            className="tr-screen"
-            style={{
-              width: SCREEN_WIDTH,
-              height: screenHeight,
-              transform: projection(SCREEN_WIDTH, screenHeight, corners),
-            }}
-          >
-            <img key={group.id} src={subjectPhoto(group.subject)} alt="" />
-            <p key={`${headline}${detail}`} data-big={headline.length < 6}>
-              <strong>{headline}</strong>
-              {detail}
-            </p>
-          </div>
-        </div>
+        <RoomScreen view={view} group={group} headline={headline} detail={detail} />
         <svg
           className="tr-rays"
           viewBox="0 0 100 100"

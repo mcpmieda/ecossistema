@@ -1,0 +1,141 @@
+/* The Mapa de Sala: the seats over the picture of the room, and the students over the seats. */
+/* The whole room in sight on a laptop, as long as the names can be read. */
+.tm-stage {
+  --face: clamp(26px, 38px * var(--scale), 36px);
+  max-width: max(700px, (100svh - 300px) * 1.47);
+  margin-inline: auto;
+}
+.tm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tm-actions .button {
+  background: #fff;
+  color: #17193f;
+}
+.tm-seats,
+.tm-students {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  list-style: none;
+}
+.tm-students {
+  pointer-events: none;
+}
+.tm-seats li,
+.tm-students li {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.tm-seats button {
+  position: absolute;
+  width: calc(106px * var(--scale));
+  height: calc(58px * var(--scale));
+  border-radius: 16px;
+  cursor: pointer;
+  translate: -50% -46%;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* A finger on a student drags; the page scrolls from the empty seats and from around the room. */
+.tm-seats button[data-taken='true'] {
+  cursor: grab;
+  touch-action: none;
+}
+.tm-stage[data-moving='true'] .tm-seats button {
+  background: rgb(255 255 255 / 0.28);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75);
+  cursor: pointer;
+}
+.tm-stage[data-moving='true'] .tm-seats button:is(:hover, [data-over='true']) {
+  background: rgb(68 75 187 / 0.45);
+  box-shadow: inset 0 0 0 2.5px #fff;
+}
+.tm-seats button[aria-pressed='true'] {
+  background: rgb(68 75 187 / 0.6);
+}
+.tm-seats button:focus-visible {
+  outline: 3px solid #17193f;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.tm-students li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition:
+    left 0.55s var(--ease),
+    top 0.55s var(--ease);
+}
+.tm-students .avatar {
+  --size: var(--face);
+  width: var(--face);
+  height: var(--face);
+  flex: none;
+  margin-top: calc(var(--face) * -0.62);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2.5px #fff,
+    0 7px 10px 1px rgb(0 0 0 / 0.34);
+  font-size: calc(var(--face) * 0.37);
+  transition:
+    scale 0.25s var(--ease),
+    box-shadow 0.25s;
+}
+.tm-students li > span + span {
+  position: relative;
+  padding: 0 8px 1px;
+  margin-top: -2px;
+  border-radius: 99px;
+  background: rgb(18 20 52 / 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tm-students li[data-moving='true'] .avatar {
+  scale: 1.2;
+  box-shadow:
+    0 0 0 2.5px #fff,
+    0 0 0 6px var(--accent),
+    0 16px 20px 2px rgb(0 0 0 / 0.42);
+}
+.tm-students li[data-dragged='true'] {
+  transition: none;
+}
+.tr-list button[aria-pressed='true'] {
+  background: var(--mist);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+@media (max-width: 759px) {
+  .tm-actions {
+    padding: 0 6px;
+  }
+  .tm-actions .button {
+    min-height: 40px;
+  }
+  .tm-seats button {
+    width: calc(138px * var(--scale));
+    height: calc(118px * var(--scale));
+    border-radius: 14px;
+  }
+  .tm-stage {
+    --face: 28px;
+    max-width: none;
+  }
+  .tm-students li > span + span {
+    max-width: 56px;
+    overflow: hidden;
+    padding: 0 5px;
+    font-size: 10px;
+    text-overflow: ellipsis;
+  }
+}

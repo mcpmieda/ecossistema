@@ -14,6 +14,7 @@
 @import '../../features/gradebook/performance/performance-v2.css';
 @import './centro.css';
 @import './classroom.css';
+@import './seating.css';
 @import './today.css';
 @source './*.tsx';
 @source '../../features/gradebook/performance/performance-display-v2.tsx';
