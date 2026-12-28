@@ -7,7 +7,6 @@ import afternoon from '../assets/escola-tarde.webp';
 import { greetingAt, lightAt } from '../entrance';
 import type { Grades } from '../portal';
 import {
-  CLASSES,
   clock,
   DAY_NAMES,
   lessonsOn,
@@ -19,7 +18,7 @@ import {
   type Term,
 } from '../sample-data';
 import { SUBJECTS, subjectObjects } from '../subjects';
-import { ClosedTerm, Face } from '../ui';
+import { Face } from '../ui';
 import mug from './assets/caneca.webp';
 import { drawFacts, factsOf } from './facts';
 import { LiveTile } from './live-tile';
@@ -27,7 +26,6 @@ import { LitRoom, Stage, type Act, type Scene } from './stage';
 import {
   byShare,
   firstName,
-  plural,
   short,
   standingOf,
   withoutMark,
@@ -43,16 +41,14 @@ const HELP_SHOWN = 5;
 /** With more classes than this the tiles get smaller. */
 const MANY_CLASSES = 8;
 
-/** A part of the page: its name, what it adds up to and what it holds. */
+/** A part of the page: its name and what it holds. */
 function Part({
   title,
-  note,
   action,
   className,
   children,
 }: Readonly<{
   title: string;
-  note?: ReactNode;
   action?: ReactNode;
   className: string;
   children: ReactNode;
@@ -61,7 +57,6 @@ function Part({
     <section className={`th-part ${className}`}>
       <header>
         <h2>{title}</h2>
-        {note ? <span>{note}</span> : null}
         {action}
       </header>
       {children}
@@ -246,81 +241,6 @@ function ClassTile({
   );
 }
 
-type Pending = { group: SchoolClass; count: number; of: number };
-/** What only the teacher can do: the marks to type and the student missing the most lessons. */
-function NeedsYou({
-  term,
-  pending,
-  grades,
-  onGrades,
-  onStudent,
-}: Readonly<{
-  term: Term;
-  pending: Pending[];
-  grades: Grades;
-  onGrades: (id: string) => void;
-  onStudent: (group: string, student: string) => void;
-}>) {
-  const [absentee] = CLASSES.flatMap((group) =>
-    grades[group.id]!.map((student) => ({ group, student })),
-  )
-    .filter(({ student }) => student.absences >= 6)
-    .sort((a, b) => b.student.absences - a.student.absences);
-  const total = pending.reduce((sum, { count }) => sum + count, 0);
-  if (!term.week)
-    return (
-      <Part title="Precisa de você" className="th-needs">
-        <ClosedTerm term={term} />
-      </Part>
-    );
-  return (
-    <Part
-      title="Precisa de você"
-      note={total ? plural(total, 'nota por lançar', 'notas por lançar') : undefined}
-      className="th-needs"
-    >
-      <ul>
-        {pending.slice(0, absentee ? 3 : 4).map(({ group, count, of }, index) => (
-          <li key={group.id}>
-            <b>{count}</b>
-            <p>
-              <strong>{group.label}</strong>
-              <span>{SUBJECTS[group.subject].name}</span>
-              <i style={{ '--share': (of - count) / of } as CSSProperties} />
-            </p>
-            <Button
-              size="sm"
-              variant={index ? 'secondary' : 'primary'}
-              aria-label={`Lançar as notas do ${group.label}`}
-              onPress={() => onGrades(group.id)}
-            >
-              Lançar
-            </Button>
-          </li>
-        ))}
-        {absentee ? (
-          <li data-alert="true">
-            <b>{absentee.student.absences}</b>
-            <p>
-              <strong>{absentee.student.name}</strong>
-              <span>faltas no mês, {absentee.group.label}</span>
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={`Ver ${absentee.student.name}`}
-              onPress={() => onStudent(absentee.group.id, absentee.student.id)}
-            >
-              Ver
-            </Button>
-          </li>
-        ) : null}
-        {pending.length || absentee ? null : <li className="th-none">Nada espera por você.</li>}
-      </ul>
-    </Part>
-  );
-}
-
 /** Who needs help the most, each with what is missing. */
 function HelpFaces({
   needHelp,
@@ -353,7 +273,7 @@ function HelpFaces({
 }
 
 /** The page the teacher opens on: the lesson of now on stage, the day on its line and, under them,
- * what waits for the teacher and the classes. */
+ * the classes and the teacher's own notes. */
 export function Today({
   now,
   grades,
@@ -395,16 +315,6 @@ export function Today({
     lessons.find(({ start }) => start > now) ??
     lessonsOn(TODAY.weekday + 1)[0]!;
   const light = lightAt(now);
-  const pending: Pending[] = term.week
-    ? CLASSES.map((item) => ({
-        group: item,
-        count: withoutMark(grades[item.id]!, 'avaliacao'),
-        of: grades[item.id]!.length,
-      }))
-        .filter(({ count }) => count)
-        .sort((a, b) => a.count - b.count)
-    : [];
-
   const facts = factsOf({
     order,
     grades,
@@ -504,13 +414,6 @@ export function Today({
       />
       <div className="th-work" data-many={classes.length > MANY_CLASSES}>
         {finder}
-        <NeedsYou
-          term={term}
-          pending={pending}
-          grades={grades}
-          onGrades={onGrades}
-          onStudent={onStudent}
-        />
         <Part title="Suas turmas" className="th-classes" action={subjects}>
           <div>
             {classes.map((item, index) => (

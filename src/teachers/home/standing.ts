@@ -11,8 +11,6 @@ export const MARK_NAMES: Record<MarkId, string> = {
 export const firstName = (student: Student) => student.name.split(' ')[0]!;
 const ONE_DIGIT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 export const short = (value: number) => ONE_DIGIT.format(value);
-export const plural = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** Absences in the month from which a student needs a word, whatever the grades. */
 const MANY_ABSENCES = 5;
