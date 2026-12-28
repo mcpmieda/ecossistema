@@ -1,6 +1,13 @@
 import { Button } from '@heroui/react';
 import { Armchair, LayoutGrid, ListOrdered, Undo2, UsersRound } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import {
   DeskGroupV1,
   DeskPanelV1,
@@ -11,13 +18,20 @@ import {
 import type { SchoolClass, Student } from '../sample-data';
 import { SUBJECTS } from '../subjects';
 import { Face } from '../ui';
-import mapDesk from './assets/mapa-computador.webp';
-import mapPhone from './assets/mapa-celular.webp';
 import { RoomScreen, useStage } from './room';
-import { PER_ROW, seatName, type Seating } from './seating';
-import { MAP_SEATS, type Point } from './seats';
+import star from './assets/estrela-xerife.webp';
+import { PER_ROW, SHERIFF_SEAT, seatName, type Seating } from './seating';
+import { MAP_ROOMS } from './map-rooms';
+import type { Point } from './seats';
 import { firstName } from './standing';
 
+const PICTURES = import.meta.glob<string>('./assets/mapa-*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+/** How long after the map opens the invented newcomer enrols, in ms. */
+const ENROLS_AFTER = 2600;
 /** From this many px a press on a student is a drag. */
 const DRAG_FROM = 6;
 const ARROWS: Record<string, number> = {
@@ -28,6 +42,7 @@ const ARROWS: Record<string, number> = {
 };
 type Drag = { seat: number; at: Point; over: number | null };
 
+const described = ({ name, newcomer }: Student) => (newcomer ? `${name}, novo na turma` : name);
 /** The seat nearest to a point of the stage, both in %; none well outside the room. */
 function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number | null {
   if (x < -6 || x > 106 || y < -6 || y > 106) return null;
@@ -37,16 +52,18 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
 
 /**
  * Where each student sits, arranged by the teacher: dragged with the finger or the mouse, or by
- * choosing a student and then a seat, which also works from the keyboard. No grade is shown here.
+ * choosing a student and then a seat, which also works from the keyboard. The room has the rows the
+ * class needs, and whoever enrols shows up on a free seat. No grade is shown here.
  */
 export function SeatingMap({
   group,
-  students,
+  students: listed,
   phone,
   seating,
   onMove,
   onUndo,
   onCallOrder,
+  onEnrol,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
@@ -55,8 +72,14 @@ export function SeatingMap({
   onMove: (from: number, to: number) => void;
   onUndo?: () => void;
   onCallOrder?: () => void;
+  /** Brings in the newcomer who has not enrolled yet. */
+  onEnrol?: () => void;
 }>) {
-  const view = MAP_SEATS[phone ? 'phone' : 'desk'];
+  const rows = seating.length / PER_ROW;
+  const view = MAP_ROOMS[rows]![phone ? 'phone' : 'desk'];
+  const picture = PICTURES[`./assets/mapa-${phone ? 'celular' : 'computador'}-${rows}.webp`];
+  const kept = view.seats[SHERIFF_SEAT]!;
+  const students = listed.filter(({ id }) => seating.includes(id));
   const { stage, scale } = useStage(phone ? 0.39 : 0.9);
   /** The seat of the student chosen to change places. */
   const [held, setHeld] = useState<number | null>(null);
@@ -68,12 +91,30 @@ export function SeatingMap({
   /** The click that ends a drag is not a choice. */
   const dragEnded = useRef(false);
 
+  const enrol = useRef(onEnrol);
+  useEffect(() => {
+    enrol.current = onEnrol;
+  });
+  const newcomer = onEnrol && listed.find((student) => student.newcomer);
+  useEffect(() => {
+    if (!newcomer) return;
+    const timer = setTimeout(() => {
+      enrol.current?.();
+      setNews(`${firstName(newcomer)} entrou na turma e já tem carteira.`);
+    }, ENROLS_AFTER);
+    return () => clearTimeout(timer);
+  }, [newcomer]);
+
   const studentAt = (seat: number) => students.find(({ id }) => id === seating[seat]);
   const move = (from: number, to: number) => {
     const student = studentAt(from);
     const other = studentAt(to);
     setHeld(null);
     if (!student || from === to) return;
+    if (to === SHERIFF_SEAT) {
+      setNews('Essa carteira é do xerife e fica sempre vazia.');
+      return;
+    }
     onMove(from, to);
     setNews(
       other
@@ -180,10 +221,14 @@ export function SeatingMap({
           ref={stage}
           data-moving={moving !== null}
           style={
-            { aspectRatio: `${view.width} / ${view.height}`, '--scale': scale } as CSSProperties
+            {
+              aspectRatio: `${view.width} / ${view.height}`,
+              '--scale': scale,
+              '--ratio': view.width / view.height,
+            } as CSSProperties
           }
         >
-          <img className="tr-picture" src={phone ? mapPhone : mapDesk} alt="" draggable={false} />
+          <img className="tr-picture" src={picture} alt="" draggable={false} />
           <RoomScreen
             view={view}
             group={group}
@@ -193,15 +238,20 @@ export function SeatingMap({
           <ol className="tm-seats" aria-label={`Carteiras do ${group.label}`} onKeyDown={keyDown}>
             {view.seats.map(([x, y], seat) => {
               const student = studentAt(seat);
+              const empty = seat === SHERIFF_SEAT ? 'do xerife, sempre vazia' : 'vazia';
+              const label = student ? described(student) : empty;
               return (
                 <li key={seatName(seat)} style={{ left: `${x}%`, top: `${y}%` }}>
                   <button
                     type="button"
                     tabIndex={seat === reached ? 0 : -1}
-                    title={student?.name}
-                    aria-label={`${seatName(seat)}: ${student?.name ?? 'vazia'}`}
+                    title={
+                      student?.name ?? (seat === SHERIFF_SEAT ? 'Carteira do xerife' : undefined)
+                    }
+                    aria-label={`${seatName(seat)}: ${label}`}
                     aria-pressed={seat === held}
                     data-taken={student !== undefined}
+                    data-kept={seat === SHERIFF_SEAT}
                     data-over={drag?.over === seat && drag.seat !== seat}
                     onFocus={() => setReached(seat)}
                     onPointerDown={(event) => pointerDown(event, seat)}
@@ -219,6 +269,9 @@ export function SeatingMap({
             })}
           </ol>
           <ul className="tm-students" aria-hidden="true">
+            <li style={{ left: `${kept[0]}%`, top: `${kept[1]}%` }}>
+              <img className="tm-star" src={star} alt="" />
+            </li>
             {students.map((student) => {
               const seat = seating.indexOf(student.id);
               const dragged = drag?.seat === seat;
@@ -228,10 +281,12 @@ export function SeatingMap({
                   key={student.id}
                   data-moving={seat === moving}
                   data-dragged={dragged}
+                  data-new={student.newcomer}
                   style={{ left: `${x}%`, top: `${y}%`, zIndex: seat === moving ? 50 : seat }}
                 >
                   <Face name={student.name} tint={student.number} size="sm" />
                   <span>{firstName(student)}</span>
+                  {student.newcomer ? <em>Novo</em> : null}
                 </li>
               );
             })}
@@ -260,7 +315,7 @@ export function SeatingMap({
               <DeskStatV1
                 icon={Armchair}
                 label="Carteiras livres"
-                value={seating.length - students.length}
+                value={seating.length - 1 - students.length}
               />
             </DeskStatsV1>
             <DeskGroupV1 label="Onde cada um senta">
@@ -277,7 +332,7 @@ export function SeatingMap({
                         <DeskPersonV1
                           photo={<Face name={student.name} tint={student.number} size="sm" />}
                           name={student.name}
-                          note={seatName(seat)}
+                          note={student.newcomer ? `Novo, ${seatName(seat)}` : seatName(seat)}
                         />
                       </button>
                     </li>

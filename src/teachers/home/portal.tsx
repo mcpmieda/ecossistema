@@ -532,7 +532,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     [classId, setMarkIn],
   );
   const group = classOf(classId);
-  const seating = useSeating(group, group.students);
+  const seating = useSeating(group);
   if (!tab) return <Entrance now={now} onEnter={() => go('hoje')} />;
 
   const term = TERMS[Number(termAt)]!;

@@ -2,7 +2,7 @@
 /* The whole room in sight on a laptop, as long as the names can be read. */
 .tm-stage {
   --face: clamp(26px, 38px * var(--scale), 36px);
-  max-width: max(700px, (100svh - 300px) * 1.47);
+  max-width: max(700px, (100svh - 300px) * var(--ratio));
   margin-inline: auto;
 }
 .tm-actions {
@@ -48,12 +48,12 @@
   cursor: grab;
   touch-action: none;
 }
-.tm-stage[data-moving='true'] .tm-seats button {
+.tm-stage[data-moving='true'] .tm-seats button[data-kept='false'] {
   background: rgb(255 255 255 / 0.28);
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75);
   cursor: pointer;
 }
-.tm-stage[data-moving='true'] .tm-seats button:is(:hover, [data-over='true']) {
+.tm-stage[data-moving='true'] .tm-seats button[data-kept='false']:is(:hover, [data-over='true']) {
   background: rgb(68 75 187 / 0.45);
   box-shadow: inset 0 0 0 2.5px #fff;
 }
@@ -106,6 +106,38 @@
     0 0 0 2.5px #fff,
     0 0 0 6px var(--accent),
     0 16px 20px 2px rgb(0 0 0 / 0.42);
+}
+/* The sheriff's badge, on the desk nobody else takes. */
+.tm-star {
+  width: calc(var(--face) * 1.3);
+  max-width: none;
+  margin-top: calc(var(--face) * -0.8);
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.4));
+}
+.tm-students li[data-new='true'] {
+  animation: tm-enrol 0.7s var(--ease) both;
+}
+/* Whoever has just enrolled, until the teacher knows them. */
+.tm-students em {
+  position: absolute;
+  left: 0;
+  translate: -50% 0;
+  bottom: calc(100% + var(--face) * 0.5);
+  padding: 0 7px 1px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px #fff;
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+}
+@keyframes tm-enrol {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
 }
 .tm-students li[data-dragged='true'] {
   transition: none;

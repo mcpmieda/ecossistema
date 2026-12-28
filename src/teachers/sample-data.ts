@@ -26,7 +26,15 @@ export type MarkId = (typeof MARKS)[number]['id'];
 /** Nothing typed yet, "Não fez" or the grade itself. */
 export type Mark = number | 'NF' | null;
 export type Marks = Record<MarkId, Mark>;
-export type Student = { id: string; number: number; name: string; absences: number; marks: Marks };
+export type Student = {
+  id: string;
+  number: number;
+  name: string;
+  absences: number;
+  marks: Marks;
+  /** Enrolled after the others: takes a free seat of the class's map. */
+  newcomer?: boolean;
+};
 export type SchoolClass = {
   id: string;
   label: string;
@@ -92,6 +100,11 @@ function makeStudents(
   });
 }
 
+const withNewcomer = (students: Student[], first: string) =>
+  students.map((student) =>
+    student.name.startsWith(first) ? { ...student, newcomer: true } : student,
+  );
+
 const SIX_CLASSES: SchoolClass[] = [
   {
     id: 'eti-6c',
@@ -99,7 +112,7 @@ const SIX_CLASSES: SchoolClass[] = [
     subject: 'etica',
     shift: 'vespertino',
     crop: 0,
-    students: makeStudents(6, 27, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    students: makeStudents(6, 22, { atividades: 1, avaliacao: 1, simulado: 0 }),
   },
   {
     id: 'his-7c',
@@ -107,7 +120,7 @@ const SIX_CLASSES: SchoolClass[] = [
     subject: 'historia',
     shift: 'vespertino',
     crop: 0,
-    students: makeStudents(4, 29, { atividades: 1, avaliacao: 1, simulado: 0 }),
+    students: makeStudents(4, 26, { atividades: 1, avaliacao: 1, simulado: 0 }),
   },
   {
     id: 'his-7d',
@@ -131,7 +144,10 @@ const SIX_CLASSES: SchoolClass[] = [
     subject: 'geografia',
     shift: 'matutino',
     crop: 0,
-    students: makeStudents(1, 31, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
+    students: withNewcomer(
+      makeStudents(1, 32, { atividades: 1, avaliacao: 0.77, simulado: 0 }),
+      'Lucas',
+    ),
   },
   {
     id: 'geo-9a',
@@ -139,7 +155,7 @@ const SIX_CLASSES: SchoolClass[] = [
     subject: 'geografia',
     shift: 'matutino',
     crop: 2,
-    students: makeStudents(3, 28, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
+    students: makeStudents(3, 35, { atividades: 1, avaliacao: 0.36, simulado: 0 }),
   },
 ];
 /** 6º A to 9º C: A and B in the morning, C and D in the afternoon. */
@@ -156,7 +172,7 @@ const fifteen = (subject: SubjectId, salt: number): SchoolClass[] =>
     crop: index % 6,
     students: makeStudents(
       20 + index,
-      27 + ((index * 5) % 8),
+      22 + ((index * 5) % 14),
       { atividades: 1, avaliacao: TYPED[(index + salt * 3) % TYPED.length]!, simulado: 0 },
       salt,
     ),
