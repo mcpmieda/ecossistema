@@ -304,22 +304,27 @@
 }
 .th-face {
   position: absolute;
+  z-index: 0;
   inset: 0;
   display: block;
+  opacity: 0;
+  /* The face that leaves stays under the one coming in until it is covered. */
+  transition: opacity 0s 1.1s;
 }
-.th-face[data-place='here'] {
-  transform: none;
-  transition: transform 0.75s cubic-bezier(0.7, 0, 0.2, 1);
+.th-face[data-shown='true'] {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 1.1s ease-in-out;
 }
-.th-face[data-place='gone'] {
-  transform: translateY(-101%);
-  transition: transform 0.75s cubic-bezier(0.7, 0, 0.2, 1);
+/* Numbers have no backdrop of their own: one leaves before the next comes, never both at once. */
+.th-face:has(> .th-number) {
+  transition: opacity 0.5s ease-in;
 }
-.th-face[data-place='next'] {
-  visibility: hidden;
-  transform: translateY(101%);
+.th-face[data-shown='true']:has(> .th-number) {
+  transition: opacity 0.7s ease-out 0.45s;
 }
 .th-arrow {
+  z-index: 2;
   position: absolute;
   top: 12px;
   right: 12px;

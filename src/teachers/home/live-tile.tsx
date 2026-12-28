@@ -2,7 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { reducedMotion } from './standing';
 
-/** A tile that turns to its next face by itself, and stays still under the pointer or the
+/** A tile that fades to its next face by itself, and stays still under the pointer or the
  * keyboard. A press opens what the face in sight is about. */
 export function LiveTile({
   faces,
@@ -38,11 +38,6 @@ export function LiveTile({
     };
   }, [count, every, delay]);
   const shown = turn % count;
-  const before = (shown + count - 1) % count;
-  const placeOf = (index: number) => {
-    if (index === shown) return 'here';
-    return index === before ? 'gone' : 'next';
-  };
   return (
     <button
       type="button"
@@ -64,7 +59,7 @@ export function LiveTile({
       }}
     >
       {faces.map(({ id, node }, index) => (
-        <span key={id} className="th-face" data-place={placeOf(index)} aria-hidden="true">
+        <span key={id} className="th-face" data-shown={index === shown} aria-hidden="true">
           {node}
         </span>
       ))}
