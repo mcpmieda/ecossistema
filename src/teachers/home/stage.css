@@ -61,7 +61,7 @@
 
   background:
     linear-gradient(transparent 80%, var(--words) 92%),
-    linear-gradient(var(--words-to), transparent 40%, 64%, var(--words) 78%),
+    linear-gradient(var(--words-to), transparent 38%, 60%, var(--words) 74%),
     radial-gradient(var(--sun-at), var(--sun)), linear-gradient(var(--sky));
 }
 .th-stage[data-light='tarde'] .th-scene[data-scene='aula'] {
