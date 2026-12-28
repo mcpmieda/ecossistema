@@ -7,6 +7,12 @@ const PHOTOS = import.meta.glob<string>('./assets/materia-*.webp', {
   query: '?url',
   import: 'default',
 });
+/** The same objects cut out of their backdrop, each with its shadow, to stand on any colour. */
+const OBJECTS = import.meta.glob<string>('./assets/recorte-*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 
 export const SUBJECTS = {
   geografia: { name: 'Geografia', tone: '#284233' },
@@ -26,3 +32,4 @@ export type SubjectId = keyof typeof SUBJECTS;
 
 export const subjectPhoto = (id: SubjectId) => PHOTOS[`./assets/materia-${id}.webp`]!;
 export const subjectPhotoSmall = (id: SubjectId) => PHOTOS[`./assets/materia-${id}-p.webp`]!;
+export const subjectObjects = (id: SubjectId) => OBJECTS[`./assets/recorte-${id}.webp`]!;

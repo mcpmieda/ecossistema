@@ -1,0 +1,310 @@
+/*
+ * The portal painted as the school: a blue wall with the crimson stripe, and white under it. What
+ * stands before the wall, a subject's objects or a model, brings the other colours.
+ */
+:root {
+  --mist: #f2f4fb;
+
+  background: #fff;
+}
+body {
+  background: #fff;
+}
+.tr {
+  --crimson: #d32f3e;
+  --navy: #181d62;
+  --wall: #222a8c;
+  --wall-light: #4553d6;
+  /* A lesson in the week. */
+  --lesson: var(--accent);
+
+  /* What steps out of its place never makes the page slide. */
+  overflow-x: clip;
+  min-height: 100svh;
+}
+/* What is dark on white elsewhere is white on the wall. */
+.th-top,
+.th-stage,
+.tr-scene {
+  --accent-hover: #e4e8ff;
+  --accent-soft-foreground: #fff;
+  --default: rgb(255 255 255 / 0.15);
+  --default-hover: rgb(255 255 255 / 0.27);
+  --default-foreground: #fff;
+  --focus: #fff;
+
+  color: #fff;
+}
+.th-stage {
+  --accent: #fff;
+  --accent-foreground: var(--navy);
+}
+
+/* The bar over the wall: the pages, the search, the trimesters. */
+.th-top {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  background: var(--navy);
+}
+.tr[data-page='hoje'] .th-top {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: none;
+}
+.th-bar {
+  display: flex;
+  height: 50px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px;
+}
+.th-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.th-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 auto 0 10px;
+}
+.th-tabs button {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 99px;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+.th-tabs button svg {
+  width: 15px;
+  height: 15px;
+}
+.th-tabs button:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.th-tabs button[aria-current] {
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+}
+.th-tabs button > i {
+  display: none;
+}
+.th-top .tp-bell > i {
+  top: 5px;
+  right: 6px;
+  border-color: var(--wall);
+  background: #ff4d5e;
+}
+.th-top .button--ghost {
+  flex: none;
+}
+
+/* Every choice on the wall is glass; the chosen one is white. */
+.th-top .tp-choices .toggle-button {
+  --toggle-button-bg: rgb(255 255 255 / 0.13);
+  --toggle-button-bg-hover: rgb(255 255 255 / 0.24);
+  --toggle-button-bg-pressed: rgb(255 255 255 / 0.3);
+  --toggle-button-bg-selected: #fff;
+  --toggle-button-bg-selected-hover: #fff;
+  --toggle-button-bg-selected-pressed: #fff;
+  --toggle-button-fg-selected: var(--navy);
+
+  border-radius: 99px;
+}
+.th-top .tp-choices .toggle-button:not([data-selected='true']) {
+  box-shadow: none;
+}
+.th-top .tp-choices--terms {
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+}
+.th-bar .tp-choices--terms .toggle-button {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.th-bar .tp-choices--terms span span {
+  display: none;
+}
+
+/* The finder. */
+.th-finder {
+  position: relative;
+  z-index: 5;
+  width: 190px;
+}
+.th-finder .search-field__group {
+  --field-placeholder: rgb(255 255 255 / 0.72);
+
+  height: 30px;
+  border: 0;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: none;
+  color: #fff;
+}
+.th-finder .search-field__group:is(:hover, :focus-within) {
+  background: rgb(255 255 255 / 0.22);
+}
+.th-finder input {
+  min-width: 0;
+  font-size: 13px;
+  /* The field around it shows the focus. */
+  outline: none;
+}
+.th-finder ul {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max(100%, 280px);
+  padding: 6px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 50px -16px rgb(10 13 50 / 0.6);
+  color: var(--ink);
+  list-style: none;
+}
+.th-finder li button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  text-align: left;
+}
+.th-finder li button:hover,
+.th-finder li:first-child button {
+  background: var(--mist);
+}
+.th-finder li img:not(.avatar img) {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--wall);
+  object-fit: contain;
+}
+.th-finder li button > span:last-child {
+  line-height: 1.25;
+}
+.th-finder li strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.th-finder li small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.th-none {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.th-finder .th-none {
+  padding: 10px;
+}
+
+@media (min-width: 760px) {
+  .tr-drawer {
+    width: 360px;
+    max-width: 94vw;
+  }
+  .th-brand span {
+    display: none;
+  }
+}
+/* A tablet, or a narrow window. */
+@media (min-width: 760px) and (max-width: 1000px) {
+  .th-tabs {
+    margin-left: 4px;
+  }
+  .th-tabs button {
+    padding: 0 8px;
+  }
+  .th-tabs button svg {
+    display: none;
+  }
+  .th-finder {
+    width: 142px;
+  }
+  .th-bar .tp-choices--terms .toggle-button {
+    padding-inline: 8px;
+  }
+}
+@media (min-width: 1240px) {
+  .th-brand span {
+    display: inline;
+  }
+  .th-finder {
+    width: 240px;
+  }
+  .th-bar .tp-choices--terms span span {
+    display: inline;
+  }
+}
+@media (max-width: 759px) {
+  .th-top {
+    top: -48px;
+    padding-bottom: 8px;
+  }
+  .tr[data-page='hoje'] .th-top {
+    top: 0;
+  }
+  .th-bar {
+    height: 48px;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+  .th-brand {
+    margin-right: auto;
+  }
+  .th-top .tp-choices--terms {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .th-top .tp-choices--terms .toggle-button {
+    width: 100%;
+    height: 36px;
+    font-size: 13px;
+  }
+  .tr[data-typing='true'] .th-top {
+    top: 0;
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+  .tr .tp-bar {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .th-finder {
+    width: auto;
+  }
+  .th-finder .search-field__group {
+    --field-placeholder: var(--quiet);
+
+    height: 40px;
+    background: var(--mist);
+    color: var(--ink);
+  }
+  .th-finder input {
+    font-size: 16px;
+  }
+}

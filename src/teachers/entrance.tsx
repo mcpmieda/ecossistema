@@ -1,5 +1,5 @@
 import { Button } from '@heroui/react';
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { SCHOOL_LOGO_SRC_V1, SCHOOL_NAME_V1 } from '../shared/brand/school-mark-v1';
 import morning from './assets/escola-manha.webp';
 import night from './assets/escola-noite.webp';
@@ -42,36 +42,27 @@ export function Entrance({ now, onEnter }: Readonly<{ now: number; onEnter: () =
         <i data-light="tarde" />
         <i data-light="noite" />
       </div>
-      <div className="tp-door__scene" ref={scene} aria-hidden="true">
-        <div className="tp-door__school">
-          {(['manha', 'tarde', 'noite'] as const).map((key) => (
-            <img key={key} src={SCHOOLS[key]} data-light={key} alt="" draggable={false} />
-          ))}
+      <div className="tp-door__scene" ref={scene}>
+        <h1 style={{ '--letters': greetingAt(now).length } as CSSProperties}>{greetingAt(now)}</h1>
+        <div className="tp-door__school" aria-hidden="true">
+          <img src={SCHOOLS[light]} alt="" draggable={false} />
         </div>
       </div>
 
       <section className="tp-door__window">
         <header>
-          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={40} height={40} />
+          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={44} height={44} />
           <p>
             <strong>Portal do Professor</strong>
             <span>{SCHOOL_NAME_V1}</span>
           </p>
         </header>
-        <div className="tp-door__hello">
-          <h1>{greetingAt(now)}</h1>
-          <p>
-            <time>{clock(now)}</time> {DAY_NAMES[TODAY.weekday]},{' '}
-            {TODAY.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}
-          </p>
-        </div>
-        <Button
-          size="lg"
-          fullWidth
-          className="tp-door__button"
-          onPress={enter}
-          isPending={entering}
-        >
+        <p className="tp-door__time">
+          <time>{clock(now)}</time>
+          {DAY_NAMES[TODAY.weekday]},{' '}
+          {TODAY.date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}
+        </p>
+        <Button size="lg" className="tp-door__button" onPress={enter} isPending={entering}>
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
             <path fill="#f25022" d="M0 0h9.5v9.5H0z" />
             <path fill="#7fba00" d="M10.5 0H20v9.5h-9.5z" />

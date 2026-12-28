@@ -182,10 +182,12 @@ export function SeatingMap({
     <section className="tr-hero desk">
       <div className="tr-scene">
         <header>
-          <div>
-            <h1 key={group.id}>
-              {group.label} <span>Mapa de Sala</span>
-            </h1>
+          <h1 key={group.id} className="tr-letters">
+            {group.label}
+          </h1>
+          <div className="tr-about">
+            <strong>Mapa de Sala</strong>
+            <p>visto do fundo da sala</p>
           </div>
           <div className="tm-actions">
             <Button
@@ -308,7 +310,7 @@ export function SeatingMap({
           <DeskPanelV1
             icon={LayoutGrid}
             title="Mapa de Sala"
-            note={`${group.label}, visto do fundo da sala`}
+            note={`${group.label}, ${students.length} alunos`}
           >
             <DeskStatsV1 label="A turma na sala">
               <DeskStatV1 icon={UsersRound} label="Alunos" value={students.length} />

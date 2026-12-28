@@ -2,8 +2,8 @@ import { SearchField } from '@heroui/react';
 import { useMemo, useState } from 'react';
 import type { Grades } from '../portal';
 import { CLASSES } from '../sample-data';
-import { SUBJECTS } from '../subjects';
-import { ClassPhoto, Face } from '../ui';
+import { SUBJECTS, subjectObjects } from '../subjects';
+import { Face } from '../ui';
 
 const plain = (text: string) =>
   text
@@ -58,7 +58,7 @@ export function Finder({
       >
         <SearchField.Group>
           <SearchField.SearchIcon />
-          <SearchField.Input placeholder="Achar aluno ou turma" />
+          <SearchField.Input placeholder="Aluno ou turma" />
           <SearchField.ClearButton />
         </SearchField.Group>
       </SearchField>
@@ -70,7 +70,7 @@ export function Finder({
                 {item.student ? (
                   <Face name={item.student.name} tint={item.student.number} size="sm" />
                 ) : (
-                  <ClassPhoto group={{ ...item.group, crop: 0 }} />
+                  <img src={subjectObjects(item.group.subject)} alt="" />
                 )}
                 <span>
                   <strong>{item.student?.name ?? item.group.label}</strong>

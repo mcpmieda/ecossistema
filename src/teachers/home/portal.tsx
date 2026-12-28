@@ -1,4 +1,4 @@
-import { Avatar, Button, Drawer, Popover, Surface } from '@heroui/react';
+import { Button, Drawer, Popover, Surface } from '@heroui/react';
 import {
   Armchair,
   Bell,
@@ -44,7 +44,6 @@ import {
   LESSONS,
   lessonsOn,
   NOTICES,
-  TEACHER,
   TERMS,
   TODAY,
   type Mark,
@@ -53,8 +52,8 @@ import {
   type Student,
   type Term,
 } from '../sample-data';
-import { SUBJECTS } from '../subjects';
-import { Choices, ClassPhoto, ClosedTerm, toneOf } from '../ui';
+import { SUBJECTS, subjectObjects } from '../subjects';
+import { Choices, ClosedTerm, toneOf } from '../ui';
 import { Classroom } from './classroom';
 import { Finder } from './finder';
 import { ClassPanel, StudentPanel, type SetMark } from './panels';
@@ -107,7 +106,7 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
   name: SUBJECTS[id].name,
   node: (
     <>
-      <ClassPhoto group={{ subject: id, crop: 0 }} />
+      <img src={subjectObjects(id)} alt="" />
       {SUBJECTS[id].name}
     </>
   ),
@@ -194,8 +193,14 @@ function useGrades() {
 function Notices() {
   return (
     <Popover>
-      <Button isIconOnly variant="ghost" className="tp-bell" aria-label="Avisos da escola">
-        <Bell size={18} />
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        className="tp-bell"
+        aria-label="Avisos da escola"
+      >
+        <Bell size={17} />
         <i aria-hidden="true" />
       </Button>
       <Popover.Content placement="bottom end">
@@ -229,7 +234,7 @@ function Tabs({ tab }: Readonly<{ tab: Tab }>) {
   ));
 }
 
-/** The class buttons: the subject's photo, and what is happening or missing in each. */
+/** The class buttons: the subject's objects, and what is happening or missing in each. */
 const classOptions = (classes: SchoolClass[], grades: Grades, term: Term, current?: string) =>
   classes.map((group) => {
     const missing = term.week ? withoutMark(grades[group.id]!, 'avaliacao') : 0;
@@ -241,7 +246,7 @@ const classOptions = (classes: SchoolClass[], grades: Grades, term: Term, curren
       name: `${group.label}, ${SUBJECTS[group.subject].name}`,
       node: (
         <>
-          {BY_SUBJECT ? null : <ClassPhoto group={{ ...group, crop: 0 }} />}
+          {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
           <p>
             {group.label}
             <small>{SUBJECTS[group.subject].name}</small>
@@ -371,10 +376,11 @@ function ClassroomPage({
     <section className="tr-hero desk">
       <div className="tr-scene">
         <header>
-          <div>
-            <h1 key={group.id}>
-              {group.label} <span>{SUBJECTS[group.subject].name}</span>
-            </h1>
+          <h1 key={group.id} className="tr-letters">
+            {group.label}
+          </h1>
+          <div className="tr-about">
+            <strong>{SUBJECTS[group.subject].name}</strong>
             <p data-now={when.now}>{when.text}</p>
           </div>
           {term.week ? (
@@ -466,6 +472,10 @@ function GradesPage({
   );
   return (
     <div className="tr-grades">
+      <h1 key={group.id} className="tr-letters">
+        {group.label}
+      </h1>
+      <img className="tr-objects" src={subjectObjects(group.subject)} alt="" />
       <DeskV1 panel={panel}>
         <Sheet
           group={group}
@@ -483,8 +493,8 @@ function GradesPage({
 }
 
 /**
- * The teachers' portal opening on the day in tiles, with the classroom, the grade sheet and the
- * week in their own pages. Drawing only: invented people, nothing saved.
+ * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
+ * and the week in their own pages. Drawing only: invented people, nothing saved.
  */
 export function HomePortal({ now }: Readonly<{ now: number }>) {
   const phone = usePhone();
@@ -634,63 +644,56 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     );
   // The week's lessons open the class's room.
   else if (tab === 'semana')
-    page = <Agenda now={now} go={(to) => openClassroom(to.split('/')[1]!)} />;
+    page = (
+      <Agenda
+        now={now}
+        go={(to) => openClassroom(to.split('/')[1]!)}
+        picture={({ subject }) => <img src={subjectObjects(subject)} alt="" />}
+      />
+    );
   else
     page = (
-      <>
-        {phone ? finder : null}
-        <Today
-          now={now}
-          grades={shown}
-          term={term}
-          classId={classId}
-          classes={classes}
-          subjects={subjectChoices}
-          onClassroom={openClassroom}
-          onGrades={openGrades}
-          onWeek={() => go('semana')}
-          onStudent={openStudent}
-        />
-      </>
+      <Today
+        now={now}
+        grades={shown}
+        term={term}
+        classes={classes}
+        subjects={subjectChoices}
+        finder={phone ? finder : null}
+        onPick={pickClass}
+        onClassroom={openClassroom}
+        onGrades={openGrades}
+        onWeek={() => go('semana')}
+        onStudent={openStudent}
+      />
     );
-  const title = tab === 'hoje' ? 'Portal do Professor' : TABS.find(([id]) => id === tab)![1];
-
   return (
-    <div className="tp-app tr" data-typing={typing} style={toneOf(group.subject)}>
-      {phone ? null : (
-        <aside className="th-rail" aria-label="Páginas">
-          <img src={SCHOOL_LOGO_SRC_V1} alt="" width={34} height={34} />
-          <nav>
-            <Tabs tab={tab} />
-          </nav>
-          <div>
-            <Avatar size="sm">
-              <Avatar.Fallback>{TEACHER.initials}</Avatar.Fallback>
-            </Avatar>
-            <button type="button" onClick={() => go('')}>
-              <LogOut aria-hidden="true" />
-              Sair
-            </button>
-          </div>
-        </aside>
-      )}
-      <header className="tp-top shell-topbar" ref={bars}>
+    <div className="tp-app tr" data-page={tab} data-typing={typing} style={toneOf(group.subject)}>
+      <header className="th-top shell-topbar" ref={bars}>
         {typing ? null : (
-          <div className="tp-top__row">
-            <button type="button" className="tp-brand" onClick={() => go('hoje')}>
-              {phone ? <img src={SCHOOL_LOGO_SRC_V1} alt="" width={28} height={28} /> : null}
-              {phone ? 'Portal do Professor' : title}
+          <div className="th-bar">
+            <button
+              type="button"
+              className="th-brand"
+              aria-label="Portal do Professor"
+              onClick={() => go('hoje')}
+            >
+              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={32} height={32} />
+              <span>Portal do Professor</span>
             </button>
-            {phone ? null : finder}
-            {phone ? null : termChoices}
-            <div className="tp-top__me">
-              <Notices />
-              {phone ? (
-                <Button isIconOnly variant="ghost" aria-label="Sair" onPress={() => go('')}>
-                  <LogOut size={18} />
-                </Button>
-              ) : null}
-            </div>
+            {phone ? null : (
+              <>
+                <nav className="th-tabs" aria-label="Páginas">
+                  <Tabs tab={tab} />
+                </nav>
+                {finder}
+                {termChoices}
+              </>
+            )}
+            <Notices />
+            <Button isIconOnly size="sm" variant="ghost" aria-label="Sair" onPress={() => go('')}>
+              <LogOut size={17} />
+            </Button>
           </div>
         )}
         {typing || (everyClass && !phone) ? null : (

@@ -61,7 +61,7 @@ function Preview() {
               aria-pressed={before === BEFORE}
               onClick={() => visit(addressOf(hour, { before }))}
             >
-              {before ? 'Desenho anterior' : 'Desenho novo'}
+              {before ? 'Primeiro desenho' : 'Desenho novo'}
             </button>
           ))}
           {(Object.keys(HOURS) as Hour[]).map((key) => {
@@ -77,7 +77,7 @@ function Preview() {
                   setPassed(0);
                 }}
               >
-                <Icon size={15} aria-hidden="true" />
+                <Icon size={13} aria-hidden="true" />
                 {name}
               </button>
             );
@@ -93,7 +93,7 @@ function Preview() {
             </button>
           ))}
           <button type="button" aria-pressed={phone} onClick={() => setPhone(!phone)}>
-            <Smartphone size={15} aria-hidden="true" />
+            <Smartphone size={13} aria-hidden="true" />
             Celular
           </button>
         </div>

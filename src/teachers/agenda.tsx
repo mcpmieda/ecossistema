@@ -1,6 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Go } from './portal';
-import { clock, DAY_NAMES, DEADLINES, LESSONS, lessonsOn, TODAY } from './sample-data';
+import {
+  clock,
+  DAY_NAMES,
+  DEADLINES,
+  LESSONS,
+  lessonsOn,
+  TODAY,
+  type SchoolClass,
+} from './sample-data';
 import { SUBJECTS } from './subjects';
 import { ClassPhoto, toneOf } from './ui';
 
@@ -38,7 +46,11 @@ function Deadlines() {
   );
 }
 
-export function Agenda({ now, go }: Readonly<{ now: number; go: Go }>) {
+export function Agenda({
+  now,
+  go,
+  picture = (group) => <ClassPhoto group={group} />,
+}: Readonly<{ now: number; go: Go; picture?: (group: SchoolClass) => ReactNode }>) {
   const [day, setDay] = useState<number>(TODAY.weekday);
   const onNow = (weekday: number, start: number, end: number) =>
     weekday === TODAY.weekday && start <= now && now < end;
@@ -120,7 +132,7 @@ export function Agenda({ now, go }: Readonly<{ now: number; go: Go }>) {
                 data-now={onNow(day, lesson.start, lesson.end)}
                 onClick={() => go(`turma/${lesson.group.id}`)}
               >
-                <ClassPhoto group={lesson.group} />
+                {picture(lesson.group)}
                 <p>
                   <strong>{lesson.group.label}</strong>
                   <span>{SUBJECTS[lesson.group.subject].name}</span>

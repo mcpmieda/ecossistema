@@ -2,14 +2,15 @@
 :root[data-framed] {
   scrollbar-width: none;
 }
+/* Thin enough for the strip every page leaves free at its foot. */
 .pv-bar {
   position: fixed;
   z-index: 60;
-  bottom: 16px;
+  bottom: 3px;
   left: 50%;
   display: flex;
   gap: 2px;
-  padding: 4px;
+  padding: 2px;
   border-radius: 999px;
   background: #17193f;
   box-shadow: 0 12px 32px -8px rgb(23 25 63 / 0.5);
@@ -18,12 +19,13 @@
 .pv-bar button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 5px;
+  padding: 3px 10px;
   border-radius: 999px;
   color: #c9ccf0;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 18px;
   white-space: nowrap;
 }
 .pv-bar button[aria-pressed='true'] {

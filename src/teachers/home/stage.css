@@ -1,0 +1,497 @@
+/* The stage: from side to side of the page, as tall as leaves the whole day in sight. */
+.th-stage {
+  --x: 0;
+  --y: 0;
+  --act: cubic-bezier(0.72, 0, 0.14, 1);
+
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: clamp(330px, min(100svh - 318px, 50vw), 640px);
+  background: var(--wall);
+}
+.th-scene {
+  z-index: 0;
+  display: grid;
+  overflow: hidden;
+  padding: 50px 24px 0;
+  opacity: 0;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  /* The scene that leaves stays under the one coming in until it is covered. */
+  transition: opacity 0s 0.95s;
+}
+.th-scene[data-shown='true'] {
+  z-index: 1;
+  opacity: 1;
+  animation: th-curtain 0.95s var(--act) both;
+  transition: none;
+}
+.th-scene[data-scene='aula'] {
+  background:
+    radial-gradient(46% 78% at 44% 64%, var(--wall-light), transparent),
+    linear-gradient(var(--navy), var(--wall) 60%, var(--navy));
+}
+.th-stage[data-light='tarde'] .th-scene[data-scene='aula'] {
+  background:
+    radial-gradient(52% 60% at 74% 108%, rgb(255 150 96 / 0.5), transparent),
+    radial-gradient(46% 78% at 44% 64%, var(--wall-light), transparent),
+    linear-gradient(var(--navy), var(--wall) 60%, var(--navy));
+}
+.th-stage[data-light='noite'] .th-scene[data-scene='aula'] {
+  background:
+    radial-gradient(46% 78% at 44% 64%, #333fae, transparent),
+    linear-gradient(#0c0f3a, #171c62 60%, #0c0f3a);
+}
+.th-scene[data-scene='ajuda'] {
+  background:
+    radial-gradient(48% 80% at 46% 60%, #e0485a, transparent),
+    linear-gradient(#7c1424, #b52639 60%, #6d1120);
+}
+.th-scene[data-scene='trimestre'] {
+  background:
+    radial-gradient(46% 64% at 54% 90%, #d8ebff, transparent),
+    linear-gradient(#2a62c8, #6aa8f0 72%, #4c8fe0);
+}
+.th-stage[data-light='tarde'] .th-scene[data-scene='trimestre'] {
+  background:
+    radial-gradient(56% 70% at 46% 86%, #ffd9a0, transparent),
+    linear-gradient(#3b3f94, #c9718a 66%, #e59a72);
+}
+.th-stage[data-light='noite'] .th-scene[data-scene='trimestre'] {
+  background:
+    radial-gradient(50% 60% at 46% 82%, #3d3a8a, transparent), linear-gradient(#080a2b, #1a1f63);
+}
+
+/* The letters stand at the back, the object before them. */
+.th-set {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  container-type: size;
+  justify-content: safe center;
+  perspective: 1100px;
+}
+.th-big {
+  flex: none;
+  margin-bottom: 11cqh;
+  font-size: min(84cqh, 56cqw / var(--ems));
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.72;
+  white-space: nowrap;
+  word-spacing: -0.1em;
+  translate: calc(var(--x) * 22px) calc(var(--y) * 12px);
+  transition: translate 0.5s ease-out;
+}
+.th-object {
+  z-index: 1;
+  width: auto;
+  max-width: 60cqw;
+  height: 101cqh;
+  flex: none;
+  margin: 0 0 1cqh -18cqh;
+  object-fit: contain;
+  object-position: 50% 100%;
+  rotate: y calc(var(--x) * 7deg);
+  translate: calc(var(--x) * -34px) calc(var(--y) * -14px);
+  transition:
+    translate 0.5s ease-out,
+    rotate 0.5s ease-out;
+}
+.th-scene[data-shown='true'] .th-big {
+  animation: th-rise 0.8s 0.3s var(--ease) both;
+}
+.th-scene[data-shown='true'] .th-object {
+  animation: th-enter 0.95s 0.35s var(--ease) both;
+}
+.th-scene[data-shown='true'] .th-info > * {
+  animation: th-rise 0.6s 0.55s var(--ease) both;
+}
+@keyframes th-curtain {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes th-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26%);
+  }
+}
+@keyframes th-enter {
+  from {
+    opacity: 0;
+    transform: translateX(22%) rotateY(-32deg) scale(0.9);
+  }
+}
+
+.th-scene[data-scene='trimestre'] .th-object {
+  max-width: 72cqw;
+}
+
+/* The room, with the lights going down. */
+.th-room {
+  position: relative;
+  height: auto;
+  width: min(70cqw, 172cqh);
+  max-width: none;
+  margin-left: -20cqh;
+  aspect-ratio: 1800 / 961;
+}
+.th-room img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.th-scene[data-shown='true'] .th-room img + img {
+  animation: th-dim 0.9s 1.5s ease both;
+}
+.th-room i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #17a06a;
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.4);
+}
+.th-room i[data-level='below'] {
+  background: #f0344b;
+}
+.th-room i[data-level='none'] {
+  background: #9aa0b8;
+}
+.th-scene[data-shown='true'] .th-room i[data-help='true'] {
+  animation: th-call 0.6s 1.7s var(--ease) both;
+}
+.th-scene[data-shown='true'] .th-room i[data-help='false'] {
+  animation: th-fade 0.8s 1.5s ease both;
+}
+@keyframes th-dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+@keyframes th-call {
+  to {
+    transform: scale(1.45);
+  }
+}
+@keyframes th-fade {
+  to {
+    opacity: 0.14;
+  }
+}
+
+/* What the letters mean. */
+.th-info {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 8px;
+  padding-bottom: 72px;
+}
+.th-info h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+/* The letters already say the class. */
+.th-info h2 > span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.th-info p {
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.th-info > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.th-info em {
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.18);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.th-info em[data-now='true'] {
+  background: var(--crimson);
+}
+.th-faces {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+}
+.th-faces button {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 0;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.th-faces button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.th-faces small {
+  font-size: 12px;
+  font-weight: 700;
+}
+.th-weeks {
+  display: flex;
+  width: 100%;
+  gap: 3px;
+}
+.th-weeks i {
+  height: 8px;
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.32);
+}
+.th-weeks i[data-past='true'] {
+  background: #fff;
+}
+
+.th-hello {
+  z-index: 2;
+  margin: 60px 24px 0;
+  align-self: start;
+  grid-area: 1 / 1;
+  justify-self: start;
+  pointer-events: none;
+}
+.th-hello h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.th-hello p {
+  font-size: 13px;
+  opacity: 0.86;
+}
+
+/* The three scenes in small, always in sight; the one on stage fills up until its turn ends. */
+.th-acts {
+  z-index: 3;
+  display: grid;
+  width: 272px;
+  margin: 0 24px 14px;
+  align-self: end;
+  gap: 5px;
+  grid-area: 1 / 1;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  justify-self: end;
+}
+.th-acts button {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 44px;
+  align-content: center;
+  padding: 0 10px 2px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.14);
+  text-align: left;
+  transition: background-color 0.2s;
+}
+.th-acts button:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.th-acts button[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.3);
+}
+.th-acts strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.th-acts span {
+  font-size: 11px;
+  line-height: 1.2;
+  opacity: 0.9;
+}
+.th-acts i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: #fff;
+  transform-origin: 0 50%;
+  animation: th-fill 9s linear both;
+}
+.th-stage:is(:hover, :focus-within) .th-acts i {
+  animation-play-state: paused;
+}
+@keyframes th-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The day: the school's stripe filled up to now, with the lessons under it. */
+.th-day {
+  display: grid;
+  padding: 0 24px;
+  background: #10144a;
+  color: #fff;
+  gap: 24px;
+  grid-template-columns: 1fr 1fr;
+}
+.th-shift {
+  position: relative;
+  height: 50px;
+}
+.th-shift::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(var(--crimson) 0 0) 0 / var(--gone) 100% no-repeat
+    rgb(255 255 255 / 0.16);
+  content: '';
+}
+.th-shift[data-now='true']::after {
+  position: absolute;
+  z-index: 2;
+  top: -3px;
+  left: var(--gone);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--crimson);
+  content: '';
+}
+.th-shift button {
+  position: absolute;
+  top: 10px;
+  bottom: 6px;
+  display: grid;
+  overflow: hidden;
+  align-content: center;
+  padding: 0 0 0 9px;
+  border: solid #10144a;
+  border-width: 0 1.5px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.13);
+  text-align: left;
+  transition: background-color 0.2s;
+}
+.th-shift button:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.th-shift strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.th-shift small {
+  font-size: 11px;
+  line-height: 1.2;
+  opacity: 0.8;
+}
+.th-shift button[data-when='past'] {
+  opacity: 0.5;
+}
+.th-shift button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--navy);
+  opacity: 1;
+}
+
+@media (max-width: 759px) {
+  .th-stage {
+    height: auto;
+  }
+  .th-scene {
+    padding: 128px 16px 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(56vw, 1fr) auto;
+  }
+  .th-object {
+    max-width: 66cqw;
+    margin-left: -22cqw;
+  }
+  .th-scene[data-scene='trimestre'] .th-object {
+    max-width: 72cqw;
+    margin-left: -13cqw;
+  }
+  .th-room {
+    width: 78cqw;
+    margin-left: -16cqw;
+  }
+  .th-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: center;
+    padding: 12px 0 74px;
+  }
+  .th-info h2 {
+    font-size: 21px;
+  }
+  .th-info :is(p, div) {
+    width: 100%;
+  }
+  .th-info .button {
+    height: 38px;
+    padding-inline: 14px;
+  }
+  .th-hello {
+    margin: 96px 16px 0;
+  }
+  .th-hello h1 {
+    font-size: 18px;
+  }
+  .th-acts {
+    width: auto;
+    margin: 0 16px 14px;
+    justify-self: stretch;
+  }
+  .th-acts button {
+    height: 48px;
+  }
+  .th-day {
+    padding: 0 12px 4px;
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .th-shift button {
+    padding-left: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .th-stage *,
+  .th-face {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,232 +1,241 @@
-/* The classroom in 3D, the class buttons in photos and the grade sheet. */
-.tr .tp-top {
-  padding: 0 16px 8px 8px;
-}
+/* The classroom in 3D, the class buttons and the grade sheet, all before the wall. */
 .tr > main {
   max-width: none;
   margin: 0;
-  padding: 4px 16px 80px 8px;
+  padding: 0;
 }
-.tr .tp-where {
-  align-items: stretch;
+.tr:is([data-page='sala'], [data-page='mapa']) {
+  background:
+    radial-gradient(60% 56% at 38% 58%, var(--wall-light), transparent),
+    linear-gradient(var(--navy) 60px, var(--wall) 60%, var(--navy)) fixed;
 }
-.tr .tp-choices--terms {
-  flex-wrap: nowrap;
-  align-content: center;
+.tr:is([data-page='notas'], [data-page='semana']) {
+  background: linear-gradient(
+    var(--navy) 60px,
+    var(--wall) 206px,
+    var(--crimson) 206px 210px,
+    #fff 210px
+  );
 }
 
-/* The classes: the subject's photo fills the button. */
+/* The page's name in giant letters, behind what the page is about. */
+.tr-letters {
+  font-size: clamp(120px, 14.4vw, 200px);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.74;
+  white-space: nowrap;
+  word-spacing: -0.1em;
+  animation: th-rise 0.7s var(--ease) both;
+}
+
+/* The classes: glass on the wall, with the subject's objects standing on the button. */
+.th-top .tp-where {
+  align-items: center;
+  gap: 8px;
+  padding: 4px 20px 10px;
+}
 .tr-classes.tp-choices {
   display: flex;
+  min-width: 0;
   flex: 1;
   flex-wrap: nowrap;
   gap: 6px;
-  min-width: 0;
 }
 .tr-classes.tp-choices .toggle-button {
-  position: relative;
-  overflow: hidden;
-  height: 38px;
-  flex: 1 1 0;
   min-width: 0;
+  height: 36px;
+  flex: 1 1 0;
   justify-content: flex-start;
-  padding: 0;
+  gap: 6px;
+  padding: 0 0 0 11px;
   border-radius: 12px;
-  color: #fff;
-  box-shadow: none;
-  transition:
-    flex-grow 0.45s var(--ease),
-    box-shadow 0.25s;
 }
-.tr-classes .tp-photo {
+.tr-classes img {
   position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  border-radius: 0;
+  right: 3px;
+  bottom: 2px;
+  width: 58px;
+  height: 46px;
+  object-fit: contain;
+  object-position: 100% 100%;
+  transition: transform 0.25s var(--ease);
+  transform-origin: 70% 100%;
 }
-.tr-classes .tp-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgb(22 26 82 / 0.94) 8%, rgb(22 26 82 / 0.4) 62%, transparent);
-}
-.tr-classes .toggle-button:hover .tp-photo img {
-  transform: scale(1.08);
+.tr-classes .toggle-button:is(:hover, [data-selected='true']) img {
+  transform: scale(1.12);
 }
 .tr-classes p {
-  position: relative;
   display: flex;
+  min-width: 0;
   align-items: baseline;
   gap: 6px;
-  padding-left: 10px;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.1;
 }
-.tr .tr-classes small,
-.tr .tr-classes [data-selected='true'] small {
+.tr .tr-classes small {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgb(255 255 255 / 0.86);
+  color: inherit;
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
-}
-.tr-classes.tp-choices .toggle-button[data-selected='true'] {
-  flex-grow: 1.5;
-  box-shadow:
-    0 0 0 2px var(--mist),
-    0 0 0 4px var(--accent);
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tr-classes em {
-  position: absolute;
-  z-index: 1;
-  top: 4px;
-  right: 4px;
   min-width: 20px;
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 99px;
-  background: #fff;
-  color: #17193f;
+  background: rgb(255 255 255 / 0.24);
   font-size: 11px;
   font-style: normal;
-  font-weight: 650;
-  line-height: 1.5;
-  text-align: center;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
 }
-.tr-classes em[data-now='true'] {
-  background: var(--live);
+.tr-classes [data-selected='true'] em {
+  background: #e3e7fa;
+}
+.tr-classes em[data-now='true'],
+.tr-classes [data-selected='true'] em[data-now='true'] {
+  background: var(--crimson);
   color: #fff;
+}
+.tr .tp-choices--subjects {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.tr .tp-choices--subjects .toggle-button {
+  height: 32px;
+  padding: 0 14px 0 8px;
+  font-size: 13px;
+}
+.tp-choices--subjects img {
+  width: 28px;
+  height: 24px;
+  object-fit: contain;
+}
+.th-work .tp-choices--subjects .toggle-button {
+  height: 28px;
 }
 .tp-where[data-subjects='true'] .tr-classes.tp-choices {
   display: grid;
-  order: 1;
-  width: 100%;
-  flex: none;
-  gap: 5px;
+  width: auto;
+  flex: 1;
+  order: 0;
+  gap: 4px;
   grid-template-columns: repeat(15, minmax(0, 1fr));
 }
 .tp-where[data-subjects='true'] .tr-classes.tp-choices .toggle-button {
-  height: 30px;
+  height: 32px;
   justify-content: center;
-  border-radius: 8px;
-  background: #fff;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px #dfe1ec;
-}
-.tp-where[data-subjects='true'] .tr-classes.tp-choices .toggle-button[data-selected='true'] {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: none;
+  padding: 0;
 }
 .tp-where[data-subjects='true'] .tr-classes p {
-  padding: 0;
   font-size: 13px;
 }
 .tp-where[data-subjects='true'] .tr-classes small {
   display: none;
 }
 .tp-where[data-subjects='true'] .tr-classes em {
-  top: 5px;
-  right: 5px;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   overflow: hidden;
   width: 7px;
   min-width: 0;
   height: 7px;
   padding: 0;
-  background: #7f88e6;
+  background: #ffd479;
   color: transparent;
 }
 .tp-where[data-subjects='true'] .tr-classes em[data-now='true'] {
-  background: var(--live);
+  background: var(--crimson);
 }
 
-/* The stage, in the subject's colour. */
+/* The room on the wall itself, with the panel at its side. */
 .tr-hero {
-  position: relative;
   display: grid;
+  min-height: calc(100svh - var(--bars));
+  box-sizing: border-box;
   align-items: stretch;
-  gap: 8px;
-  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  gap: 16px;
+  padding: 0 20px 16px;
+  grid-template-columns: minmax(0, 1fr) 18.5rem;
 }
 .tr-scene {
   position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--stage);
-  color: #fff;
 }
 .tr-scene > header {
-  position: relative;
-  z-index: 3;
+  display: grid;
+  height: 92px;
+  align-content: start;
+  justify-items: start;
+  gap: 8px 20px;
+  padding-top: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.tr-scene > header > .tr-letters {
+  grid-row: 1 / 3;
+}
+.tr-about {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 10px 12px 0 14px;
-}
-.tr-scene h1 {
-  white-space: nowrap;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  animation: tr-enter 0.5s var(--ease) both;
-}
-.tr-scene h1 span {
-  font-size: 0.46em;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  opacity: 0.88;
-}
-.tr-scene > header > div {
-  display: flex;
-  min-width: 0;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 14px;
+  gap: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
 }
-.tr-scene > header > div > p {
-  display: inline-flex;
+.tr-about strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+.tr-about p {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 0;
-  font-size: 13px;
+  opacity: 0.92;
 }
-.tr-scene > header > div > p[data-now='true']::before {
-  content: '';
+.tr-about p[data-now='true']::before {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: #ff5a62;
   animation: tr-pulse 1.8s infinite;
+  content: '';
 }
-.tr-lenses {
+.tr-scene > header > :last-child {
   position: relative;
   z-index: 3;
-  width: fit-content;
-  max-width: 100%;
 }
 .tr-lenses .tabs__list-container {
   overflow-x: auto;
-  scrollbar-width: none;
   border-radius: 99px;
-  background: #fff;
+  background: rgb(255 255 255 / 0.13);
+  scrollbar-width: none;
 }
 .tr-lenses .tabs__tab {
   width: auto;
-  height: 26px;
-  padding-inline: 10px;
+  height: 28px;
+  padding-inline: 11px;
+  color: #fff;
   font-size: 13px;
   white-space: nowrap;
+}
+.tr-lenses .desk-choice[data-strong] .tabs__tab[data-selected='true'] {
+  color: var(--navy);
+}
+.tr-lenses .desk-choice[data-strong] .tabs__indicator {
+  background: #fff;
 }
 .tr-side {
   min-width: 0;
@@ -234,8 +243,10 @@
 .tr-side > .desk-panel {
   height: 100%;
   box-sizing: border-box;
-  border-radius: 16px;
-  padding: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -20px rgb(8 10 46 / 0.7);
 }
 .tr .desk-panel {
   max-height: none;
@@ -358,8 +369,8 @@
   position: relative;
   width: 100%;
   /* The whole room in sight on a laptop, as long as the names can be read. */
-  max-width: max(640px, (100svh - 216px) * var(--ratio));
-  margin: 4px auto 0;
+  max-width: max(560px, (100svh - var(--bars) - 152px) * var(--ratio));
+  margin: 0 auto;
   animation: tr-zoom 1.1s var(--ease) both;
   transform-origin: 50% 30%;
 }
@@ -597,7 +608,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 6px 14px 10px;
+  padding: 6px 0 0;
 }
 .tr-caption {
   display: flex;
@@ -638,18 +649,37 @@
   color: #17193f;
 }
 
-/* The Desempenho's matrix with the grade fields in it. */
+/* The Desempenho's matrix with the grade fields in it, on paper over the letters. */
 .tr-grades {
-  padding-top: 2px;
+  position: relative;
+  padding: 72px 20px 24px;
 }
-.tr-grades .desk-panel {
-  border-radius: 16px;
-  padding: 12px;
+.tr-grades > .tr-letters {
+  position: absolute;
+  top: 12px;
+  left: 20px;
+  color: #fff;
 }
+.tr-objects {
+  position: absolute;
+  top: -4px;
+  right: 34px;
+  width: 17rem;
+  height: 92px;
+  object-fit: contain;
+  object-position: 50% 100%;
+  animation: th-rise 0.7s 0.1s var(--ease) both;
+}
+.tr-grades > .desk {
+  position: relative;
+}
+.tr-grades .desk-panel,
 .tr-sheet {
-  padding: 10px;
-  border-radius: 16px;
-  box-shadow: var(--lift);
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 18px 50px -18px rgb(8 10 46 / 0.4);
 }
 .tr-field {
   display: block;
@@ -688,6 +718,68 @@
   flex-wrap: wrap;
 }
 
+/* The week on its paper, over the letters, with the deadlines on the wall. */
+.tr .tp-agenda {
+  position: relative;
+  padding: 74px 20px 24px;
+}
+.tr .tp-page__head {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  align-items: flex-start;
+  gap: 16px;
+  color: #fff;
+}
+.tr .tp-page__head h1 {
+  font-size: 104px;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.74;
+  animation: th-rise 0.7s var(--ease) both;
+}
+.tr .tp-page__head > p {
+  color: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tr .tp-deadlines {
+  position: absolute;
+  top: 12px;
+  right: 20px;
+  width: 54%;
+  gap: 6px;
+  margin: 0;
+  grid-template-columns: 1.2fr 0.9fr 1.1fr;
+}
+.tr .tp-deadlines article {
+  gap: 10px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: none;
+  color: #fff;
+}
+.tr .tp-deadlines :is(time, time strong, p span) {
+  color: inherit;
+}
+.tr .tp-deadlines p {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.tr .tp-deadlines p span {
+  overflow: hidden;
+  font-size: 12px;
+  opacity: 0.86;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tr .tp-week {
+  position: relative;
+  border-radius: 20px;
+  box-shadow: 0 18px 50px -18px rgb(8 10 46 / 0.4);
+}
+
 @keyframes tr-enter {
   from {
     opacity: 0;
@@ -715,6 +807,13 @@
   }
 }
 
+/* On a tablet the panel goes under the room. */
+@media (min-width: 760px) and (max-width: 1000px) {
+  .tr-hero {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 1180px) and (min-width: 760px) {
   .tr .tr-classes small,
   .tr .tr-classes [data-selected='true'] small {
@@ -722,18 +821,25 @@
   }
 }
 @media (max-width: 759px) {
-  .tr .tp-top {
-    top: -52px;
-    padding: 0 12px 8px;
-  }
   .tr > main {
-    padding: 2px 10px calc(96px + env(safe-area-inset-bottom));
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
   }
-  .tr[data-typing='true'] .tp-top {
-    top: 0;
-  }
-  .tr[data-typing='true'] > main {
+  .tr:is([data-page='hoje'], [data-typing='true']) > main {
     padding: 0;
+  }
+  .tr:is([data-page='notas'], [data-page='semana']) {
+    background: linear-gradient(
+      var(--navy) 100px,
+      var(--wall) 282px,
+      var(--crimson) 282px 286px,
+      #fff 286px
+    );
+  }
+  .tr-letters {
+    font-size: 108px;
+  }
+  .th-top .tp-where {
+    padding: 0 12px;
   }
   .tr-classes.tp-choices {
     display: grid;
@@ -742,98 +848,69 @@
   }
   .tr-classes.tp-choices .toggle-button {
     width: 100%;
-    height: 48px;
-    border-radius: 12px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
   }
-  .tr-classes.tp-choices .tp-photo {
-    display: block;
-  }
-  .tr-classes .tp-photo::after {
-    background: var(--veil);
-  }
-  .tr .tr-classes small,
-  .tr .tr-classes [data-selected='true'] small {
+  .tr-classes :is(img, small) {
     display: none;
   }
-  .tr-classes p {
-    align-self: end;
-    padding: 0 0 5px 7px;
-    font-size: 16px;
-  }
   .tr-classes em {
-    top: 4px;
-    right: 4px;
+    position: absolute;
+    top: -3px;
+    right: -3px;
     min-width: 18px;
-    padding: 1px 5px;
-    font-size: 11px;
+    padding: 0 5px;
+    background: #fff;
+    color: var(--navy);
   }
   .tr-classes em[data-now='true'] {
-    width: 10px;
-    min-width: 0;
-    height: 10px;
-    padding: 0;
     overflow: hidden;
+    width: 11px;
+    min-width: 0;
+    height: 11px;
+    padding: 0;
+    box-shadow: 0 0 0 2px var(--navy);
     color: transparent;
-    box-shadow: 0 0 0 2px #fff;
   }
-  .tr-classes.tp-choices .toggle-button[data-selected='true'] {
-    box-shadow:
-      0 0 0 2px var(--mist),
-      0 0 0 4px var(--accent);
-  }
-  .tp-where[data-subjects='true'] {
-    flex-wrap: wrap;
+  .tp-where[data-subjects='true'] .tp-choices--subjects {
+    flex: 1;
   }
   .tp-where[data-subjects='true'] .tr-classes.tp-choices {
-    gap: 4px;
+    width: 100%;
+    flex: none;
+    order: 1;
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .tp-where[data-subjects='true'] .tr-classes.tp-choices .toggle-button {
-    height: 38px;
-    border-radius: 12px;
-  }
-  .tp-where[data-subjects='true'] .tr-classes p {
-    font-size: 13px;
+    height: 36px;
   }
   .tr-hero {
-    gap: 10px;
+    min-height: 0;
+    padding: 0 12px 12px;
     grid-template-columns: minmax(0, 1fr);
   }
-  .tr-scene {
-    margin: 0 -10px;
-    border-radius: 16px;
-  }
   .tr-scene > header {
-    padding: 16px 10px 0;
+    height: auto;
+    gap: 8px 12px;
+    padding-bottom: 8px;
   }
-  .tr-scene > header > div {
-    display: flex;
-    width: 100%;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 10px;
-    padding: 0 6px;
+  .tr-scene > header > .tr-letters {
+    grid-row: auto;
   }
-  .tr-scene h1 {
-    font-size: 26px;
-  }
-  .tr-scene > header > div > p {
-    margin: 0;
-    font-size: 12px;
-    text-align: right;
-  }
-  .tr-lenses {
-    width: 100%;
+  .tr-scene > header > :last-child {
+    max-width: 100%;
+    grid-column: 1 / -1;
   }
   .tr-lenses .tabs__tab {
     height: 38px;
     padding-inline: 10px;
-    font-size: 13px;
+  }
+  .tr-room {
+    margin: 0 -12px;
   }
   .tr-stage {
     max-width: none;
-    margin-top: 6px;
   }
   .tr-students button {
     width: 62px;
@@ -842,17 +919,19 @@
     gap: 0;
   }
   .tr-students .avatar {
-    width: 25px;
-    height: 25px;
-    font-size: 9.5px;
+    width: 23px;
+    height: 23px;
+    font-size: 9px;
     box-shadow:
       0 0 0 1.5px #fff,
       0 0 0 3.5px var(--level),
       0 5px 7px rgb(0 0 0 / 0.38);
   }
+  /* The name over its own face, clear of the row behind. */
   .tr-students button > span + span {
     max-width: 62px;
     padding: 0 5px;
+    margin-top: -7px;
     font-size: 10px;
   }
   .tr-students b {
@@ -880,14 +959,11 @@
   }
   .tr-foot {
     flex-wrap: wrap;
-    padding: 6px 16px 16px;
+    padding: 6px 16px 4px;
   }
   .tr-caption {
     gap: 4px 12px;
     font-size: 12px;
-  }
-  .tr-side > .desk-panel {
-    border-radius: 16px;
   }
   .tr-hero .desk-panel > .desk-group:last-of-type {
     min-height: 0;
@@ -900,9 +976,16 @@
   .tr-list button {
     min-height: 48px;
   }
+  .tr-grades {
+    padding: 60px 10px 12px;
+  }
+  .tr-objects {
+    right: 14px;
+    width: 130px;
+    height: 72px;
+  }
   .tr-sheet {
     padding: 10px 8px;
-    border-radius: 16px;
   }
   .tr-sheet .performance-matrix-header {
     flex-wrap: wrap;
@@ -913,6 +996,41 @@
   }
   .tr-field .tp-field {
     height: 36px;
+  }
+  .tr .tp-agenda {
+    padding: 62px 12px 12px;
+  }
+  .tr .tp-page__head {
+    top: 10px;
+    left: 12px;
+    gap: 12px;
+  }
+  .tr .tp-page__head h1 {
+    font-size: 68px;
+  }
+  .tr .tp-deadlines {
+    position: static;
+    width: auto;
+    padding-bottom: 8px;
+    margin: 0 -12px;
+    grid-template-columns: none;
+  }
+  .tr .tp-days li img {
+    width: 52px;
+    height: 52px;
+    padding: 4px;
+    border-radius: 12px;
+    background: linear-gradient(150deg, var(--wall-light), var(--navy));
+    object-fit: contain;
+  }
+  .tr .tp-days > div button,
+  .tr .tp-days > div button strong {
+    color: #fff;
+  }
+  .tr .tp-days > div button[aria-pressed='true'],
+  .tr .tp-days > div button[aria-pressed='true'] strong {
+    background: #fff;
+    color: var(--navy);
   }
   .tr-drawer .desk-panel {
     padding: 0 0 8px;
@@ -953,6 +1071,9 @@
   /* The four columns fit a phone without sliding. */
   .tr-sheet .table__content {
     min-width: 0 !important;
+  }
+  .tr-sheet :is(.table__cell, .table__column) {
+    padding-inline: 3px;
   }
   .tr-sheet .performance-grid .performance-grid__student {
     min-width: 0;

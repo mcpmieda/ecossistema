@@ -98,7 +98,7 @@ export function Sheet({
         : [
             {
               key: 'missing',
-              label: `Faltam p/ ${term.min}`,
+              label: 'Falta',
               title: `Pontos que faltam para ${term.min}`,
               offerId: MISSING,
             },
