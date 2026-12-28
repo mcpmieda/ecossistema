@@ -16,6 +16,7 @@
   grid-template-columns: auto minmax(180px, 420px) 1fr auto;
 }
 .tr .tp-top__row > .tp-choices--terms {
+  min-width: max-content;
   justify-self: end;
   padding: 0;
   border: 0;
@@ -121,38 +122,20 @@
     'classes classes classes classes classes classes classes classes classes reminders reminders reminders'
     'agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda';
 }
-.th-hello {
-  grid-area: hello;
-}
 .th-lesson {
   grid-area: lesson;
 }
 .th-needs {
   grid-area: needs;
 }
-.th-gold {
-  grid-area: gold;
-}
-.th-term {
-  grid-area: term;
-}
 .th-help {
   grid-area: help;
-}
-.th-room {
-  grid-area: room;
 }
 .th-quick {
   grid-area: quick;
 }
-.th-draw {
-  grid-area: draw;
-}
 .th-board {
   grid-area: board;
-}
-.th-reminders {
-  grid-area: reminders;
 }
 .th-classes {
   grid-area: classes;
@@ -225,6 +208,7 @@
 
 /* Good morning, with the school's model in the light of the hour. */
 .th-hello {
+  grid-area: hello;
   position: relative;
   overflow: hidden;
   min-height: 252px;
@@ -464,6 +448,7 @@
   filter: drop-shadow(0 10px 8px rgb(60 30 0 / 0.3));
 }
 .th-gold {
+  grid-area: gold;
   background: linear-gradient(155deg, #ffd873, #eda32a);
   color: #2e1d00;
 }
@@ -475,6 +460,7 @@
   background: rgb(255 255 255 / 0.82);
 }
 .th-term {
+  grid-area: term;
   background: linear-gradient(155deg, #4a51c4, #23276f);
 }
 .th-score {
@@ -607,6 +593,7 @@
 
 /* The room in miniature. */
 .th-room {
+  grid-area: room;
   position: relative;
   display: flex;
   overflow: hidden;
@@ -757,6 +744,7 @@
   font-weight: 600;
 }
 .th-draw {
+  grid-area: draw;
   position: relative;
   display: grid;
   align-content: center;
@@ -816,6 +804,7 @@
   font-size: 17px;
 }
 .th-reminders {
+  grid-area: reminders;
   overflow: hidden;
 }
 .th-reminders ul {
@@ -1292,9 +1281,6 @@
 .tr .tp-brand,
 .th-tile h2 {
   white-space: nowrap;
-}
-.tr .tp-top__row > .tp-choices--terms {
-  min-width: max-content;
 }
 .th-quick__queue {
   display: flex;

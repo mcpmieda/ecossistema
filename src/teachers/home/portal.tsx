@@ -138,13 +138,14 @@ const lessonAt = (now: number) => {
 /** When the class is seen: now, or the day and time of its next lesson. */
 const whenOf = (group: string, now: number) => {
   const { current } = lessonAt(now);
-  if (current?.group.id === group) return `Em aula agora, até ${clock(current.end)}`;
+  if (current?.group.id === group)
+    return { text: `Em aula agora, até ${clock(current.end)}`, now: true };
   const next = LESSONS.filter((lesson) => lesson.group.id === group).find(
     ({ weekday, end }) => weekday * 1440 + end > TODAY.weekday * 1440 + now,
   );
-  if (!next) return '';
+  if (!next) return { text: '', now: false };
   const day = next.weekday === TODAY.weekday ? 'hoje' : DAY_NAMES[next.weekday]!.split('-')[0];
-  return `Próxima aula ${day}, ${clock(next.start)}`;
+  return { text: `Próxima aula ${day}, ${clock(next.start)}`, now: false };
 };
 
 type Change = { group: string; student: string; mark: MarkId; value: Mark };
@@ -306,6 +307,181 @@ function SheetPanel({
   );
 }
 
+type ClassPageProps = Readonly<{
+  group: SchoolClass;
+  students: Student[];
+  term: Term;
+  phone: boolean;
+  mark: MarkId;
+  onMark: (mark: MarkId) => void;
+  studentId: string | null;
+  onStudent: (id: string | null) => void;
+  /** The open student's marks, if one is. */
+  studentPanel: ReactNode;
+}>;
+
+/** The class in its room, with how it is, or the open student, at the side. */
+function ClassroomPage({
+  group,
+  students,
+  term,
+  phone,
+  mark,
+  onMark,
+  studentId,
+  onStudent,
+  studentPanel,
+  when,
+  lens,
+  onLens,
+  drawAsked,
+}: ClassPageProps &
+  Readonly<{
+    when: { text: string; now: boolean };
+    lens: Lens;
+    onLens: (lens: Lens) => void;
+    drawAsked: number;
+  }>) {
+  let side = studentPanel;
+  if (!term.week)
+    side = (
+      <Surface className="tr-closed">
+        <ClosedTerm term={term} />
+      </Surface>
+    );
+  else if (phone || !side)
+    side = (
+      <ClassPanel
+        group={group}
+        students={students}
+        term={term}
+        mark={mark}
+        onMark={onMark}
+        lens={lens}
+        onLens={(next) => {
+          onLens(next);
+          if (phone) scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onStudent={onStudent}
+        onSheet={() => go('notas')}
+      />
+    );
+  return (
+    <section className="tr-hero desk">
+      <div className="tr-scene">
+        <header>
+          <div>
+            <h1 key={group.id}>
+              {group.label} <span>{SUBJECTS[group.subject].name}</span>
+            </h1>
+            <p data-now={when.now}>{when.text}</p>
+          </div>
+          {term.week ? (
+            <div className="tr-lenses">
+              <DeskChoiceV1
+                label="Ver na sala"
+                strong
+                items={LENSES}
+                value={lens}
+                onChange={onLens}
+              />
+            </div>
+          ) : null}
+        </header>
+        <Classroom
+          key={String(phone)}
+          group={group}
+          students={students}
+          term={term}
+          lens={lens}
+          mark={mark}
+          chosen={studentId}
+          onStudent={onStudent}
+          phone={phone}
+          drawAsked={drawAsked}
+        />
+      </div>
+      <div className="tr-side">{side}</div>
+    </section>
+  );
+}
+
+/** The class's grades: the sheet or, on a phone, also one student at a time. */
+function GradesPage({
+  group,
+  students,
+  term,
+  phone,
+  mark,
+  onMark,
+  onStudent,
+  studentPanel,
+  oneByOne,
+  onOneByOne,
+  onSetMark,
+  onUndo,
+}: ClassPageProps &
+  Readonly<{
+    oneByOne: boolean;
+    onOneByOne: (on: boolean) => void;
+    onSetMark: SetMark;
+    onUndo?: () => void;
+  }>) {
+  if (oneByOne)
+    return (
+      <GradesPhone
+        key={`${group.id}-${mark}`}
+        id={group.id}
+        term={term}
+        mark={mark}
+        grades={{ [group.id]: students }}
+        go={() => undefined}
+        onMarkId={onMark}
+        onMark={(student, value) => onSetMark(student, mark, value)}
+        onBack={() => onOneByOne(false)}
+      />
+    );
+  if (!term.week)
+    return (
+      <section className="tp-win">
+        <ClosedTerm term={term} />
+      </section>
+    );
+  const panel = phone ? (
+    <DeskPanelV1
+      icon={Table2}
+      title="Lançar notas"
+      note="Toque numa célula e digite"
+      action={
+        <Button size="sm" onPress={() => onOneByOne(true)}>
+          <ListOrdered size={15} aria-hidden="true" />
+          Um por um
+        </Button>
+      }
+    >
+      {null}
+    </DeskPanelV1>
+  ) : (
+    (studentPanel ?? <SheetPanel group={group} students={students} term={term} />)
+  );
+  return (
+    <div className="tr-grades">
+      <DeskV1 panel={panel}>
+        <Sheet
+          group={group}
+          students={students}
+          term={term}
+          phone={phone}
+          onSetMark={onSetMark}
+          onStudent={onStudent}
+          onMark={onMark}
+          onUndo={onUndo}
+        />
+      </DeskV1>
+    </div>
+  );
+}
+
 /**
  * The teachers' portal opening on the day in tiles, with the classroom, the grade sheet and the
  * week in their own pages. Drawing only: invented people, nothing saved.
@@ -431,152 +607,57 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
   );
 
-  const today = () => (
-    <>
-      {phone ? finder : null}
-      <Today
-        now={now}
-        grades={shown}
-        term={term}
-        classId={classId}
-        classes={classes}
-        subjects={subjectChoices}
-        phone={phone}
-        onClassroom={openClassroom}
-        onGrades={openGrades}
-        onWeek={() => go('semana')}
-        onStudent={openStudent}
-        onSetMark={setMarkIn}
-        onDraw={draw}
+  const shared = { group, students, term, phone, mark, studentId, studentPanel };
+  let page: ReactNode;
+  if (tab === 'sala')
+    page = (
+      <ClassroomPage
+        key={termAt}
+        {...shared}
+        when={whenOf(classId, now)}
+        lens={lens}
+        onLens={pickLens}
+        onMark={setMark}
+        onStudent={setStudentId}
+        drawAsked={drawAsked}
       />
-    </>
-  );
-  const classroom = () => {
-    let side = studentPanel;
-    if (!term.week)
-      side = (
-        <Surface className="tr-closed">
-          <ClosedTerm term={term} />
-        </Surface>
-      );
-    else if (phone || !side)
-      side = (
-        <ClassPanel
-          group={group}
-          students={students}
-          term={term}
-          mark={mark}
-          onMark={setMark}
-          lens={lens}
-          onLens={(next) => {
-            pickLens(next);
-            if (phone) scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onStudent={setStudentId}
-          onSheet={() => go('notas')}
-        />
-      );
-    return (
-      <section className="tr-hero desk" key={termAt}>
-        <div className="tr-scene">
-          <header>
-            <div>
-              <h1 key={classId}>
-                {group.label} <span>{SUBJECTS[group.subject].name}</span>
-              </h1>
-              <p data-now={current === classId}>{whenOf(classId, now)}</p>
-            </div>
-            {term.week ? (
-              <div className="tr-lenses">
-                <DeskChoiceV1
-                  label="Ver na sala"
-                  strong
-                  items={LENSES}
-                  value={lens}
-                  onChange={pickLens}
-                />
-              </div>
-            ) : null}
-          </header>
-          <Classroom
-            key={String(phone)}
-            group={group}
-            students={students}
-            term={term}
-            lens={lens}
-            mark={mark}
-            chosen={studentId}
-            onStudent={setStudentId}
-            phone={phone}
-            drawAsked={drawAsked}
-          />
-        </div>
-        <div className="tr-side">{side}</div>
-      </section>
     );
-  };
-  const sheet = () => {
-    if (typing)
-      return (
-        <GradesPhone
-          key={`${classId}-${mark}`}
-          id={classId}
-          term={term}
-          mark={mark}
+  else if (tab === 'notas')
+    page = (
+      <GradesPage
+        {...shared}
+        oneByOne={typing}
+        onOneByOne={setOneByOne}
+        onMark={setMark}
+        onStudent={setStudentId}
+        onSetMark={setMarkHere}
+        onUndo={undo}
+      />
+    );
+  // The week's lessons open the class's room.
+  else if (tab === 'semana')
+    page = <Agenda now={now} go={(to) => openClassroom(to.split('/')[1]!)} />;
+  else
+    page = (
+      <>
+        {phone ? finder : null}
+        <Today
+          now={now}
           grades={shown}
-          go={() => undefined}
-          onMarkId={setMark}
-          onMark={(who, value) => setMarkHere(who, mark, value)}
-          onBack={() => setOneByOne(false)}
+          term={term}
+          classId={classId}
+          classes={classes}
+          subjects={subjectChoices}
+          phone={phone}
+          onClassroom={openClassroom}
+          onGrades={openGrades}
+          onWeek={() => go('semana')}
+          onStudent={openStudent}
+          onSetMark={setMarkIn}
+          onDraw={draw}
         />
-      );
-    if (!term.week)
-      return (
-        <section className="tp-win">
-          <ClosedTerm term={term} />
-        </section>
-      );
-    const panel = phone ? (
-      <DeskPanelV1
-        icon={Table2}
-        title="Lançar notas"
-        note="Toque numa célula e digite"
-        action={
-          <Button size="sm" onPress={() => setOneByOne(true)}>
-            <ListOrdered size={15} aria-hidden="true" />
-            Um por um
-          </Button>
-        }
-      >
-        {null}
-      </DeskPanelV1>
-    ) : (
-      (studentPanel ?? <SheetPanel group={group} students={students} term={term} />)
+      </>
     );
-    return (
-      <div className="tr-grades">
-        <DeskV1 panel={panel}>
-          <Sheet
-            group={group}
-            students={students}
-            term={term}
-            phone={phone}
-            onSetMark={setMarkHere}
-            onStudent={setStudentId}
-            onMark={setMark}
-            onUndo={undo}
-          />
-        </DeskV1>
-      </div>
-    );
-  };
-  const PAGES: Record<Tab, () => ReactNode> = {
-    hoje: today,
-    sala: classroom,
-    notas: sheet,
-    // The week's lessons open the class's room.
-    semana: () => <Agenda now={now} go={(to) => openClassroom(to.split('/')[1]!)} />,
-  };
   const title = tab === 'hoje' ? 'Portal do Professor' : TABS.find(([id]) => id === tab)![1];
 
   return (
@@ -639,7 +720,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         )}
       </header>
 
-      <main>{PAGES[tab]()}</main>
+      <main>{page}</main>
       {phone && !typing ? (
         <nav className="tp-bar" aria-label="Páginas">
           <Tabs tab={tab} />

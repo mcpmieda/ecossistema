@@ -370,7 +370,12 @@ function summaryOf(now: number, term: Term, pending: Pending[]): string {
   const left = plural(coming.length, 'aula', 'aulas');
   let day = `As ${lessons.length} aulas de hoje já passaram.`;
   if (current)
-    day = `Você está com o ${current.group.label} até ${clock(current.end)}${coming.length ? ` e ainda tem ${left} hoje` : ''}.`;
+    day = [
+      `Você está com o ${current.group.label} até ${clock(current.end)}`,
+      ...(coming.length ? [`e ainda tem ${left} hoje`] : []),
+    ]
+      .join(' ')
+      .concat('.');
   else if (coming[0]) day = `Você ainda tem ${left} hoje, a próxima às ${clock(coming[0].start)}.`;
   let marks = 'As notas da 1ª avaliação estão todas lançadas.';
   const total = pending.reduce((sum, { count }) => sum + count, 0);
@@ -474,7 +479,7 @@ function ClassTile({
     <LiveTile
       className="th-class"
       style={toneOf(group.subject)}
-      label={`${group.label}, ${SUBJECTS[group.subject].name}: ${missing ? `${missing} notas por lançar` : 'notas em dia'}, ${needHelp} precisam de ajuda`}
+      label={`${group.label}, ${SUBJECTS[group.subject].name}: ${missing || 'nenhuma'} por lançar, ${needHelp} precisam de ajuda`}
       every={7000}
       delay={delay}
       onOpen={(face) => {

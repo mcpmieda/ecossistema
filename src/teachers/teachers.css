@@ -104,6 +104,15 @@ body {
 }
 .tp-door__sky [data-light='noite'] {
   background:
+    radial-gradient(70vmax 40vmax at 68% 74%, rgb(255 190 110 / 0.2), transparent 70%),
+    linear-gradient(#090b2a, #1c2160 62%, #343a80);
+}
+/* The stars. */
+.tp-door__sky [data-light='noite']::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
     radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
     radial-gradient(1px 1px at 27% 9%, #dfe3ff, transparent),
     radial-gradient(1.5px 1.5px at 41% 24%, #fff, transparent),
@@ -111,9 +120,7 @@ body {
     radial-gradient(1.5px 1.5px at 68% 15%, #dfe3ff, transparent),
     radial-gradient(1px 1px at 79% 6%, #fff, transparent),
     radial-gradient(1.5px 1.5px at 92% 20%, #fff, transparent),
-    radial-gradient(1px 1px at 6% 42%, #dfe3ff, transparent),
-    radial-gradient(70vmax 40vmax at 68% 74%, rgb(255 190 110 / 0.2), transparent 70%),
-    linear-gradient(#090b2a, #1c2160 62%, #343a80);
+    radial-gradient(1px 1px at 6% 42%, #dfe3ff, transparent);
 }
 .tp-door__scene {
   position: absolute;
