@@ -11,7 +11,6 @@ import {
   ListOrdered,
   LogOut,
   PencilLine,
-  Shuffle,
   Table2,
 } from 'lucide-react';
 import {
@@ -338,13 +337,11 @@ function ClassroomPage({
   when,
   lens,
   onLens,
-  drawAsked,
 }: ClassPageProps &
   Readonly<{
     when: { text: string; now: boolean };
     lens: Lens;
     onLens: (lens: Lens) => void;
-    drawAsked: number;
   }>) {
   let side = studentPanel;
   if (!term.week)
@@ -402,7 +399,6 @@ function ClassroomPage({
           chosen={studentId}
           onStudent={onStudent}
           phone={phone}
-          drawAsked={drawAsked}
         />
       </div>
       <div className="tr-side">{side}</div>
@@ -503,7 +499,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const [lens, setLens] = useState<Lens>('todos');
   const [studentId, setStudentId] = useState<string | null>(null);
   const [oneByOne, setOneByOne] = useState(false);
-  const [drawAsked, setDrawAsked] = useState(0);
   const bars = useRef<HTMLElement>(null);
   useEffect(() => {
     const change = () => {
@@ -511,7 +506,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
       setTab(next);
       setStudentId(null);
       setOneByOne(false);
-      if (next !== 'sala') setDrawAsked(0);
       scrollTo(0, 0);
     };
     addEventListener('hashchange', change);
@@ -542,6 +536,8 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
   const current = lessonAt(now).current?.group.id;
   const typing = phone && tab === 'notas' && oneByOne && term.week !== null;
   const besideRoom = !phone && (tab === 'sala' || tab === 'notas');
+  /** The day and the week are of every class. */
+  const everyClass = tab === 'hoje' || tab === 'semana';
 
   const pickClass = (id: string) => {
     setClassId(id);
@@ -566,12 +562,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
     pickClass(id);
     go('notas');
   };
-  const draw = () => {
-    pickLens('todos');
-    setDrawAsked((count) => count + 1);
-    go('sala');
-  };
-
   const student = students.find(({ id }) => id === studentId);
   const studentPanel = student ? (
     <StudentPanel
@@ -624,7 +614,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         onLens={pickLens}
         onMark={setMark}
         onStudent={setStudentId}
-        drawAsked={drawAsked}
       />
     );
   else if (tab === 'notas')
@@ -657,13 +646,10 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
           classId={classId}
           classes={classes}
           subjects={subjectChoices}
-          phone={phone}
           onClassroom={openClassroom}
           onGrades={openGrades}
           onWeek={() => go('semana')}
           onStudent={openStudent}
-          onSetMark={setMarkIn}
-          onDraw={draw}
         />
       </>
     );
@@ -676,10 +662,6 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
           <nav>
             <Tabs tab={tab} />
           </nav>
-          <button type="button" className="th-key" onClick={draw}>
-            <Shuffle aria-hidden="true" />
-            Sortear
-          </button>
           <div>
             <Avatar size="sm">
               <Avatar.Fallback>{TEACHER.initials}</Avatar.Fallback>
@@ -695,7 +677,7 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
         {typing ? null : (
           <div className="tp-top__row">
             <button type="button" className="tp-brand" onClick={() => go('hoje')}>
-              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={30} height={30} />
+              <img src={SCHOOL_LOGO_SRC_V1} alt="" width={28} height={28} />
               {phone ? 'Portal do Professor' : title}
             </button>
             {phone ? null : finder}
@@ -710,9 +692,9 @@ export function HomePortal({ now }: Readonly<{ now: number }>) {
             </div>
           </div>
         )}
-        {typing || (tab === 'hoje' && !phone) ? null : (
+        {typing || (everyClass && !phone) ? null : (
           <div className="tp-where" data-subjects={BY_SUBJECT}>
-            {tab === 'hoje' ? null : (
+            {everyClass ? null : (
               <>
                 {subjectChoices}
                 <Choices

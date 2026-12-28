@@ -448,24 +448,24 @@ body {
   letter-spacing: -0.01em;
 }
 .tp-face[data-tint='1'] .avatar__fallback {
-  background: #dcebe5;
-  color: #1f5a45;
+  background: #dbe6f6;
+  color: #1f4a7a;
 }
 .tp-face[data-tint='2'] .avatar__fallback {
-  background: #f3e6d6;
-  color: #74480f;
+  background: #e8ebf4;
+  color: #3c4166;
 }
 .tp-face[data-tint='3'] .avatar__fallback {
-  background: #f3dfe0;
-  color: #842630;
+  background: #dde2fb;
+  color: #3b41a8;
 }
 .tp-face[data-tint='4'] .avatar__fallback {
   background: #dbe8f0;
   color: #22506e;
 }
 .tp-face[data-tint='5'] .avatar__fallback {
-  background: #eae1ee;
-  color: #5e3a6b;
+  background: #e6e6f5;
+  color: #47447f;
 }
 /* Every choice in sight: the class and the trimester in the bars, the rest where they act. */
 .tp-choices {
@@ -1698,7 +1698,7 @@ body {
   gap: 6px;
   padding: 4px 9px;
   border-radius: 9px;
-  background: var(--tone);
+  background: var(--lesson, var(--tone));
   color: #fff;
   text-align: left;
   transition: transform 0.25s var(--ease);

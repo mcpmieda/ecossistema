@@ -138,7 +138,6 @@ export function Classroom({
   chosen,
   onStudent,
   phone,
-  drawAsked,
 }: Readonly<{
   group: SchoolClass;
   students: Student[];
@@ -148,20 +147,11 @@ export function Classroom({
   chosen: string | null;
   onStudent: (id: string | null) => void;
   phone: boolean;
-  /** Counts the draws asked from outside the room: a new one starts as soon as the room opens. */
-  drawAsked: number;
 }>) {
   const view = VIEWS[phone ? 'phone' : 'desk'];
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   const { spotlight, draw } = useDraw(students, onStudent);
-  useEffect(() => {
-    if (!drawAsked) return;
-    const start = window.setTimeout(draw, 500);
-    return () => clearTimeout(start);
-    // Only a new request starts a draw; `draw` itself changes at every render.
-  }, [drawAsked]);
-
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const dark = spotlight !== null || lens === 'ajuda' || lens === 'falta';
   const isLit = ({ student, standing }: Seated) => {

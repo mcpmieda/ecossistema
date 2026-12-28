@@ -1,17 +1,26 @@
-/* The day in tiles. */
+/*
+ * The day in tiles. White windows and the school's blue; its crimson only for what is happening now
+ * and for who is below the average; the photos and models bring the other colours.
+ */
 :root {
-  --mist: #eceef6;
+  --mist: #eef1f8;
 }
 .tr {
   --crimson: #b0232a;
+  --navy: #1c2160;
+  /* Around the classroom and over the photos. */
+  --stage: radial-gradient(75% 65% at 50% 45%, #4a56b8, transparent 78%), #262d7c;
+  --veil: linear-gradient(0deg, rgb(22 26 82 / 0.94) 6%, rgb(22 26 82 / 0.42) 48%, transparent 82%);
+  /* A lesson in the week. */
+  --lesson: var(--accent);
   --paper: #fff;
   --soft: 0 1px 2px rgb(23 25 63 / 0.06), 0 14px 30px -18px rgb(23 25 63 / 0.28);
 }
 .tr .tp-top {
-  background: rgb(236 238 246 / 0.86);
+  background: rgb(238 241 248 / 0.86);
 }
 .tr .tp-top__row {
-  height: 52px;
+  height: 46px;
   gap: 14px;
   grid-template-columns: auto minmax(180px, 360px) 1fr auto;
 }
@@ -22,13 +31,13 @@
   border: 0;
 }
 .tr .tp-top__row > .tp-choices--terms .toggle-button {
-  height: 32px;
-  padding-inline: 12px;
-  border-radius: 11px;
+  height: 28px;
+  padding-inline: 11px;
+  border-radius: 8px;
   font-size: 13px;
 }
 .tr .tp-brand {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* The rail of keys. */
@@ -37,26 +46,24 @@
   z-index: 25;
   inset: 0 auto 0 0;
   display: flex;
-  width: 72px;
+  width: 62px;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0;
+  padding: 8px 0;
 }
 .th-rail nav {
   display: grid;
-  gap: 7px;
+  gap: 5px;
 }
-.th-rail :is(nav, div) button,
-.th-key {
+.th-rail button {
   position: relative;
   display: grid;
-  width: 56px;
-  height: 50px;
+  width: 50px;
+  height: 46px;
   align-content: center;
   justify-items: center;
-  gap: 3px;
-  border-radius: 15px;
+  gap: 2px;
+  border-radius: 12px;
   background: linear-gradient(#fff, #f3f4fa);
   box-shadow:
     inset 0 1px #fff,
@@ -64,7 +71,7 @@
     0 8px 16px -10px rgb(23 25 63 / 0.45);
   color: #4a4d70;
   font-size: 11px;
-  font-weight: 560;
+  font-weight: 500;
   line-height: 1.1;
   text-align: center;
   transition:
@@ -72,11 +79,10 @@
     box-shadow 0.12s;
 }
 .th-rail button svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
-.th-rail button:active,
-.th-key:active {
+.th-rail button:active {
   transform: translateY(2px);
   box-shadow: inset 0 2px 4px rgb(23 25 63 / 0.16);
 }
@@ -91,14 +97,6 @@
 .th-rail nav button > i {
   display: none;
 }
-.th-key {
-  background: linear-gradient(#cf3a46, #a51c2e);
-  box-shadow:
-    inset 0 1px rgb(255 255 255 / 0.3),
-    0 1px 0 #7d1322,
-    0 10px 18px -9px rgb(165 28 46 / 0.8);
-  color: #fff;
-}
 .th-rail > div {
   display: grid;
   justify-items: center;
@@ -110,22 +108,20 @@
   color: #fff;
 }
 .th-rail > div button {
-  height: 42px;
+  height: 38px;
 }
 
-/* The grid. */
+/* The grid: what is happening now in the middle, the largest. */
 .th-grid {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   padding-top: 2px;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
-    'hello hello hello hello hello hello hello hello hello lesson lesson lesson'
-    'needs needs needs needs needs gold gold term term help help help'
-    'room room room room room quick quick quick quick board board board'
-    'room room room room room draw draw draw draw reminders reminders reminders'
-    'classes classes classes classes classes classes classes classes classes reminders reminders reminders'
-    'agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda';
+    'hello hello hello hello hello hello hello hello hello term term term'
+    'lesson lesson lesson lesson room room room room needs needs needs needs'
+    'agenda agenda agenda agenda agenda agenda agenda agenda help help help help'
+    'classes classes classes classes classes classes classes classes reminders reminders reminders reminders';
 }
 .th-lesson {
   grid-area: lesson;
@@ -136,12 +132,6 @@
 .th-help {
   grid-area: help;
 }
-.th-quick {
-  grid-area: quick;
-}
-.th-board {
-  grid-area: board;
-}
 .th-classes {
   grid-area: classes;
 }
@@ -150,7 +140,7 @@
 }
 .th-grid > * {
   min-width: 0;
-  border-radius: 18px;
+  border-radius: 16px;
   animation: th-arrive 0.6s var(--ease) both;
 }
 .th-grid > :nth-child(2) {
@@ -172,31 +162,31 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: var(--paper);
   box-shadow: var(--soft);
 }
 .th-tile > header {
   display: flex;
-  min-height: 22px;
+  min-height: 20px;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .th-tile h2 {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
 .th-tile > header > span {
   color: var(--quiet);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .th-link {
   margin-left: auto;
   color: var(--accent);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .th-link:hover {
@@ -216,13 +206,13 @@
   grid-area: hello;
   position: relative;
   overflow: hidden;
-  min-height: 176px;
-  padding: 16px 20px;
+  min-height: 112px;
+  padding: 14px 18px;
   background: linear-gradient(180deg, #a9cdf4, #e4f0fd);
   box-shadow: var(--soft);
 }
 .th-hello[data-light='tarde'] {
-  background: linear-gradient(180deg, #f0b98b, #fbe6d2);
+  background: linear-gradient(180deg, #b9c8ee, #fbe9dc);
 }
 .th-hello[data-light='noite'] {
   background: linear-gradient(180deg, #0d1036, #353b86);
@@ -232,48 +222,37 @@
   position: relative;
   z-index: 1;
   display: flex;
-  width: 60%;
+  width: 66%;
   height: 100%;
   flex-direction: column;
+  justify-content: center;
 }
 .th-hello h1 {
   margin-top: 2px;
-  font-size: clamp(24px, 2.3vw, 30px);
-  font-weight: 680;
+  font-size: 26px;
+  font-weight: 650;
   letter-spacing: -0.045em;
   line-height: 1.05;
 }
 .th-hello p {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   opacity: 0.82;
 }
 .th-hello .th-hello__summary {
-  max-width: 54ch;
-  margin: 6px 0 12px;
+  margin-top: 6px;
   font-size: 14px;
-  font-weight: 480;
-  line-height: 1.45;
+  font-weight: 400;
+  line-height: 1.4;
   opacity: 1;
   text-wrap: pretty;
 }
-.th-hello nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
-}
 .th-hello > img {
   position: absolute;
-  right: -16px;
-  bottom: -28px;
-  width: 38%;
-  max-width: 300px;
-  filter: drop-shadow(0 18px 18px rgb(23 25 63 / 0.3));
-}
-.th-hello .button--secondary {
-  background: rgb(255 255 255 / 0.9);
-  color: #17193f;
+  right: 10px;
+  bottom: -16px;
+  width: 194px;
+  filter: drop-shadow(0 12px 12px rgb(23 25 63 / 0.3));
 }
 
 /* Buttons that look like keys. */
@@ -285,11 +264,11 @@
     0 7px 13px -8px rgb(23 25 63 / 0.5);
 }
 .th-grid .button--sm {
-  height: 28px;
-  font-size: 13px;
+  height: 26px;
+  font-size: 12px;
 }
 .th-grid .button--sm:not(.button--icon-only) {
-  padding-inline: 11px;
+  padding-inline: 10px;
 }
 
 /* Live tiles. */
@@ -297,21 +276,18 @@
   position: relative;
   display: block;
   overflow: hidden;
-  min-height: 116px;
-  border-radius: 18px;
+  border-radius: 16px;
   color: #fff;
   text-align: left;
   box-shadow: var(--soft);
   transition: transform 0.2s var(--ease);
 }
 .th-live:hover,
-.th-room:hover,
-.th-draw:hover {
+.th-room:hover {
   transform: translateY(-2px);
 }
 .th-live:active,
-.th-room:active,
-.th-draw:active {
+.th-room:active {
   transform: scale(0.985);
 }
 .th-face {
@@ -377,12 +353,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--tone) 94%, #000) 12%,
-    color-mix(in srgb, var(--tone) 30%, transparent) 62%,
-    transparent
-  );
+  background: var(--veil);
 }
 .th-photo > :not(img) {
   position: relative;
@@ -396,7 +367,7 @@
   border-radius: 99px;
   background: #fff;
   color: #17193f;
-  font-size: 11.5px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 650;
 }
@@ -405,18 +376,18 @@
   color: #fff;
 }
 .th-photo > strong {
-  font-size: 31px;
-  font-weight: 680;
+  font-size: 40px;
+  font-weight: 650;
   letter-spacing: -0.05em;
   line-height: 1;
 }
 .th-photo > span {
-  font-size: 13.5px;
-  font-weight: 520;
+  font-size: 13px;
+  font-weight: 500;
 }
 .th-photo > small {
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .th-photo > i {
   height: 5px;
@@ -431,18 +402,18 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 12px 13px;
+  gap: 4px;
+  padding: 10px 12px;
 }
 .th-number > small {
   max-width: calc(100% - 26px);
   font-size: 13px;
-  font-weight: 580;
+  font-weight: 500;
   line-height: 1.25;
 }
 .th-number > strong {
-  font-size: 21px;
-  font-weight: 680;
+  font-size: 20px;
+  font-weight: 650;
   letter-spacing: -0.04em;
   line-height: 1.05;
 }
@@ -456,29 +427,9 @@
   font-size: 12px;
   font-weight: 600;
 }
-.th-number > img {
-  position: absolute;
-  right: -10px;
-  bottom: 36px;
-  width: 52%;
-  opacity: 0.96;
-  filter: drop-shadow(0 10px 8px rgb(60 30 0 / 0.3));
-}
-.th-gold {
-  grid-area: gold;
-  background: linear-gradient(155deg, #ffd873, #eda32a);
-  color: #2e1d00;
-}
-.th-gold .th-number > strong {
-  font-size: 31px;
-  margin-bottom: auto;
-}
-.th-gold .th-number > b {
-  background: rgb(255 255 255 / 0.82);
-}
 .th-term {
   grid-area: term;
-  background: linear-gradient(155deg, #4a51c4, #23276f);
+  background: linear-gradient(155deg, #3f47b4, var(--navy));
 }
 .th-score {
   display: flex;
@@ -488,17 +439,17 @@
 .th-score i {
   position: relative;
   display: grid;
-  width: 34px;
-  height: 44px;
+  width: 26px;
+  height: 34px;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   background: linear-gradient(#fff 0 50%, #eceef6 50%);
   box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.45);
   color: #17193f;
-  font-size: 33px;
+  font-size: 26px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-  font-weight: 680;
+  font-weight: 650;
   letter-spacing: -0.04em;
   line-height: 1;
   transform-origin: 50% 50%;
@@ -518,7 +469,7 @@
   gap: 3px;
 }
 .th-weeks i {
-  height: 11px;
+  height: 8px;
   flex: 1;
   border-radius: 4px;
   background: rgb(255 255 255 / 0.22);
@@ -530,21 +481,24 @@
 /* What needs the teacher. */
 .th-needs ul {
   display: grid;
-  gap: 5px;
+  flex: 1;
+  gap: 4px;
 }
 .th-needs li {
   display: grid;
   align-items: center;
   gap: 9px;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
-  padding: 5px 6px 5px 5px;
-  border-radius: 13px;
-  background: #f4f5fa;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  padding: 4px 6px 4px 4px;
+  border-radius: 12px;
+  background: #f4f6fb;
+}
+.th-needs :is(.tp-photo, .avatar) {
+  width: 30px;
+  height: 30px;
 }
 .th-needs .tp-photo {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 .th-needs li.th-none {
   display: block;
@@ -561,8 +515,8 @@
   white-space: nowrap;
 }
 .th-grid li strong {
-  font-size: 13.5px;
-  font-weight: 620;
+  font-size: 13px;
+  font-weight: 600;
 }
 .th-grid li p span {
   color: var(--quiet);
@@ -573,16 +527,15 @@
 .th-help ul {
   display: grid;
   gap: 4px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .th-help li button {
-  position: relative;
   display: flex;
   width: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 5px 0;
+  gap: 2px;
+  padding: 2px 0;
   border-radius: 12px;
   font-size: 12px;
 }
@@ -595,16 +548,12 @@
   text-overflow: ellipsis;
 }
 .th-help li small {
-  position: absolute;
-  top: 1px;
-  left: 54%;
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 99px;
-  background: #e0364a;
-  box-shadow: 0 0 0 2px #fff;
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 680;
+  background: #fde9eb;
+  color: var(--crimson);
+  font-size: 11px;
+  font-weight: 650;
   white-space: nowrap;
 }
 
@@ -616,13 +565,7 @@
   overflow: hidden;
   flex-direction: column;
   justify-content: space-between;
-  background:
-    radial-gradient(
-      80% 70% at 50% 55%,
-      color-mix(in oklab, var(--tone) 68%, #fff),
-      transparent 78%
-    ),
-    var(--tone);
+  background: var(--stage);
   color: #fff;
   text-align: left;
   box-shadow: var(--soft);
@@ -632,25 +575,27 @@
   position: relative;
   z-index: 2;
   display: grid;
-  padding: 12px 40px 0 14px;
+  padding: 10px 40px 0 12px;
 }
 .th-room__text strong {
   font-size: 16px;
-  font-weight: 670;
+  font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.15;
   animation: tr-enter 0.5s var(--ease) both;
 }
 .th-room__text small {
-  font-size: 12.5px;
+  font-size: 12px;
   opacity: 0.9;
 }
 .th-room__scene {
   position: relative;
   display: block;
   width: 100%;
+  /* The whole day in sight, also on a wide screen. */
+  max-width: 370px;
   aspect-ratio: 1800 / 961;
-  margin: 2px 0 8px;
+  margin: auto;
 }
 .th-room__scene img {
   position: absolute;
@@ -694,131 +639,7 @@
   transform: scale(1.35);
 }
 
-/* Marks typed on the page. */
-.th-quick__student {
-  display: grid;
-  align-items: center;
-  gap: 9px;
-  grid-template-columns: auto minmax(0, 1fr) 68px auto;
-}
-.th-quick__student p {
-  line-height: 1.3;
-  animation: tr-enter 0.35s var(--ease) both;
-}
-.th-quick__student :is(strong, p span) {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.th-quick__student strong {
-  font-size: 14px;
-  font-weight: 640;
-  letter-spacing: -0.01em;
-}
-.th-quick__student p span {
-  color: var(--quiet);
-  font-size: 12px;
-}
-.th-quick .tp-field {
-  width: 100%;
-  height: 36px;
-  border-radius: 11px;
-  background: #fffbe9;
-  box-shadow: inset 0 0 0 1.5px #e7c36a;
-  font-size: 16px;
-  font-weight: 650;
-}
-.th-quick .tp-field[data-state='typed'] {
-  background: #fff;
-  box-shadow: inset 0 0 0 1.5px #b9bee6;
-}
-.th-quick__count {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-  color: var(--quiet);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.th-quick__count i {
-  height: 6px;
-  flex: 1;
-  border-radius: 8px;
-  background: linear-gradient(90deg, #4a51c4, #2d3290) 0 / calc(var(--share) * 100%) 100% no-repeat
-    #e6e8f3;
-  transition: background-size 0.5s var(--ease);
-}
-.th-done {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--good);
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.th-draw {
-  grid-area: draw;
-  position: relative;
-  display: grid;
-  align-content: center;
-  column-gap: 10px;
-  grid-template-columns: auto 1fr;
-  padding: 10px 14px;
-  background: linear-gradient(155deg, #d8424e, #98192a);
-  box-shadow: var(--soft);
-  color: #fff;
-  text-align: left;
-  transition: transform 0.2s var(--ease);
-}
-.th-draw svg {
-  width: 23px;
-  height: 23px;
-  grid-row: 1 / 3;
-  align-self: center;
-}
-.th-draw strong {
-  font-size: 15px;
-  font-weight: 660;
-  letter-spacing: -0.03em;
-}
-.th-draw span {
-  font-size: 12.5px;
-  opacity: 0.92;
-}
-
-/* The board and the reminders. */
-.th-board ul {
-  display: grid;
-  gap: 8px;
-}
-.th-board li > span {
-  display: block;
-  color: var(--quiet);
-  font-size: 12.5px;
-  line-height: 1.35;
-}
-.th-board li[data-deadline] {
-  display: grid;
-  align-items: center;
-  gap: 9px;
-  grid-template-columns: 38px minmax(0, 1fr);
-}
-.th-board time {
-  display: grid;
-  padding: 4px 0;
-  border-radius: 10px;
-  background: #eceefb;
-  color: var(--accent);
-  font-size: 11px;
-  line-height: 1.1;
-  text-align: center;
-}
-.th-board time b {
-  font-size: 15px;
-}
+/* The reminders. */
 .th-reminders {
   grid-area: reminders;
   overflow: hidden;
@@ -837,7 +658,7 @@
   min-height: 28px;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.3;
   text-align: left;
 }
@@ -860,7 +681,7 @@
   text-decoration: line-through;
 }
 .th-reminders li[data-done='true'] i {
-  background: var(--good);
+  background: var(--accent);
   box-shadow: none;
   color: #fff;
 }
@@ -869,7 +690,7 @@
   z-index: 1;
   display: flex;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: auto;
 }
 .th-reminders li input {
   position: absolute;
@@ -883,19 +704,20 @@
 }
 .th-reminders form input {
   min-width: 0;
-  height: 32px;
+  height: 28px;
   flex: 1;
   padding: 0 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #f4f5fa;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .th-reminders > img {
-  width: 62px;
-  margin: auto 4px -22px auto;
-  padding-top: 6px;
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 42px;
 }
 
 /* The classes. */
@@ -906,9 +728,8 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .th-class {
-  min-height: 96px;
-  border-radius: 14px;
-  background: var(--tone);
+  min-height: 80px;
+  border-radius: 12px;
 }
 .th-class .th-arrow {
   display: none;
@@ -936,56 +757,57 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 9px 10px;
-  background: linear-gradient(160deg, color-mix(in oklab, var(--tone) 78%, #fff), var(--tone));
+  background: linear-gradient(160deg, #3f47b4, var(--navy));
 }
 .th-count[data-alert='true'] {
-  background: linear-gradient(160deg, #d8424e, #98192a);
+  background: #fde9eb;
+  color: var(--crimson);
 }
 .th-count small {
-  font-size: 12.5px;
-  font-weight: 640;
+  font-size: 12px;
+  font-weight: 600;
 }
 .th-count strong {
-  font-size: 32px;
-  font-weight: 680;
+  font-size: 26px;
+  font-weight: 650;
   letter-spacing: -0.05em;
-  line-height: 0.95;
+  line-height: 1;
 }
 .th-count b {
   font-size: 12px;
-  font-weight: 560;
+  font-weight: 500;
   line-height: 1.2;
 }
 .th-grid[data-many='true'] .th-classes > div {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 .th-grid[data-many='true'] .th-class {
-  min-height: 74px;
-  border-radius: 13px;
+  min-height: 58px;
+  border-radius: 12px;
 }
 .th-grid[data-many='true'] .th-class .th-photo > strong {
-  font-size: 17px;
+  font-size: 16px;
 }
 .th-grid[data-many='true'] .th-count {
-  padding: 7px 9px;
+  padding: 5px 8px;
 }
 .th-grid[data-many='true'] .th-count strong {
-  font-size: 24px;
+  font-size: 20px;
 }
 .th-grid[data-many='true'] .th-count :is(small, b) {
-  font-size: 11.5px;
+  font-size: 11px;
 }
 .th-classes > header .tp-choices {
   margin-left: auto;
 }
 .th-classes > header .toggle-button {
-  height: 30px;
+  height: 26px;
   font-size: 13px;
 }
 .th-classes > header .tp-photo {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
 }
 
 /* The day on a line. */
@@ -993,12 +815,12 @@
   display: grid;
   /* The last hour's name goes past the line. */
   padding-right: 8px;
-  gap: 18px;
+  gap: 14px;
   grid-template-columns: 1fr 1fr;
 }
 .th-shift {
   position: relative;
-  height: 58px;
+  height: 50px;
   margin-top: 18px;
   border-radius: 12px;
   background: repeating-linear-gradient(
@@ -1017,15 +839,15 @@
 }
 .th-shift button {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 4px;
+  bottom: 4px;
   display: grid;
   overflow: hidden;
   align-content: center;
   padding: 0 0 0 7px;
   border: 2px solid #f4f5fa;
-  border-radius: 10px;
-  background: var(--tone);
+  border-radius: 8px;
+  background: var(--lesson);
   color: #fff;
   text-align: left;
   transition: transform 0.18s var(--ease);
@@ -1036,7 +858,7 @@
 }
 .th-shift strong {
   font-size: 14px;
-  font-weight: 660;
+  font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -1080,8 +902,9 @@
   z-index: 5;
 }
 .th-finder .search-field__group {
-  min-height: 34px;
-  border-radius: 12px;
+  min-height: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: #fff;
   box-shadow: var(--soft);
 }
@@ -1091,7 +914,7 @@
   right: 0;
   left: 0;
   padding: 6px;
-  border-radius: 15px;
+  border-radius: 12px;
   background: #fff;
   box-shadow: 0 24px 50px -16px rgb(23 25 63 / 0.4);
   list-style: none;
@@ -1102,7 +925,7 @@
   align-items: center;
   gap: 9px;
   padding: 5px 7px;
-  border-radius: 11px;
+  border-radius: 12px;
   text-align: left;
 }
 .th-finder li button:hover,
@@ -1120,7 +943,7 @@
 }
 .th-finder li strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .th-finder li small {
@@ -1147,7 +970,7 @@
 
 @media (min-width: 760px) {
   .tr {
-    padding-left: 72px;
+    padding-left: 62px;
   }
   .tr-drawer {
     width: 360px;
@@ -1162,21 +985,8 @@
   }
 }
 @media (max-width: 1180px) and (min-width: 760px) {
-  .th-grid {
-    grid-template-areas:
-      'hello hello hello hello hello hello hello hello hello lesson lesson lesson'
-      'needs needs needs needs needs needs gold gold gold term term term'
-      'room room room room quick quick quick quick help help help help'
-      'room room room room draw draw draw draw help help help help'
-      'classes classes classes classes classes classes classes classes classes classes classes classes'
-      'agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda agenda'
-      'board board board board board board reminders reminders reminders reminders reminders reminders';
-  }
   .tr .tp-top__row > .tp-choices--terms span span {
     display: none;
-  }
-  .th-classes > div {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @media (max-width: 759px) {
@@ -1198,14 +1008,14 @@
     gap: 10px;
     padding: 0;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'hello hello' 'lesson lesson' 'gold term' 'needs needs' 'room room' 'quick quick' 'classes classes' 'draw draw' 'agenda agenda' 'help help' 'board board' 'reminders reminders';
+    grid-template-areas: 'hello hello' 'lesson lesson' 'needs needs' 'room room' 'help help' 'agenda agenda' 'classes classes' 'term term' 'reminders reminders';
   }
   .th-grid > * {
-    border-radius: 20px;
+    border-radius: 16px;
   }
   .th-hello {
     min-height: 0;
-    padding: 16px 16px 156px;
+    padding: 16px 16px 138px;
   }
   .th-hello > div {
     width: 100%;
@@ -1214,33 +1024,20 @@
     font-size: 28px;
   }
   .th-hello .th-hello__summary {
-    font-size: 14.5px;
-    margin: 8px 0 14px;
-  }
-  .th-hello nav {
-    gap: 7px;
-  }
-  .th-hello nav .button {
-    height: 40px;
-    padding: 0 13px;
     font-size: 14px;
   }
   .th-hello > img {
-    right: -18px;
-    bottom: -34px;
-    width: 88%;
+    right: -10px;
+    bottom: -26px;
+    width: 68%;
   }
   .th-lesson {
     min-height: 160px;
   }
-  .th-gold,
   .th-term {
-    min-height: 136px;
+    min-height: 116px;
   }
   /* Room for a finger. */
-  .th-quick .tp-field {
-    height: 44px;
-  }
   .th-reminders li label,
   .th-reminders form input {
     min-height: 40px;
@@ -1253,10 +1050,7 @@
     min-height: 98px;
   }
   .th-class .th-photo > strong {
-    font-size: 21px;
-  }
-  .th-count strong {
-    font-size: 32px;
+    font-size: 20px;
   }
   .th-grid[data-many='true'] .th-classes > div {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1267,9 +1061,6 @@
   .th-day {
     gap: 14px;
     grid-template-columns: minmax(0, 1fr);
-  }
-  .th-quick__count {
-    margin-top: 0;
   }
   .th-reminders form input,
   .th-finder input {
@@ -1284,31 +1075,12 @@
 .th-tile h2 {
   white-space: nowrap;
 }
-.th-quick__queue {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 10px;
-}
-.th-quick__queue > span {
-  margin-right: 3px;
-  color: var(--quiet);
-  font-size: 12px;
-}
-.th-quick__queue button {
-  border-radius: 50%;
-  transition: transform 0.15s;
-}
-.th-quick__queue button:hover {
-  transform: translateY(-2px);
-}
 @media (min-width: 760px) {
   .th-grid[data-open='false'] {
     grid-template-areas:
-      'hello hello hello hello hello hello hello hello hello lesson lesson lesson'
-      'needs needs needs needs needs gold gold term term help help help'
-      'classes classes classes classes classes classes classes classes classes board board board'
-      'agenda agenda agenda agenda agenda agenda agenda agenda agenda reminders reminders reminders'
-      'draw draw draw draw draw draw draw draw draw reminders reminders reminders';
+      'hello hello hello hello hello hello hello hello hello term term term'
+      'lesson lesson lesson lesson needs needs needs needs needs needs needs needs'
+      'agenda agenda agenda agenda agenda agenda agenda agenda reminders reminders reminders reminders'
+      'classes classes classes classes classes classes classes classes classes classes classes classes';
   }
 }
